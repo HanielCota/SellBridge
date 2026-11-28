@@ -153,6 +153,16 @@ function readFormulaGuardedCell(value: string): string {
   return value.startsWith("'") && FORMULA_START.test(value.slice(1)) ? value.slice(1) : value;
 }
 
+/**
+ * Zero-width characters and soft hyphens come along when a code is copied from a web page; kept,
+ * "A-1" and "A-1" with an invisible character would be two products that look the same.
+ */
+const INVISIBLE_CHARACTERS = /[­​-‍⁠﻿]/g;
+
+function readCell(raw: string): string {
+  return readFormulaGuardedCell(raw.replaceAll(INVISIBLE_CHARACTERS, "").trim());
+}
+
 function finishRecord(cursor: CsvCursor): CsvCursor {
   const fields = [...cursor.fields, cursor.field.trim()];
   const record = { line: cursor.startLine, fields, error: cursor.error };
@@ -357,7 +367,7 @@ function validateRecord(
     return { line: record.line, reason: "Quantidade de colunas diferente do cabeçalho" };
   }
   const values = Object.fromEntries(
-    headers.map((header, index) => [header, readFormulaGuardedCell(record.fields[index] ?? "")]),
+    headers.map((header, index) => [header, readCell(record.fields[index] ?? "")]),
   );
   // Same form the schema stores (trimmed, NFC), so "CAFÉ-01" twice in two encodings is caught.
   const sku = (values.sku ?? "").trim().normalize("NFC");
