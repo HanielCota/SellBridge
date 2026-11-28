@@ -191,6 +191,19 @@ async function countByStatus(
   };
 }
 
+/** Products still in draft, counted like the "Rascunhos" tab: a grid counts once. */
+export async function countSupplierPanelDrafts(
+  database: DatabaseExecutor,
+  supplierId: string,
+): Promise<number> {
+  const counts = await countByStatus(database, supplierId, {
+    query: undefined,
+    onlyMissingFiscal: false,
+    fiscalFallback: null,
+  });
+  return counts.draft;
+}
+
 /** The list's filters over one supplier's products: status tab, search, missing fiscal data. */
 function panelListCondition(
   input: Pick<CatalogListSearch, "status" | "query" | "fiscal"> & { supplierId: string },
