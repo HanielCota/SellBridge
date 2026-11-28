@@ -46,7 +46,15 @@ export interface IconProps extends Omit<
  * The app's only icon renderer. The markup comes from the generated `./solar` module (never from
  * user input), so it is set as the SVG's inner HTML.
  */
-export function Icon({ icon, weight = "regular", size = "1em", ...svgProps }: IconProps) {
+export function Icon({
+  icon,
+  weight = "regular",
+  size = "1em",
+  "aria-label": label,
+  "aria-labelledby": labelledBy,
+  ...svgProps
+}: IconProps) {
+  const isDecorative = !label && !labelledBy;
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -55,6 +63,10 @@ export function Icon({ icon, weight = "regular", size = "1em", ...svgProps }: Ic
       height={size}
       fill="none"
       data-icon={icon.name}
+      aria-hidden={isDecorative || undefined}
+      aria-label={label}
+      aria-labelledby={labelledBy}
+      role={isDecorative ? undefined : "img"}
       {...svgProps}
       dangerouslySetInnerHTML={{ __html: markupFor(icon, weight) }}
     />
