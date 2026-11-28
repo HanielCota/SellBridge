@@ -33,7 +33,8 @@ const FORBIDDEN_WEIGHTS = new Set(["duotone", "thin"]);
 const SMALL_SIZE_CLASS = /(?:^|[\s"'`])size-(?:2|2\.5|3|3\.5)(?=$|[\s"'`])/;
 
 const SELF_CLOSING_ELEMENT = /<([A-Za-z][\w.]*)\s([^<>]*?)\/>/gs;
-const LITERAL_WEIGHT = /\bweight="([a-z]+)"/;
+const LITERAL_WEIGHT =
+  /(?:^|\s)weight\s*=\s*(?:"([a-z]+)"|'([a-z]+)'|\{\s*(?:"([a-z]+)"|'([a-z]+)')\s*\})/;
 
 function glyphName(element: string): string {
   const lastSegment = element.split(".").at(-1) ?? element;
@@ -55,10 +56,12 @@ export function findIconWeightViolations(source: string): IconWeightViolation[] 
   const violations: IconWeightViolation[] = [];
   for (const match of source.matchAll(SELF_CLOSING_ELEMENT)) {
     const [, element = "", attributes = ""] = match;
-    const weight = LITERAL_WEIGHT.exec(attributes)?.[1];
+    const literal = LITERAL_WEIGHT.exec(attributes);
+    const weight = literal?.[1] ?? literal?.[2] ?? literal?.[3] ?? literal?.[4];
     if (weight === undefined) {
       continue;
     }
+
     const forbidden = FORBIDDEN_WEIGHTS.has(weight);
     const misplacedBold = weight === "bold" && !isAllowedBold(element, attributes);
     if (forbidden || misplacedBold) {

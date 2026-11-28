@@ -31,18 +31,18 @@ async function main(): Promise<void> {
     for (const violation of findIconWeightViolations(source)) {
       violationCount += 1;
       process.stderr.write(
-        `${relative(".", file)}:${violation.line}  ${violation.element} com weight="${violation.weight}" fora da regra\n`,
+        `${relative(".", file)}:${violation.line}  ${violation.element} uses a disallowed weight="${violation.weight}"\n`,
       );
     }
   }
   if (violationCount > 0) {
     process.stderr.write(
-      `\n${violationCount} ícone(s) com peso fora da regra. Veja docs/ICONES-ESTILO.md.\n`,
+      `\n${violationCount} icon weight violation(s). See docs/ICONES-ESTILO.md.\n`,
     );
     process.exitCode = 1;
     return;
   }
-  process.stdout.write(`check:icons ok (${fileCount} arquivos verificados)\n`);
+  process.stdout.write(`check:icons passed (${fileCount} files checked)\n`);
 }
 
 await main();

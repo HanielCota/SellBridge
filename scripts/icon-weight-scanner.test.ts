@@ -51,4 +51,22 @@ describe("findIconWeightViolations", () => {
   it("ignores weights chosen at run time", () => {
     expect(findIconWeightViolations('<StarIcon weight={on ? "fill" : "regular"} />')).toEqual([]);
   });
+
+  it("checks literal weights in quoted attributes and static expressions", () => {
+    const source = [
+      "<TagIcon weight='duotone' />",
+      '<TagIcon weight = { "thin" } />',
+      "<TagIcon weight={'bold'} />",
+    ].join("\n");
+
+    expect(findIconWeightViolations(source)).toEqual([
+      { line: 1, element: "TagIcon", weight: "duotone" },
+      { line: 2, element: "TagIcon", weight: "thin" },
+      { line: 3, element: "TagIcon", weight: "bold" },
+    ]);
+  });
+
+  it("ignores unrelated attributes that end in weight", () => {
+    expect(findIconWeightViolations('<TagIcon data-weight="bold" weight="regular" />')).toEqual([]);
+  });
 });
