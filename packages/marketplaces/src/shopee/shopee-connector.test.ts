@@ -329,7 +329,7 @@ describe("Shopee refusals", () => {
     expect(isMarketplaceAuthError(error)).toBe(true);
   });
 
-  it("names an unknown refusal for support, without Shopee's own words", async () => {
+  it("names an unknown refusal for support with Shopee's words, without markup", async () => {
     const { connector } = setup({
       "POST /api/v2/auth/token/get": () => jsonResponse(TOKEN_RESPONSE),
       "GET /api/v2/shop/get_shop_info": () =>
@@ -341,7 +341,7 @@ describe("Shopee refusals", () => {
     );
 
     expect(messageOf(error)).toBe(
-      "A Shopee recusou a operação (código error_kyc_auth). Fale com o suporte do SellBridge informando esse código.",
+      'A Shopee recusou a operação e disse: "No permission seller registration" (código error_kyc_auth). Fale com o suporte do SellBridge informando esse código.',
     );
   });
 

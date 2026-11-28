@@ -139,6 +139,25 @@ describe("Shopee listing and stock", () => {
     });
   });
 
+  it("asks for the product's CEST when Shopee refuses the listing for it", async () => {
+    const { connector } = setup({
+      ...catalogRoutes,
+      "POST /api/v2/product/add_item": () =>
+        refusal("product.error_busi", "Please upload the corresponding CEST of NCM"),
+    });
+
+    const publishing = connector.publishProduct(STORE, PRODUCT, {
+      creationStartedAt: null,
+      beforeCreate: vi.fn<() => Promise<void>>(async () => undefined),
+      creationRejected: vi.fn<() => Promise<void>>(),
+      creationAbsent: vi.fn<() => Promise<void>>(),
+    });
+
+    await expect(publishing).rejects.toThrow(
+      /A Shopee pede o CEST deste produto.*preencher o CEST no cadastro do produto/,
+    );
+  });
+
   it("recovers a previously created item without creating a duplicate", async () => {
     const beforeCreate = vi.fn<() => Promise<void>>(async () => undefined);
     const { connector, calls } = setup({

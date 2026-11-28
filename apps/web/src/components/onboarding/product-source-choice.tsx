@@ -6,8 +6,8 @@ import { SupplierPicker } from "@/components/onboarding/supplier-picker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { saveOnboardingProductSources } from "@/features/onboarding/onboarding.functions";
+import { CHOOSE_SUPPLIER_MESSAGE, saveThenContinue } from "@/features/onboarding/supplier-step";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
-import { errorMessage } from "@/lib/errors";
 
 /** The MVP sells only supplier products: the mode is always "suppliers" (the column stays). */
 const SUPPLIERS_MODE = "suppliers" satisfies ProductSourceChoice["mode"];
@@ -15,27 +15,24 @@ const SUPPLIERS_MODE = "suppliers" satisfies ProductSourceChoice["mode"];
 function useSaveSources(onSaved: () => Promise<void>) {
   const [isSaving, setIsSaving] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
+  const [needsRetry, setNeedsRetry] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function save(choice: ProductSourceChoice) {
     setError(null);
     setIsSaving(true);
-    try {
-      await saveOnboardingProductSources({ data: choice });
-    } catch (caught) {
-      setError(errorMessage(caught));
-      setIsSaving(false);
+    const outcome = await saveThenContinue(
+      () => saveOnboardingProductSources({ data: choice }),
+      onSaved,
+    );
+    setIsSaving(false);
+    if (outcome.kind === "continued") {
+      setIsSaved(true);
       return;
     }
-    setIsSaved(true);
-    try {
-      await onSaved();
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setIsSaving(false);
-    }
+    setNeedsRetry(outcome.kind === "saved_not_continued");
+    setError(outcome.message);
   }
-  return { save, isSaving, isSaved, error };
+  return { save, isSaving, isSaved, needsRetry, error, showError: setError };
 }
 
 function useProductSourceChoice(profile: OnboardingProfile, onSaved: () => Promise<void>) {
@@ -48,8 +45,16 @@ function useProductSourceChoice(profile: OnboardingProfile, onSaved: () => Promi
   // warning kept new resellers from looking around before choosing.
   const replacesSavedSupplier = initialSupplierId !== null && supplierId !== null;
   const canDiscard = useUnsavedChanges(dirty && replacesSavedSupplier && !saving.isSaved);
-  const disabled = saving.isSaving || saving.isSaved || supplierId === null;
+  // Never disabled for a missing choice: a click that does nothing left resellers stuck.
+  const disabled = saving.isSaving || saving.isSaved;
   return { supplierId, setSupplierId, saving, canDiscard, disabled };
+}
+
+function saveButtonLabel(saving: ReturnType<typeof useSaveSources>): string {
+  if (saving.isSaved) return "Fornecedor salvo";
+  if (saving.isSaving) return "Salvando…";
+  if (saving.needsRetry) return "Tentar de novo";
+  return "Salvar fornecedor";
 }
 
 function SourceChoiceActions({
@@ -87,7 +92,7 @@ function SourceChoiceActions({
           onSave();
         }}
       >
-        {saving.isSaved ? "Fornecedor salvo" : saving.isSaving ? "Salvando…" : "Salvar fornecedor"}
+        {saveButtonLabel(saving)}
         <ArrowRightIcon aria-hidden="true" />
       </Button>
     </div>
@@ -130,6 +135,10 @@ export function ProductSourceChoice({
           if (canDiscard()) onBack();
         }}
         onSave={() => {
+          if (supplierId === null) {
+            saving.showError(CHOOSE_SUPPLIER_MESSAGE);
+            return;
+          }
           void saving.save({ mode: SUPPLIERS_MODE, supplierId });
         }}
       />
@@ -140,7 +149,10 @@ export function ProductSourceChoice({
       >
         <SupplierPicker
           value={supplierId}
-          onChange={(supplier) => setSupplierId(supplier.id)}
+          onChange={(supplier) => {
+            setSupplierId(supplier.id);
+            if (saving.error === CHOOSE_SUPPLIER_MESSAGE) saving.showError(null);
+          }}
           onboarding
         />
       </fieldset>

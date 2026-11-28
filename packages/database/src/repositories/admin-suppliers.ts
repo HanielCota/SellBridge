@@ -1,5 +1,6 @@
 import type { ListingPauseReason } from "@sellbridge/shared/listing-pause-reasons";
 import { conflictError, notFoundError, validationError } from "@sellbridge/shared/errors";
+import { categoryIdResolver, unknownCategoryNotice } from "@sellbridge/shared/import-category";
 import { COMBINATION_EDITED_OUTSIDE_GRID_MESSAGE } from "@sellbridge/shared/product-grid";
 import {
   defaultSuggestedPriceCents,
@@ -530,9 +531,7 @@ function planImportRows(input: {
   regime: TaxRegime | null;
 }): SupplierProductImportPlan {
   const existingBySku = new Map(input.existing.map((product) => [product.sku, product]));
-  const categoryBySlug = new Map(
-    input.availableCategories.map((category) => [category.slug, category.id]),
-  );
+  const categoryIdOf = categoryIdResolver(input.availableCategories);
   const plan: SupplierProductImportPlan = {
     created: 0,
     updated: 0,
@@ -545,17 +544,21 @@ function planImportRows(input: {
   };
   for (const row of input.rows) {
     const { categorySlug, suggestedPriceCents, ...product } = row.product;
-    const categoryId = categorySlug ? categoryBySlug.get(categorySlug) : null;
-    if (categoryId === undefined) {
-      plan.errors.push({ line: row.line, reason: `Categoria desconhecida: ${categorySlug}` });
-      continue;
-    }
+    const matchedCategoryId = categorySlug ? categoryIdOf(categorySlug) : null;
     const icmsProblem = icmsOverrideProblem(product.fiscal?.icmsCode, input.regime);
     if (icmsProblem !== null) {
       plan.errors.push({ line: row.line, reason: icmsProblem });
       continue;
     }
     const previous = existingBySku.get(product.sku);
+    if (matchedCategoryId === undefined) {
+      plan.notices.push({
+        line: row.line,
+        reason: unknownCategoryNotice(categorySlug ?? "", input.availableCategories, {
+          keepsCurrentCategory: previous !== undefined && previous.categoryId !== null,
+        }),
+      });
+    }
     plan[previous ? "updated" : "created"] += 1;
     if (previous === undefined) {
       plan.newSkus.push(product.sku);
@@ -564,7 +567,7 @@ function planImportRows(input: {
       ...product,
       active: product.active ?? previous?.active ?? true,
       supplierId: input.supplierId,
-      categoryId,
+      categoryId: matchedCategoryId ?? previous?.categoryId ?? null,
       suggestedPriceCents:
         suggestedPriceCents ??
         previous?.suggestedPriceCents ??
@@ -600,7 +603,11 @@ function importRevision(
       mercadoLivreAttributes: product.mercadoLivreAttributes,
       fiscal: product.fiscal,
     })),
-    categories: input.availableCategories.map((category) => [category.slug, category.id]),
+    categories: input.availableCategories.map((category) => [
+      category.slug,
+      category.name,
+      category.id,
+    ]),
     products,
   });
 }
@@ -649,32 +656,32 @@ function withGrids(
   gridPlan: GridImportPlan,
   availableCategories: Awaited<ReturnType<typeof listAdminCategories>>,
 ): SupplierProductImportPlan {
-  const categoryBySlug = new Map(
-    availableCategories.map((category) => [category.slug, category.id]),
-  );
-  const resolved = resolveGrids(gridPlan.grids, (slug) => categoryBySlug.get(slug));
+  const resolved = resolveGrids(gridPlan.grids, availableCategories);
   const newGrids = resolved.grids.filter((grid) => grid.modelId === null).length;
   return {
     ...plan,
     created: plan.created + newGrids,
     updated: plan.updated + (resolved.grids.length - newGrids),
-    errors: [...plan.errors, ...gridPlan.errors, ...resolved.errors].toSorted(
+    errors: [...plan.errors, ...gridPlan.errors].toSorted(
       (first, second) => first.line - second.line,
     ),
     grids: resolved.grids,
-    notices: [...gridPlan.notices],
+    notices: [...plan.notices, ...gridPlan.notices, ...resolved.notices].toSorted(
+      (first, second) => first.line - second.line,
+    ),
     revision: JSON.stringify([plan.revision, resolved.grids]),
   };
 }
 
 /**
- * A product the import creates needs NCM, origin, unit and a weight to go on sale: it is flagged
- * as such and, when the line leaves them out, lands as a draft instead of approved. Updated
+ * A product the import creates needs NCM, origin, unit, a weight and a category to go on sale:
+ * it is flagged as such and, when the line leaves one out, lands as a draft instead of approved. Updated
  * products keep their flags and status (the conflict clause does not touch them).
  */
 function withNewProductFiscalRule<
   TProduct extends {
     sku: string;
+    categoryId: string | null;
     fiscal?: ProductFiscalPatch | undefined;
     mercadoLivreAttributes?: Record<string, string> | undefined;
   },
@@ -684,12 +691,14 @@ function withNewProductFiscalRule<
     if (!created.has(product.sku)) {
       return { ...product, fiscal: product.fiscal ?? {} };
     }
-    const complete = meetsNewProductRules({
-      fiscal: withFiscalFallback(readProductFiscal(product.fiscal ?? {}), fallback),
-      fiscalRequired: true,
-      weightRequired: true,
-      mercadoLivreAttributes: product.mercadoLivreAttributes ?? {},
-    });
+    const complete =
+      product.categoryId !== null &&
+      meetsNewProductRules({
+        fiscal: withFiscalFallback(readProductFiscal(product.fiscal ?? {}), fallback),
+        fiscalRequired: true,
+        weightRequired: true,
+        mercadoLivreAttributes: product.mercadoLivreAttributes ?? {},
+      });
     return {
       ...product,
       fiscal: product.fiscal ?? {},
