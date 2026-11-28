@@ -10,6 +10,7 @@ import {
   defaultResellerBlingSettings,
   type ResellerBlingSettings,
 } from "@sellbridge/shared/reseller-bling";
+import { MAX_INVOICE_ATTEMPTS } from "@sellbridge/shared/supplier-invoice";
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { createWorkerTestEnvironment } from "../testing/fixtures.ts";
@@ -365,6 +366,32 @@ describe("the reseller's sale note of a Shopee order", () => {
     expect(sentRightAfterAuthorization).toBe(0);
     expect(sendSaleInvoice).toHaveBeenCalledTimes(1);
     expect(await noteOf(shipmentId)).toMatchObject({ accessKey: BLING_KEY, source: "bling" });
+  });
+
+  it("waits for Shopee's 5 minutes instead of stopping when SEFAZ's last check finds it authorized", async () => {
+    const { shipmentId, tenantId, sku } = await scenario(settingsWithCard, "shopee");
+    await nameShop(tenantId, "ana.revenda");
+    let clock = Date.now();
+    const bling = fakeBling(sku, new Date(clock + 3_600_000 - 60_000));
+    const sendSaleInvoice = vi.fn<ResellerSaleIssueDependencies["sendSaleInvoice"]>(async () => {});
+    const run = processor({
+      ...bling,
+      sale: CARD_SALE,
+      sendSaleInvoice,
+      now: () => new Date(clock),
+      readAttachedInvoice: async () => null,
+    });
+    await run();
+    clock += 3_600_000;
+    await database
+      .update(schema.shipmentResellerInvoices)
+      .set({ checks: MAX_INVOICE_ATTEMPTS - 1 })
+      .where(eq(schema.shipmentResellerInvoices.shipmentId, shipmentId));
+
+    await run();
+
+    expect(sendSaleInvoice).not.toHaveBeenCalled();
+    expect(await noteOf(shipmentId)).toMatchObject({ erpStoppedAt: null, problem: null });
   });
 
   it("keeps the note the reseller attached by hand on Shopee and never issues a second one", async () => {

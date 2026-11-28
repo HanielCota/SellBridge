@@ -77,8 +77,11 @@ export interface ResellerSaleIssueDependencies {
   ) => Promise<MarketplaceSaleInvoice | null>;
 }
 
-/** Where the note stands after one step. */
-export type ResellerSaleIssueStep = "issued" | "waiting";
+/**
+ * Where the note stands after one step. "waiting_for_marketplace": authorized by SEFAZ, held back
+ * only until the marketplace can know it, so SEFAZ's time limit no longer applies.
+ */
+export type ResellerSaleIssueStep = "issued" | "waiting" | "waiting_for_marketplace";
 
 const NO_OPERATION =
   "Escolha em Integrações › Bling a natureza de operação da venda e peça para tentar de novo.";
@@ -408,7 +411,7 @@ async function passOnAuthorized(
   }
   const authorizedAt = reading.authorizedAt?.getTime() ?? 0;
   if (authorizedAt + sendDelayInMs(input.work) > input.now.getTime()) {
-    return "waiting";
+    return "waiting_for_marketplace";
   }
   await dependencies.sendSaleInvoice(input.work, { accessKey, xml });
   await recordErpResellerSaleInvoice(dependencies.database, {
@@ -558,7 +561,7 @@ export async function issueResellerSaleInvoice(
     if (step === "issued") {
       return true;
     }
-    if (due.erpSentAt !== null && checks >= MAX_INVOICE_ATTEMPTS) {
+    if (step === "waiting" && due.erpSentAt !== null && checks >= MAX_INVOICE_ATTEMPTS) {
       throw new InvoiceStopError(NO_ANSWER_FROM_SEFAZ);
     }
     await scheduleResellerSaleInvoiceCheck(database, { ...next, problem: null });
