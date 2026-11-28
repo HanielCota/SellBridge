@@ -71,7 +71,10 @@ describe("readShopeeSaleInvoice", () => {
 
   it("reads none while Shopee sends an empty invoice", async () => {
     const { config } = setup({
-      "GET /api/v2/order/get_order_detail": detail({ invoice_data: {} }),
+      "GET /api/v2/order/get_order_detail": detail({
+        order_status: "INVOICE_PENDING",
+        invoice_data: {},
+      }),
     });
 
     expect(await readShopeeSaleInvoice(config, STORE, SERIAL)).toBeNull();
@@ -162,7 +165,10 @@ describe("shopeeInvoiceProblem", () => {
 describe("uploadShopeeSaleInvoice", () => {
   it("sends the XML as a file for the order", async () => {
     const { config, calls } = setup({
-      "GET /api/v2/order/get_order_detail": detail({ invoice_data: {} }),
+      "GET /api/v2/order/get_order_detail": detail({
+        order_status: "INVOICE_PENDING",
+        invoice_data: {},
+      }),
       "POST /api/v2/order/upload_invoice_doc": () =>
         jsonResponse({ request_id: "req-2", error: "", message: "" }),
     });
@@ -196,14 +202,12 @@ describe("uploadShopeeSaleInvoice", () => {
     expect(calls.some((call) => call.path.endsWith("/upload_invoice_doc"))).toBe(false);
   });
 
-  it("reads an order that takes no note as not taken", async () => {
-    const { config } = setup({
-      "GET /api/v2/order/get_order_detail": detail({ invoice_data: {} }),
-      "POST /api/v2/order/upload_invoice_doc": () =>
-        refusal(
-          "error_param",
-          "Wrong parameters, detail: The invoice status is invalid to upload invoice data.",
-        ),
+  it("decides from the order's status that Shopee waits for no note, without uploading", async () => {
+    const { config, calls } = setup({
+      "GET /api/v2/order/get_order_detail": detail({
+        order_status: "READY_TO_SHIP",
+        invoice_data: {},
+      }),
     });
 
     const outcome = await uploadShopeeSaleInvoice(config, STORE, {
@@ -213,11 +217,55 @@ describe("uploadShopeeSaleInvoice", () => {
     });
 
     expect(outcome).toBe("not_taken");
+    expect(calls.some((call) => call.path.endsWith("/upload_invoice_doc"))).toBe(false);
+  });
+
+  it("surfaces a status refusal on an order that waits for its note", async () => {
+    const { config } = setup({
+      "GET /api/v2/order/get_order_detail": detail({
+        order_status: "INVOICE_PENDING",
+        invoice_data: {},
+      }),
+      "POST /api/v2/order/upload_invoice_doc": () =>
+        refusal(
+          "error_param",
+          "Wrong parameters, detail: The invoice status is invalid to upload invoice data.",
+        ),
+    });
+
+    const error = await uploadShopeeSaleInvoice(config, STORE, {
+      orderId: SERIAL,
+      accessKey: KEY,
+      xml: nfeProc(),
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      message: expect.stringMatching(/não está mais esperando nota fiscal/),
+      details: { retryable: false },
+    });
+  });
+
+  it("refuses an order Shopee does not return", async () => {
+    const { config, calls } = setup({
+      "GET /api/v2/order/get_order_detail": () => success({ order_list: [] }),
+    });
+
+    const upload = uploadShopeeSaleInvoice(config, STORE, {
+      orderId: SERIAL,
+      accessKey: KEY,
+      xml: nfeProc(),
+    });
+
+    await expect(upload).rejects.toThrow(/não encontrou este pedido/);
+    expect(calls.some((call) => call.path.endsWith("/upload_invoice_doc"))).toBe(false);
   });
 
   it("explains a note from another CNPJ in the reseller's words", async () => {
     const { config } = setup({
-      "GET /api/v2/order/get_order_detail": detail({ invoice_data: {} }),
+      "GET /api/v2/order/get_order_detail": detail({
+        order_status: "INVOICE_PENDING",
+        invoice_data: {},
+      }),
       "POST /api/v2/order/upload_invoice_doc": () =>
         refusal(
           "error_param",
@@ -236,7 +284,10 @@ describe("uploadShopeeSaleInvoice", () => {
 
   it("tries again later when Shopee does not know the new note yet", async () => {
     const { config } = setup({
-      "GET /api/v2/order/get_order_detail": detail({ invoice_data: {} }),
+      "GET /api/v2/order/get_order_detail": detail({
+        order_status: "INVOICE_PENDING",
+        invoice_data: {},
+      }),
       "POST /api/v2/order/upload_invoice_doc": () =>
         refusal("error_param", "Wrong parameters, detail: Invalid NF-e."),
     });
