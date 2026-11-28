@@ -61,6 +61,23 @@ A-2;Camiseta;undefined;12,90;1;N/A
     ]);
   });
 
+  it("refuses a photo link that opens a page instead of the image", () => {
+    const csv = [
+      "sku;titulo;custo;estoque;imagens",
+      "A-1;Camiseta;12,90;1;https://drive.google.com/file/d/abc/view?usp=sharing",
+      "A-2;Camiseta;12,90;1;https://x.com/a.jpg|https://www.instagram.com/p/abc/",
+      "A-3;Camiseta;12,90;1;https://www.dropbox.com/s/abc/a.jpg?dl=0",
+      "A-4;Camiseta;12,90;1;https://drive.google.com/uc?export=view&id=abc|https://www.dropbox.com/s/abc/a.jpg?raw=1",
+    ].join("\n");
+
+    const parsed = parseProductCsv(csv);
+
+    expect(parsed.rows.map((row) => row.product.sku)).toEqual(["A-4"]);
+    expect(panelMessages(csv)[0]?.[1]).toEqual([
+      'Link de uma página em vez do link da foto na coluna E, imagens (recebido: "https://drive.google.com/file/d/abc/view?usp=sharing"); esperado: abra a foto, clique nela com o botão direito, escolha Copiar endereço da imagem e cole esse link; links de página do Google Drive, Instagram ou Dropbox não servem.',
+    ]);
+  });
+
   it("refuses a code that Excel shortened to scientific notation", () => {
     const csv = `${header}\n7,89123E+12;Camiseta;12,90;1\n7.89123e+12;Bermuda;12,90;1\n`;
 

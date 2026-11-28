@@ -7,7 +7,13 @@ export const EXCEL_ERROR_PROBLEM = "A fórmula desta célula deu erro no Excel";
 
 export const EXCEL_SCIENTIFIC_PROBLEM = "O Excel trocou o código por um número abreviado";
 
-export const CELL_PROBLEMS: readonly string[] = [EXCEL_ERROR_PROBLEM, EXCEL_SCIENTIFIC_PROBLEM];
+export const PAGE_LINK_PROBLEM = "Link de uma página em vez do link da foto";
+
+export const CELL_PROBLEMS: readonly string[] = [
+  EXCEL_ERROR_PROBLEM,
+  EXCEL_SCIENTIFIC_PROBLEM,
+  PAGE_LINK_PROBLEM,
+];
 
 export function cellProblemReason(label: string, problem: string, howToFix: string): string {
   return `${label}: ${problem}. ${howToFix}`;

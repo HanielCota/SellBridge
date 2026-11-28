@@ -19,6 +19,7 @@ import {
   EXCEL_ERROR_PROBLEM,
   EXCEL_SCIENTIFIC_PROBLEM,
 } from "./product-csv-problems.ts";
+import { pageLinkReasons } from "./product-csv-image-links.ts";
 import { columnGuide } from "./supplier-panel-import-columns.ts";
 import { MAX_GRID_OPTION_LENGTH, MAX_MODEL_CODE_LENGTH, modelCodeKey } from "./product-grid.ts";
 
@@ -468,6 +469,7 @@ function validateRecord(
     ...("reason" in attributes ? [attributes.reason] : []),
     ...("reason" in fiscal ? [fiscal.reason] : []),
     ...("reason" in grid ? [grid.reason] : []),
+    ...pageLinkReasons(splitImageUrls(values.imagens ?? "")),
   ];
   if (!parsed.success || reasons.length > 0) {
     return { line: record.line, reason: reasons.join("; ") };
