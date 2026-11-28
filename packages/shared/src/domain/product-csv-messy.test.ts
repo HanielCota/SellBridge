@@ -44,6 +44,14 @@ A-2;Camiseta;undefined;12,90;1;N/A
     });
   });
 
+  it("preserves meaningful joiners in product copy", () => {
+    const title = "Kit de escritório";
+    const description = "Escrito em فارسی: نیم\u200Cفاصله";
+    const input = `${header};descricao\nA-1;${title};12,90;1;${description}\n`;
+
+    expect(parseProductCsv(input).rows[0]?.product).toMatchObject({ title, description });
+  });
+
   it("reads photos separated by a comma or a space as separate links", () => {
     const csv = [
       "sku;titulo;custo;estoque;imagens",
@@ -106,6 +114,22 @@ A-2;Camiseta;undefined;12,90;1;N/A
       [
         'O Excel trocou o código por um número abreviado na coluna A, sku (recebido: "7,89123E+12"); esperado: formate a coluna como Texto e digite o código completo de novo.',
       ],
+    ]);
+  });
+
+  it("refuses shortened model codes instead of grouping unrelated variants", () => {
+    const csv = [
+      `${header};codigo_modelo;cor`,
+      "A-1;Camiseta;12,90;1;7,89123E+12;Verde",
+      "A-2;Bermuda;12,90;1;+7,89123E+12;Azul",
+    ].join("\n");
+
+    const parsed = parseProductCsv(csv, { gridColumns: true });
+
+    expect(parsed.rows).toEqual([]);
+    expect(parsed.errors).toEqual([
+      { line: 2, reason: expect.stringMatching(/^Código do modelo: O Excel trocou/) },
+      { line: 3, reason: expect.stringMatching(/^Código do modelo: O Excel trocou/) },
     ]);
   });
 

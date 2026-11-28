@@ -164,7 +164,8 @@ function readFormulaGuardedCell(value: string): string {
  * Zero-width characters and soft hyphens come along when a code is copied from a web page; kept,
  * "A-1" and "A-1" with an invisible character would be two products that look the same.
  */
-const INVISIBLE_CHARACTERS = /[­​-‍⁠﻿]/g;
+const INVISIBLE_CHARACTERS = /[\u00AD\u200B\u2060\uFEFF]/g;
+const IDENTIFIER_JOINERS = /[\u200C\u200D]/g;
 
 /**
  * What other systems export for "no value". Read as text, a product went on sale titled "NULL"
@@ -172,11 +173,18 @@ const INVISIBLE_CHARACTERS = /[­​-‍⁠﻿]/g;
  */
 const EMPTY_MARKERS: ReadonlySet<string> = new Set(["null", "undefined", "nan", "n/a", "-", "—"]);
 
-function readCell(raw: string): string {
-  const cell = raw.replaceAll(INVISIBLE_CHARACTERS, "").trim();
+function readCell(raw: string, column: string): string {
+  const cleaned = raw.replaceAll(INVISIBLE_CHARACTERS, "");
+  const cell = (
+    column === "sku" || column === "codigo_modelo"
+      ? cleaned.replaceAll(IDENTIFIER_JOINERS, "")
+      : cleaned
+  ).trim();
+
   if (EMPTY_MARKERS.has(cell.toLowerCase())) {
     return "";
   }
+
   return readFormulaGuardedCell(cell);
 }
 
@@ -391,7 +399,8 @@ const EXCEL_ERROR_CELL =
  * "7,89123E+12": Excel shortens a long numeric code and drops its last digits, so two codes
  * become the same one and a line could update another product.
  */
-const EXCEL_SCIENTIFIC_NUMBER = /^\d+(?:[.,]\d+)?e[+-]?\d+$/i;
+const EXCEL_SCIENTIFIC_NUMBER = /^[+-]?\d+(?:[.,]\d+)?e[+-]?\d+$/i;
+const IMPORT_IDENTIFIER_COLUMNS = ["sku", "codigo_modelo"] as const;
 
 // A failed formula is never a product's code or name: "#REF!" went on sale as a title.
 function excelErrorReasons(values: Readonly<Record<string, string>>): string[] {
@@ -407,19 +416,17 @@ function excelErrorReasons(values: Readonly<Record<string, string>>): string[] {
 }
 
 // Cells Excel broke are refused before anything else reads them as a value.
-function excelDamageReason(values: Readonly<Record<string, string>>, sku: string): string | null {
-  const excelErrors = excelErrorReasons(values);
-  if (excelErrors.length > 0) {
-    return excelErrors.join("; ");
-  }
-  if (EXCEL_SCIENTIFIC_NUMBER.test(sku)) {
-    return cellProblemReason(
-      "SKU",
+function excelDamageReasons(values: Readonly<Record<string, string>>): string[] {
+  const scientificCodes = IMPORT_IDENTIFIER_COLUMNS.filter((column) =>
+    EXCEL_SCIENTIFIC_NUMBER.test(values[column] ?? ""),
+  ).map((column) =>
+    cellProblemReason(
+      columnGuide(column)?.label ?? column,
       EXCEL_SCIENTIFIC_PROBLEM,
       "Formate a coluna como Texto e digite o código completo de novo",
-    );
-  }
-  return null;
+    ),
+  );
+  return [...excelErrorReasons(values), ...scientificCodes];
 }
 
 function validateRecord(
@@ -434,14 +441,15 @@ function validateRecord(
     return { line: record.line, reason: "Quantidade de colunas diferente do cabeçalho" };
   }
   const values = Object.fromEntries(
-    headers.map((header, index) => [header, readCell(record.fields[index] ?? "")]),
+    headers.map((header, index) => [header, readCell(record.fields[index] ?? "", header)]),
   );
   // Same form the schema stores (trimmed, NFC), so "CAFÉ-01" twice in two encodings is caught.
   const sku = (values.sku ?? "").trim().normalize("NFC");
-  const excelDamage = excelDamageReason(values, sku);
-  if (excelDamage !== null) {
-    return { line: record.line, reason: excelDamage };
+  const excelDamage = excelDamageReasons(values);
+  if (excelDamage.length > 0) {
+    return { line: record.line, reason: excelDamage.join("; ") };
   }
+
   if (seen.has(sku)) {
     return { line: record.line, reason: `Código repetido no arquivo: ${sku}` };
   }
