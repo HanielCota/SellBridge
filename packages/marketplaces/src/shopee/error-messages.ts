@@ -41,8 +41,8 @@ function shopeeText(message: string): string {
     .replace(/<[^>]*>/g, " ")
     .replace(/[^\p{L}\p{N} .,:;()'/-]/gu, " ")
     .replace(/\s+/g, " ")
-    .trim()
-    .slice(0, SHOPEE_TEXT_LENGTH);
+    .slice(0, SHOPEE_TEXT_LENGTH)
+    .trim();
 }
 
 function knownExplanation(error: string, message: string): string | undefined {
