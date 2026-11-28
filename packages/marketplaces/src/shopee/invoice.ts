@@ -236,7 +236,7 @@ export function shopeeInvoiceProblem(input: { accessKey: string; xml: string }):
   const refused = reading.cfops.find((cfop) => !SHOPEE_ACCEPTED_CFOPS.has(cfop));
   if (refused !== undefined || reading.cfops.length === 0) {
     const shown = refused ?? "vazio";
-    return `A Shopee não aceita o CFOP ${shown} desta nota. Use um CFOP de venda aceito pela Shopee, como 5120 ou 6120, em Integrações › Bling.`;
+    return `A Shopee não aceita o CFOP ${shown} desta nota. Emita a nota com um CFOP de venda aceito pela Shopee, como 5120 ou 6120.`;
   }
   return null;
 }
@@ -278,7 +278,7 @@ const UPLOAD_REFUSALS: readonly { readonly match: string; readonly problem: stri
   {
     match: "cfop",
     problem:
-      "A Shopee não aceita o CFOP desta nota. Use um CFOP de venda aceito pela Shopee, como 5120 ou 6120, em Integrações › Bling.",
+      "A Shopee não aceita o CFOP desta nota. Emita a nota com um CFOP de venda aceito pela Shopee, como 5120 ou 6120.",
   },
   {
     match: "issue date",

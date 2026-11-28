@@ -143,6 +143,12 @@ describe("shopeeInvoiceProblem", () => {
     expect(problem).toContain("CFOP 5949");
   });
 
+  it("does not send a reseller who uploads the XML by hand to the Bling settings", () => {
+    const problem = shopeeInvoiceProblem({ accessKey: KEY, xml: nfeProc({ cfops: ["5949"] }) });
+
+    expect(problem).not.toContain("Bling");
+  });
+
   it("refuses a note that is not model 55", () => {
     const problem = shopeeInvoiceProblem({
       accessKey: KEY_MODEL_65,
