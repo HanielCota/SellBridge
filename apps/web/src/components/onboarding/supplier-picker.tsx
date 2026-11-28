@@ -1,7 +1,7 @@
 import { CheckCircleIcon, PackageIcon, StorefrontIcon } from "@phosphor-icons/react";
 import { stateSchema } from "@sellbridge/shared/brazilian-states";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { SearchInput } from "@/components/data/search-input";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -11,6 +11,7 @@ import { ALL_STATES, SupplierStateSelect } from "@/components/suppliers/supplier
 import { Skeleton } from "@/components/ui/skeleton";
 import type { listSuppliers } from "@/features/suppliers/suppliers.functions";
 import { suppliersQueryOptions } from "@/features/suppliers/suppliers.queries";
+import { onlySupplierToPreselect } from "@/features/onboarding/supplier-step";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
@@ -100,6 +101,10 @@ function SupplierOptions({
   onboarding: boolean;
 }) {
   const name = useId();
+  const onlySupplier = onboarding ? onlySupplierToPreselect(suppliers, value, isFiltered) : null;
+  useEffect(() => {
+    if (onlySupplier !== null) onChange(onlySupplier);
+  }, [onlySupplier, onChange]);
   const grid = onboarding
     ? cn(OPTION_GRID, ONBOARDING_GRID)
     : "grid grid-cols-1 gap-3 sm:grid-cols-2";
