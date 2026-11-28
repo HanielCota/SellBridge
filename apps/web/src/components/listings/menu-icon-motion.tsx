@@ -28,14 +28,7 @@ export interface MenuIconMotion {
 export function useTagMotion(): MenuIconMotion {
   const ref = useRef<SVGSVGElement>(null);
   return {
-    icon: (
-      <TagIcon
-        ref={ref}
-        weight="duotone"
-        aria-hidden="true"
-        style={{ transformOrigin: "28% 28%" }}
-      />
-    ),
+    icon: <TagIcon ref={ref} aria-hidden="true" style={{ transformOrigin: "28% 28%" }} />,
     onHighlight: () =>
       play(
         ref.current,
@@ -88,7 +81,7 @@ export function usePauseMotion(): MenuIconMotion {
 export function usePlayMotion(): MenuIconMotion {
   const ref = useRef<SVGSVGElement>(null);
   return {
-    icon: <PlayIcon ref={ref} weight="duotone" aria-hidden="true" />,
+    icon: <PlayIcon ref={ref} aria-hidden="true" />,
     onHighlight: () =>
       play(ref.current, [{ translate: "0 0" }, { translate: "3px 0" }, { translate: "0 0" }], {
         duration: 380,
@@ -105,7 +98,7 @@ export function useIconMotion(
 ): MenuIconMotion {
   const ref = useRef<SVGSVGElement>(null);
   return {
-    icon: <Icon ref={ref} weight="duotone" aria-hidden="true" style={{ transformOrigin }} />,
+    icon: <Icon ref={ref} aria-hidden="true" style={{ transformOrigin }} />,
     onHighlight: () => play(ref.current, keyframes, { duration: 520, easing: EASE_OUT }),
   };
 }

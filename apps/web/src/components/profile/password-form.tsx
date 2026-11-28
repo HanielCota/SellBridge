@@ -179,7 +179,7 @@ export function PasswordSection() {
   if (!query.data) {
     return (
       <div className="flex items-center gap-3 rounded-xl bg-muted/60 p-4 text-sm">
-        <GoogleLogoIcon className="size-5 shrink-0" weight="bold" aria-hidden="true" />
+        <GoogleLogoIcon className="size-5 shrink-0" aria-hidden="true" />
         <p>
           Você entra com a conta Google, então não há senha do SellBridge. A segurança do acesso é a
           da sua conta Google.

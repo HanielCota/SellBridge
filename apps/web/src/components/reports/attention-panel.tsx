@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { CaretRightIcon } from "@phosphor-icons/react";
-import { ChecklistDoneIcon } from "@/components/reports/attention-icons";
+import { AllClear } from "@/components/feedback/all-clear";
 import {
   buildAttentionItems,
   type AttentionItem,
@@ -17,21 +17,6 @@ const TONE_CLASSES = {
   info: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
   review: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
 } as const;
-
-/** Centered in the card: an all-clear is a state of its own, not a list that ran short. */
-function AllClear({ description }: { description: string }) {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6 text-center">
-      <span className="flex size-12 items-center justify-center rounded-full bg-emerald-500/10">
-        <ChecklistDoneIcon className="size-6 text-emerald-600 dark:text-emerald-400" />
-      </span>
-      <p className="max-w-60 text-sm text-muted-foreground">
-        <span className="block text-subhead font-medium text-foreground">Tudo em dia</span>
-        {description}
-      </p>
-    </div>
-  );
-}
 
 /**
  * A row of the panel. Supplier panel rows carry a plain `href` (built with the tab's profile, like
@@ -107,7 +92,7 @@ export function AttentionList({
         </h2>
       </div>
       {items.length === 0 ? (
-        <AllClear description={allClearDescription} />
+        <AllClear layout="centered" title="Tudo em dia" description={allClearDescription} />
       ) : (
         <ul className="-mx-2 mt-4 space-y-1">
           {items.map((item) => (

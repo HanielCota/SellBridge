@@ -74,7 +74,7 @@ export function SupplierProductCard({
           </span>
           {product.stock > 0 && !canPublish ? (
             <Button size="sm" variant="secondary" disabled title={PUBLISH_NEEDS_STORE_HINT}>
-              <PublishIcon weight="bold" aria-hidden="true" />
+              <PublishIcon aria-hidden="true" />
               Publicar
             </Button>
           ) : null}
@@ -82,7 +82,7 @@ export function SupplierProductCard({
             <Hint label={ACTION_ICONS.publish.hint} openOnTap={false}>
               <Button asChild size="sm" variant="secondary">
                 <Link to="/publicacoes/nova" search={{ productId: product.id }}>
-                  <PublishIcon weight="bold" aria-hidden="true" />
+                  <PublishIcon aria-hidden="true" />
                   Publicar
                 </Link>
               </Button>

@@ -8,7 +8,7 @@ import {
   TrayIcon,
   TrendUpIcon,
 } from "@phosphor-icons/react";
-import { ChecklistDoneIcon } from "@/components/reports/attention-icons";
+import { AllClear } from "@/components/feedback/all-clear";
 import { attentionCopy, type AttentionTone } from "@/features/support/performance-story";
 import { cn } from "@/lib/utils";
 import { CARD_ROWS, type MoreLink, OverviewCard } from "./overview-card";
@@ -27,20 +27,6 @@ const ATTENTION_ICONS = {
   open_ended: ListPlusIcon,
 } as const;
 
-function AllClear() {
-  return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6 text-center">
-      <span className="flex size-12 items-center justify-center rounded-full bg-emerald-500/10">
-        <ChecklistDoneIcon className="size-6 text-emerald-600 dark:text-emerald-400" />
-      </span>
-      <p className="max-w-60 text-sm text-muted-foreground">
-        <span className="block text-subhead font-medium text-foreground">Tudo em dia</span>
-        Nada atrasado, sem responsável ou fora do comum.
-      </p>
-    </div>
-  );
-}
-
 /** What only the coordination can act on, most urgent first; the sales dashboard's pattern. */
 export function AttentionCard({ report }: { report: SupportPerformanceReport }) {
   const more: MoreLink | null =
@@ -50,7 +36,11 @@ export function AttentionCard({ report }: { report: SupportPerformanceReport }) 
   return (
     <OverviewCard id="support-attention-title" title="Precisa de você" more={more}>
       {report.attention.length === 0 ? (
-        <AllClear />
+        <AllClear
+          layout="centered"
+          title="Tudo em dia"
+          description="Nada atrasado, sem responsável ou fora do comum."
+        />
       ) : (
         <ul className="-mx-2 -mt-1 space-y-1">
           {report.attention.slice(0, CARD_ROWS).map((item) => {

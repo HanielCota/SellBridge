@@ -47,6 +47,7 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm check:no-else
+      - run: pnpm check:icons
       - run: pnpm typecheck
       - run: pnpm database:migrate
       - run: pnpm test

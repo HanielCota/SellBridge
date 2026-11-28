@@ -320,7 +320,7 @@ function CourtesySummary({ courtesy }: { courtesy: CustomerCourtesyView["courtes
   return (
     <div className="space-y-1.5">
       <p className="flex flex-wrap items-center gap-2 font-medium">
-        <GiftIcon weight="bold" className="size-4 text-brand-text" aria-hidden="true" />
+        <GiftIcon className="size-4 text-brand-text" aria-hidden="true" />
         Plano {courtesy.planName}
         <TonePill tone="success" label={courtesyEndText(courtesy.expiresAt)} />
       </p>

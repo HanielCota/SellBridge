@@ -115,7 +115,7 @@ function PostingDeadline({ order }: { order: SupplierTestOrderView }) {
   }
   return (
     <p className="flex items-center gap-1.5 text-sm" suppressHydrationWarning>
-      <ClockIcon weight="bold" aria-hidden="true" className="size-4 text-muted-foreground" />
+      <ClockIcon aria-hidden="true" className="size-4 text-muted-foreground" />
       Postar até {formatDeadline(order.dispatchDeadlineAt)}
     </p>
   );

@@ -78,7 +78,7 @@ function NoticeActions({
         disabled={recheck.isPending}
         onClick={() => recheck.mutate(store.id)}
       >
-        <ArrowClockwiseIcon weight="bold" aria-hidden="true" />
+        <ArrowClockwiseIcon aria-hidden="true" />
         {recheck.isPending ? "Conferindo..." : copy.actionLabel}
       </Button>
       {copy.offersFalseAlarm ? (

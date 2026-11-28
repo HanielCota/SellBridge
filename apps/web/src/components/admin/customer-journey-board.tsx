@@ -106,7 +106,7 @@ export function CustomerJourneyBoard({ columns }: { columns: readonly JourneyCol
                 <span
                   className={cn("flex size-7 items-center justify-center rounded-lg", stage.tint)}
                 >
-                  <stage.icon weight="duotone" className="size-4" aria-hidden="true" />
+                  <stage.icon className="size-4" aria-hidden="true" />
                 </span>
                 <span>
                   <span className="block text-sm font-semibold">{stage.label}</span>

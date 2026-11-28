@@ -66,7 +66,7 @@ function ImpersonateButton({
         disabled={disabledReason !== null || pendingUserId !== null}
         onClick={() => void impersonate(userId)}
       >
-        <SignInIcon weight="bold" aria-hidden="true" />
+        <SignInIcon aria-hidden="true" />
         {pendingUserId ? "Entrando…" : "Entrar como cliente"}
       </Button>
     </DisabledHint>

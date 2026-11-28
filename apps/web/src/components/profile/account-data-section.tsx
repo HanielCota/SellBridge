@@ -163,7 +163,7 @@ function DataRow({
 function DeletionBlockers({ lines }: { lines: readonly DeletionBlockerLine[] }) {
   return (
     <Alert>
-      <HourglassIcon weight="bold" aria-hidden="true" />
+      <HourglassIcon aria-hidden="true" />
       <AlertTitle>Antes de excluir, resolva o que ainda está em andamento</AlertTitle>
       <AlertDescription>
         <ul className="mt-2 grid gap-1">
@@ -216,7 +216,7 @@ export function AccountDataSection() {
         action={
           <Button variant="outline" asChild>
             <a href={EXPORT_URL} download>
-              <DownloadSimpleIcon weight="bold" aria-hidden="true" />
+              <DownloadSimpleIcon aria-hidden="true" />
               Baixar arquivo
             </a>
           </Button>
@@ -237,7 +237,7 @@ export function AccountDataSection() {
             disabled={!canDelete || checking || blocked}
             onClick={() => setDeleting(true)}
           >
-            <TrashIcon weight="bold" aria-hidden="true" />
+            <TrashIcon aria-hidden="true" />
             Excluir conta
           </Button>
         }

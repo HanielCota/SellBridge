@@ -252,7 +252,7 @@ function PublishAction({ store, storeName }: { store: StoreWithActivity; storeNa
         search={{ store: store.id }}
         aria-label={`Publicar produtos em ${storeName}`}
       >
-        <PackageIcon weight="bold" aria-hidden="true" />
+        <PackageIcon aria-hidden="true" />
         {/* On a phone the label would squeeze the subtitle into a column; the icon carries it. */}
         <span className="max-md:sr-only">Publicar</span>
       </Link>

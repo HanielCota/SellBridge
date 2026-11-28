@@ -2,6 +2,7 @@ import type { QueryClient } from "@tanstack/react-query";
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import { type ReactNode, useEffect } from "react";
 import { NotFound } from "@/components/feedback/not-found";
+import { IconDefaults } from "@/components/icons/icon-defaults";
 import { THEME_COLORS, themeInitScript } from "@/components/theme/theme-provider";
 import { setupGuideInitScript } from "@/features/onboarding/setup-guide-visibility";
 import { Toaster } from "@/components/ui/sonner";
@@ -89,8 +90,10 @@ function RootDocument({ children }: { children: ReactNode }) {
           Pular para o conteúdo
         </a>
         {/* A short delay keeps tooltips from flashing while the pointer only passes over a control. */}
-        <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
-        <Toaster />
+        <IconDefaults>
+          <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
+          <Toaster />
+        </IconDefaults>
 
         <Scripts />
       </body>

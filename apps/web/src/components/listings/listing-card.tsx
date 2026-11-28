@@ -101,7 +101,6 @@ function RetryButton({ listingId }: { listingId: string }) {
       onClick={() => retry.mutate([listingId])}
     >
       <ArrowClockwiseIcon
-        weight="bold"
         className={cn(retry.isPending && "animate-spin motion-reduce:animate-none")}
         aria-hidden="true"
       />
@@ -131,7 +130,6 @@ function ResendDescriptionButton({ listingId }: { listingId: string }) {
       onClick={() => resend.mutate(listingId)}
     >
       <ArrowClockwiseIcon
-        weight="bold"
         className={cn(resend.isPending && "animate-spin motion-reduce:animate-none")}
         aria-hidden="true"
       />

@@ -61,11 +61,7 @@ function PlanFeatures({ plan }: { plan: BillingPlan }) {
       ))}
       {plan.prioritySupport ? (
         <li className="flex gap-2 text-foreground">
-          <HeadsetIcon
-            weight="bold"
-            className="mt-0.5 size-4 shrink-0 text-brand-text"
-            aria-hidden="true"
-          />
+          <HeadsetIcon className="mt-0.5 size-4 shrink-0 text-brand-text" aria-hidden="true" />
           <span>
             <span className="font-semibold">Atendimento prioritário:</span> resposta em até 8 horas
           </span>

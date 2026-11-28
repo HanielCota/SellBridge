@@ -68,9 +68,7 @@ function StoreSupplierLine({ store }: { store: CustomerStore }) {
 function NoStores() {
   return (
     <div className="flex items-center gap-3 px-2 py-2.5">
-      <span className="flex size-10 items-center justify-center rounded-full bg-muted">
-        <StorefrontIcon weight="duotone" className="size-5 text-muted-foreground" />
-      </span>
+      <StorefrontIcon className="size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
       <p className="text-footnote text-muted-foreground">
         <span className="block text-sm font-medium text-foreground">Nenhuma loja</span>O cliente
         ainda não conectou um marketplace.

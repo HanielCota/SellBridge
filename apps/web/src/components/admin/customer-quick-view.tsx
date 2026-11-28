@@ -119,7 +119,7 @@ function QuickViewHeader({ customer, isSelf }: { customer: RankedCustomer; isSel
           disabled={isSelf || customer.banned || pendingUserId !== null}
           onClick={() => void impersonate(customer.id)}
         >
-          <SignInIcon weight="bold" />
+          <SignInIcon />
           {pendingUserId === customer.id ? "Entrando…" : "Entrar como cliente"}
         </Button>
       </div>
