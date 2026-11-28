@@ -1,3 +1,4 @@
+import { DeliveryTruck01Icon } from "@hugeicons/core-free-icons";
 import type { listStaffShipments } from "@sellbridge/database/repositories";
 import {
   STAFF_SHIPMENT_GROUP_LABELS,
@@ -6,7 +7,6 @@ import {
   type StaffShipmentSearch,
 } from "@sellbridge/shared/schemas";
 import { SHIPMENT_DELAY_LABELS } from "@sellbridge/shared/shipment-delay";
-import { TruckIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { FilterTabs, type FilterTab } from "@/components/data/filter-tabs";
 import { PaginationBar } from "@/components/data/pagination-bar";
@@ -174,7 +174,7 @@ function ShipmentsTable({
   if (query.data.items.length === 0) {
     return (
       <EmptyState
-        icon={TruckIcon}
+        icon={DeliveryTruck01Icon}
         title="Nenhum envio com esse filtro ou busca"
         description="Troque o filtro ou procure por outro código, pedido ou cliente."
       />

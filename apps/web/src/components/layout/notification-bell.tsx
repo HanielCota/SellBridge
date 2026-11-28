@@ -1,19 +1,19 @@
 import {
-  BellIcon,
-  ChatCircleTextIcon,
-  type Icon,
-  ClockIcon,
-  FileTextIcon,
-  MegaphoneIcon,
+  AlertCircleIcon,
+  Clock01Icon,
+  File01Icon,
+  HelpCircleIcon,
+  Megaphone01Icon,
+  MessageQuestionIcon,
+  Notification03Icon,
   PackageIcon,
-  PlugsIcon,
-  QuestionIcon,
-  ShoppingBagIcon,
-  SpeakerHighIcon,
-  SpeakerSlashIcon,
+  Plug02Icon,
+  ShoppingBag02Icon,
   StarIcon,
-  WarningCircleIcon,
-} from "@phosphor-icons/react";
+  VolumeHighIcon,
+  VolumeOffIcon,
+} from "@hugeicons/core-free-icons";
+import { Icon, type IconData } from "@/components/icons/icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
@@ -46,14 +46,14 @@ import { badgeCount } from "@/lib/badge-count";
 /** Problems that wait for the reseller, in the warning tone of `ToneStatus`. */
 const WARNING_TINT = "bg-amber-500/15 text-amber-700 dark:text-amber-400";
 
-const KIND_STYLES: Record<NotificationKind, { icon: Icon; className: string }> = {
-  sale: { icon: ShoppingBagIcon, className: "bg-brand/15 text-brand-text" },
+const KIND_STYLES: Record<NotificationKind, { icon: IconData; className: string }> = {
+  sale: { icon: ShoppingBag02Icon, className: "bg-brand/15 text-brand-text" },
   listing_error: {
-    icon: WarningCircleIcon,
+    icon: AlertCircleIcon,
     className: "bg-red-500/15 text-red-600 dark:text-red-400",
   },
   store_problem: {
-    icon: PlugsIcon,
+    icon: Plug02Icon,
     className: WARNING_TINT,
   },
   stock_shortage: {
@@ -65,7 +65,7 @@ const KIND_STYLES: Record<NotificationKind, { icon: Icon; className: string }> =
     className: WARNING_TINT,
   },
   shipment_late: {
-    icon: ClockIcon,
+    icon: Clock01Icon,
     className: WARNING_TINT,
   },
   listing_unavailable: {
@@ -73,16 +73,16 @@ const KIND_STYLES: Record<NotificationKind, { icon: Icon; className: string }> =
     className: WARNING_TINT,
   },
   support_reply: {
-    icon: ChatCircleTextIcon,
+    icon: MessageQuestionIcon,
     className: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
   },
   // Someone answered, like support: the same tint, so replies read as one family.
   order_message: {
-    icon: ChatCircleTextIcon,
+    icon: MessageQuestionIcon,
     className: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
   },
   supplier_conversation: {
-    icon: ChatCircleTextIcon,
+    icon: MessageQuestionIcon,
     className: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
   },
   review_pending: {
@@ -90,16 +90,16 @@ const KIND_STYLES: Record<NotificationKind, { icon: Icon; className: string }> =
     className: WARNING_TINT,
   },
   invoice_stopped: {
-    icon: FileTextIcon,
+    icon: File01Icon,
     className: "bg-red-500/15 text-red-600 dark:text-red-400",
   },
   marketplace_claim: {
-    icon: MegaphoneIcon,
+    icon: Megaphone01Icon,
     className: "bg-red-500/15 text-red-600 dark:text-red-400",
   },
   // A buyer waits for an answer: the reply family tint, with its own mark.
   buyer_question: {
-    icon: QuestionIcon,
+    icon: HelpCircleIcon,
     className: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
   },
 };
@@ -115,7 +115,7 @@ function NotificationMark({ notification }: { notification: AppNotification }) {
           style.className,
         )}
       >
-        <style.icon className="size-4" aria-hidden="true" />
+        <Icon icon={style.icon} className="size-4" aria-hidden="true" />
       </span>
     );
   }
@@ -137,7 +137,7 @@ function NotificationMark({ notification }: { notification: AppNotification }) {
           style.className,
         )}
       >
-        <style.icon className="size-2.5" weight="bold" aria-hidden="true" />
+        <Icon icon={style.icon} className="size-2.5" weight="bold" aria-hidden="true" />
       </span>
     </span>
   );
@@ -204,7 +204,7 @@ function useClearNotifications() {
 
 function SoundToggle() {
   const { soundOn, setSoundOn } = useNotificationSound();
-  const SpeakerIcon = soundOn ? SpeakerHighIcon : SpeakerSlashIcon;
+  const SpeakerIcon = soundOn ? VolumeHighIcon : VolumeOffIcon;
   return (
     <Hint label={soundOn ? "Som ligado" : "Som desligado"}>
       <button
@@ -214,7 +214,7 @@ function SoundToggle() {
         onClick={() => setSoundOn(!soundOn)}
         className="flex size-7 items-center justify-center rounded-full text-muted-foreground transition-colors outline-none hover:bg-muted hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring/30"
       >
-        <SpeakerIcon className="size-4" aria-hidden="true" />
+        <Icon icon={SpeakerIcon} className="size-4" aria-hidden="true" />
       </button>
     </Hint>
   );
@@ -243,8 +243,8 @@ function PanelHeader({ canClear, title }: { canClear: boolean; title: string }) 
 }
 
 // Each tab wears the icon its notifications already use in the list.
-const TAB_ICONS: Record<NotificationTab, Icon> = {
-  all: BellIcon,
+const TAB_ICONS: Record<NotificationTab, IconData> = {
+  all: Notification03Icon,
   sales: KIND_STYLES.sale.icon,
   problems: KIND_STYLES.listing_error.icon,
   messages: KIND_STYLES.support_reply.icon,
@@ -270,7 +270,12 @@ function TabTrigger({
       value={value}
       className="relative flex flex-col items-center gap-1 rounded-lg pt-2 pb-2.5 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring/30 data-[state=active]:text-foreground"
     >
-      <TabIcon className="size-5" weight={active ? "fill" : "regular"} aria-hidden="true" />
+      <Icon
+        icon={TabIcon}
+        className="size-5"
+        weight={active ? "tinted" : "regular"}
+        aria-hidden="true"
+      />
       {label}
       {hasNew ? (
         <>
@@ -389,7 +394,7 @@ function BellTrigger({ unread, title }: { unread: number; title: NotificationTit
         aria-label={unread > 0 ? `${title}: ${badgeCount(unread)} ${unreadSuffix}` : title}
         className="notification-bell-trigger relative flex size-11 shrink-0 items-center justify-center rounded-full bg-card text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring/30"
       >
-        <NotificationsIcon className="size-5" aria-hidden="true" />
+        <Icon icon={NotificationsIcon} className="size-5" aria-hidden="true" />
         {unread > 0 ? (
           <span className="absolute -end-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-caption font-semibold text-primary-foreground tabular-nums">
             {badgeCount(unread)}

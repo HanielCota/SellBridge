@@ -1,5 +1,6 @@
+import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { ConversationSide } from "@sellbridge/shared/supplier-conversation-topics";
-import { CheckCircleIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -87,7 +88,7 @@ function ResolveButton({ ticketId }: { ticketId: string }) {
       disabled={mutation.isPending}
       onClick={() => mutation.mutate()}
     >
-      <CheckCircleIcon aria-hidden="true" />
+      <Icon icon={CheckmarkCircle02Icon} aria-hidden="true" />
       Marcar como resolvida
     </Button>
   );

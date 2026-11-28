@@ -1,10 +1,11 @@
+import { Alert02Icon, ArrowRight01Icon, StarIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type {
   HealthLevel,
   HealthMetricKey,
   SupportPerformanceReport,
 } from "@sellbridge/shared/support-performance";
 import { Link } from "@tanstack/react-router";
-import { CaretRightIcon, CheckIcon, StarIcon, WarningIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { HintedText } from "@/components/ui/hint";
 import {
@@ -49,7 +50,7 @@ const LEVEL_ICON_SURFACE: Record<HealthLevel, string> = {
 const count = new Intl.NumberFormat("pt-BR");
 
 function LevelIcon({ level }: { level: HealthLevel }) {
-  const Icon = level === "on_target" ? CheckIcon : WarningIcon;
+  const shownIcon = level === "on_target" ? Tick02Icon : Alert02Icon;
   return (
     <span
       aria-hidden="true"
@@ -58,7 +59,7 @@ function LevelIcon({ level }: { level: HealthLevel }) {
         LEVEL_ICON_SURFACE[level],
       )}
     >
-      <Icon className="size-6" weight="bold" />
+      <Icon icon={shownIcon} className="size-6" weight="bold" />
     </span>
   );
 }
@@ -155,7 +156,7 @@ function ActionBody({ action, index }: { action: HealthAction; index: number }) 
       </span>
       <span className="flex shrink-0 items-center gap-1 text-footnote font-medium">
         {action.cta}
-        <CaretRightIcon className="size-3.5" aria-hidden="true" />
+        <Icon icon={ArrowRight01Icon} className="size-3.5" aria-hidden="true" />
       </span>
     </>
   );
@@ -242,7 +243,12 @@ function WhatToDo({
         <strong className="font-semibold text-foreground tabular-nums">
           {formatHealthValue("rating", rating.value)}
         </strong>
-        <StarIcon weight="fill" className="size-3.5 text-amber-500" aria-hidden="true" />
+        <Icon
+          icon={StarIcon}
+          weight="solid"
+          className="size-3.5 text-amber-500"
+          aria-hidden="true"
+        />
         <span className="tabular-nums">
           · {count.format(rating.sample)} {rating.sample === 1 ? "avaliação" : "avaliações"} · ver
           por estrelas

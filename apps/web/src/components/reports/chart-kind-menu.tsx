@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { Hint } from "@/components/ui/hint";
@@ -343,7 +344,7 @@ function ChartKindTrigger({
             : "w-10 min-[1440px]:w-auto min-[1440px]:pr-4 min-[1440px]:pl-3.5",
         )}
       >
-        <ChartKindIcon className="size-4" aria-hidden="true" />
+        <Icon icon={ChartKindIcon} className="size-4" aria-hidden="true" />
         {labeled ? (
           <span aria-hidden="true">Tipo de gráfico</span>
         ) : (

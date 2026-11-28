@@ -1,9 +1,10 @@
+import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { TeamSupplierFlag } from "@sellbridge/database/repositories";
 import {
   SUPPLIER_FLAG_REASON_LABELS,
   supplierFlagCountLabel,
 } from "@sellbridge/shared/supplier-flags";
-import { CaretDownIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -60,7 +61,8 @@ function FoldedSection({ summary, children }: { summary: ReactNode; children: Re
     <details className="group border-t border-border/60 pt-3">
       <summary className="relative flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-lg text-sm font-medium outline-none after:absolute after:-inset-x-2 after:-inset-y-3 focus-visible:ring-4 focus-visible:ring-ring/30 [&::-webkit-details-marker]:hidden">
         {summary}
-        <CaretDownIcon
+        <Icon
+          icon={ArrowDown01Icon}
           className="size-3.5 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
           aria-hidden="true"
         />

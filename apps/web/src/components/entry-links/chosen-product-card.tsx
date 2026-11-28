@@ -1,4 +1,5 @@
-import { PackageIcon } from "@phosphor-icons/react";
+import { PackageIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { SellableCatalogProduct } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -46,7 +47,7 @@ function ProductPhoto({ imageUrl }: { imageUrl: string | null }) {
         aria-hidden="true"
         className="grid size-16 shrink-0 place-items-center rounded-xl bg-muted"
       >
-        <PackageIcon className="size-6 text-muted-foreground" />
+        <Icon icon={PackageIcon} className="size-6 text-muted-foreground" />
       </div>
     );
   }

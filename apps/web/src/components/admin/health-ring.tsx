@@ -1,5 +1,6 @@
+import { SquareLock02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { healthLevel, type HealthLevel } from "@sellbridge/shared/customer-health";
-import { LockSimpleIcon } from "@phosphor-icons/react";
 import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -37,7 +38,7 @@ function BlockedRing({ size, className }: { size: RingSize; className?: string |
         className,
       )}
     >
-      <LockSimpleIcon weight="duotone" className="size-[45%]" aria-hidden="true" />
+      <Icon icon={SquareLock02Icon} weight="tinted" className="size-[45%]" aria-hidden="true" />
       <span className="sr-only">Conta bloqueada, sem nota</span>
     </span>
   );

@@ -1,6 +1,6 @@
+import { WorkHistoryIcon } from "@hugeicons/core-free-icons";
 import type { AuditEntry, AuditPage } from "@sellbridge/database/repositories";
 import { Link } from "@tanstack/react-router";
-import { ClockCounterClockwiseIcon } from "@phosphor-icons/react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
 import { PaginationBar } from "@/components/data/pagination-bar";
@@ -160,7 +160,7 @@ function AuditEmpty({
     const pages = `${data.totalPages} ${data.totalPages === 1 ? "página" : "páginas"}`;
     return (
       <EmptyState
-        icon={ClockCounterClockwiseIcon}
+        icon={WorkHistoryIcon}
         title="Esta página não existe mais"
         description={`A auditoria tem ${pages} com esses filtros.`}
         action={
@@ -173,7 +173,7 @@ function AuditEmpty({
   }
   return (
     <EmptyState
-      icon={ClockCounterClockwiseIcon}
+      icon={WorkHistoryIcon}
       title={filtered ? "Nada com esses filtros" : "Nenhuma ação registrada ainda"}
       description={
         filtered

@@ -1,7 +1,8 @@
+import { ReloadIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
 import { LISTING_STATUS_LABELS } from "@sellbridge/shared/schemas";
-import { ArrowClockwiseIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { ProductStockLine } from "@/components/catalog/product-stock-line";
 import { ProductVisual } from "@/components/catalog/product-visual";
@@ -100,7 +101,8 @@ function RetryButton({ listingId }: { listingId: string }) {
       disabled={retry.isPending}
       onClick={() => retry.mutate([listingId])}
     >
-      <ArrowClockwiseIcon
+      <Icon
+        icon={ReloadIcon}
         weight="bold"
         className={cn(retry.isPending && "animate-spin motion-reduce:animate-none")}
         aria-hidden="true"
@@ -130,7 +132,8 @@ function ResendDescriptionButton({ listingId }: { listingId: string }) {
       disabled={resend.isPending}
       onClick={() => resend.mutate(listingId)}
     >
-      <ArrowClockwiseIcon
+      <Icon
+        icon={ReloadIcon}
         weight="bold"
         className={cn(resend.isPending && "animate-spin motion-reduce:animate-none")}
         aria-hidden="true"

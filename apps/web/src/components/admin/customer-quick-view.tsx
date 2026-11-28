@@ -1,7 +1,8 @@
+import { ArrowUpRight01Icon, Login03Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRightIcon, SignInIcon } from "@phosphor-icons/react";
 import {
   CustomerIssueList,
   OnboardingProgress,
@@ -111,7 +112,7 @@ function QuickViewHeader({ customer, isSelf }: { customer: RankedCustomer; isSel
         <Button variant="outline" size="sm" asChild>
           <Link to="/admin/clientes/$userId" params={{ userId: customer.id }}>
             Ficha completa
-            <ArrowUpRightIcon />
+            <Icon icon={ArrowUpRight01Icon} />
           </Link>
         </Button>
         <Button
@@ -119,7 +120,7 @@ function QuickViewHeader({ customer, isSelf }: { customer: RankedCustomer; isSel
           disabled={isSelf || customer.banned || pendingUserId !== null}
           onClick={() => void impersonate(customer.id)}
         >
-          <SignInIcon weight="bold" />
+          <Icon icon={Login03Icon} weight="bold" />
           {pendingUserId === customer.id ? "Entrando…" : "Entrar como cliente"}
         </Button>
       </div>

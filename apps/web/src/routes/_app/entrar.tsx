@@ -1,10 +1,5 @@
-import {
-  type Icon,
-  ClockIcon,
-  LinkBreakIcon,
-  PackageIcon,
-  UserSwitchIcon,
-} from "@phosphor-icons/react";
+import { Clock01Icon, PackageIcon, Unlink01Icon, UserSwitchIcon } from "@hugeicons/core-free-icons";
+import { type IconData } from "@/components/icons/icon";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { PrepareListings } from "@/components/entry-links/prepare-listings";
@@ -33,21 +28,21 @@ export const Route = createFileRoute("/_app/entrar")({
 
 type ProblemKind = Exclude<EntryLinkView["kind"], "ready">;
 
-const PROBLEMS: Record<ProblemKind, { icon: Icon; title: string; description: string }> = {
+const PROBLEMS: Record<ProblemKind, { icon: IconData; title: string; description: string }> = {
   invalid: {
-    icon: LinkBreakIcon,
+    icon: Unlink01Icon,
     title: "Este link não funciona",
     description:
       "O link está incompleto ou a escolha não ficou guardada neste navegador. Volte ao site onde você escolheu os produtos e clique no botão de novo.",
   },
   expired: {
-    icon: ClockIcon,
+    icon: Clock01Icon,
     title: "Este link venceu",
     description:
       "Cada link vale só por alguns minutos. Volte ao site onde você escolheu os produtos e clique no botão de novo para gerar outro.",
   },
   used: {
-    icon: LinkBreakIcon,
+    icon: Unlink01Icon,
     title: "Este link já foi usado",
     description:
       "Cada link funciona uma vez, para uma conta só. Volte ao site onde você escolheu os produtos e clique no botão de novo.",

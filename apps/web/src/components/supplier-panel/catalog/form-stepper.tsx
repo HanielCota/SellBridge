@@ -1,5 +1,6 @@
+import { Tick02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { CompletenessIssue } from "@sellbridge/shared/supplier-panel-catalog-completeness";
-import { CheckIcon } from "@phosphor-icons/react";
 import { phoneStepLine, type FormStep } from "@/features/supplier-panel/catalog/draft-form";
 import { cn } from "@/lib/utils";
 import { TERM_HINTS } from "@/components/icons/action-icons";
@@ -29,7 +30,9 @@ function StepMark({ step, pending }: { step: string; pending: number }) {
   if (step === "review") {
     return null;
   }
-  return <CheckIcon className="ml-auto size-3 text-emerald-600" aria-label="completa" />;
+  return (
+    <Icon icon={Tick02Icon} className="ml-auto size-3 text-emerald-600" aria-label="completa" />
+  );
 }
 
 /**

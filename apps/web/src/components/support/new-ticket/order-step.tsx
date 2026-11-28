@@ -1,5 +1,6 @@
+import { PackageIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { LinkedOrder } from "@sellbridge/database/repositories";
-import { PackageIcon } from "@phosphor-icons/react";
 import { OrderPickerPopover } from "@/components/support/order-link-picker";
 import { Button } from "@/components/ui/button";
 
@@ -34,7 +35,7 @@ export function OrderStep({
           }}
           trigger={
             <Button type="button" variant="outline" className="min-h-11">
-              <PackageIcon aria-hidden="true" />
+              <Icon icon={PackageIcon} aria-hidden="true" />
               Escolher pedido
             </Button>
           }

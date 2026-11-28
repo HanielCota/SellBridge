@@ -1,4 +1,4 @@
-import { ReceiptIcon } from "@phosphor-icons/react";
+import { Invoice01Icon } from "@hugeicons/core-free-icons";
 import { ESCROW_RELEASE_DELAY_IN_DAYS } from "@sellbridge/shared/escrow-release";
 import { reportPeriodLabel, type ReportPeriod } from "@sellbridge/shared/report-period";
 import type { ReportPeriodSearch } from "@sellbridge/shared/schemas";
@@ -73,7 +73,7 @@ function LinesSection(props: SupplierStatementPageProps) {
   if (lines.length === 0) {
     return (
       <EmptyState
-        icon={ReceiptIcon}
+        icon={Invoice01Icon}
         title={`Nenhum pedido pago em ${lowerFirst(reportPeriodLabel(props.period))}`}
         description="Quando um revendedor pagar um pedido seu, ele aparece aqui com o valor, as taxas e o dia em que o dinheiro libera."
       />

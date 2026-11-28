@@ -1,4 +1,5 @@
-import { CaretRightIcon, CheckCircleIcon, WarningIcon } from "@phosphor-icons/react";
+import { Alert02Icon, ArrowRight01Icon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import {
   SUPPLIER_FLAG_LIMIT,
   SUPPLIER_FLAG_LIMIT_WARNING,
@@ -31,7 +32,7 @@ function SeeButton({ href, label }: { href: string; label: string }) {
     <Button size="sm" variant="outline" asChild>
       <a href={href}>
         {label}
-        <CaretRightIcon aria-hidden="true" />
+        <Icon icon={ArrowRight01Icon} aria-hidden="true" />
       </a>
     </Button>
   );
@@ -134,14 +135,16 @@ function FlagsBlock({
     >
       <div className="flex items-center gap-2.5">
         {clear ? (
-          <CheckCircleIcon
-            weight="fill"
+          <Icon
+            icon={CheckmarkCircle02Icon}
+            weight="tinted"
             aria-hidden="true"
             className="size-4.5 shrink-0 text-emerald-600 dark:text-emerald-400"
           />
         ) : (
-          <WarningIcon
-            weight="fill"
+          <Icon
+            icon={Alert02Icon}
+            weight="tinted"
             aria-hidden="true"
             className={cn(
               "size-4.5 shrink-0",
@@ -155,7 +158,7 @@ function FlagsBlock({
         <Button size="sm" variant="outline" asChild>
           <Link to="/fornecedor/painel/regras">
             Ver as 5 regras
-            <CaretRightIcon aria-hidden="true" />
+            <Icon icon={ArrowRight01Icon} aria-hidden="true" />
           </Link>
         </Button>
       </div>

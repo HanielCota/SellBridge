@@ -1,5 +1,6 @@
+import { ArrowTurnBackwardIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { ProductAwaitingReview } from "@sellbridge/database/repositories";
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
 import { SmartDate } from "@/components/data/smart-date";
 import { ToneStatus } from "@/components/data/tone-status";
 import { SectionCard } from "@/components/layout/section-card";
@@ -44,7 +45,7 @@ export function ResubmissionCard({ product }: { product: ProductAwaitingReview }
     >
       {product.reviewedAt === null ? null : (
         <p className="mb-3 flex items-center gap-1.5 text-footnote text-muted-foreground">
-          <ArrowCounterClockwiseIcon className="size-4" aria-hidden="true" />
+          <Icon icon={ArrowTurnBackwardIcon} className="size-4" aria-hidden="true" />
           Reprovado <SmartDate date={product.reviewedAt} />
         </p>
       )}

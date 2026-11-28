@@ -1,4 +1,5 @@
-import { ArrowRightIcon } from "@phosphor-icons/react";
+import { ArrowRight02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { ESCROW_RELEASE_DELAY_IN_DAYS } from "@sellbridge/shared/escrow-release";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { StepCard } from "@/components/onboarding/setup-guide";
@@ -101,7 +102,7 @@ export function SupplierFirstSteps({ setup }: { setup: Setup }) {
                 >
                   <Link {...step.link}>
                     {done ? step.doneCta : step.cta}
-                    <ArrowRightIcon aria-hidden="true" />
+                    <Icon icon={ArrowRight02Icon} aria-hidden="true" />
                   </Link>
                 </Button>
               }

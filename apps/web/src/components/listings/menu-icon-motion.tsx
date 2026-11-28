@@ -1,4 +1,5 @@
-import { PlayIcon, TagIcon, type Icon as PhosphorIcon } from "@phosphor-icons/react";
+import { PlayIcon, Tag01Icon } from "@hugeicons/core-free-icons";
+import { Icon, type IconData } from "@/components/icons/icon";
 import { useRef, type ReactNode, type RefObject } from "react";
 import { prefersReducedMotion } from "@/lib/rewind";
 
@@ -29,9 +30,10 @@ export function useTagMotion(): MenuIconMotion {
   const ref = useRef<SVGSVGElement>(null);
   return {
     icon: (
-      <TagIcon
+      <Icon
+        icon={Tag01Icon}
         ref={ref}
-        weight="duotone"
+        weight="tinted"
         aria-hidden="true"
         style={{ transformOrigin: "28% 28%" }}
       />
@@ -88,7 +90,7 @@ export function usePauseMotion(): MenuIconMotion {
 export function usePlayMotion(): MenuIconMotion {
   const ref = useRef<SVGSVGElement>(null);
   return {
-    icon: <PlayIcon ref={ref} weight="duotone" aria-hidden="true" />,
+    icon: <Icon icon={PlayIcon} ref={ref} weight="tinted" aria-hidden="true" />,
     onHighlight: () =>
       play(ref.current, [{ translate: "0 0" }, { translate: "3px 0" }, { translate: "0 0" }], {
         duration: 380,
@@ -97,15 +99,17 @@ export function usePlayMotion(): MenuIconMotion {
   };
 }
 
-/** Any duotone icon that plays `keyframes` once when its item is highlighted. */
+/** Any tinted icon that plays `keyframes` once when its item is highlighted. */
 export function useIconMotion(
-  Icon: PhosphorIcon,
+  icon: IconData,
   keyframes: Keyframe[],
   transformOrigin = "center",
 ): MenuIconMotion {
   const ref = useRef<SVGSVGElement>(null);
   return {
-    icon: <Icon ref={ref} weight="duotone" aria-hidden="true" style={{ transformOrigin }} />,
+    icon: (
+      <Icon icon={icon} ref={ref} weight="tinted" aria-hidden="true" style={{ transformOrigin }} />
+    ),
     onHighlight: () => play(ref.current, keyframes, { duration: 520, easing: EASE_OUT }),
   };
 }

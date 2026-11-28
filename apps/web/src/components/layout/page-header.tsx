@@ -1,4 +1,5 @@
-import { ArrowLeftIcon } from "@phosphor-icons/react";
+import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,7 @@ export function BackLink({ to, label }: BackLinkProps) {
   return (
     <Button asChild variant="ghost" size="sm" className="-ml-3 w-fit print:hidden">
       <Link to={to}>
-        <ArrowLeftIcon aria-hidden="true" />
+        <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
         {label}
       </Link>
     </Button>

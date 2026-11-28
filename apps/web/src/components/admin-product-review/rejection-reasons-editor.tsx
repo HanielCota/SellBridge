@@ -1,10 +1,11 @@
+import { Delete02Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import {
   REVIEW_REASON_PRESETS,
   reviewReasonTitle,
   type ReviewFieldOption,
   type ReviewReasonRule,
 } from "@sellbridge/shared/supplier-product-review";
-import { PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { TextareaField } from "@/components/form/textarea-field";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -47,7 +48,7 @@ function ReasonRow({
           onClick={onRemove}
           aria-label="Remover motivo"
         >
-          <TrashIcon aria-hidden="true" />
+          <Icon icon={Delete02Icon} aria-hidden="true" />
         </Button>
       </div>
       <div className="grid gap-2">
@@ -89,7 +90,7 @@ function AddReason({ onAdd }: { onAdd: (rule: ReviewReasonRule) => void }) {
       }}
     >
       <SelectTrigger className="w-full" aria-label="Adicionar motivo">
-        <PlusIcon aria-hidden="true" />
+        <Icon icon={PlusSignIcon} aria-hidden="true" />
         <SelectValue placeholder="Adicionar motivo" />
       </SelectTrigger>
       <SelectContent>

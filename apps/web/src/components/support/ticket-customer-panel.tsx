@@ -1,5 +1,6 @@
+import { Copy01Icon, IdIcon, Login03Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { TicketSummary, TicketThread } from "@sellbridge/database/repositories";
-import { CopyIcon, IdentificationCardIcon, SignInIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { CustomerContactDetails } from "@/components/admin/customer-contact-details";
@@ -28,7 +29,7 @@ function CustomerFileLink({ userId }: { userId: string }) {
     <PanelAction label="Ver ficha do cliente">
       <Button asChild variant="outline" size="icon-sm" aria-label="Ver ficha do cliente">
         <Link to="/admin/clientes/$userId" params={{ userId }}>
-          <IdentificationCardIcon aria-hidden="true" />
+          <Icon icon={IdIcon} aria-hidden="true" />
         </Link>
       </Button>
     </PanelAction>
@@ -46,7 +47,7 @@ function EnterAccountButton({ userId, action }: { userId: string; action: EnterA
         disabled={pendingUserId !== null}
         onClick={() => void impersonate(userId, action.path)}
       >
-        <SignInIcon aria-hidden="true" />
+        <Icon icon={Login03Icon} aria-hidden="true" />
       </Button>
     </PanelAction>
   );
@@ -83,7 +84,7 @@ function CustomerActions({
           aria-label="Copiar e-mail do cliente"
           onClick={() => void copyToClipboard(ticket.createdByEmail, "E-mail copiado")}
         >
-          <CopyIcon aria-hidden="true" />
+          <Icon icon={Copy01Icon} aria-hidden="true" />
         </Button>
       </PanelAction>
     </div>

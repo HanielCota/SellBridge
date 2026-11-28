@@ -1,6 +1,7 @@
+import { Camera01Icon, Pdf01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { ReturnPhotoView } from "@sellbridge/database/repositories";
 import { ALLOWED_ATTACHMENT_TYPES, MAX_ATTACHMENTS } from "@sellbridge/shared/schemas";
-import { CameraIcon, FilePdfIcon } from "@phosphor-icons/react";
 import { useId, useRef, useState } from "react";
 import { AttachmentThumbnails } from "@/components/support/attachment-thumbnails";
 import { Button } from "@/components/ui/button";
@@ -47,7 +48,7 @@ export function ReturnPhotoList({
               />
             ) : (
               <span className="flex size-full flex-col items-center justify-center gap-1 text-footnote text-muted-foreground">
-                <FilePdfIcon className="size-7" aria-hidden="true" />
+                <Icon icon={Pdf01Icon} className="size-7" aria-hidden="true" />
                 PDF {index + 1}
               </span>
             )}
@@ -120,7 +121,7 @@ function PickPhotosButton({ picker }: { picker: ReturnType<typeof useReturnPhoto
         disabled={picker.files.length >= MAX_ATTACHMENTS}
         onClick={() => inputRef.current?.click()}
       >
-        <CameraIcon aria-hidden="true" />
+        <Icon icon={Camera01Icon} aria-hidden="true" />
         Escolher fotos
       </Button>
       <p className="mt-1.5 text-footnote text-muted-foreground">

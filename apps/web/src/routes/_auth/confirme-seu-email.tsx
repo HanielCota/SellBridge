@@ -1,4 +1,5 @@
-import { EnvelopeSimpleIcon } from "@phosphor-icons/react";
+import { Mail01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSyncExternalStore } from "react";
 import { ResendConfirmationButton } from "@/components/auth/resend-confirmation-button";
@@ -35,7 +36,7 @@ function CheckEmailHeader({ email }: { email: string | null }) {
   return (
     <div className="space-y-2 text-center">
       <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-brand/15 text-brand-text">
-        <EnvelopeSimpleIcon aria-hidden="true" className="size-7" />
+        <Icon icon={Mail01Icon} aria-hidden="true" className="size-7" />
       </div>
       <h1 className="text-3xl leading-tight font-semibold tracking-tight">Confira seu e-mail</h1>
       <p className="text-body text-balance text-muted-foreground">

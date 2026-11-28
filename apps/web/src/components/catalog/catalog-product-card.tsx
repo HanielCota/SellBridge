@@ -1,7 +1,8 @@
+import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { StoreCatalogProduct } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
 import { Link } from "@tanstack/react-router";
-import { CheckCircleIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { ACTION_ICONS, CONTROL_HINTS, TERM_HINTS } from "@/components/icons/action-icons";
 import { Button } from "@/components/ui/button";
@@ -106,7 +107,7 @@ function StockFooter({ product }: { product: StoreCatalogProduct }) {
         <Hint label={ACTION_ICONS.publish.hint} openOnTap={false}>
           <Button asChild variant="secondary" size="sm">
             <Link to="/publicacoes/nova" search={{ productId: product.id }}>
-              <PublishIcon weight="bold" aria-hidden="true" />
+              <Icon icon={PublishIcon} weight="bold" aria-hidden="true" />
               Publicar
             </Link>
           </Button>
@@ -125,7 +126,12 @@ function PublishedBadge() {
         tabIndex={0}
         className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-background px-2 py-1 text-xs font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <CheckCircleIcon className="size-3.5 text-brand-text" weight="fill" aria-hidden="true" />
+        <Icon
+          icon={CheckmarkCircle02Icon}
+          className="size-3.5 text-brand-text"
+          weight="tinted"
+          aria-hidden="true"
+        />
         Publicado
       </span>
     </Hint>

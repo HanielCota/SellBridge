@@ -1,7 +1,8 @@
+import { Cancel01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { NO_SITUATION_FILTER, type StaffTicketsSearch } from "@sellbridge/shared/schemas";
 import { SUPPORT_TOPICS } from "@sellbridge/shared/support-topics";
 import { useQuery } from "@tanstack/react-query";
-import { XIcon } from "@phosphor-icons/react";
 import { supportTeamQueryOptions } from "@/features/support/support.queries";
 
 /*
@@ -31,7 +32,7 @@ function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
       className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted py-1 pr-2 pl-3 text-xs font-medium text-foreground outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.97]"
     >
       {label}
-      <XIcon aria-hidden="true" className="size-3" weight="bold" />
+      <Icon icon={Cancel01Icon} aria-hidden="true" className="size-3" weight="bold" />
     </button>
   );
 }

@@ -1,9 +1,10 @@
+import { ViewIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import {
   CONVERSATION_STATUS_LABELS,
   SUPPLIER_CONVERSATION_TOPIC_LABELS,
 } from "@sellbridge/shared/supplier-conversation-topics";
 import { ticketCode } from "@sellbridge/shared/ticket-rules";
-import { EyeIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { SmartDate } from "@/components/data/smart-date";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -19,7 +20,11 @@ import { errorMessage } from "@/lib/errors";
 function ReadOnlyNotice() {
   return (
     <p className="flex items-start gap-2.5 rounded-2xl border border-dashed px-4 py-3 text-sm">
-      <EyeIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <Icon
+        icon={ViewIcon}
+        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
       <span>
         <span className="font-medium">Conversa entre revendedor e fornecedor.</span>{" "}
         <span className="text-muted-foreground">

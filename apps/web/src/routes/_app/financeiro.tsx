@@ -1,3 +1,4 @@
+import { Search01Icon, Wallet01Icon } from "@hugeicons/core-free-icons";
 import type { OrderFinancialRow } from "@sellbridge/database/repositories";
 import {
   FINANCIAL_SORTS,
@@ -8,7 +9,6 @@ import {
 } from "@sellbridge/shared/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { MagnifyingGlassIcon, WalletIcon } from "@phosphor-icons/react";
 import { useCallback } from "react";
 import { FilterTabs } from "@/components/data/filter-tabs";
 import { PaginationBar } from "@/components/data/pagination-bar";
@@ -291,7 +291,7 @@ function FinancialEmptyState({ hasFilters, day }: { hasFilters: boolean; day: st
   if (day && !hasFilters) {
     return (
       <EmptyState
-        icon={WalletIcon}
+        icon={Wallet01Icon}
         title="Nenhuma venda neste dia"
         description="Escolha outro dia na linha do lucro ou veja o período todo."
       />
@@ -300,7 +300,7 @@ function FinancialEmptyState({ hasFilters, day }: { hasFilters: boolean; day: st
   if (hasFilters) {
     return (
       <EmptyState
-        icon={MagnifyingGlassIcon}
+        icon={Search01Icon}
         title="Nenhum pedido com esses filtros"
         description="Tente outra busca, outra etapa ou outro período."
       />
@@ -308,7 +308,7 @@ function FinancialEmptyState({ hasFilters, day }: { hasFilters: boolean; day: st
   }
   return (
     <EmptyState
-      icon={WalletIcon}
+      icon={Wallet01Icon}
       title="Nenhuma venda ainda"
       description="Quando seus produtos publicados venderem, lucro, comissões, devoluções e reembolsos aparecem aqui, pedido a pedido."
       action={

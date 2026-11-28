@@ -1,4 +1,5 @@
-import { PackageIcon, StorefrontIcon, type Icon } from "@phosphor-icons/react";
+import { PackageIcon, Store01Icon } from "@hugeicons/core-free-icons";
+import { Icon, type IconData } from "@/components/icons/icon";
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import { cn } from "@/lib/utils";
 
@@ -6,7 +7,7 @@ interface ProfileOption {
   readonly kind: ProfileKind;
   readonly title: string;
   readonly summary: string;
-  readonly icon: Icon;
+  readonly icon: IconData;
 }
 
 const PROFILE_OPTIONS: readonly ProfileOption[] = [
@@ -14,7 +15,7 @@ const PROFILE_OPTIONS: readonly ProfileOption[] = [
     kind: "seller",
     title: "Quero vender",
     summary: "Venda produtos de fornecedores nas suas lojas.",
-    icon: StorefrontIcon,
+    icon: Store01Icon,
   },
   {
     kind: "supplier",
@@ -71,9 +72,10 @@ function ProfileOptionCard({
         onChange={() => onChange(option.kind)}
         className="sr-only"
       />
-      <OptionIcon
+      <Icon
+        icon={OptionIcon}
         aria-hidden="true"
-        weight={checked ? "fill" : "regular"}
+        weight={checked ? "tinted" : "regular"}
         className={cn("size-6", checked ? "text-brand-text" : "text-muted-foreground")}
       />
       <span className="text-body font-semibold">{option.title}</span>

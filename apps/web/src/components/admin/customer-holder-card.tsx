@@ -1,4 +1,5 @@
-import { CheckCircleIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { Icon } from "@/components/icons/icon";
+import { AlertCircleIcon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
 import type { ReactNode } from "react";
 import { SectionCard } from "@/components/layout/section-card";
 import { SupplierLogo } from "@/components/suppliers/supplier-logo";
@@ -19,14 +20,15 @@ function StatusRow({
   done: boolean;
   children: ReactNode;
 }) {
-  const Icon = done ? CheckCircleIcon : WarningCircleIcon;
+  const shownIcon = done ? CheckmarkCircle02Icon : AlertCircleIcon;
   return (
     <div className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd className="flex min-w-0 items-center gap-2 text-right text-sm font-medium">
         {children}
         <Icon
-          weight="fill"
+          icon={shownIcon}
+          weight="tinted"
           aria-hidden="true"
           className={
             done

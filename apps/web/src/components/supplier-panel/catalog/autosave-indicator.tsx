@@ -1,4 +1,5 @@
-import { CheckIcon, CircleNotchIcon, WarningIcon } from "@phosphor-icons/react";
+import { Alert02Icon, Loading03Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { Button } from "@/components/ui/button";
 import type { AutosaveState } from "@/features/supplier-panel/catalog/use-draft-autosave";
 import { TERM_HINTS } from "@/components/icons/action-icons";
@@ -31,7 +32,8 @@ function StatusLine({ state }: { state: AutosaveState }) {
     case "saving": {
       return (
         <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-          <CircleNotchIcon
+          <Icon
+            icon={Loading03Icon}
             className="size-3.5 animate-spin motion-reduce:animate-none"
             aria-hidden="true"
           />
@@ -42,7 +44,7 @@ function StatusLine({ state }: { state: AutosaveState }) {
     case "saved": {
       return (
         <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-          <CheckIcon className="size-3.5" aria-hidden="true" />
+          <Icon icon={Tick02Icon} className="size-3.5" aria-hidden="true" />
           Salvo às {TIME_FORMAT.format(state.at)}
         </span>
       );
@@ -50,7 +52,7 @@ function StatusLine({ state }: { state: AutosaveState }) {
     default: {
       return (
         <span className="inline-flex items-start gap-1.5 text-destructive">
-          <WarningIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <Icon icon={Alert02Icon} className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           {state.message}
         </span>
       );

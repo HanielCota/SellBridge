@@ -1,4 +1,5 @@
-import { StorefrontIcon } from "@phosphor-icons/react";
+import { Store01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
 import { MARKETPLACE_COLORS } from "./marketplace-colors";
@@ -61,7 +62,7 @@ export function MarketplaceMark({
         className,
       )}
     >
-      {mark ? mark.logo : <StorefrontIcon className="size-[45%]" />}
+      {mark ? mark.logo : <Icon icon={Store01Icon} className="size-[45%]" />}
     </span>
   );
 }

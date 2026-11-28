@@ -1,4 +1,5 @@
-import { CaretDownIcon } from "@phosphor-icons/react";
+import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReportCase, ReportCaseTab, ReportRule } from "@/features/report-kit/report-model";
@@ -118,7 +119,8 @@ export function ReportRules({ rules }: { rules: readonly ReportRule[] }) {
           className="flex min-h-14 w-full items-center justify-between gap-3 text-left text-subhead font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           Como contamos
-          <CaretDownIcon
+          <Icon
+            icon={ArrowDown01Icon}
             aria-hidden="true"
             className={cn(
               "size-4 text-muted-foreground transition-transform motion-reduce:transition-none print:hidden",

@@ -1,4 +1,4 @@
-import { ChatCircleTextIcon } from "@phosphor-icons/react";
+import { MessageQuestionIcon } from "@hugeicons/core-free-icons";
 import { optionalParameter } from "@sellbridge/shared/schemas";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound, useNavigate } from "@tanstack/react-router";
@@ -64,7 +64,7 @@ function QuestionsList({ view }: { view: BuyerQuestionView }) {
   }
   const questions = query.data.pages.flatMap((page) => page.questions);
   if (questions.length === 0) {
-    return <EmptyState icon={ChatCircleTextIcon} {...EMPTY_TEXT[view]} />;
+    return <EmptyState icon={MessageQuestionIcon} {...EMPTY_TEXT[view]} />;
   }
   return (
     <div className="space-y-3">

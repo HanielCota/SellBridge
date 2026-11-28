@@ -1,9 +1,10 @@
 import {
-  CaretRightIcon,
-  DownloadSimpleIcon,
+  ArrowRight01Icon,
+  Delete02Icon,
+  Download04Icon,
   HourglassIcon,
-  TrashIcon,
-} from "@phosphor-icons/react";
+} from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useState } from "react";
@@ -163,7 +164,7 @@ function DataRow({
 function DeletionBlockers({ lines }: { lines: readonly DeletionBlockerLine[] }) {
   return (
     <Alert>
-      <HourglassIcon weight="bold" aria-hidden="true" />
+      <Icon icon={HourglassIcon} weight="bold" aria-hidden="true" />
       <AlertTitle>Antes de excluir, resolva o que ainda está em andamento</AlertTitle>
       <AlertDescription>
         <ul className="mt-2 grid gap-1">
@@ -174,7 +175,12 @@ function DeletionBlockers({ lines }: { lines: readonly DeletionBlockerLine[] }) 
                 className="inline-flex min-h-11 items-center gap-1 font-medium text-foreground"
               >
                 {line.text}
-                <CaretRightIcon weight="bold" aria-hidden="true" className="size-3.5" />
+                <Icon
+                  icon={ArrowRight01Icon}
+                  weight="bold"
+                  aria-hidden="true"
+                  className="size-3.5"
+                />
               </a>
             </li>
           ))}
@@ -216,7 +222,7 @@ export function AccountDataSection() {
         action={
           <Button variant="outline" asChild>
             <a href={EXPORT_URL} download>
-              <DownloadSimpleIcon weight="bold" aria-hidden="true" />
+              <Icon icon={Download04Icon} weight="bold" aria-hidden="true" />
               Baixar arquivo
             </a>
           </Button>
@@ -237,7 +243,7 @@ export function AccountDataSection() {
             disabled={!canDelete || checking || blocked}
             onClick={() => setDeleting(true)}
           >
-            <TrashIcon weight="bold" aria-hidden="true" />
+            <Icon icon={Delete02Icon} weight="bold" aria-hidden="true" />
             Excluir conta
           </Button>
         }

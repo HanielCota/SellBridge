@@ -1,4 +1,5 @@
-import { ArrowLeftIcon } from "@phosphor-icons/react";
+import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -74,7 +75,7 @@ function useFieldFocus(initialField: string | undefined, setStep: (step: FormSte
 function BackButton({ onBack }: { onBack: () => void }) {
   return (
     <Button variant="ghost" size="sm" className="-ml-3 w-fit print:hidden" onClick={onBack}>
-      <ArrowLeftIcon aria-hidden="true" />
+      <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
       Produtos
     </Button>
   );

@@ -1,5 +1,6 @@
+import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { requiredAttributesFor } from "@sellbridge/shared/supplier-panel-catalog-completeness";
-import { CheckCircleIcon } from "@phosphor-icons/react";
 import { inputIdOf } from "@/features/supplier-panel/catalog/draft-form";
 import type { CategoryOption } from "@/features/supplier-panel/catalog/use-product-form";
 import { cn } from "@/lib/utils";
@@ -54,8 +55,9 @@ export function StepCategory({
                 </span>
               </span>
               {checked ? (
-                <CheckCircleIcon
-                  weight="fill"
+                <Icon
+                  icon={CheckmarkCircle02Icon}
+                  weight="tinted"
                   className="size-5 shrink-0 text-primary"
                   aria-hidden="true"
                 />

@@ -2,7 +2,7 @@ import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import { useRouterState } from "@tanstack/react-router";
 import { Popover } from "radix-ui";
 import { useState } from "react";
-import { SolarIcon } from "@/components/layout/solar-icon";
+import { NavGlyph } from "@/components/layout/nav-glyph";
 import { SupportHelpPanel } from "@/components/layout/support-button";
 import { isLauncherHidden, launcherTopic } from "@/features/support/launcher-topic";
 import { supportButtonLabel } from "@/features/support/response-time";
@@ -45,7 +45,7 @@ function MovableSupportLauncher({
           className="staff-support-link"
           {...buttonProps}
         >
-          <SolarIcon name="support" className="size-6" />
+          <NavGlyph name="support" className="size-6" />
           {unread > 0 ? (
             <span aria-hidden="true" className="staff-support-count">
               {badgeCount(unread)}

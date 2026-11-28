@@ -1,4 +1,10 @@
-import { CalendarBlankIcon, CaretLeftIcon, CaretRightIcon, XIcon } from "@phosphor-icons/react";
+import {
+  ArrowLeft01Icon,
+  ArrowRight01Icon,
+  Calendar03Icon,
+  Cancel01Icon,
+} from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { MAX_CUSTOM_DAYS } from "@sellbridge/shared/period-range";
 import {
   brazilDateOf,
@@ -41,7 +47,7 @@ function MonthStepper({ period, onChange }: PeriodControlsProps) {
         aria-label={`Mês anterior: ${monthLabel(shiftMonth(month, -1))}`}
         onClick={() => onChange({ mes: shiftMonth(month, -1) })}
       >
-        <CaretLeftIcon aria-hidden="true" />
+        <Icon icon={ArrowLeft01Icon} aria-hidden="true" />
       </Button>
       <div className="min-w-40 text-center" aria-live="polite">
         <p className="text-subhead font-semibold tabular-nums">{monthLabel(month)}</p>
@@ -58,7 +64,7 @@ function MonthStepper({ period, onChange }: PeriodControlsProps) {
         }
         onClick={() => onChange({ mes: shiftMonth(month, 1) })}
       >
-        <CaretRightIcon aria-hidden="true" />
+        <Icon icon={ArrowRight01Icon} aria-hidden="true" />
       </Button>
     </div>
   );
@@ -78,7 +84,7 @@ function RangePill({ period, onChange }: PeriodControlsProps) {
         onClick={() => onChange({ mes: period.fromDate.slice(0, 7) })}
         className="ml-1 flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <XIcon className="size-4" aria-hidden="true" />
+        <Icon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
       </button>
     </span>
   );
@@ -143,7 +149,7 @@ function PeriodPicker({ period, onChange }: PeriodControlsProps) {
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
         <Button variant="outline" size="lg">
-          <CalendarBlankIcon aria-hidden="true" />
+          <Icon icon={Calendar03Icon} aria-hidden="true" />
           Escolher período
         </Button>
       </PopoverTrigger>

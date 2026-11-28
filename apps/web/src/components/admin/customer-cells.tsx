@@ -1,10 +1,11 @@
+import { CheckmarkCircle02Icon, SquareLock02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import {
   healthLevel,
   ISSUE_SEVERITY,
   ONBOARDING_STEPS,
   type HealthLevel,
 } from "@sellbridge/shared/customer-health";
-import { CheckCircleIcon, LockSimpleIcon } from "@phosphor-icons/react";
 import type { ReactElement } from "react";
 import { HealthRing } from "@/components/admin/health-ring";
 import { SEVERITY_BADGE } from "@/components/admin/issue-style";
@@ -138,7 +139,7 @@ export function CustomerHealthBadges({
   if (customer.banned) {
     return (
       <Badge variant="destructive">
-        <LockSimpleIcon weight="fill" />
+        <Icon icon={SquareLock02Icon} weight="tinted" />
         Bloqueado
       </Badge>
     );
@@ -156,7 +157,7 @@ export function CustomerHealthBadges({
   if (issues.length === 0) {
     return (
       <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-        <CheckCircleIcon weight="fill" />
+        <Icon icon={CheckmarkCircle02Icon} weight="tinted" />
         Tudo em dia
       </Badge>
     );

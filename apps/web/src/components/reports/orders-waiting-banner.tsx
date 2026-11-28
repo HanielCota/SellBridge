@@ -1,6 +1,7 @@
+import { PackageIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { PackageIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { attentionCountsQueryOptions } from "@/features/navigation/navigation.queries";
 import { ordersToForwardTitle } from "./attention-items";
@@ -22,7 +23,7 @@ export function OrdersWaitingBanner() {
     >
       <div className="flex min-w-0 items-start gap-3">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-800 dark:text-amber-300">
-          <PackageIcon className="size-5" aria-hidden="true" />
+          <Icon icon={PackageIcon} className="size-5" aria-hidden="true" />
         </span>
         <div className="min-w-0">
           <h2 id="orders-waiting-title" className="font-medium">

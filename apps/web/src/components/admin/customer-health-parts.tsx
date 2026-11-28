@@ -1,9 +1,10 @@
+import { Tick02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import {
   ONBOARDING_STEP_LABELS,
   ONBOARDING_STEPS,
   type CustomerIssue,
 } from "@sellbridge/shared/customer-health";
-import { CheckIcon } from "@phosphor-icons/react";
 import { CustomerIssueRow } from "@/components/admin/customer-issue-row";
 import { ChecklistDoneIcon } from "@/components/reports/attention-icons";
 import { cn } from "@/lib/utils";
@@ -17,7 +18,11 @@ function AllClear() {
   return (
     <div className="flex items-center gap-3 px-2 py-2.5">
       <span className="flex size-10 items-center justify-center rounded-full bg-emerald-500/10">
-        <ChecklistDoneIcon className="size-5 text-emerald-600 dark:text-emerald-400" />
+        <Icon
+          icon={ChecklistDoneIcon}
+          weight="tinted"
+          className="size-5 text-emerald-600 dark:text-emerald-400"
+        />
       </span>
       <p className="text-footnote text-muted-foreground">
         <span className="block text-sm font-medium text-foreground">Tudo em dia</span>
@@ -66,7 +71,9 @@ export function OnboardingProgress({ completed }: { completed: number }) {
                 done ? "text-foreground" : "text-muted-foreground",
               )}
             >
-              {done ? <CheckIcon weight="bold" className="size-3 text-brand-text" /> : null}
+              {done ? (
+                <Icon icon={Tick02Icon} weight="bold" className="size-3 text-brand-text" />
+              ) : null}
               {ONBOARDING_STEP_LABELS[step]}
               <span className="sr-only">{done ? ", concluído" : ", pendente"}</span>
             </span>

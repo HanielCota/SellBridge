@@ -1,16 +1,17 @@
+import {
+  Copy02Icon,
+  Link01Icon,
+  MoreHorizontalIcon,
+  Notification03Icon,
+  PrinterIcon,
+  UserAdd01Icon,
+} from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { TicketFollower } from "@sellbridge/database/repositories";
 import type { TicketCategory } from "@sellbridge/shared/schemas";
 import { ticketCode } from "@sellbridge/shared/ticket-rules";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import {
-  BellIcon,
-  CopySimpleIcon,
-  DotsThreeIcon,
-  LinkIcon,
-  PrinterIcon,
-  UserPlusIcon,
-} from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { FormErrorAlert } from "@/components/form/form-feedback";
@@ -212,11 +213,11 @@ function MenuItems({
       <DropdownMenuItem
         onSelect={() => void copyToClipboard(window.location.href, "Link do chamado copiado")}
       >
-        <LinkIcon aria-hidden="true" />
+        <Icon icon={Link01Icon} aria-hidden="true" />
         Copiar link
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => window.print()}>
-        <PrinterIcon aria-hidden="true" />
+        <Icon icon={PrinterIcon} aria-hidden="true" />
         Imprimir ou salvar em PDF
       </DropdownMenuItem>
       <DropdownMenuSeparator />
@@ -225,11 +226,11 @@ function MenuItems({
         disabled={notifications.isPending}
         onCheckedChange={(checked) => notifications.mutate(checked)}
       >
-        <BellIcon aria-hidden="true" />
+        <Icon icon={Notification03Icon} aria-hidden="true" />
         Receber respostas por e-mail
       </DropdownMenuCheckboxItem>
       <DropdownMenuItem onSelect={onAddColleague}>
-        <UserPlusIcon aria-hidden="true" />
+        <Icon icon={UserAdd01Icon} aria-hidden="true" />
         Adicionar colega da loja
       </DropdownMenuItem>
       <DropdownMenuSeparator />
@@ -238,7 +239,7 @@ function MenuItems({
           to="/suporte/novo"
           search={{ categoria: ticket.category, assunto: `Sobre o chamado #${code}` }}
         >
-          <CopySimpleIcon aria-hidden="true" />
+          <Icon icon={Copy02Icon} aria-hidden="true" />
           Abrir chamado relacionado
         </Link>
       </DropdownMenuItem>
@@ -268,7 +269,7 @@ export function TicketActionsMenu({
             aria-label="Mais ações do chamado"
             className="print:hidden"
           >
-            <DotsThreeIcon weight="bold" aria-hidden="true" />
+            <Icon icon={MoreHorizontalIcon} weight="bold" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <MenuItems

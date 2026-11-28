@@ -1,4 +1,5 @@
-import { PlusIcon } from "@phosphor-icons/react";
+import { PlusSignIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import type { TicketCategory } from "@sellbridge/shared/schemas";
@@ -54,7 +55,7 @@ function SupportActions({
             search={topic === undefined ? {} : { categoria: topic }}
             onClick={onNavigate}
           >
-            <PlusIcon aria-hidden="true" />
+            <Icon icon={PlusSignIcon} aria-hidden="true" />
             Abrir chamado
           </Link>
         </Button>

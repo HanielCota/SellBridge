@@ -1,4 +1,5 @@
-import { CaretRightIcon } from "@phosphor-icons/react";
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { ReactNode } from "react";
 import { ProductVisual, variantColorHex } from "@/components/catalog/product-visual";
 import { cn } from "@/lib/utils";
@@ -173,7 +174,8 @@ export function HomeListRow({
           <span className="mt-1 block sm:hidden">{trailing}</span>
         </span>
         <span className="hidden justify-self-end sm:block">{trailing}</span>
-        <CaretRightIcon
+        <Icon
+          icon={ArrowRight01Icon}
           className={cn(
             "size-4 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
             expanded && "rotate-90",

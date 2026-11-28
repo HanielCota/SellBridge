@@ -1,10 +1,11 @@
+import { AlertCircleIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type {
   PanelListGrid,
   SupplierPanelListProduct,
   SupplierPanelProduct,
 } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
-import { WarningCircleIcon } from "@phosphor-icons/react";
 import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
 import { Money } from "@/components/data/money";
 import { PaginationBar } from "@/components/data/pagination-bar";
@@ -134,7 +135,7 @@ function RejectionLine({ product }: { product: SupplierPanelProduct }) {
   const more = product.rejectionReasons.length - 1;
   return (
     <p className="flex items-start gap-1 text-footnote text-destructive">
-      <WarningCircleIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      <Icon icon={AlertCircleIcon} className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
       <span>
         {reason.message}
         {more > 0 ? (

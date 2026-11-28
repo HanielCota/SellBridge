@@ -1,11 +1,12 @@
+import {
+  AlertCircleIcon,
+  CheckmarkCircle02Icon,
+  Loading03Icon,
+  MinusSignCircleIcon,
+} from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { BulkPublishSkip } from "@sellbridge/shared/bulk-publish-plan";
 import { estimatePublishProgress } from "@sellbridge/shared/publish-progress";
-import {
-  CheckCircleIcon,
-  CircleNotchIcon,
-  MinusCircleIcon,
-  WarningCircleIcon,
-} from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
@@ -38,15 +39,19 @@ const TONE_CLASS: Record<OutcomeLine["tone"], string> = {
 function OutcomeIcon({ line }: { line: OutcomeLine }) {
   const className = cn("size-5 shrink-0", TONE_CLASS[line.tone]);
   if (line.key === "published") {
-    return <CheckCircleIcon weight="fill" className={className} aria-hidden="true" />;
+    return (
+      <Icon icon={CheckmarkCircle02Icon} weight="tinted" className={className} aria-hidden="true" />
+    );
   }
   if (line.key === "failed") {
-    return <WarningCircleIcon weight="fill" className={className} aria-hidden="true" />;
+    return <Icon icon={AlertCircleIcon} weight="tinted" className={className} aria-hidden="true" />;
   }
   if (line.key === "pending") {
-    return <CircleNotchIcon className={cn(className, "animate-spin")} aria-hidden="true" />;
+    return (
+      <Icon icon={Loading03Icon} className={cn(className, "animate-spin")} aria-hidden="true" />
+    );
   }
-  return <MinusCircleIcon className={className} aria-hidden="true" />;
+  return <Icon icon={MinusSignCircleIcon} className={className} aria-hidden="true" />;
 }
 
 function OutcomeRows({ tally }: { tally: BulkPublishTally }) {

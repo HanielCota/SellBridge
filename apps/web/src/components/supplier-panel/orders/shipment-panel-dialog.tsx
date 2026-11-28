@@ -1,5 +1,6 @@
+import { Alert02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { PreparationHold } from "@sellbridge/shared/receiving-rules";
-import { WarningIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { LabelFormat } from "@sellbridge/shared/schemas";
 import { type ReactNode, useEffect, useRef } from "react";
@@ -259,7 +260,7 @@ function DispatchInvoiceAlert({ shipment }: { shipment: PanelShipment }) {
   }
   return (
     <Alert>
-      <WarningIcon aria-hidden="true" />
+      <Icon icon={Alert02Icon} aria-hidden="true" />
       <AlertTitle>{reminder.title}</AlertTitle>
       <AlertDescription>{reminder.description}</AlertDescription>
     </Alert>

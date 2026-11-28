@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import type { ReactNode } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { Button } from "@/components/ui/button";
@@ -49,7 +50,7 @@ export function SelectionBar({
           className="text-muted-foreground hover:text-foreground max-sm:size-8 max-sm:px-0"
           onClick={onClear}
         >
-          <ClearIcon aria-hidden="true" />
+          <Icon icon={ClearIcon} aria-hidden="true" />
           <span aria-hidden="true" className="hidden sm:inline">
             Limpar
           </span>

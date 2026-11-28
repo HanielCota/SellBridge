@@ -1,6 +1,7 @@
+import { HeadsetIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { BillingPlan, BillingPlanId } from "@sellbridge/shared/billing";
 import { formatCents } from "@sellbridge/shared/money";
-import { CheckIcon, HeadsetIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,7 +50,8 @@ function PlanFeatures({ plan }: { plan: BillingPlan }) {
     <ul className="space-y-2.5 border-t border-border pt-4 text-muted-foreground">
       {[allowance.stores, allowance.listings].map((item) => (
         <li key={item.label} className="flex gap-2">
-          <CheckIcon
+          <Icon
+            icon={Tick02Icon}
             weight="bold"
             className="mt-0.5 size-4 shrink-0 text-brand-text"
             aria-hidden="true"
@@ -61,7 +63,8 @@ function PlanFeatures({ plan }: { plan: BillingPlan }) {
       ))}
       {plan.prioritySupport ? (
         <li className="flex gap-2 text-foreground">
-          <HeadsetIcon
+          <Icon
+            icon={HeadsetIcon}
             weight="bold"
             className="mt-0.5 size-4 shrink-0 text-brand-text"
             aria-hidden="true"
@@ -78,7 +81,7 @@ function PlanFeatures({ plan }: { plan: BillingPlan }) {
 function StatusTile({ children }: { children: string }) {
   return (
     <p className="flex h-11 items-center justify-center gap-2 rounded-xl bg-muted text-sm font-medium">
-      <CheckIcon weight="bold" className="size-4 text-brand-text" aria-hidden="true" />
+      <Icon icon={Tick02Icon} weight="bold" className="size-4 text-brand-text" aria-hidden="true" />
       {children}
     </p>
   );

@@ -1,5 +1,6 @@
+import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { SellableCatalogProduct } from "@sellbridge/database/repositories";
-import { CaretDownIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
 import { Switch } from "@/components/ui/switch";
@@ -117,7 +118,8 @@ function StoreSummaryRow({
       <span className="min-w-0 flex-1 truncate text-sm">{storeSummary(chosen, stores)}</span>
       <span className="flex items-center gap-1 text-sm font-medium text-brand-text">
         {expanded ? "Fechar" : "Escolher"}
-        <CaretDownIcon
+        <Icon
+          icon={ArrowDown01Icon}
           className={cn("size-3.5 transition-transform", expanded && "rotate-180")}
           aria-hidden="true"
         />

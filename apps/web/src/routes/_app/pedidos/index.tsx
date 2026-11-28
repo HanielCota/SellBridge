@@ -1,3 +1,5 @@
+import { Invoice01Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import {
   operationsUrlSearchSchema,
   orderReviewSearchSchema,
@@ -7,7 +9,6 @@ import {
 } from "@sellbridge/shared/schemas";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { PlusIcon, ReceiptIcon } from "@phosphor-icons/react";
 import { useCallback, useState } from "react";
 import type { z } from "zod";
 import { ChoiceChips } from "@/components/data/choice-chips";
@@ -102,7 +103,7 @@ function ManualSaleLink() {
   return (
     <Button asChild variant="outline">
       <Link to="/pedidos/venda-manual">
-        <PlusIcon aria-hidden="true" />
+        <Icon icon={PlusSignIcon} aria-hidden="true" />
         Registrar venda manual
       </Link>
     </Button>
@@ -276,7 +277,7 @@ function OrderList({ onReview }: { onReview: (target: ReviewTarget) => void }) {
     const message = search.query
       ? { title: "Nenhum pedido com essa busca", description: "Tente outro número ou fornecedor." }
       : EMPTY_MESSAGES[search.review];
-    return <EmptyState icon={ReceiptIcon} {...message} />;
+    return <EmptyState icon={Invoice01Icon} {...message} />;
   }
   return (
     <div className="space-y-4" aria-busy={query.isFetching}>

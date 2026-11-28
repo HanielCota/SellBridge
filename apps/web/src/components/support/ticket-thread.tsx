@@ -1,16 +1,17 @@
+import {
+  File01Icon,
+  HeadsetIcon,
+  QuoteDownIcon,
+  SquareLock02Icon,
+  Tick02Icon,
+  TickDouble02Icon,
+} from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type {
   TicketEventView,
   TicketThread as TicketThreadData,
 } from "@sellbridge/database/repositories";
 import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
-import {
-  CheckIcon,
-  ChecksIcon,
-  FileTextIcon,
-  HeadsetIcon,
-  LockSimpleIcon,
-  QuotesIcon,
-} from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
 import { formatFileSize } from "@/lib/file-size";
 import {
@@ -121,10 +122,10 @@ function AuthorAvatar({
       />
     );
   }
-  let icon = <HeadsetIcon className="size-4" />;
+  let icon = <Icon icon={HeadsetIcon} className="size-4" />;
   let tone = "bg-primary text-primary-foreground";
   if (message.isInternal) {
-    icon = <LockSimpleIcon className="size-4" />;
+    icon = <Icon icon={SquareLock02Icon} className="size-4" />;
     tone = "bg-amber-500/15 text-amber-600 dark:text-amber-400";
   }
   return (
@@ -237,7 +238,7 @@ function MessageAttachments({ attachments }: { attachments: readonly Attachment[
                 href={attachmentUrl(attachment)}
                 className="inline-flex items-center gap-1.5 rounded-lg border bg-card px-2 py-1 text-xs hover:bg-muted"
               >
-                <FileTextIcon className="size-3.5" aria-hidden="true" />
+                <Icon icon={File01Icon} className="size-3.5" aria-hidden="true" />
                 {attachment.fileName}
                 <span className="text-muted-foreground">
                   ({formatFileSize(attachment.sizeBytes)})
@@ -323,14 +324,14 @@ function SeenReceipt({
   if (seenAt !== null && seenAt.getTime() >= sentAt.getTime()) {
     return (
       <p className="flex items-center justify-end gap-1 text-xs text-muted-foreground">
-        <ChecksIcon className="size-3.5 text-brand-text" aria-hidden="true" />
+        <Icon icon={TickDouble02Icon} className="size-3.5 text-brand-text" aria-hidden="true" />
         Visto {owner}
       </p>
     );
   }
   return (
     <p className="flex items-center justify-end gap-1 text-xs text-muted-foreground">
-      <CheckIcon className="size-3.5" aria-hidden="true" />
+      <Icon icon={Tick02Icon} className="size-3.5" aria-hidden="true" />
       Enviado · ainda não visto {owner}
     </p>
   );
@@ -385,7 +386,7 @@ function MessageItem({
               aria-label={`Citar mensagem de ${message.authorName}`}
               onClick={() => onQuote(message)}
             >
-              <QuotesIcon aria-hidden="true" />
+              <Icon icon={QuoteDownIcon} aria-hidden="true" />
               Citar
             </Button>
           ) : null}

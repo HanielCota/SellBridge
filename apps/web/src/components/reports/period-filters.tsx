@@ -1,3 +1,5 @@
+import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { MAX_CUSTOM_DAYS, REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
 import { PERIOD_PRESETS, type PeriodPreset, type PeriodSearch } from "@sellbridge/shared/schemas";
 
@@ -13,7 +15,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import { CaretDownIcon } from "@phosphor-icons/react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { Hint } from "@/components/ui/hint";
 import { useActiveIndicator } from "@/components/data/use-active-indicator";
@@ -203,7 +204,7 @@ function PeriodSegments({
             )}
           >
             {preset === "custom" ? (
-              <CustomPeriodIcon className="size-4 sm:size-3.5" aria-hidden="true" />
+              <Icon icon={CustomPeriodIcon} className="size-4 sm:size-3.5" aria-hidden="true" />
             ) : null}
             <input
               type="radio"
@@ -405,9 +406,17 @@ function RangeTrigger({
       className="flex h-10 w-full items-center gap-2.5 rounded-xl border border-field-border bg-field pr-3 pl-3.5 text-sm tabular-nums transition-[border-color,box-shadow,background-color,transform] duration-100 outline-none select-none hover:bg-[color-mix(in_oklch,var(--field),var(--foreground)_3%)] focus-visible:border-brand-strong focus-visible:ring-4 focus-visible:ring-brand/20 active:scale-[0.98] aria-expanded:border-brand-strong motion-reduce:active:scale-100 sm:w-auto sm:self-start"
       {...props}
     >
-      <CustomPeriodIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <Icon
+        icon={CustomPeriodIcon}
+        className="size-4 shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
       <span className="truncate">{formatRange(from, to)}</span>
-      <CaretDownIcon className="ml-auto size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <Icon
+        icon={ArrowDown01Icon}
+        className="ml-auto size-4 shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
     </button>
   );
 }

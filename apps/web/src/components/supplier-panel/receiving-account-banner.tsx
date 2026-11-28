@@ -1,4 +1,5 @@
-import { WalletIcon } from "@phosphor-icons/react";
+import { Wallet01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -14,7 +15,7 @@ export function ReceivingAccountBanner() {
       role="note"
       className="rounded-3xl border-amber-300 bg-amber-50 p-5 text-amber-950 sm:p-6 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-100"
     >
-      <WalletIcon aria-hidden="true" />
+      <Icon icon={Wallet01Icon} aria-hidden="true" />
       <AlertTitle className="text-base font-semibold">
         Seus produtos não aparecem para os revendedores
       </AlertTitle>

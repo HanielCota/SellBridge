@@ -21,7 +21,7 @@ import { chooseOnPlainClick, navTabAction, navTabClassName, TabBadge } from "./n
 import type { BadgeCounts } from "./nav-tab";
 import { ProfileSwitch, shownMenu, type ShownMenu } from "./nav-list";
 import { SidebarRail, type RailArea, type SidebarArea } from "./sidebar-rail";
-import { SolarIcon, type SolarIconName } from "./solar-icon";
+import { NavGlyph, type NavGlyphName } from "./nav-glyph";
 import { TeamModeMenuEntry } from "./team-mode-entry";
 import { TopNav } from "./top-nav";
 import type { AppNavigationState } from "./use-app-navigation";
@@ -83,7 +83,7 @@ function businessItems(shown: ShownMenu): NavItem[] {
   return items;
 }
 
-const NAV_ICONS: Partial<Record<NavItem["to"], SolarIconName>> = {
+const NAV_ICONS: Partial<Record<NavItem["to"], NavGlyphName>> = {
   "/dashboard": "home",
   "/fornecedores": "factory",
   "/catalogo": "box",
@@ -175,7 +175,7 @@ function StaffNavLink({
         if (onNavigate !== undefined) chooseOnPlainClick(event, onNavigate);
       }}
     >
-      <SolarIcon name={NAV_ICONS[item.to] ?? "list"} />
+      <NavGlyph name={NAV_ICONS[item.to] ?? "list"} />
       <span className="min-w-0 flex-1">{item.label}</span>
       {badge !== undefined && count > 0 ? (
         <TabBadge
@@ -410,7 +410,7 @@ function MobileSidebar({
     <div className="staff-mobile-controls">
       <Sheet open={open} onOpenChange={setOpen}>
         <SheetTrigger aria-label="Abrir menu" className="staff-mobile-button">
-          <SolarIcon name="menu" />
+          <NavGlyph name="menu" />
         </SheetTrigger>
         <SheetContent
           side="left"
@@ -427,7 +427,7 @@ function MobileSidebar({
               className="staff-mobile-button"
               onClick={close}
             >
-              <SolarIcon name="close" />
+              <NavGlyph name="close" />
             </button>
           </header>
           <SidebarNavigation {...sidebar} onNavigate={close} />

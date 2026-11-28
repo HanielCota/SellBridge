@@ -1,3 +1,4 @@
+import { InboxIcon } from "@hugeicons/core-free-icons";
 import type { StaffTicketSummary } from "@sellbridge/database/repositories";
 import { CONVERSATION_STATUS_LABELS } from "@sellbridge/shared/supplier-conversation-topics";
 import {
@@ -14,7 +15,6 @@ import {
 } from "@sellbridge/shared/schemas";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { TrayIcon } from "@phosphor-icons/react";
 import { type ReactNode, useRef } from "react";
 import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
 import { scrollEdgeMask, useScrollEdges } from "@/components/data/use-scroll-edges";
@@ -485,7 +485,7 @@ function StaffTicketsTable({
           description: "Tire um filtro ou mude o que digitou.",
         }
       : EMPTY_QUEUE_TEXT[queue];
-    return <EmptyState icon={TrayIcon} title={text.title} description={text.description} />;
+    return <EmptyState icon={InboxIcon} title={text.title} description={text.description} />;
   }
   return (
     // While a new filter loads, the previous rows stay but dim, so the change reads as pending.

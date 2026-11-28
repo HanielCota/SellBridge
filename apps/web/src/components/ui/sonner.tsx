@@ -1,12 +1,14 @@
 "use client";
 
 import {
-  CheckIcon,
-  CircleNotchIcon,
-  ExclamationMarkIcon,
-  InfoIcon,
-  XIcon,
-} from "@phosphor-icons/react";
+  AlertDiamondIcon,
+  Cancel01Icon,
+  InformationCircleIcon,
+  Loading03Icon,
+  Tick02Icon,
+} from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
+
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 import { useTheme } from "@/components/theme/theme-provider";
 
@@ -35,11 +37,11 @@ const Toaster = ({ ...props }: ToasterProps) => {
       mobileOffset={MOBILE_OFFSET}
       gap={10}
       icons={{
-        success: <CheckIcon weight="bold" className={ICON} />,
-        info: <InfoIcon weight="bold" className={ICON} />,
-        warning: <ExclamationMarkIcon weight="bold" className={ICON} />,
-        error: <XIcon weight="bold" className={ICON} />,
-        loading: <CircleNotchIcon weight="bold" className={`${ICON} animate-spin`} />,
+        success: <Icon icon={Tick02Icon} weight="bold" className={ICON} />,
+        info: <Icon icon={InformationCircleIcon} weight="bold" className={ICON} />,
+        warning: <Icon icon={AlertDiamondIcon} weight="bold" className={ICON} />,
+        error: <Icon icon={Cancel01Icon} weight="bold" className={ICON} />,
+        loading: <Icon icon={Loading03Icon} weight="bold" className={`${ICON} animate-spin`} />,
       }}
       toastOptions={{
         closeButtonAriaLabel: "Fechar notificação",

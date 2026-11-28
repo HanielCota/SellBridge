@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
@@ -21,7 +22,7 @@ function MoreButton({ more }: { more: MoreLink }) {
         className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-muted text-sm font-medium transition-colors outline-none hover:bg-selected hover:text-selected-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         {more.label}
-        <SeeAllIcon className="size-3.5" weight="bold" aria-hidden="true" />
+        <Icon icon={SeeAllIcon} className="size-3.5" weight="bold" aria-hidden="true" />
       </Link>
     </div>
   );

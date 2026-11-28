@@ -1,5 +1,5 @@
+import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
 import type { SupplierAttentionTarget } from "@sellbridge/shared/supplier-panel-attention";
-import { CheckCircleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
@@ -44,7 +44,7 @@ function AllClear() {
   const profileLink = useTabProfileLink();
   return (
     <EmptyState
-      icon={CheckCircleIcon}
+      icon={CheckmarkCircle02Icon}
       title="Nada esperando por você"
       description="Pedidos novos aparecem aqui com o prazo de aceite, e produtos para ajustar logo abaixo."
       action={

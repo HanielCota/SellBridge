@@ -1,6 +1,7 @@
+import { Cancel01Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { SalesSummary } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
-import { InfoIcon, XIcon } from "@phosphor-icons/react";
 import type { ComponentProps } from "react";
 import { CashFlowChart } from "@/components/reports/cash-flow-chart";
 import { PENDING_COST_HINT } from "@/components/reports/pending-cost";
@@ -63,7 +64,7 @@ function Hint({ label, children }: { label: string; children: string }) {
         // Drawn at the icon's size so it hugs the word; the invisible ::after keeps a fair touch target.
         className="relative ml-1 inline-flex size-3 items-center justify-center rounded-full align-[-1px] text-muted-foreground/70 outline-none after:absolute after:-inset-2 hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
       >
-        <InfoIcon aria-hidden="true" className="size-3" weight="bold" />
+        <Icon icon={InformationCircleIcon} aria-hidden="true" className="size-3" weight="bold" />
       </button>
     </AppHint>
   );
@@ -212,7 +213,7 @@ function FooterLine({
           className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted py-1 pr-2 pl-3 text-xs font-medium text-foreground outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.97]"
         >
           Ver o período todo
-          <XIcon aria-hidden="true" className="size-3" weight="bold" />
+          <Icon icon={Cancel01Icon} aria-hidden="true" className="size-3" weight="bold" />
         </button>
       ) : null}
       {!pickedDay && canPick ? (

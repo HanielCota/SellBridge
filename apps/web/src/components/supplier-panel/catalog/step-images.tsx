@@ -1,4 +1,5 @@
-import { ImageIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import { Image01Icon, Upload04Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { isSupplierImageUrl } from "@sellbridge/shared/supplier-panel-image-urls";
 import { useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import { InlineFormError } from "@/components/form/inline-form-error";
@@ -51,7 +52,7 @@ function ImageRow({
             onClick={onPromote}
             aria-label={`Usar a imagem ${index + 1} como capa`}
           >
-            <SetCoverIcon aria-hidden="true" />
+            <Icon icon={SetCoverIcon} aria-hidden="true" />
           </Button>
         </Hint>
       ) : null}
@@ -63,7 +64,7 @@ function ImageRow({
           onClick={onRemove}
           aria-label={`Remover a imagem ${index + 1}`}
         >
-          <RemoveImageIcon aria-hidden="true" />
+          <Icon icon={RemoveImageIcon} aria-hidden="true" />
         </Button>
       </Hint>
     </li>
@@ -160,7 +161,7 @@ function PickPhotosButton({
       disabled={disabled || sending > 0}
       onClick={onPick}
     >
-      <UploadSimpleIcon aria-hidden="true" />
+      <Icon icon={Upload04Icon} aria-hidden="true" />
       {sending > 0
         ? `Enviando ${sending === 1 ? "imagem" : `${sending} imagens`}…`
         : "Enviar do celular ou computador"}
@@ -238,7 +239,7 @@ function ImageList({
   if (images.length === 0) {
     return (
       <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-field-border px-6 py-10 text-center text-sm text-muted-foreground">
-        <ImageIcon className="size-7" weight="light" aria-hidden="true" />
+        <Icon icon={Image01Icon} className="size-7" weight="light" aria-hidden="true" />
         As imagens enviadas ou adicionadas por link aparecem aqui.
       </div>
     );

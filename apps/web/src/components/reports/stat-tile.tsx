@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
@@ -51,7 +52,8 @@ function TileBody({
           {label}
         </span>
         {link ? (
-          <SeeAllIcon
+          <Icon
+            icon={SeeAllIcon}
             className="size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground"
             aria-hidden="true"
           />

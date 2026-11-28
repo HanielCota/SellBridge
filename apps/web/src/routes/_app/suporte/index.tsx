@@ -1,3 +1,5 @@
+import { HeadsetIcon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { TicketSummary } from "@sellbridge/database/repositories";
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import {
@@ -7,7 +9,6 @@ import {
 } from "@sellbridge/shared/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { HeadsetIcon, PlusIcon } from "@phosphor-icons/react";
 import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
 import { SmartDate } from "@/components/data/smart-date";
 import { PaginationBar } from "@/components/data/pagination-bar";
@@ -128,7 +129,7 @@ function SupportHeader() {
         actions={
           <Button asChild>
             <Link to="/suporte/novo">
-              <PlusIcon aria-hidden="true" />
+              <Icon icon={PlusSignIcon} aria-hidden="true" />
               Novo chamado
             </Link>
           </Button>

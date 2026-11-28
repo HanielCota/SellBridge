@@ -1,4 +1,5 @@
-import { ArrowLeftIcon } from "@phosphor-icons/react";
+import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -241,7 +242,7 @@ function GridFormHeader({ form, onBack }: { form: GridForm; onBack: () => void }
             if (form.canDiscard()) onBack();
           }}
         >
-          <ArrowLeftIcon aria-hidden="true" />
+          <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
           Produtos
         </Button>
       }
@@ -347,7 +348,7 @@ function GridsUnavailable({ onBack }: { onBack: () => void }) {
         Enquanto isso, cadastre cada cor e tamanho como um produto simples.
       </p>
       <Button className="min-h-11 justify-self-start" onClick={onBack}>
-        <ArrowLeftIcon aria-hidden="true" />
+        <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
         Voltar para os produtos
       </Button>
     </section>

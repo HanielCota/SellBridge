@@ -1,6 +1,6 @@
+import { DeliveryTruck01Icon } from "@hugeicons/core-free-icons";
 import { useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { TruckIcon } from "@phosphor-icons/react";
 import { SHIPMENT_DELAY_LABELS } from "@sellbridge/shared/shipment-delay";
 import { ToneStatus } from "@/components/data/tone-status";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -224,7 +224,7 @@ function InTransitList({ onOpen }: { onOpen: (orderId: string) => void }) {
   if (query.data.length === 0) {
     return (
       <EmptyState
-        icon={TruckIcon}
+        icon={DeliveryTruck01Icon}
         title="Nenhum pedido a caminho"
         description="Quando um fornecedor enviar um pedido com código de rastreio, ele aparece aqui."
       />

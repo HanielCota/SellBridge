@@ -1,6 +1,7 @@
+import { Alert02Icon, Cancel01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { ProductAwaitingReview } from "@sellbridge/database/repositories";
 import { reviewFieldLabel, reviewFieldOptions } from "@sellbridge/shared/supplier-product-review";
-import { CheckIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { SmartDate } from "@/components/data/smart-date";
@@ -98,14 +99,14 @@ function ApproveCard({
             role="note"
             className="flex items-start gap-2 rounded-xl bg-amber-500/10 px-3 py-2 text-footnote text-amber-700 dark:text-amber-400"
           >
-            <WarningIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <Icon icon={Alert02Icon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             Com {blocking} {blocking === 1 ? "pendência" : "pendências"}, a publicação no Mercado
             Livre vai falhar.
           </p>
         ) : null}
         <Hint label={CONTROL_HINTS.approveProduct} openOnTap={false}>
           <Button className="w-full" disabled={busy} onClick={onApprove}>
-            <CheckIcon aria-hidden="true" />
+            <Icon icon={Tick02Icon} aria-hidden="true" />
             {blocking > 0 ? "Aprovar mesmo assim" : "Aprovar"}
           </Button>
         </Hint>
@@ -195,7 +196,7 @@ export function ReviewDecision({ product, onDecided }: ReviewDecisionProps) {
           />
           <Hint label={CONTROL_HINTS.rejectProduct} openOnTap={false}>
             <Button variant="outline" className="w-full" disabled={busy} onClick={submitRejection}>
-              <XIcon aria-hidden="true" />
+              <Icon icon={Cancel01Icon} aria-hidden="true" />
               Reprovar com {reasons.length} {reasons.length === 1 ? "motivo" : "motivos"}
             </Button>
           </Hint>

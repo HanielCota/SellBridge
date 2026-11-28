@@ -1,4 +1,5 @@
-import { InfoIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { AlertCircleIcon, InformationCircleIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useState, type MouseEvent, type PointerEvent } from "react";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
@@ -22,11 +23,21 @@ export function FailedNotice({ label, reason }: { label: string; reason: string 
           className="group/notice flex w-full cursor-pointer flex-col items-start gap-1 rounded-xl bg-destructive/10 px-3 py-2 text-left text-xs transition-colors outline-none hover:bg-destructive/15 focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=delayed-open]:bg-destructive/15 data-[state=instant-open]:bg-destructive/15"
         >
           <span className="flex items-center gap-1.5 font-medium text-destructive">
-            <WarningCircleIcon weight="fill" className="size-4 shrink-0" aria-hidden="true" />
+            <Icon
+              icon={AlertCircleIcon}
+              weight="tinted"
+              className="size-4 shrink-0"
+              aria-hidden="true"
+            />
             <span>{label}</span>
           </span>
           <span className="flex items-center gap-1 text-muted-foreground underline decoration-dotted underline-offset-3 group-hover/notice:text-foreground">
-            <InfoIcon weight="bold" className="size-3.5 shrink-0" aria-hidden="true" />
+            <Icon
+              icon={InformationCircleIcon}
+              weight="bold"
+              className="size-3.5 shrink-0"
+              aria-hidden="true"
+            />
             Ver o motivo
           </span>
         </button>

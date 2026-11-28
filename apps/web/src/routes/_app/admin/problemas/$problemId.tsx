@@ -1,5 +1,6 @@
+import { Copy01Icon, ReloadIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { PROBLEM_AREA_LABELS, PROBLEM_SERVICE_LABELS } from "@sellbridge/shared/problem-areas";
-import { ArrowClockwiseIcon, CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
@@ -92,7 +93,7 @@ function RetryButton({ problem }: { problem: ProblemDetail }) {
   const mutation = useRetryProblem(problem.id);
   return (
     <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
-      <ArrowClockwiseIcon aria-hidden="true" />
+      <Icon icon={ReloadIcon} aria-hidden="true" />
       {mutation.isPending ? "Tentando de novo..." : "Tentar de novo"}
     </Button>
   );
@@ -146,7 +147,7 @@ function ResolveButton({
       disabled={mutation.isPending}
       onClick={() => mutation.mutate(true)}
     >
-      <CheckIcon aria-hidden="true" />
+      <Icon icon={Tick02Icon} aria-hidden="true" />
       {mutation.isPending ? "Salvando..." : "Marcar como resolvido"}
     </Button>
   );
@@ -193,7 +194,7 @@ function MoneyResolve({ problem }: { problem: ProblemDetail }) {
         aria-describedby={hint === null ? undefined : "money-resolve-hint"}
         onClick={() => (confirmation === null ? mutation.mutate(true) : setAsking(true))}
       >
-        <CheckIcon aria-hidden="true" />
+        <Icon icon={Tick02Icon} aria-hidden="true" />
         {mutation.isPending ? "Salvando..." : "Marcar como resolvido"}
       </Button>
       {hint === null ? null : (
@@ -283,7 +284,7 @@ function TechnicalDetails({ problem }: { problem: ProblemDetail }) {
           </p>
         </div>
         <Button variant="outline" size="sm" onClick={() => void copy()}>
-          <CopyIcon aria-hidden="true" />
+          <Icon icon={Copy01Icon} aria-hidden="true" />
           Copiar detalhes
         </Button>
       </div>

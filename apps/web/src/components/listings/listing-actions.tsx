@@ -1,12 +1,13 @@
+import {
+  ArrowUpRight01Icon,
+  BubbleChatIcon,
+  MoreHorizontalIcon,
+  Store01Icon,
+  UnavailableIcon,
+} from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import { LISTING_STATUS_LABELS } from "@sellbridge/shared/schemas";
-import {
-  ArrowUpRightIcon,
-  ChatCircleDotsIcon,
-  DotsThreeIcon,
-  ProhibitIcon,
-  StorefrontIcon,
-} from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
@@ -121,7 +122,7 @@ function UnavailableItem({ named }: { named: ListingRunState }) {
       disabled
       className="text-muted-foreground data-disabled:opacity-100 *:[svg]:text-destructive"
     >
-      <ProhibitIcon weight="duotone" aria-hidden="true" />
+      <Icon icon={UnavailableIcon} weight="tinted" aria-hidden="true" />
       Não dá para reativar
       <RunStateChip state="off" named={named} />
     </DropdownMenuItem>
@@ -176,7 +177,8 @@ function StoreRowContent({ store }: { store: ListingStore }) {
       <span className="min-w-0 flex-1 truncate">{store.storeName}</span>
       <span className="sr-only">, {LISTING_STATUS_LABELS[store.status]}</span>
       {store.externalUrl ? (
-        <ArrowUpRightIcon
+        <Icon
+          icon={ArrowUpRight01Icon}
           aria-hidden="true"
           className="size-3.5 opacity-0 transition-[opacity,translate] duration-200 group-data-highlighted/dropdown-menu-item:translate-x-0.5 group-data-highlighted/dropdown-menu-item:-translate-y-0.5 group-data-highlighted/dropdown-menu-item:opacity-100 motion-reduce:transition-none"
         />
@@ -226,7 +228,7 @@ function TalkToSupportItem({ row }: { row: ListingOverviewRow }) {
           to="/suporte/novo"
           search={supportTicketSearch({ kind: "listing", id: row.listingId, name: row.title })}
         >
-          <ChatCircleDotsIcon weight="duotone" aria-hidden="true" />
+          <Icon icon={BubbleChatIcon} weight="tinted" aria-hidden="true" />
           Falar com o suporte
         </Link>
       </DropdownMenuItem>
@@ -247,7 +249,7 @@ function TalkToSupplierItem({ row }: { row: ListingOverviewRow }) {
   return (
     <DropdownMenuItem asChild className={ACTION_ITEM}>
       <Link to="/suporte/fornecedores/novo" search={{ loja: store.storeConnectionId }}>
-        <StorefrontIcon weight="duotone" aria-hidden="true" />
+        <Icon icon={Store01Icon} weight="tinted" aria-hidden="true" />
         Falar com o fornecedor
       </Link>
     </DropdownMenuItem>
@@ -280,7 +282,7 @@ export function ListingMenu({
             <span aria-hidden="true" className={RUN_STATE_TEXT[state]}>
               {stateLabel}
             </span>
-            <DotsThreeIcon weight="bold" className="size-5" aria-hidden="true" />
+            <Icon icon={MoreHorizontalIcon} weight="bold" className="size-5" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
       </Hint>

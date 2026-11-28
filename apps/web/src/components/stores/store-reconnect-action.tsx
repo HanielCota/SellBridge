@@ -1,4 +1,5 @@
-import { PlugIcon } from "@phosphor-icons/react";
+import { Plug01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { STORES_LOCKED_REASON, useStoresLocked } from "@/components/stores/stores-lock";
 import { Button } from "@/components/ui/button";
 import { DisabledHint } from "@/components/ui/hint";
@@ -22,7 +23,7 @@ export function ReconnectAction({
       {locked ? (
         <DisabledHint reason={STORES_LOCKED_REASON}>
           <Button variant="outline" size="sm" disabled>
-            <PlugIcon weight="bold" aria-hidden="true" />
+            <Icon icon={Plug01Icon} weight="bold" aria-hidden="true" />
             Reconectar
           </Button>
         </DisabledHint>
@@ -32,7 +33,7 @@ export function ReconnectAction({
             href={withProfile(`/api/oauth/${marketplace}/start?reconectar=1`)}
             aria-label={`Reconectar ${storeName}`}
           >
-            <PlugIcon weight="bold" aria-hidden="true" />
+            <Icon icon={Plug01Icon} weight="bold" aria-hidden="true" />
             Reconectar
           </a>
         </Button>

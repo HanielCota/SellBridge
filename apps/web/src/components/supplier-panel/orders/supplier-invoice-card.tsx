@@ -1,13 +1,14 @@
 import {
-  ArrowClockwiseIcon,
-  CheckIcon,
-  ClockIcon,
-  CodeIcon,
-  CopyIcon,
-  FileTextIcon,
+  Alert02Icon,
+  Clock01Icon,
+  Copy01Icon,
+  File01Icon,
   PrinterIcon,
-  WarningIcon,
-} from "@phosphor-icons/react";
+  ReloadIcon,
+  SourceCodeIcon,
+  Tick02Icon,
+} from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import {
   formatAccessKey,
   INVOICE_STATUS_LABELS,
@@ -38,10 +39,10 @@ export interface SupplierInvoice {
 }
 
 const ICONS: Record<InvoiceStatus, ReactNode> = {
-  queued: <ClockIcon aria-hidden="true" className="size-3.5" />,
-  sent: <ClockIcon aria-hidden="true" className="size-3.5" />,
-  authorized: <CheckIcon aria-hidden="true" className="size-3.5" />,
-  attention: <WarningIcon aria-hidden="true" className="size-3.5" />,
+  queued: <Icon icon={Clock01Icon} aria-hidden="true" className="size-3.5" />,
+  sent: <Icon icon={Clock01Icon} aria-hidden="true" className="size-3.5" />,
+  authorized: <Icon icon={Tick02Icon} aria-hidden="true" className="size-3.5" />,
+  attention: <Icon icon={Alert02Icon} aria-hidden="true" className="size-3.5" />,
   cancelled: undefined,
 };
 
@@ -87,7 +88,7 @@ function AuthorizedActions({ invoice, parcel }: { invoice: SupplierInvoice; parc
       {invoice.danfeUrl === null ? null : (
         <Button asChild variant="outline">
           <a href={invoice.danfeUrl} target="_blank" rel="noopener noreferrer">
-            <PrinterIcon aria-hidden="true" />
+            <Icon icon={PrinterIcon} aria-hidden="true" />
             Imprimir DANFE
           </a>
         </Button>
@@ -99,7 +100,7 @@ function AuthorizedActions({ invoice, parcel }: { invoice: SupplierInvoice; parc
             target="_blank"
             rel="noopener noreferrer"
           >
-            <CodeIcon aria-hidden="true" />
+            <Icon icon={SourceCodeIcon} aria-hidden="true" />
             Baixar XML
           </a>
         </Button>
@@ -109,7 +110,7 @@ function AuthorizedActions({ invoice, parcel }: { invoice: SupplierInvoice; parc
           variant="outline"
           onClick={() => void copyToClipboard(invoice.accessKey ?? "", "Chave de acesso copiada")}
         >
-          <CopyIcon aria-hidden="true" />
+          <Icon icon={Copy01Icon} aria-hidden="true" />
           Copiar chave
         </Button>
       )}
@@ -177,7 +178,7 @@ function ProblemDetails({
           disabled={retry.isPending}
           onClick={() => retry.mutate(shipmentId)}
         >
-          <ArrowClockwiseIcon aria-hidden="true" />
+          <Icon icon={ReloadIcon} aria-hidden="true" />
           {retry.isPending ? "Enviando..." : "Tentar de novo"}
         </Button>
         <Button asChild variant="link">
@@ -218,7 +219,7 @@ export function SupplierInvoiceCard({
     <section aria-label={title} className="space-y-3 rounded-2xl border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-subhead font-semibold">
-          <FileTextIcon aria-hidden="true" className="size-5" />
+          <Icon icon={File01Icon} aria-hidden="true" className="size-5" />
           {title}
         </h3>
         <TonePill

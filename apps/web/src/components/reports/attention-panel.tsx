@@ -1,7 +1,8 @@
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CaretRightIcon } from "@phosphor-icons/react";
 import { ChecklistDoneIcon } from "@/components/reports/attention-icons";
 import {
   buildAttentionItems,
@@ -23,7 +24,11 @@ function AllClear({ description }: { description: string }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6 text-center">
       <span className="flex size-12 items-center justify-center rounded-full bg-emerald-500/10">
-        <ChecklistDoneIcon className="size-6 text-emerald-600 dark:text-emerald-400" />
+        <Icon
+          icon={ChecklistDoneIcon}
+          weight="tinted"
+          className="size-6 text-emerald-600 dark:text-emerald-400"
+        />
       </span>
       <p className="max-w-60 text-sm text-muted-foreground">
         <span className="block text-subhead font-medium text-foreground">Tudo em dia</span>
@@ -52,7 +57,7 @@ function RowContent({ item }: { item: AttentionRow }) {
       <span
         className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${TONE_CLASSES[item.tone]}`}
       >
-        <item.icon className="size-4" aria-hidden="true" />
+        <Icon icon={item.icon} weight="tinted" className="size-4" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium" title={item.title}>
@@ -61,7 +66,11 @@ function RowContent({ item }: { item: AttentionRow }) {
         {/* Two lines, so the sentence reads whole instead of ending in "…". */}
         <span className="line-clamp-2 text-xs text-muted-foreground">{item.description}</span>
       </span>
-      <CaretRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <Icon
+        icon={ArrowRight01Icon}
+        className="size-4 shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
     </>
   );
 }

@@ -1,5 +1,6 @@
+import { AlertCircleIcon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { RejectionReason } from "@sellbridge/shared/supplier-panel-catalog-status";
-import { CheckCircleIcon, WarningCircleIcon } from "@phosphor-icons/react";
 
 interface FieldReasons {
   reasons: readonly RejectionReason[];
@@ -40,7 +41,11 @@ export function FieldReason({ field, reasons }: { field: string; reasons: Reason
         role="note"
         className="flex items-start gap-2 rounded-xl bg-muted px-3 py-2 text-footnote text-muted-foreground"
       >
-        <CheckCircleIcon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
+        <Icon
+          icon={CheckmarkCircle02Icon}
+          className="mt-0.5 size-4 shrink-0 text-primary"
+          aria-hidden="true"
+        />
         <div className="space-y-0.5">
           <p className="font-medium text-foreground">Alterado. Publique quando terminar.</p>
           <ReasonMessages reasons={entry.reasons} />
@@ -53,7 +58,7 @@ export function FieldReason({ field, reasons }: { field: string; reasons: Reason
       role="note"
       className="flex items-start gap-2 rounded-xl bg-destructive/10 px-3 py-2 text-footnote text-destructive dark:bg-destructive/20"
     >
-      <WarningCircleIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <Icon icon={AlertCircleIcon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <div className="space-y-0.5">
         <p className="font-medium">Motivo da reprovação</p>
         <ReasonMessages reasons={entry.reasons} />

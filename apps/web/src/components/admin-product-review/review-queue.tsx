@@ -1,10 +1,10 @@
+import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
 import type { ProductAwaitingReview } from "@sellbridge/database/repositories";
 import {
   REVIEW_KIND_LABELS,
   type ReviewKind,
   type ReviewQueueSearch,
 } from "@sellbridge/shared/supplier-product-review";
-import { CheckCircleIcon } from "@phosphor-icons/react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ProductVisual } from "@/components/catalog/product-visual";
@@ -156,7 +156,7 @@ function QueueTable({
   if (query.data.items.length === 0) {
     return (
       <EmptyState
-        icon={CheckCircleIcon}
+        icon={CheckmarkCircle02Icon}
         title="Nenhum produto em análise"
         description="Os produtos enviados pelos fornecedores aparecem aqui."
       />

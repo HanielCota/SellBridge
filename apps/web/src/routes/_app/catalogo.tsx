@@ -1,3 +1,5 @@
+import { Icon } from "@/components/icons/icon";
+import { PackageIcon } from "@hugeicons/core-free-icons";
 import type { StoreCatalogProduct } from "@sellbridge/database/repositories";
 import {
   DEFAULT_SELLABLE_PRODUCT_SORT,
@@ -9,7 +11,6 @@ import {
 } from "@sellbridge/shared/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
-import { PackageIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { BulkPublishDialog } from "@/components/catalog/bulk-publish-dialog";
@@ -392,7 +393,7 @@ function CatalogResults({ data }: { data: CatalogData }) {
       >
         <Hint label={ACTION_ICONS.publish.hint} openOnTap={false}>
           <Button size="sm" onClick={() => setIsPublishing(true)}>
-            <PublishIcon aria-hidden="true" />
+            <Icon icon={PublishIcon} aria-hidden="true" />
             Publicar selecionados
           </Button>
         </Hint>
@@ -441,7 +442,7 @@ function SupplierPageLink({ data }: { data: CatalogData | undefined }) {
     <Hint label={ACTION_ICONS.suppliers.hint} openOnTap={false}>
       <Button asChild variant="outline">
         <Link to="/fornecedores/$supplierId" params={{ supplierId: supplier.id }}>
-          <SuppliersIcon aria-hidden="true" />
+          <Icon icon={SuppliersIcon} aria-hidden="true" />
           Ver fornecedor
         </Link>
       </Button>

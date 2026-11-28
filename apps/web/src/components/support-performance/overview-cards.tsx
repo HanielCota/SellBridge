@@ -1,3 +1,5 @@
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type {
   AgentPerformance,
   SubjectPerformance,
@@ -5,7 +7,6 @@ import type {
 } from "@sellbridge/shared/support-performance";
 import { subjectKeyOf } from "@sellbridge/shared/support-performance";
 import { Link } from "@tanstack/react-router";
-import { CaretRightIcon } from "@phosphor-icons/react";
 import { HintedText } from "@/components/ui/hint";
 import {
   ORIGIN_LABELS,
@@ -157,7 +158,11 @@ function TeamRow({ agent }: { agent: AgentPerformance }) {
           </span>
           <span className="block text-xs text-muted-foreground tabular-nums">{nowLine(agent)}</span>
         </span>
-        <CaretRightIcon className="mt-2 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <Icon
+          icon={ArrowRight01Icon}
+          className="mt-2 size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
       </Link>
     </li>
   );

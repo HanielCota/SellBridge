@@ -1,5 +1,6 @@
+import { ArrowUp03Icon, ViewIcon, ViewOffSlashIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { cn } from "@/lib/utils";
-import { ArrowFatUpIcon, EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
 import { type ComponentProps, type KeyboardEvent, type ReactNode, useState } from "react";
 import { keyboardDefaultsForType } from "@/lib/input-keyboard";
 import { firstErrorMessage } from "./form-field";
@@ -140,7 +141,7 @@ function usePasswordFieldState() {
 function CapsLockNotice() {
   return (
     <output className="flex items-center gap-1 px-1 text-footnote text-muted-foreground">
-      <ArrowFatUpIcon className="size-4" aria-hidden="true" />
+      <Icon icon={ArrowUp03Icon} className="size-4" aria-hidden="true" />
       Caps Lock está ativado
     </output>
   );
@@ -158,7 +159,7 @@ export function FloatingPasswordField({
   ...props
 }: FloatingPasswordFieldProps) {
   const state = usePasswordFieldState();
-  const ToggleIcon = state.isVisible ? EyeSlashIcon : EyeIcon;
+  const ToggleIcon = state.isVisible ? ViewOffSlashIcon : ViewIcon;
   const toggle = (
     <button
       type="button"
@@ -167,7 +168,7 @@ export function FloatingPasswordField({
       aria-pressed={state.isVisible}
       className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
     >
-      <ToggleIcon className="size-[18px]" aria-hidden="true" />
+      <Icon icon={ToggleIcon} className="size-[18px]" aria-hidden="true" />
     </button>
   );
   return (

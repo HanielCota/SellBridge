@@ -1,5 +1,6 @@
+import { Delete02Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
-import { PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { SearchInput } from "@/components/data/search-input";
@@ -114,7 +115,7 @@ function ProductResults({
             onClick={() => onAdd(product)}
             aria-label={`${addLabel(chosenIds.has(product.id))} ${product.title}, código ${product.sku}`}
           >
-            <PlusIcon aria-hidden="true" />
+            <Icon icon={PlusSignIcon} aria-hidden="true" />
             {addLabel(chosenIds.has(product.id))}
           </Button>
         </li>
@@ -155,7 +156,7 @@ export function SaleItemRow({
           onClick={onRemove}
           aria-label={`Tirar ${item.title} da venda`}
         >
-          <TrashIcon aria-hidden="true" />
+          <Icon icon={Delete02Icon} aria-hidden="true" />
         </Button>
       </div>
       <div className="grid grid-cols-2 gap-3">

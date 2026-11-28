@@ -1,6 +1,6 @@
+import { CheckmarkCircle02Icon, PackageIcon, Search01Icon } from "@hugeicons/core-free-icons";
 import type { SupplierOrdersUrlSearch } from "@sellbridge/shared/supplier-panel-orders-schema";
 import type { SupplierOrderTab } from "@sellbridge/shared/supplier-panel-orders-tabs";
-import { CheckCircleIcon, MagnifyingGlassIcon, PackageIcon } from "@phosphor-icons/react";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { PaginationBar } from "@/components/data/pagination-bar";
@@ -42,7 +42,7 @@ function EmptyOrders({ tab, searching }: { tab: SupplierOrderTab; searching: boo
   if (searching) {
     return (
       <EmptyState
-        icon={MagnifyingGlassIcon}
+        icon={Search01Icon}
         title="Nenhum pedido com essa busca"
         description="Confira a busca e os filtros, ou procure em outra aba."
       />
@@ -51,7 +51,7 @@ function EmptyOrders({ tab, searching }: { tab: SupplierOrderTab; searching: boo
   if (tab === "todo" || tab === "problem") {
     return (
       <EmptyState
-        icon={CheckCircleIcon}
+        icon={CheckmarkCircle02Icon}
         title={tab === "todo" ? "Fila vazia" : "Sem problemas"}
         description={
           tab === "todo"

@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import { ISSUE_SEVERITY } from "@sellbridge/shared/customer-health";
 import { CUSTOMER_ISSUE_KINDS, type CustomerIssueKind } from "@sellbridge/shared/schemas";
 import { Link } from "@tanstack/react-router";
@@ -24,7 +25,7 @@ export function CustomerAttentionTiles({
       className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
     >
       {CUSTOMER_ISSUE_KINDS.map((kind) => {
-        const Icon = ISSUE_ICONS[kind];
+        const shownIcon = ISSUE_ICONS[kind];
         const count = counts[kind];
         const isActive = active === kind;
         return (
@@ -46,7 +47,7 @@ export function CustomerAttentionTiles({
                 count > 0 ? SEVERITY_TINT[ISSUE_SEVERITY[kind]] : SEVERITY_TINT.muted,
               )}
             >
-              <Icon className="size-4" />
+              <Icon icon={shownIcon} weight="tinted" className="size-4" />
             </span>
             <span className="space-y-0.5">
               <span className="block text-2xl font-semibold tracking-tight tabular-nums">

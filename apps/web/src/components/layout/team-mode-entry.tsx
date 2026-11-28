@@ -1,4 +1,5 @@
-import { ShieldCheckIcon } from "@phosphor-icons/react";
+import { SecurityCheckIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useNavigate } from "@tanstack/react-router";
 import { Hint } from "@/components/ui/hint";
 import { teamEntryPage } from "@/features/auth/team-entry-page";
@@ -54,7 +55,7 @@ export function TeamModeButton({ role, active }: { role: string; active: boolean
             : "text-foreground ring-1 ring-border hover:bg-foreground/[0.06]",
         )}
       >
-        <ShieldCheckIcon className="size-5" weight="fill" aria-hidden="true" />
+        <Icon icon={SecurityCheckIcon} className="size-5" weight="tinted" aria-hidden="true" />
         {/* Beside the support button the word squeezes the tab capsule below 1366px (measured at
             1280px: "Financeiro" was cut), so up to there the shield stands alone. */}
         <span className="hidden text-sm font-medium min-[1366px]:inline" aria-hidden="true">
@@ -80,7 +81,12 @@ export function TeamModeMenuEntry({ role, onEnter }: { role: string; onEnter: ()
         "mb-2 font-medium text-foreground ring-1 ring-border",
       )}
     >
-      <ShieldCheckIcon className="size-5 shrink-0" weight="fill" aria-hidden="true" />
+      <Icon
+        icon={SecurityCheckIcon}
+        className="size-5 shrink-0"
+        weight="tinted"
+        aria-hidden="true"
+      />
       {name}
     </button>
   );

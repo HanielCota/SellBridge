@@ -1,10 +1,11 @@
+import { ArrowDown01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { OrderFinancialRow } from "@sellbridge/database/repositories";
 import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
 import { ProductVisual } from "@/components/catalog/product-visual";
 import { SmartDate } from "@/components/data/smart-date";
 import { OrderStatusBadge } from "@/components/reports/order-status-badge";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
-import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 import {
   type DaySplit,
@@ -226,7 +227,11 @@ function StatementRow({
             <RowThumb row={row} />
             <RowSummary row={row} byDay={byDay} showStore={showStore} />
             <RowAmount row={row} />
-            <CaretRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <Icon
+              icon={ArrowRight01Icon}
+              className="size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
             <PhoneStatusLine row={row} />
           </button>
         </PopoverTrigger>
@@ -405,7 +410,8 @@ function GroupRow({ rows, showStore }: { rows: readonly OrderFinancialRow[]; sho
             <AmountNote rows={rows} revenueCents={revenue} />
           </span>
         </span>
-        <CaretDownIcon
+        <Icon
+          icon={ArrowDown01Icon}
           aria-hidden="true"
           className={cn(
             "size-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",

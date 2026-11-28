@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import { ISSUE_SEVERITY, type CustomerIssue } from "@sellbridge/shared/customer-health";
 import type { ReactNode } from "react";
 import { CustomerIssueAction } from "@/components/admin/customer-issue-action";
@@ -22,7 +23,7 @@ export function CustomerIssueRow({
   /** Extra buttons before the main action, e.g. taking or snoozing it in the queue. */
   controls?: ReactNode;
 }) {
-  const Icon = ISSUE_ICONS[issue.kind];
+  const shownIcon = ISSUE_ICONS[issue.kind];
   const copy = describeIssue(issue);
   return (
     <li className="flex items-center gap-3 rounded-xl px-2 py-2.5 transition-[background-color,box-shadow] duration-100 hover:row-lift">
@@ -32,7 +33,7 @@ export function CustomerIssueRow({
           SEVERITY_TINT[ISSUE_SEVERITY[issue.kind]],
         )}
       >
-        <Icon className="size-4" />
+        <Icon icon={shownIcon} weight="tinted" className="size-4" />
       </span>
       <div className="min-w-0 flex-1">
         <p className="text-sm font-medium">{copy.title}</p>

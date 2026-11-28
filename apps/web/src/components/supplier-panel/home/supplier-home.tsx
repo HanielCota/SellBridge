@@ -1,7 +1,8 @@
+import { PlusSignIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { SupplierAttentionTarget } from "@sellbridge/shared/supplier-panel-attention";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { PlusIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
@@ -40,7 +41,7 @@ function SupplierHeaderActions({ supplierId, active }: { supplierId: string; act
       {addsProducts ? (
         <Button asChild>
           <Link to="/fornecedor/painel/produtos" search={{ product: "novo" }}>
-            <PlusIcon aria-hidden="true" />
+            <Icon icon={PlusSignIcon} aria-hidden="true" />
             Cadastrar produto
           </Link>
         </Button>
