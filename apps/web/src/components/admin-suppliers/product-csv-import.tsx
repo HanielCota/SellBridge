@@ -7,7 +7,7 @@ import {
   type ProductCsvError,
 } from "@sellbridge/shared/product-csv";
 import { useRef } from "react";
-import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
+import { DataTable } from "@/components/data/data-table";
 import { SectionCard } from "@/components/layout/section-card";
 import { FormErrorAlert } from "@/components/form/form-feedback";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -17,16 +17,7 @@ import { pausedListingsLabel } from "@/features/admin-suppliers/catalog-status";
 import { useProductCsv, type SpreadsheetSummary } from "@/features/admin-suppliers/use-product-csv";
 import { errorMessage } from "@/lib/errors";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
-
-interface ImportError extends ProductCsvError {
-  readonly location: string;
-}
-
-const columnHelper = createServerColumnHelper<ImportError>();
-const errorColumns = columnHelper.columns([
-  columnHelper.accessor("location", { header: "Linha" }),
-  columnHelper.accessor("reason", { header: "Motivo" }),
-]);
+import { importErrorColumns, type ImportError } from "./import-error-columns";
 
 /** Spreadsheet imports report the original sheet row and SKU instead of the generated CSV line. */
 function locateErrors(
@@ -79,6 +70,22 @@ function withLeadingSpace(sentence: string | null): string {
   return sentence === null ? "" : ` ${sentence}`;
 }
 
+/** What imports anyway but still needs a hand, such as a product left without a category. */
+function ImportNotices({ notices }: { notices: readonly ImportError[] }) {
+  if (notices.length === 0) {
+    return null;
+  }
+  return (
+    <ul className="space-y-1 rounded-2xl border border-amber-700/40 p-4 text-sm text-muted-foreground">
+      {notices.map((notice, index) => (
+        <li key={`${notice.line}-${index}`}>
+          <strong className="text-foreground">Linha {notice.location}:</strong> {notice.reason}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function CsvPreview({ importer }: { importer: ReturnType<typeof useProductCsv> }) {
   const result = importer.preview.data;
   if (!result) {
@@ -102,7 +109,7 @@ function CsvPreview({ importer }: { importer: ReturnType<typeof useProductCsv> }
         <>
           <FormErrorAlert message="Corrija todas as linhas com erro e selecione o arquivo novamente. Nenhum produto será importado enquanto houver erros." />
           <DataTable
-            columns={errorColumns}
+            columns={importErrorColumns}
             data={locateErrors(result.errors, importer.summary)}
             caption="Erros da importação"
             getRowId={(row) => String(row.line)}
@@ -114,6 +121,7 @@ function CsvPreview({ importer }: { importer: ReturnType<typeof useProductCsv> }
           />
         </>
       ) : null}
+      <ImportNotices notices={locateErrors(result.notices, importer.summary)} />
       <Button
         disabled={
           result.errors.length > 0 ||
@@ -149,9 +157,10 @@ function CsvInstructions({ categories }: { categories: { name: string; slug: str
         completa preço sugerido, título, descrição e imagens.
       </p>
       <p className="text-sm text-muted-foreground">
-        CSV: use custo em reais (12,90 ou 12.90), categoria pelo identificador abaixo e imagens
-        separadas por |. Ativo aceita sim ou nao; vazio mantém a situação atual. Sem preço sugerido,
-        o valor atual é mantido; novos produtos usam acréscimo de 50% e final ,90.
+        CSV: use custo em reais (12,90 ou 12.90), categoria pelo nome ou pelo identificador da lista
+        abaixo (Moda feminina ou moda-feminina) e imagens separadas por |. Ativo aceita sim ou nao;
+        vazio mantém a situação atual. Sem preço sugerido, o valor atual é mantido; novos produtos
+        usam acréscimo de 50% e final ,90.
       </p>
       <p className="text-sm text-muted-foreground">
         Para o Mercado Livre, preencha marca, modelo e gtin (código de barras com 8, 12, 13 ou 14

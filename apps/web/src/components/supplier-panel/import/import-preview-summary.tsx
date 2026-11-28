@@ -161,7 +161,7 @@ function GridNotices({
       {notices.length > 0 ? (
         <ul className="space-y-1 rounded-2xl border border-amber-700/40 p-4 text-muted-foreground">
           {notices.map((notice) => (
-            <li key={notice.line}>
+            <li key={`${notice.line}-${notice.message}`}>
               Linha {count.format(notice.line)}: {notice.message}
             </li>
           ))}
