@@ -21,6 +21,7 @@ import {
   importSupplierProducts,
   listAdminSupplierProducts,
   listSupplierSellers,
+  listAdminCategories,
   previewSupplierProductImport,
   saveAdminSupplier,
   saveAdminSupplierProduct,
@@ -483,12 +484,45 @@ describe("admin suppliers", () => {
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
+  it("accepts a category by its display name in any case", async () => {
+    const categoryList = await listAdminCategories(database);
+    const beauty = categoryList.find((category) => category.slug === "beleza");
+    if (beauty === undefined) {
+      throw new Error("Expected the built-in beleza category");
+    }
+    const rows = parseProductCsv(
+      `sku;titulo;custo;estoque;categoria\nBY-NAME;Shampoo;10;1; ${beauty.name.toUpperCase()} `,
+    ).rows;
+
+    const plan = await previewSupplierProductImport(database, supplierId, rows);
+
+    expect(plan.errors).toEqual([]);
+    expect(plan.products[0]?.categoryId).toBe(beauty.id);
+  });
+
+  it("names the unknown category and lists the existing ones", async () => {
+    const rows = parseProductCsv(
+      "sku;titulo;custo;estoque;categoria\nUNKNOWN-NAME;Base;10;1;Cosméticos",
+    ).rows;
+
+    const plan = await previewSupplierProductImport(database, supplierId, rows);
+
+    expect(plan.errors[0]?.reason).toMatch(
+      /^Categoria desconhecida: Cosméticos. Categorias que existem: .*Beleza/,
+    );
+  });
+
   it("does not apply any row when a category is unknown or confirmation is stale", async () => {
     const rows = parseProductCsv(
       "sku;titulo;custo;estoque;categoria\nBLOCKED;Novo;1;1;missing-category",
     ).rows;
     const plan = await previewSupplierProductImport(database, supplierId, rows);
-    expect(plan.errors).toEqual([{ line: 2, reason: "Categoria desconhecida: missing-category" }]);
+    expect(plan.errors).toEqual([
+      {
+        line: 2,
+        reason: expect.stringMatching(/^Categoria desconhecida: missing-category. Categorias/),
+      },
+    ]);
     await expect(
       importSupplierProducts(database, { supplierId, rows, validatePreview: () => undefined }),
     ).rejects.toMatchObject({ code: "VALIDATION" });

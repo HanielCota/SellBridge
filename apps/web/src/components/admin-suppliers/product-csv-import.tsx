@@ -149,9 +149,10 @@ function CsvInstructions({ categories }: { categories: { name: string; slug: str
         completa preço sugerido, título, descrição e imagens.
       </p>
       <p className="text-sm text-muted-foreground">
-        CSV: use custo em reais (12,90 ou 12.90), categoria pelo identificador abaixo e imagens
-        separadas por |. Ativo aceita sim ou nao; vazio mantém a situação atual. Sem preço sugerido,
-        o valor atual é mantido; novos produtos usam acréscimo de 50% e final ,90.
+        CSV: use custo em reais (12,90 ou 12.90), categoria pelo nome ou pelo identificador da lista
+        abaixo (Moda feminina ou moda-feminina) e imagens separadas por |. Ativo aceita sim ou nao;
+        vazio mantém a situação atual. Sem preço sugerido, o valor atual é mantido; novos produtos
+        usam acréscimo de 50% e final ,90.
       </p>
       <p className="text-sm text-muted-foreground">
         Para o Mercado Livre, preencha marca, modelo e gtin (código de barras com 8, 12, 13 ou 14

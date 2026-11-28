@@ -78,6 +78,26 @@ describe("groupIssuesByRow", () => {
     );
     expect(issues[0]?.issues[0]).toMatchObject({ column: "categoria", received: "brinquedos" });
   });
+
+  it("tells which categories to use when the import plan suggests some", () => {
+    const issues = groupIssuesByRow(
+      [
+        {
+          line: 2,
+          reason: "Categoria desconhecida: Cera. Categorias que existem: Beleza, Calçados",
+        },
+      ],
+      new Map([[2, { line: 2, fields: ["A", "B", "1", "1", "Cera"], structuralError: null }]]),
+      {
+        header: ["sku", "titulo", "custo", "estoque", "categoria"],
+        letters: ["A", "B", "C", "D", "E"],
+      },
+    );
+
+    expect(issues[0]?.issues[0]?.message).toBe(
+      'Categoria não encontrada na coluna E, categoria (recebido: "Cera"); esperado: uma destas categorias: Beleza, Calçados.',
+    );
+  });
 });
 
 describe("a contact in a spreadsheet cell", () => {

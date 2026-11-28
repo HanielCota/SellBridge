@@ -148,7 +148,7 @@ describe("resolveGrids", () => {
       existingModels: new Map(),
     });
 
-    const resolved = resolveGrids(plan.grids, () => undefined);
+    const resolved = resolveGrids(plan.grids, []);
 
     expect(resolved.grids).toEqual([]);
     expect(resolved.errors.map((error) => error.line)).toEqual([2, 3]);

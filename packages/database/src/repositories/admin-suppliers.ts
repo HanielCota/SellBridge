@@ -1,5 +1,6 @@
 import type { ListingPauseReason } from "@sellbridge/shared/listing-pause-reasons";
 import { conflictError, notFoundError, validationError } from "@sellbridge/shared/errors";
+import { categoryIdResolver, unknownCategoryReason } from "@sellbridge/shared/import-category";
 import { COMBINATION_EDITED_OUTSIDE_GRID_MESSAGE } from "@sellbridge/shared/product-grid";
 import {
   defaultSuggestedPriceCents,
@@ -530,9 +531,7 @@ function planImportRows(input: {
   regime: TaxRegime | null;
 }): SupplierProductImportPlan {
   const existingBySku = new Map(input.existing.map((product) => [product.sku, product]));
-  const categoryBySlug = new Map(
-    input.availableCategories.map((category) => [category.slug, category.id]),
-  );
+  const categoryIdOf = categoryIdResolver(input.availableCategories);
   const plan: SupplierProductImportPlan = {
     created: 0,
     updated: 0,
@@ -545,9 +544,12 @@ function planImportRows(input: {
   };
   for (const row of input.rows) {
     const { categorySlug, suggestedPriceCents, ...product } = row.product;
-    const categoryId = categorySlug ? categoryBySlug.get(categorySlug) : null;
+    const categoryId = categorySlug ? categoryIdOf(categorySlug) : null;
     if (categoryId === undefined) {
-      plan.errors.push({ line: row.line, reason: `Categoria desconhecida: ${categorySlug}` });
+      plan.errors.push({
+        line: row.line,
+        reason: unknownCategoryReason(categorySlug ?? "", input.availableCategories),
+      });
       continue;
     }
     const icmsProblem = icmsOverrideProblem(product.fiscal?.icmsCode, input.regime);
@@ -600,7 +602,11 @@ function importRevision(
       mercadoLivreAttributes: product.mercadoLivreAttributes,
       fiscal: product.fiscal,
     })),
-    categories: input.availableCategories.map((category) => [category.slug, category.id]),
+    categories: input.availableCategories.map((category) => [
+      category.slug,
+      category.name,
+      category.id,
+    ]),
     products,
   });
 }
@@ -649,10 +655,7 @@ function withGrids(
   gridPlan: GridImportPlan,
   availableCategories: Awaited<ReturnType<typeof listAdminCategories>>,
 ): SupplierProductImportPlan {
-  const categoryBySlug = new Map(
-    availableCategories.map((category) => [category.slug, category.id]),
-  );
-  const resolved = resolveGrids(gridPlan.grids, (slug) => categoryBySlug.get(slug));
+  const resolved = resolveGrids(gridPlan.grids, availableCategories);
   const newGrids = resolved.grids.filter((grid) => grid.modelId === null).length;
   return {
     ...plan,

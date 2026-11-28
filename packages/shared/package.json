@@ -62,6 +62,7 @@
     "./sale-date": "./src/domain/sale-date.ts",
     "./time": "./src/domain/time.ts",
     "./text": "./src/domain/text.ts",
+    "./import-category": "./src/domain/import-category.ts",
     "./bulk-publish-plan": "./src/domain/bulk-publish-plan.ts",
     "./publish-progress": "./src/domain/publish-progress.ts",
     "./listing-pause-reasons": "./src/domain/listing-pause-reasons.ts",

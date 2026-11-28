@@ -1,3 +1,8 @@
+import {
+  categoryIdResolver,
+  unknownCategoryReason,
+  type ImportCategory,
+} from "@sellbridge/shared/import-category";
 import type { ProductCsvError, ProductCsvRow } from "@sellbridge/shared/product-csv";
 import {
   modelCodeKey,
@@ -211,15 +216,18 @@ function modelValues(
  */
 export function resolveGrids(
   groups: readonly GridImportGroup[],
-  categoryIdOf: (slug: string) => string | undefined,
+  categories: readonly ImportCategory[],
 ): { grids: PlannedGrid[]; errors: ProductCsvError[] } {
+  const categoryIdOf = categoryIdResolver(categories);
   const grids: PlannedGrid[] = [];
   const errors: ProductCsvError[] = [];
   for (const group of groups) {
     const slug = group.first.categorySlug;
     const categoryId = slug === null ? null : categoryIdOf(slug);
     if (group.modelId === null && categoryId === undefined) {
-      errors.push(...onEveryLine(group.combinations, `Categoria desconhecida: ${slug ?? ""}`));
+      errors.push(
+        ...onEveryLine(group.combinations, unknownCategoryReason(slug ?? "", categories)),
+      );
       continue;
     }
     grids.push({
