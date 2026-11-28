@@ -160,14 +160,21 @@ async function firstLeafCategory(
     tree.category_list.map((category) => [category.category_id, category.has_children]),
   );
   const leaf = recommended.find((categoryId) => hasChildren.get(categoryId) === false);
-  if (leaf === undefined) {
+  if (leaf !== undefined) {
+    return leaf;
+  }
+
+  if (recommended.some((categoryId) => !hasChildren.has(categoryId))) {
     throw marketplaceError(
-      "A Shopee só sugeriu categorias gerais para este produto. Escreva no título o tipo exato do produto (ex.: “Vestido midi de linho”) e publique de novo.",
-      { retryable: false },
+      "A Shopee não retornou os dados necessários para confirmar a categoria deste produto. Tente publicar novamente em instantes.",
+      { retryable: true },
     );
   }
 
-  return leaf;
+  throw marketplaceError(
+    "A Shopee só sugeriu categorias gerais para este produto. Escreva no título o tipo exato do produto (ex.: “Vestido midi de linho”) e publique de novo.",
+    { retryable: false },
+  );
 }
 
 type Category = z.output<typeof fieldsSchema>["list"][number];

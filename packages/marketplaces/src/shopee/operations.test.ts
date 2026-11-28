@@ -183,6 +183,26 @@ describe("Shopee listing and stock", () => {
     expect(calls.some((call) => call.path.endsWith("/add_item"))).toBe(false);
   });
 
+  it("retries when Shopee omits a recommended category from the tree and no leaf is confirmed", async () => {
+    const { connector, calls } = setup({
+      ...catalogRoutes,
+      "GET /api/v2/product/category_recommend": () => success({ category_id: [100_001, 100_099] }),
+    });
+
+    const publishing = connector.publishProduct(STORE, PRODUCT, {
+      creationStartedAt: null,
+      beforeCreate: vi.fn<() => Promise<void>>(async () => undefined),
+      creationRejected: vi.fn<() => Promise<void>>(),
+      creationAbsent: vi.fn<() => Promise<void>>(),
+    });
+
+    await expect(publishing).rejects.toMatchObject({
+      message: expect.stringContaining("confirmar a categoria"),
+      details: { retryable: true },
+    });
+    expect(calls.some((call) => call.path.endsWith("/add_item"))).toBe(false);
+  });
+
   it("asks for the product's CEST when Shopee refuses the listing for it", async () => {
     const { connector } = setup({
       ...catalogRoutes,
