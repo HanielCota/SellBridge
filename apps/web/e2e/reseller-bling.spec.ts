@@ -195,6 +195,7 @@ test("the reseller chooses its own Bling with the likely operation and payment m
     cfopInState: "5120",
     cfopOutOfState: "6120",
     intermediaryCnpj: "03007331000141",
+    shopeeIntermediaryCnpj: "35635824000112",
     paymentMethods: { pix: 601, credit_mastercard: 602 },
   });
 });
