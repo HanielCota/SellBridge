@@ -7,7 +7,7 @@ import {
   type ProductCsvError,
 } from "@sellbridge/shared/product-csv";
 import { useRef } from "react";
-import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
+import { DataTable } from "@/components/data/data-table";
 import { SectionCard } from "@/components/layout/section-card";
 import { FormErrorAlert } from "@/components/form/form-feedback";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -17,16 +17,7 @@ import { pausedListingsLabel } from "@/features/admin-suppliers/catalog-status";
 import { useProductCsv, type SpreadsheetSummary } from "@/features/admin-suppliers/use-product-csv";
 import { errorMessage } from "@/lib/errors";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
-
-interface ImportError extends ProductCsvError {
-  readonly location: string;
-}
-
-const columnHelper = createServerColumnHelper<ImportError>();
-const errorColumns = columnHelper.columns([
-  columnHelper.accessor("location", { header: "Linha" }),
-  columnHelper.accessor("reason", { header: "Motivo" }),
-]);
+import { importErrorColumns, type ImportError } from "./import-error-columns";
 
 /** Spreadsheet imports report the original sheet row and SKU instead of the generated CSV line. */
 function locateErrors(
@@ -102,7 +93,7 @@ function CsvPreview({ importer }: { importer: ReturnType<typeof useProductCsv> }
         <>
           <FormErrorAlert message="Corrija todas as linhas com erro e selecione o arquivo novamente. Nenhum produto será importado enquanto houver erros." />
           <DataTable
-            columns={errorColumns}
+            columns={importErrorColumns}
             data={locateErrors(result.errors, importer.summary)}
             caption="Erros da importação"
             getRowId={(row) => String(row.line)}
