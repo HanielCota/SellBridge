@@ -10,8 +10,10 @@ import { z } from "zod";
 export const MERCADO_LIVRE_INTERMEDIARY_CNPJ = "03007331000141";
 
 /**
- * Shopee's CNPJ as the sale's intermediary (SHPS Tecnologia e Serviços Ltda), as Brazilian
- * marketplace accountants list it; to be confirmed by the reseller's accountant on the first note.
+ * Shopee's CNPJ as the sale's intermediary. Shopee's "Sobre Nós" page (shopee.com.br/blog/sobre-nos)
+ * names SHPS Tecnologia e Serviços Ltda as its Brazilian operator, and the Receita Federal CNPJ
+ * registry lists this number as SHPS, active, in intermediation (both checked on 2026-11-28).
+ * Fixed like Mercado Livre's: ERPs such as Bling fill the intermediary themselves, never the seller.
  */
 export const SHOPEE_INTERMEDIARY_CNPJ = "35635824000112";
 
