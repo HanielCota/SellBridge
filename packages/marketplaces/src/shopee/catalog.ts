@@ -8,6 +8,9 @@ import { requestShop, type ShopeeContext } from "./client.ts";
 const id = z.number().int().positive();
 const BRAZILIAN_PORTUGUESE = "pt-br";
 const candidateSchema = z.object({ category_id: z.array(id) });
+const categoryTreeSchema = z.object({
+  category_list: z.array(z.object({ category_id: id, has_children: z.boolean() })),
+});
 const translatedName = z.object({ language: z.string(), value: z.string() });
 const fieldsSchema = z.object({
   list: z.array(
@@ -126,8 +129,7 @@ export async function recommendCategory(
     schema: candidateSchema,
     query: { item_name: title, product_cover_image: coverImage },
   });
-  const [category] = result.category_id;
-  if (category === undefined) {
+  if (result.category_id.length === 0) {
     throw marketplaceError(
       "A Shopee não encontrou uma categoria. Use um título que identifique o produto.",
       {
@@ -136,7 +138,36 @@ export async function recommendCategory(
     );
   }
 
-  return category;
+  return firstLeafCategory(context, store, result.category_id);
+}
+
+// Shopee only accepts leaf categories on add_item, but category_recommend may suggest parents.
+async function firstLeafCategory(
+  context: ShopeeContext,
+  store: StoreCredentials,
+  recommended: readonly number[],
+) {
+  const tree = await requestShop(context, {
+    accessToken: store.accessToken,
+    shopId: store.externalShopId,
+    method: "GET",
+    path: "/api/v2/product/get_category",
+    payload: "response",
+    schema: categoryTreeSchema,
+    query: { language: BRAZILIAN_PORTUGUESE },
+  });
+  const hasChildren = new Map(
+    tree.category_list.map((category) => [category.category_id, category.has_children]),
+  );
+  const leaf = recommended.find((categoryId) => hasChildren.get(categoryId) === false);
+  if (leaf === undefined) {
+    throw marketplaceError(
+      "A Shopee só sugeriu categorias gerais para este produto. Escreva no título o tipo exato do produto (ex.: “Vestido midi de linho”) e publique de novo.",
+      { retryable: false },
+    );
+  }
+
+  return leaf;
 }
 
 type Category = z.output<typeof fieldsSchema>["list"][number];
