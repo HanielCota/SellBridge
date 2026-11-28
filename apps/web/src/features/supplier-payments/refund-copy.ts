@@ -13,7 +13,13 @@ const REASON_SENTENCES: Record<ShipmentPaymentRefundReason, string> = {
   team: "Nossa equipe analisou o caso e decidiu devolver o pagamento.",
 };
 
-const GATEWAY_NAMES = { mercado_pago: "Mercado Pago", asaas: "Asaas" } as const;
+// Asaas is never named to the reseller (Guilherme, 28/11/2026): the payment happens inside SellBridge.
+const GATEWAY_NAMES = { mercado_pago: "Mercado Pago", asaas: null } as const;
+
+/** " pelo Mercado Pago", or nothing for the gateway the reseller never sees. */
+function through(gateway: string | null): string {
+  return gateway === null ? "" : ` pelo ${gateway}`;
+}
 
 export interface RefundView {
   reason: ShipmentPaymentRefundReason | null;
@@ -41,10 +47,10 @@ function manualRefundSentence(manual: ManualRefundView, amount: string, now: Dat
   }
   const askUntil = new Date(manual.askUntil);
   if (now.getTime() > askUntil.getTime()) {
-    return `${who} O Asaas já liberou o valor ao fornecedor, então a equipe acerta a devolução com ele. Peça pelo botão abaixo.`;
+    return `${who} O valor já foi liberado ao fornecedor, então a equipe acerta a devolução com ele. Peça pelo botão abaixo.`;
   }
   const day = formatDeadlineDay(askUntil, now);
-  return `${who} Peça a devolução pelo botão abaixo: o prazo vai até ${day}, e depois dessa data o Asaas libera o valor ao fornecedor.`;
+  return `${who} Peça a devolução pelo botão abaixo: o prazo vai até ${day}, e depois dessa data o valor é liberado ao fornecedor.`;
 }
 
 /** How Asaas gives a card payment back: the card company decides when the bill shows it. */
@@ -58,22 +64,29 @@ export const PIX_METHODS: ReadonlySet<string> = new Set(["PIX", "pix", "bank_tra
 /** How the money is coming back, said by the way it was paid. */
 function refundUnderWaySentence(input: {
   amount: string;
-  gateway: string;
+  gateway: string | null;
   paymentMethod: string | null;
 }): string {
   const { amount, gateway, paymentMethod } = input;
   if (paymentMethod !== null && CARD_METHODS.has(paymentMethod)) {
-    return `Estamos devolvendo ${amount} no seu cartão pelo ${gateway}. ${CARD_REFUND_TIMING}`;
+    return `Estamos devolvendo ${amount} no seu cartão${through(gateway)}. ${CARD_REFUND_TIMING}`;
   }
-  if (paymentMethod !== null && PIX_METHODS.has(paymentMethod) && gateway === "Asaas") {
-    return `Estamos devolvendo ${amount} para você por Pix, pelo Asaas. Se o Asaas não devolver sozinho, a equipe do SellBridge cuida da devolução.`;
+  if (paymentMethod !== null && PIX_METHODS.has(paymentMethod) && gateway === null) {
+    return `Estamos devolvendo ${amount} para você por Pix. Se a devolução não sair sozinha, a equipe do SellBridge cuida dela.`;
   }
-  return `Estamos devolvendo ${amount} para você pelo ${gateway}.`;
+  return `Estamos devolvendo ${amount} para você${through(gateway)}.`;
 }
 
 /** The reseller cancelled after the supplier accepted: the team checks before any money moves. */
 export function heldForTeamSentence(amount: string): string {
   return `Você cancelou depois que o fornecedor aceitou o pedido. A equipe do SellBridge confere com ele se o produto já foi postado e, se não foi, devolve ${amount} para você.`;
+}
+
+function refusedRefundSentence(gateway: string | null, amount: string): string {
+  if (gateway === null) {
+    return `Não conseguimos devolver ${amount} automaticamente.`;
+  }
+  return `O ${gateway} não aceitou devolver ${amount}.`;
 }
 
 function withReason(reason: ShipmentPaymentRefundReason | null, sentence: string): string {
@@ -104,9 +117,11 @@ export function resellerRefundText(input: {
   const gateway = GATEWAY_NAMES[input.provider ?? "mercado_pago"];
   if (badge.kind === "refunded") {
     if (refund === null) {
-      return `O pagamento voltou para você no ${gateway}.`;
+      return gateway === null
+        ? "O pagamento voltou para você."
+        : `O pagamento voltou para você no ${gateway}.`;
     }
-    return withReason(refund.reason, `Devolvemos ${amount} para você pelo ${gateway}.`);
+    return withReason(refund.reason, `Devolvemos ${amount} para você${through(gateway)}.`);
   }
   if (badge.kind === "held") {
     return heldForTeamSentence(amount);
@@ -123,7 +138,7 @@ export function resellerRefundText(input: {
   if (refund.failed) {
     return withReason(
       refund.reason,
-      `O ${gateway} não aceitou devolver ${amount}. Nossa equipe já foi avisada e vai falar com você.`,
+      `${refusedRefundSentence(gateway, amount)} Nossa equipe já foi avisada e vai falar com você.`,
     );
   }
   return withReason(

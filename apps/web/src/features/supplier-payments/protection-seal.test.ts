@@ -36,7 +36,7 @@ describe("showsProtectionSeal", () => {
 
   test("no longer promises a delivery once the parcel was cancelled", () => {
     expect(protectionSealText(refunding)).toBe(
-      "Pagamento protegido: o valor está guardado no Asaas e não foi para o fornecedor",
+      "Pagamento protegido: o valor está guardado e não foi para o fornecedor",
     );
   });
 
