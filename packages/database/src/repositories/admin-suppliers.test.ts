@@ -500,32 +500,60 @@ describe("admin suppliers", () => {
     expect(plan.products[0]?.categoryId).toBe(beauty.id);
   });
 
-  it("names the unknown category and lists the existing ones", async () => {
+  it("imports a row whose category does not exist without a category, with a notice", async () => {
     const rows = parseProductCsv(
-      "sku;titulo;custo;estoque;categoria\nUNKNOWN-NAME;Base;10;1;Cosméticos",
+      "sku;titulo;custo;estoque;categoria\nUNKNOWN-NAME;Base líquida;10;1;Cosméticos",
     ).rows;
 
     const plan = await previewSupplierProductImport(database, supplierId, rows);
 
-    expect(plan.errors[0]?.reason).toMatch(
-      /^Categoria desconhecida: Cosméticos. Categorias que existem: .*Beleza/,
-    );
+    expect(plan.errors).toEqual([]);
+    expect(plan.created).toBe(1);
+    expect(plan.products[0]?.categoryId).toBeNull();
+    expect(plan.notices).toEqual([
+      { line: 2, reason: expect.stringContaining('A categoria "Cosméticos" não existe') },
+    ]);
   });
 
-  it("does not apply any row when a category is unknown or confirmation is stale", async () => {
-    const rows = parseProductCsv(
-      "sku;titulo;custo;estoque;categoria\nBLOCKED;Novo;1;1;missing-category",
-    ).rows;
-    const plan = await previewSupplierProductImport(database, supplierId, rows);
-    expect(plan.errors).toEqual([
-      {
-        line: 2,
-        reason: expect.stringMatching(/^Categoria desconhecida: missing-category. Categorias/),
+  it("does not apply any row when one has an error or confirmation is stale", async () => {
+    const simplesProfile = {
+      cnpj: "11222333000181",
+      legalName: "Fornecedor Teste Ltda",
+      stateRegistration: "ISENTO",
+      regime: "simples" as const,
+      address: {
+        cep: "35500024",
+        street: "Rua Goiás",
+        number: "120",
+        complement: "",
+        neighborhood: "Centro",
+        city: "Divinópolis",
+        state: "MG",
+        ibgeCode: "3122306",
       },
-    ]);
-    await expect(
-      importSupplierProducts(database, { supplierId, rows, validatePreview: () => undefined }),
-    ).rejects.toMatchObject({ code: "VALIDATION" });
+      defaults: suggestedTaxDefaults("simples"),
+    };
+    await database
+      .update(suppliers)
+      .set({ fiscalProfile: simplesProfile })
+      .where(eq(suppliers.id, supplierId));
+    const rows = parseProductCsv(
+      "sku;titulo;custo;estoque;csosn_cst\nBLOCKED;Novo;1;1;00\nBLOCKED-OK;Novo;1;1;",
+    ).rows;
+
+    const plan = await previewSupplierProductImport(database, supplierId, rows);
+    const refusal = await importSupplierProducts(database, {
+      supplierId,
+      rows,
+      validatePreview: () => undefined,
+    }).catch((error: unknown) => error);
+    await database
+      .update(suppliers)
+      .set({ fiscalProfile: null })
+      .where(eq(suppliers.id, supplierId));
+
+    expect(plan.errors.map((error) => error.line)).toEqual([2]);
+    expect(refusal).toMatchObject({ code: "VALIDATION" });
     await expect(
       importSupplierProducts(database, {
         supplierId,

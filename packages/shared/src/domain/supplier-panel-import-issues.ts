@@ -1,4 +1,3 @@
-import { suggestedCategories, UNKNOWN_CATEGORY_PREFIX } from "./import-category.ts";
 import type { ProductCsvError } from "./product-csv.ts";
 import { CONTACT_REFUSAL_MESSAGES } from "../schemas/contact-guard.ts";
 import {
@@ -45,6 +44,7 @@ const REASON_SEPARATOR = new RegExp(
   `; (?=(?:${REASON_LABELS.join("|")}):)`,
 );
 const DUPLICATE_SKU = "Código repetido no arquivo:";
+const UNKNOWN_CATEGORY = "Categoria desconhecida:";
 const COLUMN_COUNT = "Quantidade de colunas diferente do cabeçalho";
 
 /** The columns after normalization, with the letter each had in the supplier's own file. */
@@ -146,9 +146,8 @@ function specialIssue(reason: string, context: RowContext): ImportIssue | null {
   if (reason.startsWith(DUPLICATE_SKU) && sku !== null) {
     return cellIssue(sku, context, "Código repetido de uma linha anterior");
   }
-  if (reason.startsWith(UNKNOWN_CATEGORY_PREFIX) && category !== null) {
-    const suggestion = suggestedCategories(reason) ?? category.format;
-    return cellIssue(category, context, "Categoria não encontrada", suggestion);
+  if (reason.startsWith(UNKNOWN_CATEGORY) && category !== null) {
+    return cellIssue(category, context, "Categoria não encontrada");
   }
   return null;
 }

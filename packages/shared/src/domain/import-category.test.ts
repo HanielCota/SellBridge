@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   categoryIdResolver,
-  suggestedCategories,
-  unknownCategoryReason,
+  unknownCategoryNotice,
   type ImportCategory,
 } from "./import-category.ts";
 
@@ -44,53 +43,31 @@ describe("categoryIdResolver", () => {
   });
 });
 
-describe("unknownCategoryReason", () => {
-  it("names the value received and suggests the closest categories", () => {
-    const reason = unknownCategoryReason(" Moda ", CATEGORIES);
+describe("unknownCategoryNotice", () => {
+  it("names the value received and says the product enters without a category", () => {
+    const notice = unknownCategoryNotice(" Cera ", CATEGORIES);
 
-    expect(reason).toBe(
-      "Categoria desconhecida: Moda. Categorias parecidas: Moda feminina, Moda masculina",
+    expect(notice).toBe(
+      'A categoria "Cera" não existe no SellBridge: o produto entra sem categoria e só vai à venda depois que alguém escolher uma na lista de produtos.',
     );
   });
 
-  it("suggests a category for a typo in its name", () => {
-    const reason = unknownCategoryReason("Calcado", CATEGORIES);
+  it("suggests the closest categories when some are close", () => {
+    const notice = unknownCategoryNotice("Moda", CATEGORIES);
 
-    expect(reason).toBe("Categoria desconhecida: Calcado. Categorias parecidas: Calçados");
+    expect(notice).toMatch(/ Parecidas: Moda feminina, Moda masculina.$/);
+  });
+
+  it("suggests a category for a typo in its name", () => {
+    expect(unknownCategoryNotice("Calcado", CATEGORIES)).toMatch(/ Parecidas: Calçados.$/);
   });
 
   it("does not suggest a category that only shares a few letters", () => {
-    const reason = unknownCategoryReason("Cosméticos", [
+    const notice = unknownCategoryNotice("Cosméticos", [
       ...CATEGORIES,
       { id: "id-tech", slug: "eletronicos", name: "Eletrônicos e acessórios" },
     ]);
 
-    expect(reason).toContain("Categorias que existem:");
-  });
-
-  it("lists every category when none is close", () => {
-    const reason = unknownCategoryReason("Cera", CATEGORIES);
-
-    expect(reason).toBe(
-      "Categoria desconhecida: Cera. Categorias que existem: Beleza e cuidados pessoais, Calçados, Moda feminina, Moda masculina",
-    );
-  });
-
-  it("keeps the plain message when there are no categories at all", () => {
-    expect(unknownCategoryReason("Cera", [])).toBe("Categoria desconhecida: Cera");
-  });
-});
-
-describe("suggestedCategories", () => {
-  it("reads the suggestion back from the reason", () => {
-    const reason = unknownCategoryReason("Moda", CATEGORIES);
-
-    expect(suggestedCategories(reason)).toBe(
-      "Uma destas categorias: Moda feminina, Moda masculina",
-    );
-  });
-
-  it("returns null when the reason carries no suggestion", () => {
-    expect(suggestedCategories("Categoria desconhecida: Cera")).toBeNull();
+    expect(notice).not.toContain("Parecidas");
   });
 });

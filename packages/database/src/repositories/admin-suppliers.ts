@@ -1,6 +1,6 @@
 import type { ListingPauseReason } from "@sellbridge/shared/listing-pause-reasons";
 import { conflictError, notFoundError, validationError } from "@sellbridge/shared/errors";
-import { categoryIdResolver, unknownCategoryReason } from "@sellbridge/shared/import-category";
+import { categoryIdResolver, unknownCategoryNotice } from "@sellbridge/shared/import-category";
 import { COMBINATION_EDITED_OUTSIDE_GRID_MESSAGE } from "@sellbridge/shared/product-grid";
 import {
   defaultSuggestedPriceCents,
@@ -544,20 +544,19 @@ function planImportRows(input: {
   };
   for (const row of input.rows) {
     const { categorySlug, suggestedPriceCents, ...product } = row.product;
-    const categoryId = categorySlug ? categoryIdOf(categorySlug) : null;
-    if (categoryId === undefined) {
-      plan.errors.push({
-        line: row.line,
-        reason: unknownCategoryReason(categorySlug ?? "", input.availableCategories),
-      });
-      continue;
-    }
+    const matchedCategoryId = categorySlug ? categoryIdOf(categorySlug) : null;
     const icmsProblem = icmsOverrideProblem(product.fiscal?.icmsCode, input.regime);
     if (icmsProblem !== null) {
       plan.errors.push({ line: row.line, reason: icmsProblem });
       continue;
     }
     const previous = existingBySku.get(product.sku);
+    if (matchedCategoryId === undefined) {
+      plan.notices.push({
+        line: row.line,
+        reason: unknownCategoryNotice(categorySlug ?? "", input.availableCategories),
+      });
+    }
     plan[previous ? "updated" : "created"] += 1;
     if (previous === undefined) {
       plan.newSkus.push(product.sku);
@@ -566,7 +565,7 @@ function planImportRows(input: {
       ...product,
       active: product.active ?? previous?.active ?? true,
       supplierId: input.supplierId,
-      categoryId,
+      categoryId: matchedCategoryId ?? previous?.categoryId ?? null,
       suggestedPriceCents:
         suggestedPriceCents ??
         previous?.suggestedPriceCents ??
@@ -661,11 +660,13 @@ function withGrids(
     ...plan,
     created: plan.created + newGrids,
     updated: plan.updated + (resolved.grids.length - newGrids),
-    errors: [...plan.errors, ...gridPlan.errors, ...resolved.errors].toSorted(
+    errors: [...plan.errors, ...gridPlan.errors].toSorted(
       (first, second) => first.line - second.line,
     ),
     grids: resolved.grids,
-    notices: [...gridPlan.notices],
+    notices: [...plan.notices, ...gridPlan.notices, ...resolved.notices].toSorted(
+      (first, second) => first.line - second.line,
+    ),
     revision: JSON.stringify([plan.revision, resolved.grids]),
   };
 }

@@ -138,7 +138,7 @@ describe("grids from the product spreadsheet", () => {
 });
 
 describe("resolveGrids", () => {
-  it("marks every line of a new grid whose category is unknown", () => {
+  it("creates a new grid whose category is unknown without one, noticing its first line", () => {
     const plan = planGridImport({
       rows: rows([
         "SEM-CAT-P-38;Tênis sem categoria;59,90;4;;64039990;0;PAR;SEMCAT;Preto;38",
@@ -150,7 +150,8 @@ describe("resolveGrids", () => {
 
     const resolved = resolveGrids(plan.grids, []);
 
-    expect(resolved.grids).toEqual([]);
-    expect(resolved.errors.map((error) => error.line)).toEqual([2, 3]);
+    expect(resolved.grids).toHaveLength(1);
+    expect(resolved.grids[0]?.values.categoryId).toBeNull();
+    expect(resolved.notices.map((notice) => notice.line)).toEqual([2]);
   });
 });

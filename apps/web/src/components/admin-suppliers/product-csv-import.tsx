@@ -70,6 +70,22 @@ function withLeadingSpace(sentence: string | null): string {
   return sentence === null ? "" : ` ${sentence}`;
 }
 
+/** What imports anyway but still needs a hand, such as a product left without a category. */
+function ImportNotices({ notices }: { notices: readonly ImportError[] }) {
+  if (notices.length === 0) {
+    return null;
+  }
+  return (
+    <ul className="space-y-1 rounded-2xl border border-amber-700/40 p-4 text-sm text-muted-foreground">
+      {notices.map((notice, index) => (
+        <li key={`${notice.line}-${index}`}>
+          <strong className="text-foreground">Linha {notice.location}:</strong> {notice.reason}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function CsvPreview({ importer }: { importer: ReturnType<typeof useProductCsv> }) {
   const result = importer.preview.data;
   if (!result) {
@@ -105,6 +121,7 @@ function CsvPreview({ importer }: { importer: ReturnType<typeof useProductCsv> }
           />
         </>
       ) : null}
+      <ImportNotices notices={locateErrors(result.notices, importer.summary)} />
       <Button
         disabled={
           result.errors.length > 0 ||
