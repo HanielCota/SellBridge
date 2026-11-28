@@ -28,13 +28,13 @@ export function enterAccountAction(input: {
   if (input.tenantKind === "supplier") {
     return {
       label: "Entrar como fornecedor",
-      hint: "Entrar como fornecedor para fazer o ajuste no painel dele",
+      hint: "Abrir o painel do fornecedor para fazer o ajuste",
       path: "/fornecedor/painel",
     };
   }
   return {
     label: "Entrar como cliente",
-    hint: "Entrar como cliente para fazer o ajuste na conta",
+    hint: "Abrir a conta do cliente para fazer o ajuste",
     path: "/dashboard",
   };
 }

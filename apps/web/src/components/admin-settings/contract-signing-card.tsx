@@ -3,16 +3,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import { ErrorState } from "@/components/feedback/error-state";
-import { PaymentPill } from "@/components/supplier-payments/supplier-payment-badge";
+import { AdminPanel, AdminStatus } from "@/components/admin-console";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import type { ContractSigningSettingsView } from "@/features/contract-signing/contract-signing-settings.server";
 import { saveContractSigningSettingsFn } from "@/features/contract-signing/contract-signing.functions";
 import { contractSigningSettingsQueryOptions } from "@/features/contract-signing/contract-signing.queries";
 import { errorMessage } from "@/lib/errors";
-import { formatAbsoluteTime } from "@/lib/relative-time";
+import { SaveConsequence, SettingQueryState, SinceLine } from "./setting-parts";
 
 function useSaveSwitch() {
   const queryClient = useQueryClient();
@@ -28,7 +26,7 @@ function useSaveSwitch() {
         queryKey: contractSigningSettingsQueryOptions().queryKey,
       });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }
 
@@ -37,28 +35,19 @@ function profilesPhrase(total: number, one: string, many: string): string {
 }
 
 /** What saving changes, written before the click. */
-function Consequence({ view, required }: { view: ContractSigningSettingsView; required: boolean }) {
-  const sellers = profilesPhrase(view.sellersWithoutSignature, "vendedor", "vendedores");
+function consequenceLines(view: ContractSigningSettingsView, required: boolean): string[] {
+  if (!required) {
+    return [
+      "Ninguém mais vê a tela de assinatura nem o aviso. As assinaturas já feitas ficam guardadas.",
+    ];
+  }
+  const sellers = profilesPhrase(view.sellersWithoutSignature, "revendedor", "revendedores");
   const suppliers = profilesPhrase(view.suppliersWithoutSignature, "fornecedor", "fornecedores");
-  const lines = required
-    ? [
-        "Quem criar conta a partir de agora assina antes de usar o painel.",
-        `${sellers} e ${suppliers} sem assinatura ganham ${CONTRACT_SIGNING_GRACE_DAYS} dias, com um aviso no topo do painel.`,
-        `Depois dos ${CONTRACT_SIGNING_GRACE_DAYS} dias, o vendedor só entra assinando.`,
-      ]
-    : [
-        "Ninguém mais vê a tela de assinatura nem o aviso. As assinaturas já feitas ficam guardadas.",
-      ];
-  return (
-    <div className="grid gap-1 rounded-2xl bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">
-      <p className="font-medium">Ao salvar:</p>
-      <ul className="grid list-disc gap-1 pl-5">
-        {lines.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-    </div>
-  );
+  return [
+    "Quem criar conta a partir de agora assina antes de usar o painel.",
+    `${sellers} e ${suppliers} sem assinatura ganham ${CONTRACT_SIGNING_GRACE_DAYS} dias, com um aviso no topo do painel.`,
+    `Depois dos ${CONTRACT_SIGNING_GRACE_DAYS} dias, o revendedor só entra assinando; o fornecedor segue despachando, com os anúncios pausados.`,
+  ];
 }
 
 function SwitchForm({ view }: { view: ContractSigningSettingsView }) {
@@ -80,15 +69,15 @@ function SwitchForm({ view }: { view: ContractSigningSettingsView }) {
             Pedir a assinatura do contrato
           </label>
         </div>
-        <p id={`${switchId}-hint`} className="pl-14 text-footnote text-muted-foreground">
-          Vendedores e fornecedores leem o resumo, marcam cada ponto e assinam com um código enviado
-          ao e-mail.
+        <p id={`${switchId}-hint`} className="ps-14 text-footnote text-muted-foreground">
+          Revendedores e fornecedores leem o resumo, marcam cada ponto e assinam com um código
+          enviado ao e-mail.
         </p>
       </div>
-      {changed ? <Consequence view={view} required={required} /> : null}
+      {changed ? <SaveConsequence lines={consequenceLines(view, required)} /> : null}
       <div>
         <Button
-          size="lg"
+          variant="secondary"
           disabled={!changed || save.isPending}
           onClick={() => save.mutate(required)}
         >
@@ -99,32 +88,25 @@ function SwitchForm({ view }: { view: ContractSigningSettingsView }) {
   );
 }
 
-function SwitchStatus({ view }: { view: ContractSigningSettingsView }) {
-  if (view.requiredSince === null) {
-    return <PaymentPill tone="neutral">Desligada</PaymentPill>;
-  }
-  return (
-    <PaymentPill tone="success">
-      {`Ligada · desde ${formatAbsoluteTime(new Date(view.requiredSince))}`}
-    </PaymentPill>
-  );
-}
-
 /** Admin: the switch that asks every profile to sign its contract (contracts, section 1). */
 export function ContractSigningCard() {
   const query = useQuery(contractSigningSettingsQueryOptions());
+  const since = query.data?.requiredSince ?? null;
+  const status =
+    query.data === undefined ? undefined : (
+      <AdminStatus
+        tone={since === null ? "neutral" : "success"}
+        label={since === null ? "Desligada" : "Ligada"}
+      />
+    );
   return (
-    <section
-      aria-labelledby="contract-signing-title"
-      className="surface-card grid max-w-3xl gap-4 rounded-3xl bg-card p-5 sm:p-6"
+    <AdminPanel
+      title="Assinatura do contrato"
+      label="Assinatura do contrato"
+      description="Revendedores e fornecedores assinam o contrato pelo painel."
+      actions={status}
     >
-      <div className="grid gap-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 id="contract-signing-title" className="text-subhead font-medium">
-            Assinatura do contrato
-          </h2>
-          {query.data === undefined ? null : <SwitchStatus view={query.data} />}
-        </div>
+      <div className="grid gap-4">
         <p className="text-sm text-muted-foreground">
           Veja os contratos:{" "}
           <Link to="/contrato/vendedor" target="_blank" className="underline underline-offset-2">
@@ -136,14 +118,12 @@ export function ContractSigningCard() {
           </Link>
           .
         </p>
+        <SinceLine label="Ligada" since={since} />
+        <SettingQueryState query={query} skeletonClassName="h-32 rounded-xl" />
+        {query.data === undefined ? null : (
+          <SwitchForm key={String(query.data.required)} view={query.data} />
+        )}
       </div>
-      {query.isPending ? <Skeleton className="h-32 rounded-2xl" /> : null}
-      {query.isError ? (
-        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
-      ) : null}
-      {query.data === undefined ? null : (
-        <SwitchForm key={String(query.data.required)} view={query.data} />
-      )}
-    </section>
+    </AdminPanel>
   );
 }

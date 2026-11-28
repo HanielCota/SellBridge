@@ -16,7 +16,7 @@ function plural(count: number, one: string, many: string): string {
 }
 
 function showError(error: unknown) {
-  toast.error(errorMessage(error));
+  toast.error(errorMessage(error), { id: "action-error" });
 }
 
 type ListingsPage = { items: ListingOverviewRow[] };

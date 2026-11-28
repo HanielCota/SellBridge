@@ -1,4 +1,4 @@
-import { Cancel01Icon, Pdf01Icon } from "@hugeicons/core-free-icons";
+import { CloseIcon, FileTextIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -39,7 +39,7 @@ function FilePreview({ file }: { file: File }) {
   }
   return (
     <div className="flex size-full items-center justify-center text-muted-foreground">
-      <Icon icon={Pdf01Icon} className="size-7" aria-hidden="true" />
+      <Icon icon={FileTextIcon} className="size-7" aria-hidden="true" />
     </div>
   );
 }
@@ -74,11 +74,11 @@ export function AttachmentThumbnails({
               type="button"
               variant="ghost"
               size="icon"
-              className="size-11 shrink-0 text-muted-foreground sm:size-8"
+              className="shrink-0 text-muted-foreground sm:size-9 sm:rounded-[0.625rem]"
               aria-label={`Remover ${file.name}`}
               onClick={() => onRemove(index)}
             >
-              <Icon icon={Cancel01Icon} aria-hidden="true" />
+              <Icon icon={CloseIcon} aria-hidden="true" />
             </Button>
           </div>
         </li>

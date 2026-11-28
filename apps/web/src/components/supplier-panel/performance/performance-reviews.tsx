@@ -113,7 +113,7 @@ export function PerformanceReviews({ reviews }: { reviews: ReviewSummary }) {
   return (
     <section aria-labelledby="performance-reviews-title" className="border-t border-border">
       <div className="flex min-h-8 items-center gap-2 px-5 pt-4 pb-2.5">
-        <h2 id="performance-reviews-title" className="text-subhead font-medium">
+        <h2 id="performance-reviews-title" className="section-title">
           Avaliações
         </h2>
         <span className="text-sm text-muted-foreground">

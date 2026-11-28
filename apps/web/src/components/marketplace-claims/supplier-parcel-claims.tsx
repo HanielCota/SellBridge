@@ -24,7 +24,7 @@ export function SupplierParcelClaims({
       aria-labelledby={`parcel-claims-${shipmentId}`}
       className="space-y-4 rounded-3xl border border-destructive/25 p-4"
     >
-      <h3 id={`parcel-claims-${shipmentId}`} className="text-xs text-muted-foreground">
+      <h3 id={`parcel-claims-${shipmentId}`} className="section-title">
         Reclamação no Mercado Livre
       </h3>
       {sortClaims(query.data).map((claim) => (

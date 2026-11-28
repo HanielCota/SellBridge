@@ -1,8 +1,7 @@
-import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { CheckCircleIcon } from "@/components/icons/solar";
 import type { ProductAwaitingReview } from "@sellbridge/database/repositories";
 import {
   REVIEW_KIND_LABELS,
-  type ReviewKind,
   type ReviewQueueSearch,
 } from "@sellbridge/shared/supplier-product-review";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
@@ -12,10 +11,11 @@ import { createServerColumnHelper, DataTable } from "@/components/data/data-tabl
 import { PaginationBar } from "@/components/data/pagination-bar";
 import { SearchInput } from "@/components/data/search-input";
 import { SmartDate } from "@/components/data/smart-date";
-import { ToneStatus, type StatusTone } from "@/components/data/tone-status";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
-import { BackLink, PageHeader } from "@/components/layout/page-header";
+import { AdminPanel, AdminStatus } from "@/components/admin-console";
+import { ListToolbar } from "@/components/data/list-toolbar";
+import { SupplierAreaPage } from "@/components/admin-suppliers/supplier-area-page";
 import { CompletenessBadge } from "@/components/supplier-panel/catalog/review-status";
 import { Skeleton } from "@/components/ui/skeleton";
 import { reviewQueueQueryOptions } from "@/features/admin-product-review/review.queries";
@@ -23,6 +23,7 @@ import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
 import { TERM_HINTS } from "@/components/icons/action-icons";
 import { HintedText } from "@/components/ui/hint";
+import { REVIEW_KIND_TONES } from "./review-tones";
 
 type QueueResult = UseQueryResult<{
   items: ProductAwaitingReview[];
@@ -63,13 +64,6 @@ function SubmittedAt({ product }: { product: ProductAwaitingReview }) {
   return <SmartDate date={product.submittedAt} />;
 }
 
-/** A resubmission stands out: the reviewer checks it against the last rejection first. */
-const KIND_TONES: Readonly<Record<ReviewKind, StatusTone>> = {
-  new: "info",
-  resubmission: "warning",
-  change: "muted",
-};
-
 const columnHelper = createServerColumnHelper<ProductAwaitingReview>();
 const queueColumns = columnHelper.columns([
   columnHelper.display({
@@ -95,8 +89,8 @@ const queueColumns = columnHelper.columns([
       </HintedText>
     ),
     cell: (information) => (
-      <ToneStatus
-        tone={KIND_TONES[information.getValue()]}
+      <AdminStatus
+        tone={REVIEW_KIND_TONES[information.getValue()]}
         label={REVIEW_KIND_LABELS[information.getValue()]}
       />
     ),
@@ -126,41 +120,69 @@ function MobileRow({ product }: { product: ProductAwaitingReview }) {
   return (
     <div className="space-y-2">
       <ProductCell product={product} />
-      <div className="text-sm text-muted-foreground">
-        <p>{product.supplierName}</p>
-        <p>
-          {REVIEW_KIND_LABELS[product.kind]} · <SubmittedAt product={product} />
-        </p>
+      <p className="text-sm text-muted-foreground">
+        {product.supplierName} · <SubmittedAt product={product} />
+      </p>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <AdminStatus
+          tone={REVIEW_KIND_TONES[product.kind]}
+          label={REVIEW_KIND_LABELS[product.kind]}
+        />
+        <CompletenessBadge
+          score={product.completeness.score}
+          blocking={product.completeness.blocking.length}
+        />
       </div>
-      <CompletenessBadge
-        score={product.completeness.score}
-        blocking={product.completeness.blocking.length}
-      />
     </div>
+  );
+}
+
+function QueueEmpty({ searching }: { searching: boolean }) {
+  if (searching) {
+    return (
+      <EmptyState
+        bare
+        icon={CheckCircleIcon}
+        title="Nenhum produto em análise com essa busca"
+        description="Busque por outro título, código ou fornecedor."
+      />
+    );
+  }
+  return (
+    <EmptyState
+      bare
+      icon={CheckCircleIcon}
+      title="Nenhum produto em análise"
+      description="Os produtos enviados pelos fornecedores aparecem aqui."
+    />
   );
 }
 
 function QueueTable({
   query,
+  searching,
   onPageChange,
 }: {
   query: QueueResult;
+  searching: boolean;
   onPageChange: (page: number) => void;
 }) {
   if (query.isPending) {
-    return <Skeleton className="h-64 rounded-3xl" aria-label="Carregando produtos em análise" />;
+    return (
+      <div className="p-5">
+        <Skeleton className="h-64 rounded-xl" aria-label="Carregando produtos em análise" />
+      </div>
+    );
   }
   if (query.isError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
+    return (
+      <div className="p-4">
+        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+      </div>
+    );
   }
   if (query.data.items.length === 0) {
-    return (
-      <EmptyState
-        icon={CheckmarkCircle02Icon}
-        title="Nenhum produto em análise"
-        description="Os produtos enviados pelos fornecedores aparecem aqui."
-      />
-    );
+    return <QueueEmpty searching={searching} />;
   }
   return (
     <DataTable
@@ -168,6 +190,7 @@ function QueueTable({
       data={query.data.items}
       caption="Produtos em análise, do mais antigo ao mais novo"
       getRowId={(row) => row.id}
+      bare
       renderMobileRow={(row) => <MobileRow product={row} />}
       footer={
         <PaginationBar
@@ -193,20 +216,32 @@ export function ReviewQueue({ search, onSearch, onPageChange }: ReviewQueueProps
   const query = useQuery(reviewQueueQueryOptions(search));
   const { term, setTerm } = useUrlSearchQuery({ urlQuery: search.query, commitQuery: onSearch });
   return (
-    <div className="space-y-6">
-      <PageHeader
-        back={<BackLink to="/admin/fornecedores" label="Fornecedores" />}
+    <SupplierAreaPage view="products-review">
+      <ListToolbar
+        search={
+          <SearchInput
+            label="Buscar produtos em análise"
+            placeholder="Título, código ou fornecedor"
+            className="w-full"
+            value={term}
+            onValueChange={setTerm}
+          />
+        }
+      />
+      <AdminPanel
         title="Produtos em análise"
-      />
-      <SearchInput
-        label="Buscar produtos em análise"
-        placeholder="Título, código ou fornecedor"
-        value={term}
-        onValueChange={setTerm}
-      />
-      <div aria-busy={query.isFetching}>
-        <QueueTable query={query} onPageChange={onPageChange} />
-      </div>
-    </div>
+        description="Do mais antigo ao mais novo: comece pelo topo."
+        {...(query.data === undefined ? {} : { count: query.data.total })}
+        flush
+      >
+        <div aria-busy={query.isFetching}>
+          <QueueTable
+            query={query}
+            searching={(search.query ?? "") !== ""}
+            onPageChange={onPageChange}
+          />
+        </div>
+      </AdminPanel>
+    </SupplierAreaPage>
   );
 }

@@ -1,4 +1,4 @@
-import { PencilEdit02Icon, StarIcon } from "@hugeicons/core-free-icons";
+import { PenIcon, StarIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useEffect, useRef } from "react";
 import { CONTROL_HINTS } from "@/components/icons/action-icons";
@@ -50,7 +50,7 @@ export function ReviewAction({
               className="text-muted-foreground hover:text-foreground"
               onClick={() => onReview(target)}
             >
-              <Icon icon={PencilEdit02Icon} aria-hidden="true" />
+              <Icon icon={PenIcon} aria-hidden="true" />
               <span aria-hidden="true">Editar</span>
             </Button>
           </Hint>

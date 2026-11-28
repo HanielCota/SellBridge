@@ -146,7 +146,7 @@ export function EditorFeedback({ form }: { form: SellerProductEditor }) {
       ) : null}
       {form.report.blocking.length > 0 ? (
         <aside className="rounded-xl bg-muted p-4">
-          <h2 className="font-medium">Antes de publicar</h2>
+          <h2 className="section-title">Antes de publicar</h2>
           <ul className="list-inside list-disc">
             {form.report.blocking.map((issue) => (
               <li key={issue.rule}>{issue.message}</li>

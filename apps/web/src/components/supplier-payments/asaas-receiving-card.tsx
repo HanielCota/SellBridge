@@ -38,7 +38,7 @@ function Shell({ badge, children }: { badge: ReactNode; children: ReactNode }) {
         </span>
         <div className="grid min-w-0 gap-1.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 id="asaas-card-title" className="text-subhead font-medium">
+            <h2 id="asaas-card-title" className="section-title">
               Receber com proteção (Asaas)
             </h2>
             {badge}
@@ -103,7 +103,7 @@ function OpenCard(props: {
     <Shell badge={<PaymentPill tone="warning">Falta abrir · você ainda não recebe</PaymentPill>}>
       <HowItWorks fee={props.fee} />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Button size="lg" variant={props.emphasis} onClick={() => setOpen(true)}>
+        <Button variant={props.emphasis} onClick={() => setOpen(true)}>
           Abrir minha conta no Asaas
         </Button>
         <span className="text-sm text-muted-foreground">Leva uns 3 minutos.</span>
@@ -139,7 +139,7 @@ function RetryProtection({
         queryKey: asaasReceivingQueryOptions(supplierId).queryKey,
       });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return (
     <Shell badge={<PaymentPill tone="danger">Proteção desligada</PaymentPill>}>
@@ -148,12 +148,7 @@ function RetryProtection({
         aqui.
       </p>
       <div>
-        <Button
-          size="lg"
-          variant={emphasis}
-          disabled={retry.isPending}
-          onClick={() => retry.mutate()}
-        >
+        <Button variant={emphasis} disabled={retry.isPending} onClick={() => retry.mutate()}>
           {retry.isPending ? "Ligando…" : "Ligar a proteção"}
         </Button>
       </div>
@@ -179,7 +174,7 @@ function DocumentsLink({
   }
   return (
     <div>
-      <Button asChild size="lg" variant={emphasis}>
+      <Button asChild variant={emphasis}>
         <a href={url} target="_blank" rel="noopener noreferrer">
           {label}
         </a>

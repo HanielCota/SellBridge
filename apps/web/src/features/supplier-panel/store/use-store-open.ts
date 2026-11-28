@@ -25,6 +25,6 @@ export function useStoreOpen(supplierId: string, onDone?: () => void) {
         queryClient.invalidateQueries({ queryKey: ["supplier-panel", supplierId] }),
       ]);
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }

@@ -1,4 +1,4 @@
-import { Camera01Icon, Delete02Icon } from "@hugeicons/core-free-icons";
+import { CameraIcon, TrashBinTrashIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useRouter } from "@tanstack/react-router";
 import { type ReactNode, useRef, useState } from "react";
@@ -28,7 +28,7 @@ function useAvatarActions(onDone?: () => void) {
       toast.success(success);
       onDone?.();
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error(errorMessage(error), { id: "action-error" });
     } finally {
       setIsBusy(false);
     }
@@ -66,13 +66,18 @@ export function AvatarEditor({
       <div className="min-w-0 space-y-3 text-center sm:text-left">
         {children}
         <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
-          <Button type="button" disabled={isBusy} onClick={() => inputRef.current?.click()}>
-            <Icon icon={Camera01Icon} aria-hidden="true" />
+          <Button
+            type="button"
+            variant="secondary"
+            disabled={isBusy}
+            onClick={() => inputRef.current?.click()}
+          >
+            <Icon icon={CameraIcon} aria-hidden="true" />
             {image ? "Trocar foto" : "Adicionar foto"}
           </Button>
           {image ? (
             <Button type="button" variant="outline" disabled={isBusy} onClick={() => void remove()}>
-              <Icon icon={Delete02Icon} aria-hidden="true" />
+              <Icon icon={TrashBinTrashIcon} aria-hidden="true" />
               Remover
             </Button>
           ) : null}

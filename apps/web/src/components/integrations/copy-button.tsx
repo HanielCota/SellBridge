@@ -1,5 +1,5 @@
 import { Icon } from "@/components/icons/icon";
-import { Copy01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { CheckIcon, CopyIcon } from "@/components/icons/solar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { copyToClipboard } from "@/lib/clipboard";
@@ -38,7 +38,7 @@ export function CopyButton({
     timer.current = window.setTimeout(() => setCopied(false), COPIED_FEEDBACK_MILLISECONDS);
   }
 
-  const shownIcon = copied ? Tick02Icon : Copy01Icon;
+  const shownIcon = copied ? CheckIcon : CopyIcon;
   if (children === undefined) {
     return (
       <Button type="button" variant="outline" size="sm" onClick={() => void copy()}>

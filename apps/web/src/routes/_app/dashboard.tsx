@@ -1,29 +1,23 @@
-import {
-  financialSearchSchema,
-  periodSearchSchema,
-  type PeriodSearch,
-} from "@sellbridge/shared/schemas";
+import { periodSearchSchema, type PeriodSearch } from "@sellbridge/shared/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { cn } from "@/lib/utils";
-import { CashFlowChart } from "@/components/reports/cash-flow-chart";
-import { DashboardHeader, DashboardIntro } from "@/components/reports/dashboard-hero";
-import { KpiTiles } from "@/components/reports/kpi-tiles";
-import { PeriodSummary } from "@/components/reports/period-summary";
+import { useState } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
-import { AttentionPanel } from "@/components/reports/attention-panel";
-import { OrdersWaitingBanner } from "@/components/reports/orders-waiting-banner";
-import { PeriodFilters } from "@/components/reports/period-filters";
-import { StoreBreakdown, TopProducts } from "@/components/reports/sales-breakdown";
-import { DashboardSetupGuide } from "@/components/onboarding/setup-guide";
-import { findNextStep } from "@/features/onboarding/setup-progress";
+import { FirstSaleCard } from "@/components/overview/first-sale-card";
+import { OverviewHeader } from "@/components/overview/overview-header";
+import { PeriodSwitcher } from "@/components/overview/period-switcher";
+import { StoreSalesCard, TopProductsCard } from "@/components/overview/ranking-cards";
+import { RevenueCard } from "@/components/overview/revenue-card";
+import { SetupChecklist } from "@/components/overview/setup-checklist";
+import { TodayCard } from "@/components/overview/today-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { teamHomeFor } from "@/features/auth/team-mode";
-import { formatPeriodCaption } from "@/features/reports/dashboard-metrics";
-import { dashboardQueryOptions, financialExportUrl } from "@/features/reports/reports.queries";
+import { findNextStep } from "@/features/onboarding/setup-progress";
+import { brazilHour, overviewGreeting, overviewStory } from "@/features/overview/overview-copy";
+import { dashboardQueryOptions } from "@/features/reports/reports.queries";
 import { errorMessage } from "@/lib/errors";
 import { prefetchOnServer } from "@/lib/prefetch";
-import { useTabProfileLink } from "@/lib/tab-profile";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/dashboard")({
   validateSearch: periodSearchSchema,
@@ -48,40 +42,26 @@ function useDashboardQuery() {
   return useQuery(dashboardQueryOptions(search));
 }
 
-function DashboardFilters({ data }: { data: DashboardData }) {
-  const search = Route.useSearch();
-  const navigate = useNavigate({ from: Route.fullPath });
-  function updateSearch(patch: Partial<PeriodSearch>) {
-    void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
-  }
-  return (
-    <PeriodFilters
-      search={search}
-      stores={data.stores}
-      resolvedFrom={data.period.fromDate}
-      resolvedTo={data.period.toDate}
-      onChange={updateSearch}
-    />
-  );
+function useGreeting(): string {
+  const { session } = Route.useRouteContext();
+  // Read once: the greeting does not change while the page is open.
+  const [hour] = useState(() => brazilHour(new Date()));
+  return overviewGreeting(session.user.name, hour);
 }
 
 function DashboardPage() {
   const query = useDashboardQuery();
+  const greeting = useGreeting();
   if (query.isError) {
     return (
-      <>
-        <DashboardHeader />
+      <div className="space-y-6">
+        <OverviewHeader greeting={greeting} story="" filters={null} />
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
-      </>
+      </div>
     );
   }
   if (query.isPending) {
-    return (
-      <>
-        <DashboardHeader />
-        <DashboardSkeleton />
-      </>
-    );
+    return <OverviewSkeleton />;
   }
   return (
     <div
@@ -92,89 +72,101 @@ function DashboardPage() {
         query.isPlaceholderData && "opacity-60",
       )}
     >
-      <DashboardContent data={query.data} />
+      <OverviewContent data={query.data} greeting={greeting} />
     </div>
   );
 }
 
-function DashboardContent({ data }: { data: DashboardData }) {
+function OverviewFilters({ data }: { data: DashboardData }) {
   const search = Route.useSearch();
-  const withProfile = useTabProfileLink();
-  const { onboarding, summary, previous } = data;
-  const setupPending = findNextStep(onboarding) !== undefined;
-  const beforeFirstSale = setupPending && summary.orders === 0 && summary.cancelledOrders === 0;
+  const navigate = useNavigate({ from: Route.fullPath });
+  function updateSearch(patch: Partial<PeriodSearch>) {
+    void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
+  }
+  return (
+    <PeriodSwitcher
+      search={search}
+      stores={data.stores.map((store) => ({ id: store.id, name: store.name }))}
+      resolvedFrom={data.period.fromDate}
+      resolvedTo={data.period.toDate}
+      onChange={updateSearch}
+    />
+  );
+}
+
+/** Before the first sale every number is zero: the page shows the way to it instead. */
+function isBeforeFirstSale(data: DashboardData): boolean {
+  const setupPending = findNextStep(data.onboarding) !== undefined;
+  return setupPending && data.summary.orders === 0 && data.summary.cancelledOrders === 0;
+}
+
+const NEW_ACCOUNT_STORY = "Faltam poucos passos para sua loja começar a vender.";
+
+function NewAccountOverview({ data, greeting }: { data: DashboardData; greeting: string }) {
   return (
     <>
-      <DashboardIntro
-        caption={formatPeriodCaption(data.period)}
-        setup={<DashboardSetupGuide progress={onboarding} />}
-        summary={
-          <PeriodSummary
-            current={summary}
-            previous={previous}
-            points={data.timeseries}
-            bucket={data.period.bucket}
-            fromDate={data.period.fromDate}
-            className="max-w-full text-lg lg:max-w-2/3"
-          />
-        }
-      />
-      {/* Before the charts: a paid sale waiting for the reseller stops the sale itself. */}
-      <OrdersWaitingBanner />
-      {/* What sold and what needs the reseller come first; the charts follow. */}
-      <div className="grid gap-4 lg:grid-cols-3">
-        <StoreBreakdown stores={data.byStore} />
-        <TopProducts products={data.topProducts} />
-        <AttentionPanel stores={data.stores} showMeiTip={onboarding.sellsAsPerson === true} />
-      </div>
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
-        <KpiTiles
-          summary={summary}
-          previous={previous}
-          points={data.timeseries}
-          previousPoints={data.previousTimeseries}
-          bucket={data.period.bucket}
-          offsetDays={data.period.days}
-        />
-        <CashFlowChart
-          points={data.timeseries}
-          previousPoints={data.previousTimeseries}
-          monthlyPoints={data.monthly}
-          bucket={data.period.bucket}
-          periodDays={data.period.days}
-          summary={summary}
-          previous={previous}
-          exportUrl={withProfile(financialExportUrl(financialSearchSchema.parse(search)))}
-          filters={<DashboardFilters data={data} />}
-          beforeFirstSale={beforeFirstSale}
-        />
+      <OverviewHeader greeting={greeting} story={NEW_ACCOUNT_STORY} filters={null} />
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
+        <FirstSaleCard />
+        <SetupChecklist progress={data.onboarding} />
       </div>
     </>
   );
 }
 
-function DashboardSkeleton() {
-  // Same sizes as the loaded layout, so nothing jumps when the data arrives.
+function OverviewContent({ data, greeting }: { data: DashboardData; greeting: string }) {
+  const search = Route.useSearch();
+  if (isBeforeFirstSale(data)) {
+    return <NewAccountOverview data={data} greeting={greeting} />;
+  }
+  const { summary, previous, period } = data;
+  return (
+    <>
+      <OverviewHeader
+        greeting={greeting}
+        story={overviewStory({ ...period, preset: search.period }, summary, previous)}
+        filters={<OverviewFilters data={data} />}
+      />
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
+        <RevenueCard
+          current={summary}
+          previous={previous}
+          points={data.timeseries}
+          previousPoints={data.previousTimeseries}
+          grain={period.bucket}
+          days={period.days}
+        />
+        <div className="grid gap-5">
+          <SetupChecklist progress={data.onboarding} />
+          <TodayCard stores={data.stores} showMeiTip={data.onboarding.sellsAsPerson === true} />
+        </div>
+      </div>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <TopProductsCard products={data.topProducts} />
+        <StoreSalesCard stores={data.byStore} />
+      </div>
+    </>
+  );
+}
+
+function OverviewSkeleton() {
+  // The loaded layout's shapes, so nothing jumps when the data arrives.
   return (
     <output className="block space-y-6" aria-busy="true" aria-label="Carregando visão geral">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-        <div className="space-y-2">
-          <Skeleton className="h-6 w-48" />
-          <Skeleton className="h-4 w-72 max-w-full" />
+        <div className="space-y-2.5">
+          <Skeleton className="h-8 w-56" />
+          <Skeleton className="h-5 w-96 max-w-full" />
         </div>
-        <Skeleton className="h-10 w-full max-w-md rounded-full" />
+        <Skeleton className="h-11 w-80 max-w-full rounded-xl" />
       </div>
-      <div className="space-y-4">
-        <div className="grid gap-4 sm:grid-cols-3">
-          {Array.from({ length: 3 }, (_, index) => (
-            <Skeleton key={index} className="h-44 rounded-3xl" />
-          ))}
-        </div>
-        <div className="grid gap-4 lg:grid-cols-3">
-          <Skeleton className="h-80 rounded-3xl lg:col-span-2" />
-          <Skeleton className="h-80 rounded-3xl" />
-        </div>
-        <Skeleton className="h-[394px] rounded-3xl sm:h-[426px]" />
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
+        <Skeleton className="h-[30rem] rounded-3xl" />
+        <Skeleton className="h-72 rounded-3xl" />
+      </div>
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <Skeleton className="h-80 rounded-3xl" />
+        <Skeleton className="h-80 rounded-3xl" />
       </div>
     </output>
   );

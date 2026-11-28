@@ -1,4 +1,5 @@
-import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { AltArrowDownIcon } from "@/components/icons/solar";
+import { buttonVariants } from "@/components/ui/button";
 import { Icon } from "@/components/icons/icon";
 import type {
   AgentPerformance,
@@ -83,7 +84,7 @@ function Reassign({ agent, to }: { agent: AgentPerformance; to: AgentPerformance
       );
       await queryClient.invalidateQueries({ queryKey: ["tickets"] });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return (
     <div className="mt-1.5 space-y-2 border-t px-3 pt-3 pb-1">
@@ -96,7 +97,7 @@ function Reassign({ agent, to }: { agent: AgentPerformance; to: AgentPerformance
         type="button"
         disabled={mutation.isPending || mutation.isSuccess}
         onClick={() => mutation.mutate()}
-        className="flex h-10 w-full items-center justify-center rounded-full bg-selected text-sm font-medium text-selected-foreground outline-none transition-transform active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-60"
+        className={buttonVariants({ className: "w-full" })}
       >
         {mutation.isSuccess
           ? `Passados para ${firstName(to)}`
@@ -119,9 +120,9 @@ export function PersonActionsMenu({
   const lightest = lightestColleague(report, agent);
   return (
     <Popover>
-      <PopoverTrigger className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <PopoverTrigger className={buttonVariants()}>
         Ver chamados de {name}
-        <Icon icon={ArrowDown01Icon} className="size-3.5" weight="bold" aria-hidden="true" />
+        <Icon icon={AltArrowDownIcon} className="size-3.5" weight="bold" aria-hidden="true" />
       </PopoverTrigger>
       <PopoverContent align="end" collisionPadding={8} className="w-80 p-2">
         <nav aria-label={`Chamados de ${name}`} className="space-y-0.5">
@@ -134,7 +135,7 @@ export function PersonActionsMenu({
           />
           <QueueItem
             label={`Esperando resposta de ${name}`}
-            hint="O cliente escreveu e aguarda"
+            hint="O cliente escreveu e espera resposta"
             amount={null}
             search={{ queue: "all", status: "open", responsavel: agent.id }}
           />

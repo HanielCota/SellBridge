@@ -138,7 +138,7 @@ describe("presentNotification", () => {
     // Currency formatting puts a no-break space after "R$".
     expect(notification.title).toMatch(/^Nova venda de R\$\s49,90$/);
     expect(notification.detail).toBe("MOCK ORD/1 · Ana Moda");
-    expect(notification.href).toBe("/financeiro?query=MOCK%20ORD%2F1");
+    expect(notification.href).toBe("/financeiro/extrato?query=MOCK%20ORD%2F1");
   });
 
   it("names a sale by what it sold and keeps the picture for the bell", () => {
@@ -157,7 +157,7 @@ describe("presentNotification", () => {
       product,
     });
     expect(notification.detail).toBe("Moletom canguru - Rosa · Ana Moda");
-    expect(notification.href).toBe("/financeiro?query=MOCK-2");
+    expect(notification.href).toBe("/financeiro/extrato?query=MOCK-2");
     expect(notification.product).toEqual(product);
   });
 

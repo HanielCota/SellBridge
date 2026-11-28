@@ -1,4 +1,4 @@
-import { Cancel01Icon } from "@hugeicons/core-free-icons";
+import { CloseIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import * as React from "react";
 import { cn } from "@/lib/utils";
@@ -30,7 +30,7 @@ function DialogOverlay({
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
       className={cn(
-        "fixed inset-0 isolate z-50 bg-black/40 duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
+        "fixed inset-0 isolate z-50 bg-black/40 ease-out-strong data-[state=open]:duration-200 data-[state=closed]:duration-150 data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=closed]:animate-out data-[state=closed]:fade-out-0",
         className,
       )}
       {...props}
@@ -38,10 +38,22 @@ function DialogOverlay({
   );
 }
 
+/** A click on a toast is not a click outside the dialog: it must not close it. */
+function ignoreToastClicks(event: { target: EventTarget | null; preventDefault: () => void }) {
+  if (!(event.target instanceof Element)) {
+    return;
+  }
+  if (event.target.closest("[data-sonner-toaster]") === null) {
+    return;
+  }
+  event.preventDefault();
+}
+
 function DialogContent({
   className,
   children,
   showCloseButton = true,
+  onPointerDownOutside,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean;
@@ -52,16 +64,20 @@ function DialogContent({
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] overflow-y-auto -translate-x-1/2 -translate-y-1/2 gap-4 rounded-2xl border border-field-border bg-popover p-6 text-sm text-popover-foreground shadow-xl shadow-black/15 duration-150 outline-none sm:max-w-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+          "fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] overflow-y-auto -translate-x-1/2 -translate-y-1/2 gap-5 rounded-3xl border border-border bg-popover p-7 text-sm text-popover-foreground shadow-xl shadow-black/15 ease-out-strong outline-none data-[state=open]:duration-200 data-[state=closed]:duration-150 sm:max-w-sm data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
           className,
         )}
+        onPointerDownOutside={(event) => {
+          ignoreToastClicks(event);
+          onPointerDownOutside?.(event);
+        }}
         {...props}
       >
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button variant="ghost" className="absolute top-2 right-2" size="icon-sm">
-              <Icon icon={Cancel01Icon} />
+              <Icon icon={CloseIcon} />
               <span className="sr-only">Fechar</span>
             </Button>
           </DialogPrimitive.Close>
@@ -110,7 +126,7 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("font-heading text-base leading-none font-medium", className)}
+      className={cn("font-heading text-base leading-snug font-semibold", className)}
       {...props}
     />
   );

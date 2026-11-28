@@ -1,0 +1,522 @@
+/* App shell: the sidebar (area rail and menu panel) beside the page, all on the gray frame. */
+.staff-workspace {
+  --staff-panel-background: var(--background);
+  --shell-rail-width: 4rem;
+  --shell-panel-width: 14.5rem;
+  --shell-sidebar-width: calc(var(--shell-rail-width) + var(--shell-panel-width) + 0.5rem);
+  --shell-gap: 0.5rem;
+  /* One top-bar height shared by the page header, the panel title and the rail mark, so they line up. */
+  --shell-bar-height: 4.5rem;
+  display: grid;
+  grid-template-columns: var(--shell-sidebar-width) minmax(0, 1fr);
+  min-block-size: 100svh;
+  background: var(--sidebar);
+}
+
+.staff-main-panel > header {
+  background: var(--staff-panel-background);
+}
+
+.staff-header-account,
+.app-sidebar,
+.staff-account-menu {
+  --staff-highlight: var(--accent);
+  --staff-green: var(--brand);
+}
+
+.staff-account-menu {
+  background: var(--popover);
+  color: var(--foreground);
+}
+
+/* Sidebar: the area rail at the edge, then the menu panel (only its list scrolls). */
+.app-sidebar {
+  display: flex;
+  min-inline-size: 0;
+  block-size: 100dvh;
+  background: var(--sidebar);
+  color: var(--foreground);
+}
+
+#app-sidebar {
+  position: sticky;
+  inset-block-start: 0;
+  overflow: hidden;
+  padding-inline-end: var(--shell-gap);
+}
+
+/* The rail: the mark on top, one square per area, the person at the foot. */
+.area-rail {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  inline-size: var(--shell-rail-width, 4rem);
+  gap: 0.375rem;
+  /* The mark's center sits on the panel title's and the page header's center line. */
+  padding-block: calc(
+      var(--shell-gap, 0.5rem) + 1px + (var(--shell-bar-height, 4.5rem) - 2.5rem) / 2
+    )
+    max(calc(var(--shell-gap, 0.5rem) + 0.5rem), env(safe-area-inset-bottom));
+}
+
+.rail-mark {
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+}
+
+/* A short hairline splits the mark from the areas. */
+.rail-areas {
+  display: grid;
+  justify-items: center;
+  gap: 0.375rem;
+}
+
+.rail-areas::before {
+  content: "";
+  inline-size: 1.5rem;
+  block-size: 1px;
+  margin-block: 0.5rem 0.375rem;
+  /* A notch stronger than --border: the frame behind it is darker than the cards. */
+  background: color-mix(in oklch, var(--foreground) 12%, transparent);
+}
+
+.rail-area {
+  display: grid;
+  place-items: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  color: var(--muted-foreground);
+  outline: none;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out,
+    transform 160ms var(--ease-out-strong);
+}
+
+/* A press answers at once, like the app's buttons. */
+.rail-area:active {
+  transform: scale(0.95);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .rail-area:active {
+    transform: none;
+  }
+}
+
+.rail-area > svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .rail-area:hover {
+    background: color-mix(in oklch, var(--foreground) 6%, transparent);
+    color: var(--foreground);
+  }
+}
+
+.rail-area[aria-current] {
+  border-color: var(--border);
+  background: var(--sidebar-item-active);
+  color: var(--foreground);
+}
+
+.rail-area:focus-visible,
+.rail-account:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* The foot: the settings gear over the person's photo. */
+.rail-foot {
+  display: grid;
+  justify-items: center;
+  gap: 0.625rem;
+  margin-block-start: auto;
+}
+
+.rail-account {
+  border-radius: 9999px;
+}
+
+.rail-account-photo {
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  background: var(--brand);
+  color: var(--brand-ink);
+  font-weight: 600;
+}
+
+/* The menu panel: a rounded light card beside the rail, the same height as the page card. */
+.sidebar-panel {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-inline-size: 0;
+  margin-block: var(--shell-gap, 0.5rem);
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  background: var(--sidebar-panel);
+  overflow: hidden;
+}
+
+/* The panel title bar: as tall as the page header, with the same hairline under it. */
+.sidebar-panel-top {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.25rem;
+  min-block-size: calc(var(--shell-bar-height, 4.5rem) + 1px);
+  padding-inline: 1.25rem 0.75rem;
+  border-block-end: 1px solid var(--border);
+}
+
+.sidebar-panel-title {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  color: var(--foreground);
+  font-family: var(--font-heading);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* The menu. */
+.sidebar-body {
+  flex: 1;
+  min-block-size: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-block: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--foreground) 20%, transparent) transparent;
+  padding: 0.75rem 0.625rem 1rem;
+}
+
+.menu-list {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.menu-group {
+  display: grid;
+  gap: 2px;
+}
+
+.menu-group-heading {
+  padding: 0 0.6875rem 0.25rem;
+  color: var(--muted-foreground);
+  font-size: var(--text-footnote);
+  font-weight: 500;
+}
+
+.menu-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-block-size: 2.25rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  color: var(--sidebar-item-foreground);
+  font-size: 0.9375rem;
+  font-weight: 450;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.menu-item-icon {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+.menu-item-label {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menu-item:hover {
+    background: color-mix(in oklch, var(--foreground) 5%, transparent);
+    color: var(--foreground);
+  }
+}
+
+.menu-item:active {
+  background: color-mix(in oklch, var(--foreground) 8%, transparent);
+}
+
+/* Where you are: a white row with a hairline edge on the light panel, full-color label and icon. */
+.menu-item[aria-current="page"] {
+  border-color: var(--border);
+  background: var(--sidebar-item-active);
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.menu-item:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+.menu-empty {
+  padding: 0.5rem 0.75rem;
+  color: var(--muted-foreground);
+  font-size: var(--text-subhead);
+}
+
+/* Square icon buttons in the panel top: close in the drawer. */
+.sidebar-icon-button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: 0.625rem;
+  color: var(--muted-foreground);
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.sidebar-icon-button > svg {
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sidebar-icon-button:hover {
+    background: color-mix(in oklch, var(--foreground) 6%, transparent);
+    color: var(--foreground);
+  }
+}
+
+.sidebar-icon-button:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+@media screen and (min-width: 64rem) {
+  /* The page: a white card inset on the gray frame, rounded on every corner. */
+  .staff-main-panel {
+    block-size: calc(100dvh - 2 * var(--shell-gap));
+    margin: var(--shell-gap) var(--shell-gap) var(--shell-gap) 0;
+    overflow-y: auto;
+    overscroll-behavior-block: contain;
+    border: 1px solid var(--border);
+    border-radius: 0.875rem;
+    background: var(--staff-panel-background);
+  }
+
+  .staff-main-panel > header {
+    border-start-start-radius: inherit;
+    border-start-end-radius: inherit;
+  }
+}
+
+/* Below `lg` the sidebar is a drawer (the same parts, always open). */
+@media (max-width: 63.999rem) {
+  .staff-workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #app-sidebar {
+    display: none;
+  }
+
+  .app-sidebar.app-sidebar-drawer {
+    inset-inline: 0 auto;
+    inline-size: min(20rem, 100%);
+    block-size: 100dvh;
+    max-inline-size: none;
+    flex-direction: row;
+    gap: 0;
+    /* The app draws under the status bar (viewport-fit=cover): keep the logo and title below it. */
+    padding: env(safe-area-inset-top, 0px) 0.5rem 0 0;
+    overflow: hidden;
+    border-inline-end: 1px solid var(--border);
+  }
+
+  .app-sidebar-drawer:dir(rtl) {
+    --tw-enter-translate-x: 100%;
+    --tw-exit-translate-x: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-sidebar.app-sidebar-drawer {
+    animation: none;
+  }
+}
+
+@media print {
+  .staff-workspace {
+    display: block;
+    background: var(--background);
+  }
+}
+
+/* Items with pages under them: the head keeps a chevron at the right edge of its row. */
+.menu-submenu-head {
+  position: relative;
+}
+
+.menu-submenu-head > .menu-item {
+  padding-inline-end: 2.5rem;
+}
+
+/* The open section's head: full-color label, no fill; the page itself is lit below it. */
+.menu-submenu-head > .menu-item[aria-current],
+.menu-item[aria-current="true"] {
+  border-color: transparent;
+  background: transparent;
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.menu-submenu-toggle {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-end: 0.375rem;
+  display: grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border-radius: 0.5rem;
+  color: var(--muted-foreground);
+  translate: 0 -50%;
+}
+
+.menu-submenu-toggle > svg {
+  inline-size: 1rem;
+  block-size: 1rem;
+  transition: rotate 160ms ease-out;
+}
+
+/* Down while closed (there is more below), up while open (it folds back up). */
+.menu-submenu-toggle[aria-expanded="true"] > svg {
+  rotate: 180deg;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menu-submenu-toggle:hover {
+    background: color-mix(in oklch, var(--foreground) 6%, transparent);
+    color: var(--foreground);
+  }
+}
+
+.menu-submenu-toggle:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+/*
+ * The pages under an item: a guide line down the center of the item's icon (border, padding and
+ * half the icon), and their labels in line with the item's label.
+ */
+.menu-sublist {
+  display: grid;
+  gap: 2px;
+  margin-block: 2px 0.25rem;
+  margin-inline-start: calc(1px + 0.625rem + 0.625rem - 0.5px);
+  padding-inline-start: calc(0.5rem + 0.5px);
+  border-inline-start: 1px solid var(--border);
+}
+
+.menu-subitem {
+  display: flex;
+  align-items: center;
+  min-block-size: 2rem;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  color: var(--muted-foreground);
+  font-size: var(--text-subhead);
+  outline: none;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .menu-subitem:hover {
+    background: color-mix(in oklch, var(--foreground) 5%, transparent);
+    color: var(--foreground);
+  }
+}
+
+.menu-subitem[aria-current="page"] {
+  border-color: var(--border);
+  background: var(--sidebar-item-active);
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.menu-subitem:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-submenu-toggle > svg {
+    transition: none;
+  }
+}
+
+/* The page panel's top bar: where you are on the left, a hairline under it, as in a document app. */
+@media screen and (min-width: 64rem) {
+  .app-header {
+    border-block-end: 1px solid var(--border);
+  }
+
+  .app-header > div {
+    min-block-size: var(--shell-bar-height, 4.5rem);
+    padding-block: 0.625rem;
+  }
+}
+
+.page-breadcrumb ol {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-inline-size: 0;
+  font-size: var(--text-subhead);
+}
+
+.page-breadcrumb li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-inline-size: 0;
+  color: var(--muted-foreground);
+  white-space: nowrap;
+}
+
+.page-breadcrumb li[aria-current="page"] {
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.page-breadcrumb-arrow {
+  flex: none;
+  inline-size: 0.875rem;
+  block-size: 0.875rem;
+  color: var(--muted-foreground);
+}

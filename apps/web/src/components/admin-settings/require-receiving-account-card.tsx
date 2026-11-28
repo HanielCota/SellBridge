@@ -1,15 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import { PaymentPill } from "@/components/supplier-payments/supplier-payment-badge";
-import { ErrorState } from "@/components/feedback/error-state";
+import { AdminPanel, AdminStatus } from "@/components/admin-console";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { requireReceivingAccountConsequence } from "@/features/supplier-approval/require-receiving-account-copy";
 import { saveRequireReceivingAccountFn } from "@/features/supplier-approval/approval.functions";
 import { requireReceivingAccountQueryOptions } from "@/features/supplier-approval/approval.queries";
 import { errorMessage } from "@/lib/errors";
+import { SaveConsequence, SettingQueryState } from "./setting-parts";
 
 interface RequirementView {
   required: boolean;
@@ -30,7 +29,7 @@ function useSaveRequirement() {
         queryKey: requireReceivingAccountQueryOptions().queryKey,
       });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }
 
@@ -60,15 +59,10 @@ function RequirementForm({ view }: { view: RequirementView }) {
           Exigir conta de recebimento para aprovar
         </label>
       </div>
-      {consequence === null ? null : (
-        <div className="grid gap-1 rounded-2xl bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">
-          <p className="font-medium">Ao salvar:</p>
-          <p>{consequence}</p>
-        </div>
-      )}
+      <SaveConsequence lines={consequence === null ? [] : [consequence]} />
       <div>
         <Button
-          size="lg"
+          variant="secondary"
           disabled={consequence === null || save.isPending}
           onClick={() => save.mutate(chosen)}
         >
@@ -85,35 +79,31 @@ function RequirementForm({ view }: { view: RequirementView }) {
  */
 export function RequireReceivingAccountCard() {
   const query = useQuery(requireReceivingAccountQueryOptions());
+  const status =
+    query.data === undefined ? undefined : (
+      <AdminStatus
+        tone={query.data.required ? "success" : "neutral"}
+        label={query.data.required ? "Exige conta de recebimento" : "Só o CNPJ"}
+      />
+    );
   return (
-    <section
-      aria-labelledby="require-receiving-account-title"
-      className="surface-card grid max-w-3xl gap-4 rounded-3xl bg-card p-5 sm:p-6"
+    <AdminPanel
+      title="Aprovação de fornecedor novo"
+      label="Aprovação de fornecedor novo"
+      description="Vale para quem se cadastra sozinho como fornecedor."
+      actions={status}
     >
-      <div className="grid gap-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 id="require-receiving-account-title" className="text-subhead font-medium">
-            Aprovação de fornecedor novo
-          </h2>
-          {query.data === undefined ? null : (
-            <PaymentPill tone={query.data.required ? "success" : "neutral"}>
-              {query.data.required ? "Exige conta de recebimento" : "Só o CNPJ"}
-            </PaymentPill>
-          )}
-        </div>
+      <div className="grid gap-4">
         <p className="text-sm text-muted-foreground">
-          Quem se cadastra sozinho como fornecedor é aprovado quando o CNPJ está ativo na Receita.
-          Ligado, também precisa da conta de recebimento aprovada no Asaas. Ligue só quando o Asaas
-          estiver funcionando: sem ele, nenhum fornecedor novo é aprovado.
+          Hoje basta o CNPJ ativo na Receita. Ligado, também precisa da conta de recebimento
+          aprovada no Asaas. Ligue só quando o Asaas estiver funcionando: sem ele, nenhum fornecedor
+          novo é aprovado.
         </p>
+        <SettingQueryState query={query} skeletonClassName="h-11 rounded-xl" />
+        {query.data === undefined ? null : (
+          <RequirementForm key={String(query.data.required)} view={query.data} />
+        )}
       </div>
-      {query.isPending ? <Skeleton className="h-11 rounded-2xl" /> : null}
-      {query.isError ? (
-        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
-      ) : null}
-      {query.data === undefined ? null : (
-        <RequirementForm key={String(query.data.required)} view={query.data} />
-      )}
-    </section>
+    </AdminPanel>
   );
 }

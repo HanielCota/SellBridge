@@ -15,6 +15,6 @@ export function useRevokeDeveloperKey(onRevoked: () => void) {
       await queryClient.invalidateQueries({ queryKey: DEVELOPER_KEYS_QUERY_KEY });
       onRevoked();
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }

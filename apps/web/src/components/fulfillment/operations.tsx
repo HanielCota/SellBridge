@@ -1,6 +1,6 @@
 import { Icon } from "@/components/icons/icon";
-import { PackageIcon } from "@hugeicons/core-free-icons";
-import { useState } from "react";
+import { LayersIcon } from "@/components/icons/solar";
+import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { resolvePeriod } from "@sellbridge/shared/period-range";
@@ -8,11 +8,13 @@ import {
   FULFILLMENT_LABELS,
   FULFILLMENT_STATUSES,
   OPERATION_PERIODS,
-  operationsSearchSchema,
+  OPERATION_STAGES,
+  type operationsSearchSchema,
   type OperationsUrlSearch,
 } from "@sellbridge/shared/schemas";
 import type { z } from "zod";
 import { PaginationBar } from "@/components/data/pagination-bar";
+import { FilterPanel, ListToolbar, type FilterGroupSpec } from "@/components/data/list-toolbar";
 import { SearchInput } from "@/components/data/search-input";
 import { SmartDate } from "@/components/data/smart-date";
 import { TonePill } from "@/components/data/tone-status";
@@ -21,14 +23,8 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { OrderStatusBadge } from "@/components/reports/order-status-badge";
 import { PeriodFilters } from "@/components/reports/period-filters";
+import { chosenStore, storeFilterGroup } from "@/components/reports/store-filter-group";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { operationsQueryOptions } from "@/features/fulfillment/fulfillment.queries";
 import {
@@ -49,7 +45,6 @@ import { errorMessage } from "@/lib/errors";
 import { FulfillmentDialog } from "./order-dialog";
 import {
   ACTION_ICONS,
-  CONTROL_HINTS,
   ORDER_STATUS_HINTS,
   SHIPMENT_DELAY_HINTS,
 } from "@/components/icons/action-icons";
@@ -86,15 +81,18 @@ export function operationsQuery(search: OperationsUrlSearch): Search {
 export function Operations({
   search,
   onChange,
+  action,
 }: {
   search: OperationsUrlSearch;
   onChange: (patch: Partial<OperationsUrlSearch>) => void;
+  /** The page's own action, shown at the end of the filter row. */
+  action?: ReactNode;
 }) {
   const [opened, setOpened] = useState<OperationRowData | null>(null);
   const query = useQuery(operationsQueryOptions(operationsQuery(search)));
   return (
     <section className="space-y-4" aria-label="Pedidos para enviar">
-      <OperationFilters search={search} onChange={onChange} />
+      <OperationFilters search={search} onChange={onChange} action={action} />
       <OrdersToForwardStrip
         stage={search.stage}
         onShowThem={() => onChange({ stage: "unforwarded", opPage: 1 })}
@@ -105,7 +103,7 @@ export function Operations({
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : query.data.items.length === 0 ? (
         <EmptyState
-          icon={PackageIcon}
+          icon={LayersIcon}
           title="Nenhum pedido com esses filtros"
           description="Mude a busca, a etapa, o período ou a loja para ver outros."
         />
@@ -161,39 +159,18 @@ function OrdersToForwardStrip({
   );
 }
 
-/** Where each order is in its parcels' life, in the design-system select. */
-function StageSelect({
-  stage,
-  onStageChange,
-}: {
-  stage: Search["stage"];
-  onStageChange: (stage: Search["stage"]) => void;
-}) {
-  return (
-    <Select
-      value={stage}
-      onValueChange={(value) => onStageChange(operationsSearchSchema.shape.stage.parse(value))}
-    >
-      <Hint label={CONTROL_HINTS.orderStage} openOnTap={false}>
-        <SelectTrigger
-          className="w-full rounded-full sm:w-auto sm:min-w-52"
-          aria-label="Etapa do envio"
-        >
-          <SelectValue>{STAGE_OPTIONS.find((option) => option.value === stage)?.label}</SelectValue>
-        </SelectTrigger>
-      </Hint>
-      <SelectContent>
-        {STAGE_OPTIONS.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
+/** The stage filter: the select of the "Filtros" panel (it has more options than buttons fit). */
+function stageGroup(stage: Search["stage"]): FilterGroupSpec {
+  return {
+    key: "stage",
+    label: "Etapa do envio",
+    options: STAGE_OPTIONS,
+    value: stage,
+    defaultValue: "all",
+  };
 }
 
-/** Sale date and store, the same controls as the reports, with "Tudo" first. */
+/** Sale date, the same control as the reports, with "Tudo" first. */
 function OperationPeriodFilters({
   search,
   onChange,
@@ -201,22 +178,16 @@ function OperationPeriodFilters({
   search: OperationsUrlSearch;
   onChange: (patch: Partial<OperationsUrlSearch>) => void;
 }) {
-  const stores = useQuery(storesQueryOptions());
   const now = useNow();
   // A custom range opens on the last 30 days; "Tudo" has no dates of its own.
   const shown = resolvePeriod(
     { period: search.period === "all" ? "30d" : search.period, from: search.from, to: search.to },
     now,
   );
-  const storeOptions = (stores.data?.stores ?? []).map((store) => ({
-    id: store.id,
-    name: store.shopName,
-  }));
   return (
     <PeriodFilters
       search={search}
       presets={OPERATION_PERIODS}
-      stores={storeOptions}
       resolvedFrom={shown.fromDate}
       resolvedTo={shown.toDate}
       onChange={(patch) => onChange({ ...patch, opPage: 1 })}
@@ -224,36 +195,51 @@ function OperationPeriodFilters({
   );
 }
 
-/** Search as you type, stage, and the period and store controls. */
+/** Search as you type, the period beside it, and stage and store inside "Filtros". */
 function OperationFilters({
   search,
   onChange,
+  action,
 }: {
   search: OperationsUrlSearch;
   onChange: (patch: Partial<OperationsUrlSearch>) => void;
+  action: ReactNode;
 }) {
+  const stores = useQuery(storesQueryOptions());
+  const storeOptions = (stores.data?.stores ?? []).map((store) => ({
+    id: store.id,
+    name: store.shopName,
+  }));
   const { term, setTerm } = useUrlSearchQuery({
     urlQuery: search.opQuery,
     commitQuery: (opQuery) => onChange({ opQuery, opPage: 1 }),
   });
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+    <ListToolbar
+      action={action}
+      search={
         <SearchInput
           label="Buscar por pedido ou comprador"
           placeholder="Pedido ou comprador"
           maxLength={100}
           value={term}
           onValueChange={setTerm}
-          className="sm:max-w-sm sm:flex-1"
+          className="w-full"
         />
-        <StageSelect
-          stage={search.stage}
-          onStageChange={(stage) => onChange({ stage, opPage: 1 })}
-        />
-      </div>
+      }
+    >
       <OperationPeriodFilters search={search} onChange={onChange} />
-    </div>
+      <FilterPanel
+        groups={[stageGroup(search.stage), storeFilterGroup(search.store, storeOptions)]}
+        onApply={({ groups }) =>
+          onChange({
+            stage: OPERATION_STAGES.find((option) => option === groups.stage) ?? "all",
+            store: chosenStore(groups.store),
+            opPage: 1,
+          })
+        }
+      />
+    </ListToolbar>
   );
 }
 
@@ -280,7 +266,7 @@ function OperationRow({
           </Link>
         </p>
         <ItemsLine firstTitle={row.firstItemTitle} itemCount={row.itemCount} />
-        <p className="text-xs text-muted-foreground">
+        <p className="text-sm text-muted-foreground">
           {displayBuyerName(row.buyerName)} · {row.storeName} · <SmartDate date={row.orderedAt} />
         </p>
         <ShipmentsLine row={row} />

@@ -47,7 +47,7 @@ export function useCatalogAction<TInput, TResult>(
       ]);
       onSuccess?.(result);
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return mutation;
 }

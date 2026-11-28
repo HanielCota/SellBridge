@@ -9,7 +9,13 @@ import { DESCRIPTION_AUTOMATIC_ATTEMPTS } from "@sellbridge/database/repositorie
 import { listings, listingTargets, supplierProducts, suppliers } from "@sellbridge/database/schema";
 import { and, eq, gt, like } from "drizzle-orm";
 import { requireEnvironmentVariable } from "./environment";
-import { completeOnboarding, gotoHydrated, signUp, waitForHydration } from "./helpers";
+import {
+  completeOnboarding,
+  gotoHydrated,
+  setListFilters,
+  signUp,
+  waitForHydration,
+} from "./helpers";
 import { e2eDatabase } from "./database";
 
 /** Worker round trip (queue + mocked marketplace latency) before a status settles. */
@@ -61,7 +67,7 @@ async function centAboveCost(page: Page): Promise<string> {
 async function openPublishFormForFirstProduct(page: Page) {
   await gotoHydrated(page, "/fornecedores");
   await page.getByRole("link", { name: "BH Beauty Distribuidora" }).click();
-  await page.getByLabel("Só com estoque").click();
+  await setListFilters(page, { toggle: ["Só com estoque"] });
   await expect(page).toHaveURL(/inStock=true/);
   await page.getByRole("link", { name: "Publicar" }).first().click();
   await expect(page.getByRole("heading", { name: "Nova publicação" })).toBeVisible();

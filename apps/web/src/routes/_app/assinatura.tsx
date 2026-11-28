@@ -6,7 +6,7 @@ import { prefetchOnServer } from "@/lib/prefetch";
 export const Route = createFileRoute("/_app/assinatura")({
   validateSearch: subscriptionSearchSchema,
   loader: ({ context }) => prefetchOnServer(context.queryClient, billingQueryOptions()),
-  head: () => ({ meta: [{ title: "Planos e assinatura | SellBridge" }] }),
+  head: () => ({ meta: [{ title: "Assinatura | SellBridge" }] }),
   component: SubscriptionPage,
 });
 function SubscriptionPage() {

@@ -1,6 +1,6 @@
-/** "1 loja", "3 lojas": a count with the right noun. */
+/** "1 loja", "1.200 lojas": a count in Brazilian digits with the right noun. */
 export function pluralize(count: number, one: string, other: string): string {
-  return `${count} ${count === 1 ? one : other}`;
+  return `${count.toLocaleString("pt-BR")} ${count === 1 ? one : other}`;
 }
 
 /** An inset group of rows under a caption, like iOS settings. */

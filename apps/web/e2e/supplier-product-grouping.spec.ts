@@ -127,7 +127,8 @@ async function rows(ids: readonly string[]) {
 
 async function groupFromSuggestions(page: Page) {
   await gotoHydrated(page, "/fornecedor/painel/produtos");
-  await page.getByRole("button", { name: "Juntar cores e tamanhos" }).click();
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  await page.getByRole("menuitem", { name: "Juntar cores e tamanhos" }).click();
   await expect(page.getByRole("heading", { name: "Sugestões de grade" })).toBeVisible();
   await expect(page.getByText("1 anúncio no ar")).toBeVisible();
   await expect(

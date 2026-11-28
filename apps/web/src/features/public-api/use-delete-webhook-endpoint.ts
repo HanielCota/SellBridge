@@ -14,6 +14,6 @@ export function useDeleteWebhookEndpoint(onDeleted: () => void) {
       await queryClient.invalidateQueries({ queryKey: WEBHOOK_ENDPOINTS_QUERY_KEY });
       onDeleted();
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }

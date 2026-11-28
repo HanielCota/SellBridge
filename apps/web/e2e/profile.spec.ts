@@ -60,14 +60,11 @@ test("recusa arquivo que não é imagem e esconde fotos de quem não está logad
   await anonymous.dispose();
 });
 
-test("a conta no topo da página abre o menu da conta", async ({ page }) => {
+test("o cartão da conta abre o menu da conta", async ({ page }) => {
   await signUp(page, "Revendedor Menu Avatar");
   await expect(page).toHaveURL(/\/onboarding/);
   await gotoHydrated(page, "/onboarding");
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: /Menu do usuário: Revendedor Menu Avatar/ })
-    .click();
+  await page.getByRole("button", { name: /Menu do usuário: Revendedor Menu Avatar/ }).click();
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
   await menu.getByRole("menuitem", { name: "Meu perfil" }).click();
@@ -77,7 +74,7 @@ test("a conta no topo da página abre o menu da conta", async ({ page }) => {
 test("guarda a escolha de notificação por e-mail entre visitas", async ({ page }) => {
   await signUp(page, "Revendedor Avisos");
   await expect(page).toHaveURL(/\/onboarding/);
-  await gotoHydrated(page, "/perfil");
+  await gotoHydrated(page, "/configuracoes?secao=notificacoes");
   const saleEmail = page.getByRole("switch", { name: "E-mail: Venda paga" });
   await expect(saleEmail).toBeChecked();
   // Deliveries never show in the bell, so the app column has no switch for them.
@@ -86,6 +83,6 @@ test("guarda a escolha de notificação por e-mail entre visitas", async ({ page
   await saleEmail.click();
   await expect(saleEmail).not.toBeChecked();
   await page.waitForLoadState("networkidle");
-  await gotoHydrated(page, "/perfil");
+  await gotoHydrated(page, "/configuracoes?secao=notificacoes");
   await expect(page.getByRole("switch", { name: "E-mail: Venda paga" })).not.toBeChecked();
 });

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { DEMO_USER, gotoHydrated, signIn } from "./helpers";
+import { openSubpage, DEMO_USER, gotoHydrated, setListFilters, signIn } from "./helpers";
 
 test.describe("avaliação de fornecedores", () => {
   test.beforeEach(async ({ page }) => {
@@ -8,11 +8,9 @@ test.describe("avaliação de fornecedores", () => {
 
   test("avalia um pedido entregue e edita a avaliação", async ({ page }) => {
     await gotoHydrated(page, "/pedidos");
-    await page.getByRole("button", { name: "Avaliações", exact: true }).click();
-    await expect(page.getByRole("button", { name: "Para avaliar" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+    await openSubpage(page, "Avaliações");
+    // "Para avaliar" is the default filter, so the "Filtros" button shows no count.
+    await expect(page.getByRole("button", { name: /^Filtros/ })).toHaveAccessibleName("Filtros");
 
     // The seed leaves the newest deliveries unreviewed, so there is always one to rate.
     const firstRow = page
@@ -47,7 +45,7 @@ test.describe("avaliação de fornecedores", () => {
     await expect(page.getByText("Avaliação enviada").filter({ visible: true })).toBeVisible();
     await expect(dialog).toBeHidden();
 
-    await page.getByRole("button", { name: "Avaliados", exact: true }).click();
+    await setListFilters(page, { choose: { Avaliação: "Avaliados" } });
     await page.getByLabel("Buscar pedido").fill(orderId ?? "");
     const reviewed = page.getByRole("listitem").filter({ hasText: orderId ?? "" });
     await expect(reviewed.getByText("Sua nota: 5 de 5")).toBeVisible();

@@ -1,5 +1,6 @@
-import { Cancel01Icon, InformationCircleIcon } from "@hugeicons/core-free-icons";
+import { CloseIcon, InfoCircleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
+import { Button } from "@/components/ui/button";
 import type { SalesSummary } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
 import type { ComponentProps } from "react";
@@ -13,7 +14,7 @@ const FEES_HINT =
   "Taxas do marketplace sobre a venda, com o frete que você pagou ao Mercado Livre.";
 
 const EARLIER_HINT =
-  "Uma venda paga num mês e cancelada ou devolvida no outro fica como venda no mês do pagamento e sai do mês do cancelamento, como no extrato do Mercado Livre. Assim um mês que já acabou não muda.";
+  "Ela continua no mês em que foi paga e sai do mês do cancelamento, como no extrato do Mercado Livre. Assim um mês fechado não muda.";
 
 function ordersLine(summary: SalesSummary): string {
   const parts = [`${summary.orders} ${summary.orders === 1 ? "pedido" : "pedidos"}`];
@@ -64,7 +65,7 @@ function Hint({ label, children }: { label: string; children: string }) {
         // Drawn at the icon's size so it hugs the word; the invisible ::after keeps a fair touch target.
         className="relative ml-1 inline-flex size-3 items-center justify-center rounded-full align-[-1px] text-muted-foreground/70 outline-none after:absolute after:-inset-2 hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
       >
-        <Icon icon={InformationCircleIcon} aria-hidden="true" className="size-3" weight="bold" />
+        <Icon icon={InfoCircleIcon} aria-hidden="true" className="size-3" weight="bold" />
       </button>
     </AppHint>
   );
@@ -202,19 +203,14 @@ function FooterLine({
         ) : null}
         {ordersLine(summary)}
         <Hint label="O que não conta como venda">
-          Aguardando pagamento, cancelados e devolvidos não entram na receita nem no lucro. Uma
-          venda de antes cancelada ou devolvida no período sai da receita e do lucro dele.
+          Pedidos não pagos, cancelados e devolvidos ficam fora da receita e do lucro.
         </Hint>
       </p>
       {pickedDay ? (
-        <button
-          type="button"
-          onClick={onClear}
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted py-1 pr-2 pl-3 text-xs font-medium text-foreground outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.97]"
-        >
+        <Button type="button" variant="secondary" size="sm" onClick={onClear}>
           Ver o período todo
-          <Icon icon={Cancel01Icon} aria-hidden="true" className="size-3" weight="bold" />
-        </button>
+          <Icon icon={CloseIcon} aria-hidden="true" />
+        </Button>
       ) : null}
       {!pickedDay && canPick ? (
         <span className="max-sm:hidden">Clique num dia do gráfico para ver só ele</span>

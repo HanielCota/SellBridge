@@ -67,7 +67,7 @@ test("admin comum não mexe na conta do dono nem da equipe", async ({ browser })
   await signIn(page, { email: admin.email, password: PASSWORD });
   await enableAdminMode(page);
 
-  await gotoHydrated(page, `/admin/clientes/${owner.id}`);
+  await gotoHydrated(page, `/admin/clientes/${owner.id}?secao=conta`);
   await expect(page.getByText("Dono da plataforma", { exact: true })).toBeVisible();
   await expect(
     page.getByText("Conta da equipe: só um dono da plataforma altera", { exact: false }),
@@ -96,7 +96,7 @@ test("admin comum não mexe na conta do dono nem da equipe", async ({ browser })
   const ownerPage = await browser.newPage();
   await signIn(ownerPage, ADMIN_USER);
   await enableAdminMode(ownerPage);
-  await gotoHydrated(ownerPage, `/admin/clientes/${admin.id}`);
+  await gotoHydrated(ownerPage, `/admin/clientes/${admin.id}?secao=conta`);
   await ownerPage.getByRole("combobox", { name: "Papel do cliente" }).click();
   await ownerPage.getByRole("option", { name: "Revendedor" }).click();
   await expect(ownerPage.getByText(/ agora é Revendedor$/)).toBeVisible();
@@ -130,14 +130,14 @@ test("admin comum não desconecta a loja de alguém da equipe", async ({ browser
   await signIn(page, { email: admin.email, password: PASSWORD });
   await enableAdminMode(page);
 
-  await gotoHydrated(page, `/admin/clientes/${member.id}`);
+  await gotoHydrated(page, `/admin/clientes/${member.id}?secao=lojas`);
   await page.getByRole("button", { name: "Desconectar", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Desconectar" }).click();
 
   await expect(
     page.getByText("Só um dono da plataforma altera contas da equipe").filter({ visible: true }),
   ).toBeVisible();
-  await gotoHydrated(page, `/admin/clientes/${member.id}`);
+  await gotoHydrated(page, `/admin/clientes/${member.id}?secao=lojas`);
   // Exact: the "Fornecedores" button also names the shop, for screen readers.
   await expect(page.getByText("Loja da Atendente", { exact: true })).toBeVisible();
 });

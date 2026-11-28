@@ -58,10 +58,12 @@ test("financeiro deixa a venda de custo desconhecido fora do lucro e explica", a
   // Other sales of unknown cost may share the period (sale-resilience.spec leaves its own), so
   // the sentence is checked by its shape and this order by its row.
   await signIn(page, DEMO_USER);
-  await gotoHydrated(page, `/financeiro?period=7d&query=${externalId}`);
+  await gotoHydrated(page, "/financeiro?period=7d");
   await expect(
     page.getByText(/R\$\s[\d.,]+ de \d+ vendas? ainda não t[eê]m custo informado e est/),
   ).toBeVisible();
+
+  await gotoHydrated(page, `/financeiro/extrato?period=7d&query=${externalId}`);
 
   const statement = page.getByLabel("Financeiro por pedido");
   await expect(statement.getByText("Sem custo informado").first()).toBeVisible();

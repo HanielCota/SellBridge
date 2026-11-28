@@ -1,4 +1,4 @@
-import { Store01Icon } from "@hugeicons/core-free-icons";
+import { ShopIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
@@ -62,7 +62,7 @@ export function MarketplaceMark({
         className,
       )}
     >
-      {mark ? mark.logo : <Icon icon={Store01Icon} className="size-[45%]" />}
+      {mark ? mark.logo : <Icon icon={ShopIcon} className="size-[45%]" />}
     </span>
   );
 }

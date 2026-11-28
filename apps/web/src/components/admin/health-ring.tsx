@@ -1,7 +1,6 @@
-import { SquareLock02Icon } from "@hugeicons/core-free-icons";
+import { LockIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { healthLevel, type HealthLevel } from "@sellbridge/shared/customer-health";
-import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
 const LEVEL_STROKE: Record<HealthLevel, string> = {
@@ -19,16 +18,6 @@ const SIZES = {
 
 type RingSize = keyof typeof SIZES;
 
-/** True one frame after mount, so the ring draws in from empty instead of appearing full. */
-function useDrawnIn(): boolean {
-  const [drawn, setDrawn] = useState(false);
-  useEffect(() => {
-    const frame = requestAnimationFrame(() => setDrawn(true));
-    return () => cancelAnimationFrame(frame);
-  }, []);
-  return drawn;
-}
-
 function BlockedRing({ size, className }: { size: RingSize; className?: string | undefined }) {
   return (
     <span
@@ -38,16 +27,16 @@ function BlockedRing({ size, className }: { size: RingSize; className?: string |
         className,
       )}
     >
-      <Icon icon={SquareLock02Icon} weight="tinted" className="size-[45%]" aria-hidden="true" />
+      <Icon icon={LockIcon} className="size-[45%]" aria-hidden="true" />
       <span className="sr-only">Conta bloqueada, sem nota</span>
     </span>
   );
 }
 
 /**
- * A customer's health as a ring that fills up to the score. It draws in from empty the first
- * time and, because the circle stays mounted, glides from the old score to the new one when a
- * problem is solved. A blocked account shows a lock instead: it has no score.
+ * A customer's health as a ring that fills up to the score. It shows the score at once (it is
+ * data being read, often in a table) and, because the circle stays mounted, glides from the old
+ * score to the new one when a problem is solved. A blocked account shows a lock instead: it has no score.
  */
 export function HealthRing({
   score,
@@ -58,7 +47,6 @@ export function HealthRing({
   size?: RingSize;
   className?: string;
 }) {
-  const drawn = useDrawnIn();
   if (score === null) {
     return <BlockedRing size={size} className={className} />;
   }
@@ -81,9 +69,9 @@ export function HealthRing({
           strokeLinecap="round"
           pathLength={100}
           strokeDasharray="100"
-          strokeDashoffset={100 - (drawn ? score : 0)}
+          strokeDashoffset={100 - score}
           className={cn(
-            "stroke-current transition-[stroke-dashoffset,color] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none",
+            "stroke-current transition-[stroke-dashoffset,color] duration-300 ease-out-strong motion-reduce:transition-none",
             LEVEL_STROKE[healthLevel(score)],
           )}
         />

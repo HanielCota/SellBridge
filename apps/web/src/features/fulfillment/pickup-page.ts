@@ -14,7 +14,7 @@ export const PICKUP_TIME_FIELD = "horario";
 const STYLE = `
 :root{color-scheme:light dark;--muted:light-dark(#5b6068,#a3a7ad);--box:light-dark(#ffffff,#18181b);--line:light-dark(#e3e5e8,#2c2c31);--action:light-dark(#0f5132,#7ee2a8);--on-action:light-dark(#ffffff,#0b2a1b)}
 *{box-sizing:border-box}
-body{font:16px/1.5 "Manrope",system-ui,sans-serif;margin:0;padding:24px 16px;background:light-dark(#f4f5f6,#0e0e10);color:light-dark(#111111,#f5f5f5)}
+body{font:16px/1.5 "Inter",system-ui,sans-serif;margin:0;padding:24px 16px;background:light-dark(#f4f5f6,#0e0e10);color:light-dark(#111111,#f5f5f5)}
 main{max-width:480px;margin:0 auto;display:grid;gap:16px}
 .context{margin:0;color:var(--muted);font-size:14px}
 h1{margin:0;font-size:22px;line-height:1.3}

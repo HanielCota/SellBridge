@@ -14,6 +14,6 @@ export function useSetWebhookEndpointEnabled() {
       toast.success(input.enabled ? "Webhook ativado" : "Webhook desativado");
       await queryClient.invalidateQueries({ queryKey: WEBHOOK_ENDPOINTS_QUERY_KEY });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }

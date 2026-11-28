@@ -1,6 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ApiKeysSection } from "@/components/integrations/api-keys-section";
-import { DeveloperArea, IntegrationsLayout } from "@/components/integrations/integrations-layout";
+import {
+  DeveloperArea,
+  IntegrationsLayout,
+  IntegrationsLockNotice,
+} from "@/components/integrations/integrations-layout";
 import { IntegrationsLockContext } from "@/components/integrations/integrations-lock";
 import { ResellerBlingSection } from "@/components/integrations/reseller-bling-section";
 import { WebhooksSection } from "@/components/integrations/webhooks-section";
@@ -29,11 +33,7 @@ function IntegrationsPage() {
   return (
     <IntegrationsLockContext value={isImpersonating}>
       <IntegrationsLayout>
-        {isImpersonating ? (
-          <p className="rounded-2xl bg-muted/60 p-4 text-sm text-muted-foreground">
-            Chaves de API e webhooks ficam travados enquanto você usa o app como este cliente.
-          </p>
-        ) : null}
+        {isImpersonating ? <IntegrationsLockNotice /> : null}
         <ResellerBlingSection outcome={bling} />
         <DeveloperArea>
           <ApiKeysSection />

@@ -1,4 +1,4 @@
-import { Location01Icon } from "@hugeicons/core-free-icons";
+import { MapPointIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import { buttonVariants } from "@/components/ui/button";
@@ -11,7 +11,7 @@ export function TrackParcelLink({ orderId }: { orderId: string }) {
       search={{ view: "tracking", trackOrder: orderId }}
       className={buttonVariants({ variant: "outline" })}
     >
-      <Icon icon={Location01Icon} aria-hidden="true" />
+      <Icon icon={MapPointIcon} aria-hidden="true" />
       Acompanhar rastreio
     </Link>
   );

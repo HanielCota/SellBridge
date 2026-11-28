@@ -12,10 +12,12 @@ import {
 import { eq } from "drizzle-orm";
 import { e2eDatabase } from "./database";
 import {
+  openSubpage,
   ADMIN_USER,
   DEMO_USER,
   enableAdminMode,
   gotoHydrated,
+  setListFilters,
   SIGN_UP_PASSWORD,
   signIn,
   signUp,
@@ -173,8 +175,8 @@ test("o revendedor vê a nota e os motivos, mas nunca o comentário", async ({ p
 test("o diálogo de avaliação diz que só a equipe lê o comentário", async ({ page }) => {
   await signIn(page, DEMO_USER);
   await gotoHydrated(page, "/pedidos");
-  await page.getByRole("button", { name: "Avaliações", exact: true }).click();
-  await page.getByRole("button", { name: "Avaliados", exact: true }).click();
+  await openSubpage(page, "Avaliações");
+  await setListFilters(page, { choose: { Avaliação: "Avaliados" } });
   await page.getByLabel("Buscar pedido").fill(ORDER);
   const reviewed = page.getByRole("listitem").filter({ hasText: ORDER });
   await reviewed.getByRole("button", { name: /Editar avaliação/ }).click();
@@ -203,7 +205,7 @@ test("o admin lê o comentário; o atendente é recusado e o supervisor lê, no 
   });
   await signIn(page, ADMIN_USER);
   await enableAdminMode(page);
-  await gotoHydrated(page, `/admin/fornecedores/${supplierId}`);
+  await gotoHydrated(page, `/admin/fornecedores/${supplierId}?secao=avaliacoes`);
   const section = page
     .locator("section")
     .filter({ has: page.getByRole("heading", { name: "Avaliações dos revendedores" }) });
@@ -260,8 +262,13 @@ test("o supervisor abre a aba Avaliações e lê os comentários de todos os for
   await expect(reviewsTab(page)).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Avaliações", level: 1 })).toBeVisible();
 
-  // "Só com comentário" starts on, and the review names the supplier, the store and the order.
-  await expect(page.getByLabel("Só com comentário")).toBeChecked();
+  // "Com comentário" is the default view, and the review names the supplier, the store and the
+  // order.
+  const views = page.getByRole("navigation", { name: "Quais avaliações" });
+  await expect(views.getByRole("link", { name: "Com comentário" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   const list = page.getByRole("region", { name: "Avaliações dos revendedores" });
   const review = list.getByRole("listitem").filter({ hasText: COMMENT });
   await expect(review.getByText(SUPPLIER)).toBeVisible();
@@ -269,10 +276,10 @@ test("o supervisor abre a aba Avaliações e lê os comentários de todos os for
   await expect(review.getByText("Atrasou o despacho")).toBeVisible();
   await expect.poll(() => listCall).not.toBe("");
 
-  // The box follows the address, which changes once the navigation settles.
-  await page.getByLabel("Só com comentário").click();
+  // The view follows the address.
+  await views.getByRole("link", { name: "Todas" }).click();
   await expect(page).toHaveURL(/withComment=false/);
-  await expect(page.getByLabel("Só com comentário")).not.toBeChecked();
+  await expect(views.getByRole("link", { name: "Todas" })).toHaveAttribute("aria-current", "page");
 
   // The agent: no tab, the address sends them to the inbox, the function answers 403.
   const agent = await teamPage(browser, "agent");

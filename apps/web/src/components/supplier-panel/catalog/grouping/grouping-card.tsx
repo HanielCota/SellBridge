@@ -83,7 +83,7 @@ function CardHeading({
         className="size-16 shrink-0 rounded-xl"
       />
       <div className="min-w-0 space-y-1">
-        <h2 className="text-headline font-semibold break-words">{draft.modelTitle}</h2>
+        <h2 className="section-title text-headline break-words">{draft.modelTitle}</h2>
         <p className="text-sm text-muted-foreground">{summary}</p>
       </div>
     </div>
@@ -106,7 +106,7 @@ function CollapsedCard({
         draft={draft}
         summary={groupingSummary(suggestion.products)}
       />
-      <Button variant="outline" className="min-h-11 shrink-0" onClick={onExpand}>
+      <Button variant="outline" className="shrink-0" onClick={onExpand}>
         Conferir esta sugestão
       </Button>
     </li>
@@ -139,11 +139,7 @@ function ConfirmFooter({
         </p>
       )}
       <div className="grid gap-2 sm:flex sm:items-center sm:gap-4">
-        <Button
-          className="min-h-11 w-full sm:w-auto"
-          disabled={!ready || isPending}
-          onClick={onConfirm}
-        >
+        <Button className="w-full sm:w-auto" disabled={!ready || isPending} onClick={onConfirm}>
           {isPending ? "Juntando..." : `Juntar ${count} produtos`}
         </Button>
         {ready ? null : (

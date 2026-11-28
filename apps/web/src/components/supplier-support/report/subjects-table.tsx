@@ -51,21 +51,25 @@ const COLUMNS = columnHelper.columns([
     cell: (info) => <TopicLink row={info.row.original} />,
   }),
   columnHelper.accessor("received", {
-    header: "Recebidas",
-    cell: (info) => <span className="tabular-nums">{count.format(info.getValue())}</span>,
+    header: () => <span className="block text-right">Recebidas</span>,
+    cell: (info) => (
+      <span className="block text-right tabular-nums">{count.format(info.getValue())}</span>
+    ),
   }),
   columnHelper.accessor("firstResponseMinutes", {
-    header: "Primeira resposta",
+    header: () => <span className="block text-right">Primeira resposta</span>,
     cell: (info) => (
-      <span className="whitespace-nowrap tabular-nums">
+      <span className="block text-right whitespace-nowrap tabular-nums">
         {subjectFirstResponseText(info.getValue())}
       </span>
     ),
   }),
   columnHelper.accessor("cameBack", {
-    header: "Voltaram",
+    header: () => <span className="block text-right">Voltaram</span>,
     cell: (info) => (
-      <span className="whitespace-nowrap tabular-nums">{subjectCameBackText(info.getValue())}</span>
+      <span className="block text-right whitespace-nowrap tabular-nums">
+        {subjectCameBackText(info.getValue())}
+      </span>
     ),
   }),
 ]);
@@ -75,7 +79,7 @@ export function SubjectsTable({ subjects }: { subjects: readonly SubjectRow[] })
   return (
     <section aria-labelledby="report-subjects-title" className="space-y-3">
       <div className="space-y-1">
-        <h2 id="report-subjects-title" className="text-subhead font-medium">
+        <h2 id="report-subjects-title" className="section-title">
           Por assunto
         </h2>
         <p className="text-sm text-muted-foreground">Abra um assunto para ver as conversas dele.</p>

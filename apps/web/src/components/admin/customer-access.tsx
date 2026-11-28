@@ -23,7 +23,7 @@ import {
   adminSetCustomerBan,
   adminSetCustomerRole,
 } from "@/features/admin/customers.functions";
-import { SectionCard } from "@/components/layout/section-card";
+import { AdminPanel, AdminRows } from "@/components/admin-console";
 import { roleChangeConfirmation, roleChangedMessage } from "@/features/admin/role-change";
 import { useAdminAction } from "@/features/admin/use-admin-action";
 import { errorMessage } from "@/lib/errors";
@@ -59,13 +59,13 @@ function AccessRow({
   action: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between">
-      <div className="space-y-0.5">
+    <li className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 py-4">
+      <div className="min-w-0 flex-1 basis-64 space-y-0.5">
         <p className="text-sm font-medium">{title}</p>
-        <p className="text-sm text-muted-foreground">{description}</p>
+        <p className="text-footnote text-muted-foreground">{description}</p>
       </div>
       <div className="shrink-0">{action}</div>
-    </div>
+    </li>
   );
 }
 
@@ -98,7 +98,7 @@ function useRoleChange(userId: string, name: string, onSaved: () => void) {
       );
       await queryClient.invalidateQueries({ queryKey: ["customers"] });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return mutation;
 }
@@ -274,6 +274,7 @@ function PasswordResetButton({ userId, locked }: { userId: string } & Locked) {
   );
 }
 
+/** Why some controls are locked, or undefined when every control works. */
 function accessDescription({ isSelf, canManage }: Pick<AccessProps, "isSelf" | "canManage">) {
   if (isSelf && !canManage) {
     return "Esta é a sua conta: troque a senha e veja os aparelhos conectados no seu Perfil.";
@@ -284,7 +285,11 @@ function accessDescription({ isSelf, canManage }: Pick<AccessProps, "isSelf" | "
   if (isSelf) {
     return "Esta é a sua conta: papel e bloqueio ficam travados.";
   }
-  return "Permissões e segurança da conta.";
+  return undefined;
+}
+
+function withDescription(description: string | undefined): { description?: string } {
+  return description === undefined ? {} : { description };
 }
 
 export function CustomerAccess({
@@ -300,8 +305,8 @@ export function CustomerAccess({
   const locked = !canManage;
   const roleLocked = locked || isSelf || !canGrantTeamRoles;
   return (
-    <SectionCard title="Acesso" description={accessDescription({ isSelf, canManage })}>
-      <div className="divide-y">
+    <AdminPanel title="Acesso" {...withDescription(accessDescription({ isSelf, canManage }))} flush>
+      <AdminRows label="Controles de acesso">
         <AccessRow
           title="Papel"
           description={
@@ -322,7 +327,7 @@ export function CustomerAccess({
         />
         <AccessRow
           title="Aparelhos conectados"
-          description="Desconecta o cliente de todos os aparelhos."
+          description="O cliente precisa entrar de novo em cada aparelho."
           action={<SessionsControl userId={userId} locked={locked} />}
         />
         <AccessRow
@@ -330,7 +335,7 @@ export function CustomerAccess({
           description="Envia ao cliente um link para criar uma nova senha (vale 1 hora)."
           action={<PasswordResetButton userId={userId} locked={locked} />}
         />
-      </div>
-    </SectionCard>
+      </AdminRows>
+    </AdminPanel>
   );
 }

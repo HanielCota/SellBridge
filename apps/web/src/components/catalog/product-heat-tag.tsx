@@ -1,4 +1,9 @@
-import { FireIcon, SnowIcon, TemperatureIcon, ThermometerIcon } from "@hugeicons/core-free-icons";
+import {
+  FireIcon,
+  SnowflakeIcon,
+  TemperatureIcon,
+  ThermometerIcon,
+} from "@/components/icons/solar";
 import { Icon, type IconData } from "@/components/icons/icon";
 import { productHeatLevel, type ProductHeatLevel } from "@sellbridge/shared/product-heat";
 import { HintedText } from "@/components/ui/hint";
@@ -17,7 +22,7 @@ const HEAT_STYLES: Record<ProductHeatLevel, { icon: IconData; classes: string }>
     classes: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
   },
   cold: {
-    icon: SnowIcon,
+    icon: SnowflakeIcon,
     classes: "bg-sky-600/12 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300",
   },
   none: { icon: ThermometerIcon, classes: "bg-foreground/[0.06] text-muted-foreground" },
@@ -50,7 +55,7 @@ export function ProductHeatTag({
           classes,
         )}
       >
-        <Icon icon={HeatIcon} className="size-3.5 shrink-0" weight="tinted" aria-hidden="true" />
+        <Icon icon={HeatIcon} className="size-3.5 shrink-0" aria-hidden="true" />
         {PRODUCT_HEAT_LABELS[level]}
       </span>
       {sales === null ? null : (

@@ -237,8 +237,7 @@ export function ApplyFlagDialog({
         <DialogHeader>
           <DialogTitle>Aplicar advertência</DialogTitle>
           <DialogDescription>
-            O fornecedor vê o motivo e a observação no painel por 90 dias e pode contestar pelo
-            suporte. Na 3ª advertência ativa a conta dele é desligada, depois da sua confirmação.
+            Vale por 90 dias. O fornecedor vê o motivo no painel e pode contestar pelo suporte.
           </DialogDescription>
         </DialogHeader>
         {open ? (

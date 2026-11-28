@@ -1,4 +1,4 @@
-import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { AltArrowRightIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
 import { ASAAS_PIX_FEE_CENTS, supplierNetForOrders } from "@sellbridge/shared/supplier-net-amount";
@@ -182,7 +182,7 @@ function OperationNowCard({ now }: { now: SupplierOperationData["now"] }) {
               <span className="flex items-center gap-2">
                 <span className="font-medium tabular-nums">{count.format(row.value)}</span>
                 <Icon
-                  icon={ArrowRight01Icon}
+                  icon={AltArrowRightIcon}
                   className="size-4 shrink-0 text-muted-foreground"
                   aria-hidden="true"
                 />

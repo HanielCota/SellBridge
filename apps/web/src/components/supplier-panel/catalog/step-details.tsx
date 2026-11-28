@@ -225,7 +225,7 @@ function AttributeFields({
   const asText = textAttributes(values, required, { sheet, variant });
   return (
     <fieldset className="grid gap-4 sm:grid-cols-2">
-      <legend className="mb-3 text-subhead font-semibold">Ficha técnica</legend>
+      <legend className="section-title mb-3">Ficha técnica</legend>
       {sheet === undefined ? null : (
         <MercadoLivreCategoryLine
           supplierId={sheet.supplierId}

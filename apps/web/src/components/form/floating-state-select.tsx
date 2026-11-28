@@ -1,4 +1,4 @@
-import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { AltArrowDownIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import {
   BRAZILIAN_STATE_NAMES,
@@ -67,7 +67,7 @@ function StateTrigger({
           </SelectPrimitive.Value>
         </span>
         <Icon
-          icon={ArrowDown01Icon}
+          icon={AltArrowDownIcon}
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
         />

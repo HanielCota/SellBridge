@@ -1,9 +1,4 @@
-import {
-  BookOpen01Icon,
-  Key01Icon,
-  LinkSquare02Icon,
-  PlusSignIcon,
-} from "@hugeicons/core-free-icons";
+import { AddIcon, Book2Icon, KeyIcon, SquareArrowRightUpIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
@@ -48,9 +43,9 @@ function DeveloperDocsLink() {
   return (
     <Button asChild variant="outline">
       <a href={DEVELOPER_DOCS_URL} target="_blank" rel="noreferrer">
-        <Icon icon={BookOpen01Icon} aria-hidden="true" />
+        <Icon icon={Book2Icon} aria-hidden="true" />
         Manual da API
-        <Icon icon={LinkSquare02Icon} aria-hidden="true" />
+        <Icon icon={SquareArrowRightUpIcon} aria-hidden="true" />
         <span className="sr-only">(abre em nova aba)</span>
       </a>
     </Button>
@@ -76,12 +71,12 @@ function DeveloperKeysContent({
   if (query.data.length === 0) {
     return (
       <EmptyState
-        icon={Key01Icon}
+        icon={KeyIcon}
         title="Nenhuma chave criada"
         description="Crie uma chave para outro projeto ler os dados do SellBridge de todas as organizações."
         action={
           <Button onClick={onCreate}>
-            <Icon icon={PlusSignIcon} aria-hidden="true" />
+            <Icon icon={AddIcon} aria-hidden="true" />
             Nova chave
           </Button>
         }
@@ -104,14 +99,14 @@ function DeveloperKeysPage() {
     <div className="mx-auto grid w-full max-w-3xl gap-6">
       <PageHeader
         title="Chaves de desenvolvedor"
-        description="Só quem está na lista de desenvolvedores do servidor vê esta página. Cada chave lê, sem mudar nada, os tipos de informação marcados de todas as organizações, e vence na data escolhida."
+        description="Cada chave só lê os dados marcados, de todas as organizações, e vence na data escolhida."
         actions={
           <>
             <DeveloperDocsLink />
             {/* With no keys yet, the empty state holds the only "Nova chave" button. */}
             {keyCount === 0 ? null : (
               <Button onClick={() => setIsCreating(true)}>
-                <Icon icon={PlusSignIcon} aria-hidden="true" />
+                <Icon icon={AddIcon} aria-hidden="true" />
                 Nova chave
               </Button>
             )}

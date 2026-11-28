@@ -1,14 +1,15 @@
 import { Icon } from "@/components/icons/icon";
-import { PackageIcon } from "@hugeicons/core-free-icons";
+import { LayersIcon } from "@/components/icons/solar";
 import type { AdminSupplierProduct } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
 import type { AdminSupplierSearch } from "@sellbridge/shared/schemas";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import { SearchInput } from "@/components/data/search-input";
-import { ToneStatus } from "@/components/data/tone-status";
+import type { StatusTone } from "@/components/data/tone-status";
+import { AdminPanel, AdminStatus, type AdminTone } from "@/components/admin-console";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Button } from "@/components/ui/button";
@@ -85,12 +86,20 @@ function ShelfCount({ stock, reservedStock }: { stock: number; reservedStock: nu
 
 type ListedProduct = AdminSupplierProduct & { missingForSale: readonly string[] };
 
+const ADMIN_TONES: Readonly<Record<StatusTone, AdminTone>> = {
+  success: "success",
+  warning: "warning",
+  danger: "danger",
+  info: "info",
+  muted: "neutral",
+};
+
 /** The sale status, and under a draft what keeps it off sale. */
 function SaleStatus({ product }: { product: ListedProduct }) {
   const status = productSaleStatus(product);
   return (
-    <div className="grid gap-0.5">
-      <ToneStatus tone={status.tone} label={status.label} />
+    <div className="grid justify-items-start gap-1">
+      <AdminStatus tone={ADMIN_TONES[status.tone]} label={status.label} />
       {status.detail === null ? null : (
         <p className="max-w-56 text-footnote text-muted-foreground">{status.detail}</p>
       )}
@@ -129,6 +138,28 @@ function productColumns(onEdit: (product: AdminSupplierProduct) => void) {
   ]);
 }
 
+function MobileProductRow({
+  row,
+  onEdit,
+}: {
+  row: ListedProduct;
+  onEdit: (product: AdminSupplierProduct) => void;
+}) {
+  return (
+    <div className="space-y-3">
+      <div className="space-y-1">
+        <p className="font-medium">{row.title}</p>
+        <p className="text-sm text-muted-foreground">
+          {row.sku} · {formatCents(row.costCents)} · Estoque:{" "}
+          {shelfLabel(row.stock, row.reservedStock)}
+        </p>
+        <SaleStatus product={row} />
+      </div>
+      <ProductActions product={row} onEdit={onEdit} />
+    </div>
+  );
+}
+
 function ProductTable({
   query,
   onPageChange,
@@ -139,15 +170,24 @@ function ProductTable({
   onEdit: (product: AdminSupplierProduct) => void;
 }) {
   if (query.isPending) {
-    return <Skeleton className="h-64 rounded-3xl" aria-label="Carregando produtos" />;
+    return (
+      <div className="p-5">
+        <Skeleton className="h-48 rounded-xl" aria-label="Carregando produtos" />
+      </div>
+    );
   }
   if (query.isError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
+    return (
+      <div className="p-4">
+        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+      </div>
+    );
   }
   if (query.data.items.length === 0) {
     return (
       <EmptyState
-        icon={PackageIcon}
+        bare
+        icon={LayersIcon}
         title="Nenhum produto"
         description="Crie um produto, importe uma planilha ou mude a busca."
       />
@@ -159,19 +199,8 @@ function ProductTable({
       data={query.data.items}
       caption="Produtos do fornecedor"
       getRowId={(row) => row.id}
-      renderMobileRow={(row) => (
-        <div className="space-y-3">
-          <div className="space-y-1">
-            <p className="font-medium">{row.title}</p>
-            <p className="text-sm text-muted-foreground">
-              {row.sku} · {formatCents(row.costCents)} · Estoque:{" "}
-              {shelfLabel(row.stock, row.reservedStock)}
-            </p>
-            <SaleStatus product={row} />
-          </div>
-          <ProductActions product={row} onEdit={onEdit} />
-        </div>
-      )}
+      bare
+      renderMobileRow={(row) => <MobileProductRow row={row} onEdit={onEdit} />}
       footer={
         <PaginationBar
           page={query.data.page}
@@ -191,6 +220,8 @@ interface ProductListProps {
   search: AdminSupplierSearch;
   onSearch: (query: string | undefined) => void;
   onPageChange: (page: number) => void;
+  /** A quieter action beside "Novo produto" (the spreadsheet import on the supplier record). */
+  secondaryAction?: ReactNode;
 }
 
 export function ProductList({
@@ -199,23 +230,13 @@ export function ProductList({
   search,
   onSearch,
   onPageChange,
+  secondaryAction,
 }: ProductListProps) {
   const [selected, setSelected] = useState<AdminSupplierProduct | null | undefined>(undefined);
   const query = useQuery(adminProductsQueryOptions(supplierId, search));
   const { term, setTerm } = useUrlSearchQuery({ urlQuery: search.query, commitQuery: onSearch });
   return (
-    <section className="space-y-4">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold">Produtos</h2>
-        <Button onClick={() => setSelected(null)}>
-          <Icon icon={CreateIcon} aria-hidden="true" />
-          Novo produto
-        </Button>
-      </div>
-      <p className="text-sm text-muted-foreground">
-        Desativar tira o produto do catálogo e pausa os anúncios dos revendedores. Os pedidos
-        existentes continuam.
-      </p>
+    <>
       {selected === undefined ? null : (
         <ProductForm
           key={selected?.id ?? "new"}
@@ -225,16 +246,35 @@ export function ProductList({
           onClose={() => setSelected(undefined)}
         />
       )}
-      <SearchInput
-        label="Buscar produtos"
-        placeholder="Buscar por código ou título"
-        value={term}
-        onValueChange={setTerm}
-        maxLength={100}
-      />
-      <div aria-busy={query.isFetching}>
-        <ProductTable query={query} onPageChange={onPageChange} onEdit={setSelected} />
-      </div>
-    </section>
+      <AdminPanel
+        title="Produtos"
+        description="Desativar tira o produto do catálogo e pausa os anúncios dos revendedores. Os pedidos existentes continuam."
+        {...(query.data === undefined ? {} : { count: query.data.total })}
+        actions={
+          <>
+            {secondaryAction}
+            <Button size="sm" onClick={() => setSelected(null)}>
+              <Icon icon={CreateIcon} aria-hidden="true" />
+              Novo produto
+            </Button>
+          </>
+        }
+        flush
+      >
+        <div className="border-b border-border px-5 py-3">
+          <SearchInput
+            label="Buscar produtos"
+            placeholder="Buscar por código ou título"
+            className="w-full"
+            value={term}
+            onValueChange={setTerm}
+            maxLength={100}
+          />
+        </div>
+        <div aria-busy={query.isFetching}>
+          <ProductTable query={query} onPageChange={onPageChange} onEdit={setSelected} />
+        </div>
+      </AdminPanel>
+    </>
   );
 }

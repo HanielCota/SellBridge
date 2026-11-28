@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { organization, orderItems, orders, storeConnections } from "@sellbridge/database/schema";
 import { and, eq } from "drizzle-orm";
 import { forwardableProduct } from "./catalog-fixtures";
-import { DEMO_USER, gotoHydrated, signIn } from "./helpers";
+import { setPeriod, periodButton, DEMO_USER, gotoHydrated, signIn } from "./helpers";
 import { e2eDatabase } from "./database";
 
 const database = e2eDatabase();
@@ -127,7 +127,7 @@ test("says an unknown order does not exist", async ({ page }) => {
 test("keeps the operations filters when coming back from an order", async ({ page }) => {
   await signIn(page, DEMO_USER);
   await gotoHydrated(page, "/pedidos");
-  await page.locator("label", { hasText: "7 dias" }).click();
+  await setPeriod(page, "7 dias");
   await expect(page).toHaveURL(/period=7d/);
   await page.getByLabel("Buscar por pedido ou comprador").fill(externalId);
   await expect(page).toHaveURL(/opQuery=/);
@@ -136,7 +136,7 @@ test("keeps the operations filters when coming back from an order", async ({ pag
 
   await page.getByRole("main").getByRole("link", { name: "Pedidos", exact: true }).click();
   await expect(page.getByLabel("Buscar por pedido ou comprador")).toHaveValue(externalId);
-  await expect(page.getByRole("radio", { name: "7 dias" })).toBeChecked();
+  await expect(periodButton(page)).toHaveAccessibleName("Período: 7 dias");
   await expect(page.getByRole("link", { name: externalId })).toBeVisible();
 });
 

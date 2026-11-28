@@ -105,10 +105,11 @@ function SoldSentence({ current, previous }: { current: Totals; previous: Totals
     return <>Nenhuma venda no período. </>;
   }
   if (previous.orders === 0) {
+    // Only the previous period is known: sales now may not be the supplier's first ever.
     return (
       <>
-        Suas primeiras vendas chegaram: <Strong>{sentenceReais(current.receivableCents)}</Strong> em
-        pedidos.{" "}
+        Você vendeu <Strong>{sentenceReais(current.receivableCents)}</Strong> no período, e nada no
+        período anterior.{" "}
       </>
     );
   }

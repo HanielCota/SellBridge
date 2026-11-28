@@ -1,11 +1,11 @@
 import {
-  BubbleChatIcon,
-  CubeIcon,
-  PackageIcon,
+  BoxIcon,
+  ChatRoundDotsIcon,
+  ForbiddenCircleIcon,
+  LayersIcon,
   RefreshIcon,
-  Tag01Icon,
-  UnavailableIcon,
-} from "@hugeicons/core-free-icons";
+  TagIcon,
+} from "@/components/icons/solar";
 import { Icon, type IconData } from "@/components/icons/icon";
 import {
   SUPPLIER_CONVERSATION_TOPICS,
@@ -20,12 +20,12 @@ import {
 import { cn } from "@/lib/utils";
 
 const TOPIC_ICONS: Record<SupplierConversationTopicId, IconData> = {
-  order: PackageIcon,
-  cancellation: UnavailableIcon,
+  order: LayersIcon,
+  cancellation: ForbiddenCircleIcon,
   return: RefreshIcon,
-  stock_price: Tag01Icon,
-  product: CubeIcon,
-  other: BubbleChatIcon,
+  stock_price: TagIcon,
+  product: BoxIcon,
+  other: ChatRoundDotsIcon,
 };
 
 /** Step two, the same choice cards as "Abrir chamado": what the reseller wants to talk about. */

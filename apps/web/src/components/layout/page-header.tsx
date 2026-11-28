@@ -1,4 +1,4 @@
-import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
+import { ArrowLeftIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -19,7 +19,7 @@ export function BackLink({ to, label }: BackLinkProps) {
   return (
     <Button asChild variant="ghost" size="sm" className="-ml-3 w-fit print:hidden">
       <Link to={to}>
-        <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
+        <Icon icon={ArrowLeftIcon} aria-hidden="true" />
         {label}
       </Link>
     </Button>
@@ -36,14 +36,14 @@ interface PageHeaderProps {
 
 export function PageHeader({ title, description, actions, back }: PageHeaderProps) {
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       {back}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-          {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div className="min-w-0 space-y-1.5">
+          <h1 className="page-title">{title}</h1>
+          {description ? <p className="page-description max-w-2xl">{description}</p> : null}
         </div>
-        {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
+        {actions ? <div className="flex shrink-0 flex-wrap gap-2">{actions}</div> : null}
       </div>
     </div>
   );

@@ -1,5 +1,5 @@
 import { Icon } from "@/components/icons/icon";
-import { ArrowDown02Icon, ArrowRight02Icon, ArrowUp02Icon } from "@hugeicons/core-free-icons";
+import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon } from "@/components/icons/solar";
 import { formatPercentChange, trendOf } from "@/features/reports/dashboard-insights";
 import type { TrendTagParts, TrendTone } from "@/features/reports/trend-tone";
 import { cn } from "@/lib/utils";
@@ -81,9 +81,9 @@ export function TrendBadge({
 }
 
 const DIRECTION_ICONS = {
-  up: ArrowUp02Icon,
-  down: ArrowDown02Icon,
-  flat: ArrowRight02Icon,
+  up: ArrowUpIcon,
+  down: ArrowDownIcon,
+  flat: ArrowRightIcon,
 } as const;
 
 /** Arrow plus an unsigned amount ("↑ 20%", "↓ 3 p.p."), colored by direction. */

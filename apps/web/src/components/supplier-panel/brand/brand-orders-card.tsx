@@ -69,7 +69,7 @@ export function BrandOrdersCard({ values, errors, onChange }: BrandOrdersCardPro
   return (
     <SectionCard
       title="Pedidos"
-      description="Só você e a equipe SellBridge veem. É por aqui que os pedidos chegam até você."
+      description="Por onde os pedidos chegam até você. Só você e a equipe SellBridge veem."
     >
       <div className="grid gap-5">
         <TextField

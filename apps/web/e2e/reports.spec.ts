@@ -1,12 +1,20 @@
 import { expect, test } from "@playwright/test";
 import { simulateSale } from "./sales";
-import { DEMO_USER, gotoHydrated, signIn, signUp } from "./helpers";
+import {
+  DEMO_USER,
+  gotoHydrated,
+  setListFilters,
+  setListSort,
+  setOverviewPeriod,
+  signIn,
+  signUp,
+} from "./helpers";
 
 test.describe("dashboard", () => {
   test("o calendário escolhe um período pelo mouse e pelo teclado", async ({ page }) => {
     await signIn(page, DEMO_USER);
     await gotoHydrated(page, "/dashboard");
-    await page.locator("label", { hasText: "Personalizado" }).click();
+    await setOverviewPeriod(page, "Escolher datas");
     const picker = page.getByRole("dialog", { name: "Escolher período" });
     const title = picker.getByRole("heading", { level: 2 });
     const currentMonth = (await title.textContent()) ?? "";
@@ -25,107 +33,36 @@ test.describe("dashboard", () => {
     await expect(page).toHaveURL(/period=custom/);
   });
 
-  test("mostra KPIs, gráfico e filtros por período e loja", async ({ page }) => {
+  test("mostra o faturamento, o gráfico, o que precisa de ação e os filtros", async ({ page }) => {
     await signIn(page, DEMO_USER);
     await gotoHydrated(page, "/dashboard");
-    await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible();
-    await expect(page.getByText(/comparado com os \d+ dias anteriores/)).toBeVisible();
-    // One sentence reads the period: the profit with its margin, then revenue and why.
-    const reading = page.getByRole("region", { name: "Resumo do período" });
-    await expect(reading.getByText(/Você lucrou R\$/)).toBeVisible();
-    await expect(reading.getByText(/de margem/)).toBeVisible();
-    await expect(reading.getByText(/A receita (subiu|caiu|ficou igual)/)).toBeVisible();
-    // Tiles beside the chart open the financial report.
-    for (const label of ["receita", "pedidos", "ticket médio"]) {
-      // Every app link carries the tab's profile (see lib/profile-param.ts).
-      await expect(page.getByRole("link", { name: `Ver ${label} no financeiro` })).toHaveAttribute(
-        "href",
-        /^\/financeiro\?perfil=[a-z0-9-]+$/,
-      );
+    await expect(page.getByRole("heading", { level: 1, name: /Visão geral/ })).toBeVisible();
+    // One sentence reads the period before any chart.
+    await expect(page.getByText(/Nos últimos 30 dias (você vendeu|, nenhuma venda)/)).toBeVisible();
+    const revenue = page.getByRole("region", { name: "Faturamento" });
+    await expect(revenue.getByRole("figure", { name: "Gráfico: faturamento" })).toBeVisible();
+    for (const label of ["Lucro", "Pedidos", "Ticket médio", "Margem"]) {
+      await expect(revenue.getByText(label, { exact: true })).toBeVisible();
     }
-    await expect(page.getByRole("heading", { name: "Precisa de você" })).toBeVisible();
-    const chart = page.getByRole("figure", { name: "Gráfico: receita e lucro" });
-    await expect(chart).toBeVisible();
-    await page.locator("label", { hasText: /^Lucro$/ }).click();
-    await expect(page.getByRole("radio", { name: "Lucro" })).toBeChecked();
-    await expect(page.getByRole("button", { name: "Baixar planilha ou relatório" })).toBeVisible();
-    await expect(page.getByText("Vendas por loja").filter({ visible: true })).toBeVisible();
-    await expect(page.getByText("Produtos mais vendidos").filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Para hoje" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Mais vendidos" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Por loja" })).toBeVisible();
 
-    await page.locator("label", { hasText: "6 meses" }).click();
-    await expect(page.getByRole("radio", { name: "6 meses" })).toBeChecked();
+    await setOverviewPeriod(page, "6 meses");
     await expect(page).toHaveURL(/period=180d/);
-    await expect(chart).toBeVisible();
+    await expect(revenue.getByRole("figure", { name: "Gráfico: faturamento" })).toBeVisible();
 
-    await page.getByLabel("Loja", { exact: true }).click();
+    await page.getByRole("combobox", { name: "Loja" }).click();
     await page.getByRole("option", { name: "Ana Moda" }).click();
     await expect(page).toHaveURL(/store=/);
     await expect(page.getByText("Ana Casa & Beleza")).toHaveCount(0);
   });
 
-  test("a hovered stat tile keeps its fill and only brightens its edge", async ({ page }) => {
-    await signIn(page, DEMO_USER);
-    await gotoHydrated(page, "/dashboard");
-    // Settle hover styles at once, so the reading is the end state, not a frame of the fade.
-    await page.addStyleTag({
-      content: "*, *::before, *::after { transition: none !important; }",
-    });
-    const tile = page.getByRole("link", { name: "Ver ticket médio no financeiro" });
-    const readSurface = () =>
-      tile.evaluate((element) => {
-        const tone = getComputedStyle(element, "::before");
-        return {
-          fill: getComputedStyle(element).backgroundColor,
-          tone: tone.content === "none" || tone.opacity === "0" ? "none" : tone.backgroundColor,
-          edge: getComputedStyle(element, "::after").boxShadow,
-        };
-      });
-    await page.mouse.move(0, 0);
-    const resting = await readSurface();
-
-    await tile.hover();
-    const hovered = await readSurface();
-
-    expect({ fill: hovered.fill, tone: hovered.tone }).toEqual({
-      fill: resting.fill,
-      tone: resting.tone,
-    });
-    expect(hovered.edge).not.toBe(resting.edge);
-  });
-
-  test("each tile draws this period against the previous one and reads the hovered day", async ({
-    page,
-  }) => {
-    await signIn(page, DEMO_USER);
-    await gotoHydrated(page, "/dashboard");
-    const chart = page
-      .getByRole("link", { name: "Ver pedidos no financeiro" })
-      .locator('[data-slot="compare-sparkline"]');
-    await expect(chart.getByText("Este período")).toBeVisible();
-    await expect(chart.getByText("Período anterior")).toBeVisible();
-    await chart.scrollIntoViewIfNeeded();
-    const plot = await chart.locator('[data-slot="chart"]').boundingBox();
-    if (plot === null) {
-      throw new Error("the orders tile has no chart");
-    }
-
-    await page.mouse.move(plot.x + plot.width / 2, plot.y + plot.height / 2);
-
-    await expect(
-      chart.locator("p").filter({ hasText: /^.+: \d+ pedidos? · anterior: \d+$/ }),
-    ).toBeVisible();
-  });
-
-  test("passar o mouse numa loja esmaece as outras", async ({ page }) => {
-    await signIn(page, DEMO_USER);
-    await gotoHydrated(page, "/dashboard");
-    const stores = page.locator("li").filter({ hasText: "de margem" });
-    await expect(stores).toHaveCount(2);
-
-    await stores.first().hover();
-
-    await expect(stores.first()).toHaveCSS("opacity", "1");
-    await expect(stores.nth(1)).toHaveCSS("opacity", "0.45");
+  test("a faixa de configuração não acompanha as outras páginas", async ({ page }) => {
+    await signUp(page, "Revendedora Sem Faixa");
+    await gotoHydrated(page, "/pedidos");
+    await expect(page.getByRole("heading", { name: "Prepare sua loja" })).toHaveCount(0);
+    await expect(page.getByText(/Próximo passo|Passo atual/)).toHaveCount(0);
   });
 
   // Regression: one day drew a single daily bucket, two lone dots instead of a line.
@@ -133,11 +70,10 @@ test.describe("dashboard", () => {
     await signIn(page, DEMO_USER);
     await simulateSale(page);
     await gotoHydrated(page, "/dashboard");
-    await page.locator("label", { hasText: "Hoje" }).click();
-    await expect(page.getByRole("radio", { name: "Hoje" })).toBeChecked();
+    await setOverviewPeriod(page, "Hoje");
     await expect(page).toHaveURL(/period=today/);
-    await expect(page.getByText(/· comparado com o dia anterior/)).toBeVisible();
-    const chart = page.getByRole("figure", { name: "Gráfico: receita e lucro" });
+    await expect(page.getByText("no dia anterior", { exact: false }).first()).toBeVisible();
+    const chart = page.getByRole("figure", { name: "Gráfico: faturamento" });
     await expect(async () => {
       await page.reload();
       await expect(chart.getByText("0h", { exact: true })).toBeVisible({ timeout: 10_000 });
@@ -147,14 +83,14 @@ test.describe("dashboard", () => {
   });
 
   // Regression: with many hours on a narrow axis the labels were thinned from the start, so late
-  // in the day (CI run 38993957541, 23h) "0h" disappeared. The phone width makes it happen at any
-  // hour: the hourly axis keeps where the day starts.
+  // in the day "0h" disappeared. The phone width makes it happen at any hour: the hourly axis
+  // keeps where the day starts.
   test("Hoje mostra onde o dia começa mesmo no celular", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await signIn(page, DEMO_USER);
     await simulateSale(page);
     await gotoHydrated(page, "/dashboard?period=today");
-    const chart = page.getByRole("figure", { name: "Gráfico: receita e lucro" });
+    const chart = page.getByRole("figure", { name: "Gráfico: faturamento" });
     await expect(async () => {
       await page.reload();
       await expect(chart.locator(".recharts-area-curve").first()).toBeVisible({ timeout: 10_000 });
@@ -163,22 +99,24 @@ test.describe("dashboard", () => {
     await expect(chart.getByText("0h", { exact: true })).toBeVisible();
   });
 
-  test("mostra checklist de primeiros passos para conta nova", async ({ page }) => {
+  test("conta nova vê os primeiros passos no lugar dos números", async ({ page }) => {
     await signUp(page, "Revendedor Novo Dashboard");
     await gotoHydrated(page, "/dashboard");
+    const setup = page.getByRole("region", { name: "Prepare sua loja" });
+    await expect(setup).toBeVisible();
+    await expect(setup.getByRole("link", { name: "Completar cadastro" })).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Falta pouco para sua primeira venda" }),
+      page.getByRole("heading", { name: "Sua primeira venda aparece aqui" }),
     ).toBeVisible();
-    await expect(page.getByRole("link", { name: "Completar cadastro" })).toBeVisible();
-    // No sale in either period: the tiles say so quietly instead of drawing a flat line.
-    await expect(page.getByText("Nenhum pedido no período.")).toHaveCount(3);
+    // No zeros before the first sale: the revenue card and its filters wait for it.
+    await expect(page.getByRole("region", { name: "Faturamento" })).toHaveCount(0);
   });
 });
 
 test.describe("financeiro", () => {
   test("a hovered statement row lights up to the card's bottom edge", async ({ page }) => {
     await signIn(page, DEMO_USER);
-    await gotoHydrated(page, "/financeiro?period=30d");
+    await gotoHydrated(page, "/financeiro/extrato?period=30d");
     await page.addStyleTag({ content: "*, *::before, *::after { transition: none !important; }" });
     const list = page.getByRole("region", { name: "Financeiro por pedido" }).locator("ul").last();
     const row = list.locator(":scope > li").last().getByRole("button").first();
@@ -207,9 +145,11 @@ test.describe("financeiro", () => {
     expect(backgrounds.belowText).toBe(backgrounds.row);
   });
 
-  test("ordena, filtra, pagina e exporta CSV com os mesmos filtros", async ({ page }) => {
+  test("o resumo mostra o dinheiro do período e leva ao extrato do dia escolhido", async ({
+    page,
+  }) => {
     await signIn(page, DEMO_USER);
-    // The dashboard's chart, with its tools; daily periods pick a day from the keyboard.
+    // The summary's chart, with its tools; daily periods pick a day from the keyboard.
     await gotoHydrated(page, "/financeiro?period=30d");
     await expect(page.getByText("Lucro no período")).toBeVisible();
     await expect(page.getByText(/^Você vendeu R\$/)).toBeVisible();
@@ -219,14 +159,20 @@ test.describe("financeiro", () => {
     await page.keyboard.press("ArrowRight");
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL(/day=\d{4}-\d{2}-\d{2}/);
+    // The summary lists no orders: the statement is its own page, with the same day.
+    await expect(page.getByLabel("Financeiro por pedido")).toHaveCount(0);
+    await page.getByRole("link", { name: "Ver extrato" }).click();
+    await expect(page).toHaveURL(/\/financeiro\/extrato\?.*day=\d{4}-\d{2}-\d{2}/);
     await page.getByRole("button", { name: "Ver o período todo" }).click();
     await expect(page).not.toHaveURL(/day=/);
+  });
 
-    await gotoHydrated(page, "/financeiro?period=180d");
+  test("o extrato ordena, filtra, pagina e exporta CSV com os mesmos filtros", async ({ page }) => {
+    await signIn(page, DEMO_USER);
+    await gotoHydrated(page, "/financeiro/extrato?period=180d");
     await expect(page.getByText(/pedidos · página 1 de/).filter({ visible: true })).toBeVisible();
 
-    await page.getByLabel("Ordenar pedidos").click();
-    await page.getByRole("option", { name: "Maior lucro" }).click();
+    await setListSort(page, "Maior lucro");
     await expect(page).toHaveURL(/sort=profit/);
     await expect(page).toHaveURL(/direction=desc/);
 
@@ -234,10 +180,7 @@ test.describe("financeiro", () => {
     await expect(page).toHaveURL(/page=2/);
     await expect(page.getByText(/página 2 de/).filter({ visible: true })).toBeVisible();
 
-    await page
-      .getByRole("group", { name: "Filtrar por etapa do pedido" })
-      .getByRole("button", { name: "Cancelados e devolvidos" })
-      .click();
+    await setListFilters(page, { choose: { Etapa: "Cancelados e devolvidos" } });
     await expect(page).toHaveURL(/stage=issue/);
     await expect(page).not.toHaveURL(/page=2/);
     // Only cancelled and returned orders carry a status badge, so the list now shows one per row.
@@ -271,8 +214,16 @@ test.describe("financeiro", () => {
 
   test("mostra estado vazio para conta sem pedidos", async ({ page }) => {
     await signUp(page, "Revendedor Sem Pedidos");
-    await gotoHydrated(page, "/financeiro");
+    await gotoHydrated(page, "/financeiro/extrato");
     await expect(page.getByText("Nenhuma venda ainda").filter({ visible: true })).toBeVisible();
+  });
+
+  // Notifications and old bookmarks linked a search on the summary's address.
+  test("um link antigo com busca de pedido abre o extrato", async ({ page }) => {
+    await signIn(page, DEMO_USER);
+    await gotoHydrated(page, "/financeiro?period=30d&query=SIM-");
+    await expect(page).toHaveURL(/\/financeiro\/extrato\?.*query=SIM-/);
+    await expect(page.getByRole("heading", { level: 1, name: "Extrato" })).toBeVisible();
   });
 
   test("bloqueia a exportação sem sessão", async ({ request }) => {

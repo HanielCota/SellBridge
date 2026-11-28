@@ -59,7 +59,7 @@ describe("supplier home amount labels", () => {
   // Regression: the sold orders read "A receber R$ 35" while Mercado Pago had already paid them.
   it("names the money of the orders that count as sales as sold, not as still to receive", () => {
     expect(tiles("sold")).toContain("Valor vendido");
-    expect(tiles("sold")).toContain("Peças vendidas");
+    expect(tiles("sold")).toContain("Unidades vendidas");
     expect(headline("sold", "receivable")).toContain("Valor vendido no período");
     expect(`${tiles("sold")} ${headline("sold", "receivable")}`).not.toContain("A receber");
   });
@@ -67,9 +67,9 @@ describe("supplier home amount labels", () => {
   it("names cancelled and returned orders as money left out, never as money sold", () => {
     const text = `${tiles("lost")} ${headline("lost", "receivable")} ${headline("lost", "units")}`;
     expect(text).not.toContain("Valor vendido");
-    expect(text).not.toContain("Peças vendidas");
+    expect(text).not.toContain("Unidades vendidas");
     expect(tiles("lost")).toContain("Ficou de fora");
     expect(headline("lost", "receivable")).toContain("Ficou de fora no período");
-    expect(headline("lost", "units")).toContain("Peças canceladas ou devolvidas no período");
+    expect(headline("lost", "units")).toContain("Unidades canceladas ou devolvidas no período");
   });
 });

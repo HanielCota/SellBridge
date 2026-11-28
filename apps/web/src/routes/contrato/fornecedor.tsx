@@ -39,12 +39,12 @@ function SupplierOnlyNotice() {
           description="Ele vale para quem fornece os produtos. Quem revende segue o contrato de vendedor."
         />
         <div className="grid gap-2">
-          <Link to="/dashboard" className={buttonVariants({ className: "min-h-11 w-full" })}>
+          <Link to="/dashboard" className={buttonVariants({ className: "w-full" })}>
             Voltar ao painel
           </Link>
           <Link
             to="/contrato/vendedor"
-            className={buttonVariants({ variant: "ghost", className: "min-h-11 w-full" })}
+            className={buttonVariants({ variant: "ghost", className: "w-full" })}
           >
             Ler o contrato de vendedor
           </Link>

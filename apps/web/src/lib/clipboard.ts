@@ -9,11 +9,14 @@ export async function copyToClipboard(text: string, successMessage?: string): Pr
   try {
     await navigator.clipboard.writeText(text);
   } catch {
-    toast.error("Não foi possível copiar. Selecione o texto e copie manualmente.");
+    toast.error("Não foi possível copiar. Selecione o texto e copie manualmente.", {
+      id: "clipboard-failed",
+    });
     return false;
   }
   if (successMessage !== undefined) {
-    toast.success(successMessage);
+    // One id: copying again refreshes the toast instead of stacking a second one.
+    toast.success(successMessage, { id: "clipboard-copied" });
   }
   return true;
 }

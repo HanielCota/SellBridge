@@ -1,4 +1,4 @@
-import { Loading03Icon, Upload04Icon } from "@hugeicons/core-free-icons";
+import { RefreshCircleIcon, UploadMinimalisticIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { submitHandler } from "@/components/form/form-bindings";
@@ -142,7 +142,7 @@ function DropOverlay({ visible }: { visible: boolean }) {
   }
   return (
     <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 rounded-3xl bg-background/80 text-sm font-medium">
-      <Icon icon={Upload04Icon} className="size-5" aria-hidden="true" />
+      <Icon icon={UploadMinimalisticIcon} className="size-5" aria-hidden="true" />
       Solte para anexar
     </div>
   );
@@ -268,7 +268,7 @@ function ComposerToolbar({
           className="ml-2 shrink-0"
         >
           {reply.isSending ? (
-            <Icon icon={Loading03Icon} className="animate-spin" aria-hidden="true" />
+            <Icon icon={RefreshCircleIcon} className="animate-spin" aria-hidden="true" />
           ) : null}
           {reply.isSending ? "Enviando…" : "Enviar"}
         </Button>

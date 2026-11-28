@@ -55,7 +55,7 @@ function SuggestionList({
           <Button
             type="button"
             variant="outline"
-            className="min-h-11 w-full justify-start"
+            className="w-full justify-start"
             onClick={() => onChoose(category)}
           >
             {category.name}
@@ -98,7 +98,7 @@ function CategoryChooser({
           placeholder="Ex.: bolsa infantil"
           onValueChange={setWords}
         />
-        <Button type="submit" variant="outline" className="min-h-11">
+        <Button type="submit" variant="outline">
           Buscar categorias
         </Button>
       </form>
@@ -142,14 +142,13 @@ function SuggestedCategory({
         <span className="text-muted-foreground">Categoria sugerida no Mercado Livre: </span>
         <span className="font-semibold">{suggestion.name}</span>
       </p>
-      <Button type="button" size="sm" className="min-h-11" onClick={onUse}>
+      <Button type="button" variant="secondary" onClick={onUse}>
         Usar esta categoria
       </Button>
       <Button
         type="button"
         variant="outline"
-        size="sm"
-        className="min-h-11"
+
         aria-expanded={choosing}
         onClick={onToggleChooser}
       >
@@ -197,8 +196,7 @@ function CategoryHeader({
       <Button
         type="button"
         variant="outline"
-        size="sm"
-        className="min-h-11"
+
         aria-expanded={choosing}
         onClick={onToggleChooser}
       >
@@ -348,7 +346,7 @@ export function MercadoLivreFichaFields(
         <Button
           type="button"
           variant="outline"
-          className="min-h-11 sm:col-span-2"
+          className="sm:col-span-2"
           onClick={() => setShowAll(true)}
         >
           Mostrar mais {hidden} {hidden === 1 ? "detalhe" : "detalhes"} do Mercado Livre

@@ -158,7 +158,7 @@ test("supervisor entra na conta do revendedor e o admin vê a visita na auditori
   const admin = await adminContext.newPage();
   await signIn(admin, ADMIN_USER);
   await enableAdminMode(admin);
-  await gotoHydrated(admin, `/admin/clientes/${await userIdOf(resellerEmail)}`);
+  await gotoHydrated(admin, `/admin/clientes/${await userIdOf(resellerEmail)}?secao=historico`);
   await expect(admin.getByText(/Entrou como o cliente pelo chamado #[0-9A-F]{6}/)).toBeVisible();
   await adminContext.close();
 });
@@ -188,6 +188,10 @@ test("admin entra como fornecedor pela ficha do cliente e volta à ficha", async
   await waitForHydration(admin);
   await banner.getByRole("button", { name: "Voltar à equipe" }).click();
   await expect(admin).toHaveURL(new RegExp(customerPath));
+  await admin
+    .getByRole("navigation", { name: "Seções da ficha" })
+    .getByRole("link", { name: "Histórico", exact: true })
+    .click();
   await expect(admin.getByText("Entrou como o fornecedor").first()).toBeVisible();
   await adminContext.close();
 });

@@ -1,4 +1,4 @@
-import { ArrowDown01Icon, LinkSquare02Icon } from "@hugeicons/core-free-icons";
+import { AltArrowDownIcon, SquareArrowRightUpIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
@@ -29,7 +29,7 @@ function OpenListingButton({ title, url }: { title: string; url: string }) {
         aria-label={`Ver anúncio de ${title} no Mercado Livre (abre em outra aba)`}
       >
         Ver anúncio
-        <Icon icon={LinkSquare02Icon} data-icon="inline-end" aria-hidden="true" />
+        <Icon icon={SquareArrowRightUpIcon} data-icon="inline-end" aria-hidden="true" />
       </a>
     </Button>
   );
@@ -41,7 +41,7 @@ function WaitingListingButton() {
     <div className="flex flex-col gap-1.5">
       <Button type="button" variant="outline" size="sm" disabled className={BUTTON_CLASS}>
         Ver anúncio
-        <Icon icon={LinkSquare02Icon} data-icon="inline-end" aria-hidden="true" />
+        <Icon icon={SquareArrowRightUpIcon} data-icon="inline-end" aria-hidden="true" />
       </Button>
       <p className="text-xs text-muted-foreground">{LISTING_LINK_WAITING_MESSAGE}.</p>
     </div>
@@ -66,7 +66,7 @@ function StoreLinkItem({ entry }: { entry: StoreListingLink }) {
       <a href={entry.link.url} target="_blank" rel="noopener noreferrer">
         {mark}
         <span className="min-w-0 flex-1 truncate">{entry.storeName}</span>
-        <Icon icon={LinkSquare02Icon} aria-hidden="true" />
+        <Icon icon={SquareArrowRightUpIcon} aria-hidden="true" />
       </a>
     </DropdownMenuItem>
   );
@@ -85,7 +85,7 @@ function StoreLinksMenu({ title, entries }: { title: string; entries: StoreListi
           aria-label={`Ver anúncio de ${title}: escolher a loja`}
         >
           Ver anúncio
-          <Icon icon={ArrowDown01Icon} data-icon="inline-end" aria-hidden="true" />
+          <Icon icon={AltArrowDownIcon} data-icon="inline-end" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-60">

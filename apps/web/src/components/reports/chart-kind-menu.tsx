@@ -1,4 +1,5 @@
 import { Icon } from "@/components/icons/icon";
+import { buttonVariants } from "@/components/ui/button";
 import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { Hint } from "@/components/ui/hint";
@@ -192,7 +193,7 @@ function DefaultFooter({
       <button
         type="button"
         onClick={() => onSetDefault(kind)}
-        className="flex h-9 w-full items-center justify-center rounded-full bg-selected text-sm font-medium text-selected-foreground outline-none transition-transform active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50"
+        className={buttonVariants({ size: "sm", className: "w-full" })}
       >
         Usar {KIND_COPY[kind].label.toLowerCase()} como padrão
       </button>
@@ -338,10 +339,8 @@ function ChartKindTrigger({
         ref={triggerRef}
         aria-label="Tipo de gráfico"
         className={cn(
-          "flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border border-border text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=open]:border-foreground data-[state=open]:text-foreground",
-          labeled
-            ? "pr-4 pl-3.5"
-            : "w-10 min-[1440px]:w-auto min-[1440px]:pr-4 min-[1440px]:pl-3.5",
+          buttonVariants({ variant: "secondary" }),
+          labeled ? null : "w-11 px-0 min-[1440px]:w-auto min-[1440px]:px-4",
         )}
       >
         <Icon icon={ChartKindIcon} className="size-4" aria-hidden="true" />

@@ -1,4 +1,4 @@
-import { Cancel01Icon, PauseIcon, PlayIcon, ReloadIcon } from "@hugeicons/core-free-icons";
+import { CloseIcon, PauseIcon, PlayIcon, RestartIcon } from "@/components/icons/solar";
 import { Icon, type IconData } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import { cn } from "@/lib/utils";
@@ -109,7 +109,7 @@ function BulkActions({
       ) : null}
       {shown.error > 0 ? (
         <ActionButton
-          icon={ReloadIcon}
+          icon={RestartIcon}
           count={shown.error}
           tone="danger"
           disabled={isPending}
@@ -155,7 +155,7 @@ export function BulkActionsBar({
         className="text-muted-foreground"
         onClick={onClear}
       >
-        <Icon icon={Cancel01Icon} aria-hidden="true" />
+        <Icon icon={CloseIcon} aria-hidden="true" />
       </Button>
     </section>
   );

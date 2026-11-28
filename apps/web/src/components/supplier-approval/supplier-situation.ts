@@ -1,5 +1,5 @@
 import type { SupplierApprovalStatus } from "@sellbridge/shared/supplier-approval";
-import type { StatusTone } from "@/components/data/tone-status";
+import type { AdminTone } from "@/components/admin-console";
 
 /**
  * One word for where a supplier stands in the team's lists: its approval first (a supplier
@@ -8,7 +8,7 @@ import type { StatusTone } from "@/components/data/tone-status";
 export function supplierSituation(supplier: {
   readonly active: boolean;
   readonly approvalStatus: SupplierApprovalStatus;
-}): { tone: StatusTone; label: string } {
+}): { tone: AdminTone; label: string } {
   if (supplier.approvalStatus === "pending") {
     return { tone: "warning", label: "Em análise" };
   }
@@ -17,5 +17,5 @@ export function supplierSituation(supplier: {
   }
   return supplier.active
     ? { tone: "success", label: "Ativo" }
-    : { tone: "muted", label: "Desativado" };
+    : { tone: "neutral", label: "Desativado" };
 }

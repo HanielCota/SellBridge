@@ -1,14 +1,15 @@
 import type { TicketStatus } from "@sellbridge/shared/schemas";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BackLink } from "@/components/layout/page-header";
 import { createFileRoute } from "@tanstack/react-router";
-
 import { useRef } from "react";
 import { toast } from "sonner";
 import { SmartDate } from "@/components/data/smart-date";
-import { TonePill } from "@/components/data/tone-status";
-import { ResponseDeadlineBadge, TicketPriorityBadge } from "@/components/support/ticket-badges";
-import { TicketStatusBadge } from "@/components/support/ticket-status-badge";
+import { AdminDetailLayout, AdminPage, AdminPanel } from "@/components/admin-console";
+import {
+  TicketDeadlineStatus,
+  TicketPriorityStatus,
+  TicketStateStatus,
+} from "@/components/admin-tickets/ticket-statuses";
 import { TicketHistory, TicketTriagePanel } from "@/components/support/ticket-triage-panel";
 import { ErrorState } from "@/components/feedback/error-state";
 import {
@@ -22,7 +23,7 @@ import { LinkedOrdersCard } from "@/components/support/linked-orders-card";
 import { ReturnClaimDecision } from "@/components/support/return-claim-decision";
 import { TicketThread } from "@/components/support/ticket-thread";
 import { AdminConversationView } from "@/components/supplier-support/admin-conversation-view";
-
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   type staffGetTicket,
@@ -76,7 +77,7 @@ function useTicketStatusMutation(ticketId: string) {
       }
       await queryClient.invalidateQueries({ queryKey: STAFF_TICKETS_KEY });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return mutation;
 }
@@ -89,7 +90,7 @@ function sentMessage(mode: ComposerMode, status: TicketStatus): string {
     return "Resposta enviada e chamado encerrado";
   }
   if (status === "open") {
-    return "Resposta enviada; o chamado segue aguardando o suporte";
+    return "Resposta enviada. O chamado continua esperando o suporte";
   }
   return `Resposta enviada. Sem retorno do cliente em ${AUTO_CLOSE_AFTER_DAYS} dias, o chamado encerra sozinho.`;
 }
@@ -106,12 +107,12 @@ function reopenedByVerdict(detail: AdminTicketDetail): boolean {
   return detail.ticket.status === "open" && last.body === NOT_SOLVED_MESSAGE;
 }
 
-function NotSolvedBanner() {
+function NotSolvedAlert() {
   return (
-    <p className="rounded-2xl border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-sm">
-      <span className="font-medium">O cliente disse que a resposta não resolveu.</span>{" "}
-      <span className="text-muted-foreground">Releia o caso e responda com o próximo passo.</span>
-    </p>
+    <Alert className="border-amber-500/40 bg-amber-500/10">
+      <AlertTitle>O cliente disse que a resposta não resolveu.</AlertTitle>
+      <AlertDescription>Releia o caso e responda com o próximo passo.</AlertDescription>
+    </Alert>
   );
 }
 
@@ -126,7 +127,7 @@ function AdminTicketPage() {
   );
 
   if (query.isPending) {
-    return <Skeleton className="h-96 rounded-3xl" aria-label="Carregando chamado" />;
+    return <Skeleton className="h-96 rounded-2xl" aria-label="Carregando chamado" />;
   }
   if (query.isError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
@@ -148,7 +149,10 @@ function replyTemplateContext(ticket: AdminTicketDetail["ticket"], agentName: st
   };
 }
 
-function AdminTicketWorkspace({ detail }: { detail: AdminTicketDetail }) {
+const BACK_TO_INBOX = { to: "/admin/chamados", label: "Chamados" } as const;
+
+/** The work column: what needs a decision, then the conversation with the reply box under it. */
+function AdminTicketWork({ detail }: { detail: AdminTicketDetail }) {
   const { session } = Route.useRouteContext();
   const queryClient = useQueryClient();
   const statusMutation = useTicketStatusMutation(detail.ticket.id);
@@ -156,13 +160,11 @@ function AdminTicketWorkspace({ detail }: { detail: AdminTicketDetail }) {
   const { ticket, messages } = detail;
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-6">
-      <BackLink to="/admin/chamados" label="Chamados" />
-      <AdminTicketHeader ticket={ticket} />
-      {reopenedByVerdict(detail) ? <NotSolvedBanner /> : null}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="min-w-0 space-y-6">
-          <ReturnClaimDecision claim={detail.returnClaim} viewerRole={session.user.role} />
+    <>
+      {reopenedByVerdict(detail) ? <NotSolvedAlert /> : null}
+      <ReturnClaimDecision claim={detail.returnClaim} viewerRole={session.user.role} />
+      <AdminPanel title="Conversa" count={messages.length}>
+        <div className="space-y-6">
           <AssistantAnswerNote answer={detail.assistantAnswer} />
           <TicketThread
             messages={messages}
@@ -184,19 +186,34 @@ function AdminTicketWorkspace({ detail }: { detail: AdminTicketDetail }) {
             }}
           />
         </div>
-        <AdminTicketSidebar detail={detail} />
-      </div>
-    </div>
+      </AdminPanel>
+    </>
   );
 }
 
-/** The side column of a ticket: triage, the customer, linked orders and the history. */
-function AdminTicketSidebar({ detail }: { readonly detail: AdminTicketDetail }) {
+function AdminTicketWorkspace({ detail }: { detail: AdminTicketDetail }) {
+  const { ticket } = detail;
+  return (
+    <AdminPage
+      back={BACK_TO_INBOX}
+      title={customerTicketTitle(ticket.subject)}
+      description={<AdminTicketLine ticket={ticket} />}
+    >
+      <AdminDetailLayout
+        main={<AdminTicketWork detail={detail} />}
+        aside={<AdminTicketRail detail={detail} />}
+      />
+    </AdminPage>
+  );
+}
+
+/** The rail: how the ticket is handled, who asks, what it is about, then what changed. */
+function AdminTicketRail({ detail }: { readonly detail: AdminTicketDetail }) {
   const { session } = Route.useRouteContext();
   const { ticket } = detail;
 
   return (
-    <div className="space-y-4">
+    <>
       <TicketTriagePanel
         ticket={ticket}
         viewer={{ userId: session.user.id, role: session.user.role }}
@@ -214,39 +231,36 @@ function AdminTicketSidebar({ detail }: { readonly detail: AdminTicketDetail }) 
       />
       <LinkedOrdersCard orders={detail.orders} subject={detail.subject} />
       <TicketHistory events={detail.events} />
-    </div>
+    </>
   );
 }
 
-function AdminTicketHeader({ ticket }: { readonly ticket: AdminTicket }) {
+/**
+ * The header's one line: state, deadline and priority as pills, then who asks and about what.
+ * Each piece is its own element, so the requester kind and the topic read as words of their own.
+ */
+function AdminTicketLine({ ticket }: { readonly ticket: AdminTicket }) {
   return (
-    <header className="min-w-0 space-y-2">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="min-w-0 text-2xl font-semibold tracking-tight break-words">
-          {customerTicketTitle(ticket.subject)}
-        </h1>
-      </div>
-      {/* Status, priority and deadline first, as tinted tags; who asks and about what, neutral. */}
-      <div className="flex flex-wrap items-center gap-2">
-        <TicketStatusBadge status={ticket.status} appearance="pill" />
-        <TicketPriorityBadge priority={ticket.priority} appearance="pill" />
-        <ResponseDeadlineBadge
-          status={ticket.status}
-          priority={ticket.priority}
-          awaitingSince={ticket.awaitingSince}
-          appearance="pill"
-        />
-        <TonePill tone="muted" showDot={false} label={REQUESTER_KIND_LABELS[ticket.tenantKind]} />
-        <TonePill
-          tone="muted"
-          showDot={false}
-          label={ticketTopicLabel(ticket.category, ticket.tenantKind)}
-        />
-      </div>
-      <p className="text-sm text-muted-foreground">
-        <span className="font-mono">#{ticketCode(ticket.id)}</span> · {ticket.tenantName} · aberto{" "}
-        <SmartDate date={ticket.createdAt} />
-      </p>
-    </header>
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+      <TicketStateStatus status={ticket.status} />
+      <TicketDeadlineStatus
+        status={ticket.status}
+        priority={ticket.priority}
+        awaitingSince={ticket.awaitingSince}
+      />
+      <TicketPriorityStatus priority={ticket.priority} named />
+      <span aria-hidden="true">·</span>
+      <span className="font-mono">#{ticketCode(ticket.id)}</span>
+      <span aria-hidden="true">·</span>
+      <span>{REQUESTER_KIND_LABELS[ticket.tenantKind]}</span>
+      <span aria-hidden="true">·</span>
+      <span>{ticketTopicLabel(ticket.category, ticket.tenantKind)}</span>
+      <span aria-hidden="true">·</span>
+      <span>{ticket.tenantName}</span>
+      <span aria-hidden="true">·</span>
+      <span>
+        aberto <SmartDate date={ticket.createdAt} />
+      </span>
+    </span>
   );
 }

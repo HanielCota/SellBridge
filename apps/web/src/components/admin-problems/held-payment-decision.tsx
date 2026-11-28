@@ -2,6 +2,7 @@ import { formatCents } from "@sellbridge/shared/money";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
+import { AdminPanel, AdminStatus } from "@/components/admin-console";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -68,7 +69,7 @@ function useDecide(shipmentPaymentId: string, onDone: () => void) {
       queryClient.setQueryData(heldPaymentDecisionQueryOptions(shipmentPaymentId).queryKey, view);
       toast.success("Decisão registrada. O Asaas recebe o pedido nos próximos minutos.");
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }
 
@@ -91,10 +92,10 @@ function DecisionButtons(props: {
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="lg" onClick={() => setAsked("refund")}>
+        <Button variant="outline" onClick={() => setAsked("refund")}>
           {COPY.refund.button}
         </Button>
-        <Button variant="outline" size="lg" onClick={() => setAsked("release")}>
+        <Button variant="outline" onClick={() => setAsked("release")}>
           {COPY.release.button}
         </Button>
       </div>
@@ -124,24 +125,34 @@ function DecisionButtons(props: {
 export function HeldPaymentDecision({ shipmentPaymentId }: { shipmentPaymentId: string }) {
   const query = useQuery(heldPaymentDecisionQueryOptions(shipmentPaymentId));
   if (query.isPending) {
-    return <Skeleton className="h-28 rounded-3xl" />;
+    return <Skeleton className="h-28 rounded-2xl" />;
   }
   if (query.isError) {
-    return <p className="text-sm text-destructive">{errorMessage(query.error)}</p>;
+    return (
+      <AdminPanel title="Pagamento protegido">
+        <p className="text-sm text-destructive">{errorMessage(query.error)}</p>
+      </AdminPanel>
+    );
   }
   const amount = formatCents(query.data.amountCents);
+  const status = query.data.decidable ? (
+    <AdminStatus tone="warning" label="Esperando a equipe" />
+  ) : (
+    <AdminStatus tone="success" label="Decidido" />
+  );
   return (
-    <section className="surface-card grid gap-3 rounded-3xl bg-card p-5">
-      <h2 className="text-subhead font-medium">Pagamento protegido de {amount}</h2>
-      {query.data.decidable ? (
-        <DecisionButtons
-          shipmentPaymentId={shipmentPaymentId}
-          amount={amount}
-          releasesItselfAt={query.data.releasesItselfAt}
-        />
-      ) : (
-        <CurrentState view={query.data} />
-      )}
-    </section>
+    <AdminPanel title={`Pagamento protegido de ${amount}`} actions={status}>
+      <div className="grid gap-3">
+        {query.data.decidable ? (
+          <DecisionButtons
+            shipmentPaymentId={shipmentPaymentId}
+            amount={amount}
+            releasesItselfAt={query.data.releasesItselfAt}
+          />
+        ) : (
+          <CurrentState view={query.data} />
+        )}
+      </div>
+    </AdminPanel>
   );
 }

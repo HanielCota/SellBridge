@@ -1,6 +1,14 @@
-/** The amber pill every header notice wears, so a new one never invents another look. */
-export const HEADER_NOTICE_CLASS_NAME =
-  "inline-flex h-10 items-center gap-2 rounded-full whitespace-nowrap border border-amber-400 bg-amber-100 px-3.5 text-sm font-medium text-amber-900 transition-colors hover:bg-amber-200 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none dark:border-amber-500/40 dark:bg-amber-950/60 dark:text-amber-200 dark:hover:bg-amber-900/70";
+import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
+/**
+ * The amber button every header notice wears, so a new one never invents another look: the
+ * standard button's size and corners, tinted amber because it asks for attention.
+ */
+export const HEADER_NOTICE_CLASS_NAME = cn(
+  buttonVariants({ variant: "secondary" }),
+  "bg-amber-100 text-sm font-medium text-amber-900 hover:bg-amber-200 dark:bg-amber-950/60 dark:text-amber-200 dark:hover:bg-amber-900/70",
+);
 
 /** The full text, for the element's accessible name: the phone hides the message. */
 export function headerNoticeLabel(message: string, action: string): string {

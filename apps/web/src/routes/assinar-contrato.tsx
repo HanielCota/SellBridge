@@ -72,8 +72,8 @@ function SignContractPage() {
           title={`Assine o ${contract.title.toLowerCase()}`}
           description={
             signing.step === "summary"
-              ? "Etapa 1 de 2: leia os pontos principais e marque cada um."
-              : "Etapa 2 de 2: digite o código que enviamos ao seu e-mail."
+              ? "Etapa 1 de 2 · Pontos principais"
+              : "Etapa 2 de 2 · Código do e-mail"
           }
         />
         {signing.step === "summary" ? (
@@ -120,10 +120,7 @@ function SigningWayOut({
   const signOut = useSignOut();
   return (
     <div className="grid gap-2">
-      <Link
-        to="/suporte"
-        className={buttonVariants({ variant: "outline", className: "min-h-11 w-full" })}
-      >
+      <Link to="/suporte" className={buttonVariants({ variant: "outline", className: "w-full" })}>
         <Icon icon={SupportIcon} aria-hidden="true" />
         Falar com o suporte
       </Link>
@@ -141,14 +138,14 @@ function WayBack(props: { canSignLater: boolean; destination: string; onSignOut:
     return (
       <Link
         to={props.destination}
-        className={buttonVariants({ variant: "ghost", className: "min-h-11 w-full" })}
+        className={buttonVariants({ variant: "ghost", className: "w-full" })}
       >
         Assinar depois
       </Link>
     );
   }
   return (
-    <Button type="button" variant="ghost" className="min-h-11 w-full" onClick={props.onSignOut}>
+    <Button type="button" variant="ghost" className="w-full" onClick={props.onSignOut}>
       Sair da conta
     </Button>
   );

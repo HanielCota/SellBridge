@@ -7,6 +7,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { GoldenRulesList } from "@/components/golden-rules/golden-rules-list";
 import { BackLink, PageHeader } from "@/components/layout/page-header";
+import { PanelNotice } from "../panel-notice";
 import { teamNoticesQueryOptions } from "@/features/supplier-panel/home/team-notices.queries";
 
 /** "Hoje você tem 1 de 3 em 90 dias." once the flags load; nothing before. */
@@ -28,7 +29,7 @@ function HowFlagsWork({ supplierId }: { supplierId: string }) {
       aria-labelledby="flags-how-title"
       className="surface-card space-y-3 rounded-3xl bg-card p-5 sm:p-6"
     >
-      <h2 id="flags-how-title" className="text-lg font-semibold">
+      <h2 id="flags-how-title" className="section-title">
         Quando uma regra é quebrada
       </h2>
       <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
@@ -37,7 +38,7 @@ function HowFlagsWork({ supplierId }: { supplierId: string }) {
         </li>
         <li>Cada advertência vale 90 dias e depois some sozinha.</li>
         <li>{SUPPLIER_FLAG_LIMIT_WARNING} Seus produtos saem do catálogo.</li>
-        <li>Não concorda com uma advertência? Fale com o suporte e conte o que aconteceu.</li>
+        <li>Não concorda com uma advertência? Conte ao suporte o que aconteceu.</li>
       </ul>
       <OwnFlagCount supplierId={supplierId} />
       <Link
@@ -56,17 +57,21 @@ function HowFlagsWork({ supplierId }: { supplierId: string }) {
  */
 export function GoldenRulesPage({ supplierId }: { supplierId: string }) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         back={<BackLink to="/fornecedor/painel" label="Início" />}
         title="Regras de ouro"
         description="O que o SellBridge espera de todo fornecedor. Siga as 5 e sua conta fica em dia."
       />
+      <PanelNotice />
       <section
-        aria-label="As 5 regras"
-        className="surface-card rounded-3xl bg-card px-5 py-2 sm:px-6"
+        aria-labelledby="golden-rules-title"
+        className="surface-card rounded-3xl bg-card px-5 pt-5 pb-2 sm:px-6 sm:pt-6"
       >
-        <GoldenRulesList />
+        <h2 id="golden-rules-title" className="section-title">
+          As 5 regras
+        </h2>
+        <GoldenRulesList className="mt-2" />
       </section>
       <HowFlagsWork supplierId={supplierId} />
       <section
@@ -74,7 +79,7 @@ export function GoldenRulesPage({ supplierId }: { supplierId: string }) {
         aria-labelledby="returns-policy-title"
         className="surface-card grid gap-3 rounded-3xl bg-card p-5 sm:p-6"
       >
-        <h2 id="returns-policy-title" className="text-subhead font-medium">
+        <h2 id="returns-policy-title" className="section-title">
           Devoluções
         </h2>
         <ReturnPolicyText />

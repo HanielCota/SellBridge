@@ -59,7 +59,7 @@ function Count({ value }: { value: number }) {
 }
 
 const ORDERS_VALUE = countValue({ one: "pedido", many: "pedidos" });
-const UNITS_VALUE = countValue({ one: "peça", many: "peças" });
+const UNITS_VALUE = countValue({ one: "unidade", many: "unidades" });
 
 const RECEIVABLE: KpiMeasure<SupplierSalesPoint> = { amount: (point) => point.receivableCents };
 const ORDERS: KpiMeasure<SupplierSalesPoint> = { amount: (point) => point.orders };
@@ -130,12 +130,14 @@ export function SupplierKpiTiles({
     <div className={className}>
       <KpiTile
         {...amountTileName(situation)}
+        icon="wallet"
         figure={<MoneyFigure cents={summary.receivableCents} />}
         change={<TrendTag parts={amount} suffix={versus} />}
         chart={tileChart(series, RECEIVABLE, amount, MONEY_VALUE)}
       />
       <KpiTile
         label="Pedidos"
+        icon="bag"
         hint="Ver os pedidos dos revendedores"
         figure={<Count value={summary.orders} />}
         change={<TrendTag parts={orders} suffix={versus} />}
@@ -143,13 +145,15 @@ export function SupplierKpiTiles({
       />
       <KpiTile
         label={labels.units}
+        icon="box"
         hint="Unidades dos seus produtos nos pedidos do período"
         figure={<Count value={summary.units} />}
         change={<TrendTag parts={units} suffix={versus} />}
         chart={tileChart(series, UNITS, units, UNITS_VALUE)}
       />
       <KpiTile
-        label="Valor médio por pedido"
+        label="Ticket médio"
+        icon="chart"
         hint={`${TERM_HINTS.supplierAverageOrder}; veja os pedidos`}
         isTerm
         figure={<AverageFigure cents={summary.averageOrderCents} />}

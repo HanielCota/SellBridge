@@ -118,9 +118,7 @@ export function CustomerTicketHeader({
   return (
     <header className="space-y-3">
       <div className="flex items-start justify-between gap-3">
-        <h1 className="min-w-0 text-2xl font-semibold tracking-tight text-balance">
-          {customerTicketTitle(ticket.subject)}
-        </h1>
+        <h1 className="page-title min-w-0 text-balance">{customerTicketTitle(ticket.subject)}</h1>
         <div className="flex shrink-0 items-center gap-2">
           <span className="text-sm text-muted-foreground tabular-nums select-all">
             Nº {ticketCode(ticket.id)}

@@ -1,4 +1,6 @@
-import { StarIcon } from "@hugeicons/core-free-icons";
+import { StarIcon } from "@/components/icons/solar";
+import { AdminPanel } from "@/components/admin-console";
+import { buttonVariants } from "@/components/ui/button";
 import { Icon } from "@/components/icons/icon";
 import type {
   HealthDrillItem,
@@ -259,7 +261,7 @@ function DrillTickets({
         {DRILL_DOWN_CAPTIONS[metric.key]}
       </h3>
       {metric.drillDown.length === 0 ? (
-        <p className="rounded-2xl bg-muted/50 px-4 py-6 text-center text-sm text-muted-foreground">
+        <p className="py-6 text-center text-sm text-muted-foreground">
           {DRILL_DOWN_EMPTY[metric.key]}
         </p>
       ) : (
@@ -285,7 +287,7 @@ function QueueLink({ metric }: { metric: SupportHealthMetric }) {
       <Link
         to="/admin/chamados"
         search={{ queue: "overdue" }}
-        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-medium transition-colors outline-none hover:bg-selected hover:text-selected-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        className={buttonVariants({ variant: "secondary" })}
       >
         Ver os {count.format(metric.drillDownTotal)} na fila
         <Icon icon={SeeAllIcon} className="size-3.5" weight="bold" aria-hidden="true" />
@@ -309,21 +311,16 @@ export function HealthDrillDown({
   report: SupportPerformanceReport;
 }) {
   return (
-    <section
-      aria-labelledby="health-drill-down-title"
-      className="surface-card flex min-w-0 flex-col gap-6 rounded-3xl bg-card p-5 sm:p-6"
+    <AdminPanel
+      title={<span id="health-drill-down-title">{HEALTH_METRIC_LABELS[metric.key]}</span>}
+      description={
+        <span className={cn("font-medium", LEVEL_TEXT[metric.level])}>
+          {healthForecast(metric)}
+        </span>
+      }
+      actions={<QueueLink metric={metric} />}
+      className="scroll-mt-24"
     >
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-        <div className="min-w-0">
-          <h2 id="health-drill-down-title" className="text-subhead font-semibold">
-            {HEALTH_METRIC_LABELS[metric.key]}
-          </h2>
-          <p className={cn("mt-1 text-sm font-medium", LEVEL_TEXT[metric.level])}>
-            {healthForecast(metric)}
-          </p>
-        </div>
-        <QueueLink metric={metric} />
-      </div>
       <div className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-2">
         {metric.key === "rating" ? (
           <StarRows report={report} />
@@ -332,6 +329,6 @@ export function HealthDrillDown({
         )}
         <DrillTickets metric={metric} report={report} />
       </div>
-    </section>
+    </AdminPanel>
   );
 }

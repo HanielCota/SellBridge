@@ -5,13 +5,12 @@ import {
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import { ErrorState } from "@/components/feedback/error-state";
+import { AdminPanel, AdminStatus } from "@/components/admin-console";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { saveReturnAnswerDaysFn } from "@/features/returns/returns.functions";
 import { returnAnswerDaysQueryOptions } from "@/features/returns/returns.queries";
 import { errorMessage } from "@/lib/errors";
-import { cn } from "@/lib/utils";
+import { SettingQueryState } from "./setting-parts";
 
 const DAY_CHOICES = Array.from(
   { length: ANSWER_BUSINESS_DAYS_MAX - ANSWER_BUSINESS_DAYS_MIN + 1 },
@@ -32,7 +31,7 @@ function DaysForm({ saved }: { saved: number }) {
       toast.success(`Prazo salvo: ${daysLabel(result.businessDays)} para as próximas devoluções.`);
       await queryClient.invalidateQueries({ queryKey: returnAnswerDaysQueryOptions().queryKey });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return (
     <div className="grid gap-4">
@@ -42,10 +41,7 @@ function DaysForm({ saved }: { saved: number }) {
           {DAY_CHOICES.map((choice) => (
             <label
               key={choice}
-              className={cn(
-                "flex h-11 min-w-24 cursor-pointer items-center justify-center rounded-xl border border-border px-3 text-sm focus-within:ring-4 focus-within:ring-brand/30",
-                days === choice && "border-foreground bg-muted font-medium",
-              )}
+              className="flex h-11 min-w-24 cursor-pointer items-center justify-center rounded-xl bg-muted px-3 text-sm text-foreground transition-colors has-checked:bg-selected has-checked:font-medium has-checked:text-selected-foreground has-focus-visible:ring-4 has-focus-visible:ring-ring/30"
             >
               <input
                 type="radio"
@@ -62,7 +58,7 @@ function DaysForm({ saved }: { saved: number }) {
       </fieldset>
       <div>
         <Button
-          size="lg"
+          variant="secondary"
           disabled={days === saved || save.isPending}
           onClick={() => save.mutate(days)}
         >
@@ -79,29 +75,28 @@ function DaysForm({ saved }: { saved: number }) {
  */
 export function ReturnAnswerDaysCard() {
   const query = useQuery(returnAnswerDaysQueryOptions());
+  const status =
+    query.data === undefined ? undefined : (
+      <AdminStatus tone="info" label={daysLabel(query.data.businessDays)} />
+    );
   return (
-    <section
-      aria-labelledby="return-answer-days-title"
-      className="surface-card grid max-w-3xl gap-4 rounded-3xl bg-card p-5 sm:p-6"
+    <AdminPanel
+      title="Prazo para o fornecedor conferir uma devolução"
+      label="Prazo para o fornecedor conferir uma devolução"
+      description="Quando o marketplace não dá data para a conferência."
+      actions={status}
     >
-      <div className="grid gap-1.5">
-        <h2 id="return-answer-days-title" className="text-subhead font-medium">
-          Prazo para o fornecedor conferir uma devolução
-        </h2>
+      <div className="grid gap-4">
         <p className="text-sm text-muted-foreground">
-          Vale quando o marketplace não dá data (venda manual e outros canais) e quando o pacote
-          volta pelo revendedor. Com a data do Mercado Livre, o fornecedor responde até 1 dia antes
-          dela. Sem resposta no prazo, vale o que o revendedor contou. Feriados ainda contam como
-          dia útil.
+          Vale para venda manual, outros canais e pacote que volta pelo revendedor. Com a data do
+          Mercado Livre, o fornecedor responde até 1 dia antes dela. Sem resposta no prazo, vale o
+          que o revendedor contou. Feriados ainda contam como dia útil.
         </p>
+        <SettingQueryState query={query} skeletonClassName="h-24 rounded-xl" />
+        {query.data === undefined ? null : (
+          <DaysForm key={query.data.businessDays} saved={query.data.businessDays} />
+        )}
       </div>
-      {query.isPending ? <Skeleton className="h-24 rounded-2xl" /> : null}
-      {query.isError ? (
-        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
-      ) : null}
-      {query.data === undefined ? null : (
-        <DaysForm key={query.data.businessDays} saved={query.data.businessDays} />
-      )}
-    </section>
+    </AdminPanel>
   );
 }

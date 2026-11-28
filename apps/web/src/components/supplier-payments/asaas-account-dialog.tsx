@@ -82,8 +82,10 @@ function ChoiceButton(props: {
   return (
     <label
       className={cn(
-        "flex min-h-11 cursor-pointer items-center rounded-xl border px-3 py-2 text-sm font-medium has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
-        props.selected ? "border-foreground bg-muted" : "border-border text-muted-foreground",
+        "flex min-h-11 cursor-pointer items-center rounded-xl px-3 py-2 text-sm font-medium transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+        props.selected
+          ? "bg-selected text-selected-foreground"
+          : "bg-muted text-foreground hover:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_8%)]",
       )}
     >
       <input
@@ -345,11 +347,11 @@ export function AsaasAccountDialog(props: {
         ) : null}
         <DialogFooter className="gap-2">
           {step > 0 ? (
-            <Button variant="outline" size="lg" onClick={() => setStep(step - 1)}>
+            <Button variant="outline" onClick={() => setStep(step - 1)}>
               Voltar
             </Button>
           ) : null}
-          <Button size="lg" disabled={open.isPending} onClick={advance}>
+          <Button disabled={open.isPending} onClick={advance}>
             {open.isPending ? "Abrindo a conta…" : isLast ? "Abrir minha conta" : "Continuar"}
           </Button>
         </DialogFooter>

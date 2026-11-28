@@ -1,4 +1,4 @@
-import { UnavailableIcon } from "@hugeicons/core-free-icons";
+import { ForbiddenCircleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -12,7 +12,7 @@ import { offAccountReviewSearch } from "@/features/supplier-panel/home/team-noti
 export function SupplierOffBanner() {
   return (
     <Alert variant="destructive" role="alert" className="rounded-3xl p-5 sm:p-6">
-      <Icon icon={UnavailableIcon} aria-hidden="true" />
+      <Icon icon={ForbiddenCircleIcon} aria-hidden="true" />
       <AlertTitle className="text-base font-semibold">
         Sua conta de fornecedor está desligada
       </AlertTitle>

@@ -5,6 +5,7 @@ import {
   fillBillingAddress,
   gotoHydrated,
   pickSupplier,
+  setListFilters,
   signIn,
   signUp,
   testCpf,
@@ -18,19 +19,14 @@ test("the setup guide advances from saved details to supplier and then to stores
   await page.setViewportSize({ width: 1440, height: 900 });
   await signUp(page, "Revendedora Guia de Cadastro");
   await gotoHydrated(page, "/dashboard");
-  const guide = page.getByRole("region", { name: "Falta pouco para sua primeira venda" });
+  const guide = page.getByRole("region", { name: "Prepare sua loja" });
   await guide.getByRole("link", { name: "Completar cadastro" }).click();
-  // Each step of the setup keeps the progress in sight, one step leading to the next.
-  const progress = page.getByRole("complementary", { name: "Configuração da conta" });
-  await expect(progress).toContainText("Passo atual: seus dados");
   await page.getByLabel("CPF").fill(testCpf());
   await page.getByLabel("Telefone com DDD").fill(PHONE);
   await fillBillingAddress(page);
   await page.getByRole("button", { name: "Salvar dados" }).click();
 
   await expect(page.getByRole("heading", { name: "Seu fornecedor", exact: true })).toBeVisible();
-  await expect(progress).toContainText("Passo atual: escolha seu fornecedor");
-  await expect(progress).toBeInViewport();
   const options = page.getByRole("radiogroup", { name: "Fornecedores" });
   await expect(options).toBeVisible();
   await expect(page.getByText("Todo o Brasil", { exact: true })).toHaveCount(0);
@@ -128,21 +124,16 @@ test.describe("cadastro do revendedor", () => {
 });
 
 test.describe("busca de fornecedores", () => {
-  test("shows the first row of niches and opens the rest with one tap", async ({ page }) => {
+  test("narrows the list to one niche from the filters on a phone", async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await signIn(page, DEMO_USER);
     await gotoHydrated(page, "/fornecedores");
 
-    const niches = page.getByRole("group", { name: "Nicho", exact: true });
-    const pet = niches.getByRole("button", { name: "Pet", exact: true });
-    await expect(pet).toBeHidden();
-    await niches.getByRole("button", { name: /^Mais \d+ nichos$/ }).click();
-    await pet.click();
+    await setListFilters(page, { choose: { Nicho: "Pet" } });
 
     await expect(page).toHaveURL(/niche=Pet/);
-    // The chosen niche keeps the list open, so the choice stays in sight.
-    await expect(pet).toHaveAttribute("aria-pressed", "true");
-    await expect(pet).toBeVisible();
+    // The applied niche counts on the "Filtros" button, so the choice stays in sight.
+    await expect(page.getByRole("button", { name: /^Filtros/ })).toHaveAccessibleName(/1 ativo$/);
   });
 
   test("sem endereço, mostra fornecedores de todo o Brasil, sem falar em região", async ({
@@ -197,7 +188,7 @@ test.describe("fornecedores e catálogo", () => {
     await signIn(page, DEMO_USER);
   });
 
-  test("busca pelo nicho ou pelo produto e filtra pelos atalhos de nicho", async ({ page }) => {
+  test("busca pelo nicho ou pelo produto e filtra pelo nicho", async ({ page }) => {
     await gotoHydrated(page, "/fornecedores");
     await expect(page.getByRole("link", { name: "Ateliê Divinópolis Confecções" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Rio Pet Atacado" })).toBeVisible();
@@ -218,8 +209,7 @@ test.describe("fornecedores e catálogo", () => {
     await expect(page.getByText("Nenhum fornecedor com esses filtros")).toBeVisible();
 
     await search.fill("");
-    await page.getByRole("button", { name: /^Mais \d+ nichos$/ }).click();
-    await page.getByRole("button", { name: "Pet", exact: true }).click();
+    await setListFilters(page, { choose: { Nicho: "Pet" } });
     await expect(page).toHaveURL(/niche=Pet/);
     await expect(page.getByRole("link", { name: "Rio Pet Atacado" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Ateliê Divinópolis Confecções" })).toHaveCount(0);
@@ -233,9 +223,9 @@ test.describe("fornecedores e catálogo", () => {
     ).toBeVisible();
     await expect(page.getByText(/produtos · página 1 de/)).toBeVisible();
 
-    await page.getByLabel("Só com estoque").click();
+    await setListFilters(page, { toggle: ["Só com estoque"] });
     await expect(page).toHaveURL(/inStock=true/);
-    await expect(page.getByLabel("Só com estoque")).toBeChecked();
+    await expect(page.getByRole("button", { name: /^Filtros/ })).toHaveAccessibleName(/1 ativo$/);
     await expect(page.getByText("Esgotado")).toHaveCount(0);
 
     await page.getByLabel("Buscar produto").fill("vestido");
@@ -299,7 +289,7 @@ test.describe("fornecedores e catálogo", () => {
     await page.getByRole("link", { name: "Rio Pet Atacado" }).click();
     await page.getByRole("link", { name: "Vender os produtos dele" }).click();
     await expect(page).toHaveURL(/\/lojas/);
-    const addStore = page.getByRole("region", { name: "Adicionar loja" });
+    const addStore = page.getByRole("region", { name: "Conectar loja" });
     await expect(addStore.getByText("A nova loja vende")).toBeVisible();
     await expect(addStore.getByText("Rio Pet Atacado", { exact: true })).toBeVisible();
     await expect(addStore.getByRole("link", { name: "Conectar Mercado Livre" })).toHaveAttribute(

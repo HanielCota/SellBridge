@@ -6,7 +6,9 @@ import {
   ADMIN_USER,
   DEMO_USER,
   enableAdminMode,
+  OPEN_AREA,
   gotoHydrated,
+  switchSidebarArea,
   SIGN_UP_PASSWORD,
   signIn,
   signUp,
@@ -87,21 +89,23 @@ async function signInAdminWithSupplierProfile(
   return { slug: supplierProfile.slug };
 }
 
-test("the sidebar switches between team and business pages without widening the layout", async ({
+// One area at a time keeps the menu short: the team's pages never list beside the business ones.
+test("the sidebar shows one area at a time and the picker goes to the other's home", async ({
   page,
 }) => {
   await signIn(page, ADMIN_USER);
   await gotoHydrated(page, "/admin/clientes");
   await expectPageFits(page);
   const nav = sidebar(page);
-  await expect(nav.getByRole("link", { name: "Visão geral", exact: true })).toHaveCount(0);
   for (const label of ["Clientes", "Desempenho do suporte", "Auditoria"]) {
     await expect(administration(page).getByRole("link", { name: label })).toBeVisible();
   }
-  await nav.getByRole("button", { name: "Meu negócio" }).click();
-  await expect(administration(page).getByRole("link", { name: "Clientes" })).toHaveCount(0);
-  await nav.getByRole("link", { name: "Visão geral", exact: true }).click();
+  await expect(nav.getByRole("link", { name: "Visão geral", exact: true })).toHaveCount(0);
+
+  await switchSidebarArea(page, "Revendedor");
   await expect(page).toHaveURL(/\/dashboard/);
+  await expect(nav.getByRole("link", { name: "Visão geral", exact: true })).toBeVisible();
+  await expect(nav.getByRole("link", { name: /^Chamados/ })).toHaveCount(0);
 });
 
 /*
@@ -163,7 +167,12 @@ test("a team page under another one lights only its own item", async ({ page }) 
   await enableAdminMode(page);
   await gotoHydrated(page, "/admin/chamados/metricas");
   const nav = administration(page);
+  // The item is the open section ("true"); its first entry, Visão geral, is the page itself.
   await expect(nav.getByRole("link", { name: "Desempenho do suporte" })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(nav.getByRole("link", { name: "Visão geral", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   );
@@ -188,74 +197,59 @@ test("staff can enter team mode from the supplier profile", async ({ page }) => 
   await page.getByRole("button", { name: "Modo administrador", exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/products/);
   await expect(administration(page)).toBeVisible();
-  await sidebar(page).getByRole("button", { name: "Meu negócio" }).click();
-  await expect(
-    page
-      .getByRole("complementary", { name: "Menu lateral" })
-      .getByRole("button", { name: "Fornecedor" }),
-  ).toBeVisible();
+  // The area rail lists both profiles besides the team's pages.
+  const rail = areaRail(page);
+  await expect(rail.getByRole("link", { name: "Fornecedor", exact: true })).toBeVisible();
+  await expect(rail.getByRole("link", { name: "Revendedor", exact: true })).toBeVisible();
 });
 
 test("the admin sidebar switches between the reseller and the supplier items", async ({ page }) => {
   const supplierProfile = await signInAdminWithSupplierProfile(page);
   await page.setViewportSize({ width: 1440, height: 900 });
-  const aside = page.getByRole("complementary", { name: "Menu lateral" });
   const nav = sidebar(page);
-  await nav.getByRole("button", { name: "Meu negócio" }).click();
-  await expect(aside.getByRole("button", { name: "Revendedor" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(
+    areaRail(page).getByRole("link", { name: "Revendedor", exact: true }),
+  ).toHaveAttribute("aria-current", OPEN_AREA);
   await expect(nav.getByRole("link", { name: "Catálogo" })).toBeVisible();
-  await aside.getByRole("button", { name: "Fornecedor" }).click();
-  await expect(nav.getByRole("link", { name: "Catálogo" })).toHaveCount(0);
-  await nav.getByRole("link", { name: "Início" }).click();
+
+  await switchSidebarArea(page, "Fornecedor");
   await expect(page).toHaveURL(
     (url) =>
       url.pathname === "/fornecedor/painel" &&
       url.searchParams.get("perfil") === supplierProfile.slug,
   );
+  await expect(nav.getByRole("link", { name: "Catálogo" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Início" })).toHaveAttribute("aria-current", "page");
 });
 
 test("admin phone menu switches between the reseller and the supplier screens", async ({
   page,
 }) => {
   const supplierProfile = await signInAdminWithSupplierProfile(page);
-  // 375px is the narrowest phone we support: the switch clipped "Fornecedor" there.
+  // 375px is the narrowest phone we support.
   await page.setViewportSize({ width: 375, height: 812 });
   await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Navegação" });
   const nav = sheet.getByRole("navigation", { name: "Principal" });
-  const business = nav.getByRole("button", { name: "Meu negócio" });
-  if ((await business.getAttribute("aria-pressed")) === "false") await business.click();
-  const profileSwitch = sheet.getByRole("group", { name: "Perfil" });
-  const clippedWidth = await profileSwitch.evaluate(
-    (element) => element.scrollWidth - element.clientWidth,
-  );
-  expect(clippedWidth, "both profile options fit the switch").toBeLessThanOrEqual(0);
-  await expect(sheet.getByRole("button", { name: "Revendedor" })).toHaveAttribute(
-    "aria-pressed",
-    "true",
+  const rail = sheet.getByRole("navigation", { name: "Áreas" });
+  await expect(rail.getByRole("link", { name: "Revendedor", exact: true })).toHaveAttribute(
+    "aria-current",
+    OPEN_AREA,
   );
   await expect(nav.getByRole("link", { name: "Catálogo" })).toBeVisible();
-  // The team's own pages (their Fornecedores among them) wait behind their rail entry.
-  await expect(nav.getByRole("button", { name: "Administração" })).toHaveAttribute(
-    "aria-pressed",
-    "false",
-  );
   expect(
     await sidewaysOverflow(nav),
     "the phone menu does not scroll sideways",
   ).toBeLessThanOrEqual(0);
-  await sheet.getByRole("button", { name: "Fornecedor" }).click();
-  await expect(nav.getByRole("link", { name: "Catálogo" })).toHaveCount(0);
-  await expect(nav.locator('a[href^="/fornecedor/painel/produtos"]')).toHaveText("Produtos");
-  await nav.getByRole("link", { name: "Início" }).click();
+
+  await rail.getByRole("link", { name: "Fornecedor", exact: true }).click();
   await expect(page).toHaveURL(
     (url) =>
       url.pathname === "/fornecedor/painel" &&
       url.searchParams.get("perfil") === supplierProfile.slug,
   );
+  // Picking an area is a navigation: the sheet closes on the way.
+  await expect(sheet).toHaveCount(0);
 });
 
 test("the seller page fits with a long account name", async ({ page }) => {
@@ -264,8 +258,10 @@ test("the seller page fits with a long account name", async ({ page }) => {
   await expectPageFits(page);
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(
-    page.getByText("Seller with a deliberately long account display name", { exact: true }),
-  ).toBeVisible();
+    page
+      .getByRole("complementary", { name: "Menu lateral" })
+      .getByRole("button", { name: /Menu do usuário/ }),
+  ).toContainText("Seller with a deliberately long account display name");
   await expect(sidebar(page).getByRole("link", { name: "Integrações" })).toBeVisible();
 });
 
@@ -273,7 +269,7 @@ test("the seller page fits with a long account name", async ({ page }) => {
 test("the supplier sidebar has the spreadsheet import as an item of its own", async ({ page }) => {
   await accounts.signUp(page, "Supplier with a deliberately long brand display name");
   await expect(page.getByRole("link", { name: "SellBridge, painel do fornecedor" })).toBeVisible();
-  // A long brand name once pushed the account out of the sidebar; the profile card cuts it short,
+  // A long brand name once pushed the account out of the sidebar; the rail shows only the photo,
   // and expectPageFits keeps the card inside the window at every width.
   await expectPageFits(page);
   const nav = sidebar(page);
@@ -289,27 +285,69 @@ test("the supplier sidebar has the spreadsheet import as an item of its own", as
   );
 });
 
-// The icons-only mode hid the item names, so the sidebar always stays open, even for a browser
-// that kept the old choice to shrink it.
-test("the sidebar stays open with no button to shrink it", async ({ page }) => {
-  await page.addInitScript(() => {
-    localStorage.setItem("sellbridge-sidebar-collapsed", "on");
-  });
+test("clicking a submenu's item on one of its views folds and unfolds it, keeping the view", async ({
+  page,
+}) => {
+  await signIn(page, ADMIN_USER);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  await gotoHydrated(page, "/pedidos?view=reviews");
+  const orders = sidebar(page).getByRole("link", { name: /^Pedidos/ });
+
+  await expect(sidebar(page).getByRole("link", { name: "Avaliações", exact: true })).toBeVisible();
+  await orders.click();
+  await expect(sidebar(page).getByRole("button", { name: "Abrir Pedidos" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
+  await expect(sidebar(page).getByRole("link", { name: "Avaliações", exact: true })).toHaveCount(0);
+  await expect(page).toHaveURL(/view=reviews/);
+
+  await orders.click();
+  await expect(sidebar(page).getByRole("link", { name: "Avaliações", exact: true })).toBeVisible();
+  await expect(page).toHaveURL(/view=reviews/);
+});
+
+test("on a page under a submenu's item that no entry names, the item goes back to its list", async ({
+  page,
+}) => {
+  await signIn(page, ADMIN_USER);
+  await enableAdminMode(page);
+  await page.setViewportSize({ width: 1366, height: 900 });
+  const [admin] = await database
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.email, ADMIN_USER.email));
+  if (admin === undefined) throw new Error("The seeded admin account is missing");
+  await gotoHydrated(page, `/admin/clientes/${admin.id}`);
+
+  await administration(page)
+    .getByRole("link", { name: /^Clientes/ })
+    .click();
+  await expect(page).toHaveURL(/\/admin\/clientes(\?|$)/);
+});
+
+// The sidebar always stays open: there is no button to shrink it to icons.
+test("the desktop sidebar stays open with no collapse button", async ({ page }) => {
   await signIn(page, ADMIN_USER);
   await page.setViewportSize({ width: 1366, height: 900 });
   await gotoHydrated(page, "/dashboard");
   const aside = page.getByRole("complementary", { name: "Menu lateral" });
   const catalog = sidebar(page).getByRole("link", { name: "Catálogo" });
 
-  await expect(catalog).toBeVisible();
-
   await expect.poll(async () => (await catalog.boundingBox())?.width ?? 0).toBeGreaterThan(150);
-  await expect(aside.getByRole("button", { name: /Recolher|Abrir o menu lateral/ })).toHaveCount(0);
+  await expect(aside.getByRole("button", { name: /Recolher menu|Expandir menu/ })).toHaveCount(0);
 });
 
-/** Since the new layout, every account opens its menu from the header, not the sidebar. */
+/** The desktop sidebar's rail: one link per area the account works in. */
+function areaRail(page: Page) {
+  return page
+    .getByRole("complementary", { name: "Menu lateral" })
+    .getByRole("navigation", { name: "Áreas" });
+}
+
+/** From `lg` the account sits at the sidebar's foot; below it, in the header. One shows at a time. */
 function accountButton(page: Page) {
-  return page.getByRole("banner").getByRole("button", { name: /Menu do usuário/ });
+  return page.getByRole("button", { name: /Menu do usuário/ });
 }
 
 /** The open account menu's rows, in order, by their visible names. */
@@ -320,7 +358,7 @@ async function accountMenuRows(page: Page): Promise<string[]> {
     .evaluateAll((elements) => elements.map((element) => element.textContent.trim()));
 }
 
-test("the header holds search, the bell and the account; help opens from the corner bubble", async ({
+test("the header holds search and the bell, the sidebar the account; help opens from the bubble", async ({
   page,
 }) => {
   await signIn(page, DEMO_USER);
@@ -331,8 +369,10 @@ test("the header holds search, the bell and the account; help opens from the cor
   await expect(header.getByRole("button", { name: /^Buscar/ })).toBeVisible();
   // The demo account may have unread notices, which turn the name into "Avisos: N novos".
   await expect(header.getByRole("button", { name: /^Avisos/ })).toBeVisible();
-  await expect(accountButton(page)).toContainText("demo@sellbridge.local");
-  await expect(aside.getByRole("button", { name: /Menu do usuário/ })).toHaveCount(0);
+  await expect(aside.getByRole("button", { name: /Menu do usuário/ })).toContainText(
+    "demo@sellbridge.local",
+  );
+  await expect(header.getByRole("button", { name: /Menu do usuário/ })).toHaveCount(0);
 
   // Support left the menu: the bubble in the corner is the one way to it.
   await expect(aside.getByRole("button", { name: /^Suporte/ })).toHaveCount(0);
@@ -342,7 +382,7 @@ test("the header holds search, the bell and the account; help opens from the cor
   await expect(page.getByRole("dialog").getByRole("link", { name: "Abrir chamado" })).toBeVisible();
 });
 
-test("the sidebar names its groups over their items, the overview under Vendas", async ({
+test("the sidebar names its groups over their items, the overview alone on top", async ({
   page,
 }) => {
   await signIn(page, DEMO_USER);
@@ -353,22 +393,22 @@ test("the sidebar names its groups over their items, the overview under Vendas",
   await expect(nav.getByRole("heading", { name: "Meu negócio" })).toHaveCount(0);
 
   for (const [group, item] of [
-    ["Vendas", "Visão geral"],
+    ["Vendas", "Pedidos"],
     ["Vendas", "Catálogo"],
-    ["Dinheiro", "Financeiro"],
-    ["Canais de venda", "Integrações"],
+    ["Gestão", "Financeiro"],
+    ["Gestão", "Integrações"],
   ] as const) {
     const heading = nav.getByRole("heading", { name: group, exact: true });
     // A filter locator is matched inside each group, so it must not repeat the outer scope.
     const named = nav
-      .locator(".staff-nav-group")
+      .locator(".sidebar-group")
       .filter({ has: page.getByRole("heading", { name: group, exact: true }) });
     await expect(heading).toBeVisible();
     await expect(named.getByRole("link", { name: item, exact: true })).toBeVisible();
   }
 });
 
-test("the header's account button opens the account menu, with no team switch for a reseller", async ({
+test("the sidebar's account card opens the account menu, with no team switch for a reseller", async ({
   page,
 }) => {
   await signIn(page, DEMO_USER);
@@ -382,13 +422,14 @@ test("the header's account button opens the account menu, with no team switch fo
   await expect(page.getByRole("menu")).toBeVisible();
   expect(await accountMenuRows(page)).toEqual([
     "Meu perfil",
+    "Configurações",
     "Meu cadastro",
     "Tema escuro",
     "Sair da conta",
   ]);
   const menu = await page.getByRole("menu").boundingBox();
-  expect(menu?.y ?? 0, "menu below the button").toBeGreaterThanOrEqual(
-    (button?.y ?? 0) + (button?.height ?? 0),
+  expect(menu?.x ?? 0, "menu beside the rail's photo").toBeGreaterThanOrEqual(
+    (button?.x ?? 0) + (button?.width ?? 0),
   );
   await page.getByRole("menuitem", { name: "Meu cadastro" }).click();
   await expect(page).toHaveURL(/\/onboarding/);
@@ -401,18 +442,20 @@ test("a team account's menu has the team switch between the registration and the
   await page.setViewportSize({ width: 1366, height: 900 });
   await gotoHydrated(page, "/dashboard");
 
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: /Menu do usuário/ })
-    .click();
+  await accountButton(page).click();
   const rows = await accountMenuRows(page);
-  expect(rows).toHaveLength(5);
-  expect(rows.slice(0, 3)).toEqual(["Meu perfil", "Meu cadastro", "Modo administrador"]);
-  expect(rows[3]).toBe("Tema escuro");
-  expect(rows[4]).toBe("Sair da conta");
+  expect(rows).toHaveLength(6);
+  expect(rows.slice(0, 4)).toEqual([
+    "Meu perfil",
+    "Configurações",
+    "Meu cadastro",
+    "Modo administrador",
+  ]);
+  expect(rows[4]).toBe("Tema escuro");
+  expect(rows[5]).toBe("Sair da conta");
 });
 
-test("signing out from the header's account menu goes to the login and ends the session", async ({
+test("signing out from the account menu goes to the login and ends the session", async ({
   page,
 }) => {
   await signUp(page, "Revendedor Sai Da Conta");
@@ -434,10 +477,8 @@ test("focusing the account button from the keyboard does not scroll the page", a
   await signIn(page, DEMO_USER);
   await page.setViewportSize({ width: 1280, height: 900 });
   await gotoHydrated(page, "/dashboard");
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: /^Avisos/ })
-    .focus();
+  // The account card at the foot follows the sidebar's last item in the tab order.
+  await sidebar(page).getByRole("link").last().focus();
   const scrolled = () =>
     page.evaluate(
       () => window.scrollY + (document.querySelector(".staff-main-panel")?.scrollTop ?? 0),
@@ -450,7 +491,7 @@ test("focusing the account button from the keyboard does not scroll the page", a
   expect(await scrolled()).toBe(0);
 });
 
-test("on a phone the header keeps the account and the menu sheet has no Suporte", async ({
+test("on a phone the header keeps the account, the menu sheet repeats it and has no Suporte", async ({
   page,
 }) => {
   await signIn(page, DEMO_USER);
@@ -463,12 +504,12 @@ test("on a phone the header keeps the account and the menu sheet has no Suporte"
   await expect(sheet.getByRole("link", { name: "SellBridge, visão geral" })).toBeVisible();
   await expect(sheet.getByRole("link", { name: "Assinatura", exact: true })).toBeVisible();
   await expect(sheet.getByRole("button", { name: /^Suporte/ })).toHaveCount(0);
-  await expect(sheet.getByRole("button", { name: /Menu do usuário/ })).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: /Menu do usuário/ })).toBeVisible();
   await sheet.getByRole("button", { name: "Fechar menu" }).click();
   await expect(sheet).toHaveCount(0);
 
   await accountButton(page).click();
-  expect(await accountMenuRows(page)).toHaveLength(4);
+  expect(await accountMenuRows(page)).toHaveLength(5);
   await page.getByRole("menuitem", { name: "Meu perfil", exact: true }).click();
   await expect(page).toHaveURL(/\/perfil/);
 });

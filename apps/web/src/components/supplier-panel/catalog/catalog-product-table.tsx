@@ -1,4 +1,4 @@
-import { AlertCircleIcon } from "@hugeicons/core-free-icons";
+import { DangerCircleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type {
   PanelListGrid,
@@ -135,7 +135,7 @@ function RejectionLine({ product }: { product: SupplierPanelProduct }) {
   const more = product.rejectionReasons.length - 1;
   return (
     <p className="flex items-start gap-1 text-footnote text-destructive">
-      <Icon icon={AlertCircleIcon} className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      <Icon icon={DangerCircleIcon} className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
       <span>
         {reason.message}
         {more > 0 ? (
@@ -227,9 +227,15 @@ function CodeCell({ product }: { product: SupplierPanelListProduct }) {
 /** Each combination of a grid has its own cost, shown inside the grid. */
 function CostCell({ product }: { product: SupplierPanelListProduct }) {
   if (product.grid !== null) {
-    return <span className="text-footnote text-muted-foreground">Cada combinação</span>;
+    return (
+      <span className="block text-right text-footnote text-muted-foreground">Cada combinação</span>
+    );
   }
-  return <Money cents={product.costCents} />;
+  return (
+    <span className="block text-right tabular-nums">
+      <Money cents={product.costCents} />
+    </span>
+  );
 }
 
 const columnHelper = createServerColumnHelper<SupplierPanelListProduct>();
@@ -242,7 +248,15 @@ function catalogColumns(
   const header =
     (column: CatalogSort["sort"], label: string, align: "start" | "end" = "start") =>
     () => (
-      <SortableHeader column={column} label={label} current={sort} onSort={onSort} align={align} />
+      <div className={align === "end" ? "flex justify-end" : undefined}>
+        <SortableHeader
+          column={column}
+          label={label}
+          current={sort}
+          onSort={onSort}
+          align={align}
+        />
+      </div>
     );
   return columnHelper.columns([
     columnHelper.accessor("title", {
@@ -259,13 +273,13 @@ function catalogColumns(
       cell: (information) => <StatusCell product={information.row.original} />,
     }),
     columnHelper.accessor("costCents", {
-      header: header("costCents", "Custo"),
+      header: header("costCents", "Custo", "end"),
       cell: (information) => <CostCell product={information.row.original} />,
     }),
     columnHelper.accessor("stock", {
-      header: header("stock", "Estoque"),
+      header: header("stock", "Estoque", "end"),
       cell: (information) => (
-        <span className="tabular-nums">
+        <span className="block text-right tabular-nums">
           {information.row.original.grid?.stock ?? information.getValue()}
         </span>
       ),

@@ -4,6 +4,13 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import type { sellerListProductsFn } from "@/features/seller-products/products.functions";
 import { productStatus } from "./editor-controls";
 
@@ -36,23 +43,26 @@ export function ProductsToolbar({
       </div>
       <div>
         <Label htmlFor="seller-product-status">Situação do produto</Label>
-        <select
-          id="seller-product-status"
-          className="h-11 rounded-xl border border-input bg-background px-3"
+        <Select
           value={search.status}
-          onChange={(event) =>
+          onValueChange={(value) =>
             onChange({
-              status: sellerProductListSearchSchema.shape.status.parse(event.target.value),
+              status: sellerProductListSearchSchema.shape.status.parse(value),
               page: 1,
             })
           }
         >
-          {PRODUCT_FILTERS.map((status) => (
-            <option key={status.value} value={status.value}>
-              {status.label}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger id="seller-product-status">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {PRODUCT_FILTERS.map((status) => (
+              <SelectItem key={status.value} value={status.value}>
+                {status.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       {search.query || search.status !== "all" ? (
         <Button
@@ -93,7 +103,7 @@ export function ProductCards({
               className="h-36 w-full rounded-lg object-contain"
             />
           ) : null}
-          <h2 className="font-semibold">{item.title || "Rascunho sem título"}</h2>
+          <h2 className="section-title">{item.title || "Rascunho sem título"}</h2>
           <p>
             Código {item.sku} · {productStatus(item)}
           </p>

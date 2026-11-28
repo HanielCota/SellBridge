@@ -45,7 +45,7 @@ function useSwitch(supplierId: string, onDone: () => void) {
         queryKey: asaasReceivingQueryOptions(supplierId).queryKey,
       });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return mutation;
 }
@@ -81,7 +81,7 @@ function SwitchButton(props: {
   const name = RECEIVING_PROVIDER_COPY[props.target].name;
   return (
     <div>
-      <Button variant="outline" size="lg" onClick={() => setAsking(true)}>
+      <Button variant="outline" onClick={() => setAsking(true)}>
         Trocar para o {name}
       </Button>
       <ConfirmDialog
@@ -120,7 +120,7 @@ export function ReceivingChoice({
       className="surface-card grid max-w-3xl gap-4 rounded-3xl bg-card p-5 sm:p-6"
     >
       <div className="grid gap-1">
-        <h2 id="receiving-choice-title" className="text-subhead font-medium">
+        <h2 id="receiving-choice-title" className="section-title">
           Para onde vão os próximos pagamentos
         </h2>
         <p className="text-sm text-muted-foreground">O que já foi pago continua onde está.</p>

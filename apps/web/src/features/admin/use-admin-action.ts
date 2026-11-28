@@ -16,6 +16,6 @@ export function useAdminAction<TInput>(
       await queryClient.invalidateQueries({ queryKey: ["customers"] });
       onSuccess?.();
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }

@@ -1,39 +1,71 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@fontsource-variable/manrope";
+/* Inter with its optical-size axis (14 to 32), so titles get the tighter display cut. */
+@import "@fontsource-variable/inter/opsz.css";
+@import "@fontsource-variable/geist-mono";
 @import "./styles/native-controls.css";
 @import "./styles/print.css";
+@import "./styles/app-sidebar.css";
+@import "./styles/list-toolbar.css";
+@import "./styles/settings.css";
 @import "./styles/staff-sidebar.css";
-@import "./styles/dashboard-setup-guide.css";
+@import "./styles/admin-console.css";
 @import "./styles/dashboard-motion.css";
 
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Type scale (Apple-style sizes). Use these instead of arbitrary text-[Npx]
- * values; `cn` in lib/utils.ts is configured to merge them as font sizes.
+ * Typography tokens: the families, sizes, weights and letter spacing every screen shares. Use
+ * these instead of arbitrary text-[Npx] values; `cn` in lib/utils.ts merges the named sizes as
+ * font sizes. Sizes are in rem with unitless line heights.
  */
 @theme {
-  /*
-   * Smallest everyday text. Tailwind's 12px default was most of the app's metadata and
-   * hard to read, so text-xs matches the 13px footnote size.
-   */
+  /* Motion curves: a strong ease-out for anything that enters, and the iOS drawer curve. */
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  /* Extra small: metadata chips, badges and footnotes. */
   --text-xs: 0.8125rem; /* 13px */
-  --text-xs--line-height: calc(18 / 13);
+  --text-xs--line-height: 1.54;
+  /* Metadata (Tailwind's text-sm, kept explicit so the scale reads in one place). */
+  --text-sm: 0.875rem; /* 14px */
+  --text-sm--line-height: calc(1.25 / 0.875);
   --text-caption: 0.6875rem; /* 11px */
   --text-caption--line-height: calc(13 / 11);
   --text-footnote: 0.8125rem; /* 13px */
-  --text-footnote--line-height: calc(18 / 13);
+  --text-footnote--line-height: 1.54;
+  /* Small text: descriptions and most body copy in cards. */
   --text-subhead: 0.9375rem; /* 15px */
-  --text-subhead--line-height: calc(20 / 15);
+  --text-subhead--line-height: 1.5;
   --text-body: 1.0625rem; /* 17px */
   --text-body--line-height: calc(22 / 17);
+  --text-section-title: 1.125rem; /* 18px */
+  --text-section-title--line-height: 1.3;
+  --text-page-title: 1.75rem; /* 28px */
+  --text-page-title--line-height: 1.25;
+  --text-page-title--letter-spacing: -0.02em;
+  --text-display: 2.75rem; /* 44px */
+  --text-display--line-height: 1.08;
+  --text-display--letter-spacing: -0.035em;
+
+  /* Weights: body, light emphasis, actions and subtitles, section labels, main titles. */
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --font-weight-extrabold: 800;
+
+  /* Page titles sit a little tight; uppercase section labels open up. */
+  --tracking-title: -0.02em;
+  --tracking-display: -0.035em;
+  --tracking-label: 0.08em;
 }
 
 @theme inline {
+  /* Inter for every word of the interface, titles included; Geist Mono for codes and times. */
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-heading: var(--font-sans);
-  --font-sans: "Manrope Variable", "Manrope", sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, SFMono-Regular, monospace;
   --color-brand: var(--brand);
   --color-brand-strong: var(--brand-strong);
   --color-brand-ink: var(--brand-ink);
@@ -92,12 +124,21 @@
 }
 
 :root {
-  --disclosure-open-duration: 380ms;
-  --disclosure-close-duration: 300ms;
+  --disclosure-open-duration: 230ms;
+  --disclosure-close-duration: 160ms;
   /* Grouped surface (brand light gray) behind the login and sign-up forms. */
-  --surface-grouped: oklch(0.97 0.002 260);
+  --surface-grouped: #f5f5f5;
+  /* The sidebar and the frame around the page panel. */
+  --sidebar: #ebebeb;
+  /* The menu panel inside the sidebar: a step lighter than the frame. */
+  --sidebar-panel: #f5f5f5;
+  /* The open area and page in the sidebar: a white row on the light panel. */
+  --sidebar-item-active: #ffffff;
+  /* Menu labels and icons: full ink on the light panel, for contrast. */
+  --sidebar-item-foreground: var(--foreground);
   --field: oklch(1 0 0);
-  --field-border: oklch(0 0 0 / 12%);
+  /* Field outlines: 3:1 against white and the light panels, so an empty field is easy to find. */
+  --field-border: oklch(0 0 0 / 44%);
   /* Single-series chart color, checked for contrast against each theme's surface. */
   --chart-brand: oklch(0.62 0.16 152);
   /* The previous period next to the brand series: a light graphite with the brand tint, drawn dashed. */
@@ -118,7 +159,7 @@
   --trend-bad-fill: color-mix(in srgb, oklch(0.53 0.22 27) 18%, transparent);
   /* Finance outflows: two graphite steps of the brand tint and a muted red, so the green stays the gain. */
   --finance-cost: oklch(0.45 0.01 152);
-  --finance-fee: oklch(0.7 0.01 152);
+  --finance-fee: oklch(0.66 0.01 152);
   --finance-refund: oklch(0.55 0.08 27);
   /* Income on top of sales (commissions): a green apart from profit, above 3:1 on white. */
   --finance-gain: oklch(0.62 0.15 152);
@@ -131,24 +172,32 @@
   /* Brand green for small graphics (dots, checkmarks, bar segments): the main green is 1.9:1 on white. */
   --brand-mark: oklch(0.62 0.16 152);
   --brand-wordmark: #008a58;
-  --background: oklch(0.97 0.002 260);
-  --foreground: oklch(0.145 0 0);
+  /*
+   * A white page (#fff) beside a light gray sidebar (#ebebeb), with #f5f5f5 for soft fills: calm,
+   * neutral grays with no hue, and near-black ink. The green stays for the brand, actions and icons that mean "yes".
+   */
+  --background: #ffffff;
+  --foreground: oklch(0.16 0 0);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
+  --card-foreground: oklch(0.16 0 0);
+  /* Card edge and depth (see `surface-card`): a firm hairline plus a soft two-layer lift. */
+  --surface-edge: 8%;
+  --surface-edge-hover: 16%;
+  --surface-shadow: 0 1px 2px oklch(0 0 0 / 0.04), 0 4px 12px -4px oklch(0 0 0 / 0.06);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
+  --popover-foreground: oklch(0.16 0 0);
   --primary: oklch(0.74 0.19 153);
   --primary-foreground: var(--brand-ink);
-  --secondary: oklch(0.94 0.003 260);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.945 0.003 260);
-  /* Dark enough for small text on cards (above 6:1), not just the 4.5:1 minimum. */
-  --muted-foreground: oklch(0.47 0.008 260);
-  --accent: oklch(0.945 0.003 260);
-  --accent-foreground: oklch(0.205 0 0);
+  --secondary: #f5f5f5;
+  --secondary-foreground: oklch(0.16 0 0);
+  --muted: #f5f5f5;
+  /* A neutral gray, dark enough for small text on cards (above 5.5:1), not just the 4.5:1 minimum. */
+  --muted-foreground: oklch(0.49 0 0);
+  --accent: #f5f5f5;
+  --accent-foreground: oklch(0.16 0 0);
   --destructive: oklch(0.53 0.22 27);
-  --border: oklch(0 0 0 / 8%);
-  --input: oklch(0 0 0 / 12%);
+  --border: oklch(0 0 0 / 7%);
+  --input: oklch(0 0 0 / 10%);
   /* Deeper than the primary green: the focus outline draws it at 70% and must stay above 3:1. */
   --ring: oklch(0.5 0.13 152);
   --chart-1: oklch(0.87 0 0);
@@ -158,8 +207,9 @@
   --chart-5: oklch(0.269 0 0);
   /* The chosen tab, filter or menu item: ink on the light page, never the action green. */
   --selected: var(--foreground);
-  --selected-foreground: var(--background);
-  --radius: 0.75rem;
+  --selected-foreground: oklch(1 0 0);
+  /* Soft, generous corners: cards (rounded-3xl) near 22px, fields (rounded-xl) near 14px. */
+  --radius: 0.625rem;
 }
 
 .dark {
@@ -168,8 +218,12 @@
   --brand-strong: oklch(0.8 0.17 152);
   --brand-text: oklch(0.87 0.16 152);
   --brand-mark: oklch(0.87 0.16 152);
-  --surface-grouped: oklch(0.165 0.003 260);
-  --field: oklch(0.245 0.004 260);
+  --surface-grouped: oklch(0.165 0 0);
+  --sidebar: #131313;
+  --sidebar-panel: #171717;
+  --sidebar-item-active: #242424;
+  --sidebar-item-foreground: var(--muted-foreground);
+  --field: oklch(0.245 0 0);
   --field-border: oklch(1 0 0 / 8%);
   --chart-brand: oklch(0.76 0.17 150);
   --chart-compare: oklch(0.5 0.02 152);
@@ -187,21 +241,26 @@
   --finance-refund: oklch(0.72 0.08 27);
   --finance-gain: oklch(0.87 0.16 152);
   --brand-wordmark: oklch(0.87 0.16 152);
-  --background: oklch(0.165 0.003 260);
+  /* Cards sit one step above the #191919 page, so they read as surfaces without leaning on a hairline. */
+  --background: #191919;
   /* Just under white: full white on graphite reads heavier and flattens the weight scale. */
   --foreground: oklch(0.93 0 0);
-  --card: oklch(0.215 0.004 260);
+  --card: #1f1f1f;
   --card-foreground: oklch(0.93 0 0);
-  --popover: oklch(0.24 0.004 260);
+  /* Dark pages swallow shadows: a faint light along the top edge lifts the card instead. */
+  --surface-edge: 9%;
+  --surface-edge-hover: 18%;
+  --surface-shadow: inset 0 1px 0 0 oklch(1 0 0 / 0.04);
+  --popover: #202020;
   --popover-foreground: oklch(0.93 0 0);
   /* Calmer than the mint brand mark so the action green does not glow on graphite. */
   --primary: oklch(0.8 0.15 152);
   --primary-foreground: oklch(0.18 0.02 160);
-  --secondary: oklch(0.27 0.004 260);
+  --secondary: oklch(0.27 0 0);
   --secondary-foreground: oklch(0.93 0 0);
-  --muted: oklch(0.27 0.004 260);
-  --muted-foreground: oklch(0.72 0.005 260);
-  --accent: oklch(0.27 0.004 260);
+  --muted: oklch(0.27 0 0);
+  --muted-foreground: oklch(0.72 0 0);
+  --accent: oklch(0.27 0 0);
   --accent-foreground: oklch(0.93 0 0);
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 7%);
@@ -213,7 +272,7 @@
   --chart-4: oklch(0.371 0 0);
   --chart-5: oklch(0.269 0 0);
   /* A raised graphite step, not inverted white: the chosen item stays quieter than the action. */
-  --selected: oklch(0.34 0.005 260);
+  --selected: oklch(0.34 0 0);
   --selected-foreground: var(--foreground);
 }
 
@@ -223,8 +282,6 @@
   }
   body {
     @apply bg-background text-foreground;
-    /* The page never bounces or pulls-to-refresh past its edges; scrolling areas inside it do. */
-    overscroll-behavior-y: none;
   }
   /*
    * A bare button (quick replies, thumbnails, toast actions) gets the app's ring instead of the
@@ -242,12 +299,30 @@
   fieldset {
     min-inline-size: 0;
   }
+  /* Titles: Inter with its optical size, slightly tight, the way large type reads best. */
+  :where(
+    h1,
+    h2,
+    h3,
+    [data-slot="card-title"],
+    [data-slot="dialog-title"],
+    [data-slot="sheet-title"]
+  ) {
+    font-family: var(--font-heading);
+    letter-spacing: -0.012em;
+  }
   html {
     @apply font-sans;
+    font-feature-settings: "cv11", "ss01";
     /* Native controls, scrollbars and the caret follow the theme instead of staying light. */
     color-scheme: light;
     /* The app gives its own touch feedback (active:scale); no grey flash on top of it. */
     -webkit-tap-highlight-color: transparent;
+    /*
+     * The page never bounces or pulls-to-refresh past its edges; scrolling areas inside it do.
+     * Browsers read this from the root element only, so it lives on html, not body.
+     */
+    overscroll-behavior: none;
     scrollbar-width: thin;
     scrollbar-color: color-mix(in oklch, var(--foreground) 22%, transparent) transparent;
   }
@@ -305,16 +380,70 @@
   }
 }
 /*
- * Cards sit on the page with a hairline edge instead of a shadow, so they read as surfaces in both
- * themes without blur. On hover only the edge brightens: the surface keeps its tone, because a
- * lighter fill read as the card lighting up. The edge is drawn on `::after`, never on the card's
- * own box-shadow, so it never fights `ring-*` or the focus ring.
+ * The type hierarchy every screen shares, largest first: the page title (28px), a section's title
+ * (17px), a smaller section's label, and the gray line under a title. Body text is 15px, so a
+ * section title stands above it by size, weight and face, never by size alone.
+ */
+@utility page-title {
+  font-family: var(--font-heading);
+  font-size: var(--text-page-title);
+  line-height: var(--text-page-title--line-height);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--tracking-title);
+  text-wrap: balance;
+}
+
+@utility page-description {
+  color: var(--muted-foreground);
+  font-size: var(--text-subhead);
+  line-height: var(--text-subhead--line-height);
+}
+
+@utility section-title {
+  font-family: var(--font-heading);
+  font-size: var(--text-section-title);
+  line-height: var(--text-section-title--line-height);
+  font-weight: var(--font-weight-semibold);
+  letter-spacing: -0.01em;
+}
+
+@utility section-label {
+  color: var(--muted-foreground);
+  font-size: var(--text-sm);
+  line-height: 1.3;
+  font-weight: var(--font-weight-medium);
+}
+
+/* A section's label in capitals, above its content: bold and opened up so it reads as a label. */
+@utility section-eyebrow {
+  color: var(--muted-foreground);
+  font-size: var(--text-xs);
+  line-height: var(--text-xs--line-height);
+  font-weight: var(--font-weight-bold);
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+
+/* The largest number or headline on a screen. */
+@utility display-title {
+  font-family: var(--font-heading);
+  font-size: var(--text-display);
+  line-height: var(--text-display--line-height);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
+}
+
+/*
+ * Cards read as surfaces by their fill and depth first, the edge second: on the white page a soft
+ * two-layer shadow lifts them, on graphite the card is a step lighter than the page (`--card`) with
+ * a faint top light. The edge is drawn on `::after`, never on the card's own box-shadow, so it
+ * never fights `ring-*` or the focus ring; on hover only the edge firms up.
  */
 @utility surface-card {
   position: relative;
   isolation: isolate;
-  --surface-edge: 7%;
-  --surface-edge-hover: 20%;
+  box-shadow: var(--surface-shadow);
 
   &::after {
     content: "";
@@ -327,7 +456,7 @@
     transition: box-shadow 200ms ease-out;
   }
 
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     &:hover::after {
       box-shadow: inset 0 0 0 1px
         color-mix(in oklch, var(--foreground) var(--surface-edge-hover), transparent);
@@ -382,7 +511,7 @@
   }
 
   /* Brightens with the card's own edge on hover. */
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     .surface-card:hover > & {
       --pinned-top-edge: color-mix(
         in oklch,
@@ -446,9 +575,13 @@
   text-decoration-thickness: 1px;
   text-decoration-color: color-mix(in oklch, currentColor 30%, transparent);
   text-underline-offset: 4px;
-  &:hover,
   &:focus-visible {
     text-decoration-color: currentColor;
+  }
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      text-decoration-color: currentColor;
+    }
   }
 }
 
@@ -486,7 +619,7 @@ body:has([data-bulk-actions]) [data-sonner-toaster][data-y-position="bottom"] {
   stroke-width: 1.5;
   stroke-linecap: round;
   stroke-dasharray: 1;
-  animation: store-bridge-draw 700ms cubic-bezier(0.22, 1, 0.36, 1) 280ms both;
+  animation: store-bridge-draw 700ms var(--ease-out-strong) 280ms both;
 }
 
 .store-bridge-link {
@@ -506,8 +639,11 @@ body:has([data-bulk-actions]) [data-sonner-toaster][data-y-position="bottom"] {
 }
 
 .store-bridge-check {
-  transform: scale(0);
-  transition: transform 420ms cubic-bezier(0.34, 1.6, 0.64, 1);
+  opacity: 0;
+  transform: scale(0.9);
+  transition:
+    transform 420ms cubic-bezier(0.34, 1.6, 0.64, 1),
+    opacity 200ms var(--ease-out-strong);
 }
 
 /* The drawing arc is the progress now, so the pulse steps aside. */
@@ -540,6 +676,7 @@ body:has([data-bulk-actions]) [data-sonner-toaster][data-y-position="bottom"] {
     animation: none;
   }
   .store-bridge-check {
+    opacity: 1;
     transform: scale(1);
     transition-delay: 140ms;
   }
@@ -696,5 +833,30 @@ body:has([data-bulk-actions]) [data-sonner-toaster][data-y-position="bottom"] {
 @keyframes consent-fade-out {
   to {
     opacity: 0;
+  }
+}
+
+/*
+ * A <details> body opens with its chevron instead of appearing at once. Browsers without
+ * interpolate-size keep the instant open.
+ */
+@supports (interpolate-size: allow-keywords) {
+  details {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    transition:
+      block-size 300ms var(--ease-drawer),
+      content-visibility 300ms allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    details::details-content {
+      transition: none;
+    }
   }
 }

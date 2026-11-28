@@ -1,4 +1,5 @@
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
+import { AdminPanel } from "@/components/admin-console";
 import {
   subjectKeyOf,
   type SubjectPerformance,
@@ -146,7 +147,7 @@ const HEADERS = ["Chamados", "Antes", "Até resolver", "Sem reabrir", "Nota"] as
 function SubjectsTableHead() {
   return (
     <thead>
-      <tr className="text-xs text-muted-foreground">
+      <tr className="text-footnote text-muted-foreground">
         <th scope="col" className="pb-2 text-left font-normal">
           Assunto
         </th>
@@ -179,18 +180,14 @@ function SubjectsTableHead() {
 
 function TopicsChartCard({ report }: { report: SupportPerformanceReport }) {
   return (
-    <section
-      aria-labelledby="topics-chart-title"
-      className="surface-card flex flex-col gap-5 rounded-3xl bg-card p-5"
-    >
-      <h2 id="topics-chart-title" className="text-subhead font-medium text-muted-foreground">
-        Temas por {report.bucket === "day" ? "dia" : "semana"}
-      </h2>
-      <TopicsLegend />
-      <figure aria-label="Gráfico: chamados por tema" className="relative h-64 overflow-hidden">
-        <TopicsChart report={report} />
-      </figure>
-    </section>
+    <AdminPanel title={`Temas por ${report.bucket === "day" ? "dia" : "semana"}`}>
+      <div className="flex flex-col gap-5">
+        <TopicsLegend />
+        <figure aria-label="Gráfico: chamados por tema" className="relative h-64 overflow-hidden">
+          <TopicsChart report={report} />
+        </figure>
+      </div>
+    </AdminPanel>
   );
 }
 
@@ -202,17 +199,13 @@ function SubjectsTableCard({ report }: { report: SupportPerformanceReport }) {
     id === null ? EMPTY_FIGURE : (names.get(id) ?? EMPTY_FIGURE);
   const groups = topicGroups(report.subjects);
   return (
-    <section
-      aria-labelledby="subjects-table-title"
-      className="surface-card rounded-3xl bg-card p-5"
-    >
-      <h2 id="subjects-table-title" className="text-subhead font-medium text-muted-foreground">
-        Assuntos
-      </h2>
+    <AdminPanel title="Assuntos" count={groups.length}>
       {groups.length === 0 ? (
-        <p className="py-6 text-center text-sm text-muted-foreground">Nenhum chamado no período.</p>
+        <p className="py-6 text-center text-sm text-muted-foreground">
+          Os assuntos aparecem aqui assim que chegarem chamados.
+        </p>
       ) : (
-        <div className="relative mt-5 overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[48rem] border-separate border-spacing-0 text-sm tabular-nums">
             <SubjectsTableHead />
             <tbody>
@@ -228,15 +221,15 @@ function SubjectsTableCard({ report }: { report: SupportPerformanceReport }) {
           </table>
         </div>
       )}
-    </section>
+    </AdminPanel>
   );
 }
 
 export function SubjectsSection({ report }: { report: SupportPerformanceReport }) {
   return (
-    <div className="space-y-4">
+    <>
       <TopicsChartCard report={report} />
       <SubjectsTableCard report={report} />
-    </div>
+    </>
   );
 }

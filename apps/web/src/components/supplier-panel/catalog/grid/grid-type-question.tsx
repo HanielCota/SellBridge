@@ -1,4 +1,4 @@
-import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { CheckCircleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { cn } from "@/lib/utils";
 
@@ -58,8 +58,7 @@ export function GridTypeQuestion({
               </span>
               {checked ? (
                 <Icon
-                  icon={CheckmarkCircle02Icon}
-                  weight="tinted"
+                  icon={CheckCircleIcon}
                   className="size-5 shrink-0 text-primary"
                   aria-hidden="true"
                 />

@@ -1,11 +1,11 @@
 import {
-  Copy02Icon,
-  Link01Icon,
-  MoreHorizontalIcon,
-  Notification03Icon,
+  BellBingIcon,
+  DocumentsIcon,
+  LinkMinimalisticIcon,
+  MenuDotsIcon,
   PrinterIcon,
-  UserAdd01Icon,
-} from "@hugeicons/core-free-icons";
+  UserPlusIcon,
+} from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { TicketFollower } from "@sellbridge/database/repositories";
 import type { TicketCategory } from "@sellbridge/shared/schemas";
@@ -58,7 +58,7 @@ function useNotifications(ticketId: string) {
       );
       await queryClient.invalidateQueries({ queryKey: ["tickets"] });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }
 
@@ -213,7 +213,7 @@ function MenuItems({
       <DropdownMenuItem
         onSelect={() => void copyToClipboard(window.location.href, "Link do chamado copiado")}
       >
-        <Icon icon={Link01Icon} aria-hidden="true" />
+        <Icon icon={LinkMinimalisticIcon} aria-hidden="true" />
         Copiar link
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={() => window.print()}>
@@ -226,11 +226,11 @@ function MenuItems({
         disabled={notifications.isPending}
         onCheckedChange={(checked) => notifications.mutate(checked)}
       >
-        <Icon icon={Notification03Icon} aria-hidden="true" />
+        <Icon icon={BellBingIcon} aria-hidden="true" />
         Receber respostas por e-mail
       </DropdownMenuCheckboxItem>
       <DropdownMenuItem onSelect={onAddColleague}>
-        <Icon icon={UserAdd01Icon} aria-hidden="true" />
+        <Icon icon={UserPlusIcon} aria-hidden="true" />
         Adicionar colega da loja
       </DropdownMenuItem>
       <DropdownMenuSeparator />
@@ -239,7 +239,7 @@ function MenuItems({
           to="/suporte/novo"
           search={{ categoria: ticket.category, assunto: `Sobre o chamado #${code}` }}
         >
-          <Icon icon={Copy02Icon} aria-hidden="true" />
+          <Icon icon={DocumentsIcon} aria-hidden="true" />
           Abrir chamado relacionado
         </Link>
       </DropdownMenuItem>
@@ -269,7 +269,7 @@ export function TicketActionsMenu({
             aria-label="Mais ações do chamado"
             className="print:hidden"
           >
-            <Icon icon={MoreHorizontalIcon} weight="bold" aria-hidden="true" />
+            <Icon icon={MenuDotsIcon} weight="bold" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
         <MenuItems

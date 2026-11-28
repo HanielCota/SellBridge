@@ -1,4 +1,4 @@
-import { HourglassIcon, UnavailableIcon } from "@hugeicons/core-free-icons";
+import { ForbiddenCircleIcon, HourglassIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { SupplierApprovalState } from "@sellbridge/database/repositories";
 import {
@@ -69,7 +69,7 @@ export function SupplierApprovalBanner({ approval }: { approval: SupplierApprova
   if (approval.status === "refused") {
     return (
       <Alert variant="destructive" role="alert" className="rounded-3xl p-5 sm:p-6">
-        <Icon icon={UnavailableIcon} aria-hidden="true" />
+        <Icon icon={ForbiddenCircleIcon} aria-hidden="true" />
         <AlertTitle className="text-base font-semibold">
           O cadastro da sua marca foi recusado
         </AlertTitle>

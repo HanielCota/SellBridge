@@ -19,48 +19,64 @@ const DOT_CLASSES: Record<TimelineItem["tone"], string> = {
 /** Items shown before the oldest ones are left to the full record. */
 const VISIBLE_ITEMS = 6;
 
+interface TimelineCustomer {
+  createdAt: Date;
+  lastSeenAt: Date | null;
+}
+
+/** When the customer last came in and when the account began, as timeline items. */
+function accountMilestones(customer: TimelineCustomer): TimelineItem[] {
+  const created: TimelineItem = {
+    key: "created",
+    date: customer.createdAt,
+    label: "Criou a conta",
+    by: null,
+    tone: "origin",
+  };
+  if (customer.lastSeenAt === null) {
+    return [created];
+  }
+  const lastSeen: TimelineItem = {
+    key: "last-seen",
+    date: customer.lastSeenAt,
+    label: "Último acesso do cliente",
+    by: null,
+    tone: "activity",
+  };
+  return [lastSeen, created];
+}
+
 function timelineItems(
-  customer: { createdAt: Date; lastSeenAt: Date | null },
+  customer: TimelineCustomer,
   events: readonly AdminEvent[],
+  withMilestones: boolean,
 ): TimelineItem[] {
-  const items: TimelineItem[] = events.map((event) => ({
+  const teamItems: TimelineItem[] = events.map((event) => ({
     key: event.id,
     date: event.createdAt,
     label: describeAdminEvent(event.action, event.details),
     by: event.adminName,
     tone: "admin",
   }));
-  if (customer.lastSeenAt) {
-    items.push({
-      key: "last-seen",
-      date: customer.lastSeenAt,
-      label: "Último acesso do cliente",
-      by: null,
-      tone: "activity",
-    });
-  }
-  items.push({
-    key: "created",
-    date: customer.createdAt,
-    label: "Criou a conta",
-    by: null,
-    tone: "origin",
-  });
+  const items = withMilestones ? [...teamItems, ...accountMilestones(customer)] : teamItems;
   return items.toSorted((left, right) => right.date.getTime() - left.date.getTime());
 }
 
 /**
- * What happened to a customer's account, newest first: what each admin did to it, when the
- * customer last came in, and when it all started.
+ * What happened to a customer's account, newest first: what each admin did to it and, unless
+ * the page already shows those dates elsewhere, when the customer last came in and when it all
+ * started.
  */
 export function CustomerTimeline({
   customer,
   events,
+  withMilestones = true,
 }: {
-  customer: { createdAt: Date; lastSeenAt: Date | null };
+  customer: TimelineCustomer;
   events: readonly AdminEvent[];
+  withMilestones?: boolean;
 }) {
-  const items = timelineItems(customer, events).slice(0, VISIBLE_ITEMS);
+  const items = timelineItems(customer, events, withMilestones).slice(0, VISIBLE_ITEMS);
   return (
     <DotTimeline>
       {items.map((item) => (

@@ -1,4 +1,4 @@
-import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { AltArrowDownIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
@@ -28,7 +28,7 @@ export function chipListView({
 
 /** Same timing as the other expanding panels (the grouped orders in the statement). */
 const EXPAND_TRANSITION =
-  "transition-[max-height] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none";
+  "transition-[max-height] duration-300 ease-drawer motion-reduce:transition-none";
 
 /** One chip row plus the 0.25rem room kept on each side for the focus ring. */
 const COLLAPSED_MAX_HEIGHT = "3.25rem";
@@ -76,7 +76,7 @@ function useFirstRow(list: RefObject<HTMLDivElement | null>) {
 }
 
 const CHIP_CLASSES =
-  "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+  "inline-flex h-11 shrink-0 items-center gap-1.5 rounded-xl px-4 text-sm font-medium transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 
 interface CollapsibleFilterChipsProps<TValue> {
   legend: string;
@@ -200,17 +200,17 @@ function ChipListToggle({
     <Button
       type="button"
       variant="outline"
-      className="h-11 shrink-0 rounded-full px-4"
+      className="shrink-0"
       aria-expanded={!collapsed}
       aria-controls={listId}
       onClick={onToggle}
     >
       {collapsed ? moreLabel(hiddenCount) : "Mostrar menos"}
       <Icon
-        icon={ArrowDown01Icon}
+        icon={AltArrowDownIcon}
         aria-hidden="true"
         className={cn(
-          "transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
+          "transition-transform duration-300 ease-drawer motion-reduce:transition-none",
           !collapsed && "rotate-180",
         )}
       />

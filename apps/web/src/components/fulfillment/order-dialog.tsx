@@ -240,7 +240,7 @@ export function OrderOperations({ orderId }: { orderId: string }) {
     </div>
   );
 }
-const WRAPPING_BUTTON = "h-auto min-h-9 max-w-full py-2 text-balance whitespace-normal";
+const WRAPPING_BUTTON = "h-auto min-h-11 max-w-full py-2 text-balance whitespace-normal";
 
 function MarketplaceActions({
   orderId,
@@ -255,7 +255,7 @@ function MarketplaceActions({
       await onRefresh();
       toast.success("Rastreio atualizado");
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return (
     // The labels wrap inside the buttons: unwrapped, they are wider than a 375 px dialog and
@@ -339,7 +339,7 @@ function SupplierLink({
       const result = await rotateSupplierLinkFn({ data: { shipmentId } });
       onLink(new URL(`/fornecedor/pedido/${result.token}`, window.location.origin).href);
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
     onSuccess: (_result, action) =>
       toast.success(
         action === "revoke"
@@ -424,7 +424,7 @@ function ReforwardButton({
       const result = await reforwardShipmentFn({ data: { shipmentId } });
       await onLink(new URL(`/fornecedor/pedido/${result.token}`, window.location.origin).href);
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
     onSuccess: () =>
       toast.success(
         supplierHasPanel
@@ -454,7 +454,7 @@ function OwnRestartButton({
       await restartOwnShipmentFn({ data: { shipmentId } });
       await onRestart();
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
     onSuccess: () => toast.success("Preparação retomada"),
   });
   return (
@@ -482,7 +482,7 @@ function CopySupplierLink({ url, emailed }: { url: string; emailed: boolean }) {
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(url);
-            toast.success("Link copiado");
+            toast.success("Link copiado", { id: "clipboard-copied" });
           } catch {
             toast.error("Copie o link no campo acima");
           }

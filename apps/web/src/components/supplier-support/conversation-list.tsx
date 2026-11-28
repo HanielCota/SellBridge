@@ -84,7 +84,7 @@ function MobileConversationRow({
             <p className={cn("min-w-0", unreadSubjectClass(row.hasUnread))}>{row.subject}</p>
             <ConversationState row={row} side={side} />
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {counterpartLine(row, side)} · {aboutLine(row)} · <SmartDate date={row.updatedAt} />
           </p>
         </div>
@@ -112,7 +112,7 @@ function MobileSupplierRow({ row }: { row: ConversationSummary }) {
             </Link>
             <ConversationState row={row} side="supplier" />
           </div>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {counterpartLine(row, "supplier")} · {aboutLine(row)} ·{" "}
             <SmartDate date={row.updatedAt} />
           </p>

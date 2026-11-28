@@ -1,4 +1,4 @@
-import { Csv01Icon, Xls01Icon } from "@hugeicons/core-free-icons";
+import { FileSpreadsheetIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { SUPPLIER_IMPORT_ACCEPT } from "@sellbridge/shared/supplier-panel-import-schemas";
 import { useEffect, useRef, useState, type DragEvent } from "react";
@@ -23,9 +23,9 @@ function FileKindIcon({ file }: { file: ChosenFile | null }) {
     return <Icon icon={ChooseFileIcon} {...props} />;
   }
   if (file.name.toLowerCase().endsWith(".xlsx")) {
-    return <Icon icon={Xls01Icon} {...props} />;
+    return <Icon icon={FileSpreadsheetIcon} {...props} />;
   }
-  return <Icon icon={Csv01Icon} {...props} />;
+  return <Icon icon={FileSpreadsheetIcon} {...props} />;
 }
 
 function DropZoneText({ file, busy }: { file: ChosenFile | null; busy: boolean }) {
@@ -93,7 +93,7 @@ export function ImportDropZone({ file, busy, onChoose }: ImportDropZoneProps) {
       onDrop={handleDrop}
       aria-busy={busy}
       className={cn(
-        "flex flex-col items-center gap-4 rounded-3xl border-2 border-dashed border-field-border bg-surface-grouped px-6 py-10 text-center transition-colors select-none motion-reduce:transition-none sm:py-14",
+        "flex flex-col items-center gap-4 rounded-3xl border-2 border-dashed border-border bg-surface-grouped px-6 py-10 text-center transition-colors select-none motion-reduce:transition-none sm:py-14",
         dragging && "border-brand bg-brand/5",
       )}
     >

@@ -50,6 +50,10 @@ test("admin vê os fornecedores de cada loja do cliente, adiciona um e tira outr
   await expect(page.getByLabel("CEP")).toHaveCount(0);
 
   // The team adds a second supplier to the shop, as the customer would.
+  await page
+    .getByRole("navigation", { name: "Seções da ficha" })
+    .getByRole("link", { name: /^Lojas/ })
+    .click();
   await page.getByRole("button", { name: "Fornecedores de Loja Cliente Admin" }).click();
   const suppliers = page.getByRole("dialog");
   await expect(

@@ -15,6 +15,6 @@ export function useRecheckBuyerAddress() {
       toast[copy.kind](copy.title, { description: copy.description });
       await queryClient.invalidateQueries({ queryKey: ["stores"] });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }

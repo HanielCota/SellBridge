@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Browser } from "@playwright/test";
+import { expect, test, type Browser, type Page } from "@playwright/test";
 import { createListingWithTargets, markTargetFailed } from "@sellbridge/database/repositories";
 import { member, organization, storeConnections, user } from "@sellbridge/database/schema";
 import { eq } from "drizzle-orm";
 import {
+  openSubpage,
   ADMIN_USER,
   enableAdminMode,
   gotoHydrated,
@@ -84,6 +85,11 @@ test("admin edita um cliente, entra como ele e volta", async ({ browser }) => {
   await quickView.getByRole("link", { name: "Ficha completa" }).click();
   await expect(page.getByRole("heading", { name: "Cliente Painel Admin" })).toBeVisible();
 
+  // Name and e-mail live in the record's "Conta" section.
+  await page
+    .getByRole("navigation", { name: "Seções da ficha" })
+    .getByRole("link", { name: "Conta", exact: true })
+    .click();
   await page.getByLabel("Nome", { exact: true }).fill("Cliente Renomeado");
   await page.getByRole("button", { name: "Salvar perfil" }).click();
   await expect(page.getByRole("heading", { name: "Cliente Renomeado" })).toBeVisible();
@@ -105,29 +111,41 @@ test("admin edita um cliente, entra como ele e volta", async ({ browser }) => {
   await expect(renamedView.getByText("Último acesso do cliente")).toBeVisible();
 });
 
+/** The queue options carry their counts ("Comigo · 1"), so the helper's exact match is not used. */
+async function chooseIssueQueue(page: Page, option: RegExp): Promise<void> {
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  const panel = page.getByRole("dialog");
+  await panel.getByRole("group", { name: "Fila" }).getByRole("button", { name: option }).click();
+  await panel.getByRole("button", { name: "Ver resultados" }).click();
+  await expect(panel).toHaveCount(0);
+}
+
 test("admin finds customers by issue and journey", async ({ page, browser }) => {
   const fixture = await customerWithListingIssue(browser);
   try {
     await signIn(page, ADMIN_USER);
     await enableAdminMode(page);
     await gotoHydrated(page, `/admin/clientes?query=${encodeURIComponent(fixture.email)}`);
-    await expect(page.getByRole("navigation", { name: "Filtrar por problema" })).toBeVisible();
-    await page.getByRole("link", { name: /Publicações com erro/ }).click();
+    const attention = page.getByRole("region", { name: "Quem precisa de ajuda" });
+    await expect(attention).toBeVisible();
+    await attention.getByRole("link", { name: /Publicações com erro/ }).click();
     await expect(page).toHaveURL(/issue=listings/);
 
-    await page.getByRole("button", { name: "Pendências" }).click();
+    // The views are entries of the side menu, under Clientes.
+    await openSubpage(page, "Pendências");
+    await expect(page).toHaveURL(/view=issues/);
     const queue = page.getByRole("region", { name: "Pendências" });
     await expect(queue).toBeVisible();
 
     // Taking an issue moves it into the admin's own queue; letting it go puts it back.
     await queue.getByRole("button", { name: "Assumir" }).first().click();
     await expect(page.getByText("Pendência atribuída a você")).toBeVisible();
-    await page.getByRole("button", { name: /^Comigo/ }).click();
+    await chooseIssueQueue(page, /^Comigo/);
     await expect(queue.getByText("Com você").first()).toBeVisible();
     await queue.getByRole("button", { name: "Devolver para a equipe" }).first().click();
     await expect(page.getByText("Pendência devolvida para a equipe")).toBeVisible();
-    await page.getByRole("button", { name: /^Abertas/ }).click();
-    await page.getByRole("button", { name: "Jornada" }).click();
+    await chooseIssueQueue(page, /^Abertas/);
+    await openSubpage(page, "Jornada");
     await expect(page.getByRole("region", { name: "Vendendo" })).toBeVisible();
   } finally {
     await fixture.cleanup();

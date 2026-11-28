@@ -1,19 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { noTicketsDescription, responsePromise } from "./support-copy";
-
-describe("noTicketsDescription", () => {
-  it("talks about stores to a reseller", () => {
-    expect(noTicketsDescription("seller")).toBe(
-      "Abra um chamado sobre pedidos, lojas ou repasses. A resposta aparece aqui.",
-    );
-  });
-
-  it("talks about products, not stores, to a supplier", () => {
-    expect(noTicketsDescription("supplier")).toBe(
-      "Abra um chamado sobre pedidos, produtos ou recebimentos. A resposta aparece aqui.",
-    );
-  });
-});
+import { responsePromise } from "./support-copy";
 
 describe("responsePromise", () => {
   it("states the support hours, never a business-day promise", () => {

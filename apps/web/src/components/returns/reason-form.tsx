@@ -127,7 +127,7 @@ function useSendReason(claim: OrderReturnView, orderId: string) {
       toast.success("Motivo enviado ao fornecedor");
       await queryClient.invalidateQueries({ queryKey: ["order-returns", orderId] });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }
 
@@ -234,12 +234,7 @@ export function ReasonForm({
       />
       <div className="grid gap-1.5">
         <div>
-          <Button
-            type="submit"
-            size="lg"
-            variant={primary ? "default" : "outline"}
-            disabled={blocked}
-          >
+          <Button type="submit" variant={primary ? "default" : "outline"} disabled={blocked}>
             {send.isPending ? "Enviando…" : "Enviar motivo"}
           </Button>
         </div>

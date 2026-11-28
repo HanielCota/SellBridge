@@ -1,4 +1,4 @@
-import { AlertCircleIcon } from "@hugeicons/core-free-icons";
+import { DangerCircleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { WebhookDeliverySummary } from "@sellbridge/database/repositories";
 import { API_EVENT_LABELS, apiEventTypeSchema } from "@sellbridge/shared/public-api";
@@ -30,7 +30,7 @@ function LastError({ message }: { message: string }) {
           aria-label={`Último erro: ${message}`}
           className="inline-flex size-6 items-center justify-center rounded-full text-destructive outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <Icon icon={AlertCircleIcon} className="size-4" aria-hidden="true" />
+          <Icon icon={DangerCircleIcon} className="size-4" aria-hidden="true" />
         </button>
       </TooltipTrigger>
       <TooltipContent className="max-w-xs break-words">{message}</TooltipContent>
@@ -71,7 +71,7 @@ export function WebhookDeliveries({
 }) {
   return (
     <div className="grid gap-1 rounded-2xl bg-muted/40 px-4 py-3">
-      <h4 className="text-footnote text-muted-foreground">Entregas recentes</h4>
+      <h5 className="text-footnote text-muted-foreground">Entregas recentes</h5>
       {deliveries.length === 0 ? (
         <p className="py-2 text-footnote text-muted-foreground">Nenhuma entrega ainda</p>
       ) : (

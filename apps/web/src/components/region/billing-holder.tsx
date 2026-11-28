@@ -1,4 +1,4 @@
-import { Invoice01Icon } from "@hugeicons/core-free-icons";
+import { BillIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { cn } from "@/lib/utils";
 
@@ -14,7 +14,7 @@ export function BillingNotice({ className }: { className?: string }) {
         className,
       )}
     >
-      <Icon icon={Invoice01Icon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <Icon icon={BillIcon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       Usamos estes dados só para emitir notas fiscais e fazer cobranças. O endereço é o da cobrança:
       não tem relação com a entrega dos pedidos dos fornecedores. Confira se está tudo certo.
     </p>

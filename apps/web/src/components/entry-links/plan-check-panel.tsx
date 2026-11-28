@@ -15,7 +15,7 @@ function PlanNumber({ label, value }: { label: string; value: string }) {
 
 function ChangePlanLink({ label }: { label: string }) {
   return (
-    <Button asChild variant="outline" className="min-h-11">
+    <Button asChild variant="outline">
       <Link to="/assinatura">{label}</Link>
     </Button>
   );
@@ -79,7 +79,7 @@ export function PlanCheckPanel({
       aria-labelledby="plan-check-title"
       className="space-y-3 rounded-2xl border bg-card p-4"
     >
-      <h2 id="plan-check-title" className="font-semibold">
+      <h2 id="plan-check-title" className="section-title">
         {room.kind === "plan" ? `Seu plano: ${room.planName}` : "Seu plano"}
       </h2>
       {room.kind === "plan" ? (

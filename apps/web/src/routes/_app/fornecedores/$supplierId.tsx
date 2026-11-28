@@ -1,4 +1,4 @@
-import { ArrowLeft02Icon, PackageIcon } from "@hugeicons/core-free-icons";
+import { LayersIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { formatCentsForInput, parseOptionalBrlToCents } from "@sellbridge/shared/money";
 import {
@@ -9,27 +9,24 @@ import {
 } from "@sellbridge/shared/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
+import {
+  FilterPanel,
+  ListToolbar,
+  SortMenu,
+  type FilterGroupSpec,
+} from "@/components/data/list-toolbar";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import { SearchInput } from "@/components/data/search-input";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
-import { PageHeader } from "@/components/layout/page-header";
+import { BackLink, PageHeader } from "@/components/layout/page-header";
 import { ReputationPanel } from "@/components/suppliers/reputation-panel";
 import { SupplierProductCard } from "@/components/suppliers/supplier-product-card";
 import { ACTION_ICONS, CONTROL_HINTS } from "@/components/icons/action-icons";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   supplierCatalogQueryOptions,
@@ -76,38 +73,37 @@ function CatalogPage() {
   const { supplier, canPublish } = query.data;
   return (
     <>
-      <Button asChild variant="ghost" size="sm" className="-ml-3 w-fit">
-        <Link to="/fornecedores">
-          <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
-          Fornecedores
-        </Link>
-      </Button>
       <PageHeader
+        back={<BackLink to="/fornecedores" label="Fornecedores" />}
         title={supplier.name}
         description={`${supplier.niche} · ${supplier.city} - ${supplier.state}. ${supplier.description}`}
-        actions={
-          // Same destination as the Lojas tab (adding a store), so the same icon.
-          <div className="flex flex-col items-start gap-2 sm:items-end">
-            <Hint label={CONTROL_HINTS.sellSupplier} openOnTap={false}>
-              <Button asChild>
-                <Link to="/lojas" search={{ fornecedor: supplier.id }} hash="adicionar-loja">
-                  <Icon icon={StoresIcon} weight="bold" aria-hidden="true" />
-                  Vender os produtos dele
-                </Link>
-              </Button>
-            </Hint>
-            {canPublish ? null : (
-              <p className="max-w-xs text-sm text-muted-foreground sm:text-right">
-                {PUBLISH_NEEDS_STORE_HINT}
-              </p>
-            )}
-          </div>
-        }
       />
       <ReputationPanel supplierId={supplier.id} />
-      <CatalogFilters categories={query.data.categories} />
+      <div className="grid gap-2">
+        <CatalogFilters
+          categories={query.data.categories}
+          action={<SellSupplierLink supplierId={supplier.id} />}
+        />
+        {canPublish ? null : (
+          <p className="text-sm text-muted-foreground sm:text-right">{PUBLISH_NEEDS_STORE_HINT}</p>
+        )}
+      </div>
       <CatalogResults />
     </>
+  );
+}
+
+/** The page's action, last in the control row. Same destination as the Lojas tab, so the same icon. */
+function SellSupplierLink({ supplierId }: { supplierId: string }) {
+  return (
+    <Hint label={CONTROL_HINTS.sellSupplier} openOnTap={false}>
+      <Button asChild>
+        <Link to="/lojas" search={{ fornecedor: supplierId }} hash="adicionar-loja">
+          <Icon icon={StoresIcon} weight="bold" aria-hidden="true" />
+          Vender os produtos dele
+        </Link>
+      </Button>
+    </Hint>
   );
 }
 
@@ -120,37 +116,77 @@ function useCatalogSearchUpdate() {
   );
 }
 
+/** Whether the reseller narrowed the list, so an empty result means "change the search". */
+function hasCatalogFilters(search: CatalogSearch): boolean {
+  return (
+    search.query !== undefined ||
+    search.category !== undefined ||
+    search.minCost !== undefined ||
+    search.maxCost !== undefined ||
+    search.inStock !== undefined
+  );
+}
+
+type Category = { name: string; slug: string };
+
+const SORT_OPTIONS = PRODUCT_SORTS.map((value) => ({ value, label: PRODUCT_SORT_LABELS[value] }));
+
+function categoryGroup(search: CatalogSearch, categories: readonly Category[]): FilterGroupSpec {
+  return {
+    key: "category",
+    label: "Categoria",
+    options: [
+      { value: ALL_CATEGORIES, label: "Todas as categorias" },
+      ...categories.map((category) => ({ value: category.slug, label: category.name })),
+    ],
+    value: search.category ?? ALL_CATEGORIES,
+    defaultValue: ALL_CATEGORIES,
+  };
+}
+
+/**
+ * Search on the left; the cost range beside it (the filter panel only holds choices, not typed
+ * values); category and "Só com estoque" inside "Filtros"; the order inside "Ordenar"; last, the
+ * page's action.
+ */
 function CatalogFilters({
   categories,
+  action,
 }: {
-  readonly categories: readonly { name: string; slug: string }[];
+  readonly categories: readonly Category[];
+  readonly action: ReactNode;
 }) {
   const search = Route.useSearch();
   const updateSearch = useCatalogSearchUpdate();
-
   return (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1.2fr)_minmax(0,1.4fr)_minmax(0,1.1fr)_auto]">
-      <CatalogSearchInput />
-      <CategorySelect categories={categories} />
+    <ListToolbar search={<CatalogSearchInput />} action={action}>
       <CostRangeInputs
         minCost={search.minCost}
         maxCost={search.maxCost}
         onChange={(range) => updateSearch(range)}
       />
-      <SortSelect />
-      <div className="flex items-center gap-2">
-        <Checkbox
-          id="in-stock"
-          checked={search.inStock === true}
-          onCheckedChange={(checked) =>
-            updateSearch({ inStock: checked === true ? true : undefined })
+      <FilterPanel
+        groups={[categoryGroup(search, categories)]}
+        toggles={[{ key: "inStock", label: "Só com estoque", checked: search.inStock === true }]}
+        onApply={({ groups, toggles }) =>
+          updateSearch({
+            category: groups.category === ALL_CATEGORIES ? undefined : groups.category,
+            inStock: toggles.inStock === true ? true : undefined,
+          })
+        }
+      />
+      <SortMenu
+        value={search.sort}
+        options={SORT_OPTIONS}
+        onChange={(value) => {
+          const sort = PRODUCT_SORTS.find((option) => option === value);
+          if (sort === undefined) {
+            return;
           }
-        />
-        <Label htmlFor="in-stock" className="font-normal">
-          Só com estoque
-        </Label>
-      </div>
-    </div>
+          updateSearch({ sort });
+        }}
+      />
+    </ListToolbar>
   );
 }
 
@@ -166,70 +202,10 @@ function CatalogSearchInput() {
     <SearchInput
       label="Buscar produto"
       placeholder="Buscar por nome ou código"
-      className="md:col-span-2 xl:col-span-1"
+      className="w-full"
       value={term}
       onValueChange={setTerm}
     />
-  );
-}
-
-function CategorySelect({
-  categories,
-}: {
-  readonly categories: readonly { name: string; slug: string }[];
-}) {
-  const search = Route.useSearch();
-  const updateSearch = useCatalogSearchUpdate();
-  return (
-    <Select
-      value={search.category ?? ALL_CATEGORIES}
-      onValueChange={(value) =>
-        updateSearch({ category: value === ALL_CATEGORIES ? undefined : value })
-      }
-    >
-      <SelectTrigger className="w-full" aria-label="Filtrar por categoria">
-        <SelectValue>
-          {categories.find((category) => category.slug === search.category)?.name ??
-            "Todas as categorias"}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL_CATEGORIES}>Todas as categorias</SelectItem>
-        {categories.map((category) => (
-          <SelectItem key={category.slug} value={category.slug}>
-            {category.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-function SortSelect() {
-  const search = Route.useSearch();
-  const updateSearch = useCatalogSearchUpdate();
-  return (
-    <Select
-      value={search.sort}
-      onValueChange={(value) => {
-        const sort = PRODUCT_SORTS.find((option) => option === value);
-        if (!sort) {
-          return;
-        }
-        updateSearch({ sort });
-      }}
-    >
-      <SelectTrigger className="w-full" aria-label="Ordenar produtos">
-        <SelectValue>{PRODUCT_SORT_LABELS[search.sort]}</SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        {PRODUCT_SORTS.map((option) => (
-          <SelectItem key={option} value={option}>
-            {PRODUCT_SORT_LABELS[option]}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   );
 }
 
@@ -257,6 +233,7 @@ function CostRangeInputs({ minCost, maxCost, onChange }: CostRangeInputsProps) {
   return (
     <div className="flex gap-2">
       <Input
+        className="w-24"
         aria-label="Custo mínimo em reais"
         placeholder="Mín. R$"
         inputMode="decimal"
@@ -270,6 +247,7 @@ function CostRangeInputs({ minCost, maxCost, onChange }: CostRangeInputsProps) {
         }}
       />
       <Input
+        className="w-24"
         aria-label="Custo máximo em reais"
         placeholder="Máx. R$"
         inputMode="decimal"
@@ -299,11 +277,17 @@ function CatalogResults() {
   }
   const { products, canPublish } = query.data;
   if (products.items.length === 0) {
-    return (
+    return hasCatalogFilters(search) ? (
       <EmptyState
-        icon={PackageIcon}
-        title="Nenhum produto aqui"
-        description="Mude a busca ou os filtros. Sem filtro, é porque este fornecedor ainda não tem produtos à venda."
+        icon={LayersIcon}
+        title="Nenhum produto com essa busca ou filtro"
+        description="Mude a busca ou os filtros."
+      />
+    ) : (
+      <EmptyState
+        icon={LayersIcon}
+        title="Este fornecedor ainda não tem produtos à venda"
+        description="Volte mais tarde ou fale com ele em Suporte."
       />
     );
   }

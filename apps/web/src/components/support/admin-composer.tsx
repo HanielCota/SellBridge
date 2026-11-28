@@ -1,4 +1,4 @@
-import { ArrowDown01Icon, Loading03Icon } from "@hugeicons/core-free-icons";
+import { AltArrowDownIcon, RefreshCircleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { TicketStatus } from "@sellbridge/shared/schemas";
 import { useImperativeHandle, useRef, useState, type Ref } from "react";
@@ -176,7 +176,7 @@ function SendOptionsMenu({
           aria-label="Opções de envio"
           className="rounded-l-none px-2"
         >
-          <Icon icon={ArrowDown01Icon} aria-hidden="true" />
+          <Icon icon={AltArrowDownIcon} aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
@@ -215,7 +215,7 @@ function SendButton({
   onCloseWithoutReply: () => void;
 }) {
   const busyIcon = isSending ? (
-    <Icon icon={Loading03Icon} className="animate-spin" aria-hidden="true" />
+    <Icon icon={RefreshCircleIcon} className="animate-spin" aria-hidden="true" />
   ) : null;
   if (state.mode === "note") {
     return (

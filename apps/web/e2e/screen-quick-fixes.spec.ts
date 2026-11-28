@@ -12,7 +12,7 @@ import { forwardableProduct } from "./catalog-fixtures";
 import { e2eDatabase } from "./database";
 import { ADMIN_USER, DEMO_USER, enableAdminMode, gotoHydrated, signIn } from "./helpers";
 import { expectSoldOutTagReadable } from "./sold-out-tag";
-import { giveTestBrand, supplierAccounts } from "./supplier-accounts";
+import { supplierAccounts } from "./supplier-accounts";
 
 /*
  * Regressions from the screen sweep of 03/11/2026: pages that scrolled sideways on a phone,
@@ -335,43 +335,6 @@ test("the support performance page uses the usual title and fits its narrow bars
   expect(fit.width).toBeLessThan(576);
   expect(fit.cut).toBe(0);
   expect(fit.dates).toBe(5);
-});
-
-test("the supplier's order tabs fade at the edge that hides more tabs", async ({ page }) => {
-  const email = await accounts.signUp(page, "Quick Fix Tabs Supplier");
-  await giveTestBrand(database, email, "Quick Fix Tabs Supplier");
-  await page.setViewportSize(PHONE);
-  await gotoHydrated(page, "/fornecedor/painel/pedidos");
-  const tabs = page.getByRole("group", { name: "Etapa dos pedidos" });
-  await expect(tabs).toBeVisible();
-
-  await expect
-    .poll(() => tabs.evaluate((element) => getComputedStyle(element).maskImage))
-    .toContain("linear-gradient");
-});
-
-test("the tabs fade again once a tab grows past the track's end", async ({ page }) => {
-  const email = await accounts.signUp(page, "Quick Fix Growing Tabs");
-  await giveTestBrand(database, email, "Quick Fix Growing Tabs");
-  await page.setViewportSize(PHONE);
-  await gotoHydrated(page, "/fornecedor/painel/pedidos");
-  const tabs = page.getByRole("group", { name: "Etapa dos pedidos" });
-  const fadedSides = () =>
-    tabs.evaluate(
-      (element) =>
-        getComputedStyle(element).maskImage.match(/transparent|rgba\(0, 0, 0, 0\)/g)?.length ?? 0,
-    );
-  // The counts load after the page and widen every tab: scrolled before them, the end moves.
-  await expect(tabs.locator("button span.tabular-nums").first()).toBeVisible();
-  await tabs.evaluate((element) => element.scrollTo({ left: element.scrollWidth }));
-  await expect.poll(fadedSides).toBe(1);
-
-  // A count arriving late widens a tab: the track keeps its full width and does not scroll.
-  await tabs.evaluate((element) => {
-    element.querySelector("button:last-of-type")?.append(` ${"x".repeat(40)}`);
-  });
-
-  await expect.poll(fadedSides).toBe(2);
 });
 
 test("the 404 page's way back stands out in dark mode", async ({ page }) => {

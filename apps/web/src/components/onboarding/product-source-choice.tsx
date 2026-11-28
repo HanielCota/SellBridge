@@ -1,4 +1,4 @@
-import { ArrowLeft02Icon, ArrowRight02Icon } from "@hugeicons/core-free-icons";
+import { ArrowLeftIcon, ArrowRightIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { OnboardingProfile } from "@sellbridge/database/repositories";
 import type { ProductSourceChoice } from "@sellbridge/shared/product-sources";
@@ -76,25 +76,23 @@ function SourceChoiceActions({
       <Button
         type="button"
         variant="ghost"
-        size="lg"
         disabled={saving.isSaving}
         onClick={() => {
           onBack();
         }}
       >
-        <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
+        <Icon icon={ArrowLeftIcon} aria-hidden="true" />
         Voltar
       </Button>
       <Button
         type="button"
-        size="lg"
         disabled={disabled}
         onClick={() => {
           onSave();
         }}
       >
         {saveButtonLabel(saving)}
-        <Icon icon={ArrowRight02Icon} aria-hidden="true" />
+        <Icon icon={ArrowRightIcon} aria-hidden="true" />
       </Button>
     </div>
   );
@@ -116,9 +114,7 @@ export function ProductSourceChoice({
   return (
     <div className="grid min-w-0 grid-cols-1 gap-5">
       <div className="space-y-1">
-        <h2 className="text-subhead font-semibold">
-          De qual fornecedor você vai vender os produtos?
-        </h2>
+        <h2 className="section-title">De qual fornecedor você vai vender os produtos?</h2>
         <p className="text-sm text-muted-foreground">
           O fornecedor guarda o estoque e envia os produtos aos seus compradores. Este será o
           fornecedor da sua próxima loja, e dá para trocar depois.

@@ -13,7 +13,7 @@ function noticeText(filtering: boolean, brandHasFiscalDefaults: boolean): string
   }
   return filtering
     ? "Mostrando só estes. Abra cada um e preencha NCM, origem e unidade."
-    : "Eles continuam à venda; complete para poder emitir nota. Produto novo só é publicado com NCM, origem e unidade.";
+    : "Eles continuam à venda; complete para poder emitir nota. Produto novo só é publicado com NCM, origem, unidade e peso.";
 }
 
 /**
@@ -40,17 +40,13 @@ export function MissingFiscalNotice({
       className="flex flex-col gap-3 rounded-2xl border border-amber-600 bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="space-y-1">
-        <h2 className="text-sm font-semibold">{productsWord(count)}</h2>
+        <h2 className="section-title">{productsWord(count)}</h2>
         <p className="text-sm text-muted-foreground">
           {noticeText(filtering, brandHasFiscalDefaults)}
         </p>
       </div>
-      <Button
-        variant="outline"
-        className="min-h-11 shrink-0"
-        onClick={() => onFilterChange(!filtering)}
-      >
-        {filtering ? "Ver todos os produtos" : "Completar"}
+      <Button variant="outline" className="shrink-0" onClick={() => onFilterChange(!filtering)}>
+        {filtering ? "Ver todos os produtos" : "Ver só estes"}
       </Button>
     </section>
   );

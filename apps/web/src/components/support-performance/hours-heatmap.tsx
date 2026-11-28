@@ -78,7 +78,7 @@ function Header({ report, mode }: { report: SupportPerformanceReport; mode: Hour
   }
   return (
     <div className="space-y-1.5">
-      <h2 id="support-chart-title" className="text-subhead font-medium text-muted-foreground">
+      <h2 id="support-chart-title" className="admin-panel-title scroll-mt-24">
         {title}
       </h2>
       <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">

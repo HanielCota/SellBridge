@@ -49,11 +49,14 @@ function InviteCard({
   actions?: ReactNode;
 }) {
   return (
-    <section className="surface-card space-y-4 rounded-2xl bg-card p-5" aria-labelledby="invite">
-      <h1 id="invite" className="text-2xl font-semibold tracking-tight">
+    <section
+      className="surface-card space-y-4 rounded-3xl bg-card p-5 sm:p-6"
+      aria-labelledby="invite"
+    >
+      <h1 id="invite" className="page-title">
         {title}
       </h1>
-      <div className="space-y-2 text-sm text-muted-foreground">{children}</div>
+      <div className="space-y-2 text-subhead text-muted-foreground">{children}</div>
       {actions === undefined ? null : (
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center">{actions}</div>
       )}
@@ -64,14 +67,14 @@ function InviteCard({
 function InviteSkeleton() {
   return (
     <output
-      className="block surface-card space-y-4 rounded-2xl bg-card p-5"
+      className="block surface-card space-y-4 rounded-3xl bg-card p-5 sm:p-6"
       aria-busy="true"
       aria-label="Carregando convite"
     >
       <Skeleton className="h-7 w-64" />
       <Skeleton className="h-4 w-full" />
       <Skeleton className="h-4 w-2/3" />
-      <Skeleton className="h-11 w-48 rounded-full" />
+      <Skeleton className="h-11 w-48 rounded-xl" />
     </output>
   );
 }
@@ -95,18 +98,18 @@ function SignedOutInvite({
       title={`Ative o painel da ${supplierName}`}
       actions={
         <>
-          <Button asChild size="lg">
+          <Button asChild>
             <a href={`/cadastro/fornecedor?redirect=${redirect}`}>Criar minha conta</a>
           </Button>
-          <Button asChild variant="ghost" size="lg">
-            <a href={`/login?redirect=${redirect}`}>Já tenho conta: entrar</a>
+          <Button asChild variant="ghost">
+            <a href={`/login?redirect=${redirect}`}>Entrar com minha conta</a>
           </Button>
         </>
       }
     >
       <p>
         Os pedidos dos revendedores passam a ficar no painel do SellBridge. Lá você aceita, separa e
-        informa o envio de todos eles num lugar só.
+        registra o envio de todos eles num lugar só.
       </p>
       <p>
         Use o e-mail de pedidos <strong className="text-foreground">{maskedEmail}</strong> para
@@ -138,7 +141,7 @@ function ReadyInvite({ token, supplierName }: { token: string; supplierName: str
     <InviteCard
       title={`Ative o painel da ${supplierName}`}
       actions={
-        <Button size="lg" disabled={isActivating} onClick={() => void activate()}>
+        <Button disabled={isActivating} onClick={() => void activate()}>
           {isActivating ? "Ativando..." : "Ativar meu painel"}
         </Button>
       }
@@ -167,7 +170,7 @@ function WrongEmailInvite({ token, maskedEmail }: { token: string; maskedEmail: 
     <InviteCard
       title={`Este convite é para ${maskedEmail}`}
       actions={
-        <Button size="lg" disabled={isLeaving} onClick={() => void switchAccount()}>
+        <Button disabled={isLeaving} onClick={() => void switchAccount()}>
           {isLeaving ? "Saindo..." : "Sair e entrar com o e-mail certo"}
         </Button>
       }
@@ -199,7 +202,7 @@ function SettledInviteCard({ state }: { state: SettledInvite }) {
       <InviteCard
         title="Este fornecedor já tem painel"
         actions={
-          <Button asChild size="lg">
+          <Button asChild>
             <a href={PANEL_ORDERS_PATH}>Ir para o painel</a>
           </Button>
         }

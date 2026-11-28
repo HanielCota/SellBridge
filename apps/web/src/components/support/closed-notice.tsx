@@ -15,7 +15,7 @@ export function ClosedNotice({
       <p className="text-sm text-muted-foreground">Chamado encerrado. Reabra para responder.</p>
       <div className="flex gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onWriteNote}>
-          Nota interna
+          Escrever nota interna
         </Button>
         <Button
           type="button"

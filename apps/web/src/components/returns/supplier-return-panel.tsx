@@ -115,7 +115,7 @@ function useSendAnswer(claim: SupplierClaim) {
       );
       await refresh();
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }
 
@@ -201,7 +201,7 @@ function AnswerForm({ claim }: { claim: SupplierClaim }) {
       />
       <div className="grid gap-1.5">
         <div>
-          <Button type="submit" size="lg" disabled={problem !== null || send.isPending}>
+          <Button type="submit" disabled={problem !== null || send.isPending}>
             {send.isPending ? "Enviando…" : "Enviar resposta"}
           </Button>
         </div>
@@ -221,7 +221,7 @@ function NotReceived({ claim }: { claim: SupplierClaim }) {
       toast.success("Avisado: a equipe SellBridge vai conferir o rastreio");
       await refresh();
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return (
     <div className="grid gap-1.5 border-t border-border pt-4">
@@ -230,12 +230,7 @@ function NotReceived({ claim }: { claim: SupplierClaim }) {
         Avise aqui. A equipe SellBridge confere o rastreio com o revendedor.
       </p>
       <div>
-        <Button
-          variant="outline"
-          className="h-11"
-          disabled={report.isPending}
-          onClick={() => report.mutate()}
-        >
+        <Button variant="outline" disabled={report.isPending} onClick={() => report.mutate()}>
           {report.isPending ? "Enviando…" : "O pacote não chegou aqui"}
         </Button>
       </div>
@@ -251,7 +246,7 @@ function ReceivedForward({ claim }: { claim: SupplierClaim }) {
       toast.success("Recebimento anotado: confira o produto");
       await refresh();
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return (
     <div className="grid gap-2">
@@ -261,7 +256,7 @@ function ReceivedForward({ claim }: { claim: SupplierClaim }) {
         chegar, avise aqui e confira o produto.
       </p>
       <div>
-        <Button size="lg" disabled={received.isPending} onClick={() => received.mutate()}>
+        <Button disabled={received.isPending} onClick={() => received.mutate()}>
           {received.isPending ? "Salvando…" : "Recebi o pacote"}
         </Button>
       </div>

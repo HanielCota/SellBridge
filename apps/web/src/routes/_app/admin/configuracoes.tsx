@@ -6,7 +6,7 @@ import { RequireReceivingAccountCard } from "@/components/admin-settings/require
 import { ReceivingRulesCard } from "@/components/admin-settings/receiving-rules-card";
 import { ReturnAnswerDaysCard } from "@/components/admin-settings/return-answer-days-card";
 import { SignupRulesCard } from "@/components/admin-settings/signup-rules-card";
-import { PageHeader } from "@/components/layout/page-header";
+import { AdminPage, AdminSection, AdminSections } from "@/components/admin-console";
 import { dispatchCutoffQueryOptions } from "@/features/dispatch-cutoff/dispatch-cutoff.queries";
 import { contractSigningSettingsQueryOptions } from "@/features/contract-signing/contract-signing.queries";
 import { receivingRulesQueryOptions } from "@/features/supplier-payments/receiving-rules.queries";
@@ -29,16 +29,39 @@ export const Route = createFileRoute("/_app/admin/configuracoes")({
   component: SettingsPage,
 });
 
+/**
+ * Each platform rule in its own panel, saved on its own, grouped by topic: receiving money and
+ * approving suppliers, then sign-up and contracts, then the deadlines.
+ */
 function SettingsPage() {
   return (
-    <div className="space-y-6">
-      <PageHeader title="Configurações" description="Valores que valem para toda a plataforma." />
-      <RequireReceivingAccountCard />
-      <SignupRulesCard />
-      <ReceivingRulesCard />
-      <ReturnAnswerDaysCard />
-      <DispatchCutoffCard />
-      <ContractSigningCard />
-    </div>
+    <AdminPage
+      title="Configurações"
+      description="Regras que valem para toda a plataforma. Cada bloco salva sozinho."
+    >
+      <AdminSections>
+        <AdminSection
+          title="Recebimento"
+          description="Como o dinheiro das vendas chega aos fornecedores e o que a aprovação exige."
+        >
+          <ReceivingRulesCard />
+          <RequireReceivingAccountCard />
+        </AdminSection>
+        <AdminSection
+          title="Cadastro e contratos"
+          description="Quem pode se cadastrar como fornecedor e como os contratos são assinados."
+        >
+          <SignupRulesCard />
+          <ContractSigningCard />
+        </AdminSection>
+        <AdminSection
+          title="Prazos"
+          description="Os prazos usados quando o marketplace não informa uma data."
+        >
+          <DispatchCutoffCard />
+          <ReturnAnswerDaysCard />
+        </AdminSection>
+      </AdminSections>
+    </AdminPage>
   );
 }

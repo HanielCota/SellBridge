@@ -25,7 +25,11 @@ function OrdersTooltip({
   return (
     <TooltipCard title={formatTooltipDate(point.date, bucket)}>
       <TooltipRow color={BAR_COLOR} label="Pedidos" value={count.format(point.orders)} strong />
-      <TooltipRow color="var(--muted-foreground)" label="Peças" value={count.format(point.units)} />
+      <TooltipRow
+        color="var(--muted-foreground)"
+        label="Unidades"
+        value={count.format(point.units)}
+      />
       <TooltipRow
         color="var(--muted-foreground)"
         label="Valor vendido"
@@ -46,7 +50,7 @@ export function SalesOrdersChart({ data }: { data: SupplierSalesPageData }) {
       className="surface-card flex flex-col rounded-3xl bg-card p-5"
     >
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id="sales-orders-chart-title" className="text-subhead font-medium">
+        <h2 id="sales-orders-chart-title" className="section-title">
           {title}
         </h2>
         <span className="text-footnote text-muted-foreground tabular-nums">

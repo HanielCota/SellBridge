@@ -118,7 +118,7 @@ test("CNPJ baixado vai para a fila da equipe, que recusa com o motivo", async ({
   await signIn(admin, ADMIN_USER);
   await enableAdminMode(admin);
   await gotoHydrated(admin, "/admin/fornecedores");
-  await admin.getByRole("link", { name: /esperam? sua análise/ }).click();
+  await admin.getByRole("link", { name: /^Cadastros em análise/ }).click();
   await expect(admin).toHaveURL(/\/admin\/fornecedores\/aprovacao/);
   const item = admin.getByRole("listitem").filter({ hasText: name });
   await expect(item.getByText("CNPJ não está ativo na Receita")).toBeVisible();

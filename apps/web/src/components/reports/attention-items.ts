@@ -1,5 +1,5 @@
 import type { IconData } from "@/components/icons/icon";
-import { MoneyReceive02Icon, PackageIcon } from "@hugeicons/core-free-icons";
+import { HandMoneyIcon, LayersIcon } from "@/components/icons/solar";
 import type { LinkProps } from "@tanstack/react-router";
 import {
   CatalogBoxIcon,
@@ -73,7 +73,7 @@ function orderItemsFor(counts: AttentionCounts): AttentionItem[] {
   if (counts.ordersToForward > 0) {
     items.push({
       key: "orders-to-forward",
-      icon: PackageIcon,
+      icon: LayersIcon,
       tone: "review",
       title: ordersToForwardTitle(counts.ordersToForward),
       description: "O fornecedor só prepara depois que você envia o pedido.",
@@ -84,7 +84,7 @@ function orderItemsFor(counts: AttentionCounts): AttentionItem[] {
   if (counts.supplierPaymentsDue > 0) {
     items.push({
       key: "supplier-payments",
-      icon: MoneyReceive02Icon,
+      icon: HandMoneyIcon,
       tone: "review",
       title: plural(
         counts.supplierPaymentsDue,

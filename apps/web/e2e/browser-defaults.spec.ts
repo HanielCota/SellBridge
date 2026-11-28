@@ -45,7 +45,7 @@ test("the admin supplier form uses the app's own select, never the native one", 
   const database = e2eDatabase();
   const [supplier] = await database.select({ id: suppliers.id }).from(suppliers).limit(1);
   await database.$client.end();
-  await gotoHydrated(page, `/admin/fornecedores/${supplier?.id ?? ""}`);
+  await gotoHydrated(page, `/admin/fornecedores/${supplier?.id ?? ""}?secao=dados`);
   await expect(page.getByLabel("UF de origem")).toBeVisible();
   await expect(page.locator("select:not([aria-hidden='true'])")).toHaveCount(0);
 });
@@ -60,7 +60,7 @@ test("a form select opens its list as wide as the field, inside a phone screen",
   const database = e2eDatabase();
   const [supplier] = await database.select({ id: suppliers.id }).from(suppliers).limit(1);
   await database.$client.end();
-  await gotoHydrated(page, `/admin/fornecedores/${supplier?.id ?? ""}`);
+  await gotoHydrated(page, `/admin/fornecedores/${supplier?.id ?? ""}?secao=dados`);
   const field = page.getByLabel("Origem", { exact: true });
 
   await field.click();
@@ -78,13 +78,15 @@ test("a form select opens its list as wide as the field, inside a phone screen",
   expect((list?.x ?? 0) + (list?.width ?? 0)).toBeLessThanOrEqual(375);
 });
 
-test("the admin product management filter uses the app's own select", async ({ page }) => {
+test("the admin product management origin uses the app's own controls", async ({ page }) => {
   await signIn(page, ADMIN_USER);
   await enableAdminMode(page);
   await gotoHydrated(page, "/admin/products");
 
-  await page.getByLabel("Origem do produto").click();
-  await page.getByRole("option", { name: "Catálogo de fornecedores" }).click();
+  await page
+    .getByRole("navigation", { name: "Origem do produto" })
+    .getByRole("link", { name: "Catálogo de fornecedores" })
+    .click();
 
   await expect(page).toHaveURL(/origin=supplier/);
   await expect(page.locator("select:not([aria-hidden='true'])")).toHaveCount(0);

@@ -1,4 +1,4 @@
-import { NoteEditIcon } from "@hugeicons/core-free-icons";
+import { PenNewSquareIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { Button } from "@/components/ui/button";
 
@@ -31,19 +31,19 @@ export function DraftProductsNotice({ count, draftsHref }: DraftProductsNoticePr
     >
       <div className="flex gap-3">
         <Icon
-          icon={NoteEditIcon}
+          icon={PenNewSquareIcon}
           aria-hidden="true"
           className="mt-0.5 size-5 shrink-0 text-amber-700 dark:text-amber-300"
         />
         <div className="space-y-1">
-          <h2 className="text-sm font-semibold">{draftProductsTitle(count)}</h2>
+          <h2 className="section-title">{draftProductsTitle(count)}</h2>
           <p className="text-sm text-muted-foreground">
             Os revendedores ainda não veem esses produtos. Para publicar, complete em cada um o NCM,
             a origem, a unidade e o peso.
           </p>
         </div>
       </div>
-      <Button variant="outline" className="min-h-11 shrink-0" asChild>
+      <Button variant="outline" className="shrink-0" asChild>
         <a href={draftsHref}>Ver rascunhos</a>
       </Button>
     </section>

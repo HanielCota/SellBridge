@@ -3,6 +3,7 @@ import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { Hint } from "@/components/ui/hint";
+import { NavGlyph, type NavGlyphName } from "@/components/layout/nav-glyph";
 import { cn } from "@/lib/utils";
 import type { TrendTone } from "@/features/reports/trend-tone";
 import { Sparkline } from "./figures";
@@ -18,6 +19,8 @@ export interface StatTileLink {
 
 export interface StatTileProps {
   label: string;
+  /** What the figure is about, in a ringed circle before the name. */
+  icon?: NavGlyphName;
   figure: ReactNode;
   /** How the figure moved against the previous period (or the team), plus any short note. */
   change: ReactNode;
@@ -35,8 +38,34 @@ export interface StatTileProps {
   link?: StatTileLink;
 }
 
+/** The tile's name, after its icon when it has one. */
+function TileLabel({
+  label,
+  icon,
+  isTerm,
+}: {
+  label: string;
+  icon: NavGlyphName | undefined;
+  isTerm: boolean;
+}) {
+  return (
+    <span className="flex min-w-0 items-center gap-2.5">
+      {icon === undefined ? null : (
+        <span
+          aria-hidden="true"
+          className="grid size-9 shrink-0 place-items-center rounded-full border border-border bg-card text-foreground"
+        >
+          <NavGlyph name={icon} className="size-4.5" />
+        </span>
+      )}
+      <span className={cn("text-sm text-muted-foreground", isTerm && "hinted-term")}>{label}</span>
+    </span>
+  );
+}
+
 function TileBody({
   label,
+  icon,
   figure,
   change,
   trend,
@@ -47,10 +76,8 @@ function TileBody({
 }: StatTileProps) {
   return (
     <>
-      <div className="flex items-start justify-between gap-3">
-        <span className={cn("text-sm text-muted-foreground", isTerm && "hinted-term")}>
-          {label}
-        </span>
+      <div className="flex items-center justify-between gap-3">
+        <TileLabel label={label} icon={icon} isTerm={isTerm} />
         {link ? (
           <Icon
             icon={SeeAllIcon}

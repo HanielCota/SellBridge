@@ -1,4 +1,4 @@
-import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { AltArrowRightIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type {
   AgentPerformance,
@@ -109,9 +109,9 @@ export function SubjectsCard({ report }: { report: SupportPerformanceReport }) {
         }
       : null;
   return (
-    <OverviewCard id="support-subjects-title" title="Assuntos que mais geram chamados" more={more}>
+    <OverviewCard title="Assuntos que mais geram chamados" more={more}>
       {top.length === 0 ? (
-        <EmptyRows text="Nenhum chamado no período." />
+        <EmptyRows text="Os assuntos aparecem aqui assim que chegarem chamados." />
       ) : (
         <ul className="space-y-5">
           {top.map((subject) => (
@@ -159,7 +159,7 @@ function TeamRow({ agent }: { agent: AgentPerformance }) {
           <span className="block text-xs text-muted-foreground tabular-nums">{nowLine(agent)}</span>
         </span>
         <Icon
-          icon={ArrowRight01Icon}
+          icon={AltArrowRightIcon}
           className="mt-2 size-4 shrink-0 text-muted-foreground"
           aria-hidden="true"
         />
@@ -179,7 +179,7 @@ export function TeamCard({ report }: { report: SupportPerformanceReport }) {
         }
       : null;
   return (
-    <OverviewCard id="support-team-title" title="Equipe" more={more}>
+    <OverviewCard title="Equipe" more={more}>
       {report.team.length === 0 ? (
         <EmptyRows text="Ninguém na equipe de suporte ainda." />
       ) : (

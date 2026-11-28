@@ -2,11 +2,9 @@ import { dispatchCutoffSettingsSchema } from "@sellbridge/shared/dispatch-cutoff
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import { ErrorState } from "@/components/feedback/error-state";
-import { PaymentPill } from "@/components/supplier-payments/supplier-payment-badge";
+import { AdminPanel, AdminStatus } from "@/components/admin-console";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import {
   type CutoffChoice,
@@ -15,7 +13,7 @@ import {
 import { saveDispatchCutoffFn } from "@/features/dispatch-cutoff/dispatch-cutoff.functions";
 import { dispatchCutoffQueryOptions } from "@/features/dispatch-cutoff/dispatch-cutoff.queries";
 import { errorMessage } from "@/lib/errors";
-import { formatAbsoluteTime } from "@/lib/relative-time";
+import { SaveConsequence, SettingQueryState, SinceLine } from "./setting-parts";
 
 type CutoffView = Awaited<
   ReturnType<
@@ -70,30 +68,14 @@ function useSaveCutoff() {
       );
       await queryClient.invalidateQueries({ queryKey: dispatchCutoffQueryOptions().queryKey });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
-}
-
-function CutoffStatus({ view }: { view: CutoffView }) {
-  if (view.since === null) {
-    return <PaymentPill tone="neutral">Desligado</PaymentPill>;
-  }
-  return (
-    <PaymentPill tone="success">{`Ligado desde ${formatAbsoluteTime(new Date(view.since))}`}</PaymentPill>
-  );
 }
 
 /** What saving changes, written before the click (only when something changes). */
 function Consequence({ view, choice }: { view: CutoffView; choice: CutoffChoice }) {
   const consequence = cutoffConsequence(choiceOf(view), choice);
-  if (consequence === null) {
-    return null;
-  }
-  return (
-    <p className="rounded-2xl bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">
-      {consequence}
-    </p>
-  );
+  return <SaveConsequence lines={consequence === null ? [] : [consequence]} />;
 }
 
 function TimeInput(props: {
@@ -112,7 +94,7 @@ function TimeInput(props: {
       <Input
         id={inputId}
         type="time"
-        className="h-11 sm:max-w-40"
+        className="sm:max-w-40"
         value={props.value}
         aria-invalid={props.error === undefined ? undefined : true}
         aria-describedby={props.error === undefined ? undefined : errorId}
@@ -148,7 +130,7 @@ function CutoffForm({ view }: { view: CutoffView }) {
             Dar prazo de postagem pelo horário de corte
           </label>
         </div>
-        <p id={`${switchId}-hint`} className="pl-14 text-footnote text-muted-foreground">
+        <p id={`${switchId}-hint`} className="ps-14 text-footnote text-muted-foreground">
           Venda que chega ao fornecedor antes do horário é postada até o fim daquele dia útil.
           Depois do horário, até o fim do próximo dia útil. Sábado, domingo e feriado nacional não
           contam. Exemplo: com o corte às 14:30, a venda de sexta às 15:00 é postada até segunda.
@@ -169,7 +151,7 @@ function CutoffForm({ view }: { view: CutoffView }) {
       {changed ? <Consequence view={view} choice={choice} /> : null}
       <div>
         <Button
-          size="lg"
+          variant="secondary"
           disabled={!changed || hasErrors || save.isPending}
           onClick={() => save.mutate(choice)}
         >
@@ -186,33 +168,35 @@ function CutoffForm({ view }: { view: CutoffView }) {
  */
 export function DispatchCutoffCard() {
   const query = useQuery(dispatchCutoffQueryOptions());
+  const since = query.data?.since ?? null;
+  const status =
+    query.data === undefined ? undefined : (
+      <AdminStatus
+        tone={since === null ? "neutral" : "success"}
+        label={since === null ? "Desligado" : "Ligado"}
+      />
+    );
   return (
-    <section
-      aria-labelledby="dispatch-cutoff-title"
-      className="surface-card grid max-w-3xl gap-4 rounded-3xl bg-card p-5 sm:p-6"
+    <AdminPanel
+      title="Prazo de postagem pelo horário de corte"
+      label="Prazo de postagem pelo horário de corte"
+      description="Para o pedido que chega sem data de postagem."
+      actions={status}
     >
-      <div className="grid gap-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 id="dispatch-cutoff-title" className="text-subhead font-medium">
-            Prazo de postagem pelo horário de corte
-          </h2>
-          {query.data === undefined ? null : <CutoffStatus view={query.data} />}
-        </div>
+      <div className="grid gap-4">
         <p className="text-sm text-muted-foreground">
           Quando o marketplace manda a data de postagem, vale a dele: o Mercado Livre já conta o
-          horário de corte da loja. Este horário vale para o pedido que chega sem essa data.
+          horário de corte da loja.
         </p>
+        <SinceLine label="Ligado" since={since} />
+        <SettingQueryState query={query} skeletonClassName="h-40 rounded-xl" />
+        {query.data === undefined ? null : (
+          <CutoffForm
+            key={`${query.data.enabled}-${query.data.mercadoLivre}-${query.data.shopee}-${query.data.tiktokShop}`}
+            view={query.data}
+          />
+        )}
       </div>
-      {query.isPending ? <Skeleton className="h-40 rounded-2xl" /> : null}
-      {query.isError ? (
-        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
-      ) : null}
-      {query.data === undefined ? null : (
-        <CutoffForm
-          key={`${query.data.enabled}-${query.data.mercadoLivre}-${query.data.shopee}-${query.data.tiktokShop}`}
-          view={query.data}
-        />
-      )}
-    </section>
+    </AdminPanel>
   );
 }

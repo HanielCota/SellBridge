@@ -1,5 +1,3 @@
-import { CheckmarkCircle02Icon, SquareLock02Icon } from "@hugeicons/core-free-icons";
-import { Icon } from "@/components/icons/icon";
 import {
   healthLevel,
   ISSUE_SEVERITY,
@@ -8,10 +6,10 @@ import {
 } from "@sellbridge/shared/customer-health";
 import type { ReactElement } from "react";
 import { HealthRing } from "@/components/admin/health-ring";
-import { SEVERITY_BADGE } from "@/components/admin/issue-style";
+import { SEVERITY_TONE } from "@/components/admin/issue-style";
+import { AdminStatus } from "@/components/admin-console";
 import { TERM_HINTS } from "@/components/icons/action-icons";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
-import { Badge } from "@/components/ui/badge";
 import { HintedText } from "@/components/ui/hint";
 import type { RankedCustomer } from "@/features/admin/customer-ranking";
 import { describeIssue } from "@/features/admin/issue-copy";
@@ -87,7 +85,7 @@ export function CustomerStores({ customer }: { customer: RankedCustomer }) {
           })}
         </span>
       ) : null}
-      <span className="min-w-0 space-y-0.5 text-footnote">
+      <span className="flex min-w-0 flex-col items-start gap-1 text-footnote">
         <span
           className={cn(
             "block max-w-56 truncate",
@@ -98,11 +96,14 @@ export function CustomerStores({ customer }: { customer: RankedCustomer }) {
           {summary.text}
         </span>
         {summary.pending > 0 ? (
-          <span className="block font-medium text-amber-700 dark:text-amber-400">
-            {summary.pending === 1
-              ? "1 loja sem fornecedor"
-              : `${summary.pending} lojas sem fornecedor`}
-          </span>
+          <AdminStatus
+            tone="warning"
+            label={
+              summary.pending === 1
+                ? "1 loja sem fornecedor"
+                : `${summary.pending} lojas sem fornecedor`
+            }
+          />
         ) : null}
       </span>
     </div>
@@ -129,6 +130,10 @@ function ChipHint({
   );
 }
 
+/**
+ * The account's state in the list: blocked, its open problems (the worst two, then "+N"), still
+ * in the first steps, or all clear. Always a status pill, so every state reads the same way.
+ */
 export function CustomerHealthBadges({
   customer,
   withHints = true,
@@ -137,30 +142,21 @@ export function CustomerHealthBadges({
   withHints?: boolean;
 }) {
   if (customer.banned) {
-    return (
-      <Badge variant="destructive">
-        <Icon icon={SquareLock02Icon} weight="tinted" />
-        Bloqueado
-      </Badge>
-    );
+    return <AdminStatus tone="danger" label="Bloqueado" />;
   }
   const { issues, completedSteps, nextStep } = customer.health;
   if (issues.length === 0 && nextStep) {
     return (
       <ChipHint label={TERM_HINTS.onboardingSteps} withHints={withHints}>
-        <Badge variant="secondary">
-          Primeiros passos {completedSteps}/{ONBOARDING_STEPS.length}
-        </Badge>
+        <AdminStatus
+          tone="neutral"
+          label={`Primeiros passos ${completedSteps}/${ONBOARDING_STEPS.length}`}
+        />
       </ChipHint>
     );
   }
   if (issues.length === 0) {
-    return (
-      <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
-        <Icon icon={CheckmarkCircle02Icon} weight="tinted" />
-        Tudo em dia
-      </Badge>
-    );
+    return <AdminStatus tone="success" label="Tudo em dia" />;
   }
   const hidden = issues.length - VISIBLE_ISSUE_BADGES;
   return (
@@ -169,11 +165,11 @@ export function CustomerHealthBadges({
         const copy = describeIssue(issue);
         return (
           <ChipHint key={issue.kind} label={copy.description} withHints={withHints}>
-            <Badge className={SEVERITY_BADGE[ISSUE_SEVERITY[issue.kind]]}>{copy.badge}</Badge>
+            <AdminStatus tone={SEVERITY_TONE[ISSUE_SEVERITY[issue.kind]]} label={copy.badge} />
           </ChipHint>
         );
       })}
-      {hidden > 0 ? <Badge variant="secondary">+{hidden}</Badge> : null}
+      {hidden > 0 ? <AdminStatus tone="neutral" label={`+${hidden}`} /> : null}
     </span>
   );
 }

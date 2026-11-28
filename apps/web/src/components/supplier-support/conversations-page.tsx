@@ -1,26 +1,27 @@
-import { ChartColumnIcon, Comment01Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { AddIcon, Chart2Icon, ChatLineIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
-import type { SupplierConversationsSearch, TicketStatus } from "@sellbridge/shared/schemas";
+import type { ReactNode } from "react";
+import {
+  TICKET_STATUSES,
+  type SupplierConversationsSearch,
+  type TicketStatus,
+} from "@sellbridge/shared/schemas";
 import {
   CONVERSATION_STATUS_LABELS,
+  SUPPLIER_CONVERSATION_TOPIC_IDS,
   SUPPLIER_CONVERSATION_TOPIC_LABELS,
   type ConversationSide,
 } from "@sellbridge/shared/supplier-conversation-topics";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { FilterTabs } from "@/components/data/filter-tabs";
+import { FilterPanel, ListToolbar, type FilterGroupSpec } from "@/components/data/list-toolbar";
 import { SearchInput } from "@/components/data/search-input";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
-import { PageHeader } from "@/components/layout/page-header";
+import { SupportLayout } from "@/components/support/support-layout";
 import { ConversationTable } from "@/components/supplier-support/conversation-list";
-import { ConversationTopicFilter } from "@/components/supplier-support/conversation-topic-filter";
-import {
-  conversationsLabel,
-  SupportAreaTabs,
-} from "@/components/supplier-support/support-area-tabs";
-import { TicketStatusFilter } from "@/components/support/ticket-status-filter";
+import { conversationsLabel } from "@/components/supplier-support/support-area-tabs";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { myConversationsQueryOptions } from "@/features/supplier-support/supplier-support.queries";
@@ -37,7 +38,7 @@ function NewConversationButton() {
   return (
     <Button asChild>
       <Link to="/suporte/fornecedores/novo">
-        <Icon icon={PlusSignIcon} aria-hidden="true" />
+        <Icon icon={AddIcon} aria-hidden="true" />
         Falar com um fornecedor
       </Link>
     </Button>
@@ -49,7 +50,7 @@ function ReportButton() {
   return (
     <Button asChild variant="outline">
       <Link to="/suporte/revendedores/relatorio">
-        <Icon icon={ChartColumnIcon} aria-hidden="true" />
+        <Icon icon={Chart2Icon} aria-hidden="true" />
         Ver relatório
       </Link>
     </Button>
@@ -60,7 +61,7 @@ function NoConversations({ kind, isFiltered }: { kind: ProfileKind; isFiltered: 
   if (isFiltered) {
     return (
       <EmptyState
-        icon={Comment01Icon}
+        icon={ChatLineIcon}
         title="Nenhuma conversa com esses filtros"
         description={
           kind === "supplier" ? "Mude a busca ou o assunto." : "Mude a busca ou a situação."
@@ -71,7 +72,7 @@ function NoConversations({ kind, isFiltered }: { kind: ProfileKind; isFiltered: 
   if (kind === "supplier") {
     return (
       <EmptyState
-        icon={Comment01Icon}
+        icon={ChatLineIcon}
         title="Nenhuma mensagem de revendedor ainda"
         description="Quando uma loja que vende seus produtos escrever, a conversa aparece aqui e você recebe um aviso."
       />
@@ -79,7 +80,7 @@ function NoConversations({ kind, isFiltered }: { kind: ProfileKind; isFiltered: 
   }
   return (
     <EmptyState
-      icon={Comment01Icon}
+      icon={ChatLineIcon}
       title="Você ainda não falou com fornecedores"
       description="Escolha a loja, o assunto e escreva. O fornecedor responde por aqui."
     />
@@ -106,6 +107,11 @@ const EMPTY_TABS: Record<TicketStatus, { title: string; description: string }> =
   },
 };
 
+/** The filter panel's "no filter" choice; it maps back to undefined in the address. */
+const ALL = "all";
+
+type ChangeSearch = (patch: Partial<SupplierConversationsSearch>) => void;
+
 function SearchField({
   search,
   placeholder,
@@ -113,7 +119,7 @@ function SearchField({
 }: {
   search: SupplierConversationsSearch;
   placeholder: string;
-  onChange: (patch: Partial<SupplierConversationsSearch>) => void;
+  onChange: ChangeSearch;
 }) {
   const { term, setTerm } = useUrlSearchQuery({
     urlQuery: search.query,
@@ -123,91 +129,145 @@ function SearchField({
     <SearchInput
       label="Buscar conversas"
       placeholder={placeholder}
-      className="flex-1"
+      className="w-full"
       value={term}
       onValueChange={setTerm}
     />
   );
 }
 
+/** One of the ticket statuses, or undefined for "all" and anything unknown. */
+function statusOf(value: string | undefined): TicketStatus | undefined {
+  return TICKET_STATUSES.find((status) => status === value);
+}
+
+/** A store's conversations: the search, and the status inside "Filtros". */
 function ResellerFilters({
   search,
   onChange,
+  action,
 }: {
   search: SupplierConversationsSearch;
-  onChange: (patch: Partial<SupplierConversationsSearch>) => void;
+  onChange: ChangeSearch;
+  action: ReactNode;
 }) {
+  const statusGroup: FilterGroupSpec = {
+    key: "status",
+    label: "Situação",
+    options: [
+      { value: ALL, label: "Todas as situações" },
+      ...TICKET_STATUSES.map((status) => ({
+        value: status,
+        label: CONVERSATION_STATUS_LABELS.reseller[status],
+      })),
+    ],
+    value: search.status ?? ALL,
+    defaultValue: ALL,
+  };
   return (
-    <div className="flex flex-col gap-3 sm:flex-row">
-      <SearchField
-        search={search}
-        placeholder="Buscar assunto, loja ou pedido"
-        onChange={onChange}
-      />
-      <TicketStatusFilter
-        labels={CONVERSATION_STATUS_LABELS.reseller}
-        value={search.status}
-        onChange={(status) => onChange({ status })}
-      />
-    </div>
-  );
-}
-
-/**
- * A Fazer, Em andamento and Finalizado, each with how many conversations it holds under the
- * topic and search picked below them.
- */
-function SupplierQueueFilters({
-  search,
-  counts,
-  onChange,
-}: {
-  search: SupplierConversationsSearch;
-  counts: ConversationCounts;
-  onChange: (patch: Partial<SupplierConversationsSearch>) => void;
-}) {
-  return (
-    <div className="flex flex-col gap-3">
-      <FilterTabs
-        legend="Situação das conversas"
-        value={search.status ?? "open"}
-        tabs={QUEUE_TABS.map((status) => ({
-          value: status,
-          label: CONVERSATION_STATUS_LABELS.supplier[status],
-          count: counts[status],
-        }))}
-        onChange={(status) => onChange({ status })}
-      />
-      <div className="flex flex-col gap-3 sm:flex-row">
-        <ConversationTopicFilter
-          value={search.assunto}
-          onChange={(assunto) => onChange({ assunto })}
-        />
+    <ListToolbar
+      action={action}
+      search={
         <SearchField
           search={search}
           placeholder="Buscar assunto, loja ou pedido"
           onChange={onChange}
         />
-      </div>
-    </div>
+      }
+    >
+      <FilterPanel
+        groups={[statusGroup]}
+        onApply={({ groups }) => onChange({ status: statusOf(groups.status) })}
+      />
+    </ListToolbar>
   );
 }
 
-function ConversationFilters({
+/**
+ * The supplier's queue: A fazer, Em andamento and Finalizado (each with how many conversations it
+ * holds under the topic and search picked) and the topic, both inside "Filtros".
+ */
+function supplierQueueGroups(
+  search: SupplierConversationsSearch,
+  counts: ConversationCounts,
+): FilterGroupSpec[] {
+  const statusGroup: FilterGroupSpec = {
+    key: "status",
+    label: "Situação",
+    options: QUEUE_TABS.map((status) => ({
+      value: status,
+      label: `${CONVERSATION_STATUS_LABELS.supplier[status]} · ${counts[status]}`,
+    })),
+    value: search.status ?? "open",
+    defaultValue: "open",
+  };
+  const topicGroup: FilterGroupSpec = {
+    key: "assunto",
+    label: "Assunto",
+    options: [
+      { value: ALL, label: "Todos os assuntos" },
+      ...SUPPLIER_CONVERSATION_TOPIC_IDS.map((topic) => ({
+        value: topic,
+        label: SUPPLIER_CONVERSATION_TOPIC_LABELS[topic],
+      })),
+    ],
+    value: search.assunto ?? ALL,
+    defaultValue: ALL,
+  };
+  return [statusGroup, topicGroup];
+}
+
+function SupplierQueueFilters({
   search,
-  side,
   counts,
   onChange,
+  action,
 }: {
+  search: SupplierConversationsSearch;
+  counts: ConversationCounts;
+  onChange: ChangeSearch;
+  action: ReactNode;
+}) {
+  return (
+    <ListToolbar
+      action={action}
+      search={
+        <SearchField
+          search={search}
+          placeholder="Buscar assunto, loja ou pedido"
+          onChange={onChange}
+        />
+      }
+    >
+      <FilterPanel
+        groups={supplierQueueGroups(search, counts)}
+        onApply={({ groups }) =>
+          onChange({
+            status: statusOf(groups.status) ?? "open",
+            assunto: SUPPLIER_CONVERSATION_TOPIC_IDS.find((topic) => topic === groups.assunto),
+          })
+        }
+      />
+    </ListToolbar>
+  );
+}
+
+interface ConversationFiltersProps {
   search: SupplierConversationsSearch;
   side: ConversationSide;
   counts: ConversationCounts;
   onChange: (patch: Partial<SupplierConversationsSearch>) => void;
-}) {
+  /** The page's action ("Nova conversa", "Relatório"), at the end of the row. */
+  action: ReactNode;
+}
+
+function ConversationFilters({ search, side, counts, onChange, action }: ConversationFiltersProps) {
   if (side === "supplier") {
-    return <SupplierQueueFilters search={search} counts={counts} onChange={onChange} />;
+    return (
+      <SupplierQueueFilters search={search} counts={counts} onChange={onChange} action={action} />
+    );
   }
-  return <ResellerFilters search={search} onChange={onChange} />;
+  return <ResellerFilters search={search} onChange={onChange} action={action} />;
 }
 
 function totalOf(counts: ConversationCounts): number {
@@ -227,7 +287,7 @@ function EmptyResults({
     const tab = CONVERSATION_STATUS_LABELS.supplier[search.status ?? "open"];
     return (
       <EmptyState
-        icon={Comment01Icon}
+        icon={ChatLineIcon}
         title={`Nenhuma conversa de ${SUPPLIER_CONVERSATION_TOPIC_LABELS[search.assunto]} em ${tab}`}
         description="Escolha Todos os assuntos para ver as outras conversas."
       />
@@ -235,7 +295,7 @@ function EmptyResults({
   }
   if (side === "supplier" && search.query === undefined) {
     const empty = EMPTY_TABS[search.status ?? "open"];
-    return <EmptyState icon={Comment01Icon} title={empty.title} description={empty.description} />;
+    return <EmptyState icon={ChatLineIcon} title={empty.title} description={empty.description} />;
   }
   return <NoConversations kind={kind} isFiltered />;
 }
@@ -249,12 +309,24 @@ function ConversationResults({
   search: SupplierConversationsSearch;
   onChange: (patch: Partial<SupplierConversationsSearch>) => void;
 }) {
+  const action = <ConversationsAction kind={kind} />;
   const query = useQuery(myConversationsQueryOptions(search));
+  // While loading, failing or empty there is no filter row: the action stands on its own there.
   if (query.isPending) {
-    return <Skeleton className="h-64 rounded-3xl" aria-label="Carregando conversas" />;
+    return (
+      <div className="space-y-4">
+        <ListToolbar action={action} />
+        <Skeleton className="h-64 rounded-3xl" aria-label="Carregando conversas" />
+      </div>
+    );
   }
   if (query.isError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
+    return (
+      <div className="space-y-4">
+        <ListToolbar action={action} />
+        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+      </div>
+    );
   }
   const { side, counts } = query.data;
   const hasNoSearch = search.query === undefined && search.assunto === undefined;
@@ -266,9 +338,16 @@ function ConversationResults({
   if (hasNone) {
     return <NoConversations kind={kind} isFiltered={false} />;
   }
+  // The toolbar stays with the list it filters, closer than the page's sections.
   return (
-    <>
-      <ConversationFilters search={search} side={side} counts={counts} onChange={onChange} />
+    <div className="space-y-4">
+      <ConversationFilters
+        search={search}
+        side={side}
+        counts={counts}
+        onChange={onChange}
+        action={action}
+      />
       {query.data.items.length === 0 ? (
         <EmptyResults kind={kind} side={side} search={search} />
       ) : (
@@ -278,8 +357,13 @@ function ConversationResults({
           onPageChange={(page) => onChange({ page })}
         />
       )}
-    </>
+    </div>
   );
+}
+
+/** A store starts a conversation; a supplier opens its report. */
+function ConversationsAction({ kind }: { kind: ProfileKind }) {
+  return kind === "seller" ? <NewConversationButton /> : <ReportButton />;
 }
 
 /** "Fornecedores" for a store, "Revendedores" for a supplier: the same inbox, per side. */
@@ -293,15 +377,10 @@ export function ConversationsPage({
   onSearchChange: (patch: Partial<SupplierConversationsSearch>) => void;
 }) {
   return (
-    <>
-      <PageHeader
-        title="Suporte"
-        description={DESCRIPTIONS[kind]}
-        actions={kind === "seller" ? <NewConversationButton /> : <ReportButton />}
-      />
-      <SupportAreaTabs current="conversations" kind={kind} />
+    <SupportLayout area="conversations" kind={kind}>
       <h2 className="sr-only">{conversationsLabel(kind)}</h2>
+      <p className="text-sm text-muted-foreground">{DESCRIPTIONS[kind]}</p>
       <ConversationResults kind={kind} search={search} onChange={onSearchChange} />
-    </>
+    </SupportLayout>
   );
 }

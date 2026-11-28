@@ -447,7 +447,7 @@ function useCancelShipment(update: ShipmentUpdate) {
     },
     confirm: () => {
       if (!reason.trim()) {
-        setError("Informe o motivo do cancelamento");
+        setError("Digite o motivo do cancelamento");
         return;
       }
       update.mutation.mutate(
@@ -537,7 +537,7 @@ function useShipmentUpdate(
       setNote("");
       toast.success("Envio atualizado");
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return {
     carrier,

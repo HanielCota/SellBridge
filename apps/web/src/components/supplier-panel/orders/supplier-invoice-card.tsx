@@ -1,13 +1,13 @@
 import {
-  Alert02Icon,
-  Clock01Icon,
-  Copy01Icon,
-  File01Icon,
+  CheckIcon,
+  ClockCircleIcon,
+  CodeIcon,
+  CopyIcon,
+  DangerTriangleIcon,
+  DocumentTextIcon,
   PrinterIcon,
-  ReloadIcon,
-  SourceCodeIcon,
-  Tick02Icon,
-} from "@hugeicons/core-free-icons";
+  RestartIcon,
+} from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import {
   formatAccessKey,
@@ -39,10 +39,10 @@ export interface SupplierInvoice {
 }
 
 const ICONS: Record<InvoiceStatus, ReactNode> = {
-  queued: <Icon icon={Clock01Icon} aria-hidden="true" className="size-3.5" />,
-  sent: <Icon icon={Clock01Icon} aria-hidden="true" className="size-3.5" />,
-  authorized: <Icon icon={Tick02Icon} aria-hidden="true" className="size-3.5" />,
-  attention: <Icon icon={Alert02Icon} aria-hidden="true" className="size-3.5" />,
+  queued: <Icon icon={ClockCircleIcon} aria-hidden="true" className="size-3.5" />,
+  sent: <Icon icon={ClockCircleIcon} aria-hidden="true" className="size-3.5" />,
+  authorized: <Icon icon={CheckIcon} aria-hidden="true" className="size-3.5" />,
+  attention: <Icon icon={DangerTriangleIcon} aria-hidden="true" className="size-3.5" />,
   cancelled: undefined,
 };
 
@@ -100,7 +100,7 @@ function AuthorizedActions({ invoice, parcel }: { invoice: SupplierInvoice; parc
             target="_blank"
             rel="noopener noreferrer"
           >
-            <Icon icon={SourceCodeIcon} aria-hidden="true" />
+            <Icon icon={CodeIcon} aria-hidden="true" />
             Baixar XML
           </a>
         </Button>
@@ -110,7 +110,7 @@ function AuthorizedActions({ invoice, parcel }: { invoice: SupplierInvoice; parc
           variant="outline"
           onClick={() => void copyToClipboard(invoice.accessKey ?? "", "Chave de acesso copiada")}
         >
-          <Icon icon={Copy01Icon} aria-hidden="true" />
+          <Icon icon={CopyIcon} aria-hidden="true" />
           Copiar chave
         </Button>
       )}
@@ -178,7 +178,7 @@ function ProblemDetails({
           disabled={retry.isPending}
           onClick={() => retry.mutate(shipmentId)}
         >
-          <Icon icon={ReloadIcon} aria-hidden="true" />
+          <Icon icon={RestartIcon} aria-hidden="true" />
           {retry.isPending ? "Enviando..." : "Tentar de novo"}
         </Button>
         <Button asChild variant="link">
@@ -219,7 +219,7 @@ export function SupplierInvoiceCard({
     <section aria-label={title} className="space-y-3 rounded-2xl border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-subhead font-semibold">
-          <Icon icon={File01Icon} aria-hidden="true" className="size-5" />
+          <Icon icon={DocumentTextIcon} aria-hidden="true" className="size-5" />
           {title}
         </h3>
         <TonePill

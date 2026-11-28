@@ -1,5 +1,13 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
-import { DEMO_USER, gotoHydrated, signIn } from "./helpers";
+import {
+  setPeriod,
+  periodButton,
+  overviewPeriods,
+  setOverviewPeriod,
+  DEMO_USER,
+  gotoHydrated,
+  signIn,
+} from "./helpers";
 
 /*
  * Regression: a click that only changed the address search (period tab, store, filter of a
@@ -66,25 +74,25 @@ test.beforeEach(async ({ page }) => {
 
 test("trocar o período da visão geral mantém a rolagem da página", async ({ page }) => {
   await gotoHydrated(page, "/dashboard?period=180d");
-  const periods = page.getByRole("group", { name: "Período" });
+  const periods = overviewPeriods(page);
   const onScreen = await scrollPast(page, periods);
 
-  await periods.getByText("30 dias", { exact: true }).click();
+  await setOverviewPeriod(page, "30 dias");
 
   await expect(page).toHaveURL(/period=30d/);
-  await expect(page.getByText("comparado com os 30 dias anteriores")).toBeVisible();
+  await expect(page.getByText("nos 30 dias anteriores", { exact: false })).toBeVisible();
   await expectControlInPlace(periods, onScreen);
 });
 
 test("trocar o período da operação dos pedidos mantém a rolagem da página", async ({ page }) => {
   await gotoHydrated(page, "/pedidos");
   const operations = page.getByRole("region", { name: "Pedidos para enviar" });
-  const periods = operations.getByRole("group", { name: "Período" });
+  const periods = periodButton(operations);
   const orders = operations.getByRole("list").first();
   await expect(orders).toHaveAttribute("aria-busy", "false");
   const onScreen = await scrollPast(page, periods);
 
-  await periods.getByText("6 meses", { exact: true }).click();
+  await setPeriod(page, "6 meses", operations);
 
   await expect(page).toHaveURL(/period=180d/);
   await expect(orders).toHaveAttribute("aria-busy", "false");
@@ -93,7 +101,7 @@ test("trocar o período da operação dos pedidos mantém a rolagem da página",
 
 test("um link do menu abre a outra página no topo", async ({ page }) => {
   await gotoHydrated(page, "/dashboard?period=180d");
-  await scrollPast(page, page.getByRole("group", { name: "Período" }));
+  await scrollPast(page, overviewPeriods(page));
 
   await page.getByRole("navigation").getByRole("link", { name: "Pedidos", exact: true }).click();
 

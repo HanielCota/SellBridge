@@ -70,7 +70,7 @@ export function useAdvanceShipment(supplierId: string) {
       await refresh();
     },
     onError: async (error) => {
-      toast.error(errorMessage(error));
+      toast.error(errorMessage(error), { id: "action-error" });
       await refresh();
     },
   });
@@ -106,6 +106,6 @@ export function useRetrySupplierInvoice(supplierId: string) {
       toast.success("Nota na fila de novo. Em até 2 minutos ela vai para o Bling.");
       await refresh();
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }

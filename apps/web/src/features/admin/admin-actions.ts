@@ -129,14 +129,20 @@ function courtesyEndLabel(details: AdminEventDetails | null): string {
   return typeof expiresAt === "string" ? `até ${lastDayOf(expiresAt)}` : "sem data para acabar";
 }
 
+/** "do plano Pro", or "de um plano" when the plan is unknown. */
+function courtesyPlanOf(details: AdminEventDetails | null): string {
+  const plan = courtesyPlanLabel(details);
+  return plan.startsWith("o ") ? `d${plan}` : `de ${plan}`;
+}
+
 function courtesyReasonLabel(details: AdminEventDetails | null): string {
   const reason = details?.reason;
   return typeof reason === "string" && reason !== "" ? `. Motivo: ${reason}` : "";
 }
 
-/** "Concedeu o plano Elite sem cobrança, até 28/02/2027. Motivo: conta do cliente." */
+/** "Concedeu o plano Elite como cortesia, até 28/02/2027. Motivo: conta do cliente." */
 function courtesyGivenCopy(verb: string, details: AdminEventDetails | null): string {
-  const given = `${verb} ${courtesyPlanLabel(details)} sem cobrança, ${courtesyEndLabel(details)}`;
+  const given = `${verb} ${courtesyPlanLabel(details)} como cortesia, ${courtesyEndLabel(details)}`;
   const stopped = details?.renewalStopped === true ? ". A assinatura paga parou de renovar" : "";
   return `${given}${courtesyReasonLabel(details)}${stopped}`;
 }
@@ -182,9 +188,9 @@ const ACTION_COPY: Record<AdminAction, (details: AdminEventDetails | null) => st
       : `Convidou para a equipe${as}`;
   },
   courtesy_granted: (details) => courtesyGivenCopy("Concedeu", details),
-  courtesy_changed: (details) => courtesyGivenCopy("Mudou a cortesia para", details),
+  courtesy_changed: (details) => courtesyGivenCopy("Mudou para", details),
   courtesy_revoked: (details) =>
-    `Retirou ${courtesyPlanLabel(details)} sem cobrança${courtesyReasonLabel(details)}`,
+    `Retirou a cortesia ${courtesyPlanOf(details)}${courtesyReasonLabel(details)}`,
   // Not the team's doing: the customer tried to send a contact and the server refused it.
   contact_blocked: (details) => `Tentou enviar ${contactKindsLabel(details)} no pedido (bloqueado)`,
 };

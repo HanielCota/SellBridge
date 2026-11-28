@@ -1,4 +1,4 @@
-import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { AltArrowLeftIcon, AltArrowRightIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { Button } from "@/components/ui/button";
 
@@ -36,7 +36,7 @@ export function PaginationBar({
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
         >
-          <Icon icon={ArrowLeft01Icon} aria-hidden="true" />
+          <Icon icon={AltArrowLeftIcon} aria-hidden="true" />
           Anterior
         </Button>
         <Button
@@ -46,7 +46,7 @@ export function PaginationBar({
           onClick={() => onPageChange(page + 1)}
         >
           Próxima
-          <Icon icon={ArrowRight01Icon} aria-hidden="true" />
+          <Icon icon={AltArrowRightIcon} aria-hidden="true" />
         </Button>
       </div>
     </nav>

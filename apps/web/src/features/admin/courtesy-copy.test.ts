@@ -66,7 +66,7 @@ describe("courtesy in the team's trail", () => {
 
   it("says which plan was given, until when and why", () => {
     expect(describeAdminEvent("courtesy_granted", details)).toBe(
-      "Concedeu o plano Elite sem cobrança, até 28/02/2027. Motivo: Conta do cliente",
+      "Concedeu o plano Elite como cortesia, até 28/02/2027. Motivo: Conta do cliente",
     );
   });
 
@@ -78,13 +78,13 @@ describe("courtesy in the team's trail", () => {
 
   it("words a change and a plan with no end", () => {
     expect(describeAdminEvent("courtesy_changed", { ...details, expiresAt: null })).toBe(
-      "Mudou a cortesia para o plano Elite sem cobrança, sem data para acabar. Motivo: Conta do cliente",
+      "Mudou para o plano Elite como cortesia, sem data para acabar. Motivo: Conta do cliente",
     );
   });
 
   it("says which plan was taken back and why", () => {
     expect(describeAdminEvent("courtesy_revoked", { plan: "pro", reason: "Passou a pagar" })).toBe(
-      "Retirou o plano Pro sem cobrança. Motivo: Passou a pagar",
+      "Retirou a cortesia do plano Pro. Motivo: Passou a pagar",
     );
   });
 });
@@ -94,12 +94,12 @@ describe("courtesy ending in the team's queue", () => {
     const issue = { kind: "courtesy" as const, expiresAt: new Date(), daysLeft: 3 };
 
     expect(describeIssue(issue)).toEqual({
-      title: "Plano sem cobrança acaba em 3 dias",
+      title: "Cortesia acaba em 3 dias",
       description:
         "Mude a data para renovar. Depois do fim, valem as regras de quem não tem plano.",
       badge: "Cortesia acaba em 3 dias",
     });
-    expect(describeIssue({ ...issue, daysLeft: 1 }).title).toBe("Plano sem cobrança acaba amanhã");
+    expect(describeIssue({ ...issue, daysLeft: 1 }).title).toBe("Cortesia acaba amanhã");
     expect(describeIssue({ ...issue, daysLeft: 0 }).badge).toBe("Cortesia acaba hoje");
   });
 });

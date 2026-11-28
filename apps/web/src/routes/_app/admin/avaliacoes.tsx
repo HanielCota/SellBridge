@@ -1,10 +1,8 @@
 import { hasStaffPermission } from "@sellbridge/shared/staff-access";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { AdminPage, AdminPanel, AdminTabs, type AdminTab } from "@/components/admin-console";
 import { ModeratedReviewList } from "@/components/admin-reviews/moderated-review-list";
-import { PageHeader } from "@/components/layout/page-header";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
 import {
   moderationSearchSchema,
   type ModerationSearch,
@@ -34,6 +32,22 @@ export const Route = createFileRoute("/_app/admin/avaliacoes")({
   component: ReviewModerationPage,
 });
 
+/** The comments are what moderation reads, so that view comes first and is the default. */
+function reviewTabs(): AdminTab[] {
+  return [
+    {
+      key: "with-comment",
+      label: "Com comentário",
+      link: { to: "/admin/avaliacoes", search: { withComment: true, page: 1 } },
+    },
+    {
+      key: "all",
+      label: "Todas",
+      link: { to: "/admin/avaliacoes", search: { withComment: false, page: 1 } },
+    },
+  ];
+}
+
 function useUpdateSearch() {
   const navigate = useNavigate({ from: Route.fullPath });
   return (patch: Partial<ModerationSearch>) =>
@@ -49,36 +63,36 @@ function ReviewModerationPage() {
   const updateSearch = useUpdateSearch();
   const query = useQuery(moderatedReviewsQueryOptions(queryInput(search)));
   return (
-    <>
-      <PageHeader
-        title="Avaliações"
-        description="O que os revendedores escreveram sobre os fornecedores. Só a equipe lê os comentários; o fornecedor e os outros revendedores veem só a nota e os motivos."
-      />
-      <div className="flex items-center gap-2">
-        <Checkbox
-          id="with-comment"
-          checked={search.withComment}
-          onCheckedChange={(checked) => updateSearch({ withComment: checked === true, page: 1 })}
+    <AdminPage
+      title="Avaliações"
+      description="O que os revendedores escreveram sobre os fornecedores. Só a equipe lê os comentários."
+      tabs={
+        <AdminTabs
+          label="Quais avaliações"
+          tabs={reviewTabs()}
+          current={search.withComment ? "with-comment" : "all"}
         />
-        <Label htmlFor="with-comment" className="font-normal">
-          Só com comentário
-        </Label>
-      </div>
-      <section
-        aria-label="Avaliações dos revendedores"
-        className="surface-card rounded-3xl bg-card p-5 sm:p-6"
+      }
+    >
+      <AdminPanel
+        title="Avaliações dos revendedores"
+        label="Avaliações dos revendedores"
+        description="Da mais recente à mais antiga."
+        {...(query.data === undefined ? {} : { count: query.data.total })}
+        flush
       >
         <ModeratedReviewList
           query={query}
           showSupplier
+          flush
           emptyText={
             search.withComment
-              ? "Nenhuma avaliação com comentário ainda."
-              : "Nenhuma avaliação ainda."
+              ? "Quando um revendedor comentar uma avaliação, ela aparece aqui."
+              : "Quando um revendedor avaliar um fornecedor, a avaliação aparece aqui."
           }
           onPageChange={(page) => updateSearch({ page })}
         />
-      </section>
-    </>
+      </AdminPanel>
+    </AdminPage>
   );
 }

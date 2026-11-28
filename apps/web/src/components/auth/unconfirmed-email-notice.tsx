@@ -1,4 +1,4 @@
-import { Mail01Icon } from "@hugeicons/core-free-icons";
+import { LetterIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { ResendConfirmationButton } from "@/components/auth/resend-confirmation-button";
 
@@ -7,7 +7,7 @@ export function UnconfirmedEmailNotice({ email }: { email: string }) {
   return (
     <output className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-xl border bg-card px-4 py-3.5 text-left text-card-foreground">
       <Icon
-        icon={Mail01Icon}
+        icon={LetterIcon}
         aria-hidden="true"
         className="row-span-3 mt-0.5 size-5 text-brand-text"
       />

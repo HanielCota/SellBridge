@@ -55,7 +55,7 @@ function AssignButton({ userId, issue, triage, adminId }: Omit<TriageProps, "sno
         disabled={assign.isPending}
         onClick={() => assign.mutate(undefined)}
       >
-        <Icon icon={ActionIcon} weight="tinted" />
+        <Icon icon={ActionIcon} />
         <ButtonWord>{isMine ? "Devolver" : "Assumir"}</ButtonWord>
       </Button>
     </Hint>
@@ -85,7 +85,7 @@ function SnoozeControl({
           disabled={snooze.isPending}
           onClick={() => snooze.mutate(null)}
         >
-          <Icon icon={UnsnoozeIcon} weight="tinted" />
+          <Icon icon={UnsnoozeIcon} />
           <ButtonWord>Trazer de volta</ButtonWord>
         </Button>
       </Hint>
@@ -102,7 +102,7 @@ function SnoozeControl({
             aria-label="Adiar"
             disabled={snooze.isPending}
           >
-            <Icon icon={SnoozeIcon} weight="tinted" />
+            <Icon icon={SnoozeIcon} />
             <ButtonWord>Adiar</ButtonWord>
           </Button>
         </DropdownMenuTrigger>

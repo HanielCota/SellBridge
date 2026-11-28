@@ -1,4 +1,4 @@
-import { Moon02Icon, Sun03Icon } from "@hugeicons/core-free-icons";
+import { MoonIcon, SunIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { Switch as SwitchPrimitive } from "radix-ui";
 import { useId } from "react";
@@ -39,21 +39,19 @@ export function ThemeSwitch({ className }: { className?: string }) {
         checked={theme === "dark"}
         onCheckedChange={(checked) => setTheme(checked ? "dark" : "light")}
         // 44 px tall around the drawing, so a thumb hits it on a phone.
-        className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full px-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl px-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <Icon
-          icon={Moon02Icon}
+          icon={MoonIcon}
           className={cn("size-4", iconTone(theme === "dark"))}
-          weight="tinted"
           aria-hidden="true"
         />
         <span className={TRACK}>
           <SwitchPrimitive.Thumb className={cn(KNOB, knobPosition(theme))} />
         </span>
         <Icon
-          icon={Sun03Icon}
+          icon={SunIcon}
           className={cn("size-4", iconTone(theme === "light"))}
-          weight="tinted"
           aria-hidden="true"
         />
       </SwitchPrimitive.Root>

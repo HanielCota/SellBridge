@@ -74,9 +74,7 @@ export function ConversationHeader({
   return (
     <header className="space-y-3">
       <div className="flex items-start justify-between gap-3">
-        <h1 className="min-w-0 text-2xl font-semibold tracking-tight text-balance">
-          {conversation.subject}
-        </h1>
+        <h1 className="page-title min-w-0 text-balance">{conversation.subject}</h1>
         <span className="shrink-0 pt-1.5 text-sm text-muted-foreground tabular-nums select-all">
           Nº {ticketCode(conversation.id)}
         </span>

@@ -50,6 +50,8 @@ interface DataTableProps<TData extends RowData> {
   pinLastColumn?: boolean;
   /** Tighter space between columns, for a table with many columns beside the side menu. */
   dense?: boolean;
+  /** No card of its own: for a table placed inside a panel that already is the surface. */
+  bare?: boolean;
 }
 
 /** The outer edges keep their wider padding; only the gaps between columns shrink. */
@@ -135,10 +137,11 @@ export function DataTable<TData extends RowData>({
   renderRowDetail,
   pinLastColumn = false,
   dense = false,
+  bare = false,
 }: DataTableProps<TData>) {
   const table = useTable({ features: serverTableFeatures, columns, data, getRowId });
   return (
-    <div className="surface-card overflow-hidden rounded-3xl bg-card">
+    <div className={bare ? undefined : "surface-card overflow-hidden rounded-3xl bg-card"}>
       {renderMobileRow ? (
         <MobileRows
           data={data}
@@ -171,7 +174,11 @@ export function DataTable<TData extends RowData>({
           })}
         </TableBody>
       </Table>
-      {footer ? <div className="border-t px-6 py-3">{footer}</div> : null}
+      {footer ? (
+        <div data-slot="data-table-footer" className="border-t px-6 py-3">
+          {footer}
+        </div>
+      ) : null}
     </div>
   );
 }

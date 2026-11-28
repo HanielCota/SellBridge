@@ -1,4 +1,4 @@
-import { Megaphone01Icon, PackageIcon, PlugSocketIcon } from "@hugeicons/core-free-icons";
+import { LayersIcon, PlugIcon, TagPriceIcon } from "@/components/icons/solar";
 import { Icon, type IconData } from "@/components/icons/icon";
 
 export interface TicketSubjectLabels {
@@ -19,7 +19,7 @@ function subjectRows(subject: TicketSubjectLabels): SubjectRow[] {
   if (subject.order) {
     rows.push({
       key: "order",
-      icon: PackageIcon,
+      icon: LayersIcon,
       kind: "Pedido",
       label: `#${subject.order.externalOrderId}`,
     });
@@ -27,7 +27,7 @@ function subjectRows(subject: TicketSubjectLabels): SubjectRow[] {
   if (subject.store) {
     rows.push({
       key: "store",
-      icon: PlugSocketIcon,
+      icon: PlugIcon,
       kind: "Loja",
       label: subject.store.name,
     });
@@ -35,7 +35,7 @@ function subjectRows(subject: TicketSubjectLabels): SubjectRow[] {
   if (subject.listing) {
     rows.push({
       key: "listing",
-      icon: Megaphone01Icon,
+      icon: TagPriceIcon,
       kind: "Anúncio",
       label: subject.listing.title,
     });

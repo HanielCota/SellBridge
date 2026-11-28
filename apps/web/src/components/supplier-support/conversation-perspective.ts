@@ -10,7 +10,7 @@ export function describeConversationEvent(event: TicketEventView): string | null
     return "Conversa encerrada automaticamente por falta de retorno";
   }
   if (event.toValue === "closed") {
-    return "Conversa marcada como resolvida";
+    return "Conversa finalizada";
   }
   if (event.fromValue === "closed") {
     return "Conversa reaberta";

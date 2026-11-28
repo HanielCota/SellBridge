@@ -44,13 +44,13 @@ function OrderHeading({ externalOrderId }: { externalOrderId: string | null }) {
   return (
     <div className="space-y-2">
       {externalOrderId === null ? (
-        <h1 className="text-2xl font-semibold tracking-tight">Ordem de fornecimento</h1>
+        <h1 className="page-title">Ordem de fornecimento</h1>
       ) : (
-        <h1 className="min-w-0 text-2xl font-semibold tracking-tight">
+        <h1 className="page-title min-w-0">
           Pedido <span className="inline-block max-w-full break-all">{externalOrderId}</span>
         </h1>
       )}
-      <p className="text-sm text-muted-foreground">{INSTRUCTIONS}</p>
+      <p className="page-description">{INSTRUCTIONS}</p>
     </div>
   );
 }
@@ -59,7 +59,7 @@ function OrderHeading({ externalOrderId }: { externalOrderId: string | null }) {
 function ShipmentPanelSkeleton() {
   return (
     <output
-      className="block surface-card space-y-4 rounded-2xl bg-card p-5"
+      className="block surface-card space-y-4 rounded-3xl bg-card p-5 sm:p-6"
       aria-busy="true"
       aria-label="Carregando ordem"
     >
@@ -98,16 +98,19 @@ function ShippingBlockedAlert({ notice }: { notice: SaleStopNotice | null }) {
 function OrderInPanel({ externalOrderId }: { externalOrderId: string }) {
   const panelOrder = supplierPanelOrderPath(externalOrderId);
   return (
-    <section className="surface-card space-y-4 rounded-2xl bg-card p-5" aria-labelledby="moved">
-      <h1 id="moved" className="text-2xl font-semibold tracking-tight">
+    <section
+      className="surface-card space-y-4 rounded-3xl bg-card p-5 sm:p-6"
+      aria-labelledby="moved"
+    >
+      <h1 id="moved" className="page-title">
         O pedido <span className="inline-block max-w-full break-all">{externalOrderId}</span> está
         no seu painel
       </h1>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-subhead text-muted-foreground">
         Os pedidos agora ficam só no painel do fornecedor. Entre com a sua conta para aceitar,
-        separar e informar o envio.
+        separar e registrar o envio.
       </p>
-      <Button asChild size="lg">
+      <Button asChild>
         <a href={panelOrder}>Abrir no painel</a>
       </Button>
     </section>
@@ -159,7 +162,7 @@ function MarketplaceLabelForm({ token, orderId }: { token: string; orderId: stri
     >
       <input type="hidden" name="token" value={token} />
       <Button type="submit" variant="outline">
-        Etiqueta de postagem do marketplace
+        Baixar etiqueta do marketplace
       </Button>
     </form>
   );

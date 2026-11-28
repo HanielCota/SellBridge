@@ -20,6 +20,7 @@ import { Route as TermosRouteImport } from './routes/termos'
 import { Route as AppAdminRouteRouteImport } from './routes/_app/admin/route'
 import { Route as AppAssinaturaRouteImport } from './routes/_app/assinatura'
 import { Route as AppCatalogoRouteImport } from './routes/_app/catalogo'
+import { Route as AppConfiguracoesRouteImport } from './routes/_app/configuracoes'
 import { Route as AppDashboardRouteImport } from './routes/_app/dashboard'
 import { Route as AppDesenvolvedorRouteImport } from './routes/_app/desenvolvedor'
 import { Route as AppEntrarRouteImport } from './routes/_app/entrar'
@@ -52,6 +53,7 @@ import { Route as AppAdminEquipeRouteImport } from './routes/_app/admin/equipe'
 import { Route as AppAdminProblemasRouteRouteImport } from './routes/_app/admin/problemas/route'
 import { Route as AppAdminProductsRouteImport } from './routes/_app/admin/products'
 import { Route as AppAdminRelatorioRouteImport } from './routes/_app/admin/relatorio'
+import { Route as AppFinanceiroExtratoRouteImport } from './routes/_app/financeiro_.extrato'
 import { Route as AppFinanceiroRelatorioRouteImport } from './routes/_app/financeiro_.relatorio'
 import { Route as AppFornecedorPainelRouteRouteImport } from './routes/_app/fornecedor/painel/route'
 import { Route as AppFornecedoresIndexRouteImport } from './routes/_app/fornecedores/index'
@@ -228,6 +230,11 @@ const AppCatalogoRoute = AppCatalogoRouteImport.update({
   path: '/catalogo',
   getParentRoute: () => AppRouteRoute,
 } as any)
+const AppConfiguracoesRoute = AppConfiguracoesRouteImport.update({
+  id: '/configuracoes',
+  path: '/configuracoes',
+  getParentRoute: () => AppRouteRoute,
+} as any)
 const AppDashboardRoute = AppDashboardRouteImport.update({
   id: '/dashboard',
   path: '/dashboard',
@@ -387,6 +394,11 @@ const AppAdminRelatorioRoute = AppAdminRelatorioRouteImport.update({
   id: '/relatorio',
   path: '/relatorio',
   getParentRoute: () => AppAdminRouteRoute,
+} as any)
+const AppFinanceiroExtratoRoute = AppFinanceiroExtratoRouteImport.update({
+  id: '/financeiro_/extrato',
+  path: '/financeiro/extrato',
+  getParentRoute: () => AppRouteRoute,
 } as any)
 const AppFinanceiroRelatorioRoute = AppFinanceiroRelatorioRouteImport.update({
   id: '/financeiro_/relatorio',
@@ -1087,6 +1099,7 @@ export interface FileRoutesByFullPath {
   '/fornecedores': typeof AppFornecedoresRouteRouteWithChildren
   '/assinatura': typeof AppAssinaturaRoute
   '/catalogo': typeof AppCatalogoRoute
+  '/configuracoes': typeof AppConfiguracoesRoute
   '/dashboard': typeof AppDashboardRoute
   '/desenvolvedor': typeof AppDesenvolvedorRoute
   '/entrar': typeof AppEntrarRoute
@@ -1119,6 +1132,7 @@ export interface FileRoutesByFullPath {
   '/admin/equipe': typeof AppAdminEquipeRoute
   '/admin/products': typeof AppAdminProductsRoute
   '/admin/relatorio': typeof AppAdminRelatorioRoute
+  '/financeiro/extrato': typeof AppFinanceiroExtratoRoute
   '/financeiro/relatorio': typeof AppFinanceiroRelatorioRoute
   '/fornecedores/$supplierId': typeof AppFornecedoresSupplierIdRoute
   '/pedidos/$orderId': typeof AppPedidosOrderIdRoute
@@ -1251,6 +1265,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AppAdminRouteRouteWithChildren
   '/assinatura': typeof AppAssinaturaRoute
   '/catalogo': typeof AppCatalogoRoute
+  '/configuracoes': typeof AppConfiguracoesRoute
   '/dashboard': typeof AppDashboardRoute
   '/desenvolvedor': typeof AppDesenvolvedorRoute
   '/entrar': typeof AppEntrarRoute
@@ -1280,6 +1295,7 @@ export interface FileRoutesByTo {
   '/admin/equipe': typeof AppAdminEquipeRoute
   '/admin/products': typeof AppAdminProductsRoute
   '/admin/relatorio': typeof AppAdminRelatorioRoute
+  '/financeiro/extrato': typeof AppFinanceiroExtratoRoute
   '/financeiro/relatorio': typeof AppFinanceiroRelatorioRoute
   '/fornecedores/$supplierId': typeof AppFornecedoresSupplierIdRoute
   '/pedidos/$orderId': typeof AppPedidosOrderIdRoute
@@ -1416,6 +1432,7 @@ export interface FileRoutesById {
   '/_app/fornecedores': typeof AppFornecedoresRouteRouteWithChildren
   '/_app/assinatura': typeof AppAssinaturaRoute
   '/_app/catalogo': typeof AppCatalogoRoute
+  '/_app/configuracoes': typeof AppConfiguracoesRoute
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/desenvolvedor': typeof AppDesenvolvedorRoute
   '/_app/entrar': typeof AppEntrarRoute
@@ -1448,6 +1465,7 @@ export interface FileRoutesById {
   '/_app/admin/equipe': typeof AppAdminEquipeRoute
   '/_app/admin/products': typeof AppAdminProductsRoute
   '/_app/admin/relatorio': typeof AppAdminRelatorioRoute
+  '/_app/financeiro_/extrato': typeof AppFinanceiroExtratoRoute
   '/_app/financeiro_/relatorio': typeof AppFinanceiroRelatorioRoute
   '/_app/fornecedores/$supplierId': typeof AppFornecedoresSupplierIdRoute
   '/_app/pedidos/$orderId': typeof AppPedidosOrderIdRoute
@@ -1583,6 +1601,7 @@ export interface FileRouteTypes {
     | '/fornecedores'
     | '/assinatura'
     | '/catalogo'
+    | '/configuracoes'
     | '/dashboard'
     | '/desenvolvedor'
     | '/entrar'
@@ -1615,6 +1634,7 @@ export interface FileRouteTypes {
     | '/admin/equipe'
     | '/admin/products'
     | '/admin/relatorio'
+    | '/financeiro/extrato'
     | '/financeiro/relatorio'
     | '/fornecedores/$supplierId'
     | '/pedidos/$orderId'
@@ -1747,6 +1767,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/assinatura'
     | '/catalogo'
+    | '/configuracoes'
     | '/dashboard'
     | '/desenvolvedor'
     | '/entrar'
@@ -1776,6 +1797,7 @@ export interface FileRouteTypes {
     | '/admin/equipe'
     | '/admin/products'
     | '/admin/relatorio'
+    | '/financeiro/extrato'
     | '/financeiro/relatorio'
     | '/fornecedores/$supplierId'
     | '/pedidos/$orderId'
@@ -1911,6 +1933,7 @@ export interface FileRouteTypes {
     | '/_app/fornecedores'
     | '/_app/assinatura'
     | '/_app/catalogo'
+    | '/_app/configuracoes'
     | '/_app/dashboard'
     | '/_app/desenvolvedor'
     | '/_app/entrar'
@@ -1943,6 +1966,7 @@ export interface FileRouteTypes {
     | '/_app/admin/equipe'
     | '/_app/admin/products'
     | '/_app/admin/relatorio'
+    | '/_app/financeiro_/extrato'
     | '/_app/financeiro_/relatorio'
     | '/_app/fornecedores/$supplierId'
     | '/_app/pedidos/$orderId'
@@ -2240,6 +2264,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCatalogoRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/configuracoes': {
+      id: '/_app/configuracoes'
+      path: '/configuracoes'
+      fullPath: '/configuracoes'
+      preLoaderRoute: typeof AppConfiguracoesRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/dashboard': {
       id: '/_app/dashboard'
       path: '/dashboard'
@@ -2463,6 +2494,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/relatorio'
       preLoaderRoute: typeof AppAdminRelatorioRouteImport
       parentRoute: typeof AppAdminRouteRoute
+    }
+    '/_app/financeiro_/extrato': {
+      id: '/_app/financeiro_/extrato'
+      path: '/financeiro/extrato'
+      fullPath: '/financeiro/extrato'
+      preLoaderRoute: typeof AppFinanceiroExtratoRouteImport
+      parentRoute: typeof AppRouteRoute
     }
     '/_app/financeiro_/relatorio': {
       id: '/_app/financeiro_/relatorio'
@@ -3455,6 +3493,7 @@ interface AppRouteRouteChildren {
   AppFornecedoresRouteRoute: typeof AppFornecedoresRouteRouteWithChildren
   AppAssinaturaRoute: typeof AppAssinaturaRoute
   AppCatalogoRoute: typeof AppCatalogoRoute
+  AppConfiguracoesRoute: typeof AppConfiguracoesRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppDesenvolvedorRoute: typeof AppDesenvolvedorRoute
   AppEntrarRoute: typeof AppEntrarRoute
@@ -3467,6 +3506,7 @@ interface AppRouteRouteChildren {
   AppPoliticaDeDevolucaoRoute: typeof AppPoliticaDeDevolucaoRoute
   AppProductsRoute: typeof AppProductsRoute
   AppFornecedorPainelRouteRoute: typeof AppFornecedorPainelRouteRouteWithChildren
+  AppFinanceiroExtratoRoute: typeof AppFinanceiroExtratoRoute
   AppFinanceiroRelatorioRoute: typeof AppFinanceiroRelatorioRoute
   AppPedidosOrderIdRoute: typeof AppPedidosOrderIdRoute
   AppPedidosVendaManualRoute: typeof AppPedidosVendaManualRoute
@@ -3488,6 +3528,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppFornecedoresRouteRoute: AppFornecedoresRouteRouteWithChildren,
   AppAssinaturaRoute: AppAssinaturaRoute,
   AppCatalogoRoute: AppCatalogoRoute,
+  AppConfiguracoesRoute: AppConfiguracoesRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppDesenvolvedorRoute: AppDesenvolvedorRoute,
   AppEntrarRoute: AppEntrarRoute,
@@ -3500,6 +3541,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppPoliticaDeDevolucaoRoute: AppPoliticaDeDevolucaoRoute,
   AppProductsRoute: AppProductsRoute,
   AppFornecedorPainelRouteRoute: AppFornecedorPainelRouteRouteWithChildren,
+  AppFinanceiroExtratoRoute: AppFinanceiroExtratoRoute,
   AppFinanceiroRelatorioRoute: AppFinanceiroRelatorioRoute,
   AppPedidosOrderIdRoute: AppPedidosOrderIdRoute,
   AppPedidosVendaManualRoute: AppPedidosVendaManualRoute,

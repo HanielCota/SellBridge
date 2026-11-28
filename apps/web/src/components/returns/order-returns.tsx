@@ -14,7 +14,7 @@ export function OrderReturns({ orderId, returned }: { orderId: string; returned:
   }
   return (
     <section aria-labelledby="order-returns">
-      <h2 id="order-returns" className="mb-3 text-xs text-muted-foreground">
+      <h2 id="order-returns" className="section-title mb-4">
         Devolução
       </h2>
       <div className="grid gap-4">

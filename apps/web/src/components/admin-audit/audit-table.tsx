@@ -1,11 +1,11 @@
-import { WorkHistoryIcon } from "@hugeicons/core-free-icons";
+import { HistoryIcon } from "@/components/icons/solar";
 import type { AuditEntry, AuditPage } from "@sellbridge/database/repositories";
 import { Link } from "@tanstack/react-router";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import { SmartDate } from "@/components/data/smart-date";
-import { ToneStatus, type StatusTone } from "@/components/data/tone-status";
+import { AdminStatus, type AdminTone } from "@/components/admin-console";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Button } from "@/components/ui/button";
@@ -18,7 +18,7 @@ import {
 import { errorMessage } from "@/lib/errors";
 
 /** Each source keeps its own dot, so a long trail reads by area at a glance. */
-const SOURCE_TONES: Record<AuditEntry["source"], StatusTone> = {
+const SOURCE_TONES: Record<AuditEntry["source"], AdminTone> = {
   account: "info",
   catalog: "success",
   support: "warning",
@@ -72,7 +72,7 @@ function AuditAction({ entry }: { entry: AuditEntry }) {
   return (
     <div className="min-w-56 space-y-1">
       <p className="font-medium">{describeAuditEntry(entry)}</p>
-      <ToneStatus tone={SOURCE_TONES[entry.source]} label={AUDIT_SOURCE_LABELS[entry.source]} />
+      <AdminStatus tone={SOURCE_TONES[entry.source]} label={AUDIT_SOURCE_LABELS[entry.source]} />
     </div>
   );
 }
@@ -118,7 +118,7 @@ function MobileAuditRow({ row }: { row: AuditEntry }) {
       <p className="text-sm text-muted-foreground">
         {row.actorName ?? "Usuário removido"} · <AuditSubject entry={row} />
       </p>
-      <ToneStatus tone={SOURCE_TONES[row.source]} label={AUDIT_SOURCE_LABELS[row.source]} />
+      <AdminStatus tone={SOURCE_TONES[row.source]} label={AUDIT_SOURCE_LABELS[row.source]} />
     </div>
   );
 }
@@ -126,10 +126,7 @@ function MobileAuditRow({ row }: { row: AuditEntry }) {
 /** Same rows and columns as the loaded table, so the page does not jump when data arrives. */
 function AuditSkeleton() {
   return (
-    <output
-      className="surface-card block space-y-3 rounded-3xl bg-card p-5"
-      aria-label="Carregando auditoria"
-    >
+    <output className="block space-y-3 p-5" aria-label="Carregando auditoria">
       {["a", "b", "c", "d", "e", "f"].map((key) => (
         <div key={key} className="grid grid-cols-[6rem_8rem_1fr_10rem] items-center gap-4">
           <Skeleton className="h-4" />
@@ -160,7 +157,8 @@ function AuditEmpty({
     const pages = `${data.totalPages} ${data.totalPages === 1 ? "página" : "páginas"}`;
     return (
       <EmptyState
-        icon={WorkHistoryIcon}
+        bare
+        icon={HistoryIcon}
         title="Esta página não existe mais"
         description={`A auditoria tem ${pages} com esses filtros.`}
         action={
@@ -173,12 +171,13 @@ function AuditEmpty({
   }
   return (
     <EmptyState
-      icon={WorkHistoryIcon}
+      bare
+      icon={HistoryIcon}
       title={filtered ? "Nada com esses filtros" : "Nenhuma ação registrada ainda"}
       description={
         filtered
           ? "Limpe a busca ou escolha outra área."
-          : "O que a equipe fizer em contas, no catálogo e nos chamados aparece aqui."
+          : "Cada ação da equipe aparece aqui assim que acontecer."
       }
       action={
         filtered ? (
@@ -196,7 +195,11 @@ export function AuditTable({ query, filtered, onClearFilters, onPageChange }: Au
     return <AuditSkeleton />;
   }
   if (query.isError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
+    return (
+      <div className="p-4">
+        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+      </div>
+    );
   }
   if (query.data.items.length === 0) {
     return (
@@ -214,6 +217,7 @@ export function AuditTable({ query, filtered, onClearFilters, onPageChange }: Au
       data={query.data.items}
       getRowId={(row) => row.id}
       caption="Ações da equipe"
+      bare
       renderMobileRow={(row) => <MobileAuditRow row={row} />}
       footer={
         <PaginationBar

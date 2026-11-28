@@ -36,7 +36,7 @@ function Publications({ items }: { items: Inspection["publications"] }) {
 function AuditHistory({ items }: { items: Inspection["history"] }) {
   return (
     <>
-      <h2 className="text-xl font-semibold">Histórico administrativo</h2>
+      <h2 className="section-title">Histórico administrativo</h2>
       <ol className="space-y-3">
         {items.map((item) => (
           <li key={item.id} className="rounded-xl border border-border p-3">
@@ -85,7 +85,7 @@ export function AdminProductHistory({
       className="surface-card space-y-5 rounded-3xl bg-card p-6"
       aria-label="Ações e histórico do produto"
     >
-      <h2 className="text-xl font-semibold">Anúncios nos marketplaces</h2>
+      <h2 className="section-title">Anúncios nos marketplaces</h2>
       <Publications items={inspection.data.publications} />
       {inspection.data.publications.length > 0 ? (
         <div className="flex gap-3">

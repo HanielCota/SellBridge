@@ -71,7 +71,7 @@ function useRecordManualSale() {
       ]);
       await navigate({ to: "/pedidos/$orderId", params: { orderId } });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }
 
@@ -91,8 +91,11 @@ function SaleDetails({
 }) {
   const channelLabel = MANUAL_SALE_CHANNEL_LABELS[draft.channel];
   return (
-    <section aria-labelledby="manual-sale-details" className="space-y-4">
-      <h2 id="manual-sale-details" className="text-subhead font-semibold">
+    <section
+      aria-labelledby="manual-sale-details"
+      className="surface-card space-y-4 rounded-3xl bg-card p-5 sm:p-6"
+    >
+      <h2 id="manual-sale-details" className="section-title">
         A venda
       </h2>
       <SelectField
@@ -136,8 +139,11 @@ function SaleProducts({
 }) {
   const chosenIds = new Set(draft.items.map((item) => item.productId));
   return (
-    <section aria-labelledby="manual-sale-products" className="space-y-4">
-      <h2 id="manual-sale-products" className="text-subhead font-semibold">
+    <section
+      aria-labelledby="manual-sale-products"
+      className="surface-card space-y-4 rounded-3xl bg-card p-5 sm:p-6"
+    >
+      <h2 id="manual-sale-products" className="section-title">
         Produtos vendidos
       </h2>
       {draft.items.length === 0 ? null : (
@@ -195,7 +201,10 @@ function SaleFee({
   const estimate = draftEstimatedFeeCents(draft);
   const describedBy = error === undefined ? FEE_NOTE_ID : `${FEE_FIELD_ID}-error ${FEE_NOTE_ID}`;
   return (
-    <section aria-label="Taxa do marketplace" className="space-y-2">
+    <section
+      aria-label="Taxa do marketplace"
+      className="surface-card space-y-2 rounded-3xl bg-card p-5 sm:p-6"
+    >
       <TextField
         id={FEE_FIELD_ID}
         label={`Taxa ${FEE_CHANNEL_OWNERS[draft.channel]} (R$)`}

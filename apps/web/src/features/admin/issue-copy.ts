@@ -77,7 +77,7 @@ function courtesyLeftLabel(daysLeft: number): string {
 function courtesyCopy(issue: Extract<CustomerIssue, { kind: "courtesy" }>): IssueCopy {
   const left = courtesyLeftLabel(issue.daysLeft);
   return {
-    title: `Plano sem cobrança acaba ${left}`,
+    title: `Cortesia acaba ${left}`,
     description: "Mude a data para renovar. Depois do fim, valem as regras de quem não tem plano.",
     badge: `Cortesia acaba ${left}`,
   };

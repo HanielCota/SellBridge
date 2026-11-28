@@ -22,7 +22,7 @@ const RESELLER_STATES: Record<TicketStatus, ConversationState> = {
   },
   closed: {
     tone: "closed",
-    headline: "Conversa resolvida",
+    headline: "Conversa finalizada",
     detail: "Se precisar de novo, é só escrever abaixo.",
   },
 };
@@ -30,7 +30,7 @@ const RESELLER_STATES: Record<TicketStatus, ConversationState> = {
 const SUPPLIER_STATES: Record<TicketStatus, ConversationState> = {
   open: {
     tone: "waiting",
-    headline: "Aguardando sua resposta",
+    headline: "Esperando sua resposta",
     detail: "A loja recebe um aviso quando você responder.",
   },
   answered: {

@@ -1,4 +1,4 @@
-import { SignatureIcon } from "@hugeicons/core-free-icons";
+import { PenNewRoundIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import { Link, useRouterState } from "@tanstack/react-router";
@@ -46,9 +46,9 @@ export function ContractReminder({
       <Link
         to="/assinar-contrato"
         search={{ redirect: href }}
-        className={cn(buttonVariants({ size: "lg" }), "shrink-0 sm:ml-auto")}
+        className={cn(buttonVariants({ variant: "secondary" }), "shrink-0 sm:ml-auto")}
       >
-        <Icon icon={SignatureIcon} aria-hidden="true" />
+        <Icon icon={PenNewRoundIcon} aria-hidden="true" />
         Ler e assinar
       </Link>
     </aside>

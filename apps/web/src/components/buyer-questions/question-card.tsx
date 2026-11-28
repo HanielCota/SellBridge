@@ -1,4 +1,4 @@
-import { LinkSquare02Icon } from "@hugeicons/core-free-icons";
+import { SquareArrowRightUpIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { BuyerQuestionRow } from "@sellbridge/database/repositories";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -48,7 +48,7 @@ function QuestionListing({ question }: { question: BuyerQuestionRow }) {
                 className="inline-flex items-center gap-1 text-brand-text underline-offset-4 hover:underline"
               >
                 Ver anúncio
-                <Icon icon={LinkSquare02Icon} className="size-3.5" aria-hidden="true" />
+                <Icon icon={SquareArrowRightUpIcon} className="size-3.5" aria-hidden="true" />
               </a>
             </>
           )}

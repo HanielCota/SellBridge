@@ -91,7 +91,7 @@ function ForgotPasswordPage() {
     <div className="space-y-8">
       <AuthPageHeader
         title="Esqueceu a senha?"
-        description="Informe o e-mail da conta e enviaremos um link para criar uma nova senha."
+        description="Digite o e-mail da conta. Enviamos um link para criar uma nova senha."
       />
       <ForgotPasswordForm />
       <p className="text-center text-subhead text-muted-foreground">

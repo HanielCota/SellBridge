@@ -90,7 +90,7 @@ test("a company is asked for the state registration before saving", async ({ pag
 
   await expect(
     page.getByText(
-      "Informe a inscrição estadual só com números. Se a empresa não tem, marque a opção abaixo.",
+      "Digite a inscrição estadual só com números. Se a empresa não tem, marque a opção abaixo.",
     ),
   ).toBeVisible();
   await expect(page.getByText("Etapa 1 de 2", { exact: false })).toBeVisible();

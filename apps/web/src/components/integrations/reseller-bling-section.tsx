@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
 import { ResellerBlingForm } from "@/components/integrations/reseller-bling-form";
-import { BlingBadge } from "@/components/supplier-panel/bling/bling-badge";
+import { TonePill } from "@/components/data/tone-status";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -15,6 +15,8 @@ import {
   RESELLER_BLING_QUERY_KEY,
   resellerBlingQueryOptions,
 } from "@/features/reseller-bling/reseller-bling.queries";
+import type { ResellerBlingStatus } from "@/features/reseller-bling/reseller-bling.server";
+import { blingSummary } from "@/features/integrations/integration-summary";
 import { errorMessage } from "@/lib/errors";
 import { useTabProfileLink } from "@/lib/tab-profile";
 import { cn } from "@/lib/utils";
@@ -38,25 +40,66 @@ function OutcomeNotice({ outcome }: { outcome: ResellerBlingOutcome }) {
   );
 }
 
+interface SetupStep {
+  readonly title: string;
+  readonly detail: string;
+}
+
+const CONNECT_STEPS: readonly SetupStep[] = [
+  { title: "Conecte o seu Bling", detail: "Você entra no Bling e autoriza o SellBridge." },
+  { title: "Confira a natureza e os pagamentos", detail: "Já sugerimos a venda à ordem." },
+  { title: "A nota sai sozinha", detail: "A cada venda, no nome da sua empresa, sem XML." },
+];
+
+const COMPANY_STEPS: readonly SetupStep[] = [
+  { title: "Cadastre o CNPJ", detail: "A nota de venda sai no nome da sua empresa." },
+  ...CONNECT_STEPS,
+];
+
+/** What happens from here to notes issued alone, numbered so the reseller sees the way. */
+function SetupSteps({ steps }: { steps: readonly SetupStep[] }) {
+  return (
+    <ol
+      aria-label="Como funciona"
+      className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]"
+    >
+      {steps.map((step, index) => (
+        <li key={step.title} className="flex items-start gap-3 rounded-2xl bg-muted/60 p-4">
+          <span
+            aria-hidden="true"
+            className="grid size-6 flex-none place-items-center rounded-full bg-card text-footnote font-semibold tabular-nums"
+          >
+            {index + 1}
+          </span>
+          <span className="grid gap-0.5">
+            <span className="text-sm font-medium">{step.title}</span>
+            <span className="text-footnote text-muted-foreground">{step.detail}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
 function ConnectStep({ expired }: { expired: boolean }) {
   const withProfile = useTabProfileLink();
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-5">
       {expired ? (
         <p className="text-sm text-muted-foreground">
           O Bling pediu para conectar de novo. Enquanto isso, as notas novas esperam o arquivo da
           nota (XML) enviado por você.
         </p>
-      ) : null}
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Button asChild size="lg">
+      ) : (
+        <SetupSteps steps={CONNECT_STEPS} />
+      )}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button asChild>
           <a href={withProfile(CONNECT_PATH)}>
             {expired ? "Conectar meu Bling de novo" : "Conectar meu Bling"}
           </a>
         </Button>
-        <span className="text-sm text-muted-foreground">
-          Leva 1 minuto. Você entra no Bling e autoriza.
-        </span>
+        <span className="text-sm text-muted-foreground">Leva 1 minuto.</span>
       </div>
     </div>
   );
@@ -71,12 +114,7 @@ function Disconnect() {
   });
   if (!asking) {
     return (
-      <Button
-        type="button"
-        variant="ghost"
-        className="min-h-11 w-fit"
-        onClick={() => setAsking(true)}
-      >
+      <Button type="button" variant="ghost" className="w-fit" onClick={() => setAsking(true)}>
         Desconectar o Bling
       </Button>
     );
@@ -91,18 +129,12 @@ function Disconnect() {
         <Button
           type="button"
           variant="destructive"
-          className="min-h-11"
           disabled={disconnect.isPending}
           onClick={() => disconnect.mutate()}
         >
           {disconnect.isPending ? "Desconectando…" : "Desconectar"}
         </Button>
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          onClick={() => setAsking(false)}
-        >
+        <Button type="button" variant="outline" onClick={() => setAsking(false)}>
           Manter conectado
         </Button>
       </div>
@@ -118,34 +150,28 @@ function Disconnect() {
 /** Without a CNPJ there is no company note: the one way out is the details step, then back here. */
 function CompanyNeededStep() {
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <Button asChild size="lg">
-        <Link
-          to="/onboarding"
-          search={{ step: "details", flow: "setup", redirect: "/integracoes" }}
-        >
-          Cadastrar CNPJ
-        </Link>
-      </Button>
-      <span className="text-sm text-muted-foreground">
-        Leva 1 minuto. Depois você volta para cá.
-      </span>
+    <div className="grid gap-5">
+      <SetupSteps steps={COMPANY_STEPS} />
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button asChild>
+          <Link
+            to="/onboarding"
+            search={{ step: "details", flow: "setup", redirect: "/integracoes" }}
+          >
+            Cadastrar CNPJ
+          </Link>
+        </Button>
+        <span className="text-sm text-muted-foreground">Depois você volta para cá.</span>
+      </div>
     </div>
   );
 }
-
-const BLING_BADGES = {
-  not_company: <BlingBadge tone="warning">Falta o CNPJ</BlingBadge>,
-  not_connected: <BlingBadge tone="neutral">Não conectado</BlingBadge>,
-  expired: <BlingBadge tone="warning">Precisa reconectar</BlingBadge>,
-  connected: <BlingBadge tone="success">Conectado</BlingBadge>,
-} as const;
 
 function ResellerBlingContent() {
   const query = useQuery(resellerBlingQueryOptions());
   if (query.isPending) {
     return (
-      <Skeleton className="h-24 rounded-2xl" aria-busy="true" aria-label="Carregando o Bling" />
+      <Skeleton className="h-28 rounded-2xl" aria-busy="true" aria-label="Carregando o Bling" />
     );
   }
   if (query.isError) {
@@ -159,34 +185,42 @@ function ResellerBlingContent() {
   return (
     <div className="grid gap-6">
       <ResellerBlingForm view={view} />
-      <Disconnect />
+      <div className="border-t border-border pt-4">
+        <Disconnect />
+      </div>
     </div>
   );
 }
 
-function BlingHeading({ badge }: { badge: ReactNode }) {
+function BlingHeading({ status }: { status: ResellerBlingStatus | undefined }) {
+  const summary = status === undefined || status === "unavailable" ? null : blingSummary(status);
   return (
-    <div className="flex items-start gap-3.5">
-      <img
-        src="/integrations/bling.png"
-        alt=""
-        width={192}
-        height={192}
-        draggable={false}
-        className="size-11 flex-none rounded-2xl"
-      />
-      <div className="grid min-w-0 gap-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 id="bling-titulo" className="text-subhead font-medium">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="flex items-start gap-4">
+        <img
+          src="/integrations/bling.png"
+          alt=""
+          width={192}
+          height={192}
+          draggable={false}
+          className="size-12 flex-none rounded-2xl"
+        />
+        <div className="grid min-w-0 gap-1">
+          <p className="section-label">ERP · Nota fiscal</p>
+          <h2 id="bling-titulo" className="section-title">
             Bling
           </h2>
-          {badge}
+          <p className="max-w-2xl text-sm text-muted-foreground">
+            Quando você vende, a nota para o comprador sai no nome da sua empresa. Com o Bling
+            conectado, ela sai sozinha, sem você enviar arquivo.
+          </p>
         </div>
-        <p className="text-sm text-muted-foreground">
-          Quando você vende, a nota para o comprador sai no nome da sua empresa. Ligue o seu Bling e
-          ela sai sozinha, sem você enviar arquivo.
-        </p>
       </div>
+      {summary === null ? null : (
+        <div className="shrink-0 sm:pt-1">
+          <TonePill tone={summary.tone} label={summary.label} />
+        </div>
+      )}
     </div>
   );
 }
@@ -205,9 +239,9 @@ export function ResellerBlingSection({ outcome }: { outcome: ResellerBlingOutcom
     <section
       id="bling"
       aria-labelledby="bling-titulo"
-      className="surface-card grid scroll-mt-28 gap-5 rounded-3xl bg-card p-5 sm:p-6"
+      className="surface-card grid scroll-mt-28 gap-6 rounded-3xl bg-card p-5 sm:p-7"
     >
-      <BlingHeading badge={status === undefined ? null : BLING_BADGES[status]} />
+      <BlingHeading status={status} />
       {outcome === undefined ? null : <OutcomeNotice outcome={outcome} />}
       <ResellerBlingContent />
     </section>

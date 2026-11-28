@@ -1,4 +1,4 @@
-import { StarIcon } from "@hugeicons/core-free-icons";
+import { StarIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import {
   SCORE_LEVEL_LABELS,

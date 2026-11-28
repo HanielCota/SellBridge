@@ -1,9 +1,10 @@
-import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
+import { ArrowLeftIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
+import { PanelNotice } from "../panel-notice";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supplierPanelProductFormQueryOptions } from "@/features/supplier-panel/catalog/catalog.queries";
@@ -75,7 +76,7 @@ function useFieldFocus(initialField: string | undefined, setStep: (step: FormSte
 function BackButton({ onBack }: { onBack: () => void }) {
   return (
     <Button variant="ghost" size="sm" className="-ml-3 w-fit print:hidden" onClick={onBack}>
-      <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
+      <Icon icon={ArrowLeftIcon} aria-hidden="true" />
       Produtos
     </Button>
   );
@@ -279,9 +280,11 @@ function LoadedForm({
   const focusOn = useFieldFocus(focusField, setStep);
   useDraftAddress(form, onCreated);
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <ProductFormHeader form={form} onBack={onBack} />
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <PanelNotice />
+      {/* The form keeps a readable width (~42rem of fields) with the checklist beside it. */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,46rem)_20rem]">
         <section className="surface-card min-w-0 space-y-6 rounded-3xl bg-card p-5 sm:p-6">
           <FormStepper
             current={step}

@@ -42,13 +42,18 @@ test("admin vê quem vende o fornecedor e o impacto antes de desativar", async (
 
   // The form only asks where the supplier ships from: there is no delivery area anymore.
   await expect(page.getByText(/Cobertura|Regiões atendidas/)).toHaveCount(0);
-  await expect(page.getByRole("heading", { name: "Lojistas vinculados" })).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Seções do fornecedor" })
+    .getByRole("link", { name: /^Revendedores/ })
+    .click();
+  await expect(page).toHaveURL(/secao=revendedores/);
+  await expect(page.getByRole("heading", { name: "Revendedores vinculados" })).toBeVisible();
   await expect(page.getByRole("link", { name: sellerName })).toBeVisible();
   await expect(page.getByText(shopName)).toBeVisible();
 
   await page.getByRole("button", { name: "Desativar fornecedor" }).click();
   const confirm = page.getByRole("dialog", { name: "Desativar Rio Pet Atacado?" });
-  await expect(confirm.getByText(/lojistas? vendem este fornecedor/)).toBeVisible();
+  await expect(confirm.getByText(/revendedor(es)? vendem este fornecedor/)).toBeVisible();
   // Leaves the supplier active: other specs sell it.
   await confirm.getByRole("button", { name: "Cancelar" }).click();
   await expect(confirm).toHaveCount(0);

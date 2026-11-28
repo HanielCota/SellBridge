@@ -1,4 +1,4 @@
-import { Delete02Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { AddIcon, TrashBinTrashIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
 import { useQuery } from "@tanstack/react-query";
@@ -92,10 +92,7 @@ function ProductResults({
     );
   }
   return (
-    <ul
-      aria-label="Produtos encontrados"
-      className="divide-y rounded-xl border border-field-border"
-    >
+    <ul aria-label="Produtos encontrados" className="divide-y rounded-xl border border-border">
       {products.map((product) => (
         <li key={product.id} className="flex items-center gap-3 px-3 py-2.5">
           <span className="min-w-0 flex-1">
@@ -115,7 +112,7 @@ function ProductResults({
             onClick={() => onAdd(product)}
             aria-label={`${addLabel(chosenIds.has(product.id))} ${product.title}, código ${product.sku}`}
           >
-            <Icon icon={PlusSignIcon} aria-hidden="true" />
+            <Icon icon={AddIcon} aria-hidden="true" />
             {addLabel(chosenIds.has(product.id))}
           </Button>
         </li>
@@ -141,7 +138,7 @@ export function SaleItemRow({
   const quantityError = errors[`items.${index}.quantity`];
   const priceError = errors[`items.${index}.unitPriceCents`];
   return (
-    <li className="space-y-3 rounded-xl border border-field-border p-3">
+    <li className="space-y-3 rounded-xl border border-border p-3">
       <div className="flex items-start gap-3">
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium break-words">{item.title}</span>
@@ -156,7 +153,7 @@ export function SaleItemRow({
           onClick={onRemove}
           aria-label={`Tirar ${item.title} da venda`}
         >
-          <Icon icon={Delete02Icon} aria-hidden="true" />
+          <Icon icon={TrashBinTrashIcon} aria-hidden="true" />
         </Button>
       </div>
       <div className="grid grid-cols-2 gap-3">

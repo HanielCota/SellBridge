@@ -28,7 +28,7 @@ export function OrderClaims({
       aria-labelledby="order-claims"
       className="surface-card space-y-5 rounded-3xl border border-destructive/25 bg-card p-5"
     >
-      <h2 id="order-claims" className="text-xs text-muted-foreground">
+      <h2 id="order-claims" className="section-title">
         Reclamação no Mercado Livre
       </h2>
       {sortClaims(query.data).map((claim) => (

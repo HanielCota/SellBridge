@@ -1,4 +1,4 @@
-import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { AltArrowDownIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ImportColumnGuide } from "@sellbridge/shared/supplier-panel-import-columns";
 import type { ReactNode } from "react";
@@ -44,7 +44,7 @@ function Disclosure(props: { title: string; amount: ReactNode; children: ReactNo
           <span className="text-muted-foreground">{props.amount}</span>
         </span>
         <Icon
-          icon={ArrowDown01Icon}
+          icon={AltArrowDownIcon}
           className="size-4 flex-none text-muted-foreground motion-safe:transition-transform motion-safe:duration-200 group-open:rotate-180"
           aria-hidden="true"
         />

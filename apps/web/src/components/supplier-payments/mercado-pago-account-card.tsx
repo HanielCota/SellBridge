@@ -69,7 +69,7 @@ function CardHeading({ badge, children }: { badge: ReactNode; children: ReactNod
       </span>
       <div className="grid min-w-0 gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id="mercado-pago-card-title" className="text-subhead font-medium">
+          <h2 id="mercado-pago-card-title" className="section-title">
             Mercado Pago
           </h2>
           {badge}
@@ -88,7 +88,7 @@ function LinkCard(props: { supplierId: string; fee: string; emphasis: ButtonEmph
         com {props.fee} e o resto cai na sua conta Mercado Pago. Você saca quando quiser.
       </CardHeading>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Button asChild size="lg" variant={props.emphasis}>
+        <Button asChild variant={props.emphasis}>
           <a href={connectHref(props.supplierId)}>Ligar conta Mercado Pago</a>
         </Button>
         <span className="text-sm text-muted-foreground">
@@ -119,7 +119,7 @@ function ErrorCard(props: { supplierId: string; since: string | null; emphasis: 
         </span>
       </CardHeading>
       <div>
-        <Button asChild size="lg" variant={props.emphasis}>
+        <Button asChild variant={props.emphasis}>
           <a href={connectHref(supplierId)}>Ligar de novo</a>
         </Button>
       </div>
@@ -139,7 +139,7 @@ function UnlinkButton({ supplierId }: { supplierId: string }) {
         queryKey: paymentAccountQueryOptions(supplierId).queryKey,
       });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return (
     <>

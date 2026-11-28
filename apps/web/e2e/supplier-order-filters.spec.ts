@@ -11,7 +11,7 @@ import {
   supplierProducts,
 } from "@sellbridge/database/schema";
 import { and, eq } from "drizzle-orm";
-import { gotoHydrated } from "./helpers";
+import { gotoHydrated, setListFilters } from "./helpers";
 import { e2eDatabase } from "./database";
 import { giveTestBrand, supplierAccounts } from "./supplier-accounts";
 
@@ -134,11 +134,6 @@ function orderRow(page: Page, externalOrderId: string) {
   return page.getByRole("button", { name: `Pedido ${externalOrderId}` }).filter({ visible: true });
 }
 
-async function pick(page: Page, filter: string, option: string) {
-  await page.getByRole("combobox", { name: filter }).click();
-  await page.getByRole("option", { name: option, exact: true }).click();
-}
-
 test("o fornecedor filtra os pedidos por revendedor e pagamento, e vê as etapas com data", async ({
   page,
 }) => {
@@ -171,22 +166,27 @@ test("o fornecedor filtra os pedidos por revendedor e pagamento, e vê as etapas
   await expect(orderRow(page, paid.externalOrderId)).toBeVisible();
   await expect(orderRow(page, unpaid.externalOrderId)).toBeVisible();
 
-  await pick(page, "Revendedor", bruno.name);
+  await setListFilters(page, { choose: { Revendedor: bruno.name } });
   await expect(page).toHaveURL(new RegExp(`reseller=${bruno.id}`));
   await expect(orderRow(page, paid.externalOrderId)).toBeHidden();
   await expect(orderRow(page, unpaid.externalOrderId)).toBeVisible();
 
-  await pick(page, "Revendedor", "Todos os revendedores");
-  await pick(page, "Pagamento", "Pagos pelo revendedor");
+  await setListFilters(page, {
+    choose: { Revendedor: "Todos os revendedores", Pagamento: "Pagos pelo revendedor" },
+  });
   await expect(page).toHaveURL(/payment=paid/);
   await expect(orderRow(page, unpaid.externalOrderId)).toBeHidden();
   await expect(orderRow(page, paid.externalOrderId)).toBeVisible();
 
   // The address keeps the filters: a reload or a shared link shows the same list.
   await page.reload();
-  await expect(page.getByRole("combobox", { name: "Pagamento" })).toHaveText(
-    "Pagos pelo revendedor",
-  );
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  await expect(
+    page
+      .getByRole("group", { name: "Pagamento" })
+      .getByRole("button", { name: "Pagos pelo revendedor", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await page.keyboard.press("Escape");
   await expect(orderRow(page, unpaid.externalOrderId)).toBeHidden();
 
   await orderRow(page, paid.externalOrderId).click();
