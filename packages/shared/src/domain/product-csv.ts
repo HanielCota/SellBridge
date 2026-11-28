@@ -302,6 +302,20 @@ function issueReason(message: string): string {
   return CONTACT_REFUSAL_MESSAGES.includes(message) ? message : "valor inválido";
 }
 
+/**
+ * The template separates photos with "|", but people also use a comma or a space; read as one
+ * link, two photos became a broken one. A comma inside a link (an image size) is kept: only one
+ * before the next "http" separates. A space left inside a link is encoded, as a browser does.
+ */
+const IMAGE_SEPARATOR = /\s*\|\s*|[\s,;]+(?=https?:\/\/)/i;
+
+function splitImageUrls(cell: string): string[] {
+  return cell
+    .split(IMAGE_SEPARATOR)
+    .map((url) => url.trim().replaceAll(/\s+/g, "%20"))
+    .filter((url) => url.length > 0);
+}
+
 function rowCandidate(
   values: Readonly<Record<string, string>>,
   sku: string,
@@ -317,10 +331,7 @@ function rowCandidate(
     costCents: parseCsvMoney(values.custo ?? ""),
     stock: /^\d+$/.test(stock) ? Number(stock) : null,
     categorySlug: values.categoria || null,
-    imageUrls: (values.imagens ?? "")
-      .split("|")
-      .map((url) => url.trim())
-      .filter(Boolean),
+    imageUrls: splitImageUrls(values.imagens ?? ""),
     active: parseActive(values.ativo ?? ""),
     suggestedPriceCents: suggestedPrice ? parseCsvMoney(suggestedPrice) : undefined,
     mercadoLivreAttributes,

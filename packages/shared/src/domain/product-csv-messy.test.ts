@@ -44,6 +44,23 @@ A-2;Camiseta;undefined;12,90;1;N/A
     });
   });
 
+  it("reads photos separated by a comma or a space as separate links", () => {
+    const csv = [
+      "sku;titulo;custo;estoque;imagens",
+      "A-1;Camiseta;12,90;1;https://x.com/a.jpg, https://x.com/b.jpg",
+      "A-2;Camiseta;12,90;1;https://x.com/a.jpg https://x.com/b.jpg",
+      "A-3;Camiseta;12,90;1;https://x.com/w_300,h_200/foto da frente.jpg",
+    ].join("\n");
+
+    const parsed = parseProductCsv(csv);
+
+    expect(parsed.rows.map((row) => row.product.imageUrls)).toEqual([
+      ["https://x.com/a.jpg", "https://x.com/b.jpg"],
+      ["https://x.com/a.jpg", "https://x.com/b.jpg"],
+      ["https://x.com/w_300,h_200/foto%20da%20frente.jpg"],
+    ]);
+  });
+
   it("refuses a code that Excel shortened to scientific notation", () => {
     const csv = `${header}\n7,89123E+12;Camiseta;12,90;1\n7.89123e+12;Bermuda;12,90;1\n`;
 
