@@ -21,8 +21,12 @@ test("the supplier step works on a phone and needs a supplier to continue", asyn
     page.getByRole("radio", { name: /^Produtos próprios e de fornecedores/ }),
   ).toHaveCount(0);
   const save = page.getByRole("button", { name: "Salvar fornecedor", exact: true });
-  await expect(save).toBeDisabled();
+  // Saving with nothing chosen says what to do and stays on the step.
+  await save.click();
+  await expect(page.getByText("Escolha um fornecedor na lista para continuar.")).toBeVisible();
+  await expect(page.getByText("Etapa 2 de 2 · Fornecedor")).toBeVisible();
   await pickSupplier(page, "BH Beauty Distribuidora");
+  await expect(page.getByText("Escolha um fornecedor na lista para continuar.")).toHaveCount(0);
   await expect(save).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
   await page.screenshot({ path: testInfo.outputPath("supplier-step-mobile.png"), fullPage: true });

@@ -77,9 +77,10 @@ test.describe("cadastro do revendedor", () => {
     // The billing address stays in step 1: the second step picks the supplier, from any state.
     await expect(page.getByText("Etapa 2 de 2 · Fornecedor")).toBeVisible();
     await expect(page.getByLabel("CEP")).toHaveCount(0);
-    await expect(
-      page.getByRole("button", { name: "Salvar fornecedor", exact: true }),
-    ).toBeDisabled();
+    // Saving with nothing chosen says what to do and stays on the step.
+    await page.getByRole("button", { name: "Salvar fornecedor", exact: true }).click();
+    await expect(page.getByText("Escolha um fornecedor na lista para continuar.")).toBeVisible();
+    await expect(page.getByText("Etapa 2 de 2 · Fornecedor")).toBeVisible();
 
     // Going back keeps the saved data.
     await page.getByRole("button", { name: "Voltar" }).click();

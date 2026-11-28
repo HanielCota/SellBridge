@@ -8,6 +8,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import appCss from "@/styles.css?url";
 import { assetRecoveryScript } from "@/lib/asset-recovery";
+import { hydrationWatchdogScript } from "@/lib/hydration-watchdog";
 import { SITE_SHARE_META, shareMeta } from "@/lib/share-meta";
 
 interface RouterContext {
@@ -71,6 +72,12 @@ function RootDocument({ children }: { children: ReactNode }) {
         <script
           suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: assetRecoveryScript }}
+        />
+        <script
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{
+            __html: hydrationWatchdogScript(import.meta.env.VITE_BUILD_ID ?? "development"),
+          }}
         />
         <HeadContent />
         {/* After the head tags, so the theme-color meta it updates already exists. */}
