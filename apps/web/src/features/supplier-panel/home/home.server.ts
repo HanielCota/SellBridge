@@ -1,6 +1,7 @@
 import {
   countSupplierParcelsToAccept,
   countSupplierShipmentsByTab,
+  countSupplierPanelDrafts,
   countSupplierStoppedInvoices,
   getSupplierPanelProfile,
   isOnBehalfInvoiceOff,
@@ -58,6 +59,8 @@ export interface SupplierHome {
   /** Venda à ordem is chosen but no Bling issues its notes. */
   onBehalfInvoiceOff: boolean;
   catalog: CatalogFix[];
+  /** Products still in draft: imported ones wait there until the supplier completes them. */
+  draftProducts: number;
   health: SupplierHealth;
   /** The public "Fornecedor destaque" badge resellers see: the home's green note. */
   highlighted: boolean;
@@ -98,6 +101,7 @@ export async function loadSupplierHome(supplierId: string): Promise<SupplierHome
     reputation,
     stoppedInvoices,
     onBehalfInvoiceOff,
+    draftProducts,
   ] = await Promise.all([
     getSupplierPanelProfile(database, supplierId),
     loadSupplierHealthInput(database, { supplierId, now }),
@@ -107,6 +111,7 @@ export async function loadSupplierHome(supplierId: string): Promise<SupplierHome
     loadPublicReputation(supplierId, now),
     countSupplierStoppedInvoices(database, supplierId),
     isOnBehalfInvoiceOff(database, supplierId),
+    countSupplierPanelDrafts(database, supplierId),
   ]);
   const catalog = catalogFixes(stock, rejectedProducts);
   // Ids and counts only: what the list showed, for support to compare with a complaint.
@@ -116,6 +121,7 @@ export async function loadSupplierHome(supplierId: string): Promise<SupplierHome
     progressTotal: orders.orderTotals.progress,
     catalogFixes: catalog.length,
     stoppedInvoices,
+    draftProducts,
   });
   return {
     supplierName: profile.name,
@@ -123,6 +129,7 @@ export async function loadSupplierHome(supplierId: string): Promise<SupplierHome
     stoppedInvoices,
     onBehalfInvoiceOff,
     catalog,
+    draftProducts,
     health: computeSupplierHealth(healthInput),
     highlighted: reputation.highlighted,
   };

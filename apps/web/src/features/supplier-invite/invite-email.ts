@@ -17,6 +17,7 @@ export function supplierInviteEmail(
       paragraphs: [
         "Os pedidos dos revendedores vão passar a ficar só no painel do fornecedor do SellBridge. Lá você aceita, separa e informa o envio de todos os pedidos num lugar só.",
         `Crie a sua conta ou entre com este e-mail (${input.contactEmail}). Os seus produtos e pedidos já estarão lá.`,
+        "Os produtos que a equipe cadastrou para você chegam como rascunho: os revendedores só passam a vê-los depois que você completa o NCM, a origem, a unidade e o peso de cada um.",
       ],
       actionLabel: "Ativar meu painel",
       actionUrl: input.inviteUrl,
