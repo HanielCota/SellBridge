@@ -13,6 +13,7 @@ import {
 } from "@/features/supplier-panel/catalog/grid/grid-form-steps";
 import { supplierPanelModelFormQueryOptions } from "@/features/supplier-panel/catalog/grid/grid.queries";
 import { useGridForm } from "@/features/supplier-panel/catalog/grid/use-grid-form";
+import { isReadyToPublish } from "@/features/supplier-panel/catalog/publish-readiness";
 import { errorMessage } from "@/lib/errors";
 import { AutosaveIndicator } from "../autosave-indicator";
 import { CompletenessMeter } from "../completeness-meter";
@@ -51,7 +52,11 @@ const SAVED_GRID_HINT = "Tudo o que você muda é salvo sozinho.";
 
 /** Nothing typed is still on its way to the server. */
 function isSettled(form: GridForm): boolean {
-  return form.saved !== null && ["idle", "saved"].includes(form.autosave.state.kind);
+  return isReadyToPublish({
+    isStored: form.saved !== null,
+    autosaveState: form.autosave.state.kind,
+    hasUnsavedChanges: form.autosave.hasUnsavedChanges(),
+  });
 }
 
 /** Grids carry no team rejection reasons: publishing approves them at once. */

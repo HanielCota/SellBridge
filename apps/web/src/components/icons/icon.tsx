@@ -41,13 +41,26 @@ export interface IconProps extends SvgAttributes {
 }
 
 /** The app's only icon renderer: every icon comes from Hugeicons through here. */
-export function Icon({ icon, weight = "regular", size = "1em", ref, ...svgProps }: IconProps) {
+export function Icon({
+  icon,
+  weight = "regular",
+  size = "1em",
+  ref,
+  "aria-label": label,
+  "aria-labelledby": labelledBy,
+  ...svgProps
+}: IconProps) {
+  const isDecorative = !label && !labelledBy;
   return (
     <HugeiconsIcon
       ref={ref}
       icon={icon}
       size={size}
       strokeWidth={STROKE_WIDTH[weight]}
+      aria-hidden={isDecorative || undefined}
+      aria-label={label}
+      aria-labelledby={labelledBy}
+      role={isDecorative ? undefined : "img"}
       {...FILL[weight]}
       {...svgProps}
     />
