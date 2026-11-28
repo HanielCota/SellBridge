@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidCnpj } from "./account-documents.ts";
 
 /**
  * The reseller's own Bling issuing its sale note (note 1) of venda à ordem: the fiscal settings
@@ -10,8 +11,10 @@ import { z } from "zod";
 export const MERCADO_LIVRE_INTERMEDIARY_CNPJ = "03007331000141";
 
 /**
- * Shopee's CNPJ as the sale's intermediary (SHPS Tecnologia e Serviços Ltda), as Brazilian
- * marketplace accountants list it; to be confirmed by the reseller's accountant on the first note.
+ * Shopee's CNPJ as the sale's intermediary. Shopee's "Sobre Nós" page (shopee.com.br/blog/sobre-nos)
+ * names SHPS Tecnologia e Serviços Ltda as its Brazilian operator, and the Receita Federal CNPJ
+ * registry lists this number as SHPS, active, in intermediation (both checked on 2026-11-28).
+ * Prefilled like Mercado Livre's, so no seller types it, and editable for the reseller's accountant.
  */
 export const SHOPEE_INTERMEDIARY_CNPJ = "35635824000112";
 
@@ -102,15 +105,23 @@ const cfopSchema = (example: string) =>
 
 const paymentMethodIdSchema = z.number().int().positive().nullable();
 
+const cnpjSchema = (message: string) =>
+  z
+    .string()
+    .transform((value) => value.replace(/\D/g, ""))
+    .pipe(z.string().length(14, message));
+
 export const resellerBlingSettingsSchema = z.object({
   /** The Bling "natureza de operação" of the sale; null until the reseller picks one. */
   operationId: z.number().int().positive().nullable(),
   cfopInState: cfopSchema(RESELLER_SALE_CFOP_DEFAULTS.inState),
   cfopOutOfState: cfopSchema(RESELLER_SALE_CFOP_DEFAULTS.outOfState),
-  intermediaryCnpj: z
-    .string()
-    .transform((value) => value.replace(/\D/g, ""))
-    .pipe(z.string().length(14, "O CNPJ do intermediador tem 14 números")),
+  /** Mercado Livre's CNPJ as the intermediary of its sales. */
+  intermediaryCnpj: cnpjSchema("O CNPJ do intermediador tem 14 números"),
+  /** Shopee's, absent from settings saved before it existed, which then read the default. */
+  shopeeIntermediaryCnpj: cnpjSchema("O CNPJ da Shopee tem 14 números")
+    .refine(isValidCnpj, "Confira os dígitos do CNPJ da Shopee.")
+    .default(SHOPEE_INTERMEDIARY_CNPJ),
   paymentMethods: z.partialRecord(z.enum(PAYMENT_SLOTS), paymentMethodIdSchema),
 });
 
@@ -123,6 +134,7 @@ export function defaultResellerBlingSettings(): ResellerBlingSettings {
     cfopInState: RESELLER_SALE_CFOP_DEFAULTS.inState,
     cfopOutOfState: RESELLER_SALE_CFOP_DEFAULTS.outOfState,
     intermediaryCnpj: MERCADO_LIVRE_INTERMEDIARY_CNPJ,
+    shopeeIntermediaryCnpj: SHOPEE_INTERMEDIARY_CNPJ,
     paymentMethods: {},
   };
 }
