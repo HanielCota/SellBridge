@@ -6,6 +6,7 @@ import {
   importColumns,
   type ImportColumnGuide,
 } from "./supplier-panel-import-columns.ts";
+import { splitCellProblem } from "./product-csv-problems.ts";
 import type { ImportRecord } from "./supplier-panel-import-table.ts";
 
 /**
@@ -133,6 +134,10 @@ function partIssue(part: string, context: RowContext): ImportIssue {
   }
   if (CONTACT_REFUSAL_MESSAGES.some((message) => part.endsWith(message))) {
     return cellIssue(guide, context, CONTACT_PROBLEM, CONTACT_EXPECTED);
+  }
+  const known = splitCellProblem(part.slice(label.length + 2));
+  if (known !== null) {
+    return cellIssue(guide, context, known.problem, known.howToFix);
   }
   return cellIssue(guide, context, "Valor inválido");
 }

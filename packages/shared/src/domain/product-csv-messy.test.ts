@@ -1,7 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { parseProductCsv } from "./product-csv.ts";
+import { normalizeImportFile } from "./supplier-panel-import.ts";
+import { groupIssuesByRow } from "./supplier-panel-import-issues.ts";
 
 const header = "sku;titulo;custo;estoque";
+
+/** The messages the supplier panel shows for a file, by line of the file. */
+function panelMessages(csv: string): [number, string[]][] {
+  const normalized = normalizeImportFile(new TextEncoder().encode(csv));
+  const errors = parseProductCsv(normalized.canonicalCsv).errors.map((error) => ({
+    ...error,
+    line: normalized.originalLines.get(error.line) ?? error.line,
+  }));
+  return groupIssuesByRow(errors, normalized.records, normalized).map((row) => [
+    row.line,
+    row.issues.map((issue) => issue.message),
+  ]);
+}
 
 describe("spreadsheets with a client's mistakes", () => {
   it("drops invisible characters, so a code copied from a web page still counts as repeated", () => {
@@ -27,5 +42,31 @@ A-2;Camiseta;undefined;12,90;1;N/A
       description: "",
       mercadoLivreAttributes: {},
     });
+  });
+
+  it("refuses a cell where an Excel formula failed instead of importing it as text", () => {
+    const csv = `${header}
+#N/D;Camiseta;12,90;1
+A-2;#REF!;12,90;1
+`;
+
+    const parsed = parseProductCsv(csv);
+
+    expect(parsed.rows).toEqual([]);
+    expect(parsed.errors.map((error) => error.line)).toEqual([2, 3]);
+    expect(panelMessages(csv)).toEqual([
+      [
+        2,
+        [
+          'A fórmula desta célula deu erro no Excel na coluna A, sku (recebido: "#N/D"); esperado: corrija a fórmula ou digite o valor no lugar dela.',
+        ],
+      ],
+      [
+        3,
+        [
+          'A fórmula desta célula deu erro no Excel na coluna B, titulo (recebido: "#REF!"); esperado: corrija a fórmula ou digite o valor no lugar dela.',
+        ],
+      ],
+    ]);
   });
 });
