@@ -40,3 +40,18 @@ test("saving without a choice says to pick a supplier", async ({ page }) => {
 
   await expect(page.getByText("Escolha um fornecedor na lista para continuar.")).toBeVisible();
 });
+
+test("clearing a search that found one supplier does not choose it", async ({ page }) => {
+  test.setTimeout(120_000);
+  await signUp(page, "Supplier Search Customer");
+  await fillBillingHolder(page);
+  const search = page.getByLabel("Buscar fornecedor por nome, nicho ou produto");
+  const options = page.getByRole("radiogroup", { name: "Fornecedores" }).getByRole("radio");
+  await search.fill("BH Beauty Distribuidora");
+  await expect(options).toHaveCount(1);
+
+  await search.fill("");
+
+  await expect.poll(() => options.count()).toBeGreaterThan(1);
+  await expect(page.getByRole("radio", { checked: true })).toHaveCount(0);
+});

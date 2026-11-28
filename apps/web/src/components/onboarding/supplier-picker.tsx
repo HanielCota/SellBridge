@@ -23,8 +23,7 @@ const SEARCH_DELAY_MILLISECONDS = 300;
 const OPTION_GRID = "grid min-w-0 grid-cols-1 gap-3 @min-[32rem]:grid-cols-2";
 const ONBOARDING_GRID = "@min-[48rem]:grid-cols-3";
 
-function useSupplierOptions(term: string, state: string) {
-  const query = useDebouncedValue(term.trim(), SEARCH_DELAY_MILLISECONDS);
+function useSupplierOptions(query: string, state: string) {
   const parsedState = stateSchema.safeParse(state);
   return useQuery({
     ...suppliersQueryOptions({
@@ -51,8 +50,13 @@ export function SupplierPicker({
 }) {
   const [term, setTerm] = useState("");
   const [state, setState] = useState(ALL_STATES);
-  const query = useSupplierOptions(term, state);
+  const searchedTerm = useDebouncedValue(term.trim(), SEARCH_DELAY_MILLISECONDS);
+  const query = useSupplierOptions(searchedTerm, state);
   const shown = query.data?.suppliers ?? [];
+  const isFiltered = term.trim().length > 0 || state !== ALL_STATES;
+  // Right after a search is cleared, the list still holds that search's results until the
+  // debounced query lands, so it only counts as the full list once both agree.
+  const listsEverySupplier = !isFiltered && searchedTerm.length === 0 && !query.isPlaceholderData;
   return (
     <div className="@container grid min-w-0 grid-cols-1 gap-4">
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -72,7 +76,8 @@ export function SupplierPicker({
         suppliers={shown}
         value={value}
         onChange={onChange}
-        isFiltered={term.trim().length > 0 || state !== ALL_STATES}
+        isFiltered={isFiltered}
+        listsEverySupplier={listsEverySupplier}
         onboarding={onboarding}
       />
     </div>
@@ -91,6 +96,7 @@ function SupplierOptions({
   value,
   onChange,
   isFiltered,
+  listsEverySupplier,
   onboarding,
 }: {
   query: ReturnType<typeof useSupplierOptions>;
@@ -98,10 +104,13 @@ function SupplierOptions({
   value: string | null;
   onChange: (supplier: PickableSupplier) => void;
   isFiltered: boolean;
+  listsEverySupplier: boolean;
   onboarding: boolean;
 }) {
   const name = useId();
-  const onlySupplier = onboarding ? onlySupplierToPreselect(suppliers, value, isFiltered) : null;
+  const onlySupplier = onboarding
+    ? onlySupplierToPreselect(suppliers, value, !listsEverySupplier)
+    : null;
   useEffect(() => {
     if (onlySupplier !== null) onChange(onlySupplier);
   }, [onlySupplier, onChange]);
