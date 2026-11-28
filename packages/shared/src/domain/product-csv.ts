@@ -14,7 +14,11 @@ import { LISTING_MAX_PRICE_CENTS } from "../schemas/stores.ts";
 import { PRODUCT_CSV_ATTRIBUTE_COLUMNS, parseCsvAttributes } from "./product-csv-attributes.ts";
 import { PRODUCT_CSV_FISCAL_COLUMNS, parseCsvFiscal } from "./product-csv-fiscal.ts";
 import { productFiscalPatchSchema, type ProductFiscalPatch } from "./product-fiscal.ts";
-import { cellProblemReason, EXCEL_ERROR_PROBLEM } from "./product-csv-problems.ts";
+import {
+  cellProblemReason,
+  EXCEL_ERROR_PROBLEM,
+  EXCEL_SCIENTIFIC_PROBLEM,
+} from "./product-csv-problems.ts";
 import { columnGuide } from "./supplier-panel-import-columns.ts";
 import { MAX_GRID_OPTION_LENGTH, MAX_MODEL_CODE_LENGTH, modelCodeKey } from "./product-grid.ts";
 
@@ -371,6 +375,12 @@ function gridCells(
 const EXCEL_ERROR_CELL =
   /^#(?:N\/D|N\/A|REF!|VALOR!|VALUE!|DIV\/0!|NOME\?|NAME\?|NUM!|NULO!|NULL!|SPILL!|DESPEJAR!|CALC!)$/i;
 
+/**
+ * "7,89123E+12": Excel shortens a long numeric code and drops its last digits, so two codes
+ * become the same one and a line could update another product.
+ */
+const EXCEL_SCIENTIFIC_NUMBER = /^\d+(?:[.,]\d+)?e[+-]?\d+$/i;
+
 // A failed formula is never a product's code or name: "#REF!" went on sale as a title.
 function excelErrorReasons(values: Readonly<Record<string, string>>): string[] {
   return Object.entries(values)
@@ -382,6 +392,22 @@ function excelErrorReasons(values: Readonly<Record<string, string>>): string[] {
         "Corrija a fórmula ou digite o valor no lugar dela",
       ),
     );
+}
+
+// Cells Excel broke are refused before anything else reads them as a value.
+function excelDamageReason(values: Readonly<Record<string, string>>, sku: string): string | null {
+  const excelErrors = excelErrorReasons(values);
+  if (excelErrors.length > 0) {
+    return excelErrors.join("; ");
+  }
+  if (EXCEL_SCIENTIFIC_NUMBER.test(sku)) {
+    return cellProblemReason(
+      "SKU",
+      EXCEL_SCIENTIFIC_PROBLEM,
+      "Formate a coluna como Texto e digite o código completo de novo",
+    );
+  }
+  return null;
 }
 
 function validateRecord(
@@ -398,12 +424,12 @@ function validateRecord(
   const values = Object.fromEntries(
     headers.map((header, index) => [header, readCell(record.fields[index] ?? "")]),
   );
-  const excelErrors = excelErrorReasons(values);
-  if (excelErrors.length > 0) {
-    return { line: record.line, reason: excelErrors.join("; ") };
-  }
   // Same form the schema stores (trimmed, NFC), so "CAFÉ-01" twice in two encodings is caught.
   const sku = (values.sku ?? "").trim().normalize("NFC");
+  const excelDamage = excelDamageReason(values, sku);
+  if (excelDamage !== null) {
+    return { line: record.line, reason: excelDamage };
+  }
   if (seen.has(sku)) {
     return { line: record.line, reason: `Código repetido no arquivo: ${sku}` };
   }

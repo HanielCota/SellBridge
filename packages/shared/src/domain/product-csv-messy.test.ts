@@ -44,6 +44,20 @@ A-2;Camiseta;undefined;12,90;1;N/A
     });
   });
 
+  it("refuses a code that Excel shortened to scientific notation", () => {
+    const csv = `${header}\n7,89123E+12;Camiseta;12,90;1\n7.89123e+12;Bermuda;12,90;1\n`;
+
+    const parsed = parseProductCsv(csv);
+
+    expect(parsed.rows).toEqual([]);
+    expect(panelMessages(csv)[0]).toEqual([
+      2,
+      [
+        'O Excel trocou o código por um número abreviado na coluna A, sku (recebido: "7,89123E+12"); esperado: formate a coluna como Texto e digite o código completo de novo.',
+      ],
+    ]);
+  });
+
   it("refuses a cell where an Excel formula failed instead of importing it as text", () => {
     const csv = `${header}
 #N/D;Camiseta;12,90;1
