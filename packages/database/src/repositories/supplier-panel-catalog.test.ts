@@ -14,6 +14,7 @@ import { categories, supplierProducts, suppliers } from "../schema/index.ts";
 import { createTestDatabase } from "../testing/fixtures.ts";
 import { saveAdminSupplier, saveAdminSupplierProduct } from "./admin-suppliers.ts";
 import {
+  countSupplierPanelDrafts,
   getSupplierPanelProduct,
   listSupplierPanelProducts,
   supplierCatalogExportBatches,
@@ -708,6 +709,21 @@ describe("listSupplierPanelProducts", () => {
     expect(searched.items.map((item) => item.sku)).toEqual(["FLOW-1"]);
     expect(searched.counts).toMatchObject({ all: 1, approved: 1, draft: 0 });
     expect(searched.items[0]?.categoryName).toBe("Painel teste");
+  });
+
+  it("counts the drafts like the Rascunhos tab, and none for a supplier without products", async () => {
+    const drafts = await listSupplierPanelProducts(database, {
+      ...LIST,
+      supplierId,
+      status: "draft",
+    });
+
+    const count = await countSupplierPanelDrafts(database, supplierId);
+    const none = await countSupplierPanelDrafts(database, randomUUID());
+
+    expect(count).toBe(drafts.total);
+    expect(count).toBeGreaterThan(0);
+    expect(none).toBe(0);
   });
 
   it("counts and lists only the products still missing NF-e data", async () => {
