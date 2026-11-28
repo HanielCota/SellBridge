@@ -159,8 +159,18 @@ function readFormulaGuardedCell(value: string): string {
  */
 const INVISIBLE_CHARACTERS = /[­​-‍⁠﻿]/g;
 
+/**
+ * What other systems export for "no value". Read as text, a product went on sale titled "NULL"
+ * or described as "undefined"; read as empty, a required cell is refused like any blank one.
+ */
+const EMPTY_MARKERS: ReadonlySet<string> = new Set(["null", "undefined", "nan", "n/a", "-", "—"]);
+
 function readCell(raw: string): string {
-  return readFormulaGuardedCell(raw.replaceAll(INVISIBLE_CHARACTERS, "").trim());
+  const cell = raw.replaceAll(INVISIBLE_CHARACTERS, "").trim();
+  if (EMPTY_MARKERS.has(cell.toLowerCase())) {
+    return "";
+  }
+  return readFormulaGuardedCell(cell);
 }
 
 function finishRecord(cursor: CsvCursor): CsvCursor {

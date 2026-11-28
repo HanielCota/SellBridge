@@ -12,4 +12,20 @@ describe("spreadsheets with a client's mistakes", () => {
     expect(parsed.rows.map((row) => row.product.sku)).toEqual(["A-1"]);
     expect(parsed.errors).toEqual([{ line: 3, reason: "Código repetido no arquivo: A-1" }]);
   });
+
+  it("reads NULL, undefined and N/A from another system as an empty cell", () => {
+    const csv = `sku;titulo;descricao;custo;estoque;gtin
+A-1;NULL;x;12,90;1;
+A-2;Camiseta;undefined;12,90;1;N/A
+`;
+
+    const parsed = parseProductCsv(csv);
+
+    expect(parsed.errors).toEqual([{ line: 2, reason: "Título: valor inválido" }]);
+    expect(parsed.rows[0]?.product).toMatchObject({
+      sku: "A-2",
+      description: "",
+      mercadoLivreAttributes: {},
+    });
+  });
 });
