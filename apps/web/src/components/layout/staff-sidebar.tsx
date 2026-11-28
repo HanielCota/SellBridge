@@ -14,17 +14,17 @@ import {
   navGroups,
   type NavItem,
 } from "@/features/navigation/nav-items";
+import { PROFILE_LABELS } from "@/features/navigation/profile-sections";
 import { staffMenuSections } from "@/features/navigation/staff-menu";
 import type { SessionUser } from "@/features/auth/session.functions";
 import { chooseOnPlainClick, navTabAction, navTabClassName, TabBadge } from "./nav-tab-parts";
 import type { BadgeCounts } from "./nav-tab";
 import { ProfileSwitch, shownMenu, type ShownMenu } from "./nav-list";
+import { SidebarRail, type RailArea, type SidebarArea } from "./sidebar-rail";
 import { SolarIcon, type SolarIconName } from "./solar-icon";
 import { TeamModeMenuEntry } from "./team-mode-entry";
 import { TopNav } from "./top-nav";
 import type { AppNavigationState } from "./use-app-navigation";
-
-type Area = "business" | "administration";
 
 /** Matches the `lg` breakpoint, where the sidebar stops being a sheet. */
 const DESKTOP_MEDIA_QUERY = "(min-width: 64rem)";
@@ -170,7 +170,7 @@ function StaffNavLink({
       {...(profileSlug === null ? {} : { search: { perfil: profileSlug } })}
       activeOptions={{ exact: !active || item.exact === true, includeSearch: profileSlug !== null }}
       aria-current={active ? "page" : undefined}
-      className={`staff-nav-row ${navTabClassName({ isActive: active, paintsOwnPill: true, padding: "px-3" })} text-body`}
+      className={`staff-nav-row ${navTabClassName({ isActive: active, paintsOwnPill: true, padding: "px-3" })}`}
       onClick={(event) => {
         if (onNavigate !== undefined) chooseOnPlainClick(event, onNavigate);
       }}
@@ -194,38 +194,18 @@ function StaffNavLink({
   );
 }
 
-function NavigationSection({
-  label,
-  open,
-  onToggle,
-  children,
-}: {
-  label: string;
-  open: boolean;
-  onToggle?: (() => void) | undefined;
-  children: ReactNode;
-}) {
-  const id = useId();
+/** One area's part of the menu: its name on top, then its groups. */
+function AreaPanel({ id, title, children }: { id: string; title: string; children: ReactNode }) {
+  const headingId = useId();
   return (
-    <section aria-labelledby={`${id}-label`}>
-      <div className="staff-nav-section-header">
-        <h2 id={`${id}-label`}>{label}</h2>
-        {onToggle === undefined ? null : (
-          <button
-            type="button"
-            className="staff-nav-section-toggle"
-            aria-labelledby={`${id}-label`}
-            aria-expanded={open}
-            aria-controls={id}
-            onClick={onToggle}
-          >
-            <SolarIcon name="chevron" className="staff-nav-chevron size-4.5" />
-          </button>
-        )}
-      </div>
-      <div id={id} className="staff-nav-section" data-open={open} inert={!open}>
-        <div>{children}</div>
-      </div>
+    <section id={id} aria-labelledby={headingId} className="staff-panel-section">
+      <h2 id={headingId} className="staff-panel-title">
+        <span aria-hidden="true" className="staff-panel-initial">
+          {title.charAt(0)}
+        </span>
+        <span className="min-w-0 truncate">{title}</span>
+      </h2>
+      {children}
     </section>
   );
 }
@@ -238,9 +218,11 @@ export interface StaffSidebarProps {
 }
 
 interface SidebarContentProps extends StaffSidebarProps {
-  area: Area;
-  setArea: (area: Area) => void;
+  area: SidebarArea;
+  setArea: (area: SidebarArea) => void;
   onNavigate?: (() => void) | undefined;
+  /** The logo on top of the rail; the phone sheet has it in its own header instead. */
+  brand?: ReactNode;
 }
 
 function BusinessMenu({
@@ -270,92 +252,117 @@ function BusinessMenu({
   );
 }
 
-function SidebarNavigation(props: SidebarContentProps) {
-  // Only the team splits the menu into "Meu negócio" and "Administração"; a customer's menu is
-  // just their own pages.
-  if (isStaffRole(props.user.role)) return <TeamNavigation {...props} />;
-  return (
-    <nav aria-label="Principal" className="staff-nav">
-      <BusinessMenu {...props} />
-    </nav>
-  );
+function needsAttention(items: readonly NavItem[], counts: BadgeCounts): boolean {
+  return items.some((item) => item.badge !== undefined && counts[item.badge] > 0);
 }
 
-function TeamNavigation(props: SidebarContentProps) {
-  const { state, area, setArea, onNavigate, adminMode } = props;
-  const { navigation, teamModeRole } = state;
-  const sections = staffMenuSections({
-    teamOnly: navigation.teamOnly,
-    adminMode,
-    teamItemCount: navigation.teamItems.length,
+/** The rail's entries: a customer has only their business, the team may have their pages too. */
+function railAreas({
+  props,
+  showsBusiness,
+  teamItems,
+}: {
+  props: SidebarContentProps;
+  showsBusiness: boolean;
+  teamItems: readonly NavItem[];
+}): RailArea[] {
+  const { navigation, counts } = props.state;
+  const business: RailArea = {
+    area: "business",
+    label: "Meu negócio",
+    icon: props.profileKind === "supplier" ? "factory" : "store",
+    needsAttention: needsAttention(navigation.profileItems, counts),
+  };
+  const administration: RailArea = {
+    area: "administration",
+    label: "Administração",
+    icon: "shield",
+    needsAttention: needsAttention(teamItems, counts),
+  };
+  return [...(showsBusiness ? [business] : []), ...(teamItems.length > 0 ? [administration] : [])];
+}
+
+/** Which parts show: the team's split comes from `staffMenuSections`, a customer has one. */
+function visibleSections(props: SidebarContentProps): { business: boolean; team: boolean } {
+  if (!isStaffRole(props.user.role)) return { business: true, team: false };
+  return staffMenuSections({
+    teamOnly: props.state.navigation.teamOnly,
+    adminMode: props.adminMode,
+    teamItemCount: props.state.navigation.teamItems.length,
   });
-  const teamItems = sections.team ? groupTeamItems(navigation.teamItems) : [];
+}
+
+function SidebarNavigation(props: SidebarContentProps) {
+  const { state, area, setArea, onNavigate, profileKind, brand = null } = props;
+  const panelId = useId();
+  const sections = visibleSections(props);
+  const teamItems = sections.team ? groupTeamItems(state.navigation.teamItems) : [];
+  const areas = railAreas({ props, showsBusiness: sections.business, teamItems });
+  const activeArea = areas.some((item) => item.area === area) ? area : areas[0]?.area;
+  const teamModeRole = isStaffRole(props.user.role) ? state.teamModeRole : null;
   return (
     <nav aria-label="Principal" className="staff-nav">
-      {onNavigate && teamModeRole !== null ? (
-        <TeamModeMenuEntry role={teamModeRole} onEnter={onNavigate} />
-      ) : null}
-      {sections.empty ? (
-        <p className="px-3 py-2 text-sm text-muted-foreground">
-          Nenhuma área liberada para a sua conta ainda. Fale com quem administra a equipe.
-        </p>
-      ) : null}
-      {sections.business ? (
-        <NavigationSection
-          label="Meu negócio"
-          open={area === "business"}
-          onToggle={
-            teamItems.length > 0
-              ? () => setArea(area === "business" ? "administration" : "business")
-              : undefined
-          }
-        >
-          <BusinessMenu {...props} />
-        </NavigationSection>
-      ) : null}
-      <StaffAdministrationSection
-        items={teamItems}
-        area={area}
-        setArea={setArea}
-        state={state}
-        onNavigate={onNavigate}
+      <SidebarRail
+        areas={areas}
+        activeArea={activeArea ?? "business"}
+        panelId={panelId}
+        onSelect={setArea}
+        brand={brand}
       />
+      <div className="staff-panel">
+        {onNavigate !== undefined && teamModeRole !== null ? (
+          <TeamModeMenuEntry role={teamModeRole} onEnter={onNavigate} />
+        ) : null}
+        {activeArea === undefined ? (
+          <p className="px-3 py-2 text-sm text-muted-foreground">
+            Nenhuma área liberada para a sua conta ainda. Fale com quem administra a equipe.
+          </p>
+        ) : null}
+        {activeArea === "business" ? (
+          <AreaPanel id={panelId} title={businessTitle(props)}>
+            <BusinessMenu state={state} profileKind={profileKind} onNavigate={onNavigate} />
+          </AreaPanel>
+        ) : null}
+        {activeArea === "administration" ? (
+          <AreaPanel id={panelId} title="Administração">
+            <NavigationGroups
+              items={teamItems}
+              activeTo={activeNavItemTo(teamItems, state.pathname)}
+              counts={state.counts}
+              onNavigate={onNavigate}
+            />
+          </AreaPanel>
+        ) : null}
+      </div>
     </nav>
   );
 }
 
-function StaffAdministrationSection({
-  items,
-  area,
-  setArea,
-  state,
-  onNavigate,
-}: Pick<SidebarContentProps, "area" | "setArea" | "state" | "onNavigate"> & {
-  items: readonly NavItem[];
-}) {
-  if (items.length === 0) return null;
-  return (
-    <NavigationSection
-      label="Administração"
-      open={area === "administration"}
-      onToggle={
-        state.navigation.teamOnly
-          ? undefined
-          : () => setArea(area === "administration" ? "business" : "administration")
-      }
-    >
-      <NavigationGroups
-        items={items}
-        activeTo={activeNavItemTo(items, state.pathname)}
-        counts={state.counts}
-        onNavigate={onNavigate}
-      />
-    </NavigationSection>
-  );
+/** The team splits their menu in two, so it is named; a customer's names their profile. */
+function businessTitle(props: SidebarContentProps): string {
+  if (isStaffRole(props.user.role)) return "Meu negócio";
+  return PROFILE_LABELS[props.profileKind];
 }
 
 function isTeamPath(pathname: string): boolean {
   return isActivePath(pathname, "/admin") || isActivePath(pathname, "/desenvolvedor");
+}
+
+function brandLinkProps(profileKind: ProfileKind) {
+  const isSupplier = profileKind === "supplier";
+  return {
+    to: isSupplier ? "/fornecedor/painel" : "/dashboard",
+    "aria-label": isSupplier ? "SellBridge, painel do fornecedor" : "SellBridge, visão geral",
+  } as const;
+}
+
+/** The logo alone on top of the rail. */
+function RailBrand({ profileKind }: { profileKind: ProfileKind }) {
+  return (
+    <Link {...brandLinkProps(profileKind)} className="staff-sidebar-brand staff-rail-brand">
+      <BrandIcon className="size-9" />
+    </Link>
+  );
 }
 
 function SidebarBrand({
@@ -367,10 +374,7 @@ function SidebarBrand({
 }) {
   return (
     <Link
-      to={profileKind === "supplier" ? "/fornecedor/painel" : "/dashboard"}
-      aria-label={
-        profileKind === "supplier" ? "SellBridge, painel do fornecedor" : "SellBridge, visão geral"
-      }
+      {...brandLinkProps(profileKind)}
       className="staff-sidebar-brand"
       onClick={(event) => {
         if (onNavigate !== undefined) chooseOnPlainClick(event, onNavigate);
@@ -433,6 +437,13 @@ function MobileSidebar({
   );
 }
 
+/** The area picked in the rail, kept until the page or the area the route belongs to changes. */
+interface AreaSelection {
+  pathname: string;
+  routeArea: SidebarArea;
+  area: SidebarArea;
+}
+
 export function StaffSidebarLayout({
   children,
   setupReminder,
@@ -442,11 +453,11 @@ export function StaffSidebarLayout({
   const pathname = state.pathname;
   const [mobileOpen, setMobileOpen] = useState(false);
   const canOpenAdmin = adminMode && state.navigation.teamItems.length > 0;
-  const routeArea =
+  const routeArea: SidebarArea =
     canOpenAdmin && (state.navigation.teamOnly || isTeamPath(pathname))
       ? "administration"
       : "business";
-  const [selection, setSelection] = useState<{ pathname: string; routeArea: Area; area: Area }>({
+  const [selection, setSelection] = useState<AreaSelection>({
     pathname,
     routeArea,
     area: routeArea,
@@ -457,7 +468,7 @@ export function StaffSidebarLayout({
   const sidebar = {
     ...props,
     area: canOpenAdmin && !routeChanged ? selection.area : routeArea,
-    setArea: (area: Area) => setSelection({ pathname, routeArea, area }),
+    setArea: (area: SidebarArea) => setSelection({ pathname, routeArea, area }),
   };
   return (
     <div className="staff-workspace">
@@ -466,10 +477,7 @@ export function StaffSidebarLayout({
         className="staff-sidebar staff-sidebar-desktop"
         data-print-hidden
       >
-        <header className="staff-sidebar-header">
-          <SidebarBrand profileKind={profileKind} />
-        </header>
-        <SidebarNavigation {...sidebar} />
+        <SidebarNavigation {...sidebar} brand={<RailBrand profileKind={profileKind} />} />
       </aside>
       <div
         className="staff-main-panel min-w-0"
