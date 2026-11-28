@@ -13,6 +13,7 @@ import {
 } from "@/features/supplier-panel/use-panel-supplier";
 import { StoreOpenSwitch } from "@/components/supplier-panel/store/store-open-switch";
 import { HomeQueue, HomeQueueSkeleton } from "./home-queue";
+import { DraftProductsNotice } from "./draft-products-notice";
 import { TeamNoticesCard } from "./team-notices-card";
 import { SupplierSalesOverview } from "./supplier-sales-overview";
 import type { SupplierSalesSearch } from "@/features/supplier-panel/sales/sales-search";
@@ -68,6 +69,10 @@ export function SupplierHome(props: SupplierHomeProps) {
     <div className="space-y-4">
       {header}
       <TeamNoticesCard supplierId={supplierId} active={active} />
+      <DraftProductsNotice
+        count={query.data?.draftProducts ?? 0}
+        draftsHref={hrefFor({ area: "catalog", filter: "draft" })}
+      />
       {query.isError && query.data === undefined ? (
         <ErrorState
           message="Não foi possível carregar as ações pendentes."
