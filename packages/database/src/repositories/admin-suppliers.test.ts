@@ -515,6 +515,28 @@ describe("admin suppliers", () => {
     ]);
   });
 
+  it("tells an updated product with an unknown category that it keeps its current one", async () => {
+    await importRows("sku;titulo;custo;estoque;categoria\nKEEPS-CATEGORY;Shampoo;10;1;beleza");
+    const rows = parseProductCsv(
+      "sku;titulo;custo;estoque;categoria\nKEEPS-CATEGORY;Shampoo;10;1;Cosméticos",
+    ).rows;
+
+    const plan = await previewSupplierProductImport(database, supplierId, rows);
+    await database
+      .delete(supplierProducts)
+      .where(
+        and(
+          eq(supplierProducts.supplierId, supplierId),
+          eq(supplierProducts.sku, "KEEPS-CATEGORY"),
+        ),
+      );
+
+    expect(plan.products[0]?.categoryId).not.toBeNull();
+    expect(plan.notices).toEqual([
+      { line: 2, reason: expect.stringContaining("continua com a categoria que já tinha") },
+    ]);
+  });
+
   it("does not apply any row when one has an error or confirmation is stale", async () => {
     const simplesProfile = {
       cnpj: "11222333000181",

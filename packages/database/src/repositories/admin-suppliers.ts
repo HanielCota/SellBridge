@@ -554,7 +554,9 @@ function planImportRows(input: {
     if (matchedCategoryId === undefined) {
       plan.notices.push({
         line: row.line,
-        reason: unknownCategoryNotice(categorySlug ?? "", input.availableCategories),
+        reason: unknownCategoryNotice(categorySlug ?? "", input.availableCategories, {
+          keepsCurrentCategory: previous !== undefined && previous.categoryId !== null,
+        }),
       });
     }
     plan[previous ? "updated" : "created"] += 1;

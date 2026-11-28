@@ -76,13 +76,18 @@ function categoryScore(value: string, category: ImportCategory): number {
 /**
  * The notice for a category nobody has. The row still imports, without a category, the way a
  * product read from an ERP arrives; it stays off sale until someone picks one of the fixed
- * categories, so a supplier's own naming never blocks the whole spreadsheet.
+ * categories, so a supplier's own naming never blocks the whole spreadsheet. A product the
+ * import updates keeps the category it already had, and the notice says so.
  */
 export function unknownCategoryNotice(
   value: string,
   categories: readonly ImportCategory[],
+  options: { keepsCurrentCategory: boolean } = { keepsCurrentCategory: false },
 ): string {
-  const notice = `A categoria "${value.trim()}" não existe no SellBridge: o produto entra sem categoria e só vai à venda depois que alguém escolher uma na lista de produtos.`;
+  const outcome = options.keepsCurrentCategory
+    ? "o produto continua com a categoria que já tinha."
+    : "o produto entra sem categoria e só vai à venda depois que alguém escolher uma na lista de produtos.";
+  const notice = `A categoria "${value.trim()}" não existe no SellBridge: ${outcome}`;
   const close = categories
     .map((category) => ({ name: category.name, score: categoryScore(value, category) }))
     .filter((entry) => entry.score >= MIN_SIMILARITY)

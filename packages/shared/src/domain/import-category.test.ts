@@ -52,6 +52,14 @@ describe("unknownCategoryNotice", () => {
     );
   });
 
+  it("says a product that already had a category keeps it", () => {
+    const notice = unknownCategoryNotice("Cera", CATEGORIES, { keepsCurrentCategory: true });
+
+    expect(notice).toBe(
+      'A categoria "Cera" não existe no SellBridge: o produto continua com a categoria que já tinha.',
+    );
+  });
+
   it("suggests the closest categories when some are close", () => {
     const notice = unknownCategoryNotice("Moda", CATEGORIES);
 
