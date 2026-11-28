@@ -163,12 +163,13 @@ describe("shopeeInvoiceProblem", () => {
 });
 
 describe("uploadShopeeSaleInvoice", () => {
-  it("sends the XML as a file for the order", async () => {
+  it.each([
+    { order_status: "INVOICE_PENDING", invoice_data: {} },
+    { order_status: "PENDING_INVOICE", invoice_data: {} },
+    { order_status: "READY_TO_SHIP", invoice_data: { status: "pending" } },
+  ])("sends the XML for an order awaiting its note (%j)", async (order) => {
     const { config, calls } = setup({
-      "GET /api/v2/order/get_order_detail": detail({
-        order_status: "INVOICE_PENDING",
-        invoice_data: {},
-      }),
+      "GET /api/v2/order/get_order_detail": detail(order),
       "POST /api/v2/order/upload_invoice_doc": () =>
         jsonResponse({ request_id: "req-2", error: "", message: "" }),
     });
@@ -202,12 +203,13 @@ describe("uploadShopeeSaleInvoice", () => {
     expect(calls.some((call) => call.path.endsWith("/upload_invoice_doc"))).toBe(false);
   });
 
-  it("decides from the order's status that Shopee waits for no note, without uploading", async () => {
+  it.each([
+    { order_status: "READY_TO_SHIP", invoice_data: {} },
+    { order_status: "INVOICE_PENDING", invoice_data: { status: "valid" } },
+    { order_status: "CANCELLED", invoice_data: { status: "pending" } },
+  ])("skips upload when Shopee no longer needs XML (%j)", async (order) => {
     const { config, calls } = setup({
-      "GET /api/v2/order/get_order_detail": detail({
-        order_status: "READY_TO_SHIP",
-        invoice_data: {},
-      }),
+      "GET /api/v2/order/get_order_detail": detail(order),
     });
 
     const outcome = await uploadShopeeSaleInvoice(config, STORE, {
@@ -217,6 +219,19 @@ describe("uploadShopeeSaleInvoice", () => {
     });
 
     expect(outcome).toBe("not_taken");
+    expect(calls.some((call) => call.path.endsWith("/upload_invoice_doc"))).toBe(false);
+  });
+
+  it.each([
+    { invoice_data: {} },
+    { order_status: "UNKNOWN", invoice_data: {} },
+    { order_status: "READY_TO_SHIP", invoice_data: { status: "unknown" } },
+  ])("retries an inconclusive invoice status without uploading (%j)", async (order) => {
+    const { config, calls } = setup({ "GET /api/v2/order/get_order_detail": detail(order) });
+
+    await expect(
+      uploadShopeeSaleInvoice(config, STORE, { orderId: SERIAL, accessKey: KEY, xml: nfeProc() }),
+    ).rejects.toMatchObject({ details: { retryable: true } });
     expect(calls.some((call) => call.path.endsWith("/upload_invoice_doc"))).toBe(false);
   });
 
@@ -240,7 +255,7 @@ describe("uploadShopeeSaleInvoice", () => {
     }).catch((caught: unknown) => caught);
 
     expect(error).toMatchObject({
-      message: expect.stringMatching(/não está mais esperando nota fiscal/),
+      message: expect.stringMatching(/recusou o envio da nota para o status atual/),
       details: { retryable: false },
     });
   });

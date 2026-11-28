@@ -141,7 +141,7 @@ function sellerAccountOf(work: ResellerSaleIssueWork): string {
 
 /**
  * The marketplace's CNPJ as the sale's intermediary. Mercado Livre's comes from the settings the
- * reseller's accountant may change; Shopee's is fixed.
+ * reseller can edit for either marketplace in their Bling settings.
  */
 function intermediaryCnpjOf(work: ResellerSaleIssueWork, settings: ResellerBlingSettings): string {
   return isShopee(work) ? settings.shopeeIntermediaryCnpj : settings.intermediaryCnpj;

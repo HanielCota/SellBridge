@@ -42,6 +42,7 @@ const invoiceDataSchema = z
   .object({
     access_key: z.string().nullish(),
     issue_date: z.number().int().nonnegative().nullish(),
+    status: z.string().nullish(),
   })
   .nullish();
 
@@ -55,6 +56,14 @@ const invoiceOrderSchema = z.object({
 const AWAITING_INVOICE_STATUSES: ReadonlySet<string> = new Set([
   "INVOICE_PENDING",
   "PENDING_INVOICE",
+]);
+const RELEASED_ORDER_STATUSES: ReadonlySet<string> = new Set([
+  "READY_TO_SHIP",
+  "PROCESSED",
+  "RETRY_SHIP",
+  "SHIPPED",
+  "TO_CONFIRM_RECEIVE",
+  "COMPLETED",
 ]);
 
 const billingOrderSchema = z.object({
@@ -307,7 +316,7 @@ const STATUS_REFUSAL = "invoice status is invalid";
 function statusRefusal(orderId: string): AppError {
   logger.warn("shopee.invoice_status_refused", { orderId });
   return marketplaceError(
-    "A Shopee recusou a nota: o pedido não está mais esperando nota fiscal. Confira o pedido na Central do Vendedor da Shopee.",
+    "A Shopee recusou o envio da nota para o status atual do pedido. Confira o pedido na Central do Vendedor da Shopee.",
     { retryable: false, causes: [STATUS_REFUSAL] },
   );
 }
@@ -330,14 +339,41 @@ function uploadRefusal(envelope: ShopeeEnvelope, orderId: string): AppError | nu
 /** What came of the upload. */
 export type ShopeeInvoiceUpload = "sent" | "already_attached" | "not_taken";
 
+function requiresInvoiceUpload(order: z.output<typeof invoiceOrderSchema>): boolean {
+  const orderStatus = presentText(order.order_status);
+  const invoiceStatus = presentText(order.invoice_data?.status);
+  if (orderStatus === "CANCELLED" || invoiceStatus === "valid") {
+    return false;
+  }
+
+  if (invoiceStatus === "pending") {
+    return true;
+  }
+
+  // Older responses may omit invoice_data.status. Use known order states in that case.
+  if (invoiceStatus === null && orderStatus !== null) {
+    if (AWAITING_INVOICE_STATUSES.has(orderStatus)) {
+      return true;
+    }
+
+    if (RELEASED_ORDER_STATUSES.has(orderStatus)) {
+      return false;
+    }
+  }
+
+  throw marketplaceError("A Shopee ainda não confirmou se este pedido precisa de nota fiscal.", {
+    retryable: true,
+  });
+}
+
 /**
  * Attaches the reseller's authorized note to the Shopee order. A note already there with the same
- * key is left as is. The order's own status decides whether Shopee waits for a note: an order
- * that does not (Correios, cancelled, already released) reads "not_taken" and is logged.
+ * key is left as is. The invoice status takes precedence over the legacy order status when
+ * deciding whether Shopee is waiting for a note.
  *
  * @throws {AppError} EXTERNAL_PROVIDER, not retryable, with the reason in the reseller's words when
  * the note does not fit Shopee's rules, the order is not found or Shopee refuses it; retryable
- * when Shopee is busy or does not know the note yet.
+ * when Shopee is busy, does not know the note yet or returns an inconclusive status.
  */
 export async function uploadShopeeSaleInvoice(
   context: ShopeeContext,
@@ -361,9 +397,13 @@ export async function uploadShopeeSaleInvoice(
   if (presentText(order.invoice_data?.access_key) === input.accessKey) {
     return "already_attached";
   }
-  const orderStatus = order.order_status ?? "";
-  if (!AWAITING_INVOICE_STATUSES.has(orderStatus)) {
-    logger.warn("shopee.invoice_not_taken", { orderId: input.orderId, orderStatus });
+
+  if (!requiresInvoiceUpload(order)) {
+    logger.warn("shopee.invoice_not_taken", {
+      orderId: input.orderId,
+      orderStatus: order.order_status,
+      invoiceStatus: order.invoice_data?.status,
+    });
     return "not_taken";
   }
   const form = new FormData();
