@@ -34,7 +34,6 @@ import {
   isCardSlot,
   paymentMethodFor,
   resellerSaleCfop,
-  SHOPEE_INTERMEDIARY_CNPJ,
   type ResellerBlingSettings,
 } from "@sellbridge/shared/reseller-bling";
 import { userMessageOr } from "@sellbridge/shared/errors";
@@ -145,7 +144,7 @@ function sellerAccountOf(work: ResellerSaleIssueWork): string {
  * reseller's accountant may change; Shopee's is fixed.
  */
 function intermediaryCnpjOf(work: ResellerSaleIssueWork, settings: ResellerBlingSettings): string {
-  return isShopee(work) ? SHOPEE_INTERMEDIARY_CNPJ : settings.intermediaryCnpj;
+  return isShopee(work) ? settings.shopeeIntermediaryCnpj : settings.intermediaryCnpj;
 }
 
 /** How long after authorization the marketplace takes the note: Shopee waits on SERPRO. */
