@@ -17,6 +17,8 @@ describe("supplierInviteEmail", () => {
     expect(email.subject).toBe("Ative o painel da Cerâmica Teste no SellBridge");
     expect(email.text).toContain("pedidos@ceramica.com.br");
     expect(email.text).toContain("O convite vale 14 dias");
+    expect(email.text).toContain("chegam como rascunho");
+    expect(email.text).toContain("NCM, a origem, a unidade e o peso");
     expect(email.html).toContain(`href="${INVITE_URL}"`);
   });
 

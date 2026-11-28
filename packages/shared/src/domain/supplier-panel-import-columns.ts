@@ -51,8 +51,8 @@ export const IMPORT_COLUMNS: readonly ImportColumnGuide[] = [
     column: "categoria",
     label: "Categoria",
     required: false,
-    format: "Identificador da lista de categorias, ou vazio",
-    example: "moda",
+    format: "Nome ou identificador de uma categoria da lista, ou vazio",
+    example: "Moda feminina",
   },
   {
     column: "imagens",

@@ -1,3 +1,8 @@
+import {
+  categoryIdResolver,
+  unknownCategoryNotice,
+  type ImportCategory,
+} from "@sellbridge/shared/import-category";
 import type { ProductCsvError, ProductCsvRow } from "@sellbridge/shared/product-csv";
 import {
   modelCodeKey,
@@ -7,7 +12,6 @@ import {
 } from "@sellbridge/shared/product-grid";
 import {
   gridPairKey,
-  onEveryLine,
   type ExistingImportModel,
   type ExistingImportSku,
   type GridImportGroup,
@@ -207,20 +211,21 @@ function modelValues(
 
 /**
  * The grids of the plan with their category resolved; a new grid whose category is unknown is
- * an error on its first line, as a product of its own would be.
+ * created without one, with a notice on its first line, as a product of its own would be.
  */
 export function resolveGrids(
   groups: readonly GridImportGroup[],
-  categoryIdOf: (slug: string) => string | undefined,
-): { grids: PlannedGrid[]; errors: ProductCsvError[] } {
+  categories: readonly ImportCategory[],
+): { grids: PlannedGrid[]; notices: ProductCsvError[] } {
+  const categoryIdOf = categoryIdResolver(categories);
   const grids: PlannedGrid[] = [];
-  const errors: ProductCsvError[] = [];
+  const notices: ProductCsvError[] = [];
   for (const group of groups) {
     const slug = group.first.categorySlug;
     const categoryId = slug === null ? null : categoryIdOf(slug);
     if (group.modelId === null && categoryId === undefined) {
-      errors.push(...onEveryLine(group.combinations, `Categoria desconhecida: ${slug ?? ""}`));
-      continue;
+      const line = group.combinations[0]?.line ?? 0;
+      notices.push({ line, reason: unknownCategoryNotice(slug ?? "", categories) });
     }
     grids.push({
       modelCode: group.modelCode,
@@ -244,7 +249,7 @@ export function resolveGrids(
         .map((combination) => combination.product.sku),
     });
   }
-  return { grids, errors };
+  return { grids, notices };
 }
 
 async function categoryOfModel(

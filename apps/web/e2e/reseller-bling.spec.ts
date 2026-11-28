@@ -146,7 +146,7 @@ test("a company reseller starts connecting its own Bling and comes back when it 
   await completeOnboarding(page);
   const tenantId = await companyReseller(email);
   await gotoHydrated(page, "/integracoes");
-  const section = page.getByRole("region", { name: "Nota de venda pelo Bling" });
+  const section = page.getByRole("region", { name: "Bling", exact: true });
   await expect(section.getByRole("link", { name: "Conectar meu Bling" })).toBeVisible();
 
   const start = await page.request.get("/api/integracoes/bling/revenda", { maxRedirects: 0 });
@@ -174,11 +174,14 @@ test("the reseller chooses its own Bling with the likely operation and payment m
   const tenantId = await companyReseller(email);
   await connectBling(tenantId, null);
   await gotoHydrated(page, "/integracoes");
-  const section = page.getByRole("region", { name: "Nota de venda pelo Bling" });
+  const section = page.getByRole("region", { name: "Bling", exact: true });
   await expect(section.getByLabel("Natureza de operação da venda")).toContainText("Venda à ordem");
   await expect(section.getByLabel("Pix")).toContainText("Pix");
 
   await section.getByRole("radio", { name: "Pelo meu Bling (automático)" }).check();
+  const shopeeCnpj = section.getByLabel("CNPJ da Shopee (intermediador)");
+  await expect(shopeeCnpj).toHaveValue("35.635.824/0001-12");
+  await shopeeCnpj.fill("11.222.333/0001-81");
   await section.getByRole("button", { name: "Salvar" }).click();
 
   await expect(section.getByText("Salvo")).toBeVisible();
@@ -195,6 +198,7 @@ test("the reseller chooses its own Bling with the likely operation and payment m
     cfopInState: "5120",
     cfopOutOfState: "6120",
     intermediaryCnpj: "03007331000141",
+    shopeeIntermediaryCnpj: "11222333000181",
     paymentMethods: { pix: 601, credit_mastercard: 602 },
   });
 });

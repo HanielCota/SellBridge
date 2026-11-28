@@ -1,7 +1,7 @@
 import { CheckCircleIcon, PackageIcon, StorefrontIcon } from "@phosphor-icons/react";
 import { stateSchema } from "@sellbridge/shared/brazilian-states";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { SearchInput } from "@/components/data/search-input";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -11,6 +11,7 @@ import { ALL_STATES, SupplierStateSelect } from "@/components/suppliers/supplier
 import { Skeleton } from "@/components/ui/skeleton";
 import type { listSuppliers } from "@/features/suppliers/suppliers.functions";
 import { suppliersQueryOptions } from "@/features/suppliers/suppliers.queries";
+import { onlySupplierToPreselect } from "@/features/onboarding/supplier-step";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
@@ -19,9 +20,10 @@ import { countLabel } from "@/lib/count-label";
 export type PickableSupplier = Awaited<ReturnType<typeof listSuppliers>>["suppliers"][number];
 
 const SEARCH_DELAY_MILLISECONDS = 300;
+const OPTION_GRID = "grid min-w-0 grid-cols-1 gap-3 @min-[32rem]:grid-cols-2";
+const ONBOARDING_GRID = "@min-[48rem]:grid-cols-3";
 
-function useSupplierOptions(term: string, state: string) {
-  const query = useDebouncedValue(term.trim(), SEARCH_DELAY_MILLISECONDS);
+function useSupplierOptions(query: string, state: string) {
   const parsedState = stateSchema.safeParse(state);
   return useQuery({
     ...suppliersQueryOptions({
@@ -40,16 +42,23 @@ function useSupplierOptions(term: string, state: string) {
 export function SupplierPicker({
   value,
   onChange,
+  onboarding = false,
 }: {
   value: string | null;
   onChange: (supplier: PickableSupplier) => void;
+  onboarding?: boolean;
 }) {
   const [term, setTerm] = useState("");
   const [state, setState] = useState(ALL_STATES);
-  const query = useSupplierOptions(term, state);
+  const searchedTerm = useDebouncedValue(term.trim(), SEARCH_DELAY_MILLISECONDS);
+  const query = useSupplierOptions(searchedTerm, state);
   const shown = query.data?.suppliers ?? [];
+  const isFiltered = term.trim().length > 0 || state !== ALL_STATES;
+  // Right after a search is cleared, the list still holds that search's results until the
+  // debounced query lands, so it only counts as the full list once both agree.
+  const listsEverySupplier = !isFiltered && searchedTerm.length === 0 && !query.isPlaceholderData;
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-4">
+    <div className="@container grid min-w-0 grid-cols-1 gap-4">
       <div className="flex flex-col gap-3 sm:flex-row">
         <SearchInput
           label="Buscar fornecedor por nome, nicho ou produto"
@@ -58,17 +67,27 @@ export function SupplierPicker({
           value={term}
           onValueChange={setTerm}
         />
-        <SupplierStateSelect value={state} onChange={setState} className="sm:w-56" />
+        {onboarding ? null : (
+          <SupplierStateSelect value={state} onChange={setState} className="sm:w-56" />
+        )}
       </div>
       <SupplierOptions
         query={query}
         suppliers={shown}
         value={value}
         onChange={onChange}
-        isFiltered={term.trim().length > 0 || state !== ALL_STATES}
+        isFiltered={isFiltered}
+        listsEverySupplier={listsEverySupplier}
+        onboarding={onboarding}
       />
     </div>
   );
+}
+
+function emptySuppliersDescription(isFiltered: boolean, onboarding: boolean): string {
+  if (!isFiltered) return "Ainda não há fornecedores ativos.";
+  if (onboarding) return "Tente outro nome, nicho ou produto.";
+  return "Tente outro nome, nicho ou estado.";
 }
 
 function SupplierOptions({
@@ -77,16 +96,29 @@ function SupplierOptions({
   value,
   onChange,
   isFiltered,
+  listsEverySupplier,
+  onboarding,
 }: {
   query: ReturnType<typeof useSupplierOptions>;
   suppliers: readonly PickableSupplier[];
   value: string | null;
   onChange: (supplier: PickableSupplier) => void;
   isFiltered: boolean;
+  listsEverySupplier: boolean;
+  onboarding: boolean;
 }) {
   const name = useId();
+  const onlySupplier = onboarding
+    ? onlySupplierToPreselect(suppliers, value, !listsEverySupplier)
+    : null;
+  useEffect(() => {
+    if (onlySupplier !== null) onChange(onlySupplier);
+  }, [onlySupplier, onChange]);
+  const grid = onboarding
+    ? cn(OPTION_GRID, ONBOARDING_GRID)
+    : "grid grid-cols-1 gap-3 sm:grid-cols-2";
   if (query.isPending) {
-    return <SupplierOptionsSkeleton />;
+    return <SupplierOptionsSkeleton grid={grid} />;
   }
   if (query.isError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
@@ -96,19 +128,12 @@ function SupplierOptions({
       <EmptyState
         icon={StorefrontIcon}
         title={isFiltered ? "Nenhum fornecedor com esses filtros" : "Nenhum fornecedor ainda"}
-        description={
-          isFiltered ? "Tente outro nome, nicho ou estado." : "Ainda não há fornecedores ativos."
-        }
+        description={emptySuppliersDescription(isFiltered, onboarding)}
       />
     );
   }
   return (
-    <div
-      role="radiogroup"
-      aria-label="Fornecedores"
-      aria-busy={query.isFetching}
-      className="grid grid-cols-1 gap-3 sm:grid-cols-2"
-    >
+    <div role="radiogroup" aria-label="Fornecedores" aria-busy={query.isFetching} className={grid}>
       {suppliers.map((supplier) => (
         <SupplierOption
           key={supplier.id}
@@ -178,13 +203,9 @@ function SupplierOption({
   );
 }
 
-function SupplierOptionsSkeleton() {
+function SupplierOptionsSkeleton({ grid }: { grid: string }) {
   return (
-    <output
-      className="grid grid-cols-1 gap-3 sm:grid-cols-2"
-      aria-busy="true"
-      aria-label="Carregando fornecedores"
-    >
+    <output className={grid} aria-busy="true" aria-label="Carregando fornecedores">
       {Array.from({ length: 4 }, (_, index) => (
         <Skeleton key={index} className="h-40 rounded-3xl" />
       ))}

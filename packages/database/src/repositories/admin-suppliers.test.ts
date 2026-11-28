@@ -21,6 +21,7 @@ import {
   importSupplierProducts,
   listAdminSupplierProducts,
   listSupplierSellers,
+  listAdminCategories,
   previewSupplierProductImport,
   saveAdminSupplier,
   saveAdminSupplierProduct,
@@ -284,6 +285,102 @@ describe("admin suppliers", () => {
     expect(updated.reviewStatus).toBe("draft");
   });
 
+  it("puts a team draft on sale once the team fills in its weight, and lists what a draft misses", async () => {
+    const fiscal = {
+      ncm: "61091000",
+      origin: 0,
+      unit: "UN" as const,
+      cest: null,
+      netWeightGrams: null,
+      cfopInState: null,
+      cfopOutOfState: null,
+      icmsCode: null,
+      pisCofinsCst: null,
+    };
+    const draft = await saveAdminSupplierProduct(database, {
+      supplierId,
+      ...productValues,
+      sku: "ADMIN-DRAFT-FILLED",
+      fiscal,
+    });
+    const listed = await listAdminSupplierProducts(database, supplierId, "ADMIN-DRAFT-FILLED", {
+      page: 1,
+      pageSize: 10,
+    });
+
+    const filled = await saveAdminSupplierProduct(database, {
+      supplierId,
+      ...productValues,
+      sku: "ADMIN-DRAFT-FILLED",
+      productId: draft.id,
+      fiscal: { ...fiscal, netWeightGrams: 300 },
+    });
+
+    await database.delete(supplierProducts).where(eq(supplierProducts.id, draft.id));
+    expect(draft.reviewStatus).toBe("draft");
+    expect(listed.items[0]?.missingForSale).toEqual(["peso"]);
+    expect(filled.reviewStatus).toBe("approved");
+    expect(filled.submittedAt).not.toBeNull();
+  });
+
+  it("leaves a supplier's own panel draft as a draft when the team edits it", async () => {
+    const [panelDraft] = await database
+      .insert(supplierProducts)
+      .values({ supplierId, ...productValues, sku: "ADMIN-PANEL-DRAFT", reviewStatus: "draft" })
+      .returning();
+    if (panelDraft === undefined) {
+      throw new Error("panel draft was not inserted");
+    }
+
+    const edited = await saveAdminSupplierProduct(database, {
+      supplierId,
+      ...productValues,
+      sku: "ADMIN-PANEL-DRAFT",
+      title: "Produto editado pela equipe",
+      productId: panelDraft.id,
+    });
+
+    await database.delete(supplierProducts).where(eq(supplierProducts.id, panelDraft.id));
+    expect(edited.reviewStatus).toBe("draft");
+  });
+
+  it("leaves a complete panel draft under the rule as a draft when the team edits it", async () => {
+    // The panel creates every supplier product with the rule flags set.
+    const [panelDraft] = await database
+      .insert(supplierProducts)
+      .values({
+        supplierId,
+        ...productValues,
+        sku: "ADMIN-PANEL-COMPLETE",
+        reviewStatus: "draft",
+        fiscalRequired: true,
+        weightRequired: true,
+        fiscal: { ncm: "61091000", origin: 0, unit: "UN", netWeightGrams: 300 },
+      })
+      .returning();
+    if (panelDraft === undefined) {
+      throw new Error("panel draft was not inserted");
+    }
+
+    const edited = await saveAdminSupplierProduct(database, {
+      supplierId,
+      ...productValues,
+      sku: "ADMIN-PANEL-COMPLETE",
+      title: "Produto editado pela equipe",
+      productId: panelDraft.id,
+    });
+    const [listed] = (
+      await listAdminSupplierProducts(database, supplierId, "ADMIN-PANEL-COMPLETE", {
+        page: 1,
+        pageSize: 10,
+      })
+    ).items;
+
+    await database.delete(supplierProducts).where(eq(supplierProducts.id, panelDraft.id));
+    expect(edited.reviewStatus).toBe("draft");
+    expect(listed?.missingForSale).toEqual([]);
+  });
+
   it("refuses a team-saved product whose own ICMS code does not fit the supplier's regime", async () => {
     await database
       .update(suppliers)
@@ -387,15 +484,98 @@ describe("admin suppliers", () => {
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 
-  it("does not apply any row when a category is unknown or confirmation is stale", async () => {
+  it("accepts a category by its display name in any case", async () => {
+    const categoryList = await listAdminCategories(database);
+    const beauty = categoryList.find((category) => category.slug === "beleza");
+    if (beauty === undefined) {
+      throw new Error("Expected the built-in beleza category");
+    }
     const rows = parseProductCsv(
-      "sku;titulo;custo;estoque;categoria\nBLOCKED;Novo;1;1;missing-category",
+      `sku;titulo;custo;estoque;categoria\nBY-NAME;Shampoo;10;1; ${beauty.name.toUpperCase()} `,
     ).rows;
+
     const plan = await previewSupplierProductImport(database, supplierId, rows);
-    expect(plan.errors).toEqual([{ line: 2, reason: "Categoria desconhecida: missing-category" }]);
-    await expect(
-      importSupplierProducts(database, { supplierId, rows, validatePreview: () => undefined }),
-    ).rejects.toMatchObject({ code: "VALIDATION" });
+
+    expect(plan.errors).toEqual([]);
+    expect(plan.products[0]?.categoryId).toBe(beauty.id);
+  });
+
+  it("imports a row whose category does not exist without a category, with a notice", async () => {
+    const rows = parseProductCsv(
+      "sku;titulo;custo;estoque;categoria\nUNKNOWN-NAME;Base líquida;10;1;Cosméticos",
+    ).rows;
+
+    const plan = await previewSupplierProductImport(database, supplierId, rows);
+
+    expect(plan.errors).toEqual([]);
+    expect(plan.created).toBe(1);
+    expect(plan.products[0]?.categoryId).toBeNull();
+    expect(plan.notices).toEqual([
+      { line: 2, reason: expect.stringContaining('A categoria "Cosméticos" não existe') },
+    ]);
+  });
+
+  it("tells an updated product with an unknown category that it keeps its current one", async () => {
+    await importRows("sku;titulo;custo;estoque;categoria\nKEEPS-CATEGORY;Shampoo;10;1;beleza");
+    const rows = parseProductCsv(
+      "sku;titulo;custo;estoque;categoria\nKEEPS-CATEGORY;Shampoo;10;1;Cosméticos",
+    ).rows;
+
+    const plan = await previewSupplierProductImport(database, supplierId, rows);
+    await database
+      .delete(supplierProducts)
+      .where(
+        and(
+          eq(supplierProducts.supplierId, supplierId),
+          eq(supplierProducts.sku, "KEEPS-CATEGORY"),
+        ),
+      );
+
+    expect(plan.products[0]?.categoryId).not.toBeNull();
+    expect(plan.notices).toEqual([
+      { line: 2, reason: expect.stringContaining("continua com a categoria que já tinha") },
+    ]);
+  });
+
+  it("does not apply any row when one has an error or confirmation is stale", async () => {
+    const simplesProfile = {
+      cnpj: "11222333000181",
+      legalName: "Fornecedor Teste Ltda",
+      stateRegistration: "ISENTO",
+      regime: "simples" as const,
+      address: {
+        cep: "35500024",
+        street: "Rua Goiás",
+        number: "120",
+        complement: "",
+        neighborhood: "Centro",
+        city: "Divinópolis",
+        state: "MG",
+        ibgeCode: "3122306",
+      },
+      defaults: suggestedTaxDefaults("simples"),
+    };
+    await database
+      .update(suppliers)
+      .set({ fiscalProfile: simplesProfile })
+      .where(eq(suppliers.id, supplierId));
+    const rows = parseProductCsv(
+      "sku;titulo;custo;estoque;csosn_cst\nBLOCKED;Novo;1;1;00\nBLOCKED-OK;Novo;1;1;",
+    ).rows;
+
+    const plan = await previewSupplierProductImport(database, supplierId, rows);
+    const refusal = await importSupplierProducts(database, {
+      supplierId,
+      rows,
+      validatePreview: () => undefined,
+    }).catch((error: unknown) => error);
+    await database
+      .update(suppliers)
+      .set({ fiscalProfile: null })
+      .where(eq(suppliers.id, supplierId));
+
+    expect(plan.errors.map((error) => error.line)).toEqual([2]);
+    expect(refusal).toMatchObject({ code: "VALIDATION" });
     await expect(
       importSupplierProducts(database, {
         supplierId,
@@ -494,6 +674,35 @@ describe("admin suppliers", () => {
     expect(
       adminProductValuesSchema.safeParse({ ...atLimit, suggestedPriceCents: 100_000_001 }).success,
     ).toBe(false);
+  });
+
+  it("keeps a new product imported without a category as a draft", async () => {
+    const header = "sku;titulo;custo;estoque;categoria;ncm;origem;unidade;peso_liquido_g";
+    await importRows(`${header}
+CAT-COMPLETE;Produto completo;10;1;beleza;61091000;0;UN;300
+CAT-UNKNOWN;Produto completo;10;1;Cosméticos;61091000;0;UN;300`);
+
+    const rows = await database
+      .select({ sku: supplierProducts.sku, reviewStatus: supplierProducts.reviewStatus })
+      .from(supplierProducts)
+      .where(
+        and(
+          eq(supplierProducts.supplierId, supplierId),
+          inArray(supplierProducts.sku, ["CAT-COMPLETE", "CAT-UNKNOWN"]),
+        ),
+      );
+    await database
+      .delete(supplierProducts)
+      .where(
+        and(
+          eq(supplierProducts.supplierId, supplierId),
+          inArray(supplierProducts.sku, ["CAT-COMPLETE", "CAT-UNKNOWN"]),
+        ),
+      );
+
+    const statusBySku = new Map(rows.map((row) => [row.sku, row.reviewStatus]));
+    expect(statusBySku.get("CAT-COMPLETE")).not.toBe("draft");
+    expect(statusBySku.get("CAT-UNKNOWN")).toBe("draft");
   });
 
   it("creates CSV products with their Mercado Livre attributes and merges them on update", async () => {

@@ -6,8 +6,8 @@ import { SupplierPicker } from "@/components/onboarding/supplier-picker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { saveOnboardingProductSources } from "@/features/onboarding/onboarding.functions";
+import { CHOOSE_SUPPLIER_MESSAGE, saveThenContinue } from "@/features/onboarding/supplier-step";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
-import { errorMessage } from "@/lib/errors";
 
 /** The MVP sells only supplier products: the mode is always "suppliers" (the column stays). */
 const SUPPLIERS_MODE = "suppliers" satisfies ProductSourceChoice["mode"];
@@ -15,27 +15,24 @@ const SUPPLIERS_MODE = "suppliers" satisfies ProductSourceChoice["mode"];
 function useSaveSources(onSaved: () => Promise<void>) {
   const [isSaving, setIsSaving] = useState(false);
   const [isSaved, setIsSaved] = useState(false);
+  const [needsRetry, setNeedsRetry] = useState(false);
   const [error, setError] = useState<string | null>(null);
   async function save(choice: ProductSourceChoice) {
     setError(null);
     setIsSaving(true);
-    try {
-      await saveOnboardingProductSources({ data: choice });
-    } catch (caught) {
-      setError(errorMessage(caught));
-      setIsSaving(false);
+    const outcome = await saveThenContinue(
+      () => saveOnboardingProductSources({ data: choice }),
+      onSaved,
+    );
+    setIsSaving(false);
+    if (outcome.kind === "continued") {
+      setIsSaved(true);
       return;
     }
-    setIsSaved(true);
-    try {
-      await onSaved();
-    } catch (caught) {
-      setError(errorMessage(caught));
-    } finally {
-      setIsSaving(false);
-    }
+    setNeedsRetry(outcome.kind === "saved_not_continued");
+    setError(outcome.message);
   }
-  return { save, isSaving, isSaved, error };
+  return { save, isSaving, isSaved, needsRetry, error, showError: setError };
 }
 
 function useProductSourceChoice(profile: OnboardingProfile, onSaved: () => Promise<void>) {
@@ -48,8 +45,16 @@ function useProductSourceChoice(profile: OnboardingProfile, onSaved: () => Promi
   // warning kept new resellers from looking around before choosing.
   const replacesSavedSupplier = initialSupplierId !== null && supplierId !== null;
   const canDiscard = useUnsavedChanges(dirty && replacesSavedSupplier && !saving.isSaved);
-  const disabled = saving.isSaving || saving.isSaved || supplierId === null;
+  // Never disabled for a missing choice: a click that does nothing left resellers stuck.
+  const disabled = saving.isSaving || saving.isSaved;
   return { supplierId, setSupplierId, saving, canDiscard, disabled };
+}
+
+function saveButtonLabel(saving: ReturnType<typeof useSaveSources>): string {
+  if (saving.isSaved) return "Fornecedor salvo";
+  if (saving.isSaving) return "Salvando…";
+  if (saving.needsRetry) return "Tentar de novo";
+  return "Salvar fornecedor";
 }
 
 function SourceChoiceActions({
@@ -63,8 +68,10 @@ function SourceChoiceActions({
   onBack: () => void;
   onSave: () => void;
 }) {
+  // Reaches 1px short of the card edges, so a scrolled card's ring cannot show beside the bar while
+  // the card's own hairline edge stays visible; the divider keeps the content width.
   return (
-    <div className="sticky bottom-3 z-10 flex flex-wrap items-center gap-2 rounded-3xl border border-border bg-card p-2">
+    <div className="sticky top-[calc(var(--app-header-height,0px)+var(--radius-3xl))] z-10 -mx-[calc(1.25rem-1px)] flex flex-wrap items-center justify-between gap-2 bg-card px-[calc(1.25rem-1px)] py-2 after:absolute after:inset-x-[calc(1.25rem-1px)] after:bottom-0 after:h-px after:bg-border sm:-mx-[calc(2rem-1px)] sm:px-[calc(2rem-1px)] sm:after:inset-x-[calc(2rem-1px)]">
       <Button
         type="button"
         variant="ghost"
@@ -85,7 +92,7 @@ function SourceChoiceActions({
           onSave();
         }}
       >
-        {saving.isSaved ? "Fornecedor salvo" : saving.isSaving ? "Salvando…" : "Salvar fornecedor"}
+        {saveButtonLabel(saving)}
         <ArrowRightIcon aria-hidden="true" />
       </Button>
     </div>
@@ -116,9 +123,6 @@ export function ProductSourceChoice({
           fornecedor da sua próxima loja, e dá para trocar depois.
         </p>
       </div>
-      <fieldset disabled={saving.isSaving || saving.isSaved} aria-label="Escolha do fornecedor">
-        <SupplierPicker value={supplierId} onChange={(supplier) => setSupplierId(supplier.id)} />
-      </fieldset>
       {saving.error === null ? null : (
         <Alert variant="destructive">
           <AlertDescription>{saving.error}</AlertDescription>
@@ -131,9 +135,27 @@ export function ProductSourceChoice({
           if (canDiscard()) onBack();
         }}
         onSave={() => {
+          if (supplierId === null) {
+            saving.showError(CHOOSE_SUPPLIER_MESSAGE);
+            return;
+          }
           void saving.save({ mode: SUPPLIERS_MODE, supplierId });
         }}
       />
+      <fieldset
+        className="min-w-0"
+        disabled={saving.isSaving || saving.isSaved}
+        aria-label="Escolha do fornecedor"
+      >
+        <SupplierPicker
+          value={supplierId}
+          onChange={(supplier) => {
+            setSupplierId(supplier.id);
+            if (saving.error === CHOOSE_SUPPLIER_MESSAGE) saving.showError(null);
+          }}
+          onboarding
+        />
+      </fieldset>
     </div>
   );
 }

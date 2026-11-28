@@ -1,5 +1,6 @@
 import type { ListingPauseReason } from "@sellbridge/shared/listing-pause-reasons";
 import { conflictError, notFoundError, validationError } from "@sellbridge/shared/errors";
+import { categoryIdResolver, unknownCategoryNotice } from "@sellbridge/shared/import-category";
 import { COMBINATION_EDITED_OUTSIDE_GRID_MESSAGE } from "@sellbridge/shared/product-grid";
 import {
   defaultSuggestedPriceCents,
@@ -10,7 +11,10 @@ import {
 } from "@sellbridge/shared/schemas";
 import type { ProductCsvError, ProductCsvRow } from "@sellbridge/shared/product-csv";
 import { planGridImport, type GridImportPlan } from "@sellbridge/shared/product-grid-import";
-import { meetsNewProductRules } from "@sellbridge/shared/supplier-panel-catalog-completeness";
+import {
+  meetsNewProductRules,
+  missingForSale,
+} from "@sellbridge/shared/supplier-panel-catalog-completeness";
 import {
   icmsOverrideProblem,
   readProductFiscal,
@@ -75,6 +79,20 @@ export async function listAdminSuppliers(
     .limit(pagination.pageSize)
     .offset((pagination.page - 1) * pagination.pageSize);
   return toPaginated(items, total?.value ?? 0, pagination);
+}
+
+/** A draft says what keeps it off sale; any other status lists nothing. */
+function withMissingForSale(product: AdminSupplierProduct, fallback: FiscalFallback | null) {
+  const missing =
+    product.reviewStatus === "draft"
+      ? missingForSale({
+          fiscal: withFiscalFallback(readProductFiscal(product.fiscal), fallback),
+          fiscalRequired: product.fiscalRequired,
+          weightRequired: product.weightRequired,
+          mercadoLivreAttributes: product.mercadoLivreAttributes,
+        })
+      : [];
+  return { ...product, missingForSale: missing };
 }
 
 export async function getAdminSupplier(database: DatabaseExecutor, supplierId: string) {
@@ -247,7 +265,12 @@ export async function listAdminSupplierProducts(
     .orderBy(asc(supplierProducts.title), asc(supplierProducts.id))
     .limit(pagination.pageSize)
     .offset((pagination.page - 1) * pagination.pageSize);
-  return toPaginated(items, total?.value ?? 0, pagination);
+  const fallback = await getSupplierFiscalFallback(database, supplierId);
+  return toPaginated(
+    items.map((item) => withMissingForSale(item, fallback)),
+    total?.value ?? 0,
+    pagination,
+  );
 }
 
 export async function listAdminCategories(database: DatabaseExecutor) {
@@ -279,13 +302,18 @@ const STOCK_MOVED_MESSAGE =
  */
 /**
  * A product created under the fiscal or weight rule leaves sale when the team erases its NCM,
- * origin, unit or weight, as it does when the supplier erases them in the panel.
+ * origin, unit or weight, as it does when the supplier erases them in the panel, and goes on sale
+ * once the team fills them in: the same rule a new team product meets. Only a draft the rule holds
+ * (its stored NCM, origin, unit or weight is missing) moves. Panel and spreadsheet drafts carry the
+ * rule flags too, so a draft that already meets the rule is the supplier's own choice and stays.
+ * The row is locked (as the update would lock it) so the status is judged on what it overwrites.
  */
 async function fiscalRuleStatus(
   transaction: DatabaseExecutor,
   ids: { supplierId: string; productId: string },
   values: Pick<AdminProductValues, "fiscal" | "mercadoLivreAttributes">,
-): Promise<{ reviewStatus?: "draft" }> {
+  now: Date,
+): Promise<{ reviewStatus?: "draft" | "approved"; submittedAt?: Date }> {
   const [stored] = await transaction
     .select({
       fiscal: supplierProducts.fiscal,
@@ -297,18 +325,34 @@ async function fiscalRuleStatus(
     .from(supplierProducts)
     .where(
       and(eq(supplierProducts.id, ids.productId), eq(supplierProducts.supplierId, ids.supplierId)),
-    );
-  if (stored === undefined || stored.reviewStatus !== "approved") {
+    )
+    .for("no key update");
+  if (
+    stored === undefined ||
+    (stored.reviewStatus !== "approved" && stored.reviewStatus !== "draft")
+  ) {
     return {};
   }
   const fallback = await getSupplierFiscalFallback(transaction, ids.supplierId);
-  const keeps = meetsNewProductRules({
-    fiscal: withFiscalFallback(readProductFiscal(values.fiscal ?? stored.fiscal), fallback),
-    fiscalRequired: stored.fiscalRequired,
-    weightRequired: stored.weightRequired,
-    mercadoLivreAttributes: values.mercadoLivreAttributes ?? stored.mercadoLivreAttributes,
-  });
-  return keeps ? {} : { reviewStatus: "draft" };
+  const meetsRule = (
+    fiscal: Parameters<typeof readProductFiscal>[0],
+    attributes: Readonly<Record<string, string>>,
+  ) =>
+    meetsNewProductRules({
+      fiscal: withFiscalFallback(readProductFiscal(fiscal), fallback),
+      fiscalRequired: stored.fiscalRequired,
+      weightRequired: stored.weightRequired,
+      mercadoLivreAttributes: attributes,
+    });
+  const keeps = meetsRule(
+    values.fiscal ?? stored.fiscal,
+    values.mercadoLivreAttributes ?? stored.mercadoLivreAttributes,
+  );
+  if (stored.reviewStatus === "approved") {
+    return keeps ? {} : { reviewStatus: "draft" };
+  }
+  const heldByRule = !meetsRule(stored.fiscal, stored.mercadoLivreAttributes);
+  return keeps && heldByRule ? { reviewStatus: "approved", submittedAt: now } : {};
 }
 
 /** The team form edits a product of its own; a grid combination changes through its model. */
@@ -336,7 +380,7 @@ async function updateProduct(
   await assertNotGridCombination(transaction, ids);
   const { stock, ...rest } = values;
   const keepsShelf = expectedStock !== undefined && stock === expectedStock;
-  const status = await fiscalRuleStatus(transaction, ids, values);
+  const status = await fiscalRuleStatus(transaction, ids, values, new Date());
   const [product] = await transaction
     .update(supplierProducts)
     .set({ ...(keepsShelf ? rest : values), ...status })
@@ -487,9 +531,7 @@ function planImportRows(input: {
   regime: TaxRegime | null;
 }): SupplierProductImportPlan {
   const existingBySku = new Map(input.existing.map((product) => [product.sku, product]));
-  const categoryBySlug = new Map(
-    input.availableCategories.map((category) => [category.slug, category.id]),
-  );
+  const categoryIdOf = categoryIdResolver(input.availableCategories);
   const plan: SupplierProductImportPlan = {
     created: 0,
     updated: 0,
@@ -502,17 +544,21 @@ function planImportRows(input: {
   };
   for (const row of input.rows) {
     const { categorySlug, suggestedPriceCents, ...product } = row.product;
-    const categoryId = categorySlug ? categoryBySlug.get(categorySlug) : null;
-    if (categoryId === undefined) {
-      plan.errors.push({ line: row.line, reason: `Categoria desconhecida: ${categorySlug}` });
-      continue;
-    }
+    const matchedCategoryId = categorySlug ? categoryIdOf(categorySlug) : null;
     const icmsProblem = icmsOverrideProblem(product.fiscal?.icmsCode, input.regime);
     if (icmsProblem !== null) {
       plan.errors.push({ line: row.line, reason: icmsProblem });
       continue;
     }
     const previous = existingBySku.get(product.sku);
+    if (matchedCategoryId === undefined) {
+      plan.notices.push({
+        line: row.line,
+        reason: unknownCategoryNotice(categorySlug ?? "", input.availableCategories, {
+          keepsCurrentCategory: previous !== undefined && previous.categoryId !== null,
+        }),
+      });
+    }
     plan[previous ? "updated" : "created"] += 1;
     if (previous === undefined) {
       plan.newSkus.push(product.sku);
@@ -521,7 +567,7 @@ function planImportRows(input: {
       ...product,
       active: product.active ?? previous?.active ?? true,
       supplierId: input.supplierId,
-      categoryId,
+      categoryId: matchedCategoryId ?? previous?.categoryId ?? null,
       suggestedPriceCents:
         suggestedPriceCents ??
         previous?.suggestedPriceCents ??
@@ -557,7 +603,11 @@ function importRevision(
       mercadoLivreAttributes: product.mercadoLivreAttributes,
       fiscal: product.fiscal,
     })),
-    categories: input.availableCategories.map((category) => [category.slug, category.id]),
+    categories: input.availableCategories.map((category) => [
+      category.slug,
+      category.name,
+      category.id,
+    ]),
     products,
   });
 }
@@ -606,32 +656,32 @@ function withGrids(
   gridPlan: GridImportPlan,
   availableCategories: Awaited<ReturnType<typeof listAdminCategories>>,
 ): SupplierProductImportPlan {
-  const categoryBySlug = new Map(
-    availableCategories.map((category) => [category.slug, category.id]),
-  );
-  const resolved = resolveGrids(gridPlan.grids, (slug) => categoryBySlug.get(slug));
+  const resolved = resolveGrids(gridPlan.grids, availableCategories);
   const newGrids = resolved.grids.filter((grid) => grid.modelId === null).length;
   return {
     ...plan,
     created: plan.created + newGrids,
     updated: plan.updated + (resolved.grids.length - newGrids),
-    errors: [...plan.errors, ...gridPlan.errors, ...resolved.errors].toSorted(
+    errors: [...plan.errors, ...gridPlan.errors].toSorted(
       (first, second) => first.line - second.line,
     ),
     grids: resolved.grids,
-    notices: [...gridPlan.notices],
+    notices: [...plan.notices, ...gridPlan.notices, ...resolved.notices].toSorted(
+      (first, second) => first.line - second.line,
+    ),
     revision: JSON.stringify([plan.revision, resolved.grids]),
   };
 }
 
 /**
- * A product the import creates needs NCM, origin, unit and a weight to go on sale: it is flagged
- * as such and, when the line leaves them out, lands as a draft instead of approved. Updated
+ * A product the import creates needs NCM, origin, unit, a weight and a category to go on sale:
+ * it is flagged as such and, when the line leaves one out, lands as a draft instead of approved. Updated
  * products keep their flags and status (the conflict clause does not touch them).
  */
 function withNewProductFiscalRule<
   TProduct extends {
     sku: string;
+    categoryId: string | null;
     fiscal?: ProductFiscalPatch | undefined;
     mercadoLivreAttributes?: Record<string, string> | undefined;
   },
@@ -641,12 +691,14 @@ function withNewProductFiscalRule<
     if (!created.has(product.sku)) {
       return { ...product, fiscal: product.fiscal ?? {} };
     }
-    const complete = meetsNewProductRules({
-      fiscal: withFiscalFallback(readProductFiscal(product.fiscal ?? {}), fallback),
-      fiscalRequired: true,
-      weightRequired: true,
-      mercadoLivreAttributes: product.mercadoLivreAttributes ?? {},
-    });
+    const complete =
+      product.categoryId !== null &&
+      meetsNewProductRules({
+        fiscal: withFiscalFallback(readProductFiscal(product.fiscal ?? {}), fallback),
+        fiscalRequired: true,
+        weightRequired: true,
+        mercadoLivreAttributes: product.mercadoLivreAttributes ?? {},
+      });
     return {
       ...product,
       fiscal: product.fiscal ?? {},
