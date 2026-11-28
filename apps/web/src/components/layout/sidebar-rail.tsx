@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useId, type ReactNode } from "react";
 import { NavGlyph, type NavGlyphName } from "./nav-glyph";
 
 /** The sidebar's top-level parts: the account's own pages and, for the team, theirs. */
@@ -43,10 +43,14 @@ export function SidebarRail({
   brand: ReactNode;
 }) {
   const canSwitch = areas.length > 1;
+  const attentionId = useId();
   return (
     <div className="staff-rail">
       {brand}
       <div className="staff-rail-items">
+        <span id={attentionId} hidden>
+          Há itens que precisam de atenção
+        </span>
         {areas.map((item) => {
           const active = item.area === activeArea;
           if (!canSwitch) {
@@ -63,6 +67,7 @@ export function SidebarRail({
               className="staff-rail-item"
               aria-pressed={active}
               aria-controls={panelId}
+              aria-describedby={item.needsAttention ? attentionId : undefined}
               onClick={() => onSelect(item.area)}
             >
               <RailItemContent item={item} active={active} />

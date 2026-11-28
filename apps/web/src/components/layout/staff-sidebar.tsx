@@ -134,13 +134,13 @@ function NavigationGroups({
   onNavigate?: (() => void) | undefined;
 }) {
   return navGroups(items).map(({ heading, items: groupItems }) => (
-    <div key={heading ?? groupItems[0]?.to} className="staff-nav-group">
+    <div key={groupItems[0]?.to} className="staff-nav-group">
       {heading === null ? null : <h3>{heading}</h3>}
       {groupItems.map((item) => (
         <StaffNavLink
           key={item.to}
           item={item}
-          count={item.badge === undefined ? 0 : counts[item.badge]}
+          count={item.badge === undefined || profileSlug !== null ? 0 : counts[item.badge]}
           active={activeTo === item.to}
           profileSlug={profileSlug}
           onNavigate={onNavigate}
