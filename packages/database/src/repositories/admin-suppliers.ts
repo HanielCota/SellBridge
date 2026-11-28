@@ -672,13 +672,14 @@ function withGrids(
 }
 
 /**
- * A product the import creates needs NCM, origin, unit and a weight to go on sale: it is flagged
- * as such and, when the line leaves them out, lands as a draft instead of approved. Updated
+ * A product the import creates needs NCM, origin, unit, a weight and a category to go on sale:
+ * it is flagged as such and, when the line leaves one out, lands as a draft instead of approved. Updated
  * products keep their flags and status (the conflict clause does not touch them).
  */
 function withNewProductFiscalRule<
   TProduct extends {
     sku: string;
+    categoryId: string | null;
     fiscal?: ProductFiscalPatch | undefined;
     mercadoLivreAttributes?: Record<string, string> | undefined;
   },
@@ -688,12 +689,14 @@ function withNewProductFiscalRule<
     if (!created.has(product.sku)) {
       return { ...product, fiscal: product.fiscal ?? {} };
     }
-    const complete = meetsNewProductRules({
-      fiscal: withFiscalFallback(readProductFiscal(product.fiscal ?? {}), fallback),
-      fiscalRequired: true,
-      weightRequired: true,
-      mercadoLivreAttributes: product.mercadoLivreAttributes ?? {},
-    });
+    const complete =
+      product.categoryId !== null &&
+      meetsNewProductRules({
+        fiscal: withFiscalFallback(readProductFiscal(product.fiscal ?? {}), fallback),
+        fiscalRequired: true,
+        weightRequired: true,
+        mercadoLivreAttributes: product.mercadoLivreAttributes ?? {},
+      });
     return {
       ...product,
       fiscal: product.fiscal ?? {},

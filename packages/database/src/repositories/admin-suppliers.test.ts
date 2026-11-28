@@ -654,6 +654,35 @@ describe("admin suppliers", () => {
     ).toBe(false);
   });
 
+  it("keeps a new product imported without a category as a draft", async () => {
+    const header = "sku;titulo;custo;estoque;categoria;ncm;origem;unidade;peso_liquido_g";
+    await importRows(`${header}
+CAT-COMPLETE;Produto completo;10;1;beleza;61091000;0;UN;300
+CAT-UNKNOWN;Produto completo;10;1;Cosméticos;61091000;0;UN;300`);
+
+    const rows = await database
+      .select({ sku: supplierProducts.sku, reviewStatus: supplierProducts.reviewStatus })
+      .from(supplierProducts)
+      .where(
+        and(
+          eq(supplierProducts.supplierId, supplierId),
+          inArray(supplierProducts.sku, ["CAT-COMPLETE", "CAT-UNKNOWN"]),
+        ),
+      );
+    await database
+      .delete(supplierProducts)
+      .where(
+        and(
+          eq(supplierProducts.supplierId, supplierId),
+          inArray(supplierProducts.sku, ["CAT-COMPLETE", "CAT-UNKNOWN"]),
+        ),
+      );
+
+    const statusBySku = new Map(rows.map((row) => [row.sku, row.reviewStatus]));
+    expect(statusBySku.get("CAT-COMPLETE")).not.toBe("draft");
+    expect(statusBySku.get("CAT-UNKNOWN")).toBe("draft");
+  });
+
   it("creates CSV products with their Mercado Livre attributes and merges them on update", async () => {
     const header = "sku;titulo;custo;estoque;marca;modelo;gtin;peso_g";
     await importRows(`${header}
