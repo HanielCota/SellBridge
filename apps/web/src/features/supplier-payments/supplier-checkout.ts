@@ -1,0 +1,17 @@
+/** A Pix charge the reseller pays inside SellBridge. */
+export interface PixCharge {
+  /** PNG of the QR code, in base64 without the `data:` prefix. */
+  readonly qrCodePngBase64: string;
+  readonly copyCode: string;
+  /** ISO date-time; null when the gateway gave no deadline. */
+  readonly validUntil: string | null;
+}
+
+/** How the reseller pays after the click: inside SellBridge (Pix) or on the provider's page. */
+export type SupplierCheckout =
+  | { readonly kind: "redirect"; readonly checkoutUrl: string }
+  | { readonly kind: "pix"; readonly pix: PixCharge };
+
+export function redirectCheckout(checkoutUrl: string): SupplierCheckout {
+  return { kind: "redirect", checkoutUrl };
+}

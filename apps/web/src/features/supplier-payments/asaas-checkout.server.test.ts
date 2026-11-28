@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   openCharge: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  readPixCode: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
   findBillingHolder: async () => ({
@@ -14,6 +15,7 @@ vi.mock("@sellbridge/database/repositories", () => ({
 vi.mock("@sellbridge/payments/asaas", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@sellbridge/payments/asaas")>()),
   openAsaasCharge: mocks.openCharge,
+  readAsaasPixCode: mocks.readPixCode,
 }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
 vi.mock("@/lib/server/marketplaces", () => ({
@@ -115,6 +117,48 @@ describe("openAsaasCheckout", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     mocks.openCharge.mockReset();
+    mocks.readPixCode.mockReset();
+  });
+
+  const opened = {
+    kind: "opened",
+    checkoutUrl: "https://sandbox.asaas.com/i/pay_1",
+    chargeId: "pay_1",
+    dueDate: "2026-12-12",
+  };
+
+  it("hands the reseller the Pix code instead of the gateway's page", async () => {
+    mocks.openCharge.mockResolvedValue(opened);
+    mocks.readPixCode.mockResolvedValue({
+      qrCodePngBase64: "iVBORw0KGgo=",
+      copyCode: "00020101021226820014br.gov.bcb.pix",
+      validUntil: new Date("2026-12-13T02:59:59Z"),
+    });
+
+    const result = await openAsaasCheckout(checkout);
+
+    expect(result).toEqual({
+      kind: "pix",
+      pix: {
+        qrCodePngBase64: "iVBORw0KGgo=",
+        copyCode: "00020101021226820014br.gov.bcb.pix",
+        validUntil: "2026-12-13T02:59:59.000Z",
+      },
+    });
+    expect(JSON.stringify(result)).not.toContain("asaas");
+    expect(mocks.readPixCode).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ chargeId: "pay_1", dueDate: "2026-12-12" }),
+    );
+  });
+
+  it("still sends a card payment to the gateway's page", async () => {
+    mocks.openCharge.mockResolvedValue(opened);
+
+    const result = await openAsaasCheckout({ ...checkout, payMethod: "CREDIT_CARD" });
+
+    expect(result).toEqual({ kind: "redirect", checkoutUrl: opened.checkoutUrl });
+    expect(mocks.readPixCode).not.toHaveBeenCalled();
   });
 
   it("logs Asaas's own reason when Asaas refuses the charge", async () => {

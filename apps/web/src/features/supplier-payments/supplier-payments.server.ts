@@ -52,6 +52,7 @@ import { paymentAccountOwnerRefusal, type PaymentAccountActor } from "./mercado-
 import type { PaymentProviderName } from "@sellbridge/shared/payment-accounts";
 import { asaasContext, receivingAccountsOf, type ReceivingAccounts } from "./asaas.server";
 import { leaveAsaasCharges, openAsaasCheckout, refreshAsaasParcel } from "./asaas-checkout.server";
+import { redirectCheckout, type SupplierCheckout } from "./supplier-checkout";
 
 const PROVIDER = "mercado_pago";
 
@@ -379,11 +380,12 @@ const RELINK_MESSAGE =
 const CHECKOUT_RESERVATION_IN_MS = 60_000;
 
 /** Why no new checkout was opened, after another request or a payment got there first. */
-async function refusedCheckout(shipmentId: string): Promise<{ checkoutUrl: string }> {
+async function refusedCheckout(shipmentId: string): Promise<SupplierCheckout> {
   const current = await findShipmentPayment(database, shipmentId);
   const open = openCheckoutUrl(current, new Date());
-  if (open !== null) {
-    return { checkoutUrl: open };
+  // An Asaas charge is paid inside SellBridge: its stored page is never handed out.
+  if (open !== null && current?.provider !== "asaas") {
+    return redirectCheckout(open);
   }
   if (current?.status === "pending") {
     throw validationError("O pagamento já está sendo aberto. Tente de novo em alguns segundos.");
@@ -469,7 +471,7 @@ export async function startSupplierCheckout(input: {
   shipmentId: string;
   payMethod: SupplierPayMethod;
   impersonatedBy: string | null;
-}): Promise<{ checkoutUrl: string }> {
+}): Promise<SupplierCheckout> {
   if (input.impersonatedBy !== null) {
     throw validationError("Durante a visita da equipe não dá para pagar o fornecedor.");
   }
@@ -478,7 +480,7 @@ export async function startSupplierCheckout(input: {
   const open = openCheckoutUrl(payment, new Date());
   const reopensAsaasCharge = provider === "asaas" && payment?.provider === "asaas";
   if (open !== null && !reopensAsaasCharge) {
-    return { checkoutUrl: open };
+    return redirectCheckout(open);
   }
   if (open !== null && payment !== null && payment.preferenceId !== null) {
     // The open charge may ask for the other method: its charges are listed again and the one
@@ -538,7 +540,7 @@ async function openNewAsaasCheckout(input: {
   payable: PayableShipment;
   account: SupplierPaymentAccount;
   payMethod: SupplierPayMethod;
-}): Promise<{ checkoutUrl: string }> {
+}): Promise<SupplierCheckout> {
   const payment = await reserveParcel(input.payable, "asaas");
   if (payment === null) {
     return refusedCheckout(input.payable.shipmentId);
@@ -588,7 +590,7 @@ export async function confirmAsaasPaymentReturn(input: { tenantId: string; shipm
 async function openNewCheckout(
   context: MercadoPagoContext,
   input: { payable: PayableShipment; account: SupplierPaymentAccount },
-): Promise<{ checkoutUrl: string }> {
+): Promise<SupplierCheckout> {
   const { payable, account } = input;
   const payment = await reserveParcel(payable, PROVIDER);
   if (payment === null) {
@@ -607,7 +609,7 @@ async function openNewCheckout(
     },
   });
   await saveOpenedCheckout(payment, { ...checkout, expiresAt });
-  return { checkoutUrl: checkout.checkoutUrl };
+  return redirectCheckout(checkout.checkoutUrl);
 }
 
 /** Keeps the checkout as the parcel's open one and in its history, with what it charges. */

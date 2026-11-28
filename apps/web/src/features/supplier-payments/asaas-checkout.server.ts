@@ -10,6 +10,7 @@ import {
   closeAsaasChargesBeforeSwitch,
   isAsaasError,
   openAsaasCharge,
+  readAsaasPixCode,
   reconcileAsaasParcel,
   type AsaasPayer,
 } from "@sellbridge/payments/asaas";
@@ -18,12 +19,13 @@ import { logger } from "@sellbridge/shared/logger";
 import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
 import { database } from "@/lib/server/database";
 import { asaasContext } from "./asaas.server";
+import { redirectCheckout, type SupplierCheckout } from "./supplier-checkout";
 
 const UNCHECKED_MESSAGE =
   "Não conseguimos conferir com o Asaas agora. Tente de novo em alguns minutos.";
 const ACCOUNT_MESSAGE =
   "A conta de recebimento deste fornecedor está com problema no Asaas. Assim que ele resolver, o pagamento aparece aqui.";
-const ALREADY_PAID_MESSAGE = "Este envio já foi pago. O valor está protegido no Asaas.";
+const ALREADY_PAID_MESSAGE = "Este envio já foi pago. O valor está protegido até a entrega.";
 
 /** Who pays, as Asaas registers it: the reseller's company when it has one, else the person. */
 async function payerOf(tenantId: string): Promise<AsaasPayer> {
@@ -61,7 +63,8 @@ function friendly(error: unknown): Error {
 
 /**
  * Opens (or reuses) the Asaas charge of a parcel just reserved, asking only the method the reseller
- * picked; the reseller pays on Asaas's page and comes back to the order.
+ * picked. Pix is paid inside SellBridge with the charge's QR code; card still goes to Asaas's
+ * page and comes back to the order.
  *
  * @throws When the reseller's billing data is missing, the supplier account is unusable, Asaas
  * cannot be reached, or a paid charge already exists.
@@ -73,7 +76,7 @@ export async function openAsaasCheckout(input: {
   payment: ShipmentPayment;
   payMethod: SupplierPayMethod;
   successUrl: string;
-}): Promise<{ checkoutUrl: string }> {
+}): Promise<SupplierCheckout> {
   const context = asaasContext();
   if (context === null) {
     throw validationError("O pagamento protegido pelo Asaas ainda não está disponível.");
@@ -92,7 +95,22 @@ export async function openAsaasCheckout(input: {
     if (opening.kind === "already_paid") {
       throw validationError(ALREADY_PAID_MESSAGE);
     }
-    return { checkoutUrl: opening.checkoutUrl };
+    if (input.payMethod !== "PIX") {
+      return redirectCheckout(opening.checkoutUrl);
+    }
+    const code = await readAsaasPixCode(context, {
+      account: input.account,
+      chargeId: opening.chargeId,
+      dueDate: opening.dueDate,
+    });
+    return {
+      kind: "pix",
+      pix: {
+        qrCodePngBase64: code.qrCodePngBase64,
+        copyCode: code.copyCode,
+        validUntil: code.validUntil === null ? null : code.validUntil.toISOString(),
+      },
+    };
   } catch (error) {
     throw friendly(error);
   }
