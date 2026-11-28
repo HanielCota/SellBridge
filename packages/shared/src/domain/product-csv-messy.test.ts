@@ -78,6 +78,23 @@ A-2;Camiseta;undefined;12,90;1;N/A
     ]);
   });
 
+  it("refuses a package weight that looks like kilograms in the grams column", () => {
+    const csv = [
+      "sku;titulo;custo;estoque;peso_g",
+      "A-1;Camiseta;12,90;1;0,5",
+      "A-2;Camiseta;12,90;1;1,2",
+      "A-3;Brinco;12,90;1;5",
+      "A-4;Camiseta;12,90;1;350,5",
+    ].join("\n");
+
+    const parsed = parseProductCsv(csv);
+
+    expect(parsed.rows.map((row) => row.product.sku)).toEqual(["A-3", "A-4"]);
+    expect(panelMessages(csv)[0]?.[1]).toEqual([
+      'O peso parece estar em quilos na coluna E, peso_g (recebido: "0,5"); esperado: escreva em gramas: 0,5 kg são 500 g.',
+    ]);
+  });
+
   it("refuses a code that Excel shortened to scientific notation", () => {
     const csv = `${header}\n7,89123E+12;Camiseta;12,90;1\n7.89123e+12;Bermuda;12,90;1\n`;
 
