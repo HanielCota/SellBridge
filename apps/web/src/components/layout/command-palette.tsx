@@ -11,11 +11,9 @@ import { formatCents } from "@sellbridge/shared/money";
 import { useNavigate } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import { Dialog } from "radix-ui";
-import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { useGlobalSearch } from "@/features/search/use-global-search";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
-import { Hint } from "@/components/ui/hint";
 import { searchResultHref } from "@/features/search/search-targets";
 import { matchesCommand } from "@/features/navigation/command-matching";
 import { PAGE_COMMANDS } from "@/features/navigation/command-pages";
@@ -161,27 +159,24 @@ function SearchResults({ term, go }: { term: string; go: (href: string) => void 
 
 const SearchIcon = ACTION_ICONS.search.icon;
 
-function SearchButton({ onClick, iconOnly }: { onClick: () => void; iconOnly: boolean }) {
+/**
+ * Looks like the search boxes above the lists (same field as `Input`), but opens the palette.
+ * On phones there is no room for the box, so only the magnifying glass shows.
+ */
+function SearchButton({ onClick }: { onClick: () => void }) {
   return (
-    <Hint label={ACTION_ICONS.search.hint} openOnTap={false}>
-      <button
-        type="button"
-        onClick={onClick}
-        aria-label="Buscar"
-        aria-keyshortcuts="Control+K Meta+K"
-        className={cn(
-          "app-search-trigger flex size-11 shrink-0 items-center justify-center gap-2 rounded-full bg-card text-base text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring/30",
-          !iconOnly && "2xl:w-auto 2xl:px-4",
-        )}
-      >
-        <Icon
-          icon={SearchIcon}
-          className={cn("size-5", !iconOnly && "2xl:size-4")}
-          aria-hidden="true"
-        />
-        {iconOnly ? null : <span className="hidden 2xl:inline">Buscar</span>}
-      </button>
-    </Hint>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label="Buscar"
+      aria-keyshortcuts="Control+K Meta+K"
+      className="app-search-trigger flex h-11 w-11 shrink-0 items-center justify-center gap-2.5 rounded-xl border border-field-border bg-field text-muted-foreground transition-[border-color,box-shadow,color] outline-none hover:border-brand-strong/40 hover:text-foreground focus-visible:border-brand-strong focus-visible:ring-4 focus-visible:ring-brand/20 sm:w-64 sm:justify-start sm:px-3 lg:w-80"
+    >
+      <Icon icon={SearchIcon} className="size-4 shrink-0" aria-hidden="true" />
+      <span className="hidden truncate text-body sm:inline sm:text-subhead">
+        {ACTION_ICONS.search.hint}
+      </span>
+    </button>
   );
 }
 
@@ -249,7 +244,7 @@ function KeyboardHints() {
 }
 
 /** Search box in the header plus the Ctrl+K palette: pages, catalog, listings and orders. */
-export function CommandPalette({ iconOnly = false }: { iconOnly?: boolean }) {
+export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState("");
   const navigate = useNavigate();
@@ -261,7 +256,7 @@ export function CommandPalette({ iconOnly = false }: { iconOnly?: boolean }) {
   }
   return (
     <>
-      <SearchButton onClick={() => setOpen(true)} iconOnly={iconOnly} />
+      <SearchButton onClick={() => setOpen(true)} />
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
           <Dialog.Overlay data-dashboard-overlay className="fixed inset-0 z-50 bg-black/40" />

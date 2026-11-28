@@ -269,14 +269,12 @@
   background: var(--brand-strong);
 }
 
+/* Search box, notifications and the account: separate controls, each its own shape. */
 .staff-header-controls {
   display: flex;
   flex: none;
   align-items: center;
-  gap: 0.125rem;
-  padding: 0.25rem;
-  border-radius: 999px;
-  background-color: var(--card);
+  gap: 0.5rem;
 }
 
 .staff-header-setup {
@@ -310,15 +308,18 @@
   }
 }
 
-.staff-header-controls :is(.app-search-trigger, .notification-bell-trigger, .staff-header-account) {
-  background-color: transparent;
+.staff-header-controls :is(.notification-bell-trigger, .staff-header-account) {
+  background-color: var(--card);
+  /* The header can be as light as the card: the hairline keeps each button a shape of its own. */
+  box-shadow: inset 0 0 0 1px var(--border);
+  transition:
+    background-color 150ms ease-out,
+    color 150ms ease-out;
 }
 
 .staff-header-controls
-  :is(.app-search-trigger, .notification-bell-trigger, .staff-header-account):is(
-    :hover,
-    [data-state="open"]
-  ) {
+  :is(.notification-bell-trigger, .staff-header-account):is(:hover, [data-state="open"]) {
+  background-color: var(--accent);
   color: var(--foreground);
 }
 

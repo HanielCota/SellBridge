@@ -394,9 +394,9 @@ function BellTrigger({ unread, title }: { unread: number; title: NotificationTit
         aria-label={unread > 0 ? `${title}: ${badgeCount(unread)} ${unreadSuffix}` : title}
         className="notification-bell-trigger relative flex size-11 shrink-0 items-center justify-center rounded-full bg-card text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring/30"
       >
-        <Icon icon={NotificationsIcon} className="size-5" aria-hidden="true" />
+        <Icon icon={NotificationsIcon} className="size-[1.125rem]" aria-hidden="true" />
         {unread > 0 ? (
-          <span className="absolute -end-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-brand px-1 text-caption font-semibold text-primary-foreground tabular-nums">
+          <span className="absolute -end-1 -top-1 flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-brand px-1 text-[0.6875rem] leading-none font-semibold text-primary-foreground tabular-nums ring-2 ring-background">
             {badgeCount(unread)}
           </span>
         ) : null}

@@ -99,7 +99,7 @@ export function TopNav({
             </div>
           )}
           <div className="staff-header-controls">
-            {isSupplier || teamOnly ? null : <CommandPalette iconOnly />}
+            {isSupplier || teamOnly ? null : <CommandPalette />}
             {teamOnly ? null : (
               <NotificationBell title={isStaffRole(user.role) ? "Notificações" : "Avisos"} />
             )}
