@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isValidCnpj } from "./account-documents.ts";
 
 /**
  * The reseller's own Bling issuing its sale note (note 1) of venda à ordem: the fiscal settings
@@ -118,9 +119,9 @@ export const resellerBlingSettingsSchema = z.object({
   /** Mercado Livre's CNPJ as the intermediary of its sales. */
   intermediaryCnpj: cnpjSchema("O CNPJ do intermediador tem 14 números"),
   /** Shopee's, absent from settings saved before it existed, which then read the default. */
-  shopeeIntermediaryCnpj: cnpjSchema("O CNPJ da Shopee tem 14 números").default(
-    SHOPEE_INTERMEDIARY_CNPJ,
-  ),
+  shopeeIntermediaryCnpj: cnpjSchema("O CNPJ da Shopee tem 14 números")
+    .refine(isValidCnpj, "Confira os dígitos do CNPJ da Shopee.")
+    .default(SHOPEE_INTERMEDIARY_CNPJ),
   paymentMethods: z.partialRecord(z.enum(PAYMENT_SLOTS), paymentMethodIdSchema),
 });
 

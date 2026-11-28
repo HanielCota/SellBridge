@@ -54,6 +54,15 @@ describe("resellerBlingSettingsSchema", () => {
     expect(parsed.shopeeIntermediaryCnpj).toBe("11222333000181");
   });
 
+  it("rejects a Shopee intermediary CNPJ with incorrect check digits", () => {
+    const result = resellerBlingSettingsSchema.safeParse({
+      ...defaultResellerBlingSettings(),
+      shopeeIntermediaryCnpj: "11.222.333/0001-82",
+    });
+
+    expect(result.error?.issues).toMatchObject([{ path: ["shopeeIntermediaryCnpj"] }]);
+  });
+
   it("refuses a CFOP that is not 4 numbers, saying which example to follow", () => {
     const result = resellerBlingSettingsSchema.safeParse({
       ...defaultResellerBlingSettings(),
