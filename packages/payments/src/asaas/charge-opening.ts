@@ -28,7 +28,7 @@ export interface AsaasPayer {
 }
 
 export type ChargeOpening =
-  | { kind: "opened"; checkoutUrl: string }
+  | { kind: "opened"; checkoutUrl: string; chargeId: string; dueDate: string | null }
   /** A paid charge already exists for the parcel: it was recorded, no new one was opened. */
   | { kind: "already_paid" };
 
@@ -122,10 +122,7 @@ export async function openAsaasCharge(
       }
     }
     if (reusable !== undefined) {
-      return {
-        kind: "opened",
-        checkoutUrl: await saveCharge(context, payment, reusable, input.now),
-      };
+      return opened(reusable, await saveCharge(context, payment, reusable, input.now));
     }
     const charge = await createCharge(context, client, input);
     logger.info("asaas.charge_opened", {
@@ -134,8 +131,12 @@ export async function openAsaasCharge(
       amountCents: payment.amountCents,
       platformFeeCents: payment.platformFeeCents,
     });
-    return { kind: "opened", checkoutUrl: await saveCharge(context, payment, charge, input.now) };
+    return opened(charge, await saveCharge(context, payment, charge, input.now));
   });
+}
+
+function opened(charge: AsaasPayment, checkoutUrl: string): ChargeOpening {
+  return { kind: "opened", checkoutUrl, chargeId: charge.id, dueDate: charge.dueDate ?? null };
 }
 
 /**

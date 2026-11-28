@@ -12,7 +12,10 @@ import {
   asaasPaymentListSchema,
   asaasPaymentSchema,
   asaasPendingDocumentListSchema,
+  asaasPixKeySchema,
+  asaasPixQrCodeSchema,
   type AsaasPayment,
+  type AsaasPixQrCode,
 } from "./schemas.ts";
 
 /** Payment and account-status events a supplier account sends to SellBridge's endpoint. */
@@ -262,6 +265,28 @@ function chargeCalls(call: AccountCall) {
   };
 }
 
+function pixCalls(call: AccountCall) {
+  return {
+    /** The QR code and the "copia e cola" code of a Pix charge; the request carries no body. */
+    async getPixQrCode(paymentId: string): Promise<AsaasPixQrCode> {
+      return call({ path: paymentPath(paymentId, "/pixQrCode"), schema: asaasPixQrCodeSchema });
+    },
+
+    /**
+     * Gives the account a random Pix key: Asaas generates no QR code for an account without one
+     * ("Você não possui uma chave Pix cadastrada", sandbox, 28/11/2026).
+     */
+    async createRandomPixKey(): Promise<void> {
+      await call({
+        path: "/pix/addressKeys",
+        method: "POST",
+        body: { type: "EVP" },
+        schema: asaasPixKeySchema,
+      });
+    },
+  };
+}
+
 function heldMoneyCalls(call: AccountCall) {
   return {
     async getChargeEscrow(paymentId: string) {
@@ -302,6 +327,7 @@ export function createAsaasAccountClient(http: AsaasHttpOptions, apiKey: string)
   return {
     ...customerCalls(call),
     ...chargeCalls(call),
+    ...pixCalls(call),
     ...heldMoneyCalls(call),
     ...accountReviewCalls(call),
   };

@@ -78,6 +78,24 @@ export const asaasPaymentListSchema = z.object({
   data: z.array(asaasPaymentSchema),
 });
 
+/** A PNG in base64 stays well under this; anything larger is not a QR code. */
+const MAX_QR_IMAGE_LENGTH = 200_000;
+const MAX_PIX_COPY_CODE_LENGTH = 1_000;
+
+/** `GET /v3/payments/{id}/pixQrCode`: the image and the "copia e cola" code of one charge. */
+export const asaasPixQrCodeSchema = z.object({
+  encodedImage: z
+    .string()
+    .min(1)
+    .max(MAX_QR_IMAGE_LENGTH)
+    .regex(/^[A-Za-z0-9+/=]+$/),
+  payload: z.string().trim().min(1).max(MAX_PIX_COPY_CODE_LENGTH),
+  expirationDate: z.string().nullish(),
+});
+export type AsaasPixQrCode = z.infer<typeof asaasPixQrCodeSchema>;
+
+export const asaasPixKeySchema = z.object({ id: z.string().min(1), status: z.string().nullish() });
+
 export const asaasCustomerSchema = z.object({ id: z.string().min(1) });
 export const asaasCustomerListSchema = z.object({ data: z.array(asaasCustomerSchema) });
 
