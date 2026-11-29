@@ -127,6 +127,13 @@ function OverviewContent({ data, greeting }: { data: DashboardData; greeting: st
     return <NewAccountOverview data={data} greeting={greeting} />;
   }
   const { summary, previous, period } = data;
+  const setupPending = findNextStep(data.onboarding) !== undefined;
+  // While setup is pending the side column is tall, so the rankings fill the space under the
+  // revenue card; once it is done "Para hoje" takes its place and the rankings split the full width.
+  const todayClassName = setupPending ? "lg:col-start-2 lg:self-start" : "flex *:flex-1";
+  const rankingsClassName = setupPending
+    ? "grid gap-5 lg:col-start-1 lg:row-start-2 lg:self-start 2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
+    : "grid gap-5 lg:col-span-2 lg:grid-cols-2";
   return (
     <>
       <OverviewHeader
@@ -145,11 +152,10 @@ function OverviewContent({ data, greeting }: { data: DashboardData; greeting: st
           days={period.days}
         />
         <SetupChecklist progress={data.onboarding} />
-        <div className="lg:col-start-2 lg:self-start">
+        <div className={todayClassName}>
           <TodayCard stores={data.stores} showMeiTip={data.onboarding.sellsAsPerson === true} />
         </div>
-        {/* Fills the space under the revenue card instead of starting below the side column. */}
-        <div className="grid gap-5 lg:col-start-1 lg:row-start-2 lg:self-start 2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+        <div className={rankingsClassName}>
           <TopProductsCard products={data.topProducts} />
           <StoreSalesCard stores={data.byStore} />
         </div>
