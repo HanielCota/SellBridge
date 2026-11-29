@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
-export type StatusTone = "success" | "warning" | "danger" | "info" | "muted";
+/** `returned` is a greyish brown: a closed order that went back, apart from the urgent red. */
+export type StatusTone = "success" | "warning" | "danger" | "info" | "muted" | "returned";
 
 export const TONE_DOT_CLASSES: Record<StatusTone, string> = {
   // The 500 shades are under 3:1 on white; the dark theme keeps them.
@@ -10,6 +11,7 @@ export const TONE_DOT_CLASSES: Record<StatusTone, string> = {
   danger: "bg-destructive",
   info: "bg-sky-600 dark:bg-sky-500",
   muted: "bg-muted-foreground/70",
+  returned: "bg-[oklch(0.5_0.07_55)] dark:bg-[oklch(0.7_0.06_60)]",
 };
 
 /**
@@ -55,6 +57,8 @@ const TONE_PILL_CLASSES: Record<StatusTone, string> = {
   // The same grey as the secondary row buttons; the text is darker than muted-foreground, which
   // falls under 4.5:1 on this fill.
   muted: "bg-[color-mix(in_oklch,var(--muted),var(--foreground)_5%)] text-foreground/75",
+  returned:
+    "bg-[oklch(0.55_0.07_55/0.16)] text-[oklch(0.38_0.06_55)] dark:bg-[oklch(0.7_0.06_60/0.18)] dark:text-[oklch(0.84_0.04_60)]",
 };
 
 /**

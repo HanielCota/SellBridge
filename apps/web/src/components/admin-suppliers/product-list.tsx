@@ -92,6 +92,7 @@ const ADMIN_TONES: Readonly<Record<StatusTone, AdminTone>> = {
   danger: "danger",
   info: "info",
   muted: "neutral",
+  returned: "neutral",
 };
 
 /** The sale status, and under a draft what keeps it off sale. */

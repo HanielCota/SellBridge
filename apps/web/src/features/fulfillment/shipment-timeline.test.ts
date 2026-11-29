@@ -20,7 +20,7 @@ describe("shipment status tone", () => {
     ["delivered", "success"],
     ["not_delivered", "warning"],
     // Same red as a returned order.
-    ["returned", "danger"],
+    ["returned", "returned"],
     ["cancelled", "muted"],
   ] as const)("%s → %s", (status, tone) => {
     expect(FULFILLMENT_TONES[status]).toBe(tone);

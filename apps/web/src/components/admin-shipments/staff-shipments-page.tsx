@@ -65,6 +65,7 @@ const ADMIN_TONES: Record<StatusTone, AdminTone> = {
   danger: "danger",
   info: "info",
   muted: "neutral",
+  returned: "neutral",
 };
 
 function ShipmentStatus({ row }: { row: StaffShipmentRow }) {
