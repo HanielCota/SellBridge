@@ -46,18 +46,13 @@ function CalendarDay({
           color: strength > 75 ? "var(--brand-ink)" : "var(--foreground)",
         }}
       >
-        {/* The date is small and faint in the corner; the sales are large on the other side with
-            their word, so the two numbers never read alike. */}
+        {/* The date is small and faint in the corner; the sales are large on the other side, so the
+            two numbers never read alike. */}
         <span className="text-[11px] leading-none font-normal opacity-60">
           {dateOf(isoDate).getUTCDate()}
         </span>
         {sales === 0 ? null : (
-          <span className="self-end text-right leading-none tabular-nums">
-            <span className="text-lg font-bold">{sales}</span>
-            <span className="ml-1 text-[11px] font-medium max-xl:hidden">
-              {sales === 1 ? "venda" : "vendas"}
-            </span>
-          </span>
+          <span className="self-end text-lg leading-none font-bold tabular-nums">{sales}</span>
         )}
       </div>
     </Hint>
