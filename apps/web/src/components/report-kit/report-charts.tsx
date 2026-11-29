@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import type { ReportChart } from "@/features/report-kit/report-model";
 import { GroupedBarsChart, HistogramChart, SplitChart } from "./bar-charts";
 import { HeatmapChart, RatingChart } from "./rating-heatmap-charts";
@@ -42,18 +41,10 @@ function ChartBody({ chart, showValues }: { chart: ReportChart; showValues: bool
   return <HeatmapChart heatmap={chart.heatmap} />;
 }
 
-/** One chart in its card; `actions` sit on the right of the title (the values switch). */
-export function ChartCard({
-  chart,
-  showValues,
-  actions,
-}: {
-  chart: ReportChart;
-  showValues: boolean;
-  actions?: ReactNode;
-}) {
+/** One chart in its card. */
+export function ChartCard({ chart, showValues }: { chart: ReportChart; showValues: boolean }) {
   return (
-    <ReportCard title={chartTitle(chart)} note={chart.note} actions={actions}>
+    <ReportCard title={chartTitle(chart)} note={chart.note}>
       <ChartBody chart={chart} showValues={showValues} />
     </ReportCard>
   );

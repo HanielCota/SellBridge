@@ -175,18 +175,15 @@ function ReportBody({
 }) {
   const { report } = served;
   const layout = arrangeCharts(report.charts);
-  const valuesSwitch = <ValuesSwitch checked={showValues} onCheckedChange={onShowValuesChange} />;
-  const [firstWide, ...otherWide] = layout.wide;
   return (
     <>
       <ReportHeadlines rows={report.headlines} />
+      {/* Under the cards and above every chart it switches, pulled up out of the page rhythm. */}
+      <div className="-my-4 flex justify-end">
+        <ValuesSwitch checked={showValues} onCheckedChange={onShowValuesChange} />
+      </div>
       <CasesRow cases={<ReportCases tabs={report.cases} />} beside={layout.beside} />
-      {firstWide === undefined ? (
-        <div className="flex justify-end">{valuesSwitch}</div>
-      ) : (
-        <ChartCard chart={firstWide} showValues={showValues} actions={valuesSwitch} />
-      )}
-      {otherWide.map((chart) => (
+      {layout.wide.map((chart) => (
         <ChartCard key={chartTitle(chart)} chart={chart} showValues={showValues} />
       ))}
       <PairedCharts charts={layout.paired} showValues={showValues} />
