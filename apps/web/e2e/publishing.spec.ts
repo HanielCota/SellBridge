@@ -35,7 +35,7 @@ async function onboardWithBhBeauty(page: Page) {
 
 async function connectMockStore(page: Page, shopName: string) {
   await gotoHydrated(page, "/lojas");
-  await expect(page.getByText("Nenhuma loja conectada").filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Conecte sua primeira loja" })).toBeVisible();
   await page.getByRole("link", { name: "Conectar Mercado Livre" }).click();
 
   // The consent page arrives through a server redirect, i.e. a full page load.
@@ -408,7 +408,7 @@ test("desconecta uma loja após confirmação", async ({ page }) => {
   await expect(page.getByRole("dialog")).toContainText("Desconectar Loja Temporária?");
   await page.getByRole("dialog").getByRole("button", { name: "Desconectar" }).click();
   await expect(page.getByText("Loja desconectada").filter({ visible: true })).toBeVisible();
-  await expect(page.getByText("Nenhuma loja conectada").filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Conecte sua primeira loja" })).toBeVisible();
 });
 
 test("publica vários produtos do catálogo de uma vez com regra de preço", async ({ page }) => {

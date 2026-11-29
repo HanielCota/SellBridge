@@ -28,13 +28,14 @@ test("the rail's gear opens the settings, which keep the chosen theme between vi
 
   await sections.getByRole("link", { name: /^Geral/ }).click();
 
-  const dark = page.getByRole("radio", { name: /Escuro/ });
-  await dark.check();
+  await page.getByText("Escuro", { exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Escuro" })).toBeChecked();
   await expect(page.locator("html")).toHaveClass(/\bdark\b/);
 
   await gotoHydrated(page, "/configuracoes");
-  await expect(page.getByRole("radio", { name: /Escuro/ })).toBeChecked();
-  await page.getByRole("radio", { name: /Claro/ }).check();
+  await expect(page.getByRole("radio", { name: "Escuro" })).toBeChecked();
+  await page.getByRole("radio", { name: "Claro" }).press("Space");
+  await expect(page.getByRole("radio", { name: "Claro" })).toBeChecked();
   await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
 });
 

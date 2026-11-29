@@ -21,5 +21,6 @@ export function isReadyToPublish({
   if (!isStored || hasUnsavedChanges) {
     return false;
   }
+
   return autosaveState === "idle" || autosaveState === "saved";
 }

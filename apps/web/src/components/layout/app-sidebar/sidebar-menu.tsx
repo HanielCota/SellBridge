@@ -192,15 +192,13 @@ function SubmenuItem({
           <Icon icon={AltArrowDownIcon} aria-hidden="true" />
         </button>
       </div>
-      {open ? (
-        <ul id={listId} className="menu-sublist">
-          {entries.map((entry) => (
-            <li key={entry.label}>
-              <SubmenuLink entry={entry} siblings={entries} context={context} />
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      <ul id={listId} className="menu-sublist" hidden={!open}>
+        {entries.map((entry) => (
+          <li key={entry.label}>
+            <SubmenuLink entry={entry} siblings={entries} context={context} />
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -249,7 +247,7 @@ export function SidebarMenuList({
   return (
     <section aria-label={menu.current?.label ?? "Menu"} className="menu-list">
       {navGroups(menu.items).map(({ heading, items }) => (
-        <div key={heading ?? items[0]?.to} className="menu-group">
+        <div key={items[0]?.to} className="menu-group">
           {heading === null ? null : <h3 className="menu-group-heading">{heading}</h3>}
           {items.map((item) => (
             <MenuEntry key={item.to} item={item} context={context} />

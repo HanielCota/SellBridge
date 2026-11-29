@@ -86,6 +86,7 @@ async function signInAdminWithSupplierProfile(
   await page.context().clearCookies();
   await signIn(page, { email, password: SIGN_UP_PASSWORD });
   await enableAdminMode(page);
+  await gotoHydrated(page, "/dashboard");
   return { slug: supplierProfile.slug };
 }
 
@@ -295,14 +296,12 @@ test("clicking a submenu's item on one of its views folds and unfolds it, keepin
 
   await expect(sidebar(page).getByRole("link", { name: "Avaliações", exact: true })).toBeVisible();
   await orders.click();
-  await expect(sidebar(page).getByRole("button", { name: "Abrir Pedidos" })).toHaveAttribute(
-    "aria-expanded",
-    "false",
-  );
+  const disclosure = sidebar(page).getByRole("button", { name: "Abrir Pedidos" });
+  await expect(disclosure).toHaveAttribute("aria-expanded", "false");
   await expect(sidebar(page).getByRole("link", { name: "Avaliações", exact: true })).toHaveCount(0);
   await expect(page).toHaveURL(/view=reviews/);
 
-  await orders.click();
+  await disclosure.press("Enter");
   await expect(sidebar(page).getByRole("link", { name: "Avaliações", exact: true })).toBeVisible();
   await expect(page).toHaveURL(/view=reviews/);
 });

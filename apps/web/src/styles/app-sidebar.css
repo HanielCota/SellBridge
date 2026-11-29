@@ -204,11 +204,13 @@
 
 .menu-list {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.25rem;
 }
 
 .menu-group {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
 }
 
@@ -233,9 +235,6 @@
   font-weight: 450;
   outline: none;
   -webkit-tap-highlight-color: transparent;
-  transition:
-    background-color 120ms ease-out,
-    color 120ms ease-out;
 }
 
 .menu-item-icon {
@@ -433,11 +432,16 @@
  */
 .menu-sublist {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 2px;
   margin-block: 2px 0.25rem;
   margin-inline-start: calc(1px + 0.625rem + 0.625rem - 0.5px);
   padding-inline-start: calc(0.5rem + 0.5px);
   border-inline-start: 1px solid var(--border);
+}
+
+.menu-sublist[hidden] {
+  display: none;
 }
 
 .menu-subitem {
