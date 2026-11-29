@@ -243,6 +243,9 @@ function OperationFilters({
   );
 }
 
+// Both row actions share one width so the buttons line up down the list.
+const ROW_ACTION_WIDTH = "min-w-48";
+
 function OperationRow({
   row,
   onOpen,
@@ -284,10 +287,12 @@ function OperationRow({
         <ShipmentDelayBadge shipments={row.shipments} />
       </div>
       {toForward ? (
-        <Button onClick={() => onOpen(row)}>{toForwardWords(row.ownItemsOnly).button}</Button>
+        <Button className={ROW_ACTION_WIDTH} onClick={() => onOpen(row)}>
+          {toForwardWords(row.ownItemsOnly).button}
+        </Button>
       ) : (
         <Hint label={ACTION_ICONS.openOrder.hint} openOnTap={false}>
-          <Button variant="outline" onClick={() => onOpen(row)}>
+          <Button variant="outline" className={ROW_ACTION_WIDTH} onClick={() => onOpen(row)}>
             Abrir pedido
             <Icon icon={OpenOrderIcon} aria-hidden="true" />
           </Button>
