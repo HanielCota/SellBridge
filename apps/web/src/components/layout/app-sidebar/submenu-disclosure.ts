@@ -1,30 +1,29 @@
 /**
- * Whether a sidebar submenu shows its entries. It follows its item's page (open while the page is
- * open) until the chevron is used; that choice lasts until the page next opens or closes, and is
- * then dropped, so an old choice never comes back on a later visit.
+ * Whether a sidebar submenu shows its entries. Opening the item's page opens it; after that it
+ * stays as the reseller left it, open or closed, while they visit other pages, until the chevron
+ * or the next visit to the item's page changes it.
  */
 export interface SubmenuDisclosure {
-  /** The chevron's choice, or null to follow the page. */
-  readonly chosenOpen: boolean | null;
+  readonly open: boolean;
   /** Whether the item's page was open when this state was last brought up to date. */
   readonly pageWasOpen: boolean;
 }
 
 export function initialSubmenuDisclosure(pageOpen: boolean): SubmenuDisclosure {
-  return { chosenOpen: null, pageWasOpen: pageOpen };
+  return { open: pageOpen, pageWasOpen: pageOpen };
 }
 
-/** Drops the choice once the item's page opens or closes; the same state when nothing changed. */
+/** Opens the submenu when its page opens; leaving the page keeps it as it was. */
 export function followPage(state: SubmenuDisclosure, pageOpen: boolean): SubmenuDisclosure {
   if (state.pageWasOpen === pageOpen) return state;
-  return initialSubmenuDisclosure(pageOpen);
+  return { open: pageOpen || state.open, pageWasOpen: pageOpen };
 }
 
 export function isSubmenuOpen(state: SubmenuDisclosure, pageOpen: boolean): boolean {
-  return followPage(state, pageOpen).chosenOpen ?? pageOpen;
+  return followPage(state, pageOpen).open;
 }
 
-/** The chevron: flips what shows now and holds it while the page stays as it is. */
+/** The chevron: flips what shows now, and the choice holds on the pages that follow. */
 export function toggleSubmenu(state: SubmenuDisclosure, pageOpen: boolean): SubmenuDisclosure {
-  return { chosenOpen: !isSubmenuOpen(state, pageOpen), pageWasOpen: pageOpen };
+  return { open: !isSubmenuOpen(state, pageOpen), pageWasOpen: pageOpen };
 }

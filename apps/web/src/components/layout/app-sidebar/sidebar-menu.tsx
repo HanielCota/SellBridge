@@ -147,7 +147,7 @@ function SubmenuLink({
   );
 }
 
-/** Open or closed: follows the item's page, and a chevron choice lasts until the page changes. */
+/** Open or closed: opens with the item's page and keeps its state on the pages that follow. */
 function useSubmenuDisclosure(pageOpen: boolean): { open: boolean; toggle: () => void } {
   const [state, setState] = useState(() => initialSubmenuDisclosure(pageOpen));
   const current = followPage(state, pageOpen);
@@ -160,8 +160,8 @@ function useSubmenuDisclosure(pageOpen: boolean): { open: boolean; toggle: () =>
 }
 
 /**
- * An item with pages of its own under it (they used to be tabs inside the screen). They show while
- * the item's page is open; the chevron, or the item itself while its page is open, opens or
+ * An item with pages of its own under it (they used to be tabs inside the screen). They open with
+ * the item's page and stay open on other pages until closed; the chevron, or the item itself while its page is open, opens or
  * closes them without leaving the page.
  */
 function SubmenuItem({
