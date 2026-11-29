@@ -3,6 +3,7 @@ import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReportCase, ReportCaseTab, ReportRule } from "@/features/report-kit/report-model";
+import { caseCount, openingCaseTab } from "@/features/report-kit/report-cases";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ReportCard } from "./report-card";
@@ -60,7 +61,7 @@ function CaseList({ tab }: { tab: ReportCaseTab }) {
  * Tabs on screen; on paper every list prints, one under the other, each with its title.
  */
 export function ReportCases({ tabs }: { tabs: readonly ReportCaseTab[] }) {
-  const [current, setCurrent] = useState(tabs[0]?.key ?? "");
+  const [current, setCurrent] = useState(() => openingCaseTab(tabs));
   if (tabs.length === 0) {
     return null;
   }
@@ -86,7 +87,7 @@ export function ReportCases({ tabs }: { tabs: readonly ReportCaseTab[] }) {
             className="flex h-11 items-center gap-1.5 rounded-xl bg-muted px-4 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-selected:bg-selected aria-selected:font-medium aria-selected:text-selected-foreground"
           >
             {tab.label}
-            <span className="tabular-nums">{tab.items.length + tab.more}</span>
+            <span className="tabular-nums">{caseCount(tab)}</span>
           </button>
         ))}
       </div>
