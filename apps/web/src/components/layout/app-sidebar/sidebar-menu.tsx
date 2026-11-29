@@ -230,6 +230,7 @@ export function SidebarMenuList({
   onNavigate?: (() => void) | undefined;
 }) {
   const location = useMenuLocation();
+  const headingPrefix = useId();
   const context: ItemContext = {
     counts,
     activeTo: menu.activeTo,
@@ -246,14 +247,26 @@ export function SidebarMenuList({
   }
   return (
     <section aria-label={menu.current?.label ?? "Menu"} className="menu-list">
-      {navGroups(menu.items).map(({ heading, items }) => (
-        <div key={items[0]?.to} className="menu-group">
-          {heading === null ? null : <h3 className="menu-group-heading">{heading}</h3>}
-          {items.map((item) => (
-            <MenuEntry key={item.to} item={item} context={context} />
-          ))}
-        </div>
-      ))}
+      {navGroups(menu.items).map(({ heading, items }, index) => {
+        const headingId = heading === null ? undefined : `${headingPrefix}-${index}`;
+        return (
+          <div
+            key={items[0]?.to}
+            role={headingId === undefined ? undefined : "group"}
+            aria-labelledby={headingId}
+            className="menu-group"
+          >
+            {heading === null ? null : (
+              <h3 id={headingId} className="menu-group-heading">
+                {heading}
+              </h3>
+            )}
+            {items.map((item) => (
+              <MenuEntry key={item.to} item={item} context={context} />
+            ))}
+          </div>
+        );
+      })}
     </section>
   );
 }

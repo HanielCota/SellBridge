@@ -269,7 +269,9 @@ test("the seller page fits with a long account name", async ({ page }) => {
 // A supplier looked for the spreadsheet import in the top menu and did not find it.
 test("the supplier sidebar has the spreadsheet import as an item of its own", async ({ page }) => {
   await accounts.signUp(page, "Supplier with a deliberately long brand display name");
-  await expect(page.getByRole("link", { name: "SellBridge, painel do fornecedor" })).toBeVisible();
+  await expect(
+    areaRail(page).getByRole("link", { name: "Fornecedor", exact: true }),
+  ).toHaveAttribute("href", /^\/fornecedor\/painel(?:\?|$)/);
   // A long brand name once pushed the account out of the sidebar; the rail shows only the photo,
   // and expectPageFits keeps the card inside the window at every width.
   await expectPageFits(page);
@@ -373,9 +375,11 @@ test("the header holds search and the bell, the sidebar the account; help opens 
   );
   await expect(header.getByRole("button", { name: /Menu do usuário/ })).toHaveCount(0);
 
-  // Support left the menu: the bubble in the corner is the one way to it.
   await expect(aside.getByRole("button", { name: /^Suporte/ })).toHaveCount(0);
-  await expect(aside.getByRole("link", { name: "Suporte", exact: true })).toHaveCount(0);
+  await expect(aside.getByRole("link", { name: "Suporte", exact: true })).toHaveAttribute(
+    "href",
+    /^\/suporte(?:\?|$)/,
+  );
 
   await page.getByRole("complementary", { name: "Suporte" }).getByRole("button").click();
   await expect(page.getByRole("dialog").getByRole("link", { name: "Abrir chamado" })).toBeVisible();
@@ -397,12 +401,8 @@ test("the sidebar names its groups over their items, the overview alone on top",
     ["Gestão", "Financeiro"],
     ["Gestão", "Integrações"],
   ] as const) {
-    const heading = nav.getByRole("heading", { name: group, exact: true });
-    // A filter locator is matched inside each group, so it must not repeat the outer scope.
-    const named = nav
-      .locator(".sidebar-group")
-      .filter({ has: page.getByRole("heading", { name: group, exact: true }) });
-    await expect(heading).toBeVisible();
+    const named = nav.getByRole("group", { name: group, exact: true });
+    await expect(named.getByRole("heading", { name: group, exact: true })).toBeVisible();
     await expect(named.getByRole("link", { name: item, exact: true })).toBeVisible();
   }
 });
@@ -490,7 +490,7 @@ test("focusing the account button from the keyboard does not scroll the page", a
   expect(await scrolled()).toBe(0);
 });
 
-test("on a phone the header keeps the account, the menu sheet repeats it and has no Suporte", async ({
+test("on a phone the header and the drawer keep the account and the rail offers support", async ({
   page,
 }) => {
   await signIn(page, DEMO_USER);
@@ -500,9 +500,11 @@ test("on a phone the header keeps the account, the menu sheet repeats it and has
 
   await page.getByRole("button", { name: "Abrir menu", exact: true }).click();
   const sheet = page.getByRole("dialog", { name: "Navegação" });
-  await expect(sheet.getByRole("link", { name: "SellBridge, visão geral" })).toBeVisible();
+  await expect(
+    sheet.getByRole("navigation", { name: "Áreas" }).getByRole("link", { name: "Revendedor" }),
+  ).toHaveAttribute("aria-current", OPEN_AREA);
   await expect(sheet.getByRole("link", { name: "Assinatura", exact: true })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: /^Suporte/ })).toHaveCount(0);
+  await expect(sheet.getByRole("link", { name: "Suporte", exact: true })).toBeVisible();
   await expect(sheet.getByRole("button", { name: /Menu do usuário/ })).toBeVisible();
   await sheet.getByRole("button", { name: "Fechar menu" }).click();
   await expect(sheet).toHaveCount(0);
