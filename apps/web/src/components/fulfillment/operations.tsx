@@ -245,9 +245,9 @@ function OperationFilters({
 
 function toForwardHint(ownItemsOnly: boolean): string {
   if (ownItemsOnly) {
-    return "O comprador já pagou; prepare o envio do pedido";
+    return "O comprador já pagou. Agora é só preparar o envio.";
   }
-  return "O comprador já pagou; envie ao fornecedor para ele preparar o pedido";
+  return "O comprador já pagou. Agora é só enviar ao fornecedor.";
 }
 
 // Both row actions share one width so the buttons line up down the list.
