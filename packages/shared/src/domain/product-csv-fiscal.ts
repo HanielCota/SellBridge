@@ -25,12 +25,22 @@ const asOrigin = (value: string): number | string => {
   return match?.[1] === undefined ? value : Number(match[1]);
 };
 const asUnit = (value: string): string => value.toUpperCase();
+/**
+ * A spreadsheet saves a code as a number and drops its leading zero (NCM 04090000 arrives as
+ * 4090000, CEST 0100100 as 100100): a plain number one digit short gets it back.
+ */
+const withLostLeadingZero =
+  (length: number) =>
+  (value: string): string =>
+    new RegExp(`^\\d{${length - 1}}$`).test(value) ? value.padStart(length, "0") : value;
+const NCM_DIGITS = 8;
+const CEST_DIGITS = 7;
 
 const FISCAL_COLUMNS: readonly FiscalColumn[] = [
-  { column: "ncm", field: "ncm", label: "NCM", read: asText },
+  { column: "ncm", field: "ncm", label: "NCM", read: withLostLeadingZero(NCM_DIGITS) },
   { column: "origem", field: "origin", label: "Origem", read: asOrigin },
   { column: "unidade", field: "unit", label: "Unidade", read: asUnit },
-  { column: "cest", field: "cest", label: "CEST", read: asText },
+  { column: "cest", field: "cest", label: "CEST", read: withLostLeadingZero(CEST_DIGITS) },
   { column: "peso_liquido_g", field: "netWeightGrams", label: "Peso líquido", read: asInteger },
   { column: "cfop_estado", field: "cfopInState", label: "CFOP dentro do estado", read: asText },
   { column: "cfop_fora", field: "cfopOutOfState", label: "CFOP para outro estado", read: asText },
