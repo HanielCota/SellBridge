@@ -243,20 +243,22 @@ function StoppedFooter({
   return <SoldOutFooter label={health.label} detail={health.reason} action={adjustPrice} />;
 }
 
+const STATUS_SLOT_CLASS = "flex min-h-[3.5625rem] flex-col *:flex-1";
+
 /** Supplier, title, prices and sales, with the store status unless the sold-out footer replaces it. */
 function ListingCardBody({
   row,
   soldOut,
-  showsStatus,
+  stoppedFooter,
 }: {
   row: ListingOverviewRow;
   soldOut: boolean;
-  showsStatus: boolean;
+  /** Replaces the store status, in its place, so the button sits level with the other cards. */
+  stoppedFooter: React.ReactNode;
 }) {
   return (
     <div className="flex flex-1 flex-col gap-3 p-4">
       <div className="space-y-1">
-        {row.stock <= 0 ? <SoldOutBadge /> : null}
         <p
           className="truncate text-xs text-muted-foreground"
           title={row.catalogKind === "seller" ? undefined : row.supplierName}
@@ -273,10 +275,26 @@ function ListingCardBody({
         </h2>
       </div>
       <div className="mt-auto space-y-3">
-        <PriceLines row={row} offSale={soldOut} />
+        {/* Beside the price, not above the title, so the cards of a row keep their lines level. */}
+        <div className="relative">
+          <PriceLines row={row} offSale={soldOut} />
+          {row.stock <= 0 ? (
+            <div className="absolute top-0 right-0">
+              <SoldOutBadge />
+            </div>
+          ) : null}
+        </div>
         <SalesTrend row={row} />
       </div>
-      {showsStatus ? <StatusFooter row={row} /> : null}
+      {/* The store status and the sold-out band share one minimum height, so the prices and the
+          button of every card in a row stay level whichever of the two a card shows. */}
+      {stoppedFooter === null ? (
+        <div className={STATUS_SLOT_CLASS}>
+          <StatusFooter row={row} />
+        </div>
+      ) : (
+        <div className={`-mx-4 ${STATUS_SLOT_CLASS}`}>{stoppedFooter}</div>
+      )}
       <ListingLinkButton row={row} />
     </div>
   );
@@ -339,8 +357,13 @@ export function ListingCard({
         />
       </Hint>
       <ListingMenu row={row} onEditPrice={openPriceEditor} />
-      <ListingCardBody row={row} soldOut={soldOut} showsStatus={!showsSoldOutFooter} />
-      {showsSoldOutFooter ? <StoppedFooter row={row} onAdjustPrice={openPriceEditor} /> : null}
+      <ListingCardBody
+        row={row}
+        soldOut={soldOut}
+        stoppedFooter={
+          showsSoldOutFooter ? <StoppedFooter row={row} onAdjustPrice={openPriceEditor} /> : null
+        }
+      />
       <EditPriceDialog open={isEditingPrice} onOpenChange={setIsEditingPrice} listing={row} />
     </article>
   );
