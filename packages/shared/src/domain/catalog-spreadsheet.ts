@@ -80,6 +80,10 @@ const CSV_HEADER = [
   "categoria",
   "imagens",
   "preco_sugerido",
+  "marca",
+  "ncm",
+  "origem",
+  "peso_g",
 ];
 
 export function normalizeHeader(header: string): string {
@@ -263,6 +267,20 @@ function supplierCost(values: ReadonlyMap<string, string>): string {
   return moneyField(values.get("preco de venda") ?? "");
 }
 
+const GRAMS_PER_KILOGRAM = 1000;
+
+/** "Peso (Kg)" in grams, rounded to one decimal; a zero or blank weight is left blank. */
+function weightGramsField(text: string): string {
+  const kilograms = parseDecimal(text);
+  if (kilograms === null) {
+    return text.trim();
+  }
+  if (kilograms <= 0) {
+    return kilograms === 0 ? "" : text.trim();
+  }
+  return String(Math.round(kilograms * GRAMS_PER_KILOGRAM * 10) / 10);
+}
+
 function numberedHeaders(headers: readonly string[], pattern: RegExp): string[] {
   return headers
     .flatMap((header) => {
@@ -325,18 +343,18 @@ function resolveCategory(
       [slugify(category.name), category.slug],
     ]),
   );
-  const candidates = [values.get("categoria filho") ?? "", values.get("categoria pai") ?? ""];
+  const candidates = [values.get("categoria filho") ?? "", values.get("categoria pai") ?? ""]
+    .map((candidate) => candidate.trim())
+    .filter((candidate) => candidate !== "");
   for (const candidate of candidates) {
-    if (isBlank(candidate)) {
-      continue;
-    }
-
     const slug = bySlug.get(slugify(candidate));
     if (slug != null) {
       return slug;
     }
   }
-  return "";
+  // An unknown name goes through as typed: the import takes the product without a category, as a
+  // draft, and tells the supplier why (rule of 28/11/2026).
+  return candidates.at(-1) ?? "";
 }
 
 interface Listing {
@@ -406,6 +424,10 @@ function buildRecord(
     categorySlug: resolveCategory(values, context.categories),
     imageUrls: [...new Set(images)].slice(0, MAX_CATALOG_IMAGES),
     suggestedPrice: price == null || price === 0 ? "" : formatMoney(price),
+    brand: (values.get("marca") ?? "").trim(),
+    ncm: (values.get("ncm") ?? "").trim(),
+    origin: (values.get("origem") ?? "").trim(),
+    weightGrams: weightGramsField(values.get("peso (kg)") ?? ""),
     color: variantCell(values, "cor"),
     size: variantCell(values, "tamanho"),
     enriched: listing != null,
@@ -422,6 +444,10 @@ function recordFields(record: CatalogGridRecord, gridColumns: boolean): string[]
     record.categorySlug,
     record.imageUrls.join("|"),
     record.suggestedPrice,
+    record.brand,
+    record.ncm,
+    record.origin,
+    record.weightGrams,
   ];
   if (gridColumns) {
     const { grid } = record;
