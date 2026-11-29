@@ -1,6 +1,6 @@
+import { AlertCircleIcon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
 import type { ProblemListItem } from "@sellbridge/database/repositories";
 import { isMoneyProblem, PROBLEM_AREA_LABELS } from "@sellbridge/shared/problem-areas";
-import { CheckCircleIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -177,7 +177,7 @@ function ProblemEmpty({
   if (filtered) {
     return (
       <EmptyState
-        icon={WarningCircleIcon}
+        icon={AlertCircleIcon}
         title={`Nada nesta área ${periodPhrase}`}
         description="Veja todas as áreas ou escolha um período maior."
         action={
@@ -191,7 +191,7 @@ function ProblemEmpty({
   if (showingResolved) {
     return (
       <EmptyState
-        icon={CheckCircleIcon}
+        icon={CheckmarkCircle02Icon}
         title={`Nenhum problema resolvido ${periodPhrase}`}
         description="Os problemas que a equipe marcar como resolvidos aparecem aqui."
       />
@@ -199,7 +199,7 @@ function ProblemEmpty({
   }
   return (
     <EmptyState
-      icon={CheckCircleIcon}
+      icon={CheckmarkCircle02Icon}
       title={`Nenhum problema em aberto ${periodPhrase}`}
       description="Quando o site ou as tarefas em segundo plano registrarem um erro, ele aparece aqui com o que estava acontecendo."
     />

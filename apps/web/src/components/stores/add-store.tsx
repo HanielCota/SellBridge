@@ -1,4 +1,5 @@
-import { ArrowRightIcon } from "@phosphor-icons/react";
+import { ArrowRight02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import { SupplierLogo } from "@/components/suppliers/supplier-logo";
 import { Button } from "@/components/ui/button";
@@ -68,7 +69,7 @@ function AvailableOption({
         </span>
         <span className="flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full bg-primary px-3.5 text-footnote font-semibold text-primary-foreground transition-transform group-active:scale-95">
           <span>Conectar</span>
-          <ArrowRightIcon className="size-3.5" aria-hidden="true" />
+          <Icon icon={ArrowRight02Icon} className="size-3.5" aria-hidden="true" />
         </span>
       </a>
     </li>

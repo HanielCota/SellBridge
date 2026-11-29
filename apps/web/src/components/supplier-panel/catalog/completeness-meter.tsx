@@ -1,8 +1,9 @@
+import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type {
   CompletenessIssue,
   CompletenessReport,
 } from "@sellbridge/shared/supplier-panel-catalog-completeness";
-import { CheckCircleIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { TERM_HINTS } from "@/components/icons/action-icons";
 import { HintedText } from "@/components/ui/hint";
@@ -115,11 +116,17 @@ export function CompletenessMeter({
       {report.blocking.length === 0 &&
       report.improvements.length === 0 &&
       report.fiscal.length === 0 ? (
-        <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
-          <CheckCircleIcon weight="fill" className="size-4" aria-hidden="true" />
-          Nada pendente.
-        </p>
+        <NothingPending />
       ) : null}
     </section>
+  );
+}
+
+function NothingPending() {
+  return (
+    <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
+      <Icon icon={CheckmarkCircle02Icon} weight="tinted" className="size-4" aria-hidden="true" />
+      Nada pendente.
+    </p>
   );
 }

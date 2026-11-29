@@ -1,4 +1,5 @@
-import { CaretRightIcon } from "@phosphor-icons/react";
+import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
 import { ASAAS_PIX_FEE_CENTS, supplierNetForOrders } from "@sellbridge/shared/supplier-net-amount";
 import { HEALTH_METRIC_LABELS } from "@sellbridge/shared/supplier-panel-health";
@@ -180,7 +181,8 @@ function OperationNowCard({ now }: { now: SupplierOperationData["now"] }) {
               )}
               <span className="flex items-center gap-2">
                 <span className="font-medium tabular-nums">{count.format(row.value)}</span>
-                <CaretRightIcon
+                <Icon
+                  icon={ArrowRight01Icon}
                   className="size-4 shrink-0 text-muted-foreground"
                   aria-hidden="true"
                 />

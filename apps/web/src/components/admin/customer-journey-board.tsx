@@ -1,12 +1,7 @@
+import { Alert02Icon, Moon02Icon, Rocket01Icon, Wrench01Icon } from "@hugeicons/core-free-icons";
+import { Icon, type IconData } from "@/components/icons/icon";
 import type { CustomerStage } from "@sellbridge/shared/customer-health";
 import { Link } from "@tanstack/react-router";
-import {
-  MoonIcon,
-  RocketLaunchIcon,
-  WarningIcon,
-  WrenchIcon,
-  type Icon as PhosphorIcon,
-} from "@phosphor-icons/react";
 import { CustomerScore } from "@/components/admin/customer-cells";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
 import type { JourneyColumn, RankedCustomer } from "@/features/admin/customer-ranking";
@@ -14,35 +9,33 @@ import { healthHeadline } from "@/features/admin/issue-copy";
 import { cn } from "@/lib/utils";
 import { HintedText } from "@/components/ui/hint";
 
-const STAGES: Record<
-  CustomerStage,
-  { label: string; hint: string; icon: PhosphorIcon; tint: string }
-> = {
-  setup: {
-    label: "Configurando",
-    hint: "Ainda nos primeiros passos",
-    icon: WrenchIcon,
-    tint: "bg-muted text-muted-foreground",
-  },
-  selling: {
-    label: "Vendendo",
-    hint: "Tudo funcionando",
-    icon: RocketLaunchIcon,
-    tint: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
-  },
-  at_risk: {
-    label: "Em risco",
-    hint: "Loja ou publicações paradas",
-    icon: WarningIcon,
-    tint: "bg-destructive/10 text-destructive",
-  },
-  cooling: {
-    label: "Esfriando",
-    hint: "Vendas em queda ou sem acesso",
-    icon: MoonIcon,
-    tint: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
-  },
-};
+const STAGES: Record<CustomerStage, { label: string; hint: string; icon: IconData; tint: string }> =
+  {
+    setup: {
+      label: "Configurando",
+      hint: "Ainda nos primeiros passos",
+      icon: Wrench01Icon,
+      tint: "bg-muted text-muted-foreground",
+    },
+    selling: {
+      label: "Vendendo",
+      hint: "Tudo funcionando",
+      icon: Rocket01Icon,
+      tint: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300",
+    },
+    at_risk: {
+      label: "Em risco",
+      hint: "Loja ou publicações paradas",
+      icon: Alert02Icon,
+      tint: "bg-destructive/10 text-destructive",
+    },
+    cooling: {
+      label: "Esfriando",
+      hint: "Vendas em queda ou sem acesso",
+      icon: Moon02Icon,
+      tint: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
+    },
+  };
 
 function JourneyCard({ customer }: { customer: RankedCustomer }) {
   return (
@@ -106,7 +99,7 @@ export function CustomerJourneyBoard({ columns }: { columns: readonly JourneyCol
                 <span
                   className={cn("flex size-7 items-center justify-center rounded-lg", stage.tint)}
                 >
-                  <stage.icon className="size-4" aria-hidden="true" />
+                  <Icon icon={stage.icon} weight="tinted" className="size-4" aria-hidden="true" />
                 </span>
                 <span>
                   <span className="block text-sm font-semibold">{stage.label}</span>

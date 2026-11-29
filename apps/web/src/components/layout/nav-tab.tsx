@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, type MouseEvent } from "react";
 import { Hint } from "@/components/ui/hint";
@@ -73,7 +74,7 @@ export function NavTab({
       className={linkClassName(isActive, inline)}
     >
       {TabIcon === undefined || inline ? null : (
-        <TabIcon className="size-5 shrink-0" aria-hidden="true" />
+        <Icon icon={TabIcon} className="size-5 shrink-0" aria-hidden="true" />
       )}
       <span className={labelClassName(inline)}>{item.label}</span>
       {badge}

@@ -1,3 +1,4 @@
+import { Location01Icon } from "@hugeicons/core-free-icons";
 import { BRAZILIAN_STATE_NAMES } from "@sellbridge/shared/brazilian-states";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -10,7 +11,7 @@ import {
 
 const BRAZIL_FLAG_GREEN = 'fill="#009C3B"';
 const MINAS_GERAIS_TRIANGLE = 'd="M10 3 14.2 10.4H5.8Z"';
-const MAP_PIN_VIEW_BOX = 'viewBox="0 0 256 256"';
+const MAP_PIN_PATH = `d="${String(Location01Icon[0]?.[1].d)}"`;
 
 function renderTrigger(value: string): string {
   return renderToStaticMarkup(<SupplierStateSelect value={value} onChange={() => undefined} />);
@@ -63,6 +64,6 @@ describe("SupplierStateSelect", () => {
 
     expect(markup).toContain(">XX</span>");
     expect(markup).not.toContain("<clipPath");
-    expect(markup.split(MAP_PIN_VIEW_BOX)).toHaveLength(3);
+    expect(markup).toContain(MAP_PIN_PATH);
   });
 });

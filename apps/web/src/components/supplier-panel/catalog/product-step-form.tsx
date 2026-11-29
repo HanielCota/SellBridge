@@ -1,4 +1,5 @@
-import { ArrowLeftIcon } from "@phosphor-icons/react";
+import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -13,6 +14,7 @@ import {
   type FormStepId,
 } from "@/features/supplier-panel/catalog/draft-form";
 import { isStockFromBling } from "@/features/supplier-panel/catalog/stock-from-bling";
+import { isReadyToPublish } from "@/features/supplier-panel/catalog/publish-readiness";
 import { useProductForm } from "@/features/supplier-panel/catalog/use-product-form";
 import { errorMessage } from "@/lib/errors";
 import { prefersReducedMotion } from "@/lib/rewind";
@@ -74,7 +76,7 @@ function useFieldFocus(initialField: string | undefined, setStep: (step: FormSte
 function BackButton({ onBack }: { onBack: () => void }) {
   return (
     <Button variant="ghost" size="sm" className="-ml-3 w-fit print:hidden" onClick={onBack}>
-      <ArrowLeftIcon aria-hidden="true" />
+      <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
       Produtos
     </Button>
   );
@@ -125,9 +127,13 @@ function StepNavigation({
   );
 }
 
-/** Nothing typed is still on its way to the server. */
+/** Nothing typed is still on its way to the server, the debounce included. */
 function isSettled(form: ProductForm): boolean {
-  return form.saved !== null && ["idle", "saved"].includes(form.autosave.state.kind);
+  return isReadyToPublish({
+    isStored: form.saved !== null,
+    autosaveState: form.autosave.state.kind,
+    hasUnsavedChanges: form.autosave.hasUnsavedChanges(form.values),
+  });
 }
 
 /** The kind of product is chosen before anything is saved; afterwards it stays as it is. */

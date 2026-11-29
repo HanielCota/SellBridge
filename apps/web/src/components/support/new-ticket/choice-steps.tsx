@@ -1,31 +1,31 @@
+import {
+  ArrowRight01Icon,
+  BubbleChatIcon,
+  CreditCardIcon,
+  CubeIcon,
+  Megaphone01Icon,
+  PackageIcon,
+  PlugSocketIcon,
+  UserCircleIcon,
+} from "@hugeicons/core-free-icons";
+import { Icon, type IconData } from "@/components/icons/icon";
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import type { SupportSituation, SupportTopic } from "@sellbridge/shared/support-topics";
 import type { TicketCategory } from "@sellbridge/shared/ticket-rules";
-import {
-  CaretRightIcon,
-  ChatCircleDotsIcon,
-  CreditCardIcon,
-  CubeIcon,
-  type Icon,
-  MegaphoneIcon,
-  PackageIcon,
-  PlugsConnectedIcon,
-  UserCircleIcon,
-} from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { moveChoiceFocus, STEP_HEADING_IDS, StepHeading } from "./step-parts";
 
-const TOPIC_ICONS: Record<TicketCategory, Icon> = {
+const TOPIC_ICONS: Record<TicketCategory, IconData> = {
   order: PackageIcon,
   payment: CreditCardIcon,
-  store: PlugsConnectedIcon,
-  listing: MegaphoneIcon,
+  store: PlugSocketIcon,
+  listing: Megaphone01Icon,
   account: UserCircleIcon,
-  other: ChatCircleDotsIcon,
+  other: BubbleChatIcon,
 };
 
 /** A supplier's `listing` topic is its product catalog, not marketplace listings. */
-function topicIcon(kind: ProfileKind, category: TicketCategory): Icon {
+function topicIcon(kind: ProfileKind, category: TicketCategory): IconData {
   if (kind === "supplier" && category === "listing") {
     return CubeIcon;
   }
@@ -71,7 +71,7 @@ export function TopicStep({
                 OPTION_CLASS,
               )}
             >
-              <TopicIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <Icon icon={TopicIcon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span className="min-w-0">
                 <span className="block text-sm font-medium">{topic.label}</span>
                 <span className="block text-sm text-muted-foreground">{topic.legend}</span>
@@ -124,7 +124,11 @@ export function SituationStep({
               <span className="block text-sm font-medium">{situation.label}</span>
               <span className="block text-sm text-muted-foreground">{situation.legend}</span>
             </span>
-            <CaretRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <Icon
+              icon={ArrowRight01Icon}
+              className="size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
           </button>
         ))}
       </fieldset>

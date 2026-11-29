@@ -1,4 +1,5 @@
-import { CaretDownIcon, CircleNotchIcon, TableIcon, type Icon } from "@phosphor-icons/react";
+import { ArrowDown01Icon, Loading03Icon, Table01Icon } from "@hugeicons/core-free-icons";
+import { Icon, type IconData } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
@@ -28,13 +29,17 @@ function OptionContent({
   label,
   description,
 }: {
-  icon: Icon;
+  icon: IconData;
   label: string;
   description: string;
 }) {
   return (
     <>
-      <OptionIcon className="mt-0.5 size-4 self-start text-muted-foreground" aria-hidden="true" />
+      <Icon
+        icon={OptionIcon}
+        className="mt-0.5 size-4 self-start text-muted-foreground"
+        aria-hidden="true"
+      />
       <span className="flex min-w-0 flex-col">
         <span className="font-medium text-foreground">{label}</span>
         <span className="text-xs text-muted-foreground">{description}</span>
@@ -47,16 +52,16 @@ function TriggerContent({ isExporting }: { isExporting: boolean }): ReactNode {
   if (isExporting) {
     return (
       <>
-        <CircleNotchIcon className="animate-spin" aria-hidden="true" />
+        <Icon icon={Loading03Icon} className="animate-spin" aria-hidden="true" />
         Preparando...
       </>
     );
   }
   return (
     <>
-      <TableIcon aria-hidden="true" />
+      <Icon icon={Table01Icon} aria-hidden="true" />
       Editar em planilha
-      <CaretDownIcon data-icon="inline-end" aria-hidden="true" />
+      <Icon icon={ArrowDown01Icon} data-icon="inline-end" aria-hidden="true" />
     </>
   );
 }

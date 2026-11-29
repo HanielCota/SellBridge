@@ -1,14 +1,15 @@
+import {
+  AnalyticsUpIcon,
+  ArrowRight01Icon,
+  InboxIcon,
+  LifebuoyIcon,
+  PlayListAddIcon,
+  TimeQuarterPassIcon,
+} from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { SupportPerformanceReport } from "@sellbridge/shared/support-performance";
 import { Link } from "@tanstack/react-router";
-import {
-  CaretRightIcon,
-  ClockCountdownIcon,
-  LifebuoyIcon,
-  ListPlusIcon,
-  TrayIcon,
-  TrendUpIcon,
-} from "@phosphor-icons/react";
-import { AllClear } from "@/components/feedback/all-clear";
+import { ChecklistDoneIcon } from "@/components/reports/attention-icons";
 import { attentionCopy, type AttentionTone } from "@/features/support/performance-story";
 import { cn } from "@/lib/utils";
 import { CARD_ROWS, type MoreLink, OverviewCard } from "./overview-card";
@@ -20,12 +21,30 @@ const TONE_CLASSES: Record<AttentionTone, string> = {
 };
 
 const ATTENTION_ICONS = {
-  overdue: ClockCountdownIcon,
-  rising_subject: TrendUpIcon,
+  overdue: TimeQuarterPassIcon,
+  rising_subject: AnalyticsUpIcon,
   needs_support: LifebuoyIcon,
-  unassigned: TrayIcon,
-  open_ended: ListPlusIcon,
+  unassigned: InboxIcon,
+  open_ended: PlayListAddIcon,
 } as const;
+
+function AllClear() {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6 text-center">
+      <span className="flex size-12 items-center justify-center rounded-full bg-emerald-500/10">
+        <Icon
+          icon={ChecklistDoneIcon}
+          weight="tinted"
+          className="size-6 text-emerald-600 dark:text-emerald-400"
+        />
+      </span>
+      <p className="max-w-60 text-sm text-muted-foreground">
+        <span className="block text-subhead font-medium text-foreground">Tudo em dia</span>
+        Nada atrasado, sem responsável ou fora do comum.
+      </p>
+    </div>
+  );
+}
 
 /** What only the coordination can act on, most urgent first; the sales dashboard's pattern. */
 export function AttentionCard({ report }: { report: SupportPerformanceReport }) {
@@ -36,16 +55,12 @@ export function AttentionCard({ report }: { report: SupportPerformanceReport }) 
   return (
     <OverviewCard id="support-attention-title" title="Precisa de você" more={more}>
       {report.attention.length === 0 ? (
-        <AllClear
-          layout="centered"
-          title="Tudo em dia"
-          description="Nada atrasado, sem responsável ou fora do comum."
-        />
+        <AllClear />
       ) : (
         <ul className="-mx-2 -mt-1 space-y-1">
           {report.attention.slice(0, CARD_ROWS).map((item) => {
             const copy = attentionCopy(item, { period: report.period, origin: report.origin });
-            const Icon = ATTENTION_ICONS[item.kind];
+            const shownIcon = ATTENTION_ICONS[item.kind];
             return (
               <li key={copy.key}>
                 <Link
@@ -59,7 +74,7 @@ export function AttentionCard({ report }: { report: SupportPerformanceReport }) 
                       TONE_CLASSES[copy.tone],
                     )}
                   >
-                    <Icon className="size-4" aria-hidden="true" />
+                    <Icon icon={shownIcon} className="size-4" aria-hidden="true" />
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 text-sm font-medium">{copy.title}</span>
@@ -67,7 +82,8 @@ export function AttentionCard({ report }: { report: SupportPerformanceReport }) 
                       {copy.description}
                     </span>
                   </span>
-                  <CaretRightIcon
+                  <Icon
+                    icon={ArrowRight01Icon}
                     className="size-4 shrink-0 text-muted-foreground"
                     aria-hidden="true"
                   />

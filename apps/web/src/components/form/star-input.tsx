@@ -1,4 +1,5 @@
-import { StarIcon } from "@phosphor-icons/react";
+import { StarIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -47,8 +48,9 @@ export function StarInput({
               <span className="sr-only">
                 {rating} {rating === 1 ? "estrela" : "estrelas"}: {label}
               </span>
-              <StarIcon
-                weight={rating <= shown ? "fill" : "regular"}
+              <Icon
+                icon={StarIcon}
+                weight={rating <= shown ? "solid" : "regular"}
                 className={cn("size-8", rating <= shown ? "text-amber-500" : "text-amber-500/70")}
                 aria-hidden="true"
               />

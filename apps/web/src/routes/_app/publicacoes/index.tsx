@@ -1,3 +1,5 @@
+import { Icon } from "@/components/icons/icon";
+import { Megaphone01Icon } from "@hugeicons/core-free-icons";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import {
   LISTING_SORT_LABELS,
@@ -8,7 +10,6 @@ import {
 } from "@sellbridge/shared/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { MegaphoneIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import { SearchInput } from "@/components/data/search-input";
@@ -82,7 +83,7 @@ function ListingsPage() {
           <Hint label={CONTROL_HINTS.publishFromCatalog} openOnTap={false}>
             <Button asChild>
               <Link to="/catalogo">
-                <PublishIcon aria-hidden="true" />
+                <Icon icon={PublishIcon} aria-hidden="true" />
                 Publicar produtos
               </Link>
             </Button>
@@ -170,7 +171,7 @@ function ListingsGrid() {
     const isFiltered = search.query !== undefined || search.status !== undefined;
     return (
       <EmptyState
-        icon={MegaphoneIcon}
+        icon={Megaphone01Icon}
         title={isFiltered ? "Nenhuma publicação nesse filtro" : "Você ainda não publicou produtos"}
         description={
           isFiltered

@@ -1,4 +1,12 @@
 import {
+  CheckmarkBadge01Icon,
+  Comment01Icon,
+  DeliveryTruck01Icon,
+  PackageIcon,
+  Tick02Icon,
+} from "@hugeicons/core-free-icons";
+import { Icon, type IconData } from "@/components/icons/icon";
+import {
   REVIEW_ASPECTS,
   REVIEW_COMMENT_MAX_LENGTH,
   isPraiseRating,
@@ -8,14 +16,6 @@ import {
   type ReviewAspect,
   type ReviewTag,
 } from "@sellbridge/shared/schemas";
-import {
-  ChatsCircleIcon,
-  CheckIcon,
-  type Icon,
-  PackageIcon,
-  SealCheckIcon,
-  TruckIcon,
-} from "@phosphor-icons/react";
 import { useId, useState } from "react";
 import { StarInput } from "@/components/form/star-input";
 import { Button } from "@/components/ui/button";
@@ -51,15 +51,15 @@ function knownTags(tags: readonly string[]): ReviewTag[] {
  * Each aspect keeps its icon and color on both sides, so praise and complaint read as the
  * same topic. `fill` paints the icon tile; `check` paints the selected check.
  */
-const ASPECT_STYLES: Record<ReviewAspect, { icon: Icon; fill: string; check: string }> = {
-  dispatch: { icon: TruckIcon, fill: "bg-sky-500", check: "border-sky-500 bg-sky-500" },
+const ASPECT_STYLES: Record<ReviewAspect, { icon: IconData; fill: string; check: string }> = {
+  dispatch: { icon: DeliveryTruck01Icon, fill: "bg-sky-500", check: "border-sky-500 bg-sky-500" },
   conformity: {
-    icon: SealCheckIcon,
+    icon: CheckmarkBadge01Icon,
     fill: "bg-violet-500",
     check: "border-violet-500 bg-violet-500",
   },
   packaging: { icon: PackageIcon, fill: "bg-amber-500", check: "border-amber-500 bg-amber-500" },
-  support: { icon: ChatsCircleIcon, fill: "bg-rose-500", check: "border-rose-500 bg-rose-500" },
+  support: { icon: Comment01Icon, fill: "bg-rose-500", check: "border-rose-500 bg-rose-500" },
 };
 
 const TAG_HINTS: Record<ReviewTag, string> = {
@@ -115,7 +115,7 @@ function TagOption({
           aspect.fill,
         )}
       >
-        <TagIcon weight="fill" className="size-4.5" aria-hidden="true" />
+        <Icon icon={TagIcon} weight="tinted" className="size-4.5" aria-hidden="true" />
       </span>
       <span
         className={cn(
@@ -137,7 +137,7 @@ function TagOption({
             isOn ? cn(aspect.check, "text-white") : "border-foreground/25 text-transparent",
           )}
         >
-          <CheckIcon weight="bold" className="size-3" aria-hidden="true" />
+          <Icon icon={Tick02Icon} weight="bold" className="size-3" aria-hidden="true" />
         </span>
       </span>
     </button>

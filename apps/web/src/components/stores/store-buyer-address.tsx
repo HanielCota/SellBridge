@@ -1,4 +1,5 @@
-import { ArrowClockwiseIcon } from "@phosphor-icons/react";
+import { ReloadIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import { TonePill } from "@/components/data/tone-status";
 import { Button } from "@/components/ui/button";
@@ -78,7 +79,7 @@ function NoticeActions({
         disabled={recheck.isPending}
         onClick={() => recheck.mutate(store.id)}
       >
-        <ArrowClockwiseIcon aria-hidden="true" />
+        <Icon icon={ReloadIcon} weight="bold" aria-hidden="true" />
         {recheck.isPending ? "Conferindo..." : copy.actionLabel}
       </Button>
       {copy.offersFalseAlarm ? (

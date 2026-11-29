@@ -1,3 +1,5 @@
+import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type {
   AgentPerformance,
   HealthMetricKey,
@@ -12,7 +14,6 @@ import type {
   SupportPerformanceSection,
 } from "@sellbridge/shared/schemas";
 import { Link } from "@tanstack/react-router";
-import { ArrowLeftIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { FilterTabs } from "@/components/data/filter-tabs";
 import { PeriodFilters } from "@/components/reports/period-filters";
@@ -182,7 +183,7 @@ function BackToTeam() {
       search={(previous) => ({ ...previous, pessoa: undefined, secao: "equipe" })}
       className="-ml-1 inline-flex items-center gap-1.5 rounded-full px-1 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
     >
-      <ArrowLeftIcon className="size-4" aria-hidden="true" />
+      <Icon icon={ArrowLeft02Icon} className="size-4" aria-hidden="true" />
       Equipe
     </Link>
   );

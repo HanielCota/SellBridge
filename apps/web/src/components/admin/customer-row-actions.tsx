@@ -1,12 +1,13 @@
 import {
-  CopyIcon,
-  DotsThreeIcon,
-  IdentificationCardIcon,
-  KeyIcon,
-  LockSimpleIcon,
-  LockSimpleOpenIcon,
-  SignInIcon,
-} from "@phosphor-icons/react";
+  Copy01Icon,
+  IdIcon,
+  Key01Icon,
+  Login03Icon,
+  MoreHorizontalIcon,
+  SquareLock02Icon,
+  SquareUnlock02Icon,
+} from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { BanDialogFields } from "@/components/admin/customer-access";
@@ -67,38 +68,34 @@ function ActionItem({
 
 function useActionMotions() {
   return {
-    enter: useIconMotion(SignInIcon, [
+    enter: useIconMotion(Login03Icon, [
       { translate: "0 0" },
       { translate: "3px 0" },
       { translate: "0 0" },
     ]),
-    record: useIconMotion(IdentificationCardIcon, [
-      { scale: "1" },
-      { scale: "1.15" },
-      { scale: "1" },
-    ]),
+    record: useIconMotion(IdIcon, [{ scale: "1" }, { scale: "1.15" }, { scale: "1" }]),
     tickets: useIconMotion(
       // The same balloons as the Chamados tab (admin section 1a).
       ACTION_ICONS.tickets.icon,
       [{ rotate: "0deg" }, { rotate: "-10deg" }, { rotate: "8deg" }, { rotate: "0deg" }],
       "50% 40%",
     ),
-    password: useIconMotion(KeyIcon, [
+    password: useIconMotion(Key01Icon, [
       { rotate: "0deg" },
       { rotate: "-25deg" },
       { rotate: "0deg" },
     ]),
-    copy: useIconMotion(CopyIcon, [
+    copy: useIconMotion(Copy01Icon, [
       { translate: "0 0" },
       { translate: "1px -2px" },
       { translate: "0 0" },
     ]),
     lock: useIconMotion(
-      LockSimpleIcon,
+      SquareLock02Icon,
       [{ rotate: "0deg" }, { rotate: "-8deg" }, { rotate: "6deg" }, { rotate: "0deg" }],
       "50% 100%",
     ),
-    unlock: useIconMotion(LockSimpleOpenIcon, [
+    unlock: useIconMotion(SquareUnlock02Icon, [
       { translate: "0 0" },
       { translate: "0 -2px" },
       { translate: "0 0" },
@@ -237,7 +234,7 @@ export function CustomerRowActions({
         <Hint label={CONTROL_HINTS.customerActions} openOnTap={false}>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label={`Ações para ${customer.name}`}>
-              <DotsThreeIcon weight="bold" className="size-5" />
+              <Icon icon={MoreHorizontalIcon} weight="bold" className="size-5" />
             </Button>
           </DropdownMenuTrigger>
         </Hint>

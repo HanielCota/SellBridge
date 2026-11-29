@@ -1,5 +1,6 @@
+import { PlusSignIcon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useMutation } from "@tanstack/react-query";
-import { CheckIcon, PlusIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { STORES_LOCKED_REASON, useStoresLocked } from "@/components/stores/stores-lock";
@@ -56,7 +57,7 @@ function StoreChoiceAction({
   if (store.sells) {
     return (
       <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-footnote font-medium text-emerald-800 dark:text-emerald-300">
-        <CheckIcon weight="bold" className="size-3.5" aria-hidden="true" />
+        <Icon icon={Tick02Icon} weight="bold" className="size-3.5" aria-hidden="true" />
         Já vende
       </span>
     );
@@ -71,7 +72,7 @@ function StoreChoiceAction({
       title={disabled && !isAdding ? STORES_LOCKED_REASON : undefined}
       onClick={onAdd}
     >
-      <PlusIcon weight="bold" aria-hidden="true" />
+      <Icon icon={PlusSignIcon} weight="bold" aria-hidden="true" />
       {isAdding ? "Adicionando…" : "Adicionar"}
       <span className="sr-only">
         {" "}

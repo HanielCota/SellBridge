@@ -1,17 +1,18 @@
+import {
+  ChartLineData02Icon,
+  Login03Icon,
+  Megaphone02Icon,
+  MoneyBag02Icon,
+  PackageIcon,
+} from "@hugeicons/core-free-icons";
+import { Icon, type IconData } from "@/components/icons/icon";
 import { ISSUE_SEVERITY } from "@sellbridge/shared/customer-health";
 import { formatCents } from "@sellbridge/shared/money";
 import { isStaffRole } from "@sellbridge/shared/staff-access";
 import { useQuery } from "@tanstack/react-query";
 import { BackLink } from "@/components/layout/page-header";
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  ChartLineUpIcon,
-  CurrencyCircleDollarIcon,
-  MegaphoneSimpleIcon,
-  PackageIcon,
-  SignInIcon,
-} from "@phosphor-icons/react";
-import type { ComponentType, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { CustomerAccess } from "@/components/admin/customer-access";
 import { CustomerCourtesy } from "@/components/admin/customer-courtesy";
 import {
@@ -66,7 +67,7 @@ function ImpersonateButton({
         disabled={disabledReason !== null || pendingUserId !== null}
         onClick={() => void impersonate(userId)}
       >
-        <SignInIcon aria-hidden="true" />
+        <Icon icon={Login03Icon} weight="bold" aria-hidden="true" />
         {pendingUserId ? "Entrando…" : "Entrar como cliente"}
       </Button>
     </DisabledHint>
@@ -134,7 +135,7 @@ function CustomerHeader({ detail, isSelf }: { detail: CustomerDetail; isSelf: bo
 interface ActivityTile {
   label: string;
   value: string;
-  icon: ComponentType<{ className?: string }>;
+  icon: IconData;
   /** Problems light up in their severity; everything else stays quiet. */
   tint: keyof typeof SEVERITY_TINT;
   note?: ReactNode;
@@ -146,13 +147,13 @@ function activityTiles(detail: CustomerDetail): ActivityTile[] {
     {
       label: "Receita (30 dias)",
       value: formatCents(customer.recentRevenueCents),
-      icon: CurrencyCircleDollarIcon,
+      icon: MoneyBag02Icon,
       tint: "muted",
     },
     {
       label: "Lucro (30 dias)",
       value: formatCents(summary?.profitCents ?? 0),
-      icon: ChartLineUpIcon,
+      icon: ChartLineData02Icon,
       tint: "muted",
     },
     {
@@ -171,7 +172,7 @@ function activityTiles(detail: CustomerDetail): ActivityTile[] {
     {
       label: "Publicações ativas",
       value: String(customer.publishedListings),
-      icon: MegaphoneSimpleIcon,
+      icon: Megaphone02Icon,
       tint: "muted",
     },
     {
@@ -194,7 +195,7 @@ function ActivityTiles({ detail }: { detail: CustomerDetail }) {
   return (
     <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
       {activityTiles(detail).map((tile) => {
-        const Icon = tile.icon;
+        const shownIcon = tile.icon;
         return (
           <div
             key={tile.label}
@@ -207,7 +208,7 @@ function ActivityTiles({ detail }: { detail: CustomerDetail }) {
                 SEVERITY_TINT[tile.tint],
               )}
             >
-              <Icon className="size-4" />
+              <Icon icon={shownIcon} className="size-4" />
             </span>
             <div className="flex flex-col-reverse gap-0.5">
               <dt className="text-footnote leading-tight text-muted-foreground">{tile.label}</dt>

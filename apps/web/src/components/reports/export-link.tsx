@@ -1,6 +1,7 @@
-import { CaretDownIcon, ChartBarIcon, TableIcon } from "@phosphor-icons/react";
+import { ArrowDown01Icon, ChartColumnIcon, Table01Icon } from "@hugeicons/core-free-icons";
+import { Icon, type IconData } from "@/components/icons/icon";
 import { useNavigate } from "@tanstack/react-router";
-import type { ComponentType, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import {
   DropdownMenu,
@@ -14,17 +15,17 @@ import { cn } from "@/lib/utils";
 const ExportIcon = ACTION_ICONS.exportReport.icon;
 
 function OptionText({
-  icon: Icon,
+  icon,
   label,
   description,
 }: {
-  icon: ComponentType<{ className?: string }>;
+  icon: IconData;
   label: string;
   description: ReactNode;
 }) {
   return (
     <>
-      <Icon className="mt-0.5 size-4 self-start text-muted-foreground" />
+      <Icon icon={icon} className="mt-0.5 size-4 self-start text-muted-foreground" />
       <span className="flex min-w-0 flex-col">
         <span className="font-medium text-foreground">{label}</span>
         <span className="text-xs text-muted-foreground">{description}</span>
@@ -59,7 +60,7 @@ export function ExportLink({
             labeled ? "px-3.5" : "w-10 min-[1440px]:w-auto min-[1440px]:px-3.5",
           )}
         >
-          <ExportIcon className="size-4" aria-hidden="true" />
+          <Icon icon={ExportIcon} className="size-4" aria-hidden="true" />
           {/* Below 1440px the word pushed the store filter to a second row (1280) and cut the
             period track (768); unless labeled, the icon and its hint stand alone there. */}
           <span
@@ -70,7 +71,7 @@ export function ExportLink({
             )}
           >
             Baixar
-            <CaretDownIcon className="size-3" />
+            <Icon icon={ArrowDown01Icon} className="size-3" />
           </span>
         </DropdownMenuTrigger>
       </Hint>
@@ -78,7 +79,7 @@ export function ExportLink({
         <DropdownMenuItem asChild className="min-h-11 items-start">
           <a href={href} download>
             <OptionText
-              icon={TableIcon}
+              icon={Table01Icon}
               label="Planilha dos pedidos"
               description="Os pedidos do período em CSV, com os filtros da tela"
             />
@@ -89,7 +90,7 @@ export function ExportLink({
           onSelect={() => void navigate({ to: reportTo })}
         >
           <OptionText
-            icon={ChartBarIcon}
+            icon={ChartColumnIcon}
             label="Relatório com gráficos"
             description="O mês com indicadores, gráficos e o que precisa de atenção"
           />

@@ -1,7 +1,8 @@
+import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { OnboardingProfile } from "@sellbridge/database/repositories";
 import { internalPathSchema, optionalParameter } from "@sellbridge/shared/schemas";
 import { isProductSourceSetupComplete } from "@sellbridge/shared/product-sources";
-import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
@@ -75,7 +76,7 @@ function OnboardingStepEditor({
       {step === "details" ? (
         <Button asChild variant="ghost">
           <Link to="/dashboard">
-            <ArrowLeftIcon aria-hidden="true" />
+            <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
             Voltar à Visão geral
           </Link>
         </Button>

@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import { emojisRemovedNotice } from "@sellbridge/shared/emoji";
 import { stockCappedNotice } from "@sellbridge/shared/product-csv";
 import { resellerPriceAboveSuggestedWarning } from "@sellbridge/shared/reseller-price-warning";
@@ -242,7 +243,7 @@ export function ImportPreviewSummary(props: ImportPreviewSummaryProps) {
               variant="outline"
               onClick={() => downloadCsv(failedRowsFileName(props.fileName), preview.failedRowsCsv)}
             >
-              <DownloadIcon aria-hidden="true" />
+              <Icon icon={DownloadIcon} aria-hidden="true" />
               Baixar erros
             </Button>
           </Hint>

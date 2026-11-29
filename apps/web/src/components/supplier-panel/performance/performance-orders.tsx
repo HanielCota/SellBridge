@@ -1,4 +1,5 @@
-import { CaretRightIcon, StarIcon } from "@phosphor-icons/react";
+import { ArrowRight01Icon, StarIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { REVIEW_TAG_LABELS, reviewTagSchema } from "@sellbridge/shared/schemas";
 import {
   HEALTH_METRIC_LABELS,
@@ -59,7 +60,12 @@ function OrderOutcome({ metric, row }: { metric: HealthMetric; row: PerformanceO
   if (row.rating !== null) {
     return (
       <span className="inline-flex items-center gap-1 text-footnote font-medium tabular-nums">
-        <StarIcon weight="fill" className="size-3.5 text-amber-500" aria-hidden="true" />
+        <Icon
+          icon={StarIcon}
+          weight="solid"
+          className="size-3.5 text-amber-500"
+          aria-hidden="true"
+        />
         {row.rating}
         <span className="sr-only">{row.rating === 1 ? "estrela" : "estrelas"}</span>
       </span>
@@ -116,7 +122,7 @@ function OrderRow({ metric, row }: { metric: HealthMetric; row: PerformanceOrder
           <span className="mt-1 block sm:hidden">{outcome}</span>
         </span>
         <span className="hidden justify-self-end sm:block">{outcome}</span>
-        <CaretRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+        <Icon icon={ArrowRight01Icon} className="size-4 text-muted-foreground" aria-hidden="true" />
       </Link>
     </li>
   );

@@ -1,4 +1,5 @@
-import { HourglassIcon } from "@phosphor-icons/react";
+import { HourglassIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { supplierApprovalCountQueryOptions } from "@/features/supplier-approval/approval.queries";
@@ -15,7 +16,8 @@ export function ApprovalQueueNotice() {
       to="/admin/fornecedores/aprovacao"
       className="surface-card flex min-h-11 flex-wrap items-center gap-3 rounded-3xl bg-amber-500/10 px-5 py-4 text-sm"
     >
-      <HourglassIcon
+      <Icon
+        icon={HourglassIcon}
         aria-hidden="true"
         className="size-5 shrink-0 text-amber-700 dark:text-amber-400"
       />

@@ -1,4 +1,5 @@
-import { LockSimpleOpenIcon, WarningCircleIcon } from "@phosphor-icons/react";
+import { AlertCircleIcon, SquareUnlock02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { TextareaField } from "@/components/form/textarea-field";
@@ -14,7 +15,7 @@ function Released({ release }: { release: NonNullable<LabelView["release"]> }) {
   return (
     <div className="grid gap-1 rounded-2xl bg-muted/60 p-4 text-sm">
       <p className="flex items-center gap-2 font-medium">
-        <LockSimpleOpenIcon aria-hidden="true" className="size-4" />
+        <Icon icon={SquareUnlock02Icon} aria-hidden="true" className="size-4" />
         Etiqueta liberada pela equipe
       </p>
       <p className="text-muted-foreground">
@@ -62,7 +63,7 @@ function ReleaseForm({ shipmentId }: { shipmentId: string }) {
         className="min-h-11 w-full sm:w-fit"
         disabled={release.isPending}
       >
-        <LockSimpleOpenIcon aria-hidden="true" />
+        <Icon icon={SquareUnlock02Icon} aria-hidden="true" />
         {release.isPending ? "Liberando…" : "Liberar etiqueta"}
       </Button>
     </form>
@@ -88,7 +89,8 @@ export function StaffOnBehalfLabel({ shipmentId }: { shipmentId: string }) {
       {view.release === null ? null : <Released release={view.release} />}
       {view.waiting === null ? null : (
         <p className="flex gap-2 text-sm">
-          <WarningCircleIcon
+          <Icon
+            icon={AlertCircleIcon}
             aria-hidden="true"
             className="mt-0.5 size-4 shrink-0 text-amber-600 dark:text-amber-400"
           />

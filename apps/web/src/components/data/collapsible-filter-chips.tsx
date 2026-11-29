@@ -1,4 +1,5 @@
-import { CaretDownIcon } from "@phosphor-icons/react";
+import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -205,7 +206,8 @@ function ChipListToggle({
       onClick={onToggle}
     >
       {collapsed ? moreLabel(hiddenCount) : "Mostrar menos"}
-      <CaretDownIcon
+      <Icon
+        icon={ArrowDown01Icon}
         aria-hidden="true"
         className={cn(
           "transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",

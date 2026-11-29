@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import {
   countdownLabel,
   type QueueDeadline,
@@ -22,9 +23,9 @@ const DeadlineClockIcon = ACTION_ICONS.deadline.icon;
 /** Late deadlines show the countdown clock, as on the reseller's orders; open ones a plain clock. */
 export function DeadlineIcon({ urgency, className }: { urgency: QueueUrgency; className: string }) {
   if (urgency === "overdue") {
-    return <OverdueIcon className={className} aria-hidden="true" />;
+    return <Icon icon={OverdueIcon} className={className} weight="bold" aria-hidden="true" />;
   }
-  return <DeadlineClockIcon className={className} aria-hidden="true" />;
+  return <Icon icon={DeadlineClockIcon} className={className} weight="bold" aria-hidden="true" />;
 }
 
 /** The time left, read again against the clock so it counts down while the page stays open. */

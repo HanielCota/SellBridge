@@ -1,3 +1,5 @@
+import { FilterHorizontalIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { resolvePeriod } from "@sellbridge/shared/period-range";
 import { MARKETPLACES, OPERATION_PERIODS } from "@sellbridge/shared/schemas";
 import {
@@ -16,7 +18,6 @@ import {
   SUPPLIER_ORDER_TABS,
   type SupplierOrderTab,
 } from "@sellbridge/shared/supplier-panel-orders-tabs";
-import { FunnelSimpleIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useId, useState } from "react";
 import { FilterTabs } from "@/components/data/filter-tabs";
@@ -283,7 +284,7 @@ function FoldedOnPhone({ active, children }: { active: number; children: ReactNo
         aria-controls={panelId}
         onClick={() => setOpen((previous) => !previous)}
       >
-        <FunnelSimpleIcon aria-hidden="true" />
+        <Icon icon={FilterHorizontalIcon} aria-hidden="true" />
         {filterButtonLabel(active)}
       </Button>
       <div id={panelId} className={cn(open ? "block" : "hidden", "sm:block")}>

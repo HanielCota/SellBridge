@@ -1,4 +1,5 @@
-import { ArrowRightIcon } from "@phosphor-icons/react";
+import { ArrowRight02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { getRouteApi } from "@tanstack/react-router";
 import { useResendConfirmation } from "@/components/auth/resend-confirmation-button";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,7 @@ export function ResendVerificationButton({
   return (
     <Button className={className} disabled={resend.isPending} onClick={() => resend.mutate()}>
       {resend.isPending ? "Enviando…" : label}
-      <ArrowRightIcon aria-hidden="true" />
+      <Icon icon={ArrowRight02Icon} aria-hidden="true" />
     </Button>
   );
 }

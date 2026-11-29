@@ -1,4 +1,5 @@
-import { CheckCircleIcon } from "@phosphor-icons/react";
+import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { SupplierImportResult } from "@sellbridge/shared/supplier-panel-import-schemas";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Button } from "@/components/ui/button";
@@ -34,7 +35,8 @@ function ImportDone(props: {
   const { result, leftOut } = props;
   return (
     <output className="surface-card flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-12 text-center">
-      <CheckCircleIcon
+      <Icon
+        icon={CheckmarkCircle02Icon}
         className="size-8 text-emerald-600 dark:text-emerald-500"
         weight="light"
         aria-hidden="true"
@@ -49,7 +51,7 @@ function ImportDone(props: {
         {leftOut === null ? null : (
           <Hint label={CONTROL_HINTS.downloadErrors} openOnTap={false}>
             <Button onClick={() => downloadCsv(failedRowsFileName(leftOut.fileName), leftOut.csv)}>
-              <DownloadIcon aria-hidden="true" />
+              <Icon icon={DownloadIcon} aria-hidden="true" />
               Baixar erros
             </Button>
           </Hint>

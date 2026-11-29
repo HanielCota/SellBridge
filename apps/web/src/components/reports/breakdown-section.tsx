@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
@@ -62,7 +63,7 @@ export function BreakdownSection({
             )}
           >
             <span aria-hidden="true">Ver tudo</span>
-            <SeeAllIcon className="size-3.5" weight="bold" aria-hidden="true" />
+            <Icon icon={SeeAllIcon} className="size-3.5" weight="bold" aria-hidden="true" />
           </Link>
         </Hint>
       </div>

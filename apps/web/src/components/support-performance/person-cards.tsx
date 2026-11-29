@@ -1,12 +1,13 @@
+import {
+  ArrowRight01Icon,
+  InboxIcon,
+  MessageQuestionIcon,
+  TimeQuarterPassIcon,
+} from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { AgentPerformance } from "@sellbridge/shared/support-performance";
 import { subjectKeyOf } from "@sellbridge/shared/support-performance";
 import { Link } from "@tanstack/react-router";
-import {
-  CaretRightIcon,
-  ChatCircleTextIcon,
-  ClockCountdownIcon,
-  TrayIcon,
-} from "@phosphor-icons/react";
 import { RatingStars } from "@/components/support/ticket-rating";
 import { HintedText } from "@/components/ui/hint";
 import { formatDuration } from "@/features/support/response-time";
@@ -61,7 +62,7 @@ function OverdueRow({ agent }: { agent: AgentPerformance }) {
             : "bg-sky-500/10 text-sky-700 dark:text-sky-300",
         )}
       >
-        <ClockCountdownIcon className="size-4" aria-hidden="true" />
+        <Icon icon={TimeQuarterPassIcon} className="size-4" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium">
@@ -73,7 +74,11 @@ function OverdueRow({ agent }: { agent: AgentPerformance }) {
             : `O mais antigo espera há ${formatMinutes(agent.oldestAwaitingMinutes)}`}
         </span>
       </span>
-      <CaretRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <Icon
+        icon={ArrowRight01Icon}
+        className="size-4 shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
     </Link>
   );
 }
@@ -86,12 +91,16 @@ function OpenRow({ agent }: { agent: AgentPerformance }) {
       className={ROW_CLASSES}
     >
       <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-300">
-        <TrayIcon className="size-4" aria-hidden="true" />
+        <Icon icon={InboxIcon} className="size-4" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1 text-sm font-medium">
         {count.format(agent.openNow)} em aberto
       </span>
-      <CaretRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <Icon
+        icon={ArrowRight01Icon}
+        className="size-4 shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
     </Link>
   );
 }
@@ -113,7 +122,7 @@ export function NowCard({ agent, now }: { agent: AgentPerformance; now: Date }) 
         </li>
         <li className="flex items-center gap-3 px-2 py-2.5">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-            <ChatCircleTextIcon className="size-4" aria-hidden="true" />
+            <Icon icon={MessageQuestionIcon} className="size-4" aria-hidden="true" />
           </span>
           <span className="text-sm font-medium">{lastReplyText(agent.lastReplyAt, now)}</span>
         </li>
@@ -222,7 +231,8 @@ export function LowRatingsCard({ agent }: { agent: AgentPerformance }) {
                     </span>
                   ) : null}
                 </span>
-                <CaretRightIcon
+                <Icon
+                  icon={ArrowRight01Icon}
                   className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                   aria-hidden="true"
                 />

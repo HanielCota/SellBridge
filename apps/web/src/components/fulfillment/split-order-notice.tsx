@@ -1,4 +1,5 @@
-import { PackageIcon } from "@phosphor-icons/react";
+import { PackageIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 /** Mercado Livre gives one label per order: an order split into parcels cannot use it. */
@@ -28,7 +29,7 @@ export function SplitOrderNotice({
   }
   return (
     <Alert className={NOTICE_CLASS}>
-      <PackageIcon weight="fill" aria-hidden="true" />
+      <Icon icon={PackageIcon} weight="tinted" aria-hidden="true" />
       <AlertTitle>Pedido dividido entre fornecedores</AlertTitle>
       <AlertDescription className="text-current">
         {splitOrderText(parcelCount, marketplace)}
@@ -44,7 +45,7 @@ export function SplitOrderNotice({
 export function SplitLabelNotice() {
   return (
     <Alert className={NOTICE_CLASS}>
-      <PackageIcon weight="fill" aria-hidden="true" />
+      <Icon icon={PackageIcon} weight="tinted" aria-hidden="true" />
       <AlertTitle>Envie com o seu próprio frete</AlertTitle>
       <AlertDescription className="text-current">
         O comprador levou produtos de outro fornecedor no mesmo pedido ou no mesmo carrinho do

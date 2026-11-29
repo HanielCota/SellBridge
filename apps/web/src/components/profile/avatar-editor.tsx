@@ -1,4 +1,5 @@
-import { CameraIcon, TrashIcon } from "@phosphor-icons/react";
+import { Camera01Icon, Delete02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useRouter } from "@tanstack/react-router";
 import { type ReactNode, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -66,12 +67,12 @@ export function AvatarEditor({
         {children}
         <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
           <Button type="button" disabled={isBusy} onClick={() => inputRef.current?.click()}>
-            <CameraIcon aria-hidden="true" />
+            <Icon icon={Camera01Icon} aria-hidden="true" />
             {image ? "Trocar foto" : "Adicionar foto"}
           </Button>
           {image ? (
             <Button type="button" variant="outline" disabled={isBusy} onClick={() => void remove()}>
-              <TrashIcon aria-hidden="true" />
+              <Icon icon={Delete02Icon} aria-hidden="true" />
               Remover
             </Button>
           ) : null}

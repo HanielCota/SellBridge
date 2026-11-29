@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import {
   TICKET_CATEGORY_LABELS,
@@ -73,9 +74,14 @@ function DeadlineStatus({
   focusable: boolean;
   appearance: "dot" | "pill";
 }) {
-  const Icon = late ? ACTION_ICONS.overdue.icon : ACTION_ICONS.deadline.icon;
+  const shownIcon = late ? ACTION_ICONS.overdue.icon : ACTION_ICONS.deadline.icon;
   const icon = (
-    <Icon className="size-3.5 shrink-0" weight={late ? "bold" : "regular"} aria-hidden="true" />
+    <Icon
+      icon={shownIcon}
+      className="size-3.5 shrink-0"
+      weight={late ? "bold" : "regular"}
+      aria-hidden="true"
+    />
   );
   return (
     <HintedText

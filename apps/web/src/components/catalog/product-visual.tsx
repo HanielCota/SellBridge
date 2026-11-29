@@ -1,36 +1,36 @@
-import { useState } from "react";
-import { cn } from "@/lib/utils";
 import {
-  BabyIcon,
-  BarbellIcon,
-  CookingPotIcon,
-  CouchIcon,
-  DeviceMobileIcon,
-  HandbagIcon,
-  NotebookIcon,
+  BabyBoyDressIcon,
+  Dumbbell01Icon,
+  HandBag01Icon,
+  KitchenUtensilsIcon,
+  Notebook01Icon,
   PackageIcon,
   PawPrintIcon,
-  SneakerIcon,
-  SparkleIcon,
+  RunningShoesIcon,
+  SmartPhone01Icon,
+  Sofa01Icon,
+  SparklesIcon,
   TShirtIcon,
-  type Icon as PhosphorIcon,
-} from "@phosphor-icons/react";
+} from "@hugeicons/core-free-icons";
+import { Icon, type IconData } from "@/components/icons/icon";
+import { useState } from "react";
+import { cn } from "@/lib/utils";
 
-const CATEGORY_ICONS: Record<string, PhosphorIcon> = {
+const CATEGORY_ICONS: Record<string, IconData> = {
   "Moda feminina": TShirtIcon,
   "Moda masculina": TShirtIcon,
-  Calçados: SneakerIcon,
-  Acessórios: HandbagIcon,
-  "Beleza e cuidados": SparkleIcon,
-  Cosméticos: SparkleIcon,
-  "Casa e decoração": CouchIcon,
-  Cozinha: CookingPotIcon,
-  Eletrônicos: DeviceMobileIcon,
+  Calçados: RunningShoesIcon,
+  Acessórios: HandBag01Icon,
+  "Beleza e cuidados": SparklesIcon,
+  Cosméticos: SparklesIcon,
+  "Casa e decoração": Sofa01Icon,
+  Cozinha: KitchenUtensilsIcon,
+  Eletrônicos: SmartPhone01Icon,
   Pet: PawPrintIcon,
   "Pet shop": PawPrintIcon,
-  Fitness: BarbellIcon,
-  Papelaria: NotebookIcon,
-  "Infantil e brinquedos": BabyIcon,
+  Fitness: Dumbbell01Icon,
+  Papelaria: Notebook01Icon,
+  "Infantil e brinquedos": BabyBoyDressIcon,
 };
 
 /** Variant color (the "- Verde" suffix of the title), shown as a small dot with its name. */
@@ -126,7 +126,7 @@ export function ProductVisual({
     );
   }
   const color = variantColor(title);
-  const Icon = (categoryName ? CATEGORY_ICONS[categoryName] : undefined) ?? PackageIcon;
+  const shownIcon = (categoryName ? CATEGORY_ICONS[categoryName] : undefined) ?? PackageIcon;
   return (
     <div
       className={cn(
@@ -136,6 +136,7 @@ export function ProductVisual({
       aria-hidden="true"
     >
       <Icon
+        icon={shownIcon}
         className={cn(
           compact ? "size-5" : "size-9",
           reserveCorner && "-translate-x-0.5 -translate-y-0.5",

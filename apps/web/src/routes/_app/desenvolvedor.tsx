@@ -1,4 +1,10 @@
-import { ArrowSquareOutIcon, BookOpenIcon, KeyIcon, PlusIcon } from "@phosphor-icons/react";
+import {
+  BookOpen01Icon,
+  Key01Icon,
+  LinkSquare02Icon,
+  PlusSignIcon,
+} from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { useState } from "react";
@@ -42,9 +48,9 @@ function DeveloperDocsLink() {
   return (
     <Button asChild variant="outline">
       <a href={DEVELOPER_DOCS_URL} target="_blank" rel="noreferrer">
-        <BookOpenIcon aria-hidden="true" />
+        <Icon icon={BookOpen01Icon} aria-hidden="true" />
         Manual da API
-        <ArrowSquareOutIcon aria-hidden="true" />
+        <Icon icon={LinkSquare02Icon} aria-hidden="true" />
         <span className="sr-only">(abre em nova aba)</span>
       </a>
     </Button>
@@ -70,12 +76,12 @@ function DeveloperKeysContent({
   if (query.data.length === 0) {
     return (
       <EmptyState
-        icon={KeyIcon}
+        icon={Key01Icon}
         title="Nenhuma chave criada"
         description="Crie uma chave para outro projeto ler os dados do SellBridge de todas as organizações."
         action={
           <Button onClick={onCreate}>
-            <PlusIcon aria-hidden="true" />
+            <Icon icon={PlusSignIcon} aria-hidden="true" />
             Nova chave
           </Button>
         }
@@ -105,7 +111,7 @@ function DeveloperKeysPage() {
             {/* With no keys yet, the empty state holds the only "Nova chave" button. */}
             {keyCount === 0 ? null : (
               <Button onClick={() => setIsCreating(true)}>
-                <PlusIcon aria-hidden="true" />
+                <Icon icon={PlusSignIcon} aria-hidden="true" />
                 Nova chave
               </Button>
             )}

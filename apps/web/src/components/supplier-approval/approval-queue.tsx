@@ -1,10 +1,11 @@
+import { CheckmarkCircle02Icon, LinkSquare02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { SupplierAwaitingTeam } from "@sellbridge/database/repositories";
 import { formatCnpj } from "@sellbridge/shared/account-documents";
 import {
   APPROVAL_TEAM_REASON_LABELS,
   type SupplierApprovalQueueSearch,
 } from "@sellbridge/shared/supplier-approval";
-import { ArrowSquareOutIcon, CheckCircleIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { PaginationBar } from "@/components/data/pagination-bar";
@@ -77,7 +78,7 @@ function QueueItem({ supplier }: { supplier: SupplierAwaitingTeam }) {
             className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline underline-offset-4"
           >
             Conferir no site da Receita
-            <ArrowSquareOutIcon aria-hidden="true" className="size-4" />
+            <Icon icon={LinkSquare02Icon} aria-hidden="true" className="size-4" />
           </a>
         </div>
       </div>
@@ -103,7 +104,7 @@ function QueueList({ search, onPageChange }: ApprovalQueueProps) {
   if (query.data.items.length === 0) {
     return (
       <EmptyState
-        icon={CheckCircleIcon}
+        icon={CheckmarkCircle02Icon}
         title="Nenhum fornecedor esperando análise"
         description="Quando a conferência automática não conseguir aprovar um cadastro, ele aparece aqui."
       />

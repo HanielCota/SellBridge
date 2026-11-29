@@ -12,6 +12,3 @@ pre-commit:
     - name: no-else
       glob: "*.{ts,tsx}"
       run: pnpm check:no-else
-    - name: icon-weights
-      glob: "*.tsx"
-      run: pnpm check:icons

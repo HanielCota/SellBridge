@@ -1,13 +1,13 @@
-import { formatCents } from "@sellbridge/shared/money";
 import {
-  type Icon,
-  MagnifyingGlassIcon,
-  MegaphoneIcon,
+  AddCircleIcon,
+  Invoice01Icon,
+  Megaphone01Icon,
   PackageIcon,
-  PlugIcon,
-  PlusCircleIcon,
-  ReceiptIcon,
-} from "@phosphor-icons/react";
+  Plug01Icon,
+  Search01Icon,
+} from "@hugeicons/core-free-icons";
+import { Icon, type IconData } from "@/components/icons/icon";
+import { formatCents } from "@sellbridge/shared/money";
 import { useNavigate } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import { Dialog } from "radix-ui";
@@ -23,7 +23,7 @@ import { PAGE_COMMANDS } from "@/features/navigation/command-pages";
 interface ActionCommand {
   label: string;
   href: string;
-  icon: Icon;
+  icon: IconData;
   keywords: string;
 }
 
@@ -32,13 +32,13 @@ const ACTIONS: ActionCommand[] = [
   {
     label: "Conectar loja",
     href: "/lojas#adicionar-loja",
-    icon: PlugIcon,
+    icon: Plug01Icon,
     keywords: "adicionar marketplace integrar mercado livre shopee tiktok",
   },
   {
     label: "Publicar produto",
     href: "/catalogo",
-    icon: PlusCircleIcon,
+    icon: AddCircleIcon,
     keywords: "anunciar novo anúncio vender",
   },
 ];
@@ -65,7 +65,7 @@ function Item({
   onSelect,
 }: {
   value: string;
-  icon: Icon;
+  icon: IconData;
   title: string;
   detail?: string;
   onSelect: () => void;
@@ -81,8 +81,12 @@ function Item({
         className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-colors duration-100 group-data-[selected=true]:bg-brand/15 group-data-[selected=true]:text-brand-text"
         aria-hidden="true"
       >
-        <ItemIcon className="size-4 group-data-[selected=true]:hidden" />
-        <ItemIcon weight="fill" className="hidden size-4 group-data-[selected=true]:block" />
+        <Icon icon={ItemIcon} className="size-4 group-data-[selected=true]:hidden" />
+        <Icon
+          icon={ItemIcon}
+          weight="tinted"
+          className="hidden size-4 group-data-[selected=true]:block"
+        />
       </span>
       <span className="min-w-0 flex-1 truncate">{title}</span>
       {detail ? (
@@ -129,7 +133,7 @@ function SearchResults({ term, go }: { term: string; go: (href: string) => void 
             <Item
               key={listing.id}
               value={`listing-${listing.id}`}
-              icon={MegaphoneIcon}
+              icon={Megaphone01Icon}
               title={listing.title}
               detail={formatCents(listing.priceCents)}
               onSelect={() => go(searchResultHref.listing(listing))}
@@ -143,7 +147,7 @@ function SearchResults({ term, go }: { term: string; go: (href: string) => void 
             <Item
               key={order.id}
               value={`order-${order.id}`}
-              icon={ReceiptIcon}
+              icon={Invoice01Icon}
               title={order.externalOrderId}
               detail={`${order.buyerName ?? "Comprador"} · ${formatCents(order.totalCents)}`}
               onSelect={() => go(searchResultHref.order(order))}
@@ -170,7 +174,11 @@ function SearchButton({ onClick, iconOnly }: { onClick: () => void; iconOnly: bo
           !iconOnly && "2xl:w-auto 2xl:px-4",
         )}
       >
-        <SearchIcon className={cn("size-5", !iconOnly && "2xl:size-4")} aria-hidden="true" />
+        <Icon
+          icon={SearchIcon}
+          className={cn("size-5", !iconOnly && "2xl:size-4")}
+          aria-hidden="true"
+        />
         {iconOnly ? null : <span className="hidden 2xl:inline">Buscar</span>}
       </button>
     </Hint>
@@ -265,7 +273,11 @@ export function CommandPalette({ iconOnly = false }: { iconOnly?: boolean }) {
             <Dialog.Title className="sr-only">Buscar no SellBridge</Dialog.Title>
             <Command label="Buscar no SellBridge" shouldFilter={false} loop>
               <div className="flex items-center gap-3 border-b border-border px-4">
-                <MagnifyingGlassIcon className="size-5 text-muted-foreground" aria-hidden="true" />
+                <Icon
+                  icon={Search01Icon}
+                  className="size-5 text-muted-foreground"
+                  aria-hidden="true"
+                />
                 <Command.Input
                   aria-label="Buscar no SellBridge"
                   value={term}

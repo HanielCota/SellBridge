@@ -1,4 +1,5 @@
-import { StarIcon } from "@phosphor-icons/react";
+import { StarIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { MAX_RATING } from "@sellbridge/shared/ticket-rules";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -19,9 +20,10 @@ export function RatingStars({ rating, className }: { rating: number; className?:
     <span className={cn("inline-flex items-center gap-0.5", className)}>
       <span className="sr-only">{`${rating} de ${MAX_RATING} estrelas`}</span>
       {STARS.map((star) => (
-        <StarIcon
+        <Icon
+          icon={StarIcon}
           key={star}
-          weight={star <= rating ? "fill" : "regular"}
+          weight={star <= rating ? "solid" : "regular"}
           className={cn("size-4", star <= rating ? "text-amber-500" : "text-muted-foreground/40")}
           aria-hidden="true"
         />

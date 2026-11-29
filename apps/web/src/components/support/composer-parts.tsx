@@ -1,9 +1,10 @@
+import { Attachment01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import {
   ALLOWED_ATTACHMENT_TYPES,
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS,
 } from "@sellbridge/shared/schemas";
-import { PaperclipIcon, XIcon } from "@phosphor-icons/react";
 import {
   useRef,
   useState,
@@ -200,7 +201,7 @@ export function AttachmentButton({ onAdd }: { onAdd: (files: File[]) => void }) 
         }}
       />
       <IconAction label={ATTACHMENT_HINT} onClick={() => inputRef.current?.click()}>
-        <PaperclipIcon aria-hidden="true" />
+        <Icon icon={Attachment01Icon} aria-hidden="true" />
       </IconAction>
     </>
   );
@@ -233,7 +234,7 @@ export function AttachedFiles({
             aria-label={`Remover ${file.name}`}
             onClick={() => onRemove(index)}
           >
-            <XIcon aria-hidden="true" />
+            <Icon icon={Cancel01Icon} aria-hidden="true" />
           </Button>
         </li>
       ))}

@@ -1,4 +1,10 @@
-import { ArrowRightIcon, CaretDownIcon, CaretUpIcon, CheckIcon } from "@phosphor-icons/react";
+import {
+  ArrowDown01Icon,
+  ArrowRight02Icon,
+  ArrowUp01Icon,
+  Tick02Icon,
+} from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { Link, useRouterState } from "@tanstack/react-router";
 import { createContext, useCallback, useContext, useRef, type ReactNode, type Ref } from "react";
 import { cn } from "@/lib/utils";
@@ -65,7 +71,7 @@ function ProfileStepAction({ holder, cta, done }: { holder: boolean; cta: string
         }}
       >
         {stepActionLabel({ done, holder, cta })}
-        <ArrowRightIcon aria-hidden="true" />
+        <Icon icon={ArrowRight02Icon} aria-hidden="true" />
       </Link>
     </Button>
   );
@@ -90,7 +96,7 @@ function StepAction({ step, done = false }: { step: SetupStep; done?: boolean })
     <Button asChild variant={done ? "outline" : "default"} className={STEP_ACTION_CLASS_NAME}>
       <Link to={step.to}>
         {done ? (step.key === "hasStore" ? "Ver lojas" : "Ver catálogo") : step.cta}
-        <ArrowRightIcon aria-hidden="true" />
+        <Icon icon={ArrowRight02Icon} aria-hidden="true" />
       </Link>
     </Button>
   );
@@ -135,7 +141,7 @@ export function StepCard({
       >
         {state === "done" ? (
           <>
-            <CheckIcon weight="bold" className="size-4" aria-hidden="true" />
+            <Icon icon={Tick02Icon} weight="bold" className="size-4" aria-hidden="true" />
             <span className="sr-only">Concluído</span>
           </>
         ) : (
@@ -193,7 +199,7 @@ function GuideTitleToggle({ onToggle, toggleRef }: GuideToggleProps) {
             className="absolute top-5 right-5 flex h-7 items-center sm:top-6 sm:right-6 sm:h-8"
             aria-hidden="true"
           >
-            <CaretUpIcon className="size-5 text-muted-foreground" />
+            <Icon icon={ArrowUp01Icon} className="size-5 text-muted-foreground" />
           </span>
         </button>
       </Hint>
@@ -355,14 +361,16 @@ function StripToggle({
       >
         <span className="flex items-start justify-between gap-3 sm:contents">
           {text}
-          <CaretDownIcon
+          <Icon
+            icon={ArrowDown01Icon}
             className="size-5 shrink-0 text-muted-foreground sm:hidden"
             aria-hidden="true"
           />
         </span>
         {bar}
         <span className="sr-only">{SHOW_STEPS_LABEL}</span>
-        <CaretDownIcon
+        <Icon
+          icon={ArrowDown01Icon}
           className="hidden size-5 shrink-0 text-muted-foreground sm:ml-auto sm:block"
           aria-hidden="true"
         />

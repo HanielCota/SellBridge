@@ -1,5 +1,6 @@
+import { Invoice01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { ESCROW_RELEASE_DELAY_IN_DAYS } from "@sellbridge/shared/escrow-release";
-import { ReceiptIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -48,7 +49,7 @@ export function ReceivingPage({ supplierId }: { supplierId: string }) {
       )}
       <Button asChild variant="outline" className="h-11">
         <Link to="/fornecedor/painel/extrato">
-          <ReceiptIcon aria-hidden="true" />
+          <Icon icon={Invoice01Icon} aria-hidden="true" />
           Ver o extrato dos pedidos pagos
         </Link>
       </Button>

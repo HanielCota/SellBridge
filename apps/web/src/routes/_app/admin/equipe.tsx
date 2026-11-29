@@ -1,3 +1,5 @@
+import { Icon } from "@/components/icons/icon";
+import { UserGroupIcon } from "@hugeicons/core-free-icons";
 import type { StaffMember } from "@sellbridge/database/repositories";
 import {
   hasStaffPermission,
@@ -7,7 +9,6 @@ import {
 } from "@sellbridge/shared/staff-access";
 import { queryOptions, useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { UsersThreeIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
@@ -140,7 +141,7 @@ function ResendInvite({ member, canInvite }: { member: StaffMember; canInvite: b
         onClick={() => resend.mutate()}
         aria-label={`Reenviar convite para ${member.name}`}
       >
-        <ResendIcon aria-hidden="true" />
+        <Icon icon={ResendIcon} aria-hidden="true" />
         Reenviar convite
       </Button>
     </Hint>
@@ -232,7 +233,7 @@ function InviteButton({ canInvite, onClick }: { canInvite: boolean; onClick: () 
     >
       <Hint label={canInvite ? ACTION_ICONS.inviteMember.hint : undefined} openOnTap={false}>
         <Button type="button" onClick={onClick} disabled={!canInvite}>
-          <InviteIcon aria-hidden="true" />
+          <Icon icon={InviteIcon} aria-hidden="true" />
           Convidar pessoa
         </Button>
       </Hint>
@@ -252,7 +253,7 @@ function TeamList({ onInvite }: { onInvite: () => void }) {
   if (members.length === 0) {
     return (
       <EmptyState
-        icon={UsersThreeIcon}
+        icon={UserGroupIcon}
         title="Ninguém na equipe ainda"
         description="Convide quem vai responder os chamados e cuidar dos clientes."
         action={<InviteButton canInvite={canInvite} onClick={onInvite} />}

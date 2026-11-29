@@ -1,4 +1,5 @@
-import { CheckCircleIcon, PackageIcon, StorefrontIcon } from "@phosphor-icons/react";
+import { CheckmarkCircle02Icon, PackageIcon, Store01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { stateSchema } from "@sellbridge/shared/brazilian-states";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useEffect, useId, useState } from "react";
@@ -126,7 +127,7 @@ function SupplierOptions({
   if (suppliers.length === 0) {
     return (
       <EmptyState
-        icon={StorefrontIcon}
+        icon={Store01Icon}
         title={isFiltered ? "Nenhum fornecedor com esses filtros" : "Nenhum fornecedor ainda"}
         description={emptySuppliersDescription(isFiltered, onboarding)}
       />
@@ -182,8 +183,9 @@ function SupplierOption({
             {supplier.niche} · {supplier.city} - {supplier.state}
           </span>
         </span>
-        <CheckCircleIcon
-          weight="fill"
+        <Icon
+          icon={CheckmarkCircle02Icon}
+          weight="tinted"
           aria-hidden="true"
           className={cn(
             "size-5 shrink-0 text-brand-text transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none",
@@ -195,7 +197,7 @@ function SupplierOption({
       <span className="mt-auto flex flex-col gap-3">
         <ReputationSummary reputation={supplier.reputation} />
         <span className="flex items-center gap-1 text-xs text-muted-foreground">
-          <PackageIcon className="size-3.5" aria-hidden="true" />
+          <Icon icon={PackageIcon} className="size-3.5" aria-hidden="true" />
           {countLabel(supplier.productCount, "produto", "produtos")}
         </span>
       </span>

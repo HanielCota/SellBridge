@@ -1,14 +1,15 @@
+import { TimeQuarterPassIcon, UserIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import {
   CUSTOMER_ISSUE_KINDS,
   type CustomerIssueKind,
   type IssueQueue,
 } from "@sellbridge/shared/schemas";
 import { Link } from "@tanstack/react-router";
-import { ClockCountdownIcon, UserIcon } from "@phosphor-icons/react";
 import { CustomerIssueRow } from "@/components/admin/customer-issue-row";
 import { IssueTriageControls } from "@/components/admin/issue-triage-controls";
 import { FilterTabs, type FilterTab } from "@/components/data/filter-tabs";
-import { AllClear } from "@/components/feedback/all-clear";
+import { ChecklistDoneIcon } from "@/components/reports/attention-icons";
 import { Badge } from "@/components/ui/badge";
 import type {
   CustomerIssueEntry,
@@ -60,6 +61,25 @@ function issueTabs(counts: IssueCounts): FilterTab<IssueFilter>[] {
   ];
 }
 
+function QueueClear({ queue }: { queue: IssueQueue }) {
+  const copy = EMPTY_QUEUE[queue];
+  return (
+    <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+      <span className="flex size-12 items-center justify-center rounded-full bg-emerald-500/10">
+        <Icon
+          icon={ChecklistDoneIcon}
+          weight="tinted"
+          className="size-6 text-emerald-600 dark:text-emerald-400"
+        />
+      </span>
+      <p className="max-w-72 text-sm text-muted-foreground">
+        <span className="block text-subhead font-medium text-foreground">{copy.title}</span>
+        {copy.description}
+      </p>
+    </div>
+  );
+}
+
 interface EntryProps {
   entry: CustomerIssueEntry;
   adminId: string;
@@ -79,13 +99,13 @@ function TriageBadges({ entry, adminId, snoozed }: EntryProps) {
     <>
       {triage.assigneeId ? (
         <Badge variant={isMine ? "default" : "secondary"} className="h-5">
-          <UserIcon weight="fill" />
+          <Icon icon={UserIcon} weight="tinted" />
           {isMine ? "Com você" : `Com ${triage.assigneeName ?? "outro admin"}`}
         </Badge>
       ) : null}
       {snoozedUntil ? (
         <Badge variant="secondary" className="h-5">
-          <ClockCountdownIcon weight="fill" />
+          <Icon icon={TimeQuarterPassIcon} weight="tinted" />
           Volta em {formatAbsoluteTime(snoozedUntil)}
         </Badge>
       ) : null}
@@ -120,7 +140,7 @@ function QueueList({
 }) {
   const snoozed = queue === "snoozed";
   if (entries.length === 0) {
-    return <AllClear layout="centered" className="py-12" {...EMPTY_QUEUE[queue]} />;
+    return <QueueClear queue={queue} />;
   }
   return (
     <ul className="space-y-1">

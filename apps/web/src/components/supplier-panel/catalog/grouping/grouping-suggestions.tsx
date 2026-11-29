@@ -1,4 +1,5 @@
-import { ArrowLeftIcon, SquaresFourIcon } from "@phosphor-icons/react";
+import { ArrowLeft02Icon, DashboardSquare01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -23,7 +24,7 @@ const MILLISECONDS_PER_SECOND = 1000;
 function BackButton({ onBack }: { onBack: () => void }) {
   return (
     <Button variant="ghost" size="sm" className="-ml-3 w-fit" onClick={onBack}>
-      <ArrowLeftIcon aria-hidden="true" />
+      <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
       Produtos
     </Button>
   );
@@ -56,7 +57,7 @@ function useGroupingUndo(supplierId: string) {
 function NoSuggestions({ onBack }: { onBack: () => void }) {
   return (
     <EmptyState
-      icon={SquaresFourIcon}
+      icon={DashboardSquare01Icon}
       title="Nenhuma sugestão agora"
       description="Aqui aparecem produtos com o mesmo nome em cores e tamanhos diferentes, como “Tênis Casual - Preto 38” e “Tênis Casual - Preto 39”."
       action={

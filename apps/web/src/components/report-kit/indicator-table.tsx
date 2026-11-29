@@ -1,4 +1,5 @@
-import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon } from "@phosphor-icons/react";
+import { Icon } from "@/components/icons/icon";
+import { ArrowDown02Icon, ArrowRight02Icon, ArrowUp02Icon } from "@hugeicons/core-free-icons";
 import {
   formatReportValue,
   reportChange,
@@ -20,7 +21,7 @@ const TONE_WORDS: Record<ChangeTone, string> = {
   bad: "piorou",
   neutral: "variou",
 };
-const ARROWS = { up: ArrowUpIcon, down: ArrowDownIcon, flat: ArrowRightIcon } as const;
+const ARROWS = { up: ArrowUp02Icon, down: ArrowDown02Icon, flat: ArrowRight02Icon } as const;
 
 /** The value that is compared: the rate when there is one, else the count. */
 function headline(row: ReportMetricRow): {
@@ -43,7 +44,7 @@ function ChangeCell({ row }: { row: ReportMetricRow }) {
   return (
     <span className="flex flex-col items-end">
       <span className={cn("inline-flex items-center gap-1 font-medium", TONE_CLASSES[change.tone])}>
-        <Arrow className="size-3" weight="bold" aria-hidden="true" />
+        <Icon icon={Arrow} className="size-3" weight="bold" aria-hidden="true" />
         <span className="sr-only">{TONE_WORDS[change.tone]}:</span>
         {change.amount}
       </span>

@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import {
   FULFILLMENT_LABELS,
   type FulfillmentStatus,
@@ -54,8 +55,8 @@ export function stepHint(next: FulfillmentStatus, operator: ShipmentOperator): s
 }
 
 export function ShipmentActionIcon({ action }: { action: ShipmentAction }) {
-  const Icon = ACTION_ICONS[action].icon;
-  return <Icon aria-hidden="true" />;
+  const shownIcon = ACTION_ICONS[action].icon;
+  return <Icon icon={shownIcon} aria-hidden="true" />;
 }
 
 export function ShipmentActionHint({

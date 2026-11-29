@@ -1,4 +1,5 @@
-import { CheckCircleIcon, XCircleIcon } from "@phosphor-icons/react";
+import { Icon } from "@/components/icons/icon";
+import { CancelCircleIcon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
 import { useState } from "react";
 import type { LabelFormat } from "@sellbridge/shared/schemas";
 import { toast } from "sonner";
@@ -48,11 +49,11 @@ export function BatchAcceptResult({
 }) {
   const failures = report.results.filter((result) => !result.accepted);
   const allAccepted = failures.length === 0;
-  const Icon = allAccepted ? CheckCircleIcon : XCircleIcon;
+  const shownIcon = allAccepted ? CheckmarkCircle02Icon : CancelCircleIcon;
   return (
     <output className="block">
       <Alert variant={allAccepted ? "default" : "destructive"}>
-        <Icon aria-hidden="true" />
+        <Icon icon={shownIcon} aria-hidden="true" />
         <AlertTitle>
           {report.acceptedCount} {report.acceptedCount === 1 ? "pedido aceito" : "pedidos aceitos"}
           {allAccepted

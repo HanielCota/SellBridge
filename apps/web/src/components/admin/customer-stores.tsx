@@ -1,7 +1,8 @@
+import { AlertCircleIcon, Store01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { StoreStatus } from "@sellbridge/shared/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { StorefrontIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import {
   StoreSupplierDialog,
   type StoreSupplierActions,
@@ -50,7 +51,7 @@ function StoreSupplierLine({ store }: { store: CustomerStore }) {
   if (store.suppliers.length === 0) {
     return (
       <span className="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
-        <WarningCircleIcon weight="fill" className="size-3.5" aria-hidden="true" />
+        <Icon icon={AlertCircleIcon} weight="tinted" className="size-3.5" aria-hidden="true" />
         Fornecedor pendente
       </span>
     );
@@ -68,7 +69,9 @@ function StoreSupplierLine({ store }: { store: CustomerStore }) {
 function NoStores() {
   return (
     <div className="flex items-center gap-3 px-2 py-2.5">
-      <StorefrontIcon className="size-6 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <span className="flex size-10 items-center justify-center rounded-full bg-muted">
+        <Icon icon={Store01Icon} weight="tinted" className="size-5 text-muted-foreground" />
+      </span>
       <p className="text-footnote text-muted-foreground">
         <span className="block text-sm font-medium text-foreground">Nenhuma loja</span>O cliente
         ainda não conectou um marketplace.

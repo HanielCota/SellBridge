@@ -1,5 +1,6 @@
+import { UserSwitchIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { UserSwitchIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { getAppSession } from "@/features/auth/session.functions";
 
@@ -24,7 +25,12 @@ function OtherProfilePage() {
       id="main-content"
       className="flex min-h-svh flex-col items-center justify-center gap-4 bg-background p-6 text-center"
     >
-      <UserSwitchIcon className="size-8 text-muted-foreground" weight="light" aria-hidden="true" />
+      <Icon
+        icon={UserSwitchIcon}
+        className="size-8 text-muted-foreground"
+        weight="light"
+        aria-hidden="true"
+      />
       <div className="max-w-sm space-y-1">
         <h1 className="text-subhead font-medium">Este link é de outro perfil</h1>
         <p className="text-sm text-muted-foreground">

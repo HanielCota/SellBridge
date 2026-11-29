@@ -1,10 +1,11 @@
+import { StarIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import {
   SCORE_LEVEL_LABELS,
   SCORE_LEVELS,
   type ScoreLevel,
   type SupplierReputation,
 } from "@sellbridge/shared/supplier-score";
-import { StarIcon } from "@phosphor-icons/react";
 import { GoldMedal } from "@/components/icons/gold-medal";
 import { TERM_HINTS } from "@/components/icons/action-icons";
 import { HintedText } from "@/components/ui/hint";
@@ -70,7 +71,7 @@ export function StarAverage({
   }
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap text-xs tabular-nums">
-      <StarIcon weight="fill" className="size-3.5 text-amber-500" aria-hidden="true" />
+      <Icon icon={StarIcon} weight="solid" className="size-3.5 text-amber-500" aria-hidden="true" />
       <span className="font-medium">{formatAverage(average)}</span>
       <span className="text-muted-foreground">
         ({reviewCount} {reviewCount === 1 ? "avaliação" : "avaliações"})

@@ -1,6 +1,7 @@
+import { BubbleChatIcon, MoreHorizontalIcon, Store01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useId, useRef } from "react";
-import { ChatCircleDotsIcon, DotsThreeIcon, StorefrontIcon } from "@phosphor-icons/react";
 import { ACTION_ICONS, CONTROL_HINTS } from "@/components/icons/action-icons";
 import { Hint } from "@/components/ui/hint";
 import { storeHealth } from "@sellbridge/shared/store-attention";
@@ -97,7 +98,7 @@ function TalkToSupportItem({ storeId, storeName }: { storeId: string; storeName:
         search={supportTicketSearch({ kind: "store", id: storeId, name: storeName })}
       >
         <MenuTile tone="view">
-          <ChatCircleDotsIcon />
+          <Icon icon={BubbleChatIcon} weight="bold" />
         </MenuTile>
         Falar com o suporte
       </Link>
@@ -114,7 +115,7 @@ function TalkToSupplierItem({ store }: { store: StoreWithActivity }) {
     <DropdownMenuItem asChild className="gap-2.5 py-1.5 pl-1.5">
       <Link to="/suporte/fornecedores/novo" search={{ loja: store.id }}>
         <MenuTile tone="supplier">
-          <StorefrontIcon />
+          <Icon icon={Store01Icon} weight="bold" />
         </MenuTile>
         Falar com o fornecedor
       </Link>
@@ -141,7 +142,7 @@ function StoreMenuEntries({
       <DropdownMenuItem asChild className="gap-2.5 py-1.5 pl-1.5">
         <Link to="/catalogo" search={{ store: store.id }}>
           <MenuTile tone="publish">
-            <PublishIcon />
+            <Icon icon={PublishIcon} weight="bold" />
           </MenuTile>
           Publicar produtos
         </Link>
@@ -149,14 +150,14 @@ function StoreMenuEntries({
       <DropdownMenuItem asChild className="gap-2.5 py-1.5 pl-1.5">
         <Link to="/publicacoes">
           <MenuTile tone="view">
-            <ListingsIcon />
+            <Icon icon={ListingsIcon} weight="bold" />
           </MenuTile>
           Ver publicações
         </Link>
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={actions.onManageSuppliers} className="gap-2.5 py-1.5 pl-1.5">
         <MenuTile tone="supplier">
-          <SuppliersIcon />
+          <Icon icon={SuppliersIcon} weight="bold" />
         </MenuTile>
         {store.supplierIds.length === 0 ? "Escolher fornecedor" : "Fornecedores da loja"}
       </DropdownMenuItem>
@@ -171,7 +172,7 @@ function StoreMenuEntries({
         className={cn("gap-2.5 py-1.5 pl-1.5", NEUTRAL_DESTRUCTIVE_HIGHLIGHT)}
       >
         <MenuTile tone="danger">
-          <DisconnectIcon />
+          <Icon icon={DisconnectIcon} weight="bold" />
         </MenuTile>
         Desconectar
       </DropdownMenuItem>
@@ -214,7 +215,7 @@ export function StoreMenu({
             aria-describedby={healthId}
             className="col-start-2 row-start-1 justify-self-end rounded-full text-muted-foreground md:col-start-5"
           >
-            <DotsThreeIcon weight="bold" className="size-5" aria-hidden="true" />
+            <Icon icon={MoreHorizontalIcon} weight="bold" className="size-5" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
       </Hint>

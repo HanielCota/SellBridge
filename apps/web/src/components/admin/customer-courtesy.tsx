@@ -1,6 +1,7 @@
+import { GiftIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { BILLING_PLANS, type BillingPlanId } from "@sellbridge/shared/billing";
 import { brazilIsoDate } from "@sellbridge/shared/period-range";
-import { GiftIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { TonePill } from "@/components/data/tone-status";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -320,7 +321,7 @@ function CourtesySummary({ courtesy }: { courtesy: CustomerCourtesyView["courtes
   return (
     <div className="space-y-1.5">
       <p className="flex flex-wrap items-center gap-2 font-medium">
-        <GiftIcon className="size-4 text-brand-text" aria-hidden="true" />
+        <Icon icon={GiftIcon} weight="bold" className="size-4 text-brand-text" aria-hidden="true" />
         Plano {courtesy.planName}
         <TonePill tone="success" label={courtesyEndText(courtesy.expiresAt)} />
       </p>

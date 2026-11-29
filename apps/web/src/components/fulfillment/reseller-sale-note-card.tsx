@@ -1,11 +1,12 @@
 import {
-  ArrowClockwiseIcon,
-  CheckIcon,
-  ClockIcon,
-  ReceiptIcon,
-  UploadSimpleIcon,
-  WarningCircleIcon,
-} from "@phosphor-icons/react";
+  AlertCircleIcon,
+  Clock01Icon,
+  Invoice01Icon,
+  ReloadIcon,
+  Tick02Icon,
+  Upload04Icon,
+} from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { accessKeyFormatProblem } from "@sellbridge/shared/nfe-access-key";
 import { MAX_NFE_XML_BYTES } from "@sellbridge/shared/nfe-xml";
 import type { ResellerInvoiceSource } from "@sellbridge/shared/reseller-invoice";
@@ -124,7 +125,7 @@ function XmlUploadForm({
         className="min-h-11 w-full sm:w-fit"
         onClick={() => input.current?.click()}
       >
-        <UploadSimpleIcon aria-hidden="true" />
+        <Icon icon={Upload04Icon} aria-hidden="true" />
         {upload.isSending ? "Enviando…" : "Enviar o XML da nota"}
       </Button>
       {upload.error === null ? null : (
@@ -334,7 +335,7 @@ function ErpStopped({
         className="min-h-11 w-full sm:w-fit"
         onClick={() => void retry.retry()}
       >
-        <ArrowClockwiseIcon aria-hidden="true" />
+        <Icon icon={ReloadIcon} aria-hidden="true" />
         {retry.isSending ? "Pedindo…" : "Tentar de novo"}
       </Button>
       {retry.error === null ? null : (
@@ -355,7 +356,7 @@ function WaitingPill({ note }: { note: ResellerSaleNote }) {
       <TonePill
         tone="danger"
         label="Parada no seu Bling"
-        icon={<WarningCircleIcon aria-hidden="true" className="size-3.5" />}
+        icon={<Icon icon={AlertCircleIcon} aria-hidden="true" className="size-3.5" />}
       />
     );
   }
@@ -363,7 +364,7 @@ function WaitingPill({ note }: { note: ResellerSaleNote }) {
     <TonePill
       tone="warning"
       label={note.issuedByErp ? "Seu Bling está emitindo" : "Esperando a sua nota"}
-      icon={<ClockIcon aria-hidden="true" className="size-3.5" />}
+      icon={<Icon icon={Clock01Icon} aria-hidden="true" className="size-3.5" />}
     />
   );
 }
@@ -420,7 +421,7 @@ export function ResellerSaleNoteCard({
     <section aria-label="Sua nota de venda" className="space-y-3 rounded-2xl border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-subhead font-semibold">
-          <ReceiptIcon aria-hidden="true" className="size-5" />
+          <Icon icon={Invoice01Icon} aria-hidden="true" className="size-5" />
           Sua nota de venda
         </h3>
         {accessKey === null ? (
@@ -429,7 +430,7 @@ export function ResellerSaleNoteCard({
           <TonePill
             tone="success"
             label={foundLabel}
-            icon={<CheckIcon aria-hidden="true" className="size-3.5" />}
+            icon={<Icon icon={Tick02Icon} aria-hidden="true" className="size-3.5" />}
           />
         )}
       </div>

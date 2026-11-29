@@ -1,10 +1,11 @@
+import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type {
   AgentPerformance,
   SupportPerformanceReport,
 } from "@sellbridge/shared/support-performance";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CaretDownIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { staffReassignOverdue } from "@/features/support/support.functions";
@@ -120,7 +121,7 @@ export function PersonActionsMenu({
     <Popover>
       <PopoverTrigger className="inline-flex h-11 items-center gap-2 rounded-full bg-primary px-5 text-sm font-semibold text-primary-foreground outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
         Ver chamados de {name}
-        <CaretDownIcon className="size-3.5" weight="bold" aria-hidden="true" />
+        <Icon icon={ArrowDown01Icon} className="size-3.5" weight="bold" aria-hidden="true" />
       </PopoverTrigger>
       <PopoverContent align="end" collisionPadding={8} className="w-80 p-2">
         <nav aria-label={`Chamados de ${name}`} className="space-y-0.5">

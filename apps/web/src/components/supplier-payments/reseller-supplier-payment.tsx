@@ -1,4 +1,5 @@
-import { ChatCircleDotsIcon, ShieldCheckIcon } from "@phosphor-icons/react";
+import { BubbleChatIcon, SecurityCheckIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
 import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
 import { RESELLER_HOLD_MESSAGES } from "@sellbridge/shared/receiving-rules";
@@ -174,7 +175,12 @@ function WhyNotPaid({ view }: { view: PaymentView }) {
 function ProtectedSeal({ text }: { text: string }) {
   return (
     <p className="flex items-start gap-2 rounded-xl bg-emerald-700 px-3 py-2 text-sm font-medium text-white">
-      <ShieldCheckIcon aria-hidden="true" className="mt-0.5 size-4 flex-none" weight="fill" />
+      <Icon
+        icon={SecurityCheckIcon}
+        aria-hidden="true"
+        className="mt-0.5 size-4 flex-none"
+        weight="tinted"
+      />
       {text}
     </p>
   );
@@ -199,12 +205,12 @@ function ManualRefundAction({ view }: { view: PaymentView }) {
           amount: formatCents(view.amountCents),
         })}
       >
-        <ChatCircleDotsIcon aria-hidden="true" />
+        <Icon icon={BubbleChatIcon} aria-hidden="true" />
         Pedir a devolução à equipe
       </Link>
     ) : (
       <Link to="/suporte/$ticketId" params={{ ticketId: manual.ticketId }}>
-        <ChatCircleDotsIcon aria-hidden="true" />
+        <Icon icon={BubbleChatIcon} aria-hidden="true" />
         Ver o chamado deste pedido
       </Link>
     );

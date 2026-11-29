@@ -1,6 +1,6 @@
+import type { IconData } from "@/components/icons/icon";
 import type { IssueSeverity } from "@sellbridge/shared/customer-health";
 import type { CustomerIssueKind } from "@sellbridge/shared/schemas";
-import type { ComponentType } from "react";
 import {
   ListingAlertIcon,
   OnboardingRocketIcon,
@@ -11,7 +11,7 @@ import {
 } from "@/components/reports/attention-icons";
 
 /** Each issue keeps the animated mark the reseller already sees on their own dashboard. */
-export const ISSUE_ICONS: Record<CustomerIssueKind, ComponentType<{ className?: string }>> = {
+export const ISSUE_ICONS: Record<CustomerIssueKind, IconData> = {
   store: StorePausedIcon,
   listings: ListingAlertIcon,
   ticket: SupportHeadsetIcon,

@@ -1,9 +1,9 @@
+import { ChartColumnIcon } from "@hugeicons/core-free-icons";
 import {
   SUPPLIER_REPORT_DAYS,
   type SupplierReportDays,
   type SupplierSupportReport,
 } from "@sellbridge/shared/supplier-support-report";
-import { ChartBarIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { FilterTabs } from "@/components/data/filter-tabs";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -34,7 +34,7 @@ function PeriodBody({ report }: { report: SupplierSupportReport }) {
   if (isQuietPeriod(report)) {
     return (
       <EmptyState
-        icon={ChartBarIcon}
+        icon={ChartColumnIcon}
         title={`Nenhuma conversa nos últimos ${report.days} dias`}
         description="Quando as lojas escreverem, o relatório mostra quantas chegaram e como você respondeu."
       />

@@ -1,7 +1,8 @@
+import { PackageIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BackLink } from "@/components/layout/page-header";
 import { createFileRoute } from "@tanstack/react-router";
-import { PackageIcon } from "@phosphor-icons/react";
 import { useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -127,7 +128,7 @@ function TicketComposer({
             ticketId={ticket.id}
             trigger={
               <IconAction label="Vincular um pedido ao chamado">
-                <PackageIcon aria-hidden="true" />
+                <Icon icon={PackageIcon} aria-hidden="true" />
               </IconAction>
             }
           />

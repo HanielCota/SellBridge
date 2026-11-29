@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import type { ReactNode } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { Hint } from "@/components/ui/hint";
@@ -190,7 +191,7 @@ export function SupportChartKindMenu({
           aria-label="Tipo de gráfico"
           className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=open]:border-foreground data-[state=open]:text-foreground"
         >
-          <ChartKindIcon className="size-4" aria-hidden="true" />
+          <Icon icon={ChartKindIcon} className="size-4" aria-hidden="true" />
         </PopoverTrigger>
       </Hint>
       <PopoverContent

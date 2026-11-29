@@ -1,4 +1,5 @@
-import { FileCsvIcon, FileXlsIcon } from "@phosphor-icons/react";
+import { Csv01Icon, Xls01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { SUPPLIER_IMPORT_ACCEPT } from "@sellbridge/shared/supplier-panel-import-schemas";
 import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Button } from "@/components/ui/button";
@@ -19,12 +20,12 @@ const ChooseFileIcon = ACTION_ICONS.importProducts.icon;
 function FileKindIcon({ file }: { file: ChosenFile | null }) {
   const props = { className: "size-6", weight: "light", "aria-hidden": true } as const;
   if (file === null) {
-    return <ChooseFileIcon {...props} />;
+    return <Icon icon={ChooseFileIcon} {...props} />;
   }
   if (file.name.toLowerCase().endsWith(".xlsx")) {
-    return <FileXlsIcon {...props} />;
+    return <Icon icon={Xls01Icon} {...props} />;
   }
-  return <FileCsvIcon {...props} />;
+  return <Icon icon={Csv01Icon} {...props} />;
 }
 
 function DropZoneText({ file, busy }: { file: ChosenFile | null; busy: boolean }) {
@@ -117,7 +118,7 @@ export function ImportDropZone({ file, busy, onChoose }: ImportDropZoneProps) {
         disabled={busy}
         onClick={() => input.current?.click()}
       >
-        <ChooseFileIcon aria-hidden="true" />
+        <Icon icon={ChooseFileIcon} aria-hidden="true" />
         {file === null ? "Escolher arquivo" : "Trocar arquivo"}
       </Button>
     </div>

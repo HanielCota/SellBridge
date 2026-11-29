@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
 import { Link } from "@tanstack/react-router";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
@@ -74,7 +75,7 @@ export function SupplierProductCard({
           </span>
           {product.stock > 0 && !canPublish ? (
             <Button size="sm" variant="secondary" disabled title={PUBLISH_NEEDS_STORE_HINT}>
-              <PublishIcon aria-hidden="true" />
+              <Icon icon={PublishIcon} weight="bold" aria-hidden="true" />
               Publicar
             </Button>
           ) : null}
@@ -82,7 +83,7 @@ export function SupplierProductCard({
             <Hint label={ACTION_ICONS.publish.hint} openOnTap={false}>
               <Button asChild size="sm" variant="secondary">
                 <Link to="/publicacoes/nova" search={{ productId: product.id }}>
-                  <PublishIcon aria-hidden="true" />
+                  <Icon icon={PublishIcon} weight="bold" aria-hidden="true" />
                   Publicar
                 </Link>
               </Button>

@@ -1,4 +1,5 @@
-import { DesktopIcon, DeviceMobileIcon, SignOutIcon } from "@phosphor-icons/react";
+import { ComputerIcon, Logout03Icon, SmartPhone01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -62,12 +63,12 @@ function SessionGroupRow({
   isRevoking: boolean;
   onRevoke: () => void;
 }) {
-  const Icon = group.device.isMobile ? DeviceMobileIcon : DesktopIcon;
+  const shownIcon = group.device.isMobile ? SmartPhone01Icon : ComputerIcon;
   const count = group.tokens.length;
   return (
     <li className="flex items-center gap-4 py-3.5 first:pt-0 last:pb-0">
       <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
-        <Icon className="size-5" aria-hidden="true" />
+        <Icon icon={shownIcon} className="size-5" aria-hidden="true" />
       </span>
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-2 text-sm font-medium">
@@ -106,7 +107,7 @@ function SessionGroupRow({
               : undefined
           }
         >
-          <SignOutIcon aria-hidden="true" />
+          <Icon icon={Logout03Icon} aria-hidden="true" />
           {isRevoking ? "Desconectando…" : "Desconectar"}
         </Button>
       )}

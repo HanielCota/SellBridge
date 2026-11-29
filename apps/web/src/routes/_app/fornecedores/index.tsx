@@ -1,3 +1,5 @@
+import { PackageIcon, Store01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { stateSchema } from "@sellbridge/shared/brazilian-states";
 import {
   SUPPLIER_SORT_LABELS,
@@ -6,7 +8,6 @@ import {
 } from "@sellbridge/shared/schemas";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { PackageIcon, StorefrontIcon } from "@phosphor-icons/react";
 import { CollapsibleFilterChips } from "@/components/data/collapsible-filter-chips";
 import { SearchInput } from "@/components/data/search-input";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -232,7 +233,7 @@ function SupplierList({ search }: { search: ReturnType<typeof Route.useSearch> }
   if (query.data.suppliers.length === 0) {
     return (
       <EmptyState
-        icon={StorefrontIcon}
+        icon={Store01Icon}
         title={
           hasFilters(search) ? "Nenhum fornecedor com esses filtros" : "Nenhum fornecedor ainda"
         }
@@ -302,7 +303,7 @@ function SupplierCard({ supplier }: { supplier: SupplierWithReputation }) {
           <div className="flex items-center justify-between">
             <Badge variant="secondary">{supplier.niche}</Badge>
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              <PackageIcon className="size-3.5" aria-hidden="true" />
+              <Icon icon={PackageIcon} className="size-3.5" aria-hidden="true" />
               {supplier.productCount} {supplier.productCount === 1 ? "produto" : "produtos"}
             </span>
           </div>

@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { downloadCsv } from "@/features/supplier-panel/import/import-file";
@@ -36,7 +37,7 @@ function TemplateDownloads({ files }: { files: SupplierImportState["files"] }) {
               if (data !== undefined) downloadCsv("modelo-produtos.csv", data.templateCsv);
             }}
           >
-            <DownloadIcon aria-hidden="true" />
+            <Icon icon={DownloadIcon} aria-hidden="true" />
             Baixar modelo
           </Button>
         </Hint>

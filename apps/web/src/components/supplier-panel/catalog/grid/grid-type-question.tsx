@@ -1,4 +1,5 @@
-import { CheckCircleIcon } from "@phosphor-icons/react";
+import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { cn } from "@/lib/utils";
 
 const CHOICES = [
@@ -56,8 +57,9 @@ export function GridTypeQuestion({
                 <span className="block text-footnote text-muted-foreground">{choice.hint}</span>
               </span>
               {checked ? (
-                <CheckCircleIcon
-                  weight="fill"
+                <Icon
+                  icon={CheckmarkCircle02Icon}
+                  weight="tinted"
                   className="size-5 shrink-0 text-primary"
                   aria-hidden="true"
                 />

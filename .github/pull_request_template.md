@@ -8,7 +8,7 @@
 
 ## Checklist
 
-- [ ] `pnpm format:check`, `pnpm lint`, `pnpm check:no-else`, `pnpm check:icons`, and `pnpm typecheck` pass
+- [ ] `pnpm format:check`, `pnpm lint`, `pnpm check:no-else`, and `pnpm typecheck` pass
 - [ ] Tests added or updated (`pnpm test` / `pnpm test:e2e`)
 - [ ] Migrations included if the schema changed
 - [ ] Docs updated if behavior or setup changed

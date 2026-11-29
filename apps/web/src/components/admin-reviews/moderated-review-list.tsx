@@ -1,6 +1,7 @@
+import { StarIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { ModeratedSupplierReview } from "@sellbridge/database/repositories";
 import type { Paginated } from "@sellbridge/shared/schemas";
-import { StarIcon } from "@phosphor-icons/react";
 import type { UseQueryResult } from "@tanstack/react-query";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import { SmartDate } from "@/components/data/smart-date";
@@ -19,7 +20,7 @@ function ReviewComment({ comment }: { comment: string }) {
 function RatingLine({ rating }: { rating: number }) {
   return (
     <span className="inline-flex items-center gap-1 font-medium tabular-nums">
-      <StarIcon weight="fill" className="size-3.5 text-amber-500" aria-hidden="true" />
+      <Icon icon={StarIcon} weight="solid" className="size-3.5 text-amber-500" aria-hidden="true" />
       Nota {rating} de 5
     </span>
   );

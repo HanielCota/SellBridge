@@ -1,5 +1,6 @@
+import { Store01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { SupplierSellerStore } from "@sellbridge/database/repositories";
-import { StorefrontIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { SectionCard } from "@/components/layout/section-card";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
@@ -96,7 +97,7 @@ export function SupplierSellers({ stores }: { stores: readonly SupplierSellerSto
     >
       {groups.length === 0 ? (
         <p className="flex items-center gap-2 px-2 text-footnote text-muted-foreground">
-          <StorefrontIcon className="size-4" aria-hidden="true" />
+          <Icon icon={Store01Icon} className="size-4" aria-hidden="true" />
           Quando um lojista conectar uma loja para este fornecedor, ela aparece aqui.
         </p>
       ) : (

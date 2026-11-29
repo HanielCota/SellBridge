@@ -1,4 +1,5 @@
-import { ClockIcon, FlaskIcon, PrinterIcon, TrashIcon } from "@phosphor-icons/react";
+import { Clock01Icon, Delete02Icon, PrinterIcon, TestTube01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -31,7 +32,7 @@ import { formatDeadline } from "@/lib/relative-time";
 function TestOrderBadge() {
   return (
     <span className="inline-flex h-6 items-center gap-1 rounded-full bg-sky-100 px-2.5 text-xs font-semibold text-sky-900 dark:bg-sky-500/25 dark:text-sky-100">
-      <FlaskIcon weight="bold" aria-hidden="true" className="size-3.5" />
+      <Icon icon={TestTube01Icon} weight="bold" aria-hidden="true" className="size-3.5" />
       Pedido de teste
     </span>
   );
@@ -61,7 +62,7 @@ function NoTestOrder({ supplierId }: { supplierId: string }) {
         disabled={create.isPending}
         onClick={() => create.mutate()}
       >
-        <FlaskIcon aria-hidden="true" />
+        <Icon icon={TestTube01Icon} aria-hidden="true" />
         {create.isPending ? "Criando..." : "Criar pedido de teste"}
       </Button>
     </section>
@@ -115,7 +116,12 @@ function PostingDeadline({ order }: { order: SupplierTestOrderView }) {
   }
   return (
     <p className="flex items-center gap-1.5 text-sm" suppressHydrationWarning>
-      <ClockIcon aria-hidden="true" className="size-4 text-muted-foreground" />
+      <Icon
+        icon={Clock01Icon}
+        weight="bold"
+        aria-hidden="true"
+        className="size-4 text-muted-foreground"
+      />
       Postar até {formatDeadline(order.dispatchDeadlineAt)}
     </p>
   );
@@ -168,7 +174,7 @@ function TestOrderHeader({
         </p>
       </div>
       <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={onDelete}>
-        <TrashIcon aria-hidden="true" />
+        <Icon icon={Delete02Icon} aria-hidden="true" />
         {deleting ? "Apagando..." : "Apagar pedido de teste"}
       </Button>
     </div>
@@ -198,7 +204,7 @@ function TestOrderNextStep({
         </p>
       ) : (
         <Button type="button" className="max-sm:w-full" disabled={disabled} onClick={onAdvance}>
-          {order.step === "accepted" ? <PrinterIcon aria-hidden="true" /> : null}
+          {order.step === "accepted" ? <Icon icon={PrinterIcon} aria-hidden="true" /> : null}
           {saving ? "Salvando..." : nextAction}
         </Button>
       )}

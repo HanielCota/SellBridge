@@ -1,3 +1,5 @@
+import { StarIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type {
   HealthDrillItem,
   HealthLevel,
@@ -5,7 +7,6 @@ import type {
   SupportPerformanceReport,
 } from "@sellbridge/shared/support-performance";
 import { Link } from "@tanstack/react-router";
-import { StarIcon } from "@phosphor-icons/react";
 import { SmartDate } from "@/components/data/smart-date";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { bucketLabel, bucketTitle, subjectFullLabel } from "@/features/support/performance-format";
@@ -170,7 +171,12 @@ function StarRows({ report }: { report: SupportPerformanceReport }) {
         <span className="text-3xl font-semibold tracking-tight tabular-nums">
           {formatHealthValue("rating", report.overview.rating.value)}
         </span>
-        <StarIcon weight="fill" className="size-5 self-center text-amber-500" aria-hidden="true" />
+        <Icon
+          icon={StarIcon}
+          weight="solid"
+          className="size-5 self-center text-amber-500"
+          aria-hidden="true"
+        />
         <span className="text-sm text-muted-foreground tabular-nums">
           / 5 · {count.format(total)} {total === 1 ? "avaliação" : "avaliações"}
         </span>
@@ -183,7 +189,12 @@ function StarRows({ report }: { report: SupportPerformanceReport }) {
           >
             <span className="flex w-7 items-center gap-0.5">
               {row.stars}
-              <StarIcon weight="fill" className="size-3 text-amber-500" aria-hidden="true" />
+              <Icon
+                icon={StarIcon}
+                weight="solid"
+                className="size-3 text-amber-500"
+                aria-hidden="true"
+              />
             </span>
             <span className="h-1.5 flex-1 rounded-full bg-muted" aria-hidden="true">
               <span
@@ -277,7 +288,7 @@ function QueueLink({ metric }: { metric: SupportHealthMetric }) {
         className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-medium transition-colors outline-none hover:bg-selected hover:text-selected-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         Ver os {count.format(metric.drillDownTotal)} na fila
-        <SeeAllIcon className="size-3.5" weight="bold" aria-hidden="true" />
+        <Icon icon={SeeAllIcon} className="size-3.5" weight="bold" aria-hidden="true" />
       </Link>
     );
   }

@@ -1,6 +1,6 @@
-import { HandCoinsIcon, PackageIcon } from "@phosphor-icons/react";
+import type { IconData } from "@/components/icons/icon";
+import { MoneyReceive02Icon, PackageIcon } from "@hugeicons/core-free-icons";
 import type { LinkProps } from "@tanstack/react-router";
-import type { ComponentType } from "react";
 import {
   CatalogBoxIcon,
   ListingAlertIcon,
@@ -15,7 +15,7 @@ import { billingNoticeCopy, type BillingNoticeView } from "@/features/billing/bi
 /** What the "Precisa de você" panel lists; kept free of server code so it can be tested alone. */
 export interface AttentionItem {
   key: string;
-  icon: ComponentType<{ className?: string }>;
+  icon: IconData;
   tone: "danger" | "info" | "review";
   title: string;
   description: string;
@@ -84,7 +84,7 @@ function orderItemsFor(counts: AttentionCounts): AttentionItem[] {
   if (counts.supplierPaymentsDue > 0) {
     items.push({
       key: "supplier-payments",
-      icon: HandCoinsIcon,
+      icon: MoneyReceive02Icon,
       tone: "review",
       title: plural(
         counts.supplierPaymentsDue,

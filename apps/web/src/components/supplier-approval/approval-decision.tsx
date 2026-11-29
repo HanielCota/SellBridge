@@ -1,5 +1,6 @@
+import { Cancel01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { SUPPLIER_REFUSAL_REASON_MAX_LENGTH } from "@sellbridge/shared/supplier-approval";
-import { CheckIcon, XIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
@@ -102,7 +103,7 @@ function ApproveButton(props: {
         disabled={decision.isPending}
         onClick={() => setApproving(true)}
       >
-        <CheckIcon aria-hidden="true" />
+        <Icon icon={Tick02Icon} aria-hidden="true" />
         {props.label}
       </Button>
       <ConfirmDialog
@@ -159,7 +160,7 @@ export function ApprovalDecision(props: ApprovalDecisionProps) {
         disabled={decision.isPending}
         onClick={() => setRefusing(true)}
       >
-        <XIcon aria-hidden="true" />
+        <Icon icon={Cancel01Icon} aria-hidden="true" />
         Recusar
       </Button>
       <ConfirmDialog

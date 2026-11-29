@@ -1,4 +1,5 @@
-import { ArrowsClockwiseIcon, PlugsConnectedIcon } from "@phosphor-icons/react";
+import { PlugSocketIcon, RefreshIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -42,7 +43,7 @@ function CardHeading({
   return (
     <div className="flex items-start gap-3.5">
       <span className="grid size-11 flex-none place-items-center rounded-2xl bg-brand/15 text-brand-text">
-        <PlugsConnectedIcon aria-hidden="true" className="size-5" />
+        <Icon icon={PlugSocketIcon} aria-hidden="true" className="size-5" />
       </span>
       <div className="grid min-w-0 gap-1">
         <div className="flex flex-wrap items-center gap-2">
@@ -251,7 +252,8 @@ export function BlingConnectedCard(props: {
         {connectionLine(props.connection)}
       </CardHeading>
       <p className="flex items-start gap-2 text-sm">
-        <ArrowsClockwiseIcon
+        <Icon
+          icon={RefreshIcon}
           aria-hidden="true"
           className="mt-0.5 size-4 flex-none text-brand-text"
         />

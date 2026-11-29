@@ -1,4 +1,5 @@
-import { CaretDownIcon } from "@phosphor-icons/react";
+import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { emojisRemovedNotice } from "@sellbridge/shared/emoji";
 import { findSourceLine, SPREADSHEET_KIND_LABEL } from "@sellbridge/shared/catalog-spreadsheet";
 import {
@@ -146,7 +147,7 @@ function CsvInstructions({ categories }: { categories: { name: string; slug: str
           href={`data:text/csv;charset=utf-8,${encodeURIComponent(PRODUCT_CSV_TEMPLATE)}`}
           download="modelo-produtos.csv"
         >
-          <DownloadIcon aria-hidden="true" />
+          <Icon icon={DownloadIcon} aria-hidden="true" />
           Baixar modelo CSV
         </a>
       </Button>
@@ -171,7 +172,8 @@ function CsvInstructions({ categories }: { categories: { name: string; slug: str
       <details className="group text-sm">
         <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-lg font-medium outline-none focus-visible:ring-4 focus-visible:ring-ring/30 [&::-webkit-details-marker]:hidden">
           Categorias disponíveis
-          <CaretDownIcon
+          <Icon
+            icon={ArrowDown01Icon}
             className="size-3.5 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
             aria-hidden="true"
           />
@@ -222,7 +224,7 @@ function CsvFileField({
           disabled={pending}
           onClick={() => fileInput.current?.click()}
         >
-          <ChooseFileIcon aria-hidden="true" />
+          <Icon icon={ChooseFileIcon} aria-hidden="true" />
           Escolher arquivos
         </Button>
         <span className="min-w-0 truncate text-sm text-muted-foreground">

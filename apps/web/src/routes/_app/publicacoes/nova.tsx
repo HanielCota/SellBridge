@@ -1,3 +1,5 @@
+import { ArrowLeft02Icon, ArrowTurnBackwardIcon, Store01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { formatCents, formatCentsForInput, parseBrlToCents } from "@sellbridge/shared/money";
 import {
   LISTING_DESCRIPTION_MAX_LENGTH,
@@ -10,7 +12,6 @@ import {
 import { useForm, useStore } from "@tanstack/react-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
-import { ArrowCounterClockwiseIcon, ArrowLeftIcon, StorefrontIcon } from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -86,12 +87,12 @@ function ProductBackLink({
       {product.catalogKind === "seller" ? (
         // Own products left the seller menu in the MVP; their old listings still open here.
         <Link to="/catalogo">
-          <ArrowLeftIcon aria-hidden="true" />
+          <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
           Catálogo
         </Link>
       ) : (
         <Link to="/fornecedores/$supplierId" params={{ supplierId: product.supplierId }}>
-          <ArrowLeftIcon aria-hidden="true" />
+          <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
           {product.supplierName}
         </Link>
       )}
@@ -135,7 +136,7 @@ function NewListingPage() {
             description="Revise o anúncio e escolha em quais lojas ele será publicado."
           />
           <EmptyState
-            icon={StorefrontIcon}
+            icon={Store01Icon}
             title={
               hasOtherStores
                 ? `Nenhuma loja vende ${product.supplierName}`
@@ -166,7 +167,7 @@ function NewListingPage() {
 function OwnProductClosedState() {
   return (
     <EmptyState
-      icon={StorefrontIcon}
+      icon={Store01Icon}
       title="Produtos próprios não podem mais ser publicados"
       description="Agora o SellBridge vende só produtos de fornecedor. Os anúncios que você já tem continuam no ar."
       action={
@@ -478,7 +479,7 @@ function ListingTextFields({
                   onClick={() => field.handleChange(product.description)}
                   className="flex items-center gap-1 rounded-md transition-colors outline-none animate-in fade-in hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
-                  <ArrowCounterClockwiseIcon className="size-3.5" aria-hidden="true" />
+                  <Icon icon={ArrowTurnBackwardIcon} className="size-3.5" aria-hidden="true" />
                   Restaurar original
                 </button>
               )}
@@ -869,7 +870,7 @@ function PublishBar({
             </p>
             <Hint label={ACTION_ICONS.publish.hint} openOnTap={false}>
               <Button type="submit" size="lg" disabled={isSubmitting}>
-                <PublishIcon aria-hidden="true" />
+                <Icon icon={PublishIcon} aria-hidden="true" />
                 {isSubmitting ? "Enviando…" : publishLabel(selected.length)}
               </Button>
             </Hint>

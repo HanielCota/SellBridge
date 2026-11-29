@@ -1,7 +1,8 @@
+import { Icon } from "@/components/icons/icon";
+import { PackageIcon } from "@hugeicons/core-free-icons";
 import type { AdminSupplierProduct } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
 import type { AdminSupplierSearch } from "@sellbridge/shared/schemas";
-import { PackageIcon } from "@phosphor-icons/react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
@@ -207,7 +208,7 @@ export function ProductList({
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-xl font-semibold">Produtos</h2>
         <Button onClick={() => setSelected(null)}>
-          <CreateIcon aria-hidden="true" />
+          <Icon icon={CreateIcon} aria-hidden="true" />
           Novo produto
         </Button>
       </div>

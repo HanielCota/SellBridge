@@ -1,4 +1,5 @@
-import { NotePencilIcon } from "@phosphor-icons/react";
+import { NoteEditIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { Button } from "@/components/ui/button";
 
 /** "Você tem 3 produtos em rascunho", with the singular for one. */
@@ -29,7 +30,8 @@ export function DraftProductsNotice({ count, draftsHref }: DraftProductsNoticePr
       className="surface-card flex flex-col gap-3 rounded-2xl border border-amber-500/30 bg-card px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="flex gap-3">
-        <NotePencilIcon
+        <Icon
+          icon={NoteEditIcon}
           aria-hidden="true"
           className="mt-0.5 size-5 shrink-0 text-amber-700 dark:text-amber-300"
         />

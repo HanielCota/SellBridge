@@ -1,4 +1,5 @@
-import { LightbulbIcon } from "@phosphor-icons/react";
+import { BulbIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import { cn } from "@/lib/utils";
 
@@ -22,7 +23,7 @@ export function MeiTip({
         className,
       )}
     >
-      <LightbulbIcon aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+      <Icon icon={BulbIcon} aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
       <span>
         <span className="font-medium text-foreground">
           Se você vende com frequência, abra um MEI.

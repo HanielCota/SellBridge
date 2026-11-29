@@ -1,10 +1,11 @@
+import { AlertCircleIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { optionalParameter } from "@sellbridge/shared/schemas";
-import { WarningCircleIcon } from "@phosphor-icons/react";
 import type { StoreSupplier } from "@sellbridge/database/repositories";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
@@ -334,7 +335,7 @@ function PendingSupplierNotice({ stores }: { stores: readonly StoreWithActivity[
   }
   return (
     <Alert className="border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200">
-      <WarningCircleIcon weight="fill" aria-hidden="true" />
+      <Icon icon={AlertCircleIcon} weight="tinted" aria-hidden="true" />
       <AlertDescription className="text-current">
         {pending === 1
           ? "1 loja ainda não tem fornecedor."

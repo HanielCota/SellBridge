@@ -1,9 +1,10 @@
+import { DashboardSquare01Icon, PackageIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { MissingFiscalNotice } from "./missing-fiscal-notice";
 import type {
   CatalogListSearch,
   CatalogStatusFilter,
 } from "@sellbridge/shared/supplier-panel-catalog-schemas";
-import { PackageIcon, SquaresFourIcon } from "@phosphor-icons/react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { FilterTabs } from "@/components/data/filter-tabs";
@@ -189,7 +190,7 @@ function ProductListActions({
       />
       {canAddProducts && canGroup ? (
         <Button variant="outline" onClick={onOpenGrouping}>
-          <SquaresFourIcon aria-hidden="true" />
+          <Icon icon={DashboardSquare01Icon} aria-hidden="true" />
           Juntar cores e tamanhos
         </Button>
       ) : null}
@@ -202,7 +203,7 @@ function CreateProductButton({ onCreateProduct }: { onCreateProduct: () => void 
   return (
     <Hint label={ACTION_ICONS.createProduct.hint} openOnTap={false}>
       <Button onClick={onCreateProduct}>
-        <CreateProductIcon aria-hidden="true" />
+        <Icon icon={CreateProductIcon} aria-hidden="true" />
         Cadastrar produto
       </Button>
     </Hint>

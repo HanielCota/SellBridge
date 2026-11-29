@@ -1,4 +1,5 @@
-import { PlusIcon } from "@phosphor-icons/react";
+import { PlusSignIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -43,7 +44,7 @@ function WebhooksContent({
         action={
           <DisabledHint reason={locked ? INTEGRATIONS_LOCKED_REASON : undefined}>
             <Button variant="outline" disabled={locked} onClick={onCreate}>
-              <PlusIcon aria-hidden="true" />
+              <Icon icon={PlusSignIcon} aria-hidden="true" />
               Novo webhook
             </Button>
           </DisabledHint>
@@ -81,7 +82,7 @@ export function WebhooksSection() {
               disabled={locked}
               onClick={() => setIsCreating(true)}
             >
-              <PlusIcon aria-hidden="true" />
+              <Icon icon={PlusSignIcon} aria-hidden="true" />
               Novo webhook
             </Button>
           </DisabledHint>

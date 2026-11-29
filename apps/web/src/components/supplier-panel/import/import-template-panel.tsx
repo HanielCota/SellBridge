@@ -1,4 +1,5 @@
-import { CaretDownIcon } from "@phosphor-icons/react";
+import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { ImportColumnGuide } from "@sellbridge/shared/supplier-panel-import-columns";
 import type { ReactNode } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
@@ -42,7 +43,8 @@ function Disclosure(props: { title: string; amount: ReactNode; children: ReactNo
           <span className="font-medium">{props.title}</span>{" "}
           <span className="text-muted-foreground">{props.amount}</span>
         </span>
-        <CaretDownIcon
+        <Icon
+          icon={ArrowDown01Icon}
           className="size-4 flex-none text-muted-foreground motion-safe:transition-transform motion-safe:duration-200 group-open:rotate-180"
           aria-hidden="true"
         />
@@ -88,7 +90,7 @@ function GuideDownload({ files }: { files: Files }) {
         if (data !== undefined) downloadCsv("guia-colunas.csv", data.guideCsv);
       }}
     >
-      <DownloadIcon aria-hidden="true" />
+      <Icon icon={DownloadIcon} aria-hidden="true" />
       Baixar guia com todas as colunas
     </Button>
   );

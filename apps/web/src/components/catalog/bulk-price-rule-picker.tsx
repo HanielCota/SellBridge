@@ -1,6 +1,7 @@
+import { SlidersHorizontalIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { SellableCatalogProduct } from "@sellbridge/database/repositories";
 import { MAX_PROFIT_MARGIN_PERCENT, MIN_PROFIT_MARGIN_PERCENT } from "@sellbridge/shared/schemas";
-import { SlidersHorizontalIcon } from "@phosphor-icons/react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
@@ -93,7 +94,7 @@ function PercentStepper({
           disabled={current <= MIN_PROFIT_MARGIN_PERCENT}
           onClick={() => step(-MARGIN_STEP)}
         >
-          <DecreaseIcon aria-hidden="true" />
+          <Icon icon={DecreaseIcon} aria-hidden="true" />
         </Button>
       </Hint>
       <span className="flex items-center rounded-md text-sm font-medium tabular-nums has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
@@ -116,7 +117,7 @@ function PercentStepper({
           disabled={current >= MAX_PROFIT_MARGIN_PERCENT}
           onClick={() => step(MARGIN_STEP)}
         >
-          <IncreaseIcon aria-hidden="true" />
+          <Icon icon={IncreaseIcon} aria-hidden="true" />
         </Button>
       </Hint>
     </div>
@@ -175,7 +176,7 @@ function ProductMarginAdjust({
         onClick={() => onPercentChange(sharedPercent)}
         className="flex items-center gap-1.5 rounded-md text-xs text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <SlidersHorizontalIcon className="size-3.5" aria-hidden="true" />
+        <Icon icon={SlidersHorizontalIcon} className="size-3.5" aria-hidden="true" />
         Usar outra margem neste produto
       </button>
     );

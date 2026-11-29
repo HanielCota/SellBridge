@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { SolarIcon, type SolarIconName } from "./solar-icon";
+import { NavGlyph, type NavGlyphName } from "./nav-glyph";
 
 /** The sidebar's top-level parts: the account's own pages and, for the team, theirs. */
 export type SidebarArea = "business" | "administration";
@@ -8,7 +8,7 @@ export interface RailArea {
   area: SidebarArea;
   /** Name under the icon, also the entry's accessible name. */
   label: string;
-  icon: SolarIconName;
+  icon: NavGlyphName;
   /** Something in the area waits for the user: a dot on the icon, the panel says what. */
   needsAttention: boolean;
 }
@@ -17,7 +17,7 @@ function RailItemContent({ item, active }: { item: RailArea; active: boolean }) 
   return (
     <>
       <span className="staff-rail-tile" data-active={active}>
-        <SolarIcon name={item.icon} className="size-5" />
+        <NavGlyph name={item.icon} className="size-5" />
         {item.needsAttention ? <span aria-hidden="true" className="staff-rail-dot" /> : null}
       </span>
       <span className="staff-rail-label">{item.label}</span>

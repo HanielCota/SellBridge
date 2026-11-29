@@ -1,6 +1,7 @@
+import { ArrowLeft02Icon, ArrowRight02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { OnboardingProfile } from "@sellbridge/database/repositories";
 import type { ProductSourceChoice } from "@sellbridge/shared/product-sources";
-import { ArrowLeftIcon, ArrowRightIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { SupplierPicker } from "@/components/onboarding/supplier-picker";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -81,7 +82,7 @@ function SourceChoiceActions({
           onBack();
         }}
       >
-        <ArrowLeftIcon aria-hidden="true" />
+        <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
         Voltar
       </Button>
       <Button
@@ -93,7 +94,7 @@ function SourceChoiceActions({
         }}
       >
         {saveButtonLabel(saving)}
-        <ArrowRightIcon aria-hidden="true" />
+        <Icon icon={ArrowRight02Icon} aria-hidden="true" />
       </Button>
     </div>
   );

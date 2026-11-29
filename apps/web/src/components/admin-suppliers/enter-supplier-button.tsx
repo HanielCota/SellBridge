@@ -1,5 +1,6 @@
+import { Login03Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { AdminSupplier } from "@sellbridge/database/repositories";
-import { SignInIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -48,7 +49,7 @@ export function EnterSupplierButton({ supplier }: { supplier: AdminSupplier }) {
         disabled={isFinding || pendingUserId !== null}
         onClick={() => void enter()}
       >
-        <SignInIcon aria-hidden="true" />
+        <Icon icon={Login03Icon} aria-hidden="true" />
       </Button>
     </Hint>
   );

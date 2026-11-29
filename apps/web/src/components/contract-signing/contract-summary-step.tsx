@@ -1,5 +1,6 @@
+import { LinkSquare02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { ContractDocument } from "@sellbridge/shared/contract-documents";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { AuthSubmitButton } from "@/components/auth/auth-page";
 import { submitHandler } from "@/components/form/form-bindings";
@@ -48,7 +49,7 @@ export function ContractSummaryStep(props: ContractSummaryStepProps) {
         target="_blank"
         className="inline-flex min-h-11 items-center gap-2 text-subhead font-medium text-brand-text underline underline-offset-2"
       >
-        <ArrowSquareOutIcon aria-hidden="true" className="size-4" />
+        <Icon icon={LinkSquare02Icon} aria-hidden="true" className="size-4" />
         Ler o contrato completo
       </Link>
       <AuthSubmitButton

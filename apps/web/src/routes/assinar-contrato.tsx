@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import { contractFor } from "@sellbridge/shared/contract-documents";
 import { internalPathSchema } from "@sellbridge/shared/schemas";
 import { createFileRoute, Link, redirect, useNavigate, useRouter } from "@tanstack/react-router";
@@ -123,7 +124,7 @@ function SigningWayOut({
         to="/suporte"
         className={buttonVariants({ variant: "outline", className: "min-h-11 w-full" })}
       >
-        <SupportIcon aria-hidden="true" />
+        <Icon icon={SupportIcon} aria-hidden="true" />
         Falar com o suporte
       </Link>
       <WayBack

@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import type { SellableCatalogProduct } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
 import type { PriceRule } from "@sellbridge/shared/schemas";
@@ -48,7 +49,7 @@ function ProductStepper({
               aria-label="Produto anterior"
               onClick={() => onIndexChange((index - 1 + total) % total)}
             >
-              <PreviousIcon aria-hidden="true" />
+              <Icon icon={PreviousIcon} aria-hidden="true" />
             </Button>
           </Hint>
           {index + 1} de {total}
@@ -60,7 +61,7 @@ function ProductStepper({
               aria-label="Próximo produto"
               onClick={() => onIndexChange((index + 1) % total)}
             >
-              <NextIcon aria-hidden="true" />
+              <Icon icon={NextIcon} aria-hidden="true" />
             </Button>
           </Hint>
         </span>

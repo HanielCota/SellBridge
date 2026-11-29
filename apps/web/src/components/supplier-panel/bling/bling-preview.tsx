@@ -1,4 +1,5 @@
-import { DownloadSimpleIcon } from "@phosphor-icons/react";
+import { Download04Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { ErpImportRow } from "@sellbridge/shared/erp-catalog";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -85,7 +86,7 @@ function NewProductsCsvButton({ supplierId, readId }: { supplierId: string; read
   }
   return (
     <Button variant="outline" size="lg" disabled={busy} onClick={() => void download()}>
-      <DownloadSimpleIcon aria-hidden="true" />
+      <Icon icon={Download04Icon} aria-hidden="true" />
       {busy ? "Baixando…" : "Baixar os novos em planilha"}
     </Button>
   );

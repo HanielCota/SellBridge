@@ -20,7 +20,7 @@ import { authClient } from "@/lib/auth-client";
 import { forgetTabProfile } from "@/lib/tab-profile";
 import { cn } from "@/lib/utils";
 import { type AccountMenuEntry, accountMenuEntries } from "./account-pages";
-import { SolarIcon, type SolarIconName } from "./solar-icon";
+import { NavGlyph, type NavGlyphName } from "./nav-glyph";
 
 const appRoute = getRouteApi("/_app");
 /** Keeps the menu off the window edge on a narrow phone. */
@@ -59,13 +59,13 @@ function ThemeItem() {
       // min-h-11: a 44 px target for a thumb on a phone.
       className="staff-account-row min-h-11 pr-2.5 *:data-[slot=dropdown-menu-checkbox-item-indicator]:hidden"
     >
-      <SolarIcon name="theme" />
+      <NavGlyph name="theme" />
       <span>
         Tema<span className="sr-only"> escuro</span>
       </span>
       <span className="ms-auto flex shrink-0 items-center gap-1" aria-hidden="true">
-        <SolarIcon name="moon" className="size-4" />
-        <SolarIcon name="sun" className="size-4" />
+        <NavGlyph name="moon" className="size-4" />
+        <NavGlyph name="sun" className="size-4" />
         <span className="staff-account-toggle" />
       </span>
     </DropdownMenuCheckboxItem>
@@ -82,7 +82,7 @@ function TeamModeItem({ enabled, role }: { enabled: boolean; role: string }) {
       onSelect={(event) => event.preventDefault()}
       className="staff-account-row pr-2.5 *:data-[slot=dropdown-menu-checkbox-item-indicator]:hidden"
     >
-      <SolarIcon name="shield" />
+      <NavGlyph name="shield" />
       {name}
       {/* Drawn like the Switch so on/off reads at a glance; the item itself carries the state. */}
       <span className="staff-account-toggle" aria-hidden="true" />
@@ -96,13 +96,13 @@ function MenuLink({
   label,
 }: {
   to: "/perfil" | "/onboarding";
-  icon: SolarIconName;
+  icon: NavGlyphName;
   label: string;
 }) {
   return (
     <DropdownMenuItem asChild className="staff-account-row">
       <Link to={to}>
-        <SolarIcon name={icon} />
+        <NavGlyph name={icon} />
         {label}
       </Link>
     </DropdownMenuItem>
@@ -136,7 +136,7 @@ function MenuEntry({
     <>
       <DropdownMenuSeparator className="-mx-1.5" />
       <DropdownMenuItem onSelect={onSignOut} className="staff-account-row">
-        <SolarIcon name="exit" />
+        <NavGlyph name="exit" />
         Sair da conta
       </DropdownMenuItem>
     </>

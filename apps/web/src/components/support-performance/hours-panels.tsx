@@ -1,10 +1,16 @@
+import {
+  Alert02Icon,
+  Cancel01Icon,
+  InformationCircleIcon,
+  Tick02Icon,
+} from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type {
   HeatCell,
   HeatTicket,
   SupportPerformanceReport,
 } from "@sellbridge/shared/support-performance";
 import { Link } from "@tanstack/react-router";
-import { CheckIcon, InfoIcon, WarningIcon, XIcon } from "@phosphor-icons/react";
 import { SmartDate } from "@/components/data/smart-date";
 import { formatMinutes, subjectFullLabel } from "@/features/support/performance-format";
 import {
@@ -40,17 +46,17 @@ const NOTE_TONES: Record<CellTip["noteTone"], string> = {
   good: "bg-chart-brand/12 text-brand-text",
 };
 
-const NOTE_ICONS: Record<CellTip["noteTone"], typeof CheckIcon> = {
-  danger: WarningIcon,
-  warning: WarningIcon,
-  info: InfoIcon,
-  good: CheckIcon,
+const NOTE_ICONS: Record<CellTip["noteTone"], typeof Tick02Icon> = {
+  danger: Alert02Icon,
+  warning: Alert02Icon,
+  info: InformationCircleIcon,
+  good: Tick02Icon,
 };
 
 export function HourCellTip({ anchor, tip }: { anchor: CellAnchor; tip: CellTip }) {
   const above = anchor.top >= TIP_ROOM;
   const left = Math.min(Math.max(anchor.centerX - TIP_WIDTH / 2, 0), anchor.width - TIP_WIDTH);
-  const Icon = NOTE_ICONS[tip.noteTone];
+  const shownIcon = NOTE_ICONS[tip.noteTone];
   return (
     <div
       role="tooltip"
@@ -75,7 +81,12 @@ export function HourCellTip({ anchor, tip }: { anchor: CellAnchor; tip: CellTip 
           NOTE_TONES[tip.noteTone],
         )}
       >
-        <Icon className="mt-px size-3.5 shrink-0" weight="bold" aria-hidden="true" />
+        <Icon
+          icon={shownIcon}
+          className="mt-px size-3.5 shrink-0"
+          weight="bold"
+          aria-hidden="true"
+        />
         {tip.note}
       </span>
       <span className="text-caption text-muted-foreground">
@@ -155,7 +166,7 @@ export function PickedCellPanel({
           aria-label="Fechar"
           className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <XIcon className="size-4" aria-hidden="true" />
+          <Icon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
         </button>
       </div>
       {cell.recent.length === 0 ? (

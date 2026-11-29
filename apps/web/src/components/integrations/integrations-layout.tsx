@@ -1,4 +1,5 @@
-import { ArrowSquareOutIcon, BookOpenIcon, CodeIcon } from "@phosphor-icons/react";
+import { BookOpen01Icon, LinkSquare02Icon, SourceCodeIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { ReactNode } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -11,9 +12,9 @@ function DocumentationLinks() {
     <p className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
       <Button asChild variant="outline" size="sm">
         <a href={API_DOCS_URL} target="_blank" rel="noreferrer">
-          <BookOpenIcon aria-hidden="true" />
+          <Icon icon={BookOpen01Icon} aria-hidden="true" />
           Documentação técnica
-          <ArrowSquareOutIcon aria-hidden="true" />
+          <Icon icon={LinkSquare02Icon} aria-hidden="true" />
           <span className="sr-only">(abre em nova aba)</span>
         </a>
       </Button>
@@ -55,7 +56,7 @@ export function DeveloperArea({ children }: { children: ReactNode }) {
     <section aria-labelledby="programadores-titulo" className="surface-card rounded-3xl bg-card">
       <div className="flex items-start gap-3.5 p-5 sm:p-6">
         <span className="grid size-11 flex-none place-items-center rounded-2xl bg-muted text-muted-foreground">
-          <CodeIcon aria-hidden="true" className="size-5" />
+          <Icon icon={SourceCodeIcon} aria-hidden="true" className="size-5" />
         </span>
         <div className="grid min-w-0 gap-1">
           <h2 id="programadores-titulo" className="text-subhead font-medium">

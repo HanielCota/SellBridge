@@ -1,5 +1,6 @@
+import { Alert02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { ErrorComponent, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
-import { WarningIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { NewVersionNotice } from "@/components/layout/new-version-notice";
 import { useEffect, useState } from "react";
@@ -26,7 +27,7 @@ export function DefaultCatchBoundary({ error }: ErrorComponentProps) {
   }, [error, route]);
   return (
     <div className="flex min-h-[50svh] flex-col items-center justify-center gap-4 p-6 text-center">
-      <WarningIcon className="size-10 text-destructive" aria-hidden="true" />
+      <Icon icon={Alert02Icon} className="size-10 text-destructive" aria-hidden="true" />
       <div className="space-y-1">
         <h1 className="text-lg font-medium">Esta página não abriu</h1>
         <p className="text-sm text-muted-foreground">

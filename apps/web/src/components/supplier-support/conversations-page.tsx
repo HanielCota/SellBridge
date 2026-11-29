@@ -1,3 +1,5 @@
+import { ChartColumnIcon, Comment01Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import type { SupplierConversationsSearch, TicketStatus } from "@sellbridge/shared/schemas";
 import {
@@ -5,7 +7,6 @@ import {
   SUPPLIER_CONVERSATION_TOPIC_LABELS,
   type ConversationSide,
 } from "@sellbridge/shared/supplier-conversation-topics";
-import { ChartBarIcon, ChatsCircleIcon, PlusIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { FilterTabs } from "@/components/data/filter-tabs";
@@ -36,7 +37,7 @@ function NewConversationButton() {
   return (
     <Button asChild>
       <Link to="/suporte/fornecedores/novo">
-        <PlusIcon aria-hidden="true" />
+        <Icon icon={PlusSignIcon} aria-hidden="true" />
         Falar com um fornecedor
       </Link>
     </Button>
@@ -48,7 +49,7 @@ function ReportButton() {
   return (
     <Button asChild variant="outline">
       <Link to="/suporte/revendedores/relatorio">
-        <ChartBarIcon aria-hidden="true" />
+        <Icon icon={ChartColumnIcon} aria-hidden="true" />
         Ver relatório
       </Link>
     </Button>
@@ -59,7 +60,7 @@ function NoConversations({ kind, isFiltered }: { kind: ProfileKind; isFiltered: 
   if (isFiltered) {
     return (
       <EmptyState
-        icon={ChatsCircleIcon}
+        icon={Comment01Icon}
         title="Nenhuma conversa com esses filtros"
         description={
           kind === "supplier" ? "Mude a busca ou o assunto." : "Mude a busca ou a situação."
@@ -70,7 +71,7 @@ function NoConversations({ kind, isFiltered }: { kind: ProfileKind; isFiltered: 
   if (kind === "supplier") {
     return (
       <EmptyState
-        icon={ChatsCircleIcon}
+        icon={Comment01Icon}
         title="Nenhuma mensagem de revendedor ainda"
         description="Quando uma loja que vende seus produtos escrever, a conversa aparece aqui e você recebe um aviso."
       />
@@ -78,7 +79,7 @@ function NoConversations({ kind, isFiltered }: { kind: ProfileKind; isFiltered: 
   }
   return (
     <EmptyState
-      icon={ChatsCircleIcon}
+      icon={Comment01Icon}
       title="Você ainda não falou com fornecedores"
       description="Escolha a loja, o assunto e escreva. O fornecedor responde por aqui."
     />
@@ -226,7 +227,7 @@ function EmptyResults({
     const tab = CONVERSATION_STATUS_LABELS.supplier[search.status ?? "open"];
     return (
       <EmptyState
-        icon={ChatsCircleIcon}
+        icon={Comment01Icon}
         title={`Nenhuma conversa de ${SUPPLIER_CONVERSATION_TOPIC_LABELS[search.assunto]} em ${tab}`}
         description="Escolha Todos os assuntos para ver as outras conversas."
       />
@@ -234,9 +235,7 @@ function EmptyResults({
   }
   if (side === "supplier" && search.query === undefined) {
     const empty = EMPTY_TABS[search.status ?? "open"];
-    return (
-      <EmptyState icon={ChatsCircleIcon} title={empty.title} description={empty.description} />
-    );
+    return <EmptyState icon={Comment01Icon} title={empty.title} description={empty.description} />;
   }
   return <NoConversations kind={kind} isFiltered />;
 }

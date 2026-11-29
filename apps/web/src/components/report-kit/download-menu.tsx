@@ -1,11 +1,11 @@
 import {
-  CaretDownIcon,
-  ChartBarIcon,
-  DownloadSimpleIcon,
-  FilePdfIcon,
-  TableIcon,
-} from "@phosphor-icons/react";
-import type { ComponentType } from "react";
+  ArrowDown01Icon,
+  ChartColumnIcon,
+  Download04Icon,
+  Pdf01Icon,
+  Table01Icon,
+} from "@hugeicons/core-free-icons";
+import { Icon, type IconData } from "@/components/icons/icon";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -26,10 +26,10 @@ export type DownloadOption = {
   description: string;
 } & ({ href: string } | { onSelect: () => void });
 
-const KIND_ICONS: Record<DownloadKind, ComponentType<{ className?: string }>> = {
-  spreadsheet: TableIcon,
-  report: ChartBarIcon,
-  pdf: FilePdfIcon,
+const KIND_ICONS: Record<DownloadKind, IconData> = {
+  spreadsheet: Table01Icon,
+  report: ChartColumnIcon,
+  pdf: Pdf01Icon,
 };
 
 interface DownloadMenuProps {
@@ -43,10 +43,10 @@ interface DownloadMenuProps {
 }
 
 function OptionContent({ option }: { option: DownloadOption }) {
-  const Icon = KIND_ICONS[option.kind];
+  const shownIcon = KIND_ICONS[option.kind];
   return (
     <>
-      <Icon className="mt-0.5 size-4 self-start text-muted-foreground" />
+      <Icon icon={shownIcon} className="mt-0.5 size-4 self-start text-muted-foreground" />
       <span className="flex min-w-0 flex-col">
         <span className="font-medium text-foreground">{option.label}</span>
         <span className="text-xs text-muted-foreground">{option.description}</span>
@@ -81,9 +81,9 @@ export function DownloadMenu({ periodLabel, options, teamNames, size = "lg" }: D
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size={size} className="print:hidden">
-          <DownloadSimpleIcon aria-hidden="true" />
+          <Icon icon={Download04Icon} aria-hidden="true" />
           Baixar
-          <CaretDownIcon data-icon="inline-end" aria-hidden="true" />
+          <Icon icon={ArrowDown01Icon} data-icon="inline-end" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80 max-w-[calc(100vw-2rem)]">

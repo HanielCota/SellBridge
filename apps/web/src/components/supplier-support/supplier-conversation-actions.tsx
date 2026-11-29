@@ -1,6 +1,7 @@
+import { Attachment01Icon, CheckmarkCircle02Icon, PackageIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { ConversationSummaryOrder } from "@sellbridge/database/repositories";
 import type { TicketStatus } from "@sellbridge/shared/ticket-rules";
-import { CheckCircleIcon, PackageIcon, PaperclipIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -50,7 +51,7 @@ export function FinishConversationButton({
       disabled={mutation.isPending}
       onClick={() => mutation.mutate()}
     >
-      <CheckCircleIcon aria-hidden="true" />
+      <Icon icon={CheckmarkCircle02Icon} aria-hidden="true" />
       {mutation.isPending ? "Finalizando…" : "Finalizar"}
     </Button>
   );
@@ -72,7 +73,7 @@ export function SupplierOrderButton({
   return (
     <Button asChild variant="outline" size="sm" className={SIZE_CLASSES[size]}>
       <a href={profileLink(href)}>
-        <PackageIcon aria-hidden="true" />
+        <Icon icon={PackageIcon} aria-hidden="true" />
         Ver pedido
       </a>
     </Button>
@@ -92,7 +93,7 @@ function ReceiptButton({ attachmentId, size }: { attachmentId: string | null; si
         target="_blank"
         rel="noreferrer"
       >
-        <PaperclipIcon aria-hidden="true" />
+        <Icon icon={Attachment01Icon} aria-hidden="true" />
         Ver comprovante
       </a>
     </Button>

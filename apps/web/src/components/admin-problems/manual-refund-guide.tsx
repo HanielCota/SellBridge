@@ -1,4 +1,5 @@
-import { ChatCircleDotsIcon } from "@phosphor-icons/react";
+import { BubbleChatIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -65,7 +66,7 @@ function ResellerTicket({ refund }: { refund: ManualRefund }) {
   return (
     <Button asChild variant="outline" className="w-fit">
       <Link to="/admin/chamados/$ticketId" params={{ ticketId: refund.ticketId }}>
-        <ChatCircleDotsIcon aria-hidden="true" />
+        <Icon icon={BubbleChatIcon} aria-hidden="true" />
         Abrir o chamado do revendedor
       </Link>
     </Button>

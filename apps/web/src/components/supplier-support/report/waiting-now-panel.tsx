@@ -1,5 +1,6 @@
+import { Comment01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { SupplierSupportReport } from "@sellbridge/shared/supplier-support-report";
-import { ChatsCircleIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { TonePill } from "@/components/data/tone-status";
 import { Button } from "@/components/ui/button";
@@ -26,7 +27,7 @@ export function WaitingNowPanel({ waiting }: { waiting: SupplierSupportReport["w
       {waiting.count === 0 ? null : (
         <Button asChild className="h-11 sm:h-9">
           <Link to="/suporte/revendedores" search={{ status: "open" }}>
-            <ChatsCircleIcon aria-hidden="true" />
+            <Icon icon={Comment01Icon} aria-hidden="true" />
             Responder agora
           </Link>
         </Button>

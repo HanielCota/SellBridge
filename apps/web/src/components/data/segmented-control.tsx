@@ -1,4 +1,4 @@
-import type { Icon } from "@phosphor-icons/react";
+import { Icon, type IconData } from "@/components/icons/icon";
 import { useRef, useState } from "react";
 import { TrackPill } from "@/components/data/track-pill";
 import { useActiveIndicator } from "@/components/data/use-active-indicator";
@@ -26,7 +26,7 @@ export function SegmentedControl<TValue extends string>({
   /** Optional tally beside each label; omitted while it loads. */
   counts?: Partial<Record<TValue, number>> | undefined;
   /** Optional icon before each label. */
-  icons?: Partial<Record<TValue, Icon>> | undefined;
+  icons?: Partial<Record<TValue, IconData>> | undefined;
   /** Fill the container, options sharing the width (a sheet's full-width switch). */
   stretch?: boolean;
   value: TValue;
@@ -80,7 +80,7 @@ function SegmentedOption({
   isPressed,
   paintsOwnPill,
   stretch,
-  icon: OptionIcon,
+  icon: optionIcon,
   label,
   count,
   buttonRef,
@@ -89,7 +89,7 @@ function SegmentedOption({
   isPressed: boolean;
   paintsOwnPill: boolean;
   stretch: boolean;
-  icon: Icon | undefined;
+  icon: IconData | undefined;
   label: string;
   count: number | undefined;
   buttonRef: (node: HTMLButtonElement | null) => void;
@@ -109,7 +109,9 @@ function SegmentedOption({
         stretch && "flex-1 justify-center px-2",
       )}
     >
-      {OptionIcon ? <OptionIcon className="size-4 shrink-0" aria-hidden="true" /> : null}
+      {optionIcon === undefined ? null : (
+        <Icon icon={optionIcon} className="size-4 shrink-0" aria-hidden="true" />
+      )}
       {label}
       {count === undefined ? null : (
         <span className={cn("text-xs tabular-nums", isPressed && "opacity-70")}>{count}</span>

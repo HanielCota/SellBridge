@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import { MAX_BULK_PUBLISH } from "@sellbridge/shared/schemas";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -53,7 +54,7 @@ function PrepareButton({
         aria-describedby={reason === null ? undefined : "prepare-blocked"}
         onClick={onPrepare}
       >
-        <PublishIcon aria-hidden="true" />
+        <Icon icon={PublishIcon} aria-hidden="true" />
         {listings > 0
           ? `Preparar ${pluralize(listings, "anúncio", "anúncios")}`
           : "Preparar anúncios"}

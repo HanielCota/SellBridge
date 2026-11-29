@@ -1,8 +1,9 @@
+import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import { newTicketSearchSchema, type NewTicketSearch } from "@sellbridge/shared/schemas";
 import { supportTopicsFor } from "@sellbridge/shared/support-topics";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { createFileRoute, Link, useCanGoBack, useRouter } from "@tanstack/react-router";
 import { FormErrorAlert } from "@/components/form/form-feedback";
 import { PageHeader } from "@/components/layout/page-header";
@@ -144,7 +145,7 @@ function BackToOrigin({ search }: { search: NewTicketSearch }) {
           router.history.back();
         }}
       >
-        <ArrowLeftIcon aria-hidden="true" />
+        <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
         {origin.label}
       </Link>
     </Button>

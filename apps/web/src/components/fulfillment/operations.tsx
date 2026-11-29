@@ -1,3 +1,5 @@
+import { Icon } from "@/components/icons/icon";
+import { PackageIcon } from "@hugeicons/core-free-icons";
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -9,7 +11,6 @@ import {
   operationsSearchSchema,
   type OperationsUrlSearch,
 } from "@sellbridge/shared/schemas";
-import { PackageIcon } from "@phosphor-icons/react";
 import type { z } from "zod";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import { SearchInput } from "@/components/data/search-input";
@@ -302,7 +303,7 @@ function OperationRow({
         <Hint label={ACTION_ICONS.openOrder.hint} openOnTap={false}>
           <Button variant="outline" onClick={() => onOpen(row)}>
             Abrir pedido
-            <OpenOrderIcon aria-hidden="true" />
+            <Icon icon={OpenOrderIcon} aria-hidden="true" />
           </Button>
         </Hint>
       )}
@@ -339,7 +340,8 @@ function ShipmentDelayBadge({ shipments }: { shipments: OperationRowData["shipme
       label={SHIPMENT_DELAY_HINTS[delay] ?? SHIPMENT_DELAY_LABELS[delay]}
       className="inline-flex items-center gap-1.5 text-footnote font-medium whitespace-nowrap"
     >
-      <OverdueIcon
+      <Icon
+        icon={OverdueIcon}
         className="size-3.5 shrink-0 text-amber-600 dark:text-amber-500"
         weight="bold"
         aria-hidden="true"

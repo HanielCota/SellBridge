@@ -1,3 +1,5 @@
+import { ArrowLeft02Icon, PackageIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { formatCentsForInput, parseOptionalBrlToCents } from "@sellbridge/shared/money";
 import {
   catalogSearchSchema,
@@ -7,7 +9,6 @@ import {
 } from "@sellbridge/shared/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeftIcon, PackageIcon } from "@phosphor-icons/react";
 import { useCallback, useState } from "react";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import { SearchInput } from "@/components/data/search-input";
@@ -77,7 +78,7 @@ function CatalogPage() {
     <>
       <Button asChild variant="ghost" size="sm" className="-ml-3 w-fit">
         <Link to="/fornecedores">
-          <ArrowLeftIcon aria-hidden="true" />
+          <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
           Fornecedores
         </Link>
       </Button>
@@ -90,7 +91,7 @@ function CatalogPage() {
             <Hint label={CONTROL_HINTS.sellSupplier} openOnTap={false}>
               <Button asChild>
                 <Link to="/lojas" search={{ fornecedor: supplier.id }} hash="adicionar-loja">
-                  <StoresIcon aria-hidden="true" />
+                  <Icon icon={StoresIcon} weight="bold" aria-hidden="true" />
                   Vender os produtos dele
                 </Link>
               </Button>

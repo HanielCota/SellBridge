@@ -1,4 +1,5 @@
-import { WarningIcon } from "@phosphor-icons/react";
+import { Alert02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { FREE_SALE_LIMIT } from "@sellbridge/shared/billing";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -131,7 +132,7 @@ function NoticeText({ notice }: { notice: NonNullable<BillingData["notice"]> }) 
   return (
     <div role="alert" className={`flex gap-2 ${tone}`}>
       {copy.tone === "danger" ? (
-        <WarningIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <Icon icon={Alert02Icon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       ) : null}
       <p>
         <span className="font-semibold">{copy.title}.</span> {copy.description}

@@ -1,4 +1,5 @@
-import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
+import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import {
   addDays,
   addMonths,
@@ -250,14 +251,14 @@ function CalendarHeader({
           disabled={previousMonth < startOfMonth(FIRST_CALENDAR_DAY)}
           onClick={() => onShowMonth(previousMonth)}
         >
-          <CaretLeftIcon weight="bold" />
+          <Icon icon={ArrowLeft01Icon} weight="bold" />
         </MonthButton>
         <MonthButton
           label="Próximo mês"
           disabled={nextMonth > max}
           onClick={() => onShowMonth(nextMonth)}
         >
-          <CaretRightIcon weight="bold" />
+          <Icon icon={ArrowRight01Icon} weight="bold" />
         </MonthButton>
       </div>
     </div>

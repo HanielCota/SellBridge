@@ -1,4 +1,5 @@
-import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
+import { ArrowLeft01Icon, ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { Button } from "@/components/ui/button";
 
 interface PaginationBarProps {
@@ -35,7 +36,7 @@ export function PaginationBar({
           disabled={page <= 1}
           onClick={() => onPageChange(page - 1)}
         >
-          <CaretLeftIcon aria-hidden="true" />
+          <Icon icon={ArrowLeft01Icon} aria-hidden="true" />
           Anterior
         </Button>
         <Button
@@ -45,7 +46,7 @@ export function PaginationBar({
           onClick={() => onPageChange(page + 1)}
         >
           Próxima
-          <CaretRightIcon aria-hidden="true" />
+          <Icon icon={ArrowRight01Icon} aria-hidden="true" />
         </Button>
       </div>
     </nav>

@@ -1,4 +1,5 @@
-import { WarningIcon } from "@phosphor-icons/react";
+import { Alert02Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import {
   SUPPLIER_FLAG_LIMIT,
   SUPPLIER_FLAG_LIMIT_WARNING,
@@ -86,8 +87,9 @@ export function TeamNoticesCard({ supplierId, active }: { supplierId: string; ac
     >
       <div className="space-y-1">
         <h2 className="flex items-center gap-2 text-lg font-semibold">
-          <WarningIcon
-            weight="fill"
+          <Icon
+            icon={Alert02Icon}
+            weight="tinted"
             aria-hidden="true"
             className={cn("size-5 shrink-0", tone.text)}
           />

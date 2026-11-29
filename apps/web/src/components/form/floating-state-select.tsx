@@ -1,3 +1,5 @@
+import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import {
   BRAZILIAN_STATE_NAMES,
   BRAZILIAN_STATES,
@@ -5,7 +7,6 @@ import {
   parseState,
   type BrazilianState,
 } from "@sellbridge/shared/brazilian-states";
-import { CaretDownIcon } from "@phosphor-icons/react";
 import { Select as SelectPrimitive } from "radix-ui";
 import { StateFlag } from "@/components/icons/state-flags";
 import { SelectContent, SelectItem } from "@/components/ui/select";
@@ -65,7 +66,8 @@ function StateTrigger({
             {state === null ? null : stateLabel(state)}
           </SelectPrimitive.Value>
         </span>
-        <CaretDownIcon
+        <Icon
+          icon={ArrowDown01Icon}
           aria-hidden="true"
           className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground"
         />

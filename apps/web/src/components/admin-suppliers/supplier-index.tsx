@@ -1,7 +1,8 @@
+import { Icon } from "@/components/icons/icon";
+import { Store01Icon } from "@hugeicons/core-free-icons";
 import type { adminListSuppliers } from "@/features/admin-suppliers/suppliers.functions";
 import type { AdminSupplier, AdminSupplierListItem } from "@sellbridge/database/repositories";
 import type { AdminSupplierListSearch } from "@sellbridge/shared/schemas";
-import { StorefrontIcon } from "@phosphor-icons/react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -101,7 +102,7 @@ function SupplierTable({
   if (query.data.items.length === 0) {
     return (
       <EmptyState
-        icon={StorefrontIcon}
+        icon={Store01Icon}
         title="Nenhum fornecedor"
         description="Cadastre o primeiro fornecedor ou mude a busca."
       />
@@ -200,7 +201,7 @@ export function SupplierIndex({
           <div className="flex flex-wrap gap-2">
             <Hint label={creating ? undefined : CONTROL_HINTS.createSupplier} openOnTap={false}>
               <Button onClick={() => setCreating((current) => !current)}>
-                {creating ? null : <CreateIcon aria-hidden="true" />}
+                {creating ? null : <Icon icon={CreateIcon} aria-hidden="true" />}
                 {creating ? "Fechar cadastro" : "Novo fornecedor"}
               </Button>
             </Hint>

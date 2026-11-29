@@ -1,3 +1,5 @@
+import { ArrowDown01Icon, UserGroupIcon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
 import {
   customersSearchSchema,
@@ -7,7 +9,6 @@ import {
 } from "@sellbridge/shared/schemas";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { CaretDownIcon, UsersThreeIcon } from "@phosphor-icons/react";
 import { AdminDownloadMenu } from "@/components/admin-report/admin-download-menu";
 import { CustomerAttentionTiles } from "@/components/admin/customer-attention-tiles";
 import { CustomerIssuesInbox } from "@/components/admin/customer-issues-inbox";
@@ -116,7 +117,8 @@ function CustomerToggle({ customer }: { customer: RankedCustomer }) {
           </span>
           <span className="block truncate text-xs text-muted-foreground">{customer.email}</span>
         </span>
-        <CaretDownIcon
+        <Icon
+          icon={ArrowDown01Icon}
           weight="bold"
           aria-hidden="true"
           className={cn(
@@ -326,7 +328,7 @@ function NoCustomers({
   if (!filtered) {
     return (
       <EmptyState
-        icon={UsersThreeIcon}
+        icon={UserGroupIcon}
         title="Nenhum cliente com essa busca"
         description="Confira o nome ou o e-mail buscado."
       />
@@ -334,7 +336,7 @@ function NoCustomers({
   }
   return (
     <EmptyState
-      icon={UsersThreeIcon}
+      icon={UserGroupIcon}
       title="Ninguém com esse problema"
       description="Bom sinal. Limpe o filtro para ver todos os clientes."
       action={
