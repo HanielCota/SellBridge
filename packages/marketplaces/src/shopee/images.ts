@@ -1,3 +1,4 @@
+import { logger } from "@sellbridge/shared/logger";
 import { hostnameWithoutBrackets, isNonPublicAddress } from "@sellbridge/shared/network-address";
 import { z } from "zod";
 import { isRetryableError, marketplaceError } from "../errors.ts";
@@ -10,15 +11,55 @@ import { resolveHostWithDns } from "../tiktok-shop/images.ts";
 import { requestPublic, type ShopeeContext } from "./client.ts";
 
 const MAX_PRODUCT_IMAGES = 9;
+const JPEG_QUALITY = 90;
+// Shopee upload_image accepts only JPG, JPEG and PNG; webp photos are converted to JPEG first.
+const ACCEPTED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const imageSchema = z.object({
   image_info: z.object({ image_id: z.string().min(1) }),
 });
 
 function downloadError(position: number, retryable: boolean) {
   return marketplaceError(
-    `Não foi possível baixar a foto ${position} para a Shopee. Use um link HTTPS público para uma imagem JPG ou PNG de até 10 MB.`,
+    `Não foi possível baixar a foto ${position} para a Shopee. Use um link HTTPS público para uma imagem JPG, PNG ou WebP de até 10 MB.`,
     { retryable },
   );
+}
+
+async function convertToJpeg(bytes: Uint8Array<ArrayBuffer>, position: number) {
+  const { default: sharp } = await import("sharp");
+  let jpeg: Uint8Array<ArrayBuffer>;
+  try {
+    const converted = await sharp(bytes)
+      .rotate()
+      .flatten({ background: "#ffffff" })
+      .jpeg({ quality: JPEG_QUALITY })
+      .toBuffer();
+    jpeg = new Uint8Array(converted);
+  } catch (error) {
+    logger.warn("shopee.image_conversion_failed", {
+      position,
+      reason: error instanceof Error ? error.message : String(error),
+    });
+    throw downloadError(position, false);
+  }
+
+  if (jpeg.length > MAX_IMAGE_BYTES) {
+    throw downloadError(position, false);
+  }
+
+  return jpeg;
+}
+
+async function toShopeeFormat(bytes: Uint8Array<ArrayBuffer>, mime: string, position: number) {
+  if (mime === "image/png") {
+    return { bytes, mime, fileName: "photo.png" };
+  }
+
+  if (mime === "image/jpeg") {
+    return { bytes, mime, fileName: "photo.jpg" };
+  }
+
+  return { bytes: await convertToJpeg(bytes, position), mime: "image/jpeg", fileName: "photo.jpg" };
 }
 
 async function uploadImage(context: ShopeeContext, source: string, position: number) {
@@ -49,19 +90,17 @@ async function uploadImage(context: ShopeeContext, source: string, position: num
   const mime = photo.contentType.split(";")[0]?.toLowerCase();
   if (
     photo.status !== 200 ||
-    (mime !== "image/jpeg" && mime !== "image/png") ||
+    mime === undefined ||
+    !ACCEPTED_MIME_TYPES.has(mime) ||
     photo.bytes.length === 0 ||
     photo.bytes.length > MAX_IMAGE_BYTES
   ) {
     throw downloadError(position, photo.status >= 500 || photo.status === 429);
   }
 
+  const image = await toShopeeFormat(photo.bytes, mime, position);
   const form = new FormData();
-  form.set(
-    "image",
-    new Blob([photo.bytes], { type: mime }),
-    mime === "image/png" ? "photo.png" : "photo.jpg",
-  );
+  form.set("image", new Blob([image.bytes], { type: image.mime }), image.fileName);
   form.set("scene", "normal");
   const uploaded = await requestPublic(context, {
     path: "/api/v2/media_space/upload_image",

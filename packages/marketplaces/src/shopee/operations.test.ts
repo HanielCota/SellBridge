@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import { hasMarketplaceCause, LABEL_NOT_READY_CAUSE } from "../errors.ts";
 import type { DownloadImage } from "../tiktok-shop/image-download.ts";
@@ -62,6 +63,15 @@ function setup(routes: Record<string, Responder> = {}) {
     })),
   };
   return { ...api, config, connector: createShopeeConnector(config) };
+}
+
+function publishHooks() {
+  return {
+    creationStartedAt: null,
+    beforeCreate: vi.fn<() => Promise<void>>(async () => undefined),
+    creationRejected: vi.fn<() => Promise<void>>(),
+    creationAbsent: vi.fn<() => Promise<void>>(),
+  };
 }
 
 const catalogRoutes = {
@@ -167,6 +177,80 @@ describe("Shopee listing and stock", () => {
     );
 
     expect(calls.at(-1)?.json).toMatchObject({ tax_info: { ncm: "42029200", cest: sent } });
+  });
+
+  it("converts a webp photo to JPEG before uploading it to Shopee", async () => {
+    const webp = await sharp({
+      create: { width: 8, height: 8, channels: 4, background: "rgba(0, 90, 200, 0.5)" },
+    })
+      .webp()
+      .toBuffer();
+    const { connector, calls, config } = setup({
+      ...catalogRoutes,
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+    });
+    config.downloadImage.mockResolvedValue({
+      status: 200,
+      contentType: "image/webp",
+      bytes: new Uint8Array(webp),
+    });
+
+    await connector.publishProduct(STORE, PRODUCT, publishHooks());
+
+    const image = calls.find((call) => call.path.endsWith("/upload_image"))?.form?.get("image");
+    expect(image).toBeInstanceOf(File);
+    if (!(image instanceof File)) {
+      return;
+    }
+    expect(image.type).toBe("image/jpeg");
+    expect(image.name).toBe("photo.jpg");
+    const metadata = await sharp(new Uint8Array(await image.arrayBuffer())).metadata();
+    expect(metadata.format).toBe("jpeg");
+    expect(metadata.width).toBe(8);
+  });
+
+  it.each([
+    { contentType: "image/png", fileName: "photo.png", bytes: [137, 80, 78, 71] },
+    {
+      contentType: "image/jpeg; charset=binary",
+      fileName: "photo.jpg",
+      bytes: [255, 216, 255, 224],
+    },
+  ])("uploads a $contentType photo unchanged", async ({ contentType, fileName, bytes }) => {
+    const { connector, calls, config } = setup({
+      ...catalogRoutes,
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+    });
+    config.downloadImage.mockResolvedValue({
+      status: 200,
+      contentType,
+      bytes: new Uint8Array(bytes),
+    });
+
+    await connector.publishProduct(STORE, PRODUCT, publishHooks());
+
+    const image = calls.find((call) => call.path.endsWith("/upload_image"))?.form?.get("image");
+    expect(image).toBeInstanceOf(File);
+    if (!(image instanceof File)) {
+      return;
+    }
+    expect(image.name).toBe(fileName);
+    expect(image.type).toBe(contentType.split(";")[0]);
+    expect([...new Uint8Array(await image.arrayBuffer())]).toEqual(bytes);
+  });
+
+  it("refuses a damaged webp photo without retrying", async () => {
+    const { connector, config } = setup(catalogRoutes);
+    config.downloadImage.mockResolvedValue({
+      status: 200,
+      contentType: "image/webp",
+      bytes: new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0]),
+    });
+
+    await expect(connector.publishProduct(STORE, PRODUCT, publishHooks())).rejects.toMatchObject({
+      message: expect.stringContaining("Não foi possível baixar a foto 1"),
+      details: { retryable: false },
+    });
   });
 
   it("publishes under the first recommended category that has no subcategories", async () => {
