@@ -5,6 +5,7 @@ import { SectionCard } from "@/components/layout/section-card";
 import { accountLabel } from "@/features/auth/account-label";
 import { AvatarEditor } from "@/components/profile/avatar-editor";
 import { ProfileNameForm } from "@/components/profile/profile-name-form";
+import { UnconfirmedEmailCard } from "@/components/profile/unconfirmed-email-card";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/_app/perfil")({
@@ -57,6 +58,8 @@ function ProfilePage() {
           />
         </AvatarEditor>
       </section>
+
+      {user.emailVerified ? null : <UnconfirmedEmailCard email={user.email} />}
 
       <SectionCard title="Dados pessoais" description="Como você aparece no app.">
         {/* Keyed by name so the field resets when the saved value changes elsewhere. */}

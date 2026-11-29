@@ -16,6 +16,7 @@ function sessionFor(profileSlug: string | null): AppSession {
       id: "user-1",
       name: "Ana",
       email: "ana@example.test",
+      emailVerified: true,
       role: "user",
       image: null,
       createdAt: START.toISOString(),
