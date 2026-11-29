@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
 import { HeaderActions } from "@/components/layout/header-actions";
 import { BackLink } from "@/components/layout/page-header";
+import { Hint } from "@/components/ui/hint";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -123,10 +124,19 @@ function ValuesSwitch({
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
 }) {
+  // Below 2xl the header has no room for the words: they move to the hint, so it stays one line.
   return (
-    <div className="flex min-h-11 items-center gap-2 print:hidden">
-      <Switch id="report-show-values" checked={checked} onCheckedChange={onCheckedChange} />
-      <Label htmlFor="report-show-values">Valores nas barras</Label>
+    <div className="flex min-h-11 shrink-0 items-center gap-2 print:hidden">
+      {/* The hint wraps a span: on the switch itself, the tooltip's data-state replaced the switch's
+          and the track lost its on color. */}
+      <Hint label="Valores nas barras">
+        <span className="inline-flex shrink-0">
+          <Switch id="report-show-values" checked={checked} onCheckedChange={onCheckedChange} />
+        </span>
+      </Hint>
+      <Label htmlFor="report-show-values" className="max-2xl:sr-only">
+        Valores nas barras
+      </Label>
     </div>
   );
 }
