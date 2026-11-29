@@ -6,6 +6,7 @@ const linked: ForwardItem = {
   supplierId: "supplier-1",
   supplierName: "Malhas Sul",
   supplierActive: true,
+  linkable: false,
 };
 
 describe("forwardBlockers", () => {
@@ -16,11 +17,27 @@ describe("forwardBlockers", () => {
   it("names an item no longer tied to a SellBridge product", () => {
     const blockers = forwardBlockers([
       linked,
-      { title: "Boné", supplierId: null, supplierName: null, supplierActive: null },
+      {
+        title: "Boné",
+        supplierId: null,
+        supplierName: null,
+        supplierActive: null,
+        linkable: false,
+      },
     ]);
 
     expect(blockers).toEqual([
       "“Boné” não está ligado a um produto do SellBridge: o fornecedor apagou o produto ou o anúncio foi criado fora daqui.",
+    ]);
+  });
+
+  it("points to choosing the product when the item came from an outside Shopee ad", () => {
+    const blockers = forwardBlockers([
+      { ...linked, title: "Kit Chinelo", supplierId: null, linkable: true },
+    ]);
+
+    expect(blockers).toEqual([
+      "“Kit Chinelo” foi vendido por um anúncio criado direto na Shopee. Toque em “Escolher o produto” ao lado do item e diga qual produto do catálogo é este.",
     ]);
   });
 
