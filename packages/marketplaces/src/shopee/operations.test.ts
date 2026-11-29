@@ -146,6 +146,29 @@ describe("Shopee listing and stock", () => {
     });
   });
 
+  it.each([
+    { cest: null, sent: "00" },
+    { cest: "2802100", sent: "2802100" },
+  ])("sends the CEST $sent when the product's CEST is $cest", async ({ cest, sent }) => {
+    const { connector, calls } = setup({
+      ...catalogRoutes,
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+    });
+
+    await connector.publishProduct(
+      STORE,
+      { ...PRODUCT, productFiscal: { ...PRODUCT.productFiscal, cest } },
+      {
+        creationStartedAt: null,
+        beforeCreate: vi.fn<() => Promise<void>>(async () => undefined),
+        creationRejected: vi.fn<() => Promise<void>>(),
+        creationAbsent: vi.fn<() => Promise<void>>(),
+      },
+    );
+
+    expect(calls.at(-1)?.json).toMatchObject({ tax_info: { ncm: "42029200", cest: sent } });
+  });
+
   it("publishes under the first recommended category that has no subcategories", async () => {
     const { connector, calls } = setup({
       ...catalogRoutes,

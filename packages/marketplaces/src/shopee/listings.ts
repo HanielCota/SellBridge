@@ -157,8 +157,20 @@ function productTaxInfo(input: PublishProductInput) {
     ncm: fiscal.ncm ?? undefined,
     origin: fiscal.origin === null ? undefined : String(fiscal.origin),
     measure_unit: fiscal.unit ?? undefined,
-    cest: fiscal.cest ?? undefined,
+    cest: productCest(fiscal.cest),
   };
+}
+
+// Shopee's add_item takes "00" for a product without CEST; leaving it out gets the listing
+// refused with "Please upload the corresponding CEST of NCM".
+const CEST_ABSENT = "00";
+
+function productCest(cest: string | null): string {
+  if (cest === null || cest.trim() === "") {
+    return CEST_ABSENT;
+  }
+
+  return cest.trim();
 }
 
 async function listingBody(
