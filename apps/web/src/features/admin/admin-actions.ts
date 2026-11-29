@@ -90,6 +90,7 @@ export const IMPERSONATED_ACTION_COPY: Readonly<Record<string, string>> = {
   retryListings: "tentou publicar de novo",
   setListingsPausedFn: "pausou ou reativou publicações",
   updateListingPriceFn: "mudou o preço de uma publicação",
+  retitleAndRetryListingFn: "corrigiu o título e tentou publicar de novo",
   saveSupplierReviewFn: "avaliou um fornecedor",
   clearNotificationsFn: "limpou os avisos",
   closeMyTicket: "encerrou um chamado",

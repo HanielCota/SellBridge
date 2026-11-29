@@ -8,10 +8,12 @@ import {
   createTestTenantPair,
   testStoreInput,
 } from "../testing/fixtures.ts";
+import { resetListingErrorsForRetry, updateUnpublishedListingTitle } from "./listing-actions.ts";
 import { findTargetsNeedingSync, markTargetSynced, markTargetSyncFailed } from "./listing-sync.ts";
 import {
   claimTargetForPublishing,
   createListingWithTargets,
+  getTargetForPublishing,
   listListingTargets,
   markTargetFailed,
   markTargetPublished,
@@ -134,6 +136,50 @@ async function targetState(listingTargetId: string) {
     .where(eq(listingTargets.id, listingTargetId));
   return row;
 }
+
+describe("correcting the title of a listing that never went live", () => {
+  it("publishes the corrected title when the reseller retries", async () => {
+    const { listingId, targetId } = await createTarget("BOLSA BAGUETE - ROSÊ");
+    await claimTargetForPublishing(database, targetId);
+    await markTargetFailed(database, targetId, "Categoria geral", { final: true });
+
+    await updateUnpublishedListingTitle(database, tenantA, {
+      listingId,
+      title: "Bolsa feminina baguete pequena de ombro rosa",
+    });
+    await resetListingErrorsForRetry(database, tenantA, [listingId], { billing: null });
+
+    const publishing = await getTargetForPublishing(database, tenantA, targetId);
+    expect(publishing.listing.title).toBe("Bolsa feminina baguete pequena de ombro rosa");
+    expect(publishing.target.status).toBe("pending");
+  });
+
+  it("keeps the title of a listing the marketplace already holds", async () => {
+    const { listingId, targetId } = await createTarget("Anúncio já no ar");
+    await claimTargetForPublishing(database, targetId);
+    await markTargetPublished(database, targetId, { externalId: "SHOPEE-1", externalUrl: null });
+
+    const change = updateUnpublishedListingTitle(database, tenantA, {
+      listingId,
+      title: "Outro título qualquer",
+    });
+
+    await expect(change).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  it("does not let another tenant change the title", async () => {
+    const { listingId, targetId } = await createTarget("Anúncio do tenant A recusado");
+    await claimTargetForPublishing(database, targetId);
+    await markTargetFailed(database, targetId, "Recusado", { final: true });
+
+    const change = updateUnpublishedListingTitle(database, tenantB, {
+      listingId,
+      title: "Título do tenant B",
+    });
+
+    await expect(change).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+});
 
 describe("listing events", () => {
   it("records listing.published with the store and the public url", async () => {
