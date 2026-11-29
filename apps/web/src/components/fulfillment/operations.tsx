@@ -269,7 +269,8 @@ function OperationRow({
         </p>
         <ShipmentsLine row={row} />
       </div>
-      <div className="flex flex-col items-start gap-1">
+      {/* One width for every status pill, so the column reads as a straight line down the list. */}
+      <div className="flex w-[12.5rem] flex-col items-stretch gap-1 *:flex [&_[data-slot=tone-pill]]:w-full [&_[data-slot=tone-pill]]:justify-center">
         {toForward ? (
           <HintedText label={toForwardHint(row.ownItemsOnly)}>
             <TonePill tone="danger" label={toForwardWords(row.ownItemsOnly).badge} />

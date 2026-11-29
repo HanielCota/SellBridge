@@ -83,6 +83,7 @@ export function TonePill({
 }) {
   return (
     <span
+      data-slot="tone-pill"
       className={cn(
         "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-footnote font-medium whitespace-nowrap",
         TONE_PILL_CLASSES[tone],
