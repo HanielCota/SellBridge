@@ -26,6 +26,7 @@ import { ExportLink } from "@/components/reports/export-link";
 import { PeriodFilters } from "@/components/reports/period-filters";
 import { ALL_STORES, chosenStore, storeFilterGroup } from "@/components/reports/store-filter-group";
 import { type DayTotal, OrderStatement } from "@/components/financials/order-statement";
+import { StatementTotals } from "@/components/financials/statement-totals";
 import { SupplierCreditsProvider } from "@/components/financials/supplier-credit";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -103,10 +104,11 @@ function StatementContent() {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
 
-  const { days, day, orders, stores, period } = query.data;
+  const { days, day, orders, stores, period, summary } = query.data;
   const hasFilters = search.query !== undefined || search.stage !== undefined;
   return (
     <section aria-labelledby="extrato-heading" className="space-y-4">
+      <StatementTotals summary={summary} />
       <OrderFilters day={day} stores={stores} period={period} />
       <SupplierCreditsProvider credits={query.data.supplierCredits}>
         <FinancialOrders
