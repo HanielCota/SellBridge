@@ -1,8 +1,9 @@
+import { useState } from "react";
 import { AltArrowLeftIcon, AltArrowRightIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { pageItems } from "./page-items";
+import { pageItems, parsePageInput } from "./page-items";
 
 /** The app shell scrolls this panel; pages outside the shell scroll the window. */
 const MAIN_PANEL_SELECTOR = `[data-scroll-restoration-id="staff-main-panel"]`;
@@ -46,7 +47,7 @@ export function PaginationBar({
         <span>
           {total} {total === 1 ? itemLabel.one : itemLabel.other} ·
         </span>
-        <PageSelect page={page} totalPages={totalPages} onPageChange={goToPage} />
+        <PageInput key={page} page={page} totalPages={totalPages} onPageChange={goToPage} />
       </div>
       <div className="flex items-center gap-1.5">
         <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => goToPage(page - 1)}>
@@ -110,8 +111,9 @@ function PageNumbers({ page, totalPages, onPageChange }: PageControlProps) {
   );
 }
 
-/** Picks any page directly, so page 15 of 30 is one choice away. */
-function PageSelect({ page, totalPages, onPageChange }: PageControlProps) {
+/** Types any page directly, so page 15 of 30 is one Enter away. */
+function PageInput({ page, totalPages, onPageChange }: PageControlProps) {
+  const [draft, setDraft] = useState(String(page));
   if (totalPages <= 1) {
     return (
       <span>
@@ -119,20 +121,33 @@ function PageSelect({ page, totalPages, onPageChange }: PageControlProps) {
       </span>
     );
   }
+  const commit = () => {
+    const target = parsePageInput(draft, totalPages);
+    if (target === null || target === page) {
+      setDraft(String(page));
+      return;
+    }
+    onPageChange(target);
+  };
   return (
     <label className="flex items-center gap-1.5">
       página
-      <select
-        value={page}
-        onChange={(event) => onPageChange(Number(event.target.value))}
-        className="h-9 rounded-[0.625rem] bg-muted px-2 text-sm font-semibold text-foreground tabular-nums"
-      >
-        {Array.from({ length: totalPages }, (_, index) => index + 1).map((option) => (
-          <option key={option} value={option}>
-            {option}
-          </option>
-        ))}
-      </select>
+      <input
+        type="text"
+        inputMode="numeric"
+        enterKeyHint="go"
+        value={draft}
+        onChange={(event) => setDraft(event.target.value)}
+        onBlur={commit}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") {
+            commit();
+          }
+        }}
+        onFocus={(event) => event.target.select()}
+        aria-label={`Página, de 1 a ${totalPages}`}
+        className="h-9 w-14 rounded-[0.625rem] bg-muted px-2 text-center text-sm font-semibold text-foreground tabular-nums outline-none focus-visible:ring-4 focus-visible:ring-ring/30"
+      />
       de {totalPages}
     </label>
   );

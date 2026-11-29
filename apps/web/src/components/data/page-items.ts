@@ -41,3 +41,16 @@ export function pageItems(page: number, totalPages: number): PageItem[] {
     final,
   ];
 }
+
+/** The page a typed value points to, or null when it is not a whole page inside the range. */
+export function parsePageInput(text: string, totalPages: number): number | null {
+  const trimmed = text.trim();
+  if (trimmed === "" || !/^\d+$/.test(trimmed)) {
+    return null;
+  }
+  const page = Number(trimmed);
+  if (page < 1 || page > totalPages) {
+    return null;
+  }
+  return page;
+}

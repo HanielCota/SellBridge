@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pageItems, type PageItem } from "./page-items";
+import { pageItems, parsePageInput, type PageItem } from "./page-items";
 
 function labels(items: PageItem[]): string[] {
   return items.map((item) => (item.kind === "page" ? String(item.page) : "…"));
@@ -32,5 +32,27 @@ describe("pageItems", () => {
 
   it("returns nothing when the page count is not a number", () => {
     expect(pageItems(1, Number.NaN)).toEqual([]);
+  });
+});
+
+describe("parsePageInput", () => {
+  it("reads a typed page inside the range", () => {
+    expect(parsePageInput(" 15 ", 30)).toBe(15);
+  });
+
+  it("rejects a page past the last one", () => {
+    expect(parsePageInput("31", 30)).toBeNull();
+  });
+
+  it("rejects zero", () => {
+    expect(parsePageInput("0", 30)).toBeNull();
+  });
+
+  it("rejects text that is not a whole number", () => {
+    expect(parsePageInput("1,5", 30)).toBeNull();
+  });
+
+  it("rejects an empty value", () => {
+    expect(parsePageInput("   ", 30)).toBeNull();
   });
 });
