@@ -106,7 +106,7 @@ export function sellerReportCharts(input: SellerReportInput): ReportChart[] {
     {
       kind: "calendar",
       title: "Vendas por dia",
-      note: "Quantas vendas cada dia do período teve; passe o mouse para ver a receita.",
+      note: "Vendas e receita de cada dia do período.",
       fromDate: input.calendar.fromDate,
       toDate: input.calendar.toDate,
       days: input.calendar.days.map((day) => ({
