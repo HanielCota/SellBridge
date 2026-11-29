@@ -243,6 +243,13 @@ function OperationFilters({
   );
 }
 
+function toForwardHint(ownItemsOnly: boolean): string {
+  if (ownItemsOnly) {
+    return "O comprador já pagou; prepare o envio do pedido";
+  }
+  return "O comprador já pagou; envie ao fornecedor para ele preparar o pedido";
+}
+
 // Both row actions share one width so the buttons line up down the list.
 const ROW_ACTION_WIDTH = "min-w-48";
 
@@ -276,9 +283,11 @@ function OperationRow({
       </div>
       <div className="flex flex-col items-start gap-1">
         {toForward ? (
-          <PaymentPill tone="warning" icon={DangerTriangleIcon}>
-            {toForwardWords(row.ownItemsOnly).badge}
-          </PaymentPill>
+          <HintedText label={toForwardHint(row.ownItemsOnly)}>
+            <PaymentPill tone="warning" icon={DangerTriangleIcon}>
+              {toForwardWords(row.ownItemsOnly).badge}
+            </PaymentPill>
+          </HintedText>
         ) : (
           <HintedText label={ORDER_STATUS_HINTS[row.status] ?? "Situação do pedido"}>
             <OrderStatusBadge status={row.status} />
