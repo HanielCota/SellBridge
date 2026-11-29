@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { CardPaymentDialog } from "@/components/payments/card-payment-dialog";
 import { PixPaymentDialog } from "@/components/payments/pix-payment-dialog";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -14,6 +15,7 @@ import { confirmAsaasPaymentReturnFn } from "@/features/supplier-payments/asaas.
 import {
   confirmSupplierPaymentReturnFn,
   type getResellerSupplierPaymentFn,
+  payParcelByCardFn,
   startSupplierCheckoutFn,
 } from "@/features/supplier-payments/supplier-payments.functions";
 import {
@@ -21,6 +23,7 @@ import {
   showsProtectionSeal,
 } from "@/features/supplier-payments/protection-seal";
 import { resellerRefundText } from "@/features/supplier-payments/refund-copy";
+import type { CardFormInput } from "@/features/supplier-payments/card-form";
 import type { PixCharge, SupplierCheckout } from "@/features/supplier-payments/supplier-checkout";
 import { resellerSupplierPaymentQueryOptions } from "@/features/supplier-payments/supplier-payments.queries";
 import { SUPPORT_HOURS_TEXT } from "@/features/support/response-time";
@@ -118,21 +121,21 @@ const PAY_CHOICES: readonly { method: SupplierPayMethod; label: string; primary:
 
 function PayButtons({
   shipmentId,
-  onPix,
+  onOpened,
 }: {
   shipmentId: string;
-  onPix: (pix: PixCharge) => void;
+  onOpened: (checkout: SupplierCheckout) => void;
 }) {
   const queryClient = useQueryClient();
   const start = useMutation({
     mutationFn: (payMethod: SupplierPayMethod) =>
       startSupplierCheckoutFn({ data: { shipmentId, payMethod } }),
     onSuccess: (checkout: SupplierCheckout) => {
-      if (checkout.kind === "pix") {
-        onPix(checkout.pix);
+      if (checkout.kind === "redirect") {
+        window.location.assign(checkout.checkoutUrl);
         return;
       }
-      window.location.assign(checkout.checkoutUrl);
+      onOpened(checkout);
     },
     onError: async (error) => {
       toast.error(errorMessage(error), { id: "action-error" });
@@ -142,7 +145,7 @@ function PayButtons({
       });
     },
   });
-  // A card payment stays "Abrindo…" until the browser leaves: a second click would not help.
+  // The hidden Mercado Pago path stays "Abrindo…" until the browser leaves.
   const leaving = start.isSuccess && start.data.kind === "redirect";
   const busy = start.isPending || leaving;
   return (
@@ -279,7 +282,7 @@ function ManualRefundAction({ view }: { view: PaymentView }) {
 function PayNow(props: {
   shipmentId: string;
   amountCents: number;
-  onPix: (pix: PixCharge) => void;
+  onOpened: (checkout: SupplierCheckout) => void;
 }) {
   return (
     <>
@@ -288,7 +291,7 @@ function PayNow(props: {
         <strong className="text-2xl font-semibold">{formatCents(props.amountCents)}</strong>
       </p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <PayButtons shipmentId={props.shipmentId} onPix={props.onPix} />
+        <PayButtons shipmentId={props.shipmentId} onOpened={props.onOpened} />
         <span className="text-sm text-muted-foreground">
           Pix ou cartão de crédito à vista. O valor fica guardado e só vai para o fornecedor depois
           da entrega.
@@ -296,6 +299,63 @@ function PayNow(props: {
       </div>
     </>
   );
+}
+
+const PAYEE_LINE = "Pagamento ao fornecedor deste pedido. O valor fica guardado até a entrega.";
+
+/** Pays the open card charge and shows the payment as it now stands. */
+function useCardPayment(shipmentId: string, close: () => void) {
+  const queryClient = useQueryClient();
+  return async (card: CardFormInput) => {
+    const view = await payParcelByCardFn({ data: { shipmentId, card } });
+    queryClient.setQueryData(resellerSupplierPaymentQueryOptions(shipmentId).queryKey, view);
+    close();
+    toast.success(
+      view.badge.kind === "paid"
+        ? "Cartão aprovado. O valor fica protegido até a entrega."
+        : "Pagamento em análise. Avisamos aqui assim que for aprovado.",
+    );
+  };
+}
+
+/** The Pix and card windows a click on the pay buttons opens, inside SellBridge. */
+function usePaymentDialogs(shipmentId: string, paid: boolean) {
+  const [pix, setPix] = useState<PixCharge | null>(null);
+  const [open, setOpen] = useState<"pix" | "card" | null>(null);
+  const close = () => setOpen(null);
+  usePixWaiting(shipmentId, open === "pix", paid, close);
+  const payByCard = useCardPayment(shipmentId, close);
+  const onOpened = (checkout: SupplierCheckout) => {
+    if (checkout.kind === "pix") {
+      setPix(checkout.pix);
+      setOpen("pix");
+      return;
+    }
+    if (checkout.kind === "card") {
+      setOpen("card");
+    }
+  };
+  const dialogs = (amountCents: number) => (
+    <>
+      {pix === null ? null : (
+        <PixPaymentDialog
+          open={open === "pix"}
+          onOpenChange={(isOpen) => setOpen(isOpen ? "pix" : null)}
+          amountCents={amountCents}
+          payeeLine={PAYEE_LINE}
+          pix={pix}
+        />
+      )}
+      <CardPaymentDialog
+        open={open === "card"}
+        onOpenChange={(isOpen) => setOpen(isOpen ? "card" : null)}
+        amountCents={amountCents}
+        payeeLine={PAYEE_LINE}
+        onPay={payByCard}
+      />
+    </>
+  );
+  return { onOpened, dialogs };
 }
 
 /** "R$ 59,90 pagos por Pix": the gateway is named only on the hidden Mercado Pago path. */
@@ -321,9 +381,7 @@ function PaidLine({ view }: { view: PaymentView }) {
 export function ResellerSupplierPayment({ shipmentId }: { shipmentId: string }) {
   const query = useQuery(resellerSupplierPaymentQueryOptions(shipmentId));
   const confirming = useCheckoutReturn(shipmentId);
-  const [pix, setPix] = useState<PixCharge | null>(null);
-  const [pixOpen, setPixOpen] = useState(false);
-  usePixWaiting(shipmentId, pixOpen, query.data?.badge.kind === "paid", () => setPixOpen(false));
+  const payment = usePaymentDialogs(shipmentId, query.data?.badge.kind === "paid");
   if (query.isPending || confirming) {
     return <Skeleton className="h-24 rounded-2xl" />;
   }
@@ -354,21 +412,10 @@ export function ResellerSupplierPayment({ shipmentId }: { shipmentId: string }) 
         <PayNow
           shipmentId={shipmentId}
           amountCents={view.amountCents}
-          onPix={(code) => {
-            setPix(code);
-            setPixOpen(true);
-          }}
+          onOpened={payment.onOpened}
         />
       ) : null}
-      {pix === null ? null : (
-        <PixPaymentDialog
-          open={pixOpen}
-          onOpenChange={setPixOpen}
-          amountCents={view.amountCents}
-          payeeLine="Pagamento ao fornecedor deste pedido. O valor fica guardado até a entrega."
-          pix={pix}
-        />
-      )}
+      {payment.dialogs(view.amountCents)}
       <PaidLine view={view} />
       {refundText === null ? null : <p className="text-sm">{refundText}</p>}
       <ManualRefundAction view={view} />

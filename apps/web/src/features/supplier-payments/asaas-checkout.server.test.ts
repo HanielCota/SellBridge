@@ -3,19 +3,25 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   openCharge: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   readPixCode: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  payByCard: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  holderPhone: vi.fn<() => string | null>(() => "11987654321"),
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
   findBillingHolder: async () => ({
     fullName: "Ana Revendedora",
     cpf: "52998224725",
+    phone: mocks.holderPhone(),
     company: null,
+    address: { cep: "01001000", number: "10" },
   }),
+  findBillingOwnerEmail: async () => "ana@revenda.test",
   findPayableShipment: async () => null,
 }));
 vi.mock("@sellbridge/payments/asaas", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@sellbridge/payments/asaas")>()),
   openAsaasCharge: mocks.openCharge,
   readAsaasPixCode: mocks.readPixCode,
+  payAsaasChargeByCard: mocks.payByCard,
 }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
 vi.mock("@/lib/server/marketplaces", () => ({
@@ -39,7 +45,7 @@ import type {
   ShipmentPayment,
   SupplierPaymentAccount,
 } from "@sellbridge/database/repositories";
-import { openAsaasCheckout } from "./asaas-checkout.server";
+import { openAsaasCheckout, payAsaasParcelByCard } from "./asaas-checkout.server";
 
 const SUPPLIER_ID = "5f0c9a3e-6a1f-4d7e-9a43-8b2d1c3e4f50";
 const payment: ShipmentPayment = {
@@ -152,12 +158,12 @@ describe("openAsaasCheckout", () => {
     );
   });
 
-  it("still sends a card payment to the gateway's page", async () => {
+  it("opens SellBridge's own card form instead of the gateway's page", async () => {
     mocks.openCharge.mockResolvedValue(opened);
 
     const result = await openAsaasCheckout({ ...checkout, payMethod: "CREDIT_CARD" });
 
-    expect(result).toEqual({ kind: "redirect", checkoutUrl: opened.checkoutUrl });
+    expect(result).toEqual({ kind: "card" });
     expect(mocks.readPixCode).not.toHaveBeenCalled();
   });
 
@@ -181,5 +187,72 @@ describe("openAsaasCheckout", () => {
         issues: ["A data de vencimento é inválida."],
       }),
     );
+  });
+});
+
+describe("payAsaasParcelByCard", () => {
+  const card = {
+    number: "4111111111111111",
+    holderName: "ANA REVENDEDORA",
+    expiry: { month: "05", year: "2031" },
+    securityCode: "123",
+  };
+  const paying = {
+    tenantId: "tenant-1",
+    account,
+    payment: { ...payment, preferenceId: "pay_1" },
+    card,
+  };
+
+  afterEach(() => {
+    mocks.payByCard.mockReset();
+    mocks.holderPhone.mockReset();
+    mocks.holderPhone.mockReturnValue("11987654321");
+  });
+
+  it("charges the card on the open charge with the reseller's billing data", async () => {
+    mocks.payByCard.mockResolvedValue({ kind: "paid" });
+
+    const result = await payAsaasParcelByCard(paying);
+
+    expect(result).toBe("paid");
+    expect(mocks.payByCard).toHaveBeenCalledWith(expect.anything(), {
+      account,
+      chargeId: "pay_1",
+      card: {
+        holderName: "ANA REVENDEDORA",
+        number: "4111111111111111",
+        expiryMonth: "05",
+        expiryYear: "2031",
+        securityCode: "123",
+      },
+      holder: {
+        name: "Ana Revendedora",
+        email: "ana@revenda.test",
+        cpfCnpj: "52998224725",
+        postalCode: "01001000",
+        addressNumber: "10",
+        phone: "11987654321",
+      },
+    });
+  });
+
+  it("tells the reseller the bank refused the card", async () => {
+    mocks.payByCard.mockResolvedValue({ kind: "refused" });
+
+    await expect(payAsaasParcelByCard(paying)).rejects.toThrow("O banco recusou o cartão");
+  });
+
+  it("tells the reseller not to pay again while the outcome is unknown", async () => {
+    mocks.payByCard.mockResolvedValue({ kind: "unconfirmed" });
+
+    await expect(payAsaasParcelByCard(paying)).rejects.toThrow("para não pagar duas vezes");
+  });
+
+  it("asks for the phone before sending a card without it", async () => {
+    mocks.holderPhone.mockReturnValue(null);
+
+    await expect(payAsaasParcelByCard(paying)).rejects.toThrow("Complete seu telefone");
+    expect(mocks.payByCard).not.toHaveBeenCalled();
   });
 });

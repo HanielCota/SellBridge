@@ -1,0 +1,76 @@
+import { describe, expect, test } from "vitest";
+import {
+  CARD_CODE_MESSAGE,
+  CARD_EXPIRED_MESSAGE,
+  CARD_EXPIRY_MESSAGE,
+  CARD_NUMBER_MESSAGE,
+  cardFormSchema,
+  maskCardExpiry,
+  maskCardNumber,
+  passesLuhn,
+} from "./card-form";
+
+const NOW = new Date("2026-11-29T12:00:00Z");
+const schema = cardFormSchema(() => NOW);
+const valid = {
+  number: "4111 1111 1111 1111",
+  holderName: "ANA REVENDEDORA",
+  expiry: "05/31",
+  securityCode: "123",
+};
+
+function messageOf(input: typeof valid): string | undefined {
+  const parsed = schema.safeParse(input);
+  return parsed.success ? undefined : parsed.error.issues[0]?.message;
+}
+
+describe("cardFormSchema", () => {
+  test("keeps only the digits and splits the expiry into month and four-digit year", () => {
+    const parsed = schema.parse(valid);
+
+    expect(parsed).toEqual({
+      number: "4111111111111111",
+      holderName: "ANA REVENDEDORA",
+      expiry: { month: "05", year: "2031" },
+      securityCode: "123",
+    });
+  });
+
+  test("refuses a number with a mistyped digit", () => {
+    expect(messageOf({ ...valid, number: "4111 1111 1111 1112" })).toBe(CARD_NUMBER_MESSAGE);
+  });
+
+  test("refuses a number that is too short", () => {
+    expect(messageOf({ ...valid, number: "4111 1111" })).toBe(CARD_NUMBER_MESSAGE);
+  });
+
+  test("refuses a month that does not exist", () => {
+    expect(messageOf({ ...valid, expiry: "13/31" })).toBe(CARD_EXPIRY_MESSAGE);
+  });
+
+  test("refuses a card that expired last month", () => {
+    expect(messageOf({ ...valid, expiry: "10/26" })).toBe(CARD_EXPIRED_MESSAGE);
+  });
+
+  test("accepts a card that expires this month", () => {
+    expect(messageOf({ ...valid, expiry: "11/26" })).toBeUndefined();
+  });
+
+  test("refuses a security code with two digits", () => {
+    expect(messageOf({ ...valid, securityCode: "12" })).toBe(CARD_CODE_MESSAGE);
+  });
+});
+
+describe("card masks", () => {
+  test("groups the number in fours as it is typed", () => {
+    expect(maskCardNumber("41111111111")).toBe("4111 1111 111");
+  });
+
+  test("writes the expiry as MM/AA", () => {
+    expect(maskCardExpiry("0531")).toBe("05/31");
+  });
+
+  test("passes the Luhn check for a known test card", () => {
+    expect(passesLuhn("5555555555554444")).toBe(true);
+  });
+});

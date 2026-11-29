@@ -7,10 +7,14 @@ export interface PixCharge {
   readonly validUntil: string | null;
 }
 
-/** How the reseller pays after the click: inside SellBridge (Pix) or on the provider's page. */
+/**
+ * How the reseller pays after the click: inside SellBridge (Pix code or card form) or, on the
+ * hidden Mercado Pago path, on the provider's page.
+ */
 export type SupplierCheckout =
   | { readonly kind: "redirect"; readonly checkoutUrl: string }
-  | { readonly kind: "pix"; readonly pix: PixCharge };
+  | { readonly kind: "pix"; readonly pix: PixCharge }
+  | { readonly kind: "card" };
 
 export function redirectCheckout(checkoutUrl: string): SupplierCheckout {
   return { kind: "redirect", checkoutUrl };

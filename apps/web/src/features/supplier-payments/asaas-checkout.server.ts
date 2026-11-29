@@ -1,5 +1,6 @@
 import {
   findBillingHolder,
+  findBillingOwnerEmail,
   findPayableShipment,
   type PayableShipment,
   type ShipmentPayment,
@@ -10,8 +11,10 @@ import {
   closeAsaasChargesBeforeSwitch,
   isAsaasError,
   openAsaasCharge,
+  payAsaasChargeByCard,
   readAsaasPixCode,
   reconcileAsaasParcel,
+  type AsaasCardHolder,
   type AsaasPayer,
 } from "@sellbridge/payments/asaas";
 import { validationError } from "@sellbridge/shared/errors";
@@ -19,7 +22,8 @@ import { logger } from "@sellbridge/shared/logger";
 import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
 import { database } from "@/lib/server/database";
 import { asaasContext } from "./asaas.server";
-import { redirectCheckout, type SupplierCheckout } from "./supplier-checkout";
+import type { CardFormValues } from "./card-form";
+import type { SupplierCheckout } from "./supplier-checkout";
 
 const UNCHECKED_MESSAGE =
   "Não conseguimos conferir com o Asaas agora. Tente de novo em alguns minutos.";
@@ -63,8 +67,8 @@ function friendly(error: unknown): Error {
 
 /**
  * Opens (or reuses) the Asaas charge of a parcel just reserved, asking only the method the reseller
- * picked. Pix is paid inside SellBridge with the charge's QR code; card still goes to Asaas's
- * page and comes back to the order.
+ * picked. Both are paid inside SellBridge: Pix with the charge's QR code, card on SellBridge's
+ * own form (see `payAsaasParcelByCard`).
  *
  * @throws When the reseller's billing data is missing, the supplier account is unusable, Asaas
  * cannot be reached, or a paid charge already exists.
@@ -95,8 +99,9 @@ export async function openAsaasCheckout(input: {
     if (opening.kind === "already_paid") {
       throw validationError(ALREADY_PAID_MESSAGE);
     }
-    if (input.payMethod !== "PIX") {
-      return redirectCheckout(opening.checkoutUrl);
+    if (input.payMethod === "CREDIT_CARD") {
+      // The card is typed on SellBridge's own form and charged on this open charge.
+      return { kind: "card" };
     }
     const code = await readAsaasPixCode(context, {
       account: input.account,
@@ -160,5 +165,80 @@ export async function refreshAsaasParcel(input: {
     await reconcileAsaasParcel(context, { account: input.account, payment });
   } catch (error) {
     logger.warn("asaas.return_unchecked", { shipmentPaymentId: payment.id, error });
+  }
+}
+
+const CARD_HOLDER_MESSAGE =
+  "Complete seu telefone e endereço de cobrança em Configurações para pagar com cartão.";
+const CARD_NOT_OPEN_MESSAGE =
+  "Este pagamento mudou desde que você abriu. Feche e clique em Pagar com cartão de novo.";
+const CARD_REFUSED_MESSAGE = "O banco recusou o cartão. Confira os dados ou use outro cartão.";
+const CARD_UNCONFIRMED_MESSAGE =
+  "Não conseguimos confirmar o pagamento agora. Espere alguns minutos e confira este pedido antes de tentar de novo, para não pagar duas vezes.";
+
+/** Who holds the card for the risk check: the same payer the charge was opened for. */
+async function cardHolderOf(tenantId: string): Promise<AsaasCardHolder> {
+  const [holder, email] = await Promise.all([
+    findBillingHolder(database, tenantId),
+    findBillingOwnerEmail(database, tenantId),
+  ]);
+  if (holder === null || email === null || holder.phone === null || holder.address === null) {
+    throw validationError(CARD_HOLDER_MESSAGE);
+  }
+  const company = holder.company;
+  return {
+    name: company === null ? holder.fullName : company.companyName,
+    email,
+    cpfCnpj: company === null ? holder.cpf : company.cnpj,
+    postalCode: holder.address.cep,
+    addressNumber: holder.address.number,
+    phone: holder.phone,
+  };
+}
+
+/**
+ * Charges the card typed on SellBridge's form on the parcel's open card charge. The card is never
+ * stored or logged; a refusal or an unknown outcome comes back as a message the reseller can act on.
+ *
+ * @throws When billing data is missing, the charge is not open, the card is refused, the outcome is
+ * unknown, or Asaas cannot be reached.
+ */
+export async function payAsaasParcelByCard(input: {
+  tenantId: string;
+  account: SupplierPaymentAccount;
+  payment: ShipmentPayment;
+  card: CardFormValues;
+}): Promise<"paid" | "under_review"> {
+  const context = asaasContext();
+  const chargeId = input.payment.preferenceId;
+  if (context === null || chargeId === null) {
+    throw validationError(UNCHECKED_MESSAGE);
+  }
+  const holder = await cardHolderOf(input.tenantId);
+  try {
+    const outcome = await payAsaasChargeByCard(context, {
+      account: input.account,
+      chargeId,
+      card: {
+        holderName: input.card.holderName,
+        number: input.card.number,
+        expiryMonth: input.card.expiry.month,
+        expiryYear: input.card.expiry.year,
+        securityCode: input.card.securityCode,
+      },
+      holder,
+    });
+    if (outcome.kind === "refused") {
+      throw validationError(CARD_REFUSED_MESSAGE);
+    }
+    if (outcome.kind === "unconfirmed") {
+      throw validationError(CARD_UNCONFIRMED_MESSAGE);
+    }
+    if (outcome.kind === "not_open") {
+      throw validationError(CARD_NOT_OPEN_MESSAGE);
+    }
+    return outcome.kind;
+  } catch (error) {
+    throw friendly(error);
   }
 }
