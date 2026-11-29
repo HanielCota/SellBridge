@@ -81,7 +81,11 @@ function OverviewFilters({ data }: { data: DashboardData }) {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   function updateSearch(patch: Partial<PeriodSearch>) {
-    void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
+    void navigate({
+      search: (previous) => ({ ...previous, ...patch }),
+      replace: true,
+      resetScroll: false,
+    });
   }
   return (
     <PeriodSwitcher

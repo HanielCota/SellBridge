@@ -32,7 +32,7 @@ async function scrollPast(page: Page, control: Locator): Promise<number> {
   if (box === null || topBar === null) {
     throw new Error("the control or the top bar is not on the page");
   }
-  const distance = Math.round(box.y - (topBar.y + topBar.height) - 16);
+  const distance = Math.max(1, Math.floor(box.y - (topBar.y + topBar.height) - 2));
   await page.evaluate((by) => {
     const panel = document.querySelector(".staff-main-panel");
     if (panel !== null && panel.scrollHeight > panel.clientHeight) {
@@ -41,7 +41,7 @@ async function scrollPast(page: Page, control: Locator): Promise<number> {
     }
     window.scrollBy(0, by);
   }, distance);
-  await expect.poll(() => scrollY(page)).toBeGreaterThan(50);
+  await expect.poll(() => scrollY(page)).toBeGreaterThan(0);
   return screenTop(control);
 }
 

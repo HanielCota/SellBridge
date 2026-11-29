@@ -132,7 +132,14 @@ for (const viewport of [
     await expect(bubble).toBeVisible();
     await expect(bubble.getByText("Falar com o suporte")).toHaveCount(0);
 
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.evaluate(() => {
+      const panel = document.querySelector(".staff-main-panel");
+      if (panel !== null) {
+        panel.scrollTo(0, panel.scrollHeight);
+      }
+
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
     const covered = await bubble.evaluate((element) => {
       const box = element.getBoundingClientRect();
       const controls = document.querySelectorAll("#main-content a[href], #main-content button");
