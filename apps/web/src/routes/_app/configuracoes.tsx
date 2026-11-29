@@ -71,6 +71,12 @@ function GeneralSection({ context }: { context: SectionContext }) {
       <SectionCard title="Aparência" description="O tema vale para este navegador.">
         <ThemeChoice />
       </SectionCard>
+      <a
+        href="/third-party-notices.txt"
+        className="text-sm text-muted-foreground underline underline-offset-4 hover:text-foreground"
+      >
+        Créditos e licenças de terceiros
+      </a>
     </>
   );
 }
