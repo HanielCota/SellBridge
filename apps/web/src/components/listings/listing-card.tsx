@@ -240,7 +240,14 @@ function StoppedFooter({
         Ajustar preço
       </Button>
     ) : null;
-  return <SoldOutFooter label={health.label} detail={health.reason} action={adjustPrice} />;
+  return (
+    <SoldOutFooter
+      label={health.label}
+      detail={health.reason}
+      action={adjustPrice}
+      tinted={false}
+    />
+  );
 }
 
 const STATUS_SLOT_CLASS = "flex min-h-[3.5625rem] flex-col *:flex-1";
@@ -293,7 +300,7 @@ function ListingCardBody({
           <StatusFooter row={row} />
         </div>
       ) : (
-        <div className={`-mx-4 ${STATUS_SLOT_CLASS}`}>{stoppedFooter}</div>
+        <div className={STATUS_SLOT_CLASS}>{stoppedFooter}</div>
       )}
       <ListingLinkButton row={row} />
     </div>
