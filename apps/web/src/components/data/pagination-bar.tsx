@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { AltArrowLeftIcon, AltArrowRightIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { Button } from "@/components/ui/button";
@@ -8,11 +8,41 @@ import { pageItems, parsePageInput } from "./page-items";
 /** The app shell scrolls this panel; pages outside the shell scroll the window. */
 const MAIN_PANEL_SELECTOR = `[data-scroll-restoration-id="staff-main-panel"]`;
 
-// Same-page navigations keep the scroll on purpose (filters), so a new page has to ask for the top:
-// otherwise the next page opens at the bottom where the last one ended.
-function scrollPageToTop(): void {
-  document.querySelector(MAIN_PANEL_SELECTOR)?.scrollTo({ top: 0 });
-  window.scrollTo({ top: 0 });
+function scrollPageBy(distance: number): void {
+  const panel = document.querySelector(MAIN_PANEL_SELECTOR);
+  if (panel !== null && panel.scrollHeight > panel.clientHeight) {
+    panel.scrollBy({ top: distance });
+    return;
+  }
+  window.scrollBy({ top: distance });
+}
+
+/**
+ * Keeps the bar where it was on screen when the page changes: the new page may be taller or
+ * shorter, and the reseller should not have to find the buttons again.
+ */
+function useKeepBarInPlace(page: number) {
+  const barRef = useRef<HTMLElement>(null);
+  const pending = useRef<{ top: number; fromPage: number } | null>(null);
+  // Runs after every render but acts once, when the new page has replaced the old one.
+  useLayoutEffect(() => {
+    const before = pending.current;
+    const bar = barRef.current;
+    if (before === null || bar === null || before.fromPage === page) {
+      return;
+    }
+    pending.current = null;
+    const drift = bar.getBoundingClientRect().top - before.top;
+    if (Math.abs(drift) >= 1) {
+      scrollPageBy(drift);
+    }
+  });
+  const rememberPosition = () => {
+    const bar = barRef.current;
+    pending.current =
+      bar === null ? null : { top: bar.getBoundingClientRect().top, fromPage: page };
+  };
+  return { barRef, rememberPosition };
 }
 
 interface PaginationBarProps {
@@ -23,15 +53,17 @@ interface PaginationBarProps {
 }
 
 export function PaginationBar({ page, totalPages, total, onPageChange }: PaginationBarProps) {
+  const { barRef, rememberPosition } = useKeepBarInPlace(page);
   if (total === 0) {
     return null;
   }
   const goToPage = (target: number) => {
+    rememberPosition();
     onPageChange(target);
-    scrollPageToTop();
   };
   return (
     <nav
+      ref={barRef}
       aria-label="Paginação"
       className="flex flex-col items-center justify-between gap-3 text-sm sm:flex-row"
     >
