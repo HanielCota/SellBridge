@@ -565,6 +565,9 @@ function planImportRows(input: {
     }
     plan.products.push({
       ...product,
+      // A blank cell keeps what the product already has, as the import help promises.
+      description: product.description === "" ? (previous?.description ?? "") : product.description,
+      imageUrls: product.imageUrls.length === 0 ? (previous?.imageUrls ?? []) : product.imageUrls,
       active: product.active ?? previous?.active ?? true,
       supplierId: input.supplierId,
       categoryId: matchedCategoryId ?? previous?.categoryId ?? null,
