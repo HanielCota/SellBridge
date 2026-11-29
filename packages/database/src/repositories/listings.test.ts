@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { canEditListingTitle } from "@sellbridge/shared/listing-rules";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { apiEvents, listingTargets } from "../schema/index.ts";
@@ -9,6 +10,7 @@ import {
   testStoreInput,
 } from "../testing/fixtures.ts";
 import { resetListingErrorsForRetry, updateUnpublishedListingTitle } from "./listing-actions.ts";
+import { getListingOverview } from "./listing-overview.ts";
 import { findTargetsNeedingSync, markTargetSynced, markTargetSyncFailed } from "./listing-sync.ts";
 import {
   claimTargetForPublishing,
@@ -16,6 +18,7 @@ import {
   getTargetForPublishing,
   listListingTargets,
   markTargetFailed,
+  markTargetListingEnded,
   markTargetPublished,
   setTargetCreationStarted,
 } from "./listings.ts";
@@ -164,6 +167,23 @@ describe("correcting the title of a listing that never went live", () => {
       title: "Outro título qualquer",
     });
 
+    await expect(change).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+
+  it("hides the title fix on the card when the marketplace holds the ad without a link", async () => {
+    const { listingId, targetId } = await createTarget("Anúncio encerrado sem link");
+    await claimTargetForPublishing(database, targetId);
+    await markTargetPublished(database, targetId, { externalId: "ML-NO-LINK", externalUrl: null });
+    await markTargetListingEnded(database, targetId, "Anúncio encerrado no marketplace");
+
+    const row = await getListingOverview(database, tenantA, listingId);
+    const change = updateUnpublishedListingTitle(database, tenantA, {
+      listingId,
+      title: "Outro título para o anúncio",
+    });
+
+    expect(row.stores[0]?.onMarketplace).toBe(true);
+    expect(canEditListingTitle(row.stores)).toBe(false);
     await expect(change).rejects.toMatchObject({ code: "CONFLICT" });
   });
 

@@ -122,19 +122,9 @@ function RetryButton({ listingId, className }: { listingId: string; className?: 
   );
 }
 
-/** A refused listing no marketplace took can still get a new title before the retry. */
-function titleEditable(row: ListingOverviewRow): boolean {
-  return canEditListingTitle(
-    row.stores.map((store) => ({
-      status: store.status,
-      onMarketplace: store.externalUrl !== null,
-    })),
-  );
-}
-
 /** The retry, plus "Corrigir título" when the title is what a marketplace may have refused. */
 function FailedActions({ row, onEditTitle }: { row: ListingOverviewRow; onEditTitle: () => void }) {
-  if (!titleEditable(row)) {
+  if (!canEditListingTitle(row.stores)) {
     return <RetryButton listingId={row.listingId} />;
   }
   // A card is too narrow for both side by side: stack them on the notice's edges.

@@ -13,6 +13,7 @@ function store(storeName: string, overrides: Partial<ListingStoreStatus> = {}): 
     pauseReason: null,
     descriptionError: null,
     attempts: 1,
+    onMarketplace: true,
     externalUrl: PERMALINK,
     publishedAt: null,
     storeName,
