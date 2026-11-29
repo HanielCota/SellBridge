@@ -148,10 +148,11 @@ function OverviewContent({ data, greeting }: { data: DashboardData; greeting: st
         <div className="lg:col-start-2 lg:self-start">
           <TodayCard stores={data.stores} showMeiTip={data.onboarding.sellsAsPerson === true} />
         </div>
-      </div>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <TopProductsCard products={data.topProducts} />
-        <StoreSalesCard stores={data.byStore} />
+        {/* Fills the space under the revenue card instead of starting below the side column. */}
+        <div className="grid gap-5 lg:col-start-1 lg:row-start-2 lg:self-start 2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
+          <TopProductsCard products={data.topProducts} />
+          <StoreSalesCard stores={data.byStore} />
+        </div>
       </div>
     </>
   );
