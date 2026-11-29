@@ -1,5 +1,6 @@
 import type { ReportChart } from "@/features/report-kit/report-model";
 import { GroupedBarsChart, HistogramChart, SplitChart } from "./bar-charts";
+import { CalendarChart } from "./calendar-chart";
 import { HeatmapChart, RatingChart } from "./rating-heatmap-charts";
 import { ReportCard } from "./report-card";
 import { TrendChart } from "./trend-chart";
@@ -37,6 +38,9 @@ function ChartBody({ chart, showValues }: { chart: ReportChart; showValues: bool
   }
   if (chart.kind === "rating") {
     return <RatingChart average={chart.average} counts={chart.counts} />;
+  }
+  if (chart.kind === "calendar") {
+    return <CalendarChart fromDate={chart.fromDate} toDate={chart.toDate} days={chart.days} />;
   }
   return <HeatmapChart heatmap={chart.heatmap} />;
 }

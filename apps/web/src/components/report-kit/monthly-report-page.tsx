@@ -15,7 +15,7 @@ import { IndicatorTable } from "./indicator-table";
 import { PeriodControls } from "./period-controls";
 import { AttentionChart } from "./bar-charts";
 import { ReportCard } from "./report-card";
-import { arrangeCharts } from "@/features/report-kit/chart-layout";
+import { arrangeCharts, type ChartLayout } from "@/features/report-kit/chart-layout";
 import type { ReportChart } from "@/features/report-kit/report-model";
 import { ChartCard, chartTitle } from "./report-charts";
 import { ReportHeadlines } from "./report-headlines";
@@ -144,6 +144,22 @@ function CasesRow({ cases, beside }: { cases: ReactNode; beside: ReportChart | n
   );
 }
 
+/** The calendar on two thirds of the row, its companion chart on the last third. */
+function CalendarRow({ row, showValues }: { row: ChartLayout["calendar"]; showValues: boolean }) {
+  if (row === null) {
+    return null;
+  }
+  if (row.side === null) {
+    return <ChartCard chart={row.main} showValues={showValues} />;
+  }
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] print:block">
+      <ChartCard chart={row.main} showValues={showValues} />
+      <ChartCard chart={row.side} showValues={showValues} />
+    </div>
+  );
+}
+
 function PairedCharts({
   charts,
   showValues,
@@ -186,6 +202,7 @@ function ReportBody({
       {layout.wide.map((chart) => (
         <ChartCard key={chartTitle(chart)} chart={chart} showValues={showValues} />
       ))}
+      <CalendarRow row={layout.calendar} showValues={showValues} />
       <PairedCharts charts={layout.paired} showValues={showValues} />
       {report.attention ? (
         <ReportCard

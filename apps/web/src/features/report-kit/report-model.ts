@@ -46,6 +46,15 @@ export interface ReportBarItem {
   label: string;
   current: number;
   previous: number;
+  /** A product's photo for the hover detail; absent on bars that are not products. */
+  photo?: { url: string | null; category: string | null } | undefined;
+}
+
+export interface ReportCalendarDay {
+  /** `YYYY-MM-DD`, Brazil time. */
+  date: string;
+  sales: number;
+  revenueCents: number;
 }
 
 export interface ReportTrendPoint {
@@ -131,7 +140,16 @@ export type ReportChart =
       /** Count of each rating, 5 stars first. */
       counts: { stars: number; count: number }[];
     }
-  | { kind: "heatmap"; heatmap: ReportHeatmap; note: string | null };
+  | { kind: "heatmap"; heatmap: ReportHeatmap; note: string | null }
+  | {
+      kind: "calendar";
+      title: string;
+      note: string | null;
+      /** First and last day drawn, `YYYY-MM-DD`; days with no sale are left out of `days`. */
+      fromDate: string;
+      toDate: string;
+      days: ReportCalendarDay[];
+    };
 
 export interface ReportTeamRow {
   id: string;

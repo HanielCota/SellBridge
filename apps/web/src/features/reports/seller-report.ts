@@ -1,6 +1,5 @@
 import type {
   OrderStatusCounts,
-  SalesHeatmapCell,
   SalesSummary,
   SellerReportCase,
   SellerReportCaseKind,
@@ -41,7 +40,12 @@ export interface SellerReportInput {
   previous: SellerPeriodNumbers;
   /** Oldest first, the period's month last. */
   trend: readonly SellerTrendMonth[];
-  heatmap: readonly SalesHeatmapCell[];
+  /** The period's days (`YYYY-MM-DD`, Brazil time) and the sales of each, for the calendar. */
+  calendar: {
+    fromDate: string;
+    toDate: string;
+    days: readonly { date: string; orders: number; revenueCents: number }[];
+  };
   cases: Record<SellerReportCaseKind, { total: number; items: readonly SellerReportCase[] }>;
 }
 

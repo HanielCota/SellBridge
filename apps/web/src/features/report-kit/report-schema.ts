@@ -35,7 +35,14 @@ const chart = z.discriminatedUnion("kind", [
     title: z.string(),
     note,
     format: valueFormat,
-    items: z.array(z.object({ label: z.string(), current: z.number(), previous: z.number() })),
+    items: z.array(
+      z.object({
+        label: z.string(),
+        current: z.number(),
+        previous: z.number(),
+        photo: z.object({ url: z.string().nullable(), category: z.string().nullable() }).optional(),
+      }),
+    ),
   }),
   z.object({
     kind: z.literal("trend"),
@@ -84,6 +91,14 @@ const chart = z.discriminatedUnion("kind", [
       cells: z.array(z.array(z.number())),
       unit: z.string(),
     }),
+  }),
+  z.object({
+    kind: z.literal("calendar"),
+    title: z.string(),
+    note,
+    fromDate: z.string(),
+    toDate: z.string(),
+    days: z.array(z.object({ date: z.string(), sales: z.number(), revenueCents: z.number() })),
   }),
 ]);
 

@@ -116,7 +116,11 @@ function input(overrides: Partial<SellerReportInput> = {}): SellerReportInput {
       { month: "2026-09", orders: 0, profitCents: 0 },
       { month: "2026-10", orders: 8, profitCents: 18_000 },
     ],
-    heatmap: [{ weekday: 7, band: 3, orders: 8 }],
+    calendar: {
+      fromDate: "2026-10-01",
+      toDate: "2026-10-31",
+      days: [{ date: "2026-10-04", orders: 8, revenueCents: 80_000 }],
+    },
     cases: {
       ...NO_CASES,
       cancelled: {
@@ -236,7 +240,7 @@ describe("seller report", () => {
         current: EMPTY_PERIOD,
         previous: EMPTY_PERIOD,
         trend: [],
-        heatmap: [],
+        calendar: { fromDate: "2026-10-01", toDate: "2026-10-31", days: [] },
         cases: NO_CASES,
       }),
     );
@@ -288,11 +292,15 @@ describe("seller report", () => {
     expect(chartOf("split").rows[1]).toMatchObject({ yes: 4, no: 0 });
   });
 
-  it("places the heatmap cell on its weekday and band", () => {
-    const { heatmap } = chartOf("heatmap");
-    expect(heatmap.cells).toHaveLength(7);
-    expect(heatmap.cells[6]?.[3]).toBe(8);
-    expect(heatmap.cells.flat().reduce((sum, cell) => sum + cell, 0)).toBe(8);
+  it("draws the whole period on the calendar with each day's sales and revenue", () => {
+    const calendar = chartOf("calendar");
+    expect(calendar).toMatchObject({ fromDate: "2026-10-01", toDate: "2026-10-31" });
+    expect(calendar.days).toEqual([{ date: "2026-10-04", sales: 8, revenueCents: 80_000 }]);
+  });
+
+  it("gives each best-selling product its photo for the hover detail", () => {
+    const [first] = chartOf("grouped_bars", "Produtos mais vendidos").items;
+    expect(first?.photo).toBeDefined();
   });
 
   it("lists the cases with a link to the order and how many are left out", () => {

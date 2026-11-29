@@ -1,4 +1,7 @@
+import type { ReactElement } from "react";
+import { ProductVisual } from "@/components/catalog/product-visual";
 import { Hint } from "@/components/ui/hint";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { barAxis, positionOf, type ChartAxis } from "@/features/report-kit/chart-scale";
 import { formatCompactValue, formatReportValue, rateOf } from "@/features/report-kit/report-format";
 import type {
@@ -92,6 +95,39 @@ function barHint(item: ReportBarItem, format: ReportValueFormat): string {
   return `${item.label}: ${formatReportValue(item.current, format)} neste período, ${formatReportValue(item.previous, format)} no anterior`;
 }
 
+/** The hover detail of a group: a product shows its photo beside the numbers. */
+function BarHint({
+  item,
+  format,
+  children,
+}: {
+  item: ReportBarItem;
+  format: ReportValueFormat;
+  children: ReactElement;
+}) {
+  const label = barHint(item, format);
+  if (item.photo === undefined) {
+    return <Hint label={label}>{children}</Hint>;
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent className="flex max-w-80 items-center gap-3">
+        <span className="size-12 shrink-0 overflow-hidden rounded-lg">
+          <ProductVisual
+            imageUrl={item.photo.url}
+            title={item.label}
+            categoryName={item.photo.category}
+            compact
+            className="size-full"
+          />
+        </span>
+        <span>{label}</span>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 const CROWDED_GROUPS = 3;
 
 /** Current period in the brand color next to the previous one in the comparison color. */
@@ -115,7 +151,7 @@ export function GroupedBarsChart({
           <PlotGrid axis={axis} format={format} />
           <div className="absolute inset-y-0 right-0 left-18 flex items-end gap-3">
             {items.map((item) => (
-              <Hint key={item.label} label={barHint(item, format)}>
+              <BarHint key={item.label} item={item} format={format}>
                 <div className="flex h-full min-w-0 flex-1 items-end gap-1 rounded-md transition-colors duration-150 hover:bg-foreground/5 motion-reduce:transition-none">
                   <Bar
                     value={item.current}
@@ -132,7 +168,7 @@ export function GroupedBarsChart({
                     showValue={showValues && !crowded}
                   />
                 </div>
-              </Hint>
+              </BarHint>
             ))}
           </div>
         </div>
