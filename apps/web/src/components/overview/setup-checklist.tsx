@@ -127,7 +127,7 @@ export function SetupChecklist({ progress }: { progress: SetupProgress }) {
   return (
     <section
       aria-labelledby="setup-title"
-      className="surface-card grid gap-4 rounded-3xl bg-card p-5 sm:p-6"
+      className="surface-card grid content-start gap-4 rounded-3xl bg-card p-5 sm:p-6"
     >
       <div className="flex items-center gap-3.5">
         <ProgressRing done={countDoneSteps(progress)} total={steps.length} />

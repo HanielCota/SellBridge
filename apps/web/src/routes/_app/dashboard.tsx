@@ -134,7 +134,8 @@ function OverviewContent({ data, greeting }: { data: DashboardData; greeting: st
         story={overviewStory({ ...period, preset: search.period }, summary, previous)}
         filters={<OverviewFilters data={data} />}
       />
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
+      {/* One shared first row, so the revenue card and the first side card end at the same line. */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-stretch">
         <RevenueCard
           current={summary}
           previous={previous}
@@ -143,8 +144,8 @@ function OverviewContent({ data, greeting }: { data: DashboardData; greeting: st
           grain={period.bucket}
           days={period.days}
         />
-        <div className="grid gap-5">
-          <SetupChecklist progress={data.onboarding} />
+        <SetupChecklist progress={data.onboarding} />
+        <div className="lg:col-start-2 lg:self-start">
           <TodayCard stores={data.stores} showMeiTip={data.onboarding.sellsAsPerson === true} />
         </div>
       </div>
