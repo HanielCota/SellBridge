@@ -86,17 +86,17 @@ function StoreRow({
   return (
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-4">
       <MarketplaceMark marketplace={store.marketplace} className="size-9 rounded-xl" />
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-0 flex-1 basis-32 space-y-1">
         <p className="truncate text-sm font-medium">{store.shopName}</p>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-muted-foreground">
           {store.marketplaceLabel}
           <StoreStatusChip status={storeHealth(store)} />
         </p>
-        <div className="text-footnote text-muted-foreground">
+        <div className="text-footnote break-words text-muted-foreground">
           <StoreSupplierLine store={store} />
         </div>
       </div>
-      <div className="ms-auto flex shrink-0 items-center gap-1">
+      <div className="ms-auto flex max-w-full flex-wrap items-center gap-1">
         <Button size="sm" variant="secondary" onClick={onManageSuppliers}>
           {store.suppliers.length === 0 ? "Escolher fornecedor" : "Fornecedores"}
           {store.suppliers.length === 0 ? null : (
@@ -108,7 +108,7 @@ function StoreRow({
         </Button>
       </div>
       {/* Full width under the row, lined up with the text: the buttons never squeeze it. */}
-      <div className="basis-full space-y-2 ps-12">
+      <div className="min-w-0 basis-full space-y-2 sm:ps-12">
         <StoreHealthLine store={store} />
         <CustomerStoreBuyerAddressLine
           check={store.buyerAddress}

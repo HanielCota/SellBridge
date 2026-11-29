@@ -161,7 +161,9 @@ test.describe("financeiro", () => {
     await expect(page).toHaveURL(/day=\d{4}-\d{2}-\d{2}/);
     // The summary lists no orders: the statement is its own page, with the same day.
     await expect(page.getByLabel("Financeiro por pedido")).toHaveCount(0);
-    await page.getByRole("link", { name: "Ver extrato" }).click();
+    const statement = page.getByRole("link", { name: "Ver extrato" });
+    await expect(statement).toHaveAttribute("href", /day=\d{4}-\d{2}-\d{2}/);
+    await statement.click();
     await expect(page).toHaveURL(/\/financeiro\/extrato\?.*day=\d{4}-\d{2}-\d{2}/);
     await page.getByRole("button", { name: "Ver o período todo" }).click();
     await expect(page).not.toHaveURL(/day=/);

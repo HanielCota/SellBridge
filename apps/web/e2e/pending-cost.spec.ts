@@ -77,7 +77,10 @@ test("financeiro deixa a venda de custo desconhecido fora do lucro e explica", a
 test("painel tira a venda de custo desconhecido da margem e avisa", async ({ page }) => {
   await signIn(page, DEMO_USER);
   await gotoHydrated(page, "/dashboard?period=7d");
-  await expect(page.getByText(/R\$\s[\d.,]+ em \d+ vendas? sem custo informado est/)).toBeVisible();
+  const revenue = page.getByRole("region", { name: "Faturamento" });
+  await expect(
+    revenue.getByText(/R\$\s[\d.,]+ em [\d.]+ vendas? sem custo informado.*lucro e margem/),
+  ).toBeVisible();
 });
 
 test("página do pedido diz que o custo do item é desconhecido", async ({ page }) => {

@@ -77,6 +77,10 @@ test("admin vê os fornecedores de cada loja do cliente, adiciona um e tira outr
   ).toBeVisible();
   await suppliers.getByRole("button", { name: "Pronto" }).click();
   await expect(page.getByText("Vende Rio Pet Atacado")).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Seções da ficha" })
+    .getByRole("link", { name: "Histórico" })
+    .click();
   await expect(page.getByText("Adicionou Rio Pet Atacado a uma loja")).toBeVisible();
   await expect(page.getByText("Tirou BH Beauty Distribuidora de uma loja")).toBeVisible();
 });

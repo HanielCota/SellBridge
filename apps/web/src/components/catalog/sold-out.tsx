@@ -16,7 +16,7 @@ export function SoldOutRibbon() {
  */
 export function SoldOutBadge() {
   return (
-    <span className="pointer-events-none absolute right-3 bottom-2.5 rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white @max-[13rem]:bottom-8">
+    <span className="pointer-events-none absolute right-3 bottom-2.5 rounded-full bg-red-600 px-2 py-0.5 text-xs font-semibold text-white @max-[13rem]:bottom-10">
       Esgotado
     </span>
   );

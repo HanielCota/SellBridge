@@ -110,9 +110,12 @@ function NewAccountOverview({ data, greeting }: { data: DashboardData; greeting:
   return (
     <>
       <OverviewHeader greeting={greeting} story={NEW_ACCOUNT_STORY} filters={null} />
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
         <FirstSaleCard />
-        <SetupChecklist progress={data.onboarding} />
+        <div className="grid gap-5">
+          <TodayCard stores={data.stores} showMeiTip={false} duringSetup />
+          <SetupChecklist progress={data.onboarding} />
+        </div>
       </div>
     </>
   );

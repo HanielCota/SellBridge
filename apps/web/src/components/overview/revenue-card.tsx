@@ -156,7 +156,7 @@ function previousCaption(previous: Totals, days: number): string {
 
 /**
  * The period's revenue as the one big number, its chart, and the figures that explain it. Sales
- * of unknown cost stay in the revenue and out of the profit: a note says how many.
+ * of unknown cost stay in the revenue and out of the profit.
  */
 export function RevenueCard({
   current,
@@ -174,6 +174,7 @@ export function RevenueCard({
   days: number;
 }) {
   const money = splitMoney(current.revenueCents);
+  const pendingCostCopy = current.pendingCostOrders === 1 ? "venda" : "vendas";
   return (
     <section
       aria-labelledby="revenue-label"
@@ -200,9 +201,9 @@ export function RevenueCard({
       <ChartLegend />
       {current.pendingCostOrders > 0 ? (
         <p className="px-5 pb-3 text-footnote text-muted-foreground sm:px-6">
-          {current.pendingCostOrders === 1
-            ? "1 venda sem custo informado fica ainda sem lucro e sem margem."
-            : `${current.pendingCostOrders} vendas sem custo informado ficam ainda sem lucro e sem margem.`}
+          {formatCents(current.pendingCostRevenueCents)} em{" "}
+          {COUNT.format(current.pendingCostOrders)} {pendingCostCopy} sem custo informado. Esse
+          valor ficou fora do cálculo de lucro e margem.
         </p>
       ) : null}
       <SecondaryStats current={current} previous={previous} />

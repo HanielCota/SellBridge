@@ -2,13 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { member, tenantProfile, user } from "@sellbridge/database/schema";
 import { eq } from "drizzle-orm";
 import { e2eDatabase } from "./database";
-import {
-  fillBillingAddress,
-  fillBillingAddressFromCep,
-  gotoHydrated,
-  signUp,
-  testCpf,
-} from "./helpers";
+import { fillBillingAddressFromCep, gotoHydrated, signUp, testCpf } from "./helpers";
 
 // NF-e model B: a reseller selling as a company keeps the data its own NF-e carries.
 const STATE_REGISTRATION_LABEL = "Inscrição estadual";
@@ -100,7 +94,7 @@ test("a company must pick its city from the list", async ({ page }) => {
   test.setTimeout(120_000);
   await signUp(page, "Revendedora Cidade Livre");
   await fillPersonAndCompany(page);
-  await fillBillingAddress(page);
+  await fillBillingAddressFromCep(page);
   await page.getByLabel(EXEMPT_LABEL).check();
 
   await page.getByLabel("Cidade").fill("Cidade Que Nao Existe");

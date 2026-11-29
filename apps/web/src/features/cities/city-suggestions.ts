@@ -46,10 +46,8 @@ export function cityChangeHandler(
 ) {
   return (city: string) => {
     onValueChange(city);
-    // While the state's list loads nothing is known: a code the CEP filled stays.
-    if (cities.length > 0) {
-      onIbgeCodeChange?.(ibgeCodeOf(cities, city));
-    }
+    // A manual edit invalidates the previous city's code, even while the list is loading.
+    onIbgeCodeChange?.(ibgeCodeOf(cities, city));
   };
 }
 

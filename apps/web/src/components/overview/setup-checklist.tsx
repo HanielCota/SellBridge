@@ -79,6 +79,7 @@ function stepStateOf(progress: SetupProgress, step: SetupStep, next: SetupStep):
 }
 
 function ChecklistStep({ step, state }: { step: SetupStep; state: StepState }) {
+  const editable = state === "done" && (step.key === "hasHolder" || step.key === "hasSupplier");
   return (
     <li
       aria-current={state === "now" ? "step" : undefined}
@@ -100,6 +101,10 @@ function ChecklistStep({ step, state }: { step: SetupStep; state: StepState }) {
             <p className="text-footnote text-pretty text-muted-foreground">{step.description}</p>
             <SetupStepAction step={step} />
           </div>
+        ) : editable ? (
+          <div className="mt-2">
+            <SetupStepAction step={step} done />
+          </div>
         ) : null}
       </div>
     </li>
@@ -111,8 +116,7 @@ function minutesLabel(minutes: number): string {
 }
 
 /**
- * The setup as a short checklist, only on the overview and only until it is done: the step in
- * focus explains itself and has the one button; the others are just names.
+ * The overview checklist highlights the next step and lets resellers edit completed profile steps.
  */
 export function SetupChecklist({ progress }: { progress: SetupProgress }) {
   const next = findNextStep(progress);

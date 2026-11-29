@@ -84,11 +84,18 @@ function countLabel(count: number): string {
 export function TodayCard({
   stores,
   showMeiTip,
+  duringSetup = false,
 }: {
   stores: readonly StoreState[];
   showMeiTip: boolean;
+  duringSetup?: boolean;
 }) {
-  const items = useTodayItems(stores);
+  const allItems = useTodayItems(stores);
+  const items = duringSetup ? allItems.filter((item) => item.tone === "danger") : allItems;
+  if (duringSetup && items.length === 0) {
+    return null;
+  }
+
   return (
     <section
       aria-labelledby="today-title"
