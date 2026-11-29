@@ -16,7 +16,7 @@ import { IndicatorTable } from "./indicator-table";
 import { PeriodControls } from "./period-controls";
 import { AttentionChart } from "./bar-charts";
 import { ReportCard } from "./report-card";
-import { arrangeCharts, type ChartLayout } from "@/features/report-kit/chart-layout";
+import { arrangeCharts, type ChartRow } from "@/features/report-kit/chart-layout";
 import type { ReportChart } from "@/features/report-kit/report-model";
 import { ChartCard, chartTitle } from "./report-charts";
 import { ReportHeadlines } from "./report-headlines";
@@ -141,21 +141,16 @@ function ValuesSwitch({
   );
 }
 
-/** The cases, with a short chart beside them at the same height when the report has one. */
-function CasesRow({ cases, beside }: { cases: ReactNode; beside: ReportChart | null }) {
-  if (beside === null) {
-    return cases;
-  }
-  return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] print:block">
-      {cases}
-      <ChartCard chart={beside} showValues={false} />
-    </div>
-  );
-}
-
-/** The calendar on two thirds of the row, its companion chart on the last third. */
-function CalendarRow({ row, showValues }: { row: ChartLayout["calendar"]; showValues: boolean }) {
+/** A main chart on the wider side and its companion beside it; `columns` sets the split. */
+function ChartPair({
+  row,
+  columns,
+  showValues,
+}: {
+  row: ChartRow | null;
+  columns: string;
+  showValues: boolean;
+}) {
   if (row === null) {
     return null;
   }
@@ -163,7 +158,7 @@ function CalendarRow({ row, showValues }: { row: ChartLayout["calendar"]; showVa
     return <ChartCard chart={row.main} showValues={showValues} />;
   }
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] print:block">
+    <div className={cn("grid gap-4 print:block", columns)}>
       <ChartCard chart={row.main} showValues={showValues} />
       <ChartCard chart={row.side} showValues={showValues} />
     </div>
@@ -208,11 +203,20 @@ function ReportBody({
       <HeaderActions>
         <ValuesSwitch checked={showValues} onCheckedChange={onShowValuesChange} />
       </HeaderActions>
-      <CasesRow cases={<ReportCases tabs={report.cases} />} beside={layout.beside} />
+      <ChartPair
+        row={layout.lead}
+        columns="lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"
+        showValues={showValues}
+      />
       {layout.wide.map((chart) => (
         <ChartCard key={chartTitle(chart)} chart={chart} showValues={showValues} />
       ))}
-      <CalendarRow row={layout.calendar} showValues={showValues} />
+      <ReportCases tabs={report.cases} />
+      <ChartPair
+        row={layout.calendar}
+        columns="lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
+        showValues={showValues}
+      />
       <PairedCharts charts={layout.paired} showValues={showValues} />
       {report.attention ? (
         <ReportCard

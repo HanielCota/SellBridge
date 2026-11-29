@@ -1,45 +1,55 @@
 import type { ReportChart } from "./report-model";
 
-/** From this many groups a bar chart truncates its names at half width, so it gets a full row. */
-const WIDE_BAR_GROUPS = 4;
+/** From this many groups a bar chart is the report's lead: it gets the wider side of the top row. */
+const LEAD_BAR_GROUPS = 4;
+
+/** A row with a main chart on the wider side and, when there is one, a companion beside it. */
+export interface ChartRow {
+  readonly main: ReportChart;
+  readonly side: ReportChart | null;
+}
 
 export interface ChartLayout {
-  /** A short bar chart that fits beside the cases, as tall as they are. */
-  readonly beside: ReportChart | null;
-  /** Charts that read better across the whole width: a trend, or bars with many groups. */
+  /** The top row: the many-bar chart (best sellers) with the trend beside it. */
+  readonly lead: ChartRow | null;
+  /** Bar charts and trends left over, each across the whole width. */
   readonly wide: readonly ReportChart[];
-  /** The calendar on two thirds of a row, with a split chart on the last third when there is one. */
-  readonly calendar: { readonly main: ReportChart; readonly side: ReportChart | null } | null;
+  /** The calendar on two thirds of a row, with a split chart on the last third. */
+  readonly calendar: ChartRow | null;
   /** The rest, two per row. */
   readonly paired: readonly ReportChart[];
 }
 
-function isWide(chart: ReportChart): boolean {
-  if (chart.kind === "trend") {
-    return true;
-  }
-  return chart.kind === "grouped_bars" && chart.items.length >= WIDE_BAR_GROUPS;
+function isLeadBars(chart: ReportChart): boolean {
+  return chart.kind === "grouped_bars" && chart.items.length >= LEAD_BAR_GROUPS;
 }
 
-function calendarRow(charts: readonly ReportChart[]): ChartLayout["calendar"] {
-  const main = charts.find((chart) => chart.kind === "calendar");
+function isWide(chart: ReportChart): boolean {
+  return chart.kind === "grouped_bars" || chart.kind === "trend";
+}
+
+function rowOf(main: ReportChart | undefined, side: ReportChart | undefined): ChartRow | null {
   if (main === undefined) {
-    return null;
+    return side === undefined ? null : { main: side, side: null };
   }
-  return { main, side: charts.find((chart) => chart.kind === "split") ?? null };
+  return { main, side: side ?? null };
 }
 
 /** Where each chart of the report goes, keeping the report's own order inside each place. */
 export function arrangeCharts(charts: readonly ReportChart[]): ChartLayout {
-  const beside =
-    charts.find((chart) => chart.kind === "grouped_bars" && !isWide(chart)) ??
-    charts.find((chart) => chart.kind === "split") ??
-    null;
-  const afterBeside = charts.filter((chart) => chart !== beside);
-  const calendar = calendarRow(afterBeside);
-  const rest = afterBeside.filter((chart) => chart !== calendar?.main && chart !== calendar?.side);
+  const lead = rowOf(
+    charts.find((chart) => isLeadBars(chart)),
+    charts.find((chart) => chart.kind === "trend"),
+  );
+  const afterLead = charts.filter((chart) => chart !== lead?.main && chart !== lead?.side);
+  const calendarMain = afterLead.find((chart) => chart.kind === "calendar");
+  const calendar =
+    calendarMain === undefined
+      ? null
+      : { main: calendarMain, side: afterLead.find((chart) => chart.kind === "split") ?? null };
+  const rest = afterLead.filter((chart) => chart !== calendar?.main && chart !== calendar?.side);
   return {
-    beside,
+    lead,
     wide: rest.filter((chart) => isWide(chart)),
     calendar,
     paired: rest.filter((chart) => !isWide(chart)),

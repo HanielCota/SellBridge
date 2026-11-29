@@ -39,34 +39,39 @@ function titles(charts: readonly ReportChart[]): string[] {
 }
 
 describe("arrange charts", () => {
-  it("puts a short bar chart beside the cases", () => {
-    const layout = arrangeCharts([bars("Por loja", 2), TREND, SPLIT, CALENDAR]);
+  it("leads with the many-bar chart and the trend beside it", () => {
+    const products = bars("Produtos", 5);
+    const layout = arrangeCharts([bars("Por loja", 1), TREND, SPLIT, CALENDAR, products]);
 
-    expect(layout.beside).toMatchObject({ title: "Por loja" });
+    expect(layout.lead).toEqual({ main: products, side: TREND });
   });
 
-  it("falls back to the split chart beside the cases when no bar chart is short", () => {
-    expect(arrangeCharts([TREND, SPLIT, HEATMAP]).beside).toBe(SPLIT);
-  });
-
-  it("stretches the trend and the bars with many groups, in the report's order", () => {
+  it("stretches the bar charts left over across the whole width", () => {
     const layout = arrangeCharts([bars("Por loja", 1), TREND, bars("Produtos", 5), HEATMAP]);
 
-    expect(titles(layout.wide)).toEqual(["Lucro mês a mês", "Produtos"]);
+    expect(titles(layout.wide)).toEqual(["Por loja"]);
     expect(titles(layout.paired)).toEqual(["Horários"]);
   });
 
   it("sets the calendar beside the split chart and leaves them out of the pairs", () => {
-    const layout = arrangeCharts([bars("Por loja", 1), TREND, SPLIT, CALENDAR, HEATMAP]);
+    const layout = arrangeCharts([TREND, SPLIT, CALENDAR, HEATMAP]);
 
     expect(layout.calendar).toEqual({ main: CALENDAR, side: SPLIT });
     expect(titles(layout.paired)).toEqual(["Horários"]);
   });
 
-  it("leaves nothing beside the cases when no chart is short enough", () => {
-    const layout = arrangeCharts([TREND, HEATMAP]);
+  it("leads with the trend alone when no bar chart has many groups", () => {
+    const layout = arrangeCharts([bars("Por loja", 2), TREND]);
 
-    expect(layout.beside).toBeNull();
+    expect(layout.lead).toEqual({ main: TREND, side: null });
+    expect(titles(layout.wide)).toEqual(["Por loja"]);
+  });
+
+  it("has no lead row when the report has neither", () => {
+    const layout = arrangeCharts([SPLIT, HEATMAP]);
+
+    expect(layout.lead).toBeNull();
     expect(layout.calendar).toBeNull();
+    expect(titles(layout.paired)).toEqual(["Vendas e cancelados", "Horários"]);
   });
 });
