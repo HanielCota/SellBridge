@@ -33,12 +33,18 @@ function useCardForm(onPay: (card: CardFormInput) => Promise<void>) {
       setFailure(null);
       try {
         await onPay(value);
+        // The card never stays in memory after it was charged.
+        form.reset();
       } catch (error) {
         setFailure(errorMessage(error));
       }
     },
   });
-  return { form, failure };
+  const clear = () => {
+    form.reset();
+    setFailure(null);
+  };
+  return { form, failure, clear };
 }
 
 type CardForm = ReturnType<typeof useCardForm>["form"];
@@ -127,9 +133,14 @@ export function CardPaymentDialog({
   /** Charges the card; throws with a message the reseller can act on. */
   onPay: (card: CardFormInput) => Promise<void>;
 }) {
-  const { form, failure } = useCardForm(onPay);
+  const { form, failure, clear } = useCardForm(onPay);
+  const handleOpenChange = (next: boolean) => {
+    // Closing forgets what was typed, so the card is not there when the dialog opens again.
+    if (!next) clear();
+    onOpenChange(next);
+  };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="gap-5">
         <DialogHeader>
           <DialogTitle>Pagar com cartão</DialogTitle>
