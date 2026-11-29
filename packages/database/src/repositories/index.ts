@@ -134,6 +134,7 @@ export * from "./dispatch-cutoff.ts";
 export * from "./return-policy.ts";
 export * from "./return-policy-views.ts";
 export * from "./report-snapshots.ts";
+export * from "./report-goals.ts";
 export * from "./seller-report.ts";
 export * from "./supplier-report.ts";
 export * from "./admin-report.ts";

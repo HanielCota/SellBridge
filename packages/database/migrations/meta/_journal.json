@@ -855,6 +855,13 @@
       "when": 1795812835116,
       "tag": "0121_free_sales_restart",
       "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1795993730237,
+      "tag": "0122_report_goals",
+      "breakpoints": true
     }
   ]
 }

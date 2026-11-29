@@ -22,6 +22,7 @@ export * from "./terms.ts";
 export * from "./contract-signatures.ts";
 export * from "./return-claims.ts";
 export * from "./report-snapshots.ts";
+export * from "./report-goals.ts";
 export * from "./erp.ts";
 export * from "./payments.ts";
 export * from "./problems.ts";
