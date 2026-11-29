@@ -201,14 +201,22 @@
   }
 
   /* Inner panes (dialogs, tables, popovers) get the same thin themed scrollbar as the page. */
-  * {
-    scrollbar-width: thin;
+  @supports not selector(::-webkit-scrollbar) {
+    * {
+      scrollbar-width: thin;
+    }
   }
-  /* Safari has no `scrollbar-color`, so it keeps the prefixed pseudo-elements. */
-  @supports not (scrollbar-color: auto) {
+  /*
+   * Chromium and Safari use the prefixed pseudo-elements: with the standard properties Chromium
+   * on Windows draws arrow buttons at both ends, and only the pseudo-elements leave just the bar.
+   */
+  @supports selector(::-webkit-scrollbar) {
     ::-webkit-scrollbar {
       width: 10px;
       height: 10px;
+    }
+    ::-webkit-scrollbar-button {
+      display: none;
     }
     ::-webkit-scrollbar-track,
     ::-webkit-scrollbar-corner {
