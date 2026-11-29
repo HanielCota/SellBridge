@@ -253,28 +253,20 @@ test.describe("fornecedores e catálogo", () => {
 
   test("filtra fornecedores pelo estado e pela cidade de onde enviam", async ({ page }) => {
     await gotoHydrated(page, "/fornecedores");
-    const stateFilter = page.getByRole("combobox", { name: "Estado do fornecedor" });
-    // Measured before opening: an open select hides the rest of the page from the a11y tree.
-    const field = await stateFilter.boundingBox();
-    await stateFilter.click();
-    // The list opens below the field: laid over it, it read as a broken card. Measured once its
-    // opening slide has ended, since it starts a few pixels higher.
-    const listbox = page.getByRole("listbox");
-    await listbox.evaluate(async (element) => {
-      const content = element.closest('[data-slot="select-content"]') ?? element;
-      await Promise.all(content.getAnimations().map(async (animation) => animation.finished));
+    await page.getByRole("button", { name: /^Filtros/ }).click();
+    const panel = page.getByRole("dialog").filter({
+      has: page.getByRole("button", { name: "Ver resultados" }),
     });
-    const list = await listbox.boundingBox();
-    expect(list?.y ?? 0).toBeGreaterThanOrEqual((field?.y ?? 0) + (field?.height ?? 0));
-    await expect(page.getByRole("option", { name: "Roraima RR" })).toBeVisible();
-    await page.getByRole("option", { name: "Minas Gerais MG" }).click();
+    await panel.getByRole("group", { name: "Estado" }).getByRole("combobox").click();
+    await expect(page.getByRole("option", { name: "Roraima", exact: true })).toBeVisible();
+    await page.getByRole("option", { name: "Minas Gerais", exact: true }).click();
+    await panel.getByRole("button", { name: "Ver resultados" }).click();
     await expect(page).toHaveURL(/state=MG/);
     await expect(page.getByRole("link", { name: "BH Beauty Distribuidora" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Ateliê Divinópolis Confecções" })).toBeVisible();
     await expect(page.getByRole("link", { name: "Rio Pet Atacado" })).toHaveCount(0);
 
-    await page.getByRole("combobox", { name: "Cidade do fornecedor" }).click();
-    await page.getByRole("option", { name: "Divinópolis", exact: true }).click();
+    await setListFilters(page, { choose: { Cidade: "Divinópolis" } });
     await expect(page.getByRole("link", { name: "Ateliê Divinópolis Confecções" })).toBeVisible();
     await expect(page.getByRole("link", { name: "BH Beauty Distribuidora" })).toHaveCount(0);
 

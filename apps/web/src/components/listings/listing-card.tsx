@@ -256,6 +256,7 @@ function ListingCardBody({
   return (
     <div className="flex flex-1 flex-col gap-3 p-4">
       <div className="space-y-1">
+        {row.stock <= 0 ? <SoldOutBadge /> : null}
         <p
           className="truncate text-xs text-muted-foreground"
           title={row.catalogKind === "seller" ? undefined : row.supplierName}
@@ -297,8 +298,7 @@ export function ListingCard({
   const [isEditingPrice, setIsEditingPrice] = useState(false);
   const openPriceEditor = () => setIsEditingPrice(true);
   // Out of the supplier's stock or catalog: either way nothing sells, only the first is "Esgotado".
-  const outOfStock = row.stock <= 0;
-  const soldOut = outOfStock || row.unavailable !== null;
+  const soldOut = row.stock <= 0 || row.unavailable !== null;
   // A store error outranks the stock: it keeps its own line and the retry button.
   const health = listingHealth(row);
   const showsSoldOutFooter = health.tone === "attention";
@@ -323,16 +323,13 @@ export function ListingCard({
         selected && "ring-2 ring-brand-mark",
       )}
     >
-      <div className="@container relative">
-        <ProductVisual
-          imageUrl={row.imageUrl}
-          title={row.title}
-          categoryName={row.categoryName}
-          soldOut={soldOut}
-          className="aspect-[16/10]"
-        />
-        {outOfStock ? <SoldOutBadge /> : null}
-      </div>
+      <ProductVisual
+        imageUrl={row.imageUrl}
+        title={row.title}
+        categoryName={row.categoryName}
+        soldOut={soldOut}
+        className="aspect-[16/10]"
+      />
       <Hint label={CONTROL_HINTS.selectListings} openOnTap={false}>
         <Checkbox
           aria-label={`Selecionar ${row.title}`}

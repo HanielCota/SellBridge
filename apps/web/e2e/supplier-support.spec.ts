@@ -99,20 +99,23 @@ test("a store writes to its supplier from Suporte, the supplier answers and the 
   await resellerPage.getByLabel("Sua resposta").fill("Me liga no 11 98765-4321 para combinar");
   await resellerPage.getByRole("button", { name: "Enviar", exact: true }).click();
   await expect(resellerPage.getByText(PHONE_REFUSED)).toBeVisible();
-  const audits = await database
-    .select({ id: adminAuditEvents.id })
-    .from(adminAuditEvents)
-    .where(
-      and(
-        eq(adminAuditEvents.userId, reseller.userId),
-        eq(adminAuditEvents.action, "contact_blocked"),
-      ),
-    );
-  expect(audits).toHaveLength(1);
+  await expect
+    .poll(() =>
+      database
+        .select({ id: adminAuditEvents.id })
+        .from(adminAuditEvents)
+        .where(
+          and(
+            eq(adminAuditEvents.userId, reseller.userId),
+            eq(adminAuditEvents.action, "contact_blocked"),
+          ),
+        ),
+    )
+    .toHaveLength(1);
 
   // The supplier finds it from its own "Mensagens" tab, with the store's name, and answers.
   await gotoHydrated(supplierPage, "/fornecedor/painel");
-  const principal = supplierPage.getByRole("navigation", { name: "Principal" });
+  const principal = supplierPage.getByRole("region", { name: "Fornecedor", exact: true });
   await principal.getByRole("link", { name: /^Mensagens/ }).click();
   await expect(supplierPage).toHaveURL(/\/suporte\/revendedores/);
   await expect(principal.getByRole("link", { name: /^Mensagens/ })).toHaveAttribute(

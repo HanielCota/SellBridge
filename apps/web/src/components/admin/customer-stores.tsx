@@ -84,7 +84,7 @@ function StoreRow({
   onReleaseBuyerAddress: () => void;
 }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-4">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 sm:gap-y-2 sm:px-5 sm:py-4">
       <MarketplaceMark marketplace={store.marketplace} className="size-9 rounded-xl" />
       <div className="min-w-0 flex-1 basis-32 space-y-1">
         <p className="truncate text-sm font-medium">{store.shopName}</p>
@@ -96,14 +96,19 @@ function StoreRow({
           <StoreSupplierLine store={store} />
         </div>
       </div>
-      <div className="ms-auto flex max-w-full flex-wrap items-center gap-1">
-        <Button size="sm" variant="secondary" onClick={onManageSuppliers}>
+      <div className="ms-auto flex max-w-full items-center gap-1 max-sm:basis-full">
+        <Button
+          size="sm"
+          variant="secondary"
+          className="max-sm:h-auto max-sm:min-h-9 max-sm:shrink max-sm:px-2 max-sm:py-1.5 max-sm:whitespace-normal"
+          onClick={onManageSuppliers}
+        >
           {store.suppliers.length === 0 ? "Escolher fornecedor" : "Fornecedores"}
           {store.suppliers.length === 0 ? null : (
             <span className="sr-only"> de {store.shopName}</span>
           )}
         </Button>
-        <Button size="sm" variant="ghost" onClick={onDisconnect}>
+        <Button size="sm" variant="ghost" className="max-sm:px-2" onClick={onDisconnect}>
           Desconectar
         </Button>
       </div>

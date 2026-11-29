@@ -157,7 +157,7 @@ function ProductCell({
   onOpen: OpenProduct;
 }) {
   return (
-    <div className="flex max-w-[23rem] min-w-[12rem] items-start gap-3 whitespace-normal">
+    <div className="flex max-w-[23rem] min-w-36 items-start gap-3 whitespace-normal">
       <ProductThumbnail product={product} />
       <ProductCellText product={product} onOpen={onOpen} />
     </div>
@@ -190,7 +190,7 @@ function ProductCellText({
   onOpen: OpenProduct;
 }) {
   return (
-    <div className="min-w-0 space-y-0.5">
+    <div className="min-w-0 space-y-0.5 wrap-anywhere">
       <button
         type="button"
         onClick={() => onOpen(product.id, fieldToFix(product))}

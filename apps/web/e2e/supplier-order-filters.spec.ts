@@ -11,7 +11,7 @@ import {
   supplierProducts,
 } from "@sellbridge/database/schema";
 import { and, eq } from "drizzle-orm";
-import { gotoHydrated, setListFilters } from "./helpers";
+import { gotoHydrated, setListFilters, waitForHydration } from "./helpers";
 import { e2eDatabase } from "./database";
 import { giveTestBrand, supplierAccounts } from "./supplier-accounts";
 
@@ -180,6 +180,7 @@ test("o fornecedor filtra os pedidos por revendedor e pagamento, e vê as etapas
 
   // The address keeps the filters: a reload or a shared link shows the same list.
   await page.reload();
+  await waitForHydration(page);
   await page.getByRole("button", { name: /^Filtros/ }).click();
   await expect(
     page
