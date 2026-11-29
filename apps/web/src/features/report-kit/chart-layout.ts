@@ -14,7 +14,7 @@ export interface ChartLayout {
   readonly lead: ChartRow | null;
   /** The calendar across the whole width, right under the lead. */
   readonly calendar: ReportChart | null;
-  /** After the cases: the next bar chart on two thirds, a split chart on the last third. */
+  /** After the cases: the next bar chart and a split chart, half the width each. */
   readonly companion: ChartRow | null;
   /** Bar charts and trends left over, each across the whole width. */
   readonly wide: readonly ReportChart[];
