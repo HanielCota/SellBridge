@@ -4,6 +4,16 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { pageItems } from "./page-items";
 
+/** The app shell scrolls this panel; pages outside the shell scroll the window. */
+const MAIN_PANEL_SELECTOR = `[data-scroll-restoration-id="staff-main-panel"]`;
+
+// Same-page navigations keep the scroll on purpose (filters), so a new page has to ask for the top:
+// otherwise the next page opens at the bottom where the last one ended.
+function scrollPageToTop(): void {
+  document.querySelector(MAIN_PANEL_SELECTOR)?.scrollTo({ top: 0 });
+  window.scrollTo({ top: 0 });
+}
+
 interface PaginationBarProps {
   page: number;
   totalPages: number;
@@ -23,6 +33,10 @@ export function PaginationBar({
   if (total === 0) {
     return null;
   }
+  const goToPage = (target: number) => {
+    onPageChange(target);
+    scrollPageToTop();
+  };
   return (
     <nav
       aria-label="Paginação"
@@ -32,24 +46,19 @@ export function PaginationBar({
         <span>
           {total} {total === 1 ? itemLabel.one : itemLabel.other} ·
         </span>
-        <PageSelect page={page} totalPages={totalPages} onPageChange={onPageChange} />
+        <PageSelect page={page} totalPages={totalPages} onPageChange={goToPage} />
       </div>
       <div className="flex items-center gap-1.5">
-        <Button
-          variant="outline"
-          size="sm"
-          disabled={page <= 1}
-          onClick={() => onPageChange(page - 1)}
-        >
+        <Button variant="outline" size="sm" disabled={page <= 1} onClick={() => goToPage(page - 1)}>
           <Icon icon={AltArrowLeftIcon} aria-hidden="true" />
           Anterior
         </Button>
-        <PageNumbers page={page} totalPages={totalPages} onPageChange={onPageChange} />
+        <PageNumbers page={page} totalPages={totalPages} onPageChange={goToPage} />
         <Button
           variant="outline"
           size="sm"
           disabled={page >= totalPages}
-          onClick={() => onPageChange(page + 1)}
+          onClick={() => goToPage(page + 1)}
         >
           Próxima
           <Icon icon={AltArrowRightIcon} aria-hidden="true" />
