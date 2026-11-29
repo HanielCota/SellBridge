@@ -207,10 +207,10 @@ function InTransitRowView({
   onOpen: (orderId: string) => void;
 }) {
   return (
-    <li className="flex flex-wrap items-center gap-3 py-3.5">
+    <li className="flex flex-wrap items-center gap-3 py-4">
       <div className="min-w-0 flex-[1_1_12rem] space-y-0.5">
-        <p className="truncate text-sm font-medium">Pedido {row.externalOrderId}</p>
-        <p className="truncate text-xs text-muted-foreground">
+        <p className="truncate font-medium">Pedido {row.externalOrderId}</p>
+        <p className="truncate text-sm text-muted-foreground">
           {row.catalogKind === "seller" ? "Seu envio" : row.supplierName} ·{" "}
           {trackingLine(row.carrier, row.trackingCode ?? "")}
         </p>

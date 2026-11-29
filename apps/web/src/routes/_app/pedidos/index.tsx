@@ -217,17 +217,17 @@ function OrderRow({
     <li
       // The hover tint is an inset, rounded layer: an edge-to-edge row background would
       // spill past the card's rounded corners and stretch the inset dividers.
-      className="group/row relative isolate flex items-center gap-3 py-3.5 before:pointer-events-none before:absolute before:-inset-x-2.5 before:inset-y-1 before:-z-10 before:rounded-2xl before:bg-foreground/[0.03] before:opacity-0 before:transition-opacity before:duration-150 hover:before:opacity-100 sm:gap-4"
+      className="group/row relative isolate flex items-center gap-3 py-4 before:pointer-events-none before:absolute before:-inset-x-2.5 before:inset-y-1 before:-z-10 before:rounded-2xl before:bg-foreground/[0.03] before:opacity-0 before:transition-opacity before:duration-150 hover:before:opacity-100 sm:gap-4"
     >
       <SupplierLogo name={row.supplierName} logoUrl={row.supplierLogoUrl} />
       <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="truncate text-sm font-medium" title={row.supplierName}>
+        <p className="truncate font-medium" title={row.supplierName}>
           {row.supplierName}
         </p>
-        <p className="truncate text-xs text-muted-foreground" title={row.items}>
+        <p className="truncate text-sm" title={row.items}>
           {row.units} {row.units === 1 ? "unidade" : "unidades"} · {row.items}
         </p>
-        <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+        <p className="flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
           {/* Long marketplace order numbers and store names wrap instead of hitting the badge. */}
           <span className="min-w-0 wrap-anywhere">{row.externalOrderId}</span>
           <span aria-hidden="true">·</span>
