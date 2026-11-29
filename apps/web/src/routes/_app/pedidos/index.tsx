@@ -217,7 +217,7 @@ function OrderRow({
     <li
       // The hover tint is an inset, rounded layer: an edge-to-edge row background would
       // spill past the card's rounded corners and stretch the inset dividers.
-      className="group/row relative isolate flex items-center gap-3 py-4 before:pointer-events-none before:absolute before:-inset-x-2.5 before:inset-y-1 before:-z-10 before:rounded-2xl before:bg-foreground/[0.03] before:opacity-0 before:transition-opacity before:duration-150 hover:before:opacity-100 sm:gap-4"
+      className="group/row relative isolate flex items-center gap-3 py-4 sm:min-h-[7.5625rem] before:pointer-events-none before:absolute before:-inset-x-2.5 before:inset-y-1 before:-z-10 before:rounded-2xl before:bg-foreground/[0.03] before:opacity-0 before:transition-opacity before:duration-150 hover:before:opacity-100 sm:gap-4"
     >
       <SupplierLogo name={row.supplierName} logoUrl={row.supplierLogoUrl} />
       <div className="min-w-0 flex-1 space-y-0.5">

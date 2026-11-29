@@ -261,7 +261,7 @@ function OperationRow({
 }) {
   const toForward = waitsToBeForwarded(row);
   return (
-    <li className="flex flex-wrap items-center gap-3 py-4">
+    <li className="flex flex-wrap items-center gap-3 py-4 sm:min-h-[7.5625rem]">
       {/* At least 15rem for the order's text: on a phone, status and action wrap below it. */}
       <div className="min-w-0 flex-[1_1_15rem]">
         <p className="font-medium">

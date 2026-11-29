@@ -207,7 +207,7 @@ function InTransitRowView({
   onOpen: (orderId: string) => void;
 }) {
   return (
-    <li className="flex flex-wrap items-center gap-3 py-4">
+    <li className="flex flex-wrap items-center gap-3 py-4 sm:min-h-[7.5625rem]">
       <div className="min-w-0 flex-[1_1_12rem] space-y-0.5">
         <p className="truncate font-medium">Pedido {row.externalOrderId}</p>
         <p className="truncate text-sm text-muted-foreground">
