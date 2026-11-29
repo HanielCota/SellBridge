@@ -7,7 +7,6 @@ import {
   type DetectedSpreadsheet,
 } from "@sellbridge/shared/catalog-spreadsheet";
 import { AppError, isAppError, validationError } from "@sellbridge/shared/errors";
-import { MAX_PRODUCT_CSV_BYTES } from "@sellbridge/shared/schemas";
 import {
   BROWSER_MAX_SHARED_STRINGS,
   MAX_XLSX_BYTES,
@@ -16,6 +15,7 @@ import {
 import { useState } from "react";
 import { errorMessage } from "@/lib/errors";
 import { adminConfirmProductCsv, adminPreviewProductCsv } from "./suppliers.functions";
+import { readProductCsvFile } from "./read-product-csv";
 import { useCatalogAction } from "./use-catalog-action";
 
 export type SpreadsheetSummary = Omit<CatalogImport, "csv"> & {
@@ -23,13 +23,6 @@ export type SpreadsheetSummary = Omit<CatalogImport, "csv"> & {
 };
 
 const isSpreadsheet = (file: File): boolean => /\.xlsx$/i.test(file.name);
-
-async function readCsv(file: File): Promise<string> {
-  if (file.size > MAX_PRODUCT_CSV_BYTES) {
-    throw validationError("O arquivo CSV deve ter no máximo 2 MiB");
-  }
-  return await file.text();
-}
 
 async function detectFile(file: File): Promise<DetectedSpreadsheet[]> {
   if (file.size > MAX_XLSX_BYTES) {
@@ -75,7 +68,7 @@ async function readSelection(
   if (file == null) {
     return { content: "", summary: null };
   }
-  return { content: await readCsv(file), summary: null };
+  return { content: await readProductCsvFile(file), summary: null };
 }
 
 export function useProductCsv(supplierId: string, categories: readonly CatalogCategory[]) {
