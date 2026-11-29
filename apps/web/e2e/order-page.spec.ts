@@ -118,10 +118,12 @@ test("opens an order from operations with its items, money, progress and shippin
   await expect(page).toHaveURL(/\/pedidos(\?|$)/);
 });
 
-test("says an unknown order does not exist", async ({ page }) => {
+test("says an unknown order does not exist and how to find it again", async ({ page }) => {
   await signIn(page, DEMO_USER);
   await gotoHydrated(page, `/pedidos/${randomUUID()}`);
-  await expect(page.getByText("Pedido não encontrado")).toBeVisible();
+  await expect(
+    page.getByText("Pedido não encontrado. Atualize a página e abra o pedido de novo pela lista."),
+  ).toBeVisible();
 });
 
 test("keeps the operations filters when coming back from an order", async ({ page }) => {

@@ -38,7 +38,9 @@ type Claimed = Extract<BuyerQuestionAnswerClaim, { kind: "claimed" }>["question"
 /** Why the question cannot be answered now, in the reseller's words. */
 function refusalOf(claim: Exclude<BuyerQuestionAnswerClaim, { kind: "claimed" }>): Error {
   if (claim.kind === "not_found") {
-    return notFoundError("Pergunta não encontrada");
+    return notFoundError(
+      "Esta pergunta já foi respondida ou removida. Atualize a lista de perguntas.",
+    );
   }
   if (claim.kind === "already_sending") {
     return conflictError(

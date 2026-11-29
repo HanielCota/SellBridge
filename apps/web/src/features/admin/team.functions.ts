@@ -153,7 +153,9 @@ export const adminResendTeamInvite = createServerFn({ method: "POST" })
     requireOwner(context.actor);
     const member = (await listStaffMembers(database)).find((row) => row.id === data.userId);
     if (member === undefined) {
-      throw notFoundError("Pessoa não encontrada na equipe");
+      throw notFoundError(
+        "Pessoa não encontrada na equipe. Atualize a página de Equipe e tente de novo.",
+      );
     }
     if (member.lastSeenAt !== null) {
       throw conflictError("Esta pessoa já entrou no SellBridge; use Redefinir senha na ficha");

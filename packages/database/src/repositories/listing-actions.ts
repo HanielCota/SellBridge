@@ -46,7 +46,7 @@ async function requireTenantListings(
     .from(listings)
     .where(and(eq(listings.tenantId, tenantId), inArray(listings.id, [...listingIds])));
   if ((row?.total ?? 0) !== new Set(listingIds).size) {
-    throw notFoundError("Publicação não encontrada");
+    throw notFoundError("Publicação não encontrada. Atualize a lista de publicações.");
   }
 }
 
@@ -217,7 +217,7 @@ export async function updateListingPrice(
     listingMarketplaces(database, tenantId, listingId),
   ]);
   if (row === undefined) {
-    throw notFoundError("Publicação não encontrada");
+    throw notFoundError("Publicação não encontrada. Atualize a lista de publicações.");
   }
   const channels = marketplaces.map(feeChannelOf);
   assertPriceKeepsMargin(

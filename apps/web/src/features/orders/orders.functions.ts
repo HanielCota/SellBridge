@@ -37,7 +37,9 @@ export const saveSupplierReviewFn = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const target = await getReviewTarget(database, context.tenantId, data);
     if (!target) {
-      throw notFoundError("Pedido não encontrado");
+      throw notFoundError(
+        "Pedido não encontrado. Atualize a página e abra o pedido de novo pela lista.",
+      );
     }
     if (!canReviewOrder(target)) {
       throw conflictError(

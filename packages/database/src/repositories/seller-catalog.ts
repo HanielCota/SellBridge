@@ -27,7 +27,8 @@ export async function ensureSellerCatalog(database: DatabaseExecutor, tenantId: 
       .from(organization)
       .where(and(eq(organization.id, tenantId), eq(organization.kind, "seller")))
       .for("update");
-    if (owner === undefined) throw notFoundError("Conta do revendedor não encontrada");
+    if (owner === undefined)
+      throw notFoundError("Conta do revendedor não encontrada. Atualize a página e tente de novo.");
     const existing = await findSellerCatalog(transaction, tenantId);
     if (existing !== null) return existing;
     const [created] = await transaction
@@ -65,7 +66,8 @@ export async function getSellerProduct(
         eq(suppliers.ownerTenantId, tenantId),
       ),
     );
-  if (row === undefined) throw notFoundError("Produto não encontrado nesta conta");
+  if (row === undefined)
+    throw notFoundError("Produto não encontrado nesta conta. Atualize a página e tente de novo.");
   return withPanelCompleteness(row);
 }
 

@@ -99,7 +99,7 @@ export async function deleteWebhookEndpoint(
     .where(endpointCondition(tenantId, endpointId))
     .returning({ id: webhookEndpoints.id });
   if (deleted.length === 0) {
-    throw notFoundError("Endpoint de webhook não encontrado");
+    throw notFoundError("Endpoint de webhook não encontrado. Atualize a lista de webhooks.");
   }
 }
 
@@ -114,7 +114,7 @@ export async function setWebhookEndpointDisabled(
     .where(endpointCondition(target.tenantId, target.endpointId))
     .returning(summaryColumns);
   if (!updated) {
-    throw notFoundError("Endpoint de webhook não encontrado");
+    throw notFoundError("Endpoint de webhook não encontrado. Atualize a lista de webhooks.");
   }
   return updated;
 }

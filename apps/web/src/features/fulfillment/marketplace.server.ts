@@ -57,7 +57,10 @@ async function orderStore(tenantId: string, orderId: string) {
         eq(storeConnections.tenantId, tenantId),
       ),
     );
-  if (!row) throw notFoundError("Pedido não encontrado");
+  if (!row)
+    throw notFoundError(
+      "Pedido não encontrado. Atualize a página e abra o pedido de novo pela lista.",
+    );
   return row;
 }
 
@@ -339,7 +342,10 @@ export async function sendResellerSaleNoteToMarketplace(
     .select({ orderId: orderShipments.orderId })
     .from(orderShipments)
     .where(and(eq(orderShipments.id, input.shipmentId), eq(orderShipments.tenantId, tenantId)));
-  if (parcel === undefined) throw notFoundError("Pedido não encontrado");
+  if (parcel === undefined)
+    throw notFoundError(
+      "Pedido não encontrado. Atualize a página e abra o pedido de novo pela lista.",
+    );
   const row = await orderStore(tenantId, parcel.orderId);
   const refusal = saleNoteXmlRefusal(row.store.marketplace);
   if (refusal !== null) {

@@ -102,7 +102,7 @@ export async function getAdminSupplier(database: DatabaseExecutor, supplierId: s
     .where(and(eq(suppliers.id, supplierId), publicSupplier()))
     .limit(1);
   if (!supplier) {
-    throw notFoundError("Fornecedor não encontrado");
+    throw notFoundError("Fornecedor não encontrado. Atualize a página e tente de novo.");
   }
   return { supplier };
 }
@@ -170,7 +170,7 @@ async function lockSupplier(database: DatabaseExecutor, supplierId: string): Pro
     .where(eq(suppliers.id, supplierId))
     .for("update");
   if (!supplier) {
-    throw notFoundError("Fornecedor não encontrado");
+    throw notFoundError("Fornecedor não encontrado. Atualize a página e tente de novo.");
   }
 }
 
@@ -191,7 +191,7 @@ export async function saveAdminSupplier(
           .returning()
       : await transaction.insert(suppliers).values(values).returning();
     if (!supplier) {
-      throw notFoundError("Fornecedor não encontrado");
+      throw notFoundError("Fornecedor não encontrado. Atualize a página e tente de novo.");
     }
     return supplier;
   });
@@ -240,7 +240,7 @@ export async function setAdminSupplierActive(
       .where(eq(suppliers.id, supplierId))
       .returning();
     if (!supplier) {
-      throw notFoundError("Fornecedor não encontrado");
+      throw notFoundError("Fornecedor não encontrado. Atualize a página e tente de novo.");
     }
     return { supplier, pausedTargets: await pauseUnsellableListings(transaction, supplierId) };
   });
@@ -289,7 +289,7 @@ async function assertCategory(
     .from(categories)
     .where(eq(categories.id, categoryId));
   if (!category) {
-    throw validationError("Categoria não encontrada");
+    throw validationError("Categoria não encontrada. Escolha uma categoria da lista.");
   }
 }
 
@@ -473,7 +473,9 @@ export async function saveAdminSupplierProduct(
           })
           .returning();
     if (!product) {
-      throw notFoundError("Produto não encontrado neste fornecedor");
+      throw notFoundError(
+        "Produto não encontrado neste fornecedor. Atualize a lista de produtos e abra de novo.",
+      );
     }
     return product;
   });
@@ -496,7 +498,9 @@ export async function setAdminSupplierProductActive(
       )
       .returning();
     if (!product) {
-      throw notFoundError("Produto não encontrado neste fornecedor");
+      throw notFoundError(
+        "Produto não encontrado neste fornecedor. Atualize a lista de produtos e abra de novo.",
+      );
     }
     return { product, pausedTargets: await pauseUnsellableListings(transaction, input.supplierId) };
   });
