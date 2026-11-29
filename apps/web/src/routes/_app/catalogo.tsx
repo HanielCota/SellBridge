@@ -226,7 +226,6 @@ function ProductGrid({
         page={data.products.page}
         totalPages={data.products.totalPages}
         total={data.products.total}
-        itemLabel={{ one: "produto", other: "produtos" }}
         onPageChange={(page) => void navigate({ search: { ...search, page } })}
       />
     </>

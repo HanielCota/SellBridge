@@ -242,7 +242,6 @@ function ShipmentsTable({
           page={query.data.page}
           totalPages={query.data.totalPages}
           total={query.data.total}
-          itemLabel={{ one: "envio", other: "envios" }}
           onPageChange={onPageChange}
         />
       </div>

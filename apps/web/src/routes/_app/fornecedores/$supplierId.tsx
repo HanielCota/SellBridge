@@ -305,7 +305,6 @@ function CatalogResults() {
         page={products.page}
         totalPages={products.totalPages}
         total={products.total}
-        itemLabel={{ one: "produto", other: "produtos" }}
         onPageChange={(page) => void navigate({ search: { ...search, page } })}
       />
     </div>

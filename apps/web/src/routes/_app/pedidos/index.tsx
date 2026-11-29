@@ -311,7 +311,6 @@ function OrderList({ onReview }: { onReview: (target: ReviewTarget) => void }) {
         page={query.data.page}
         totalPages={query.data.totalPages}
         total={query.data.total}
-        itemLabel={{ one: "pedido", other: "pedidos" }}
         onPageChange={(page) => void navigate({ search: { ...search, page } })}
       />
     </div>

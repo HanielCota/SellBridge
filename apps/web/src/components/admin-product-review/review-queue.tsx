@@ -197,7 +197,6 @@ function QueueTable({
           page={query.data.page}
           totalPages={query.data.totalPages}
           total={query.data.total}
-          itemLabel={{ one: "produto", other: "produtos" }}
           onPageChange={onPageChange}
         />
       }

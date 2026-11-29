@@ -172,7 +172,7 @@ test.describe("financeiro", () => {
   test("o extrato ordena, filtra, pagina e exporta CSV com os mesmos filtros", async ({ page }) => {
     await signIn(page, DEMO_USER);
     await gotoHydrated(page, "/financeiro/extrato?period=180d");
-    await expect(page.getByText(/pedidos · página 1 de/).filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: /^Página, de 1 a/ })).toHaveValue("1");
 
     await setListSort(page, "Maior lucro");
     await expect(page).toHaveURL(/sort=profit/);
@@ -180,7 +180,7 @@ test.describe("financeiro", () => {
 
     await page.getByRole("button", { name: "Próxima" }).click();
     await expect(page).toHaveURL(/page=2/);
-    await expect(page.getByText(/página 2 de/).filter({ visible: true })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: /^Página, de 1 a/ })).toHaveValue("2");
 
     await setListFilters(page, { choose: { Etapa: "Cancelados e devolvidos" } });
     await expect(page).toHaveURL(/stage=issue/);

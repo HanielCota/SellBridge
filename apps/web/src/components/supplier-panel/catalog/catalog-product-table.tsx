@@ -376,7 +376,6 @@ export function CatalogProductTable({
           page={data.page}
           totalPages={data.totalPages}
           total={data.total}
-          itemLabel={{ one: "produto", other: "produtos" }}
           onPageChange={onPageChange}
         />
       }

@@ -19,18 +19,10 @@ interface PaginationBarProps {
   page: number;
   totalPages: number;
   total: number;
-  /** Singular and plural, so a single result reads "1 pedido" and not "1 pedidos". */
-  itemLabel: { one: string; other: string };
   onPageChange: (page: number) => void;
 }
 
-export function PaginationBar({
-  page,
-  totalPages,
-  total,
-  itemLabel,
-  onPageChange,
-}: PaginationBarProps) {
+export function PaginationBar({ page, totalPages, total, onPageChange }: PaginationBarProps) {
   if (total === 0) {
     return null;
   }
@@ -43,10 +35,7 @@ export function PaginationBar({
       aria-label="Paginação"
       className="flex flex-col items-center justify-between gap-3 text-sm sm:flex-row"
     >
-      <div className="flex items-center gap-1.5 text-muted-foreground">
-        <span>
-          {total} {total === 1 ? itemLabel.one : itemLabel.other} ·
-        </span>
+      <div className="text-muted-foreground">
         <PageInput key={page} page={page} totalPages={totalPages} onPageChange={goToPage} />
       </div>
       <div className="flex items-center gap-1.5">
@@ -117,7 +106,7 @@ function PageInput({ page, totalPages, onPageChange }: PageControlProps) {
   if (totalPages <= 1) {
     return (
       <span>
-        página {page} de {totalPages}
+        Página {page} de {totalPages}
       </span>
     );
   }
@@ -131,7 +120,7 @@ function PageInput({ page, totalPages, onPageChange }: PageControlProps) {
   };
   return (
     <label className="flex items-center gap-1.5">
-      página
+      Página
       <input
         type="text"
         inputMode="numeric"

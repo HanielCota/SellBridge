@@ -121,7 +121,6 @@ export function Operations({
             page={query.data.page}
             totalPages={query.data.totalPages}
             total={query.data.total}
-            itemLabel={{ one: "pedido", other: "pedidos" }}
             onPageChange={(opPage) => onChange({ opPage })}
           />
         </>

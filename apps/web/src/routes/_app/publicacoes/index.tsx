@@ -241,7 +241,6 @@ function ListingsCards({ data }: { data: ListingsPageData }) {
         page={data.page}
         totalPages={data.totalPages}
         total={data.total}
-        itemLabel={{ one: "produto", other: "produtos" }}
         onPageChange={(page) => void navigate({ search: { ...search, page } })}
       />
       <BulkActionsBar rows={selectedRows} onClear={selection.clear} />

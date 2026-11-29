@@ -255,7 +255,6 @@ export function TicketTable({
             page={query.data.page}
             totalPages={query.data.totalPages}
             total={query.data.total}
-            itemLabel={{ one: "chamado", other: "chamados" }}
             onPageChange={onPageChange}
           />
         }

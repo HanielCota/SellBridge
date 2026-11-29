@@ -160,7 +160,6 @@ function FinancialOrders({
         page={orders.page}
         totalPages={orders.totalPages}
         total={orders.total}
-        itemLabel={{ one: "pedido", other: "pedidos" }}
         onPageChange={onPageChange}
       />
     </div>
