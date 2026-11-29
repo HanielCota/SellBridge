@@ -272,7 +272,7 @@ function OperationRow({
       <div className="flex flex-col items-start gap-1">
         {toForward ? (
           <HintedText label={toForwardHint(row.ownItemsOnly)}>
-            <TonePill tone="warning" label={toForwardWords(row.ownItemsOnly).badge} />
+            <TonePill tone="danger" label={toForwardWords(row.ownItemsOnly).badge} />
           </HintedText>
         ) : (
           <HintedText label={ORDER_STATUS_HINTS[row.status] ?? "Situação do pedido"}>
