@@ -4,6 +4,7 @@ import { Link } from "@tanstack/react-router";
 import { type ReactNode, type RefObject, useLayoutEffect, useRef } from "react";
 import { BrandIcon } from "@/components/brand/brand-logo";
 import { SELLER_HOME_PATH, SUPPLIER_PANEL_PATH } from "@/features/auth/profile-routes";
+import { HeaderActionsSlot } from "./header-actions";
 import type { SessionUser } from "@/features/auth/session.functions";
 import { AccountSetupNotice } from "./account-setup-notice";
 import { CommandPalette } from "./command-palette";
@@ -91,6 +92,7 @@ export function TopNav({
         <HomeLink isSupplier={isSupplier} />
         <div className="hidden min-w-0 lg:block">{breadcrumb}</div>
         <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+          <HeaderActionsSlot />
           <NewVersionNotice />
           {/* A team member with no profile has no account to set up. */}
           <AccountSetupNotice enabled={!teamOnly} pathname={state.pathname} />

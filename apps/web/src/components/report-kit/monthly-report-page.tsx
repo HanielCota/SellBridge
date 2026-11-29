@@ -3,6 +3,7 @@ import type { ReportPeriodSearch } from "@sellbridge/shared/schemas";
 import type { LinkProps } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
+import { HeaderActions } from "@/components/layout/header-actions";
 import { BackLink } from "@/components/layout/page-header";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -178,10 +179,9 @@ function ReportBody({
   return (
     <>
       <ReportHeadlines rows={report.headlines} />
-      {/* Under the cards and above every chart it switches, pulled up out of the page rhythm. */}
-      <div className="-my-4 flex justify-end">
+      <HeaderActions>
         <ValuesSwitch checked={showValues} onCheckedChange={onShowValuesChange} />
-      </div>
+      </HeaderActions>
       <CasesRow cases={<ReportCases tabs={report.cases} />} beside={layout.beside} />
       {layout.wide.map((chart) => (
         <ChartCard key={chartTitle(chart)} chart={chart} showValues={showValues} />
