@@ -129,8 +129,8 @@ function Overview({ report, search, onChange }: ViewProps) {
   const metric = selectedMetric(report, search);
   const handlers = useOverviewHandlers(onChange);
   return (
-    <div className="flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-5 2xl:grid-cols-[minmax(0,1fr)_24rem]">
-      <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+    <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-5 2xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-4">
         {metric === undefined ? null : (
           <>
             <div className="order-1">
@@ -158,7 +158,7 @@ function Overview({ report, search, onChange }: ViewProps) {
           />
         </div>
       </div>
-      <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-4">
+      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-4">
         <div className="order-2">
           <NextStepsCard report={report} handlers={handlers} />
         </div>

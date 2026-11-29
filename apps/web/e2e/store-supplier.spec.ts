@@ -96,6 +96,9 @@ test("cada loja vende os fornecedores escolhidos, adicionados e tirados depois",
   // No shop sells BH Beauty anymore: its products can't be published until one does.
   await gotoHydrated(page, "/fornecedores");
   await page.getByRole("link", { name: "BH Beauty Distribuidora" }).click();
+  await expect(
+    page.getByRole("heading", { name: "BH Beauty Distribuidora", exact: true }),
+  ).toBeVisible();
   await setListFilters(page, { toggle: ["Só com estoque"] });
   await expect(page).toHaveURL(/inStock=true/);
   await expect(

@@ -314,12 +314,15 @@ export async function setListFilters(
     toggle = [],
   }: { choose?: Record<string, string | RegExp>; toggle?: readonly string[] },
 ): Promise<void> {
+  await waitForHydration(page);
   await page.getByRole("button", { name: /^Filtros/ }).click();
   const panel = page
     .getByRole("dialog")
     .filter({ has: page.getByRole("button", { name: "Ver resultados" }) });
+  await expect(panel).toBeVisible();
   for (const [group, option] of Object.entries(choose)) {
     const field = panel.getByRole("group", { name: group });
+    await expect(field).toBeVisible();
     const byName = typeof option === "string" ? { name: option, exact: true } : { name: option };
     const button = field.getByRole("button", byName);
     if ((await button.count()) > 0) {

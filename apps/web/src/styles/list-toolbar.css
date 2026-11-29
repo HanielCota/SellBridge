@@ -3,6 +3,9 @@
   display: grid;
   gap: 1.25rem;
   inline-size: min(22rem, calc(100vw - 1.5rem));
+  max-block-size: var(--radix-popover-content-available-height);
+  overflow-y: auto;
+  overscroll-behavior-block: contain;
   padding: 1.25rem;
 }
 

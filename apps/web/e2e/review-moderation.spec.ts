@@ -177,7 +177,7 @@ test("o diálogo de avaliação diz que só a equipe lê o comentário", async (
   await gotoHydrated(page, "/pedidos");
   await openSubpage(page, "Avaliações");
   await setListFilters(page, { choose: { Avaliação: "Avaliados" } });
-  await page.getByLabel("Buscar pedido").fill(ORDER);
+  await page.getByRole("searchbox", { name: "Buscar pedido", exact: true }).fill(ORDER);
   const reviewed = page.getByRole("listitem").filter({ hasText: ORDER });
   await reviewed.getByRole("button", { name: /Editar avaliação/ }).click();
   const dialog = page.getByRole("dialog", { name: "Como foi o fornecedor neste pedido?" });

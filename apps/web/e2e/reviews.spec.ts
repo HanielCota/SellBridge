@@ -46,7 +46,7 @@ test.describe("avaliação de fornecedores", () => {
     await expect(dialog).toBeHidden();
 
     await setListFilters(page, { choose: { Avaliação: "Avaliados" } });
-    await page.getByLabel("Buscar pedido").fill(orderId ?? "");
+    await page.getByRole("searchbox", { name: "Buscar pedido", exact: true }).fill(orderId ?? "");
     const reviewed = page.getByRole("listitem").filter({ hasText: orderId ?? "" });
     await expect(reviewed.getByText("Sua nota: 5 de 5")).toBeVisible();
 

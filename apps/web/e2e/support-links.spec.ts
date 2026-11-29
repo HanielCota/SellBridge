@@ -60,7 +60,9 @@ test("pergunta qual pedido antes de enviar um chamado de pedido aberto pelo Supo
 
   await expect(page.getByRole("heading", { name: /Qual pedido\?/ })).toBeVisible();
   await page.getByRole("button", { name: "Escolher pedido" }).click();
-  await page.getByLabel("Buscar pedido").fill(order.externalOrderId);
+  await page
+    .getByRole("searchbox", { name: "Buscar pedido", exact: true })
+    .fill(order.externalOrderId);
   await page
     .getByRole("list", { name: "Seus pedidos recentes" })
     .getByRole("button", { name: new RegExp(`#${order.externalOrderId}`) })

@@ -16,9 +16,11 @@ test("adiciona, mostra e remove a foto de perfil", async ({ page }) => {
   await page.getByLabel("Escolher foto de perfil").setInputFiles(AVATAR_FIXTURE);
   await expect(page.getByText("Foto de perfil atualizada")).toBeVisible();
 
-  // The photo shows on the account button in the header.
-  const header = page.getByRole("banner");
-  const accountPhoto = header.locator("img[src^='/api/perfil/foto/']");
+  // The desktop rail shows the photo in the account button.
+  const account = page
+    .getByRole("complementary", { name: "Menu lateral" })
+    .getByRole("button", { name: /Menu do usuário/ });
+  const accountPhoto = account.locator("img[src^='/api/perfil/foto/']");
   await expect(accountPhoto).toBeVisible();
   const source = await accountPhoto.getAttribute("src");
   const photo = await page.request.get(source ?? "");
@@ -27,7 +29,7 @@ test("adiciona, mostra e remove a foto de perfil", async ({ page }) => {
 
   await page.getByRole("button", { name: "Remover" }).click();
   await expect(page.getByText("Foto de perfil removida")).toBeVisible();
-  await expect(header.locator("img[src^='/api/perfil/foto/']")).toHaveCount(0);
+  await expect(accountPhoto).toHaveCount(0);
   expect((await page.request.get(source ?? "")).status()).toBe(404);
 });
 

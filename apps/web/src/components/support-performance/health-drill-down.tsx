@@ -102,6 +102,24 @@ function WeeklyBar({
   );
 }
 
+function WeeklyTarget({ percent, label }: { percent: number; label: string }) {
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 right-16 border-t-2 border-dashed border-foreground/40 @max-xl:right-0"
+        style={{ bottom: `${percent}%` }}
+      />
+      <span
+        className="absolute right-0 w-15 text-xs leading-4 font-semibold text-muted-foreground @max-xl:hidden"
+        style={{ bottom: `calc(${percent}% - 8px)` }}
+      >
+        {label}
+      </span>
+    </>
+  );
+}
+
 function WeeklyBars({
   metric,
   report,
@@ -118,23 +136,14 @@ function WeeklyBars({
     points.flatMap((point) => (point.value === null ? [] : [point.value])),
   );
   const markPercent = (metric.target / ceiling) * BAR_ROOM * 100;
+  const targetLabel = healthTargetShort(metric).replace(/^./, (letter) => letter.toUpperCase());
   return (
     <figure
       aria-label={`${HEALTH_METRIC_LABELS[metric.key]} por período, com a meta`}
       className="@container min-w-0 space-y-2"
     >
-      <div className="relative flex h-44 items-end gap-2 pr-16 shadow-[inset_0_-1px_0_var(--border)]">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 right-16 border-t-2 border-dashed border-foreground/40"
-          style={{ bottom: `${markPercent}%` }}
-        />
-        <span
-          className="absolute right-0 w-15 text-xs leading-4 font-semibold text-muted-foreground"
-          style={{ bottom: `calc(${markPercent}% - 8px)` }}
-        >
-          {healthTargetShort(metric).replace(/^./, (letter) => letter.toUpperCase())}
-        </span>
+      <div className="relative flex h-44 items-end gap-2 pr-16 shadow-[inset_0_-1px_0_var(--border)] @max-xl:pr-0">
+        <WeeklyTarget percent={markPercent} label={targetLabel} />
         {points.map((point, index) => (
           <WeeklyBar
             key={point.start}
@@ -146,7 +155,7 @@ function WeeklyBars({
           />
         ))}
       </div>
-      <div className="flex gap-2 pr-16">
+      <div className="flex gap-2 pr-16 @max-xl:pr-0">
         {points.map((point, index) => (
           <span
             key={point.start}
@@ -159,6 +168,9 @@ function WeeklyBars({
           </span>
         ))}
       </div>
+      <figcaption className="hidden text-right text-xs font-semibold text-muted-foreground @max-xl:block">
+        {targetLabel}
+      </figcaption>
     </figure>
   );
 }
@@ -319,9 +331,9 @@ export function HealthDrillDown({
         </span>
       }
       actions={<QueueLink metric={metric} />}
-      className="scroll-mt-24"
+      className="@container/health-detail scroll-mt-24"
     >
-      <div className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-2">
+      <div className="grid items-start gap-x-10 gap-y-6 @min-[38rem]/health-detail:grid-cols-2">
         {metric.key === "rating" ? (
           <StarRows report={report} />
         ) : (

@@ -102,9 +102,12 @@ test("on a phone the store figures keep their labels whole", async ({ page }) =>
   const label = page.locator("main dt", { hasText: /^Publicações$/ }).first();
   await expect(label).toBeVisible();
 
-  // One line of text-xs: "Publicaçõe/s" made it two.
-  const box = await label.boundingBox();
-  expect(box?.height ?? 0).toBeLessThan(20);
+  // Compare with the label's line height so the check survives typography changes.
+  const lines = await label.evaluate((element) => {
+    const lineHeight = Number.parseFloat(getComputedStyle(element).lineHeight);
+    return Math.round(element.getBoundingClientRect().height / lineHeight);
+  });
+  expect(lines).toBe(1);
 });
 
 test("on a phone the sold-out tag stays clear of the state pill", async ({ page }) => {
@@ -319,7 +322,7 @@ test("the support performance page uses the usual title and fits its narrow bars
   const title = page.getByRole("heading", { name: "Desempenho do suporte", level: 1 });
   await expect(title).toBeVisible();
 
-  expect(await title.evaluate((element) => getComputedStyle(element).fontSize)).toBe("24px");
+  await expect(title).toHaveClass(/\badmin-title\b/);
   // Beside the menu this box is about 440px: ten bars read "25/1" and their "100%" touched.
   const bars = page.getByRole("figure", { name: /por período, com a meta$/ });
   const fit = await bars.evaluate((figure) => {

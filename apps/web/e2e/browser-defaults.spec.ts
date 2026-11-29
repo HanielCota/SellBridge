@@ -16,13 +16,13 @@ test("the dark theme tells the browser, so native controls and scrollbars turn d
 });
 
 for (const scheme of ["light", "dark"] as const) {
-  test(`a first visit follows the device set to ${scheme}`, async ({ page }) => {
+  test(`a first visit uses the light theme on a device set to ${scheme}`, async ({ page }) => {
     await page.emulateMedia({ colorScheme: scheme });
 
     await gotoHydrated(page, "/login");
 
     const isDark = await page.evaluate(() => document.documentElement.classList.contains("dark"));
-    expect(isDark).toBe(scheme === "dark");
+    expect(isDark).toBe(false);
   });
 }
 
