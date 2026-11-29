@@ -147,7 +147,7 @@ function ConnectTile({
         )}
       >
         <TileIdentity option={option} note={DESCRIPTIONS[option.id]} />
-        <span className="mt-auto inline-flex h-9 items-center gap-1.5 self-start rounded-full bg-brand/15 px-3.5 text-sm font-semibold text-brand-text transition-colors duration-150 group-hover:bg-brand/25 motion-reduce:transition-none">
+        <span className="mt-auto inline-flex h-9 items-center gap-1.5 self-start rounded-[0.625rem] bg-brand/15 px-3 text-sm font-semibold text-brand-text transition-colors duration-150 group-hover:bg-brand/25 motion-reduce:transition-none">
           <span>Conectar</span>
           <Icon
             icon={ArrowRightUpIcon}
