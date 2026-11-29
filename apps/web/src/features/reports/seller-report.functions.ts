@@ -21,6 +21,8 @@ import { CASES_PER_TAB, type MonthlyReport } from "@/features/report-kit/report-
 import { serveMonthlyReport } from "@/features/report-kit/report-snapshot.server";
 import { database } from "@/lib/server/database";
 import { tenantMiddleware } from "@/lib/server/middleware";
+import { applyReportGoals } from "./report-goals";
+import { loadReportGoals } from "./report-goals.server";
 import {
   buildSellerReport,
   type SellerPeriodNumbers,
@@ -107,11 +109,16 @@ export const getSellerReport = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const now = new Date();
     const period = resolveReportPeriod(data, now);
-    return serveMonthlyReport({
-      scope: "seller",
-      ownerId: context.tenantId,
-      period,
-      now,
-      compute: () => computeSellerReport(context.tenantId, period),
-    });
+    const [served, goals] = await Promise.all([
+      serveMonthlyReport({
+        scope: "seller",
+        ownerId: context.tenantId,
+        period,
+        now,
+        compute: () => computeSellerReport(context.tenantId, period),
+      }),
+      loadReportGoals(context.tenantId),
+    ]);
+    // Goals go on after the snapshot, so a closed month shows the goals as they are now.
+    return { ...served, report: applyReportGoals(served.report, goals, period.kind) };
   });

@@ -86,6 +86,8 @@ interface MonthlyReportPageProps {
   teamNames?: { checked: boolean; onChange: (checked: boolean) => void } | undefined;
   /** An account notice for the whole page, shown right under the header, never above the title. */
   notice?: ReactNode;
+  /** A profile's own button on the indicators card, next to the table it changes ("Metas"). */
+  indicatorActions?: ReactNode;
 }
 
 function ReportSkeleton() {
@@ -117,16 +119,18 @@ function ReportBody({
   showValues,
   onShowValuesChange,
   team,
+  indicatorActions,
 }: {
   served: ServedReport;
   showValues: boolean;
   onShowValuesChange: (show: boolean) => void;
   team: ReactNode;
+  indicatorActions: ReactNode;
 }) {
   const { report } = served;
   return (
     <>
-      <IndicatorTable rows={report.indicators} />
+      <IndicatorTable rows={report.indicators} actions={indicatorActions} />
       <div className="flex min-h-11 items-center justify-end gap-2 print:hidden">
         <Switch id="report-show-values" checked={showValues} onCheckedChange={onShowValuesChange} />
         <Label htmlFor="report-show-values">Valores nas barras</Label>
@@ -195,7 +199,10 @@ function ReportHeader(props: MonthlyReportPageProps) {
   );
 }
 
-type ReportContentProps = Pick<MonthlyReportPageProps, "period" | "query" | "team" | "generatedBy">;
+type ReportContentProps = Pick<
+  MonthlyReportPageProps,
+  "period" | "query" | "team" | "generatedBy" | "indicatorActions"
+>;
 
 /**
  * Everything under the header: the partial-period note, then the indicators, the charts, the
@@ -232,6 +239,7 @@ export function MonthlyReportContent(props: ReportContentProps) {
               showValues={showValues}
               onShowValuesChange={setShowValues}
               team={props.team}
+              indicatorActions={props.indicatorActions}
             />
           )}
           <ReportFooter

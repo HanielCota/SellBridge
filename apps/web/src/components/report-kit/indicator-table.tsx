@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Icon } from "@/components/icons/icon";
 import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon } from "@/components/icons/solar";
 import {
@@ -62,7 +63,7 @@ function TargetCell({ row }: { row: ReportMetricRow }) {
   const status = targetStatus(headline(row).value, row.target);
   return (
     <span className="flex flex-col items-end">
-      <span>{targetLabel(row.target, row.rateFormat)}</span>
+      <span>{targetLabel(row.target, headline(row).format)}</span>
       {status ? (
         <span className={cn("text-xs", status.met ? "text-brand-text" : "text-destructive")}>
           {status.label}
@@ -107,9 +108,19 @@ function GroupRow({ label, note }: { label: string; note: string | null }) {
 }
 
 /** Indicador | Nº | Taxa | Meta | vs. período anterior, with group rows and indented parts. */
-export function IndicatorTable({ rows }: { rows: readonly ReportIndicatorRow[] }) {
+export function IndicatorTable({
+  rows,
+  actions,
+}: {
+  rows: readonly ReportIndicatorRow[];
+  actions?: ReactNode;
+}) {
   return (
-    <ReportCard title="Indicadores" note="Cada taxa diz sobre o quê foi calculada.">
+    <ReportCard
+      title="Indicadores"
+      note="Cada taxa diz sobre o quê foi calculada."
+      actions={actions}
+    >
       {/* Relative so the cells' screen-reader texts (absolute) stay inside the scroller: without
           it they escaped it and the whole phone page scrolled sideways. */}
       <div className="relative -mx-5 overflow-x-auto px-5">
