@@ -67,6 +67,10 @@ async function centAboveCost(page: Page): Promise<string> {
 async function openPublishFormForFirstProduct(page: Page) {
   await gotoHydrated(page, "/fornecedores");
   await page.getByRole("link", { name: "BH Beauty Distribuidora" }).click();
+  await expect(
+    page.getByRole("heading", { name: "BH Beauty Distribuidora", exact: true }),
+  ).toBeVisible();
+  await waitForHydration(page);
   await setListFilters(page, { toggle: ["Só com estoque"] });
   await expect(page).toHaveURL(/inStock=true/);
   await page.getByRole("link", { name: "Publicar" }).first().click();

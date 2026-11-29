@@ -476,8 +476,11 @@ test("focusing the account button from the keyboard does not scroll the page", a
   await signIn(page, DEMO_USER);
   await page.setViewportSize({ width: 1280, height: 900 });
   await gotoHydrated(page, "/dashboard");
-  // The account card at the foot follows the sidebar's last item in the tab order.
-  await sidebar(page).getByRole("link").last().focus();
+  // The rail's settings link precedes the account button in the tab order.
+  await page
+    .getByRole("complementary", { name: "Menu lateral" })
+    .getByRole("link", { name: "Configurações", exact: true })
+    .focus();
   const scrolled = () =>
     page.evaluate(
       () => window.scrollY + (document.querySelector(".staff-main-panel")?.scrollTop ?? 0),

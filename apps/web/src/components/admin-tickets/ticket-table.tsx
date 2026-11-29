@@ -41,7 +41,7 @@ function TicketSubjectCell({ ticket }: { ticket: StaffTicketSummary }) {
   return (
     <UnreadSubject unread={unread} label={UNREAD_LABEL} hanging>
       {/* A long subject (order numbers and all) wraps instead of widening the table. */}
-      <div className="min-w-56 space-y-0.5 whitespace-normal">
+      <div className="min-w-48 space-y-0.5 wrap-anywhere whitespace-normal">
         <Link
           to="/admin/chamados/$ticketId"
           params={{ ticketId: ticket.id }}
@@ -87,7 +87,7 @@ const columns = columnHelper.columns([
   columnHelper.accessor("tenantName", {
     header: "Cliente",
     cell: (info) => (
-      <div className="space-y-0.5">
+      <div className="space-y-0.5 wrap-anywhere whitespace-normal">
         <p>{info.getValue()}</p>
         <p className="text-footnote text-muted-foreground">
           {REQUESTER_KIND_LABELS[info.row.original.tenantKind]} · {info.row.original.createdByEmail}
