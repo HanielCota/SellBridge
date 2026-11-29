@@ -1,4 +1,5 @@
-import { CheckIcon, CircleNotchIcon, ClockIcon, CopyIcon } from "@phosphor-icons/react";
+import { Icon } from "@/components/icons/icon";
+import { CheckIcon, ClockCircleIcon, CopyIcon, RefreshCircleIcon } from "@/components/icons/solar";
 import { formatCents } from "@sellbridge/shared/money";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -49,7 +50,7 @@ function PixCopyCode({ copyCode }: { copyCode: string }) {
   return (
     <div className="grid gap-2">
       <Button size="lg" className="w-full" onClick={() => void copy(copyCode)}>
-        {copied ? <CheckIcon aria-hidden="true" /> : <CopyIcon aria-hidden="true" />}
+        <Icon icon={copied ? CheckIcon : CopyIcon} aria-hidden="true" />
         {copied ? "Código copiado" : "Copiar código Pix"}
       </Button>
       <p className="truncate rounded-lg bg-muted px-3 py-2 font-mono text-xs text-muted-foreground">
@@ -104,12 +105,16 @@ export function PixPaymentDialog({
         <PixCopyCode copyCode={pix.copyCode} />
         {deadline === null ? null : (
           <p className="flex items-center gap-2 text-sm">
-            <ClockIcon aria-hidden="true" className="size-4 flex-none" />
+            <Icon icon={ClockCircleIcon} aria-hidden="true" className="size-4 flex-none" />
             {deadline}
           </p>
         )}
         <output className="flex items-start gap-2 text-sm text-muted-foreground">
-          <CircleNotchIcon aria-hidden="true" className="mt-0.5 size-4 flex-none animate-spin" />
+          <Icon
+            icon={RefreshCircleIcon}
+            aria-hidden="true"
+            className="mt-0.5 size-4 flex-none animate-spin motion-reduce:animate-none"
+          />
           Esperando o pagamento. Esta janela fecha sozinha quando o Pix cair. Se fechar antes, o
           pedido mostra "Pago" assim que o Pix cair.
         </output>
