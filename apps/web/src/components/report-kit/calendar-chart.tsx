@@ -39,17 +39,26 @@ function CalendarDay({
   return (
     <Hint label={dayHint(isoDate, day)}>
       <div
-        className="flex h-14 flex-col justify-between rounded-lg p-1.5 text-left"
+        className="flex h-16 flex-col justify-between rounded-lg p-2 text-left"
         style={{
           backgroundColor: `color-mix(in oklab, var(--chart-brand) ${strength}%, var(--muted))`,
           // Dark ink only on the strongest days; mid tones keep the page's text color (4.5:1).
           color: strength > 75 ? "var(--brand-ink)" : "var(--foreground)",
         }}
       >
-        <span className="text-[11px] leading-none opacity-75">{dateOf(isoDate).getUTCDate()}</span>
-        <span className="text-sm leading-none font-semibold tabular-nums">
-          {sales === 0 ? "" : sales}
+        {/* The date is small and faint in the corner; the sales are large on the other side with
+            their word, so the two numbers never read alike. */}
+        <span className="text-[11px] leading-none font-normal opacity-60">
+          {dateOf(isoDate).getUTCDate()}
         </span>
+        {sales === 0 ? null : (
+          <span className="self-end text-right leading-none tabular-nums">
+            <span className="text-lg font-bold">{sales}</span>
+            <span className="ml-1 text-[11px] font-medium max-xl:hidden">
+              {sales === 1 ? "venda" : "vendas"}
+            </span>
+          </span>
+        )}
       </div>
     </Hint>
   );
