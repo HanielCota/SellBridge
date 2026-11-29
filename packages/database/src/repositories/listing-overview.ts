@@ -50,6 +50,8 @@ export interface ListingStoreStatus {
   /** Why the marketplace did not take the description of this live listing; null when it did. */
   descriptionError: string | null;
   attempts: number;
+  /** Whether the marketplace already holds an ad for this store: it returned an id, link or not. */
+  onMarketplace: boolean;
   externalUrl: string | null;
   publishedAt: Date | null;
   storeName: string;
@@ -232,6 +234,7 @@ async function selectStoreStatuses(database: Database, ids: string[]) {
       pauseReason: listingTargets.pauseReason,
       descriptionError: listingTargets.descriptionError,
       attempts: listingTargets.attempts,
+      onMarketplace: sql<boolean>`${listingTargets.externalId} is not null`,
       externalUrl: listingTargets.externalUrl,
       publishedAt: listingTargets.publishedAt,
       updatedAt: listingTargets.updatedAt,
