@@ -163,7 +163,7 @@ function SearchButton({ onClick }: { onClick: () => void }) {
     <button
       type="button"
       onClick={onClick}
-      aria-label="Buscar"
+      aria-label={ACTION_ICONS.search.hint}
       aria-keyshortcuts="Control+K Meta+K"
       className="app-search-trigger flex h-11 w-11 shrink-0 items-center justify-center gap-2.5 rounded-xl border border-field-border bg-field text-muted-foreground transition-[border-color,box-shadow,color,scale] ease-out-strong outline-none active:scale-[0.98] motion-reduce:active:scale-100 hover:border-brand-strong/40 hover:text-foreground focus-visible:border-brand-strong focus-visible:ring-4 focus-visible:ring-brand/20 sm:w-64 sm:justify-start sm:px-3 lg:w-80"
     >

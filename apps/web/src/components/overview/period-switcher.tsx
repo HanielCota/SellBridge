@@ -1,5 +1,5 @@
 import { AltArrowDownIcon } from "@/components/icons/solar";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { PeriodPreset, PeriodSearch } from "@sellbridge/shared/schemas";
 import { Icon } from "@/components/icons/icon";
 import { CustomRange, StoreSelect } from "@/components/reports/period-filters";
@@ -44,6 +44,7 @@ function MorePeriods({
   onPick: (period: PeriodPreset) => void;
 }) {
   const active = MORE_PERIODS.some((option) => option.value === period);
+  const openCalendarAfterClose = useRef(false);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -56,12 +57,31 @@ function MorePeriods({
           <Icon icon={AltArrowDownIcon} className="size-3.5" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent
+        align="end"
+        onCloseAutoFocus={(event) => {
+          if (!openCalendarAfterClose.current) {
+            return;
+          }
+
+          // Hand focus to the calendar after the modal menu releases it.
+          openCalendarAfterClose.current = false;
+          event.preventDefault();
+          onPick("custom");
+        }}
+      >
         <DropdownMenuRadioGroup
           value={period}
           onValueChange={(value) => {
             const option = MORE_PERIODS.find((candidate) => candidate.value === value);
-            if (option !== undefined) onPick(option.value);
+            if (option?.value === "custom") {
+              openCalendarAfterClose.current = true;
+              return;
+            }
+
+            if (option !== undefined) {
+              onPick(option.value);
+            }
           }}
         >
           {MORE_PERIODS.map((option) => (

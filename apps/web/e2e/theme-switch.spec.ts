@@ -91,8 +91,5 @@ test("the sign-in page's theme switch flips by keyboard and survives a reload", 
   await page.reload();
   await waitForHydration(page);
   expect(await isDark(page)).toBe(true);
-  await expect(page.getByRole("switch", { name: "Tema escuro" })).toHaveAttribute(
-    "aria-checked",
-    "false",
-  );
+  await expect(themeSwitch).toHaveAttribute("aria-checked", "true");
 });

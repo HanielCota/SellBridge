@@ -343,6 +343,7 @@ export async function setListFilters(
 export async function openSubpage(page: Page, label: string): Promise<void> {
   await page
     .getByRole("navigation", { name: "Principal" })
+    .getByRole("list")
     .getByRole("link", { name: label, exact: true })
     .click();
 }

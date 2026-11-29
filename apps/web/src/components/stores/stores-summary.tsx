@@ -63,23 +63,23 @@ function summaryFigures(totals: StoresTotals): SummaryFigure[] {
 
 function FigureTile({ figure }: { figure: SummaryFigure }) {
   return (
-    <div className="flex min-w-0 items-start gap-3 px-3 pb-3 lg:py-3">
-      <span
-        aria-hidden="true"
-        className={cn(
-          "flex size-9 shrink-0 items-center justify-center rounded-xl",
-          ICON_TONES[figure.tone],
-        )}
-      >
-        <Icon icon={figure.icon} className="size-[18px]" />
-      </span>
-      <div className="min-w-0">
-        <dt className="text-footnote text-muted-foreground">{figure.label}</dt>
-        <dd className="font-heading text-2xl leading-tight font-semibold tracking-tight tabular-nums">
-          {figure.value}
-        </dd>
-        <dd className="truncate text-footnote text-muted-foreground">{figure.detail}</dd>
-      </div>
+    <div className="relative min-w-0 ps-15 pe-3 pb-3 lg:py-3">
+      <dt className="text-footnote text-muted-foreground">
+        <span
+          aria-hidden="true"
+          className={cn(
+            "absolute start-3 top-0 flex size-9 items-center justify-center rounded-xl lg:top-3",
+            ICON_TONES[figure.tone],
+          )}
+        >
+          <Icon icon={figure.icon} className="size-[18px]" />
+        </span>
+        {figure.label}
+      </dt>
+      <dd className="font-heading text-2xl leading-tight font-semibold tracking-tight tabular-nums">
+        {figure.value}
+      </dd>
+      <dd className="truncate text-footnote text-muted-foreground">{figure.detail}</dd>
     </div>
   );
 }

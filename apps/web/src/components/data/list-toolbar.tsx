@@ -1,5 +1,5 @@
 import { FilterIcon, SortVerticalIcon } from "@/components/icons/solar";
-import { useId, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode, type Ref } from "react";
 import { Icon } from "@/components/icons/icon";
 import { Button } from "@/components/ui/button";
 import {
@@ -209,9 +209,9 @@ function FilterToggleField({
   );
 }
 
-function FiltersButton({ count }: { count: number }) {
+function FiltersButton({ count, ref }: { count: number; ref: Ref<HTMLButtonElement> }) {
   return (
-    <PopoverTrigger asChild>
+    <PopoverTrigger asChild ref={ref}>
       <Button variant="secondary" className={TOOLBAR_BUTTON_CLASSES}>
         <Icon icon={FilterIcon} aria-hidden="true" />
         Filtros
@@ -245,18 +245,33 @@ export function FilterPanel({
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<FilterSelection>(() => selectionOf(groups, toggles));
+  const trigger = useRef<HTMLButtonElement>(null);
+  const applied = useRef(false);
   const onOpenChange = (next: boolean) => {
     if (next) setDraft(selectionOf(groups, toggles));
     setOpen(next);
   };
   const apply = () => {
+    applied.current = true;
     onApply(draft);
     setOpen(false);
   };
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <FiltersButton count={activeFilterCount(groups, toggles)} />
-      <PopoverContent align="end" className="filter-panel">
+      <FiltersButton count={activeFilterCount(groups, toggles)} ref={trigger} />
+      <PopoverContent
+        align="end"
+        className="filter-panel"
+        onCloseAutoFocus={(event) => {
+          if (!applied.current) {
+            return;
+          }
+
+          applied.current = false;
+          event.preventDefault();
+          trigger.current?.focus({ preventScroll: true });
+        }}
+      >
         <FilterPanelBody groups={groups} toggles={toggles} draft={draft} setDraft={setDraft} />
         <Button className="w-full" onClick={apply}>
           Ver resultados

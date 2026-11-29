@@ -62,7 +62,7 @@ test.skip("seller can start a product from the dashboard and read Portuguese pro
   await filters.selectOption("archived");
   await page.getByRole("button", { name: "Limpar filtros", exact: true }).click();
   await expect(filters).toHaveValue("all");
-  await page.getByRole("button", { name: "Buscar", exact: true }).click();
+  await page.getByRole("button", { name: "Buscar pedidos, produtos e lojas", exact: true }).click();
   await expect(
     page.getByRole("combobox", { name: "Buscar no SellBridge", exact: true }),
   ).toBeVisible();

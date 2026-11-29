@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { DEMO_USER, gotoHydrated, setListFilters, signIn } from "./helpers";
+import { DEMO_USER, gotoHydrated, signIn } from "./helpers";
 
 /*
  * Regression: changing a filter of the statement navigated with the default scroll reset, so
@@ -18,14 +18,17 @@ test("trocar o filtro do extrato mantém a rolagem da página", async ({ page })
   await gotoHydrated(page, "/financeiro/extrato?period=90d");
 
   const filters = page.getByRole("button", { name: /^Filtros/ });
-  await filters.scrollIntoViewIfNeeded();
-  // Over the content, not the sidebar: the wheel scrolls whatever sits under the pointer.
-  await page.mouse.move(900, 400);
-  await page.mouse.wheel(0, 200);
-  await expect.poll(async () => pageScroll(page)).toBeGreaterThan(300);
+  await filters.click();
+  const apply = page.getByRole("button", { name: "Ver resultados" });
+  const panel = page.getByRole("dialog").filter({ has: apply });
+  await panel.getByRole("button", { name: "Cancelados e devolvidos" }).click();
+  await page.locator(".staff-main-panel").evaluate((element) => {
+    element.scrollTo({ top: 200 });
+  });
+  await expect.poll(async () => pageScroll(page)).toBeGreaterThan(150);
   const scrolledTo = await pageScroll(page);
 
-  await setListFilters(page, { choose: { Etapa: "Cancelados e devolvidos" } });
+  await apply.click();
   await expect(page).toHaveURL(/stage=issue/);
   await expect(filters).toHaveAccessibleName(/1 ativo$/);
   // The list below may shrink; the page must not be sent back to the top.
