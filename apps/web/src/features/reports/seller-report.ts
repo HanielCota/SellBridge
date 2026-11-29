@@ -217,12 +217,52 @@ function moneyRows(input: SellerReportInput): ReportIndicatorRow[] {
   ];
 }
 
+/** Revenue, profit, sales and what was lost: the month in four cards before the detail. */
+function headlinesOf(input: SellerReportInput): ReportMetricRow[] {
+  const { current, previous } = input;
+  const all = allOrdersOf(current.statuses);
+  const previousAll = allOrdersOf(previous.statuses);
+  const lost = current.statuses.cancelled + current.statuses.returned;
+  const previousLost = previous.statuses.cancelled + previous.statuses.returned;
+  return [
+    metric({
+      label: "Receita",
+      count: current.summary.revenueCents,
+      countFormat: "cents",
+      previous: previous.summary.revenueCents,
+      sense: "higher_is_better",
+    }),
+    metric({
+      label: "Lucro",
+      count: current.summary.profitCents,
+      countFormat: "cents",
+      previous: previous.summary.profitCents,
+      sense: "higher_is_better",
+    }),
+    metric({
+      label: "Vendas",
+      count: current.summary.orders,
+      previous: previous.summary.orders,
+      sense: "higher_is_better",
+    }),
+    metric({
+      label: "Cancelados e devolvidos",
+      base: baseOf(all, plural(all, "pedido", "pedidos")),
+      count: lost,
+      rate: rateOf(lost, all),
+      previous: rateOf(previousLost, previousAll),
+      sense: "lower_is_better",
+    }),
+  ];
+}
+
 export function buildSellerReport(input: SellerReportInput): MonthlyReport {
   return {
     version: MONTHLY_REPORT_VERSION,
     title: "Relatório de vendas",
     itemNoun: "pedido",
     empty: allOrdersOf(input.current.statuses) === 0,
+    headlines: headlinesOf(input),
     indicators: [...orderRows(input), ...moneyRows(input)],
     charts: sellerReportCharts(input),
     // "Casos pra olhar" already counts each problem on its tab; a second panel only repeated it.

@@ -24,7 +24,7 @@ const TONE_WORDS: Record<ChangeTone, string> = {
 const ARROWS = { up: ArrowUpIcon, down: ArrowDownIcon, flat: ArrowRightIcon } as const;
 
 /** The value that is compared: the rate when there is one, else the count. */
-function headline(row: ReportMetricRow): {
+export function headline(row: ReportMetricRow): {
   value: number | null;
   format: ReportMetricRow["rateFormat"];
 } {
@@ -34,7 +34,14 @@ function headline(row: ReportMetricRow): {
   return { value: row.count, format: row.countFormat };
 }
 
-function ChangeCell({ row }: { row: ReportMetricRow }) {
+export function ChangeCell({
+  row,
+  align = "end",
+}: {
+  row: ReportMetricRow;
+  /** "start" in a card, where the comparison reads under the figure. */
+  align?: "start" | "end";
+}) {
   const { value, format } = headline(row);
   const change = reportChange(value, row.previous, format, row.sense);
   if (change === null || row.previous === null) {
@@ -42,7 +49,7 @@ function ChangeCell({ row }: { row: ReportMetricRow }) {
   }
   const Arrow = ARROWS[change.direction];
   return (
-    <span className="flex flex-col items-end">
+    <span className={cn("flex flex-col", align === "start" ? "items-start" : "items-end")}>
       <span className={cn("inline-flex items-center gap-1 font-medium", TONE_CLASSES[change.tone])}>
         <Icon icon={Arrow} className="size-3" weight="bold" aria-hidden="true" />
         <span className="sr-only">{TONE_WORDS[change.tone]}:</span>

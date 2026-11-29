@@ -1,3 +1,4 @@
+import { Hint } from "@/components/ui/hint";
 import { barAxis, positionOf, type ChartAxis } from "@/features/report-kit/chart-scale";
 import { formatCompactValue, formatReportValue, rateOf } from "@/features/report-kit/report-format";
 import type {
@@ -86,6 +87,11 @@ function describeBars(items: readonly ReportBarItem[], format: ReportValueFormat
     .join("; ");
 }
 
+/** What a group's bars say, on hover: the whole name, then both periods. */
+function barHint(item: ReportBarItem, format: ReportValueFormat): string {
+  return `${item.label}: ${formatReportValue(item.current, format)} neste período, ${formatReportValue(item.previous, format)} no anterior`;
+}
+
 const CROWDED_GROUPS = 3;
 
 /** Current period in the brand color next to the previous one in the comparison color. */
@@ -109,22 +115,24 @@ export function GroupedBarsChart({
           <PlotGrid axis={axis} format={format} />
           <div className="absolute inset-y-0 right-0 left-18 flex items-end gap-3">
             {items.map((item) => (
-              <div key={item.label} className="flex h-full min-w-0 flex-1 items-end gap-1">
-                <Bar
-                  value={item.current}
-                  axis={axis}
-                  format={format}
-                  color="var(--chart-brand)"
-                  showValue={showValues}
-                />
-                <Bar
-                  value={item.previous}
-                  axis={axis}
-                  format={format}
-                  color="var(--chart-compare)"
-                  showValue={showValues && !crowded}
-                />
-              </div>
+              <Hint key={item.label} label={barHint(item, format)}>
+                <div className="flex h-full min-w-0 flex-1 items-end gap-1 rounded-md transition-colors duration-150 hover:bg-foreground/5 motion-reduce:transition-none">
+                  <Bar
+                    value={item.current}
+                    axis={axis}
+                    format={format}
+                    color="var(--chart-brand)"
+                    showValue={showValues}
+                  />
+                  <Bar
+                    value={item.previous}
+                    axis={axis}
+                    format={format}
+                    color="var(--chart-compare)"
+                    showValue={showValues && !crowded}
+                  />
+                </div>
+              </Hint>
             ))}
           </div>
         </div>

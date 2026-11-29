@@ -84,7 +84,7 @@ export function ReportCases({ tabs }: { tabs: readonly ReportCaseTab[] }) {
             aria-selected={tab.key === current}
             aria-controls={`report-panel-${tab.key}`}
             onClick={() => setCurrent(tab.key)}
-            className="flex h-11 items-center gap-1.5 rounded-xl bg-muted px-4 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-selected:bg-selected aria-selected:font-medium aria-selected:text-selected-foreground"
+            className="flex h-11 items-center gap-1.5 rounded-xl whitespace-nowrap bg-muted px-4 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-selected:bg-selected aria-selected:font-medium aria-selected:text-selected-foreground"
           >
             {tab.label}
             <span className="tabular-nums">{caseCount(tab)}</span>

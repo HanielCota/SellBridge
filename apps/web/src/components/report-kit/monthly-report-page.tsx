@@ -14,7 +14,10 @@ import { IndicatorTable } from "./indicator-table";
 import { PeriodControls } from "./period-controls";
 import { AttentionChart } from "./bar-charts";
 import { ReportCard } from "./report-card";
-import { ReportChartsGrid } from "./report-charts";
+import { arrangeCharts } from "@/features/report-kit/chart-layout";
+import type { ReportChart } from "@/features/report-kit/report-model";
+import { ChartCard, chartTitle } from "./report-charts";
+import { ReportHeadlines } from "./report-headlines";
 import { ReportCases, ReportFooter, ReportRules } from "./report-sections";
 
 const longDateFormatter = new Intl.DateTimeFormat("pt-BR", {
@@ -112,6 +115,53 @@ function EmptyReport({ noun, periodLabel }: { noun: string; periodLabel: string 
   );
 }
 
+function ValuesSwitch({
+  checked,
+  onCheckedChange,
+}: {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className="flex min-h-11 items-center gap-2 print:hidden">
+      <Switch id="report-show-values" checked={checked} onCheckedChange={onCheckedChange} />
+      <Label htmlFor="report-show-values">Valores nas barras</Label>
+    </div>
+  );
+}
+
+/** The cases, with a short chart beside them at the same height when the report has one. */
+function CasesRow({ cases, beside }: { cases: ReactNode; beside: ReportChart | null }) {
+  if (beside === null) {
+    return cases;
+  }
+  return (
+    <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] print:block">
+      {cases}
+      <ChartCard chart={beside} showValues={false} />
+    </div>
+  );
+}
+
+function PairedCharts({
+  charts,
+  showValues,
+}: {
+  charts: readonly ReportChart[];
+  showValues: boolean;
+}) {
+  if (charts.length === 0) {
+    return null;
+  }
+  return (
+    <div className="grid gap-4 md:grid-cols-2 print:grid-cols-2">
+      {charts.map((chart) => (
+        <ChartCard key={chartTitle(chart)} chart={chart} showValues={showValues} />
+      ))}
+    </div>
+  );
+}
+
 function ReportBody({
   served,
   showValues,
@@ -124,14 +174,22 @@ function ReportBody({
   team: ReactNode;
 }) {
   const { report } = served;
+  const layout = arrangeCharts(report.charts);
+  const valuesSwitch = <ValuesSwitch checked={showValues} onCheckedChange={onShowValuesChange} />;
+  const [firstWide, ...otherWide] = layout.wide;
   return (
     <>
-      <IndicatorTable rows={report.indicators} />
-      <div className="flex min-h-11 items-center justify-end gap-2 print:hidden">
-        <Switch id="report-show-values" checked={showValues} onCheckedChange={onShowValuesChange} />
-        <Label htmlFor="report-show-values">Valores nas barras</Label>
-      </div>
-      <ReportChartsGrid charts={report.charts} showValues={showValues} />
+      <ReportHeadlines rows={report.headlines} />
+      <CasesRow cases={<ReportCases tabs={report.cases} />} beside={layout.beside} />
+      {firstWide === undefined ? (
+        <div className="flex justify-end">{valuesSwitch}</div>
+      ) : (
+        <ChartCard chart={firstWide} showValues={showValues} actions={valuesSwitch} />
+      )}
+      {otherWide.map((chart) => (
+        <ChartCard key={chartTitle(chart)} chart={chart} showValues={showValues} />
+      ))}
+      <PairedCharts charts={layout.paired} showValues={showValues} />
       {report.attention ? (
         <ReportCard
           title={report.attention.title}
@@ -140,8 +198,8 @@ function ReportBody({
           <AttentionChart items={report.attention.items} />
         </ReportCard>
       ) : null}
-      <ReportCases tabs={report.cases} />
       {team}
+      <IndicatorTable rows={report.indicators} />
       <ReportRules rules={report.rules} />
     </>
   );
@@ -209,7 +267,8 @@ export function MonthlyReportContent(props: ReportContentProps) {
   return (
     <>
       {period.status === "partial" && query.data ? (
-        <p className="rounded-2xl bg-muted px-4 py-3 text-sm text-muted-foreground">
+        <p className="-mt-5 flex items-center gap-2 text-footnote text-muted-foreground">
+          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-brand" />
           Período em andamento: números até hoje às{" "}
           {timeFormatter.format(new Date(query.data.generatedAt))}
           {period.kind === "month" ? "; o mês fecha no dia 1º e aí não muda mais." : "."}

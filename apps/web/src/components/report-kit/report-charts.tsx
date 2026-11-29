@@ -1,10 +1,11 @@
+import type { ReactNode } from "react";
 import type { ReportChart } from "@/features/report-kit/report-model";
 import { GroupedBarsChart, HistogramChart, SplitChart } from "./bar-charts";
 import { HeatmapChart, RatingChart } from "./rating-heatmap-charts";
 import { ReportCard } from "./report-card";
 import { TrendChart } from "./trend-chart";
 
-function chartTitle(chart: ReportChart): string {
+export function chartTitle(chart: ReportChart): string {
   return chart.kind === "heatmap" ? chart.heatmap.title : chart.title;
 }
 
@@ -41,24 +42,19 @@ function ChartBody({ chart, showValues }: { chart: ReportChart; showValues: bool
   return <HeatmapChart heatmap={chart.heatmap} />;
 }
 
-/** The chart cards, as many per row as fit at 340px or more; one column on phones. */
-export function ReportChartsGrid({
-  charts,
+/** One chart in its card; `actions` sit on the right of the title (the values switch). */
+export function ChartCard({
+  chart,
   showValues,
+  actions,
 }: {
-  charts: readonly ReportChart[];
+  chart: ReportChart;
   showValues: boolean;
+  actions?: ReactNode;
 }) {
-  if (charts.length === 0) {
-    return null;
-  }
   return (
-    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))] print:grid-cols-2">
-      {charts.map((chart) => (
-        <ReportCard key={chartTitle(chart)} title={chartTitle(chart)} note={chart.note}>
-          <ChartBody chart={chart} showValues={showValues} />
-        </ReportCard>
-      ))}
-    </div>
+    <ReportCard title={chartTitle(chart)} note={chart.note} actions={actions}>
+      <ChartBody chart={chart} showValues={showValues} />
+    </ReportCard>
   );
 }

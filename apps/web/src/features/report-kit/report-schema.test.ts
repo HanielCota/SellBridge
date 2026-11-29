@@ -35,6 +35,7 @@ const REPORT: MonthlyReport = {
   ],
   attention: null,
   cases: [],
+  headlines: [],
   team: null,
   rules: [{ title: "Período", text: "Horário de Brasília." }],
 };
