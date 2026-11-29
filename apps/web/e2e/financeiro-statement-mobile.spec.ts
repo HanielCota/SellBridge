@@ -24,7 +24,7 @@ async function boxOf(locator: Locator): Promise<Box> {
 test("no celular, a etapa do pedido no extrato não cobre o valor da linha", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await signIn(page, DEMO_USER);
-  await gotoHydrated(page, "/financeiro");
+  await gotoHydrated(page, "/financeiro/extrato");
 
   const row = page
     .getByRole("button")

@@ -24,6 +24,7 @@ interface FormState {
   cfopInState: string;
   cfopOutOfState: string;
   intermediaryCnpj: string;
+  shopeeIntermediaryCnpj: string;
   paymentMethods: Partial<Record<PaymentSlot, string>>;
 }
 
@@ -58,6 +59,7 @@ function initialState(view: ResellerBlingFormProps["view"]): FormState {
     cfopInState: settings.cfopInState,
     cfopOutOfState: settings.cfopOutOfState,
     intermediaryCnpj: formatCnpj(settings.intermediaryCnpj),
+    shopeeIntermediaryCnpj: formatCnpj(settings.shopeeIntermediaryCnpj),
     paymentMethods,
   };
 }
@@ -73,6 +75,7 @@ function toSettings(state: FormState): ResellerBlingSettings {
     cfopInState: state.cfopInState.trim(),
     cfopOutOfState: state.cfopOutOfState.trim(),
     intermediaryCnpj: state.intermediaryCnpj,
+    shopeeIntermediaryCnpj: state.shopeeIntermediaryCnpj,
     paymentMethods,
   };
 }
@@ -176,6 +179,15 @@ function FiscalFields(props: {
           onValueChange={(cfopOutOfState) => onChange({ cfopOutOfState })}
         />
       </div>
+      <IntermediaryFields state={state} onChange={onChange} />
+    </fieldset>
+  );
+}
+
+/** Each marketplace's CNPJ as the sale's intermediary, prefilled and editable. */
+function IntermediaryFields({ state, onChange }: { state: FormState; onChange: Change }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
       <FloatingTextField
         id="reseller-bling-intermediary"
         label="CNPJ do Mercado Livre (intermediador)"
@@ -185,7 +197,16 @@ function FiscalFields(props: {
         hint="Padrão: 03.007.331/0001-41, o CNPJ que o Mercado Livre informa."
         onValueChange={(next) => onChange({ intermediaryCnpj: formatCnpj(next) })}
       />
-    </fieldset>
+      <FloatingTextField
+        id="reseller-bling-shopee-intermediary"
+        label="CNPJ da Shopee (intermediador)"
+        inputMode="numeric"
+        value={state.shopeeIntermediaryCnpj}
+        errors={[]}
+        hint="Padrão: 35.635.824/0001-12, o CNPJ da empresa da Shopee no Brasil."
+        onValueChange={(next) => onChange({ shopeeIntermediaryCnpj: formatCnpj(next) })}
+      />
+    </div>
   );
 }
 
@@ -283,7 +304,7 @@ export function ResellerBlingForm({ view }: ResellerBlingFormProps) {
         <PaymentFields state={state} methods={view.paymentMethods} onChange={change} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" className="min-h-11" disabled={save.isPending}>
+        <Button type="submit" disabled={save.isPending}>
           {save.isPending ? "Salvando…" : "Salvar"}
         </Button>
         {saved && !save.isPending ? <TonePill tone="success" label="Salvo" /> : null}

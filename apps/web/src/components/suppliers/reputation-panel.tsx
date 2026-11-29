@@ -1,3 +1,5 @@
+import { Icon } from "@/components/icons/icon";
+import { CheckCircleIcon, DangerCircleIcon } from "@/components/icons/solar";
 import { REVIEW_ASPECT_LABELS } from "@sellbridge/shared/schemas";
 import {
   MIN_REVIEWS_FOR_SCORE,
@@ -6,7 +8,6 @@ import {
   SCORE_WINDOW_DAYS,
   type SupplierReputation,
 } from "@sellbridge/shared/supplier-score";
-import { CheckCircleIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supplierReputationQueryOptions } from "@/features/suppliers/suppliers.queries";
@@ -102,7 +103,7 @@ function CheckRow({
   /** Legend on the row's name, for names that need explaining. */
   legend?: string;
 }) {
-  const Icon = ok === false ? WarningCircleIcon : CheckCircleIcon;
+  const shownIcon = ok === false ? DangerCircleIcon : CheckCircleIcon;
   return (
     <li className="flex items-center justify-between gap-3 py-2.5 text-sm">
       {legend ? (
@@ -124,7 +125,7 @@ function CheckRow({
         <span className="font-medium">{value}</span>
         {ok === null ? null : (
           <Icon
-            weight="fill"
+            icon={shownIcon}
             className={cn(
               "size-4",
               ok ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400",

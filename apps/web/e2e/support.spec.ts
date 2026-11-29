@@ -71,11 +71,14 @@ test("revendedor abre chamado com anexo e o admin responde e encerra", async ({ 
   const subject = lateOrderSubject(body);
 
   await gotoHydrated(reseller, "/suporte");
-  await expect(reseller.getByText("Você ainda não abriu chamados")).toBeVisible();
-  await reseller.getByRole("link", { name: "Abrir chamado" }).click();
+  // Before the first ticket the page offers the topics and no empty list.
+  await expect(reseller.getByRole("heading", { name: "Como podemos ajudar?" })).toBeVisible();
+  await expect(reseller.getByRole("heading", { name: "Seus chamados" })).toHaveCount(0);
+  // A topic card opens the form with the topic already chosen.
+  await reseller.getByRole("link", { name: /^Pedido ou entrega/ }).click();
   await reseller.waitForLoadState("networkidle");
-
-  await describeLateOrder(reseller, "Atrasou");
+  await reseller.getByRole("button", { name: /^O pedido atrasou/ }).click();
+  await reseller.getByLabel("O que aconteceu com a entrega?").fill("Atrasou");
   await reseller.getByRole("button", { name: "Enviar chamado" }).click();
   await expect(
     reseller.getByText("Conte um pouco mais para a equipe entender o caso."),
@@ -354,13 +357,18 @@ test("fornecedor abre chamado sem seletor de pedido e o suporte sabe que é forn
   await adminContext.close();
 });
 
-test("no celular o suporte chega na fila de atrasados pelo seletor", async ({ browser }) => {
+test("no celular o suporte chega na fila de atrasados pelas abas", async ({ browser }) => {
   const { context, page: admin } = await adminPage(browser);
   await admin.setViewportSize({ width: 390, height: 844 });
   await gotoHydrated(admin, "/admin/chamados");
-  await admin.getByRole("combobox", { name: "Fila de chamados" }).click();
-  await admin.getByRole("option", { name: /^Atrasados/ }).click();
+  // The queue tabs carry their counts ("Atrasados 2"), so the name is matched by its start.
+  const queues = admin.getByRole("navigation", { name: "Filas de chamados" });
+  await queues.getByRole("link", { name: /^Atrasados/ }).click();
   await expect(admin).toHaveURL(/queue=overdue/);
+  await expect(queues.getByRole("link", { name: /^Atrasados/ })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
   await context.close();
 });
 
@@ -380,6 +388,10 @@ test("atendente vê só o suporte e assume um chamado da fila", async ({ browser
   await admin
     .getByRole("region", { name: "Resumo de Atendente Novo" })
     .getByRole("link", { name: "Ficha completa" })
+    .click();
+  await admin
+    .getByRole("navigation", { name: "Seções da ficha" })
+    .getByRole("link", { name: "Conta", exact: true })
     .click();
   await admin.getByRole("combobox", { name: "Papel do cliente" }).click();
   await admin.getByRole("option", { name: "Atendente" }).click();
@@ -404,8 +416,12 @@ test("atendente vê só o suporte e assume um chamado da fila", async ({ browser
   await gotoHydrated(agent, "/admin/chamados?queue=mine");
   await expect(agent.getByRole("link", { name: subject })).toBeVisible();
 
-  // Metrics are for supervisors and admins: no "Fila · Desempenho" switch, and no way in by URL.
-  await expect(agent.getByRole("group", { name: "Área do suporte" })).toHaveCount(0);
+  // Metrics are for supervisors and admins: not in an agent's menu, and no way in by URL.
+  await expect(
+    agent
+      .getByRole("navigation", { name: "Principal" })
+      .getByRole("link", { name: "Desempenho do suporte" }),
+  ).toHaveCount(0);
   await agent.goto("/admin/chamados/metricas");
   await expect(agent).toHaveURL(/\/admin\/chamados(\?|$)/);
 

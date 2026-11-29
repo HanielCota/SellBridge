@@ -50,7 +50,8 @@ test.afterAll(async () => {
 async function importProductWithAttributes(page: Page) {
   await signIn(page, ADMIN_USER);
   await enableAdminMode(page);
-  await gotoHydrated(page, `/admin/fornecedores/${supplierId}`);
+  await gotoHydrated(page, `/admin/fornecedores/${supplierId}?secao=produtos`);
+  await page.getByRole("button", { name: "Importar planilha" }).click();
   // Complete (category, photo and, since 2026-11-10, NCM, origin and unit): a complete imported
   // product goes on sale at once, with no team review; an incomplete one would stay a draft.
   const csv = [

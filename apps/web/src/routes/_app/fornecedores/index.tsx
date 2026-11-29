@@ -1,3 +1,5 @@
+import { LayersIcon, ShopIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { stateSchema } from "@sellbridge/shared/brazilian-states";
 import {
   SUPPLIER_SORT_LABELS,
@@ -6,25 +8,26 @@ import {
 } from "@sellbridge/shared/schemas";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { PackageIcon, StorefrontIcon } from "@phosphor-icons/react";
-import { CollapsibleFilterChips } from "@/components/data/collapsible-filter-chips";
+import {
+  FilterPanel,
+  ListToolbar,
+  SortMenu,
+  type FilterGroupSpec,
+} from "@/components/data/list-toolbar";
 import { SearchInput } from "@/components/data/search-input";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { ReputationSummary } from "@/components/suppliers/reputation";
 import { SupplierLogo } from "@/components/suppliers/supplier-logo";
-import { ALL_STATES, SupplierStateSelect } from "@/components/suppliers/supplier-state-select";
+import {
+  ALL_STATES,
+  STATE_OPTIONS,
+  stateLabel,
+} from "@/components/suppliers/supplier-state-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { listSuppliers } from "@/features/suppliers/suppliers.functions";
 import { suppliersQueryOptions } from "@/features/suppliers/suppliers.queries";
@@ -33,8 +36,7 @@ import { errorMessage } from "@/lib/errors";
 import { prefetchOnServer } from "@/lib/prefetch";
 import { cn } from "@/lib/utils";
 
-const ALL_NICHES = "__all__";
-const ALL_CITIES = "__all__";
+const ALL_OPTION = "__all__";
 
 export const Route = createFileRoute("/_app/fornecedores/")({
   validateSearch: supplierListSearchSchema,
@@ -59,167 +61,152 @@ function SuppliersPage() {
   );
 }
 
-function SupplierFilters() {
-  const search = Route.useSearch();
-  const navigate = useNavigate({ from: Route.fullPath });
-  const { term, setTerm } = useUrlSearchQuery({
-    urlQuery: search.query,
-    commitQuery: (query) =>
-      void navigate({ search: (previous) => ({ ...previous, query }), replace: true }),
-  });
+type SupplierSearch = ReturnType<typeof Route.useSearch>;
+type SupplierLocation = { state: string; cities: readonly string[] };
 
-  return (
-    <div className="space-y-3">
-      <div className="flex flex-col gap-3 lg:flex-row">
-        <SearchInput
-          label="Buscar por nicho ou produto"
-          placeholder="Buscar nicho ou produto"
-          className="flex-1"
-          value={term}
-          onValueChange={setTerm}
-        />
-        <div className="grid grid-cols-2 gap-3 sm:flex">
-          <LocationFilters />
-          <SupplierSortSelect />
-        </div>
-      </div>
-      <NicheTabs />
-    </div>
+const SORT_OPTIONS = SUPPLIER_SORTS.map((value) => ({
+  value,
+  label: SUPPLIER_SORT_LABELS[value],
+}));
+
+/** A city option carries its state, so a city picked across all states also narrows the state. */
+function cityValue(state: string, city: string): string {
+  return `${state}/${city}`;
+}
+
+function nicheGroup(search: SupplierSearch, niches: readonly string[]): FilterGroupSpec {
+  return {
+    key: "niche",
+    label: "Nicho",
+    options: [
+      { value: ALL_OPTION, label: "Todos" },
+      ...niches.map((niche) => ({ value: niche, label: niche })),
+    ],
+    value: search.niche ?? ALL_OPTION,
+    defaultValue: ALL_OPTION,
+  };
+}
+
+/** Every state, even the ones without suppliers yet: a reseller looks for their own. */
+function stateGroup(search: SupplierSearch): FilterGroupSpec {
+  return {
+    key: "state",
+    label: "Estado",
+    options: [
+      { value: ALL_STATES, label: stateLabel(ALL_STATES) },
+      ...STATE_OPTIONS.map((state) => ({ value: state, label: stateLabel(state) })),
+    ],
+    value: search.state ?? ALL_STATES,
+    defaultValue: ALL_STATES,
+  };
+}
+
+/** The cities with active suppliers: of the state applied, or of every state with its code. */
+function cityGroup(
+  search: SupplierSearch,
+  locations: readonly SupplierLocation[],
+): FilterGroupSpec {
+  const shown =
+    search.state === undefined
+      ? locations
+      : locations.filter((location) => location.state === search.state);
+  const options = shown.flatMap((location) =>
+    location.cities.map((city) => ({
+      value: cityValue(location.state, city),
+      label: search.state === undefined ? `${city} (${location.state})` : city,
+    })),
   );
+  const current =
+    search.state === undefined || search.city === undefined
+      ? ALL_OPTION
+      : cityValue(search.state, search.city);
+  return {
+    key: "city",
+    label: "Cidade",
+    options: [{ value: ALL_OPTION, label: "Todas as cidades" }, ...options],
+    value: current,
+    defaultValue: ALL_OPTION,
+  };
 }
 
 /**
- * Where the supplier ships from. Any reseller sells any supplier, so this only narrows the list:
- * every state is offered, and the cities follow the state picked, only those with active suppliers.
+ * The state and city to apply: a city keeps only if it is in the state chosen; a city picked with
+ * every state chosen brings its own state along.
  */
-function LocationFilters() {
-  const search = Route.useSearch();
-  const navigate = useNavigate({ from: Route.fullPath });
-  const { data } = useQuery(suppliersQueryOptions(search));
-  const locations = data?.locations ?? [];
-  const cities = locations.find((location) => location.state === search.state)?.cities ?? [];
-  return (
-    <>
-      <SupplierStateSelect
-        value={search.state ?? ALL_STATES}
-        className="w-full sm:w-56"
-        onChange={(value) => {
-          const parsed = stateSchema.safeParse(value);
-          const state = parsed.success ? parsed.data : undefined;
-          void navigate({
-            search: (previous) => ({ ...previous, state, city: undefined }),
-            replace: true,
-          });
-        }}
-      />
-      <CitySelect cities={cities} />
-    </>
-  );
+function locationOf(stateChoice: string | undefined, cityChoice: string | undefined) {
+  const state = stateSchema.safeParse(stateChoice);
+  const [cityState, city] = (cityChoice ?? "").split("/");
+  const cityStateParsed = stateSchema.safeParse(cityState);
+  if (city === undefined || city === "" || !cityStateParsed.success) {
+    return { state: state.success ? state.data : undefined, city: undefined };
+  }
+  if (!state.success) {
+    return { state: cityStateParsed.data, city };
+  }
+  return { state: state.data, city: state.data === cityStateParsed.data ? city : undefined };
 }
 
-/** The cities of the state picked; disabled until a state narrows the list. */
-function CitySelect({ cities }: { cities: readonly string[] }) {
-  const search = Route.useSearch();
-  const navigate = useNavigate({ from: Route.fullPath });
-  return (
-    <Select
-      value={search.city ?? ALL_CITIES}
-      disabled={search.state === undefined}
-      onValueChange={(value) =>
-        void navigate({
-          search: (previous) => ({ ...previous, city: cities.find((city) => city === value) }),
-          replace: true,
-        })
-      }
-    >
-      <SelectTrigger className="w-full min-w-0 sm:w-48" aria-label="Cidade do fornecedor">
-        <SelectValue>
-          <span className="truncate">{search.city ?? "Todas as cidades"}</span>
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL_CITIES}>Todas as cidades</SelectItem>
-        {cities.map((city) => (
-          <SelectItem key={city} value={city}>
-            {city}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-/** Niche shortcuts: one tap narrows the list, "Todos" brings everyone back. */
-function NicheTabs() {
+/** Search on the left; niche and place inside "Filtros"; the order inside "Ordenar". */
+function SupplierFilters() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const { data } = useQuery({
     ...suppliersQueryOptions(search),
     placeholderData: keepPreviousData,
   });
-  const niches = data?.niches ?? [];
-  if (niches.length === 0) {
-    return null;
-  }
+  const update = (patch: Partial<SupplierSearch>) =>
+    void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
+  const { term, setTerm } = useUrlSearchQuery({
+    urlQuery: search.query,
+    commitQuery: (query) => update({ query }),
+  });
   return (
-    <div className="pb-1">
-      <CollapsibleFilterChips
-        legend="Nicho"
-        moreLabel={(hidden) => `Mais ${hidden} ${hidden === 1 ? "nicho" : "nichos"}`}
-        tabs={[
-          { value: ALL_NICHES, label: "Todos" },
-          ...niches.map((niche) => ({ value: niche, label: niche })),
+    <ListToolbar
+      search={
+        <SearchInput
+          label="Buscar por nicho ou produto"
+          placeholder="Buscar nicho ou produto"
+          className="w-full"
+          value={term}
+          onValueChange={setTerm}
+        />
+      }
+    >
+      <FilterPanel
+        groups={[
+          nicheGroup(search, data?.niches ?? []),
+          stateGroup(search),
+          cityGroup(search, data?.locations ?? []),
         ]}
-        value={search.niche ?? ALL_NICHES}
-        onChange={(value) =>
-          void navigate({
-            search: (previous) => ({
-              ...previous,
-              niche: value === ALL_NICHES ? undefined : value,
-            }),
-            replace: true,
+        onApply={({ groups }) =>
+          update({
+            niche: groups.niche === ALL_OPTION ? undefined : groups.niche,
+            ...locationOf(groups.state, groups.city),
           })
         }
       />
-    </div>
+      <SortMenu
+        value={search.sort}
+        options={SORT_OPTIONS}
+        onChange={(value) => {
+          const sort = SUPPLIER_SORTS.find((option) => option === value);
+          if (sort === undefined) {
+            return;
+          }
+          update({ sort });
+        }}
+      />
+    </ListToolbar>
   );
 }
 
-function SupplierSortSelect() {
-  const search = Route.useSearch();
-  const navigate = useNavigate({ from: Route.fullPath });
-  return (
-    <Select
-      value={search.sort}
-      onValueChange={(value) => {
-        const sort = SUPPLIER_SORTS.find((option) => option === value);
-        if (!sort) {
-          return;
-        }
-        void navigate({ search: (previous) => ({ ...previous, sort }), replace: true });
-      }}
-    >
-      <SelectTrigger className="col-span-2 w-full sm:w-48" aria-label="Ordenar fornecedores">
-        <SelectValue>{SUPPLIER_SORT_LABELS[search.sort]}</SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        {SUPPLIER_SORTS.map((option) => (
-          <SelectItem key={option} value={option}>
-            {SUPPLIER_SORT_LABELS[option]}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-function hasFilters(search: ReturnType<typeof Route.useSearch>): boolean {
+function hasFilters(search: SupplierSearch): boolean {
   return [search.query, search.niche, search.state, search.city].some(
     (value) => value !== undefined,
   );
 }
 
-function SupplierList({ search }: { search: ReturnType<typeof Route.useSearch> }) {
+function SupplierList({ search }: { search: SupplierSearch }) {
   const query = useQuery(suppliersQueryOptions(search));
   const navigate = useNavigate({ from: Route.fullPath });
 
@@ -232,7 +219,7 @@ function SupplierList({ search }: { search: ReturnType<typeof Route.useSearch> }
   if (query.data.suppliers.length === 0) {
     return (
       <EmptyState
-        icon={StorefrontIcon}
+        icon={ShopIcon}
         title={
           hasFilters(search) ? "Nenhum fornecedor com esses filtros" : "Nenhum fornecedor ainda"
         }
@@ -289,7 +276,7 @@ function SupplierCard({ supplier }: { supplier: SupplierWithReputation }) {
               {supplier.name}
             </Link>
           </CardTitle>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {supplier.city} - {supplier.state}
           </p>
         </div>
@@ -302,7 +289,7 @@ function SupplierCard({ supplier }: { supplier: SupplierWithReputation }) {
           <div className="flex items-center justify-between">
             <Badge variant="secondary">{supplier.niche}</Badge>
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
-              <PackageIcon className="size-3.5" aria-hidden="true" />
+              <Icon icon={LayersIcon} className="size-3.5" aria-hidden="true" />
               {supplier.productCount} {supplier.productCount === 1 ? "produto" : "produtos"}
             </span>
           </div>

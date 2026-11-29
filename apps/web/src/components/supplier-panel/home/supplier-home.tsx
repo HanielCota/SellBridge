@@ -1,7 +1,8 @@
+import { AddIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { SupplierAttentionTarget } from "@sellbridge/shared/supplier-panel-attention";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { PlusIcon } from "@phosphor-icons/react";
 import { Button } from "@/components/ui/button";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
@@ -11,6 +12,7 @@ import {
   usePanelSupplierActive,
   usePanelSupplierCanAddProducts,
 } from "@/features/supplier-panel/use-panel-supplier";
+import { PanelNotice } from "@/components/supplier-panel/panel-notice";
 import { StoreOpenSwitch } from "@/components/supplier-panel/store/store-open-switch";
 import { HomeQueue, HomeQueueSkeleton } from "./home-queue";
 import { DraftProductsNotice } from "./draft-products-notice";
@@ -40,7 +42,7 @@ function SupplierHeaderActions({ supplierId, active }: { supplierId: string; act
       {addsProducts ? (
         <Button asChild>
           <Link to="/fornecedor/painel/produtos" search={{ product: "novo" }}>
-            <PlusIcon aria-hidden="true" />
+            <Icon icon={AddIcon} aria-hidden="true" />
             Cadastrar produto
           </Link>
         </Button>
@@ -66,8 +68,9 @@ export function SupplierHome(props: SupplierHomeProps) {
     />
   );
   return (
-    <div className="space-y-4">
+    <div className="space-y-8">
       {header}
+      <PanelNotice />
       <TeamNoticesCard supplierId={supplierId} active={active} />
       <DraftProductsNotice
         count={query.data?.draftProducts ?? 0}
@@ -83,8 +86,8 @@ export function SupplierHome(props: SupplierHomeProps) {
       ) : (
         <HomeQueue supplierId={supplierId} data={query.data} hrefFor={hrefFor} active={active} />
       )}
-      <section aria-label="Vendas do fornecedor" className="space-y-6 pt-4">
-        <h2 className="text-2xl font-semibold tracking-tight">Suas vendas</h2>
+      <section aria-label="Vendas do fornecedor" className="space-y-6">
+        <h2 className="section-title">Suas vendas</h2>
         <SupplierSalesOverview {...props} />
       </section>
     </div>

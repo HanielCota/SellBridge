@@ -1,5 +1,5 @@
-import { ESCROW_RELEASE_DELAY_IN_DAYS } from "@sellbridge/shared/escrow-release";
-import { ReceiptIcon } from "@phosphor-icons/react";
+import { BillIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -10,6 +10,7 @@ import { asaasReceivingQueryOptions } from "@/features/supplier-payments/asaas.q
 import { formatFeePercent } from "@/features/supplier-payments/fee-percent";
 import { paymentAccountQueryOptions } from "@/features/supplier-payments/supplier-payments.queries";
 import { errorMessage } from "@/lib/errors";
+import { PanelNotice } from "@/components/supplier-panel/panel-notice";
 import { AsaasReceivingCard } from "./asaas-receiving-card";
 
 /**
@@ -21,11 +22,20 @@ export function ReceivingPage({ supplierId }: { supplierId: string }) {
   const asaasQuery = useQuery(asaasReceivingQueryOptions(supplierId));
   const failed = [feeQuery, asaasQuery].find((query) => query.isError) ?? null;
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Recebimentos"
-        description={`É por aqui que os revendedores pagam você: pelo Asaas, numa conta sua. O dinheiro fica guardado e é liberado ${ESCROW_RELEASE_DELAY_IN_DAYS} dias depois da entrega.`}
+        description="Os revendedores pagam você numa conta sua no Asaas."
+        actions={
+          <Button asChild variant="outline">
+            <Link to="/fornecedor/painel/extrato">
+              <Icon icon={BillIcon} aria-hidden="true" />
+              Ver o extrato dos pedidos pagos
+            </Link>
+          </Button>
+        }
       />
+      <PanelNotice />
       {asaasQuery.data?.accountRequired === true && !asaasQuery.data.asaasUsable ? (
         <p className="max-w-3xl rounded-2xl bg-amber-500/10 p-3 text-sm font-medium text-amber-900 dark:text-amber-200">
           Até sua conta ser aprovada, seus produtos ficam fora do catálogo e os pedidos novos
@@ -46,12 +56,6 @@ export function ReceivingPage({ supplierId }: { supplierId: string }) {
           emphasis="default"
         />
       )}
-      <Button asChild variant="outline" className="h-11">
-        <Link to="/fornecedor/painel/extrato">
-          <ReceiptIcon aria-hidden="true" />
-          Ver o extrato dos pedidos pagos
-        </Link>
-      </Button>
     </div>
   );
 }

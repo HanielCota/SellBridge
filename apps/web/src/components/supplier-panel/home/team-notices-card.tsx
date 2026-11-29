@@ -1,7 +1,7 @@
-import { WarningIcon } from "@phosphor-icons/react";
+import { DangerTriangleIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import {
   SUPPLIER_FLAG_LIMIT,
-  SUPPLIER_FLAG_LIMIT_WARNING,
   SUPPLIER_FLAG_REASON_EXPLANATIONS,
   SUPPLIER_FLAG_REASON_LABELS,
   supplierFlagCountLabel,
@@ -85,9 +85,9 @@ export function TeamNoticesCard({ supplierId, active }: { supplierId: string; ac
       className={cn("surface-card space-y-2 rounded-2xl bg-card p-5", tone.card)}
     >
       <div className="space-y-1">
-        <h2 className="flex items-center gap-2 text-lg font-semibold">
-          <WarningIcon
-            weight="fill"
+        <h2 className="section-title flex items-center gap-2">
+          <Icon
+            icon={DangerTriangleIcon}
             aria-hidden="true"
             className={cn("size-5 shrink-0", tone.text)}
           />
@@ -98,7 +98,7 @@ export function TeamNoticesCard({ supplierId, active }: { supplierId: string; ac
           <HintedText label={COUNTER_HINT} className="hinted-term">
             {supplierFlagCountLabel(notices.length)}
           </HintedText>
-          . {SUPPLIER_FLAG_LIMIT_WARNING}
+          .
         </p>
         {remaining === null ? null : (
           <p className={cn("text-sm font-semibold", tone.text)}>{remaining}</p>

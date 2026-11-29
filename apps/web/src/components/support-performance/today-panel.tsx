@@ -1,3 +1,6 @@
+import { Icon } from "@/components/icons/icon";
+import { AdminGrid, AdminPanel } from "@/components/admin-console";
+import { buttonVariants } from "@/components/ui/button";
 import type {
   SupportPerformanceReport,
   SupportToday,
@@ -188,45 +191,49 @@ export function TodayPanel({
   today: SupportToday;
 }) {
   return (
-    <section
-      aria-label="O dia na equipe"
-      className="surface-card grid gap-x-8 gap-y-6 rounded-3xl bg-card p-5 sm:p-6 lg:grid-cols-2"
-    >
-      <div className="min-w-0 space-y-4">
-        <h2 className="text-subhead font-medium text-muted-foreground">
-          <DayTitle report={report} today={today} /> na equipe
-        </h2>
-        <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {statsOf(report, today).map((stat) => (
-            <li key={stat.label} className="rounded-2xl bg-muted/60 px-3.5 py-3">
-              <span className="block text-xs text-muted-foreground">{stat.label}</span>
-              <span
-                className={cn(
-                  "block text-2xl font-semibold tracking-tight tabular-nums",
-                  stat.tone === undefined ? null : STAT_TONES[stat.tone],
-                )}
-              >
-                {stat.value}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <People report={report} />
-      </div>
-      <div className="flex min-w-0 flex-col gap-2">
-        <h2 className="text-subhead font-medium text-muted-foreground">
-          O que aconteceu {today.isToday ? "hoje" : "no dia"}
-        </h2>
+    <AdminGrid>
+      <AdminPanel
+        label="O dia na equipe"
+        title={
+          <>
+            <DayTitle report={report} today={today} /> na equipe
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <ul className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
+            {statsOf(report, today).map((stat) => (
+              <li key={stat.label}>
+                <span className="admin-stat-label block">{stat.label}</span>
+                <span
+                  className={cn(
+                    "admin-stat-value block",
+                    stat.tone === undefined ? null : STAT_TONES[stat.tone],
+                  )}
+                >
+                  {stat.value}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <People report={report} />
+        </div>
+      </AdminPanel>
+      <AdminPanel
+        title={`O que aconteceu ${today.isToday ? "hoje" : "no dia"}`}
+        actions={
+          <Link
+            to="/admin/chamados"
+            search={{ queue: "all" }}
+            className={buttonVariants({ variant: "secondary", size: "sm" })}
+          >
+            Ver a fila
+            <Icon icon={SeeAllIcon} className="size-3.5" weight="bold" aria-hidden="true" />
+          </Link>
+        }
+      >
         <Timeline report={report} today={today} />
-        <Link
-          to="/admin/chamados"
-          search={{ queue: "all" }}
-          className="mt-auto flex h-11 items-center justify-center gap-1.5 rounded-full bg-muted text-sm font-medium transition-colors outline-none hover:bg-selected hover:text-selected-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          Ver os chamados na fila
-          <SeeAllIcon className="size-3.5" weight="bold" aria-hidden="true" />
-        </Link>
-      </div>
-    </section>
+      </AdminPanel>
+    </AdminGrid>
   );
 }

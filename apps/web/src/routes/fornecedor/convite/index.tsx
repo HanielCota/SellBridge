@@ -35,17 +35,20 @@ function ReturningInvitePage() {
   return (
     <SupplierPageFrame>
       {isMissing ? (
-        <section className="surface-card space-y-2 rounded-2xl bg-card p-5" aria-labelledby="again">
-          <h1 id="again" className="text-2xl font-semibold tracking-tight">
+        <section
+          className="surface-card space-y-2 rounded-3xl bg-card p-5 sm:p-6"
+          aria-labelledby="again"
+        >
+          <h1 id="again" className="page-title">
             Abra o convite de novo
           </h1>
-          <p className="text-sm text-muted-foreground">
+          <p className="text-subhead text-muted-foreground">
             Este navegador não guardou o seu convite. Abra o e-mail do convite, ou o último pedido
             que você recebeu, e toque no botão de novo.
           </p>
         </section>
       ) : (
-        <output className="block surface-card rounded-2xl bg-card p-5" aria-busy="true">
+        <output className="block surface-card rounded-3xl bg-card p-5 sm:p-6" aria-busy="true">
           <Skeleton className="h-7 w-64" />
         </output>
       )}

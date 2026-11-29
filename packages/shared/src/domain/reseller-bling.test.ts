@@ -37,6 +37,32 @@ describe("resellerBlingSettingsSchema", () => {
     expect(parsed.intermediaryCnpj).toBe("03007331000141");
   });
 
+  it("reads Shopee's confirmed CNPJ on settings saved before the field existed", () => {
+    const { shopeeIntermediaryCnpj: _absent, ...savedBefore } = defaultResellerBlingSettings();
+
+    const parsed = resellerBlingSettingsSchema.parse(savedBefore);
+
+    expect(parsed.shopeeIntermediaryCnpj).toBe("35635824000112");
+  });
+
+  it("keeps a Shopee CNPJ the reseller changed, digits only", () => {
+    const parsed = resellerBlingSettingsSchema.parse({
+      ...defaultResellerBlingSettings(),
+      shopeeIntermediaryCnpj: "11.222.333/0001-81",
+    });
+
+    expect(parsed.shopeeIntermediaryCnpj).toBe("11222333000181");
+  });
+
+  it("rejects a Shopee intermediary CNPJ with incorrect check digits", () => {
+    const result = resellerBlingSettingsSchema.safeParse({
+      ...defaultResellerBlingSettings(),
+      shopeeIntermediaryCnpj: "11.222.333/0001-82",
+    });
+
+    expect(result.error?.issues).toMatchObject([{ path: ["shopeeIntermediaryCnpj"] }]);
+  });
+
   it("refuses a CFOP that is not 4 numbers, saying which example to follow", () => {
     const result = resellerBlingSettingsSchema.safeParse({
       ...defaultResellerBlingSettings(),

@@ -1,6 +1,7 @@
+import { CheckCircleIcon, LayersIcon, PaperclipIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { ConversationSummaryOrder } from "@sellbridge/database/repositories";
 import type { TicketStatus } from "@sellbridge/shared/ticket-rules";
-import { CheckCircleIcon, PackageIcon, PaperclipIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -39,7 +40,7 @@ export function FinishConversationButton({
       });
       await queryClient.invalidateQueries({ queryKey: ["tickets"] });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return (
     <Button
@@ -50,7 +51,7 @@ export function FinishConversationButton({
       disabled={mutation.isPending}
       onClick={() => mutation.mutate()}
     >
-      <CheckCircleIcon aria-hidden="true" />
+      <Icon icon={CheckCircleIcon} aria-hidden="true" />
       {mutation.isPending ? "Finalizando…" : "Finalizar"}
     </Button>
   );
@@ -72,7 +73,7 @@ export function SupplierOrderButton({
   return (
     <Button asChild variant="outline" size="sm" className={SIZE_CLASSES[size]}>
       <a href={profileLink(href)}>
-        <PackageIcon aria-hidden="true" />
+        <Icon icon={LayersIcon} aria-hidden="true" />
         Ver pedido
       </a>
     </Button>
@@ -92,7 +93,7 @@ function ReceiptButton({ attachmentId, size }: { attachmentId: string | null; si
         target="_blank"
         rel="noreferrer"
       >
-        <PaperclipIcon aria-hidden="true" />
+        <Icon icon={PaperclipIcon} aria-hidden="true" />
         Ver comprovante
       </a>
     </Button>

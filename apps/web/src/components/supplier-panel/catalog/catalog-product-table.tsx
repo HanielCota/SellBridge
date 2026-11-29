@@ -1,10 +1,11 @@
+import { DangerCircleIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type {
   PanelListGrid,
   SupplierPanelListProduct,
   SupplierPanelProduct,
 } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
-import { WarningCircleIcon } from "@phosphor-icons/react";
 import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
 import { Money } from "@/components/data/money";
 import { PaginationBar } from "@/components/data/pagination-bar";
@@ -134,7 +135,7 @@ function RejectionLine({ product }: { product: SupplierPanelProduct }) {
   const more = product.rejectionReasons.length - 1;
   return (
     <p className="flex items-start gap-1 text-footnote text-destructive">
-      <WarningCircleIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+      <Icon icon={DangerCircleIcon} className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
       <span>
         {reason.message}
         {more > 0 ? (
@@ -156,7 +157,7 @@ function ProductCell({
   onOpen: OpenProduct;
 }) {
   return (
-    <div className="flex max-w-[23rem] min-w-[12rem] items-start gap-3 whitespace-normal">
+    <div className="flex max-w-[23rem] min-w-36 items-start gap-3 whitespace-normal">
       <ProductThumbnail product={product} />
       <ProductCellText product={product} onOpen={onOpen} />
     </div>
@@ -189,7 +190,7 @@ function ProductCellText({
   onOpen: OpenProduct;
 }) {
   return (
-    <div className="min-w-0 space-y-0.5">
+    <div className="min-w-0 space-y-0.5 wrap-anywhere">
       <button
         type="button"
         onClick={() => onOpen(product.id, fieldToFix(product))}
@@ -226,9 +227,15 @@ function CodeCell({ product }: { product: SupplierPanelListProduct }) {
 /** Each combination of a grid has its own cost, shown inside the grid. */
 function CostCell({ product }: { product: SupplierPanelListProduct }) {
   if (product.grid !== null) {
-    return <span className="text-footnote text-muted-foreground">Cada combinação</span>;
+    return (
+      <span className="block text-right text-footnote text-muted-foreground">Cada combinação</span>
+    );
   }
-  return <Money cents={product.costCents} />;
+  return (
+    <span className="block text-right tabular-nums">
+      <Money cents={product.costCents} />
+    </span>
+  );
 }
 
 const columnHelper = createServerColumnHelper<SupplierPanelListProduct>();
@@ -241,7 +248,15 @@ function catalogColumns(
   const header =
     (column: CatalogSort["sort"], label: string, align: "start" | "end" = "start") =>
     () => (
-      <SortableHeader column={column} label={label} current={sort} onSort={onSort} align={align} />
+      <div className={align === "end" ? "flex justify-end" : undefined}>
+        <SortableHeader
+          column={column}
+          label={label}
+          current={sort}
+          onSort={onSort}
+          align={align}
+        />
+      </div>
     );
   return columnHelper.columns([
     columnHelper.accessor("title", {
@@ -258,13 +273,13 @@ function catalogColumns(
       cell: (information) => <StatusCell product={information.row.original} />,
     }),
     columnHelper.accessor("costCents", {
-      header: header("costCents", "Custo"),
+      header: header("costCents", "Custo", "end"),
       cell: (information) => <CostCell product={information.row.original} />,
     }),
     columnHelper.accessor("stock", {
-      header: header("stock", "Estoque"),
+      header: header("stock", "Estoque", "end"),
       cell: (information) => (
-        <span className="tabular-nums">
+        <span className="block text-right tabular-nums">
           {information.row.original.grid?.stock ?? information.getValue()}
         </span>
       ),

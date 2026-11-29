@@ -1,4 +1,5 @@
-import { CaretRightIcon, CheckCircleIcon, WarningIcon } from "@phosphor-icons/react";
+import { AltArrowRightIcon, CheckCircleIcon, DangerTriangleIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import {
   SUPPLIER_FLAG_LIMIT,
   SUPPLIER_FLAG_LIMIT_WARNING,
@@ -31,7 +32,7 @@ function SeeButton({ href, label }: { href: string; label: string }) {
     <Button size="sm" variant="outline" asChild>
       <a href={href}>
         {label}
-        <CaretRightIcon aria-hidden="true" />
+        <Icon icon={AltArrowRightIcon} aria-hidden="true" />
       </a>
     </Button>
   );
@@ -134,14 +135,14 @@ function FlagsBlock({
     >
       <div className="flex items-center gap-2.5">
         {clear ? (
-          <CheckCircleIcon
-            weight="fill"
+          <Icon
+            icon={CheckCircleIcon}
             aria-hidden="true"
             className="size-4.5 shrink-0 text-emerald-600 dark:text-emerald-400"
           />
         ) : (
-          <WarningIcon
-            weight="fill"
+          <Icon
+            icon={DangerTriangleIcon}
             aria-hidden="true"
             className={cn(
               "size-4.5 shrink-0",
@@ -149,13 +150,11 @@ function FlagsBlock({
             )}
           />
         )}
-        <h2 className="flex-1 text-subhead font-semibold">
-          {clear ? "Sem advertências" : "Advertências"}
-        </h2>
+        <h2 className="section-title flex-1">{clear ? "Sem advertências" : "Advertências"}</h2>
         <Button size="sm" variant="outline" asChild>
           <Link to="/fornecedor/painel/regras">
             Ver as 5 regras
-            <CaretRightIcon aria-hidden="true" />
+            <Icon icon={AltArrowRightIcon} aria-hidden="true" />
           </Link>
         </Button>
       </div>

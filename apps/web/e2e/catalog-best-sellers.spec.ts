@@ -4,7 +4,7 @@ import { orderItems, orders, supplierProducts } from "@sellbridge/database/schem
 import { eq } from "drizzle-orm";
 import { ownSellableListing } from "./catalog-fixtures";
 import { e2eDatabase } from "./database";
-import { DEMO_USER, gotoHydrated, signIn } from "./helpers";
+import { setListSort, DEMO_USER, gotoHydrated, signIn } from "./helpers";
 
 const database = e2eDatabase();
 let listing: Awaited<ReturnType<typeof ownSellableListing>> | undefined;
@@ -82,11 +82,12 @@ test("o catálogo abre com os mais vendidos primeiro e troca a ordem pelo menu",
 
   await gotoHydrated(page, `/catalogo?store=${listing.storeId}`);
 
-  await expect(page.getByRole("combobox", { name: "Ordenar" })).toHaveText("Mais vendidos");
+  await expect(page.getByRole("button", { name: /^Ordenar/ })).toHaveAccessibleName(
+    "Ordenar: Mais vendidos",
+  );
   await expect(cardTitles).toHaveText([listing.title, LESS_SOLD_TITLE, UNSOLD_TITLE]);
 
-  await page.getByRole("combobox", { name: "Ordenar" }).click();
-  await page.getByRole("option", { name: "Nome (A–Z)" }).click();
+  await setListSort(page, "Nome (A–Z)");
 
   await expect(page).toHaveURL(/sort=title/);
   await expect(cardTitles).toHaveText([UNSOLD_TITLE, listing.title, LESS_SOLD_TITLE]);

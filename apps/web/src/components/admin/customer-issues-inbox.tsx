@@ -1,15 +1,17 @@
 import {
   CUSTOMER_ISSUE_KINDS,
+  ISSUE_QUEUES,
   type CustomerIssueKind,
+  type CustomerIssuesSearch,
   type IssueQueue,
 } from "@sellbridge/shared/schemas";
 import { Link } from "@tanstack/react-router";
-import { ClockCountdownIcon, UserIcon } from "@phosphor-icons/react";
 import { CustomerIssueRow } from "@/components/admin/customer-issue-row";
 import { IssueTriageControls } from "@/components/admin/issue-triage-controls";
-import { FilterTabs, type FilterTab } from "@/components/data/filter-tabs";
+import type { FilterGroupSpec, FilterSelection } from "@/components/data/list-toolbar";
 import { ChecklistDoneIcon } from "@/components/reports/attention-icons";
-import { Badge } from "@/components/ui/badge";
+import { EmptyState } from "@/components/feedback/empty-state";
+import { AdminRows, AdminStatus } from "@/components/admin-console";
 import type {
   CustomerIssueEntry,
   IssueCounts,
@@ -18,7 +20,7 @@ import type {
 import { ISSUE_KIND_LABELS } from "@/features/admin/issue-copy";
 import { formatAbsoluteTime } from "@/lib/relative-time";
 
-type IssueFilter = CustomerIssueKind | "all";
+const ALL_KINDS = "all";
 
 const QUEUE_LABELS: Record<IssueQueue, string> = {
   open: "Abertas",
@@ -41,37 +43,72 @@ const EMPTY_QUEUE: Record<IssueQueue, { title: string; description: string }> = 
   },
 };
 
-function queueTabs(counts: QueueCounts): FilterTab<IssueQueue>[] {
-  return (["open", "mine", "snoozed"] as const).map((queue) => ({
-    value: queue,
-    label: QUEUE_LABELS[queue],
-    count: counts[queue],
-  }));
+function withCount(label: string, count: number | undefined): string {
+  return count === undefined ? label : `${label} · ${count}`;
 }
 
-function issueTabs(counts: IssueCounts): FilterTab<IssueFilter>[] {
-  return [
-    { value: "all", label: "Todos os tipos" },
-    ...CUSTOMER_ISSUE_KINDS.map((kind) => ({
-      value: kind,
-      label: ISSUE_KIND_LABELS[kind],
-      count: counts[kind],
+/** "Tipo de pendência", each kind with how many customers have it; shared by list and inbox. */
+export function issueKindGroup(
+  issue: CustomerIssueKind | undefined,
+  counts: IssueCounts | undefined,
+): FilterGroupSpec {
+  return {
+    key: "issue",
+    label: "Tipo de pendência",
+    options: [
+      { value: ALL_KINDS, label: "Todos os tipos" },
+      ...CUSTOMER_ISSUE_KINDS.map((option) => ({
+        value: option,
+        label: withCount(ISSUE_KIND_LABELS[option], counts?.[option]),
+      })),
+    ],
+    value: issue ?? ALL_KINDS,
+    defaultValue: ALL_KINDS,
+  };
+}
+
+/** The kind of issue a "Filtros" panel applied, or undefined for all of them. */
+export function appliedIssueKind(value: string | undefined): CustomerIssueKind | undefined {
+  return CUSTOMER_ISSUE_KINDS.find((option) => option === value);
+}
+
+/** The inbox's "Filtros": the queue and the kind of issue, each option with its count. */
+export function issueFilterGroups(
+  search: Pick<CustomerIssuesSearch, "queue" | "issue">,
+  counts: { queues: QueueCounts; kinds: IssueCounts } | undefined,
+): FilterGroupSpec[] {
+  const queue: FilterGroupSpec = {
+    key: "queue",
+    label: "Fila",
+    options: ISSUE_QUEUES.map((option) => ({
+      value: option,
+      label: withCount(QUEUE_LABELS[option], counts?.queues[option]),
     })),
-  ];
+    value: search.queue,
+    defaultValue: "open",
+  };
+  return [queue, issueKindGroup(search.issue, counts?.kinds)];
+}
+
+/** The search patch for what the inbox's "Filtros" panel applied. */
+export function issueFilterPatch(
+  groups: FilterSelection["groups"],
+): Pick<CustomerIssuesSearch, "queue" | "issue"> {
+  return {
+    queue: ISSUE_QUEUES.find((option) => option === groups.queue) ?? "open",
+    issue: appliedIssueKind(groups.issue),
+  };
+}
+
+/** The queue's name for the panel title ("Abertas", "Comigo", "Adiadas"). */
+export function queueLabel(queue: IssueQueue): string {
+  return QUEUE_LABELS[queue];
 }
 
 function QueueClear({ queue }: { queue: IssueQueue }) {
   const copy = EMPTY_QUEUE[queue];
   return (
-    <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-      <span className="flex size-12 items-center justify-center rounded-full bg-emerald-500/10">
-        <ChecklistDoneIcon className="size-6 text-emerald-600 dark:text-emerald-400" />
-      </span>
-      <p className="max-w-72 text-sm text-muted-foreground">
-        <span className="block text-subhead font-medium text-foreground">{copy.title}</span>
-        {copy.description}
-      </p>
-    </div>
+    <EmptyState bare icon={ChecklistDoneIcon} title={copy.title} description={copy.description} />
   );
 }
 
@@ -82,28 +119,25 @@ interface EntryProps {
   snoozed: boolean;
 }
 
-/** Who took the issue and until when it sleeps, so two admins never work on the same thing. */
-function TriageBadges({ entry, adminId, snoozed }: EntryProps) {
+/** Who took the issue and until when it sleeps, so two people never work on the same thing. */
+function TriageStatuses({ entry, adminId, snoozed }: EntryProps) {
   const { triage } = entry;
-  if (!triage) {
+  if (triage === null) {
     return null;
   }
   const snoozedUntil = snoozed ? triage.snoozedUntil : null;
   const isMine = triage.assigneeId === adminId;
   return (
     <>
-      {triage.assigneeId ? (
-        <Badge variant={isMine ? "default" : "secondary"} className="h-5">
-          <UserIcon weight="fill" />
-          {isMine ? "Com você" : `Com ${triage.assigneeName ?? "outro admin"}`}
-        </Badge>
-      ) : null}
-      {snoozedUntil ? (
-        <Badge variant="secondary" className="h-5">
-          <ClockCountdownIcon weight="fill" />
-          Volta em {formatAbsoluteTime(snoozedUntil)}
-        </Badge>
-      ) : null}
+      {triage.assigneeId === null ? null : (
+        <AdminStatus
+          tone={isMine ? "info" : "neutral"}
+          label={isMine ? "Com você" : `Com ${triage.assigneeName ?? "outra pessoa da equipe"}`}
+        />
+      )}
+      {snoozedUntil === null ? null : (
+        <AdminStatus tone="neutral" label={`Volta em ${formatAbsoluteTime(snoozedUntil)}`} />
+      )}
     </>
   );
 }
@@ -111,20 +145,24 @@ function TriageBadges({ entry, adminId, snoozed }: EntryProps) {
 function CustomerContext({ entry, adminId, snoozed }: EntryProps) {
   const { customer } = entry;
   return (
-    <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1">
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <Link
         to="/admin/clientes/$userId"
         params={{ userId: customer.id }}
-        className="font-medium text-brand-text underline-offset-4 hover:underline"
+        className="font-medium text-foreground underline-offset-4 hover:underline"
       >
         {customer.name}
       </Link>
-      <TriageBadges entry={entry} adminId={adminId} snoozed={snoozed} />
+      <TriageStatuses entry={entry} adminId={adminId} snoozed={snoozed} />
     </span>
   );
 }
 
-function QueueList({
+/**
+ * The team's work queue: every open problem across customers, the most urgent kind first and,
+ * inside a kind, the weakest account first. Each row can be taken, snoozed or resolved.
+ */
+export function CustomerIssuesInbox({
   entries,
   queue,
   adminId,
@@ -138,7 +176,7 @@ function QueueList({
     return <QueueClear queue={queue} />;
   }
   return (
-    <ul className="space-y-1">
+    <AdminRows label="Pendências da fila">
       {entries.map((entry) => (
         <CustomerIssueRow
           key={`${entry.customer.id}-${entry.issue.kind}`}
@@ -156,60 +194,6 @@ function QueueList({
           }
         />
       ))}
-    </ul>
-  );
-}
-
-/**
- * The admin team's work queue: every open problem across customers, the most urgent kind first
- * and, inside a kind, the weakest account first. Each row can be taken, snoozed or resolved.
- */
-export function CustomerIssuesInbox({
-  entries,
-  total,
-  counts,
-  queueCounts,
-  queue,
-  filter,
-  adminId,
-  onQueueChange,
-  onFilterChange,
-}: {
-  entries: readonly CustomerIssueEntry[];
-  total: number;
-  counts: IssueCounts;
-  queueCounts: QueueCounts;
-  queue: IssueQueue;
-  filter: CustomerIssueKind | undefined;
-  adminId: string;
-  onQueueChange: (queue: IssueQueue) => void;
-  onFilterChange: (filter: CustomerIssueKind | undefined) => void;
-}) {
-  return (
-    <div className="space-y-4">
-      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-        <FilterTabs<IssueQueue>
-          legend="Fila de pendências"
-          tabs={queueTabs(queueCounts)}
-          value={queue}
-          onChange={onQueueChange}
-        />
-        <FilterTabs<IssueFilter>
-          legend="Tipo de pendência"
-          tabs={issueTabs(counts)}
-          value={filter ?? "all"}
-          onChange={(next) => onFilterChange(next === "all" ? undefined : next)}
-        />
-      </div>
-      <section aria-label="Pendências" className="surface-card rounded-3xl bg-card p-3 sm:p-4">
-        <QueueList entries={entries} queue={queue} adminId={adminId} />
-        {total > entries.length ? (
-          <p className="px-2 pt-3 pb-1 text-footnote text-muted-foreground">
-            Mostrando as {entries.length} mais urgentes de {total}. Filtre por tipo para ver as
-            demais.
-          </p>
-        ) : null}
-      </section>
-    </div>
+    </AdminRows>
   );
 }

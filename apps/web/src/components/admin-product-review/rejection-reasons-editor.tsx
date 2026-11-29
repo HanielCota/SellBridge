@@ -1,10 +1,11 @@
+import { AddIcon, TrashBinTrashIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import {
   REVIEW_REASON_PRESETS,
   reviewReasonTitle,
   type ReviewFieldOption,
   type ReviewReasonRule,
 } from "@sellbridge/shared/supplier-product-review";
-import { PlusIcon, TrashIcon } from "@phosphor-icons/react";
 import { TextareaField } from "@/components/form/textarea-field";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -37,9 +38,9 @@ function ReasonRow({
 }) {
   const fieldId = `reason-field-${reason.key}`;
   return (
-    <li className="space-y-3 rounded-2xl bg-muted/50 p-4">
+    <li className="space-y-3 py-4">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-footnote font-semibold">{reviewReasonTitle(reason.rule)}</p>
+        <p className="text-sm font-semibold">{reviewReasonTitle(reason.rule)}</p>
         <Button
           type="button"
           variant="ghost"
@@ -47,7 +48,7 @@ function ReasonRow({
           onClick={onRemove}
           aria-label="Remover motivo"
         >
-          <TrashIcon aria-hidden="true" />
+          <Icon icon={TrashBinTrashIcon} aria-hidden="true" />
         </Button>
       </div>
       <div className="grid gap-2">
@@ -89,7 +90,7 @@ function AddReason({ onAdd }: { onAdd: (rule: ReviewReasonRule) => void }) {
       }}
     >
       <SelectTrigger className="w-full" aria-label="Adicionar motivo">
-        <PlusIcon aria-hidden="true" />
+        <Icon icon={AddIcon} aria-hidden="true" />
         <SelectValue placeholder="Adicionar motivo" />
       </SelectTrigger>
       <SelectContent>
@@ -127,7 +128,7 @@ export function RejectionReasonsEditor({
   return (
     <div className="space-y-3">
       {reasons.length > 0 ? (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-border border-y border-border">
           {reasons.map((reason) => (
             <ReasonRow
               key={reason.key}

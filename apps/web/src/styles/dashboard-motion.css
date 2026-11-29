@@ -1,27 +1,10 @@
-[data-dashboard] {
-  --track-pill-duration: var(--disclosure-close-duration);
-}
-
 body:has([data-dashboard]) :where([data-side="top"])[data-state] {
   --disclosure-offset-y: 8px;
 }
 
 body:has([data-dashboard])
-  :where(
-    [data-align-trigger="true"],
-    [data-dashboard-overlay],
-    [data-slot="sheet-overlay"]
-  )[data-state] {
+  :where([data-align-trigger="true"], [data-dashboard-overlay])[data-state] {
   --disclosure-offset-y: 0px;
-}
-
-body:has([data-dashboard]) .staff-sidebar-mobile[data-state] {
-  --disclosure-offset-x: -16px;
-  --disclosure-offset-y: 0px;
-}
-
-body:has([data-dashboard]) .staff-sidebar-mobile:dir(rtl)[data-state] {
-  --disclosure-offset-x: 16px;
 }
 
 body:has([data-dashboard])
@@ -30,17 +13,17 @@ body:has([data-dashboard])
     [data-slot="dropdown-menu-content"],
     [data-slot="select-content"],
     [data-dashboard-popup],
-    [data-dashboard-overlay],
-    [data-slot="sheet-overlay"],
-    .staff-sidebar-mobile
+    [data-dashboard-overlay]
   ) {
   &[data-state="open"] {
-    animation: dashboard-disclosure-enter var(--disclosure-open-duration) ease-out backwards;
+    animation: dashboard-disclosure-enter var(--disclosure-open-duration) var(--ease-out-strong)
+      backwards;
   }
 
   &[data-state="closed"] {
     pointer-events: none;
-    animation: dashboard-disclosure-exit var(--disclosure-close-duration) ease-out both;
+    animation: dashboard-disclosure-exit var(--disclosure-close-duration) var(--ease-out-strong)
+      both;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -78,19 +61,21 @@ body:has([data-dashboard])
 }
 
 /*
- * The Ctrl+K palette and the bell have no animation of their own, so they keep this motion on
- * every page. Scoped to the overview, a popup closed by navigating away (the palette opening an
+ * The bell has no animation of its own, so it keeps this motion on every page. The Ctrl+K
+ * palette opens from the keyboard and deliberately has no motion. Scoped to the overview, a popup closed by navigating away (the palette opening an
  * order) lost its exit animation mid-way; Radix never saw it end and the closed dialog stayed
  * mounted, hiding the new page from assistive technology.
  */
 :where([data-dashboard-popup], [data-dashboard-overlay]) {
   &[data-state="open"] {
-    animation: dashboard-disclosure-enter var(--disclosure-open-duration) ease-out backwards;
+    animation: dashboard-disclosure-enter var(--disclosure-open-duration) var(--ease-out-strong)
+      backwards;
   }
 
   &[data-state="closed"] {
     pointer-events: none;
-    animation: dashboard-disclosure-exit var(--disclosure-close-duration) ease-out both;
+    animation: dashboard-disclosure-exit var(--disclosure-close-duration) var(--ease-out-strong)
+      both;
   }
 
   @media (prefers-reduced-motion: reduce) {

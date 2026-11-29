@@ -1,7 +1,8 @@
+import { ArrowRightIcon, Login2Icon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRightIcon, SignInIcon } from "@phosphor-icons/react";
 import {
   CustomerIssueList,
   OnboardingProgress,
@@ -10,7 +11,7 @@ import {
 } from "@/components/admin/customer-health-parts";
 import { CustomerContactDetails } from "@/components/admin/customer-contact-details";
 import { CustomerTimeline } from "@/components/admin/customer-timeline";
-import { HealthRing } from "@/components/admin/health-ring";
+import { AdminFacts } from "@/components/admin-console";
 import { SmartDate } from "@/components/data/smart-date";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -34,42 +35,55 @@ function orderTrend(recent: number, previous: number): { label: string; classNam
 }
 
 function ActivityFigures({ customer }: { customer: RankedCustomer }) {
-  const detail = useQuery(customerQueryOptions(customer.id));
   const trend = orderTrend(customer.recentOrders, customer.previousOrders);
   return (
-    <div className="space-y-4">
-      <dl className="grid grid-cols-2 gap-2">
-        <div className="rounded-2xl bg-muted p-3">
-          <dt className="text-footnote text-muted-foreground">Receita (30 dias)</dt>
-          <dd className="text-lg font-semibold tracking-tight tabular-nums">
-            {formatCents(customer.recentRevenueCents)}
-          </dd>
-        </div>
-        <div className="rounded-2xl bg-muted p-3">
-          <dt className="text-footnote text-muted-foreground">Pedidos sobre o mês anterior</dt>
-          <dd className="text-lg font-semibold tracking-tight tabular-nums">
-            {customer.recentOrders}{" "}
-            <span className={cn("text-footnote font-medium", trend.className)}>{trend.label}</span>
-          </dd>
-        </div>
-      </dl>
+    <AdminFacts
+      columns={2}
+      facts={[
+        {
+          key: "revenue",
+          label: "Receita (30 dias)",
+          value: <span className="tabular-nums">{formatCents(customer.recentRevenueCents)}</span>,
+        },
+        {
+          key: "orders",
+          label: "Pedidos sobre o mês anterior",
+          value: (
+            <span className="tabular-nums">
+              {customer.recentOrders}{" "}
+              <span className={cn("text-footnote font-medium", trend.className)}>
+                {trend.label}
+              </span>
+            </span>
+          ),
+        },
+      ]}
+    />
+  );
+}
+
+/** Weekly orders and the timeline, read from the full record once it arrives. */
+function ActivityDetail({ customer }: { customer: RankedCustomer }) {
+  const detail = useQuery(customerQueryOptions(customer.id));
+  return (
+    <>
       <div>
         <SectionLabel>Pedidos por semana</SectionLabel>
-        {detail.data ? (
-          <WeeklyOrders weeks={detail.data.weeklyOrders} />
-        ) : (
+        {detail.data === undefined ? (
           <Skeleton className="h-14 rounded-xl" aria-label="Carregando pedidos" />
+        ) : (
+          <WeeklyOrders weeks={detail.data.weeklyOrders} />
         )}
       </div>
       <div>
         <SectionLabel>Linha do tempo</SectionLabel>
-        {detail.data ? (
-          <CustomerTimeline customer={customer} events={detail.data.events} />
-        ) : (
+        {detail.data === undefined ? (
           <Skeleton className="h-24 rounded-xl" aria-label="Carregando linha do tempo" />
+        ) : (
+          <CustomerTimeline customer={customer} events={detail.data.events} />
         )}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -79,10 +93,10 @@ function ContactSection({ customerId }: { customerId: string }) {
   return (
     <div>
       <SectionLabel>Cobrança e contato</SectionLabel>
-      {detail.data ? (
-        <CustomerContactDetails contact={detail.data.contact} />
-      ) : (
+      {detail.data === undefined ? (
         <Skeleton className="h-24 rounded-xl" aria-label="Carregando contato" />
+      ) : (
+        <CustomerContactDetails contact={detail.data.contact} />
       )}
     </div>
   );
@@ -91,27 +105,21 @@ function ContactSection({ customerId }: { customerId: string }) {
 function QuickViewHeader({ customer, isSelf }: { customer: RankedCustomer; isSelf: boolean }) {
   const { impersonate, pendingUserId } = useImpersonate();
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-      <div className="flex items-center gap-3">
-        <HealthRing score={customer.health.score} size="lg" />
-        <div>
-          <p className="text-subhead font-semibold">{customer.name}</p>
-          <p className="text-footnote text-muted-foreground">
-            {customer.lastSeenAt ? (
-              <>
-                Último acesso <SmartDate date={customer.lastSeenAt} />
-              </>
-            ) : (
-              "Nenhum acesso registrado"
-            )}
-          </p>
-        </div>
-      </div>
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <p className="text-footnote text-muted-foreground">
+        {customer.lastSeenAt === null ? (
+          "Nenhum acesso registrado"
+        ) : (
+          <>
+            Último acesso <SmartDate date={customer.lastSeenAt} />
+          </>
+        )}
+      </p>
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" size="sm" asChild>
+        <Button variant="secondary" size="sm" asChild>
           <Link to="/admin/clientes/$userId" params={{ userId: customer.id }}>
             Ficha completa
-            <ArrowUpRightIcon />
+            <Icon icon={ArrowRightIcon} aria-hidden="true" />
           </Link>
         </Button>
         <Button
@@ -119,7 +127,7 @@ function QuickViewHeader({ customer, isSelf }: { customer: RankedCustomer; isSel
           disabled={isSelf || customer.banned || pendingUserId !== null}
           onClick={() => void impersonate(customer.id)}
         >
-          <SignInIcon weight="bold" />
+          <Icon icon={Login2Icon} aria-hidden="true" />
           {pendingUserId === customer.id ? "Entrando…" : "Entrar como cliente"}
         </Button>
       </div>
@@ -129,8 +137,8 @@ function QuickViewHeader({ customer, isSelf }: { customer: RankedCustomer; isSel
 
 /**
  * Opens under a customer's row: what needs doing for them, each with the button that does it,
- * how far they got in the first steps and how their sales are moving. The full record is one
- * link away for edits.
+ * how far they got in the first steps and how their sales are moving. An inset well, not a card,
+ * so it reads as part of its row; the full record is one link away for edits.
  */
 export function CustomerQuickView({
   customer,
@@ -143,14 +151,16 @@ export function CustomerQuickView({
   return (
     <section
       aria-label={`Resumo de ${customer.name}`}
-      className="space-y-5 rounded-3xl bg-foreground/[0.035] p-5 ring-1 ring-foreground/[0.08]"
+      className="space-y-5 rounded-xl bg-muted/50 p-5"
     >
       <QuickViewHeader customer={customer} isSelf={isSelf} />
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
-        <div className="space-y-5">
+      <div className="grid gap-x-8 gap-y-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]">
+        <div className="space-y-6">
           <div>
             <SectionLabel>Precisa de você</SectionLabel>
-            <CustomerIssueList customer={customer} issues={health.issues} />
+            <div className="-mx-5">
+              <CustomerIssueList customer={customer} issues={health.issues} />
+            </div>
           </div>
           <div>
             <SectionLabel>Primeiros passos</SectionLabel>
@@ -158,7 +168,10 @@ export function CustomerQuickView({
           </div>
           <ContactSection customerId={customer.id} />
         </div>
-        <ActivityFigures customer={customer} />
+        <div className="space-y-6">
+          <ActivityFigures customer={customer} />
+          <ActivityDetail customer={customer} />
+        </div>
       </div>
     </section>
   );

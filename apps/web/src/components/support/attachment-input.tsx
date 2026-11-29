@@ -1,5 +1,6 @@
+import { PaperclipIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { ALLOWED_ATTACHMENT_TYPES, MAX_ATTACHMENTS } from "@sellbridge/shared/schemas";
-import { PaperclipIcon } from "@phosphor-icons/react";
 import { useId, useRef } from "react";
 import { AttachmentThumbnails } from "@/components/support/attachment-thumbnails";
 import { useFileDrop } from "@/components/support/composer-parts";
@@ -85,7 +86,7 @@ export function AttachmentInput({ files, rejected, tip, onAdd, onRemove }: Attac
       />
       <div>
         <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()}>
-          <PaperclipIcon aria-hidden="true" />
+          <Icon icon={PaperclipIcon} aria-hidden="true" />
           Escolher print ou foto
         </Button>
         <p className="mt-1.5 text-sm text-muted-foreground">

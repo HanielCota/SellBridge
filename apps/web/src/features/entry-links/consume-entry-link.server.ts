@@ -46,8 +46,8 @@ const CONFIRMATION_PAGE = `<!doctype html>
     <title>Abrir seleção de produtos | SellBridge</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml">
     <style>
-      @font-face { font-family: "Manrope Variable"; font-style: normal; font-display: swap;
-        font-weight: 200 800; src: url("/fonts/manrope-latin-wght-normal.woff2") format("woff2"); }
+      @font-face { font-family: "Inter Variable"; font-style: normal; font-display: swap;
+        font-weight: 100 900; src: url("/fonts/inter-latin-wght-normal.woff2") format("woff2"); }
       :root { color-scheme: light dark; --background: oklch(0.97 0.002 260);
         --foreground: oklch(0.145 0 0); --muted: oklch(0.47 0.008 260);
         --primary: oklch(0.74 0.19 153);
@@ -59,7 +59,7 @@ const CONFIRMATION_PAGE = `<!doctype html>
       * { box-sizing: border-box; }
       body { margin: 0; min-height: 100svh; display: flex; flex-direction: column;
         background: var(--background); color: var(--foreground);
-        font-family: "Manrope Variable", "Manrope", system-ui, sans-serif; line-height: 1.5;
+        font-family: "Inter Variable", "Inter", system-ui, sans-serif; line-height: 1.5;
         -webkit-font-smoothing: antialiased; }
       main { flex: 1; display: flex; flex-direction: column; align-items: center;
         justify-content: center; padding: 2rem 1.25rem 5rem; }

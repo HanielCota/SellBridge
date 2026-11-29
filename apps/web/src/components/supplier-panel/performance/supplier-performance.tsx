@@ -6,6 +6,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supplierPerformanceQueryOptions } from "@/features/supplier-panel/performance/performance.queries";
 import type { SupplierPerformanceData } from "@/features/supplier-panel/performance/performance-types";
+import { PanelNotice } from "../panel-notice";
 import { PerformanceMetricStrip } from "./performance-metric-strip";
 import { PerformanceOrders } from "./performance-orders";
 import { PerformanceOverview } from "./performance-overview";
@@ -78,22 +79,27 @@ export function SupplierPerformance({
   initialMetric,
   headerActions,
 }: SupplierPerformanceProps) {
-  const header = <PageHeader title="Desempenho" actions={headerActions} />;
+  const header = (
+    <>
+      <PageHeader title="Desempenho" actions={headerActions} />
+      <PanelNotice />
+    </>
+  );
   const query = useQuery(supplierPerformanceQueryOptions(supplierId));
   // A failed background refresh keeps the numbers already on screen.
   if (query.isError && query.data === undefined) {
     return (
-      <div className="space-y-6">
+      <div className="space-y-8">
         {header}
         <ErrorState
-          message="Não foi possível carregar o Desempenho, tente de novo."
+          message="Não foi possível carregar o desempenho."
           onRetry={() => void query.refetch()}
         />
       </div>
     );
   }
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       {header}
       {query.data === undefined ? (
         <PerformanceSkeleton />

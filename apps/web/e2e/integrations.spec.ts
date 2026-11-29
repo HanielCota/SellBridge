@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { DEMO_USER, gotoHydrated, signIn, waitForHydration } from "./helpers";
+import { DEMO_USER, gotoHydrated, openDeveloperArea, signIn, waitForHydration } from "./helpers";
 
 /** The organization of the demo account is named after its owner (see the seed). */
 const DEMO_ORGANIZATION_NAME = "Ana Revendedora";
@@ -13,8 +13,8 @@ test("cria uma chave de leitura, chama a API com ela e revoga", async ({ page, r
     .click();
   await expect(page).toHaveURL(/\/integracoes\?perfil=[a-z0-9-]+$/);
   await expect(page).toHaveTitle("Integrações | SellBridge");
-  // The keys and the docs sit apart, under a heading that tells a lay reseller to skip them.
-  const developerArea = page.getByRole("region", { name: "Para programadores" });
+  // The keys and the docs sit apart, in a card a lay reseller can leave closed.
+  const developerArea = await openDeveloperArea(page);
   await expect(
     developerArea.getByRole("heading", { name: "Chaves de acesso (API)" }),
   ).toBeVisible();
@@ -80,6 +80,7 @@ test("cadastra um webhook, mostra o segredo, desativa e exclui", async ({ page }
   // Unique per run, so a failed earlier run never makes the row ambiguous.
   const url = `https://example.com/hook/${Date.now()}`;
 
+  await openDeveloperArea(page);
   await page.getByRole("button", { name: "Novo webhook" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Novo webhook" });
   await dialog.getByLabel("URL de destino").fill(url);

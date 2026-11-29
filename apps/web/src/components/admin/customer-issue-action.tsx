@@ -55,7 +55,11 @@ export function CustomerIssueAction({ customer, issue }: IssueActionProps) {
   if (issue.kind === "courtesy") {
     return (
       <Button variant="outline" size="sm" asChild>
-        <Link to="/admin/clientes/$userId" params={{ userId: customer.id }}>
+        <Link
+          to="/admin/clientes/$userId"
+          params={{ userId: customer.id }}
+          search={{ secao: "conta" }}
+        >
           Ver cortesia
         </Link>
       </Button>

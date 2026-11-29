@@ -1,4 +1,5 @@
-import { CaretRightIcon, StarIcon } from "@phosphor-icons/react";
+import { AltArrowRightIcon, StarIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { REVIEW_TAG_LABELS, reviewTagSchema } from "@sellbridge/shared/schemas";
 import {
   HEALTH_METRIC_LABELS,
@@ -59,7 +60,12 @@ function OrderOutcome({ metric, row }: { metric: HealthMetric; row: PerformanceO
   if (row.rating !== null) {
     return (
       <span className="inline-flex items-center gap-1 text-footnote font-medium tabular-nums">
-        <StarIcon weight="fill" className="size-3.5 text-amber-500" aria-hidden="true" />
+        <Icon
+          icon={StarIcon}
+          weight="solid"
+          className="size-3.5 text-amber-500"
+          aria-hidden="true"
+        />
         {row.rating}
         <span className="sr-only">{row.rating === 1 ? "estrela" : "estrelas"}</span>
       </span>
@@ -116,7 +122,11 @@ function OrderRow({ metric, row }: { metric: HealthMetric; row: PerformanceOrder
           <span className="mt-1 block sm:hidden">{outcome}</span>
         </span>
         <span className="hidden justify-self-end sm:block">{outcome}</span>
-        <CaretRightIcon className="size-4 text-muted-foreground" aria-hidden="true" />
+        <Icon
+          icon={AltArrowRightIcon}
+          className="size-4 text-muted-foreground"
+          aria-hidden="true"
+        />
       </Link>
     </li>
   );
@@ -130,7 +140,7 @@ function OrderRows({ supplierId, metric }: { supplierId: string; metric: HealthM
     return (
       <div className="px-5 py-4">
         <ErrorState
-          message="Não foi possível carregar os pedidos, tente de novo."
+          message="Não foi possível carregar os pedidos."
           onRetry={() => void query.refetch()}
         />
       </div>
@@ -198,7 +208,7 @@ export function PerformanceOrders({
     <section aria-labelledby="performance-orders-title">
       <div className="border-b border-border bg-foreground/[0.035] pb-3">
         <div className="flex min-h-8 items-center gap-2 px-5 pt-4 pb-1">
-          <h2 id="performance-orders-title" className="text-[1.0625rem] font-semibold">
+          <h2 id="performance-orders-title" className="section-title">
             {HEALTH_METRIC_LABELS[metric.key]}
           </h2>
           {facts.against > 0 ? (

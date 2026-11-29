@@ -1,10 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
+import { AdminPage, type AdminBack } from "@/components/admin-console";
 import { ErrorState } from "@/components/feedback/error-state";
-import { BackLink, PageHeader } from "@/components/layout/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supplierFlagsQueryOptions } from "@/features/admin-suppliers/supplier-flags.queries";
 import { errorMessage } from "@/lib/errors";
 import { SupplierFlagsPanel } from "./supplier-flags-section";
+
+const ADMIN_BACK: AdminBack = { to: "/admin/fornecedores", label: "Fornecedores" };
+const TEAM_BACK: AdminBack = { to: "/admin/chamados", label: "Chamados" };
 
 /**
  * The team's flags page (coordinator decision (a)): open to agents and supervisors, who cannot
@@ -19,25 +22,24 @@ export function SupplierFlagsPage({
   viewerIsAdmin: boolean;
 }) {
   const query = useQuery(supplierFlagsQueryOptions(supplierId));
-  const back = viewerIsAdmin ? (
-    <BackLink to="/admin/fornecedores" label="Fornecedores" />
-  ) : (
-    <BackLink to="/admin/chamados" label="Chamados" />
-  );
+  const back = viewerIsAdmin ? ADMIN_BACK : TEAM_BACK;
   if (query.isPending) {
-    return <Skeleton className="h-64 rounded-3xl" aria-label="Carregando advertências" />;
+    return (
+      <AdminPage back={back} title="Advertências do fornecedor">
+        <Skeleton className="h-64 rounded-2xl" aria-label="Carregando advertências" />
+      </AdminPage>
+    );
   }
   if (query.isError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
+    return (
+      <AdminPage back={back} title="Advertências do fornecedor">
+        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+      </AdminPage>
+    );
   }
   return (
-    <div className="space-y-6">
-      <PageHeader
-        back={back}
-        title={query.data.supplierName}
-        description="Advertências do fornecedor. Cada uma vale 90 dias e o fornecedor vê no painel."
-      />
+    <AdminPage back={back} title={query.data.supplierName} description="Advertências do fornecedor">
       <SupplierFlagsPanel supplierId={supplierId} data={query.data} />
-    </div>
+    </AdminPage>
   );
 }

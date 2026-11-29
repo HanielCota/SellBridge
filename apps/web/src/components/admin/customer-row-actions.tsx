@@ -1,17 +1,17 @@
 import {
   CopyIcon,
-  DotsThreeIcon,
-  IdentificationCardIcon,
   KeyIcon,
-  LockSimpleIcon,
-  LockSimpleOpenIcon,
-  SignInIcon,
-} from "@phosphor-icons/react";
+  LockIcon,
+  LockUnlockedIcon,
+  Login2Icon,
+  MenuDotsIcon,
+  PassportMinimalisticIcon,
+} from "@/components/icons/solar";
+import { Icon, type IconData } from "@/components/icons/icon";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { BanDialogFields } from "@/components/admin/customer-access";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
-import { useIconMotion, type MenuIconMotion } from "@/components/listings/menu-icon-motion";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -39,13 +39,13 @@ interface RowCustomer {
 }
 
 function ActionItem({
-  motion,
+  icon,
   label,
   destructive = false,
   disabled = false,
   onSelect,
 }: {
-  motion: MenuIconMotion;
+  icon: IconData;
   label: string;
   destructive?: boolean;
   disabled?: boolean;
@@ -57,53 +57,11 @@ function ActionItem({
       className={cn(!destructive && "text-foreground *:[svg]:text-foreground")}
       disabled={disabled}
       onSelect={onSelect}
-      onFocus={motion.onHighlight}
     >
-      {motion.icon}
+      <Icon icon={icon} aria-hidden="true" />
       {label}
     </DropdownMenuItem>
   );
-}
-
-function useActionMotions() {
-  return {
-    enter: useIconMotion(SignInIcon, [
-      { translate: "0 0" },
-      { translate: "3px 0" },
-      { translate: "0 0" },
-    ]),
-    record: useIconMotion(IdentificationCardIcon, [
-      { scale: "1" },
-      { scale: "1.15" },
-      { scale: "1" },
-    ]),
-    tickets: useIconMotion(
-      // The same balloons as the Chamados tab (admin section 1a).
-      ACTION_ICONS.tickets.icon,
-      [{ rotate: "0deg" }, { rotate: "-10deg" }, { rotate: "8deg" }, { rotate: "0deg" }],
-      "50% 40%",
-    ),
-    password: useIconMotion(KeyIcon, [
-      { rotate: "0deg" },
-      { rotate: "-25deg" },
-      { rotate: "0deg" },
-    ]),
-    copy: useIconMotion(CopyIcon, [
-      { translate: "0 0" },
-      { translate: "1px -2px" },
-      { translate: "0 0" },
-    ]),
-    lock: useIconMotion(
-      LockSimpleIcon,
-      [{ rotate: "0deg" }, { rotate: "-8deg" }, { rotate: "6deg" }, { rotate: "0deg" }],
-      "50% 100%",
-    ),
-    unlock: useIconMotion(LockSimpleOpenIcon, [
-      { translate: "0 0" },
-      { translate: "0 -2px" },
-      { translate: "0 0" },
-    ]),
-  };
 }
 
 /** Blocking asks first, with the reason the customer will see; unblocking acts at once. */
@@ -151,7 +109,6 @@ function AccountItems({
   isSelf: boolean;
   ban: BanToggle;
 }) {
-  const motions = useActionMotions();
   const sendReset = useAdminAction(
     () => adminSendCustomerPasswordReset({ data: { userId: customer.id } }),
     "Link de redefinição enviado para o e-mail do cliente",
@@ -159,27 +116,27 @@ function AccountItems({
   return (
     <>
       <ActionItem
-        motion={motions.password}
+        icon={KeyIcon}
         label="Enviar redefinição de senha"
         disabled={sendReset.isPending}
         onSelect={() => sendReset.mutate(undefined)}
       />
       <ActionItem
-        motion={motions.copy}
+        icon={CopyIcon}
         label="Copiar e-mail"
         onSelect={() => void copyToClipboard(customer.email, "E-mail copiado")}
       />
       <DropdownMenuSeparator />
       {customer.banned ? (
         <ActionItem
-          motion={motions.unlock}
+          icon={LockUnlockedIcon}
           label="Desbloquear conta"
           disabled={ban.toggle.isPending}
           onSelect={() => ban.toggle.mutate(undefined)}
         />
       ) : (
         <ActionItem
-          motion={motions.lock}
+          icon={LockIcon}
           label="Bloquear conta"
           destructive
           disabled={isSelf}
@@ -193,25 +150,24 @@ function AccountItems({
 /** Go where the customer's problems are: their account, their record or their tickets. */
 function NavigationItems({ customer, isSelf }: { customer: RowCustomer; isSelf: boolean }) {
   const navigate = useNavigate();
-  const motions = useActionMotions();
   const { impersonate, pendingUserId } = useImpersonate();
   return (
     <>
       <ActionItem
-        motion={motions.enter}
+        icon={Login2Icon}
         label="Entrar como cliente"
         disabled={isSelf || customer.banned || pendingUserId !== null}
         onSelect={() => void impersonate(customer.id)}
       />
       <ActionItem
-        motion={motions.record}
+        icon={PassportMinimalisticIcon}
         label="Abrir ficha completa"
         onSelect={() =>
           void navigate({ to: "/admin/clientes/$userId", params: { userId: customer.id } })
         }
       />
       <ActionItem
-        motion={motions.tickets}
+        icon={ACTION_ICONS.tickets.icon}
         label="Ver chamados"
         onSelect={() => void navigate({ to: "/admin/chamados", search: { query: customer.email } })}
       />
@@ -237,7 +193,7 @@ export function CustomerRowActions({
         <Hint label={CONTROL_HINTS.customerActions} openOnTap={false}>
           <DropdownMenuTrigger asChild>
             <Button variant="ghost" size="icon-sm" aria-label={`Ações para ${customer.name}`}>
-              <DotsThreeIcon weight="bold" className="size-5" />
+              <Icon icon={MenuDotsIcon} weight="bold" className="size-5" />
             </Button>
           </DropdownMenuTrigger>
         </Hint>

@@ -1,9 +1,10 @@
+import { CloseIcon, PaperclipIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import {
   ALLOWED_ATTACHMENT_TYPES,
   MAX_ATTACHMENT_BYTES,
   MAX_ATTACHMENTS,
 } from "@sellbridge/shared/schemas";
-import { PaperclipIcon, XIcon } from "@phosphor-icons/react";
 import {
   useRef,
   useState,
@@ -200,7 +201,7 @@ export function AttachmentButton({ onAdd }: { onAdd: (files: File[]) => void }) 
         }}
       />
       <IconAction label={ATTACHMENT_HINT} onClick={() => inputRef.current?.click()}>
-        <PaperclipIcon aria-hidden="true" />
+        <Icon icon={PaperclipIcon} aria-hidden="true" />
       </IconAction>
     </>
   );
@@ -221,7 +222,7 @@ export function AttachedFiles({
       {files.map((file, index) => (
         <li
           key={`${file.name}-${index}`}
-          className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-0.5 pr-0.5 pl-2.5 text-xs"
+          className="inline-flex max-w-full items-center gap-1 rounded-lg bg-muted py-0.5 pr-0.5 pl-2.5 text-xs"
         >
           <span className="truncate">{file.name}</span>
           <span className="shrink-0 text-muted-foreground">{formatFileSize(file.size)}</span>
@@ -233,7 +234,7 @@ export function AttachedFiles({
             aria-label={`Remover ${file.name}`}
             onClick={() => onRemove(index)}
           >
-            <XIcon aria-hidden="true" />
+            <Icon icon={CloseIcon} aria-hidden="true" />
           </Button>
         </li>
       ))}

@@ -1,5 +1,6 @@
+import { MapPointIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
-import { MapPinIcon } from "@phosphor-icons/react";
 import { buttonVariants } from "@/components/ui/button";
 
 /** From a parcel with a code to the Rastreio tab, opened on its order. */
@@ -10,7 +11,7 @@ export function TrackParcelLink({ orderId }: { orderId: string }) {
       search={{ view: "tracking", trackOrder: orderId }}
       className={buttonVariants({ variant: "outline" })}
     >
-      <MapPinIcon aria-hidden="true" />
+      <Icon icon={MapPointIcon} aria-hidden="true" />
       Acompanhar rastreio
     </Link>
   );

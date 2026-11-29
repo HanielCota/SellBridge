@@ -139,7 +139,7 @@ export function SaleTermsFields({ values, errors, onChange }: SaleTermsProps) {
   };
   return (
     <fieldset className="grid gap-4 sm:grid-cols-2">
-      <legend className="mb-3 text-subhead font-semibold">Garantia e envio</legend>
+      <legend className="section-title mb-3">Garantia e envio</legend>
       <WarrantyFields {...parts} />
       <div className="grid gap-2 sm:col-span-2">
         <TextField

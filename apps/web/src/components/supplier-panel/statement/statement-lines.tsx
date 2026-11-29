@@ -37,7 +37,7 @@ function StatementLineItem({ line }: { line: StatementLineView }) {
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-medium break-words">{line.itemsLabel}</p>
-          <p className="text-xs text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             Pedido {line.externalOrderId} · pago em {formatShortDate(line.paidAt)}
           </p>
         </div>

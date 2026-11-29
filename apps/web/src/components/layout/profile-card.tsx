@@ -2,14 +2,14 @@ import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import type { SessionUser } from "@/features/auth/session.functions";
 import { teamModeActiveTag } from "@/features/auth/team-mode";
 import { UserAvatar } from "./user-avatar";
-import { SolarIcon } from "./solar-icon";
+import { NavGlyph } from "./nav-glyph";
 import { UserMenu } from "./user-menu";
 
 /** A shield on the photo while the team mode is on; the switch itself is in the menu. */
 function TeamModeMark() {
   return (
     <span aria-hidden="true" className="staff-account-badge">
-      <SolarIcon name="shield" className="size-3" />
+      <NavGlyph name="shield" className="size-3" />
     </span>
   );
 }
@@ -33,10 +33,7 @@ function ProfileIdentity({ user, adminMode }: { user: SessionUser; adminMode: bo
         </span>
         {adminMode ? <span className="sr-only">, {teamModeActiveTag(user.role)}</span> : null}
       </span>
-      <SolarIcon
-        name="down"
-        className="hidden size-4 group-data-[state=open]:rotate-180 md:block"
-      />
+      <NavGlyph name="down" className="hidden size-4 group-data-[state=open]:rotate-180 md:block" />
     </>
   );
 }

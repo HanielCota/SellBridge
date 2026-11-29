@@ -1,10 +1,11 @@
+import { KeyIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import {
   MIN_PASSWORD_LENGTH,
   newPasswordSchema,
   PASSWORD_COMPROMISED_CODE,
   PASSWORD_COMPROMISED_MESSAGE,
 } from "@sellbridge/shared/schemas";
-import { GoogleLogoIcon } from "@phosphor-icons/react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -37,14 +38,14 @@ function newPasswordError(values: PasswordValues): string | null {
 function validate(values: PasswordValues): PasswordErrors {
   const errors: PasswordErrors = {};
   if (!values.current) {
-    errors.current = "Informe sua senha atual";
+    errors.current = "Digite sua senha atual";
   }
   const nextError = newPasswordError(values);
   if (nextError) {
     errors.next = nextError;
   }
   if (!errors.next && values.confirm !== values.next) {
-    errors.confirm = "As senhas não coincidem";
+    errors.confirm = "Digite a mesma senha nos dois campos";
   }
   return errors;
 }
@@ -92,7 +93,7 @@ function useChangePassword() {
     setValues(EMPTY);
     await queryClient.invalidateQueries(activeSessionsQueryOptions());
     toast.success(
-      signOutOthers ? "Senha trocada. Os outros aparelhos foram desconectados." : "Senha alterada",
+      signOutOthers ? "Senha trocada. Os outros aparelhos foram desconectados." : "Senha trocada",
     );
   }
 
@@ -179,11 +180,8 @@ export function PasswordSection() {
   if (!query.data) {
     return (
       <div className="flex items-center gap-3 rounded-xl bg-muted/60 p-4 text-sm">
-        <GoogleLogoIcon className="size-5 shrink-0" weight="bold" aria-hidden="true" />
-        <p>
-          Você entra com a conta Google, então não há senha do SellBridge. A segurança do acesso é a
-          da sua conta Google.
-        </p>
+        <Icon icon={KeyIcon} className="size-5 shrink-0" weight="bold" aria-hidden="true" />
+        <p>Você entra com o Google, então não há senha do SellBridge para trocar.</p>
       </div>
     );
   }

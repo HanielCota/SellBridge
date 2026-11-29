@@ -17,8 +17,10 @@ const APP_PAGES = [
   "/fornecedores",
   "/lojas",
   "/financeiro",
+  "/financeiro/extrato",
   "/suporte",
   "/perfil",
+  "/configuracoes",
   "/onboarding",
 ];
 

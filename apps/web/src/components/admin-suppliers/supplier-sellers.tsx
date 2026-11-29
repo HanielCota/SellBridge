@@ -1,7 +1,8 @@
+import { ShopIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { SupplierSellerStore } from "@sellbridge/database/repositories";
-import { StorefrontIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
-import { SectionCard } from "@/components/layout/section-card";
+import { AdminPanel, AdminRows } from "@/components/admin-console";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
 
 /** The shops of one reseller that sell the supplier. */
@@ -20,7 +21,7 @@ function groupSellers(stores: readonly SupplierSellerStore[]): SellerGroup[] {
     const group = groups.get(store.tenantId) ?? {
       tenantId: store.tenantId,
       ownerId: store.ownerId,
-      ownerName: store.ownerName ?? "Lojista sem dono",
+      ownerName: store.ownerName ?? "Revendedor sem dono",
       recentOrders: store.recentOrders,
       stores: [],
     };
@@ -33,10 +34,10 @@ function plural(count: number, one: string, many: string): string {
   return `${count.toLocaleString("pt-BR")} ${count === 1 ? one : many}`;
 }
 
-/** "3 lojas de 2 lojistas": the reach of the supplier, and of deactivating it. */
+/** "3 lojas de 2 revendedores": the reach of the supplier, and of deactivating it. */
 export function sellersSummary(stores: readonly SupplierSellerStore[]): string {
   const sellers = groupSellers(stores).length;
-  return `${plural(stores.length, "loja", "lojas")} de ${plural(sellers, "lojista", "lojistas")}`;
+  return `${plural(stores.length, "loja", "lojas")} de ${plural(sellers, "revendedor", "revendedores")}`;
 }
 
 function SellerName({ group }: { group: SellerGroup }) {
@@ -56,7 +57,7 @@ function SellerName({ group }: { group: SellerGroup }) {
 
 function SellerRow({ group }: { group: SellerGroup }) {
   return (
-    <li className="flex items-center gap-3 rounded-xl px-2 py-2.5">
+    <li className="flex items-center gap-3 px-5 py-3">
       <span className="flex -space-x-2">
         {group.stores.slice(0, 3).map((store) => (
           <MarketplaceMark
@@ -86,26 +87,21 @@ function SellerRow({ group }: { group: SellerGroup }) {
 export function SupplierSellers({ stores }: { stores: readonly SupplierSellerStore[] }) {
   const groups = groupSellers(stores);
   return (
-    <SectionCard
-      title="Lojistas vinculados"
-      description={
-        stores.length === 0
-          ? "Nenhuma loja vende este fornecedor ainda."
-          : `${sellersSummary(stores)} vendem este fornecedor.`
-      }
-    >
+    // The reach ("3 lojas de 2 revendedores") is in the record's facts and the count on the tab.
+    <AdminPanel title="Revendedores vinculados" flush>
       {groups.length === 0 ? (
-        <p className="flex items-center gap-2 px-2 text-footnote text-muted-foreground">
-          <StorefrontIcon className="size-4" aria-hidden="true" />
-          Quando um lojista conectar uma loja para este fornecedor, ela aparece aqui.
+        <p className="flex items-center gap-2 px-5 py-4 text-footnote text-muted-foreground">
+          <Icon icon={ShopIcon} className="size-4" aria-hidden="true" />
+          Nenhuma loja vende este fornecedor ainda. Quando um revendedor conectar uma, ela aparece
+          aqui.
         </p>
       ) : (
-        <ul className="-mx-2 space-y-1">
+        <AdminRows label="Revendedores vinculados">
           {groups.map((group) => (
             <SellerRow key={group.tenantId} group={group} />
           ))}
-        </ul>
+        </AdminRows>
       )}
-    </SectionCard>
+    </AdminPanel>
   );
 }

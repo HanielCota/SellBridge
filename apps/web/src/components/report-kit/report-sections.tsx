@@ -1,7 +1,9 @@
-import { CaretDownIcon } from "@phosphor-icons/react";
+import { AltArrowDownIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReportCase, ReportCaseTab, ReportRule } from "@/features/report-kit/report-model";
+import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ReportCard } from "./report-card";
 
@@ -27,7 +29,7 @@ function CaseItem({ item }: { item: ReportCase }) {
       {item.href ? (
         <Link
           {...splitHref(item.href)}
-          className="flex min-h-11 items-center rounded-full px-3 text-sm font-medium text-brand-text outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 print:hidden"
+          className={cn(buttonVariants({ variant: "link" }), "print:hidden")}
         >
           Ver item
         </Link>
@@ -81,7 +83,7 @@ export function ReportCases({ tabs }: { tabs: readonly ReportCaseTab[] }) {
             aria-selected={tab.key === current}
             aria-controls={`report-panel-${tab.key}`}
             onClick={() => setCurrent(tab.key)}
-            className="flex min-h-11 items-center gap-1.5 rounded-full border border-border px-4 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-selected:border-selected aria-selected:bg-selected aria-selected:font-medium aria-selected:text-selected-foreground"
+            className="flex h-11 items-center gap-1.5 rounded-xl bg-muted px-4 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-selected:bg-selected aria-selected:font-medium aria-selected:text-selected-foreground"
           >
             {tab.label}
             <span className="tabular-nums">{tab.items.length + tab.more}</span>
@@ -118,7 +120,8 @@ export function ReportRules({ rules }: { rules: readonly ReportRule[] }) {
           className="flex min-h-14 w-full items-center justify-between gap-3 text-left text-subhead font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           Como contamos
-          <CaretDownIcon
+          <Icon
+            icon={AltArrowDownIcon}
             aria-hidden="true"
             className={cn(
               "size-4 text-muted-foreground transition-transform motion-reduce:transition-none print:hidden",

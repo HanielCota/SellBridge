@@ -37,8 +37,8 @@ describe("themeInitScript", () => {
     expect(runInitScript(null, false)).toEqual({ dark: false, themeColor: THEME_COLORS.light });
   });
 
-  test("opens dark on a first visit from a phone set to dark", () => {
-    expect(runInitScript(null, true)).toEqual({ dark: true, themeColor: THEME_COLORS.dark });
+  test("opens light on a first visit even from a phone set to dark", () => {
+    expect(runInitScript(null, true)).toEqual({ dark: false, themeColor: THEME_COLORS.light });
   });
 
   test("keeps the saved choice over the phone's setting", () => {

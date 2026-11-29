@@ -3,11 +3,11 @@ import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from "@tanst
 import { type ReactNode, useEffect } from "react";
 import { NotFound } from "@/components/feedback/not-found";
 import { THEME_COLORS, themeInitScript } from "@/components/theme/theme-provider";
-import { setupGuideInitScript } from "@/features/onboarding/setup-guide-visibility";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import appCss from "@/styles.css?url";
 import { assetRecoveryScript } from "@/lib/asset-recovery";
+import { hydrationWatchdogScript } from "@/lib/hydration-watchdog";
 import { SITE_SHARE_META, shareMeta } from "@/lib/share-meta";
 
 interface RouterContext {
@@ -19,10 +19,14 @@ export const Route = createRootRouteWithContext<RouterContext>()({
     meta: [
       { charSet: "utf-8" },
       // `viewport-fit=cover` lets the fixed bars reach under the notch; they pad by the safe areas.
-      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      {
+        name: "viewport",
+        content:
+          "width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content",
+      },
       { name: "color-scheme", content: "dark light" },
       // Only a starting value: the init script sets the theme of the saved choice or the device.
-      { name: "theme-color", content: THEME_COLORS.dark },
+      { name: "theme-color", content: THEME_COLORS.light },
       ...SITE_SHARE_META,
       ...shareMeta({
         title: "SellBridge",
@@ -62,7 +66,7 @@ function RootComponent() {
 
 function RootDocument({ children }: { children: ReactNode }) {
   return (
-    <html lang="pt-BR" className="dark" suppressHydrationWarning>
+    <html lang="pt-BR" suppressHydrationWarning>
       <head>
         {/*
           The function's source text differs between the server and the client bundles; the
@@ -72,10 +76,15 @@ function RootDocument({ children }: { children: ReactNode }) {
           suppressHydrationWarning
           dangerouslySetInnerHTML={{ __html: assetRecoveryScript }}
         />
+        <script
+          suppressHydrationWarning
+          dangerouslySetInnerHTML={{
+            __html: hydrationWatchdogScript(import.meta.env.VITE_BUILD_ID ?? "development"),
+          }}
+        />
         <HeadContent />
         {/* After the head tags, so the theme-color meta it updates already exists. */}
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
-        <script dangerouslySetInnerHTML={{ __html: setupGuideInitScript }} />
       </head>
       <body className="min-h-svh bg-background font-sans text-foreground antialiased">
         <a href="#main-content" className="skip-link">

@@ -73,7 +73,7 @@ function TopProductRow({ product }: { product: TopProduct }) {
       </span>
       <span className="shrink-0 text-right">
         <span className="block text-sm font-medium tabular-nums">
-          {count.format(product.units)} {product.units === 1 ? "peça" : "peças"}
+          {count.format(product.units)} {product.units === 1 ? "unidade" : "unidades"}
         </span>
         <span className="block text-xs text-muted-foreground tabular-nums">
           {formatCents(product.receivableCents)}

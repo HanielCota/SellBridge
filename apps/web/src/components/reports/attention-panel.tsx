@@ -1,16 +1,9 @@
+import { AltArrowRightIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { ReactNode } from "react";
-import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { CaretRightIcon } from "@phosphor-icons/react";
 import { ChecklistDoneIcon } from "@/components/reports/attention-icons";
-import {
-  buildAttentionItems,
-  type AttentionItem,
-  type StoreState,
-} from "@/components/reports/attention-items";
-import { MeiTip } from "@/components/onboarding/mei-tip";
-import { billingNoticeQueryOptions } from "@/features/billing/billing.queries";
-import { attentionCountsQueryOptions } from "@/features/navigation/navigation.queries";
+import type { AttentionItem } from "@/components/reports/attention-items";
 
 const TONE_CLASSES = {
   danger: "bg-destructive/10 text-destructive",
@@ -23,7 +16,7 @@ function AllClear({ description }: { description: string }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center gap-3 py-6 text-center">
       <span className="flex size-12 items-center justify-center rounded-full bg-emerald-500/10">
-        <ChecklistDoneIcon className="size-6 text-emerald-600 dark:text-emerald-400" />
+        <Icon icon={ChecklistDoneIcon} className="size-6 text-emerald-600 dark:text-emerald-400" />
       </span>
       <p className="max-w-60 text-sm text-muted-foreground">
         <span className="block text-subhead font-medium text-foreground">Tudo em dia</span>
@@ -52,7 +45,7 @@ function RowContent({ item }: { item: AttentionRow }) {
       <span
         className={`flex size-8 shrink-0 items-center justify-center rounded-lg ${TONE_CLASSES[item.tone]}`}
       >
-        <item.icon className="size-4" aria-hidden="true" />
+        <Icon icon={item.icon} className="size-4" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium" title={item.title}>
@@ -61,7 +54,11 @@ function RowContent({ item }: { item: AttentionRow }) {
         {/* Two lines, so the sentence reads whole instead of ending in "…". */}
         <span className="line-clamp-2 text-xs text-muted-foreground">{item.description}</span>
       </span>
-      <CaretRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <Icon
+        icon={AltArrowRightIcon}
+        className="size-4 shrink-0 text-muted-foreground"
+        aria-hidden="true"
+      />
     </>
   );
 }
@@ -102,7 +99,7 @@ export function AttentionList({
       className="surface-card flex h-full flex-col rounded-3xl bg-card p-5"
     >
       <div className="-my-1 flex h-8 items-center">
-        <h2 id="attention-title" className="text-subhead font-medium text-muted-foreground">
+        <h2 id="attention-title" className="section-title">
           Precisa de você
         </h2>
       </div>
@@ -119,36 +116,5 @@ export function AttentionList({
       )}
       {footer}
     </section>
-  );
-}
-
-/** The short list of things only the reseller can fix, ranked by urgency. */
-export function AttentionPanel({
-  stores,
-  showMeiTip = false,
-}: {
-  stores: readonly StoreState[];
-  /** For who sells with a CPF: a suggestion under the rows, never an alarm. */
-  showMeiTip?: boolean;
-}) {
-  const counts = useQuery(attentionCountsQueryOptions());
-  const notice = useQuery(billingNoticeQueryOptions());
-  const items = buildAttentionItems(
-    {
-      failedListings: counts.data?.failedListings ?? 0,
-      unreadSupportReplies: counts.data?.unreadSupportReplies ?? 0,
-      pendingReviews: counts.data?.pendingReviews ?? 0,
-      ordersToForward: counts.data?.ordersToForward ?? 0,
-      supplierPaymentsDue: counts.data?.supplierPaymentsDue ?? 0,
-    },
-    stores,
-    notice.data,
-  );
-  return (
-    <AttentionList
-      items={items}
-      allClearDescription="Nenhum pedido para enviar, loja desconectada, publicação com erro, resposta ou avaliação pendente."
-      footer={showMeiTip ? <MeiTip showProfileLink className="mt-4" /> : null}
-    />
   );
 }

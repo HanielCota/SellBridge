@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import { emojisRemovedNotice } from "@sellbridge/shared/emoji";
 import { stockCappedNotice } from "@sellbridge/shared/product-csv";
 import { resellerPriceAboveSuggestedWarning } from "@sellbridge/shared/reseller-price-warning";
@@ -98,7 +99,7 @@ function SummaryHeader({ preview }: { preview: SupplierImportPreview }) {
     <>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h2 className="text-subhead font-semibold">
+          <h2 className="section-title">
             {plural(preview.validRows, "válida", "válidas")},{" "}
             {plural(preview.failedRows, "com erro", "com erro")}
           </h2>
@@ -161,7 +162,7 @@ function GridNotices({
       {notices.length > 0 ? (
         <ul className="space-y-1 rounded-2xl border border-amber-700/40 p-4 text-muted-foreground">
           {notices.map((notice) => (
-            <li key={notice.line}>
+            <li key={`${notice.line}-${notice.message}`}>
               Linha {count.format(notice.line)}: {notice.message}
             </li>
           ))}
@@ -178,7 +179,7 @@ function OnlyValidChoice(props: {
 }) {
   const { preview } = props;
   return (
-    <div className="flex items-start gap-3 rounded-2xl border border-field-border p-4">
+    <div className="flex items-start gap-3 rounded-2xl border border-border p-4">
       <Checkbox
         id="import-only-valid"
         checked={props.checked}
@@ -242,7 +243,7 @@ export function ImportPreviewSummary(props: ImportPreviewSummaryProps) {
               variant="outline"
               onClick={() => downloadCsv(failedRowsFileName(props.fileName), preview.failedRowsCsv)}
             >
-              <DownloadIcon aria-hidden="true" />
+              <Icon icon={DownloadIcon} aria-hidden="true" />
               Baixar erros
             </Button>
           </Hint>

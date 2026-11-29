@@ -1,11 +1,12 @@
+import { CheckIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import {
   ONBOARDING_STEP_LABELS,
   ONBOARDING_STEPS,
   type CustomerIssue,
 } from "@sellbridge/shared/customer-health";
-import { CheckIcon } from "@phosphor-icons/react";
 import { CustomerIssueRow } from "@/components/admin/customer-issue-row";
-import { ChecklistDoneIcon } from "@/components/reports/attention-icons";
+import { AdminRows, AdminStatus } from "@/components/admin-console";
 import { cn } from "@/lib/utils";
 
 /** Small heading over one part of a customer's summary. */
@@ -15,19 +16,17 @@ export function SectionLabel({ children }: { children: string }) {
 
 function AllClear() {
   return (
-    <div className="flex items-center gap-3 px-2 py-2.5">
-      <span className="flex size-10 items-center justify-center rounded-full bg-emerald-500/10">
-        <ChecklistDoneIcon className="size-5 text-emerald-600 dark:text-emerald-400" />
-      </span>
-      <p className="text-footnote text-muted-foreground">
-        <span className="block text-sm font-medium text-foreground">Tudo em dia</span>
-        Nenhuma pendência para este cliente.
-      </p>
+    <div className="flex items-center gap-3 px-5 py-4">
+      <AdminStatus tone="success" label="Tudo em dia" />
+      <p className="text-footnote text-muted-foreground">Nenhuma pendência para este cliente.</p>
     </div>
   );
 }
 
-/** What needs doing for the customer, each with the button that does it, or an all-clear. */
+/**
+ * What needs doing for the customer, each with the button that does it, or an all-clear. Rows
+ * carry their own inline padding, so the list runs edge to edge in a flush panel.
+ */
 export function CustomerIssueList({
   customer,
   issues,
@@ -39,11 +38,11 @@ export function CustomerIssueList({
     return <AllClear />;
   }
   return (
-    <ul className="-mx-2 space-y-1">
+    <AdminRows label="Pendências do cliente">
       {issues.map((issue) => (
         <CustomerIssueRow key={issue.kind} customer={customer} issue={issue} />
       ))}
-    </ul>
+    </AdminRows>
   );
 }
 
@@ -66,7 +65,9 @@ export function OnboardingProgress({ completed }: { completed: number }) {
                 done ? "text-foreground" : "text-muted-foreground",
               )}
             >
-              {done ? <CheckIcon weight="bold" className="size-3 text-brand-text" /> : null}
+              {done ? (
+                <Icon icon={CheckIcon} weight="bold" className="size-3 text-brand-text" />
+              ) : null}
               {ONBOARDING_STEP_LABELS[step]}
               <span className="sr-only">{done ? ", concluído" : ", pendente"}</span>
             </span>

@@ -1,6 +1,7 @@
+import type { AdminTone } from "@/components/admin-console";
+import type { IconData } from "@/components/icons/icon";
 import type { IssueSeverity } from "@sellbridge/shared/customer-health";
 import type { CustomerIssueKind } from "@sellbridge/shared/schemas";
-import type { ComponentType } from "react";
 import {
   ListingAlertIcon,
   OnboardingRocketIcon,
@@ -11,7 +12,7 @@ import {
 } from "@/components/reports/attention-icons";
 
 /** Each issue keeps the animated mark the reseller already sees on their own dashboard. */
-export const ISSUE_ICONS: Record<CustomerIssueKind, ComponentType<{ className?: string }>> = {
+export const ISSUE_ICONS: Record<CustomerIssueKind, IconData> = {
   store: StorePausedIcon,
   listings: ListingAlertIcon,
   ticket: SupportHeadsetIcon,
@@ -20,18 +21,21 @@ export const ISSUE_ICONS: Record<CustomerIssueKind, ComponentType<{ className?: 
   courtesy: PaymentCardAlertIcon,
 };
 
-/** Tinted tile behind an issue's icon, matching the "Precisa de você" panel. */
-export const SEVERITY_TINT: Record<IssueSeverity, string> = {
-  danger: "bg-destructive/10 text-destructive",
-  warning: "bg-amber-500/10 text-amber-700 dark:text-amber-300",
-  info: "bg-sky-500/10 text-sky-700 dark:text-sky-300",
-  muted: "bg-muted text-muted-foreground",
+/**
+ * An issue's outline icon color, with no tile behind it: only a broken state turns red, the rest
+ * stays in the muted text color, so the column of icons stays quieter than the titles.
+ */
+export const SEVERITY_ICON_COLOR: Record<IssueSeverity, string> = {
+  danger: "text-destructive",
+  warning: "text-muted-foreground",
+  info: "text-muted-foreground",
+  muted: "text-muted-foreground",
 };
 
-/** The same tint on a chip, which needs a touch more color to read at its size. */
-export const SEVERITY_BADGE: Record<IssueSeverity, string> = {
-  danger: "bg-destructive/10 text-destructive dark:bg-destructive/20",
-  warning: "bg-amber-500/12 text-amber-700 dark:text-amber-300",
-  info: "bg-sky-500/12 text-sky-700 dark:text-sky-300",
-  muted: "bg-muted text-muted-foreground",
+/** The admin status tone of each severity, for pills in tables and headers. */
+export const SEVERITY_TONE: Record<IssueSeverity, AdminTone> = {
+  danger: "danger",
+  warning: "warning",
+  info: "info",
+  muted: "neutral",
 };

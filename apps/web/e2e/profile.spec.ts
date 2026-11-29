@@ -16,9 +16,11 @@ test("adiciona, mostra e remove a foto de perfil", async ({ page }) => {
   await page.getByLabel("Escolher foto de perfil").setInputFiles(AVATAR_FIXTURE);
   await expect(page.getByText("Foto de perfil atualizada")).toBeVisible();
 
-  // The photo shows on the account button in the header.
-  const header = page.getByRole("banner");
-  const accountPhoto = header.locator("img[src^='/api/perfil/foto/']");
+  // The desktop rail shows the photo in the account button.
+  const account = page
+    .getByRole("complementary", { name: "Menu lateral" })
+    .getByRole("button", { name: /Menu do usuário/ });
+  const accountPhoto = account.locator("img[src^='/api/perfil/foto/']");
   await expect(accountPhoto).toBeVisible();
   const source = await accountPhoto.getAttribute("src");
   const photo = await page.request.get(source ?? "");
@@ -27,7 +29,7 @@ test("adiciona, mostra e remove a foto de perfil", async ({ page }) => {
 
   await page.getByRole("button", { name: "Remover" }).click();
   await expect(page.getByText("Foto de perfil removida")).toBeVisible();
-  await expect(header.locator("img[src^='/api/perfil/foto/']")).toHaveCount(0);
+  await expect(accountPhoto).toHaveCount(0);
   expect((await page.request.get(source ?? "")).status()).toBe(404);
 });
 
@@ -60,14 +62,11 @@ test("recusa arquivo que não é imagem e esconde fotos de quem não está logad
   await anonymous.dispose();
 });
 
-test("a conta no topo da página abre o menu da conta", async ({ page }) => {
+test("o cartão da conta abre o menu da conta", async ({ page }) => {
   await signUp(page, "Revendedor Menu Avatar");
   await expect(page).toHaveURL(/\/onboarding/);
   await gotoHydrated(page, "/onboarding");
-  await page
-    .getByRole("banner")
-    .getByRole("button", { name: /Menu do usuário: Revendedor Menu Avatar/ })
-    .click();
+  await page.getByRole("button", { name: /Menu do usuário: Revendedor Menu Avatar/ }).click();
   const menu = page.getByRole("menu");
   await expect(menu).toBeVisible();
   await menu.getByRole("menuitem", { name: "Meu perfil" }).click();
@@ -77,7 +76,7 @@ test("a conta no topo da página abre o menu da conta", async ({ page }) => {
 test("guarda a escolha de notificação por e-mail entre visitas", async ({ page }) => {
   await signUp(page, "Revendedor Avisos");
   await expect(page).toHaveURL(/\/onboarding/);
-  await gotoHydrated(page, "/perfil");
+  await gotoHydrated(page, "/configuracoes?secao=notificacoes");
   const saleEmail = page.getByRole("switch", { name: "E-mail: Venda paga" });
   await expect(saleEmail).toBeChecked();
   // Deliveries never show in the bell, so the app column has no switch for them.
@@ -86,6 +85,6 @@ test("guarda a escolha de notificação por e-mail entre visitas", async ({ page
   await saleEmail.click();
   await expect(saleEmail).not.toBeChecked();
   await page.waitForLoadState("networkidle");
-  await gotoHydrated(page, "/perfil");
+  await gotoHydrated(page, "/configuracoes?secao=notificacoes");
   await expect(page.getByRole("switch", { name: "E-mail: Venda paga" })).not.toBeChecked();
 });

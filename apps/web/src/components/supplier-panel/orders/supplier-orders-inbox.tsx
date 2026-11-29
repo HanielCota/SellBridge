@@ -1,8 +1,8 @@
+import { CheckCircleIcon, LayersIcon, MagniferIcon } from "@/components/icons/solar";
 import type { SupplierOrdersUrlSearch } from "@sellbridge/shared/supplier-panel-orders-schema";
 import type { SupplierOrderTab } from "@sellbridge/shared/supplier-panel-orders-tabs";
-import { CheckCircleIcon, MagnifyingGlassIcon, PackageIcon } from "@phosphor-icons/react";
 import { type UseQueryResult, useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -42,7 +42,7 @@ function EmptyOrders({ tab, searching }: { tab: SupplierOrderTab; searching: boo
   if (searching) {
     return (
       <EmptyState
-        icon={MagnifyingGlassIcon}
+        icon={MagniferIcon}
         title="Nenhum pedido com essa busca"
         description="Confira a busca e os filtros, ou procure em outra aba."
       />
@@ -52,7 +52,7 @@ function EmptyOrders({ tab, searching }: { tab: SupplierOrderTab; searching: boo
     return (
       <EmptyState
         icon={CheckCircleIcon}
-        title={tab === "todo" ? "Fila vazia" : "Sem problemas"}
+        title={tab === "todo" ? "Nenhum pedido a fazer" : "Nenhum pedido com problema"}
         description={
           tab === "todo"
             ? "Pedidos encaminhados aparecem aqui com o prazo de aceite."
@@ -63,8 +63,8 @@ function EmptyOrders({ tab, searching }: { tab: SupplierOrderTab; searching: boo
   }
   return (
     <EmptyState
-      icon={PackageIcon}
-      title="Etapa vazia"
+      icon={LayersIcon}
+      title="Nenhum pedido nesta etapa"
       description="Pedidos aparecem aqui ao chegar nesta etapa."
     />
   );
@@ -146,6 +146,14 @@ function useQueueContext(input: {
   };
 }
 
+type SupplierOrdersInboxProps = {
+  supplierId: string;
+  search: SupplierOrdersUrlSearch;
+  onSearchChange: (patch: Partial<SupplierOrdersUrlSearch>) => void;
+  /** The page's actions, placed last in the filter row. */
+  toolbarAction?: ReactNode;
+};
+
 /**
  * The supplier's Pedidos: a deadline-first queue across every reseller, one action per row,
  * batch accept with a per-order report, and the shipment panel for everything else.
@@ -154,11 +162,8 @@ export function SupplierOrdersInbox({
   supplierId,
   search,
   onSearchChange,
-}: {
-  supplierId: string;
-  search: SupplierOrdersUrlSearch;
-  onSearchChange: (patch: Partial<SupplierOrdersUrlSearch>) => void;
-}) {
+  toolbarAction,
+}: SupplierOrdersInboxProps) {
   const selection = useSelection();
   const [opened, setOpened] = useState<SupplierOrderRow | null>(null);
   const [outcome, setOutcome] = useState<BatchOutcome | null>(null);
@@ -176,7 +181,12 @@ export function SupplierOrdersInbox({
   };
   return (
     <section className="space-y-4" aria-label="Pedidos">
-      <OrderFilters supplierId={supplierId} search={search} onChange={changeSearch} />
+      <OrderFilters
+        supplierId={supplierId}
+        search={search}
+        onChange={changeSearch}
+        action={toolbarAction}
+      />
       <BatchOutcomeAlert outcome={outcome} onDismiss={() => setOutcome(null)} />
       <OrdersBody
         query={query}

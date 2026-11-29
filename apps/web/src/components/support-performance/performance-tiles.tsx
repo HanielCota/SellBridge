@@ -1,6 +1,7 @@
 import type { AgentPerformance } from "@sellbridge/shared/support-performance";
 import { DeltaBadge } from "@/components/reports/figures";
-import { StatTile, type StatTileProps } from "@/components/reports/stat-tile";
+import type { StatTileProps } from "@/components/reports/stat-tile";
+import { AdminStats, type AdminStat } from "@/components/admin-console";
 import {
   changeCopy,
   formatMinutes,
@@ -12,9 +13,9 @@ import {
 import { formatPercent } from "@/lib/percent";
 
 /*
- * The column of tiles beside a person's chart: the same anatomy as the sales dashboard's (name, figure,
- * how it moved, sparkline). Arrows show the direction; the color says whether it is good news,
- * so a first response that drops reads green.
+ * A person's key numbers as the page's strip (name, figure, how it compares with the team).
+ * Arrows show the direction; the color says whether it is good news, so a first response that
+ * drops reads green.
  */
 
 const count = new Intl.NumberFormat("pt-BR");
@@ -53,14 +54,15 @@ function Figure({ value, unit }: { value: string; unit?: string }) {
   );
 }
 
-function TileColumn({ tiles }: { tiles: readonly StatTileProps[] }) {
-  return (
-    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
-      {tiles.map((tile) => (
-        <StatTile key={tile.label} {...tile} />
-      ))}
-    </div>
-  );
+/** The tiles as the page's number strip; the tile's own note becomes the cell's tooltip. */
+function TileStrip({ tiles }: { tiles: readonly StatTileProps[] }) {
+  const stats: AdminStat[] = tiles.map((tile) => ({
+    key: tile.label,
+    label: tile.label,
+    value: <span title={tile.hint}>{tile.figure}</span>,
+    hint: tile.change,
+  }));
+  return <AdminStats stats={stats} label="Números da pessoa no período" />;
 }
 
 /** The team's own figures, the yardstick on a person's sheet. */
@@ -146,9 +148,9 @@ function personQualityTiles(agent: AgentPerformance, team: TeamYardstick): StatT
   ];
 }
 
-/** A person's four tiles, each compared with the team (and "sem reabrir" with the fair yardstick). */
+/** A person's four numbers, each compared with the team (and "sem reabrir" with the fair yardstick). */
 export function PersonTiles({ agent, team }: { agent: AgentPerformance; team: TeamYardstick }) {
   return (
-    <TileColumn tiles={[...personVolumeTiles(agent, team), ...personQualityTiles(agent, team)]} />
+    <TileStrip tiles={[...personVolumeTiles(agent, team), ...personQualityTiles(agent, team)]} />
   );
 }

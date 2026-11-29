@@ -1,4 +1,5 @@
-import { ArrowRightIcon } from "@phosphor-icons/react";
+import { ArrowRightIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { ESCROW_RELEASE_DELAY_IN_DAYS } from "@sellbridge/shared/escrow-release";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { StepCard } from "@/components/onboarding/setup-guide";
@@ -22,8 +23,7 @@ const STEPS: readonly SupplierStep[] = [
   {
     key: "product",
     title: "Cadastre seus produtos",
-    description:
-      "Fotos, preço e estoque de cada peça. Dá para cadastrar uma de cada vez ou por planilha.",
+    description: "Fotos, preço e estoque de cada produto, um de cada vez ou por planilha.",
     done: (setup) => setup.products > 0,
     link: { to: "/fornecedor/painel/produtos", search: { product: "novo" } },
     cta: "Cadastrar o primeiro produto",
@@ -32,8 +32,7 @@ const STEPS: readonly SupplierStep[] = [
   {
     key: "review",
     title: "Publique os produtos",
-    description:
-      "Com tudo preenchido, o produto aparece na hora para os revendedores do SellBridge.",
+    description: "Com tudo preenchido, o produto aparece na hora para os revendedores.",
     done: (setup) => setup.submitted > 0,
     link: { to: "/fornecedor/painel/produtos" },
     cta: "Ver rascunhos",
@@ -75,7 +74,7 @@ export function SupplierFirstSteps({ setup }: { setup: Setup }) {
       className="surface-card space-y-6 rounded-3xl bg-card p-6 sm:p-8"
     >
       <div className="space-y-2">
-        <h2 id="supplier-steps-title" className="text-2xl font-semibold tracking-tight sm:text-3xl">
+        <h2 id="supplier-steps-title" className="section-title">
           Falta pouco para sua primeira venda
         </h2>
         <p className="text-sm text-muted-foreground">
@@ -101,7 +100,7 @@ export function SupplierFirstSteps({ setup }: { setup: Setup }) {
                 >
                   <Link {...step.link}>
                     {done ? step.doneCta : step.cta}
-                    <ArrowRightIcon aria-hidden="true" />
+                    <Icon icon={ArrowRightIcon} aria-hidden="true" />
                   </Link>
                 </Button>
               }

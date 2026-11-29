@@ -112,7 +112,7 @@ test("a atendente convidada cria a senha e entra na fila, sem empresa de revende
 
   await expect(page).toHaveURL(/\/admin\/chamados/);
   await expect(page.getByRole("heading", { name: "Chamados" })).toBeVisible();
-  await expect(page.getByText("Falta pouco para sua primeira venda")).toHaveCount(0);
+  await expect(page.getByText("Prepare sua loja")).toHaveCount(0);
   const memberships = await database
     .select({ organizationId: member.organizationId })
     .from(member)
@@ -139,7 +139,7 @@ test("a atendente sem empresa vê só as telas da equipe e o próprio perfil", a
   ).toHaveCount(0);
   await page.keyboard.press("Escape");
 
-  await gotoHydrated(page, "/perfil");
+  await gotoHydrated(page, "/configuracoes?secao=seguranca");
   await expect(page.getByRole("heading", { name: "Senha" })).toBeVisible();
   await expect(page.getByText("Não foi possível carregar suas preferências.")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Notificações" })).toHaveCount(0);

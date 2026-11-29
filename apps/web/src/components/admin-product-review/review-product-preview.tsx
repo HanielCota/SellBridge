@@ -1,23 +1,15 @@
 import type { ProductAwaitingReview } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
+import { REVIEW_KIND_LABELS } from "@sellbridge/shared/supplier-product-review";
 import {
   attributeLabel,
   formatAttributeValue,
   PRODUCT_ATTRIBUTES,
 } from "@sellbridge/shared/supplier-product-attributes";
-import type { ReactNode } from "react";
+import { AdminFacts, AdminPanel, AdminStatus, type AdminFact } from "@/components/admin-console";
 import { ProductVisual } from "@/components/catalog/product-visual";
-import { SectionCard } from "@/components/layout/section-card";
-import { ResubmissionCard } from "./resubmission-card";
-
-function Detail({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="space-y-0.5">
-      <dt className="text-footnote text-muted-foreground">{label}</dt>
-      <dd className="text-sm">{children}</dd>
-    </div>
-  );
-}
+import { SmartDate } from "@/components/data/smart-date";
+import { REVIEW_KIND_TONES } from "./review-tones";
 
 function ImageStrip({ product }: { product: ProductAwaitingReview }) {
   if (product.imageUrls.length === 0) {
@@ -26,7 +18,7 @@ function ImageStrip({ product }: { product: ProductAwaitingReview }) {
         imageUrl={null}
         title={product.title}
         categoryName={product.categoryName}
-        className="aspect-[4/3] w-full rounded-2xl md:aspect-square"
+        className="aspect-[4/3] w-full rounded-xl md:aspect-square"
       />
     );
   }
@@ -45,7 +37,7 @@ function ImageStrip({ product }: { product: ProductAwaitingReview }) {
               alt={index === 0 ? `Imagem principal de ${product.title}` : `Imagem ${index + 1}`}
               loading="lazy"
               draggable={false}
-              className="aspect-square w-full rounded-2xl bg-muted object-contain"
+              className="aspect-square w-full rounded-xl bg-muted object-contain outline outline-1 -outline-offset-1 outline-black/10 dark:outline-white/10"
             />
           </a>
         </li>
@@ -67,57 +59,88 @@ function orderedAttributes(attributes: Readonly<Record<string, string>>): [strin
   );
 }
 
-function Attributes({ attributes }: { attributes: Readonly<Record<string, string>> }) {
-  const entries = orderedAttributes(attributes);
-  if (entries.length === 0) {
-    return <p className="text-sm text-muted-foreground">Nenhum atributo.</p>;
-  }
+function summaryFacts(product: ProductAwaitingReview): AdminFact[] {
+  return [
+    {
+      key: "supplier",
+      label: "Fornecedor",
+      value: `${product.supplierName} · ${product.supplierCity} - ${product.supplierState}`,
+    },
+    { key: "sku", label: "Código", value: product.sku },
+    { key: "category", label: "Categoria", value: product.categoryName ?? "Sem categoria" },
+    {
+      key: "kind",
+      label: "Tipo de envio",
+      value: (
+        <AdminStatus
+          tone={REVIEW_KIND_TONES[product.kind]}
+          label={REVIEW_KIND_LABELS[product.kind]}
+        />
+      ),
+    },
+    {
+      key: "submitted",
+      label: "Enviado",
+      value: product.submittedAt === null ? "Sem data" : <SmartDate date={product.submittedAt} />,
+    },
+    {
+      key: "cost",
+      label: "Custo",
+      value: <span className="tabular-nums">{formatCents(product.costCents)}</span>,
+    },
+    {
+      key: "suggested",
+      label: "Preço sugerido",
+      value: <span className="tabular-nums">{formatCents(product.suggestedPriceCents)}</span>,
+    },
+    {
+      key: "stock",
+      label: "Estoque",
+      value: <span className="tabular-nums">{product.stock} un.</span>,
+    },
+  ];
+}
+
+/** The facts rail of the product under review: who sent it, what it costs, how much there is. */
+export function ReviewSummary({ product }: { product: ProductAwaitingReview }) {
   return (
-    <dl className="grid gap-3 sm:grid-cols-2">
-      {entries.map(([key, value]) => (
-        <Detail key={key} label={attributeLabel(key)}>
-          {formatAttributeValue(key, value)}
-        </Detail>
-      ))}
-    </dl>
+    <AdminPanel title="Resumo">
+      <AdminFacts facts={summaryFacts(product)} />
+    </AdminPanel>
   );
 }
 
-/** The product as resellers would find it in the catalog, plus what only the platform sees. */
-export function ReviewProductPreview({ product }: { product: ProductAwaitingReview }) {
+/** The product as resellers would find it in the catalog: the images and the description. */
+export function ReviewCatalogPreview({ product }: { product: ProductAwaitingReview }) {
   return (
-    <div className="space-y-6">
-      <ResubmissionCard product={product} />
-      <SectionCard title="Prévia no catálogo">
-        <div className="grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-          <ImageStrip product={product} />
-          <div className="min-w-0 space-y-4">
-            <div className="space-y-1">
-              <p className="text-footnote text-muted-foreground">
-                {product.categoryName ?? "Sem categoria"}
-              </p>
-              <h2 className="text-xl font-semibold tracking-tight break-words">
-                {product.title.length > 0 ? product.title : "Sem título"}
-              </h2>
-            </div>
-            <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              <Detail label="Custo">
-                <span className="font-semibold tabular-nums">{formatCents(product.costCents)}</span>
-              </Detail>
-              <Detail label="Preço sugerido">
-                <span className="tabular-nums">{formatCents(product.suggestedPriceCents)}</span>
-              </Detail>
-              <Detail label="Estoque">{product.stock} un.</Detail>
-            </dl>
-            <p className="text-sm whitespace-pre-line break-words text-muted-foreground">
-              {product.description.length > 0 ? product.description : "Sem descrição."}
-            </p>
-          </div>
-        </div>
-      </SectionCard>
-      <SectionCard title="Ficha técnica">
-        <Attributes attributes={product.mercadoLivreAttributes} />
-      </SectionCard>
-    </div>
+    <AdminPanel title="Prévia no catálogo" description="Como os revendedores veem o produto.">
+      <div className="grid gap-6 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+        <ImageStrip product={product} />
+        <p className="min-w-0 text-sm whitespace-pre-line break-words text-muted-foreground">
+          {product.description.length > 0 ? product.description : "Sem descrição."}
+        </p>
+      </div>
+    </AdminPanel>
+  );
+}
+
+/** The marketplace attributes, with names and units instead of the raw ids. */
+export function ReviewDatasheet({ product }: { product: ProductAwaitingReview }) {
+  const entries = orderedAttributes(product.mercadoLivreAttributes);
+  return (
+    <AdminPanel title="Ficha técnica" count={entries.length}>
+      {entries.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Nenhum atributo.</p>
+      ) : (
+        <AdminFacts
+          columns={2}
+          facts={entries.map(([key, value]) => ({
+            key,
+            label: attributeLabel(key),
+            value: formatAttributeValue(key, value),
+          }))}
+        />
+      )}
+    </AdminPanel>
   );
 }

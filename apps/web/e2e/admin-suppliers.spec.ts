@@ -23,9 +23,15 @@ test("admin cadastra fornecedor, edita produtos e confirma CSV no desktop e celu
   await page.getByLabel("Nicho", { exact: true }).fill("Teste CSV");
   await page.getByLabel("Cidade de origem").fill("São Paulo");
   await page.getByRole("button", { name: "Salvar fornecedor" }).click();
-  await expect(page.getByRole("heading", { name: supplierName, exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: supplierName })).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/fornecedores\/[a-f0-9-]+/);
 
+  // The record opens on its overview; the catalog has its own section.
+  await page
+    .getByRole("navigation", { name: "Seções do fornecedor" })
+    .getByRole("link", { name: "Produtos", exact: true })
+    .click();
+  await expect(page).toHaveURL(/secao=produtos/);
   await page.getByRole("button", { name: "Novo produto", exact: true }).click();
   await page.getByLabel("Código", { exact: true }).fill("CSV-MANUAL");
   await page.getByLabel("Título", { exact: true }).fill("Produto manual");
@@ -35,6 +41,8 @@ test("admin cadastra fornecedor, edita produtos e confirma CSV no desktop e celu
   await page.getByRole("button", { name: "Salvar produto" }).click();
   await expect(page.getByRole("row", { name: /CSV-MANUAL/ })).toContainText("Produto manual");
 
+  // The spreadsheet import is a quieter action of the product list.
+  await page.getByRole("button", { name: "Importar planilha" }).click();
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("link", { name: "Baixar modelo CSV" }).click();
   expect((await downloadPromise).suggestedFilename()).toBe("modelo-produtos.csv");
@@ -125,8 +133,8 @@ test("admin informa o e-mail para pedidos e os prazos do fornecedor", async ({ p
   await page.getByLabel("E-mail para pedidos (opcional)").fill("pedidos@fornecedor-e2e.com.br");
   await page.getByLabel("Prazo para aceitar (horas)").fill("12");
   await page.getByRole("button", { name: "Salvar fornecedor" }).click();
-  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
-  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
+  await gotoHydrated(page, `${new URL(page.url()).pathname}?secao=dados`);
   await expect(page.getByLabel("E-mail para pedidos (opcional)")).toHaveValue(
     "pedidos@fornecedor-e2e.com.br",
   );

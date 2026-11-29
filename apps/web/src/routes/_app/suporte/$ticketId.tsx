@@ -1,7 +1,8 @@
+import { LayersIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { BackLink } from "@/components/layout/page-header";
 import { createFileRoute } from "@tanstack/react-router";
-import { PackageIcon } from "@phosphor-icons/react";
 import { useRef, useState, type RefObject } from "react";
 import { toast } from "sonner";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -98,7 +99,7 @@ function ticketFacts(detail: TicketDetail): CustomerTicketFacts {
 const PLACEHOLDERS: Record<TicketDetail["ticket"]["status"], string> = {
   open: "Quer acrescentar algo? Escreva aqui…",
   answered: "Escreva sua resposta…",
-  closed: "Escreva aqui para reabrir o chamado…",
+  closed: "Escreva sua mensagem…",
 };
 const AFTER_NOT_SOLVED_PLACEHOLDER = "Conte o que ainda falta resolver (opcional)…";
 
@@ -127,7 +128,7 @@ function TicketComposer({
             ticketId={ticket.id}
             trigger={
               <IconAction label="Vincular um pedido ao chamado">
-                <PackageIcon aria-hidden="true" />
+                <Icon icon={LayersIcon} aria-hidden="true" />
               </IconAction>
             }
           />
@@ -170,16 +171,18 @@ function TicketView({ detail }: { detail: TicketDetail }) {
 
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
-      <BackLink to="/suporte" label="Suporte" />
-      <CustomerTicketHeader
-        linksOrders={linksOrders}
-        ticket={ticket}
-        facts={ticketFacts(detail)}
-        subject={detail.subject}
-        orders={detail.orders}
-        followers={detail.followers}
-        notifyMe={detail.notifyMe}
-      />
+      <div className="space-y-3">
+        <BackLink to="/suporte" label="Suporte" />
+        <CustomerTicketHeader
+          linksOrders={linksOrders}
+          ticket={ticket}
+          facts={ticketFacts(detail)}
+          subject={detail.subject}
+          orders={detail.orders}
+          followers={detail.followers}
+          notifyMe={detail.notifyMe}
+        />
+      </div>
       {detail.returnClaim === null ? null : (
         <ReturnClaimCard claim={detail.returnClaim} viewer={session.profileKind} />
       )}

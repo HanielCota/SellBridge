@@ -3,14 +3,18 @@ import type { FetchLike, ShopeeConfig } from "@sellbridge/marketplaces";
 /**
  * A stand-in for the Shopee Open Platform calls the web server makes for a label (order detail,
  * shipping parameters, ship order, shipping document), so the browser tests never reach Shopee.
- * Every order is ready to ship with a carrier pickup. The shop's pickup addresses are its default
- * one and the supplier's (`E2E_SHOPEE_SUPPLIER_ADDRESS`), except for orders starting with
+ * Every order is ready to ship with a carrier pickup, except those starting with
+ * `E2E_SHOPEE_INVOICE_PENDING_PREFIX`, which wait for the note until its XML is uploaded. The
+ * shop's pickup addresses are its default one and the supplier's (`E2E_SHOPEE_SUPPLIER_ADDRESS`),
+ * except for orders starting with
  * `E2E_SHOPEE_NO_PICKUP_PREFIX`, whose shop only has the default one. Shapes follow the official
  * v2.logistics.get_shipping_parameter and v2.order.get_order_detail pages (read on 2026-11-27).
  */
 export const E2E_SHOPEE_SHOP_ID = "880077001";
 export const E2E_SHOPEE_ORDER_PREFIX = "E2ESHP";
 export const E2E_SHOPEE_NO_PICKUP_PREFIX = "E2ESHPX";
+/** Orders that wait for the reseller's note (INVOICE_PENDING) until its XML is uploaded. */
+export const E2E_SHOPEE_INVOICE_PENDING_PREFIX = "E2ESHPN";
 /** The supplier's fiscal address the tests save, which the shop also has as a pickup address. */
 export const E2E_SHOPEE_SUPPLIER_ADDRESS = {
   cep: "35500-024",
@@ -27,6 +31,14 @@ const API_HOST = "openplatform.shopee.com.br";
 const PICKUP_DATE_IN_SECONDS = 1_795_000_000;
 /** Orders whose pickup was scheduled: their package then reads as arranged. */
 const arranged = new Set<string>();
+/** Orders whose note XML was uploaded: they then read as ready to ship. */
+const invoiced = new Set<string>();
+
+function orderStatusOf(orderNumber: string): string {
+  const waitsForNote =
+    orderNumber.startsWith(E2E_SHOPEE_INVOICE_PENDING_PREFIX) && !invoiced.has(orderNumber);
+  return waitsForNote ? "INVOICE_PENDING" : "READY_TO_SHIP";
+}
 
 function success(response: unknown): Response {
   return Response.json({ request_id: "e2e", error: "", message: "", response });
@@ -93,7 +105,7 @@ function orderDetail(orderNumber: string): Response {
     order_list: [
       {
         order_sn: orderNumber,
-        order_status: "READY_TO_SHIP",
+        order_status: orderStatusOf(orderNumber),
         split_up: false,
         package_list: [
           {
@@ -109,7 +121,13 @@ function orderDetail(orderNumber: string): Response {
 }
 
 /** Takes an NF-e XML file, as upload_invoice_doc does (file_type 4). */
-async function uploadInvoice(body: unknown): Promise<Response> {
+async function uploadInvoice(orderNumber: string, body: unknown): Promise<Response> {
+  if (orderStatusOf(orderNumber) !== "INVOICE_PENDING") {
+    return refusal(
+      "error_param",
+      "Wrong parameters, detail: The invoice status is invalid to upload invoice data.",
+    );
+  }
   const file = body instanceof FormData ? body.get("file") : null;
   const isXml = body instanceof FormData && body.get("file_type") === "4";
   const isNote = file instanceof Blob && (await file.text()).includes("<nfeProc");
@@ -119,6 +137,7 @@ async function uploadInvoice(body: unknown): Promise<Response> {
       "Wrong parameters, detail: Please upload a valid Invoice XML file.",
     );
   }
+  invoiced.add(orderNumber);
   return Response.json({ request_id: "e2e", error: "", message: "" });
 }
 
@@ -172,7 +191,7 @@ export const shopeeStandIn: FetchLike = async (input, init) => {
     return refusal("error_not_found", "Wrong parameters, detail: order not found.");
   }
   if (isUpload) {
-    return uploadInvoice(body);
+    return uploadInvoice(orderNumber, body);
   }
   if (route === undefined) {
     return refusal("error_not_found", "Wrong parameters, detail: unknown call.");

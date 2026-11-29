@@ -1,10 +1,12 @@
-import { ArrowLeftIcon, SquaresFourIcon } from "@phosphor-icons/react";
+import { ArrowLeftIcon, HomeSmileIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
+import { PanelNotice } from "../../panel-notice";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supplierPanelCatalogKey } from "@/features/supplier-panel/catalog/catalog.queries";
@@ -23,7 +25,7 @@ const MILLISECONDS_PER_SECOND = 1000;
 function BackButton({ onBack }: { onBack: () => void }) {
   return (
     <Button variant="ghost" size="sm" className="-ml-3 w-fit" onClick={onBack}>
-      <ArrowLeftIcon aria-hidden="true" />
+      <Icon icon={ArrowLeftIcon} aria-hidden="true" />
       Produtos
     </Button>
   );
@@ -40,7 +42,7 @@ function useGroupingUndo(supplierId: string) {
       await queryClient.invalidateQueries({ queryKey: supplierPanelCatalogKey(supplierId) });
     },
     onError: (error) => {
-      toast.error(errorMessage(error));
+      toast.error(errorMessage(error), { id: "action-error" });
     },
   });
   return async (result: GroupedResult) => {
@@ -56,9 +58,9 @@ function useGroupingUndo(supplierId: string) {
 function NoSuggestions({ onBack }: { onBack: () => void }) {
   return (
     <EmptyState
-      icon={SquaresFourIcon}
+      icon={HomeSmileIcon}
       title="Nenhuma sugestão agora"
-      description="Aqui aparecem produtos com o mesmo nome em cores e tamanhos diferentes, como “Tênis Casual - Preto 38” e “Tênis Casual - Preto 39”."
+      description="Quando houver produtos como “Tênis Casual - Preto 38” e “Tênis Casual - Preto 39”, eles aparecem aqui."
       action={
         <Button variant="outline" onClick={onBack}>
           Voltar para os produtos
@@ -104,7 +106,7 @@ function SuggestionList({
       {suggestions.length > shown ? (
         <Button
           variant="outline"
-          className="min-h-11 justify-self-center"
+          className="justify-self-center"
           onClick={() => setShown((current) => current + PAGE_SIZE)}
         >
           Mostrar mais {Math.min(PAGE_SIZE, suggestions.length - shown)} sugestões
@@ -148,12 +150,13 @@ export function GroupingSuggestions({
 }) {
   const query = useQuery(supplierPanelGroupingSuggestionsQueryOptions(supplierId));
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         back={<BackButton onBack={onBack} />}
         title="Sugestões de grade"
         description="Produtos com o mesmo nome em cores e tamanhos diferentes podem virar um produto só. Nada é juntado sem você confirmar."
       />
+      <PanelNotice />
       <SuggestionsBody supplierId={supplierId} query={query} onBack={onBack} />
     </div>
   );

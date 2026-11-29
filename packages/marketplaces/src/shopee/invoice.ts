@@ -1,9 +1,10 @@
 import type { AppError } from "@sellbridge/shared/errors";
+import { logger } from "@sellbridge/shared/logger";
 import { parseAccessKey } from "@sellbridge/shared/nfe-access-key";
 import { readAuthorizedNfeXml } from "@sellbridge/shared/nfe-xml";
 import type { MarketplaceSaleInvoice } from "@sellbridge/shared/reseller-invoice";
 import { z } from "zod";
-import { hasMarketplaceCause, marketplaceError } from "../errors.ts";
+import { marketplaceError } from "../errors.ts";
 import type { BuyerBilling } from "../mercado-livre/billing.ts";
 import type {
   MercadoLivreApprovedPayment,
@@ -41,13 +42,29 @@ const invoiceDataSchema = z
   .object({
     access_key: z.string().nullish(),
     issue_date: z.number().int().nonnegative().nullish(),
+    status: z.string().nullish(),
   })
   .nullish();
 
 const invoiceOrderSchema = z.object({
   order_sn: z.string(),
+  order_status: z.string().nullish(),
   invoice_data: invoiceDataSchema,
 });
+
+/** The statuses in which Shopee holds a CNPJ shop's order until its note is attached. */
+const AWAITING_INVOICE_STATUSES: ReadonlySet<string> = new Set([
+  "INVOICE_PENDING",
+  "PENDING_INVOICE",
+]);
+const RELEASED_ORDER_STATUSES: ReadonlySet<string> = new Set([
+  "READY_TO_SHIP",
+  "PROCESSED",
+  "RETRY_SHIP",
+  "SHIPPED",
+  "TO_CONFIRM_RECEIVE",
+  "COMPLETED",
+]);
 
 const billingOrderSchema = z.object({
   order_sn: z.string(),
@@ -290,19 +307,25 @@ const UPLOAD_REFUSALS: readonly { readonly match: string; readonly problem: stri
       "A Shopee ainda não reconhece esta nota. Ela precisa de alguns minutos depois da autorização: tente de novo em 5 minutos.",
   },
 ];
-/** The order takes no note (a carrier like Correios) or was cancelled: nothing to attach. */
-const NOT_TAKEN = "invoice status is invalid";
-const NOT_TAKEN_CAUSE = "invoice_not_taken";
+/**
+ * Shopee's refusal when the order no longer waits for a note. The order said it did a moment
+ * before, so this is surfaced and logged, never read as "nothing to attach".
+ */
+const STATUS_REFUSAL = "invoice status is invalid";
 
-function notTaken(): AppError {
-  return marketplaceError("A Shopee não pede nota fiscal neste pedido.", {
-    retryable: false,
-    causes: [NOT_TAKEN_CAUSE],
-  });
+function statusRefusal(orderId: string): AppError {
+  logger.warn("shopee.invoice_status_refused", { orderId });
+  return marketplaceError(
+    "A Shopee recusou o envio da nota para o status atual do pedido. Confira o pedido na Central do Vendedor da Shopee.",
+    { retryable: false, causes: [STATUS_REFUSAL] },
+  );
 }
 
-function uploadRefusal(envelope: ShopeeEnvelope): AppError | null {
+function uploadRefusal(envelope: ShopeeEnvelope, orderId: string): AppError | null {
   const message = (envelope.message ?? "").toLowerCase();
+  if (message.includes(STATUS_REFUSAL)) {
+    return statusRefusal(orderId);
+  }
   const known = UPLOAD_REFUSALS.find((refusal) => message.includes(refusal.match));
   if (known === undefined) {
     return null;
@@ -316,13 +339,41 @@ function uploadRefusal(envelope: ShopeeEnvelope): AppError | null {
 /** What came of the upload. */
 export type ShopeeInvoiceUpload = "sent" | "already_attached" | "not_taken";
 
+function requiresInvoiceUpload(order: z.output<typeof invoiceOrderSchema>): boolean {
+  const orderStatus = presentText(order.order_status);
+  const invoiceStatus = presentText(order.invoice_data?.status);
+  if (orderStatus === "CANCELLED" || invoiceStatus === "valid") {
+    return false;
+  }
+
+  if (invoiceStatus === "pending") {
+    return true;
+  }
+
+  // Older responses may omit invoice_data.status. Use known order states in that case.
+  if (invoiceStatus === null && orderStatus !== null) {
+    if (AWAITING_INVOICE_STATUSES.has(orderStatus)) {
+      return true;
+    }
+
+    if (RELEASED_ORDER_STATUSES.has(orderStatus)) {
+      return false;
+    }
+  }
+
+  throw marketplaceError("A Shopee ainda não confirmou se este pedido precisa de nota fiscal.", {
+    retryable: true,
+  });
+}
+
 /**
  * Attaches the reseller's authorized note to the Shopee order. A note already there with the same
- * key is left as is; an order that takes no note (Correios) reads "not_taken".
+ * key is left as is. The invoice status takes precedence over the legacy order status when
+ * deciding whether Shopee is waiting for a note.
  *
  * @throws {AppError} EXTERNAL_PROVIDER, not retryable, with the reason in the reseller's words when
- * the note does not fit Shopee's rules or Shopee refuses it; retryable when Shopee is busy or
- * does not know the note yet.
+ * the note does not fit Shopee's rules, the order is not found or Shopee refuses it; retryable
+ * when Shopee is busy, does not know the note yet or returns an inconclusive status.
  */
 export async function uploadShopeeSaleInvoice(
   context: ShopeeContext,
@@ -333,33 +384,41 @@ export async function uploadShopeeSaleInvoice(
   if (problem !== null) {
     throw marketplaceError(problem, { retryable: false });
   }
-  const attached = await readShopeeSaleInvoice(context, store, input.orderId);
-  if (attached?.accessKey === input.accessKey) {
+  const order = await orderRow(context, store, {
+    orderId: input.orderId,
+    fields: "invoice_data",
+    schema: invoiceOrderSchema,
+  });
+  if (order === null) {
+    throw marketplaceError("A Shopee não encontrou este pedido. Confira o pedido na Shopee.", {
+      retryable: false,
+    });
+  }
+  if (presentText(order.invoice_data?.access_key) === input.accessKey) {
     return "already_attached";
+  }
+
+  if (!requiresInvoiceUpload(order)) {
+    logger.warn("shopee.invoice_not_taken", {
+      orderId: input.orderId,
+      orderStatus: order.order_status,
+      invoiceStatus: order.invoice_data?.status,
+    });
+    return "not_taken";
   }
   const form = new FormData();
   form.set("order_sn", parseSerial(input.orderId));
   form.set("file_type", XML_FILE_TYPE);
   form.set("file", new Blob([input.xml], { type: "application/xml" }), `${input.accessKey}.xml`);
-  try {
-    await requestShop(context, {
-      accessToken: store.accessToken,
-      shopId: store.externalShopId,
-      method: "POST",
-      path: "/api/v2/order/upload_invoice_doc",
-      payload: "top",
-      schema: z.unknown(),
-      form,
-      explainRefusal: (envelope) =>
-        (envelope.message ?? "").toLowerCase().includes(NOT_TAKEN)
-          ? notTaken()
-          : uploadRefusal(envelope),
-    });
-  } catch (error) {
-    if (hasMarketplaceCause(error, NOT_TAKEN_CAUSE)) {
-      return "not_taken";
-    }
-    throw error;
-  }
+  await requestShop(context, {
+    accessToken: store.accessToken,
+    shopId: store.externalShopId,
+    method: "POST",
+    path: "/api/v2/order/upload_invoice_doc",
+    payload: "top",
+    schema: z.unknown(),
+    form,
+    explainRefusal: (envelope) => uploadRefusal(envelope, input.orderId),
+  });
   return "sent";
 }

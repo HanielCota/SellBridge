@@ -74,7 +74,7 @@ export function OrderNextStep({ orderId }: { orderId: string }) {
       className="surface-card flex flex-col gap-4 rounded-3xl bg-card p-5 sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="min-w-0 space-y-2">
-        <h2 id="order-next-step" className="text-xs text-muted-foreground">
+        <h2 id="order-next-step" className="section-title">
           Próximo passo
         </h2>
         <p>
@@ -88,7 +88,6 @@ export function OrderNextStep({ orderId }: { orderId: string }) {
       </div>
       {step.action === null ? null : (
         <Button
-          size="lg"
           variant={step.action.kind === "reforward" ? "outline" : "default"}
           className="w-full shrink-0 sm:w-auto"
           onClick={() => {

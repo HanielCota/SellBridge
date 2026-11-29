@@ -51,8 +51,8 @@ export const IMPORT_COLUMNS: readonly ImportColumnGuide[] = [
     column: "categoria",
     label: "Categoria",
     required: false,
-    format: "Identificador da lista de categorias, ou vazio",
-    example: "moda",
+    format: "Nome ou identificador de uma categoria da lista, ou vazio",
+    example: "Moda feminina",
   },
   {
     column: "imagens",
@@ -102,7 +102,7 @@ export const IMPORT_COLUMNS: readonly ImportColumnGuide[] = [
     column: "peso_g",
     label: "Peso",
     required: false,
-    format: "Peso da embalagem em g, de 0,1 a 100000, com até 1 casa decimal",
+    format: "Peso da embalagem em gramas (não em quilos), de 1 a 100000, com até 1 casa decimal",
     example: "350",
   },
   ...(

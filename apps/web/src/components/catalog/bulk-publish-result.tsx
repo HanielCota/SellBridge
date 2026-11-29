@@ -1,11 +1,12 @@
-import type { BulkPublishSkip } from "@sellbridge/shared/bulk-publish-plan";
-import { estimatePublishProgress } from "@sellbridge/shared/publish-progress";
 import {
   CheckCircleIcon,
-  CircleNotchIcon,
+  DangerCircleIcon,
   MinusCircleIcon,
-  WarningCircleIcon,
-} from "@phosphor-icons/react";
+  RefreshCircleIcon,
+} from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
+import type { BulkPublishSkip } from "@sellbridge/shared/bulk-publish-plan";
+import { estimatePublishProgress } from "@sellbridge/shared/publish-progress";
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
@@ -38,15 +39,17 @@ const TONE_CLASS: Record<OutcomeLine["tone"], string> = {
 function OutcomeIcon({ line }: { line: OutcomeLine }) {
   const className = cn("size-5 shrink-0", TONE_CLASS[line.tone]);
   if (line.key === "published") {
-    return <CheckCircleIcon weight="fill" className={className} aria-hidden="true" />;
+    return <Icon icon={CheckCircleIcon} className={className} aria-hidden="true" />;
   }
   if (line.key === "failed") {
-    return <WarningCircleIcon weight="fill" className={className} aria-hidden="true" />;
+    return <Icon icon={DangerCircleIcon} className={className} aria-hidden="true" />;
   }
   if (line.key === "pending") {
-    return <CircleNotchIcon className={cn(className, "animate-spin")} aria-hidden="true" />;
+    return (
+      <Icon icon={RefreshCircleIcon} className={cn(className, "animate-spin")} aria-hidden="true" />
+    );
   }
-  return <MinusCircleIcon className={className} aria-hidden="true" />;
+  return <Icon icon={MinusCircleIcon} className={className} aria-hidden="true" />;
 }
 
 function OutcomeRows({ tally }: { tally: BulkPublishTally }) {
@@ -132,7 +135,6 @@ export function BulkPublishResult({
       <div className="space-y-2">
         <Button
           type="button"
-          size="lg"
           className="w-full"
           onClick={async () => {
             onClose();
@@ -141,7 +143,7 @@ export function BulkPublishResult({
         >
           Ver publicações
         </Button>
-        <Button type="button" size="lg" variant="ghost" className="w-full" onClick={onClose}>
+        <Button type="button" variant="ghost" className="w-full" onClick={onClose}>
           Fechar
         </Button>
         {running ? (

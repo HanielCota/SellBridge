@@ -18,10 +18,10 @@ import {
 import { MAX_RATING } from "@sellbridge/shared/ticket-rules";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
 import { toast } from "sonner";
+import { AdminFacts, AdminPanel, type AdminFact } from "@/components/admin-console";
 import { SmartDate } from "@/components/data/smart-date";
-import { ResponseDeadlineBadge } from "@/components/support/ticket-badges";
+import { TicketDeadlineStatus } from "@/components/admin-tickets/ticket-statuses";
 import { RatingStars } from "@/components/support/ticket-rating";
 import { Button } from "@/components/ui/button";
 import {
@@ -51,17 +51,8 @@ function useTicketChange<TInput>(run: (input: TInput) => Promise<unknown>, succe
       toast.success(success);
       await queryClient.invalidateQueries({ queryKey: ["tickets"] });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
-}
-
-function PanelRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="grid gap-1.5">
-      <span className="text-xs text-muted-foreground">{label}</span>
-      {children}
-    </div>
-  );
 }
 
 type AssignChange = ReturnType<typeof useTicketChange<string | null>>;
@@ -222,10 +213,10 @@ function CategoryControl({ ticket }: { ticket: Ticket }) {
 function ResponseState({ ticket }: { ticket: Ticket }) {
   const text = staffResponseStateText(ticket.status, ticket.awaitingSince);
   if (text !== null) {
-    return <span className="text-sm text-muted-foreground">{text}</span>;
+    return <span className="font-normal text-muted-foreground">{text}</span>;
   }
   return (
-    <ResponseDeadlineBadge
+    <TicketDeadlineStatus
       status={ticket.status}
       priority={ticket.priority}
       awaitingSince={ticket.awaitingSince}
@@ -238,36 +229,57 @@ interface Viewer {
   role: string;
 }
 
+function ratingFact(ticket: Ticket): AdminFact[] {
+  if (ticket.rating === null) {
+    return [];
+  }
+  return [
+    {
+      key: "rating",
+      label: "Avaliação do revendedor",
+      value: (
+        <span className="grid gap-1">
+          <RatingStars rating={ticket.rating} />
+          {ticket.ratingComment ? (
+            <span className="text-sm font-normal text-muted-foreground">
+              “{ticket.ratingComment}”
+            </span>
+          ) : null}
+        </span>
+      ),
+    },
+  ];
+}
+
+function triageFacts(ticket: Ticket, viewer: Viewer): AdminFact[] {
+  return [
+    {
+      key: "assignee",
+      label: "Responsável",
+      value: <AssigneeControl ticket={ticket} viewer={viewer} />,
+    },
+    { key: "priority", label: "Prioridade", value: <PriorityControl ticket={ticket} /> },
+    { key: "category", label: "Tema", value: <CategoryControl ticket={ticket} /> },
+    { key: "deadline", label: "Prazo de resposta", value: <ResponseState ticket={ticket} /> },
+    ...(ticket.firstResponseAt === null
+      ? []
+      : [
+          {
+            key: "first-response",
+            label: "Primeira resposta",
+            value: <SmartDate date={ticket.firstResponseAt} />,
+          },
+        ]),
+    ...ratingFact(ticket),
+  ];
+}
+
 /** Who handles the ticket, how urgent it is, its deadline and how the reseller rated it. */
 export function TicketTriagePanel({ ticket, viewer }: { ticket: Ticket; viewer: Viewer }) {
   return (
-    <section aria-label="Atendimento" className="surface-card space-y-4 rounded-3xl bg-card p-5">
-      <PanelRow label="Responsável">
-        <AssigneeControl ticket={ticket} viewer={viewer} />
-      </PanelRow>
-      <PanelRow label="Prioridade">
-        <PriorityControl ticket={ticket} />
-      </PanelRow>
-      <PanelRow label="Tema">
-        <CategoryControl ticket={ticket} />
-      </PanelRow>
-      <PanelRow label="Prazo de resposta">
-        <ResponseState ticket={ticket} />
-      </PanelRow>
-      {ticket.firstResponseAt ? (
-        <PanelRow label="Primeira resposta">
-          <SmartDate date={ticket.firstResponseAt} className="text-sm" />
-        </PanelRow>
-      ) : null}
-      {ticket.rating === null ? null : (
-        <PanelRow label="Avaliação do revendedor">
-          <RatingStars rating={ticket.rating} />
-          {ticket.ratingComment ? (
-            <p className="text-sm text-muted-foreground">“{ticket.ratingComment}”</p>
-          ) : null}
-        </PanelRow>
-      )}
-    </section>
+    <AdminPanel title="Atendimento" label="Atendimento">
+      <AdminFacts facts={triageFacts(ticket, viewer)} />
+    </AdminPanel>
   );
 }
 
@@ -320,9 +332,8 @@ export function TicketHistory({ events }: { events: readonly TicketEventView[] }
     return null;
   }
   return (
-    <section aria-label="Histórico" className="surface-card space-y-3 rounded-3xl bg-card p-5">
-      <h2 className="text-xs text-muted-foreground">Histórico</h2>
-      <ol className="space-y-2.5">
+    <AdminPanel title="Histórico" label="Histórico" count={events.length}>
+      <ol className="space-y-3">
         {events.toReversed().map((event) => (
           <li key={event.id} className="space-y-0.5">
             <p className="text-sm">{describeEvent(event)}</p>
@@ -330,6 +341,6 @@ export function TicketHistory({ events }: { events: readonly TicketEventView[] }
           </li>
         ))}
       </ol>
-    </section>
+    </AdminPanel>
   );
 }

@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import type { getNewListingData } from "@/features/listings/listings.functions";
 import { ProductVisual } from "@/components/catalog/product-visual";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -42,9 +43,7 @@ export function ListingPreview({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-sm font-normal text-muted-foreground">
-          Prévia do anúncio
-        </CardTitle>
+        <CardTitle className="section-title">Prévia do anúncio</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex gap-3 overflow-hidden rounded-2xl bg-background p-2 ring-1 ring-border">
@@ -70,7 +69,11 @@ export function ListingPreview({
                 }
                 className="inline-flex items-start gap-1"
               >
-                <SupplierShipsIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+                <Icon
+                  icon={SupplierShipsIcon}
+                  className="mt-px size-3.5 shrink-0"
+                  aria-hidden="true"
+                />
                 {product.catalogKind === "seller" ? "Enviado por você" : "Enviado pelo fornecedor"}
               </HintedText>
             </p>

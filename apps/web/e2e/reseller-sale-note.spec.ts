@@ -27,7 +27,7 @@ import {
   E2E_MERCADO_LIVRE_NOTE_ORDER_PREFIX,
   E2E_MERCADO_LIVRE_NOTE_SELLER_ID,
 } from "./mercado-livre.fixture";
-import { E2E_SHOPEE_ORDER_PREFIX } from "./shopee.fixture";
+import { E2E_SHOPEE_INVOICE_PENDING_PREFIX } from "./shopee.fixture";
 
 // Venda à ordem: the reseller's company issues the buyer's note; the order asks for it.
 const database = e2eDatabase();
@@ -75,7 +75,7 @@ function shopeeStore() {
     externalShopId: String(Date.now()).slice(-9),
     accessTokenEnc: cipher.encrypt("e2e-shopee-token"),
     refreshTokenEnc: cipher.encrypt("e2e-shopee-refresh"),
-    externalOrderId: `${E2E_SHOPEE_ORDER_PREFIX}${Date.now()}`,
+    externalOrderId: `${E2E_SHOPEE_INVOICE_PENDING_PREFIX}${Date.now()}`,
   };
 }
 

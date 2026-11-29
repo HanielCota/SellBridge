@@ -5,6 +5,7 @@ import {
   ADMIN_USER,
   enableAdminMode,
   gotoHydrated,
+  openDeveloperArea,
   signIn,
   signUp,
   uniqueEmail,
@@ -49,6 +50,7 @@ test("o admin dentro da conta do cliente: o que fica travado e o que fica regist
   await waitForHydration(page);
 
   await gotoHydrated(page, "/integracoes");
+  await openDeveloperArea(page);
   await expect(page.getByRole("button", { name: "Nova chave" }).first()).toBeDisabled();
 
   await gotoHydrated(page, "/lojas");
@@ -56,13 +58,16 @@ test("o admin dentro da conta do cliente: o que fica travado e o que fica regist
 
   await banner.getByRole("button", { name: "Voltar à equipe" }).click();
   await expect(page).toHaveURL(/\/admin\/clientes/);
-  await gotoHydrated(page, `/admin/clientes/${customer.id}`);
+  await gotoHydrated(page, `/admin/clientes/${customer.id}?secao=historico`);
   await expect(page.getByText("Saiu da conta do cliente")).toBeVisible();
 
   // A new address loses the confirmed mark until its owner opens the link.
+  const sections = page.getByRole("navigation", { name: "Seções da ficha" });
+  await sections.getByRole("link", { name: "Conta", exact: true }).click();
   await page.getByLabel("E-mail", { exact: true }).fill(uniqueEmail("trocado"));
   await page.getByRole("button", { name: "Salvar perfil" }).click();
   await expect(page.getByText("E-mail não confirmado")).toBeVisible();
+  await sections.getByRole("link", { name: "Histórico", exact: true }).click();
   await expect(page.getByText("Trocou o e-mail")).toBeVisible();
   const [row] = await database
     .select({ emailVerified: user.emailVerified })

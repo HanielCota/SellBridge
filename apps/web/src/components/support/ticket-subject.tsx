@@ -1,4 +1,5 @@
-import { MegaphoneIcon, PackageIcon, PlugsConnectedIcon, type Icon } from "@phosphor-icons/react";
+import { LayersIcon, PlugIcon, TagPriceIcon } from "@/components/icons/solar";
+import { Icon, type IconData } from "@/components/icons/icon";
 
 export interface TicketSubjectLabels {
   order?: { id: string; externalOrderId: string } | null;
@@ -8,7 +9,7 @@ export interface TicketSubjectLabels {
 
 interface SubjectRow {
   key: string;
-  icon: Icon;
+  icon: IconData;
   kind: string;
   label: string;
 }
@@ -18,7 +19,7 @@ function subjectRows(subject: TicketSubjectLabels): SubjectRow[] {
   if (subject.order) {
     rows.push({
       key: "order",
-      icon: PackageIcon,
+      icon: LayersIcon,
       kind: "Pedido",
       label: `#${subject.order.externalOrderId}`,
     });
@@ -26,7 +27,7 @@ function subjectRows(subject: TicketSubjectLabels): SubjectRow[] {
   if (subject.store) {
     rows.push({
       key: "store",
-      icon: PlugsConnectedIcon,
+      icon: PlugIcon,
       kind: "Loja",
       label: subject.store.name,
     });
@@ -34,7 +35,7 @@ function subjectRows(subject: TicketSubjectLabels): SubjectRow[] {
   if (subject.listing) {
     rows.push({
       key: "listing",
-      icon: MegaphoneIcon,
+      icon: TagPriceIcon,
       kind: "Anúncio",
       label: subject.listing.title,
     });
@@ -53,7 +54,7 @@ export function TicketSubjectList({ subject }: { subject: TicketSubjectLabels })
       {subjectRows(subject).map(({ key, icon: RowIcon, kind, label }) => (
         <li key={key} className="flex min-w-0 items-center gap-2.5 text-sm">
           <span className="grid size-8 shrink-0 place-items-center rounded-xl bg-muted text-muted-foreground">
-            <RowIcon className="size-4" aria-hidden="true" />
+            <Icon icon={RowIcon} className="size-4" aria-hidden="true" />
           </span>
           <span className="min-w-0">
             <span className="block text-xs text-muted-foreground">{kind}</span>

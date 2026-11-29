@@ -1,5 +1,6 @@
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { UserSwitchIcon } from "@phosphor-icons/react";
+import { AuthPageHeader } from "@/components/auth/auth-page";
+import { AuthShell } from "@/components/auth/auth-shell";
 import { Button } from "@/components/ui/button";
 import { getAppSession } from "@/features/auth/session.functions";
 
@@ -20,21 +21,17 @@ export const Route = createFileRoute("/outro-perfil")({
 
 function OtherProfilePage() {
   return (
-    <main
-      id="main-content"
-      className="flex min-h-svh flex-col items-center justify-center gap-4 bg-background p-6 text-center"
-    >
-      <UserSwitchIcon className="size-8 text-muted-foreground" weight="light" aria-hidden="true" />
-      <div className="max-w-sm space-y-1">
-        <h1 className="text-subhead font-medium">Este link é de outro perfil</h1>
-        <p className="text-sm text-muted-foreground">
-          Ele abre um perfil que não está na sua conta.
-        </p>
+    <AuthShell>
+      <div className="space-y-8">
+        <AuthPageHeader
+          title="Este link é de outro perfil"
+          description="Ele abre um perfil que não está na sua conta."
+        />
+        {/* A full page load, so nothing from the link's profile stays in this tab. */}
+        <Button asChild size="lg" className="w-full">
+          <a href="/dashboard">Ir para o meu perfil</a>
+        </Button>
       </div>
-      {/* A full page load, so nothing from the link's profile stays in this tab. */}
-      <Button asChild>
-        <a href="/dashboard">Ir para o meu perfil</a>
-      </Button>
-    </main>
+    </AuthShell>
   );
 }

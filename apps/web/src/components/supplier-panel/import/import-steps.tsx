@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { downloadCsv } from "@/features/supplier-panel/import/import-file";
@@ -36,7 +37,7 @@ function TemplateDownloads({ files }: { files: SupplierImportState["files"] }) {
               if (data !== undefined) downloadCsv("modelo-produtos.csv", data.templateCsv);
             }}
           >
-            <DownloadIcon aria-hidden="true" />
+            <Icon icon={DownloadIcon} aria-hidden="true" />
             Baixar modelo
           </Button>
         </Hint>
@@ -67,7 +68,10 @@ function TemplateDownloads({ files }: { files: SupplierImportState["files"] }) {
  */
 export function ImportSteps(props: { files: SupplierImportState["files"]; children: ReactNode }) {
   return (
-    <ol className="space-y-6" aria-label="Como importar pela planilha">
+    <ol
+      className="surface-card space-y-6 rounded-3xl bg-card p-5 sm:p-6"
+      aria-label="Como importar pela planilha"
+    >
       <Step number={1} title="Baixe o modelo">
         <TemplateDownloads files={props.files} />
       </Step>

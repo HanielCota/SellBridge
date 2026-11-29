@@ -9,7 +9,13 @@ import { DESCRIPTION_AUTOMATIC_ATTEMPTS } from "@sellbridge/database/repositorie
 import { listings, listingTargets, supplierProducts, suppliers } from "@sellbridge/database/schema";
 import { and, eq, gt, like } from "drizzle-orm";
 import { requireEnvironmentVariable } from "./environment";
-import { completeOnboarding, gotoHydrated, signUp, waitForHydration } from "./helpers";
+import {
+  completeOnboarding,
+  gotoHydrated,
+  setListFilters,
+  signUp,
+  waitForHydration,
+} from "./helpers";
 import { e2eDatabase } from "./database";
 
 /** Worker round trip (queue + mocked marketplace latency) before a status settles. */
@@ -29,7 +35,7 @@ async function onboardWithBhBeauty(page: Page) {
 
 async function connectMockStore(page: Page, shopName: string) {
   await gotoHydrated(page, "/lojas");
-  await expect(page.getByText("Nenhuma loja conectada").filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Conecte sua primeira loja" })).toBeVisible();
   await page.getByRole("link", { name: "Conectar Mercado Livre" }).click();
 
   // The consent page arrives through a server redirect, i.e. a full page load.
@@ -61,7 +67,11 @@ async function centAboveCost(page: Page): Promise<string> {
 async function openPublishFormForFirstProduct(page: Page) {
   await gotoHydrated(page, "/fornecedores");
   await page.getByRole("link", { name: "BH Beauty Distribuidora" }).click();
-  await page.getByLabel("Só com estoque").click();
+  await expect(
+    page.getByRole("heading", { name: "BH Beauty Distribuidora", exact: true }),
+  ).toBeVisible();
+  await waitForHydration(page);
+  await setListFilters(page, { toggle: ["Só com estoque"] });
   await expect(page).toHaveURL(/inStock=true/);
   await page.getByRole("link", { name: "Publicar" }).first().click();
   await expect(page.getByRole("heading", { name: "Nova publicação" })).toBeVisible();
@@ -402,7 +412,7 @@ test("desconecta uma loja após confirmação", async ({ page }) => {
   await expect(page.getByRole("dialog")).toContainText("Desconectar Loja Temporária?");
   await page.getByRole("dialog").getByRole("button", { name: "Desconectar" }).click();
   await expect(page.getByText("Loja desconectada").filter({ visible: true })).toBeVisible();
-  await expect(page.getByText("Nenhuma loja conectada").filter({ visible: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Conecte sua primeira loja" })).toBeVisible();
 });
 
 test("publica vários produtos do catálogo de uma vez com regra de preço", async ({ page }) => {

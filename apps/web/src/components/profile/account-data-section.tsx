@@ -1,9 +1,10 @@
 import {
-  CaretRightIcon,
-  DownloadSimpleIcon,
+  AltArrowRightIcon,
+  DownloadMinimalisticIcon,
   HourglassIcon,
-  TrashIcon,
-} from "@phosphor-icons/react";
+  TrashBinTrashIcon,
+} from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { type FormEvent, type ReactNode, useState } from "react";
@@ -28,15 +29,12 @@ import type { DeletionBlockerLine } from "@/features/profile/deletion-blockers";
 import { ACCOUNT_DELETED_LOGIN_PATH } from "@/features/auth/account-deleted-notice";
 import { authClient } from "@/lib/auth-client";
 import { authErrorMessage } from "@/lib/auth-error-message";
+import type { ProfileKind } from "@sellbridge/shared/profile-kind";
+import { deletionConsequences, deletionIntro } from "@/features/profile/deletion-consequences";
 
 const EXPORT_URL = "/api/conta/exportar";
 
 /** What deleting the account takes with it, said plainly before the password is asked. */
-const DELETION_CONSEQUENCES = [
-  "Sua assinatura é cancelada na hora, sem devolução. Pagou a primeira mensalidade há 7 dias ou menos? Use “Só cancelar o plano” em Assinatura: assim o valor volta inteiro.",
-  "As lojas são desconectadas e os anúncios pausados no marketplace.",
-  "Pedidos, anúncios, chamados e dados de cadastro são apagados.",
-];
 
 function useDeleteAccount() {
   const [password, setPassword] = useState("");
@@ -83,7 +81,7 @@ function PaidDaysWarning() {
   return (
     <div role="alert" className="space-y-3 rounded-xl bg-muted p-4 text-sm">
       <p className="font-medium">{paidDaysSentence(paid.data.days, paid.data.planName)}</p>
-      <Button asChild variant="outline" className="h-11 w-full sm:w-auto">
+      <Button asChild variant="outline" className="w-full sm:w-auto">
         <Link to="/assinatura" search={{ cancelar: "1" }}>
           Só cancelar o plano
         </Link>
@@ -95,9 +93,11 @@ function PaidDaysWarning() {
 function DeleteAccountDialog({
   open,
   onOpenChange,
+  profileKind,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  profileKind: ProfileKind;
 }) {
   const { password, setPassword, error, isDeleting, submit } = useDeleteAccount();
   return (
@@ -106,12 +106,10 @@ function DeleteAccountDialog({
         <form onSubmit={(event) => void submit(event)} className="grid gap-4">
           <DialogHeader>
             <DialogTitle>Excluir sua conta?</DialogTitle>
-            <DialogDescription>
-              Não dá para desfazer. Se você é o único dono da sua conta de revendedor:
-            </DialogDescription>
+            <DialogDescription>{deletionIntro(profileKind)}</DialogDescription>
           </DialogHeader>
           <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
-            {DELETION_CONSEQUENCES.map((line) => (
+            {deletionConsequences(profileKind).map((line) => (
               <li key={line}>{line}</li>
             ))}
           </ul>
@@ -163,7 +161,7 @@ function DataRow({
 function DeletionBlockers({ lines }: { lines: readonly DeletionBlockerLine[] }) {
   return (
     <Alert>
-      <HourglassIcon weight="bold" aria-hidden="true" />
+      <Icon icon={HourglassIcon} weight="bold" aria-hidden="true" />
       <AlertTitle>Antes de excluir, resolva o que ainda está em andamento</AlertTitle>
       <AlertDescription>
         <ul className="mt-2 grid gap-1">
@@ -174,12 +172,16 @@ function DeletionBlockers({ lines }: { lines: readonly DeletionBlockerLine[] }) 
                 className="inline-flex min-h-11 items-center gap-1 font-medium text-foreground"
               >
                 {line.text}
-                <CaretRightIcon weight="bold" aria-hidden="true" className="size-3.5" />
+                <Icon
+                  icon={AltArrowRightIcon}
+                  weight="bold"
+                  aria-hidden="true"
+                  className="size-3.5"
+                />
               </a>
             </li>
           ))}
         </ul>
-        <p className="mt-2">O botão de excluir libera quando não sobrar nada aqui.</p>
       </AlertDescription>
     </Alert>
   );
@@ -187,7 +189,7 @@ function DeletionBlockers({ lines }: { lines: readonly DeletionBlockerLine[] }) 
 
 function deletionDescription(input: { canDelete: boolean; checking: boolean; blocked: boolean }) {
   if (input.blocked) {
-    return "Ainda há pedidos ou dinheiro em andamento na sua conta.";
+    return "Resolva os itens abaixo para liberar a exclusão.";
   }
   if (input.canDelete || input.checking) {
     return "Apaga a conta e tudo o que está nela. Não dá para desfazer.";
@@ -199,7 +201,7 @@ function deletionDescription(input: { canDelete: boolean; checking: boolean; blo
  * The account's data under the LGPD: a copy to download and, set apart, deleting it all.
  * Deletion asks for the password; an account that only signs in with Google asks Support.
  */
-export function AccountDataSection() {
+export function AccountDataSection({ profileKind }: { profileKind: ProfileKind }) {
   const [deleting, setDeleting] = useState(false);
   const hasPassword = useQuery(hasPasswordQueryOptions());
   const canDelete = hasPassword.data === true;
@@ -216,7 +218,7 @@ export function AccountDataSection() {
         action={
           <Button variant="outline" asChild>
             <a href={EXPORT_URL} download>
-              <DownloadSimpleIcon weight="bold" aria-hidden="true" />
+              <Icon icon={DownloadMinimalisticIcon} weight="bold" aria-hidden="true" />
               Baixar arquivo
             </a>
           </Button>
@@ -232,19 +234,20 @@ export function AccountDataSection() {
         })}
         action={
           <Button
-            variant="outline"
-            className="text-destructive hover:text-destructive"
+            variant="destructive"
             disabled={!canDelete || checking || blocked}
             onClick={() => setDeleting(true)}
           >
-            <TrashIcon weight="bold" aria-hidden="true" />
+            <Icon icon={TrashBinTrashIcon} weight="bold" aria-hidden="true" />
             Excluir conta
           </Button>
         }
       />
       {blocked ? <DeletionBlockers lines={pending} /> : null}
       {/* Mounted only while open, so the password and its error start empty every time. */}
-      {deleting ? <DeleteAccountDialog open onOpenChange={setDeleting} /> : null}
+      {deleting ? (
+        <DeleteAccountDialog open onOpenChange={setDeleting} profileKind={profileKind} />
+      ) : null}
     </div>
   );
 }

@@ -28,6 +28,6 @@ export function useSaveReview(onSaved: () => void) {
         affectedKeys(review.orderId).map((queryKey) => queryClient.invalidateQueries({ queryKey })),
       );
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }

@@ -1,5 +1,5 @@
+import { CheckCircleIcon } from "@/components/icons/solar";
 import type { SupplierAttentionTarget } from "@sellbridge/shared/supplier-panel-attention";
-import { CheckCircleIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Button } from "@/components/ui/button";
@@ -46,7 +46,7 @@ function AllClear() {
     <EmptyState
       icon={CheckCircleIcon}
       title="Nada esperando por você"
-      description="Pedidos novos aparecem aqui com o prazo de aceite, e produtos para ajustar logo abaixo."
+      description="Pedidos novos e produtos para ajustar aparecem aqui."
       action={
         <Button size="sm" variant="outline" asChild>
           <a href={profileLink(`${SUPPLIER_PANEL_BASE_PATH}/pedidos`)}>Ver pedidos</a>

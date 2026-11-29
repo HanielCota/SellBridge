@@ -43,7 +43,7 @@ function useCorrection(
       onDone();
       toast.success("Código corrigido");
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return {
     carrier,

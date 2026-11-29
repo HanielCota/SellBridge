@@ -30,8 +30,7 @@ export const Route = createFileRoute("/_app/suporte/fornecedores/novo")({
 
 type Flow = ReturnType<typeof useNewConversation>;
 
-const SUPPLIER_PROMISE =
-  "O fornecedor recebe um aviso e responde aqui no SellBridge. Avisamos você quando ele responder.";
+const SUPPLIER_PROMISE = "O fornecedor responde aqui. Avisamos você quando ele responder.";
 
 function StoreAndTopicSteps({ flow }: { flow: Flow }) {
   const { store, topic } = flow;
@@ -159,7 +158,7 @@ function NewConversationPage() {
       <PageHeader
         back={<BackLink to="/suporte/fornecedores" label="Fornecedores" />}
         title="Falar com o fornecedor"
-        description="Tire dúvidas sobre pedidos, trocas, estoque e produtos com o fornecedor da sua loja."
+        description="Tire dúvidas sobre pedidos, trocas, estoque e produtos."
       />
       <Card>
         <CardContent className="space-y-6">

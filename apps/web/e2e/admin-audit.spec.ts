@@ -53,7 +53,7 @@ async function agentPage(browser: Browser) {
 test("a desativação de um produto aparece na auditoria do admin", async ({ page }) => {
   await signIn(page, ADMIN_USER);
   await enableAdminMode(page);
-  await gotoHydrated(page, `/admin/fornecedores/${supplierId}`);
+  await gotoHydrated(page, `/admin/fornecedores/${supplierId}?secao=produtos`);
   await page
     .getByRole("row", { name: new RegExp(PRODUCT) })
     .getByRole("button", { name: "Desativar", exact: true })
@@ -67,7 +67,10 @@ test("a desativação de um produto aparece na auditoria do admin", async ({ pag
     .click();
   await expect(page.getByRole("heading", { name: "Auditoria", level: 1 })).toBeVisible();
 
-  await page.getByRole("button", { name: "Catálogo", exact: true }).click();
+  await page
+    .getByRole("navigation", { name: "Área da auditoria" })
+    .getByRole("link", { name: "Catálogo", exact: true })
+    .click();
   await expect(page).toHaveURL(/source=catalog/);
   await page.getByLabel("Buscar na auditoria").fill(PRODUCT);
   await expect(page).toHaveURL(/query=/);

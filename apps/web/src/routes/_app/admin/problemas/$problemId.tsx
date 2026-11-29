@@ -1,13 +1,21 @@
+import { CheckIcon, CopyIcon, RestartIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { PROBLEM_AREA_LABELS, PROBLEM_SERVICE_LABELS } from "@sellbridge/shared/problem-areas";
-import { ArrowClockwiseIcon, CheckIcon, CopyIcon } from "@phosphor-icons/react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { TonePill } from "@/components/data/tone-status";
+import {
+  AdminDetailLayout,
+  AdminFacts,
+  AdminPage,
+  AdminPanel,
+  AdminStatus,
+  type AdminBack,
+  type AdminFact,
+} from "@/components/admin-console";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { ErrorState } from "@/components/feedback/error-state";
-import { BackLink } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -45,6 +53,8 @@ export const Route = createFileRoute("/_app/admin/problemas/$problemId")({
   component: ProblemPage,
 });
 
+const BACK: AdminBack = { to: "/admin/problemas", label: "Problemas" };
+
 /** Resolving is one click with "Desfazer" on the notice: it changes nothing outside this list. */
 function useResolveProblem(problemId: string) {
   const queryClient = useQueryClient();
@@ -61,18 +71,26 @@ function useResolveProblem(problemId: string) {
       }
       await queryClient.invalidateQueries({ queryKey: PROBLEMS_QUERY_KEY });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return mutation;
 }
 
-function StatusPill({ problem }: { problem: ProblemDetail }) {
+/** "Resolvido em 13/11 14:02 por Ana": who closed it and when, for the facts rail. */
+function resolvedFacts(problem: ProblemDetail): AdminFact[] {
   if (problem.resolvedAt === null) {
-    return <TonePill tone="warning" label="Em aberto" />;
+    return [];
   }
   const who = problem.resolvedByName === null ? "" : ` por ${problem.resolvedByName}`;
   const when = formatAbsoluteTime(new Date(problem.resolvedAt));
-  return <TonePill tone="success" label={`Resolvido em ${when}${who}`} />;
+  return [{ key: "resolved", label: "Resolvido", value: `Resolvido em ${when}${who}` }];
+}
+
+function ProblemStatus({ problem }: { problem: ProblemDetail }) {
+  if (problem.resolvedAt === null) {
+    return <AdminStatus tone="warning" label="Em aberto" />;
+  }
+  return <AdminStatus tone="success" label="Resolvido" />;
 }
 
 /** Runs again what the problem is about; the problem closes, and a new failure opens it again. */
@@ -84,7 +102,7 @@ function useRetryProblem(problemId: string) {
       toast.success(result.message);
       await queryClient.invalidateQueries({ queryKey: PROBLEMS_QUERY_KEY });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }
 
@@ -92,7 +110,7 @@ function RetryButton({ problem }: { problem: ProblemDetail }) {
   const mutation = useRetryProblem(problem.id);
   return (
     <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
-      <ArrowClockwiseIcon aria-hidden="true" />
+      <Icon icon={RestartIcon} aria-hidden="true" />
       {mutation.isPending ? "Tentando de novo..." : "Tentar de novo"}
     </Button>
   );
@@ -100,25 +118,6 @@ function RetryButton({ problem }: { problem: ProblemDetail }) {
 
 function isMoneyProblemDetail(problem: ProblemDetail): boolean {
   return problem.heldPaymentId !== null || problem.manualRefundId !== null;
-}
-
-/**
- * With a retry, it is the one main action and resolving by hand steps back. An open money problem
- * resolves at the end of its money section instead, after the steps.
- */
-function ProblemActions({ problem }: { problem: ProblemDetail }) {
-  if (problem.resolvedAt === null && isMoneyProblemDetail(problem)) {
-    return null;
-  }
-  if (problem.resolvedAt !== null || !problem.canRetry) {
-    return <ResolveButton problem={problem} />;
-  }
-  return (
-    <div className="flex flex-wrap gap-2">
-      <RetryButton problem={problem} />
-      <ResolveButton problem={problem} secondary />
-    </div>
-  );
 }
 
 function ResolveButton({
@@ -146,9 +145,28 @@ function ResolveButton({
       disabled={mutation.isPending}
       onClick={() => mutation.mutate(true)}
     >
-      <CheckIcon aria-hidden="true" />
+      <Icon icon={CheckIcon} aria-hidden="true" />
       {mutation.isPending ? "Salvando..." : "Marcar como resolvido"}
     </Button>
+  );
+}
+
+/**
+ * The record's actions in the header. With a retry, it is the one main action and resolving by
+ * hand steps back. An open money problem resolves at the end of its money panel instead.
+ */
+function problemActions(problem: ProblemDetail): ReactNode {
+  if (problem.resolvedAt === null && isMoneyProblemDetail(problem)) {
+    return undefined;
+  }
+  if (problem.resolvedAt !== null || !problem.canRetry) {
+    return <ResolveButton problem={problem} />;
+  }
+  return (
+    <>
+      <ResolveButton problem={problem} secondary />
+      <RetryButton problem={problem} />
+    </>
   );
 }
 
@@ -185,7 +203,7 @@ function MoneyResolve({ problem }: { problem: ProblemDetail }) {
   const confirmation = moneyResolveConfirmation(state);
   const hint = moneyResolveHint(state);
   return (
-    <section className="grid gap-2" aria-label="Resolver o problema">
+    <div className="grid gap-2">
       <Button
         className="w-fit"
         variant={confirmation === null ? "default" : "outline"}
@@ -193,7 +211,7 @@ function MoneyResolve({ problem }: { problem: ProblemDetail }) {
         aria-describedby={hint === null ? undefined : "money-resolve-hint"}
         onClick={() => (confirmation === null ? mutation.mutate(true) : setAsking(true))}
       >
-        <CheckIcon aria-hidden="true" />
+        <Icon icon={CheckIcon} aria-hidden="true" />
         {mutation.isPending ? "Salvando..." : "Marcar como resolvido"}
       </Button>
       {hint === null ? null : (
@@ -214,20 +232,11 @@ function MoneyResolve({ problem }: { problem: ProblemDetail }) {
           onConfirm={() => mutation.mutate(true, { onSuccess: () => setAsking(false) })}
         />
       )}
-    </section>
-  );
-}
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="space-y-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium break-words">{children}</dd>
     </div>
   );
 }
 
-function AccountFact({ problem }: { problem: ProblemDetail }) {
+function AccountValue({ problem }: { problem: ProblemDetail }) {
   if (problem.accountName === null) {
     return <span className="font-normal text-muted-foreground">Sem conta ligada</span>;
   }
@@ -245,107 +254,140 @@ function AccountFact({ problem }: { problem: ProblemDetail }) {
   );
 }
 
-function ProblemFacts({ problem }: { problem: ProblemDetail }) {
+function summaryFacts(problem: ProblemDetail): AdminFact[] {
+  return [
+    ...resolvedFacts(problem),
+    { key: "last", label: "Última vez", value: problemWhenLabel(new Date(problem.lastSeenAt)) },
+    { key: "first", label: "Primeira vez", value: problemWhenLabel(new Date(problem.firstSeenAt)) },
+    {
+      key: "occurrences",
+      label: "Repetições",
+      value: <span className="tabular-nums">{occurrencesLabel(problem.occurrences)}</span>,
+    },
+  ];
+}
+
+function customerFacts(problem: ProblemDetail): AdminFact[] {
+  return [
+    { key: "account", label: "Conta", value: <AccountValue problem={problem} /> },
+    { key: "store", label: "Loja", value: problem.storeName ?? "Sem loja ligada" },
+  ];
+}
+
+function ProblemAside({ problem }: { problem: ProblemDetail }) {
   return (
-    <dl className="surface-card grid gap-4 rounded-3xl bg-card p-5 sm:grid-cols-2 lg:grid-cols-3">
-      <Fact label="Última vez">{problemWhenLabel(new Date(problem.lastSeenAt))}</Fact>
-      <Fact label="Primeira vez">{problemWhenLabel(new Date(problem.firstSeenAt))}</Fact>
-      <Fact label="Repetições">{occurrencesLabel(problem.occurrences)}</Fact>
-      <Fact label="Onde aconteceu">{PROBLEM_SERVICE_LABELS[problem.service]}</Fact>
-      <Fact label="Conta">
-        <AccountFact problem={problem} />
-      </Fact>
-      <Fact label="Loja">{problem.storeName ?? "Sem loja ligada"}</Fact>
-    </dl>
+    <>
+      <AdminPanel title="Resumo">
+        <AdminFacts facts={summaryFacts(problem)} />
+      </AdminPanel>
+      <AdminPanel title="Cliente">
+        <AdminFacts facts={customerFacts(problem)} />
+      </AdminPanel>
+    </>
+  );
+}
+
+function CopyDetailsButton({ details }: { details: string }) {
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(details);
+      toast.success("Detalhes copiados", { id: "clipboard-copied" });
+    } catch {
+      toast.error("Não deu para copiar. Marque o texto e copie à mão.");
+    }
+  }
+  return (
+    <Button variant="outline" size="sm" onClick={() => void copy()}>
+      <Icon icon={CopyIcon} aria-hidden="true" />
+      Copiar detalhes
+    </Button>
   );
 }
 
 /** For the developer: the log event and its fields, already without personal data or secrets. */
 function TechnicalDetails({ problem }: { problem: ProblemDetail }) {
-  const details = problem.technicalDetails;
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(details);
-      toast.success("Detalhes copiados");
-    } catch {
-      toast.error("Não deu para copiar. Selecione o texto e copie à mão.");
-    }
-  }
   return (
-    <section className="surface-card space-y-3 rounded-3xl bg-card p-5" aria-labelledby="tech">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="space-y-0.5">
-          <h2 id="tech" className="text-subhead font-medium">
-            Detalhes técnicos
-          </h2>
-          <p className="text-sm text-muted-foreground">
-            O registro como o sistema gravou, sem dados pessoais nem senhas. Para quem vai corrigir.
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => void copy()}>
-          <CopyIcon aria-hidden="true" />
-          Copiar detalhes
-        </Button>
-      </div>
-      <pre className="max-h-[28rem] overflow-auto rounded-2xl bg-muted p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
-        {details}
+    <AdminPanel
+      title="Detalhes técnicos"
+      label="Detalhes técnicos"
+      description="O registro como o sistema gravou, sem dados pessoais nem senhas."
+      actions={<CopyDetailsButton details={problem.technicalDetails} />}
+    >
+      <pre className="max-h-[28rem] overflow-auto overscroll-contain rounded-xl bg-muted p-4 font-mono text-xs leading-relaxed break-words whitespace-pre-wrap">
+        {problem.technicalDetails}
       </pre>
-    </section>
+    </AdminPanel>
   );
 }
 
-function ProblemSkeleton() {
-  return (
-    <output className="block space-y-4" aria-label="Carregando problema">
-      <Skeleton className="h-6 w-40" />
-      <Skeleton className="h-9 w-3/4" />
-      <Skeleton className="h-32 w-full rounded-3xl" />
-      <Skeleton className="h-64 w-full rounded-3xl" />
-    </output>
-  );
-}
-
-function ProblemBody({ problem }: { problem: ProblemDetail }) {
+/** The money decision comes first: it is the part of the problem that waits on the team. */
+function ProblemMain({ problem }: { problem: ProblemDetail }) {
+  const resolvesHere = problem.resolvedAt === null && isMoneyProblemDetail(problem);
   return (
     <>
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <TonePill tone="muted" showDot={false} label={PROBLEM_AREA_LABELS[problem.area]} />
-          <StatusPill problem={problem} />
-        </div>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-          <h1 className="text-2xl leading-tight font-semibold tracking-tight break-words">
-            {problem.message}
-          </h1>
-          <ProblemActions problem={problem} />
-        </div>
-      </div>
       {problem.heldPaymentId === null ? null : (
         <HeldPaymentDecision shipmentPaymentId={problem.heldPaymentId} />
       )}
       {problem.manualRefundId === null ? null : (
         <ManualRefundGuide shipmentPaymentId={problem.manualRefundId} />
       )}
-      {problem.resolvedAt === null && isMoneyProblemDetail(problem) ? (
-        <MoneyResolve problem={problem} />
+      {resolvesHere ? (
+        <AdminPanel title="Resolver o problema" label="Resolver o problema">
+          <MoneyResolve problem={problem} />
+        </AdminPanel>
       ) : null}
-      <ProblemFacts problem={problem} />
       <TechnicalDetails problem={problem} />
     </>
+  );
+}
+
+function ProblemBody({ problem }: { problem: ProblemDetail }) {
+  return (
+    <AdminPage
+      back={BACK}
+      title={
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <span className="min-w-0 break-words">{problem.message}</span>
+          <ProblemStatus problem={problem} />
+        </span>
+      }
+      description={`${PROBLEM_AREA_LABELS[problem.area]} · ${PROBLEM_SERVICE_LABELS[problem.service]}`}
+      actions={problemActions(problem)}
+    >
+      <AdminDetailLayout
+        main={<ProblemMain problem={problem} />}
+        aside={<ProblemAside problem={problem} />}
+      />
+    </AdminPage>
+  );
+}
+
+function ProblemSkeleton() {
+  return (
+    <output className="admin-detail" aria-label="Carregando problema">
+      <div className="admin-detail-aside">
+        <Skeleton className="h-72 rounded-2xl" />
+      </div>
+      <div className="admin-detail-main">
+        <Skeleton className="h-40 rounded-2xl" />
+        <Skeleton className="h-64 rounded-2xl" />
+      </div>
+    </output>
   );
 }
 
 function ProblemPage() {
   const { problemId } = Route.useParams();
   const query = useQuery(problemQueryOptions(problemId));
+  if (query.isSuccess) {
+    return <ProblemBody problem={query.data} />;
+  }
   return (
-    <>
-      <BackLink to="/admin/problemas" label="Problemas" />
+    <AdminPage back={BACK} title="Problema">
       {query.isPending ? <ProblemSkeleton /> : null}
       {query.isError ? (
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : null}
-      {query.isSuccess ? <ProblemBody problem={query.data} /> : null}
-    </>
+    </AdminPage>
   );
 }

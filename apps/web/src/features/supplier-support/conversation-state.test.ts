@@ -4,7 +4,7 @@ import { canWrite, conversationState } from "./conversation-state";
 describe("conversationState", () => {
   it("tells each side who the conversation waits for", () => {
     expect(conversationState("reseller", "open").headline).toBe("Aguardando o fornecedor");
-    expect(conversationState("supplier", "open").headline).toBe("Aguardando sua resposta");
+    expect(conversationState("supplier", "open").headline).toBe("Esperando sua resposta");
   });
 
   it("warns about the auto-close once the supplier answered", () => {

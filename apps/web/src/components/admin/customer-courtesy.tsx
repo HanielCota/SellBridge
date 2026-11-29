@@ -1,10 +1,8 @@
 import { BILLING_PLANS, type BillingPlanId } from "@sellbridge/shared/billing";
 import { brazilIsoDate } from "@sellbridge/shared/period-range";
-import { GiftIcon } from "@phosphor-icons/react";
 import { useState } from "react";
-import { TonePill } from "@/components/data/tone-status";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
-import { SectionCard } from "@/components/layout/section-card";
+import { AdminPanel, AdminStatus } from "@/components/admin-console";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -83,7 +81,7 @@ function PlanField({
           if (plan !== undefined) onChange(plan.id);
         }}
       >
-        <SelectTrigger id="courtesy-plan" className="h-11 w-full">
+        <SelectTrigger id="courtesy-plan" className="w-full">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -122,7 +120,7 @@ function EndField({
         <Input
           type="date"
           aria-label="Último dia da cortesia"
-          className="h-11 w-44"
+          className="w-44"
           min={today}
           value={form.lastDay}
           disabled={!form.hasEnd}
@@ -233,7 +231,7 @@ function GrantDialog({
       adminGrantCustomerCourtesy({
         data: { userId, plan: form.plan, lastDay, reason: form.reason.trim() },
       }),
-    changing ? "Cortesia atualizada" : "Plano concedido sem cobrança",
+    changing ? "Cortesia atualizada" : "Cortesia concedida",
     onClose,
   );
   const error = courtesyFormError(form, today);
@@ -246,7 +244,7 @@ function GrantDialog({
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>{changing ? "Mudar a cortesia" : "Conceder plano sem cobrança"}</DialogTitle>
+          <DialogTitle>{changing ? "Mudar a cortesia" : "Conceder cortesia"}</DialogTitle>
           <DialogDescription>
             A conta usa o plano escolhido, com os limites dele, e não paga mensalidade.
           </DialogDescription>
@@ -284,7 +282,7 @@ function RevokeDialog({
   const [showErrors, setShowErrors] = useState(false);
   const revoke = useAdminAction(
     () => adminRevokeCustomerCourtesy({ data: { userId, reason: reason.trim() } }),
-    "Plano sem cobrança retirado",
+    "Cortesia retirada",
     onClose,
   );
   const tooShort = reason.trim().length < 5;
@@ -293,7 +291,7 @@ function RevokeDialog({
       open
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={`Retirar o plano ${planName} desta conta?`}
-      description="A conta perde agora o plano sem cobrança e fica com o que paga, se pagar algum. Sem plano, não conecta loja nova nem publica anúncio novo. O que já está no ar continua."
+      description="A conta perde agora a cortesia e fica com o plano que paga, se pagar algum. Sem plano, não conecta loja nova nem publica anúncio novo. O que já está no ar continua."
       confirmLabel="Retirar plano"
       pendingLabel="Retirando…"
       isPending={revoke.isPending}
@@ -315,16 +313,13 @@ function RevokeDialog({
 
 function CourtesySummary({ courtesy }: { courtesy: CustomerCourtesyView["courtesy"] }) {
   if (courtesy === null) {
-    return <p className="text-sm text-muted-foreground">Esta conta não tem plano sem cobrança.</p>;
+    return <p className="text-sm text-muted-foreground">Esta conta não tem cortesia.</p>;
   }
   return (
-    <div className="space-y-1.5">
-      <p className="flex flex-wrap items-center gap-2 font-medium">
-        <GiftIcon weight="bold" className="size-4 text-brand-text" aria-hidden="true" />
-        Plano {courtesy.planName}
-        <TonePill tone="success" label={courtesyEndText(courtesy.expiresAt)} />
-      </p>
-      <p className="text-sm text-muted-foreground">Motivo: {courtesy.reason}</p>
+    <div className="space-y-2">
+      <p className="text-sm font-medium">Plano {courtesy.planName}</p>
+      <AdminStatus tone="success" label={courtesyEndText(courtesy.expiresAt)} />
+      <p className="text-footnote text-muted-foreground">Motivo: {courtesy.reason}</p>
     </div>
   );
 }
@@ -336,34 +331,27 @@ export function CustomerCourtesy({ userId, view, canGrant }: CourtesyProps) {
   >(null);
   const { courtesy } = view;
   return (
-    <SectionCard
-      title="Plano sem cobrança"
-      description="Cortesia da equipe: a conta usa um plano sem pagar mensalidade."
-    >
+    <AdminPanel title="Cortesia" description="Um plano sem pagar mensalidade.">
       <div className="space-y-4">
         <CourtesySummary courtesy={courtesy} />
         {canGrant ? (
-          <div className="flex flex-col gap-2 sm:flex-row">
+          <div className="flex flex-wrap gap-2">
             <Button
-              variant={courtesy === null ? "default" : "outline"}
-              className="h-11"
+              variant="secondary"
+              size="sm"
               onClick={() => setDialog({ kind: "grant", today: brazilIsoDate(new Date()) })}
             >
-              {courtesy === null ? "Conceder plano sem cobrança" : "Mudar plano ou data"}
+              {courtesy === null ? "Conceder cortesia" : "Mudar plano ou data"}
             </Button>
             {courtesy === null ? null : (
-              <Button
-                variant="outline"
-                className="h-11"
-                onClick={() => setDialog({ kind: "revoke" })}
-              >
+              <Button variant="ghost" size="sm" onClick={() => setDialog({ kind: "revoke" })}>
                 Retirar plano
               </Button>
             )}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground">
-            Só um administrador concede ou retira o plano sem cobrança.
+          <p className="text-footnote text-muted-foreground">
+            Só um administrador concede ou retira a cortesia.
           </p>
         )}
       </div>
@@ -382,6 +370,6 @@ export function CustomerCourtesy({ userId, view, canGrant }: CourtesyProps) {
           onClose={() => setDialog(null)}
         />
       ) : null}
-    </SectionCard>
+    </AdminPanel>
   );
 }

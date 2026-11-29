@@ -58,12 +58,13 @@ interface TopNavProps {
   readonly profileKind: ProfileKind;
   readonly state: AppNavigationState;
   readonly staffMobileMenu: ReactNode;
-  readonly setupReminder?: ReactNode;
+  /** Where the page sits in the menu ("Vendas › Pedidos"), shown from `lg`. */
+  readonly breadcrumb?: ReactNode;
 }
 
 /**
- * App header over the page: the menu button and logo below `lg` (the sidebar holds both, support
- * and the account from there), then search, team mode, notifications and the staff avatar.
+ * App header over the page: the menu button and logo below `lg`, then search, team mode and
+ * notifications; the account shows here only below `lg`, the sidebar holds it from there.
  */
 export function TopNav({
   user,
@@ -71,7 +72,7 @@ export function TopNav({
   profileKind,
   state,
   staffMobileMenu,
-  setupReminder,
+  breadcrumb = null,
 }: TopNavProps) {
   const isSupplier = profileKind === "supplier";
   const { teamOnly } = state.navigation;
@@ -82,12 +83,13 @@ export function TopNav({
   return (
     <header
       ref={headerRef}
-      className="sticky top-0 z-30 bg-background pt-[env(safe-area-inset-top)]"
+      className="app-header sticky top-0 z-30 bg-background pt-[env(safe-area-inset-top)]"
     >
-      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-3 px-4 pt-4 pb-2 md:px-8">
+      {/* From `lg` the bar spans the whole panel, so the trail starts at the panel's left edge. */}
+      <div className="mx-auto flex max-w-[1440px] flex-wrap items-center gap-3 px-4 pt-4 pb-2 md:px-8 lg:max-w-none lg:px-6">
         {staffMobileMenu}
         <HomeLink isSupplier={isSupplier} />
-        {setupReminder ? <div className="staff-header-setup">{setupReminder}</div> : null}
+        <div className="hidden min-w-0 lg:block">{breadcrumb}</div>
         <div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
           <NewVersionNotice />
           {/* A team member with no profile has no account to set up. */}
@@ -99,11 +101,14 @@ export function TopNav({
             </div>
           )}
           <div className="staff-header-controls">
-            {isSupplier || teamOnly ? null : <CommandPalette iconOnly />}
+            {isSupplier || teamOnly ? null : <CommandPalette />}
             {teamOnly ? null : (
               <NotificationBell title={isStaffRole(user.role) ? "Notificações" : "Avisos"} />
             )}
-            <ProfileCard user={user} adminMode={adminMode} profileKind={profileKind} />
+            {/* From `lg` the account sits at the foot of the sidebar. */}
+            <div className="flex lg:hidden">
+              <ProfileCard user={user} adminMode={adminMode} profileKind={profileKind} />
+            </div>
           </div>
         </div>
       </div>

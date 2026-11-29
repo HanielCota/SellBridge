@@ -1,5 +1,6 @@
+import { AltArrowRightIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { TicketSummary } from "@sellbridge/database/repositories";
-import { CaretRightIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { SmartDate } from "@/components/data/smart-date";
@@ -30,7 +31,11 @@ function RecentTicket({ ticket, onNavigate }: { ticket: TicketSummary; onNavigat
             <SmartDate date={ticket.updatedAt} />
           </span>
         </span>
-        <CaretRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+        <Icon
+          icon={AltArrowRightIcon}
+          className="size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
       </Link>
     </li>
   );

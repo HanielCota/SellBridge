@@ -1,8 +1,6 @@
 import type { ProductAwaitingReview } from "@sellbridge/database/repositories";
-import { ArrowCounterClockwiseIcon } from "@phosphor-icons/react";
+import { AdminPanel, AdminRows, AdminStatus } from "@/components/admin-console";
 import { SmartDate } from "@/components/data/smart-date";
-import { ToneStatus } from "@/components/data/tone-status";
-import { SectionCard } from "@/components/layout/section-card";
 import {
   resubmissionChecks,
   type ResubmissionCheck,
@@ -10,10 +8,10 @@ import {
 
 function CheckRow({ check }: { check: ResubmissionCheck }) {
   return (
-    <li className="space-y-1.5 rounded-2xl bg-muted/50 p-4">
+    <li className="space-y-1.5 px-5 py-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-footnote font-semibold">{check.title}</p>
-        {check.stillFlagged ? <ToneStatus tone="warning" label="Ainda pendente" /> : null}
+        <p className="text-sm font-semibold">{check.title}</p>
+        {check.stillFlagged ? <AdminStatus tone="warning" label="Ainda pendente" /> : null}
       </div>
       <p className="text-sm text-muted-foreground">{check.message}</p>
       <p className="text-sm">
@@ -28,6 +26,17 @@ function CheckRow({ check }: { check: ResubmissionCheck }) {
   );
 }
 
+function rejectedLine(reviewedAt: Date | null) {
+  if (reviewedAt === null) {
+    return "Confira se cada motivo da última reprovação foi corrigido.";
+  }
+  return (
+    <>
+      Reprovado <SmartDate date={reviewedAt} />. Confira se cada motivo foi corrigido.
+    </>
+  );
+}
+
 /**
  * A product the supplier sent again after a rejection: the reviewer starts from what was
  * asked last time and sees each field as it is now, instead of reviewing from scratch.
@@ -38,21 +47,17 @@ export function ResubmissionCard({ product }: { product: ProductAwaitingReview }
     return null;
   }
   return (
-    <SectionCard
+    <AdminPanel
       title="Reenvio"
-      description="Confira se cada motivo da última reprovação foi corrigido."
+      description={rejectedLine(product.reviewedAt)}
+      count={checks.length}
+      flush
     >
-      {product.reviewedAt === null ? null : (
-        <p className="mb-3 flex items-center gap-1.5 text-footnote text-muted-foreground">
-          <ArrowCounterClockwiseIcon className="size-4" aria-hidden="true" />
-          Reprovado <SmartDate date={product.reviewedAt} />
-        </p>
-      )}
-      <ul className="space-y-3" aria-label="Motivos da última reprovação">
+      <AdminRows label="Motivos da última reprovação">
         {checks.map((check) => (
           <CheckRow key={check.key} check={check} />
         ))}
-      </ul>
-    </SectionCard>
+      </AdminRows>
+    </AdminPanel>
   );
 }

@@ -5,7 +5,6 @@ import { useState, type FormEvent } from "react";
 import { TextField } from "@/components/form/form-field";
 import { TextareaField } from "@/components/form/textarea-field";
 import { FormErrorAlert, PendingSubmitButton } from "@/components/form/form-feedback";
-import { SectionCard } from "@/components/layout/section-card";
 import { adminSaveSupplier } from "@/features/admin-suppliers/suppliers.functions";
 import {
   catalogFormErrors,
@@ -75,46 +74,42 @@ export function SupplierForm({ detail, onSaved }: SupplierFormProps) {
       save.mutate({ data: parsed.data });
     }
   }
+  // The page puts the form in its own panel ("Novo fornecedor" or "Dados do fornecedor").
   return (
-    <SectionCard
-      title={detail ? "Dados do fornecedor" : "Novo fornecedor"}
-      description="Fornecedores de todo o Brasil: qualquer revendedor vende os produtos deles. Cidade e UF dizem de onde o fornecedor envia."
-    >
-      <form noValidate onSubmit={submit}>
-        <fieldset disabled={save.isPending} className="grid gap-4">
-          <SupplierTextFields
-            values={values}
-            errors={errors}
-            onChange={(change) => setValues((current) => ({ ...current, ...change }))}
+    <form noValidate onSubmit={submit}>
+      <fieldset disabled={save.isPending} className="grid gap-4">
+        <SupplierTextFields
+          values={values}
+          errors={errors}
+          onChange={(change) => setValues((current) => ({ ...current, ...change }))}
+        />
+        <TextareaField
+          id="supplier-description"
+          label="Descrição"
+          value={values.description}
+          maxLength={10_000}
+          errors={errors.description ?? []}
+          onValueChange={(description) => setValues((current) => ({ ...current, description }))}
+        />
+        <SupplierContactFields
+          values={values}
+          errors={errors}
+          onChange={(change) => setValues((current) => ({ ...current, ...change }))}
+        />
+        <BrandFiscalCard
+          values={values}
+          errors={errors}
+          onChange={(change) => setValues((current) => ({ ...current, ...change }))}
+        />
+        <FormErrorAlert message={save.isError ? errorMessage(save.error) : null} />
+        <div>
+          <PendingSubmitButton
+            isPending={save.isPending}
+            idleLabel="Salvar fornecedor"
+            pendingLabel="Salvando…"
           />
-          <TextareaField
-            id="supplier-description"
-            label="Descrição"
-            value={values.description}
-            maxLength={10_000}
-            errors={errors.description ?? []}
-            onValueChange={(description) => setValues((current) => ({ ...current, description }))}
-          />
-          <SupplierContactFields
-            values={values}
-            errors={errors}
-            onChange={(change) => setValues((current) => ({ ...current, ...change }))}
-          />
-          <BrandFiscalCard
-            values={values}
-            errors={errors}
-            onChange={(change) => setValues((current) => ({ ...current, ...change }))}
-          />
-          <FormErrorAlert message={save.isError ? errorMessage(save.error) : null} />
-          <div>
-            <PendingSubmitButton
-              isPending={save.isPending}
-              idleLabel="Salvar fornecedor"
-              pendingLabel="Salvando…"
-            />
-          </div>
-        </fieldset>
-      </form>
-    </SectionCard>
+        </div>
+      </fieldset>
+    </form>
   );
 }

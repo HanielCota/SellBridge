@@ -356,7 +356,7 @@ test("a supplier's tap on Cancelar envio asks first and needs a reason", async (
     await expect(reason).toHaveValue("Sem estoque da cor pedida");
     await reason.fill("");
     await confirm.getByRole("button", { name: "Cancelar envio" }).click();
-    await expect(confirm.getByRole("alert")).toHaveText("Informe o motivo do cancelamento");
+    await expect(confirm.getByRole("alert")).toHaveText("Digite o motivo do cancelamento");
     // Refused before reaching the server: the dialog stays open (the page behind it is inert).
     await expect(confirm).toBeVisible();
 

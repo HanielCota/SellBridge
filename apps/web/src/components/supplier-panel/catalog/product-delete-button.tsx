@@ -40,7 +40,7 @@ export function ProductDeleteButton({ product }: { product: SupplierPanelListPro
       toast.success("Produto excluído");
       await queryClient.invalidateQueries({ queryKey: ["supplier-panel", product.supplierId] });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   if (product.deletable) {
     return (

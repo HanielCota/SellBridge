@@ -1,4 +1,5 @@
-import { FilePdfIcon, XIcon } from "@phosphor-icons/react";
+import { CloseIcon, FileTextIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { attachmentType } from "@/features/support/attachment-selection";
@@ -38,7 +39,7 @@ function FilePreview({ file }: { file: File }) {
   }
   return (
     <div className="flex size-full items-center justify-center text-muted-foreground">
-      <FilePdfIcon className="size-7" aria-hidden="true" />
+      <Icon icon={FileTextIcon} className="size-7" aria-hidden="true" />
     </div>
   );
 }
@@ -73,11 +74,11 @@ export function AttachmentThumbnails({
               type="button"
               variant="ghost"
               size="icon"
-              className="size-11 shrink-0 text-muted-foreground sm:size-8"
+              className="shrink-0 text-muted-foreground sm:size-9 sm:rounded-[0.625rem]"
               aria-label={`Remover ${file.name}`}
               onClick={() => onRemove(index)}
             >
-              <XIcon aria-hidden="true" />
+              <Icon icon={CloseIcon} aria-hidden="true" />
             </Button>
           </div>
         </li>

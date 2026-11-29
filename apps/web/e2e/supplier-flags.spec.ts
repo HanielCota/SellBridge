@@ -176,7 +176,6 @@ test("fornecedor vê o aviso sem saber quem aplicou e não chega às advertênci
   await expect(card).toContainText("Tentou passar contato fora da plataforma");
   await expect(card).toContainText(NOTE);
   await expect(card).toContainText("1 de 3 em 90 dias");
-  await expect(card).toContainText("Na 3ª advertência a conta é desligada.");
   await expect(card).toContainText("Regra 5: Converse só pela SellBridge");
   await expect(card).toContainText("problema na sua conta de fornecedor");
   await expect(card).not.toContainText("Supervisora Flags");
@@ -273,7 +272,7 @@ test("supervisor retira a advertência com uma observação e o fornecedor deixa
 test("admin vê as advertências na ficha e a ação na auditoria", async ({ page }) => {
   await signIn(page, ADMIN_USER);
   await enableAdminMode(page);
-  await gotoHydrated(page, `/admin/fornecedores/${supplierId}`);
+  await gotoHydrated(page, `/admin/fornecedores/${supplierId}?secao=advertencias`);
   const section = page.getByRole("region", { name: "Advertências" });
   await expect(section.getByRole("button", { name: "Aplicar advertência" })).toBeVisible();
   await expect(section.getByText("Histórico (1)")).toBeVisible();

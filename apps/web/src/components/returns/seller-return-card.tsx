@@ -28,7 +28,7 @@ function useReturnAction<TInput>(
       toast.success(done);
       await queryClient.invalidateQueries({ queryKey: ["order-returns", orderId] });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }
 
@@ -51,7 +51,6 @@ function ArrivedHere({ claim, orderId }: { claim: OrderReturnView; orderId: stri
       <div>
         <Button
           variant="outline"
-          className="h-11"
           disabled={arrived.isPending}
           onClick={() => arrived.mutate({ claimId: claim.claimId })}
         >
@@ -100,7 +99,7 @@ function ForwardForm({ claim, orderId }: { claim: OrderReturnView; orderId: stri
         O fornecedor vê esse código para acompanhar o pacote.
       </p>
       <div>
-        <Button type="submit" size="lg" disabled={tooShort || forward.isPending}>
+        <Button type="submit" disabled={tooShort || forward.isPending}>
           {forward.isPending ? "Salvando…" : "Registrar reenvio"}
         </Button>
       </div>
@@ -124,11 +123,10 @@ function DeliveredToSupplier({ claim, orderId }: { claim: OrderReturnView; order
       <div>
         <Button
           variant="outline"
-          className="h-11"
           disabled={received.isPending}
           onClick={() => received.mutate({ claimId: claim.claimId })}
         >
-          {received.isPending ? "Salvando…" : "Entregue ao fornecedor"}
+          {received.isPending ? "Salvando…" : "Marcar como entregue ao fornecedor"}
         </Button>
       </div>
     </div>
@@ -164,7 +162,7 @@ function ReasonSection({
     <>
       <StatedReason policy={claim.policy} title="O que você contou" />
       <div>
-        <Button variant="outline" className="h-11" onClick={() => setCorrecting(true)}>
+        <Button variant="outline" onClick={() => setCorrecting(true)}>
           Corrigir o motivo
         </Button>
       </div>

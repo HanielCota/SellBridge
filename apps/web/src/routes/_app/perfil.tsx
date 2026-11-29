@@ -1,12 +1,10 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { AltArrowRightIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { SectionCard } from "@/components/layout/section-card";
 import { accountLabel } from "@/features/auth/account-label";
-import { AccountDataSection } from "@/components/profile/account-data-section";
 import { AvatarEditor } from "@/components/profile/avatar-editor";
-import { NotificationPreferences } from "@/components/profile/notification-preferences";
-import { PasswordSection } from "@/components/profile/password-form";
 import { ProfileNameForm } from "@/components/profile/profile-name-form";
-import { SessionsList } from "@/components/profile/sessions-list";
 import { Badge } from "@/components/ui/badge";
 
 export const Route = createFileRoute("/_app/perfil")({
@@ -33,7 +31,7 @@ function ProfileHeader({ name, email, label, createdAt }: ProfileHeaderProps) {
   return (
     <div className="min-w-0 space-y-1.5 text-center sm:text-left">
       <div className="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-        <h1 className="truncate text-2xl leading-tight font-semibold tracking-tight">{name}</h1>
+        <h1 className="page-title truncate">{name}</h1>
         <Badge variant="secondary">{label}</Badge>
       </div>
       <p className="truncate text-sm text-muted-foreground">{email}</p>
@@ -44,29 +42,11 @@ function ProfileHeader({ name, email, label, createdAt }: ProfileHeaderProps) {
   );
 }
 
-/** A supplier only gets support notices here; new orders reach them by e-mail. */
-function NotificationsCard({ isSupplier }: { isSupplier: boolean }) {
-  return (
-    <SectionCard
-      title="Notificações"
-      description="Escolha onde você quer saber de cada coisa: no sino do app ou por e-mail."
-    >
-      <NotificationPreferences />
-      {isSupplier ? (
-        <p className="mt-4 text-sm text-muted-foreground">
-          Pedidos novos chegam por e-mail, no endereço de pedidos da sua marca.
-        </p>
-      ) : null}
-    </SectionCard>
-  );
-}
-
 function ProfilePage() {
   const { session } = Route.useRouteContext();
   const { user } = session;
-  const isImpersonating = session.impersonatedBy !== null;
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6">
+    <div className="mx-auto w-full max-w-2xl space-y-8">
       <section className="surface-card rounded-3xl bg-card p-5 sm:p-6">
         <AvatarEditor name={user.name} image={user.image}>
           <ProfileHeader
@@ -83,38 +63,17 @@ function ProfilePage() {
         <ProfileNameForm key={user.name} name={user.name} email={user.email} />
       </SectionCard>
 
-      {/* The choices are about a store's events: a team member with no profile has none. */}
-      {session.teamOnly ? null : (
-        <NotificationsCard isSupplier={session.profileKind === "supplier"} />
-      )}
-
-      {isImpersonating ? (
-        <p className="rounded-2xl bg-muted/60 p-4 text-sm text-muted-foreground">
-          Senha, aparelhos conectados e seus dados ficam ocultos enquanto você usa o app como este
-          cliente.
-        </p>
-      ) : (
-        <>
-          <SectionCard
-            title="Senha"
-            description="Use uma senha longa que você não usa em outros sites."
-          >
-            <PasswordSection />
-          </SectionCard>
-          <SectionCard
-            title="Aparelhos conectados"
-            description="Onde sua conta está aberta. Desconecte o que você não reconhecer."
-          >
-            <SessionsList />
-          </SectionCard>
-          <SectionCard
-            title="Seus dados"
-            description="Uma cópia do que o SellBridge guarda sobre você, ou a exclusão de tudo (LGPD)."
-          >
-            <AccountDataSection />
-          </SectionCard>
-        </>
-      )}
+      <section className="surface-card rounded-3xl bg-card p-5 sm:p-6">
+        <Link to="/configuracoes" className="settings-link-row">
+          <span className="settings-link-row-text">
+            <span className="settings-link-row-title">Configurações</span>
+            <span className="settings-link-row-hint">
+              Tema, notificações, senha, aparelhos conectados e seus dados
+            </span>
+          </span>
+          <Icon icon={AltArrowRightIcon} aria-hidden="true" className="settings-link-row-arrow" />
+        </Link>
+      </section>
     </div>
   );
 }

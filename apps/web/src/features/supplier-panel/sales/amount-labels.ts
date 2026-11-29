@@ -16,16 +16,16 @@ export interface SupplierAmountLabels {
 const SOLD: SupplierAmountLabels = {
   amount: "Valor vendido",
   amountInPeriod: "Valor vendido no período",
-  units: "Peças vendidas",
-  unitsInPeriod: "Peças vendidas no período",
+  units: "Unidades vendidas",
+  unitsInPeriod: "Unidades vendidas no período",
 };
 
 /** Cancelled and returned orders are money that stayed out, as the period sentence says. */
 const LEFT_OUT: SupplierAmountLabels = {
   amount: "Ficou de fora",
   amountInPeriod: "Ficou de fora no período",
-  units: "Peças canceladas ou devolvidas",
-  unitsInPeriod: "Peças canceladas ou devolvidas no período",
+  units: "Unidades canceladas ou devolvidas",
+  unitsInPeriod: "Unidades canceladas ou devolvidas no período",
 };
 
 export function supplierAmountLabels(situation: SupplierSalesSituation): SupplierAmountLabels {

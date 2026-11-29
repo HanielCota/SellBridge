@@ -1,11 +1,12 @@
 import {
   CheckIcon,
-  ClockIcon,
+  ClockCircleIcon,
   CodeIcon,
-  FilePdfIcon,
+  DangerTriangleIcon,
+  DocumentTextIcon,
   FileTextIcon,
-  WarningIcon,
-} from "@phosphor-icons/react";
+} from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import {
   formatAccessKey,
   INVOICE_STATUS_LABELS,
@@ -64,24 +65,24 @@ const ROLE_TEXTS: Record<ResellerNoteRole, RoleText> = {
     title: "Nota de compra (do fornecedor para você)",
     recipient: "A sua empresa",
     coming:
-      "Depois da remessa, o fornecedor emite a nota de venda para a sua empresa: é a nota da sua compra. Quando ela sair, aparece aqui.",
+      "Depois da remessa, o fornecedor emite a nota da sua compra. Quando ela sair, aparece aqui.",
     about:
       "É a nota da compra da sua empresa ao fornecedor. O XML é o arquivo que o contador costuma pedir.",
   },
 };
 
 const ICONS: Record<InvoiceStatus, ReactNode> = {
-  queued: <ClockIcon aria-hidden="true" className="size-3.5" />,
-  sent: <ClockIcon aria-hidden="true" className="size-3.5" />,
-  authorized: <CheckIcon aria-hidden="true" className="size-3.5" />,
-  attention: <WarningIcon aria-hidden="true" className="size-3.5" />,
+  queued: <Icon icon={ClockCircleIcon} aria-hidden="true" className="size-3.5" />,
+  sent: <Icon icon={ClockCircleIcon} aria-hidden="true" className="size-3.5" />,
+  authorized: <Icon icon={CheckIcon} aria-hidden="true" className="size-3.5" />,
+  attention: <Icon icon={DangerTriangleIcon} aria-hidden="true" className="size-3.5" />,
   cancelled: undefined,
 };
 
 /** What the reseller reads when a note stopped or was cancelled; the reason stays with the supplier. */
 const STOPPED_TEXT: Record<"attention" | "cancelled", string> = {
   attention:
-    "A nota deste pacote parou no sistema do fornecedor. Ele já foi avisado e precisa corrigir para ela sair. Se demorar, fale com o fornecedor.",
+    "A nota deste pacote parou no sistema do fornecedor, que já foi avisado para corrigir. Se demorar, fale com ele.",
   cancelled: "O fornecedor cancelou esta nota no sistema dele.",
 };
 
@@ -147,13 +148,13 @@ function InvoiceDownloads({
     <div className="flex flex-wrap gap-2 [&>*]:h-auto [&>*]:min-h-11 [&>*]:max-w-full [&>*]:whitespace-normal">
       <Button asChild variant="outline">
         <a href={link("danfe")} target="_blank" rel="noopener noreferrer">
-          <FilePdfIcon aria-hidden="true" />
+          <Icon icon={FileTextIcon} aria-hidden="true" />
           Baixar DANFE (PDF)
         </a>
       </Button>
       <Button asChild variant="outline">
         <a href={link("xml")} target="_blank" rel="noopener noreferrer">
-          <CodeIcon aria-hidden="true" />
+          <Icon icon={CodeIcon} aria-hidden="true" />
           Baixar XML
         </a>
       </Button>
@@ -204,7 +205,7 @@ export function ResellerInvoiceCard({
     <section aria-label={title} className="space-y-3 rounded-2xl border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-subhead font-semibold">
-          <FileTextIcon aria-hidden="true" className="size-5" />
+          <Icon icon={DocumentTextIcon} aria-hidden="true" className="size-5" />
           {title}
         </h3>
         <TonePill

@@ -1,15 +1,16 @@
+import { AddIcon, DangerCircleIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, useLocation, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
 import { optionalParameter } from "@sellbridge/shared/schemas";
-import { WarningCircleIcon } from "@phosphor-icons/react";
 import type { StoreSupplier } from "@sellbridge/database/repositories";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import type { PickableSupplier } from "@/components/onboarding/supplier-picker";
-import { AddStore, type NewStoreSupplier } from "@/components/stores/add-store";
+import { ConnectStore, type NewStoreSupplier } from "@/components/stores/connect-store";
 import {
   ReconnectResumeDialog,
   type ReconnectedStore,
@@ -23,7 +24,9 @@ import {
   SellSupplierInStores,
   type SellSupplierStore,
 } from "@/components/stores/sell-supplier-in-stores";
-import { StoreList, type StoreWithActivity } from "@/components/stores/store-list";
+import { StoreBridge } from "@/components/stores/store-bridge";
+import { StoreGrid } from "@/components/stores/store-card";
+import { StoresSummary } from "@/components/stores/stores-summary";
 import {
   NewStoreSupplierDialog,
   StoreSupplierDialog,
@@ -31,13 +34,15 @@ import {
   useSellerSupplierActions,
 } from "@/components/stores/store-supplier-dialog";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   STORE_CONNECT_ERROR_CODES,
   STORE_CONNECT_ERROR_MESSAGES,
 } from "@/features/stores/store-connect-errors";
 import type { NewStoreBlock } from "@/features/billing/new-store-block";
-import type { MarketplaceOption } from "@/features/stores/stores.functions";
+import type { listStores, MarketplaceOption } from "@/features/stores/stores.functions";
+import { storesTotals, type StoreWithActivity } from "@/features/stores/store-card-state";
 import { storesQueryOptions } from "@/features/stores/stores.queries";
 import { storeSuppliersQueryOptions } from "@/features/stores/store-suppliers.queries";
 import { errorMessage } from "@/lib/errors";
@@ -157,32 +162,90 @@ function StoresPage() {
   const isImpersonating = session.impersonatedBy !== null;
   return (
     <StoresLockContext value={isImpersonating}>
-      <PageHeader
-        title="Lojas"
-        description="Suas lojas nos marketplaces, com o que cada uma vendeu nos últimos 30 dias."
-      />
-      {isImpersonating ? (
-        <p className="rounded-2xl bg-muted/60 p-4 text-sm text-muted-foreground">
-          Conectar e desconectar lojas ficam travados enquanto você usa o app como este cliente.
-        </p>
-      ) : null}
-      <StoresContent />
+      <StoresContent isImpersonating={isImpersonating} />
       <ReconnectResumeDialog store={reconnected} onClose={closeReconnected} />
     </StoresLockContext>
   );
 }
 
-const ONBOARDING_STEPS = [
-  "Autorize o SellBridge na sua conta do marketplace.",
-  "Publique os produtos dos fornecedores escolhidos para a loja.",
-  "Pedidos, estoque e preço se atualizam sozinhos.",
+const ADD_STORE_ANCHOR = "adicionar-loja";
+
+function StoresHeader({ hasStores }: { hasStores: boolean }) {
+  return (
+    <PageHeader
+      title="Lojas"
+      description="Como cada loja está e o que vendeu nos últimos 30 dias."
+      actions={
+        hasStores ? (
+          <Button asChild>
+            <Link to="/lojas" hash={ADD_STORE_ANCHOR}>
+              <Icon icon={AddIcon} weight="bold" aria-hidden="true" />
+              Conectar loja
+            </Link>
+          </Button>
+        ) : undefined
+      }
+    />
+  );
+}
+
+function ImpersonationNotice({ isImpersonating }: { isImpersonating: boolean }) {
+  if (!isImpersonating) {
+    return null;
+  }
+  return (
+    <p className="rounded-2xl bg-muted/60 p-4 text-sm text-muted-foreground">
+      Conectar e desconectar lojas ficam travados enquanto você usa o app como este cliente.
+    </p>
+  );
+}
+
+const FIRST_STORE_STEPS = [
+  { title: "Autorize o SellBridge", text: "Entre com a conta da sua loja no marketplace." },
+  { title: "Publique os produtos", text: "Escolha o que vender dos fornecedores da loja." },
+  { title: "Deixe no automático", text: "Pedidos, estoque e preço se atualizam sozinhos." },
 ] as const;
 
 interface NewStoreChoice {
   supplier: NewStoreSupplier | null;
   onChooseSupplier: () => void;
   /** Set when the plan holds no new store: the marketplaces give way to the plans. */
-  planBlock?: NewStoreBlock | null;
+  planBlock: NewStoreBlock | null;
+}
+
+function FirstStoreIntro() {
+  return (
+    <div className="space-y-6">
+      <div className="flex justify-start">
+        <StoreBridge marketplace="mercado_livre" status="idle" />
+      </div>
+      <div className="space-y-2">
+        <h2
+          id="first-store"
+          className="font-heading text-2xl leading-tight font-semibold tracking-tight text-balance"
+        >
+          Conecte sua primeira loja
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Em poucos minutos sua loja passa a vender os produtos dos fornecedores, sem estoque
+          próprio.
+        </p>
+      </div>
+      <ol className="space-y-3">
+        {FIRST_STORE_STEPS.map((step, index) => (
+          <li key={step.title} className="flex gap-3">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand/15 text-sm font-semibold text-brand-text">
+              {index + 1}
+            </span>
+            <span className="min-w-0 pt-0.5">
+              <span className="block text-sm font-medium">{step.title}</span>
+              <span className="block text-footnote text-muted-foreground">{step.text}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
 }
 
 function FirstStoreOnboarding({
@@ -195,37 +258,18 @@ function FirstStoreOnboarding({
   return (
     <section
       aria-labelledby="first-store"
-      className="surface-card grid gap-8 rounded-3xl bg-card p-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:p-8"
+      className="surface-card grid gap-8 rounded-3xl bg-card p-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12 lg:p-8"
     >
-      <div className="space-y-6">
-        <div className="space-y-2">
-          <p className="text-sm text-muted-foreground">Nenhuma loja conectada</p>
-          <h2 id="first-store" className="text-3xl leading-tight font-semibold tracking-tight">
-            Conecte sua primeira loja
-          </h2>
-        </div>
-        <ol className="space-y-4">
-          {ONBOARDING_STEPS.map((step, index) => (
-            <li key={step} className="flex gap-3">
-              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-brand/15 text-sm font-semibold text-brand-text">
-                {index + 1}
-              </span>
-              <p className="pt-1 text-sm text-muted-foreground">{step}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
-      <AddStore
+      <FirstStoreIntro />
+      <ConnectStore
         marketplaces={marketplaces}
         supplier={choice.supplier}
         onChooseSupplier={choice.onChooseSupplier}
-        planBlock={choice.planBlock ?? null}
+        planBlock={choice.planBlock}
       />
     </section>
   );
 }
-
-const ADD_STORE_ANCHOR = "adicionar-loja";
 
 /**
  * The list loads after a client navigation, so the router's own hash scroll runs before this
@@ -260,17 +304,24 @@ function AddStoreSection({
       ref={ref}
       id={ADD_STORE_ANCHOR}
       aria-labelledby="add-store"
-      className="scroll-mt-28 space-y-2 pt-6"
+      className="surface-card scroll-mt-28 space-y-6 rounded-3xl bg-card p-5 sm:p-6"
     >
-      {sellInExisting === null ? null : <div className="pb-4">{sellInExisting}</div>}
-      <h2 id="add-store" className="px-5 text-footnote font-normal text-muted-foreground">
-        Adicionar loja
-      </h2>
-      <AddStore
+      <div className="space-y-1">
+        <h2 id="add-store" className="section-title">
+          Conectar loja
+        </h2>
+        <p className="text-sm text-muted-foreground">
+          Cada loja vende os produtos dos fornecedores que você escolher para ela.
+        </p>
+      </div>
+      {sellInExisting === null ? null : (
+        <div className="border-b border-border pb-6">{sellInExisting}</div>
+      )}
+      <ConnectStore
         marketplaces={marketplaces}
         supplier={choice.supplier}
         onChooseSupplier={choice.onChooseSupplier}
-        planBlock={choice.planBlock ?? null}
+        planBlock={choice.planBlock}
       />
     </section>
   );
@@ -297,7 +348,7 @@ function useNewStoreChoice(hasStores: boolean) {
   const starter =
     suppliers.data?.pickedSupplier ?? (hasStores ? null : suppliers.data?.starterSupplier) ?? null;
   const fallback = starter === null ? null : toNewStoreSupplier(starter);
-  const choice: NewStoreChoice = {
+  const choice: Omit<NewStoreChoice, "planBlock"> = {
     supplier: picked ?? fallback,
     onChooseSupplier: () => setIsPicking(true),
   };
@@ -333,14 +384,14 @@ function PendingSupplierNotice({ stores }: { stores: readonly StoreWithActivity[
     return null;
   }
   return (
-    <Alert className="border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200">
-      <WarningCircleIcon weight="fill" aria-hidden="true" />
+    <Alert className="rounded-2xl border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200">
+      <Icon icon={DangerCircleIcon} aria-hidden="true" />
       <AlertDescription className="text-current">
         {pending === 1
           ? "1 loja ainda não tem fornecedor."
           : `${pending.toLocaleString("pt-BR")} lojas ainda não têm fornecedor.`}{" "}
-        Escolha um fornecedor para cada loja para publicar os produtos dele. Os anúncios existentes
-        continuam vendendo.
+        Escolha o fornecedor de cada uma para publicar os produtos dele. Os anúncios que já estão no
+        ar continuam vendendo.
       </AlertDescription>
     </Alert>
   );
@@ -402,30 +453,65 @@ function useSellInExisting(
   return <SellSupplierInStores supplier={{ id: picked.id, name: picked.name }} stores={choices} />;
 }
 
-function StoresContent() {
-  const query = useQuery(storesQueryOptions());
+function StoresLoading() {
+  return (
+    <output className="block space-y-6" aria-busy="true" aria-label="Carregando lojas">
+      <Skeleton className="h-28 rounded-3xl" />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Skeleton className="h-64 rounded-3xl" />
+        <Skeleton className="h-64 rounded-3xl" />
+      </div>
+    </output>
+  );
+}
+
+type StoresData = Awaited<ReturnType<typeof listStores>>;
+
+function YourStores({
+  stores,
+  labels,
+}: {
+  stores: StoreWithActivity[];
+  labels: ReadonlyMap<string, string>;
+}) {
   const suppliers = useQuery(storeSuppliersQueryOptions());
   const [pendingDisconnect, setPendingDisconnect] = useState<StoreToDisconnect | null>(null);
   const [suppliersStoreId, setSuppliersStoreId] = useState<string | null>(null);
   const supplierActions = useSellerSupplierActions();
-  const newStore = useNewStoreChoice((query.data?.stores.length ?? 0) > 0);
-  const labels = new Map(
-    (query.data?.marketplaces ?? []).map((option) => [option.id, option.label]),
+  return (
+    <section aria-labelledby="your-stores" className="space-y-4">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id="your-stores" className="section-title">
+          Suas lojas
+        </h2>
+        <span className="text-footnote text-muted-foreground tabular-nums">
+          {stores.length === 1 ? "1 loja" : `${stores.length.toLocaleString("pt-BR")} lojas`}
+        </span>
+      </div>
+      <PendingSupplierNotice stores={stores} />
+      <StoreGrid
+        stores={stores}
+        labels={labels}
+        suppliers={supplierLabels(suppliers.data?.suppliers)}
+        onDisconnect={(store) => setPendingDisconnect({ id: store.id, name: store.shopName })}
+        onManageSuppliers={(store) => setSuppliersStoreId(store.id)}
+      />
+      <DisconnectStoreDialog store={pendingDisconnect} onClose={() => setPendingDisconnect(null)} />
+      <StoreSupplierDialog
+        target={suppliersTargetOf(stores, suppliersStoreId, suppliers.data?.suppliers)}
+        actions={supplierActions}
+        onClose={() => setSuppliersStoreId(null)}
+      />
+    </section>
   );
-  const sellInExisting = useSellInExisting(query.data?.stores ?? [], labels);
-  if (query.isPending) {
-    return (
-      <output className="block space-y-8" aria-busy="true" aria-label="Carregando lojas">
-        <Skeleton className="h-20 rounded-3xl" />
-        <Skeleton className="h-64 rounded-3xl" />
-      </output>
-    );
-  }
-  if (query.isError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
-  }
-  const { stores, marketplaces, newStoreBlock } = query.data;
-  const choice = { ...newStore.choice, planBlock: newStoreBlock };
+}
+
+function StoresBody({ data }: { data: StoresData }) {
+  const { stores, marketplaces, newStoreBlock } = data;
+  const newStore = useNewStoreChoice(stores.length > 0);
+  const labels = new Map(marketplaces.map((option) => [option.id, option.label]));
+  const sellInExisting = useSellInExisting(stores, labels);
+  const choice: NewStoreChoice = { ...newStore.choice, planBlock: newStoreBlock };
   if (stores.length === 0) {
     return (
       <>
@@ -436,28 +522,30 @@ function StoresContent() {
   }
   return (
     <>
-      <section aria-label="Suas lojas" className="space-y-4">
-        <PendingSupplierNotice stores={stores} />
-        <StoreList
-          stores={stores}
-          labels={labels}
-          suppliers={supplierLabels(suppliers.data?.suppliers)}
-          onDisconnect={(store) => setPendingDisconnect({ id: store.id, name: store.shopName })}
-          onManageSuppliers={(store) => setSuppliersStoreId(store.id)}
-        />
-      </section>
+      <StoresSummary totals={storesTotals(stores)} />
+      <YourStores stores={stores} labels={labels} />
       <AddStoreSection
         marketplaces={marketplaces}
         choice={choice}
         sellInExisting={sellInExisting}
       />
-      <DisconnectStoreDialog store={pendingDisconnect} onClose={() => setPendingDisconnect(null)} />
-      <StoreSupplierDialog
-        target={suppliersTargetOf(stores, suppliersStoreId, suppliers.data?.suppliers)}
-        actions={supplierActions}
-        onClose={() => setSuppliersStoreId(null)}
-      />
       {newStore.dialog}
+    </>
+  );
+}
+
+function StoresContent({ isImpersonating }: { isImpersonating: boolean }) {
+  const query = useQuery(storesQueryOptions());
+  const hasStores = (query.data?.stores.length ?? 0) > 0;
+  return (
+    <>
+      <StoresHeader hasStores={hasStores} />
+      <ImpersonationNotice isImpersonating={isImpersonating} />
+      {query.isPending ? <StoresLoading /> : null}
+      {query.isError ? (
+        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+      ) : null}
+      {query.data === undefined ? null : <StoresBody data={query.data} />}
     </>
   );
 }

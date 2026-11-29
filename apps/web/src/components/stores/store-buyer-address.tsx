@@ -1,4 +1,5 @@
-import { ArrowClockwiseIcon } from "@phosphor-icons/react";
+import { RestartIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import { TonePill } from "@/components/data/tone-status";
 import { Button } from "@/components/ui/button";
@@ -8,7 +9,7 @@ import {
   falseAlarmTicketSearch,
 } from "@/features/stores/buyer-address-copy";
 import { useRecheckBuyerAddress } from "@/features/stores/use-recheck-buyer-address";
-import type { StoreWithActivity } from "./store-list";
+import type { StoreWithActivity } from "@/features/stores/store-card-state";
 import { formatSmartDate } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 
@@ -74,11 +75,10 @@ function NoticeActions({
         type="button"
         // A held store has one way out, so it gets the filled button; a warning stays quiet.
         variant={copy.tone === "danger" ? "default" : "outline"}
-        className="h-11 sm:h-9"
         disabled={recheck.isPending}
         onClick={() => recheck.mutate(store.id)}
       >
-        <ArrowClockwiseIcon weight="bold" aria-hidden="true" />
+        <Icon icon={RestartIcon} weight="bold" aria-hidden="true" />
         {recheck.isPending ? "Conferindo..." : copy.actionLabel}
       </Button>
       {copy.offersFalseAlarm ? (
@@ -123,10 +123,7 @@ export function StoreBuyerAddressNotice({
   return (
     <section
       aria-label={`Endereço de compra de ${storeName}`}
-      className={cn(
-        "mt-4 space-y-3 rounded-2xl p-4 ring-1 ring-inset sm:ml-20",
-        NOTICE_TONES[copy.tone],
-      )}
+      className={cn("space-y-3 rounded-2xl p-4 ring-1 ring-inset", NOTICE_TONES[copy.tone])}
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <TonePill tone={copy.tone} label={copy.label} />

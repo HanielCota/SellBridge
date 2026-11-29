@@ -1,10 +1,11 @@
+import { ForbiddenCircleIcon, HourglassIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { SupplierApprovalState } from "@sellbridge/database/repositories";
 import {
   APPROVAL_MISSING_LABELS,
   APPROVAL_TEAM_REASON_SUPPLIER_TEXT,
   type ApprovalMissingItem,
 } from "@sellbridge/shared/supplier-approval";
-import { HourglassIcon, ProhibitIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
@@ -68,7 +69,7 @@ export function SupplierApprovalBanner({ approval }: { approval: SupplierApprova
   if (approval.status === "refused") {
     return (
       <Alert variant="destructive" role="alert" className="rounded-3xl p-5 sm:p-6">
-        <ProhibitIcon aria-hidden="true" />
+        <Icon icon={ForbiddenCircleIcon} aria-hidden="true" />
         <AlertTitle className="text-base font-semibold">
           O cadastro da sua marca foi recusado
         </AlertTitle>
@@ -86,7 +87,7 @@ export function SupplierApprovalBanner({ approval }: { approval: SupplierApprova
   }
   return (
     <Alert className="rounded-3xl p-5 sm:p-6">
-      <HourglassIcon aria-hidden="true" />
+      <Icon icon={HourglassIcon} aria-hidden="true" />
       <AlertTitle className="text-base font-semibold">Sua marca está em análise</AlertTitle>
       <AlertDescription className="space-y-2">
         <p>

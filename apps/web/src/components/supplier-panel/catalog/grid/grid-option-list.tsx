@@ -1,4 +1,5 @@
-import { PlusIcon, TrashIcon } from "@phosphor-icons/react";
+import { AddIcon, TrashBinTrashIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { MAX_GRID_OPTION_LENGTH } from "@sellbridge/shared/product-grid";
 import { useState, type FormEvent } from "react";
 import { InlineFormError } from "@/components/form/inline-form-error";
@@ -91,7 +92,7 @@ function AddOptionForm({
           aria-invalid={problem === null ? undefined : true}
         />
         <Button type="submit" variant="secondary">
-          <PlusIcon aria-hidden="true" />
+          <Icon icon={AddIcon} aria-hidden="true" />
           Adicionar
         </Button>
       </div>
@@ -127,7 +128,7 @@ function Shortcuts({
             )
           }
         >
-          <PlusIcon aria-hidden="true" />
+          <Icon icon={AddIcon} aria-hidden="true" />
           {shortcut.label}
         </Button>
       ))}
@@ -174,7 +175,7 @@ export function GridOptionList(props: GridOptionListProps) {
                     onClick={() => onRemove(option.key)}
                     aria-label={`Remover ${option.name} e as combinações dela`}
                   >
-                    <TrashIcon aria-hidden="true" />
+                    <Icon icon={TrashBinTrashIcon} aria-hidden="true" />
                   </Button>
                 </div>
                 <InlineFormError message={error} />

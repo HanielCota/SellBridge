@@ -1,21 +1,18 @@
-import { formatCents } from "@sellbridge/shared/money";
 import {
-  type Icon,
-  MagnifyingGlassIcon,
-  MegaphoneIcon,
-  PackageIcon,
-  PlugIcon,
-  PlusCircleIcon,
-  ReceiptIcon,
-} from "@phosphor-icons/react";
+  AddCircleIcon,
+  BillIcon,
+  LayersIcon,
+  PlugCircleIcon,
+  TagPriceIcon,
+} from "@/components/icons/solar";
+import { Icon, type IconData } from "@/components/icons/icon";
+import { formatCents } from "@sellbridge/shared/money";
 import { useNavigate } from "@tanstack/react-router";
 import { Command } from "cmdk";
 import { Dialog } from "radix-ui";
-import { cn } from "@/lib/utils";
 import { useEffect, useState } from "react";
 import { useGlobalSearch } from "@/features/search/use-global-search";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
-import { Hint } from "@/components/ui/hint";
 import { searchResultHref } from "@/features/search/search-targets";
 import { matchesCommand } from "@/features/navigation/command-matching";
 import { PAGE_COMMANDS } from "@/features/navigation/command-pages";
@@ -23,7 +20,7 @@ import { PAGE_COMMANDS } from "@/features/navigation/command-pages";
 interface ActionCommand {
   label: string;
   href: string;
-  icon: Icon;
+  icon: IconData;
   keywords: string;
 }
 
@@ -32,13 +29,13 @@ const ACTIONS: ActionCommand[] = [
   {
     label: "Conectar loja",
     href: "/lojas#adicionar-loja",
-    icon: PlugIcon,
+    icon: PlugCircleIcon,
     keywords: "adicionar marketplace integrar mercado livre shopee tiktok",
   },
   {
     label: "Publicar produto",
     href: "/catalogo",
-    icon: PlusCircleIcon,
+    icon: AddCircleIcon,
     keywords: "anunciar novo anúncio vender",
   },
 ];
@@ -65,7 +62,7 @@ function Item({
   onSelect,
 }: {
   value: string;
-  icon: Icon;
+  icon: IconData;
   title: string;
   detail?: string;
   onSelect: () => void;
@@ -81,8 +78,8 @@ function Item({
         className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-colors duration-100 group-data-[selected=true]:bg-brand/15 group-data-[selected=true]:text-brand-text"
         aria-hidden="true"
       >
-        <ItemIcon className="size-4 group-data-[selected=true]:hidden" />
-        <ItemIcon weight="fill" className="hidden size-4 group-data-[selected=true]:block" />
+        <Icon icon={ItemIcon} className="size-4 group-data-[selected=true]:hidden" />
+        <Icon icon={ItemIcon} className="hidden size-4 group-data-[selected=true]:block" />
       </span>
       <span className="min-w-0 flex-1 truncate">{title}</span>
       {detail ? (
@@ -115,7 +112,7 @@ function SearchResults({ term, go }: { term: string; go: (href: string) => void 
             <Item
               key={product.id}
               value={`product-${product.id}`}
-              icon={PackageIcon}
+              icon={LayersIcon}
               title={product.title}
               detail={`${product.supplierName} · custo ${formatCents(product.costCents)}`}
               onSelect={() => go(searchResultHref.product(product))}
@@ -129,7 +126,7 @@ function SearchResults({ term, go }: { term: string; go: (href: string) => void 
             <Item
               key={listing.id}
               value={`listing-${listing.id}`}
-              icon={MegaphoneIcon}
+              icon={TagPriceIcon}
               title={listing.title}
               detail={formatCents(listing.priceCents)}
               onSelect={() => go(searchResultHref.listing(listing))}
@@ -143,7 +140,7 @@ function SearchResults({ term, go }: { term: string; go: (href: string) => void 
             <Item
               key={order.id}
               value={`order-${order.id}`}
-              icon={ReceiptIcon}
+              icon={BillIcon}
               title={order.externalOrderId}
               detail={`${order.buyerName ?? "Comprador"} · ${formatCents(order.totalCents)}`}
               onSelect={() => go(searchResultHref.order(order))}
@@ -157,23 +154,24 @@ function SearchResults({ term, go }: { term: string; go: (href: string) => void 
 
 const SearchIcon = ACTION_ICONS.search.icon;
 
-function SearchButton({ onClick, iconOnly }: { onClick: () => void; iconOnly: boolean }) {
+/**
+ * Looks like the search boxes above the lists (same field as `Input`), but opens the palette.
+ * On phones there is no room for the box, so only the magnifying glass shows.
+ */
+function SearchButton({ onClick }: { onClick: () => void }) {
   return (
-    <Hint label={ACTION_ICONS.search.hint} openOnTap={false}>
-      <button
-        type="button"
-        onClick={onClick}
-        aria-label="Buscar"
-        aria-keyshortcuts="Control+K Meta+K"
-        className={cn(
-          "app-search-trigger flex size-11 shrink-0 items-center justify-center gap-2 rounded-full bg-card text-base text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring/30",
-          !iconOnly && "2xl:w-auto 2xl:px-4",
-        )}
-      >
-        <SearchIcon className={cn("size-5", !iconOnly && "2xl:size-4")} aria-hidden="true" />
-        {iconOnly ? null : <span className="hidden 2xl:inline">Buscar</span>}
-      </button>
-    </Hint>
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={ACTION_ICONS.search.hint}
+      aria-keyshortcuts="Control+K Meta+K"
+      className="app-search-trigger flex h-11 w-11 shrink-0 items-center justify-center gap-2.5 rounded-xl border border-field-border bg-field text-muted-foreground transition-[border-color,box-shadow,color,scale] ease-out-strong outline-none active:scale-[0.98] motion-reduce:active:scale-100 hover:border-brand-strong/40 hover:text-foreground focus-visible:border-brand-strong focus-visible:ring-4 focus-visible:ring-brand/20 sm:w-64 sm:justify-start sm:px-3 lg:w-80"
+    >
+      <Icon icon={SearchIcon} className="size-4 shrink-0" aria-hidden="true" />
+      <span className="hidden truncate text-body sm:inline sm:text-subhead">
+        {ACTION_ICONS.search.hint}
+      </span>
+    </button>
   );
 }
 
@@ -241,7 +239,7 @@ function KeyboardHints() {
 }
 
 /** Search box in the header plus the Ctrl+K palette: pages, catalog, listings and orders. */
-export function CommandPalette({ iconOnly = false }: { iconOnly?: boolean }) {
+export function CommandPalette() {
   const [open, setOpen] = useState(false);
   const [term, setTerm] = useState("");
   const navigate = useNavigate();
@@ -253,19 +251,22 @@ export function CommandPalette({ iconOnly = false }: { iconOnly?: boolean }) {
   }
   return (
     <>
-      <SearchButton onClick={() => setOpen(true)} iconOnly={iconOnly} />
+      <SearchButton onClick={() => setOpen(true)} />
       <Dialog.Root open={open} onOpenChange={setOpen}>
         <Dialog.Portal>
-          <Dialog.Overlay data-dashboard-overlay className="fixed inset-0 z-50 bg-black/40" />
+          <Dialog.Overlay className="fixed inset-0 z-50 bg-black/40" />
           <Dialog.Content
-            data-dashboard-popup
             aria-describedby={undefined}
             className="fixed top-[12svh] left-1/2 z-50 w-[min(40rem,calc(100vw-2rem))] -translate-x-1/2 overflow-hidden rounded-2xl bg-popover text-popover-foreground shadow-xl shadow-black/20 ring-1 ring-border"
           >
             <Dialog.Title className="sr-only">Buscar no SellBridge</Dialog.Title>
             <Command label="Buscar no SellBridge" shouldFilter={false} loop>
               <div className="flex items-center gap-3 border-b border-border px-4">
-                <MagnifyingGlassIcon className="size-5 text-muted-foreground" aria-hidden="true" />
+                <Icon
+                  icon={SearchIcon}
+                  className="size-5 text-muted-foreground"
+                  aria-hidden="true"
+                />
                 <Command.Input
                   aria-label="Buscar no SellBridge"
                   value={term}

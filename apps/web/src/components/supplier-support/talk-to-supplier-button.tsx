@@ -1,4 +1,5 @@
-import { StorefrontIcon } from "@phosphor-icons/react";
+import { ShopIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 
@@ -7,7 +8,7 @@ export function TalkToSupplierButton({ orderId }: { orderId: string }) {
   return (
     <Button asChild variant="outline">
       <Link to="/suporte/fornecedores/novo" search={{ pedido: orderId }}>
-        <StorefrontIcon aria-hidden="true" />
+        <Icon icon={ShopIcon} aria-hidden="true" />
         Falar com o fornecedor
       </Link>
     </Button>

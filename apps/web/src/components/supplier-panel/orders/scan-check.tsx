@@ -1,4 +1,5 @@
-import { CheckCircleIcon, CircleNotchIcon, XCircleIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon, CloseCircleIcon, RefreshCircleIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { FULFILLMENT_LABELS } from "@sellbridge/shared/schemas";
 import {
   SUPPLIER_SCAN_MODES,
@@ -34,19 +35,23 @@ type LogEntry =
 function LogIcon({ entry }: { entry: LogEntry }) {
   if (entry.state === "pending") {
     return (
-      <CircleNotchIcon aria-hidden="true" className="size-5 animate-spin text-muted-foreground" />
+      <Icon
+        icon={RefreshCircleIcon}
+        aria-hidden="true"
+        className="size-5 animate-spin text-muted-foreground"
+      />
     );
   }
   if (entry.state === "done") {
     return (
-      <CheckCircleIcon
+      <Icon
+        icon={CheckCircleIcon}
         aria-hidden="true"
-        weight="fill"
         className="size-5 text-emerald-600 dark:text-emerald-500"
       />
     );
   }
-  return <XCircleIcon aria-hidden="true" weight="fill" className="size-5 text-destructive" />;
+  return <Icon icon={CloseCircleIcon} aria-hidden="true" className="size-5 text-destructive" />;
 }
 
 function entryText(entry: LogEntry): string {

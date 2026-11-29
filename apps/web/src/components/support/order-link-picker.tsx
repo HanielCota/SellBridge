@@ -1,7 +1,8 @@
+import { LayersIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { LinkedOrder } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PackageIcon } from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { SearchInput } from "@/components/data/search-input";
@@ -90,7 +91,7 @@ function useLinkOrder(ticketId: string) {
       toast.success(`Pedido #${order.externalOrderId} vinculado`);
       await queryClient.invalidateQueries({ queryKey: ["tickets"] });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }
 
@@ -126,7 +127,7 @@ export function OrderPickerPopover({
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
       <PopoverContent className="w-80 max-w-[calc(100vw-2rem)] space-y-2 p-2" align={align}>
         <p className="flex items-center gap-1.5 px-1 pt-1 text-xs text-muted-foreground">
-          <PackageIcon aria-hidden="true" />
+          <Icon icon={LayersIcon} aria-hidden="true" />
           Escolha o pedido de que você está falando
         </p>
         <SearchInput

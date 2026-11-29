@@ -1,5 +1,6 @@
+import { DoubleAltArrowUpIcon, EyeClosedIcon, EyeIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { cn } from "@/lib/utils";
-import { ArrowFatUpIcon, EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
 import { type ComponentProps, type KeyboardEvent, type ReactNode, useState } from "react";
 import { keyboardDefaultsForType } from "@/lib/input-keyboard";
 import { firstErrorMessage } from "./form-field";
@@ -102,7 +103,9 @@ function FloatingInput({
         <label
           htmlFor={id}
           className={cn(
-            "pointer-events-none absolute top-1/2 origin-left -translate-y-1/2 text-body text-muted-foreground transition-[top,font-size,color] duration-150 ease-out peer-focus:top-[0.8rem] peer-focus:text-xs peer-[:not(:placeholder-shown)]:top-[0.8rem] peer-[:not(:placeholder-shown)]:text-xs motion-reduce:transition-none",
+            // The label rises by transform only (no layout per frame): its center moves from the field's
+            // middle (28px) to 0.8rem from the top, and 13/17 scales 17px body text to the 13px caption.
+            "pointer-events-none absolute top-1/2 origin-left -translate-y-1/2 text-body text-muted-foreground transition-[translate,scale,color] duration-150 ease-out-strong peer-focus:-translate-y-[calc(50%+0.95rem)] peer-focus:scale-[0.7647] peer-[:not(:placeholder-shown)]:-translate-y-[calc(50%+0.95rem)] peer-[:not(:placeholder-shown)]:scale-[0.7647] motion-reduce:transition-none",
             leading ? "left-11" : "left-4",
           )}
         >
@@ -140,7 +143,7 @@ function usePasswordFieldState() {
 function CapsLockNotice() {
   return (
     <output className="flex items-center gap-1 px-1 text-footnote text-muted-foreground">
-      <ArrowFatUpIcon className="size-4" aria-hidden="true" />
+      <Icon icon={DoubleAltArrowUpIcon} className="size-4" aria-hidden="true" />
       Caps Lock está ativado
     </output>
   );
@@ -158,7 +161,7 @@ export function FloatingPasswordField({
   ...props
 }: FloatingPasswordFieldProps) {
   const state = usePasswordFieldState();
-  const ToggleIcon = state.isVisible ? EyeSlashIcon : EyeIcon;
+  const ToggleIcon = state.isVisible ? EyeClosedIcon : EyeIcon;
   const toggle = (
     <button
       type="button"
@@ -167,7 +170,7 @@ export function FloatingPasswordField({
       aria-pressed={state.isVisible}
       className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
     >
-      <ToggleIcon className="size-[18px]" aria-hidden="true" />
+      <Icon icon={ToggleIcon} className="size-[18px]" aria-hidden="true" />
     </button>
   );
   return (

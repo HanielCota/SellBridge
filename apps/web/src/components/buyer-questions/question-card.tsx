@@ -1,5 +1,6 @@
+import { SquareArrowRightUpIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { BuyerQuestionRow } from "@sellbridge/database/repositories";
-import { ArrowSquareOutIcon } from "@phosphor-icons/react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
@@ -47,7 +48,7 @@ function QuestionListing({ question }: { question: BuyerQuestionRow }) {
                 className="inline-flex items-center gap-1 text-brand-text underline-offset-4 hover:underline"
               >
                 Ver anúncio
-                <ArrowSquareOutIcon className="size-3.5" aria-hidden="true" />
+                <Icon icon={SquareArrowRightUpIcon} className="size-3.5" aria-hidden="true" />
               </a>
             </>
           )}

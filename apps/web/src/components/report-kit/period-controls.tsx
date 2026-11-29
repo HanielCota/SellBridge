@@ -1,4 +1,10 @@
-import { CalendarBlankIcon, CaretLeftIcon, CaretRightIcon, XIcon } from "@phosphor-icons/react";
+import {
+  AltArrowLeftIcon,
+  AltArrowRightIcon,
+  CalendarIcon,
+  CloseIcon,
+} from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { MAX_CUSTOM_DAYS } from "@sellbridge/shared/period-range";
 import {
   brazilDateOf,
@@ -37,11 +43,11 @@ function MonthStepper({ period, onChange }: PeriodControlsProps) {
     <div className="flex items-center gap-1">
       <Button
         variant="ghost"
-        size="icon-lg"
+        size="icon"
         aria-label={`Mês anterior: ${monthLabel(shiftMonth(month, -1))}`}
         onClick={() => onChange({ mes: shiftMonth(month, -1) })}
       >
-        <CaretLeftIcon aria-hidden="true" />
+        <Icon icon={AltArrowLeftIcon} aria-hidden="true" />
       </Button>
       <div className="min-w-40 text-center" aria-live="polite">
         <p className="text-subhead font-semibold tabular-nums">{monthLabel(month)}</p>
@@ -51,14 +57,14 @@ function MonthStepper({ period, onChange }: PeriodControlsProps) {
       </div>
       <Button
         variant="ghost"
-        size="icon-lg"
+        size="icon"
         disabled={isCurrent}
         aria-label={
           isCurrent ? "Este é o mês atual" : `Próximo mês: ${monthLabel(shiftMonth(month, 1))}`
         }
         onClick={() => onChange({ mes: shiftMonth(month, 1) })}
       >
-        <CaretRightIcon aria-hidden="true" />
+        <Icon icon={AltArrowRightIcon} aria-hidden="true" />
       </Button>
     </div>
   );
@@ -67,7 +73,7 @@ function MonthStepper({ period, onChange }: PeriodControlsProps) {
 /** A picked range shows as a pill; the X goes back to the month mode. */
 function RangePill({ period, onChange }: PeriodControlsProps) {
   return (
-    <span className="inline-flex h-11 items-center gap-1 rounded-full bg-muted pr-1 pl-4 text-sm font-medium tabular-nums">
+    <span className="inline-flex h-11 items-center gap-1 rounded-xl bg-muted pr-1 pl-4 text-sm font-semibold tabular-nums">
       {reportPeriodLabel(period)}
       <span className="font-normal text-muted-foreground">
         · {period.days === 1 ? "1 dia" : `${period.days} dias`}
@@ -76,9 +82,9 @@ function RangePill({ period, onChange }: PeriodControlsProps) {
         type="button"
         aria-label="Voltar para o mês"
         onClick={() => onChange({ mes: period.fromDate.slice(0, 7) })}
-        className="ml-1 flex size-9 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="ml-1 flex size-9 items-center justify-center rounded-[0.625rem] text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <XIcon className="size-4" aria-hidden="true" />
+        <Icon icon={CloseIcon} className="size-4" aria-hidden="true" />
       </button>
     </span>
   );
@@ -142,8 +148,8 @@ function PeriodPicker({ period, onChange }: PeriodControlsProps) {
   return (
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverTrigger asChild>
-        <Button variant="outline" size="lg">
-          <CalendarBlankIcon aria-hidden="true" />
+        <Button variant="outline">
+          <Icon icon={CalendarIcon} aria-hidden="true" />
           Escolher período
         </Button>
       </PopoverTrigger>
@@ -180,7 +186,7 @@ function Shortcuts({
           type="button"
           aria-pressed={draft.from === shortcut.from && draft.to === shortcut.to}
           onClick={() => onPick({ from: shortcut.from, to: shortcut.to })}
-          className="h-8 rounded-full bg-muted px-3 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand aria-pressed:bg-brand/15 aria-pressed:text-foreground"
+          className="h-8 rounded-lg bg-muted px-3 text-xs font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-selected aria-pressed:text-selected-foreground"
         >
           {shortcut.label}
         </button>
@@ -200,7 +206,7 @@ function PickerFooter({
   onApply: () => void;
 }) {
   return (
-    <div className="mt-3 w-[17.5rem] border-t border-field-border pt-3">
+    <div className="mt-3 w-[17.5rem] border-t border-border pt-3">
       <p aria-live="polite" className="flex h-5 gap-1.5 px-1 text-sm tabular-nums">
         <DraftSummary draft={draft} />
       </p>

@@ -59,11 +59,11 @@ describe("cityChangeHandler", () => {
     expect(onIbgeCodeChange).toHaveBeenCalledWith("3122306");
   });
 
-  it("keeps the code the CEP filled while the state's cities are still loading", () => {
+  it("clears the previous code when the user edits the city before the state's cities load", () => {
     const onIbgeCodeChange = vi.fn<(ibgeCode: string) => void>();
 
     cityChangeHandler([], () => undefined, onIbgeCodeChange)("Divinópolis");
 
-    expect(onIbgeCodeChange).not.toHaveBeenCalled();
+    expect(onIbgeCodeChange).toHaveBeenCalledWith("");
   });
 });

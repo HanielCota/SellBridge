@@ -1,4 +1,5 @@
-import { CircleNotchIcon } from "@phosphor-icons/react";
+import { RefreshCircleIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { ClipboardEvent, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -116,7 +117,9 @@ export function SendFooter({
           aria-disabled={isSending}
           className="w-full sm:w-auto"
         >
-          {isSending ? <CircleNotchIcon className="animate-spin" aria-hidden="true" /> : null}
+          {isSending ? (
+            <Icon icon={RefreshCircleIcon} className="animate-spin" aria-hidden="true" />
+          ) : null}
           {isSending ? busyLabel : submitLabel}
         </Button>
         {children}

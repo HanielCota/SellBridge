@@ -1,16 +1,25 @@
+import { AltArrowDownIcon, UsersGroupRoundedIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
 import {
+  CUSTOMER_SORTS,
   customersSearchSchema,
   type CustomerSort,
   type CustomersSearch,
-  type CustomerView,
 } from "@sellbridge/shared/schemas";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { CaretDownIcon, UsersThreeIcon } from "@phosphor-icons/react";
+import { AdminPage, AdminPanel } from "@/components/admin-console";
 import { AdminDownloadMenu } from "@/components/admin-report/admin-download-menu";
-import { CustomerAttentionTiles } from "@/components/admin/customer-attention-tiles";
-import { CustomerIssuesInbox } from "@/components/admin/customer-issues-inbox";
+import { CustomerAttentionStats } from "@/components/admin/customer-attention-stats";
+import {
+  appliedIssueKind,
+  CustomerIssuesInbox,
+  issueFilterGroups,
+  issueFilterPatch,
+  issueKindGroup,
+  queueLabel,
+} from "@/components/admin/customer-issues-inbox";
 import { CustomerJourneyBoard } from "@/components/admin/customer-journey-board";
 import { CustomerQuickView } from "@/components/admin/customer-quick-view";
 import { CustomerRowActions } from "@/components/admin/customer-row-actions";
@@ -23,21 +32,18 @@ import {
 import { HealthRing } from "@/components/admin/health-ring";
 import { CONTROL_HINTS, TERM_HINTS } from "@/components/icons/action-icons";
 import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
-import { FilterTabs, type FilterTab } from "@/components/data/filter-tabs";
+import {
+  FilterPanel,
+  ListToolbar,
+  SortMenu,
+  type FilterGroupSpec,
+} from "@/components/data/list-toolbar";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import { SearchInput } from "@/components/data/search-input";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
-import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Hint, HintedText } from "@/components/ui/hint";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { RankedCustomer } from "@/features/admin/customer-ranking";
 import type { adminListCustomers } from "@/features/admin/customers.functions";
@@ -46,12 +52,12 @@ import {
   customerJourneyQueryOptions,
   customersQueryOptions,
 } from "@/features/admin/customers.queries";
+import { rankingNotice } from "@/features/admin/customer-summary";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
+import { countLabel } from "@/lib/count-label";
 import { errorMessage } from "@/lib/errors";
 import { prefetchOnServer } from "@/lib/prefetch";
 import { cn } from "@/lib/utils";
-import { attentionSummary } from "@/features/admin/customer-summary";
-import { countLabel } from "@/lib/count-label";
 
 export const Route = createFileRoute("/_app/admin/clientes/")({
   validateSearch: customersSearchSchema,
@@ -78,23 +84,24 @@ export const Route = createFileRoute("/_app/admin/clientes/")({
 
 type CustomersPageData = Awaited<ReturnType<typeof adminListCustomers>>;
 
-const VIEW_TABS: FilterTab<CustomerView>[] = [
-  { value: "list", label: "Lista" },
-  { value: "issues", label: "Pendências" },
-  { value: "journey", label: "Jornada" },
-];
+const SORT_LABELS: Record<CustomerSort, string> = {
+  health: "Pior nota",
+  revenue: "Receita",
+  name: "Nome",
+  recent: "Recentes",
+};
 
-const SORT_TABS: FilterTab<CustomerSort>[] = [
-  { value: "health", label: "Pior nota" },
-  { value: "revenue", label: "Receita" },
-  { value: "name", label: "Nome" },
-  { value: "recent", label: "Recentes" },
-];
+const SORT_OPTIONS = CUSTOMER_SORTS.map((sort) => ({ value: sort, label: SORT_LABELS[sort] }));
 
 function useUpdateSearch() {
   const navigate = useNavigate({ from: Route.fullPath });
+  // A filter changes the list, not the page: keep the scroll where the team is reading.
   return (patch: Partial<CustomersSearch>) =>
-    void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
+    void navigate({
+      search: (previous) => ({ ...previous, ...patch }),
+      replace: true,
+      resetScroll: false,
+    });
 }
 
 /** The customer's name opens their quick view in place; the row stays where it was. */
@@ -108,19 +115,28 @@ function CustomerToggle({ customer }: { customer: RankedCustomer }) {
         type="button"
         aria-expanded={isOpen}
         onClick={() => updateSearch({ open: isOpen ? undefined : customer.id })}
-        className="group/toggle flex min-w-52 items-center gap-1.5 rounded-md text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="group/toggle flex max-w-72 min-w-52 items-center gap-1.5 rounded-md text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <span className="min-w-0 space-y-0.5">
-          <span className="block truncate font-medium underline-offset-4 group-hover/toggle:underline">
+          <span
+            className="block truncate font-medium underline-offset-4 group-hover/toggle:underline"
+            title={customer.name}
+          >
             {customer.name}
           </span>
-          <span className="block truncate text-xs text-muted-foreground">{customer.email}</span>
+          <span
+            className="block truncate text-footnote text-muted-foreground"
+            title={customer.email}
+          >
+            {customer.email}
+          </span>
         </span>
-        <CaretDownIcon
+        <Icon
+          icon={AltArrowDownIcon}
           weight="bold"
           aria-hidden="true"
           className={cn(
-            "size-3.5 shrink-0 text-muted-foreground transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
+            "size-3.5 shrink-0 text-muted-foreground transition-transform duration-300 ease-drawer motion-reduce:transition-none",
             isOpen && "rotate-180",
           )}
         />
@@ -154,21 +170,21 @@ const columns = columnHelper.columns([
     cell: (info) => <CustomerToggle customer={info.row.original} />,
   }),
   columnHelper.display({
+    id: "issues",
+    header: "Situação",
+    cell: (info) => <CustomerHealthBadges customer={info.row.original} />,
+  }),
+  columnHelper.display({
     id: "stores",
     header: "Lojas e fornecedores",
     cell: (info) => <CustomerStores customer={info.row.original} />,
   }),
-  columnHelper.display({
-    id: "issues",
-    header: "Saúde",
-    cell: (info) => <CustomerHealthBadges customer={info.row.original} />,
-  }),
   columnHelper.accessor("recentRevenueCents", {
-    header: "Últimos 30 dias",
+    header: () => <span className="block text-end">Últimos 30 dias</span>,
     cell: (info) => (
-      <div className="tabular-nums">
+      <div className="text-end tabular-nums">
         <p className="font-medium">{formatCents(info.getValue())}</p>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-footnote text-muted-foreground">
           {countLabel(info.row.original.recentOrders, "pedido", "pedidos")}
         </p>
       </div>
@@ -188,7 +204,7 @@ function MobileCustomerRow({ row }: { row: RankedCustomer }) {
       <div className="min-w-0 flex-1 space-y-2">
         <div>
           <p className="truncate font-medium">{row.name}</p>
-          <p className="truncate text-xs text-muted-foreground">
+          <p className="truncate text-sm text-muted-foreground">
             {supplierSummary(row).text} · {formatCents(row.recentRevenueCents)} em 30 dias
           </p>
         </div>
@@ -209,124 +225,146 @@ function useSearchTerm(search: CustomersSearch) {
 function CustomersPage() {
   const search = Route.useSearch();
   const { session } = Route.useRouteContext();
-  const updateSearch = useUpdateSearch();
   const { term, setTerm } = useSearchTerm(search);
   return (
-    <>
-      <PageHeader
-        title="Clientes"
-        description="Quem precisa de ajuda aparece primeiro. Resolva daqui ou abra o cliente para editar a conta."
-        actions={<AdminDownloadMenu role={session.user.role} kinds={["clientes"]} />}
-      />
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <FilterTabs
-          legend="Visão"
-          tabs={VIEW_TABS}
-          value={search.view}
-          onChange={(view) => updateSearch({ view, open: undefined })}
-        />
-        <SearchInput
-          label="Buscar clientes"
-          placeholder="Buscar por nome ou e-mail"
-          className="lg:w-80"
-          iconClassName="left-3.5"
-          inputClassName="pl-10"
-          value={term}
-          onValueChange={setTerm}
-        />
-      </div>
+    <AdminPage title="Clientes" description="Quem precisa de ajuda aparece primeiro.">
+      {search.view === "list" ? <ListStats search={search} /> : null}
+      <ListToolbar
+        action={<AdminDownloadMenu role={session.user.role} kinds={["clientes"]} />}
+        search={
+          <SearchInput
+            label="Buscar clientes"
+            placeholder="Buscar por nome ou e-mail"
+            className="w-full"
+            value={term}
+            onValueChange={setTerm}
+          />
+        }
+      >
+        {search.view === "list" ? <ListControls search={search} /> : null}
+        {search.view === "issues" ? <IssuesControls search={search} /> : null}
+      </ListToolbar>
       {search.view === "list" ? <ListView search={search} /> : null}
       {search.view === "issues" ? <IssuesView search={search} /> : null}
       {search.view === "journey" ? <JourneyView query={search.query} /> : null}
+    </AdminPage>
+  );
+}
+
+/** Who needs help and the problems that stop sales, above the controls that slice the list. */
+function ListStats({ search }: { search: CustomersSearch }) {
+  const query = useQuery(customersQueryOptions(search));
+  if (query.data === undefined) {
+    return <Skeleton className="h-[5.5rem] rounded-2xl" aria-label="Carregando pendências" />;
+  }
+  return <CustomerAttentionStats counts={query.data} search={search} />;
+}
+
+const ALL_SUPPLIERS = "all";
+
+/** Only the customers selling one supplier, through a shop or the one picked in onboarding. */
+function supplierGroup(
+  value: string | undefined,
+  options: readonly { id: string; name: string }[],
+): FilterGroupSpec {
+  return {
+    key: "supplier",
+    label: "Fornecedor",
+    options: [
+      { value: ALL_SUPPLIERS, label: "Todos os fornecedores" },
+      ...options.map((option) => ({ value: option.id, label: option.name })),
+    ],
+    value: value ?? ALL_SUPPLIERS,
+    defaultValue: ALL_SUPPLIERS,
+  };
+}
+
+/** The list's "Filtros" (kind of problem, supplier) and "Ordenar", beside the search. */
+function ListControls({ search }: { search: CustomersSearch }) {
+  const query = useQuery(customersQueryOptions(search));
+  const updateSearch = useUpdateSearch();
+  const options = query.data?.supplierOptions ?? [];
+  return (
+    <>
+      <FilterPanel
+        groups={[
+          issueKindGroup(search.issue, query.data?.issueCounts),
+          supplierGroup(search.supplier, options),
+        ]}
+        onApply={({ groups }) => {
+          const supplier = options.find((option) => option.id === groups.supplier)?.id;
+          const issue = appliedIssueKind(groups.issue);
+          updateSearch({ issue, supplier, page: 1, open: undefined });
+        }}
+      />
+      <SortMenu
+        value={search.sort}
+        options={SORT_OPTIONS}
+        onChange={(value) => {
+          const sort = CUSTOMER_SORTS.find((option) => option === value) ?? "health";
+          updateSearch({ sort, page: 1 });
+        }}
+      />
     </>
   );
 }
 
-const ALL_SUPPLIERS = "__all__";
-
-/** Only the customers selling one supplier, through a shop or the one picked in onboarding. */
-function SupplierFilter({
-  value,
-  options,
-  onChange,
-}: {
-  value: string | undefined;
-  options: readonly { id: string; name: string }[];
-  onChange: (supplier: string | undefined) => void;
-}) {
-  const current = options.find((option) => option.id === value);
-  return (
-    <Select
-      value={value ?? ALL_SUPPLIERS}
-      onValueChange={(next) => onChange(options.find((option) => option.id === next)?.id)}
-    >
-      <SelectTrigger className="w-full min-w-0 sm:w-56" aria-label="Filtrar por fornecedor">
-        <SelectValue>
-          <span className="truncate">{current?.name ?? "Todos os fornecedores"}</span>
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={ALL_SUPPLIERS}>Todos os fornecedores</SelectItem>
-        {options.map((option) => (
-          <SelectItem key={option.id} value={option.id}>
-            {option.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
+/** The inbox's "Filtros": its queue and the kind of issue. */
+function IssuesControls({ search }: { search: CustomersSearch }) {
+  const query = useQuery(
+    customerIssuesQueryOptions({ query: search.query, issue: search.issue, queue: search.queue }),
   );
+  const updateSearch = useUpdateSearch();
+  const counts =
+    query.data === undefined
+      ? undefined
+      : { queues: query.data.queueCounts, kinds: query.data.issueCounts };
+  return (
+    <FilterPanel
+      groups={issueFilterGroups(search, counts)}
+      onApply={({ groups }) => updateSearch(issueFilterPatch(groups))}
+    />
+  );
+}
+
+function withNotice(notice: string | undefined): { description?: string } {
+  return notice === undefined ? {} : { description: notice };
 }
 
 function ListView({ search }: { search: CustomersSearch }) {
   const query = useQuery(customersQueryOptions(search));
   const updateSearch = useUpdateSearch();
   return (
-    <>
-      {query.data ? (
-        <CustomerAttentionTiles counts={query.data.issueCounts} active={search.issue} />
-      ) : (
-        <Skeleton className="h-28 rounded-3xl" aria-label="Carregando pendências" />
-      )}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm text-muted-foreground">
-          {query.data ? attentionSummary(query.data) : " "}
-        </p>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-          <SupplierFilter
-            value={search.supplier}
-            options={query.data?.supplierOptions ?? []}
-            onChange={(supplier) => updateSearch({ supplier, page: 1, open: undefined })}
-          />
-          <FilterTabs
-            legend="Ordenar clientes"
-            tabs={SORT_TABS}
-            value={search.sort}
-            onChange={(sort) => updateSearch({ sort, page: 1 })}
-          />
-        </div>
-      </div>
+    <AdminPanel
+      label="Lista de clientes"
+      {...withNotice(query.data === undefined ? undefined : rankingNotice(query.data))}
+      flush
+    >
       <CustomersTable
         query={query}
         openId={search.open}
-        filtered={search.issue !== undefined}
-        onClearFilter={() => updateSearch({ issue: undefined, page: 1 })}
+        filtered={search.issue !== undefined || search.supplier !== undefined}
+        onClearFilters={() =>
+          updateSearch({ issue: undefined, supplier: undefined, page: 1, open: undefined })
+        }
         onPageChange={(page) => updateSearch({ page, open: undefined })}
       />
-    </>
+    </AdminPanel>
   );
 }
 
 function NoCustomers({
   filtered,
-  onClearFilter,
+  onClearFilters,
 }: {
   filtered: boolean;
-  onClearFilter: () => void;
+  onClearFilters: () => void;
 }) {
   if (!filtered) {
     return (
       <EmptyState
-        icon={UsersThreeIcon}
+        bare
+        icon={UsersGroupRoundedIcon}
         title="Nenhum cliente com essa busca"
         description="Confira o nome ou o e-mail buscado."
       />
@@ -334,40 +372,68 @@ function NoCustomers({
   }
   return (
     <EmptyState
-      icon={UsersThreeIcon}
-      title="Ninguém com esse problema"
-      description="Bom sinal. Limpe o filtro para ver todos os clientes."
+      bare
+      icon={UsersGroupRoundedIcon}
+      title="Ninguém com esses filtros"
+      description="Limpe os filtros para ver todos os clientes."
       action={
-        <Button variant="outline" onClick={onClearFilter}>
-          Limpar filtro
+        <Button variant="outline" onClick={onClearFilters}>
+          Limpar filtros
         </Button>
       }
     />
   );
 }
 
+/** Same columns as the loaded table, so the panel does not jump when the data arrives. */
+function CustomersSkeleton() {
+  return (
+    <output className="block space-y-4 p-5" aria-label="Carregando clientes">
+      {["a", "b", "c", "d", "e", "f"].map((key) => (
+        <div key={key} className="grid grid-cols-[2.25rem_1fr_8rem_10rem_6rem] items-center gap-4">
+          <Skeleton className="size-9 rounded-full" />
+          <Skeleton className="h-9" />
+          <Skeleton className="h-6" />
+          <Skeleton className="h-4" />
+          <Skeleton className="h-9" />
+        </div>
+      ))}
+    </output>
+  );
+}
+
+function PanelError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  return (
+    <div className="p-4">
+      <ErrorState message={errorMessage(error)} onRetry={onRetry} />
+    </div>
+  );
+}
+
+interface CustomersTableProps {
+  query: UseQueryResult<CustomersPageData>;
+  openId: string | undefined;
+  filtered: boolean;
+  onClearFilters: () => void;
+  onPageChange: (page: number) => void;
+}
+
 function CustomersTable({
   query,
   openId,
   filtered,
-  onClearFilter,
+  onClearFilters,
   onPageChange,
-}: {
-  query: UseQueryResult<CustomersPageData>;
-  openId: string | undefined;
-  filtered: boolean;
-  onClearFilter: () => void;
-  onPageChange: (page: number) => void;
-}) {
+}: CustomersTableProps) {
   const { session } = Route.useRouteContext();
   if (query.isPending) {
-    return <Skeleton className="h-64 rounded-3xl" aria-label="Carregando clientes" />;
+    return <CustomersSkeleton />;
   }
   if (query.isError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
+    return <PanelError error={query.error} onRetry={() => void query.refetch()} />;
   }
   if (query.data.items.length === 0) {
-    return <NoCustomers filtered={filtered} onClearFilter={onClearFilter} />;
+    return <NoCustomers filtered={filtered} onClearFilters={onClearFilters} />;
   }
   return (
     <DataTable
@@ -375,6 +441,7 @@ function CustomersTable({
       data={query.data.items}
       getRowId={(row) => row.id}
       caption="Clientes da plataforma"
+      bare
       renderMobileRow={(row) => <MobileCustomerRow row={row} />}
       renderRowDetail={(row) =>
         row.id === openId ? (
@@ -394,41 +461,63 @@ function CustomersTable({
   );
 }
 
-function IssuesView({ search }: { search: CustomersSearch }) {
+/** Under the inbox title: the order of the rows, or that the list was cut. */
+function issuesDescription(shown: number, total: number): string {
+  if (total > shown) {
+    return `As ${shown} mais urgentes de ${total}. Filtre por tipo para ver as demais.`;
+  }
+  return "O tipo mais urgente primeiro e, em cada tipo, a conta mais fraca.";
+}
+
+function IssuesBody({ search }: { search: CustomersSearch }) {
   const { session } = Route.useRouteContext();
   const query = useQuery(
-    customerIssuesQueryOptions({
-      query: search.query,
-      issue: search.issue,
-      queue: search.queue,
-    }),
+    customerIssuesQueryOptions({ query: search.query, issue: search.issue, queue: search.queue }),
   );
-  const updateSearch = useUpdateSearch();
   if (query.isPending) {
-    return <Skeleton className="h-96 rounded-3xl" aria-label="Carregando pendências" />;
+    return (
+      <div className="p-5">
+        <Skeleton className="h-72 rounded-xl" aria-label="Carregando pendências" />
+      </div>
+    );
   }
   if (query.isError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
+    return <PanelError error={query.error} onRetry={() => void query.refetch()} />;
   }
   return (
     <CustomerIssuesInbox
       entries={query.data.entries}
-      total={query.data.total}
-      counts={query.data.issueCounts}
-      queueCounts={query.data.queueCounts}
       queue={search.queue}
-      filter={search.issue}
       adminId={session.user.id}
-      onQueueChange={(queue) => updateSearch({ queue })}
-      onFilterChange={(issue) => updateSearch({ issue })}
     />
+  );
+}
+
+function IssuesView({ search }: { search: CustomersSearch }) {
+  const query = useQuery(
+    customerIssuesQueryOptions({ query: search.query, issue: search.issue, queue: search.queue }),
+  );
+  return (
+    <AdminPanel
+      label="Pendências"
+      title={`Fila: ${queueLabel(search.queue)}`}
+      {...(query.data === undefined
+        ? {}
+        : {
+            count: query.data.total,
+            description: issuesDescription(query.data.entries.length, query.data.total),
+          })}
+      flush
+    >
+      <IssuesBody search={search} />
+    </AdminPanel>
   );
 }
 
 function JourneyView({ query: searchQuery }: { query: string | undefined }) {
   const query = useQuery(customerJourneyQueryOptions(searchQuery));
   if (query.isPending) {
-    return <Skeleton className="h-96 rounded-3xl" aria-label="Carregando jornada" />;
+    return <Skeleton className="h-96 rounded-2xl" aria-label="Carregando jornada" />;
   }
   if (query.isError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;

@@ -1,7 +1,8 @@
-import { CheckCircleIcon, PackageIcon, StorefrontIcon } from "@phosphor-icons/react";
+import { CheckCircleIcon, LayersIcon, ShopIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { stateSchema } from "@sellbridge/shared/brazilian-states";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { SearchInput } from "@/components/data/search-input";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -11,6 +12,7 @@ import { ALL_STATES, SupplierStateSelect } from "@/components/suppliers/supplier
 import { Skeleton } from "@/components/ui/skeleton";
 import type { listSuppliers } from "@/features/suppliers/suppliers.functions";
 import { suppliersQueryOptions } from "@/features/suppliers/suppliers.queries";
+import { onlySupplierToPreselect } from "@/features/onboarding/supplier-step";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
@@ -22,8 +24,7 @@ const SEARCH_DELAY_MILLISECONDS = 300;
 const OPTION_GRID = "grid min-w-0 grid-cols-1 gap-3 @min-[32rem]:grid-cols-2";
 const ONBOARDING_GRID = "@min-[48rem]:grid-cols-3";
 
-function useSupplierOptions(term: string, state: string) {
-  const query = useDebouncedValue(term.trim(), SEARCH_DELAY_MILLISECONDS);
+function useSupplierOptions(query: string, state: string) {
   const parsedState = stateSchema.safeParse(state);
   return useQuery({
     ...suppliersQueryOptions({
@@ -50,8 +51,13 @@ export function SupplierPicker({
 }) {
   const [term, setTerm] = useState("");
   const [state, setState] = useState(ALL_STATES);
-  const query = useSupplierOptions(term, state);
+  const searchedTerm = useDebouncedValue(term.trim(), SEARCH_DELAY_MILLISECONDS);
+  const query = useSupplierOptions(searchedTerm, state);
   const shown = query.data?.suppliers ?? [];
+  const isFiltered = term.trim().length > 0 || state !== ALL_STATES;
+  // Right after a search is cleared, the list still holds that search's results until the
+  // debounced query lands, so it only counts as the full list once both agree.
+  const listsEverySupplier = !isFiltered && searchedTerm.length === 0 && !query.isPlaceholderData;
   return (
     <div className="@container grid min-w-0 grid-cols-1 gap-4">
       <div className="flex flex-col gap-3 sm:flex-row">
@@ -71,7 +77,8 @@ export function SupplierPicker({
         suppliers={shown}
         value={value}
         onChange={onChange}
-        isFiltered={term.trim().length > 0 || state !== ALL_STATES}
+        isFiltered={isFiltered}
+        listsEverySupplier={listsEverySupplier}
         onboarding={onboarding}
       />
     </div>
@@ -90,6 +97,7 @@ function SupplierOptions({
   value,
   onChange,
   isFiltered,
+  listsEverySupplier,
   onboarding,
 }: {
   query: ReturnType<typeof useSupplierOptions>;
@@ -97,9 +105,16 @@ function SupplierOptions({
   value: string | null;
   onChange: (supplier: PickableSupplier) => void;
   isFiltered: boolean;
+  listsEverySupplier: boolean;
   onboarding: boolean;
 }) {
   const name = useId();
+  const onlySupplier = onboarding
+    ? onlySupplierToPreselect(suppliers, value, !listsEverySupplier)
+    : null;
+  useEffect(() => {
+    if (onlySupplier !== null) onChange(onlySupplier);
+  }, [onlySupplier, onChange]);
   const grid = onboarding
     ? cn(OPTION_GRID, ONBOARDING_GRID)
     : "grid grid-cols-1 gap-3 sm:grid-cols-2";
@@ -112,7 +127,7 @@ function SupplierOptions({
   if (suppliers.length === 0) {
     return (
       <EmptyState
-        icon={StorefrontIcon}
+        icon={ShopIcon}
         title={isFiltered ? "Nenhum fornecedor com esses filtros" : "Nenhum fornecedor ainda"}
         description={emptySuppliersDescription(isFiltered, onboarding)}
       />
@@ -149,7 +164,7 @@ function SupplierOption({
       className={cn(
         "surface-card relative flex cursor-pointer flex-col gap-3 rounded-3xl bg-card p-4 transition-[box-shadow,transform] duration-150 ease-out active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
         "has-[input:focus-visible]:ring-4 has-[input:focus-visible]:ring-ring/30",
-        checked ? "ring-2 ring-brand" : "hover:ring-1 hover:ring-border",
+        checked ? "ring-2 ring-brand-mark" : "hover:ring-1 hover:ring-border",
       )}
     >
       <input
@@ -168,8 +183,8 @@ function SupplierOption({
             {supplier.niche} · {supplier.city} - {supplier.state}
           </span>
         </span>
-        <CheckCircleIcon
-          weight="fill"
+        <Icon
+          icon={CheckCircleIcon}
           aria-hidden="true"
           className={cn(
             "size-5 shrink-0 text-brand-text transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none",
@@ -181,7 +196,7 @@ function SupplierOption({
       <span className="mt-auto flex flex-col gap-3">
         <ReputationSummary reputation={supplier.reputation} />
         <span className="flex items-center gap-1 text-xs text-muted-foreground">
-          <PackageIcon className="size-3.5" aria-hidden="true" />
+          <Icon icon={LayersIcon} className="size-3.5" aria-hidden="true" />
           {countLabel(supplier.productCount, "produto", "produtos")}
         </span>
       </span>

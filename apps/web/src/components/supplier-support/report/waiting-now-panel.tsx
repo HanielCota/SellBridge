@@ -1,5 +1,6 @@
+import { ChatLineIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { SupplierSupportReport } from "@sellbridge/shared/supplier-support-report";
-import { ChatsCircleIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { TonePill } from "@/components/data/tone-status";
 import { Button } from "@/components/ui/button";
@@ -11,11 +12,11 @@ export function WaitingNowPanel({ waiting }: { waiting: SupplierSupportReport["w
   return (
     <section
       aria-labelledby="report-waiting-title"
-      className="flex flex-col gap-4 rounded-3xl bg-card p-5 sm:flex-row sm:items-center sm:justify-between"
+      className="surface-card flex flex-col gap-4 rounded-3xl bg-card p-5 sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="space-y-1.5">
         <p className="text-sm text-muted-foreground">Agora</p>
-        <h2 id="report-waiting-title" className="text-lg font-semibold tracking-tight">
+        <h2 id="report-waiting-title" className="section-title">
           {copy.headline}
         </h2>
         <div className="flex flex-wrap items-center gap-2">
@@ -24,9 +25,9 @@ export function WaitingNowPanel({ waiting }: { waiting: SupplierSupportReport["w
         </div>
       </div>
       {waiting.count === 0 ? null : (
-        <Button asChild className="h-11 sm:h-9">
+        <Button asChild>
           <Link to="/suporte/revendedores" search={{ status: "open" }}>
-            <ChatsCircleIcon aria-hidden="true" />
+            <Icon icon={ChatLineIcon} aria-hidden="true" />
             Responder agora
           </Link>
         </Button>

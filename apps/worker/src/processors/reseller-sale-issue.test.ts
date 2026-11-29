@@ -368,6 +368,26 @@ describe("the reseller's sale note of a Shopee order", () => {
     expect(await noteOf(shipmentId)).toMatchObject({ accessKey: BLING_KEY, source: "bling" });
   });
 
+  it("uses the Shopee CNPJ the reseller set as intermediary", async () => {
+    const settings = { ...settingsWithCard, shopeeIntermediaryCnpj: "11222333000181" };
+    const { tenantId, sku } = await scenario(settings, "shopee");
+    await nameShop(tenantId, "ana.revenda");
+    const bling = fakeBling(sku, new Date(Date.now() + 3_600_000 - 60_000));
+    const run = processor({
+      ...bling,
+      sale: CARD_SALE,
+      sendSaleInvoice: async () => {},
+      now: () => new Date(),
+      readAttachedInvoice: async () => null,
+    });
+
+    await run();
+
+    expect(bling.state.created).toMatchObject({
+      intermediador: { cnpj: "11222333000181", nomeUsuario: "ana.revenda" },
+    });
+  });
+
   it("waits for Shopee's 5 minutes instead of stopping when SEFAZ's last check finds it authorized", async () => {
     const { shipmentId, tenantId, sku } = await scenario(settingsWithCard, "shopee");
     await nameShop(tenantId, "ana.revenda");

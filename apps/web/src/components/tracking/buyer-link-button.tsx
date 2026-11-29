@@ -13,7 +13,7 @@ import { errorMessage } from "@/lib/errors";
 export function BuyerLinkButton({ shipmentId }: { shipmentId: string }) {
   const mutation = useMutation({
     mutationFn: () => issueBuyerTrackingLinkFn({ data: { shipmentId } }),
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   if (mutation.data !== undefined) {
     return (

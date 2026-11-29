@@ -1,4 +1,4 @@
-import { ReceiptIcon } from "@phosphor-icons/react";
+import { BillIcon } from "@/components/icons/solar";
 import { ESCROW_RELEASE_DELAY_IN_DAYS } from "@sellbridge/shared/escrow-release";
 import { reportPeriodLabel, type ReportPeriod } from "@sellbridge/shared/report-period";
 import type { ReportPeriodSearch } from "@sellbridge/shared/schemas";
@@ -14,6 +14,7 @@ import {
   supplierStatementTotalsQueryOptions,
 } from "@/features/supplier-panel/statement/supplier-statement.queries";
 import { errorMessage } from "@/lib/errors";
+import { PanelNotice } from "../panel-notice";
 import { StatementLines } from "./statement-lines";
 import { StatementSummary } from "./statement-summary";
 
@@ -73,9 +74,9 @@ function LinesSection(props: SupplierStatementPageProps) {
   if (lines.length === 0) {
     return (
       <EmptyState
-        icon={ReceiptIcon}
+        icon={BillIcon}
         title={`Nenhum pedido pago em ${lowerFirst(reportPeriodLabel(props.period))}`}
-        description="Quando um revendedor pagar um pedido seu, ele aparece aqui com o valor, as taxas e o dia em que o dinheiro libera."
+        description="Quando um revendedor pagar um pedido seu, ele aparece aqui."
       />
     );
   }
@@ -92,7 +93,7 @@ function LinesSection(props: SupplierStatementPageProps) {
       {query.hasNextPage ? (
         <Button
           variant="outline"
-          className="h-11 w-full max-w-3xl"
+          className="w-full max-w-3xl"
           disabled={query.isFetchingNextPage}
           onClick={() => void query.fetchNextPage()}
         >
@@ -109,12 +110,15 @@ function LinesSection(props: SupplierStatementPageProps) {
  */
 export function SupplierStatementPage(props: SupplierStatementPageProps) {
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Extrato"
-        description={`Cada pedido que os revendedores pagaram a você pelo SellBridge: o valor dos seus produtos (o frete não entra), os 4% do SellBridge, a tarifa do Asaas e quanto fica para você. O dinheiro fica guardado e é liberado ${ESCROW_RELEASE_DELAY_IN_DAYS} dias depois da entrega.`}
+        description={`Os pedidos que os revendedores pagaram a você e quanto fica para você. O dinheiro é liberado ${ESCROW_RELEASE_DELAY_IN_DAYS} dias depois da entrega.`}
       />
-      <PeriodControls period={props.period} onChange={props.onPeriodChange} />
+      <PanelNotice />
+      <div className="flex max-w-3xl flex-wrap items-center justify-end gap-2">
+        <PeriodControls period={props.period} onChange={props.onPeriodChange} />
+      </div>
       <TotalsSection {...props} />
       <LinesSection {...props} />
     </div>

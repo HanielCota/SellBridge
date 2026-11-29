@@ -18,7 +18,7 @@ export function SupplierLogo({ name, logoUrl }: { name: string; logoUrl: string 
       <img
         src={logoUrl}
         alt=""
-        className="size-11 shrink-0 rounded-lg border bg-muted"
+        className="size-11 shrink-0 rounded-lg border bg-muted object-contain"
         loading="lazy"
         onError={() => setFailedLogo(logoUrl)}
       />

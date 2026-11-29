@@ -1,40 +1,25 @@
-import type { TicketSummary } from "@sellbridge/database/repositories";
-import type { ProfileKind } from "@sellbridge/shared/profile-kind";
+import { AddIcon, HeadphonesRoundSoundIcon } from "@/components/icons/solar";
 import {
+  TICKET_STATUSES,
   ticketsSearchSchema,
-  type TicketCategory,
   type TicketsSearch,
 } from "@sellbridge/shared/schemas";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { HeadsetIcon, PlusIcon } from "@phosphor-icons/react";
-import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
-import { SmartDate } from "@/components/data/smart-date";
-import { PaginationBar } from "@/components/data/pagination-bar";
+import { FilterPanel, ListToolbar } from "@/components/data/list-toolbar";
 import { SearchInput } from "@/components/data/search-input";
-import {
-  TicketCategoryLabel,
-  UnreadSubject,
-  unreadSubjectClass,
-} from "@/components/support/ticket-badges";
-import { TicketStatusBadge } from "@/components/support/ticket-status-badge";
-import { CUSTOMER_TICKET_STATUS_LABELS } from "@/features/support/customer-ticket-state";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
-import { PageHeader } from "@/components/layout/page-header";
-import { TicketStatusFilter } from "@/components/support/ticket-status-filter";
-import { SupportAreaTabs } from "@/components/supplier-support/support-area-tabs";
+import { Icon } from "@/components/icons/icon";
+import { SupportLayout } from "@/components/support/support-layout";
+import { TicketList, type TicketPage } from "@/components/support/ticket-list";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { CUSTOMER_TICKET_STATUS_LABELS } from "@/features/support/customer-ticket-state";
 import { myTicketsQueryOptions } from "@/features/support/support.queries";
-import { supportHoursText } from "@/features/support/response-time";
-import { noTicketsDescription } from "@/features/support/support-copy";
-import { useNow } from "@/hooks/use-now";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
-import { AUTO_CLOSE_AFTER_DAYS } from "@sellbridge/shared/ticket-rules";
 import { errorMessage } from "@/lib/errors";
 import { prefetchOnServer } from "@/lib/prefetch";
-import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/suporte/")({
   validateSearch: ticketsSearchSchema,
@@ -45,194 +30,146 @@ export const Route = createFileRoute("/_app/suporte/")({
   component: SupportPage,
 });
 
-const columnHelper = createServerColumnHelper<TicketSummary>();
-function TicketSubject({ ticket }: { ticket: TicketSummary }) {
+function NewTicketLink() {
   return (
-    <UnreadSubject unread={ticket.hasUnread} hanging>
-      <div className="space-y-0.5">
-        <Link
-          to="/suporte/$ticketId"
-          params={{ ticketId: ticket.id }}
-          className={cn(unreadSubjectClass(ticket.hasUnread), "underline-offset-4 hover:underline")}
-        >
-          {ticket.subject}
-        </Link>
-        <AccountTopicLabel category={ticket.category} className="block" />
-      </div>
-    </UnreadSubject>
+    <Button asChild>
+      <Link to="/suporte/novo">
+        <Icon icon={AddIcon} aria-hidden="true" />
+        Novo chamado
+      </Link>
+    </Button>
   );
 }
 
-/** The topic in the words this account saw when opening the ticket. */
-function AccountTopicLabel({
-  category,
-  className,
-}: {
-  category: TicketCategory;
-  className?: string | undefined;
-}) {
-  const { session } = Route.useRouteContext();
-  return (
-    <TicketCategoryLabel category={category} kind={session.profileKind} className={className} />
-  );
+const ALL_STATUSES = "all";
+
+const STATUS_OPTIONS = [
+  { value: ALL_STATUSES, label: "Todas as situações" },
+  ...TICKET_STATUSES.map((status) => ({
+    value: status,
+    label: CUSTOMER_TICKET_STATUS_LABELS[status],
+  })),
+];
+
+interface TicketFiltersProps {
+  term: string;
+  onTermChange: (term: string) => void;
+  status: TicketsSearch["status"];
+  onStatusChange: (status: TicketsSearch["status"]) => void;
 }
 
-/** The unread reply has its dot beside the subject, so the status always shows here. */
-function TicketState({ ticket }: { ticket: TicketSummary }) {
-  return <TicketStatusBadge status={ticket.status} labels={CUSTOMER_TICKET_STATUS_LABELS} />;
-}
-
-const columns = columnHelper.columns([
-  columnHelper.accessor("subject", {
-    header: "Assunto",
-    cell: (info) => <TicketSubject ticket={info.row.original} />,
-  }),
-  columnHelper.accessor("status", {
-    header: "Situação",
-    cell: (info) => <TicketState ticket={info.row.original} />,
-  }),
-  columnHelper.accessor("updatedAt", {
-    header: "Última atualização",
-    cell: (info) => (
-      <SmartDate date={info.getValue()} className="whitespace-nowrap text-muted-foreground" />
-    ),
-  }),
-]);
-
-function MobileTicketRow({ row }: { row: TicketSummary }) {
+/** One row: the search, the situation inside "Filtros", and "Novo chamado" last. */
+function TicketFilters({ term, onTermChange, status, onStatusChange }: TicketFiltersProps) {
   return (
-    <Link to="/suporte/$ticketId" params={{ ticketId: row.id }} className="block">
-      <UnreadSubject unread={row.hasUnread}>
-        <div className="space-y-1.5">
-          <div className="flex items-start justify-between gap-3">
-            <p className={cn("min-w-0", unreadSubjectClass(row.hasUnread))}>{row.subject}</p>
-            <TicketState ticket={row} />
-          </div>
-          <p className="text-xs text-muted-foreground">
-            <AccountTopicLabel category={row.category} /> · <SmartDate date={row.updatedAt} />
-          </p>
-        </div>
-      </UnreadSubject>
-    </Link>
-  );
-}
-
-function SupportHeader() {
-  const now = useNow();
-  const { session } = Route.useRouteContext();
-  return (
-    <>
-      <PageHeader
-        title="Suporte"
-        description={`${supportHoursText(now)} Chamados respondidos ficam abertos por ${AUTO_CLOSE_AFTER_DAYS} dias esperando seu retorno.`}
-        actions={
-          <Button asChild>
-            <Link to="/suporte/novo">
-              <PlusIcon aria-hidden="true" />
-              Novo chamado
-            </Link>
-          </Button>
+    <ListToolbar
+      action={<NewTicketLink />}
+      search={
+        <SearchInput
+          label="Buscar chamados"
+          placeholder="Buscar pelo assunto"
+          className="w-full"
+          value={term}
+          onValueChange={onTermChange}
+        />
+      }
+    >
+      <FilterPanel
+        groups={[
+          {
+            key: "status",
+            label: "Situação",
+            options: STATUS_OPTIONS,
+            value: status ?? ALL_STATUSES,
+            defaultValue: ALL_STATUSES,
+          },
+        ]}
+        onApply={({ groups }) =>
+          onStatusChange(TICKET_STATUSES.find((option) => option === groups.status))
         }
       />
-      <SupportAreaTabs current="platform" kind={session.profileKind} />
-    </>
+    </ListToolbar>
   );
 }
 
-function NoTickets({
-  isFiltered,
-  profileKind,
-  onClearFilter,
-}: {
-  isFiltered: boolean;
-  profileKind: ProfileKind;
-  onClearFilter: () => void;
-}) {
-  if (isFiltered) {
-    return (
-      <EmptyState
-        icon={HeadsetIcon}
-        title="Nenhum chamado com essa busca ou situação"
-        description="Mude a busca ou a situação. Seus outros chamados continuam na lista completa."
-        action={
-          <Button variant="outline" onClick={onClearFilter}>
-            Ver todos os chamados
-          </Button>
-        }
-      />
-    );
-  }
+/** Before the first ticket: what this place is, and the way to open one. */
+function FirstTicket() {
   return (
     <EmptyState
-      icon={HeadsetIcon}
+      icon={HeadphonesRoundSoundIcon}
       title="Você ainda não abriu chamados"
-      description={noTicketsDescription(profileKind)}
+      description="Escolha um assunto ao lado ou abra um chamado. A resposta chega aqui e por e-mail."
+      action={<NewTicketLink />}
+    />
+  );
+}
+
+function NoMatch({ onClearFilter }: { onClearFilter: () => void }) {
+  return (
+    <EmptyState
+      icon={HeadphonesRoundSoundIcon}
+      title="Nenhum chamado com essa busca ou situação"
+      description="Mude a busca ou a situação."
       action={
-        <Button asChild>
-          <Link to="/suporte/novo">Abrir chamado</Link>
+        <Button variant="secondary" onClick={onClearFilter}>
+          Ver todos os chamados
         </Button>
       }
     />
   );
 }
 
-interface TicketsTableProps {
-  tickets: {
-    items: TicketSummary[];
-    page: number;
-    totalPages: number;
-    total: number;
-  };
+interface TicketsSectionProps {
+  query: UseQueryResult<TicketPage>;
+  isFiltered: boolean;
+  filters: TicketFiltersProps;
+  onClearFilter: () => void;
   onPageChange: (page: number) => void;
 }
 
-function TicketsTable({ tickets, onPageChange }: TicketsTableProps) {
+/**
+ * "Seus chamados": the control row, then the list. While the list loads or fails there is no row,
+ * so "Novo chamado" stands alone above it; before the first ticket the empty state offers it.
+ */
+function TicketsSection({
+  query,
+  isFiltered,
+  filters,
+  onClearFilter,
+  onPageChange,
+}: TicketsSectionProps) {
+  const { session } = Route.useRouteContext();
+  if (query.isPending) {
+    return (
+      <>
+        <ListToolbar action={<NewTicketLink />} />
+        <Skeleton className="h-64 rounded-3xl" aria-label="Carregando chamados" />
+      </>
+    );
+  }
+  if (query.isError) {
+    return (
+      <>
+        <ListToolbar action={<NewTicketLink />} />
+        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+      </>
+    );
+  }
+  const isEmpty = query.data.items.length === 0;
+  if (isEmpty && !isFiltered) {
+    return <FirstTicket />;
+  }
   return (
-    <DataTable
-      columns={columns}
-      data={tickets.items}
-      getRowId={(row) => row.id}
-      caption="Seus chamados de suporte"
-      renderMobileRow={(row) => <MobileTicketRow row={row} />}
-      footer={
-        <PaginationBar
-          page={tickets.page}
-          totalPages={tickets.totalPages}
-          total={tickets.total}
-          itemLabel={{ one: "chamado", other: "chamados" }}
-          onPageChange={onPageChange}
-        />
-      }
-    />
-  );
-}
-
-function TicketFilters({
-  term,
-  onTermChange,
-  status,
-  onStatusChange,
-}: {
-  term: string;
-  onTermChange: (term: string) => void;
-  status: TicketsSearch["status"];
-  onStatusChange: (status: TicketsSearch["status"]) => void;
-}) {
-  return (
-    <div className="flex flex-col gap-3 sm:flex-row">
-      <SearchInput
-        label="Buscar chamados"
-        placeholder="Buscar pelo assunto"
-        className="flex-1"
-        value={term}
-        onValueChange={onTermChange}
-      />
-      <TicketStatusFilter
-        labels={CUSTOMER_TICKET_STATUS_LABELS}
-        value={status}
-        onChange={onStatusChange}
-      />
-    </div>
+    <section aria-labelledby="my-tickets-title" className="space-y-4">
+      <h2 id="my-tickets-title" className="section-title">
+        Seus chamados
+      </h2>
+      <TicketFilters {...filters} />
+      {isEmpty ? (
+        <NoMatch onClearFilter={onClearFilter} />
+      ) : (
+        <TicketList tickets={query.data} kind={session.profileKind} onPageChange={onPageChange} />
+      )}
+    </section>
   );
 }
 
@@ -251,45 +188,20 @@ function SupportPage() {
     commitQuery: (nextQuery) => updateSearch({ query: nextQuery }),
   });
 
-  if (query.isPending) {
-    return (
-      <>
-        <SupportHeader />
-        <Skeleton className="h-64 rounded-3xl" aria-label="Carregando chamados" />
-      </>
-    );
-  }
-  if (query.isError) {
-    return (
-      <>
-        <SupportHeader />
-        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
-      </>
-    );
-  }
-
-  const isFiltered = search.status !== undefined || search.query !== undefined;
-  const isEmpty = query.data.items.length === 0;
   return (
-    <>
-      <SupportHeader />
-      {isEmpty && !isFiltered ? null : (
-        <TicketFilters
-          term={term}
-          onTermChange={setTerm}
-          status={search.status}
-          onStatusChange={(status) => updateSearch({ status })}
-        />
-      )}
-      {isEmpty ? (
-        <NoTickets
-          isFiltered={isFiltered}
-          profileKind={session.profileKind}
-          onClearFilter={() => updateSearch({ status: undefined, query: undefined })}
-        />
-      ) : (
-        <TicketsTable tickets={query.data} onPageChange={(page) => updateSearch({ page })} />
-      )}
-    </>
+    <SupportLayout area="platform" kind={session.profileKind}>
+      <TicketsSection
+        query={query}
+        isFiltered={search.status !== undefined || search.query !== undefined}
+        filters={{
+          term,
+          onTermChange: setTerm,
+          status: search.status,
+          onStatusChange: (status) => updateSearch({ status }),
+        }}
+        onClearFilter={() => updateSearch({ status: undefined, query: undefined })}
+        onPageChange={(page) => updateSearch({ page })}
+      />
+    </SupportLayout>
   );
 }

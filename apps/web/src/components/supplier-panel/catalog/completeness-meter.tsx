@@ -1,8 +1,9 @@
+import { CheckCircleIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type {
   CompletenessIssue,
   CompletenessReport,
 } from "@sellbridge/shared/supplier-panel-catalog-completeness";
-import { CheckCircleIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { TERM_HINTS } from "@/components/icons/action-icons";
 import { HintedText } from "@/components/ui/hint";
@@ -74,7 +75,7 @@ export function CompletenessMeter({
     <section aria-labelledby="completeness-title" className="space-y-4">
       <div className="space-y-2">
         <div className="flex items-baseline justify-between gap-2">
-          <h2 id="completeness-title" className="text-subhead font-semibold">
+          <h2 id="completeness-title" className="section-title">
             Completude
           </h2>
           <span className="text-2xl font-semibold tracking-tight tabular-nums">
@@ -84,7 +85,7 @@ export function CompletenessMeter({
         <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted">
           <div
             className={cn(
-              "h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none",
+              "h-full rounded-full transition-[width] duration-300 ease-out-strong motion-reduce:transition-none",
               barTone(report),
             )}
             style={{ width: `${report.score}%` }}
@@ -115,11 +116,17 @@ export function CompletenessMeter({
       {report.blocking.length === 0 &&
       report.improvements.length === 0 &&
       report.fiscal.length === 0 ? (
-        <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
-          <CheckCircleIcon weight="fill" className="size-4" aria-hidden="true" />
-          Nada pendente.
-        </p>
+        <NothingPending />
       ) : null}
     </section>
+  );
+}
+
+function NothingPending() {
+  return (
+    <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
+      <Icon icon={CheckCircleIcon} className="size-4" aria-hidden="true" />
+      Nada pendente.
+    </p>
   );
 }

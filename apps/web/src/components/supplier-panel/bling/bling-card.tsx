@@ -1,4 +1,5 @@
-import { ArrowsClockwiseIcon, PlugsConnectedIcon } from "@phosphor-icons/react";
+import { PlugIcon, RefreshIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -42,11 +43,11 @@ function CardHeading({
   return (
     <div className="flex items-start gap-3.5">
       <span className="grid size-11 flex-none place-items-center rounded-2xl bg-brand/15 text-brand-text">
-        <PlugsConnectedIcon aria-hidden="true" className="size-5" />
+        <Icon icon={PlugIcon} aria-hidden="true" className="size-5" />
       </span>
       <div className="grid min-w-0 gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id="bling-card-title" className="text-subhead font-medium">
+          <h2 id="bling-card-title" className="section-title">
             {title}
           </h2>
           {badge}
@@ -67,7 +68,7 @@ export function BlingConnectCard({ supplierId }: { supplierId: string }) {
         Bling.
       </CardHeading>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Button asChild size="lg">
+        <Button asChild>
           <a href={blingConnectHref(supplierId)}>Conectar Bling</a>
         </Button>
         <span className="text-sm text-muted-foreground">
@@ -87,7 +88,7 @@ function BlingPermissionCard({ supplierId }: { supplierId: string }) {
         produtos continuam como estão.
       </CardHeading>
       <div>
-        <Button asChild size="lg">
+        <Button asChild>
           <a href={blingConnectHref(supplierId)}>Reconectar o Bling</a>
         </Button>
       </div>
@@ -121,7 +122,7 @@ export function BlingReconnectCard({
         produtos que você já importou continuam como estão.
       </CardHeading>
       <div>
-        <Button asChild size="lg">
+        <Button asChild>
           <a href={blingConnectHref(supplierId)}>Reconectar o Bling</a>
         </Button>
       </div>
@@ -188,7 +189,7 @@ function DisconnectLink({ supplierId }: { supplierId: string }) {
               setOpen(false);
               toast.success("Bling desconectado. Seus produtos continuam no SellBridge.");
             },
-            onError: (error) => toast.error(errorMessage(error)),
+            onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
           })
         }
       />
@@ -208,17 +209,18 @@ function ConnectedActions({ supplierId, sending }: { supplierId: string; sending
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <Button
-        size="lg"
         disabled={startRead.isPending}
         onClick={() =>
-          startRead.mutate(undefined, { onError: (error) => toast.error(errorMessage(error)) })
+          startRead.mutate(undefined, {
+            onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
+          })
         }
       >
         {startRead.isPending ? "Começando…" : "Importar do Bling"}
       </Button>
       <Button
         variant="outline"
-        size="lg"
+
         disabled={sendCatalog.isPending || sending}
         onClick={() =>
           sendCatalog.mutate(undefined, {
@@ -226,7 +228,7 @@ function ConnectedActions({ supplierId, sending }: { supplierId: string; sending
               toast.success(
                 "Pronto: vamos criar no Bling os produtos que faltam lá. Leva alguns minutos.",
               ),
-            onError: (error) => toast.error(errorMessage(error)),
+            onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
           })
         }
       >
@@ -251,7 +253,8 @@ export function BlingConnectedCard(props: {
         {connectionLine(props.connection)}
       </CardHeading>
       <p className="flex items-start gap-2 text-sm">
-        <ArrowsClockwiseIcon
+        <Icon
+          icon={RefreshIcon}
           aria-hidden="true"
           className="mt-0.5 size-4 flex-none text-brand-text"
         />

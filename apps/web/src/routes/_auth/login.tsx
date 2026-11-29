@@ -4,7 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, getRouteApi, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
-import { AuthSubmitButton } from "@/components/auth/auth-page";
+import { AuthPageHeader, AuthSubmitButton } from "@/components/auth/auth-page";
 import { GoogleSignIn } from "@/components/auth/google-sign-in";
 import { liveFieldBindings, submitHandler } from "@/components/form/form-bindings";
 import { FloatingPasswordField, FloatingTextField } from "@/components/form/floating-field";
@@ -34,6 +34,8 @@ const loginSearchSchema = z.object({
   contaExcluida: z.boolean().optional(),
 });
 
+const LOGIN_DESCRIPTION = "Acesse o SellBridge para acompanhar suas lojas, publicações e vendas.";
+
 const passwordRequiredSchema = signInSchema.shape.password;
 
 export const Route = createFileRoute("/_auth/login")({
@@ -41,7 +43,7 @@ export const Route = createFileRoute("/_auth/login")({
   head: () => ({
     meta: shareMeta({
       title: "Entrar | SellBridge",
-      description: "Acesse o SellBridge para acompanhar suas lojas, publicações e vendas.",
+      description: LOGIN_DESCRIPTION,
     }),
   }),
   component: LoginPage,
@@ -220,7 +222,7 @@ function LoginPage() {
   const search = Route.useSearch();
   return (
     <div className="space-y-8">
-      <h1 className="sr-only">Entrar</h1>
+      <AuthPageHeader title="Entrar" description={LOGIN_DESCRIPTION} />
       <LoginNotices />
       <div className="grid gap-5">
         {signInOptions.google ? (

@@ -1,4 +1,5 @@
-import { DownloadSimpleIcon } from "@phosphor-icons/react";
+import { DownloadMinimalisticIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { ErpImportRow } from "@sellbridge/shared/erp-catalog";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -43,7 +44,7 @@ function Summary({
   const { products, existing, fresh, ...grids } = countBlingProducts(rows);
   return (
     <div className="grid gap-1.5">
-      <h2 className="text-subhead font-medium">
+      <h2 className="section-title">
         {count(products, "produto encontrado", "produtos encontrados")} no Bling
       </h2>
       <p className="text-sm text-muted-foreground">
@@ -78,14 +79,14 @@ function NewProductsCsvButton({ supplierId, readId }: { supplierId: string; read
       const { csv } = await supplierBlingNewProductsCsv({ data: { supplierId, readId } });
       downloadCsv("produtos-novos-do-bling.csv", csv);
     } catch (error) {
-      toast.error(errorMessage(error));
+      toast.error(errorMessage(error), { id: "action-error" });
     } finally {
       setBusy(false);
     }
   }
   return (
-    <Button variant="outline" size="lg" disabled={busy} onClick={() => void download()}>
-      <DownloadSimpleIcon aria-hidden="true" />
+    <Button variant="outline" disabled={busy} onClick={() => void download()}>
+      <Icon icon={DownloadMinimalisticIcon} aria-hidden="true" />
       {busy ? "Baixando…" : "Baixar os novos em planilha"}
     </Button>
   );
@@ -130,13 +131,12 @@ function PreviewFooter(props: {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
       <Button
-        size="lg"
         disabled={props.created + props.updated === 0 || props.missing > 0 || props.importing}
         onClick={props.onImport}
       >
         {props.importing ? "Importando…" : importActionLabel(props)}
       </Button>
-      <Button variant="outline" size="lg" disabled={props.importing} onClick={props.onCancel}>
+      <Button variant="outline" disabled={props.importing} onClick={props.onCancel}>
         Cancelar
       </Button>
       {props.missing > 0 ? (
@@ -152,6 +152,10 @@ function PreviewFooter(props: {
 function productsToImport(rows: readonly ErpImportRow[]) {
   const counts = countBlingProducts(rows);
   return { created: counts.fresh, updated: counts.existing };
+}
+
+function showImportError(error: unknown) {
+  toast.error(errorMessage(error), { id: "action-error" });
 }
 
 function PreviewBody(props: PreviewBodyProps) {
@@ -172,7 +176,7 @@ function PreviewBody(props: PreviewBodyProps) {
           resellerDiscountTenths: prices.discount,
         },
       },
-      { onSuccess: props.onImported, onError: (error) => toast.error(errorMessage(error)) },
+      { onSuccess: props.onImported, onError: showImportError },
     );
   }
 
@@ -199,7 +203,7 @@ function PreviewBody(props: PreviewBodyProps) {
             ))}
           </ul>
           {shown < newRows.length ? (
-            <Button variant="outline" size="lg" onClick={() => setShown(shown + ROWS_PER_PAGE)}>
+            <Button variant="outline" onClick={() => setShown(shown + ROWS_PER_PAGE)}>
               Mostrar mais {integer.format(Math.min(ROWS_PER_PAGE, newRows.length - shown))}
             </Button>
           ) : null}

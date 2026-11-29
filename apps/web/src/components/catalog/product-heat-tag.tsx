@@ -1,11 +1,11 @@
-import { productHeatLevel, type ProductHeatLevel } from "@sellbridge/shared/product-heat";
 import {
   FireIcon,
   SnowflakeIcon,
-  ThermometerHotIcon,
-  ThermometerSimpleIcon,
-  type Icon,
-} from "@phosphor-icons/react";
+  TemperatureIcon,
+  ThermometerIcon,
+} from "@/components/icons/solar";
+import { Icon, type IconData } from "@/components/icons/icon";
+import { productHeatLevel, type ProductHeatLevel } from "@sellbridge/shared/product-heat";
 import { HintedText } from "@/components/ui/hint";
 import {
   PRODUCT_HEAT_HINT,
@@ -15,17 +15,17 @@ import {
 import { cn } from "@/lib/utils";
 
 /** Tinted tag, dark text on the light tint: heat reads warm to cold, no sale stays neutral grey. */
-const HEAT_STYLES: Record<ProductHeatLevel, { icon: Icon; classes: string }> = {
+const HEAT_STYLES: Record<ProductHeatLevel, { icon: IconData; classes: string }> = {
   hot: { icon: FireIcon, classes: "bg-orange-500/15 text-orange-800 dark:text-orange-300" },
   warm: {
-    icon: ThermometerHotIcon,
+    icon: TemperatureIcon,
     classes: "bg-amber-500/15 text-amber-800 dark:text-amber-300",
   },
   cold: {
     icon: SnowflakeIcon,
     classes: "bg-sky-600/12 text-sky-800 dark:bg-sky-500/15 dark:text-sky-300",
   },
-  none: { icon: ThermometerSimpleIcon, classes: "bg-foreground/[0.06] text-muted-foreground" },
+  none: { icon: ThermometerIcon, classes: "bg-foreground/[0.06] text-muted-foreground" },
 };
 
 /**
@@ -55,7 +55,7 @@ export function ProductHeatTag({
           classes,
         )}
       >
-        <HeatIcon className="size-3.5 shrink-0" weight="fill" aria-hidden="true" />
+        <Icon icon={HeatIcon} className="size-3.5 shrink-0" aria-hidden="true" />
         {PRODUCT_HEAT_LABELS[level]}
       </span>
       {sales === null ? null : (

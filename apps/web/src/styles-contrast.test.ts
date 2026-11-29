@@ -51,6 +51,20 @@ function parseOklch(value: string | undefined): Linear {
   return oklchToLinearSrgb(lightness ?? 0, chroma ?? 0, hue ?? 0);
 }
 
+function parseColor(value: string | undefined): Linear {
+  const hex = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(value ?? "");
+  if (hex === null) {
+    return parseOklch(value);
+  }
+
+  const [, red = "00", green = "00", blue = "00"] = hex;
+  return [
+    toLinear(Number.parseInt(red, 16) / 255),
+    toLinear(Number.parseInt(green, 16) / 255),
+    toLinear(Number.parseInt(blue, 16) / 255),
+  ];
+}
+
 const clampChannel = (channel: number) => Math.min(1, Math.max(0, channel));
 
 /** Björn Ottosson's OKLab matrices (https://bottosson.github.io/posts/oklab/). */
@@ -93,22 +107,22 @@ function contrast(first: Linear, second: Linear): number {
 }
 
 const tokens = lightTokens();
-const card = parseOklch(tokens.get("card"));
-const background = parseOklch(tokens.get("background"));
+const card = parseColor(tokens.get("card"));
+const background = parseColor(tokens.get("background"));
 const INTERFACE_MINIMUM = 3;
 
 describe("light-mode contrast of small graphics", () => {
   it.each(["brand-mark", "finance-gain"])(
     "--%s reaches 3:1 on cards and on the page background",
     (token) => {
-      const color = parseOklch(tokens.get(token));
+      const color = parseColor(tokens.get(token));
       expect(contrast(color, card)).toBeGreaterThanOrEqual(INTERFACE_MINIMUM);
       expect(contrast(color, background)).toBeGreaterThanOrEqual(INTERFACE_MINIMUM);
     },
   );
 
   it("--ring reaches 3:1 at the 70% the global focus outline draws it", () => {
-    const ring = parseOklch(tokens.get("ring"));
+    const ring = parseColor(tokens.get("ring"));
     expect(contrast(over(ring, 0.7, card), card)).toBeGreaterThanOrEqual(INTERFACE_MINIMUM);
     expect(contrast(over(ring, 0.7, background), background)).toBeGreaterThanOrEqual(
       INTERFACE_MINIMUM,
@@ -116,7 +130,7 @@ describe("light-mode contrast of small graphics", () => {
   });
 
   it("the switch's off track (foreground at 45%) reaches 3:1 on cards", () => {
-    const foreground = parseOklch(tokens.get("foreground"));
+    const foreground = parseColor(tokens.get("foreground"));
     expect(contrast(over(foreground, 0.45, card), card)).toBeGreaterThanOrEqual(INTERFACE_MINIMUM);
   });
 });
@@ -127,7 +141,7 @@ describe.each([
   ["light", lightTokens()],
   ["dark", darkTokens()],
 ])("%s theme: chosen items, actions and checkboxes", (_theme, theme) => {
-  const color = (name: string) => parseOklch(resolve(theme, name));
+  const color = (name: string) => parseColor(resolve(theme, name));
 
   it("the chosen item's label reads at 4.5:1 on its fill", () => {
     expect(contrast(color("selected-foreground"), color("selected"))).toBeGreaterThanOrEqual(
@@ -151,7 +165,7 @@ describe.each([
 
 describe("dark theme: the chosen item stays quieter than the action", () => {
   const theme = darkTokens();
-  const color = (name: string) => parseOklch(resolve(theme, name));
+  const color = (name: string) => parseColor(resolve(theme, name));
 
   it("the chosen item's fill is darker than the action green", () => {
     expect(luminance(color("selected"))).toBeLessThan(luminance(color("primary")));

@@ -183,7 +183,7 @@ test("the team releases a false alarm and the store publishes again", async ({ b
   const team = await browser.newPage();
   await signIn(team, ADMIN_USER);
   await enableAdminMode(team);
-  await gotoHydrated(team, `/admin/clientes/${seller.userId}`);
+  await gotoHydrated(team, `/admin/clientes/${seller.userId}?secao=lojas`);
   await expect(team.getByText(`Compras indo para ${supplier.name}`)).toBeVisible();
   await team.getByRole("button", { name: "Liberar: é alarme falso" }).click();
   const dialog = team.getByRole("dialog");

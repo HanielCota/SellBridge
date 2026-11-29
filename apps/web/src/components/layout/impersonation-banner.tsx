@@ -1,4 +1,5 @@
-import { EyeIcon } from "@phosphor-icons/react";
+import { EyeIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -41,7 +42,7 @@ export function ImpersonationBanner({
       aria-label="Acesso como cliente"
       className="sticky top-0 z-20 flex items-center justify-center gap-3 bg-amber-400 px-4 py-2 text-sm text-amber-950"
     >
-      <EyeIcon className="size-4 shrink-0" aria-hidden="true" />
+      <Icon icon={EyeIcon} className="size-4 shrink-0" aria-hidden="true" />
       {/* On a phone the bar keeps to who and until when; the rest would take a third of the screen. */}
       <span className="min-w-0">
         Você está usando a conta de <strong className="font-semibold">{customerName}</strong>

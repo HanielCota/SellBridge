@@ -1,4 +1,5 @@
-import { CheckIcon, CircleNotchIcon, WarningIcon } from "@phosphor-icons/react";
+import { CheckIcon, DangerTriangleIcon, RefreshCircleIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { Button } from "@/components/ui/button";
 import type { AutosaveState } from "@/features/supplier-panel/catalog/use-draft-autosave";
 import { TERM_HINTS } from "@/components/icons/action-icons";
@@ -16,10 +17,10 @@ function StatusLine({ state }: { state: AutosaveState }) {
       );
     }
     case "needs-sku": {
-      return <span className="text-muted-foreground">Informe o código para salvar</span>;
+      return <span className="text-muted-foreground">Digite o código para salvar</span>;
     }
     case "needs-title": {
-      return <span className="text-muted-foreground">Informe o nome do produto para salvar</span>;
+      return <span className="text-muted-foreground">Digite o nome do produto para salvar</span>;
     }
     case "invalid": {
       return (
@@ -31,7 +32,8 @@ function StatusLine({ state }: { state: AutosaveState }) {
     case "saving": {
       return (
         <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-          <CircleNotchIcon
+          <Icon
+            icon={RefreshCircleIcon}
             className="size-3.5 animate-spin motion-reduce:animate-none"
             aria-hidden="true"
           />
@@ -42,7 +44,7 @@ function StatusLine({ state }: { state: AutosaveState }) {
     case "saved": {
       return (
         <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400">
-          <CheckIcon className="size-3.5" aria-hidden="true" />
+          <Icon icon={CheckIcon} className="size-3.5" aria-hidden="true" />
           Salvo às {TIME_FORMAT.format(state.at)}
         </span>
       );
@@ -50,7 +52,7 @@ function StatusLine({ state }: { state: AutosaveState }) {
     default: {
       return (
         <span className="inline-flex items-start gap-1.5 text-destructive">
-          <WarningIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+          <Icon icon={DangerTriangleIcon} className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
           {state.message}
         </span>
       );

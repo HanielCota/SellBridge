@@ -94,7 +94,7 @@ export function PaymentMethodDialog({
           <output className="block text-sm text-muted-foreground">Abrindo o pagamento...</output>
         ) : null}
         <DialogFooter>
-          <Button variant="outline" className="h-11" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancelar
           </Button>
         </DialogFooter>
@@ -170,7 +170,7 @@ export function PlanChangeDialog({
       title={`Mudar para o ${target.name}`}
       description={copy?.description ?? waiting}
       confirmLabel={copy?.confirmLabel ?? "Confirmar"}
-      pendingLabel={change.isPending ? "Enviando..." : "Aguarde..."}
+      pendingLabel={change.isPending ? "Enviando..." : "Espere…"}
       isPending={change.isPending || copy === null}
       onConfirm={() => change.mutate(undefined, { onSuccess: () => onOpenChange(false) })}
     />

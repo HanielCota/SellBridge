@@ -1,24 +1,23 @@
+import { LayersIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { MissingFiscalNotice } from "./missing-fiscal-notice";
 import type {
   CatalogListSearch,
   CatalogStatusFilter,
 } from "@sellbridge/shared/supplier-panel-catalog-schemas";
-import { PackageIcon, SquaresFourIcon } from "@phosphor-icons/react";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { FilterTabs } from "@/components/data/filter-tabs";
+import {
+  FilterPanel,
+  ListToolbar,
+  SortMenu,
+  type FilterGroupSpec,
+} from "@/components/data/list-toolbar";
 import { SearchInput } from "@/components/data/search-input";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { supplierPanelListProducts } from "@/features/supplier-panel/catalog/catalog.functions";
 import { supplierPanelProductsQueryOptions } from "@/features/supplier-panel/catalog/catalog.queries";
@@ -26,6 +25,7 @@ import { usePanelSupplierCanAddProducts } from "@/features/supplier-panel/use-pa
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
 import { CatalogProductTable, type OpenGrid, type OpenProduct } from "./catalog-product-table";
+import { PanelNotice } from "../panel-notice";
 import { ProductSpreadsheetMenu } from "./product-spreadsheet-menu";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { Hint } from "@/components/ui/hint";
@@ -52,40 +52,6 @@ function sortKey(option: Pick<CatalogListSearch, "sort" | "direction">): string 
   return `${option.sort}:${option.direction}`;
 }
 
-/** Phones have no column headers: the same sorting lives in a select above the list. */
-function MobileSortSelect({
-  search,
-  onChange,
-}: {
-  search: CatalogListSearch;
-  onChange: (change: Partial<CatalogListSearch>) => void;
-}) {
-  return (
-    <div className="md:hidden">
-      <Select
-        value={sortKey(search)}
-        onValueChange={(value) => {
-          const option = SORT_OPTIONS.find((candidate) => sortKey(candidate) === value);
-          if (option !== undefined) {
-            onChange({ sort: option.sort, direction: option.direction, page: 1 });
-          }
-        }}
-      >
-        <SelectTrigger aria-label="Ordenar produtos" className="w-full">
-          <SelectValue placeholder="Ordenar" />
-        </SelectTrigger>
-        <SelectContent>
-          {SORT_OPTIONS.map((option) => (
-            <SelectItem key={sortKey(option)} value={sortKey(option)}>
-              {option.label}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
-}
-
 type CatalogListQuery = UseQueryResult<Awaited<ReturnType<typeof supplierPanelListProducts>>>;
 
 function CatalogListBody({
@@ -107,12 +73,10 @@ function CatalogListBody({
     const filtered = search.query !== undefined || search.status !== "all";
     return (
       <EmptyState
-        icon={PackageIcon}
-        title={filtered ? "Nenhum resultado" : "Nenhum produto"}
+        icon={LayersIcon}
+        title={filtered ? "Nenhum produto com essa busca" : "Nenhum produto ainda"}
         description={
-          filtered
-            ? "Nenhum produto com este status ou busca. Ajuste os filtros."
-            : "Os produtos que você cadastrar aparecem aqui."
+          filtered ? "Mude a busca ou o status." : "Os produtos que você cadastrar aparecem aqui."
         }
         action={
           filtered ? (
@@ -151,18 +115,18 @@ interface CatalogProductListProps {
   onCreateProduct: () => void;
   /** Opens "Sugestões de grade"; shown while grids are on. */
   onOpenGrouping: () => void;
-  /** More header actions, before "Cadastrar produto" (the page's "Baixar"). */
+  /** More row actions, after "Ordenar" and before "Mais ações" (the page's "Baixar"). */
   headerActions?: ReactNode;
 }
 
 const CreateProductIcon = ACTION_ICONS.createProduct.icon;
 
 /**
- * The header's product actions: the spreadsheet menu (download, import, template) and
- * "Cadastrar produto". A switched-off supplier keeps only the downloads (the server refuses
- * new products too).
+ * The row's product actions after "Filtros" and "Ordenar": the page's "Baixar", "Mais ações"
+ * (spreadsheet and, with grids on, "Juntar cores e tamanhos") and, last, "Cadastrar produto".
+ * A switched-off supplier keeps only the downloads (the server refuses new products too).
  */
-function ProductListActions({
+function useProductListActions({
   supplierId,
   search,
   productCount,
@@ -177,71 +141,110 @@ function ProductListActions({
   canGroup: boolean;
   onCreateProduct: () => void;
   onOpenGrouping: () => void;
-}) {
+}): { secondary: ReactNode; primary: ReactNode } {
   const canAddProducts = usePanelSupplierCanAddProducts();
-  return (
-    <div className="flex flex-wrap gap-3">
+  return {
+    secondary: (
       <ProductSpreadsheetMenu
         supplierId={supplierId}
         filters={{ status: search.status, query: search.query, fiscal: search.fiscal }}
         productCount={productCount}
         canImport={canAddProducts}
+        onOpenGrouping={canAddProducts && canGroup ? onOpenGrouping : undefined}
       />
-      {canAddProducts && canGroup ? (
-        <Button variant="outline" onClick={onOpenGrouping}>
-          <SquaresFourIcon aria-hidden="true" />
-          Juntar cores e tamanhos
-        </Button>
-      ) : null}
-      {canAddProducts ? <CreateProductButton onCreateProduct={onCreateProduct} /> : null}
-    </div>
-  );
+    ),
+    primary: canAddProducts ? <CreateProductButton onCreateProduct={onCreateProduct} /> : undefined,
+  };
 }
 
 function CreateProductButton({ onCreateProduct }: { onCreateProduct: () => void }) {
   return (
     <Hint label={ACTION_ICONS.createProduct.hint} openOnTap={false}>
       <Button onClick={onCreateProduct}>
-        <CreateProductIcon aria-hidden="true" />
+        <Icon icon={CreateProductIcon} aria-hidden="true" />
         Cadastrar produto
       </Button>
     </Hint>
   );
 }
 
-/** The status tabs and the search box above the list. */
+const SORT_MENU_OPTIONS = SORT_OPTIONS.map((option) => ({
+  value: sortKey(option),
+  label: option.label,
+}));
+
+/** The status group, each option with how many products it holds ("Reprovados · 2"). */
+function statusGroup(
+  counts: Partial<Record<CatalogStatusFilter, number>> | undefined,
+  status: CatalogStatusFilter,
+): FilterGroupSpec {
+  return {
+    key: "status",
+    label: "Situação",
+    options: STATUS_TABS.map((tab) => {
+      const count = counts?.[tab.value];
+      return {
+        value: tab.value,
+        label: count === undefined ? tab.label : `${tab.label} · ${count}`,
+      };
+    }),
+    value: status,
+    defaultValue: "all",
+  };
+}
+
+/**
+ * Search on the left; "Filtros" (status) and "Ordenar" as compact buttons on the right, then
+ * the page's other actions and, last, its main one.
+ */
 function CatalogFilters({
   counts,
   search,
   onSearchChange,
+  actions,
 }: {
   counts: Partial<Record<CatalogStatusFilter, number>> | undefined;
   search: CatalogListSearch;
   onSearchChange: (change: Partial<CatalogListSearch>) => void;
+  actions: { secondary: ReactNode; primary: ReactNode };
 }) {
   const { term, setTerm } = useUrlSearchQuery({
     urlQuery: search.query,
     commitQuery: (value) => onSearchChange({ query: value, page: 1 }),
   });
   return (
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-      <div className="max-w-full overflow-x-auto">
-        <FilterTabs
-          legend="Situação dos produtos"
-          tabs={STATUS_TABS.map((tab) => ({ ...tab, count: counts?.[tab.value] }))}
-          value={search.status}
-          onChange={(status) => onSearchChange({ status, page: 1 })}
+    <ListToolbar
+      search={
+        <SearchInput
+          label="Buscar produtos"
+          placeholder="Buscar por código ou título"
+          value={term}
+          onValueChange={setTerm}
+          maxLength={100}
+          className="w-full"
         />
-      </div>
-      <SearchInput
-        label="Buscar produtos"
-        placeholder="Buscar por código ou título"
-        value={term}
-        onValueChange={setTerm}
-        maxLength={100}
-        className="lg:w-80"
+      }
+      action={actions.primary}
+    >
+      <FilterPanel
+        groups={[statusGroup(counts, search.status)]}
+        onApply={({ groups }) => {
+          const status = STATUS_TABS.find((tab) => tab.value === groups.status)?.value ?? "all";
+          onSearchChange({ status, page: 1 });
+        }}
       />
-    </div>
+      <SortMenu
+        value={sortKey(search)}
+        options={SORT_MENU_OPTIONS}
+        onChange={(value) => {
+          const option = SORT_OPTIONS.find((candidate) => sortKey(candidate) === value);
+          if (option !== undefined) {
+            onSearchChange({ sort: option.sort, direction: option.direction, page: 1 });
+          }
+        }}
+      />
+      {actions.secondary}
+    </ListToolbar>
   );
 }
 
@@ -260,42 +263,50 @@ export function CatalogProductList({
   headerActions,
 }: CatalogProductListProps) {
   const query = useQuery(supplierPanelProductsQueryOptions(supplierId, search));
+  const productActions = useProductListActions({
+    supplierId,
+    search,
+    productCount: query.data?.total,
+    canGroup: query.data?.productGridEnabled ?? false,
+    onCreateProduct,
+    onOpenGrouping,
+  });
+  const rowActions = {
+    secondary: (
+      <>
+        {headerActions}
+        {productActions.secondary}
+      </>
+    ),
+    primary: productActions.primary,
+  };
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Produtos"
-        description="Só os aprovados aparecem para os revendedores."
-        actions={
-          <>
-            {headerActions}
-            <ProductListActions
-              supplierId={supplierId}
-              search={search}
-              productCount={query.data?.total}
-              canGroup={query.data?.productGridEnabled ?? false}
-              onCreateProduct={onCreateProduct}
-              onOpenGrouping={onOpenGrouping}
-            />
-          </>
-        }
-      />
+    <div className="space-y-8">
+      <PageHeader title="Produtos" description="Só os aprovados aparecem para os revendedores." />
+      <PanelNotice />
       <MissingFiscalNotice
         count={query.data?.missingFiscalCount ?? 0}
         filtering={search.fiscal === "missing"}
         brandHasFiscalDefaults={query.data?.brandHasFiscalDefaults ?? false}
         onFilterChange={(filtering) => onSearchChange(fiscalFilter(filtering))}
       />
-      <CatalogFilters counts={query.data?.counts} search={search} onSearchChange={onSearchChange} />
-      <MobileSortSelect search={search} onChange={onSearchChange} />
-      <div aria-busy={query.isFetching}>
-        <CatalogListBody
-          query={query}
+      <div className="space-y-4">
+        <CatalogFilters
+          counts={query.data?.counts}
           search={search}
           onSearchChange={onSearchChange}
-          onOpenProduct={onOpenProduct}
-          onOpenGrid={onOpenGrid}
-          onCreateProduct={onCreateProduct}
+          actions={rowActions}
         />
+        <div aria-busy={query.isFetching}>
+          <CatalogListBody
+            query={query}
+            search={search}
+            onSearchChange={onSearchChange}
+            onOpenProduct={onOpenProduct}
+            onOpenGrid={onOpenGrid}
+            onCreateProduct={onCreateProduct}
+          />
+        </div>
       </div>
     </div>
   );

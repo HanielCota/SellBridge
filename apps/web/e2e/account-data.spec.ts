@@ -12,9 +12,9 @@ test.afterAll(async () => {
   await database.$client.end();
 });
 
-test("downloads a copy of the account's own data from the profile", async ({ page }) => {
+test("downloads a copy of the account's own data from the settings", async ({ page }) => {
   const email = await signUp(page, "Revendedora Exporta");
-  await gotoHydrated(page, "/perfil");
+  await gotoHydrated(page, "/configuracoes?secao=privacidade");
   const download = page.waitForEvent("download");
   await page.getByRole("link", { name: "Baixar arquivo" }).click();
   const file = await download;
@@ -63,7 +63,7 @@ test("keeps the account while an order is still to ship, and says what is left",
     paidAt: new Date(),
   });
 
-  await gotoHydrated(page, "/perfil");
+  await gotoHydrated(page, "/configuracoes?secao=privacidade");
 
   await expect(
     page.getByText("Antes de excluir, resolva o que ainda está em andamento"),
@@ -88,7 +88,7 @@ test("deletes the account and its workspace after the password", async ({ page }
   const email = await signUp(page, "Revendedora Exclui");
   const owner = await ownerOf(email);
 
-  await gotoHydrated(page, "/perfil");
+  await gotoHydrated(page, "/configuracoes?secao=privacidade");
   await page.getByRole("button", { name: "Excluir conta" }).click();
   const dialog = page.getByRole("dialog", { name: "Excluir sua conta?" });
   await expect(

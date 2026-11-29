@@ -1,4 +1,5 @@
-import { MapPinIcon } from "@phosphor-icons/react";
+import { MapPointIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import {
   BRAZILIAN_STATE_NAMES,
   BRAZILIAN_STATES,
@@ -28,7 +29,7 @@ function StateIcon({ state }: { state: string }) {
   }
   const parsedState = stateSchema.safeParse(state);
   if (!parsedState.success) {
-    return <MapPinIcon aria-hidden="true" className="shrink-0" />;
+    return <Icon icon={MapPointIcon} aria-hidden="true" className="shrink-0" />;
   }
   return <StateFlag state={parsedState.data} aria-hidden="true" className="size-4 shrink-0" />;
 }

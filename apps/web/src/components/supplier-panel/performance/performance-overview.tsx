@@ -38,7 +38,7 @@ function PublicScore({ reputation }: { reputation: SupplierReputation }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col gap-2.5 px-5 pb-4.5 sm:py-4.5">
       <div className="flex items-baseline gap-2">
-        <h2 className="flex-1 text-subhead font-semibold">
+        <h2 className="section-title flex-1">
           <HintedText label={TERM_HINTS.publicScore} className="hinted-term">
             Nota pública
           </HintedText>

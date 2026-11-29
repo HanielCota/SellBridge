@@ -1,4 +1,5 @@
-import { CaretLeftIcon, CaretRightIcon } from "@phosphor-icons/react";
+import { AltArrowLeftIcon, AltArrowRightIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import {
   addDays,
   addMonths,
@@ -241,7 +242,7 @@ function CalendarHeader({
   const previousMonth = startOfMonth(month, -1);
   return (
     <div className="mb-2 flex items-center justify-between pl-2">
-      <h2 aria-live="polite" className="text-subhead font-semibold tracking-tight">
+      <h2 aria-live="polite" className="section-title">
         {monthTitle(month)}
       </h2>
       <div className="flex items-center">
@@ -250,14 +251,14 @@ function CalendarHeader({
           disabled={previousMonth < startOfMonth(FIRST_CALENDAR_DAY)}
           onClick={() => onShowMonth(previousMonth)}
         >
-          <CaretLeftIcon weight="bold" />
+          <Icon icon={AltArrowLeftIcon} weight="bold" />
         </MonthButton>
         <MonthButton
           label="Próximo mês"
           disabled={nextMonth > max}
           onClick={() => onShowMonth(nextMonth)}
         >
-          <CaretRightIcon weight="bold" />
+          <Icon icon={AltArrowRightIcon} weight="bold" />
         </MonthButton>
       </div>
     </div>
@@ -455,7 +456,7 @@ function DayButton({
       onFocus={() => context.setFocused(day)}
       className={cn(
         "relative mx-auto flex size-9 items-center justify-center rounded-full text-subhead tabular-nums transition-[background-color,color,transform] duration-100 outline-none active:scale-90 motion-reduce:active:scale-100",
-        "hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2 focus-visible:ring-offset-popover",
+        "hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-popover",
         "disabled:pointer-events-none disabled:text-muted-foreground/40",
         day === context.today && "font-semibold text-brand-text dark:text-brand",
         isEndpoint && "bg-brand font-semibold text-brand-ink hover:bg-brand dark:text-brand-ink",
@@ -483,7 +484,7 @@ function MonthButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex size-8 items-center justify-center rounded-full text-brand-text transition-[background-color,transform] duration-100 outline-none hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-brand active:scale-90 disabled:text-muted-foreground/40 motion-reduce:active:scale-100 dark:text-brand [&_svg]:size-4"
+      className="flex size-8 items-center justify-center rounded-full text-brand-text transition-[background-color,transform] duration-100 outline-none hover:bg-foreground/8 focus-visible:ring-2 focus-visible:ring-ring active:scale-90 disabled:text-muted-foreground/40 motion-reduce:active:scale-100 dark:text-brand [&_svg]:size-4"
     >
       {children}
     </button>

@@ -1,10 +1,11 @@
+import { AltArrowDownIcon, AltArrowRightIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { OrderFinancialRow } from "@sellbridge/database/repositories";
 import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
 import { ProductVisual } from "@/components/catalog/product-visual";
 import { SmartDate } from "@/components/data/smart-date";
 import { OrderStatusBadge } from "@/components/reports/order-status-badge";
 import { Popover, PopoverTrigger } from "@/components/ui/popover";
-import { CaretDownIcon, CaretRightIcon } from "@phosphor-icons/react";
 import { useId, useState } from "react";
 import {
   type DaySplit,
@@ -21,6 +22,7 @@ import { isVoidOrder, ProfitAmount, signedCents } from "./order-parts";
 import { OrderDetail } from "./order-detail";
 import { PendingCostStatus } from "@/components/reports/pending-cost";
 import { Hint } from "@/components/ui/hint";
+import { pluralize } from "@/components/catalog/bulk-publish-parts";
 import { AmountNote } from "./supplier-credit";
 
 export interface DayTotal {
@@ -92,7 +94,7 @@ function itemsLabel(items: string): string {
 function RowWhen({ date, byDay }: { date: Date; byDay: boolean }) {
   if (byDay) {
     return (
-      <time dateTime={date.toISOString()} className="shrink-0 tabular-nums">
+      <time dateTime={date.toISOString()} className="shrink-0 font-mono tabular-nums">
         {clockTime.format(date)}
       </time>
     );
@@ -226,7 +228,11 @@ function StatementRow({
             <RowThumb row={row} />
             <RowSummary row={row} byDay={byDay} showStore={showStore} />
             <RowAmount row={row} />
-            <CaretRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <Icon
+              icon={AltArrowRightIcon}
+              className="size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
             <PhoneStatusLine row={row} />
           </button>
         </PopoverTrigger>
@@ -267,7 +273,7 @@ function GroupedOrder({ row }: { row: OrderFinancialRow }) {
             <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
               <time
                 dateTime={row.entryDate.toISOString()}
-                className="shrink-0 text-foreground tabular-nums"
+                className="shrink-0 font-mono text-foreground tabular-nums"
               >
                 {clockTime.format(row.entryDate)}
               </time>
@@ -346,13 +352,13 @@ function GroupOrders({
       id={id}
       inert={!open}
       className={cn(
-        "grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-opacity",
+        "grid transition-[grid-template-rows,opacity] duration-300 ease-drawer motion-reduce:transition-opacity",
         open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
       )}
     >
       <div className="min-h-0 overflow-hidden">
         <ul
-          aria-label={`${rows.length} pedidos de ${label}`}
+          aria-label={`${pluralize(rows.length, "pedido", "pedidos")} de ${label}`}
           className="grid gap-0.5 pr-4 pb-3 pl-[3.75rem] sm:pr-5 sm:pl-[4.25rem]"
         >
           {rows.map((row) => (
@@ -405,10 +411,11 @@ function GroupRow({ rows, showStore }: { rows: readonly OrderFinancialRow[]; sho
             <AmountNote rows={rows} revenueCents={revenue} />
           </span>
         </span>
-        <CaretDownIcon
+        <Icon
+          icon={AltArrowDownIcon}
           aria-hidden="true"
           className={cn(
-            "size-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
+            "size-4 shrink-0 text-muted-foreground transition-transform duration-300 ease-drawer motion-reduce:transition-none",
             open && "rotate-180",
           )}
         />

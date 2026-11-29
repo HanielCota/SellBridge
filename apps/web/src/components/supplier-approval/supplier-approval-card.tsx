@@ -4,7 +4,7 @@ import {
   APPROVAL_TEAM_REASON_LABELS,
 } from "@sellbridge/shared/supplier-approval";
 import { useQuery } from "@tanstack/react-query";
-import { SectionCard } from "@/components/layout/section-card";
+import { AdminPanel } from "@/components/admin-console";
 import { supplierApprovalStateQueryOptions } from "@/features/supplier-approval/approval.queries";
 import { ApprovalDecision, ApproveRefusedSupplier } from "./approval-decision";
 
@@ -38,7 +38,7 @@ export function SupplierApprovalCard({
   }
   if (state.status === "refused") {
     return (
-      <SectionCard
+      <AdminPanel
         title="Cadastro recusado"
         description="O fornecedor não aparece para os revendedores e não cadastra produtos novos."
       >
@@ -57,11 +57,11 @@ export function SupplierApprovalCard({
             </>
           ) : null}
         </div>
-      </SectionCard>
+      </AdminPanel>
     );
   }
   return (
-    <SectionCard
+    <AdminPanel
       title="Cadastro em análise"
       description="Enquanto isso, o fornecedor monta a marca e os produtos, mas os revendedores não o veem."
     >
@@ -69,6 +69,6 @@ export function SupplierApprovalCard({
         <p className="text-sm">{pendingExplanation(state)}</p>
         <ApprovalDecision supplierId={supplierId} supplierName={supplierName} />
       </div>
-    </SectionCard>
+    </AdminPanel>
   );
 }

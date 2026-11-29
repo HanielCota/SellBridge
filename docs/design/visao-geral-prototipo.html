@@ -1,0 +1,1254 @@
+<!doctype html>
+<html lang="pt-BR" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Visão geral · protótipo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --brand: oklch(0.62 0.16 152);
+        --brand-soft: oklch(0.62 0.16 152 / 12%);
+        --bg: oklch(0.985 0 0);
+        --card: oklch(1 0 0);
+        --raised: oklch(0.97 0 0);
+        --fg: oklch(0.16 0 0);
+        --muted: oklch(0.48 0 0);
+        --faint: oklch(0.62 0 0);
+        --line: oklch(0 0 0 / 7%);
+        --line-strong: oklch(0 0 0 / 12%);
+        --up: oklch(0.55 0.15 152);
+        --down: oklch(0.55 0.2 27);
+        --warn: oklch(0.65 0.15 70);
+        --warn-soft: oklch(0.75 0.15 70 / 14%);
+        --ring: oklch(0.62 0.16 152 / 45%);
+        --shadow: 0 1px 2px oklch(0 0 0 / 4%), 0 8px 24px -12px oklch(0 0 0 / 10%);
+      }
+      .dark {
+        --brand: oklch(0.85 0.16 152);
+        --brand-soft: oklch(0.85 0.16 152 / 12%);
+        --bg: oklch(0.165 0 0);
+        --card: oklch(0.205 0 0);
+        --raised: oklch(0.245 0 0);
+        --fg: oklch(0.94 0 0);
+        --muted: oklch(0.7 0 0);
+        --faint: oklch(0.55 0 0);
+        --line: oklch(1 0 0 / 7%);
+        --line-strong: oklch(1 0 0 / 12%);
+        --up: oklch(0.82 0.15 152);
+        --down: oklch(0.72 0.17 25);
+        --warn: oklch(0.82 0.14 75);
+        --warn-soft: oklch(0.82 0.14 75 / 12%);
+        --shadow: none;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--fg);
+      }
+      body {
+        font:
+          400 14px/1.5 Inter,
+          system-ui,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      .num {
+        font-variant-numeric: tabular-nums;
+      }
+      h1,
+      h2,
+      .display {
+        font-family: "Plus Jakarta Sans", Inter, sans-serif;
+        letter-spacing: -0.02em;
+        margin: 0;
+      }
+      button {
+        font: inherit;
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 3px solid var(--ring);
+        outline-offset: 2px;
+        border-radius: 10px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+          animation: none !important;
+        }
+      }
+
+      /* prototype controls — not part of the design */
+      .proto {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        flex-wrap: wrap;
+        padding: 8px 16px;
+        background: var(--bg);
+        border-bottom: 1px dashed var(--line-strong);
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .proto button {
+        border: 1px solid var(--line-strong);
+        background: transparent;
+        border-radius: 999px;
+        padding: 4px 10px;
+        cursor: pointer;
+      }
+      .proto button[aria-pressed="true"] {
+        background: var(--fg);
+        color: var(--bg);
+        border-color: var(--fg);
+      }
+
+      .page {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding: 32px 32px 80px;
+        display: grid;
+        gap: 24px;
+      }
+      @media (max-width: 640px) {
+        .page {
+          padding: 20px 16px 64px;
+          gap: 20px;
+        }
+      }
+
+      /* header */
+      .head {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .head h1 {
+        font-size: 28px;
+        font-weight: 600;
+        line-height: 1.2;
+      }
+      .head p {
+        margin: 6px 0 0;
+        color: var(--muted);
+        font-size: 15px;
+        max-width: 58ch;
+        text-wrap: pretty;
+      }
+      .head p strong {
+        color: var(--fg);
+        font-weight: 500;
+      }
+      .controls {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+      }
+      .seg {
+        display: inline-flex;
+        padding: 3px;
+        border-radius: 999px;
+        background: var(--raised);
+      }
+      .seg button {
+        border: 0;
+        background: transparent;
+        padding: 6px 12px;
+        border-radius: 999px;
+        cursor: pointer;
+        color: var(--muted);
+        font-weight: 500;
+        font-size: 13px;
+        min-height: 32px;
+      }
+      .seg button[aria-pressed="true"] {
+        background: var(--card);
+        color: var(--fg);
+        box-shadow: 0 1px 2px oklch(0 0 0 / 12%);
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 1px solid var(--line-strong);
+        background: transparent;
+        border-radius: 999px;
+        padding: 0 12px;
+        min-height: 38px;
+        cursor: pointer;
+        font-weight: 500;
+        font-size: 13px;
+      }
+
+      /* cards */
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 20px;
+        box-shadow: var(--shadow);
+      }
+      .card-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+        padding: 20px 22px 0;
+      }
+      .card-head h2 {
+        font-size: 15px;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+      }
+      .link {
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 500;
+        text-decoration: none;
+        display: inline-flex;
+        gap: 4px;
+        align-items: center;
+      }
+      .link:hover {
+        color: var(--fg);
+      }
+
+      .top {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 360px;
+        gap: 20px;
+      }
+      @media (max-width: 1024px) {
+        .top {
+          grid-template-columns: 1fr;
+        }
+      }
+
+      /* hero */
+      .hero {
+        padding: 22px 22px 8px;
+        display: grid;
+        gap: 4px;
+      }
+      .hero-label {
+        color: var(--muted);
+        font-size: 13px;
+        font-weight: 500;
+      }
+      .hero-row {
+        display: flex;
+        align-items: baseline;
+        gap: 12px;
+        flex-wrap: wrap;
+      }
+      .hero-value {
+        font-size: 40px;
+        font-weight: 600;
+        line-height: 1.1;
+      }
+      .delta {
+        display: inline-flex;
+        align-items: center;
+        gap: 3px;
+        font-size: 13px;
+        font-weight: 500;
+        padding: 2px 8px;
+        border-radius: 999px;
+      }
+      .delta.up {
+        color: var(--up);
+        background: color-mix(in oklch, var(--up) 12%, transparent);
+      }
+      .delta.down {
+        color: var(--down);
+        background: color-mix(in oklch, var(--down) 12%, transparent);
+      }
+      .hero-sub {
+        color: var(--faint);
+        font-size: 13px;
+      }
+      .chart {
+        position: relative;
+        height: 220px;
+        margin: 8px 8px 0;
+      }
+      .chart svg {
+        width: 100%;
+        height: 100%;
+        display: block;
+        overflow: visible;
+      }
+      .tip {
+        position: absolute;
+        top: 0;
+        pointer-events: none;
+        background: var(--raised);
+        border: 1px solid var(--line-strong);
+        border-radius: 12px;
+        padding: 8px 10px;
+        font-size: 12px;
+        white-space: nowrap;
+        transform: translateX(-50%);
+        opacity: 0;
+        transition: opacity 0.12s;
+      }
+      .tip b {
+        display: block;
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .legend {
+        display: flex;
+        gap: 16px;
+        padding: 0 22px 4px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .legend i {
+        display: inline-block;
+        width: 14px;
+        height: 0;
+        border-top: 2px solid var(--brand);
+        vertical-align: middle;
+        margin-right: 6px;
+      }
+      .legend i.prev {
+        border-top: 2px dashed var(--faint);
+      }
+
+      .stats {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        border-top: 1px solid var(--line);
+        margin-top: 12px;
+      }
+      .stat {
+        padding: 16px 22px 18px;
+        display: grid;
+        gap: 2px;
+      }
+      .stat + .stat {
+        border-left: 1px solid var(--line);
+      }
+      .stat span {
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .stat strong {
+        font-size: 18px;
+        font-weight: 600;
+        font-family: "Plus Jakarta Sans", sans-serif;
+        letter-spacing: -0.01em;
+      }
+      .stat small {
+        font-size: 12px;
+      }
+      .stat small.up {
+        color: var(--up);
+      }
+      .stat small.down {
+        color: var(--down);
+      }
+      .stat small.flat {
+        color: var(--faint);
+      }
+      @media (max-width: 640px) {
+        .stats {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .stat:nth-child(3) {
+          border-left: 0;
+        }
+        .stat:nth-child(n + 3) {
+          border-top: 1px solid var(--line);
+        }
+        .hero-value {
+          font-size: 34px;
+        }
+      }
+
+      /* side: tasks */
+      .side {
+        display: flex;
+        flex-direction: column;
+      }
+      .tasks {
+        list-style: none;
+        margin: 12px 0 0;
+        padding: 0 10px 10px;
+        display: grid;
+        gap: 2px;
+      }
+      .task {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 12px;
+        border-radius: 14px;
+        text-decoration: none;
+        color: inherit;
+        min-height: 56px;
+      }
+      .task:hover {
+        background: var(--raised);
+      }
+      .task .ico {
+        flex: none;
+        width: 36px;
+        height: 36px;
+        border-radius: 11px;
+        display: grid;
+        place-items: center;
+        background: var(--raised);
+        color: var(--muted);
+      }
+      .task.urgent .ico {
+        background: var(--warn-soft);
+        color: var(--warn);
+      }
+      .task .txt {
+        flex: 1;
+        min-width: 0;
+      }
+      .task .txt b {
+        display: block;
+        font-weight: 500;
+      }
+      .task .txt span {
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      .task .chev {
+        color: var(--faint);
+      }
+      .allgood {
+        display: grid;
+        place-items: center;
+        text-align: center;
+        gap: 6px;
+        padding: 32px 24px 36px;
+        color: var(--muted);
+        flex: 1;
+      }
+      .allgood .ok {
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        display: grid;
+        place-items: center;
+        background: var(--brand-soft);
+        color: var(--brand);
+      }
+      .allgood b {
+        color: var(--fg);
+        font-weight: 500;
+      }
+
+      /* setup */
+      .setup {
+        padding: 22px;
+        display: grid;
+        gap: 18px;
+      }
+      .setup-top {
+        display: flex;
+        gap: 14px;
+        align-items: center;
+      }
+      .ring {
+        flex: none;
+      }
+      .setup-top h2 {
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .setup-top p {
+        margin: 2px 0 0;
+        color: var(--muted);
+        font-size: 13px;
+      }
+      .steps {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        gap: 4px;
+      }
+      .step {
+        display: grid;
+        grid-template-columns: 24px 1fr;
+        gap: 12px;
+        padding: 10px 12px;
+        border-radius: 14px;
+        align-items: start;
+      }
+      .step .dot {
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
+        border: 1.5px solid var(--line-strong);
+        display: grid;
+        place-items: center;
+        margin-top: 1px;
+      }
+      .step.done .dot {
+        background: var(--brand);
+        border-color: var(--brand);
+        color: var(--bg);
+      }
+      .step.done .t {
+        color: var(--faint);
+        text-decoration: line-through;
+        text-decoration-color: var(--line-strong);
+      }
+      .step.now {
+        background: var(--raised);
+      }
+      .step.now .dot {
+        border-color: var(--brand);
+        box-shadow: 0 0 0 4px var(--brand-soft);
+      }
+      .step .t {
+        font-weight: 500;
+      }
+      .step .d {
+        color: var(--muted);
+        font-size: 13px;
+        margin: 2px 0 10px;
+        text-wrap: pretty;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        border: 0;
+        cursor: pointer;
+        border-radius: 999px;
+        padding: 0 16px;
+        min-height: 40px;
+        font-weight: 600;
+        font-size: 13.5px;
+        background: var(--fg);
+        color: var(--bg);
+        text-decoration: none;
+      }
+      .btn:hover {
+        opacity: 0.9;
+      }
+
+      /* empty hero for new accounts */
+      .empty-hero {
+        position: relative;
+        padding: 28px;
+        min-height: 360px;
+        display: grid;
+        align-content: start;
+        overflow: hidden;
+      }
+      .empty-hero svg.ghost {
+        position: absolute;
+        inset: auto 0 0 0;
+        width: 100%;
+        height: 50%;
+        opacity: 0.55;
+      }
+      .empty-hero .msg {
+        position: relative;
+        max-width: 44ch;
+      }
+      .empty-hero .msg h2 {
+        font-size: 22px;
+        font-weight: 600;
+        margin-bottom: 6px;
+      }
+      .empty-hero .msg p {
+        color: var(--muted);
+        margin: 0;
+        text-wrap: pretty;
+      }
+      .empty-hero .eyebrow {
+        display: inline-flex;
+        gap: 6px;
+        align-items: center;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--brand);
+        margin-bottom: 10px;
+      }
+
+      /* bottom lists */
+      .bottom {
+        display: grid;
+        grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+        gap: 20px;
+      }
+      @media (max-width: 900px) {
+        .bottom {
+          grid-template-columns: 1fr;
+        }
+      }
+      .rows {
+        list-style: none;
+        margin: 8px 0 0;
+        padding: 0 10px 12px;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 40px minmax(0, 1fr) auto;
+        gap: 12px;
+        align-items: center;
+        padding: 10px 12px;
+        border-radius: 14px;
+      }
+      .row:hover {
+        background: var(--raised);
+      }
+      .thumb {
+        width: 40px;
+        height: 40px;
+        border-radius: 10px;
+        background: var(--raised);
+        display: grid;
+        place-items: center;
+        color: var(--faint);
+        font-weight: 600;
+        font-size: 12px;
+      }
+      .row .name {
+        font-weight: 500;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .row .meta {
+        color: var(--muted);
+        font-size: 12.5px;
+      }
+      .row .amt {
+        text-align: right;
+        font-weight: 500;
+      }
+      .row .amt small {
+        display: block;
+        color: var(--muted);
+        font-weight: 400;
+        font-size: 12px;
+      }
+      .bar {
+        height: 4px;
+        border-radius: 4px;
+        background: var(--raised);
+        margin-top: 8px;
+        overflow: hidden;
+      }
+      .bar > span {
+        display: block;
+        height: 100%;
+        background: var(--brand);
+        border-radius: 4px;
+      }
+      .mk {
+        font-size: 11px;
+        font-weight: 700;
+      }
+      .mk.ml {
+        background: oklch(0.9 0.17 100 / 18%);
+        color: oklch(0.85 0.17 100);
+      }
+      .mk.sh {
+        background: oklch(0.65 0.2 40 / 18%);
+        color: oklch(0.72 0.18 40);
+      }
+      html:not(.dark) .mk.ml {
+        color: oklch(0.5 0.12 95);
+      }
+      html:not(.dark) .mk.sh {
+        color: oklch(0.55 0.18 40);
+      }
+      .empty-row {
+        color: var(--muted);
+        padding: 20px 22px 26px;
+        font-size: 13px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="proto" role="toolbar" aria-label="Controles do protótipo">
+      <span>Protótipo:</span>
+      <button data-state="active" aria-pressed="true">Conta vendendo</button>
+      <button data-state="new" aria-pressed="false">Conta nova</button>
+      <button data-state="clear" aria-pressed="false">Sem pendências</button>
+      <span>·</span>
+      <button id="theme" aria-pressed="true">Escuro</button>
+    </div>
+
+    <main class="page">
+      <header class="head">
+        <div>
+          <h1 id="greet">Boa tarde, Ana</h1>
+          <p id="story">
+            Nos últimos 30 dias você vendeu <strong class="num">R$ 12.480</strong>, 18% a mais que
+            no período anterior. O Fone Bluetooth X2 puxou as vendas.
+          </p>
+        </div>
+        <div class="controls" id="filters">
+          <div class="seg" role="group" aria-label="Período">
+            <button aria-pressed="false">Hoje</button>
+            <button aria-pressed="false">7 dias</button>
+            <button aria-pressed="true">30 dias</button>
+            <button aria-pressed="false">12 meses</button>
+          </div>
+          <button class="chip" aria-haspopup="listbox">
+            Todas as lojas
+            <svg
+              width="14"
+              height="14"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              aria-hidden="true"
+            >
+              <path d="m6 9 6 6 6-6" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <section class="top">
+        <!-- selling account -->
+        <article class="card" id="hero" aria-labelledby="hero-label">
+          <div class="hero">
+            <span class="hero-label" id="hero-label">Faturamento</span>
+            <div class="hero-row">
+              <span class="hero-value display num"
+                >R$ 12.480<span style="color: var(--faint); font-size: 24px">,90</span></span
+              >
+              <span class="delta up num"
+                ><svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2.5"
+                  aria-hidden="true"
+                >
+                  <path d="M7 17 17 7M8 7h9v9" /></svg
+                >18%</span
+              >
+            </div>
+            <span class="hero-sub num">R$ 10.570 nos 30 dias anteriores</span>
+          </div>
+          <div class="chart" id="chart"><div class="tip" id="tip"></div></div>
+          <div class="legend">
+            <span><i></i>Este período</span><span><i class="prev"></i>Período anterior</span>
+          </div>
+          <div class="stats">
+            <div class="stat">
+              <span>Lucro</span><strong class="num">R$ 2.910</strong
+              ><small class="up num">+9%</small>
+            </div>
+            <div class="stat">
+              <span>Pedidos</span><strong class="num">146</strong
+              ><small class="down num">−4%</small>
+            </div>
+            <div class="stat">
+              <span>Ticket médio</span><strong class="num">R$ 85,48</strong
+              ><small class="up num">+23%</small>
+            </div>
+            <div class="stat">
+              <span>Margem</span><strong class="num">23,3%</strong><small class="flat">igual</small>
+            </div>
+          </div>
+        </article>
+
+        <!-- new account hero -->
+        <article class="card empty-hero" id="heroEmpty" hidden aria-labelledby="empty-title">
+          <svg class="ghost" viewBox="0 0 600 200" preserveAspectRatio="none" aria-hidden="true">
+            <defs>
+              <linearGradient id="gg" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" stop-color="var(--brand)" stop-opacity=".18" />
+                <stop offset="1" stop-color="var(--brand)" stop-opacity="0" />
+              </linearGradient>
+            </defs>
+            <path
+              d="M0,170 C60,160 90,150 140,140 S230,120 280,110 S380,70 430,72 S530,40 600,30 L600,200 L0,200Z"
+              fill="url(#gg)"
+            />
+            <path
+              d="M0,170 C60,160 90,150 140,140 S230,120 280,110 S380,70 430,72 S530,40 600,30"
+              fill="none"
+              stroke="var(--brand)"
+              stroke-width="2"
+              stroke-dasharray="2 6"
+              stroke-linecap="round"
+            />
+          </svg>
+          <div class="msg">
+            <span class="eyebrow"
+              ><svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path d="M3 3v18h18" />
+                <path d="m7 15 4-4 3 3 5-6" /></svg
+              >Seus números</span
+            >
+            <h2 id="empty-title">Sua primeira venda aparece aqui</h2>
+            <p>
+              Assim que um pedido entrar, você acompanha faturamento, lucro e o que mais vende, tudo
+              nesta tela.
+            </p>
+          </div>
+        </article>
+
+        <!-- side: what needs you -->
+        <aside class="card side" id="todo" aria-labelledby="todo-title">
+          <div class="card-head">
+            <h2 id="todo-title">Para hoje</h2>
+            <span class="hero-sub num" id="todo-count">3 itens</span>
+          </div>
+          <ul class="tasks" id="taskList">
+            <li>
+              <a class="task urgent" href="#"
+                ><span class="ico"
+                  ><svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    aria-hidden="true"
+                  >
+                    <path d="M21 8 12 3 3 8v8l9 5 9-5z" />
+                    <path d="m3 8 9 5 9-5M12 13v8" /></svg></span
+                ><span class="txt"
+                  ><b>3 pedidos para enviar</b><span>O mais antigo vence hoje às 18h</span></span
+                ><svg
+                  class="chev"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <path d="m9 6 6 6-6 6" /></svg
+              ></a>
+            </li>
+            <li>
+              <a class="task" href="#"
+                ><span class="ico"
+                  ><svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
+                    /></svg></span
+                ><span class="txt"
+                  ><b>2 perguntas de compradores</b
+                  ><span>Responder rápido ajuda a vender</span></span
+                ><svg
+                  class="chev"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <path d="m9 6 6 6-6 6" /></svg
+              ></a>
+            </li>
+            <li>
+              <a class="task" href="#"
+                ><span class="ico"
+                  ><svg
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    aria-hidden="true"
+                  >
+                    <path d="M3 9h18l-1.5 11h-15z" />
+                    <path d="M8 9V6a4 4 0 0 1 8 0v3" /></svg></span
+                ><span class="txt"
+                  ><b>Shopee sem produtos à venda</b
+                  ><span>Publique do catálogo em poucos cliques</span></span
+                ><svg
+                  class="chev"
+                  width="16"
+                  height="16"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  aria-hidden="true"
+                >
+                  <path d="m9 6 6 6-6 6" /></svg
+              ></a>
+            </li>
+          </ul>
+          <div class="allgood" id="allGood" hidden>
+            <span class="ok"
+              ><svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2.2"
+                aria-hidden="true"
+              >
+                <path d="m5 12 5 5L20 7" /></svg
+            ></span>
+            <b>Tudo em dia</b>
+            <span>Nenhum pedido ou pergunta esperando por você.</span>
+          </div>
+        </aside>
+
+        <!-- side: setup (new account) -->
+        <aside class="card setup" id="setup" hidden aria-labelledby="setup-title">
+          <div class="setup-top">
+            <svg
+              class="ring"
+              width="44"
+              height="44"
+              viewBox="0 0 44 44"
+              role="img"
+              aria-label="1 de 5 passos concluídos"
+            >
+              <circle cx="22" cy="22" r="18" fill="none" stroke="var(--raised)" stroke-width="4" />
+              <circle
+                cx="22"
+                cy="22"
+                r="18"
+                fill="none"
+                stroke="var(--brand)"
+                stroke-width="4"
+                stroke-linecap="round"
+                stroke-dasharray="113.1"
+                stroke-dashoffset="90.5"
+                transform="rotate(-90 22 22)"
+              />
+              <text
+                x="22"
+                y="26"
+                text-anchor="middle"
+                font-size="11"
+                font-weight="600"
+                fill="var(--fg)"
+                font-family="Inter, system-ui, sans-serif"
+              >
+                1/5
+              </text>
+            </svg>
+            <div>
+              <h2 id="setup-title">Prepare sua loja</h2>
+              <p>Uns 10 minutos até poder vender.</p>
+            </div>
+          </div>
+          <ol class="steps">
+            <li class="step done">
+              <span class="dot"
+                ><svg
+                  width="12"
+                  height="12"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="3"
+                  aria-hidden="true"
+                >
+                  <path d="m5 12 5 5L20 7" /></svg
+              ></span>
+              <div>
+                <div class="t">Seus dados</div>
+                <span class="sr-only" hidden>Concluído</span>
+              </div>
+            </li>
+            <li class="step now" aria-current="step">
+              <span class="dot"></span>
+              <div>
+                <div class="t">Escolha seu fornecedor</div>
+                <p class="d">Quem guarda o estoque e envia os produtos aos seus compradores.</p>
+                <a class="btn" href="#"
+                  >Escolher fornecedor<svg
+                    width="14"
+                    height="14"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="2.2"
+                    aria-hidden="true"
+                  >
+                    <path d="M5 12h14M13 6l6 6-6 6" /></svg
+                ></a>
+              </div>
+            </li>
+            <li class="step">
+              <span class="dot"></span>
+              <div class="t">Confirme seu e-mail</div>
+            </li>
+            <li class="step">
+              <span class="dot"></span>
+              <div class="t">Conecte uma loja</div>
+            </li>
+            <li class="step">
+              <span class="dot"></span>
+              <div class="t">Publique produtos</div>
+            </li>
+          </ol>
+        </aside>
+      </section>
+
+      <section class="bottom" id="bottom">
+        <article class="card" aria-labelledby="top-title">
+          <div class="card-head">
+            <h2 id="top-title">Mais vendidos</h2>
+            <a class="link" href="#"
+              >Ver catálogo<svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path d="m9 6 6 6-6 6" /></svg
+            ></a>
+          </div>
+          <ul class="rows" id="products"></ul>
+        </article>
+        <article class="card" aria-labelledby="store-title">
+          <div class="card-head">
+            <h2 id="store-title">Por loja</h2>
+            <a class="link" href="#"
+              >Lojas<svg
+                width="14"
+                height="14"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                aria-hidden="true"
+              >
+                <path d="m9 6 6 6-6 6" /></svg
+            ></a>
+          </div>
+          <ul class="rows" id="stores"></ul>
+        </article>
+      </section>
+    </main>
+
+    <script>
+      const brl = (v, cents = false) =>
+        v.toLocaleString("pt-BR", {
+          style: "currency",
+          currency: "BRL",
+          minimumFractionDigits: cents ? 2 : 0,
+          maximumFractionDigits: cents ? 2 : 0,
+        });
+
+      const products = [
+        ["Fone Bluetooth X2", "Eletrônicos", 42, 3570],
+        ["Garrafa térmica inox 1L", "Casa", 31, 2170],
+        ["Luminária LED de mesa", "Casa", 18, 1610],
+        ["Mochila impermeável 25L", "Esporte", 14, 1540],
+        ["Kit 3 organizadores", "Casa", 22, 990],
+      ];
+      const max = products[0][3];
+      document.getElementById("products").innerHTML = products
+        .map(
+          ([n, c, u, r], i) => `
+  <li class="row"><span class="thumb">${i + 1}</span>
+    <div style="min-width:0"><div class="name">${n}</div><div class="meta num">${c} · ${u} vendidos</div><div class="bar"><span style="width:${Math.round((r / max) * 100)}%"></span></div></div>
+    <div class="amt num">${brl(r)}</div></li>`,
+        )
+        .join("");
+
+      const stores = [
+        ["ML", "ml", "Mercado Livre", "Loja Ana Store", 104, 8900],
+        ["SH", "sh", "Shopee", "anastore.br", 42, 3580],
+      ];
+      const total = stores.reduce((s, x) => s + x[5], 0);
+      document.getElementById("stores").innerHTML = stores
+        .map(
+          ([k, cls, mk, n, o, r]) => `
+  <li class="row"><span class="thumb mk ${cls}">${k}</span>
+    <div style="min-width:0"><div class="name">${mk}</div><div class="meta num">${n} · ${o} pedidos</div><div class="bar"><span style="width:${Math.round((r / total) * 100)}%"></span></div></div>
+    <div class="amt num">${brl(r)}<small>${Math.round((r / total) * 100)}%</small></div></li>`,
+        )
+        .join("");
+
+      /* chart */
+      const days = 30;
+      const seed = (i, a, b) =>
+        Math.round(a + b * (0.5 + 0.5 * Math.sin(i * 0.7) * Math.cos(i * 0.23)) + i * 6);
+      const cur = Array.from({ length: days }, (_, i) => seed(i, 240, 360));
+      const prev = Array.from({ length: days }, (_, i) => seed(i + 3, 200, 300) - i * 2);
+      const start = new Date(2026, 9, 30);
+      function drawChart() {
+        const el = document.getElementById("chart");
+        const w = el.clientWidth,
+          h = el.clientHeight,
+          pad = { t: 16, b: 26, l: 8, r: 8 };
+        const top = Math.max(...cur, ...prev) * 1.1;
+        const x = (i) => pad.l + (i / (days - 1)) * (w - pad.l - pad.r);
+        const y = (v) => pad.t + (1 - v / top) * (h - pad.t - pad.b);
+        const smooth = (pts) =>
+          pts
+            .map((p, i) => {
+              if (i === 0) return `M${p[0]},${p[1]}`;
+              const [px, py] = pts[i - 1],
+                cx = (px + p[0]) / 2;
+              return `C${cx},${py} ${cx},${p[1]} ${p[0]},${p[1]}`;
+            })
+            .join(" ");
+        const cp = cur.map((v, i) => [x(i), y(v)]),
+          pp = prev.map((v, i) => [x(i), y(v)]);
+        const ticks = [0, 7, 14, 21, 29]
+          .map((i) => {
+            const d = new Date(start);
+            d.setDate(d.getDate() + i);
+            return `<text x="${x(i)}" y="${h - 6}" font-size="11" fill="var(--faint)" text-anchor="${i === 0 ? "start" : i === 29 ? "end" : "middle"}" font-family="Inter, system-ui, sans-serif">${d.toLocaleDateString("pt-BR", { day: "numeric", month: "short" }).replace(".", "")}</text>`;
+          })
+          .join("");
+        const grid = [0.25, 0.5, 0.75]
+          .map(
+            (f) =>
+              `<line x1="${pad.l}" x2="${w - pad.r}" y1="${y(top * f)}" y2="${y(top * f)}" stroke="var(--line)" />`,
+          )
+          .join("");
+        el.querySelector("svg")?.remove();
+        el.insertAdjacentHTML(
+          "afterbegin",
+          `<svg viewBox="0 0 ${w} ${h}" role="img" aria-label="Faturamento por dia nos últimos 30 dias, comparado ao período anterior">
+    <defs><linearGradient id="fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--brand)" stop-opacity=".22"/><stop offset="1" stop-color="var(--brand)" stop-opacity="0"/></linearGradient></defs>
+    ${grid}
+    <path d="${smooth(pp)}" fill="none" stroke="var(--faint)" stroke-width="1.5" stroke-dasharray="3 4" opacity=".7"/>
+    <path d="${smooth(cp)} L${x(days - 1)},${h - pad.b} L${x(0)},${h - pad.b}Z" fill="url(#fill)"/>
+    <path d="${smooth(cp)}" fill="none" stroke="var(--brand)" stroke-width="2.25" stroke-linecap="round"/>
+    <line id="cross" y1="${pad.t}" y2="${h - pad.b}" stroke="var(--line-strong)" opacity="0"/>
+    <circle id="dot" r="4.5" fill="var(--brand)" stroke="var(--card)" stroke-width="2" opacity="0"/>
+    ${ticks}
+    <rect x="0" y="0" width="${w}" height="${h}" fill="transparent" id="hit"/>
+  </svg>`,
+        );
+        const svg = el.querySelector("svg"),
+          tip = document.getElementById("tip");
+        svg.querySelector("#hit").addEventListener("pointermove", (e) => {
+          const r = svg.getBoundingClientRect();
+          const i = Math.max(
+            0,
+            Math.min(
+              days - 1,
+              Math.round(((e.clientX - r.left - pad.l) / (w - pad.l - pad.r)) * (days - 1)),
+            ),
+          );
+          const d = new Date(start);
+          d.setDate(d.getDate() + i);
+          svg.querySelector("#cross").setAttribute("x1", x(i));
+          svg.querySelector("#cross").setAttribute("x2", x(i));
+          svg.querySelector("#cross").setAttribute("opacity", 1);
+          const dot = svg.querySelector("#dot");
+          dot.setAttribute("cx", x(i));
+          dot.setAttribute("cy", y(cur[i]));
+          dot.setAttribute("opacity", 1);
+          tip.innerHTML = `<span style="color:var(--muted)">${d.toLocaleDateString("pt-BR", { weekday: "short", day: "numeric", month: "short" })}</span><b class="num">${brl(cur[i])}</b><span class="num" style="color:var(--faint)">antes: ${brl(prev[i])}</span>`;
+          tip.style.left = Math.max(70, Math.min(w - 70, x(i))) + "px";
+          tip.style.opacity = 1;
+        });
+        svg.querySelector("#hit").addEventListener("pointerleave", () => {
+          tip.style.opacity = 0;
+          svg.querySelector("#cross").setAttribute("opacity", 0);
+          svg.querySelector("#dot").setAttribute("opacity", 0);
+        });
+      }
+      drawChart();
+      addEventListener("resize", drawChart);
+
+      /* period segmented control (visual only) */
+      document.querySelectorAll(".seg button").forEach((b) =>
+        b.addEventListener("click", () => {
+          b.parentElement
+            .querySelectorAll("button")
+            .forEach((o) => o.setAttribute("aria-pressed", String(o === b)));
+        }),
+      );
+
+      /* prototype states */
+      const hour = new Date().getHours();
+      const hello = hour < 12 ? "Bom dia" : hour < 18 ? "Boa tarde" : "Boa noite";
+      const states = {
+        active: { greet: `${hello}, Ana`, story: document.getElementById("story").innerHTML },
+        new: {
+          greet: `Bem-vinda, Ana`,
+          story: "Faltam 4 passos para sua loja começar a vender. Vamos um de cada vez.",
+        },
+        clear: { greet: `${hello}, Ana`, story: document.getElementById("story").innerHTML },
+      };
+      function setState(s) {
+        document
+          .querySelectorAll(".proto [data-state]")
+          .forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.state === s)));
+        const isNew = s === "new";
+        document.getElementById("greet").textContent = states[s].greet;
+        document.getElementById("story").innerHTML = states[s].story;
+        document.getElementById("hero").hidden = isNew;
+        document.getElementById("heroEmpty").hidden = !isNew;
+        document.getElementById("todo").hidden = isNew;
+        document.getElementById("setup").hidden = !isNew;
+        document.getElementById("bottom").hidden = isNew;
+        document.getElementById("filters").hidden = isNew;
+        document.getElementById("taskList").hidden = s === "clear";
+        document.getElementById("allGood").hidden = s !== "clear";
+        document.getElementById("todo-count").textContent = s === "clear" ? "" : "3 itens";
+        if (!isNew) drawChart();
+      }
+      document
+        .querySelectorAll(".proto [data-state]")
+        .forEach((b) => b.addEventListener("click", () => setState(b.dataset.state)));
+      document.getElementById("theme").addEventListener("click", (e) => {
+        const dark = document.documentElement.classList.toggle("dark");
+        e.currentTarget.textContent = dark ? "Escuro" : "Claro";
+        e.currentTarget.setAttribute("aria-pressed", String(dark));
+      });
+    </script>
+  </body>
+</html>

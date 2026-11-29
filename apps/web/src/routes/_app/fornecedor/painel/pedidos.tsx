@@ -1,6 +1,7 @@
 import { supplierOrdersUrlSearchSchema } from "@sellbridge/shared/supplier-panel-orders-schema";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { PageHeader } from "@/components/layout/page-header";
+import { PanelNotice } from "@/components/supplier-panel/panel-notice";
 import { SupplierOrdersInbox } from "@/components/supplier-panel/orders/supplier-orders-inbox";
 import { TestOrderCard } from "@/components/supplier-panel/orders/test-order-card";
 import { SupplierDownloadMenu } from "@/components/supplier-panel/report/supplier-download-menu";
@@ -21,25 +22,26 @@ function SupplierOrdersPage() {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Pedidos"
         description="Os pedidos dos revendedores, do mais atrasado ao prazo mais próximo."
-        actions={
-          <>
-            <Button asChild variant="outline">
-              <a href={profileLink(`${SUPPLIER_PANEL_BASE_PATH}/conferir`)}>Conferir com leitor</a>
-            </Button>
-            <SupplierDownloadMenu />
-          </>
-        }
       />
+      <PanelNotice />
       <TestOrderCard supplierId={supplierId} />
       <SupplierOrdersInbox
         supplierId={supplierId}
         search={search}
         onSearchChange={(patch) =>
           void navigate({ search: (previous) => ({ ...previous, ...patch }) })
+        }
+        toolbarAction={
+          <>
+            <SupplierDownloadMenu />
+            <Button asChild variant="secondary">
+              <a href={profileLink(`${SUPPLIER_PANEL_BASE_PATH}/conferir`)}>Conferir com leitor</a>
+            </Button>
+          </>
         }
       />
     </div>

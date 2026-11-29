@@ -1,6 +1,7 @@
+import { ChatRoundDotsIcon, MenuDotsIcon, ShopIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useId, useRef } from "react";
-import { ChatCircleDotsIcon, DotsThreeIcon, StorefrontIcon } from "@phosphor-icons/react";
+import { useId, useRef } from "react";
 import { ACTION_ICONS, CONTROL_HINTS } from "@/components/icons/action-icons";
 import { Hint } from "@/components/ui/hint";
 import { storeHealth } from "@sellbridge/shared/store-attention";
@@ -17,8 +18,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { supportTicketSearch } from "@/features/support/talk-to-support";
-import { cn } from "@/lib/utils";
-import type { StoreWithActivity } from "./store-list";
+import type { StoreWithActivity } from "@/features/stores/store-card-state";
 
 // Each action keeps the icon of its function across the app (docs/PLANO-UX-ICONES.md):
 // publishing is the paper plane, listings the megaphone, and disconnecting never borrows sign-out.
@@ -26,37 +26,6 @@ const PublishIcon = ACTION_ICONS.publish.icon;
 const SuppliersIcon = ACTION_ICONS.suppliers.icon;
 const ListingsIcon = ACTION_ICONS.listings.icon;
 const DisconnectIcon = ACTION_ICONS.disconnectStore.icon;
-
-/** The tinted square each menu action sits in, colored by what the action does. */
-const MENU_TILE_TONES = {
-  publish:
-    "bg-emerald-500/14 text-emerald-600 group-data-highlighted/dropdown-menu-item:bg-emerald-500/22 dark:text-emerald-400",
-  view: "bg-sky-500/14 text-sky-600 group-data-highlighted/dropdown-menu-item:bg-sky-500/22 dark:text-sky-400",
-  supplier:
-    "bg-violet-500/14 text-violet-600 group-data-highlighted/dropdown-menu-item:bg-violet-500/22 dark:text-violet-400",
-  danger: "bg-destructive/12 group-data-highlighted/dropdown-menu-item:bg-destructive/22",
-} as const;
-
-/**
- * The tile already carries the danger color, so the highlighted row keeps the neutral lift
- * instead of stacking a red wash behind a red square.
- */
-const NEUTRAL_DESTRUCTIVE_HIGHLIGHT =
-  "data-[variant=destructive]:data-highlighted:bg-foreground/9 dark:data-[variant=destructive]:data-highlighted:bg-foreground/9";
-
-function MenuTile({ tone, children }: { tone: keyof typeof MENU_TILE_TONES; children: ReactNode }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors duration-100",
-        MENU_TILE_TONES[tone],
-      )}
-    >
-      {children}
-    </span>
-  );
-}
 
 /** What the store menu offers: who it is, where to go next and, set apart, disconnecting. */
 export interface StoreRowActions {
@@ -91,14 +60,12 @@ function StoreMenuHeader({
 /** Opens "Novo chamado" already about this store (item 27.a). */
 function TalkToSupportItem({ storeId, storeName }: { storeId: string; storeName: string }) {
   return (
-    <DropdownMenuItem asChild className="gap-2.5 py-1.5 pl-1.5">
+    <DropdownMenuItem asChild>
       <Link
         to="/suporte/novo"
         search={supportTicketSearch({ kind: "store", id: storeId, name: storeName })}
       >
-        <MenuTile tone="view">
-          <ChatCircleDotsIcon weight="bold" />
-        </MenuTile>
+        <Icon icon={ChatRoundDotsIcon} aria-hidden="true" />
         Falar com o suporte
       </Link>
     </DropdownMenuItem>
@@ -111,11 +78,9 @@ function TalkToSupplierItem({ store }: { store: StoreWithActivity }) {
     return null;
   }
   return (
-    <DropdownMenuItem asChild className="gap-2.5 py-1.5 pl-1.5">
+    <DropdownMenuItem asChild>
       <Link to="/suporte/fornecedores/novo" search={{ loja: store.id }}>
-        <MenuTile tone="supplier">
-          <StorefrontIcon weight="bold" />
-        </MenuTile>
+        <Icon icon={ShopIcon} aria-hidden="true" />
         Falar com o fornecedor
       </Link>
     </DropdownMenuItem>
@@ -138,26 +103,20 @@ function StoreMenuEntries({
     <>
       <StoreMenuHeader store={store} storeName={storeName} marketplaceLabel={marketplaceLabel} />
       <DropdownMenuSeparator />
-      <DropdownMenuItem asChild className="gap-2.5 py-1.5 pl-1.5">
+      <DropdownMenuItem asChild>
         <Link to="/catalogo" search={{ store: store.id }}>
-          <MenuTile tone="publish">
-            <PublishIcon weight="bold" />
-          </MenuTile>
+          <Icon icon={PublishIcon} aria-hidden="true" />
           Publicar produtos
         </Link>
       </DropdownMenuItem>
-      <DropdownMenuItem asChild className="gap-2.5 py-1.5 pl-1.5">
+      <DropdownMenuItem asChild>
         <Link to="/publicacoes">
-          <MenuTile tone="view">
-            <ListingsIcon weight="bold" />
-          </MenuTile>
+          <Icon icon={ListingsIcon} aria-hidden="true" />
           Ver publicações
         </Link>
       </DropdownMenuItem>
-      <DropdownMenuItem onSelect={actions.onManageSuppliers} className="gap-2.5 py-1.5 pl-1.5">
-        <MenuTile tone="supplier">
-          <SuppliersIcon weight="bold" />
-        </MenuTile>
+      <DropdownMenuItem onSelect={actions.onManageSuppliers}>
+        <Icon icon={SuppliersIcon} aria-hidden="true" />
         {store.supplierIds.length === 0 ? "Escolher fornecedor" : "Fornecedores da loja"}
       </DropdownMenuItem>
       <TalkToSupportItem storeId={store.id} storeName={storeName} />
@@ -168,11 +127,8 @@ function StoreMenuEntries({
         disabled={locked}
         title={locked ? STORES_LOCKED_REASON : undefined}
         onSelect={actions.onDisconnect}
-        className={cn("gap-2.5 py-1.5 pl-1.5", NEUTRAL_DESTRUCTIVE_HIGHLIGHT)}
       >
-        <MenuTile tone="danger">
-          <DisconnectIcon weight="bold" />
-        </MenuTile>
+        <Icon icon={DisconnectIcon} aria-hidden="true" />
         Desconectar
       </DropdownMenuItem>
     </>
@@ -212,9 +168,9 @@ export function StoreMenu({
             size="icon-sm"
             aria-label={`Opções de ${storeName}`}
             aria-describedby={healthId}
-            className="col-start-2 row-start-1 justify-self-end rounded-full text-muted-foreground md:col-start-5"
+            className="-mt-0.5 -mr-1.5 shrink-0 rounded-full text-muted-foreground"
           >
-            <DotsThreeIcon weight="bold" className="size-5" aria-hidden="true" />
+            <Icon icon={MenuDotsIcon} weight="bold" className="size-5" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
       </Hint>

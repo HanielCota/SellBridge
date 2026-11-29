@@ -52,7 +52,7 @@ test("venda simulada chega por webhook e aparece no financeiro", async ({ page }
   await simulateSale(page);
 
   await expect(async () => {
-    await page.goto("/financeiro?period=7d&query=SIM-", { waitUntil: "networkidle" });
+    await page.goto("/financeiro/extrato?period=7d&query=SIM-", { waitUntil: "networkidle" });
     await expect(
       page
         .getByLabel("Financeiro por pedido")

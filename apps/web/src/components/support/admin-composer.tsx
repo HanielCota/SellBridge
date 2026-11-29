@@ -1,5 +1,6 @@
+import { AltArrowDownIcon, RefreshCircleIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { TicketStatus } from "@sellbridge/shared/schemas";
-import { CaretDownIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import { useImperativeHandle, useRef, useState, type Ref } from "react";
 import { submitHandler } from "@/components/form/form-bindings";
 import { FormErrorAlert } from "@/components/form/form-feedback";
@@ -175,7 +176,7 @@ function SendOptionsMenu({
           aria-label="Opções de envio"
           className="rounded-l-none px-2"
         >
-          <CaretDownIcon aria-hidden="true" />
+          <Icon icon={AltArrowDownIcon} aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-64">
@@ -214,7 +215,7 @@ function SendButton({
   onCloseWithoutReply: () => void;
 }) {
   const busyIcon = isSending ? (
-    <CircleNotchIcon className="animate-spin" aria-hidden="true" />
+    <Icon icon={RefreshCircleIcon} className="animate-spin" aria-hidden="true" />
   ) : null;
   if (state.mode === "note") {
     return (

@@ -51,10 +51,10 @@ function SeparateDialog({
           </p>
         )}
         <DialogFooter>
-          <Button variant="outline" className="min-h-11" onClick={() => onOpenChange(false)}>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
             Manter juntos
           </Button>
-          <Button className="min-h-11" disabled={isPending} onClick={onConfirm}>
+          <Button disabled={isPending} onClick={onConfirm}>
             {isPending ? "Separando..." : `Separar ${products} produtos`}
           </Button>
         </DialogFooter>
@@ -94,12 +94,12 @@ export function SeparateGridCard({
   return (
     <section className="surface-card grid gap-3 rounded-3xl bg-card p-5 sm:flex sm:items-center sm:justify-between sm:p-6">
       <div className="space-y-1">
-        <h2 className="text-subhead font-semibold">Juntada de produtos que você já tinha</h2>
+        <h2 className="section-title">Juntada de produtos que você já tinha</h2>
         <p className="text-sm text-muted-foreground" suppressHydrationWarning>
           {`Juntada ${formatSmartDate(new Date(groupedAt))}. Se preferir, os produtos voltam a ser separados.`}
         </p>
       </div>
-      <Button variant="outline" className="min-h-11 shrink-0" onClick={() => setOpen(true)}>
+      <Button variant="outline" className="shrink-0" onClick={() => setOpen(true)}>
         Separar de novo
       </Button>
       <SeparateDialog

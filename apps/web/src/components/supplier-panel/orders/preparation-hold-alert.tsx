@@ -1,4 +1,5 @@
-import { WalletIcon } from "@phosphor-icons/react";
+import { Wallet2Icon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import {
   SUPPLIER_HOLD_LABELS,
   SUPPLIER_HOLD_MESSAGES,
@@ -24,7 +25,7 @@ export function PreparationHoldAlert({
       role="note"
       className="border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-100"
     >
-      <WalletIcon aria-hidden="true" />
+      <Icon icon={Wallet2Icon} aria-hidden="true" />
       <AlertTitle>{SUPPLIER_HOLD_LABELS[hold]}</AlertTitle>
       <AlertDescription className="space-y-3 text-amber-900 dark:text-amber-200">
         <p>{SUPPLIER_HOLD_MESSAGES[hold]}</p>

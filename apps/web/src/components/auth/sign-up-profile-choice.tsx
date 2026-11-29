@@ -1,4 +1,5 @@
-import { PackageIcon, StorefrontIcon, type Icon } from "@phosphor-icons/react";
+import { LayersIcon, ShopIcon } from "@/components/icons/solar";
+import { Icon, type IconData } from "@/components/icons/icon";
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import { cn } from "@/lib/utils";
 
@@ -6,7 +7,7 @@ interface ProfileOption {
   readonly kind: ProfileKind;
   readonly title: string;
   readonly summary: string;
-  readonly icon: Icon;
+  readonly icon: IconData;
 }
 
 const PROFILE_OPTIONS: readonly ProfileOption[] = [
@@ -14,13 +15,13 @@ const PROFILE_OPTIONS: readonly ProfileOption[] = [
     kind: "seller",
     title: "Quero vender",
     summary: "Venda produtos de fornecedores nas suas lojas.",
-    icon: StorefrontIcon,
+    icon: ShopIcon,
   },
   {
     kind: "supplier",
     title: "Quero fornecer",
     summary: "Cadastre seus produtos para revendedores.",
-    icon: PackageIcon,
+    icon: LayersIcon,
   },
 ];
 
@@ -60,7 +61,7 @@ function ProfileOptionCard({
       className={cn(
         "surface-card relative flex cursor-pointer flex-col gap-2 rounded-3xl bg-card p-4 transition-[box-shadow,transform] duration-100 ease-out active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100",
         "has-[input:focus-visible]:ring-4 has-[input:focus-visible]:ring-ring/30",
-        checked ? "ring-2 ring-brand" : "hover:ring-1 hover:ring-border",
+        checked ? "ring-2 ring-brand-mark" : "hover:ring-1 hover:ring-border",
       )}
     >
       <input
@@ -71,9 +72,9 @@ function ProfileOptionCard({
         onChange={() => onChange(option.kind)}
         className="sr-only"
       />
-      <OptionIcon
+      <Icon
+        icon={OptionIcon}
         aria-hidden="true"
-        weight={checked ? "fill" : "regular"}
         className={cn("size-6", checked ? "text-brand-text" : "text-muted-foreground")}
       />
       <span className="text-body font-semibold">{option.title}</span>

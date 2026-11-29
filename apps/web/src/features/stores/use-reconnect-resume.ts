@@ -24,6 +24,6 @@ export function useReconnectResume(onDone: () => void) {
       ]);
       onDone();
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }

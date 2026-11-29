@@ -1,6 +1,13 @@
-import { ClockIcon, FlaskIcon, PrinterIcon, TrashIcon } from "@phosphor-icons/react";
+import {
+  ClockCircleIcon,
+  PrinterIcon,
+  TestTubeIcon,
+  TrashBinTrashIcon,
+} from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { ErrorState } from "@/components/feedback/error-state";
 import { DotTimeline, DotTimelineItem } from "@/components/data/dot-timeline";
 import { TONE_DOT_CLASSES } from "@/components/data/tone-status";
@@ -31,7 +38,7 @@ import { formatDeadline } from "@/lib/relative-time";
 function TestOrderBadge() {
   return (
     <span className="inline-flex h-6 items-center gap-1 rounded-full bg-sky-100 px-2.5 text-xs font-semibold text-sky-900 dark:bg-sky-500/25 dark:text-sky-100">
-      <FlaskIcon weight="bold" aria-hidden="true" className="size-3.5" />
+      <Icon icon={TestTubeIcon} weight="bold" aria-hidden="true" className="size-3.5" />
       Pedido de teste
     </span>
   );
@@ -48,7 +55,7 @@ function NoTestOrder({ supplierId }: { supplierId: string }) {
       className="surface-card flex flex-col gap-3 rounded-3xl bg-card p-5 sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="space-y-1">
-        <h2 className="font-medium">Quer ver como um pedido anda?</h2>
+        <h2 className="section-title">Quer ver como um pedido anda?</h2>
         <p className="text-sm text-muted-foreground">
           Crie um pedido de teste e siga as etapas: aceitar, etiqueta, separar e enviar.{" "}
           {SAFE_PROMISE}
@@ -61,7 +68,7 @@ function NoTestOrder({ supplierId }: { supplierId: string }) {
         disabled={create.isPending}
         onClick={() => create.mutate()}
       >
-        <FlaskIcon aria-hidden="true" />
+        <Icon icon={TestTubeIcon} aria-hidden="true" />
         {create.isPending ? "Criando..." : "Criar pedido de teste"}
       </Button>
     </section>
@@ -85,7 +92,7 @@ function TestLabelDialog({
           <DialogTitle>Etiqueta de teste</DialogTitle>
           <DialogDescription>
             Num pedido de verdade, a etiqueta do Mercado Livre sai aqui para imprimir e colar na
-            caixa. Esta é só um exemplo.
+            caixa. Esta é só de exemplo.
           </DialogDescription>
         </DialogHeader>
         <div className="relative overflow-hidden rounded-xl border-2 border-dashed border-foreground/40 bg-white p-4 font-mono text-sm text-black">
@@ -99,7 +106,7 @@ function TestLabelDialog({
           <p className="mt-3">Destinatário: Comprador de teste</p>
           <p>Rua de Exemplo, 100 · São Paulo - SP</p>
           <p className="mt-3">
-            {order.productTitle} · SKU {order.productSku}
+            {order.productTitle} · Código {order.productSku}
           </p>
           <p>Quantidade: 1</p>
         </div>
@@ -115,7 +122,12 @@ function PostingDeadline({ order }: { order: SupplierTestOrderView }) {
   }
   return (
     <p className="flex items-center gap-1.5 text-sm" suppressHydrationWarning>
-      <ClockIcon weight="bold" aria-hidden="true" className="size-4 text-muted-foreground" />
+      <Icon
+        icon={ClockCircleIcon}
+        weight="bold"
+        aria-hidden="true"
+        className="size-4 text-muted-foreground"
+      />
       Postar até {formatDeadline(order.dispatchDeadlineAt)}
     </p>
   );
@@ -162,16 +174,54 @@ function TestOrderHeader({
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="min-w-0 space-y-1.5">
         <TestOrderBadge />
-        <h2 className="font-medium wrap-anywhere">{order.productTitle}</h2>
+        <h2 className="section-title wrap-anywhere">{order.productTitle}</h2>
         <p className="text-sm text-muted-foreground">
-          SKU {order.productSku} · Comprador de teste · {SAFE_PROMISE}
+          Código {order.productSku} · Comprador de teste · {SAFE_PROMISE}
         </p>
       </div>
-      <Button type="button" variant="ghost" size="sm" disabled={disabled} onClick={onDelete}>
-        <TrashIcon aria-hidden="true" />
-        {deleting ? "Apagando..." : "Apagar pedido de teste"}
-      </Button>
+      <DeleteTestOrderButton deleting={deleting} disabled={disabled} onConfirm={onDelete} />
     </div>
+  );
+}
+
+/** Deleting cannot be undone (the steps already done are lost), so it asks first. */
+function DeleteTestOrderButton({
+  deleting,
+  disabled,
+  onConfirm,
+}: {
+  deleting: boolean;
+  disabled: boolean;
+  onConfirm: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        disabled={disabled}
+        onClick={() => setConfirming(true)}
+      >
+        <Icon icon={TrashBinTrashIcon} aria-hidden="true" />
+        {deleting ? "Excluindo…" : "Excluir pedido de teste"}
+      </Button>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title="Excluir o pedido de teste?"
+        description="As etapas que você já fez neste teste somem. Para treinar de novo, crie outro pedido de teste."
+        confirmLabel="Excluir pedido de teste"
+        pendingLabel="Excluindo…"
+        isPending={deleting}
+        destructive
+        onConfirm={() => {
+          setConfirming(false);
+          onConfirm();
+        }}
+      />
+    </>
   );
 }
 
@@ -194,11 +244,11 @@ function TestOrderNextStep({
     <div className="flex flex-wrap gap-2">
       {nextAction === null ? (
         <p className="text-sm">
-          Pronto: é assim que um pedido de verdade anda. Pode apagar este teste.
+          Pronto: é assim que um pedido de verdade anda. Pode excluir este teste.
         </p>
       ) : (
         <Button type="button" className="max-sm:w-full" disabled={disabled} onClick={onAdvance}>
-          {order.step === "accepted" ? <PrinterIcon aria-hidden="true" /> : null}
+          {order.step === "accepted" ? <Icon icon={PrinterIcon} aria-hidden="true" /> : null}
           {saving ? "Salvando..." : nextAction}
         </Button>
       )}

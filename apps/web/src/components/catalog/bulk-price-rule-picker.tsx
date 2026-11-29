@@ -1,6 +1,7 @@
+import { Tuning2Icon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { SellableCatalogProduct } from "@sellbridge/database/repositories";
 import { MAX_PROFIT_MARGIN_PERCENT, MIN_PROFIT_MARGIN_PERCENT } from "@sellbridge/shared/schemas";
-import { SlidersHorizontalIcon } from "@phosphor-icons/react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
@@ -36,13 +37,13 @@ function RuleSegments({
 }) {
   return (
     <div className="p-2">
-      <div className="flex h-9 items-center gap-0.5 rounded-full bg-muted p-1">
+      <div className="flex h-9 items-center gap-0.5 rounded-[0.625rem] bg-muted p-1">
         {RULE_OPTIONS.map((option) => (
           <label
             key={option.kind}
             className={cn(
-              "flex h-7 flex-1 cursor-pointer items-center justify-center rounded-full px-3 text-xs font-medium whitespace-nowrap text-muted-foreground transition-[background-color,color,box-shadow] duration-150 hover:text-foreground",
-              "has-checked:bg-background has-checked:text-foreground has-checked:shadow-sm has-checked:ring-1 has-checked:ring-border",
+              "flex h-7 flex-1 cursor-pointer items-center justify-center rounded-md px-3 text-xs font-medium whitespace-nowrap text-muted-foreground transition-[background-color,color,box-shadow] duration-150 hover:text-foreground",
+              "has-checked:bg-selected has-checked:text-selected-foreground has-checked:shadow-sm",
               "has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
             )}
           >
@@ -66,7 +67,7 @@ function clampMargin(percent: number): number {
 }
 
 /**
- * Minus, typed percentage and plus in one pill, stepping by 5 within the allowed range. The
+ * Minus, typed percentage and plus in one muted box, stepping by 5 within the allowed range. The
  * buttons are named after `stepNoun`, not `label`, so a label lookup finds only the input.
  */
 function PercentStepper({
@@ -83,7 +84,7 @@ function PercentStepper({
   const current = Number.parseInt(percent, 10) || 0;
   const step = (delta: number) => onPercentChange(String(clampMargin(current + delta)));
   return (
-    <div className="flex shrink-0 items-center rounded-full bg-muted p-0.5">
+    <div className="flex shrink-0 items-center rounded-xl bg-muted p-0.5">
       <Hint label={ACTION_ICONS.decrease.hint} openOnTap={false}>
         <Button
           type="button"
@@ -93,7 +94,7 @@ function PercentStepper({
           disabled={current <= MIN_PROFIT_MARGIN_PERCENT}
           onClick={() => step(-MARGIN_STEP)}
         >
-          <DecreaseIcon aria-hidden="true" />
+          <Icon icon={DecreaseIcon} aria-hidden="true" />
         </Button>
       </Hint>
       <span className="flex items-center rounded-md text-sm font-medium tabular-nums has-focus-visible:ring-3 has-focus-visible:ring-ring/50">
@@ -116,7 +117,7 @@ function PercentStepper({
           disabled={current >= MAX_PROFIT_MARGIN_PERCENT}
           onClick={() => step(MARGIN_STEP)}
         >
-          <IncreaseIcon aria-hidden="true" />
+          <Icon icon={IncreaseIcon} aria-hidden="true" />
         </Button>
       </Hint>
     </div>
@@ -175,7 +176,7 @@ function ProductMarginAdjust({
         onClick={() => onPercentChange(sharedPercent)}
         className="flex items-center gap-1.5 rounded-md text-xs text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <SlidersHorizontalIcon className="size-3.5" aria-hidden="true" />
+        <Icon icon={Tuning2Icon} className="size-3.5" aria-hidden="true" />
         Usar outra margem neste produto
       </button>
     );

@@ -1,7 +1,8 @@
+import { PlainIcon, RefreshCircleIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { CompletenessReport } from "@sellbridge/shared/supplier-panel-catalog-completeness";
 import type { ProductReviewStatus } from "@sellbridge/shared/supplier-panel-catalog-status";
 import { parseCsvMoney } from "@sellbridge/shared/product-csv";
-import { CircleNotchIcon, PaperPlaneTiltIcon } from "@phosphor-icons/react";
 import type { ReactNode } from "react";
 import { Money } from "@/components/data/money";
 import { FormErrorAlert } from "@/components/form/form-feedback";
@@ -73,9 +74,9 @@ export function SubmitForReview({
           aria-busy={isSubmitting}
         >
           {isSubmitting ? (
-            <CircleNotchIcon className="animate-spin" aria-hidden="true" />
+            <Icon icon={RefreshCircleIcon} className="animate-spin" aria-hidden="true" />
           ) : (
-            <PaperPlaneTiltIcon aria-hidden="true" />
+            <Icon icon={PlainIcon} aria-hidden="true" />
           )}
           {isSubmitting ? "Publicando…" : "Publicar"}
         </Button>

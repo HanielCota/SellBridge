@@ -1,18 +1,16 @@
 import type { OnboardingProfile } from "@sellbridge/database/repositories";
 import { internalPathSchema, optionalParameter } from "@sellbridge/shared/schemas";
 import { isProductSourceSetupComplete } from "@sellbridge/shared/product-sources";
-import { ArrowLeftIcon } from "@phosphor-icons/react";
 import { useQueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
-import { PageHeader } from "@/components/layout/page-header";
+import { BackLink, PageHeader } from "@/components/layout/page-header";
 import { CARD_WITH_TOP_CAP_PADDING, CardTopCap } from "@/components/onboarding/card-top-cap";
 import { HolderForm } from "@/components/onboarding/holder-form";
 import { ProductSourceChoice } from "@/components/onboarding/product-source-choice";
 import { EditOnboardingProfile } from "@/components/onboarding/edit-profile";
 import { StepProgress } from "@/components/region/billing-holder";
-import { Button } from "@/components/ui/button";
 import { getOnboardingProfile } from "@/features/onboarding/onboarding.functions";
 import { findNextStep, SETUP_STEPS, setupStepExit } from "@/features/onboarding/setup-progress";
 import { setupProgressQueryOptions } from "@/features/reports/reports.queries";
@@ -71,16 +69,11 @@ function OnboardingStepEditor({
   const router = useRouter();
   const [saved, setSaved] = useState(false);
   return (
-    <div className={`mx-auto w-full space-y-6 ${step === "supplier" ? "max-w-6xl" : "max-w-3xl"}`}>
-      {step === "details" ? (
-        <Button asChild variant="ghost">
-          <Link to="/dashboard">
-            <ArrowLeftIcon aria-hidden="true" />
-            Voltar à Visão geral
-          </Link>
-        </Button>
-      ) : null}
+    <div className={`mx-auto w-full space-y-6 ${step === "supplier" ? "max-w-6xl" : "max-w-2xl"}`}>
       <PageHeader
+        back={
+          step === "details" ? <BackLink to="/dashboard" label="Voltar à Visão geral" /> : undefined
+        }
         title={step === "details" ? "Seus dados" : "Seu fornecedor"}
         description="Confira os dados salvos. Você pode voltar e editar quando quiser."
       />
@@ -175,7 +168,7 @@ function FirstVisit({ profile }: { profile: OnboardingProfile }) {
   const [step, setStep] = useState(profile.holder === null ? 0 : 1);
   const [holder, setHolder] = useState(profile.holder);
   return (
-    <div className={`mx-auto w-full space-y-6 ${step === 1 ? "max-w-6xl" : "max-w-3xl"}`}>
+    <div className={`mx-auto w-full space-y-6 ${step === 1 ? "max-w-6xl" : "max-w-2xl"}`}>
       <PageHeader
         title="Seus dados e seu fornecedor"
         description={`Leva uns ${SIGNUP_MINUTES} minutos.`}

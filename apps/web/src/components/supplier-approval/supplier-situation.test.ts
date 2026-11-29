@@ -15,8 +15,9 @@ describe("supplierSituation", () => {
 
   it("follows the on/off switch once approved", () => {
     expect(supplierSituation({ active: true, approvalStatus: "approved" }).label).toBe("Ativo");
-    expect(supplierSituation({ active: false, approvalStatus: "approved" }).label).toBe(
-      "Desativado",
-    );
+    expect(supplierSituation({ active: false, approvalStatus: "approved" })).toEqual({
+      tone: "neutral",
+      label: "Desativado",
+    });
   });
 });

@@ -1,4 +1,5 @@
-import { ArrowSquareOutIcon } from "@phosphor-icons/react";
+import { SquareArrowRightUpIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { TonePill } from "@/components/data/tone-status";
 import { Button } from "@/components/ui/button";
 import {
@@ -54,7 +55,7 @@ export function ClaimDetails({
         <Button asChild variant={sellerMustAnswer ? "default" : "outline"} className="mt-1">
           <a href={marketplaceUrl} target="_blank" rel="noopener noreferrer">
             {sellerMustAnswer ? "Responder no Mercado Livre" : "Ver reclamação no Mercado Livre"}
-            <ArrowSquareOutIcon aria-hidden="true" />
+            <Icon icon={SquareArrowRightUpIcon} aria-hidden="true" />
           </a>
         </Button>
       ) : null}

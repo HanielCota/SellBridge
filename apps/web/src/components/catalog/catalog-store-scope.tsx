@@ -1,5 +1,6 @@
+import { DangerCircleIcon, ShopIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { CatalogScope } from "@sellbridge/shared/catalog-scope";
-import { StorefrontIcon, WarningCircleIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -61,7 +62,7 @@ export function CatalogStorePicker({
       <SelectTrigger className="w-full sm:w-auto sm:min-w-56" aria-label="Loja">
         {/* Icon and name together on the left; the trigger spreads its children apart. */}
         <SelectValue>
-          <StorefrontIcon aria-hidden="true" />
+          <Icon icon={ShopIcon} aria-hidden="true" />
           {current ? <StoreOptionText store={current} /> : "Loja"}
         </SelectValue>
       </SelectTrigger>
@@ -108,7 +109,7 @@ export function PausedSuppliersNotice({ names }: { names: readonly string[] }) {
   const whose = names.length === 1 ? "dele" : "deles";
   return (
     <Alert className="border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200">
-      <WarningCircleIcon weight="fill" aria-hidden="true" />
+      <Icon icon={DangerCircleIcon} aria-hidden="true" />
       <AlertDescription className="text-current">
         {pausedTitle(names)}: os produtos {whose} não aparecem agora. Os outros fornecedores da loja
         continuam iguais.
@@ -121,7 +122,7 @@ export function PausedSuppliersNotice({ names }: { names: readonly string[] }) {
 export function NoStoreNotice() {
   return (
     <Alert className="border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200">
-      <WarningCircleIcon weight="fill" aria-hidden="true" />
+      <Icon icon={DangerCircleIcon} aria-hidden="true" />
       <AlertDescription className="flex flex-wrap items-center gap-x-3 gap-y-2 text-current">
         <span>Para publicar estes produtos, conecte uma loja primeiro.</span>
         <Link to="/lojas" className="font-medium underline underline-offset-4">
@@ -156,7 +157,7 @@ export function NoSupplierState({
   if (pausedSupplierNames.length > 0) {
     return (
       <EmptyState
-        icon={StorefrontIcon}
+        icon={ShopIcon}
         title={pausedTitle(pausedSupplierNames)}
         description={NO_SUPPLIER_TEXTS.paused}
         action={
@@ -170,7 +171,7 @@ export function NoSupplierState({
   if (scope.kind === "store") {
     return (
       <EmptyState
-        icon={StorefrontIcon}
+        icon={ShopIcon}
         title="Esta loja ainda não tem fornecedor"
         description={NO_SUPPLIER_TEXTS.storeWithoutSupplier}
         action={
@@ -183,7 +184,7 @@ export function NoSupplierState({
   }
   return (
     <EmptyState
-      icon={StorefrontIcon}
+      icon={ShopIcon}
       title="Escolha um fornecedor para ver os produtos"
       description="O fornecedor guarda o estoque e envia os produtos aos seus compradores."
       action={

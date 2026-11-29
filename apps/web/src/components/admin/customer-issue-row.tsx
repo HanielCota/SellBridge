@@ -1,13 +1,14 @@
+import { Icon } from "@/components/icons/icon";
 import { ISSUE_SEVERITY, type CustomerIssue } from "@sellbridge/shared/customer-health";
 import type { ReactNode } from "react";
 import { CustomerIssueAction } from "@/components/admin/customer-issue-action";
-import { ISSUE_ICONS, SEVERITY_TINT } from "@/components/admin/issue-style";
+import { ISSUE_ICONS, SEVERITY_ICON_COLOR } from "@/components/admin/issue-style";
 import { describeIssue } from "@/features/admin/issue-copy";
 import { cn } from "@/lib/utils";
 
 /**
- * One problem as a row of the "Precisa de você" kind: its animated mark, what is wrong, and
- * the button that fixes it. Hovering anywhere on the row plays the mark.
+ * One problem as a row of a flush admin panel: its mark, what is wrong, and the button that fixes
+ * it. On narrow screens the buttons drop under the text instead of squeezing it.
  */
 export function CustomerIssueRow({
   customer,
@@ -22,27 +23,26 @@ export function CustomerIssueRow({
   /** Extra buttons before the main action, e.g. taking or snoozing it in the queue. */
   controls?: ReactNode;
 }) {
-  const Icon = ISSUE_ICONS[issue.kind];
+  const shownIcon = ISSUE_ICONS[issue.kind];
   const copy = describeIssue(issue);
   return (
-    <li className="flex items-center gap-3 rounded-xl px-2 py-2.5 transition-[background-color,box-shadow] duration-100 hover:row-lift">
-      <span
-        className={cn(
-          "flex size-8 shrink-0 items-center justify-center rounded-lg",
-          SEVERITY_TINT[ISSUE_SEVERITY[issue.kind]],
-        )}
-      >
-        <Icon className="size-4" />
-      </span>
-      <div className="min-w-0 flex-1">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 px-5 py-3 sm:flex-nowrap">
+      <Icon
+        icon={shownIcon}
+        aria-hidden="true"
+        className={cn("size-4.5 shrink-0", SEVERITY_ICON_COLOR[ISSUE_SEVERITY[issue.kind]])}
+      />
+      <div className="min-w-0 flex-1 basis-48">
         <p className="text-sm font-medium">{copy.title}</p>
         <p className="text-footnote text-muted-foreground">{copy.description}</p>
-        {context ? (
-          <div className="mt-0.5 text-footnote text-muted-foreground">{context}</div>
-        ) : null}
+        {context === undefined ? null : (
+          <div className="mt-1.5 text-footnote text-muted-foreground">{context}</div>
+        )}
       </div>
-      {controls}
-      <CustomerIssueAction customer={customer} issue={issue} />
+      <div className="ms-auto flex shrink-0 items-center gap-1">
+        {controls}
+        <CustomerIssueAction customer={customer} issue={issue} />
+      </div>
     </li>
   );
 }

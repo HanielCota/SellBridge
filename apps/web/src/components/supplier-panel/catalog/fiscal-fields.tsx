@@ -177,7 +177,7 @@ function TaxOverrides(props: FiscalFieldsProps) {
   }
   const overridden = OVERRIDE_KEYS.some((key) => values.fiscal[key].trim() !== "");
   return (
-    <details className="rounded-2xl border border-field-border px-4 py-3" open={overridden}>
+    <details className="rounded-2xl border border-border px-4 py-3" open={overridden}>
       <summary className="cursor-pointer text-sm text-muted-foreground">
         Impostos: usando o padrão da marca ({defaultsSummary(taxDefaults)}) ·{" "}
         <span className="font-medium text-brand-text">Mudar só para este produto</span>
@@ -206,12 +206,8 @@ function TaxOverrides(props: FiscalFieldsProps) {
 export function FiscalFields(props: FiscalFieldsProps) {
   return (
     <fieldset className="grid gap-4">
-      <legend className="mb-1 text-subhead font-semibold">
-        Dados fiscais (vão na nota fiscal)
-      </legend>
-      <p className="text-sm text-muted-foreground">
-        Confira na nota de compra do produto. Os impostos já vêm do padrão da sua marca.
-      </p>
+      <legend className="section-title mb-1">Dados fiscais (vão na nota fiscal)</legend>
+      <p className="text-sm text-muted-foreground">Confira na nota de compra do produto.</p>
       <ProductFiscalCodes {...props} />
       <TaxOverrides {...props} />
     </fieldset>

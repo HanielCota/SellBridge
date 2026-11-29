@@ -11,14 +11,14 @@ test("the assistant answers a plan question and “Resolveu” opens no ticket",
 
   const answer = page.getByRole("region", { name: "Como mudar o plano ou o cartão" });
   await expect(answer).toContainText("resposta automática");
-  await expect(answer.getByRole("link", { name: /Abrir Planos e assinatura/ })).toHaveAttribute(
+  await expect(answer.getByRole("link", { name: /Abrir Assinatura/ })).toHaveAttribute(
     "href",
     /\/assinatura/,
   );
   await page.getByRole("button", { name: "Resolveu meu problema" }).click();
 
   await expect(page).toHaveURL(/\/suporte(\?|$)/);
-  await expect(page.getByText("Você ainda não abriu chamados")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Como podemos ajudar?" })).toBeVisible();
 });
 
 test("an answer that arrives after the text changed is not shown", async ({ page }) => {

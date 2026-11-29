@@ -1,36 +1,36 @@
+import {
+  BagHeartIcon,
+  ChefHatIcon,
+  DumbbellLargeIcon,
+  LayersIcon,
+  NotebookIcon,
+  PawIcon,
+  SmartphoneIcon,
+  SmileCircleIcon,
+  SofaIcon,
+  StarsIcon,
+  TShirtIcon,
+  WalkingIcon,
+} from "@/components/icons/solar";
+import { Icon, type IconData } from "@/components/icons/icon";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
-import {
-  BabyIcon,
-  BarbellIcon,
-  CookingPotIcon,
-  CouchIcon,
-  DeviceMobileIcon,
-  HandbagIcon,
-  NotebookIcon,
-  PackageIcon,
-  PawPrintIcon,
-  SneakerIcon,
-  SparkleIcon,
-  TShirtIcon,
-  type Icon as PhosphorIcon,
-} from "@phosphor-icons/react";
 
-const CATEGORY_ICONS: Record<string, PhosphorIcon> = {
+const CATEGORY_ICONS: Record<string, IconData> = {
   "Moda feminina": TShirtIcon,
   "Moda masculina": TShirtIcon,
-  Calçados: SneakerIcon,
-  Acessórios: HandbagIcon,
-  "Beleza e cuidados": SparkleIcon,
-  Cosméticos: SparkleIcon,
-  "Casa e decoração": CouchIcon,
-  Cozinha: CookingPotIcon,
-  Eletrônicos: DeviceMobileIcon,
-  Pet: PawPrintIcon,
-  "Pet shop": PawPrintIcon,
-  Fitness: BarbellIcon,
+  Calçados: WalkingIcon,
+  Acessórios: BagHeartIcon,
+  "Beleza e cuidados": StarsIcon,
+  Cosméticos: StarsIcon,
+  "Casa e decoração": SofaIcon,
+  Cozinha: ChefHatIcon,
+  Eletrônicos: SmartphoneIcon,
+  Pet: PawIcon,
+  "Pet shop": PawIcon,
+  Fitness: DumbbellLargeIcon,
   Papelaria: NotebookIcon,
-  "Infantil e brinquedos": BabyIcon,
+  "Infantil e brinquedos": SmileCircleIcon,
 };
 
 /** Variant color (the "- Verde" suffix of the title), shown as a small dot with its name. */
@@ -126,7 +126,7 @@ export function ProductVisual({
     );
   }
   const color = variantColor(title);
-  const Icon = (categoryName ? CATEGORY_ICONS[categoryName] : undefined) ?? PackageIcon;
+  const shownIcon = (categoryName ? CATEGORY_ICONS[categoryName] : undefined) ?? LayersIcon;
   return (
     <div
       className={cn(
@@ -136,6 +136,7 @@ export function ProductVisual({
       aria-hidden="true"
     >
       <Icon
+        icon={shownIcon}
         className={cn(
           compact ? "size-5" : "size-9",
           reserveCorner && "-translate-x-0.5 -translate-y-0.5",

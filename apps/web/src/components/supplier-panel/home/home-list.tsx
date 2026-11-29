@@ -1,4 +1,5 @@
-import { CaretRightIcon } from "@phosphor-icons/react";
+import { AltArrowRightIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { ReactNode } from "react";
 import { ProductVisual, variantColorHex } from "@/components/catalog/product-visual";
 import { cn } from "@/lib/utils";
@@ -104,9 +105,7 @@ export function HomeListGroup({
     <section id={id} aria-label={title} className="scroll-mt-24 border-border not-first:border-t">
       <div className={cn(main && "border-b border-border bg-foreground/[0.035] pb-3")}>
         <div className={cn("flex min-h-8 items-center gap-2 px-5 pt-4", main ? "pb-1" : "pb-1.5")}>
-          <h2 className={cn(main ? "text-[1.0625rem] font-semibold" : "text-subhead font-medium")}>
-            {title}
-          </h2>
+          <h2 className={cn(main ? "section-title" : "text-subhead font-medium")}>{title}</h2>
           <span
             className={cn(
               "flex-1 tabular-nums",
@@ -173,9 +172,10 @@ export function HomeListRow({
           <span className="mt-1 block sm:hidden">{trailing}</span>
         </span>
         <span className="hidden justify-self-end sm:block">{trailing}</span>
-        <CaretRightIcon
+        <Icon
+          icon={AltArrowRightIcon}
           className={cn(
-            "size-4 text-muted-foreground transition-transform duration-200 ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
+            "size-4 text-muted-foreground transition-transform duration-200 ease-drawer motion-reduce:transition-none",
             expanded && "rotate-90",
           )}
           aria-hidden="true"

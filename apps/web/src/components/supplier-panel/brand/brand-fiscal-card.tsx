@@ -375,7 +375,7 @@ export function BrandFiscalCard(props: BrandFiscalCardProps) {
   return (
     <SectionCard
       title="Dados fiscais da empresa"
-      description="Vão nas notas fiscais que você emite para os revendedores. Só você e a equipe SellBridge veem."
+      description="Vão nas notas fiscais que você emite. Só você e a equipe SellBridge veem."
     >
       <div className="grid gap-6">
         <CompanyFields {...props} />

@@ -95,7 +95,7 @@ export function useAssistantAnswer() {
     }
     setIsResolving(true);
     await recordResolved(question, answer.id);
-    toast.success("Que bom que resolveu! Se precisar, é só abrir um chamado.");
+    toast.success("Que bom que resolveu. Se precisar, abra um chamado.");
     await navigate({ to: "/suporte" });
   }
 

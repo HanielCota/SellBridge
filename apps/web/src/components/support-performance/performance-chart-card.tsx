@@ -1,4 +1,5 @@
 import type { SupportPerformanceReport } from "@sellbridge/shared/support-performance";
+import { AdminPanel } from "@/components/admin-console";
 import type { SupportPerformanceChart } from "@sellbridge/shared/schemas";
 import { useState, type ReactNode } from "react";
 import { FilterTabs } from "@/components/data/filter-tabs";
@@ -44,7 +45,7 @@ function SeriesPills({
       {SERIES.map((series) => (
         <label
           key={series.key}
-          className="flex h-10 cursor-pointer items-center gap-2 rounded-full border border-border px-3 text-sm text-muted-foreground transition-colors hover:text-foreground has-checked:border-selected has-checked:bg-selected has-checked:font-medium has-checked:text-selected-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/40 sm:px-4"
+          className="flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-muted px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground has-checked:border-selected has-checked:bg-selected has-checked:font-medium has-checked:text-selected-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/40 sm:px-4"
         >
           <input
             type="radio"
@@ -72,7 +73,7 @@ function Headline({ report, kind }: { report: SupportPerformanceReport; kind: Su
   const headline = kindHeadline(report, kind);
   return (
     <div className="space-y-1.5">
-      <h2 id="support-chart-title" className="text-subhead font-medium text-muted-foreground">
+      <h2 id="support-chart-title" className="admin-panel-title scroll-mt-24">
         {SUPPORT_CHART_COPY[kind].title}
       </h2>
       <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
@@ -143,7 +144,11 @@ function VolumeView({ report }: { report: SupportPerformanceReport }) {
   );
 }
 
-/** The main chart card of the overview: volume in five kinds, or when tickets arrive. */
+/**
+ * The main chart panel of the overview: volume in five kinds, or when tickets arrive. Its title
+ * changes with the chart, so the heading lives in the chart's own header. `overflow-visible`: the
+ * heatmap's hover card may rise past the map.
+ */
 export function PerformanceChartCard({
   report,
   chart,
@@ -154,27 +159,20 @@ export function PerformanceChartCard({
   onChartChange: (next: SupportPerformanceChart) => void;
 }) {
   return (
-    <section
-      aria-labelledby="support-chart-title"
-      className="surface-card flex min-w-0 flex-col gap-5 rounded-3xl bg-card p-5"
-    >
-      <FilterTabs legend="Gráfico" tabs={CHART_TABS} value={chart} onChange={onChartChange} />
-      {chart === "horarios" ? <HoursHeatmap report={report} /> : <VolumeView report={report} />}
-    </section>
+    <AdminPanel label="Gráfico do período" className="overflow-visible">
+      <div className="flex min-w-0 flex-col gap-5">
+        <FilterTabs legend="Gráfico" tabs={CHART_TABS} value={chart} onChange={onChartChange} />
+        {chart === "horarios" ? <HoursHeatmap report={report} /> : <VolumeView report={report} />}
+      </div>
+    </AdminPanel>
   );
 }
 
-/** The same card frame for a person's sheet: their line against the team's. */
+/** The same panel for a person's sheet: their line against the team's. */
 export function PersonChartCard({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section
-      aria-labelledby="person-chart-title"
-      className="surface-card flex h-full min-w-0 flex-col gap-5 rounded-3xl bg-card p-5"
-    >
-      <h2 id="person-chart-title" className="text-subhead font-medium text-muted-foreground">
-        {title}
-      </h2>
-      {children}
-    </section>
+    <AdminPanel title={title} className="h-full">
+      <div className="flex h-full min-w-0 flex-col gap-5">{children}</div>
+    </AdminPanel>
   );
 }

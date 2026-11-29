@@ -1,4 +1,5 @@
-import { MagnifyingGlassIcon, XIcon } from "@phosphor-icons/react";
+import { CloseIcon, MagniferIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { useRef } from "react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -37,7 +38,8 @@ export function SearchInput({
   };
   return (
     <div className={cn("relative", className)}>
-      <MagnifyingGlassIcon
+      <Icon
+        icon={MagniferIcon}
         className={cn(
           "pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground",
           iconClassName,
@@ -64,7 +66,7 @@ export function SearchInput({
           className="absolute top-1/2 right-1.5 -translate-y-1/2 rounded-full text-muted-foreground"
           onClick={clear}
         >
-          <XIcon weight="bold" aria-hidden="true" />
+          <Icon icon={CloseIcon} weight="bold" aria-hidden="true" />
         </Button>
       )}
     </div>

@@ -1,20 +1,15 @@
-import type { PeriodSearch } from "@sellbridge/shared/schemas";
-import type { ProfileKind } from "@sellbridge/shared/profile-kind";
-import { useQuery, type QueryClient } from "@tanstack/react-query";
+import type { QueryClient } from "@tanstack/react-query";
 import {
   createFileRoute,
-  getRouteApi,
   Outlet,
   redirect,
   retainSearchParams,
   useRouterState,
-  useSearch,
 } from "@tanstack/react-router";
-import { StaffSidebarLayout } from "@/components/layout/staff-sidebar";
+import { AppShell } from "@/components/layout/app-sidebar/app-sidebar";
 import { useAppNavigation } from "@/components/layout/use-app-navigation";
 import { ImpersonationBanner } from "@/components/layout/impersonation-banner";
 import { SupportLauncher } from "@/components/support/support-launcher";
-import { DashboardSetupGuide, SetupStrip } from "@/components/onboarding/setup-guide";
 import { planProfileNavigation } from "@/features/auth/profile-navigation";
 import { profileRedirectFor } from "@/features/auth/profile-routes";
 import { type AppSession, getAppSession } from "@/features/auth/session.functions";
@@ -27,8 +22,6 @@ import {
   removeProfileFromHref,
   tabProfile,
 } from "@/lib/tab-profile";
-import { findNextStep } from "@/features/onboarding/setup-progress";
-import { setupStripMode } from "@/features/onboarding/setup-guide-visibility";
 import { needsTermsAcceptance } from "@/features/onboarding/terms-gate";
 import { ContractReminder } from "@/components/contract-signing/contract-reminder";
 import {
@@ -37,10 +30,6 @@ import {
   sessionContractOf,
   showsSigningReminder,
 } from "@/features/contract-signing/contract-gate";
-import {
-  dashboardQueryOptions,
-  setupProgressQueryOptions,
-} from "@/features/reports/reports.queries";
 
 /** Every page of the app carries its profile, so each tab keeps its own (see profile-param.ts). */
 function validateAppSearch(search: Record<string, unknown>): { perfil?: string } {
@@ -106,8 +95,6 @@ export const Route = createFileRoute("/_app")({
     }
     return { session };
   },
-  loader: ({ context, location }) =>
-    prefetchSetupProgress(context.queryClient, context.session.profileKind, location.pathname),
   component: AppLayout,
 });
 
@@ -117,57 +104,6 @@ function readAppSession(queryClient: QueryClient): Promise<AppSession | null> {
     return getAppSession();
   }
   return reuseAppSession(queryClient, tabProfile(), () => getAppSession());
-}
-
-/**
- * The setup strip sits above every page: drawn after the paint, it pushed the page down under a
- * click aimed at the header. Awaited only when nothing is cached, so later navigations stay instant.
- */
-async function prefetchSetupProgress(
-  queryClient: QueryClient,
-  profileKind: ProfileKind,
-  pathname: string,
-): Promise<void> {
-  if (profileKind !== "seller" || isTeamPage(pathname)) {
-    return;
-  }
-  const options = setupProgressQueryOptions();
-  if (queryClient.getQueryData(options.queryKey) !== undefined) {
-    return;
-  }
-  await queryClient.prefetchQuery(options);
-}
-
-function SetupReminder() {
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
-  const inSetupFlow = useSearch({ strict: false, select: (search) => search.flow === "setup" });
-  const openStep = useSearch({ strict: false, select: (search) => search.step });
-  const query = useQuery(setupProgressQueryOptions());
-  if (query.data === undefined) {
-    return null;
-  }
-  const mode = setupStripMode({
-    pathname,
-    inSetupFlow,
-    nextStep: findNextStep(query.data),
-    openStep,
-  });
-  if (mode === "hidden") {
-    return null;
-  }
-  return <SetupStrip progress={query.data} current={mode === "current"} />;
-}
-
-const dashboardRoute = getRouteApi("/_app/dashboard");
-
-function DashboardHeaderSetup() {
-  const search = dashboardRoute.useSearch({ shouldThrow: false });
-  return search === undefined ? null : <DashboardHeaderGuide search={search} />;
-}
-
-function DashboardHeaderGuide({ search }: { search: PeriodSearch }) {
-  const { data } = useQuery(dashboardQueryOptions(search));
-  return data === undefined ? null : <DashboardSetupGuide progress={data.onboarding} inHeader />;
 }
 
 function AppLayout() {
@@ -188,10 +124,6 @@ function AppLayout() {
     profileKind: session.profileKind,
     state: navigation,
   };
-  const setupReminder =
-    session.profileKind === "seller" && !session.teamOnly ? <SetupReminder /> : null;
-  const headerSetup =
-    pathname === "/dashboard" && setupReminder !== null ? <DashboardHeaderSetup /> : setupReminder;
   return (
     <div className="min-h-svh bg-background">
       {session.impersonatedBy ? (
@@ -200,13 +132,13 @@ function AppLayout() {
           endsAt={session.impersonationEndsAt}
         />
       ) : null}
-      <StaffSidebarLayout {...shell} setupReminder={headerSetup}>
+      <AppShell {...shell}>
         <AppPage session={session} pathname={pathname} />
         {/* In admin mode the team is answering tickets, so the support button stays out of the way. */}
         {session.teamOnly || session.adminMode ? null : (
           <SupportLauncher unread={navigation.counts.supportReplies} kind={session.profileKind} />
         )}
-      </StaffSidebarLayout>
+      </AppShell>
     </div>
   );
 }
@@ -216,7 +148,7 @@ function AppPage({ session, pathname }: { session: AppSession; pathname: string 
     <main
       id="main-content"
       tabIndex={-1}
-      className="mx-auto w-full max-w-[1440px] space-y-6 px-4 pt-2 pb-28 md:px-8 md:pb-32"
+      className="mx-auto w-full max-w-[1440px] space-y-8 px-4 pt-3 pb-28 md:px-8 md:pb-32"
     >
       {showsSigningReminder(session, isTeamPage(pathname)) ? (
         <ContractReminder contract={sessionContractOf(session)} profileKind={session.profileKind} />

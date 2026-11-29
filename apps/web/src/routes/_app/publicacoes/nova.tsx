@@ -1,3 +1,5 @@
+import { ArrowLeftIcon, ShopIcon, UndoLeftIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { formatCents, formatCentsForInput, parseBrlToCents } from "@sellbridge/shared/money";
 import {
   LISTING_DESCRIPTION_MAX_LENGTH,
@@ -10,7 +12,6 @@ import {
 import { useForm, useStore } from "@tanstack/react-form";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
-import { ArrowCounterClockwiseIcon, ArrowLeftIcon, StorefrontIcon } from "@phosphor-icons/react";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -86,12 +87,12 @@ function ProductBackLink({
       {product.catalogKind === "seller" ? (
         // Own products left the seller menu in the MVP; their old listings still open here.
         <Link to="/catalogo">
-          <ArrowLeftIcon aria-hidden="true" />
+          <Icon icon={ArrowLeftIcon} aria-hidden="true" />
           Catálogo
         </Link>
       ) : (
         <Link to="/fornecedores/$supplierId" params={{ supplierId: product.supplierId }}>
-          <ArrowLeftIcon aria-hidden="true" />
+          <Icon icon={ArrowLeftIcon} aria-hidden="true" />
           {product.supplierName}
         </Link>
       )}
@@ -119,46 +120,57 @@ function NewListingPage() {
   if (ownProductClosed) {
     return (
       <>
-        <ProductBackLink product={product} />
-        <PageHeader title="Nova publicação" />
+        <PageHeader back={<ProductBackLink product={product} />} title="Nova publicação" />
         <OwnProductClosedState />
       </>
     );
   }
+  if (stores.length > 0) {
+    // The form draws its own title (with the profit line), so the back link sits right above it.
+    return (
+      <div className="space-y-3">
+        <ProductBackLink product={product} />
+        <ListingForm product={product} stores={stores} />
+      </div>
+    );
+  }
   return (
     <>
-      <ProductBackLink product={product} />
-      {stores.length === 0 ? (
-        <>
-          <PageHeader
-            title="Nova publicação"
-            description="Revise o anúncio e escolha em quais lojas ele será publicado."
-          />
-          <EmptyState
-            icon={StorefrontIcon}
-            title={
-              hasOtherStores
-                ? `Nenhuma loja vende ${product.supplierName}`
-                : "Conecte uma loja antes de publicar"
-            }
-            description={
-              hasOtherStores
-                ? "Adicione este fornecedor a uma das suas lojas, ou conecte uma loja nova para ele."
-                : "Você ainda não tem lojas conectadas."
-            }
-            action={
-              <Button asChild>
-                <Link to="/lojas" search={{ fornecedor: product.supplierId }} hash="adicionar-loja">
-                  {hasOtherStores ? "Escolher a loja" : "Conectar loja"}
-                </Link>
-              </Button>
-            }
-          />
-        </>
-      ) : (
-        <ListingForm product={product} stores={stores} />
-      )}
+      <PageHeader back={<ProductBackLink product={product} />} title="Nova publicação" />
+      <NoStoreForProduct product={product} hasOtherStores={hasOtherStores} />
     </>
+  );
+}
+
+/** No store sells this product's supplier yet: the way to one, instead of the form. */
+function NoStoreForProduct({
+  product,
+  hasOtherStores,
+}: {
+  product: NewListingData["product"];
+  hasOtherStores: boolean;
+}) {
+  return (
+    <EmptyState
+      icon={ShopIcon}
+      title={
+        hasOtherStores
+          ? `Nenhuma loja vende ${product.supplierName}`
+          : "Conecte uma loja antes de publicar"
+      }
+      description={
+        hasOtherStores
+          ? "Adicione este fornecedor a uma das suas lojas, ou conecte uma loja nova para ele."
+          : "Você ainda não tem lojas conectadas."
+      }
+      action={
+        <Button asChild>
+          <Link to="/lojas" search={{ fornecedor: product.supplierId }} hash="adicionar-loja">
+            {hasOtherStores ? "Escolher a loja" : "Conectar loja"}
+          </Link>
+        </Button>
+      }
+    />
   );
 }
 
@@ -166,7 +178,7 @@ function NewListingPage() {
 function OwnProductClosedState() {
   return (
     <EmptyState
-      icon={StorefrontIcon}
+      icon={ShopIcon}
       title="Produtos próprios não podem mais ser publicados"
       description="Agora o SellBridge vende só produtos de fornecedor. Os anúncios que você já tem continuam no ar."
       action={
@@ -292,7 +304,7 @@ function ListingForm({ product, stores }: Pick<NewListingData, "product" | "stor
       }}
     >
       <div className="space-y-1">
-        <h1 className="text-2xl font-semibold tracking-tight">Nova publicação</h1>
+        <h1 className="page-title">Nova publicação</h1>
         <form.Subscribe selector={(state) => state.values.price}>
           {(price) => (
             <ProfitSentence
@@ -373,7 +385,7 @@ function ListingFieldsCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-base">Anúncio</CardTitle>
+        <CardTitle className="section-title">Anúncio</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-5">
         {submitError ? (
@@ -478,7 +490,7 @@ function ListingTextFields({
                   onClick={() => field.handleChange(product.description)}
                   className="flex items-center gap-1 rounded-md transition-colors outline-none animate-in fade-in hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
                 >
-                  <ArrowCounterClockwiseIcon className="size-3.5" aria-hidden="true" />
+                  <Icon icon={UndoLeftIcon} className="size-3.5" aria-hidden="true" />
                   Restaurar original
                 </button>
               )}
@@ -584,7 +596,7 @@ function PricePresets({
               type="button"
               aria-pressed={priceCents === preset.priceCents}
               onClick={() => onPick(formatCentsForInput(preset.priceCents))}
-              className="flex flex-col items-center justify-center rounded-2xl bg-muted px-3 py-1.5 text-xs whitespace-nowrap sm:h-8 sm:flex-row sm:gap-1.5 sm:rounded-full sm:py-0 font-medium text-muted-foreground transition-[background-color,color,box-shadow,transform] duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] aria-pressed:bg-brand/15 aria-pressed:text-brand-text aria-pressed:ring-1 aria-pressed:ring-brand/40 motion-reduce:active:scale-100"
+              className="flex flex-col items-center justify-center rounded-xl bg-muted px-3 py-1.5 text-xs font-medium whitespace-nowrap text-muted-foreground transition-[background-color,color,transform] duration-150 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] aria-pressed:bg-selected aria-pressed:text-selected-foreground motion-reduce:active:scale-100 sm:h-9 sm:flex-row sm:gap-1.5 sm:rounded-[0.625rem] sm:py-0"
             >
               {preset.label}
               <span className="font-normal tabular-nums opacity-80">
@@ -685,7 +697,7 @@ function PriceField({
           }}
           aria-invalid={message ? true : undefined}
           aria-describedby={message ? "price-error price-hint" : "price-hint"}
-          className="h-12 w-full rounded-full border border-field-border bg-field pr-36 pl-11 text-lg font-semibold tabular-nums transition-[border-color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
+          className="h-12 w-full rounded-xl border border-field-border bg-field pr-36 pl-11 text-lg font-semibold tabular-nums transition-[border-color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
         />
         <MarginBadge estimate={estimate} />
       </div>
@@ -758,7 +770,7 @@ function StoreSelection({
           onClick={() => onChange(allSelected ? [] : open.map((store) => store.id))}
           className="float-right rounded-md text-xs font-medium text-brand-text transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          {allSelected ? "Limpar seleção" : "Selecionar todas"}
+          {allSelected ? "Limpar seleção" : "Marcar todas"}
         </button>
       ) : null}
       <div className="clear-both grid gap-2 sm:grid-cols-2">
@@ -868,8 +880,8 @@ function PublishBar({
               {publishSummary(selected)}
             </p>
             <Hint label={ACTION_ICONS.publish.hint} openOnTap={false}>
-              <Button type="submit" size="lg" disabled={isSubmitting}>
-                <PublishIcon aria-hidden="true" />
+              <Button type="submit" disabled={isSubmitting}>
+                <Icon icon={PublishIcon} aria-hidden="true" />
                 {isSubmitting ? "Enviando…" : publishLabel(selected.length)}
               </Button>
             </Hint>

@@ -1,4 +1,5 @@
-import { LightningIcon } from "@phosphor-icons/react";
+import { BoltIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { IconAction } from "@/components/support/composer-parts";
 import {
   DropdownMenu,
@@ -27,7 +28,7 @@ export function TemplateMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <IconAction label="Respostas prontas">
-          <LightningIcon aria-hidden="true" />
+          <Icon icon={BoltIcon} aria-hidden="true" />
         </IconAction>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-80">

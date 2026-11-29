@@ -84,13 +84,12 @@ export function ContractCodeStep(props: ContractCodeStepProps) {
         pendingLabel="Assinando…"
       />
       <div className="flex flex-wrap justify-between gap-2">
-        <Button type="button" variant="ghost" className="min-h-11" onClick={props.onBack}>
+        <Button type="button" variant="ghost" onClick={props.onBack}>
           Voltar ao resumo
         </Button>
         <Button
           type="button"
           variant="ghost"
-          className="min-h-11"
           disabled={props.isResending || props.resendWaitInSeconds > 0}
           onClick={() => void props.onResend()}
         >

@@ -3,7 +3,7 @@ import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { useDisconnectStore } from "@/features/stores/use-disconnect-store";
-import { OTHER_ACCOUNT_HINT } from "./add-store";
+import { OTHER_ACCOUNT_HINT } from "./connect-store";
 
 export interface StoreToDisconnect {
   id: string;
@@ -36,8 +36,8 @@ function PauseListingsOption({
           Pausar os anúncios desta loja no marketplace
         </Label>
         <p className="text-footnote text-muted-foreground">
-          O SellBridge zera o estoque de cada anúncio antes de desconectar, para não vender sem
-          estoque. Ao reconectar a loja, o SellBridge pergunta se reativa os anúncios.
+          O estoque de cada anúncio vai a zero, para não vender sem estoque. Ao reconectar, você
+          escolhe se reativa.
         </p>
       </div>
     </div>

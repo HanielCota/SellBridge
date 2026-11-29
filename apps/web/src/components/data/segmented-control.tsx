@@ -1,11 +1,11 @@
-import type { Icon } from "@phosphor-icons/react";
+import { Icon, type IconData } from "@/components/icons/icon";
 import { useRef, useState } from "react";
 import { TrackPill } from "@/components/data/track-pill";
 import { useActiveIndicator } from "@/components/data/use-active-indicator";
 import { cn } from "@/lib/utils";
 
 /**
- * Pill-style segmented filter. The active background is one shared indicator that
+ * Segmented filter on a muted track. The active background is one shared indicator that
  * glides to the pressed option, so the eye follows the change instead of seeing it
  * blink from one button to another. Before the first measure (SSR, hydration) the
  * active button paints its own background.
@@ -26,7 +26,7 @@ export function SegmentedControl<TValue extends string>({
   /** Optional tally beside each label; omitted while it loads. */
   counts?: Partial<Record<TValue, number>> | undefined;
   /** Optional icon before each label. */
-  icons?: Partial<Record<TValue, Icon>> | undefined;
+  icons?: Partial<Record<TValue, IconData>> | undefined;
   /** Fill the container, options sharing the width (a sheet's full-width switch). */
   stretch?: boolean;
   value: TValue;
@@ -44,7 +44,7 @@ export function SegmentedControl<TValue extends string>({
     <fieldset
       ref={containerRef}
       className={cn(
-        "relative inline-flex h-10 max-w-full min-w-0 shrink-0 items-center overflow-x-auto rounded-full bg-card p-1 [scrollbar-width:none]",
+        "relative inline-flex h-10 max-w-full min-w-0 shrink-0 items-center overflow-x-auto rounded-xl bg-muted p-1 [scrollbar-width:none]",
         stretch ? "w-full" : "w-fit",
       )}
     >
@@ -80,7 +80,7 @@ function SegmentedOption({
   isPressed,
   paintsOwnPill,
   stretch,
-  icon: OptionIcon,
+  icon: optionIcon,
   label,
   count,
   buttonRef,
@@ -89,7 +89,7 @@ function SegmentedOption({
   isPressed: boolean;
   paintsOwnPill: boolean;
   stretch: boolean;
-  icon: Icon | undefined;
+  icon: IconData | undefined;
   label: string;
   count: number | undefined;
   buttonRef: (node: HTMLButtonElement | null) => void;
@@ -102,14 +102,16 @@ function SegmentedOption({
       aria-pressed={isPressed}
       onClick={onPress}
       className={cn(
-        "relative inline-flex h-full shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-medium whitespace-nowrap transition-[color,transform] duration-300 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] active:duration-100 motion-reduce:active:scale-100",
+        "relative inline-flex h-full shrink-0 items-center gap-1.5 rounded-lg px-4 text-sm font-medium whitespace-nowrap transition-[color,transform] duration-150 ease-out-strong outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] active:duration-100 motion-reduce:active:scale-100",
         isPressed ? "text-selected-foreground" : "text-muted-foreground hover:text-foreground",
         isPressed && paintsOwnPill && "bg-selected shadow-sm",
         // The phone sheet leaves 256px for two options with icons: px-4 clipped "Fornecedor" at 375px.
         stretch && "flex-1 justify-center px-2",
       )}
     >
-      {OptionIcon ? <OptionIcon className="size-4 shrink-0" aria-hidden="true" /> : null}
+      {optionIcon === undefined ? null : (
+        <Icon icon={optionIcon} className="size-4 shrink-0" aria-hidden="true" />
+      )}
       {label}
       {count === undefined ? null : (
         <span className={cn("text-xs tabular-nums", isPressed && "opacity-70")}>{count}</span>

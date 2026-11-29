@@ -105,7 +105,7 @@ function SeriesPills({
       {SERIES.map((series) => (
         <label
           key={series.key}
-          className="flex h-10 cursor-pointer items-center gap-2 rounded-full border border-border px-3 text-sm text-muted-foreground transition-colors hover:text-foreground has-checked:border-selected has-checked:bg-selected has-checked:font-medium has-checked:text-selected-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/40 sm:px-4"
+          className="flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-muted px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground has-checked:bg-selected has-checked:font-semibold has-checked:text-selected-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/40 sm:px-4"
         >
           <input
             type="radio"
@@ -1341,14 +1341,25 @@ export function HeadlineWithTools({ headline, tools }: { headline: ReactNode; to
 }
 
 /**
- * The headline number with the worded chart tools after it: beside the period and store they no
- * longer fit, and on phones they wrap under the number.
+ * Every control of the card in one row: what the page shows (period, store) on the left, the chart
+ * tools and the page's own action on the right. On phones the row wraps.
  */
-function HeadlineAndTools({ headline, tools }: { headline: ReactNode; tools: ReactNode }) {
+function ControlRow({
+  filters,
+  tools,
+  action,
+}: {
+  filters: ReactNode;
+  tools: ReactNode;
+  action: ReactNode;
+}) {
   return (
-    <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-      {headline}
-      {tools}
+    <div className="flex flex-wrap items-start gap-2">
+      {filters === undefined ? null : <div className="min-w-0">{filters}</div>}
+      <div className="ms-auto flex flex-wrap items-center gap-2">
+        {tools}
+        {action}
+      </div>
     </div>
   );
 }
@@ -1365,8 +1376,10 @@ interface CashFlowChartProps {
   summary: FlowSummary;
   previous: PeriodTotals;
   exportUrl: string;
-  /** Period and store controls, shown in the chart's header next to the export. */
+  /** Period and store controls, first in the card's control row. */
   filters?: ReactNode;
+  /** The page's own action ("Ver extrato"), last in the card's control row. */
+  action?: ReactNode;
   /** A day picked on the chart (daily buckets only), or null for none. */
   pickedDate?: string | null;
   /** Makes the days clickable: called with the clicked day, or null when it was already picked. */
@@ -1378,9 +1391,9 @@ interface CashFlowChartProps {
 }
 
 /**
- * Revenue and profit over the period, in the large chart card of the dashboard. Rows: what the
- * page shows (period, store); the headline number with the chart tools, beside the series; then
- * the chart. The period control gets the card's full width on every screen.
+ * Revenue and profit over the period, in the large chart card of the dashboard. Rows: every control
+ * (period, store, chart kind, export, the page's action); the headline number beside the series;
+ * then the chart.
  */
 export function CashFlowChart({
   points,
@@ -1392,6 +1405,7 @@ export function CashFlowChart({
   previous,
   exportUrl,
   filters,
+  action,
   pickedDate = null,
   onPickDate,
   footer,
@@ -1412,12 +1426,9 @@ export function CashFlowChart({
       <h2 id="cash-flow-title" className="sr-only">
         {KIND_TITLES[kind]}
       </h2>
-      {filters}
+      <ControlRow filters={filters} tools={tools} action={action} />
       <div className="mt-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
-        <HeadlineAndTools
-          headline={<ChartHeadline kind={kind} current={summary} previous={previous} />}
-          tools={tools}
-        />
+        <ChartHeadline kind={kind} current={summary} previous={previous} />
         <SeriesOrCaption kind={kind} series={series} onSeriesChange={setSeries} />
       </div>
       <ChartLegend {...{ kind, layers, bucket, series, hasPending }} />

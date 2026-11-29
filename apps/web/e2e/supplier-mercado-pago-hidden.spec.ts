@@ -121,7 +121,7 @@ test("Recebimentos mostra só a conta Asaas, mesmo para quem ligou o Mercado Pag
 
   await gotoHydrated(page, "/fornecedor/painel/recebimentos");
 
-  await expect(page.getByText(/os revendedores pagam você: pelo Asaas/)).toBeVisible();
+  await expect(page.getByText(/Os revendedores pagam você .* no Asaas/)).toBeVisible();
   const card = page.getByRole("region", { name: /Receber com proteção/ });
   await expect(card.getByRole("button", { name: "Abrir minha conta no Asaas" })).toBeVisible();
   await expect(page.getByRole("main").getByText(/Mercado Pago/)).toHaveCount(0);

@@ -1,3 +1,5 @@
+import { Icon } from "@/components/icons/icon";
+import { buttonVariants } from "@/components/ui/button";
 import type { ReactNode } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { Hint } from "@/components/ui/hint";
@@ -144,7 +146,7 @@ function DefaultFooter({
       <button
         type="button"
         onClick={() => onSetDefault(kind)}
-        className="flex h-9 w-full items-center justify-center rounded-full bg-selected text-sm font-medium text-selected-foreground outline-none transition-transform active:scale-[0.98] focus-visible:ring-3 focus-visible:ring-ring/50"
+        className={buttonVariants({ size: "sm", className: "w-full" })}
       >
         Usar {SUPPORT_CHART_COPY[kind].label.toLowerCase()} como padrão
       </button>
@@ -188,9 +190,9 @@ export function SupportChartKindMenu({
       <Hint label={ACTION_ICONS.chartKind.hint} openOnTap={false}>
         <PopoverTrigger
           aria-label="Tipo de gráfico"
-          className="flex size-10 shrink-0 items-center justify-center rounded-full border border-border text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=open]:border-foreground data-[state=open]:text-foreground"
+          className={buttonVariants({ variant: "secondary", size: "icon" })}
         >
-          <ChartKindIcon className="size-4" aria-hidden="true" />
+          <Icon icon={ChartKindIcon} aria-hidden="true" />
         </PopoverTrigger>
       </Hint>
       <PopoverContent

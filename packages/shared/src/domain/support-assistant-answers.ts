@@ -96,11 +96,11 @@ const SELLER_ENTRIES: readonly SupportFaqEntry[] = [
       id: "seller-plan",
       title: "Como mudar o plano ou o cartão",
       steps: [
-        "Abra Planos e assinatura.",
+        "Abra a página Assinatura.",
         "Para mudar de plano, escolha o plano e toque em Selecionar plano.",
         "Para trocar o cartão, ver faturas ou cancelar a renovação, toque em Gerenciar assinatura e faturas.",
       ],
-      links: [{ label: "Abrir Planos e assinatura", path: "/assinatura" }],
+      links: [{ label: "Abrir Assinatura", path: "/assinatura" }],
     },
     situations: ["account:plan"],
     keywords: ["plano", "cartao", "assinatura", "mensalidade"],

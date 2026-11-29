@@ -1,9 +1,10 @@
+import { Icon } from "@/components/icons/icon";
+import { EyeClosedIcon, EyeIcon } from "@/components/icons/solar";
 import {
   formatBillingAddress,
   maskBillingAddress,
   type BillingAddress,
 } from "@sellbridge/shared/billing-address";
-import { EyeIcon, EyeSlashIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -20,7 +21,7 @@ export function RevealableAddress({
   className?: string;
 }) {
   const [isVisible, setIsVisible] = useState(false);
-  const ToggleIcon = isVisible ? EyeSlashIcon : EyeIcon;
+  const ToggleIcon = isVisible ? EyeClosedIcon : EyeIcon;
   const [firstLine, secondLine] = formatBillingAddress(address);
   return (
     <div className={cn("flex items-start justify-between gap-2", className)}>
@@ -44,7 +45,7 @@ export function RevealableAddress({
         aria-pressed={isVisible}
         onClick={() => setIsVisible((visible) => !visible)}
       >
-        <ToggleIcon className="size-[18px]" aria-hidden="true" />
+        <Icon icon={ToggleIcon} className="size-[18px]" aria-hidden="true" />
       </Button>
     </div>
   );

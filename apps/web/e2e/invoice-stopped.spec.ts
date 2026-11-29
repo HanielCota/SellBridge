@@ -155,7 +155,7 @@ test("a nota parada aparece para o fornecedor em Com problema e para o revendedo
   await gotoHydrated(resellerPage, `/pedidos/${sale.orderId}`);
   const note = resellerPage.getByRole("region", { name: "Nota fiscal" });
   await expect(note.getByText(/^Nota com problema · /)).toBeVisible();
-  await expect(note.getByText(/Ele já foi avisado/)).toBeVisible();
+  await expect(note.getByText(/o fornecedor, que já foi avisado para corrigir/)).toBeVisible();
   await expect(note.getByText(PROBLEM)).toBeHidden();
   await resellerContext.close();
 });

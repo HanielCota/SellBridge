@@ -143,7 +143,7 @@ function refusalError(
     return marketplaceAuthError();
   }
   const error = envelope?.error ?? "";
-  return marketplaceError(explainShopeeError(error, status), {
+  return marketplaceError(explainShopeeError(error, envelope?.message ?? "", status), {
     retryable: isRetryableRefusal(error, status, isIdempotent),
     status,
     causes: error === "" ? [] : [error],

@@ -80,8 +80,9 @@ export function PeriodSummary({
 function Headline({ current, previous }: { current: Totals; previous: Totals }) {
   const story = explainRevenue(current, previous);
   if (story.kind === "no-baseline") {
+    // Only the previous period is known: sales now may not be the account's first ever.
     return current.revenueCents > 0 ? (
-      <>Suas primeiras vendas chegaram.</>
+      <>O período anterior não teve vendas para comparar.</>
     ) : (
       <>Nenhuma venda por enquanto.</>
     );

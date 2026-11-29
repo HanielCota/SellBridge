@@ -1,12 +1,13 @@
-"use client";
-
 import {
   CheckIcon,
-  CircleNotchIcon,
-  ExclamationMarkIcon,
-  InfoIcon,
-  XIcon,
-} from "@phosphor-icons/react";
+  CloseIcon,
+  DangerIcon,
+  InfoCircleIcon,
+  RefreshCircleIcon,
+} from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
+
+import type { CSSProperties } from "react";
 import { Toaster as Sonner, type ToasterProps } from "sonner";
 import { useTheme } from "@/components/theme/theme-provider";
 
@@ -17,6 +18,8 @@ const MOBILE_OFFSET = {
   left: 16,
   bottom: "calc(16px + env(safe-area-inset-bottom))",
 };
+// Sonner centers its list by this width; each toast fills the list so it stays centered.
+const TOASTER_STYLE: CSSProperties & Record<"--width", string> = { "--width": "400px" };
 
 /**
  * Notifications rise from the bottom center, near where actions happen, as a solid
@@ -28,6 +31,9 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={theme}
+      // A modal dialog sets pointer-events: none on body; toasts stay swipeable and clickable.
+      className="pointer-events-auto"
+      style={TOASTER_STYLE}
       containerAriaLabel="Notificações"
       position="bottom-center"
       offset={24}
@@ -35,18 +41,17 @@ const Toaster = ({ ...props }: ToasterProps) => {
       mobileOffset={MOBILE_OFFSET}
       gap={10}
       icons={{
-        success: <CheckIcon weight="bold" className={ICON} />,
-        info: <InfoIcon weight="bold" className={ICON} />,
-        warning: <ExclamationMarkIcon weight="bold" className={ICON} />,
-        error: <XIcon weight="bold" className={ICON} />,
-        loading: <CircleNotchIcon weight="bold" className={`${ICON} animate-spin`} />,
+        success: <Icon icon={CheckIcon} weight="bold" className={ICON} />,
+        info: <Icon icon={InfoCircleIcon} weight="bold" className={ICON} />,
+        warning: <Icon icon={DangerIcon} weight="bold" className={ICON} />,
+        error: <Icon icon={CloseIcon} weight="bold" className={ICON} />,
+        loading: <Icon icon={RefreshCircleIcon} weight="bold" className={`${ICON} animate-spin`} />,
       }}
       toastOptions={{
-        closeButtonAriaLabel: "Fechar notificação",
         unstyled: true,
         classNames: {
           toast:
-            "group flex w-[calc(100vw-2rem)] items-center gap-3 rounded-2xl border border-border bg-popover py-3 pr-4 pl-3 text-popover-foreground shadow-[0_12px_40px_-8px_rgb(0_0_0/0.45)] sm:w-[400px]",
+            "group flex w-full items-center gap-3 rounded-2xl border border-border bg-popover py-3 pr-4 pl-3 text-popover-foreground shadow-[0_12px_40px_-8px_rgb(0_0_0/0.45)]",
           icon: "m-0 flex size-6 shrink-0 items-center justify-center rounded-full bg-foreground/10 text-foreground",
           success: "[&_[data-icon]]:bg-brand [&_[data-icon]]:text-primary-foreground",
           error:

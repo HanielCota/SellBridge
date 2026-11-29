@@ -13,7 +13,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import { forwardableProduct } from "./catalog-fixtures";
 import { e2eDatabase } from "./database";
-import { DEMO_USER, gotoHydrated, signIn, OPEN_ORDER_BUTTON } from "./helpers";
+import { openSubpage, DEMO_USER, gotoHydrated, signIn, OPEN_ORDER_BUTTON } from "./helpers";
 
 const database = e2eDatabase();
 const externalId = `E2E-TRK-${randomUUID()}`;
@@ -109,7 +109,7 @@ test("reseller tracks an order by code, by order number, by hand and from the or
 }) => {
   await signIn(page, DEMO_USER);
   await gotoHydrated(page, "/pedidos");
-  await page.getByRole("button", { name: "Rastreio" }).click();
+  await openSubpage(page, "Rastreio");
   const searchBox = page.getByLabel("Código de rastreio ou número do pedido");
   const parcel = page.getByRole("region", { name: `Rastreio do pedido ${externalId}` });
 
@@ -161,7 +161,7 @@ test("reseller tracks an order by code, by order number, by hand and from the or
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(page).toHaveURL(new RegExp(`trackOrder=${orderId}`));
 
-  await page.getByRole("button", { name: "Envio" }).click();
+  await openSubpage(page, "Envio");
   await page.getByLabel("Buscar por pedido ou comprador").fill(externalId);
   await expect(page.getByRole("button", { name: OPEN_ORDER_BUTTON })).toHaveCount(1);
   await page.getByRole("button", { name: OPEN_ORDER_BUTTON }).click();

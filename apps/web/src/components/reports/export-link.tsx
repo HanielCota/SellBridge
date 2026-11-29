@@ -1,6 +1,8 @@
-import { CaretDownIcon, ChartBarIcon, TableIcon } from "@phosphor-icons/react";
+import { AltArrowDownIcon, Chart2Icon, TableIcon } from "@/components/icons/solar";
+import { Icon, type IconData } from "@/components/icons/icon";
+import { buttonVariants } from "@/components/ui/button";
 import { useNavigate } from "@tanstack/react-router";
-import type { ComponentType, ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import {
   DropdownMenu,
@@ -14,17 +16,17 @@ import { cn } from "@/lib/utils";
 const ExportIcon = ACTION_ICONS.exportReport.icon;
 
 function OptionText({
-  icon: Icon,
+  icon,
   label,
   description,
 }: {
-  icon: ComponentType<{ className?: string }>;
+  icon: IconData;
   label: string;
   description: ReactNode;
 }) {
   return (
     <>
-      <Icon className="mt-0.5 size-4 self-start text-muted-foreground" />
+      <Icon icon={icon} className="mt-0.5 size-4 self-start text-muted-foreground" />
       <span className="flex min-w-0 flex-col">
         <span className="font-medium text-foreground">{label}</span>
         <span className="text-xs text-muted-foreground">{description}</span>
@@ -55,11 +57,11 @@ export function ExportLink({
         <DropdownMenuTrigger
           aria-label="Baixar planilha ou relatório"
           className={cn(
-            "flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border border-border text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=open]:border-foreground data-[state=open]:text-foreground",
-            labeled ? "px-3.5" : "w-10 min-[1440px]:w-auto min-[1440px]:px-3.5",
+            buttonVariants({ variant: "secondary" }),
+            labeled ? null : "w-11 px-0 min-[1440px]:w-auto min-[1440px]:px-4",
           )}
         >
-          <ExportIcon className="size-4" aria-hidden="true" />
+          <Icon icon={ExportIcon} className="size-4" aria-hidden="true" />
           {/* Below 1440px the word pushed the store filter to a second row (1280) and cut the
             period track (768); unless labeled, the icon and its hint stand alone there. */}
           <span
@@ -70,7 +72,7 @@ export function ExportLink({
             )}
           >
             Baixar
-            <CaretDownIcon className="size-3" />
+            <Icon icon={AltArrowDownIcon} className="size-3" />
           </span>
         </DropdownMenuTrigger>
       </Hint>
@@ -89,9 +91,9 @@ export function ExportLink({
           onSelect={() => void navigate({ to: reportTo })}
         >
           <OptionText
-            icon={ChartBarIcon}
+            icon={Chart2Icon}
             label="Relatório com gráficos"
-            description="O mês com indicadores, gráficos e o que precisa de atenção"
+            description="O mês com indicadores e o que precisa de atenção"
           />
         </DropdownMenuItem>
       </DropdownMenuContent>

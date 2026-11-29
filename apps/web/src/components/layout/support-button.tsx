@@ -1,4 +1,5 @@
-import { PlusIcon } from "@phosphor-icons/react";
+import { AddIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import type { TicketCategory } from "@sellbridge/shared/schemas";
@@ -8,10 +9,6 @@ import { Button } from "@/components/ui/button";
 import { outOfHoursNotice, shortSupportHoursText } from "@/features/support/response-time";
 import { useNow } from "@/hooks/use-now";
 import { cn } from "@/lib/utils";
-
-/** Size, shape, focus ring and press feedback shared by the round buttons beside the bell. */
-export const HEADER_ROUND_BUTTON_CLASSES =
-  "relative flex h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full bg-card duration-150 outline-none focus-visible:ring-4 focus-visible:ring-ring/30 active:scale-[0.96] active:duration-100 motion-reduce:active:scale-100";
 
 /** One short line: the hours, or, outside them, when answers start again, in the body colour. */
 function SupportHoursLine() {
@@ -42,7 +39,7 @@ function SupportActions({
   return (
     <div className="space-y-3 px-2.5 pt-2 pb-1">
       <div className="space-y-0.5">
-        <h2 id="support-panel-title" className="text-sm font-semibold">
+        <h2 id="support-panel-title" className="section-title">
           Precisa de ajuda?
         </h2>
         <SupportHoursLine />
@@ -54,7 +51,7 @@ function SupportActions({
             search={topic === undefined ? {} : { categoria: topic }}
             onClick={onNavigate}
           >
-            <PlusIcon aria-hidden="true" />
+            <Icon icon={AddIcon} aria-hidden="true" />
             Abrir chamado
           </Link>
         </Button>

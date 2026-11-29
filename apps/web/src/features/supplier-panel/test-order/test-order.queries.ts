@@ -21,7 +21,7 @@ export const supplierTestOrderQueryOptions = (supplierId: string) =>
 export type SupplierTestOrderView = NonNullable<Awaited<ReturnType<typeof getSupplierTestOrderFn>>>;
 
 function onError(error: unknown) {
-  toast.error(errorMessage(error));
+  toast.error(errorMessage(error), { id: "action-error" });
 }
 
 /** Create, advance and delete, each refreshing the card and saying what happened. */

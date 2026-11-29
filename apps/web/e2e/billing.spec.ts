@@ -12,15 +12,16 @@ test("shows six plans and keeps checkout unavailable until billing is configured
     .getByRole("link", { name: "Assinatura", exact: true })
     .click();
   await expect(page).toHaveURL(/\/assinatura\?perfil=[a-z0-9-]+$/);
-  await expect(page.getByRole("heading", { name: "Planos e assinatura" })).toBeVisible();
-  await expect(page.getByText("Tudo liberado", { exact: true })).toBeVisible();
-  await expect(page.getByText("0 lojas conectadas · 0 anúncios")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Assinatura", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Tudo liberado", exact: true })).toBeVisible();
+  await expect(page.getByText("Lojas conectadas")).toBeVisible();
+  const plans = page.getByRole("list", { name: "Planos" });
   for (const plan of ["Essencial", "Start", "Pro", "Business", "Black", "Elite"]) {
-    await expect(page.getByRole("heading", { name: plan, exact: true })).toBeVisible();
+    await expect(plans.getByRole("heading", { name: plan, exact: true })).toHaveCount(1);
   }
-  // Plans without a price say when they open instead of showing a dead, grey button.
+  // Plans without a price say when they open, once, instead of showing a dead, grey button.
   await expect(page.getByRole("button", { name: /Assinar o/ })).toHaveCount(0);
-  await expect(page.getByText("Disponível quando a cobrança começar")).toHaveCount(6);
+  await expect(page.getByText("Disponível quando a cobrança começar")).toHaveCount(1);
   await page.goto("/assinatura?retorno=sucesso");
   await expect(page.getByText(/Pagamento enviado/)).toBeVisible();
 });

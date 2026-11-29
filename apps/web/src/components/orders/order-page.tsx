@@ -1,7 +1,8 @@
+import { ArrowLeftIcon, SquareArrowRightUpIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
 import { REVIEW_WINDOW_DAYS } from "@sellbridge/shared/supplier-score";
 import { ORDER_STATUS_LABELS } from "@sellbridge/shared/schemas";
-import { ArrowLeftIcon, ArrowSquareOutIcon } from "@phosphor-icons/react";
 import { Link, useCanGoBack, useRouter, useSearch } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { DotTimeline, DotTimelineItem } from "@/components/data/dot-timeline";
@@ -56,7 +57,7 @@ function PageSection({
         focusable && "scroll-mt-24 outline-none",
       )}
     >
-      <h2 id={`${id}-title`} className="mb-3 text-xs text-muted-foreground">
+      <h2 id={`${id}-title`} className="section-title mb-4">
         {title}
       </h2>
       {children}
@@ -80,7 +81,7 @@ function OrderHeader({ page }: { page: OrderPageData }) {
       <div className="min-w-0 space-y-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {/* The order number never breaks at its hyphens; only a very long one wraps anywhere. */}
-          <h1 className="min-w-0 text-2xl font-semibold tracking-tight">
+          <h1 className="page-title min-w-0">
             Pedido{" "}
             <span className="inline-block max-w-full break-all">{order.externalOrderId}</span>
           </h1>
@@ -101,7 +102,7 @@ function OrderHeader({ page }: { page: OrderPageData }) {
           <Button asChild variant="outline">
             <a href={page.marketplaceUrl} target="_blank" rel="noopener noreferrer">
               Ver no Mercado Livre
-              <ArrowSquareOutIcon aria-hidden="true" />
+              <Icon icon={SquareArrowRightUpIcon} aria-hidden="true" />
             </a>
           </Button>
         ) : null}
@@ -147,7 +148,7 @@ function ItemListingLink({
         aria-label={`Ver anúncio de ${item.title} no Mercado Livre (abre em outra aba)`}
       >
         Ver anúncio
-        <ArrowSquareOutIcon data-icon="inline-end" aria-hidden="true" />
+        <Icon icon={SquareArrowRightUpIcon} data-icon="inline-end" aria-hidden="true" />
       </a>
     </Button>
   );
@@ -303,7 +304,7 @@ function BackToOrders() {
           router.history.back();
         }}
       >
-        <ArrowLeftIcon aria-hidden="true" />
+        <Icon icon={ArrowLeftIcon} aria-hidden="true" />
         Pedidos
       </Link>
     </Button>
@@ -314,8 +315,10 @@ function BackToOrders() {
 export function OrderPageView({ page }: { page: OrderPageData }) {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6">
-      <BackToOrders />
-      <OrderHeader page={page} />
+      <div className="space-y-3">
+        <BackToOrders />
+        <OrderHeader page={page} />
+      </div>
       <OrderNextStep orderId={page.order.id} />
       <OrderClaims orderId={page.order.id} marketplaceUrl={page.marketplaceUrl} />
       {/* The summary comes first in the page, so a phone shows it right under the heading. */}

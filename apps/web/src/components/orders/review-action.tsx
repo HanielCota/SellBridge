@@ -1,4 +1,5 @@
-import { PencilSimpleIcon, StarIcon } from "@phosphor-icons/react";
+import { PenIcon, StarIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { useEffect, useRef } from "react";
 import { CONTROL_HINTS } from "@/components/icons/action-icons";
 import { Button } from "@/components/ui/button";
@@ -38,11 +39,7 @@ export function ReviewAction({
   if (target.review) {
     return (
       <div className="flex items-center gap-1">
-        <span className="inline-flex items-center gap-1 text-sm font-medium tabular-nums">
-          <StarIcon weight="fill" className="size-4 text-amber-500" aria-hidden="true" />
-          <span aria-hidden="true">{target.review.rating}</span>
-          <span className="sr-only">Sua nota: {target.review.rating} de 5</span>
-        </span>
+        <GivenRating rating={target.review.rating} />
         {canReview ? (
           <Hint label={CONTROL_HINTS.editReview} openOnTap={false}>
             <Button
@@ -53,7 +50,7 @@ export function ReviewAction({
               className="text-muted-foreground hover:text-foreground"
               onClick={() => onReview(target)}
             >
-              <PencilSimpleIcon aria-hidden="true" />
+              <Icon icon={PenIcon} aria-hidden="true" />
               <span aria-hidden="true">Editar</span>
             </Button>
           </Hint>
@@ -73,15 +70,29 @@ export function ReviewAction({
         onClick={() => onReview(target)}
       >
         <span className="relative size-4" aria-hidden="true">
-          <StarIcon className="absolute inset-0 size-4 text-amber-500 transition-opacity duration-150 group-hover/rate:opacity-0" />
+          <Icon
+            icon={StarIcon}
+            className="absolute inset-0 size-4 text-amber-500 transition-opacity duration-150 group-hover/rate:opacity-0"
+          />
           {/* The filled star swings in with a little overshoot, like it just got picked. */}
-          <StarIcon
-            weight="fill"
+          <Icon
+            icon={StarIcon}
+            weight="solid"
             className="absolute inset-0 size-4 scale-50 text-amber-500 opacity-0 drop-shadow-[0_0_6px_rgb(245_158_11/0.6)] transition-[opacity,scale,rotate] duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] group-hover/rate:scale-115 group-hover/rate:-rotate-[18deg] group-hover/rate:opacity-100 motion-reduce:transition-opacity motion-reduce:group-hover/rate:scale-100 motion-reduce:group-hover/rate:rotate-0"
           />
         </span>
         Avaliar
       </Button>
     </Hint>
+  );
+}
+
+function GivenRating({ rating }: { rating: number }) {
+  return (
+    <span className="inline-flex items-center gap-1 text-sm font-medium tabular-nums">
+      <Icon icon={StarIcon} weight="solid" className="size-4 text-amber-500" aria-hidden="true" />
+      <span aria-hidden="true">{rating}</span>
+      <span className="sr-only">Sua nota: {rating} de 5</span>
+    </span>
   );
 }

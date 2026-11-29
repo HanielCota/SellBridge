@@ -1,4 +1,5 @@
-import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon } from "@phosphor-icons/react";
+import { Icon } from "@/components/icons/icon";
+import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon } from "@/components/icons/solar";
 import { formatPercentChange, trendOf } from "@/features/reports/dashboard-insights";
 import type { TrendTagParts, TrendTone } from "@/features/reports/trend-tone";
 import { cn } from "@/lib/utils";
@@ -79,7 +80,11 @@ export function TrendBadge({
   );
 }
 
-const DIRECTION_ICONS = { up: ArrowUpIcon, down: ArrowDownIcon, flat: ArrowRightIcon } as const;
+const DIRECTION_ICONS = {
+  up: ArrowUpIcon,
+  down: ArrowDownIcon,
+  flat: ArrowRightIcon,
+} as const;
 
 /** Arrow plus an unsigned amount ("↑ 20%", "↓ 3 p.p."), colored by direction. */
 export function DeltaBadge({
@@ -93,7 +98,7 @@ export function DeltaBadge({
   suffix?: string | undefined;
   className?: string | undefined;
 }) {
-  const Icon = DIRECTION_ICONS[direction];
+  const shownIcon = DIRECTION_ICONS[direction];
   return (
     <span
       className={cn(
@@ -104,7 +109,7 @@ export function DeltaBadge({
         className,
       )}
     >
-      <Icon className="size-3" weight="bold" aria-hidden="true" />
+      <Icon icon={shownIcon} className="size-3" weight="bold" aria-hidden="true" />
       <span className="sr-only">{SPOKEN_DIRECTION[direction]}</span>
       {label}
       {suffix ? <span className="font-normal text-muted-foreground">{suffix}</span> : null}
@@ -139,7 +144,7 @@ export function TrendTag({
   if (parts === null) {
     return null;
   }
-  const Icon = DIRECTION_ICONS[parts.direction];
+  const shownIcon = DIRECTION_ICONS[parts.direction];
   const text = [withWord ? parts.word : "", parts.amount].filter((part) => part !== "").join(" ");
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1.5 gap-y-0.5 align-baseline">
@@ -150,7 +155,7 @@ export function TrendTag({
           className,
         )}
       >
-        <Icon className="size-3.5" weight="bold" aria-hidden="true" />
+        <Icon icon={shownIcon} className="size-3.5" weight="bold" aria-hidden="true" />
         {text}
         {parts.spoken === undefined ? null : <span className="sr-only"> ({parts.spoken})</span>}
       </span>

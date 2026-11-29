@@ -64,7 +64,6 @@ function SaveState(props: {
         <Button
           type="button"
           variant="outline"
-          className="min-h-11"
           disabled={!props.canSave || props.isPending}
           onClick={props.onSave}
         >

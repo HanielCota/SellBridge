@@ -1,4 +1,5 @@
-import { CheckIcon, CopyIcon } from "@phosphor-icons/react";
+import { Icon } from "@/components/icons/icon";
+import { CheckIcon, CopyIcon } from "@/components/icons/solar";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { copyToClipboard } from "@/lib/clipboard";
@@ -37,11 +38,11 @@ export function CopyButton({
     timer.current = window.setTimeout(() => setCopied(false), COPIED_FEEDBACK_MILLISECONDS);
   }
 
-  const Icon = copied ? CheckIcon : CopyIcon;
+  const shownIcon = copied ? CheckIcon : CopyIcon;
   if (children === undefined) {
     return (
       <Button type="button" variant="outline" size="sm" onClick={() => void copy()}>
-        <Icon aria-hidden="true" />
+        <Icon icon={shownIcon} aria-hidden="true" />
         {copied ? "Copiado" : label}
       </Button>
     );
@@ -56,7 +57,11 @@ export function CopyButton({
       onClick={() => void copy()}
     >
       {children}
-      <Icon className={copied ? "text-brand-text" : "text-muted-foreground"} aria-hidden="true" />
+      <Icon
+        icon={shownIcon}
+        className={copied ? "text-brand-text" : "text-muted-foreground"}
+        aria-hidden="true"
+      />
     </Button>
   );
 }

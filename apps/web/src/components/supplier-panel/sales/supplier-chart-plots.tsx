@@ -29,10 +29,10 @@ const chartConfig = { value: { label: "Valor", color: VALUE_COLOR } } satisfies 
 
 const count = new Intl.NumberFormat("pt-BR");
 
-/** "R$ 1.120" or "86 peças", as the tooltip and the headline read the series. */
+/** "R$ 1.120" or "86 unidades", as the tooltip and the headline read the series. */
 export function formatSeriesValue(value: number, series: SupplierSeries): string {
   if (series === "units") {
-    return `${count.format(value)} ${value === 1 ? "peça" : "peças"}`;
+    return `${count.format(value)} ${value === 1 ? "unidade" : "unidades"}`;
   }
   return formatMoney(value);
 }
@@ -69,7 +69,7 @@ interface TooltipInput {
   grain: PointGrain;
   layers: ChartLayers;
   cumulative: boolean;
-  /** The main row's name: "Peças", "Valor vendido" or, for cancelled orders, "Ficou de fora". */
+  /** The main row's name: "Unidades", "Valor vendido" or, for cancelled orders, "Ficou de fora". */
   valueLabel: string;
 }
 

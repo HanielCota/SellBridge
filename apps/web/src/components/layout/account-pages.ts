@@ -3,6 +3,7 @@ import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 /** The profile card's menu, in the order it lists them; signing out always comes last. */
 export const ACCOUNT_MENU_ENTRIES = [
   "profile",
+  "settings",
   "sellerData",
   "teamMode",
   "theme",

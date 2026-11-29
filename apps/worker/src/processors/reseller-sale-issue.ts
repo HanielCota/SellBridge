@@ -34,7 +34,6 @@ import {
   isCardSlot,
   paymentMethodFor,
   resellerSaleCfop,
-  SHOPEE_INTERMEDIARY_CNPJ,
   type ResellerBlingSettings,
 } from "@sellbridge/shared/reseller-bling";
 import { userMessageOr } from "@sellbridge/shared/errors";
@@ -142,10 +141,10 @@ function sellerAccountOf(work: ResellerSaleIssueWork): string {
 
 /**
  * The marketplace's CNPJ as the sale's intermediary. Mercado Livre's comes from the settings the
- * reseller's accountant may change; Shopee's is fixed.
+ * reseller can edit for either marketplace in their Bling settings.
  */
 function intermediaryCnpjOf(work: ResellerSaleIssueWork, settings: ResellerBlingSettings): string {
-  return isShopee(work) ? SHOPEE_INTERMEDIARY_CNPJ : settings.intermediaryCnpj;
+  return isShopee(work) ? settings.shopeeIntermediaryCnpj : settings.intermediaryCnpj;
 }
 
 /** How long after authorization the marketplace takes the note: Shopee waits on SERPRO. */

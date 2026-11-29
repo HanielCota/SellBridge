@@ -1,4 +1,5 @@
-import { ImageIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import { GalleryIcon, UploadMinimalisticIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { isSupplierImageUrl } from "@sellbridge/shared/supplier-panel-image-urls";
 import { useRef, useState, type ChangeEvent, type DragEvent, type FormEvent } from "react";
 import { InlineFormError } from "@/components/form/inline-form-error";
@@ -30,7 +31,7 @@ function ImageRow({
   onPromote: () => void;
 }) {
   return (
-    <li className="flex min-w-0 items-center gap-3 rounded-2xl border border-field-border bg-card p-2">
+    <li className="flex min-w-0 items-center gap-3 rounded-2xl border border-border bg-card p-2">
       <img
         src={url}
         alt={`Imagem ${index + 1}`}
@@ -51,7 +52,7 @@ function ImageRow({
             onClick={onPromote}
             aria-label={`Usar a imagem ${index + 1} como capa`}
           >
-            <SetCoverIcon aria-hidden="true" />
+            <Icon icon={SetCoverIcon} aria-hidden="true" />
           </Button>
         </Hint>
       ) : null}
@@ -63,7 +64,7 @@ function ImageRow({
           onClick={onRemove}
           aria-label={`Remover a imagem ${index + 1}`}
         >
-          <RemoveImageIcon aria-hidden="true" />
+          <Icon icon={RemoveImageIcon} aria-hidden="true" />
         </Button>
       </Hint>
     </li>
@@ -160,7 +161,7 @@ function PickPhotosButton({
       disabled={disabled || sending > 0}
       onClick={onPick}
     >
-      <UploadSimpleIcon aria-hidden="true" />
+      <Icon icon={UploadMinimalisticIcon} aria-hidden="true" />
       {sending > 0
         ? `Enviando ${sending === 1 ? "imagem" : `${sending} imagens`}…`
         : "Enviar do celular ou computador"}
@@ -237,8 +238,8 @@ function ImageList({
 }) {
   if (images.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-field-border px-6 py-10 text-center text-sm text-muted-foreground">
-        <ImageIcon className="size-7" weight="light" aria-hidden="true" />
+      <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-border px-6 py-10 text-center text-sm text-muted-foreground">
+        <Icon icon={GalleryIcon} className="size-7" weight="light" aria-hidden="true" />
         As imagens enviadas ou adicionadas por link aparecem aqui.
       </div>
     );

@@ -1,38 +1,41 @@
+import {
+  AltArrowRightIcon,
+  BoxIcon,
+  CardIcon,
+  ChatRoundDotsIcon,
+  LayersIcon,
+  PlugIcon,
+  TagPriceIcon,
+  UserCircleIcon,
+} from "@/components/icons/solar";
+import { Icon, type IconData } from "@/components/icons/icon";
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import type { SupportSituation, SupportTopic } from "@sellbridge/shared/support-topics";
 import type { TicketCategory } from "@sellbridge/shared/ticket-rules";
-import {
-  CaretRightIcon,
-  ChatCircleDotsIcon,
-  CreditCardIcon,
-  CubeIcon,
-  type Icon,
-  MegaphoneIcon,
-  PackageIcon,
-  PlugsConnectedIcon,
-  UserCircleIcon,
-} from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { moveChoiceFocus, STEP_HEADING_IDS, StepHeading } from "./step-parts";
 
-const TOPIC_ICONS: Record<TicketCategory, Icon> = {
-  order: PackageIcon,
-  payment: CreditCardIcon,
-  store: PlugsConnectedIcon,
-  listing: MegaphoneIcon,
+const TOPIC_ICONS: Record<TicketCategory, IconData> = {
+  order: LayersIcon,
+  payment: CardIcon,
+  store: PlugIcon,
+  listing: TagPriceIcon,
   account: UserCircleIcon,
-  other: ChatCircleDotsIcon,
+  other: ChatRoundDotsIcon,
 };
 
 /** A supplier's `listing` topic is its product catalog, not marketplace listings. */
-function topicIcon(kind: ProfileKind, category: TicketCategory): Icon {
+export function topicIcon(kind: ProfileKind, category: TicketCategory): IconData {
   if (kind === "supplier" && category === "listing") {
-    return CubeIcon;
+    return BoxIcon;
   }
   return TOPIC_ICONS[category];
 }
 
-/** Same look as the catalog's choice cards: card fill, a muted hover, a visible focus ring. */
+/**
+ * An option inside the form's card: a soft gray fill (no border, like every choice in the app), a
+ * firmer gray on hover, a visible focus ring and a small press.
+ */
 export const OPTION_CLASS =
   "cursor-pointer text-left transition-[background-color,scale] duration-150 select-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none active:scale-[0.98] active:duration-100 motion-reduce:active:scale-100";
 
@@ -67,11 +70,13 @@ export function TopicStep({
               onClick={() => onPick(topic.category)}
               onKeyDown={moveChoiceFocus}
               className={cn(
-                "flex items-start gap-2.5 rounded-2xl border bg-card px-3.5 py-3",
+                "flex items-start gap-3 rounded-2xl bg-muted/60 px-3.5 py-3.5",
                 OPTION_CLASS,
               )}
             >
-              <TopicIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-card">
+                <Icon icon={TopicIcon} className="size-5" aria-hidden="true" />
+              </span>
               <span className="min-w-0">
                 <span className="block text-sm font-medium">{topic.label}</span>
                 <span className="block text-sm text-muted-foreground">{topic.legend}</span>
@@ -107,7 +112,7 @@ export function SituationStep({
       />
       <fieldset
         aria-labelledby={STEP_HEADING_IDS.situation}
-        className="m-0 min-w-0 divide-y overflow-hidden rounded-2xl border p-0"
+        className="m-0 min-w-0 divide-y divide-border overflow-hidden rounded-2xl bg-muted/60 p-0"
       >
         {situations.map((situation) => (
           <button
@@ -124,7 +129,11 @@ export function SituationStep({
               <span className="block text-sm font-medium">{situation.label}</span>
               <span className="block text-sm text-muted-foreground">{situation.legend}</span>
             </span>
-            <CaretRightIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <Icon
+              icon={AltArrowRightIcon}
+              className="size-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
           </button>
         ))}
       </fieldset>

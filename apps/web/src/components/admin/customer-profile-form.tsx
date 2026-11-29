@@ -3,7 +3,7 @@ import { type FormEvent, useState } from "react";
 import { TextField } from "@/components/form/form-field";
 import { Button } from "@/components/ui/button";
 import { adminUpdateCustomerProfile } from "@/features/admin/customers.functions";
-import { SectionCard } from "@/components/layout/section-card";
+import { AdminPanel } from "@/components/admin-console";
 import { useAdminAction } from "@/features/admin/use-admin-action";
 
 interface ProfileFormProps {
@@ -41,13 +41,13 @@ export function CustomerProfileForm({ userId, name, email, locked }: ProfileForm
     event.preventDefault();
     const issues = issuesByField({ userId, ...values });
     setErrors(issues ?? {});
-    if (!issues) {
+    if (issues === null) {
       save.mutate(values);
     }
   }
 
   return (
-    <SectionCard
+    <AdminPanel
       title="Perfil"
       description={
         locked
@@ -75,12 +75,12 @@ export function CustomerProfileForm({ userId, name, email, locked }: ProfileForm
             onValueChange={(next) => setValues((current) => ({ ...current, email: next }))}
           />
           <div>
-            <Button type="submit" disabled={isUnchanged || save.isPending}>
+            <Button variant="secondary" type="submit" disabled={isUnchanged || save.isPending}>
               {save.isPending ? "Salvando…" : "Salvar perfil"}
             </Button>
           </div>
         </fieldset>
       </form>
-    </SectionCard>
+    </AdminPanel>
   );
 }

@@ -1,5 +1,6 @@
+import { ArrowRightUpIcon, RefreshCircleIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { SupportAnswer } from "@sellbridge/shared/support-assistant";
-import { ArrowUpRightIcon, CircleNotchIcon } from "@phosphor-icons/react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { STEP_HEADING_IDS } from "./step-parts";
@@ -17,11 +18,7 @@ export function AssistantAnswer({ answer }: { answer: SupportAnswer }) {
     >
       <div>
         <p className="text-sm text-muted-foreground">Assistente do suporte · resposta automática</p>
-        <h2
-          id={STEP_HEADING_IDS.assistant}
-          tabIndex={-1}
-          className="text-base font-semibold outline-none"
-        >
+        <h2 id={STEP_HEADING_IDS.assistant} tabIndex={-1} className="section-title outline-none">
           {answer.title}
         </h2>
       </div>
@@ -40,7 +37,7 @@ export function AssistantAnswer({ answer }: { answer: SupportAnswer }) {
               className="inline-flex min-h-11 items-center gap-1 font-medium underline-offset-4 hover:underline"
             >
               {link.label}
-              <ArrowUpRightIcon className="size-3.5" aria-hidden="true" />
+              <Icon icon={ArrowRightUpIcon} className="size-3.5" aria-hidden="true" />
               <span className="sr-only"> (abre em outra aba)</span>
             </Link>
           </li>
@@ -71,7 +68,9 @@ export function ResolvedButton({
       className="w-full sm:w-auto"
       onClick={onResolve}
     >
-      {isResolving ? <CircleNotchIcon className="animate-spin" aria-hidden="true" /> : null}
+      {isResolving ? (
+        <Icon icon={RefreshCircleIcon} className="animate-spin" aria-hidden="true" />
+      ) : null}
       Resolveu meu problema
     </Button>
   );

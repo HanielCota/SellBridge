@@ -1,4 +1,10 @@
-import { CaretDownIcon, CircleNotchIcon, TableIcon, type Icon } from "@phosphor-icons/react";
+import {
+  AltArrowDownIcon,
+  HomeSmileIcon,
+  MenuDotsIcon,
+  RefreshCircleIcon,
+} from "@/components/icons/solar";
+import { Icon, type IconData } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
@@ -28,13 +34,17 @@ function OptionContent({
   label,
   description,
 }: {
-  icon: Icon;
+  icon: IconData;
   label: string;
   description: string;
 }) {
   return (
     <>
-      <OptionIcon className="mt-0.5 size-4 self-start text-muted-foreground" aria-hidden="true" />
+      <Icon
+        icon={OptionIcon}
+        className="mt-0.5 size-4 self-start text-muted-foreground"
+        aria-hidden="true"
+      />
       <span className="flex min-w-0 flex-col">
         <span className="font-medium text-foreground">{label}</span>
         <span className="text-xs text-muted-foreground">{description}</span>
@@ -47,16 +57,16 @@ function TriggerContent({ isExporting }: { isExporting: boolean }): ReactNode {
   if (isExporting) {
     return (
       <>
-        <CircleNotchIcon className="animate-spin" aria-hidden="true" />
+        <Icon icon={RefreshCircleIcon} className="animate-spin" aria-hidden="true" />
         Preparando...
       </>
     );
   }
   return (
     <>
-      <TableIcon aria-hidden="true" />
-      Editar em planilha
-      <CaretDownIcon data-icon="inline-end" aria-hidden="true" />
+      <Icon icon={MenuDotsIcon} aria-hidden="true" />
+      Mais ações
+      <Icon icon={AltArrowDownIcon} data-icon="inline-end" aria-hidden="true" />
     </>
   );
 }
@@ -68,17 +78,33 @@ interface ProductSpreadsheetMenuProps {
   productCount: number | undefined;
   /** A switched-off supplier may still download, but not import (the server refuses too). */
   canImport: boolean;
+  /** Opens "Sugestões de grade"; the item shows only when it is set (grids on, can add). */
+  onOpenGrouping?: (() => void) | undefined;
+}
+
+function GroupingItem({ onOpenGrouping }: { onOpenGrouping: () => void }) {
+  return (
+    <>
+      <DropdownMenuSeparator />
+      <DropdownMenuItem className="min-h-11" onSelect={onOpenGrouping}>
+        <Icon icon={HomeSmileIcon} className="size-4 text-muted-foreground" aria-hidden="true" />
+        Juntar cores e tamanhos
+      </DropdownMenuItem>
+    </>
+  );
 }
 
 /**
- * Many products at once: download them in the import's format, send the edited file back, or
- * start from the empty template. One menu, so the three never drift apart on screen.
+ * "Mais ações" of the product list. Many products at once: download them in the import's
+ * format, send the edited file back, or start from the empty template; and, with grids on,
+ * group products already registered. One menu, so the row keeps a single primary action.
  */
 export function ProductSpreadsheetMenu({
   supplierId,
   filters,
   productCount,
   canImport,
+  onOpenGrouping,
 }: ProductSpreadsheetMenuProps) {
   const { isExporting, exportProducts, downloadTemplate } = useProductSpreadsheet(supplierId);
   const filtered =
@@ -86,7 +112,7 @@ export function ProductSpreadsheetMenu({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" disabled={isExporting}>
+        <Button variant="secondary" disabled={isExporting}>
           <TriggerContent isExporting={isExporting} />
         </Button>
       </DropdownMenuTrigger>
@@ -102,7 +128,7 @@ export function ProductSpreadsheetMenu({
         >
           <OptionContent
             icon={ExportIcon}
-            label="Baixar produtos"
+            label="Exportar produtos"
             description={exportDescription(productCount, filtered)}
           />
         </DropdownMenuItem>
@@ -124,6 +150,7 @@ export function ProductSpreadsheetMenu({
             description="Vazia, com as colunas certas e um produto de exemplo"
           />
         </DropdownMenuItem>
+        {onOpenGrouping === undefined ? null : <GroupingItem onOpenGrouping={onOpenGrouping} />}
       </DropdownMenuContent>
     </DropdownMenu>
   );

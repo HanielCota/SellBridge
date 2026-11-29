@@ -1,7 +1,8 @@
+import { CheckCircleIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { StoreCatalogProduct } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
 import { Link } from "@tanstack/react-router";
-import { CheckCircleIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 import { ACTION_ICONS, CONTROL_HINTS, TERM_HINTS } from "@/components/icons/action-icons";
 import { Button } from "@/components/ui/button";
@@ -80,10 +81,18 @@ function CardBody({ product, channels }: { product: StoreCatalogProduct; channel
   return (
     <div className="flex flex-1 flex-col gap-3 px-4 pt-4 pb-3">
       <div className="space-y-1">
-        <p className="truncate text-xs text-muted-foreground">
+        <p
+          className="truncate text-xs text-muted-foreground"
+          title={product.catalogKind === "seller" ? undefined : product.supplierName}
+        >
           {product.catalogKind === "seller" ? "Seu produto" : product.supplierName}
         </p>
-        <h2 className={cn("line-clamp-2 text-sm font-medium", soldOut && "text-muted-foreground")}>
+        <h2
+          className={cn(
+            "line-clamp-2 text-sm font-medium wrap-anywhere",
+            soldOut && "text-muted-foreground",
+          )}
+        >
           {product.title}
         </h2>
       </div>
@@ -106,7 +115,7 @@ function StockFooter({ product }: { product: StoreCatalogProduct }) {
         <Hint label={ACTION_ICONS.publish.hint} openOnTap={false}>
           <Button asChild variant="secondary" size="sm">
             <Link to="/publicacoes/nova" search={{ productId: product.id }}>
-              <PublishIcon weight="bold" aria-hidden="true" />
+              <Icon icon={PublishIcon} weight="bold" aria-hidden="true" />
               Publicar
             </Link>
           </Button>
@@ -125,7 +134,7 @@ function PublishedBadge() {
         tabIndex={0}
         className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-background px-2 py-1 text-xs font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        <CheckCircleIcon className="size-3.5 text-brand-text" weight="fill" aria-hidden="true" />
+        <Icon icon={CheckCircleIcon} className="size-3.5 text-brand-text" aria-hidden="true" />
         Publicado
       </span>
     </Hint>
@@ -168,8 +177,8 @@ export function CatalogProductCard({
         // Two rows shared with the other cards of the grid row (the list item is a subgrid too), so
         // the stock footer starts at the same height and has the same size in every card.
         "surface-card row-span-2 grid grid-cols-1 grid-rows-subgrid gap-y-0 overflow-hidden rounded-3xl bg-card",
-        canSelect && "cursor-pointer select-none",
-        selected && "ring-2 ring-brand",
+        canSelect && "cursor-pointer",
+        selected && "ring-2 ring-brand-mark",
       )}
     >
       <div className="flex flex-col">

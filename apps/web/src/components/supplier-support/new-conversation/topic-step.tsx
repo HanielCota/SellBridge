@@ -1,16 +1,16 @@
 import {
+  BoxIcon,
+  ChatRoundDotsIcon,
+  ForbiddenCircleIcon,
+  LayersIcon,
+  RefreshIcon,
+  TagIcon,
+} from "@/components/icons/solar";
+import { Icon, type IconData } from "@/components/icons/icon";
+import {
   SUPPLIER_CONVERSATION_TOPICS,
   type SupplierConversationTopicId,
 } from "@sellbridge/shared/supplier-conversation-topics";
-import {
-  ArrowsClockwiseIcon,
-  ChatCircleDotsIcon,
-  CubeIcon,
-  type Icon,
-  PackageIcon,
-  ProhibitIcon,
-  TagIcon,
-} from "@phosphor-icons/react";
 import { OPTION_CLASS } from "@/components/support/new-ticket/choice-steps";
 import {
   moveChoiceFocus,
@@ -19,13 +19,13 @@ import {
 } from "@/components/support/new-ticket/step-parts";
 import { cn } from "@/lib/utils";
 
-const TOPIC_ICONS: Record<SupplierConversationTopicId, Icon> = {
-  order: PackageIcon,
-  cancellation: ProhibitIcon,
-  return: ArrowsClockwiseIcon,
+const TOPIC_ICONS: Record<SupplierConversationTopicId, IconData> = {
+  order: LayersIcon,
+  cancellation: ForbiddenCircleIcon,
+  return: RefreshIcon,
   stock_price: TagIcon,
-  product: CubeIcon,
-  other: ChatCircleDotsIcon,
+  product: BoxIcon,
+  other: ChatRoundDotsIcon,
 };
 
 /** Step two, the same choice cards as "Abrir chamado": what the reseller wants to talk about. */
@@ -62,7 +62,7 @@ export function ConversationTopicStep({
                 OPTION_CLASS,
               )}
             >
-              <TopicIcon className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+              <Icon icon={TopicIcon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
               <span className="min-w-0">
                 <span className="block text-sm font-medium">{topic.label}</span>
                 <span className="block text-sm text-muted-foreground">{topic.legend}</span>

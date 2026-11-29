@@ -1,4 +1,5 @@
-import { WarningIcon } from "@phosphor-icons/react";
+import { DangerTriangleIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { ReactNode } from "react";
 import { CopyButton } from "@/components/integrations/copy-button";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -8,7 +9,7 @@ import { Label } from "@/components/ui/label";
 export function OneTimeSecretWarning({ children }: { children: ReactNode }) {
   return (
     <Alert className="border-amber-500/30 bg-amber-500/8 text-amber-800 dark:text-amber-300">
-      <WarningIcon aria-hidden="true" />
+      <Icon icon={DangerTriangleIcon} aria-hidden="true" />
       <AlertDescription className="text-current">{children}</AlertDescription>
     </Alert>
   );
@@ -36,7 +37,7 @@ export function SecretField({
           value={value}
           spellCheck={false}
           onFocus={(event) => event.currentTarget.select()}
-          className="h-10 min-w-0 flex-1 rounded-xl border border-field-border bg-muted/50 px-3 font-mono text-footnote outline-none focus:border-brand-strong focus:ring-4 focus:ring-brand/20"
+          className="h-11 min-w-0 flex-1 rounded-xl border border-field-border bg-muted/50 px-3 font-mono text-footnote outline-none focus:border-brand-strong focus:ring-4 focus:ring-brand/20"
         />
         <CopyButton value={value} label={copyLabel} />
       </div>

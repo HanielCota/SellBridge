@@ -1,5 +1,6 @@
+import { Icon } from "@/components/icons/icon";
+import { ArrowDownIcon, ArrowUpIcon, SortVerticalIcon } from "@/components/icons/solar";
 import type { CatalogSortColumn } from "@sellbridge/shared/supplier-panel-catalog-schemas";
-import { ArrowDownIcon, ArrowUpIcon, ArrowsDownUpIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
 
 export interface CatalogSort {
@@ -26,11 +27,11 @@ export function SortableHeader({
 }) {
   const active = current.sort === column;
   const nextDirection = active && current.direction === "asc" ? "desc" : "asc";
-  const Icon = active
+  const shownIcon = active
     ? current.direction === "asc"
       ? ArrowUpIcon
       : ArrowDownIcon
-    : ArrowsDownUpIcon;
+    : SortVerticalIcon;
   return (
     <button
       type="button"
@@ -43,7 +44,11 @@ export function SortableHeader({
       )}
     >
       {label}
-      <Icon className={cn("size-3.5", !active && "opacity-60")} aria-hidden="true" />
+      <Icon
+        icon={shownIcon}
+        className={cn("size-3.5", !active && "opacity-60")}
+        aria-hidden="true"
+      />
     </button>
   );
 }

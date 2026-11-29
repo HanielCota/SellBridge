@@ -1,6 +1,5 @@
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import { Fragment, type ReactNode, useId } from "react";
-import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { SegmentedControl } from "@/components/data/segmented-control";
 import {
   ACCOUNT_NAV_ITEMS,
@@ -12,11 +11,6 @@ import {
 } from "@/features/navigation/nav-items";
 import { PROFILE_LABELS, type ProfileSection } from "@/features/navigation/profile-sections";
 import { NavTab, TeamDivider, type BadgeCounts } from "./nav-tab";
-
-const PROFILE_TAB_ICONS = {
-  seller: ACTION_ICONS.resellerTabs.icon,
-  supplier: ACTION_ICONS.supplierTabs.icon,
-} as const;
 
 /** The menu's items: in admin mode, one profile at a time and then the team's. */
 export interface AppNavigation {
@@ -77,7 +71,10 @@ export function hasProfileSwitch(navigation: AppNavigation): boolean {
   return navigation.profileSections.length > 1;
 }
 
-/** Revendedor | Fornecedor, when the admin can open both: the list below shows one at a time. */
+/**
+ * Revendedor | Fornecedor, when the admin can open both: the list below shows one at a time.
+ * Text only: the sidebar panel has no room for an icon in each option.
+ */
 export function ProfileSwitch({
   sections,
   shownKind,
@@ -95,7 +92,6 @@ export function ProfileSwitch({
       legend="Perfil"
       options={sections.map((section) => section.kind)}
       labels={PROFILE_LABELS}
-      icons={PROFILE_TAB_ICONS}
       stretch
       value={shownKind}
       onChange={onChange}
@@ -108,7 +104,7 @@ function TeamHeading() {
   return (
     <>
       <TeamDivider vertical={false} />
-      <h2 className="px-4 pt-2 text-sm font-semibold text-foreground">Administração</h2>
+      <h2 className="section-title px-4 pt-2 text-foreground">Administração</h2>
     </>
   );
 }

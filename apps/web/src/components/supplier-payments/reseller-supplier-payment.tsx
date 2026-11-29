@@ -1,4 +1,5 @@
-import { ChatCircleDotsIcon, ShieldCheckIcon } from "@phosphor-icons/react";
+import { ChatRoundDotsIcon, ShieldCheckIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
 import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
 import { RESELLER_HOLD_MESSAGES } from "@sellbridge/shared/receiving-rules";
@@ -87,7 +88,7 @@ function useCheckoutReturn(shipmentId: string) {
         );
       }
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   useEffect(() => {
     if (handled.current) {
@@ -134,7 +135,7 @@ function PayButtons({
       window.location.assign(checkout.checkoutUrl);
     },
     onError: async (error) => {
-      toast.error(errorMessage(error));
+      toast.error(errorMessage(error), { id: "action-error" });
       // The click may have found an earlier payment under review or approved: show it.
       await queryClient.invalidateQueries({
         queryKey: resellerSupplierPaymentQueryOptions(shipmentId).queryKey,
@@ -149,7 +150,7 @@ function PayButtons({
       {PAY_CHOICES.map((choice) => (
         <Button
           key={choice.method}
-          size="lg"
+
           variant={choice.primary ? "default" : "outline"}
           disabled={busy}
           onClick={() => start.mutate(choice.method)}
@@ -231,7 +232,7 @@ function WhyNotPaid({ view }: { view: PaymentView }) {
 function ProtectedSeal({ text }: { text: string }) {
   return (
     <p className="flex items-start gap-2 rounded-xl bg-emerald-700 px-3 py-2 text-sm font-medium text-white">
-      <ShieldCheckIcon aria-hidden="true" className="mt-0.5 size-4 flex-none" weight="fill" />
+      <Icon icon={ShieldCheckIcon} aria-hidden="true" className="mt-0.5 size-4 flex-none" />
       {text}
     </p>
   );
@@ -256,18 +257,18 @@ function ManualRefundAction({ view }: { view: PaymentView }) {
           amount: formatCents(view.amountCents),
         })}
       >
-        <ChatCircleDotsIcon aria-hidden="true" />
+        <Icon icon={ChatRoundDotsIcon} aria-hidden="true" />
         Pedir a devolução à equipe
       </Link>
     ) : (
       <Link to="/suporte/$ticketId" params={{ ticketId: manual.ticketId }}>
-        <ChatCircleDotsIcon aria-hidden="true" />
+        <Icon icon={ChatRoundDotsIcon} aria-hidden="true" />
         Ver o chamado deste pedido
       </Link>
     );
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <Button asChild size="lg" variant="outline">
+      <Button asChild variant="outline">
         {link}
       </Button>
       <span className="text-sm text-muted-foreground">{SUPPORT_HOURS_TEXT}</span>

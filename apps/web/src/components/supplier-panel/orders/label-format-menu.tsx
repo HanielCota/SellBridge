@@ -1,4 +1,5 @@
-import { CaretDownIcon } from "@phosphor-icons/react";
+import { AltArrowDownIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { LabelFormat } from "@sellbridge/shared/schemas";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -47,7 +48,7 @@ export function LabelFormatMenu({
           aria-label={ariaLabel}
         >
           {children}
-          <CaretDownIcon aria-hidden="true" weight="bold" className="size-3.5" />
+          <Icon icon={AltArrowDownIcon} aria-hidden="true" weight="bold" className="size-3.5" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-60">

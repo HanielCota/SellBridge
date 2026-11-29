@@ -1,0 +1,251 @@
+/* Settings page: the theme as a two-option segment, each with a small drawing of the app. */
+.theme-choice {
+  display: inline-grid;
+  grid-template-columns: repeat(2, minmax(0, 9.5rem));
+  gap: 0.375rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.theme-option {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.375rem 0.75rem 0.375rem 0.375rem;
+  border: 1px solid transparent;
+  border-radius: 0.875rem;
+  background: var(--muted);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .theme-option:hover {
+    background: color-mix(in oklch, var(--muted), var(--foreground) 8%);
+  }
+}
+
+.theme-option:has(input:checked) {
+  background: var(--selected);
+}
+
+.theme-option:has(input:checked) .theme-option-label,
+.theme-option:has(input:checked) .theme-option-check {
+  color: var(--selected-foreground);
+}
+
+.theme-option:has(input:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.theme-option-label {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--foreground);
+  font-weight: 600;
+}
+
+.theme-option-check {
+  inline-size: 1rem;
+  block-size: 1rem;
+}
+
+/*
+ * The preview draws each theme in its own colors whatever the page's theme is, so its values
+ * repeat the --sidebar, --sidebar-panel and --background tokens of that theme in styles.css.
+ */
+.theme-preview {
+  --preview-frame: #ebebeb;
+  --preview-panel: #f5f5f5;
+  --preview-page: #ffffff;
+  --preview-ink: oklch(0 0 0 / 14%);
+  --preview-edge: oklch(0 0 0 / 7%);
+  display: flex;
+  flex: none;
+  gap: 0.125rem;
+  inline-size: 3.5rem;
+  block-size: 2.5rem;
+  padding: 0.1875rem 0.1875rem 0.1875rem 0;
+  border-radius: 0.5rem;
+  background: var(--preview-frame);
+  overflow: hidden;
+}
+
+.theme-preview[data-preview="dark"] {
+  --preview-frame: #131313;
+  --preview-panel: #171717;
+  --preview-page: #191919;
+  --preview-ink: oklch(1 0 0 / 16%);
+  --preview-edge: oklch(1 0 0 / 8%);
+}
+
+.theme-preview-rail {
+  flex: none;
+  inline-size: 0.5rem;
+}
+
+.theme-preview-panel,
+.theme-preview-page {
+  display: grid;
+  align-content: start;
+  gap: 0.1875rem;
+  padding: 0.25rem;
+  border: 1px solid var(--preview-edge);
+  border-radius: 0.375rem;
+}
+
+.theme-preview-panel {
+  flex: none;
+  inline-size: 30%;
+  background: var(--preview-panel);
+}
+
+.theme-preview-page {
+  flex: 1;
+  background: var(--preview-page);
+}
+
+.theme-preview-line,
+.theme-preview-title {
+  block-size: 0.1875rem;
+  border-radius: 9999px;
+  background: var(--preview-ink);
+}
+
+.theme-preview-line-active {
+  background: var(--preview-page);
+  box-shadow: 0 0 0 1px var(--preview-edge);
+}
+
+.theme-preview-title {
+  inline-size: 55%;
+}
+
+.theme-preview-card {
+  block-size: 0.875rem;
+  margin-block-start: 0.125rem;
+  border: 1px solid var(--preview-edge);
+  border-radius: 0.3125rem;
+}
+
+/* The row that points to the profile page. */
+.settings-link-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: -0.5rem;
+  padding: 0.5rem;
+  border-radius: 0.875rem;
+  color: var(--foreground);
+  outline: none;
+  transition: background-color 120ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .settings-link-row:hover {
+    background: color-mix(in oklch, var(--foreground) 4%, transparent);
+  }
+}
+
+.settings-link-row:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.settings-link-row-text {
+  display: grid;
+  flex: 1;
+  min-inline-size: 0;
+  gap: 0.125rem;
+}
+
+.settings-link-row-title {
+  font-weight: 600;
+}
+
+.settings-link-row-hint {
+  color: var(--muted-foreground);
+  font-size: var(--text-footnote);
+}
+
+.settings-link-row-arrow {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  color: var(--muted-foreground);
+}
+
+/*
+ * The settings: the sections as one row of tabs above a single column, the same segment as every
+ * other choice in the app (muted fill, no border, --selected when open). The row scrolls sideways
+ * when the page is too narrow for it.
+ */
+.settings-layout {
+  display: grid;
+  gap: 1.25rem;
+}
+
+.settings-content {
+  display: grid;
+  align-content: start;
+  gap: 1.25rem;
+  min-inline-size: 0;
+}
+
+.settings-nav {
+  display: flex;
+  gap: 0.375rem;
+  margin-inline: -1rem;
+  padding: 0 1rem 0.25rem;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: none;
+}
+
+.settings-nav-item {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2.75rem;
+  padding: 0.375rem 1rem;
+  border: 1px solid transparent;
+  border-radius: 0.75rem;
+  background: var(--muted);
+  color: var(--muted-foreground);
+  font-weight: 600;
+  white-space: nowrap;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color 120ms ease-out,
+    color 120ms ease-out;
+}
+
+.settings-nav-icon {
+  flex: none;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .settings-nav-item:hover {
+    color: var(--foreground);
+  }
+}
+
+.settings-nav-item[aria-current="page"] {
+  background: var(--selected);
+  color: var(--selected-foreground);
+}
+
+.settings-nav-item:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}

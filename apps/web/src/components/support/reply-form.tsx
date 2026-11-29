@@ -1,4 +1,5 @@
-import { CircleNotchIcon, UploadSimpleIcon } from "@phosphor-icons/react";
+import { RefreshCircleIcon, UploadMinimalisticIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { useImperativeHandle, useRef, useState, type ReactNode, type Ref } from "react";
 import { submitHandler } from "@/components/form/form-bindings";
 import { FormErrorAlert } from "@/components/form/form-feedback";
@@ -141,7 +142,7 @@ function DropOverlay({ visible }: { visible: boolean }) {
   }
   return (
     <div className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2 rounded-3xl bg-background/80 text-sm font-medium">
-      <UploadSimpleIcon className="size-5" aria-hidden="true" />
+      <Icon icon={UploadMinimalisticIcon} className="size-5" aria-hidden="true" />
       Solte para anexar
     </div>
   );
@@ -266,7 +267,9 @@ function ComposerToolbar({
           aria-busy={reply.isSending}
           className="ml-2 shrink-0"
         >
-          {reply.isSending ? <CircleNotchIcon className="animate-spin" aria-hidden="true" /> : null}
+          {reply.isSending ? (
+            <Icon icon={RefreshCircleIcon} className="animate-spin" aria-hidden="true" />
+          ) : null}
           {reply.isSending ? "Enviando…" : "Enviar"}
         </Button>
       </Hint>

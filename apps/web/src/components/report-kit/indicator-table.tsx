@@ -1,4 +1,5 @@
-import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon } from "@phosphor-icons/react";
+import { Icon } from "@/components/icons/icon";
+import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon } from "@/components/icons/solar";
 import {
   formatReportValue,
   reportChange,
@@ -43,7 +44,7 @@ function ChangeCell({ row }: { row: ReportMetricRow }) {
   return (
     <span className="flex flex-col items-end">
       <span className={cn("inline-flex items-center gap-1 font-medium", TONE_CLASSES[change.tone])}>
-        <Arrow className="size-3" weight="bold" aria-hidden="true" />
+        <Icon icon={Arrow} className="size-3" weight="bold" aria-hidden="true" />
         <span className="sr-only">{TONE_WORDS[change.tone]}:</span>
         {change.amount}
       </span>

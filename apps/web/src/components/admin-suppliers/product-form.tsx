@@ -6,7 +6,7 @@ import { TextField } from "@/components/form/form-field";
 import { TextareaField } from "@/components/form/textarea-field";
 import { EmojiFreeTextareaField } from "@/components/form/emoji-free-textarea-field";
 import { FormErrorAlert, PendingSubmitButton } from "@/components/form/form-feedback";
-import { SectionCard } from "@/components/layout/section-card";
+import { AdminPanel } from "@/components/admin-console";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import {
@@ -164,7 +164,7 @@ export function ProductForm({ supplierId, product, categories, onClose }: Produc
     }
   }
   return (
-    <SectionCard
+    <AdminPanel
       title={product ? "Editar produto" : "Novo produto"}
       description="Custo e preços em reais. O anúncio passa a usar o estoque salvo aqui."
     >
@@ -206,6 +206,6 @@ export function ProductForm({ supplierId, product, categories, onClose }: Produc
           <ProductFormActions isPending={save.isPending} onClose={onClose} />
         </fieldset>
       </form>
-    </SectionCard>
+    </AdminPanel>
   );
 }

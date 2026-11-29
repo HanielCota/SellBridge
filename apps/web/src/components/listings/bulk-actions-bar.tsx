@@ -1,7 +1,8 @@
+import { CloseIcon, PauseIcon, PlayIcon, RestartIcon } from "@/components/icons/solar";
+import { Icon, type IconData } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
-import { ArrowClockwiseIcon, PauseIcon, PlayIcon, XIcon } from "@phosphor-icons/react";
 import { cn } from "@/lib/utils";
-import { type ComponentType, useState } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useBulkListingActions } from "@/features/listings/use-listing-actions";
 
@@ -24,14 +25,14 @@ function countStores(rows: readonly ListingOverviewRow[]) {
 type StoreCounts = ReturnType<typeof countStores>;
 
 function ActionButton({
-  icon: Icon,
+  icon,
   count,
   tone,
   disabled,
   onClick,
   label,
 }: {
-  icon: ComponentType<{ "aria-hidden"?: boolean }>;
+  icon: IconData;
   count: number;
   tone?: "danger";
   disabled: boolean;
@@ -50,7 +51,7 @@ function ActionButton({
         tone === "danger" && "text-destructive hover:bg-destructive/10 hover:text-destructive",
       )}
     >
-      <Icon aria-hidden />
+      <Icon icon={icon} aria-hidden />
       {label}
       <span
         aria-hidden="true"
@@ -108,7 +109,7 @@ function BulkActions({
       ) : null}
       {shown.error > 0 ? (
         <ActionButton
-          icon={ArrowClockwiseIcon}
+          icon={RestartIcon}
           count={shown.error}
           tone="danger"
           disabled={isPending}
@@ -154,7 +155,7 @@ export function BulkActionsBar({
         className="text-muted-foreground"
         onClick={onClear}
       >
-        <XIcon aria-hidden="true" />
+        <Icon icon={CloseIcon} aria-hidden="true" />
       </Button>
     </section>
   );

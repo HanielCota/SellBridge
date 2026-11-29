@@ -19,7 +19,7 @@ export function ReportCard({ title, note, actions, className, children }: Report
     >
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0 space-y-0.5">
-          <h2 className="text-subhead font-semibold">{title}</h2>
+          <h2 className="section-title">{title}</h2>
           {note ? <p className="text-footnote text-muted-foreground">{note}</p> : null}
         </div>
         {actions}

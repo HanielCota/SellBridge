@@ -1,3 +1,4 @@
+import { Icon } from "@/components/icons/icon";
 import type { SellableCatalogProduct } from "@sellbridge/database/repositories";
 import type { PriceRule } from "@sellbridge/shared/schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -48,7 +49,7 @@ function useBulkPublish(onPublished: (batch: PublishedBatch) => void) {
         queryClient.invalidateQueries({ queryKey: ["listings"] }),
       ]);
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }
 
@@ -117,8 +118,8 @@ function PublishFooter({
   return (
     <div className="space-y-2">
       <FloorProblem problem={floorProblem} />
-      <Button type="submit" size="lg" className="w-full" disabled={!canSubmit}>
-        <PublishIcon aria-hidden="true" />
+      <Button type="submit" className="w-full" disabled={!canSubmit}>
+        <Icon icon={PublishIcon} aria-hidden="true" />
         {isPending ? "Publicando…" : `Publicar em ${pluralize(counts.stores, "loja", "lojas")}`}
       </Button>
       <p className="text-center text-xs text-muted-foreground tabular-nums">

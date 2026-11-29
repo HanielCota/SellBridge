@@ -1,10 +1,10 @@
 import {
-  type Icon,
-  ClockIcon,
-  LinkBreakIcon,
-  PackageIcon,
-  UserSwitchIcon,
-} from "@phosphor-icons/react";
+  ClockCircleIcon,
+  LayersIcon,
+  LinkBrokenIcon,
+  TransferHorizontalIcon,
+} from "@/components/icons/solar";
+import { type IconData } from "@/components/icons/icon";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { PrepareListings } from "@/components/entry-links/prepare-listings";
@@ -33,39 +33,39 @@ export const Route = createFileRoute("/_app/entrar")({
 
 type ProblemKind = Exclude<EntryLinkView["kind"], "ready">;
 
-const PROBLEMS: Record<ProblemKind, { icon: Icon; title: string; description: string }> = {
+const PROBLEMS: Record<ProblemKind, { icon: IconData; title: string; description: string }> = {
   invalid: {
-    icon: LinkBreakIcon,
+    icon: LinkBrokenIcon,
     title: "Este link não funciona",
     description:
       "O link está incompleto ou a escolha não ficou guardada neste navegador. Volte ao site onde você escolheu os produtos e clique no botão de novo.",
   },
   expired: {
-    icon: ClockIcon,
+    icon: ClockCircleIcon,
     title: "Este link venceu",
     description:
       "Cada link vale só por alguns minutos. Volte ao site onde você escolheu os produtos e clique no botão de novo para gerar outro.",
   },
   used: {
-    icon: LinkBreakIcon,
+    icon: LinkBrokenIcon,
     title: "Este link já foi usado",
     description:
       "Cada link funciona uma vez, para uma conta só. Volte ao site onde você escolheu os produtos e clique no botão de novo.",
   },
   team_visit: {
-    icon: UserSwitchIcon,
+    icon: TransferHorizontalIcon,
     title: "Este link é do cliente",
     description:
       "Você está na conta do cliente pela equipe. O link só vale quando o próprio cliente abre, na conta dele.",
   },
   staff_account: {
-    icon: UserSwitchIcon,
+    icon: TransferHorizontalIcon,
     title: "Este link é para revendedores",
     description:
       "Você entrou com uma conta da equipe do SellBridge. Abra o link com a conta do revendedor que escolheu os produtos.",
   },
   unavailable: {
-    icon: PackageIcon,
+    icon: LayersIcon,
     title: "Esses produtos não estão mais disponíveis",
     description:
       "O fornecedor desativou os produtos escolhidos ou fechou a loja. Volte ao site e escolha outros.",

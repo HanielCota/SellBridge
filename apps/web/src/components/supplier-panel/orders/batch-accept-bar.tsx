@@ -1,4 +1,5 @@
-import { CheckCircleIcon, XCircleIcon } from "@phosphor-icons/react";
+import { Icon } from "@/components/icons/icon";
+import { CheckCircleIcon, CloseCircleIcon } from "@/components/icons/solar";
 import { useState } from "react";
 import type { LabelFormat } from "@sellbridge/shared/schemas";
 import { toast } from "sonner";
@@ -48,11 +49,11 @@ export function BatchAcceptResult({
 }) {
   const failures = report.results.filter((result) => !result.accepted);
   const allAccepted = failures.length === 0;
-  const Icon = allAccepted ? CheckCircleIcon : XCircleIcon;
+  const shownIcon = allAccepted ? CheckCircleIcon : CloseCircleIcon;
   return (
     <output className="block">
       <Alert variant={allAccepted ? "default" : "destructive"}>
-        <Icon aria-hidden="true" />
+        <Icon icon={shownIcon} aria-hidden="true" />
         <AlertTitle>
           {report.acceptedCount} {report.acceptedCount === 1 ? "pedido aceito" : "pedidos aceitos"}
           {allAccepted
@@ -104,13 +105,12 @@ function PrintLabelsButton({
       { shipmentIds: printable.map((row) => row.id), format },
       {
         onSuccess: (report) => onDone(report, orderNumbers),
-        onError: (error) => toast.error(errorMessage(error)),
+        onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
       },
     );
   };
   return (
     <LabelFormatMenu
-      className="rounded-full"
       disabled={labels.isPending}
       // The phone shows the short word; the name stays whole for screen readers.
       ariaLabel={labels.isPending ? undefined : `Imprimir etiquetas (${printable.length})`}
@@ -160,7 +160,7 @@ function AcceptButton({
   };
   return (
     <>
-      <Button size="sm" className="rounded-full" onClick={() => setConfirming(true)}>
+      <Button size="sm" onClick={() => setConfirming(true)}>
         {`Aceitar (${count})`}
       </Button>
       <ConfirmDialog

@@ -74,6 +74,13 @@ const catalogRoutes = {
     }),
   "POST /api/v2/media_space/upload_image": () => success({ image_info: { image_id: "cover-1" } }),
   "GET /api/v2/product/category_recommend": () => success({ category_id: [100_021] }),
+  "GET /api/v2/product/get_category": () =>
+    success({
+      category_list: [
+        { category_id: 100_001, parent_category_id: 0, has_children: true },
+        { category_id: 100_021, parent_category_id: 100_001, has_children: false },
+      ],
+    }),
   "GET /api/v2/product/get_attribute_tree": () =>
     success({
       list: [
@@ -137,6 +144,82 @@ describe("Shopee listing and stock", () => {
       tax_info: { ncm: "42029200" },
       seller_stock: [{ stock: 3 }],
     });
+  });
+
+  it("publishes under the first recommended category that has no subcategories", async () => {
+    const { connector, calls } = setup({
+      ...catalogRoutes,
+      "GET /api/v2/product/category_recommend": () => success({ category_id: [100_001, 100_021] }),
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+    });
+
+    await connector.publishProduct(STORE, PRODUCT, {
+      creationStartedAt: null,
+      beforeCreate: vi.fn<() => Promise<void>>(async () => undefined),
+      creationRejected: vi.fn<() => Promise<void>>(),
+      creationAbsent: vi.fn<() => Promise<void>>(),
+    });
+
+    const tree = calls.find((call) => call.path.endsWith("/get_category"));
+    expect(tree?.query.get("language")).toBe("pt-br");
+    expect(calls.at(-1)?.json).toMatchObject({ category_id: 100_021 });
+  });
+
+  it("asks for a specific title when Shopee recommends only general categories", async () => {
+    const { connector, calls } = setup({
+      ...catalogRoutes,
+      "GET /api/v2/product/category_recommend": () => success({ category_id: [100_001] }),
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+    });
+
+    const publishing = connector.publishProduct(STORE, PRODUCT, {
+      creationStartedAt: null,
+      beforeCreate: vi.fn<() => Promise<void>>(async () => undefined),
+      creationRejected: vi.fn<() => Promise<void>>(),
+      creationAbsent: vi.fn<() => Promise<void>>(),
+    });
+
+    await expect(publishing).rejects.toThrow(/A Shopee só sugeriu categorias gerais/);
+    expect(calls.some((call) => call.path.endsWith("/add_item"))).toBe(false);
+  });
+
+  it("retries when Shopee omits a recommended category from the tree and no leaf is confirmed", async () => {
+    const { connector, calls } = setup({
+      ...catalogRoutes,
+      "GET /api/v2/product/category_recommend": () => success({ category_id: [100_001, 100_099] }),
+    });
+
+    const publishing = connector.publishProduct(STORE, PRODUCT, {
+      creationStartedAt: null,
+      beforeCreate: vi.fn<() => Promise<void>>(async () => undefined),
+      creationRejected: vi.fn<() => Promise<void>>(),
+      creationAbsent: vi.fn<() => Promise<void>>(),
+    });
+
+    await expect(publishing).rejects.toMatchObject({
+      message: expect.stringContaining("confirmar a categoria"),
+      details: { retryable: true },
+    });
+    expect(calls.some((call) => call.path.endsWith("/add_item"))).toBe(false);
+  });
+
+  it("asks for the product's CEST when Shopee refuses the listing for it", async () => {
+    const { connector } = setup({
+      ...catalogRoutes,
+      "POST /api/v2/product/add_item": () =>
+        refusal("product.error_busi", "Please upload the corresponding CEST of NCM"),
+    });
+
+    const publishing = connector.publishProduct(STORE, PRODUCT, {
+      creationStartedAt: null,
+      beforeCreate: vi.fn<() => Promise<void>>(async () => undefined),
+      creationRejected: vi.fn<() => Promise<void>>(),
+      creationAbsent: vi.fn<() => Promise<void>>(),
+    });
+
+    await expect(publishing).rejects.toThrow(
+      /A Shopee pede o CEST deste produto.*preencher o CEST no cadastro do produto/,
+    );
   });
 
   it("recovers a previously created item without creating a duplicate", async () => {

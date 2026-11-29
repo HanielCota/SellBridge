@@ -144,7 +144,7 @@ test("only the admin receives the customer's phone; the team sees the address", 
   await signIn(admin, ADMIN_USER);
   await enableAdminMode(admin);
   await openTicketAsStaff(admin, subject);
-  const adminPanel = admin.getByRole("complementary", { name: "Contexto do cliente" });
+  const adminPanel = admin.getByRole("region", { name: "Contexto do cliente" });
   await expect(adminPanel.getByText("(11) 98765-4321")).toBeVisible();
   await expect(adminPanel.getByTestId("billing-address")).toHaveText(MASKED_ADDRESS);
   await adminPanel.getByRole("button", { name: "Mostrar endereço" }).click();
@@ -165,7 +165,7 @@ test("only the admin receives the customer's phone; the team sees the address", 
     await gotoHydrated(staff, "/dashboard");
     await enableAdminMode(staff);
     const bodies = await openTicketAsStaff(staff, subject);
-    const panel = staff.getByRole("complementary", { name: "Contexto do cliente" });
+    const panel = staff.getByRole("region", { name: "Contexto do cliente" });
     await expect(panel.getByTestId("billing-address")).toHaveText(MASKED_ADDRESS);
     await expect(panel.getByText("Telefone", { exact: true })).toHaveCount(0);
     expect(bodies.length).toBeGreaterThan(0);

@@ -1,6 +1,7 @@
+import { FileSendIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { FileArrowUpIcon } from "@phosphor-icons/react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { LABEL_FILE_ACCEPT, readLabelAddress } from "@/features/fulfillment/label-file";
@@ -38,7 +39,7 @@ function LabelImportButton({ onAddress }: { onAddress: (address: LabelAddress) =
       }
       toast.success("Endereço lido da etiqueta. Confira os campos antes de encaminhar.");
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return (
     <>
@@ -48,7 +49,7 @@ function LabelImportButton({ onAddress }: { onAddress: (address: LabelAddress) =
         disabled={read.isPending}
         onClick={() => input.current?.click()}
       >
-        <FileArrowUpIcon aria-hidden="true" />
+        <Icon icon={FileSendIcon} aria-hidden="true" />
         {read.isPending ? "Lendo etiqueta…" : "Preencher com a etiqueta"}
       </Button>
       <input

@@ -1,4 +1,5 @@
-import { CheckCircleIcon, XCircleIcon } from "@phosphor-icons/react";
+import { Icon } from "@/components/icons/icon";
+import { CheckCircleIcon, CloseCircleIcon } from "@/components/icons/solar";
 import { useEffect, useMemo } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -119,11 +120,11 @@ export function BatchLabelsResult({
 }) {
   const failures = report.results.flatMap((result) => (result.printed ? [] : [result]));
   const allPrinted = failures.length === 0;
-  const Icon = allPrinted ? CheckCircleIcon : XCircleIcon;
+  const shownIcon = allPrinted ? CheckCircleIcon : CloseCircleIcon;
   return (
     <output className="block">
       <Alert variant={allPrinted ? "default" : "destructive"}>
-        <Icon aria-hidden="true" />
+        <Icon icon={shownIcon} aria-hidden="true" />
         <AlertTitle>
           {report.printedCount}{" "}
           {report.printedCount === 1 ? "etiqueta pronta" : "etiquetas prontas"}

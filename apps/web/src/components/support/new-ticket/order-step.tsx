@@ -1,5 +1,6 @@
+import { LayersIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import type { LinkedOrder } from "@sellbridge/database/repositories";
-import { PackageIcon } from "@phosphor-icons/react";
 import { OrderPickerPopover } from "@/components/support/order-link-picker";
 import { Button } from "@/components/ui/button";
 
@@ -20,7 +21,7 @@ export function OrderStep({
   return (
     <section aria-labelledby="new-ticket-order" className="space-y-2">
       <div>
-        <h2 id="new-ticket-order" className="text-sm font-semibold">
+        <h2 id="new-ticket-order" className="section-title">
           Qual pedido? <span className="font-normal text-muted-foreground">(opcional)</span>
         </h2>
         <p className="text-sm text-muted-foreground">Com ele o suporte responde mais rápido.</p>
@@ -33,8 +34,8 @@ export function OrderStep({
             return true;
           }}
           trigger={
-            <Button type="button" variant="outline" className="min-h-11">
-              <PackageIcon aria-hidden="true" />
+            <Button type="button" variant="outline">
+              <Icon icon={LayersIcon} aria-hidden="true" />
               Escolher pedido
             </Button>
           }
@@ -72,12 +73,12 @@ function PickedOrder({
             return true;
           }}
           trigger={
-            <Button type="button" variant="ghost" className="min-h-11">
+            <Button type="button" variant="ghost">
               Trocar pedido
             </Button>
           }
         />
-        <Button type="button" variant="ghost" className="min-h-11" onClick={onClear}>
+        <Button type="button" variant="ghost" onClick={onClear}>
           Tirar pedido
         </Button>
       </div>

@@ -1,9 +1,9 @@
+import { Chart2Icon } from "@/components/icons/solar";
 import {
   SUPPLIER_REPORT_DAYS,
   type SupplierReportDays,
   type SupplierSupportReport,
 } from "@sellbridge/shared/supplier-support-report";
-import { ChartBarIcon } from "@phosphor-icons/react";
 import { useQuery } from "@tanstack/react-query";
 import { FilterTabs } from "@/components/data/filter-tabs";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -34,7 +34,7 @@ function PeriodBody({ report }: { report: SupplierSupportReport }) {
   if (isQuietPeriod(report)) {
     return (
       <EmptyState
-        icon={ChartBarIcon}
+        icon={Chart2Icon}
         title={`Nenhuma conversa nos últimos ${report.days} dias`}
         description="Quando as lojas escreverem, o relatório mostra quantas chegaram e como você respondeu."
       />
@@ -79,12 +79,15 @@ export function SupportReportPage({
         description="Como você responde as lojas que vendem seus produtos."
         back={<BackLink to="/suporte/revendedores" label="Revendedores" />}
       />
-      <FilterTabs
-        legend="Período do relatório"
-        value={days}
-        tabs={SUPPLIER_REPORT_DAYS.map((value) => ({ value, label: `${value} dias` }))}
-        onChange={onDaysChange}
-      />
+      {/* The period is the page's only filter: it sits on the right, like every toolbar. */}
+      <div className="flex justify-end">
+        <FilterTabs
+          legend="Período do relatório"
+          value={days}
+          tabs={SUPPLIER_REPORT_DAYS.map((value) => ({ value, label: `${value} dias` }))}
+          onChange={onDaysChange}
+        />
+      </div>
       <ReportBody days={days} />
     </>
   );

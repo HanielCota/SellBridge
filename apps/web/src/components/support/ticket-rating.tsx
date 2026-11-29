@@ -1,4 +1,5 @@
-import { StarIcon } from "@phosphor-icons/react";
+import { StarIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { MAX_RATING } from "@sellbridge/shared/ticket-rules";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -19,9 +20,10 @@ export function RatingStars({ rating, className }: { rating: number; className?:
     <span className={cn("inline-flex items-center gap-0.5", className)}>
       <span className="sr-only">{`${rating} de ${MAX_RATING} estrelas`}</span>
       {STARS.map((star) => (
-        <StarIcon
+        <Icon
+          icon={StarIcon}
           key={star}
-          weight={star <= rating ? "fill" : "regular"}
+          weight={star <= rating ? "solid" : "regular"}
           className={cn("size-4", star <= rating ? "text-amber-500" : "text-muted-foreground/40")}
           aria-hidden="true"
         />
@@ -41,7 +43,7 @@ export function TicketRatingForm({ ticketId }: { ticketId: string }) {
         data: { ticketId, rating, ...(comment.trim() ? { comment } : {}) },
       }),
     onSuccess: async () => {
-      toast.success("Obrigado pela avaliação!");
+      toast.success("Obrigado pela avaliação");
       await queryClient.invalidateQueries({ queryKey: ["tickets"] });
     },
   });
@@ -51,7 +53,7 @@ export function TicketRatingForm({ ticketId }: { ticketId: string }) {
       className="surface-card space-y-4 rounded-3xl bg-card p-5"
     >
       <div className="space-y-1">
-        <h2 id="rating-title" className="font-semibold">
+        <h2 id="rating-title" className="section-title">
           Como foi o atendimento?
         </h2>
         <p className="text-sm text-muted-foreground">Sua nota ajuda a equipe a melhorar.</p>
@@ -69,6 +71,7 @@ export function TicketRatingForm({ ticketId }: { ticketId: string }) {
       ) : null}
       <FormErrorAlert message={mutation.isError ? errorMessage(mutation.error) : null} />
       <Button
+        variant="secondary"
         disabled={rating === 0 || mutation.isPending}
         aria-busy={mutation.isPending}
         onClick={() => mutation.mutate()}

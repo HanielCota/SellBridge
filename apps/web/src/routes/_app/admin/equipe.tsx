@@ -1,22 +1,21 @@
+import { Icon } from "@/components/icons/icon";
+import { UsersGroupRoundedIcon } from "@/components/icons/solar";
 import type { StaffMember } from "@sellbridge/database/repositories";
 import {
   hasStaffPermission,
   STAFF_ROLE_LABELS,
   staffRoleOf,
-  type StaffRole,
 } from "@sellbridge/shared/staff-access";
 import { queryOptions, useMutation, useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { UsersThreeIcon } from "@phosphor-icons/react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
 import { SmartDate } from "@/components/data/smart-date";
-import { TonePill, ToneStatus, type StatusTone } from "@/components/data/tone-status";
+import { AdminPage, AdminPanel, AdminStatus, type AdminTone } from "@/components/admin-console";
 import { TeamInviteDialog } from "@/components/admin/team-invite-dialog";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
-import { PageHeader } from "@/components/layout/page-header";
 import { UserAvatar } from "@/components/layout/user-avatar";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,7 +38,7 @@ type MemberState = "active" | "invited" | "blocked";
 const InviteIcon = ACTION_ICONS.inviteMember.icon;
 const ResendIcon = ACTION_ICONS.resendInvite.icon;
 
-const STATE_TONE: Record<MemberState, { tone: StatusTone; label: string }> = {
+const STATE_TONE: Record<MemberState, { tone: AdminTone; label: string }> = {
   active: { tone: "success", label: "Ativa" },
   invited: { tone: "info", label: "Convite enviado" },
   blocked: { tone: "danger", label: "Bloqueada" },
@@ -52,21 +51,15 @@ function memberState(member: StaffMember): MemberState {
   return member.lastSeenAt === null ? "invited" : "active";
 }
 
-const ROLE_TONES: Record<StaffRole, StatusTone> = {
-  admin: "success",
-  supervisor: "warning",
-  agent: "info",
-};
-
-/** The role as a tag, read at a glance (board 6); its hint still explains what the role may do. */
+/** The role in words; its hint explains what the role may do. */
 function RoleLabel({ role }: { role: string }) {
   const staffRole = staffRoleOf(role);
   if (staffRole === null) {
-    return role;
+    return <span className="text-sm">{role}</span>;
   }
   return (
-    <HintedText label={STAFF_ROLE_HINTS[staffRole]} className="inline-flex">
-      <TonePill tone={ROLE_TONES[staffRole]} showDot={false} label={STAFF_ROLE_LABELS[staffRole]} />
+    <HintedText label={STAFF_ROLE_HINTS[staffRole]} className="inline-flex text-sm font-medium">
+      {STAFF_ROLE_LABELS[staffRole]}
     </HintedText>
   );
 }
@@ -92,7 +85,7 @@ function PerformanceLink({ member }: { member: StaffMember }) {
 
 function MemberStatus({ member }: { member: StaffMember }) {
   const state = memberState(member);
-  const status = <ToneStatus {...STATE_TONE[state]} />;
+  const status = <AdminStatus {...STATE_TONE[state]} />;
   if (state !== "invited") {
     return status;
   }
@@ -105,17 +98,20 @@ function MemberStatus({ member }: { member: StaffMember }) {
 
 function MemberIdentity({ member }: { member: StaffMember }) {
   return (
-    <div className="flex min-w-0 items-center gap-3">
+    <div className="flex max-w-72 min-w-0 items-center gap-3">
       <UserAvatar name={member.name} image={member.image} className="size-9 text-xs" />
       <div className="min-w-0">
         <Link
           to="/admin/clientes/$userId"
           params={{ userId: member.id }}
           className="block truncate font-medium underline-offset-4 hover:underline"
+          title={member.name}
         >
           {member.name}
         </Link>
-        <p className="truncate text-footnote text-muted-foreground">{member.email}</p>
+        <p className="truncate text-footnote text-muted-foreground" title={member.email}>
+          {member.email}
+        </p>
       </div>
     </div>
   );
@@ -125,7 +121,7 @@ function ResendInvite({ member, canInvite }: { member: StaffMember; canInvite: b
   const resend = useMutation({
     mutationFn: async () => adminResendTeamInvite({ data: { userId: member.id } }),
     onSuccess: () => toast.success(`Convite reenviado para ${member.email}`),
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   if (!canInvite || memberState(member) !== "invited") {
     return null;
@@ -140,7 +136,7 @@ function ResendInvite({ member, canInvite }: { member: StaffMember; canInvite: b
         onClick={() => resend.mutate()}
         aria-label={`Reenviar convite para ${member.name}`}
       >
-        <ResendIcon aria-hidden="true" />
+        <Icon icon={ResendIcon} aria-hidden="true" />
         Reenviar convite
       </Button>
     </Hint>
@@ -196,10 +192,10 @@ function MobileMemberRow({ member }: { member: StaffMember & { canInvite: boolea
     <div className="space-y-3">
       <MemberIdentity member={member} />
       <div className="flex flex-wrap items-center justify-between gap-2 pl-12">
-        <p className="flex items-center gap-3 text-sm">
+        <div className="flex items-center gap-3">
           <RoleLabel role={member.role} />
           <MemberStatus member={member} />
-        </p>
+        </div>
         <PerformanceLink member={member} />
         <ResendInvite member={member} canInvite={member.canInvite} />
       </div>
@@ -209,7 +205,7 @@ function MobileMemberRow({ member }: { member: StaffMember & { canInvite: boolea
 
 function TeamSkeleton() {
   return (
-    <div className="surface-card space-y-4 rounded-3xl bg-card p-5" aria-hidden="true">
+    <div className="space-y-4 p-5" aria-hidden="true">
       {Array.from({ length: 4 }, (_, index) => (
         <div key={index} className="flex items-center gap-3">
           <Skeleton className="size-9 rounded-full" />
@@ -232,7 +228,7 @@ function InviteButton({ canInvite, onClick }: { canInvite: boolean; onClick: () 
     >
       <Hint label={canInvite ? ACTION_ICONS.inviteMember.hint : undefined} openOnTap={false}>
         <Button type="button" onClick={onClick} disabled={!canInvite}>
-          <InviteIcon aria-hidden="true" />
+          <Icon icon={InviteIcon} aria-hidden="true" />
           Convidar pessoa
         </Button>
       </Hint>
@@ -240,22 +236,31 @@ function InviteButton({ canInvite, onClick }: { canInvite: boolean; onClick: () 
   );
 }
 
-function TeamList({ onInvite }: { onInvite: () => void }) {
-  const query = useQuery(teamQueryOptions());
+type TeamQuery = ReturnType<typeof useTeam>;
+
+function useTeam() {
+  return useQuery(teamQueryOptions());
+}
+
+function TeamList({ query }: { query: TeamQuery }) {
   if (query.isPending) {
     return <TeamSkeleton />;
   }
   if (query.isError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
+    return (
+      <div className="p-4">
+        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+      </div>
+    );
   }
   const { members, canInvite } = query.data;
   if (members.length === 0) {
     return (
       <EmptyState
-        icon={UsersThreeIcon}
+        bare
+        icon={UsersGroupRoundedIcon}
         title="Ninguém na equipe ainda"
         description="Convide quem vai responder os chamados e cuidar dos clientes."
-        action={<InviteButton canInvite={canInvite} onClick={onInvite} />}
       />
     );
   }
@@ -265,24 +270,31 @@ function TeamList({ onInvite }: { onInvite: () => void }) {
       data={members.map((member) => ({ ...member, canInvite }))}
       getRowId={(row) => row.id}
       caption="Equipe do SellBridge"
+      bare
       renderMobileRow={(row) => <MobileMemberRow member={row} />}
     />
   );
 }
 
+/** One table of the team; inviting is the page's one main action, in the header. */
 function TeamPage() {
   const [inviting, setInviting] = useState(false);
-  const query = useQuery(teamQueryOptions());
+  const query = useTeam();
   const canInvite = query.data?.canInvite ?? false;
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Equipe"
-        description="Quem atende os chamados e cuida dos clientes, com o cargo de cada pessoa."
-        actions={<InviteButton canInvite={canInvite} onClick={() => setInviting(true)} />}
-      />
-      <TeamList onInvite={() => setInviting(true)} />
+    <AdminPage
+      title="Equipe"
+      description="Quem atende os chamados e cuida dos clientes, com o cargo de cada pessoa."
+      actions={<InviteButton canInvite={canInvite} onClick={() => setInviting(true)} />}
+    >
+      <AdminPanel
+        title="Pessoas da equipe"
+        {...(query.data === undefined ? {} : { count: query.data.members.length })}
+        flush
+      >
+        <TeamList query={query} />
+      </AdminPanel>
       <TeamInviteDialog open={inviting} onClose={() => setInviting(false)} />
-    </div>
+    </AdminPage>
   );
 }

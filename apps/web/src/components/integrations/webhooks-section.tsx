@@ -1,4 +1,5 @@
-import { PlusIcon } from "@phosphor-icons/react";
+import { AddIcon, ProgrammingIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -7,7 +8,11 @@ import {
   DeleteWebhookDialog,
   type WebhookToDelete,
 } from "@/components/integrations/delete-webhook-dialog";
-import { CompactEmpty, IntegrationsSection } from "@/components/integrations/integrations-layout";
+import {
+  DeveloperCard,
+  DeveloperCardBody,
+  DeveloperCardEmpty,
+} from "@/components/integrations/integrations-layout";
 import { WebhookEndpointList } from "@/components/integrations/webhook-endpoint-list";
 import {
   INTEGRATIONS_LOCKED_REASON,
@@ -30,20 +35,26 @@ function WebhooksContent({
   const locked = useIntegrationsLocked();
   if (query.isPending) {
     return (
-      <Skeleton className="h-40 rounded-3xl" aria-busy="true" aria-label="Carregando webhooks" />
+      <DeveloperCardBody>
+        <Skeleton className="h-24 rounded-2xl" aria-busy="true" aria-label="Carregando webhooks" />
+      </DeveloperCardBody>
     );
   }
   if (query.isError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
+    return (
+      <DeveloperCardBody>
+        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+      </DeveloperCardBody>
+    );
   }
   if (query.data.length === 0) {
     return (
-      <CompactEmpty
-        text="Nenhum aviso automático cadastrado ainda."
+      <DeveloperCardEmpty
+        text="Nenhum webhook cadastrado ainda."
         action={
           <DisabledHint reason={locked ? INTEGRATIONS_LOCKED_REASON : undefined}>
             <Button variant="outline" disabled={locked} onClick={onCreate}>
-              <PlusIcon aria-hidden="true" />
+              <Icon icon={AddIcon} aria-hidden="true" />
               Novo webhook
             </Button>
           </DisabledHint>
@@ -67,11 +78,11 @@ export function WebhooksSection() {
   // With no endpoint yet the empty line carries the button; a second one beside the title repeats it.
   const hasEndpoints = (useQuery(webhookEndpointsQueryOptions()).data?.length ?? 0) > 0;
   return (
-    <IntegrationsSection
+    <DeveloperCard
       id="webhooks"
       title="Avisos automáticos (webhooks)"
       description="O SellBridge avisa o seu sistema a cada pedido ou mudança de anúncio. Se o aviso não chegar, tentamos de novo."
-      level={3}
+      icon={ProgrammingIcon}
       action={
         hasEndpoints ? (
           <DisabledHint reason={locked ? INTEGRATIONS_LOCKED_REASON : undefined}>
@@ -81,7 +92,7 @@ export function WebhooksSection() {
               disabled={locked}
               onClick={() => setIsCreating(true)}
             >
-              <PlusIcon aria-hidden="true" />
+              <Icon icon={AddIcon} aria-hidden="true" />
               Novo webhook
             </Button>
           </DisabledHint>
@@ -91,6 +102,6 @@ export function WebhooksSection() {
       <WebhooksContent onCreate={() => setIsCreating(true)} onDelete={setPendingDelete} />
       <CreateWebhookDialog open={isCreating} onOpenChange={setIsCreating} />
       <DeleteWebhookDialog endpoint={pendingDelete} onClose={() => setPendingDelete(null)} />
-    </IntegrationsSection>
+    </DeveloperCard>
   );
 }

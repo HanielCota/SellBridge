@@ -43,6 +43,6 @@ export function useDisconnectStore(onDisconnected: () => void) {
       await queryClient.invalidateQueries({ queryKey: ["stores"] });
       onDisconnected();
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }

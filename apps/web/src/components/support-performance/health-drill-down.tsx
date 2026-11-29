@@ -1,3 +1,7 @@
+import { StarIcon } from "@/components/icons/solar";
+import { AdminPanel } from "@/components/admin-console";
+import { buttonVariants } from "@/components/ui/button";
+import { Icon } from "@/components/icons/icon";
 import type {
   HealthDrillItem,
   HealthLevel,
@@ -5,7 +9,6 @@ import type {
   SupportPerformanceReport,
 } from "@sellbridge/shared/support-performance";
 import { Link } from "@tanstack/react-router";
-import { StarIcon } from "@phosphor-icons/react";
 import { SmartDate } from "@/components/data/smart-date";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { bucketLabel, bucketTitle, subjectFullLabel } from "@/features/support/performance-format";
@@ -99,6 +102,24 @@ function WeeklyBar({
   );
 }
 
+function WeeklyTarget({ percent, label }: { percent: number; label: string }) {
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 right-16 border-t-2 border-dashed border-foreground/40 @max-xl:right-0"
+        style={{ bottom: `${percent}%` }}
+      />
+      <span
+        className="absolute right-0 w-15 text-xs leading-4 font-semibold text-muted-foreground @max-xl:hidden"
+        style={{ bottom: `calc(${percent}% - 8px)` }}
+      >
+        {label}
+      </span>
+    </>
+  );
+}
+
 function WeeklyBars({
   metric,
   report,
@@ -115,23 +136,14 @@ function WeeklyBars({
     points.flatMap((point) => (point.value === null ? [] : [point.value])),
   );
   const markPercent = (metric.target / ceiling) * BAR_ROOM * 100;
+  const targetLabel = healthTargetShort(metric).replace(/^./, (letter) => letter.toUpperCase());
   return (
     <figure
       aria-label={`${HEALTH_METRIC_LABELS[metric.key]} por período, com a meta`}
       className="@container min-w-0 space-y-2"
     >
-      <div className="relative flex h-44 items-end gap-2 pr-16 shadow-[inset_0_-1px_0_var(--border)]">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 right-16 border-t-2 border-dashed border-foreground/40"
-          style={{ bottom: `${markPercent}%` }}
-        />
-        <span
-          className="absolute right-0 w-15 text-xs leading-4 font-semibold text-muted-foreground"
-          style={{ bottom: `calc(${markPercent}% - 8px)` }}
-        >
-          {healthTargetShort(metric).replace(/^./, (letter) => letter.toUpperCase())}
-        </span>
+      <div className="relative flex h-44 items-end gap-2 pr-16 shadow-[inset_0_-1px_0_var(--border)] @max-xl:pr-0">
+        <WeeklyTarget percent={markPercent} label={targetLabel} />
         {points.map((point, index) => (
           <WeeklyBar
             key={point.start}
@@ -143,7 +155,7 @@ function WeeklyBars({
           />
         ))}
       </div>
-      <div className="flex gap-2 pr-16">
+      <div className="flex gap-2 pr-16 @max-xl:pr-0">
         {points.map((point, index) => (
           <span
             key={point.start}
@@ -156,6 +168,9 @@ function WeeklyBars({
           </span>
         ))}
       </div>
+      <figcaption className="hidden text-right text-xs font-semibold text-muted-foreground @max-xl:block">
+        {targetLabel}
+      </figcaption>
     </figure>
   );
 }
@@ -170,7 +185,12 @@ function StarRows({ report }: { report: SupportPerformanceReport }) {
         <span className="text-3xl font-semibold tracking-tight tabular-nums">
           {formatHealthValue("rating", report.overview.rating.value)}
         </span>
-        <StarIcon weight="fill" className="size-5 self-center text-amber-500" aria-hidden="true" />
+        <Icon
+          icon={StarIcon}
+          weight="solid"
+          className="size-5 self-center text-amber-500"
+          aria-hidden="true"
+        />
         <span className="text-sm text-muted-foreground tabular-nums">
           / 5 · {count.format(total)} {total === 1 ? "avaliação" : "avaliações"}
         </span>
@@ -183,7 +203,12 @@ function StarRows({ report }: { report: SupportPerformanceReport }) {
           >
             <span className="flex w-7 items-center gap-0.5">
               {row.stars}
-              <StarIcon weight="fill" className="size-3 text-amber-500" aria-hidden="true" />
+              <Icon
+                icon={StarIcon}
+                weight="solid"
+                className="size-3 text-amber-500"
+                aria-hidden="true"
+              />
             </span>
             <span className="h-1.5 flex-1 rounded-full bg-muted" aria-hidden="true">
               <span
@@ -248,7 +273,7 @@ function DrillTickets({
         {DRILL_DOWN_CAPTIONS[metric.key]}
       </h3>
       {metric.drillDown.length === 0 ? (
-        <p className="rounded-2xl bg-muted/50 px-4 py-6 text-center text-sm text-muted-foreground">
+        <p className="py-6 text-center text-sm text-muted-foreground">
           {DRILL_DOWN_EMPTY[metric.key]}
         </p>
       ) : (
@@ -274,10 +299,10 @@ function QueueLink({ metric }: { metric: SupportHealthMetric }) {
       <Link
         to="/admin/chamados"
         search={{ queue: "overdue" }}
-        className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-muted px-4 text-sm font-medium transition-colors outline-none hover:bg-selected hover:text-selected-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        className={buttonVariants({ variant: "secondary" })}
       >
         Ver os {count.format(metric.drillDownTotal)} na fila
-        <SeeAllIcon className="size-3.5" weight="bold" aria-hidden="true" />
+        <Icon icon={SeeAllIcon} className="size-3.5" weight="bold" aria-hidden="true" />
       </Link>
     );
   }
@@ -298,22 +323,17 @@ export function HealthDrillDown({
   report: SupportPerformanceReport;
 }) {
   return (
-    <section
-      aria-labelledby="health-drill-down-title"
-      className="surface-card flex min-w-0 flex-col gap-6 rounded-3xl bg-card p-5 sm:p-6"
+    <AdminPanel
+      title={<span id="health-drill-down-title">{HEALTH_METRIC_LABELS[metric.key]}</span>}
+      description={
+        <span className={cn("font-medium", LEVEL_TEXT[metric.level])}>
+          {healthForecast(metric)}
+        </span>
+      }
+      actions={<QueueLink metric={metric} />}
+      className="@container/health-detail scroll-mt-24"
     >
-      <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-        <div className="min-w-0">
-          <h2 id="health-drill-down-title" className="text-subhead font-semibold">
-            {HEALTH_METRIC_LABELS[metric.key]}
-          </h2>
-          <p className={cn("mt-1 text-sm font-medium", LEVEL_TEXT[metric.level])}>
-            {healthForecast(metric)}
-          </p>
-        </div>
-        <QueueLink metric={metric} />
-      </div>
-      <div className="grid items-start gap-x-10 gap-y-6 lg:grid-cols-2">
+      <div className="grid items-start gap-x-10 gap-y-6 @min-[38rem]/health-detail:grid-cols-2">
         {metric.key === "rating" ? (
           <StarRows report={report} />
         ) : (
@@ -321,6 +341,6 @@ export function HealthDrillDown({
         )}
         <DrillTickets metric={metric} report={report} />
       </div>
-    </section>
+    </AdminPanel>
   );
 }
