@@ -429,6 +429,33 @@ describe("admin suppliers", () => {
     expect(refusal).toMatchObject({ message: expect.stringContaining("CSOSN") });
   });
 
+  it("updates the product whose numeric SKU lost its leading zeros in a spreadsheet", async () => {
+    await importRows("sku;titulo;custo;estoque\n00777;Zeros;10,00;5");
+    const content = "sku;titulo;custo;estoque\n777;Zeros atualizado;11,00;6";
+
+    const preview = await previewSupplierProductImport(
+      database,
+      supplierId,
+      parseProductCsv(content).rows,
+    );
+    await importRows(content);
+    const stored = await database
+      .select({ sku: supplierProducts.sku, title: supplierProducts.title })
+      .from(supplierProducts)
+      .where(
+        and(
+          eq(supplierProducts.supplierId, supplierId),
+          inArray(supplierProducts.sku, ["777", "00777"]),
+        ),
+      );
+
+    expect(preview).toMatchObject({ created: 0, updated: 1, newSkus: [] });
+    expect(preview.notices).toEqual([
+      { line: 2, reason: expect.stringContaining('"777" lido como "00777"') },
+    ]);
+    expect(stored).toEqual([{ sku: "00777", title: "Zeros atualizado" }]);
+  });
+
   it("previews and upserts by supplier/SKU while retaining ids and suggested prices", async () => {
     const original = await saveAdminSupplierProduct(database, { supplierId, ...productValues });
     const content = "sku;titulo;custo;estoque\nADMIN-1;Atualizado;12.90;20\nADMIN-2;Novo;3,50;5";
