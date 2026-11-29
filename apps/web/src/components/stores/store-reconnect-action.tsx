@@ -22,7 +22,7 @@ export function ReconnectAction({
       {locked ? (
         <DisabledHint reason={STORES_LOCKED_REASON}>
           <Button variant="outline" size="sm" disabled>
-            <PlugIcon weight="bold" aria-hidden="true" />
+            <PlugIcon aria-hidden="true" />
             Reconectar
           </Button>
         </DisabledHint>
@@ -32,7 +32,7 @@ export function ReconnectAction({
             href={withProfile(`/api/oauth/${marketplace}/start?reconectar=1`)}
             aria-label={`Reconectar ${storeName}`}
           >
-            <PlugIcon weight="bold" aria-hidden="true" />
+            <PlugIcon aria-hidden="true" />
             Reconectar
           </a>
         </Button>

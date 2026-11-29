@@ -37,7 +37,7 @@ function BlockedRing({ size, className }: { size: RingSize; className?: string |
         className,
       )}
     >
-      <LockSimpleIcon weight="duotone" className="size-[45%]" aria-hidden="true" />
+      <LockSimpleIcon className="size-[45%]" aria-hidden="true" />
       <span className="sr-only">Conta bloqueada, sem nota</span>
     </span>
   );

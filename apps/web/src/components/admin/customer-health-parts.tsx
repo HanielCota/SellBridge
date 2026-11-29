@@ -5,26 +5,12 @@ import {
 } from "@sellbridge/shared/customer-health";
 import { CheckIcon } from "@phosphor-icons/react";
 import { CustomerIssueRow } from "@/components/admin/customer-issue-row";
-import { ChecklistDoneIcon } from "@/components/reports/attention-icons";
+import { AllClear } from "@/components/feedback/all-clear";
 import { cn } from "@/lib/utils";
 
 /** Small heading over one part of a customer's summary. */
 export function SectionLabel({ children }: { children: string }) {
   return <h3 className="mb-2 text-footnote font-medium text-muted-foreground">{children}</h3>;
-}
-
-function AllClear() {
-  return (
-    <div className="flex items-center gap-3 px-2 py-2.5">
-      <span className="flex size-10 items-center justify-center rounded-full bg-emerald-500/10">
-        <ChecklistDoneIcon className="size-5 text-emerald-600 dark:text-emerald-400" />
-      </span>
-      <p className="text-footnote text-muted-foreground">
-        <span className="block text-sm font-medium text-foreground">Tudo em dia</span>
-        Nenhuma pendência para este cliente.
-      </p>
-    </div>
-  );
 }
 
 /** What needs doing for the customer, each with the button that does it, or an all-clear. */
@@ -36,7 +22,13 @@ export function CustomerIssueList({
   issues: readonly CustomerIssue[];
 }) {
   if (issues.length === 0) {
-    return <AllClear />;
+    return (
+      <AllClear
+        layout="row"
+        title="Tudo em dia"
+        description="Nenhuma pendência para este cliente."
+      />
+    );
   }
   return (
     <ul className="-mx-2 space-y-1">

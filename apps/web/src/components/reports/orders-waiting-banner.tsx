@@ -21,9 +21,10 @@ export function OrdersWaitingBanner() {
       className="surface-card flex flex-col gap-4 rounded-3xl bg-card p-5 sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="flex min-w-0 items-start gap-3">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-800 dark:text-amber-300">
-          <PackageIcon className="size-5" aria-hidden="true" />
-        </span>
+        <PackageIcon
+          className="mt-0.5 size-5 shrink-0 text-amber-700 dark:text-amber-300"
+          aria-hidden="true"
+        />
         <div className="min-w-0">
           <h2 id="orders-waiting-title" className="font-medium">
             {ordersToForwardTitle(waiting)}

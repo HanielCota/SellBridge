@@ -121,7 +121,7 @@ function UnavailableItem({ named }: { named: ListingRunState }) {
       disabled
       className="text-muted-foreground data-disabled:opacity-100 *:[svg]:text-destructive"
     >
-      <ProhibitIcon weight="duotone" aria-hidden="true" />
+      <ProhibitIcon aria-hidden="true" />
       Não dá para reativar
       <RunStateChip state="off" named={named} />
     </DropdownMenuItem>
@@ -226,7 +226,7 @@ function TalkToSupportItem({ row }: { row: ListingOverviewRow }) {
           to="/suporte/novo"
           search={supportTicketSearch({ kind: "listing", id: row.listingId, name: row.title })}
         >
-          <ChatCircleDotsIcon weight="duotone" aria-hidden="true" />
+          <ChatCircleDotsIcon aria-hidden="true" />
           Falar com o suporte
         </Link>
       </DropdownMenuItem>
@@ -247,7 +247,7 @@ function TalkToSupplierItem({ row }: { row: ListingOverviewRow }) {
   return (
     <DropdownMenuItem asChild className={ACTION_ITEM}>
       <Link to="/suporte/fornecedores/novo" search={{ loja: store.storeConnectionId }}>
-        <StorefrontIcon weight="duotone" aria-hidden="true" />
+        <StorefrontIcon aria-hidden="true" />
         Falar com o fornecedor
       </Link>
     </DropdownMenuItem>

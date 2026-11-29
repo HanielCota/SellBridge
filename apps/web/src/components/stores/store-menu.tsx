@@ -97,7 +97,7 @@ function TalkToSupportItem({ storeId, storeName }: { storeId: string; storeName:
         search={supportTicketSearch({ kind: "store", id: storeId, name: storeName })}
       >
         <MenuTile tone="view">
-          <ChatCircleDotsIcon weight="bold" />
+          <ChatCircleDotsIcon />
         </MenuTile>
         Falar com o suporte
       </Link>
@@ -114,7 +114,7 @@ function TalkToSupplierItem({ store }: { store: StoreWithActivity }) {
     <DropdownMenuItem asChild className="gap-2.5 py-1.5 pl-1.5">
       <Link to="/suporte/fornecedores/novo" search={{ loja: store.id }}>
         <MenuTile tone="supplier">
-          <StorefrontIcon weight="bold" />
+          <StorefrontIcon />
         </MenuTile>
         Falar com o fornecedor
       </Link>
@@ -141,7 +141,7 @@ function StoreMenuEntries({
       <DropdownMenuItem asChild className="gap-2.5 py-1.5 pl-1.5">
         <Link to="/catalogo" search={{ store: store.id }}>
           <MenuTile tone="publish">
-            <PublishIcon weight="bold" />
+            <PublishIcon />
           </MenuTile>
           Publicar produtos
         </Link>
@@ -149,14 +149,14 @@ function StoreMenuEntries({
       <DropdownMenuItem asChild className="gap-2.5 py-1.5 pl-1.5">
         <Link to="/publicacoes">
           <MenuTile tone="view">
-            <ListingsIcon weight="bold" />
+            <ListingsIcon />
           </MenuTile>
           Ver publicações
         </Link>
       </DropdownMenuItem>
       <DropdownMenuItem onSelect={actions.onManageSuppliers} className="gap-2.5 py-1.5 pl-1.5">
         <MenuTile tone="supplier">
-          <SuppliersIcon weight="bold" />
+          <SuppliersIcon />
         </MenuTile>
         {store.supplierIds.length === 0 ? "Escolher fornecedor" : "Fornecedores da loja"}
       </DropdownMenuItem>
@@ -171,7 +171,7 @@ function StoreMenuEntries({
         className={cn("gap-2.5 py-1.5 pl-1.5", NEUTRAL_DESTRUCTIVE_HIGHLIGHT)}
       >
         <MenuTile tone="danger">
-          <DisconnectIcon weight="bold" />
+          <DisconnectIcon />
         </MenuTile>
         Desconectar
       </DropdownMenuItem>

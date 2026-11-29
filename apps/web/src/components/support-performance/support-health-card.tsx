@@ -58,7 +58,7 @@ function LevelIcon({ level }: { level: HealthLevel }) {
         LEVEL_ICON_SURFACE[level],
       )}
     >
-      <Icon className="size-6" weight="bold" />
+      <Icon className="size-6" />
     </span>
   );
 }

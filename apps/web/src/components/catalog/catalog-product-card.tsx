@@ -106,7 +106,7 @@ function StockFooter({ product }: { product: StoreCatalogProduct }) {
         <Hint label={ACTION_ICONS.publish.hint} openOnTap={false}>
           <Button asChild variant="secondary" size="sm">
             <Link to="/publicacoes/nova" search={{ productId: product.id }}>
-              <PublishIcon weight="bold" aria-hidden="true" />
+              <PublishIcon aria-hidden="true" />
               Publicar
             </Link>
           </Button>

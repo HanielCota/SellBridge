@@ -8,7 +8,7 @@ import { ClockCountdownIcon, UserIcon } from "@phosphor-icons/react";
 import { CustomerIssueRow } from "@/components/admin/customer-issue-row";
 import { IssueTriageControls } from "@/components/admin/issue-triage-controls";
 import { FilterTabs, type FilterTab } from "@/components/data/filter-tabs";
-import { ChecklistDoneIcon } from "@/components/reports/attention-icons";
+import { AllClear } from "@/components/feedback/all-clear";
 import { Badge } from "@/components/ui/badge";
 import type {
   CustomerIssueEntry,
@@ -58,21 +58,6 @@ function issueTabs(counts: IssueCounts): FilterTab<IssueFilter>[] {
       count: counts[kind],
     })),
   ];
-}
-
-function QueueClear({ queue }: { queue: IssueQueue }) {
-  const copy = EMPTY_QUEUE[queue];
-  return (
-    <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
-      <span className="flex size-12 items-center justify-center rounded-full bg-emerald-500/10">
-        <ChecklistDoneIcon className="size-6 text-emerald-600 dark:text-emerald-400" />
-      </span>
-      <p className="max-w-72 text-sm text-muted-foreground">
-        <span className="block text-subhead font-medium text-foreground">{copy.title}</span>
-        {copy.description}
-      </p>
-    </div>
-  );
 }
 
 interface EntryProps {
@@ -135,7 +120,7 @@ function QueueList({
 }) {
   const snoozed = queue === "snoozed";
   if (entries.length === 0) {
-    return <QueueClear queue={queue} />;
+    return <AllClear layout="centered" className="py-12" {...EMPTY_QUEUE[queue]} />;
   }
   return (
     <ul className="space-y-1">

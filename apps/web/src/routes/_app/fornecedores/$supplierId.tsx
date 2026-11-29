@@ -90,7 +90,7 @@ function CatalogPage() {
             <Hint label={CONTROL_HINTS.sellSupplier} openOnTap={false}>
               <Button asChild>
                 <Link to="/lojas" search={{ fornecedor: supplier.id }} hash="adicionar-loja">
-                  <StoresIcon weight="bold" aria-hidden="true" />
+                  <StoresIcon aria-hidden="true" />
                   Vender os produtos dele
                 </Link>
               </Button>
