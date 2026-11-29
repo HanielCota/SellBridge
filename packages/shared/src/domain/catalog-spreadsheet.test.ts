@@ -210,6 +210,29 @@ describe("buildCatalogImport", () => {
     });
   });
 
+  it("reads an NCM that lost its leading zero and leaves an all-zero NCM blank", () => {
+    const sheet = detectSpreadsheet(
+      {
+        name: "Sheet1",
+        rows: [
+          envioVeloxHeader,
+          envioVeloxRow("ENV-3", "0.25", "Calçados", "").with(4, "4090000"),
+          envioVeloxRow("ENV-4", "0.25", "Calçados", "").with(4, "00000000"),
+        ],
+      },
+      "enviovelox.xlsx",
+    );
+    if (sheet === null) {
+      throw new Error("EnvioVelox sheet not detected");
+    }
+
+    const parsed = parseProductCsv(buildCatalogImport({ sheets: [sheet], categories }).csv);
+
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.rows[0]?.product.fiscal).toMatchObject({ ncm: "04090000" });
+    expect(parsed.rows[1]?.product.fiscal?.ncm).toBeUndefined();
+  });
+
   it("deve preferir o preço de custo quando ele for maior que zero", () => {
     const withCost = bag.with(3, "20,5");
 

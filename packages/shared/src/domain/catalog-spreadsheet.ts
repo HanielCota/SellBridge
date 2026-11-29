@@ -268,6 +268,23 @@ function supplierCost(values: ReadonlyMap<string, string>): string {
 }
 
 const GRAMS_PER_KILOGRAM = 1000;
+const NCM_DIGITS = 8;
+
+/**
+ * The sheet's NCM as the import reads it. A number cell loses the leading zero of chapters 01–09
+ * (04090000 arrives as 4090000), and an all-zero NCM means "not filled": left as they came, either
+ * one would stop the whole sheet.
+ */
+function ncmField(text: string): string {
+  const trimmed = text.trim();
+  if (/^0+$/.test(trimmed)) {
+    return "";
+  }
+  if (/^\d{7}$/.test(trimmed)) {
+    return trimmed.padStart(NCM_DIGITS, "0");
+  }
+  return trimmed;
+}
 
 /** "Peso (Kg)" in grams, rounded to one decimal; a zero or blank weight is left blank. */
 function weightGramsField(text: string): string {
@@ -425,7 +442,7 @@ function buildRecord(
     imageUrls: [...new Set(images)].slice(0, MAX_CATALOG_IMAGES),
     suggestedPrice: price == null || price === 0 ? "" : formatMoney(price),
     brand: (values.get("marca") ?? "").trim(),
-    ncm: (values.get("ncm") ?? "").trim(),
+    ncm: ncmField(values.get("ncm") ?? ""),
     origin: (values.get("origem") ?? "").trim(),
     weightGrams: weightGramsField(values.get("peso (kg)") ?? ""),
     color: variantCell(values, "cor"),
