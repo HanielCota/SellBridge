@@ -297,6 +297,30 @@ function ownCharge(request: IncomingMessage, chargeId: string): Charge | null {
   return charge;
 }
 
+/** A card number the fake bank always refuses, like Asaas's sandbox decline card. */
+export const ASAAS_FIXTURE_REFUSED_CARD = "4000000000000002";
+
+/** `POST /v3/payments/{id}/payWithCreditCard`: charges the open card charge at once. */
+async function payWithCard(
+  request: IncomingMessage,
+  charge: Charge,
+  response: ServerResponse,
+): Promise<void> {
+  const body = await readJson(request);
+  const number = textOf(recordOf(body.creditCard).number);
+  if (charge.billingType !== "CREDIT_CARD" || charge.status !== "PENDING") {
+    json(response, 400, { errors: [{ code: "invalid_action", description: "Cobrança fechada." }] });
+    return;
+  }
+  if (number === ASAAS_FIXTURE_REFUSED_CARD) {
+    json(response, 400, {
+      errors: [{ code: "invalid_creditCard", description: "Transação não autorizada." }],
+    });
+    return;
+  }
+  json(response, 200, chargeBody(receive(charge, "CREDIT_CARD")));
+}
+
 function chargeAction(
   request: IncomingMessage,
   chargeId: string,
@@ -322,6 +346,10 @@ function chargeAction(
   }
   if (action === "/pixQrCode") {
     pixQrCode(charge, response);
+    return;
+  }
+  if (action === "/payWithCreditCard" && request.method === "POST") {
+    void payWithCard(request, charge, response);
     return;
   }
   json(response, 200, chargeBody(charge));

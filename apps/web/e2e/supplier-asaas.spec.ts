@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { installProblemRecorder } from "@sellbridge/database/problem-recorder";
 import { findSupplierPaymentAccount, listHeldPayments } from "@sellbridge/database/repositories";
 import {
@@ -11,6 +11,7 @@ import {
   problemEvents,
   shipmentPayments,
   storeConnections,
+  tenantProfile,
   supplierProducts,
   ticketOrders,
   tickets,
@@ -18,7 +19,7 @@ import {
 import { settleHeldPayment } from "@sellbridge/payments/asaas";
 import { createTokenCipher } from "@sellbridge/shared/token-cipher";
 import { and, eq, sql } from "drizzle-orm";
-import { E2E_ASAAS_ENV } from "./asaas.fixture";
+import { ASAAS_FIXTURE_REFUSED_CARD, E2E_ASAAS_ENV } from "./asaas.fixture";
 import { requireEnvironmentVariable } from "./environment";
 import { ADMIN_USER, DEMO_USER, gotoHydrated, signIn } from "./helpers";
 import { e2eDatabase } from "./database";
@@ -244,6 +245,43 @@ test("o fornecedor abre a conta Asaas e o revendedor paga com o dinheiro protegi
   expect(payment).toMatchObject({ provider: "asaas", status: "approved", escrowStatus: "active" });
 });
 
+/** The phone and billing address the card's risk check needs, on the demo reseller. */
+async function giveDemoCardHolderData(): Promise<() => Promise<void>> {
+  const { tenantId } = await demoStore();
+  const [before] = await database
+    .select({ phone: tenantProfile.phone, billingAddress: tenantProfile.billingAddress })
+    .from(tenantProfile)
+    .where(eq(tenantProfile.tenantId, tenantId));
+  await database
+    .update(tenantProfile)
+    .set({
+      phone: "11987654321",
+      billingAddress: {
+        cep: "01001000",
+        street: "Praça da Sé",
+        number: "10",
+        complement: "",
+        neighborhood: "Sé",
+        city: "São Paulo",
+        state: "SP",
+      },
+    })
+    .where(eq(tenantProfile.tenantId, tenantId));
+  return async () => {
+    await database
+      .update(tenantProfile)
+      .set({ phone: before?.phone ?? null, billingAddress: before?.billingAddress ?? null })
+      .where(eq(tenantProfile.tenantId, tenantId));
+  };
+}
+
+async function fillCard(dialog: Locator, number: string): Promise<void> {
+  await dialog.getByLabel("Número do cartão").fill(number);
+  await dialog.getByLabel("Nome impresso no cartão").fill("ANA R SOUZA");
+  await dialog.getByLabel("Validade").fill("0531");
+  await dialog.getByLabel("Código de segurança").fill("123");
+}
+
 test("o revendedor troca o Pix pelo cartão e o Asaas nunca oferece boleto", async ({
   page,
   browser,
@@ -253,6 +291,7 @@ test("o revendedor troca o Pix pelo cartão e o Asaas nunca oferece boleto", asy
   const sale = await forwardedSale(supplierId);
   await openApprovedAsaasAccount(page);
 
+  const restoreHolder = await giveDemoCardHolderData();
   const reseller = await (await browser.newContext({ locale: "pt-BR" })).newPage();
   await signIn(reseller, DEMO_USER);
   await gotoHydrated(reseller, `/pedidos/${sale.orderId}`);
@@ -260,12 +299,26 @@ test("o revendedor troca o Pix pelo cartão e o Asaas nunca oferece boleto", asy
   await expect(reseller.getByRole("dialog", { name: "Pagar com Pix" })).toBeVisible();
   await reseller.keyboard.press("Escape");
   await reseller.getByRole("button", { name: "Pagar com cartão" }).click();
-  await expect(reseller.getByText("Total: R$ 80,00")).toBeVisible();
-  await expect(reseller.getByRole("button", { name: "Pagar com Pix" })).toHaveCount(0);
-  await expect(reseller.getByRole("button", { name: "Pagar com boleto" })).toHaveCount(0);
+  const dialog = reseller.getByRole("dialog", { name: "Pagar com cartão" });
+  await expect(dialog.getByText(/boleto|parcela|asaas/i)).toHaveCount(0);
+  await fillCard(dialog, "4111 1111 1111 1112");
+  await dialog.getByRole("button", { name: /^Pagar R\$\s80,00 à vista$/ }).click();
+  await expect(dialog.getByText("Confira o número do cartão")).toBeVisible();
+  await fillCard(dialog, ASAAS_FIXTURE_REFUSED_CARD);
+  await dialog.getByRole("button", { name: /^Pagar R\$\s80,00 à vista$/ }).click();
+  await expect(
+    dialog.getByText("O banco recusou o cartão. Confira os dados ou use outro cartão."),
+  ).toBeVisible();
+  // Closing forgets the typed card: it is not there when the dialog opens again.
+  await reseller.keyboard.press("Escape");
   await reseller.getByRole("button", { name: "Pagar com cartão" }).click();
+  await expect(dialog.getByLabel("Número do cartão")).toHaveValue("");
+  await fillCard(dialog, "4111 1111 1111 1111");
+  await dialog.getByRole("button", { name: /^Pagar R\$\s80,00 à vista$/ }).click();
+  await expect(dialog).toHaveCount(0);
   await expect(reseller.getByText("R$ 80,00 pagos por cartão de crédito.")).toBeVisible();
   await reseller.context().close();
+  await restoreHolder();
 
   const [payment] = await database
     .select()
