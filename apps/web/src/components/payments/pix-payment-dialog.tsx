@@ -81,7 +81,7 @@ export function PixPaymentDialog({
   const deadline = pixDeadlineText(pix.validUntil);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-5">
+      <DialogContent className="gap-5 sm:max-w-[30rem]">
         <DialogHeader>
           <DialogTitle>Pagar com Pix</DialogTitle>
           <DialogDescription>

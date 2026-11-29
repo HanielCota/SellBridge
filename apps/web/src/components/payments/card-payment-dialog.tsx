@@ -141,7 +141,7 @@ export function CardPaymentDialog({
   };
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="gap-5">
+      <DialogContent className="gap-5 sm:max-w-[30rem]">
         <DialogHeader>
           <DialogTitle>Pagar com cartão</DialogTitle>
           <DialogDescription>
