@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  goalConflicts,
   goalFieldText,
   knownGoals,
   readGoalField,
@@ -7,6 +8,9 @@ import {
   reportGoalsInputSchema,
   type ReportGoalEntry,
 } from "./report-goals";
+
+/** The currency formatter puts a no-break space after "R$". */
+const MONEY_SPACE = "\u00a0";
 
 function definitionOf(metric: string): ReportGoalEntry {
   const definition = REPORT_GOALS.find((item) => item.metric === metric);
@@ -47,7 +51,9 @@ describe("readGoalField", () => {
   });
 
   it("refuses a percentage above 100", () => {
-    expect(readGoalField(definitionOf("margin"), "120").problem).toBe("Use de 0,01% a 100%");
+    expect(readGoalField(definitionOf("margin"), "120").problem).toBe(
+      "Use de 0,01% a 99,99%: a margem nunca chega a 100%, sempre há o custo do produto",
+    );
   });
 
   it("says how to type the number when it is not one", () => {
@@ -68,7 +74,70 @@ describe("goalFieldText", () => {
   });
 });
 
+describe("goals that make no sense", () => {
+  it("refuses a 100% margin, since the product always costs something", () => {
+    expect(readGoalField(definitionOf("margin"), "100").goal).toBeNull();
+    expect(readGoalField(definitionOf("margin"), "99,99").goal).toEqual({
+      metric: "margin",
+      value: 9999,
+    });
+  });
+
+  it("refuses a 100% ceiling, which every month meets", () => {
+    expect(readGoalField(definitionOf("cancelled"), "100").problem).toBe(
+      "Use de 0% a 99,99%: no máximo 100% vale para qualquer mês",
+    );
+  });
+
+  it("refuses a profit goal equal to or above the revenue goal", () => {
+    const conflicts = goalConflicts([
+      { metric: "revenue", value: 1_000_000 },
+      { metric: "profit", value: 1_000_000 },
+    ]);
+
+    expect(conflicts.get("profit")).toBe(
+      `O lucro sai da receita: use menos que a meta de receita (R$${MONEY_SPACE}10.000,00)`,
+    );
+  });
+
+  it("refuses an average ticket above the revenue goal", () => {
+    const conflicts = goalConflicts([
+      { metric: "revenue", value: 50_000 },
+      { metric: "ticket", value: 50_001 },
+    ]);
+
+    expect(conflicts.get("ticket")).toBe(
+      `Uma venda não passa da receita do mês: use até R$${MONEY_SPACE}500,00`,
+    );
+  });
+
+  it("accepts goals that fit together", () => {
+    const conflicts = goalConflicts([
+      { metric: "revenue", value: 2_000_000 },
+      { metric: "profit", value: 400_000 },
+      { metric: "ticket", value: 8_000 },
+    ]);
+
+    expect(conflicts.size).toBe(0);
+  });
+
+  it("has nothing to compare without a revenue goal", () => {
+    expect(goalConflicts([{ metric: "profit", value: 999_999_999 }]).size).toBe(0);
+  });
+});
+
 describe("reportGoalsInputSchema", () => {
+  it("refuses goals that contradict each other", () => {
+    const input = {
+      goals: [
+        { metric: "revenue", value: 100_000 },
+        { metric: "profit", value: 200_000 },
+      ],
+    };
+
+    expect(reportGoalsInputSchema.safeParse(input).success).toBe(false);
+  });
+
   it("refuses the same indicator twice", () => {
     const input = {
       goals: [

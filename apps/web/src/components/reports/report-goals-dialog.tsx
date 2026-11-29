@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  goalConflicts,
   goalFieldText,
   readGoalField,
   REPORT_GOALS,
@@ -70,19 +71,20 @@ function emptyFields(): GoalFields {
 function GoalField({
   definition,
   value,
+  problem,
   onChange,
 }: {
   definition: ReportGoalEntry;
   value: string;
+  problem: string | undefined;
   onChange: (value: string) => void;
 }) {
-  const { problem } = readGoalField(definition, value);
   return (
     <TextField
       id={`goal-${definition.metric}`}
       label={`${definition.label}${UNIT_SUFFIX[definition.unit]}`}
       value={value}
-      errors={problem === null ? [] : [problem]}
+      errors={problem === undefined ? [] : [problem]}
       onValueChange={(typed) =>
         onChange(definition.unit === "cents" ? maskCurrencyInput(typed) : typed)
       }
@@ -98,12 +100,14 @@ function GoalGroup({
   note,
   goals,
   fields,
+  problems,
   onChange,
 }: {
   title: string;
   note: string;
   goals: readonly ReportGoalEntry[];
   fields: GoalFields;
+  problems: ReadonlyMap<ReportGoalMetric, string>;
   onChange: (metric: ReportGoalMetric, value: string) => void;
 }) {
   return (
@@ -116,6 +120,7 @@ function GoalGroup({
             key={definition.metric}
             definition={definition}
             value={fields[definition.metric]}
+            problem={problems.get(definition.metric)}
             onChange={(value) => onChange(definition.metric, value)}
           />
         ))}
@@ -124,25 +129,35 @@ function GoalGroup({
   );
 }
 
-function readAll(fields: GoalFields): { goals: ReportGoal[]; hasProblem: boolean } {
+/** Every goal typed, and what to fix: a field's own problem first, then a clash with another. */
+function readAll(fields: GoalFields): {
+  goals: ReportGoal[];
+  problems: Map<ReportGoalMetric, string>;
+} {
   const goals: ReportGoal[] = [];
-  let hasProblem = false;
+  const problems = new Map<ReportGoalMetric, string>();
   for (const definition of REPORT_GOALS) {
     const result = readGoalField(definition, fields[definition.metric]);
     if (result.problem !== null) {
-      hasProblem = true;
+      problems.set(definition.metric, result.problem);
     }
     if (result.goal !== null) {
       goals.push(result.goal);
     }
   }
-  return { goals, hasProblem };
+  for (const [metric, problem] of goalConflicts(goals)) {
+    if (!problems.has(metric)) {
+      problems.set(metric, problem);
+    }
+  }
+  return { goals, problems };
 }
 
 function GoalsForm({ saved, onDone }: { saved: readonly ReportGoal[]; onDone: () => void }) {
   const queryClient = useQueryClient();
   const [fields, setFields] = useState<GoalFields>(() => fieldsOf(saved));
-  const { goals, hasProblem } = readAll(fields);
+  const { goals, problems } = readAll(fields);
+  const hasProblem = problems.size > 0;
   const mutation = useMutation({
     mutationFn: () => saveReportGoals({ data: { goals } }),
     onError: (error) => toast.error(errorMessage(error)),
@@ -174,6 +189,7 @@ function GoalsForm({ saved, onDone }: { saved: readonly ReportGoal[]; onDone: ()
         note="Pelo menos este valor. Num período com datas escolhidas, só a margem aparece."
         goals={FLOOR_GOALS}
         fields={fields}
+        problems={problems}
         onChange={change}
       />
       <GoalGroup
@@ -181,6 +197,7 @@ function GoalsForm({ saved, onDone }: { saved: readonly ReportGoal[]; onDone: ()
         note="No máximo esta porcentagem dos pedidos."
         goals={CEILING_GOALS}
         fields={fields}
+        problems={problems}
         onChange={change}
       />
       <DialogFooter>

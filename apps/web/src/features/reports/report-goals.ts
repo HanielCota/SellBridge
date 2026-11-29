@@ -1,5 +1,5 @@
 import type { ReportPeriodKind } from "@sellbridge/shared/report-period";
-import { parseBrlToCents } from "@sellbridge/shared/money";
+import { formatCents, parseBrlToCents } from "@sellbridge/shared/money";
 import { z } from "zod";
 import type { MonthlyReport, ReportIndicatorRow } from "@/features/report-kit/report-model";
 
@@ -48,7 +48,8 @@ export interface ReportGoal {
 const MAX_MONEY_GOAL_CENTS = 999_999_999;
 const MAX_ORDERS_GOAL = 1_000_000;
 const BASIS_POINTS_PER_PERCENT = 100;
-const MAX_RATE_GOAL_BASIS_POINTS = 100 * BASIS_POINTS_PER_PERCENT;
+/** A 100% margin never happens (the product always costs something); a 100% ceiling always holds. */
+const MAX_RATE_GOAL_BASIS_POINTS = 100 * BASIS_POINTS_PER_PERCENT - 1;
 const BASIS_POINTS_PER_UNIT = 10_000;
 
 const MAX_BY_UNIT: Record<ReportGoalUnit, number> = {
@@ -76,6 +77,34 @@ const goalSchema = z
   .object({ metric: metricSchema, value: z.number().int() })
   .refine(isValueInRange, { message: "Report goal value out of range" });
 
+/**
+ * Goals that cannot both make sense, keyed by the field to fix: a profit is part of the revenue,
+ * and one sale cannot be worth more than the month's revenue.
+ */
+export function goalConflicts(goals: readonly ReportGoal[]): Map<ReportGoalMetric, string> {
+  const byMetric = new Map(goals.map((goal) => [goal.metric, goal.value]));
+  const conflicts = new Map<ReportGoalMetric, string>();
+  const revenue = byMetric.get("revenue");
+  if (revenue === undefined) {
+    return conflicts;
+  }
+  const profit = byMetric.get("profit");
+  if (profit !== undefined && profit >= revenue) {
+    conflicts.set(
+      "profit",
+      `O lucro sai da receita: use menos que a meta de receita (${formatCents(revenue)})`,
+    );
+  }
+  const ticket = byMetric.get("ticket");
+  if (ticket !== undefined && ticket > revenue) {
+    conflicts.set(
+      "ticket",
+      `Uma venda não passa da receita do mês: use até ${formatCents(revenue)}`,
+    );
+  }
+  return conflicts;
+}
+
 /** What the goals dialog sends: every goal at once, each indicator at most once. */
 export const reportGoalsInputSchema = z.object({
   goals: z
@@ -83,6 +112,9 @@ export const reportGoalsInputSchema = z.object({
     .max(REPORT_GOALS.length)
     .refine((goals) => new Set(goals.map((goal) => goal.metric)).size === goals.length, {
       message: "Report goal repeated",
+    })
+    .refine((goals) => goalConflicts(goals).size === 0, {
+      message: "Report goals contradict each other",
     }),
 });
 
@@ -130,7 +162,10 @@ const FORMAT_HINT: Record<ReportGoalUnit, string> = {
 const RANGE_HINT: Record<ReportGoalUnit, Record<"min" | "max", string>> = {
   count: { min: "Use de 1 a 1.000.000 vendas", max: "Use até 1.000.000 vendas" },
   cents: { min: "Use de R$ 0,01 a R$ 9.999.999,99", max: "Use até R$ 9.999.999,99" },
-  rate: { min: "Use de 0,01% a 100%", max: "Use de 0% a 100%" },
+  rate: {
+    min: "Use de 0,01% a 99,99%: a margem nunca chega a 100%, sempre há o custo do produto",
+    max: "Use de 0% a 99,99%: no máximo 100% vale para qualquer mês",
+  },
 };
 
 /** Reads one field of the dialog: empty means no goal; otherwise a goal or how to fix it. */
