@@ -99,8 +99,8 @@ export function PixPaymentDialog({
           className="mx-auto size-52 rounded-xl bg-white p-2"
         />
         <ol className="grid list-decimal gap-1 pl-5 text-sm">
-          <li>Abra o app do seu banco e escolha Pix.</li>
-          <li>Leia o QR code com a câmera ou cole o código copiado.</li>
+          <li>Abra o app do seu banco na área Pix.</li>
+          <li>Aponte a câmera para o QR code ou cole o código.</li>
         </ol>
         <PixCopyCode copyCode={pix.copyCode} />
         {deadline === null ? null : (
@@ -115,8 +115,7 @@ export function PixPaymentDialog({
             aria-hidden="true"
             className="mt-0.5 size-4 flex-none animate-spin motion-reduce:animate-none"
           />
-          Esperando o pagamento. Esta janela fecha sozinha quando o Pix cair. Se fechar antes, o
-          pedido mostra "Pago" assim que o Pix cair.
+          Aguardando o Pix. Assim que confirmarmos o pagamento, esta janela fecha sozinha.
         </output>
       </DialogContent>
     </Dialog>
