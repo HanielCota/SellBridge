@@ -1,11 +1,11 @@
 import { DeliveryIcon } from "@/components/icons/solar";
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { SHIPMENT_DELAY_LABELS } from "@sellbridge/shared/shipment-delay";
-import { ToneStatus } from "@/components/data/tone-status";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Field } from "@/components/fulfillment/shipment-field";
+import { ShipmentDelayNote } from "@/components/fulfillment/shipment-delay-note";
+import { SECONDARY_ROW_ACTION } from "@/components/data/row-action";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { trackingLine } from "@/features/fulfillment/tracking-line";
@@ -214,11 +214,13 @@ function InTransitRowView({
           {row.catalogKind === "seller" ? "Seu envio" : row.supplierName} ·{" "}
           {trackingLine(row.carrier, row.trackingCode ?? "")}
         </p>
-        {row.delay === null ? null : (
-          <ToneStatus tone="warning" label={SHIPMENT_DELAY_LABELS[row.delay]} />
-        )}
       </div>
-      <Button variant="outline" onClick={() => onOpen(row.orderId)}>
+      {row.delay === null ? null : <ShipmentDelayNote delay={row.delay} />}
+      <Button
+        variant="outline"
+        className={SECONDARY_ROW_ACTION}
+        onClick={() => onOpen(row.orderId)}
+      >
         Ver rastreio
       </Button>
     </li>

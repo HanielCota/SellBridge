@@ -1,4 +1,3 @@
-import { Icon } from "@/components/icons/icon";
 import { LayersIcon } from "@/components/icons/solar";
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
@@ -18,7 +17,6 @@ import { FilterPanel, ListToolbar, type FilterGroupSpec } from "@/components/dat
 import { SearchInput } from "@/components/data/search-input";
 import { SmartDate } from "@/components/data/smart-date";
 import { TonePill } from "@/components/data/tone-status";
-import { SHIPMENT_DELAY_LABELS } from "@sellbridge/shared/shipment-delay";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { OrderStatusBadge } from "@/components/reports/order-status-badge";
@@ -35,23 +33,17 @@ import {
 } from "@/features/fulfillment/shipment-timeline";
 import { attentionCountsQueryOptions } from "@/features/navigation/navigation.queries";
 import { ordersToForwardTitle } from "@/components/reports/attention-items";
-import { PaymentPill } from "@/components/supplier-payments/supplier-payment-badge";
 import { displayBuyerName } from "@/features/orders/buyer-name";
 import { orderItemsLabel } from "@/features/orders/order-items-label";
 import { storesQueryOptions } from "@/features/stores/stores.queries";
 import { useNow } from "@/hooks/use-now";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
-import { cn } from "@/lib/utils";
 import { FulfillmentDialog } from "./order-dialog";
-import {
-  ACTION_ICONS,
-  ORDER_STATUS_HINTS,
-  SHIPMENT_DELAY_HINTS,
-} from "@/components/icons/action-icons";
+import { ShipmentDelayNote } from "./shipment-delay-note";
+import { ROW_ACTION_WIDTH, SECONDARY_ROW_ACTION } from "@/components/data/row-action";
+import { ACTION_ICONS, ORDER_STATUS_HINTS } from "@/components/icons/action-icons";
 import { Hint, HintedText } from "@/components/ui/hint";
-
-const OverdueIcon = ACTION_ICONS.overdue.icon;
 
 type Search = z.infer<typeof operationsSearchSchema>;
 type OperationRowData = Awaited<
@@ -249,12 +241,6 @@ function toForwardHint(ownItemsOnly: boolean): string {
   return "O comprador já pagou. Agora é só enviar ao fornecedor.";
 }
 
-// Both row actions share one width so the buttons line up down the list.
-const ROW_ACTION_WIDTH = "min-w-48";
-// A touch darker than the shared muted fill, which read as disabled beside the green button.
-const OPEN_ORDER_FILL =
-  "bg-[color-mix(in_oklch,var(--muted),var(--foreground)_5%)] hover:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_10%)]";
-
 function OperationRow({
   row,
   onOpen,
@@ -286,7 +272,7 @@ function OperationRow({
       <div className="flex flex-col items-start gap-1">
         {toForward ? (
           <HintedText label={toForwardHint(row.ownItemsOnly)}>
-            <PaymentPill tone="warning">{toForwardWords(row.ownItemsOnly).badge}</PaymentPill>
+            <TonePill tone="warning" label={toForwardWords(row.ownItemsOnly).badge} />
           </HintedText>
         ) : (
           <HintedText label={ORDER_STATUS_HINTS[row.status] ?? "Situação do pedido"}>
@@ -303,11 +289,7 @@ function OperationRow({
         </Button>
       ) : (
         <Hint label={ACTION_ICONS.openOrder.hint} openOnTap={false}>
-          <Button
-            variant="outline"
-            className={cn(ROW_ACTION_WIDTH, OPEN_ORDER_FILL)}
-            onClick={() => onOpen(row)}
-          >
+          <Button variant="outline" className={SECONDARY_ROW_ACTION} onClick={() => onOpen(row)}>
             Abrir pedido
           </Button>
         </Hint>
@@ -340,18 +322,5 @@ function ShipmentDelayBadge({ shipments }: { shipments: OperationRowData["shipme
   if (delay === undefined || delay === null) {
     return null;
   }
-  return (
-    <HintedText
-      label={SHIPMENT_DELAY_HINTS[delay] ?? SHIPMENT_DELAY_LABELS[delay]}
-      className="inline-flex items-center gap-1.5 text-footnote font-medium whitespace-nowrap"
-    >
-      <Icon
-        icon={OverdueIcon}
-        className="size-3.5 shrink-0 text-amber-600 dark:text-amber-500"
-        weight="bold"
-        aria-hidden="true"
-      />
-      {SHIPMENT_DELAY_LABELS[delay]}
-    </HintedText>
-  );
+  return <ShipmentDelayNote delay={delay} />;
 }
