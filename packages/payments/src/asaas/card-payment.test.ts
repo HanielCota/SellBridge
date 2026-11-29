@@ -210,4 +210,22 @@ describe("payAsaasChargeByCard", () => {
     expect(outcome).toEqual({ kind: "not_open" });
     expect(requests.map((request) => request.method)).toEqual(["GET"]);
   });
+
+  test("passes other refusals on without the descriptions Asaas sent", async () => {
+    replies = [
+      { status: 200, body: charge("PENDING") },
+      {
+        status: 422,
+        body: {
+          errors: [{ code: "invalid_object", description: `Cartão ${CARD_NUMBER} inválido` }],
+        },
+      },
+    ];
+
+    const failure = await payAsaasChargeByCard(context, payment).catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({ name: "AsaasError", status: 422, codes: ["invalid_object"] });
+    expect(JSON.stringify(failure)).not.toContain(CARD_NUMBER);
+    expect(failure).toHaveProperty("issues", []);
+  });
 });

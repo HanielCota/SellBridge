@@ -5,7 +5,7 @@ import { asaasChargeState } from "./charge-state.ts";
 import { applyAsaasCharge } from "./charge-sync.ts";
 import type { AsaasCardHolder, AsaasCreditCard } from "./client.ts";
 import type { AsaasContext } from "./context.ts";
-import { isAsaasError } from "./http.ts";
+import { AsaasError, isAsaasError } from "./http.ts";
 import type { AsaasPayment } from "./schemas.ts";
 
 export type CardPaymentOutcome =
@@ -66,7 +66,14 @@ export async function payAsaasChargeByCard(
         logger.warn("asaas.card_refused", { chargeId, codes: error.codes });
         return { kind: "refused" };
       }
-      if (!isAsaasError(error) || !error.outcomeUnknown) {
+      if (isAsaasError(error) && !error.outcomeUnknown) {
+        // Any other refusal goes on without Asaas's descriptions, which may echo the card.
+        throw new AsaasError(`Asaas refused the card payment on charge ${chargeId}`, {
+          status: error.status,
+          codes: error.codes,
+        });
+      }
+      if (!isAsaasError(error)) {
         throw error;
       }
       logger.warn("asaas.card_outcome_unknown", { chargeId, status: error.status });
