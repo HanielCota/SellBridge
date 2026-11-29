@@ -70,12 +70,12 @@ function Legend() {
   return (
     <p className="mt-3 flex gap-4 text-footnote text-muted-foreground">
       <span className="inline-flex items-center gap-1.5">
-        <span className="size-2.5 rounded-sm bg-chart-brand" aria-hidden="true" />
-        Este período
-      </span>
-      <span className="inline-flex items-center gap-1.5">
         <span className="size-2.5 rounded-sm bg-chart-compare" aria-hidden="true" />
         Período anterior
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="size-2.5 rounded-sm bg-chart-brand" aria-hidden="true" />
+        Este período
       </span>
     </p>
   );
@@ -153,19 +153,20 @@ export function GroupedBarsChart({
             {items.map((item) => (
               <BarHint key={item.label} item={item} format={format}>
                 <div className="flex h-full min-w-0 flex-1 items-end gap-1 rounded-md transition-colors duration-150 hover:bg-foreground/5 motion-reduce:transition-none">
-                  <Bar
-                    value={item.current}
-                    axis={axis}
-                    format={format}
-                    color="var(--chart-brand)"
-                    showValue={showValues}
-                  />
+                  {/* Earlier on the left, now on the right: the eye reads the change in time order. */}
                   <Bar
                     value={item.previous}
                     axis={axis}
                     format={format}
                     color="var(--chart-compare)"
                     showValue={showValues && !crowded}
+                  />
+                  <Bar
+                    value={item.current}
+                    axis={axis}
+                    format={format}
+                    color="var(--chart-brand)"
+                    showValue={showValues}
                   />
                 </div>
               </BarHint>
