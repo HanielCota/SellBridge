@@ -81,7 +81,11 @@ export function ItemProductLink({
   const [chosen, setChosen] = useState<FoundProduct | null>(null);
   if (!open) {
     return (
-      <Button type="button" className="w-full sm:w-auto" onClick={() => setOpen(true)}>
+      <Button
+        type="button"
+        className="w-full sm:w-auto sm:justify-self-start"
+        onClick={() => setOpen(true)}
+      >
         Escolher o produto
       </Button>
     );
