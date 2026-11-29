@@ -217,7 +217,7 @@ function MarketplaceStep({
   return (
     <div className="space-y-3">
       <StepHeading number={2} title="Marketplace" done={false} />
-      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,10.5rem),1fr))] gap-3">
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-3">
         {ordered.map((option) => (
           <MarketplaceTile key={option.id} option={option} supplier={supplier} />
         ))}
