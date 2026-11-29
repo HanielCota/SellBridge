@@ -208,15 +208,18 @@ function ReportBody({
         columns="lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"
         showValues={showValues}
       />
-      {layout.wide.map((chart) => (
-        <ChartCard key={chartTitle(chart)} chart={chart} showValues={showValues} />
-      ))}
+      {layout.calendar === null ? null : (
+        <ChartCard chart={layout.calendar} showValues={showValues} />
+      )}
       <ReportCases tabs={report.cases} />
       <ChartPair
-        row={layout.calendar}
+        row={layout.companion}
         columns="lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
         showValues={showValues}
       />
+      {layout.wide.map((chart) => (
+        <ChartCard key={chartTitle(chart)} chart={chart} showValues={showValues} />
+      ))}
       <PairedCharts charts={layout.paired} showValues={showValues} />
       {report.attention ? (
         <ReportCard

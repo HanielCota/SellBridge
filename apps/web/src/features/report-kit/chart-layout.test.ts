@@ -46,17 +46,21 @@ describe("arrange charts", () => {
     expect(layout.lead).toEqual({ main: products, side: TREND });
   });
 
-  it("stretches the bar charts left over across the whole width", () => {
-    const layout = arrangeCharts([bars("Por loja", 1), TREND, bars("Produtos", 5), HEATMAP]);
+  it("puts the calendar on its own row and the store bars beside the split", () => {
+    const stores = bars("Por loja", 1);
+    const layout = arrangeCharts([stores, TREND, SPLIT, CALENDAR, bars("Produtos", 5)]);
 
-    expect(titles(layout.wide)).toEqual(["Por loja"]);
-    expect(titles(layout.paired)).toEqual(["Horários"]);
+    expect(layout.calendar).toBe(CALENDAR);
+    expect(layout.companion).toEqual({ main: stores, side: SPLIT });
+    expect(layout.wide).toEqual([]);
+    expect(layout.paired).toEqual([]);
   });
 
-  it("sets the calendar beside the split chart and leaves them out of the pairs", () => {
-    const layout = arrangeCharts([TREND, SPLIT, CALENDAR, HEATMAP]);
+  it("stretches the bar charts left after the companion across the whole width", () => {
+    const layout = arrangeCharts([bars("A", 1), bars("B", 2), TREND, bars("Produtos", 5), HEATMAP]);
 
-    expect(layout.calendar).toEqual({ main: CALENDAR, side: SPLIT });
+    expect(layout.companion).toMatchObject({ main: { title: "A" }, side: null });
+    expect(titles(layout.wide)).toEqual(["B"]);
     expect(titles(layout.paired)).toEqual(["Horários"]);
   });
 
@@ -64,14 +68,14 @@ describe("arrange charts", () => {
     const layout = arrangeCharts([bars("Por loja", 2), TREND]);
 
     expect(layout.lead).toEqual({ main: TREND, side: null });
-    expect(titles(layout.wide)).toEqual(["Por loja"]);
   });
 
-  it("has no lead row when the report has neither", () => {
-    const layout = arrangeCharts([SPLIT, HEATMAP]);
+  it("has no lead, calendar or companion when the report has none of them", () => {
+    const layout = arrangeCharts([HEATMAP]);
 
     expect(layout.lead).toBeNull();
     expect(layout.calendar).toBeNull();
-    expect(titles(layout.paired)).toEqual(["Vendas e cancelados", "Horários"]);
+    expect(layout.companion).toBeNull();
+    expect(titles(layout.paired)).toEqual(["Horários"]);
   });
 });
