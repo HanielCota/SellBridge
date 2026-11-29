@@ -1,3 +1,5 @@
+import { formatPhone } from "@sellbridge/shared/account-documents";
+import { formatCep } from "@sellbridge/shared/billing-address";
 import { formatCents } from "@sellbridge/shared/money";
 import { useForm } from "@tanstack/react-form";
 import { useState } from "react";
@@ -18,16 +20,29 @@ import {
   maskCardExpiry,
   maskCardNumber,
   type CardFormInput,
+  type CardHolderContact,
 } from "@/features/supplier-payments/card-form";
 import { errorMessage } from "@/lib/errors";
 
 const fields = cardFormSchema().shape;
-const EMPTY_CARD: CardFormInput = { number: "", holderName: "", expiry: "", securityCode: "" };
 
-function useCardForm(onPay: (card: CardFormInput) => Promise<void>) {
+/** The card fields start empty; phone, CEP and number come filled from the account. */
+function startingValues(contact: CardHolderContact): CardFormInput {
+  return {
+    number: "",
+    holderName: "",
+    expiry: "",
+    securityCode: "",
+    phone: formatPhone(contact.phone),
+    cep: formatCep(contact.cep),
+    addressNumber: contact.addressNumber,
+  };
+}
+
+function useCardForm(onPay: (card: CardFormInput) => Promise<void>, contact: CardHolderContact) {
   const [failure, setFailure] = useState<string | null>(null);
   const form = useForm({
-    defaultValues: EMPTY_CARD,
+    defaultValues: startingValues(contact),
     validators: { onSubmit: cardFormSchema() },
     onSubmit: async ({ value }) => {
       setFailure(null);
@@ -115,6 +130,64 @@ function CardExpiryAndCode({ form, submitted }: { form: CardForm; submitted: boo
   );
 }
 
+/** Who pays, for the bank's check: filled from the account, editable here. */
+function ContactFields({ form, submitted }: { form: CardForm; submitted: boolean }) {
+  return (
+    <fieldset className="grid gap-3">
+      <legend className="mb-1 text-sm text-muted-foreground">
+        Seus dados para o banco conferir a compra
+      </legend>
+      <form.Field name="phone" validators={{ onBlur: fields.phone }}>
+        {(field) => (
+          <TextField
+            id="card-holder-phone"
+            label="Celular com DDD"
+            inputMode="tel"
+            autoComplete="tel-national"
+            placeholder="(11) 98765-4321"
+            {...liveFieldBindings(field, submitted)}
+            onValueChange={(value) => field.handleChange(formatPhone(value))}
+          />
+        )}
+      </form.Field>
+      <div className="grid grid-cols-2 gap-3">
+        <form.Field name="cep" validators={{ onBlur: fields.cep }}>
+          {(field) => (
+            <TextField
+              id="card-holder-cep"
+              label="CEP"
+              inputMode="numeric"
+              autoComplete="postal-code"
+              placeholder="01310-100"
+              {...liveFieldBindings(field, submitted)}
+              onValueChange={(value) => field.handleChange(formatCep(value))}
+            />
+          )}
+        </form.Field>
+        <form.Field name="addressNumber" validators={{ onBlur: fields.addressNumber }}>
+          {(field) => (
+            <TextField
+              id="card-holder-address-number"
+              label="Número do endereço"
+              placeholder="100 ou s/n"
+              {...liveFieldBindings(field, submitted)}
+            />
+          )}
+        </form.Field>
+      </div>
+    </fieldset>
+  );
+}
+
+function CardPrivacyNote() {
+  return (
+    <p className="flex items-start gap-2 text-sm text-muted-foreground">
+      <Icon icon={LockIcon} aria-hidden="true" className="mt-0.5 size-4 flex-none" />
+      Os dados do cartão vão direto para o pagamento e não ficam guardados no SellBridge.
+    </p>
+  );
+}
+
 /**
  * The reseller pays by card without leaving SellBridge: cash only, no installments. The card goes
  * straight to the payment through SellBridge's server and is never kept.
@@ -124,16 +197,19 @@ export function CardPaymentDialog({
   onOpenChange,
   amountCents,
   payeeLine,
+  contact,
   onPay,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   amountCents: number;
   payeeLine: string;
+  /** The account's phone, CEP and address number, to fill the contact fields. */
+  contact: CardHolderContact;
   /** Charges the card; throws with a message the reseller can act on. */
   onPay: (card: CardFormInput) => Promise<void>;
 }) {
-  const { form, failure, clear } = useCardForm(onPay);
+  const { form, failure, clear } = useCardForm(onPay, contact);
   const handleOpenChange = (next: boolean) => {
     // Closing forgets what was typed, so the card is not there when the dialog opens again.
     if (!next) clear();
@@ -160,6 +236,7 @@ export function CardPaymentDialog({
             >
               <CardNumberAndName form={form} submitted={submitted} />
               <CardExpiryAndCode form={form} submitted={submitted} />
+              <ContactFields form={form} submitted={submitted} />
               <FormErrorAlert message={failure} />
               <PendingSubmitButton
                 size="lg"
@@ -171,10 +248,7 @@ export function CardPaymentDialog({
             </form>
           )}
         </form.Subscribe>
-        <p className="flex items-start gap-2 text-sm text-muted-foreground">
-          <Icon icon={LockIcon} aria-hidden="true" className="mt-0.5 size-4 flex-none" />
-          Os dados do cartão vão direto para o pagamento e não ficam guardados no SellBridge.
-        </p>
+        <CardPrivacyNote />
       </DialogContent>
     </Dialog>
   );

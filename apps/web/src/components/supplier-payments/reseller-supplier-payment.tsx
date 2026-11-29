@@ -15,6 +15,7 @@ import { confirmAsaasPaymentReturnFn } from "@/features/supplier-payments/asaas.
 import {
   confirmSupplierPaymentReturnFn,
   type getResellerSupplierPaymentFn,
+  getCardHolderDefaultsFn,
   payParcelByCardFn,
   startSupplierCheckoutFn,
 } from "@/features/supplier-payments/supplier-payments.functions";
@@ -325,6 +326,13 @@ function usePaymentDialogs(shipmentId: string, paid: boolean) {
   const close = () => setOpen(null);
   usePixWaiting(shipmentId, open === "pix", paid, close);
   const payByCard = useCardPayment(shipmentId, close);
+  // Read when the card window opens, so its contact fields come filled; never cached for later.
+  const contact = useQuery({
+    queryKey: ["card-holder-defaults"],
+    queryFn: () => getCardHolderDefaultsFn(),
+    enabled: open === "card",
+    gcTime: 0,
+  });
   const onOpened = (checkout: SupplierCheckout) => {
     if (checkout.kind === "pix") {
       setPix(checkout.pix);
@@ -346,13 +354,16 @@ function usePaymentDialogs(shipmentId: string, paid: boolean) {
           pix={pix}
         />
       )}
-      <CardPaymentDialog
-        open={open === "card"}
-        onOpenChange={(isOpen) => setOpen(isOpen ? "card" : null)}
-        amountCents={amountCents}
-        payeeLine={PAYEE_LINE}
-        onPay={payByCard}
-      />
+      {open === "card" && contact.data !== undefined ? (
+        <CardPaymentDialog
+          open
+          onOpenChange={(isOpen) => setOpen(isOpen ? "card" : null)}
+          amountCents={amountCents}
+          payeeLine={PAYEE_LINE}
+          contact={contact.data}
+          onPay={payByCard}
+        />
+      ) : null}
     </>
   );
   return { onOpened, dialogs };

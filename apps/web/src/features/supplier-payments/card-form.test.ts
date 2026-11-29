@@ -17,6 +17,9 @@ const valid = {
   holderName: "ANA REVENDEDORA",
   expiry: "05/31",
   securityCode: "123",
+  phone: "(11) 98765-4321",
+  cep: "01001-000",
+  addressNumber: "10",
 };
 
 function messageOf(input: typeof valid): string | undefined {
@@ -33,6 +36,9 @@ describe("cardFormSchema", () => {
       holderName: "ANA REVENDEDORA",
       expiry: { month: "05", year: "2031" },
       securityCode: "123",
+      phone: "11987654321",
+      cep: "01001000",
+      addressNumber: "10",
     });
   });
 
@@ -54,6 +60,18 @@ describe("cardFormSchema", () => {
 
   test("accepts a card that expires this month", () => {
     expect(messageOf({ ...valid, expiry: "11/26" })).toBeUndefined();
+  });
+
+  test("refuses a phone without area code", () => {
+    expect(messageOf({ ...valid, phone: "98765-4321" })).toBe(
+      "Informe o telefone com DDD, como (11) 98765-4321",
+    );
+  });
+
+  test("refuses an incomplete CEP", () => {
+    expect(messageOf({ ...valid, cep: "01001" })).toBe(
+      "Informe os 8 números do CEP, como 01310-100",
+    );
   });
 
   test("refuses a security code with two digits", () => {

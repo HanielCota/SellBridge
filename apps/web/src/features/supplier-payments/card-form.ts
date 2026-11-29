@@ -1,3 +1,5 @@
+import { phoneSchema } from "@sellbridge/shared/account-documents";
+import { cepSchema } from "@sellbridge/shared/billing-address";
 import { freeText } from "@sellbridge/shared/schemas";
 import { z } from "zod";
 
@@ -5,6 +7,7 @@ import { z } from "zod";
 const CARD_NUMBER_MIN_DIGITS = 13;
 const CARD_NUMBER_MAX_DIGITS = 19;
 const HOLDER_NAME_MAX_LENGTH = 100;
+const ADDRESS_NUMBER_MAX_LENGTH = 10;
 /** Cards are issued for at most a couple of decades: a later year is a typo. */
 const MAX_YEARS_AHEAD = 20;
 
@@ -76,6 +79,7 @@ export const CARD_EXPIRY_MESSAGE = "Use mês e ano do cartão, por exemplo 05/31
 export const CARD_EXPIRED_MESSAGE = "Este cartão já venceu. Use outro cartão.";
 export const CARD_CODE_MESSAGE = "O código tem 3 ou 4 números e fica no verso do cartão.";
 export const CARD_NAME_MESSAGE = "Escreva o nome como está impresso no cartão.";
+export const ADDRESS_NUMBER_MESSAGE = "Informe o número do endereço ou s/n.";
 
 /**
  * The card as typed on SellBridge's dialog, checked the same way on the screen and on the server.
@@ -115,7 +119,21 @@ export function cardFormSchema(now: () => Date = () => new Date()) {
       .max(10)
       .transform(digitsOf)
       .refine((digits) => digits.length === 3 || digits.length === 4, CARD_CODE_MESSAGE),
+    // The bank checks the purchase against these; they come filled from the account's billing data.
+    phone: z.string().max(30).pipe(phoneSchema),
+    cep: z.string().max(20).pipe(cepSchema),
+    addressNumber: freeText()
+      .trim()
+      .min(1, ADDRESS_NUMBER_MESSAGE)
+      .max(ADDRESS_NUMBER_MAX_LENGTH, ADDRESS_NUMBER_MESSAGE),
   });
+}
+
+/** Phone, CEP and address number as the reseller confirmed them on the card form (digits). */
+export interface CardHolderContact {
+  readonly phone: string;
+  readonly cep: string;
+  readonly addressNumber: string;
 }
 
 export type CardFormInput = z.input<ReturnType<typeof cardFormSchema>>;

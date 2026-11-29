@@ -46,6 +46,7 @@ import type {
   SupplierPaymentAccount,
 } from "@sellbridge/database/repositories";
 import {
+  cardHolderDefaults,
   cardHolderOf,
   cardRefusalMessage,
   openAsaasCheckout,
@@ -201,6 +202,9 @@ describe("card payment on the server", () => {
     holderName: "ANA REVENDEDORA",
     expiry: { month: "05", year: "2031" },
     securityCode: "123",
+    phone: "11912345678",
+    cep: "30140071",
+    addressNumber: "250",
   };
   const holder = {
     name: "Ana Revendedora",
@@ -224,7 +228,7 @@ describe("card payment on the server", () => {
       account,
       payment: { ...payment, preferenceId: "pay_1" },
       card,
-      holder: await cardHolderOf("tenant-1"),
+      holder: await cardHolderOf("tenant-1", card),
     });
 
     expect(result).toEqual({ kind: "paid" });
@@ -238,7 +242,7 @@ describe("card payment on the server", () => {
         expiryYear: "2031",
         securityCode: "123",
       },
-      holder,
+      holder: { ...holder, phone: "11912345678", postalCode: "30140071", addressNumber: "250" },
     });
   });
 
@@ -278,9 +282,11 @@ describe("card payment on the server", () => {
     expect(cardRefusalMessage({ kind: "paid" })).toBeNull();
   });
 
-  it("asks for the phone before a card can be sent", async () => {
+  it("fills the form's contact from the account's billing data, empty when missing", async () => {
     mocks.holderPhone.mockReturnValue(null);
 
-    await expect(cardHolderOf("tenant-1")).rejects.toThrow("Complete seu telefone");
+    const defaults = await cardHolderDefaults("tenant-1");
+
+    expect(defaults).toEqual({ phone: "", cep: "01001000", addressNumber: "10" });
   });
 });

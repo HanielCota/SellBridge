@@ -42,6 +42,9 @@ const request = {
     holderName: "ANA REVENDEDORA",
     expiry: { month: "05", year: "2031" },
     securityCode: "123",
+    phone: "11987654321",
+    cep: "01001000",
+    addressNumber: "10",
   },
   impersonatedBy: null,
 };

@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supplierPanelMiddleware, tenantMiddleware } from "@/lib/server/middleware";
 import { cardFormSchema } from "./card-form";
+import { cardHolderDefaults } from "./asaas-checkout.server";
 import { payParcelByCard } from "./card-payment.server";
 import {
   confirmSupplierPaymentReturn,
@@ -54,6 +55,11 @@ export const startSupplierCheckoutFn = createServerFn({ method: "POST" })
         impersonatedBy: context.impersonatedBy,
       }),
   );
+
+/** Fills the card form's phone, CEP and address number from the account's billing data. */
+export const getCardHolderDefaultsFn = createServerFn({ method: "GET" })
+  .middleware([tenantMiddleware])
+  .handler(async ({ context }) => await cardHolderDefaults(context.tenantId));
 
 /** The card goes straight to the payment: this function never stores or logs it. */
 export const payParcelByCardFn = createServerFn({ method: "POST" })

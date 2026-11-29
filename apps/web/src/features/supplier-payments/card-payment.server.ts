@@ -91,7 +91,7 @@ export async function payParcelByCard(input: {
     throw validationError("Durante a visita da equipe não dá para pagar o fornecedor.");
   }
   const { payment, account } = await payableForCard(input.tenantId, input.shipmentId);
-  const holder = await cardHolderOf(input.tenantId);
+  const holder = await cardHolderOf(input.tenantId, input.card);
   await countCardAttempt(input.tenantId, input.shipmentId);
   if (!(await claimCardAttempt(payment.id))) {
     throw validationError(IN_FLIGHT_MESSAGE);

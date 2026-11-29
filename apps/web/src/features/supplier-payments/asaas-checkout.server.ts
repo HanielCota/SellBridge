@@ -23,7 +23,7 @@ import { logger } from "@sellbridge/shared/logger";
 import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
 import { database } from "@/lib/server/database";
 import { asaasContext } from "./asaas.server";
-import type { CardFormValues } from "./card-form";
+import type { CardFormValues, CardHolderContact } from "./card-form";
 import type { SupplierCheckout } from "./supplier-checkout";
 
 const UNCHECKED_MESSAGE =
@@ -179,7 +179,7 @@ export async function refreshAsaasParcel(input: {
 }
 
 const CARD_HOLDER_MESSAGE =
-  "Complete seu telefone e endereço de cobrança em Configurações para pagar com cartão.";
+  "Complete seu nome e CPF de cobrança em Configurações para pagar com cartão.";
 const CARD_NOT_OPEN_MESSAGE =
   "Este pagamento mudou desde que você abriu. Feche e clique em Pagar com cartão de novo.";
 const CARD_REFUSED_MESSAGE = "O banco recusou o cartão. Confira os dados ou use outro cartão.";
@@ -187,16 +187,20 @@ const CARD_UNCONFIRMED_MESSAGE =
   "Não conseguimos confirmar o pagamento agora. Espere alguns minutos e confira este pedido antes de tentar de novo, para não pagar duas vezes.";
 
 /**
- * Who holds the card for the risk check: the same payer the charge was opened for.
+ * Who holds the card for the risk check: the same payer the charge was opened for, with the
+ * contact confirmed on the card form.
  *
- * @throws When the phone or billing address is missing.
+ * @throws When the billing name, CPF or e-mail is missing.
  */
-export async function cardHolderOf(tenantId: string): Promise<AsaasCardHolder> {
+export async function cardHolderOf(
+  tenantId: string,
+  contact: CardHolderContact,
+): Promise<AsaasCardHolder> {
   const [holder, email] = await Promise.all([
     findBillingHolder(database, tenantId),
     findBillingOwnerEmail(database, tenantId),
   ]);
-  if (holder === null || email === null || holder.phone === null || holder.address === null) {
+  if (holder === null || email === null) {
     throw validationError(CARD_HOLDER_MESSAGE);
   }
   const company = holder.company;
@@ -204,9 +208,19 @@ export async function cardHolderOf(tenantId: string): Promise<AsaasCardHolder> {
     name: company === null ? holder.fullName : company.companyName,
     email,
     cpfCnpj: company === null ? holder.cpf : company.cnpj,
-    postalCode: holder.address.cep,
-    addressNumber: holder.address.number,
-    phone: holder.phone,
+    postalCode: contact.cep,
+    addressNumber: contact.addressNumber,
+    phone: contact.phone,
+  };
+}
+
+/** What fills the card form's contact fields: the account's billing data, empty when missing. */
+export async function cardHolderDefaults(tenantId: string): Promise<CardHolderContact> {
+  const holder = await findBillingHolder(database, tenantId);
+  return {
+    phone: holder?.phone ?? "",
+    cep: holder?.address?.cep ?? "",
+    addressNumber: holder?.address?.number ?? "",
   };
 }
 
