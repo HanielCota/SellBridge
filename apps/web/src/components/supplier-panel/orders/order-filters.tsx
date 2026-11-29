@@ -1,11 +1,8 @@
-import { FilterHorizontalIcon } from "@hugeicons/core-free-icons";
-import { Icon } from "@/components/icons/icon";
 import { resolvePeriod } from "@sellbridge/shared/period-range";
 import { MARKETPLACES, OPERATION_PERIODS } from "@sellbridge/shared/schemas";
 import {
   SUPPLIER_LABEL_STATE_LABELS,
   SUPPLIER_LABEL_STATES,
-  type SupplierLabelState,
 } from "@sellbridge/shared/supplier-order-labels";
 import {
   SUPPLIER_PAYMENT_FILTERS,
@@ -19,22 +16,16 @@ import {
   type SupplierOrderTab,
 } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { useQuery } from "@tanstack/react-query";
-import { type ReactNode, useId, useState } from "react";
-import { FilterTabs } from "@/components/data/filter-tabs";
+import type { ReactNode } from "react";
+import {
+  FilterPanel,
+  ListToolbar,
+  type FilterGroupSpec,
+  type FilterSelection,
+  type ToolbarOption,
+} from "@/components/data/list-toolbar";
 import { SearchInput } from "@/components/data/search-input";
 import { PeriodFilters } from "@/components/reports/period-filters";
-import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  activeOrderFilterCount,
-  filterButtonLabel,
-} from "@/features/supplier-panel/orders/active-filters";
 import { CHANNEL_LABELS } from "@/features/supplier-panel/orders/channel-labels";
 import {
   shipmentFiltersOf,
@@ -48,10 +39,12 @@ import {
 } from "@/features/supplier-panel/orders/reseller-stores";
 import { useNow } from "@/hooks/use-now";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
-import { cn } from "@/lib/utils";
 
-const EVERY = "__all__";
-const SELECT_CLASS_NAME = "w-full min-w-44 rounded-full sm:w-auto";
+/** The filter panel's "no filter" choice; it maps back to undefined in the address. */
+const ALL = "all";
+const DEFAULT_TAB: SupplierOrderTab = "todo";
+
+type ChangeSearch = (patch: Partial<SupplierOrdersUrlSearch>) => void;
 
 /** Said above the list, so the order of the rows is never a guess. */
 function sortDescription(tab: SupplierOrderTab): string {
@@ -59,42 +52,6 @@ function sortDescription(tab: SupplierOrderTab): string {
     return "Atrasados primeiro, depois o prazo mais próximo.";
   }
   return "Mais recentes primeiro.";
-}
-
-/** A design-system select with "Todos" first; the value is undefined when nothing is picked. */
-function OptionSelect<TValue extends string>({
-  label,
-  everyLabel,
-  options,
-  value,
-  onChange,
-}: {
-  label: string;
-  everyLabel: string;
-  options: readonly { value: TValue; label: string }[];
-  value: TValue | undefined;
-  onChange: (value: TValue | undefined) => void;
-}) {
-  return (
-    <Select
-      value={value ?? EVERY}
-      onValueChange={(next) => onChange(options.find((option) => option.value === next)?.value)}
-    >
-      <SelectTrigger aria-label={label} className={SELECT_CLASS_NAME}>
-        <SelectValue>
-          {options.find((option) => option.value === value)?.label ?? everyLabel}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={EVERY}>{everyLabel}</SelectItem>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
 }
 
 const CHANNEL_OPTIONS = MARKETPLACES.map((channel) => ({
@@ -114,65 +71,161 @@ const PAYMENT_OPTIONS = SUPPLIER_PAYMENT_FILTERS.map((payment) => ({
   label: PAYMENT_FILTER_LABELS[payment],
 }));
 
-/** Reseller first, then only its stores: picking another reseller drops a store not its own. */
-function ResellerAndStoreSelects({
-  supplierId,
-  search,
-  onChange,
-}: {
-  supplierId: string;
-  search: SupplierOrdersUrlSearch;
-  onChange: (patch: Partial<SupplierOrdersUrlSearch>) => void;
-}) {
+/** A single-choice group with "Todos…" first; the URL's undefined is the "all" option. */
+function groupWithAll(input: {
+  key: string;
+  label: string;
+  everyLabel: string;
+  options: readonly ToolbarOption[];
+  value: string | undefined;
+}): FilterGroupSpec {
+  return {
+    key: input.key,
+    label: input.label,
+    options: [{ value: ALL, label: input.everyLabel }, ...input.options],
+    value: input.value ?? ALL,
+    defaultValue: ALL,
+  };
+}
+
+/** One of `options`, or undefined for "all" and anything unknown. */
+function pickedOf<TValue extends string>(
+  options: readonly TValue[],
+  value: string | undefined,
+): TValue | undefined {
+  return options.find((option) => option === value);
+}
+
+/** A free id (reseller, store), or undefined for "all". */
+function idOf(value: string | undefined): string | undefined {
+  if (value === undefined || value === ALL) {
+    return undefined;
+  }
+  return value;
+}
+
+/** The stage group: each stage with how many orders it holds, filters applied ("Aceitar · 3"). */
+function stageGroup(
+  tab: SupplierOrderTab,
+  counts: Partial<Record<SupplierOrderTab, number>> | undefined,
+): FilterGroupSpec {
+  return {
+    key: "tab",
+    label: "Etapa",
+    options: SUPPLIER_ORDER_TABS.map((stage) => {
+      const count = counts?.[stage];
+      const label = SUPPLIER_ORDER_TAB_LABELS[stage];
+      return { value: stage, label: count === undefined ? label : `${label} · ${count}` };
+    }),
+    value: tab,
+    defaultValue: DEFAULT_TAB,
+  };
+}
+
+/** Reseller and store groups; the store list keeps to the chosen reseller's stores. */
+function useResellerGroups(supplierId: string, search: SupplierOrdersUrlSearch) {
   const resellers = useQuery(supplierResellersQueryOptions(supplierId));
   const stores = useQuery(supplierResellerStoresQueryOptions(supplierId));
   const allStores = stores.data ?? [];
-  const resellerOptions = (resellers.data ?? []).map((reseller) => ({
-    value: reseller.id,
-    label: reseller.name,
-  }));
-  const storeOptions = storesOfReseller(allStores, search.reseller).map((store) => ({
-    value: store.id,
-    label: store.name,
-  }));
-  return (
-    <>
-      <OptionSelect<string>
-        label="Revendedor"
-        everyLabel="Todos os revendedores"
-        options={resellerOptions}
-        value={search.reseller}
-        onChange={(reseller) =>
-          onChange({
-            reseller,
-            store: storeAfterResellerChange(allStores, search.store, reseller),
-            page: 1,
-          })
-        }
-      />
-      <OptionSelect<string>
-        label="Loja"
-        everyLabel="Todas as lojas"
-        options={storeOptions}
-        value={search.store}
-        onChange={(store) => onChange({ store, page: 1 })}
-      />
-    </>
-  );
+  const resellerGroup = groupWithAll({
+    key: "reseller",
+    label: "Revendedor",
+    everyLabel: "Todos os revendedores",
+    options: (resellers.data ?? []).map((reseller) => ({
+      value: reseller.id,
+      label: reseller.name,
+    })),
+    value: search.reseller,
+  });
+  const storeGroup = groupWithAll({
+    key: "store",
+    label: "Loja",
+    everyLabel: "Todas as lojas",
+    options: storesOfReseller(allStores, search.reseller).map((store) => ({
+      value: store.id,
+      label: store.name,
+    })),
+    value: search.store,
+  });
+  return { allStores, groups: [resellerGroup, storeGroup] };
 }
 
-/**
- * Sale date, reseller, reseller store, channel, label and payment: the reports' period controls
- * plus the screen's own.
- */
-function ShipmentPeriodFilters({
+function otherGroups(search: SupplierOrdersUrlSearch): FilterGroupSpec[] {
+  return [
+    groupWithAll({
+      key: "channel",
+      label: "Canal",
+      everyLabel: "Todos os canais",
+      options: CHANNEL_OPTIONS,
+      value: search.channel,
+    }),
+    groupWithAll({
+      key: "label",
+      label: "Etiqueta",
+      everyLabel: "Todas as etiquetas",
+      options: LABEL_OPTIONS,
+      value: search.label,
+    }),
+    groupWithAll({
+      key: "payment",
+      label: "Pagamento",
+      everyLabel: "Todos os pagamentos",
+      options: PAYMENT_OPTIONS,
+      value: search.payment,
+    }),
+  ];
+}
+
+/** The panel's choices as one address change; a store not of the chosen reseller is dropped. */
+function patchOf(
+  { groups }: FilterSelection,
+  allStores: readonly { id: string; resellerId: string }[],
+): Partial<SupplierOrdersUrlSearch> {
+  const reseller = idOf(groups.reseller);
+  return {
+    tab: pickedOf(SUPPLIER_ORDER_TABS, groups.tab) ?? DEFAULT_TAB,
+    reseller,
+    store: storeAfterResellerChange(allStores, idOf(groups.store), reseller),
+    channel: pickedOf(MARKETPLACES, groups.channel),
+    label: pickedOf(SUPPLIER_LABEL_STATES, groups.label),
+    payment: pickedOf(SUPPLIER_PAYMENT_FILTERS, groups.payment),
+    page: 1,
+  };
+}
+
+/** "Filtros": stage, reseller, store, channel, label and payment, applied together. */
+function OrderFilterPanel({
   supplierId,
   search,
   onChange,
 }: {
   supplierId: string;
   search: SupplierOrdersUrlSearch;
-  onChange: (patch: Partial<SupplierOrdersUrlSearch>) => void;
+  onChange: ChangeSearch;
+}) {
+  const counts = useQuery(
+    supplierShipmentCountsQueryOptions(shipmentFiltersOf(supplierId, search)),
+  );
+  const resellerGroups = useResellerGroups(supplierId, search);
+  return (
+    <FilterPanel
+      groups={[
+        stageGroup(search.tab, counts.data),
+        ...resellerGroups.groups,
+        ...otherGroups(search),
+      ]}
+      onApply={(selection) => onChange(patchOf(selection, resellerGroups.allStores))}
+    />
+  );
+}
+
+/** The sale date: the one control kept on screen, since a custom range needs its calendar. */
+function ShipmentPeriodFilters({
+  search,
+  onChange,
+}: {
+  search: SupplierOrdersUrlSearch;
+  onChange: ChangeSearch;
 }) {
   const now = useNow();
   // A custom range opens on the last 30 days; "Tudo" has no dates of its own.
@@ -187,109 +240,48 @@ function ShipmentPeriodFilters({
       resolvedFrom={shown.fromDate}
       resolvedTo={shown.toDate}
       onChange={(patch) => onChange({ ...patch, page: 1 })}
-      extra={
-        <>
-          <ResellerAndStoreSelects supplierId={supplierId} search={search} onChange={onChange} />
-          <OptionSelect<(typeof MARKETPLACES)[number]>
-            label="Canal"
-            everyLabel="Todos os canais"
-            options={CHANNEL_OPTIONS}
-            value={search.channel}
-            onChange={(channel) => onChange({ channel, page: 1 })}
-          />
-          <OptionSelect<SupplierLabelState>
-            label="Etiqueta"
-            everyLabel="Todas as etiquetas"
-            options={LABEL_OPTIONS}
-            value={search.label}
-            onChange={(label) => onChange({ label, page: 1 })}
-          />
-          <OptionSelect<SupplierPaymentFilter>
-            label="Pagamento"
-            everyLabel="Todos os pagamentos"
-            options={PAYMENT_OPTIONS}
-            value={search.payment}
-            onChange={(payment) => onChange({ payment, page: 1 })}
-          />
-        </>
-      }
     />
   );
 }
 
-/** The tabs with how many orders each holds (filters applied), the search and the filters. */
+/**
+ * One row: the search, the sale period, "Filtros" and the page's actions; then how the list is
+ * sorted.
+ */
 export function OrderFilters({
   supplierId,
   search,
   onChange,
+  action,
 }: {
   supplierId: string;
   search: SupplierOrdersUrlSearch;
-  onChange: (patch: Partial<SupplierOrdersUrlSearch>) => void;
+  onChange: ChangeSearch;
+  /** The page's actions ("Baixar", "Conferir com leitor"), last in the row. */
+  action?: ReactNode;
 }) {
-  const counts = useQuery(
-    supplierShipmentCountsQueryOptions(shipmentFiltersOf(supplierId, search)),
-  );
   const { term, setTerm } = useUrlSearchQuery({
     urlQuery: search.query,
     commitQuery: (query) => onChange({ query, page: 1 }),
   });
-  const tabs = SUPPLIER_ORDER_TABS.map((tab) => ({
-    value: tab,
-    label: SUPPLIER_ORDER_TAB_LABELS[tab],
-    count: counts.data?.[tab],
-  }));
   return (
     <div className="flex flex-col gap-3">
-      {/* Eight tabs do not fit a phone: the track scrolls sideways instead of wrapping. */}
-      <div className="-mx-4 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0">
-        <FilterTabs
-          legend="Etapa dos pedidos"
-          tabs={tabs}
-          value={search.tab}
-          onChange={(tab) => onChange({ tab, page: 1 })}
-        />
-      </div>
-      <SearchInput
-        label="Buscar por pedido, rastreio, cliente, loja ou código"
-        placeholder="Pedido, rastreio, cliente, loja ou código"
-        value={term}
-        onValueChange={setTerm}
-        className="sm:max-w-md"
-      />
-      <FoldedOnPhone active={activeOrderFilterCount(search)}>
-        <ShipmentPeriodFilters supplierId={supplierId} search={search} onChange={onChange} />
-      </FoldedOnPhone>
+      <ListToolbar
+        action={action}
+        search={
+          <SearchInput
+            label="Buscar por pedido, rastreio, comprador, loja ou código"
+            placeholder="Pedido, rastreio, comprador, loja ou código"
+            value={term}
+            onValueChange={setTerm}
+            className="w-full"
+          />
+        }
+      >
+        <ShipmentPeriodFilters search={search} onChange={onChange} />
+        <OrderFilterPanel supplierId={supplierId} search={search} onChange={onChange} />
+      </ListToolbar>
       <p className="text-footnote text-muted-foreground">{sortDescription(search.tab)}</p>
     </div>
-  );
-}
-
-/**
- * On a phone the period, reseller, store, channel, label and payment filters fold behind one
- * "Filtrar" button, so the first order shows right under the search; from `sm` up they always
- * show.
- */
-function FoldedOnPhone({ active, children }: { active: number; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const panelId = useId();
-  return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        className="w-fit sm:hidden"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => setOpen((previous) => !previous)}
-      >
-        <Icon icon={FilterHorizontalIcon} aria-hidden="true" />
-        {filterButtonLabel(active)}
-      </Button>
-      <div id={panelId} className={cn(open ? "block" : "hidden", "sm:block")}>
-        {children}
-      </div>
-    </>
   );
 }

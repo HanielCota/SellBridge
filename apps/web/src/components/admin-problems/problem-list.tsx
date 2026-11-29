@@ -1,11 +1,11 @@
-import { AlertCircleIcon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { CheckCircleIcon, DangerCircleIcon } from "@/components/icons/solar";
 import type { ProblemListItem } from "@sellbridge/database/repositories";
 import { isMoneyProblem, PROBLEM_AREA_LABELS } from "@sellbridge/shared/problem-areas";
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
-import { TonePill } from "@/components/data/tone-status";
+import { AdminStatus } from "@/components/admin-console";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,7 @@ function ProblemWhen({ item }: { item: ProblemListItem }) {
 }
 
 function AreaTag({ item }: { item: ProblemListItem }) {
-  return <TonePill tone="muted" showDot={false} label={PROBLEM_AREA_LABELS[item.area]} />;
+  return <AdminStatus tone="neutral" label={PROBLEM_AREA_LABELS[item.area]} />;
 }
 
 /** Open refunds and held payments stay on the list until resolved; the tag says why. */
@@ -38,7 +38,7 @@ function MoneyTag({ item }: { item: ProblemListItem }) {
   if (item.resolvedAt !== null || !isMoneyProblem(item.event)) {
     return null;
   }
-  return <TonePill tone="warning" label="Dinheiro esperando a equipe" />;
+  return <AdminStatus tone="warning" label="Dinheiro esperando a equipe" />;
 }
 
 /** The message opens the detail: the whole problem, its context and "Marcar como resolvido". */
@@ -61,7 +61,7 @@ function ProblemAccount({ item }: { item: ProblemListItem }) {
   }
   const store =
     item.storeName === null ? null : (
-      <span className="block text-xs text-muted-foreground">Loja {item.storeName}</span>
+      <span className="block text-footnote text-muted-foreground">Loja {item.storeName}</span>
     );
   if (item.accountUserId === null) {
     return (
@@ -90,7 +90,7 @@ function ProblemSummary({ item }: { item: ProblemListItem }) {
   return (
     <div className="max-w-2xl min-w-72 space-y-1.5">
       <ProblemMessage item={item} />
-      <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 text-footnote text-muted-foreground">
         <AreaTag item={item} />
         <MoneyTag item={item} />
         <ProblemWhen item={item} />
@@ -106,9 +106,9 @@ const columns = columnHelper.columns([
     cell: (info) => <ProblemSummary item={info.row.original} />,
   }),
   columnHelper.accessor("occurrences", {
-    header: "Repetições",
+    header: () => <span className="block text-right">Repetições</span>,
     cell: (info) => (
-      <span className="text-sm whitespace-nowrap tabular-nums">
+      <span className="block text-right text-sm whitespace-nowrap tabular-nums">
         {occurrencesLabel(info.getValue())}
       </span>
     ),
@@ -128,12 +128,12 @@ function MobileProblemRow({ row }: { row: ProblemListItem }) {
           <AreaTag item={row} />
           <MoneyTag item={row} />
         </div>
-        <span className="text-xs text-muted-foreground tabular-nums">
+        <span className="text-sm text-muted-foreground tabular-nums">
           {occurrencesLabel(row.occurrences)}
         </span>
       </div>
       <ProblemMessage item={row} />
-      <p className="text-xs text-muted-foreground">
+      <p className="text-sm text-muted-foreground">
         <ProblemWhen item={row} />
       </p>
       <ProblemAccount item={row} />
@@ -144,10 +144,7 @@ function MobileProblemRow({ row }: { row: ProblemListItem }) {
 /** Same rows and columns as the loaded table, so the page does not jump when data arrives. */
 function ProblemSkeleton() {
   return (
-    <output
-      className="surface-card block space-y-3 rounded-3xl bg-card p-5"
-      aria-label="Carregando problemas"
-    >
+    <output className="block space-y-3 p-5" aria-label="Carregando problemas">
       {["a", "b", "c", "d", "e"].map((key) => (
         <div key={key} className="grid grid-cols-[1fr_5rem_9rem] items-center gap-4">
           <Skeleton className="h-11" />
@@ -177,7 +174,8 @@ function ProblemEmpty({
   if (filtered) {
     return (
       <EmptyState
-        icon={AlertCircleIcon}
+        bare
+        icon={DangerCircleIcon}
         title={`Nada nesta área ${periodPhrase}`}
         description="Veja todas as áreas ou escolha um período maior."
         action={
@@ -191,7 +189,8 @@ function ProblemEmpty({
   if (showingResolved) {
     return (
       <EmptyState
-        icon={CheckmarkCircle02Icon}
+        bare
+        icon={CheckCircleIcon}
         title={`Nenhum problema resolvido ${periodPhrase}`}
         description="Os problemas que a equipe marcar como resolvidos aparecem aqui."
       />
@@ -199,9 +198,10 @@ function ProblemEmpty({
   }
   return (
     <EmptyState
-      icon={CheckmarkCircle02Icon}
+      bare
+      icon={CheckCircleIcon}
       title={`Nenhum problema em aberto ${periodPhrase}`}
-      description="Quando o site ou as tarefas em segundo plano registrarem um erro, ele aparece aqui com o que estava acontecendo."
+      description="Quando o site registrar um erro, ele aparece aqui com o que estava acontecendo."
     />
   );
 }
@@ -249,7 +249,11 @@ export function ProblemList({
     return <ProblemSkeleton />;
   }
   if (query.isError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
+    return (
+      <div className="p-4">
+        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+      </div>
+    );
   }
   const items = query.data.pages.flatMap((page) => page.items);
   if (items.length === 0) {
@@ -268,6 +272,7 @@ export function ProblemList({
       data={items}
       getRowId={(row) => row.id}
       caption="Problemas registrados"
+      bare
       renderMobileRow={(row) => <MobileProblemRow row={row} />}
       footer={problemListFooter(query)}
     />

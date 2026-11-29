@@ -1,5 +1,4 @@
-import { AlertCircleIcon, Store01Icon } from "@hugeicons/core-free-icons";
-import { Icon } from "@/components/icons/icon";
+import { ShopIcon } from "@/components/icons/solar";
 import type { StoreStatus } from "@sellbridge/shared/schemas";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -21,7 +20,8 @@ import {
   adminPreviewStoreSupplierRemoval,
   adminRemoveStoreSupplier,
 } from "@/features/admin/customers.functions";
-import { SectionCard } from "@/components/layout/section-card";
+import { AdminPanel, AdminRows, AdminStatus } from "@/components/admin-console";
+import { EmptyState } from "@/components/feedback/empty-state";
 import {
   BuyerAddressReleaseDialog,
   CustomerStoreBuyerAddressLine,
@@ -49,12 +49,7 @@ const SUPPLIER_LIST_FORMAT = new Intl.ListFormat("pt-BR", { style: "long", type:
 
 function StoreSupplierLine({ store }: { store: CustomerStore }) {
   if (store.suppliers.length === 0) {
-    return (
-      <span className="flex items-center gap-1 font-medium text-amber-700 dark:text-amber-400">
-        <Icon icon={AlertCircleIcon} weight="tinted" className="size-3.5" aria-hidden="true" />
-        Fornecedor pendente
-      </span>
-    );
+    return <AdminStatus tone="warning" label="Fornecedor pendente" />;
   }
   return (
     <span>
@@ -68,15 +63,12 @@ function StoreSupplierLine({ store }: { store: CustomerStore }) {
 
 function NoStores() {
   return (
-    <div className="flex items-center gap-3 px-2 py-2.5">
-      <span className="flex size-10 items-center justify-center rounded-full bg-muted">
-        <Icon icon={Store01Icon} weight="tinted" className="size-5 text-muted-foreground" />
-      </span>
-      <p className="text-footnote text-muted-foreground">
-        <span className="block text-sm font-medium text-foreground">Nenhuma loja</span>O cliente
-        ainda não conectou um marketplace.
-      </p>
-    </div>
+    <EmptyState
+      bare
+      icon={ShopIcon}
+      title="Nenhuma loja"
+      description="O cliente ainda não conectou um marketplace."
+    />
   );
 }
 
@@ -92,31 +84,36 @@ function StoreRow({
   onReleaseBuyerAddress: () => void;
 }) {
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl px-2 py-2.5 transition-[background-color,box-shadow] duration-100 hover:row-lift">
+    <li className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 sm:gap-y-2 sm:px-5 sm:py-4">
       <MarketplaceMark marketplace={store.marketplace} className="size-9 rounded-xl" />
-      <div className="min-w-0 flex-1 space-y-1">
+      <div className="min-w-0 flex-1 basis-32 space-y-1">
         <p className="truncate text-sm font-medium">{store.shopName}</p>
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-muted-foreground">
           {store.marketplaceLabel}
           <StoreStatusChip status={storeHealth(store)} />
         </p>
-        <p className="text-footnote text-muted-foreground">
+        <div className="text-footnote break-words text-muted-foreground">
           <StoreSupplierLine store={store} />
-        </p>
+        </div>
       </div>
-      <div className="flex shrink-0 flex-col items-end gap-1 sm:flex-row sm:items-center">
-        <Button size="sm" variant="outline" onClick={onManageSuppliers}>
+      <div className="ms-auto flex max-w-full items-center gap-1 max-sm:basis-full">
+        <Button
+          size="sm"
+          variant="secondary"
+          className="max-sm:h-auto max-sm:min-h-9 max-sm:shrink max-sm:px-2 max-sm:py-1.5 max-sm:whitespace-normal"
+          onClick={onManageSuppliers}
+        >
           {store.suppliers.length === 0 ? "Escolher fornecedor" : "Fornecedores"}
           {store.suppliers.length === 0 ? null : (
             <span className="sr-only"> de {store.shopName}</span>
           )}
         </Button>
-        <Button size="sm" variant="ghost" onClick={onDisconnect}>
+        <Button size="sm" variant="ghost" className="max-sm:px-2" onClick={onDisconnect}>
           Desconectar
         </Button>
       </div>
       {/* Full width under the row, lined up with the text: the buttons never squeeze it. */}
-      <div className="basis-full space-y-2 pl-12">
+      <div className="min-w-0 basis-full space-y-2 sm:ps-12">
         <StoreHealthLine store={store} />
         <CustomerStoreBuyerAddressLine
           check={store.buyerAddress}
@@ -202,14 +199,16 @@ export function CustomerStores({
   const [releaseTarget, setReleaseTarget] = useState<ReleaseTarget | null>(null);
   const supplierActions = useCustomerSupplierActions(userId);
   return (
-    <SectionCard
+    <AdminPanel
       title="Lojas conectadas"
-      description="Por onde o cliente vende, os fornecedores de cada loja e como está cada conexão."
+      description="Os fornecedores de cada loja e como está cada conexão."
+      count={stores.length}
+      flush
     >
       {stores.length === 0 ? (
         <NoStores />
       ) : (
-        <ul className="-mx-2 space-y-1">
+        <AdminRows label="Lojas do cliente">
           {stores.map((store) => (
             <StoreRow
               key={store.id}
@@ -219,7 +218,7 @@ export function CustomerStores({
               onReleaseBuyerAddress={() => setReleaseTarget(releaseTargetOf(store))}
             />
           ))}
-        </ul>
+        </AdminRows>
       )}
       <DisconnectStoreDialog userId={userId} target={target} onClose={() => setTarget(null)} />
       <StoreSupplierDialog
@@ -232,6 +231,6 @@ export function CustomerStores({
         target={releaseTarget}
         onClose={() => setReleaseTarget(null)}
       />
-    </SectionCard>
+    </AdminPanel>
   );
 }

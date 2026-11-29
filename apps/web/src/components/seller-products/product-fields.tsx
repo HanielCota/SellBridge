@@ -3,6 +3,13 @@ import type { SellerProductFormData } from "@/features/seller-products/use-produ
 import { COMMON_ATTRIBUTES } from "@/features/supplier-panel/catalog/draft-form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { EmojiFreeTextareaField } from "@/components/form/emoji-free-textarea-field";
 
 const FIELDS = [
@@ -101,19 +108,21 @@ export function ProductFields({
       <TextFields values={values} onChange={onChange} reservedStock={reservedStock} />
       <div className="grid gap-2">
         <Label htmlFor="seller-category">Categoria</Label>
-        <select
-          id="seller-category"
-          className="mt-1 h-11 w-full rounded-xl border border-input bg-background px-3"
-          value={values.categoryId}
-          onChange={(event) => onChange({ categoryId: event.target.value })}
+        <Select
+          value={values.categoryId === "" ? undefined : values.categoryId}
+          onValueChange={(categoryId) => onChange({ categoryId })}
         >
-          <option value="">Escolha uma categoria</option>
-          {categories.map((category) => (
-            <option key={category.id} value={category.id}>
-              {category.name}
-            </option>
-          ))}
-        </select>
+          <SelectTrigger id="seller-category" className="mt-1 w-full">
+            <SelectValue placeholder="Escolha uma categoria" />
+          </SelectTrigger>
+          <SelectContent>
+            {categories.map((category) => (
+              <SelectItem key={category.id} value={category.id}>
+                {category.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </div>
       <div className="sm:col-span-2">
         <EmojiFreeTextareaField

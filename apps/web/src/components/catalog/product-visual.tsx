@@ -1,17 +1,17 @@
 import {
-  BabyBoyDressIcon,
-  Dumbbell01Icon,
-  HandBag01Icon,
-  KitchenUtensilsIcon,
-  Notebook01Icon,
-  PackageIcon,
-  PawPrintIcon,
-  RunningShoesIcon,
-  SmartPhone01Icon,
-  Sofa01Icon,
-  SparklesIcon,
+  BagHeartIcon,
+  ChefHatIcon,
+  DumbbellLargeIcon,
+  LayersIcon,
+  NotebookIcon,
+  PawIcon,
+  SmartphoneIcon,
+  SmileCircleIcon,
+  SofaIcon,
+  StarsIcon,
   TShirtIcon,
-} from "@hugeicons/core-free-icons";
+  WalkingIcon,
+} from "@/components/icons/solar";
 import { Icon, type IconData } from "@/components/icons/icon";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -19,18 +19,18 @@ import { cn } from "@/lib/utils";
 const CATEGORY_ICONS: Record<string, IconData> = {
   "Moda feminina": TShirtIcon,
   "Moda masculina": TShirtIcon,
-  Calçados: RunningShoesIcon,
-  Acessórios: HandBag01Icon,
-  "Beleza e cuidados": SparklesIcon,
-  Cosméticos: SparklesIcon,
-  "Casa e decoração": Sofa01Icon,
-  Cozinha: KitchenUtensilsIcon,
-  Eletrônicos: SmartPhone01Icon,
-  Pet: PawPrintIcon,
-  "Pet shop": PawPrintIcon,
-  Fitness: Dumbbell01Icon,
-  Papelaria: Notebook01Icon,
-  "Infantil e brinquedos": BabyBoyDressIcon,
+  Calçados: WalkingIcon,
+  Acessórios: BagHeartIcon,
+  "Beleza e cuidados": StarsIcon,
+  Cosméticos: StarsIcon,
+  "Casa e decoração": SofaIcon,
+  Cozinha: ChefHatIcon,
+  Eletrônicos: SmartphoneIcon,
+  Pet: PawIcon,
+  "Pet shop": PawIcon,
+  Fitness: DumbbellLargeIcon,
+  Papelaria: NotebookIcon,
+  "Infantil e brinquedos": SmileCircleIcon,
 };
 
 /** Variant color (the "- Verde" suffix of the title), shown as a small dot with its name. */
@@ -126,7 +126,7 @@ export function ProductVisual({
     );
   }
   const color = variantColor(title);
-  const shownIcon = (categoryName ? CATEGORY_ICONS[categoryName] : undefined) ?? PackageIcon;
+  const shownIcon = (categoryName ? CATEGORY_ICONS[categoryName] : undefined) ?? LayersIcon;
   return (
     <div
       className={cn(

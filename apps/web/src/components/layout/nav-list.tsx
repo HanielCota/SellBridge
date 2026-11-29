@@ -73,7 +73,7 @@ export function hasProfileSwitch(navigation: AppNavigation): boolean {
 
 /**
  * Revendedor | Fornecedor, when the admin can open both: the list below shows one at a time.
- * Text only: beside the sidebar's rail the panel has no room for an icon in each option.
+ * Text only: the sidebar panel has no room for an icon in each option.
  */
 export function ProfileSwitch({
   sections,
@@ -104,7 +104,7 @@ function TeamHeading() {
   return (
     <>
       <TeamDivider vertical={false} />
-      <h2 className="px-4 pt-2 text-sm font-semibold text-foreground">Administração</h2>
+      <h2 className="section-title px-4 pt-2 text-foreground">Administração</h2>
     </>
   );
 }

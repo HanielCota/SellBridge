@@ -43,7 +43,7 @@ test("as listas de produtos mostram a foto de capa ao lado do nome", async ({ pa
   await signIn(admin, ADMIN_USER);
   await enableAdminMode(admin);
   await gotoHydrated(admin, `/admin/products?query=FOTO-${stamp}`);
-  const card = admin.getByRole("listitem").filter({ hasText: title });
-  await expect(card.locator(`img[src="${PHOTO}"]`)).toBeVisible();
+  const adminRow = admin.getByRole("row").filter({ hasText: title });
+  await expect(adminRow.locator(`img[src="${PHOTO}"]`)).toBeVisible();
   await admin.close();
 });

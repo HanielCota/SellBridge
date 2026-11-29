@@ -1,4 +1,4 @@
-import { Invoice01Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { AddIcon, BillIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import {
   operationsUrlSearchSchema,
@@ -9,14 +9,12 @@ import {
 } from "@sellbridge/shared/schemas";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { useCallback, useState } from "react";
+import { useCallback, useState, type ReactNode } from "react";
 import type { z } from "zod";
-import { ChoiceChips } from "@/components/data/choice-chips";
-import type { FilterTab } from "@/components/data/filter-tabs";
+import { FilterPanel, ListToolbar } from "@/components/data/list-toolbar";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import { SearchInput } from "@/components/data/search-input";
 import { SmartDate } from "@/components/data/smart-date";
-import { UnderlineTabs } from "@/components/data/underline-tabs";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
@@ -92,18 +90,19 @@ function useOrdersNavigation() {
   );
 }
 
-const VIEW_TABS: readonly FilterTab<OrdersSearch["view"]>[] = [
-  { value: "operations", label: "Envio" },
-  { value: "reviews", label: "Avaliações" },
-  { value: "tracking", label: "Rastreio" },
-];
+/** What each part of Pedidos is for; the parts themselves are entries under Pedidos in the menu. */
+const VIEW_DESCRIPTIONS: Readonly<Record<OrdersSearch["view"], string>> = {
+  operations: "Mande os pedidos aos fornecedores e acompanhe até a entrega.",
+  reviews: "Avalie os fornecedores pelos pedidos entregues.",
+  tracking: "Acompanhe onde está cada envio.",
+};
 
 /** Sales from Shopee and TikTok Shop, which have no integration yet, are registered by hand. */
 function ManualSaleLink() {
   return (
-    <Button asChild variant="outline">
+    <Button asChild>
       <Link to="/pedidos/venda-manual">
-        <Icon icon={PlusSignIcon} aria-hidden="true" />
+        <Icon icon={AddIcon} aria-hidden="true" />
         Registrar venda manual
       </Link>
     </Button>
@@ -129,28 +128,19 @@ function OrdersPage() {
   );
   return (
     <>
-      <PageHeader
-        title="Pedidos"
-        description="Mande os pedidos aos fornecedores e acompanhe até a entrega."
-        actions={<ManualSaleLink />}
-      />
-      <UnderlineTabs
-        legend="Visão dos pedidos"
-        tabs={VIEW_TABS}
-        value={search.view}
-        onChange={(view) => updateOperations({ view })}
-      />
+      <PageHeader title="Pedidos" description={VIEW_DESCRIPTIONS[search.view]} />
       {search.view === "operations" ? (
-        <Operations search={search} onChange={updateOperations} />
+        <Operations search={search} onChange={updateOperations} action={<ManualSaleLink />} />
       ) : null}
       {search.view === "reviews" ? (
         <>
-          <OrderFilters />
+          <OrderFilters action={<ManualSaleLink />} />
           <OrderList onReview={setTarget} />
         </>
       ) : null}
       {search.view === "tracking" ? (
         <OrderTracking
+          action={<ManualSaleLink />}
           trackOrder={search.trackOrder}
           onTrackOrder={(trackOrder) => updateOperations({ trackOrder })}
         />
@@ -167,7 +157,16 @@ function OrdersPage() {
   );
 }
 
-function OrderFilters() {
+const REVIEW_GROUP_OPTIONS = REVIEW_FILTERS.map((value) => ({
+  value,
+  label: REVIEW_FILTER_LABELS[value],
+}));
+
+/**
+ * Search on the left; which orders to show (to review, reviewed, all) inside "Filtros"; the page's
+ * action last, as on every Pedidos view.
+ */
+function OrderFilters({ action }: { action: ReactNode }) {
   const search = Route.useSearch();
   const updateSearch = useOrdersNavigation();
   const { term, setTerm } = useUrlSearchQuery({
@@ -175,22 +174,35 @@ function OrderFilters() {
     commitQuery: (query) => updateSearch({ query }),
   });
   return (
-    <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-      <ChoiceChips
-        legend="Filtrar pedidos"
-        options={REVIEW_FILTERS}
-        labels={REVIEW_FILTER_LABELS}
-        value={search.review}
-        onChange={(review) => updateSearch({ review })}
+    <ListToolbar
+      action={action}
+      search={
+        <SearchInput
+          label="Buscar pedido"
+          placeholder="Buscar por pedido ou fornecedor"
+          className="w-full"
+          value={term}
+          onValueChange={setTerm}
+        />
+      }
+    >
+      <FilterPanel
+        groups={[
+          {
+            key: "review",
+            label: "Avaliação",
+            options: REVIEW_GROUP_OPTIONS,
+            value: search.review,
+            defaultValue: "pending",
+          },
+        ]}
+        onApply={({ groups }) =>
+          updateSearch({
+            review: REVIEW_FILTERS.find((option) => option === groups.review) ?? "pending",
+          })
+        }
       />
-      <SearchInput
-        label="Buscar pedido"
-        placeholder="Buscar por pedido ou fornecedor"
-        className="flex-1"
-        value={term}
-        onValueChange={setTerm}
-      />
-    </div>
+    </ListToolbar>
   );
 }
 
@@ -209,14 +221,17 @@ function OrderRow({
     >
       <SupplierLogo name={row.supplierName} logoUrl={row.supplierLogoUrl} />
       <div className="min-w-0 flex-1 space-y-0.5">
-        <p className="truncate text-sm font-medium">{row.supplierName}</p>
-        <p className="truncate text-xs text-muted-foreground">
+        <p className="truncate text-sm font-medium" title={row.supplierName}>
+          {row.supplierName}
+        </p>
+        <p className="truncate text-xs text-muted-foreground" title={row.items}>
           {row.units} {row.units === 1 ? "unidade" : "unidades"} · {row.items}
         </p>
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-          <span>{row.externalOrderId}</span>
+          {/* Long marketplace order numbers and store names wrap instead of hitting the badge. */}
+          <span className="min-w-0 wrap-anywhere">{row.externalOrderId}</span>
           <span aria-hidden="true">·</span>
-          <span>{row.storeName}</span>
+          <span className="min-w-0 wrap-anywhere">{row.storeName}</span>
           <span aria-hidden="true">·</span>
           <SmartDate date={row.orderedAt} />
         </p>
@@ -277,7 +292,7 @@ function OrderList({ onReview }: { onReview: (target: ReviewTarget) => void }) {
     const message = search.query
       ? { title: "Nenhum pedido com essa busca", description: "Tente outro número ou fornecedor." }
       : EMPTY_MESSAGES[search.review];
-    return <EmptyState icon={Invoice01Icon} {...message} />;
+    return <EmptyState icon={BillIcon} {...message} />;
   }
   return (
     <div className="space-y-4" aria-busy={query.isFetching}>

@@ -103,7 +103,7 @@ test("the customer page in the admin shows the same store health", async ({ brow
   const page = await adminContext.newPage();
   await signIn(page, ADMIN_USER);
   await enableAdminMode(page);
-  await gotoHydrated(page, `/admin/clientes/${seller.userId}`);
+  await gotoHydrated(page, `/admin/clientes/${seller.userId}?secao=lojas`);
   const row = page.getByRole("listitem").filter({ hasText: shopName });
   await expect(row.getByText("Atenção", { exact: true })).toBeVisible();
   await expect(row.getByText("há 3 horas")).toBeVisible();

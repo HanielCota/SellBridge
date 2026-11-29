@@ -1,5 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { ADMIN_USER, enableAdminMode, gotoHydrated, signIn } from "./helpers";
+import {
+  openSubpage,
+  setPeriod,
+  periodButton,
+  ADMIN_USER,
+  enableAdminMode,
+  gotoHydrated,
+  setListFilters,
+  signIn,
+} from "./helpers";
 
 /*
  * The coordination reaches the support performance screen from the queue in one click, moves
@@ -13,10 +22,13 @@ test.beforeEach(async ({ page }) => {
   await enableAdminMode(page);
 });
 
-test("a coordenação abre o desempenho pela fila e navega pelas seções", async ({ page }) => {
+test("a coordenação abre o desempenho pelo menu e navega pelas seções", async ({ page }) => {
   await gotoHydrated(page, "/admin/chamados");
-  const area = page.getByRole("group", { name: "Área do suporte" });
-  await area.getByRole("button", { name: "Desempenho" }).click();
+  // The queue and the performance screen sit side by side in the team's menu.
+  await page
+    .getByRole("navigation", { name: "Principal" })
+    .getByRole("link", { name: "Desempenho do suporte" })
+    .click();
 
   await expect(page).toHaveURL(/\/admin\/chamados\/metricas/);
   await expect(
@@ -35,12 +47,12 @@ test("a coordenação abre o desempenho pela fila e navega pelas seções", asyn
     page.getByRole("heading", { level: 2, name: "Resolvidos sem reabrir" }),
   ).toBeVisible();
 
-  const sections = page.getByRole("group", { name: "Seção" });
-  await sections.getByRole("button", { name: "Equipe" }).click();
+  // The sections are entries under "Desempenho do suporte" in the menu.
+  await openSubpage(page, "Equipe");
   await expect(page).toHaveURL(/secao=equipe/);
   await expect(page.getByRole("heading", { name: /Por pessoa/ })).toBeVisible();
 
-  await sections.getByRole("button", { name: "Assuntos" }).click();
+  await openSubpage(page, "Assuntos");
   await expect(page).toHaveURL(/secao=assuntos/);
   await page.getByRole("link", { name: "O pedido atrasou" }).first().click();
   await expect(page).toHaveURL(/\/admin\/chamados\?.*situacao=order-late/);
@@ -52,16 +64,13 @@ test("a coordenação abre o desempenho pela fila e navega pelas seções", asyn
 
 test("o período e o tipo de cliente ficam na URL e sobrevivem ao recarregar", async ({ page }) => {
   await gotoHydrated(page, "/admin/chamados/metricas");
-  await page.getByRole("group", { name: "Período" }).getByText("7 dias").click();
-  await page
-    .getByRole("group", { name: "Quem abriu" })
-    .getByRole("button", { name: "Revendedores" })
-    .click();
+  await setPeriod(page, "7 dias");
   await expect(page).toHaveURL(/period=7d/);
+  await setListFilters(page, { choose: { "Quem abriu": "Revendedores" } });
   await expect(page).toHaveURL(/origem=revendedor/);
 
   await page.reload();
-  await expect(page.getByRole("radio", { name: "7 dias" })).toBeChecked();
+  await expect(periodButton(page)).toHaveAccessibleName("Período: 7 dias");
   // Seven whole days, Monday to Sunday or wherever today falls: one bar label per day.
   await expect(page.getByRole("figure", { name: /entraram e foram resolvidos/ })).toBeVisible();
 });

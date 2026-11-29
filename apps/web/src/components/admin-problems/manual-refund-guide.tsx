@@ -1,9 +1,9 @@
-import { BubbleChatIcon } from "@hugeicons/core-free-icons";
+import { ChatRoundDotsIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { AdminFacts, AdminPanel, AdminStatus, type AdminFact } from "@/components/admin-console";
 import { CopyButton } from "@/components/integrations/copy-button";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -13,15 +13,6 @@ import { manualRefundExplanation } from "@/features/supplier-payments/manual-ref
 import { errorMessage } from "@/lib/errors";
 
 type ManualRefund = Awaited<ReturnType<typeof getManualRefundFn>>;
-
-function Fact({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="space-y-0.5">
-      <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm font-medium break-words">{children}</dd>
-    </div>
-  );
-}
 
 function ChargeFact({ chargeId }: { chargeId: string | null }) {
   if (chargeId === null) {
@@ -34,23 +25,35 @@ function ChargeFact({ chargeId }: { chargeId: string | null }) {
   );
 }
 
-function RefundFacts({ refund }: { refund: ManualRefund }) {
-  return (
-    <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <Fact label="Valor a devolver">{formatCents(refund.amountCents)}</Fact>
-      <Fact label="Para quem">{`${refund.resellerName} (revendedor), pedido ${refund.orderNumber}`}</Fact>
-      <Fact label="De onde sai">{`Conta Asaas do fornecedor ${refund.supplierName}`}</Fact>
-      <Fact label={refund.deadline.passed ? "Prazo acabou em" : "Devolver até"}>
-        {refund.lastDay}
-      </Fact>
-      <Fact label="Taxa do SellBridge que saiu da conta">
-        {formatCents(refund.platformFeeCents)}
-      </Fact>
-      <Fact label="Código da cobrança no Asaas">
-        <ChargeFact chargeId={refund.chargeId} />
-      </Fact>
-    </dl>
-  );
+function refundFacts(refund: ManualRefund): AdminFact[] {
+  return [
+    { key: "amount", label: "Valor a devolver", value: formatCents(refund.amountCents) },
+    {
+      key: "to",
+      label: "Para quem",
+      value: `${refund.resellerName} (revendedor), pedido ${refund.orderNumber}`,
+    },
+    {
+      key: "from",
+      label: "De onde sai",
+      value: `Conta Asaas do fornecedor ${refund.supplierName}`,
+    },
+    {
+      key: "deadline",
+      label: refund.deadline.passed ? "Prazo acabou em" : "Devolver até",
+      value: refund.lastDay,
+    },
+    {
+      key: "fee",
+      label: "Taxa do SellBridge que saiu da conta",
+      value: formatCents(refund.platformFeeCents),
+    },
+    {
+      key: "charge",
+      label: "Código da cobrança no Asaas",
+      value: <ChargeFact chargeId={refund.chargeId} />,
+    },
+  ];
 }
 
 /** The reseller's ticket about the order, where the team says the money is on its way back. */
@@ -66,7 +69,7 @@ function ResellerTicket({ refund }: { refund: ManualRefund }) {
   return (
     <Button asChild variant="outline" className="w-fit">
       <Link to="/admin/chamados/$ticketId" params={{ ticketId: refund.ticketId }}>
-        <Icon icon={BubbleChatIcon} aria-hidden="true" />
+        <Icon icon={ChatRoundDotsIcon} aria-hidden="true" />
         Abrir o chamado do revendedor
       </Link>
     </Button>
@@ -109,11 +112,11 @@ function PendingRefund({ refund }: { refund: ManualRefund }) {
     <>
       <p className="text-sm">{manualRefundExplanation(refund.paidByPix)}</p>
       <p className="text-sm font-medium">{deadline.text}</p>
-      <RefundFacts refund={refund} />
+      <AdminFacts facts={refundFacts(refund)} columns={2} />
       <ResellerTicket refund={refund} />
       {deadline.passed ? null : (
         <>
-          <h3 className="text-sm font-medium">Passo a passo</h3>
+          <h3 className="text-subhead font-semibold">Passo a passo</h3>
           <RefundSteps refund={refund} />
         </>
       )}
@@ -129,24 +132,33 @@ function PendingRefund({ refund }: { refund: ManualRefund }) {
 export function ManualRefundGuide({ shipmentPaymentId }: { shipmentPaymentId: string }) {
   const query = useQuery(manualRefundQueryOptions(shipmentPaymentId));
   if (query.isPending) {
-    return <Skeleton className="h-64 rounded-3xl" />;
+    return <Skeleton className="h-64 rounded-2xl" />;
   }
   if (query.isError) {
-    return <p className="text-sm text-destructive">{errorMessage(query.error)}</p>;
+    return (
+      <AdminPanel title="Devolução manual">
+        <p className="text-sm text-destructive">{errorMessage(query.error)}</p>
+      </AdminPanel>
+    );
   }
   const refund = query.data;
-  const amount = formatCents(refund.amountCents);
+  const status = refund.refunded ? (
+    <AdminStatus tone="success" label="Devolvido" />
+  ) : (
+    <AdminStatus tone={refund.deadline.passed ? "danger" : "warning"} label="A devolver" />
+  );
   return (
-    <section className="surface-card grid gap-4 rounded-3xl bg-card p-5">
-      <h2 className="text-subhead font-medium">{`Devolução manual de ${amount}`}</h2>
-      {refund.refunded ? (
-        <p className="text-sm">
-          Este pagamento já foi devolvido ao revendedor. Pode marcar o problema como resolvido, logo
-          abaixo.
-        </p>
-      ) : (
-        <PendingRefund refund={refund} />
-      )}
-    </section>
+    <AdminPanel title={`Devolução manual de ${formatCents(refund.amountCents)}`} actions={status}>
+      <div className="grid gap-4">
+        {refund.refunded ? (
+          <p className="text-sm">
+            Este pagamento já foi devolvido ao revendedor. Pode marcar o problema como resolvido,
+            logo abaixo.
+          </p>
+        ) : (
+          <PendingRefund refund={refund} />
+        )}
+      </div>
+    </AdminPanel>
   );
 }

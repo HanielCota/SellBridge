@@ -1,4 +1,5 @@
 import { STAFF_ROLE_LABELS } from "@sellbridge/shared/staff-access";
+import { AdminPanel } from "@/components/admin-console";
 import {
   NO_REOPEN_ABOVE_TEAM_GAP,
   NO_REOPEN_NEEDS_SUPPORT_GAP,
@@ -183,7 +184,7 @@ function TeamTotalsRow({ report }: { report: SupportPerformanceReport }) {
 function TeamTableHead() {
   return (
     <thead>
-      <tr className="text-xs text-muted-foreground">
+      <tr className="text-footnote text-muted-foreground">
         {HEADERS.map((header) => (
           <th
             key={header.label}
@@ -209,16 +210,17 @@ function TeamTableHead() {
 
 export function TeamTable({ report }: { report: SupportPerformanceReport }) {
   return (
-    <section aria-labelledby="team-table-title" className="surface-card rounded-3xl bg-card p-5">
-      <h2 id="team-table-title" className="text-subhead font-medium text-muted-foreground">
-        Por pessoa · cada chamado conta para quem o resolveu
-      </h2>
+    <AdminPanel
+      title="Por pessoa"
+      description="Cada chamado conta para quem o resolveu."
+      count={report.team.length}
+    >
       {report.team.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">
           Ninguém na equipe de suporte ainda. Convide em Equipe.
         </p>
       ) : (
-        <div className="relative mt-5 overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[56rem] text-sm tabular-nums">
             <TeamTableHead />
             <tbody className="divide-y">
@@ -230,6 +232,6 @@ export function TeamTable({ report }: { report: SupportPerformanceReport }) {
           </table>
         </div>
       )}
-    </section>
+    </AdminPanel>
   );
 }

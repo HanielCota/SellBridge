@@ -1,4 +1,5 @@
-import { Location01Icon } from "@hugeicons/core-free-icons";
+import { Icon } from "@/components/icons/icon";
+import { MapPointIcon } from "@/components/icons/solar";
 import { BRAZILIAN_STATE_NAMES } from "@sellbridge/shared/brazilian-states";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -11,7 +12,10 @@ import {
 
 const BRAZIL_FLAG_GREEN = 'fill="#009C3B"';
 const MINAS_GERAIS_TRIANGLE = 'd="M10 3 14.2 10.4H5.8Z"';
-const MAP_PIN_PATH = `d="${String(Location01Icon[0]?.[1].d)}"`;
+/** The pin's first path, as the icon library draws it. */
+const MAP_PIN_PATH =
+  /<path d="[^"]+"/.exec(renderToStaticMarkup(<Icon icon={MapPointIcon} />))?.[0] ??
+  "<no pin path>";
 
 function renderTrigger(value: string): string {
   return renderToStaticMarkup(<SupplierStateSelect value={value} onChange={() => undefined} />);

@@ -1,11 +1,15 @@
-import { PlusSignIcon } from "@hugeicons/core-free-icons";
+import { AddIcon, KeyIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
 import { ApiKeyList } from "@/components/integrations/api-key-list";
 import { CreateApiKeyDialog } from "@/components/integrations/create-api-key-dialog";
-import { CompactEmpty, IntegrationsSection } from "@/components/integrations/integrations-layout";
+import {
+  DeveloperCard,
+  DeveloperCardBody,
+  DeveloperCardEmpty,
+} from "@/components/integrations/integrations-layout";
 import {
   type ApiKeyToRevoke,
   RevokeApiKeyDialog,
@@ -31,20 +35,26 @@ function ApiKeysContent({
   const locked = useIntegrationsLocked();
   if (query.isPending) {
     return (
-      <Skeleton className="h-40 rounded-3xl" aria-busy="true" aria-label="Carregando chaves" />
+      <DeveloperCardBody>
+        <Skeleton className="h-24 rounded-2xl" aria-busy="true" aria-label="Carregando chaves" />
+      </DeveloperCardBody>
     );
   }
   if (query.isError) {
-    return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
+    return (
+      <DeveloperCardBody>
+        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
+      </DeveloperCardBody>
+    );
   }
   if (query.data.length === 0) {
     return (
-      <CompactEmpty
+      <DeveloperCardEmpty
         text="Nenhuma chave criada ainda."
         action={
           <DisabledHint reason={locked ? INTEGRATIONS_LOCKED_REASON : undefined}>
             <Button variant="outline" disabled={locked} onClick={onCreate}>
-              <Icon icon={PlusSignIcon} aria-hidden="true" />
+              <Icon icon={AddIcon} aria-hidden="true" />
               Nova chave
             </Button>
           </DisabledHint>
@@ -68,11 +78,11 @@ export function ApiKeysSection() {
   // With no key yet the empty line carries the button; a second one beside the title repeats it.
   const hasKeys = (useQuery(apiKeysQueryOptions()).data?.length ?? 0) > 0;
   return (
-    <IntegrationsSection
+    <DeveloperCard
       id="chaves-de-api"
       title="Chaves de acesso (API)"
-      description="Cada chave deixa um sistema seu ler os dados desta conta, só com as permissões que você marcar. Use uma chave para cada sistema."
-      level={3}
+      description="Cada chave deixa um sistema seu ler os dados desta conta, só com as permissões que você marcar."
+      icon={KeyIcon}
       action={
         hasKeys ? (
           <DisabledHint reason={locked ? INTEGRATIONS_LOCKED_REASON : undefined}>
@@ -82,7 +92,7 @@ export function ApiKeysSection() {
               disabled={locked}
               onClick={() => setIsCreating(true)}
             >
-              <Icon icon={PlusSignIcon} aria-hidden="true" />
+              <Icon icon={AddIcon} aria-hidden="true" />
               Nova chave
             </Button>
           </DisabledHint>
@@ -92,6 +102,6 @@ export function ApiKeysSection() {
       <ApiKeysContent onCreate={() => setIsCreating(true)} onRevoke={setPendingRevoke} />
       <CreateApiKeyDialog open={isCreating} onOpenChange={setIsCreating} />
       <RevokeApiKeyDialog apiKey={pendingRevoke} onClose={() => setPendingRevoke(null)} />
-    </IntegrationsSection>
+    </DeveloperCard>
   );
 }

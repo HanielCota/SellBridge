@@ -22,9 +22,6 @@ function SuppliersPage() {
       onSearch={(query) =>
         void navigate({ search: (previous) => ({ ...previous, query, page: 1 }), replace: true })
       }
-      onPanelFilter={(panel) =>
-        void navigate({ search: (previous) => ({ ...previous, panel, page: 1 }), replace: true })
-      }
       onPageChange={(page) =>
         void navigate({ search: (previous) => ({ ...previous, page }), replace: true })
       }

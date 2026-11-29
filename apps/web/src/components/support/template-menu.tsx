@@ -1,4 +1,4 @@
-import { FlashIcon } from "@hugeicons/core-free-icons";
+import { BoltIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { IconAction } from "@/components/support/composer-parts";
 import {
@@ -28,7 +28,7 @@ export function TemplateMenu({
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <IconAction label="Respostas prontas">
-          <Icon icon={FlashIcon} aria-hidden="true" />
+          <Icon icon={BoltIcon} aria-hidden="true" />
         </IconAction>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" className="w-80">

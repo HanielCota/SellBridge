@@ -95,7 +95,7 @@ function MenuLink({
   icon,
   label,
 }: {
-  to: "/perfil" | "/onboarding";
+  to: "/perfil" | "/configuracoes" | "/onboarding";
   icon: NavGlyphName;
   label: string;
 }) {
@@ -122,6 +122,9 @@ function MenuEntry({
 }) {
   if (entry === "profile") {
     return <MenuLink to="/perfil" icon="profile" label="Meu perfil" />;
+  }
+  if (entry === "settings") {
+    return <MenuLink to="/configuracoes" icon="settings" label="Configurações" />;
   }
   if (entry === "sellerData") {
     return <MenuLink to="/onboarding" icon="id" label="Meu cadastro" />;
@@ -151,19 +154,37 @@ interface UserMenuProps {
   /** What the card shows (photo, name, e-mail, caret); the whole card opens the menu. */
   children: ReactNode;
   className?: string;
+  /** Where the menu opens: below the header card, above the sidebar's. */
+  placement?: UserMenuPlacement;
+  /** Items placed first, under the e-mail (the sidebar puts the area switch here). */
+  leading?: ReactNode;
 }
 
+export interface UserMenuPlacement {
+  side: "top" | "bottom" | "right";
+  align: "start" | "end";
+  /** "trigger" matches the card's width; "fixed" keeps the menu's own width. */
+  width: "trigger" | "fixed";
+}
+
+const HEADER_PLACEMENT: UserMenuPlacement = { side: "bottom", align: "end", width: "fixed" };
+
 /**
- * The header account card's menu, opening below the card: the e-mail, the profile, the
+ * The account card's menu (header or sidebar): the e-mail, the profile, the
  * registration, the team mode, the theme and signing out, last.
  */
-export function UserMenu({ user, adminMode, profileKind, children, className }: UserMenuProps) {
-  const signOut = useSignOut();
+export function UserMenu({
+  user,
+  adminMode,
+  profileKind,
+  children,
+  className,
+  placement = HEADER_PLACEMENT,
+  leading = null,
+}: UserMenuProps) {
   // Opened with the mouse, closing should not hand focus back to the card and light its ring;
   // from the keyboard it still does, so you know where you are.
   const openedWithPointer = useRef(false);
-  const teamOnly = appRoute.useRouteContext({ select: (context) => context.session.teamOnly });
-  const entries = accountMenuEntries({ profileKind, isStaff: isStaffRole(user.role), teamOnly });
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -183,8 +204,8 @@ export function UserMenu({ user, adminMode, profileKind, children, className }: 
         {children}
       </DropdownMenuTrigger>
       <DropdownMenuContent
-        side="bottom"
-        align="end"
+        side={placement.side}
+        align={placement.align}
         sideOffset={8}
         collisionPadding={MENU_COLLISION_PADDING_IN_PX}
         onCloseAutoFocus={(event) => {
@@ -192,22 +213,42 @@ export function UserMenu({ user, adminMode, profileKind, children, className }: 
             event.preventDefault();
           }
         }}
-        className="staff-account-menu staff-account-menu-header"
+        className={cn(
+          "staff-account-menu",
+          placement.width === "fixed" && "staff-account-menu-header",
+        )}
       >
-        <DropdownMenuLabel className="staff-account-email">
-          <bdi dir="ltr">{user.email}</bdi>
-        </DropdownMenuLabel>
-        <DropdownMenuSeparator />
-        {entries.map((entry) => (
-          <MenuEntry
-            key={entry}
-            entry={entry}
-            user={user}
-            adminMode={adminMode}
-            onSignOut={() => void signOut()}
-          />
-        ))}
+        <MenuItems user={user} adminMode={adminMode} profileKind={profileKind} leading={leading} />
       </DropdownMenuContent>
     </DropdownMenu>
+  );
+}
+
+function MenuItems({
+  user,
+  adminMode,
+  profileKind,
+  leading,
+}: Pick<UserMenuProps, "user" | "adminMode" | "profileKind" | "leading">) {
+  const signOut = useSignOut();
+  const teamOnly = appRoute.useRouteContext({ select: (context) => context.session.teamOnly });
+  const entries = accountMenuEntries({ profileKind, isStaff: isStaffRole(user.role), teamOnly });
+  return (
+    <>
+      <DropdownMenuLabel className="staff-account-email">
+        <bdi dir="ltr">{user.email}</bdi>
+      </DropdownMenuLabel>
+      <DropdownMenuSeparator />
+      {leading}
+      {entries.map((entry) => (
+        <MenuEntry
+          key={entry}
+          entry={entry}
+          user={user}
+          adminMode={adminMode}
+          onSignOut={() => void signOut()}
+        />
+      ))}
+    </>
   );
 }

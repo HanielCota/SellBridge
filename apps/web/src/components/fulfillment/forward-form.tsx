@@ -234,7 +234,7 @@ function ForwardButton({
     // The label is long: on a narrow phone it wraps inside the button instead of overflowing.
     <Button
       type="submit"
-      className="h-auto min-h-9 w-full py-2 text-balance whitespace-normal sm:w-auto"
+      className="h-auto min-h-11 w-full py-2 text-balance whitespace-normal sm:w-auto"
       disabled={pending || blocked}
     >
       {pending ? "Enviando…" : idleLabel}
@@ -284,7 +284,7 @@ function useForwardForm(
       return forwardOrderFn({ data: parsed.data });
     },
     onSuccess: onForwarded,
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   const [notesChecked, setNotesChecked] = useState(false);
   function submit() {

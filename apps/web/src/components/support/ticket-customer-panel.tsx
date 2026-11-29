@@ -1,12 +1,13 @@
-import { Copy01Icon, IdIcon, Login03Icon } from "@hugeicons/core-free-icons";
+import { CopyIcon, Login2Icon, PassportMinimalisticIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { TicketSummary, TicketThread } from "@sellbridge/database/repositories";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { CustomerContactDetails } from "@/components/admin/customer-contact-details";
 import { SmartDate } from "@/components/data/smart-date";
-import { TicketStatusBadge } from "@/components/support/ticket-status-badge";
-import { Button } from "@/components/ui/button";
+import { AdminPanel, AdminRows } from "@/components/admin-console";
+import { TicketStateStatus } from "@/components/admin-tickets/ticket-statuses";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { StaffCustomerContact } from "@/features/admin/customer-contact";
 import { useImpersonate } from "@/features/admin/use-impersonate";
@@ -29,7 +30,7 @@ function CustomerFileLink({ userId }: { userId: string }) {
     <PanelAction label="Ver ficha do cliente">
       <Button asChild variant="outline" size="icon-sm" aria-label="Ver ficha do cliente">
         <Link to="/admin/clientes/$userId" params={{ userId }}>
-          <Icon icon={IdIcon} aria-hidden="true" />
+          <Icon icon={PassportMinimalisticIcon} aria-hidden="true" />
         </Link>
       </Button>
     </PanelAction>
@@ -47,7 +48,7 @@ function EnterAccountButton({ userId, action }: { userId: string; action: EnterA
         disabled={pendingUserId !== null}
         onClick={() => void impersonate(userId, action.path)}
       >
-        <Icon icon={Login03Icon} aria-hidden="true" />
+        <Icon icon={Login2Icon} aria-hidden="true" />
       </Button>
     </PanelAction>
   );
@@ -84,7 +85,7 @@ function CustomerActions({
           aria-label="Copiar e-mail do cliente"
           onClick={() => void copyToClipboard(ticket.createdByEmail, "E-mail copiado")}
         >
-          <Icon icon={Copy01Icon} aria-hidden="true" />
+          <Icon icon={CopyIcon} aria-hidden="true" />
         </Button>
       </PanelAction>
     </div>
@@ -117,7 +118,8 @@ function CustomerCard({
   );
 }
 
-function RelatedTickets({
+/** The store's other tickets, newest first; a link to the whole list when there are more. */
+function RelatedTicketsPanel({
   tenantName,
   tickets,
   total,
@@ -127,44 +129,51 @@ function RelatedTickets({
   total: number;
 }) {
   if (tickets.length === 0) {
-    return <p className="text-xs text-muted-foreground">Nenhum outro chamado da loja.</p>;
+    return null;
   }
   return (
-    <div className="space-y-2">
-      <h2 className="text-xs text-muted-foreground">Outros chamados · {total}</h2>
-      <ul className="-mx-2">
+    <AdminPanel
+      title="Outros chamados da loja"
+      count={total}
+      flush
+      {...(total > tickets.length
+        ? {
+            actions: (
+              <Link
+                to="/admin/chamados"
+                search={{ query: tenantName }}
+                className={buttonVariants({ variant: "ghost", size: "xs" })}
+              >
+                Ver todos
+              </Link>
+            ),
+          }
+        : {})}
+    >
+      <AdminRows label="Outros chamados da loja">
         {tickets.map((ticket) => (
           <li key={ticket.id}>
             <Link
               to="/admin/chamados/$ticketId"
               params={{ ticketId: ticket.id }}
-              className="block space-y-0.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-muted"
+              className="block space-y-1.5 px-5 py-3 outline-none transition-colors hover:bg-muted/60 focus-visible:bg-muted/60"
             >
-              <span className="line-clamp-1 text-sm">{ticket.subject}</span>
+              <span className="line-clamp-1 text-sm font-medium">{ticket.subject}</span>
               <span className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                <TicketStatusBadge status={ticket.status} />
+                <TicketStateStatus status={ticket.status} />
                 <SmartDate date={ticket.updatedAt} />
               </span>
             </Link>
           </li>
         ))}
-      </ul>
-      {total > tickets.length ? (
-        <Link
-          to="/admin/chamados"
-          search={{ query: tenantName }}
-          className="inline-block text-xs text-muted-foreground hover:text-foreground"
-        >
-          Ver todos
-        </Link>
-      ) : null}
-    </div>
+      </AdminRows>
+    </AdminPanel>
   );
 }
 
 /**
- * Who opened the ticket, their billing address (and phone for admins), shortcuts to act on their
- * account and the store's ticket history.
+ * Who opened the ticket, their billing address (and phone for admins) and shortcuts to act on
+ * their account; then the store's other tickets in a panel of their own.
  */
 export function TicketCustomerPanel({
   ticket,
@@ -180,21 +189,18 @@ export function TicketCustomerPanel({
   access: CustomerAccess;
 }) {
   return (
-    <aside
-      className="surface-card space-y-5 rounded-3xl bg-card p-5"
-      aria-label="Contexto do cliente"
-    >
-      <CustomerCard ticket={ticket} access={access} />
-      <div className="border-t pt-4">
-        <CustomerContactDetails contact={contact} />
-      </div>
-      <div className="border-t pt-4">
-        <RelatedTickets
-          tenantName={ticket.tenantName}
-          tickets={relatedTickets}
-          total={relatedTotal}
-        />
-      </div>
-    </aside>
+    <>
+      <AdminPanel title="Cliente" label="Contexto do cliente">
+        <div className="space-y-5">
+          <CustomerCard ticket={ticket} access={access} />
+          <CustomerContactDetails contact={contact} />
+        </div>
+      </AdminPanel>
+      <RelatedTicketsPanel
+        tenantName={ticket.tenantName}
+        tickets={relatedTickets}
+        total={relatedTotal}
+      />
+    </>
   );
 }

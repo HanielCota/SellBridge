@@ -15,11 +15,20 @@ function testOrderCard(page: Page) {
   return page.getByRole("region", { name: "Pedido de teste" });
 }
 
+/** Deleting asks first: confirms in the dialog. */
+async function confirmDelete(page: Page) {
+  await page
+    .getByRole("dialog", { name: "Excluir o pedido de teste?" })
+    .getByRole("button", { name: "Excluir pedido de teste" })
+    .click();
+}
+
 /** Starts from no test order, whatever an earlier run left behind. */
 async function clearTestOrder(page: Page) {
-  const remove = testOrderCard(page).getByRole("button", { name: "Apagar pedido de teste" });
+  const remove = testOrderCard(page).getByRole("button", { name: "Excluir pedido de teste" });
   if (await remove.isVisible()) {
     await remove.click();
+    await confirmDelete(page);
     await expect(testOrderCard(page).getByText("Quer ver como um pedido anda?")).toBeVisible();
   }
 }
@@ -50,8 +59,22 @@ test("walks a test order from received to delivered and deletes it", async ({ pa
   await card.getByRole("button", { name: "Marcar como entregue" }).click();
 
   await expect(card.getByText("Pronto: é assim que um pedido de verdade anda.")).toBeVisible();
-  await card.getByRole("button", { name: "Apagar pedido de teste" }).click();
+  await card.getByRole("button", { name: "Excluir pedido de teste" }).click();
+  await confirmDelete(page);
   await expect(card.getByRole("button", { name: "Criar pedido de teste" })).toBeVisible();
+});
+
+test("asks before deleting the test order and keeps it on cancel", async ({ page }) => {
+  const card = testOrderCard(page);
+
+  await card.getByRole("button", { name: "Criar pedido de teste" }).click();
+  await card.getByRole("button", { name: "Excluir pedido de teste" }).click();
+  const dialog = page.getByRole("dialog", { name: "Excluir o pedido de teste?" });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole("button", { name: "Cancelar" }).click();
+
+  await expect(dialog).toBeHidden();
+  await expect(card.getByText("Comprador de teste", { exact: false })).toBeVisible();
 });
 
 test("keeps the test order out of the real order queue", async ({ page }) => {

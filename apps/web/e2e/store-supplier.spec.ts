@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  setListFilters,
   completeOnboarding,
   gotoHydrated,
   pickSupplier,
@@ -95,7 +96,10 @@ test("cada loja vende os fornecedores escolhidos, adicionados e tirados depois",
   // No shop sells BH Beauty anymore: its products can't be published until one does.
   await gotoHydrated(page, "/fornecedores");
   await page.getByRole("link", { name: "BH Beauty Distribuidora" }).click();
-  await page.getByLabel("Só com estoque").click();
+  await expect(
+    page.getByRole("heading", { name: "BH Beauty Distribuidora", exact: true }),
+  ).toBeVisible();
+  await setListFilters(page, { toggle: ["Só com estoque"] });
   await expect(page).toHaveURL(/inStock=true/);
   await expect(
     page.getByText("Para publicar, adicione este fornecedor a uma das suas lojas."),
@@ -105,7 +109,7 @@ test("cada loja vende os fornecedores escolhidos, adicionados e tirados depois",
 
   // The shops already connected can start selling it right there.
   await expect(page).toHaveURL(/\/lojas/);
-  const addStore = page.getByRole("region", { name: "Adicionar loja" });
+  const addStore = page.getByRole("region", { name: "Conectar loja" });
   await expect(
     addStore.getByText("Vender BH Beauty Distribuidora numa loja que você já tem"),
   ).toBeVisible();
@@ -150,8 +154,7 @@ test("cada loja vende os fornecedores escolhidos, adicionados e tirados depois",
       "Produtos de Rio Pet Atacado e BH Beauty Distribuidora para a loja Loja Beleza.",
     ),
   ).toBeVisible();
-  await page.getByRole("combobox", { name: "Fornecedor" }).click();
-  await page.getByRole("option", { name: "BH Beauty Distribuidora" }).click();
+  await setListFilters(page, { choose: { Fornecedor: "BH Beauty Distribuidora" } });
   await expect(page).toHaveURL(/supplier=/);
   await expect(
     page.getByText("Produtos de BH Beauty Distribuidora para a loja Loja Beleza."),

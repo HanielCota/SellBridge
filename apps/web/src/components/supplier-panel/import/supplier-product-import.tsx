@@ -1,4 +1,4 @@
-import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { CheckCircleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { SupplierImportResult } from "@sellbridge/shared/supplier-panel-import-schemas";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -36,13 +36,13 @@ function ImportDone(props: {
   return (
     <output className="surface-card flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-12 text-center">
       <Icon
-        icon={CheckmarkCircle02Icon}
+        icon={CheckCircleIcon}
         className="size-8 text-emerald-600 dark:text-emerald-500"
         weight="light"
         aria-hidden="true"
       />
       <div className="max-w-md space-y-1">
-        <h2 className="text-subhead font-medium">Importação concluída</h2>
+        <h2 className="section-title">Importação concluída</h2>
         <p className="text-sm text-muted-foreground">
           {importDoneSummary(result, leftOut?.rows ?? 0)}
         </p>

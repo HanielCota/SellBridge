@@ -1,8 +1,4 @@
-import {
-  PROBLEM_AREA_LABELS,
-  PROBLEM_AREAS,
-  type ProblemArea,
-} from "@sellbridge/shared/problem-areas";
+import { PROBLEM_AREA_LABELS, PROBLEM_AREAS } from "@sellbridge/shared/problem-areas";
 import {
   type ProblemPeriod,
   type ProblemSearchParams,
@@ -11,17 +7,10 @@ import {
 } from "@sellbridge/shared/schemas";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { AdminPage, AdminPanel, AdminTabs, type AdminTab } from "@/components/admin-console";
 import { ProblemList } from "@/components/admin-problems/problem-list";
 import { FilterTabs, type FilterTab } from "@/components/data/filter-tabs";
-import { PageHeader } from "@/components/layout/page-header";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { FilterPanel, ListToolbar, type FilterGroupSpec } from "@/components/data/list-toolbar";
 import { problemListQueryOptions } from "@/features/admin-problems/problems.queries";
 
 export const Route = createFileRoute("/_app/admin/problemas/")({
@@ -36,9 +25,10 @@ export const Route = createFileRoute("/_app/admin/problemas/")({
   component: ProblemsPage,
 });
 
-const STATUS_TABS: FilterTab<ProblemStatusFilter>[] = [
-  { value: "open", label: "Em aberto" },
-  { value: "resolved", label: "Resolvidos" },
+/** The queue's two states as tabs: the team works "Em aberto"; "Resolvidos" is the record. */
+const STATUS_TABS: readonly { key: ProblemStatusFilter; label: string }[] = [
+  { key: "open", label: "Em aberto" },
+  { key: "resolved", label: "Resolvidos" },
 ];
 
 const PERIOD_TABS: FilterTab<ProblemPeriod>[] = [
@@ -65,71 +55,72 @@ function useUpdateSearch() {
     });
 }
 
-function AreaSelect({
-  value,
-  onChange,
-}: {
-  value: ProblemArea | undefined;
-  onChange: (area: ProblemArea | undefined) => void;
-}) {
-  return (
-    <div className="flex items-center gap-2">
-      <Label htmlFor="problem-area" className="shrink-0 text-sm text-muted-foreground">
-        Área
-      </Label>
-      <Select
-        value={value ?? ALL_AREAS}
-        onValueChange={(next) => onChange(PROBLEM_AREAS.find((area) => area === next))}
-      >
-        <SelectTrigger id="problem-area" className="w-full sm:w-48">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value={ALL_AREAS}>Todas as áreas</SelectItem>
-          {PROBLEM_AREAS.map((area) => (
-            <SelectItem key={area} value={area}>
-              {PROBLEM_AREA_LABELS[area]}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </div>
-  );
+function statusTabs(search: ProblemSearchParams): AdminTab[] {
+  return STATUS_TABS.map((tab) => ({
+    key: tab.key,
+    label: tab.label,
+    link: { to: "/admin/problemas", search: { ...search, status: tab.key } },
+  }));
+}
+
+/** "Filtros": the area the problem comes from; the state lives in the tabs. */
+function areaFilterGroup(search: ProblemSearchParams): FilterGroupSpec {
+  return {
+    key: "area",
+    label: "Área",
+    options: [
+      { value: ALL_AREAS, label: "Todas as áreas" },
+      ...PROBLEM_AREAS.map((area) => ({ value: area, label: PROBLEM_AREA_LABELS[area] })),
+    ],
+    value: search.area ?? ALL_AREAS,
+    defaultValue: ALL_AREAS,
+  };
 }
 
 function ProblemsPage() {
   const search = Route.useSearch();
   const updateSearch = useUpdateSearch();
   const query = useInfiniteQuery(problemListQueryOptions(search));
-  const filtered = search.area !== undefined;
+  const showingResolved = search.status === "resolved";
   return (
-    <>
-      <PageHeader
-        title="Problemas"
-        description="Erros que o site e as tarefas em segundo plano registraram, o mais recente primeiro. Cada um some 30 dias depois da última vez que aconteceu. Devolução e pagamento guardado em aberto ficam na lista, em qualquer período, até alguém marcar como resolvido."
-      />
-      <div className="flex flex-col gap-3 lg:flex-row lg:flex-wrap lg:items-center">
-        <FilterTabs
-          legend="Mostrar problemas"
-          tabs={STATUS_TABS}
-          value={search.status}
-          onChange={(status) => updateSearch({ status })}
+    <AdminPage
+      title="Problemas"
+      description="Erros do site e das tarefas automáticas, do mais recente ao mais antigo."
+      tabs={
+        <AdminTabs
+          label="Situação dos problemas"
+          tabs={statusTabs(search)}
+          current={search.status}
         />
+      }
+    >
+      <ListToolbar>
         <FilterTabs
           legend="Período"
           tabs={PERIOD_TABS}
           value={search.period}
           onChange={(period) => updateSearch({ period })}
         />
-        <AreaSelect value={search.area} onChange={(area) => updateSearch({ area })} />
-      </div>
-      <ProblemList
-        query={query}
-        showingResolved={search.status === "resolved"}
-        filtered={filtered}
-        periodPhrase={PERIOD_PHRASES[search.period]}
-        onClearFilters={() => updateSearch({ area: undefined })}
-      />
-    </>
+        <FilterPanel
+          groups={[areaFilterGroup(search)]}
+          onApply={({ groups }) =>
+            updateSearch({ area: PROBLEM_AREAS.find((area) => area === groups.area) })
+          }
+        />
+      </ListToolbar>
+      <AdminPanel
+        label={showingResolved ? "Problemas resolvidos" : "Problemas em aberto"}
+        description="Cada um some 30 dias depois da última vez; devolução e pagamento guardado ficam até serem resolvidos."
+        flush
+      >
+        <ProblemList
+          query={query}
+          showingResolved={showingResolved}
+          filtered={search.area !== undefined}
+          periodPhrase={PERIOD_PHRASES[search.period]}
+          onClearFilters={() => updateSearch({ area: undefined })}
+        />
+      </AdminPanel>
+    </AdminPage>
   );
 }

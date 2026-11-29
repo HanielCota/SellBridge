@@ -45,7 +45,7 @@ const GENERIC_SIGN_UP_ERROR =
 // No "account already exists" message: the sign-up answers like a new one and the mailbox owner
 // is told by e-mail (`onExistingUserSignUp`), so the page never reveals which e-mails exist.
 const SIGN_UP_ERRORS: Record<string, string> = {
-  PASSWORD_TOO_SHORT: "A senha é muito curta.",
+  PASSWORD_TOO_SHORT: `Use pelo menos ${MIN_PASSWORD_LENGTH} caracteres na senha.`,
   [PASSWORD_COMPROMISED_CODE]: PASSWORD_COMPROMISED_MESSAGE,
 };
 

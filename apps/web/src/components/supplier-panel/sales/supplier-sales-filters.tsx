@@ -25,7 +25,7 @@ const SUPPLIER_HOME_PERIODS = [
   "365d",
   "custom",
 ] as const satisfies readonly PeriodPreset[];
-const SELECT_CLASS_NAME = "w-full min-w-44 rounded-full sm:w-auto";
+const SELECT_CLASS_NAME = "w-full min-w-44 sm:w-auto";
 
 function isSituation(value: string): value is SupplierSalesSituation {
   return SUPPLIER_SALES_SITUATIONS.some((situation) => situation === value);

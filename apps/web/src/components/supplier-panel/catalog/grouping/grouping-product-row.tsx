@@ -158,7 +158,7 @@ export function GroupingProductRow(props: GroupingProductRowProps) {
     <li
       className={cn(
         "grid gap-3 rounded-2xl border p-3",
-        draft.checked ? "border-field-border bg-card" : "border-dashed border-field-border",
+        draft.checked ? "border-border bg-card" : "border-dashed border-border",
         problems.length > 0 && "border-destructive/60",
       )}
     >

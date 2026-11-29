@@ -8,9 +8,9 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { AdminDownloadMenu } from "@/components/admin-report/admin-download-menu";
 import { AuditTable } from "@/components/admin-audit/audit-table";
-import { FilterTabs, type FilterTab } from "@/components/data/filter-tabs";
+import { ListToolbar } from "@/components/data/list-toolbar";
 import { SearchInput } from "@/components/data/search-input";
-import { PageHeader } from "@/components/layout/page-header";
+import { AdminPage, AdminPanel, AdminTabs, type AdminTab } from "@/components/admin-console";
 import { auditQueryOptions } from "@/features/admin-audit/audit.queries";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { prefetchOnServer } from "@/lib/prefetch";
@@ -30,12 +30,24 @@ export const Route = createFileRoute("/_app/admin/auditoria")({
   component: AuditPage,
 });
 
-const SOURCE_TABS: FilterTab<AuditSourceFilter | undefined>[] = [
-  { value: undefined, label: "Tudo" },
-  { value: "account", label: "Contas" },
-  { value: "catalog", label: "Catálogo" },
-  { value: "support", label: "Suporte" },
+/** The trail's areas as tabs: one tap instead of a filter panel, and the area stays in the URL. */
+const SOURCE_TABS: readonly { key: AuditSourceFilter | "all"; label: string }[] = [
+  { key: "all", label: "Tudo" },
+  { key: "account", label: "Contas" },
+  { key: "catalog", label: "Catálogo" },
+  { key: "support", label: "Suporte" },
 ];
+
+function sourceTabs(search: AuditSearchParams): AdminTab[] {
+  return SOURCE_TABS.map((tab) => ({
+    key: tab.key,
+    label: tab.label,
+    link: {
+      to: "/admin/auditoria",
+      search: { ...search, source: tab.key === "all" ? undefined : tab.key, page: 1 },
+    },
+  }));
+}
 
 function useUpdateSearch() {
   const navigate = useNavigate({ from: Route.fullPath });
@@ -46,11 +58,6 @@ function useUpdateSearch() {
       replace: true,
       resetScroll: false,
     });
-}
-
-function auditSummary(total: number, filtered: boolean): string {
-  const actions = `${total.toLocaleString("pt-BR")} ${total === 1 ? "ação" : "ações"}`;
-  return filtered ? `${actions} com esses filtros` : `${actions} registradas pela equipe`;
 }
 
 function AuditPage() {
@@ -64,38 +71,42 @@ function AuditPage() {
   });
   const filtered = search.source !== undefined || (search.query ?? "") !== "";
   return (
-    <>
-      <PageHeader
-        title="Auditoria"
-        description="Tudo o que a equipe fez nas contas dos clientes, no catálogo e nos chamados, do mais recente para o mais antigo."
-        actions={<AdminDownloadMenu role={session.user.role} kinds={["auditoria"]} />}
-      />
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-        <FilterTabs
-          legend="Filtrar por área"
-          tabs={SOURCE_TABS}
-          value={search.source}
-          onChange={(source) => updateSearch({ source, page: 1 })}
+    <AdminPage
+      title="Auditoria"
+      description="O que a equipe fez nas contas, no catálogo e nos chamados."
+      tabs={
+        <AdminTabs
+          label="Área da auditoria"
+          tabs={sourceTabs(search)}
+          current={search.source ?? "all"}
         />
-        <SearchInput
-          label="Buscar na auditoria"
-          placeholder="Buscar pessoa, cliente ou item"
-          className="lg:w-96"
-          iconClassName="left-3.5"
-          inputClassName="pl-10"
-          value={term}
-          onValueChange={setTerm}
-        />
-      </div>
-      <p className="text-sm text-muted-foreground" aria-live="polite">
-        {query.data ? auditSummary(query.data.total, filtered) : " "}
-      </p>
-      <AuditTable
-        query={query}
-        filtered={filtered}
-        onClearFilters={() => updateSearch({ source: undefined, query: undefined, page: 1 })}
-        onPageChange={(page) => updateSearch({ page })}
+      }
+    >
+      <ListToolbar
+        action={<AdminDownloadMenu role={session.user.role} kinds={["auditoria"]} />}
+        search={
+          <SearchInput
+            label="Buscar na auditoria"
+            placeholder="Buscar pessoa, cliente ou item"
+            className="w-full"
+            value={term}
+            onValueChange={setTerm}
+          />
+        }
       />
-    </>
+      <AdminPanel
+        title="Ações da equipe"
+        description="Da mais recente à mais antiga."
+        {...(query.data === undefined ? {} : { count: query.data.total })}
+        flush
+      >
+        <AuditTable
+          query={query}
+          filtered={filtered}
+          onClearFilters={() => updateSearch({ source: undefined, query: undefined, page: 1 })}
+          onPageChange={(page) => updateSearch({ page })}
+        />
+      </AdminPanel>
+    </AdminPage>
   );
 }

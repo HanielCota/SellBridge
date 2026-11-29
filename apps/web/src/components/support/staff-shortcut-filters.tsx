@@ -1,5 +1,6 @@
-import { Cancel01Icon } from "@hugeicons/core-free-icons";
+import { CloseIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
+import { Button } from "@/components/ui/button";
 import { NO_SITUATION_FILTER, type StaffTicketsSearch } from "@sellbridge/shared/schemas";
 import { SUPPORT_TOPICS } from "@sellbridge/shared/support-topics";
 import { useQuery } from "@tanstack/react-query";
@@ -25,15 +26,10 @@ function situationLabel(situationId: string): string {
 
 function Chip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
-    <button
-      type="button"
-      onClick={onRemove}
-      aria-label={`Tirar o filtro ${label}`}
-      className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted py-1 pr-2 pl-3 text-xs font-medium text-foreground outline-none hover:bg-foreground/10 focus-visible:ring-2 focus-visible:ring-ring/50 active:scale-[0.97]"
-    >
+    <Button variant="secondary" size="xs" onClick={onRemove} aria-label={`Tirar o filtro ${label}`}>
       {label}
-      <Icon icon={Cancel01Icon} aria-hidden="true" className="size-3" weight="bold" />
-    </button>
+      <Icon icon={CloseIcon} data-icon="inline-end" aria-hidden="true" weight="bold" />
+    </Button>
   );
 }
 

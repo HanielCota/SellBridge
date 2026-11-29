@@ -236,7 +236,7 @@ export function presentNotification(event: NotificationEvent): AppNotification {
         title: `Nova venda de ${formatCents(event.totalCents)}`,
         // The product says more than the order code; the code is still one click away.
         detail: `${event.product?.title ?? event.externalOrderId} · ${event.storeName}`,
-        href: `/financeiro?query=${encodeURIComponent(event.externalOrderId)}`,
+        href: `/financeiro/extrato?query=${encodeURIComponent(event.externalOrderId)}`,
         product: event.product,
       };
     case "listing_error":

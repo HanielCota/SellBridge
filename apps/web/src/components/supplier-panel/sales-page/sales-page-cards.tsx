@@ -12,7 +12,7 @@ import { HomePhoto } from "../home/home-photo";
 const count = new Intl.NumberFormat("pt-BR");
 
 function piecesLabel(units: number): string {
-  return `${count.format(units)} ${units === 1 ? "peça" : "peças"}`;
+  return `${count.format(units)} ${units === 1 ? "unidade" : "unidades"}`;
 }
 
 function EmptyRows({ children }: { children: string }) {
@@ -83,7 +83,7 @@ export function BestSellersCard({ data }: { data: SupplierSalesPageData }) {
       hint="Ver todos os seus produtos"
       wholeCardLinks={false}
     >
-      <div className="-mt-2 mb-3 flex w-fit gap-0.5 rounded-full bg-muted p-0.5">
+      <div className="-mt-2 mb-3 flex w-fit gap-2">
         {(["units", "value"] as const).map((option) => (
           <button
             key={option}
@@ -91,11 +91,13 @@ export function BestSellersCard({ data }: { data: SupplierSalesPageData }) {
             aria-pressed={sort === option}
             onClick={() => setSort(option)}
             className={cn(
-              "h-8 cursor-pointer rounded-full px-3 text-footnote font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
-              sort === option ? "bg-card text-foreground shadow-sm" : "text-muted-foreground",
+              "h-9 cursor-pointer rounded-[0.625rem] px-3.5 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+              sort === option
+                ? "bg-selected text-selected-foreground"
+                : "bg-muted text-foreground hover:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_8%)]",
             )}
           >
-            {option === "units" ? "Peças" : "Valor"}
+            {option === "units" ? "Unidades" : "Valor"}
           </button>
         ))}
       </div>

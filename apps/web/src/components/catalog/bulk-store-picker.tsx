@@ -1,4 +1,4 @@
-import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { AltArrowDownIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { SellableCatalogProduct } from "@sellbridge/database/repositories";
 import { useState } from "react";
@@ -119,7 +119,7 @@ function StoreSummaryRow({
       <span className="flex items-center gap-1 text-sm font-medium text-brand-text">
         {expanded ? "Fechar" : "Escolher"}
         <Icon
-          icon={ArrowDown01Icon}
+          icon={AltArrowDownIcon}
           className={cn("size-3.5 transition-transform", expanded && "rotate-180")}
           aria-hidden="true"
         />

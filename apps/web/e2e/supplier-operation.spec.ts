@@ -11,7 +11,7 @@ import {
 } from "@sellbridge/database/schema";
 import { SHIPMENT_ACTORS, type FulfillmentStatus } from "@sellbridge/shared/schemas";
 import { eq } from "drizzle-orm";
-import { gotoHydrated } from "./helpers";
+import { setPeriod, gotoHydrated } from "./helpers";
 import { e2eDatabase } from "./database";
 import { giveTestBrand, supplierAccounts } from "./supplier-accounts";
 
@@ -182,8 +182,7 @@ test("o Início do fornecedor mostra os números da operação e muda com o per�
   await expect(best.getByText(/\d+ unidades? em estoque/)).toBeVisible();
 
   // The year reads the same parcels; a period before them has nothing to measure.
-  await page.locator("label", { hasText: "12 meses" }).click();
-  await expect(page.getByRole("radio", { name: "12 meses" })).toBeChecked();
+  await setPeriod(page, "12 meses");
   await expect(page).toHaveURL(/period=365d/);
   await expect(rates).toContainText("1 de 2 envios");
   // The months before the first sale stay out of the list.

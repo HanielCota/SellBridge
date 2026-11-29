@@ -1,4 +1,4 @@
-import { Clock01Icon, Invoice01Icon } from "@hugeicons/core-free-icons";
+import { BillIcon, ClockCircleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { TonePill } from "@/components/data/tone-status";
 import { SupplierInvoiceCard, type SupplierInvoice } from "./supplier-invoice-card";
@@ -19,13 +19,13 @@ function WaitingForResellerNote() {
     <section aria-label="Nota do revendedor" className="space-y-3 rounded-2xl border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-subhead font-semibold">
-          <Icon icon={Invoice01Icon} aria-hidden="true" className="size-5" />
+          <Icon icon={BillIcon} aria-hidden="true" className="size-5" />
           Nota do revendedor
         </h3>
         <TonePill
           tone="warning"
           label="Esperando o revendedor"
-          icon={<Icon icon={Clock01Icon} aria-hidden="true" className="size-3.5" />}
+          icon={<Icon icon={ClockCircleIcon} aria-hidden="true" className="size-3.5" />}
         />
       </div>
       <p className="text-subhead text-muted-foreground">

@@ -52,7 +52,7 @@ export function BlingDiscountRule(props: {
           <span className="text-muted-foreground">%</span>
         </span>
         <span className="text-sm">a menos que o preço do Bling</span>
-        <Button variant="outline" size="lg" onClick={apply}>
+        <Button variant="outline" onClick={apply}>
           Aplicar a todos
         </Button>
       </div>

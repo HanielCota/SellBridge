@@ -1,0 +1,509 @@
+/*
+ * The team area ("Administração"): a work console, denser and calmer than the customer screens.
+ * Every admin tab is built from the blocks in components/admin-console, styled here. Rules:
+ * one page head (title, one line of purpose, the page's views as an underlined tab bar), the key
+ * numbers as a row of tiles, content in titled panels with 20px corners, statuses as soft pills,
+ * details as a work column plus a facts rail, settings as titled sections.
+ */
+
+.admin-page {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.admin-page-body {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+/* Page head: the title block and its actions, with the views' tab bar under it. */
+.admin-page-head {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.admin-page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.5rem;
+}
+
+.admin-title {
+  font-family: var(--font-heading);
+  font-size: var(--text-page-title);
+  line-height: var(--text-page-title--line-height);
+  font-weight: var(--font-weight-extrabold);
+  letter-spacing: var(--tracking-title);
+  text-wrap: balance;
+}
+
+.admin-lede {
+  max-width: 72ch;
+  font-size: var(--text-subhead);
+  line-height: var(--text-subhead--line-height);
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+
+/* Views of the page: an underlined tab bar on a hairline that spans the content width. */
+.admin-tabs {
+  /* The tabs' offsets are measured from the bar, to scroll the open one into view. */
+  position: relative;
+  display: flex;
+  gap: 1.5rem;
+  max-width: 100%;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+  box-shadow: inset 0 -1px 0 0 var(--border);
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.admin-tab {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+  height: 2.75rem;
+  border-radius: 0.375rem;
+  font-size: var(--text-sm);
+  font-weight: 550;
+  white-space: nowrap;
+  color: var(--muted-foreground);
+  outline: none;
+  transition: color 150ms ease-out;
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background-color: transparent;
+    transition: background-color 150ms ease-out;
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--ring) 70%, transparent);
+  }
+
+  &[aria-current="page"] {
+    color: var(--foreground);
+
+    &::after {
+      background-color: var(--foreground);
+    }
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not([aria-current="page"]) {
+      color: var(--foreground);
+
+      &::after {
+        background-color: var(--border);
+      }
+    }
+  }
+}
+
+.admin-tab-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.25rem;
+  height: 1.25rem;
+  padding-inline: 0.375rem;
+  border-radius: 999px;
+  background-color: var(--muted);
+  font-size: var(--text-caption);
+  font-weight: 650;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+
+  [aria-current="page"] > & {
+    background-color: var(--selected);
+    color: var(--selected-foreground);
+  }
+}
+
+/* Key numbers: a row of tiles, each its own surface, so one number reads at a time. */
+.admin-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: 0.75rem;
+}
+
+.admin-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 1rem 1.25rem 1.125rem;
+  border-radius: 1.25rem;
+  background-color: var(--card);
+  outline: none;
+}
+
+.admin-stat-link {
+  transition: background-color 150ms ease-out;
+
+  &:focus-visible {
+    box-shadow:
+      var(--surface-shadow),
+      0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      background-color: color-mix(in oklch, var(--card), var(--foreground) 3%);
+    }
+
+    &:hover .admin-stat-arrow {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+}
+
+.admin-stat-top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 1.25rem;
+}
+
+.admin-stat-label {
+  min-width: 0;
+  flex: 1;
+  font-size: var(--text-footnote);
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.admin-stat-arrow {
+  flex-shrink: 0;
+  width: 1rem;
+  height: 1rem;
+  color: var(--muted-foreground);
+  opacity: 0;
+  translate: -0.25rem 0;
+  transition:
+    opacity 150ms ease-out,
+    translate 150ms ease-out;
+}
+
+.admin-stat-value {
+  font-size: 1.75rem;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-stat-hint {
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--muted-foreground);
+}
+
+/* Panels: one surface, 20px corners, a header row and the body. */
+.admin-panel {
+  min-width: 0;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  background-color: var(--card);
+}
+
+.admin-panel-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.75rem;
+  padding: 1rem 1.25rem;
+}
+
+.admin-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 1rem;
+  line-height: 1.35;
+  font-weight: 650;
+  letter-spacing: -0.012em;
+}
+
+.admin-panel-description {
+  max-width: 72ch;
+  font-size: var(--text-footnote);
+  line-height: var(--text-footnote--line-height);
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+
+.admin-count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.375rem;
+  height: 1.375rem;
+  padding-inline: 0.4375rem;
+  border-radius: 999px;
+  background-color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.admin-panel-body {
+  padding: 0 1.25rem 1.25rem;
+}
+
+.admin-panel-header + .admin-panel-body {
+  padding-top: 0.25rem;
+}
+
+.admin-panel > .admin-panel-body:first-child {
+  padding-top: 1.25rem;
+}
+
+/*
+ * Tables inside a flush panel: a tinted header band with small labels and the pagination footer
+ * on a lighter tint. Cell padding stays the table's own, so a row's own classes still apply.
+ */
+.admin-panel [data-slot="table-header"] {
+  background-color: color-mix(in oklch, var(--muted) 55%, transparent);
+}
+
+.admin-panel [data-slot="table-head"] {
+  height: 2.5rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+}
+
+.admin-panel [data-slot="table-row"] {
+  border-color: var(--border);
+}
+
+.admin-panel [data-slot="data-table-footer"] {
+  background-color: color-mix(in oklch, var(--muted) 35%, transparent);
+}
+
+/* Row lists inside a flush panel. */
+.admin-rows {
+  display: flex;
+  flex-direction: column;
+
+  & > li + li {
+    border-top: 1px solid var(--border);
+  }
+}
+
+/* Status pill. */
+.admin-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  height: 1.5rem;
+  padding-inline: 0.5rem 0.625rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Label and value pairs. */
+.admin-facts {
+  display: grid;
+  gap: 1rem 1.5rem;
+}
+
+.admin-fact-label {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--muted-foreground);
+}
+
+.admin-fact-value {
+  margin-top: 0.125rem;
+  font-size: var(--text-sm);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+
+/* Detail pages: facts rail on the right, the work on the left; rail first on narrow screens. */
+.admin-detail {
+  display: grid;
+  gap: 1rem;
+}
+
+.admin-detail-aside,
+.admin-detail-main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+@media (min-width: 64rem) {
+  .admin-detail {
+    grid-template-columns: minmax(0, 1fr) 21rem;
+    align-items: start;
+    gap: 1.25rem;
+  }
+
+  .admin-detail-aside {
+    position: sticky;
+    top: calc(var(--app-header-height, 0px) + 1rem);
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .admin-detail-main {
+    grid-column: 1;
+    grid-row: 1;
+  }
+}
+
+/*
+ * Settings: one titled section per topic. On wide screens the title and its line sit in a left
+ * column and the section's panels stack on the right; sections are split by a hairline.
+ */
+.admin-sections {
+  display: flex;
+  flex-direction: column;
+}
+
+.admin-section {
+  display: grid;
+  gap: 1rem;
+  padding-block: 1.5rem;
+
+  &:first-child {
+    padding-top: 0;
+  }
+
+  & + & {
+    border-top: 1px solid var(--border);
+  }
+}
+
+.admin-section-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.admin-section-title {
+  font-size: var(--text-section-title);
+  line-height: var(--text-section-title--line-height);
+  font-weight: 650;
+  letter-spacing: -0.012em;
+}
+
+.admin-section-description {
+  max-width: 48ch;
+  font-size: var(--text-footnote);
+  line-height: var(--text-footnote--line-height);
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+
+.admin-section-content {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+@media (min-width: 64rem) {
+  .admin-section {
+    grid-template-columns: 17rem minmax(0, 1fr);
+    gap: 2.5rem;
+    padding-block: 2rem;
+  }
+
+  .admin-section-intro {
+    position: sticky;
+    top: calc(var(--app-header-height, 0px) + 1rem);
+    align-self: start;
+  }
+}
+
+/*
+ * Support overview: the four targets close the health card as one band, split by hairlines and
+ * bleeding to the card's edges. Each target is a button; the picked one is tinted and marked by
+ * a bar on its top edge, since its detail opens right below the card.
+ */
+.support-health {
+  container: support-health / inline-size;
+}
+
+.support-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  min-width: 0;
+  margin: 1.5rem -1.25rem -1.25rem;
+  padding: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+
+/* Four across only when the card itself is wide enough for every label to fit. */
+@container support-health (min-width: 54rem) {
+  .support-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.support-metric {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 1rem 1.25rem 1.125rem;
+  text-align: left;
+  outline: none;
+  box-shadow:
+    inset 1px 0 0 0 var(--border),
+    inset 0 1px 0 0 var(--border);
+  margin: -1px 0 0 -1px;
+  transition: background-color 150ms ease-out;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto;
+    height: 2px;
+    background-color: transparent;
+    transition: background-color 150ms ease-out;
+  }
+
+  &[aria-pressed="true"] {
+    background-color: color-mix(in oklch, var(--muted) 60%, transparent);
+
+    &::before {
+      background-color: var(--foreground);
+    }
+  }
+
+  &:focus-visible {
+    box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--ring) 70%, transparent);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not([aria-pressed="true"]) {
+      background-color: color-mix(in oklch, var(--muted) 35%, transparent);
+    }
+  }
+}

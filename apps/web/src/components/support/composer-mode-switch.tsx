@@ -20,7 +20,8 @@ export function ComposerModeSwitch({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 px-2 pt-1">
-      <fieldset className="inline-flex rounded-full bg-muted p-0.5">
+      {/* A 36px segment: muted track, no border; the chosen option is lit with the selected color. */}
+      <fieldset className="inline-flex h-9 items-center rounded-[0.625rem] bg-muted p-0.5">
         <legend className="sr-only">Quem vai ler</legend>
         {MODES.map((option) => {
           const isActive = option.value === mode;
@@ -30,11 +31,10 @@ export function ComposerModeSwitch({
               type="button"
               aria-pressed={isActive}
               className={cn(
-                "h-8 rounded-full px-3 text-sm whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/40",
+                "h-full rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/40",
                 isActive
-                  ? "bg-background font-medium text-foreground shadow-sm"
-                  : "text-muted-foreground [@media(hover:hover)]:hover:text-foreground",
-                isActive && option.value === "note" && "text-amber-700 dark:text-amber-400",
+                  ? "bg-selected text-selected-foreground"
+                  : "text-muted-foreground hover:text-foreground",
               )}
               onClick={() => onChange(option.value)}
             >

@@ -1,13 +1,15 @@
 import {
-  ArrowRight01Icon,
+  AlarmIcon,
+  AltArrowRightIcon,
+  ChatSquareQuestionMarkIcon,
   InboxIcon,
-  MessageQuestionIcon,
-  TimeQuarterPassIcon,
-} from "@hugeicons/core-free-icons";
+} from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { AgentPerformance } from "@sellbridge/shared/support-performance";
 import { subjectKeyOf } from "@sellbridge/shared/support-performance";
 import { Link } from "@tanstack/react-router";
+import type { ReactNode } from "react";
+import { AdminPanel } from "@/components/admin-console";
 import { RatingStars } from "@/components/support/ticket-rating";
 import { HintedText } from "@/components/ui/hint";
 import { formatDuration } from "@/features/support/response-time";
@@ -21,7 +23,7 @@ import {
 import { cn } from "@/lib/utils";
 
 /*
- * The bottom row of a person's sheet, in the dashboard's card style: what is with them now,
+ * The bottom row of a person's sheet, as panels: what is with them now,
  * how they do per subject against the team, and the ratings worth reading.
  */
 
@@ -29,13 +31,12 @@ const count = new Intl.NumberFormat("pt-BR");
 const ROW_CLASSES =
   "flex items-center gap-3 rounded-xl px-2 py-2.5 transition-[background-color,box-shadow] duration-100 outline-none hover:row-lift focus-visible:ring-3 focus-visible:ring-ring/50";
 
-function CardTitle({ id, children }: { id: string; children: string }) {
+/** A panel of the person's sheet: same height as its neighbours in the row. */
+function PersonPanel({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <div className="-my-1 flex h-8 items-center">
-      <h2 id={id} className="text-subhead font-medium text-muted-foreground">
-        {children}
-      </h2>
-    </div>
+    <AdminPanel title={title} label={title} className="h-full">
+      {children}
+    </AdminPanel>
   );
 }
 
@@ -54,16 +55,11 @@ function OverdueRow({ agent }: { agent: AgentPerformance }) {
       search={{ queue: "overdue", responsavel: agent.id }}
       className={ROW_CLASSES}
     >
-      <span
-        className={cn(
-          "flex size-8 shrink-0 items-center justify-center rounded-lg",
-          late
-            ? "bg-destructive/10 text-destructive"
-            : "bg-sky-500/10 text-sky-700 dark:text-sky-300",
-        )}
-      >
-        <Icon icon={TimeQuarterPassIcon} className="size-4" aria-hidden="true" />
-      </span>
+      <Icon
+        icon={AlarmIcon}
+        aria-hidden="true"
+        className={cn("size-4.5 shrink-0", late ? "text-destructive" : "text-muted-foreground")}
+      />
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-medium">
           {count.format(agent.overdueNow)} fora do prazo
@@ -75,7 +71,7 @@ function OverdueRow({ agent }: { agent: AgentPerformance }) {
         </span>
       </span>
       <Icon
-        icon={ArrowRight01Icon}
+        icon={AltArrowRightIcon}
         className="size-4 shrink-0 text-muted-foreground"
         aria-hidden="true"
       />
@@ -90,14 +86,16 @@ function OpenRow({ agent }: { agent: AgentPerformance }) {
       search={{ queue: "all", responsavel: agent.id }}
       className={ROW_CLASSES}
     >
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-700 dark:text-sky-300">
-        <Icon icon={InboxIcon} className="size-4" aria-hidden="true" />
-      </span>
+      <Icon
+        icon={InboxIcon}
+        aria-hidden="true"
+        className="size-4.5 shrink-0 text-muted-foreground"
+      />
       <span className="min-w-0 flex-1 text-sm font-medium">
         {count.format(agent.openNow)} em aberto
       </span>
       <Icon
-        icon={ArrowRight01Icon}
+        icon={AltArrowRightIcon}
         className="size-4 shrink-0 text-muted-foreground"
         aria-hidden="true"
       />
@@ -108,12 +106,8 @@ function OpenRow({ agent }: { agent: AgentPerformance }) {
 /** Live state: late tickets first, then the load and the last sign of activity. */
 export function NowCard({ agent, now }: { agent: AgentPerformance; now: Date }) {
   return (
-    <section
-      aria-labelledby="person-now-title"
-      className="surface-card flex h-full flex-col rounded-3xl bg-card p-5"
-    >
-      <CardTitle id="person-now-title">Agora</CardTitle>
-      <ul className="-mx-2 mt-4 space-y-1">
+    <PersonPanel title="Agora">
+      <ul className="-mx-2 space-y-1">
         <li>
           <OverdueRow agent={agent} />
         </li>
@@ -121,13 +115,15 @@ export function NowCard({ agent, now }: { agent: AgentPerformance; now: Date }) 
           <OpenRow agent={agent} />
         </li>
         <li className="flex items-center gap-3 px-2 py-2.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
-            <Icon icon={MessageQuestionIcon} className="size-4" aria-hidden="true" />
-          </span>
+          <Icon
+            icon={ChatSquareQuestionMarkIcon}
+            aria-hidden="true"
+            className="size-4.5 shrink-0 text-muted-foreground"
+          />
           <span className="text-sm font-medium">{lastReplyText(agent.lastReplyAt, now)}</span>
         </li>
       </ul>
-    </section>
+    </PersonPanel>
   );
 }
 
@@ -159,24 +155,20 @@ function PersonSubjectRow({ subject }: { subject: AgentPerformance["subjects"][n
 /** Per subject: the person's "sem reabrir" beside the team's, so training goes where it counts. */
 export function PersonSubjectsCard({ agent }: { agent: AgentPerformance }) {
   return (
-    <section
-      aria-labelledby="person-subjects-title"
-      className="surface-card flex h-full flex-col rounded-3xl bg-card p-5"
-    >
-      <CardTitle id="person-subjects-title">Por assunto</CardTitle>
+    <PersonPanel title="Por assunto">
       {agent.subjects.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">
           Nenhum resolvido no período.
         </p>
       ) : (
-        <table className="mt-5 w-full table-fixed text-sm tabular-nums">
+        <table className="w-full table-fixed text-sm tabular-nums">
           <thead>
-            <tr className="text-left text-xs text-muted-foreground">
+            <tr className="text-left text-footnote text-muted-foreground">
               <th scope="col" className="pb-2 font-normal">
                 Assunto
               </th>
-              <th scope="col" className="w-16 pb-2 text-right font-normal">
-                Resolv.
+              <th scope="col" className="w-24 pb-2 text-right font-normal">
+                Resolvidos
               </th>
               <th scope="col" className="w-28 pb-2 text-right font-normal">
                 <HintedText
@@ -195,24 +187,18 @@ export function PersonSubjectsCard({ agent }: { agent: AgentPerformance }) {
           </tbody>
         </table>
       )}
-    </section>
+    </PersonPanel>
   );
 }
 
 /** The ratings of 1 to 3 stars, each opening its ticket. */
 export function LowRatingsCard({ agent }: { agent: AgentPerformance }) {
   return (
-    <section
-      aria-labelledby="person-ratings-title"
-      className="surface-card flex h-full flex-col rounded-3xl bg-card p-5"
-    >
-      <CardTitle id="person-ratings-title">Avaliações de 1 a 3</CardTitle>
+    <PersonPanel title="Avaliações de 1 a 3">
       {agent.lowRatings.length === 0 ? (
-        <div className="flex flex-1 items-center justify-center py-6 text-center text-subhead font-medium">
-          Nenhuma nota baixa
-        </div>
+        <div className="py-6 text-center text-sm text-muted-foreground">Nenhuma nota baixa</div>
       ) : (
-        <ul className="-mx-2 mt-4 space-y-1">
+        <ul className="-mx-2 space-y-1">
           {agent.lowRatings.map((rating) => (
             <li key={`${rating.ticketId}-${rating.ratedAt}`}>
               <Link
@@ -232,7 +218,7 @@ export function LowRatingsCard({ agent }: { agent: AgentPerformance }) {
                   ) : null}
                 </span>
                 <Icon
-                  icon={ArrowRight01Icon}
+                  icon={AltArrowRightIcon}
                   className="mt-0.5 size-4 shrink-0 text-muted-foreground"
                   aria-hidden="true"
                 />
@@ -241,6 +227,6 @@ export function LowRatingsCard({ agent }: { agent: AgentPerformance }) {
           ))}
         </ul>
       )}
-    </section>
+    </PersonPanel>
   );
 }

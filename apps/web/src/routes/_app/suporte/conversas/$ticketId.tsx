@@ -1,4 +1,4 @@
-import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { CheckCircleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ConversationSide } from "@sellbridge/shared/supplier-conversation-topics";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -75,10 +75,10 @@ function ResolveButton({ ticketId }: { ticketId: string }) {
   const mutation = useMutation({
     mutationFn: () => closeMyConversation({ data: { ticketId } }),
     onSuccess: async () => {
-      toast.success("Conversa marcada como resolvida");
+      toast.success("Conversa finalizada");
       await queryClient.invalidateQueries({ queryKey: ["tickets"] });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return (
     <Button
@@ -88,7 +88,7 @@ function ResolveButton({ ticketId }: { ticketId: string }) {
       disabled={mutation.isPending}
       onClick={() => mutation.mutate()}
     >
-      <Icon icon={CheckmarkCircle02Icon} aria-hidden="true" />
+      <Icon icon={CheckCircleIcon} aria-hidden="true" />
       Marcar como resolvida
     </Button>
   );
@@ -154,16 +154,18 @@ function ConversationView({ detail }: { detail: ConversationDetail }) {
   const { conversation, side } = detail;
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6">
-      <BackLink
-        to={conversationsPath(session.profileKind)}
-        label={conversationsLabel(session.profileKind)}
-      />
-      <ConversationHeader
-        conversation={conversation}
-        orders={detail.orders}
-        side={side}
-        actions={headerActions(detail)}
-      />
+      <div className="space-y-3">
+        <BackLink
+          to={conversationsPath(session.profileKind)}
+          label={conversationsLabel(session.profileKind)}
+        />
+        <ConversationHeader
+          conversation={conversation}
+          orders={detail.orders}
+          side={side}
+          actions={headerActions(detail)}
+        />
+      </div>
       <TicketThread
         messages={detail.messages}
         events={detail.events}

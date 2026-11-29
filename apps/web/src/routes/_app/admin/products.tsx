@@ -6,20 +6,90 @@ import {
   adminListCatalogProductsFn,
   adminProductListSearchSchema,
 } from "@/features/seller-products/products.functions";
+import { AdminPage, AdminPanel, AdminTabs, type AdminTab } from "@/components/admin-console";
+import { CatalogProductTable } from "@/components/admin-suppliers/catalog-product-table";
 import { ProductEditor } from "@/components/seller-products/product-editor";
 import {
-  AdminProductsToolbar,
-  AdminProductCards,
-} from "@/components/seller-products/admin-product-list";
-import { ProductPager } from "@/components/seller-products/product-list";
-import { PageHeader } from "@/components/layout/page-header";
-import { errorMessage } from "@/lib/errors";
+  FilterPanel,
+  ListToolbar,
+  type FilterSelection,
+  type FilterToggleSpec,
+} from "@/components/data/list-toolbar";
+import { SearchInput } from "@/components/data/search-input";
+import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 
 export const Route = createFileRoute("/_app/admin/products")({
   validateSearch: adminProductListSearchSchema.extend({ product: optionalParameter(z.uuid()) }),
-  head: () => ({ meta: [{ title: "Gestão de produtos | SellBridge" }] }),
+  head: () => ({ meta: [{ title: "Produtos (equipe) | SellBridge" }] }),
   component: AdminProductsPage,
 });
+
+type AdminProductSearch = z.infer<typeof adminProductListSearchSchema>;
+
+/** Where a product comes from, as tabs: one tap, and the origin stays in the address. */
+const ORIGIN_TABS = [
+  { key: "all", label: "Todos" },
+  { key: "seller", label: "Próprios dos revendedores" },
+  { key: "supplier", label: "Catálogo de fornecedores" },
+] as const satisfies readonly { key: AdminProductSearch["origin"]; label: string }[];
+
+function originTabs(search: AdminProductSearch): AdminTab[] {
+  return ORIGIN_TABS.map((tab) => ({
+    key: tab.key,
+    label: tab.label,
+    link: { to: "/admin/products", search: { ...search, origin: tab.key, page: 1 } },
+  }));
+}
+
+/** Opened from a customer's page, the list keeps only that customer's products until turned off. */
+function customerToggles(search: AdminProductSearch): FilterToggleSpec[] {
+  if (search.tenantId === undefined) {
+    return [];
+  }
+  return [{ key: "customer", label: "Só o cliente escolhido", checked: true }];
+}
+
+function filterPatch(
+  search: AdminProductSearch,
+  { toggles }: FilterSelection,
+): Partial<AdminProductSearch> {
+  return { tenantId: toggles.customer === true ? search.tenantId : undefined, page: 1 };
+}
+
+/** Search on the left; the customer filter, when the list came from a customer, in "Filtros". */
+function AdminProductsToolbar({
+  search,
+  onChange,
+}: {
+  search: AdminProductSearch;
+  onChange: (change: Partial<AdminProductSearch>) => void;
+}) {
+  const { term, setTerm } = useUrlSearchQuery({
+    urlQuery: search.query,
+    commitQuery: (query) => onChange({ query, page: 1 }),
+  });
+  return (
+    <ListToolbar
+      search={
+        <SearchInput
+          label="Buscar produto, código, cliente ou fornecedor"
+          placeholder="Produto, código, cliente ou fornecedor"
+          className="w-full"
+          value={term}
+          onValueChange={setTerm}
+        />
+      }
+    >
+      {search.tenantId === undefined ? null : (
+        <FilterPanel
+          groups={[]}
+          toggles={customerToggles(search)}
+          onApply={(selection) => onChange(filterPatch(search, selection))}
+        />
+      )}
+    </ListToolbar>
+  );
+}
 
 function AdminProductsPage() {
   const { product, ...search } = Route.useSearch();
@@ -41,37 +111,34 @@ function AdminProductsPage() {
       />
     );
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Gestão de produtos"
-        description="Confira o estoque dos revendedores e os produtos de fornecedores. Alterações administrativas exigem um motivo e ficam registradas no histórico."
-      />
+    <AdminPage
+      title="Produtos"
+      description="Estoque dos revendedores e produtos dos fornecedores. Toda alteração pede um motivo e fica no histórico."
+      tabs={
+        <AdminTabs label="Origem do produto" tabs={originTabs(search)} current={search.origin} />
+      }
+    >
       <AdminProductsToolbar
         search={search}
         onChange={(change) =>
           void navigate({ search: (previous) => ({ ...previous, ...change }), replace: true })
         }
       />
-      {query.isPending ? <output>Carregando gestão de produtos…</output> : null}
-      {query.isError ? <p role="alert">{errorMessage(query.error)}</p> : null}
-      {query.data ? (
-        <>
-          <AdminProductCards
-            products={query.data.items}
+      <AdminPanel label="Lista de produtos" flush>
+        <div aria-busy={query.isFetching}>
+          <CatalogProductTable
+            query={query}
             onOpen={(tenantId, productId) =>
               void navigate({
                 search: (previous) => ({ ...previous, tenantId, product: productId }),
               })
             }
+            onPageChange={(page) =>
+              void navigate({ search: (previous) => ({ ...previous, page }) })
+            }
           />
-          <ProductPager
-            total={query.data.total}
-            page={search.page}
-            pageSize={search.pageSize}
-            onPage={(page) => void navigate({ search: (previous) => ({ ...previous, page }) })}
-          />
-        </>
-      ) : null}
-    </div>
+        </div>
+      </AdminPanel>
+    </AdminPage>
   );
 }

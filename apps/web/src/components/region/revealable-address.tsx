@@ -1,5 +1,5 @@
 import { Icon } from "@/components/icons/icon";
-import { ViewIcon, ViewOffSlashIcon } from "@hugeicons/core-free-icons";
+import { EyeClosedIcon, EyeIcon } from "@/components/icons/solar";
 import {
   formatBillingAddress,
   maskBillingAddress,
@@ -21,7 +21,7 @@ export function RevealableAddress({
   className?: string;
 }) {
   const [isVisible, setIsVisible] = useState(false);
-  const ToggleIcon = isVisible ? ViewOffSlashIcon : ViewIcon;
+  const ToggleIcon = isVisible ? EyeClosedIcon : EyeIcon;
   const [firstLine, secondLine] = formatBillingAddress(address);
   return (
     <div className={cn("flex items-start justify-between gap-2", className)}>

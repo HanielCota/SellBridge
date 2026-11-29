@@ -1,15 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import { ErrorState } from "@/components/feedback/error-state";
-import { PaymentPill } from "@/components/supplier-payments/supplier-payment-badge";
+import { AdminPanel, AdminStatus } from "@/components/admin-console";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { saveReceivingRulesFn } from "@/features/supplier-payments/receiving-rules.functions";
 import { receivingRulesQueryOptions } from "@/features/supplier-payments/receiving-rules.queries";
 import { errorMessage } from "@/lib/errors";
-import { formatAbsoluteTime } from "@/lib/relative-time";
+import { SaveConsequence, SettingQueryState, SinceLine } from "./setting-parts";
 
 type ReceivingRulesView = Awaited<
   ReturnType<
@@ -34,7 +32,7 @@ function useSaveRules() {
       );
       await queryClient.invalidateQueries({ queryKey: receivingRulesQueryOptions().queryKey });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }
 
@@ -46,7 +44,7 @@ function suppliersPhrase(total: number): string {
 }
 
 /** What saving changes, written before the click (only when something changes). */
-function Consequence({ view, choice }: { view: ReceivingRulesView; choice: Choice }) {
+function consequenceLines(view: ReceivingRulesView, choice: Choice): string[] {
   const lines: string[] = [];
   if (choice.requireReceivingAccount && !view.requireReceivingAccount) {
     lines.push(
@@ -64,19 +62,7 @@ function Consequence({ view, choice }: { view: ReceivingRulesView; choice: Choic
   if (!choice.paymentBeforePreparing && view.paymentBeforePreparing) {
     lines.push("Os fornecedores voltam a aceitar pedidos antes do pagamento.");
   }
-  if (lines.length === 0) {
-    return null;
-  }
-  return (
-    <div className="grid gap-1 rounded-2xl bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">
-      <p className="font-medium">Ao salvar:</p>
-      <ul className="grid list-disc gap-1 pl-5">
-        {lines.map((line) => (
-          <li key={line}>{line}</li>
-        ))}
-      </ul>
-    </div>
-  );
+  return lines;
 }
 
 function RuleSwitch(props: {
@@ -101,7 +87,7 @@ function RuleSwitch(props: {
           {props.label}
         </label>
       </div>
-      <p id={`${switchId}-hint`} className="pl-14 text-footnote text-muted-foreground">
+      <p id={`${switchId}-hint`} className="ps-14 text-footnote text-muted-foreground">
         {props.hint}
       </p>
     </div>
@@ -151,9 +137,13 @@ function RulesForm({ view }: { view: ReceivingRulesView }) {
         }
         onChange={(checked) => setChoice({ ...choice, paymentBeforePreparing: checked })}
       />
-      {changed ? <Consequence view={view} choice={choice} /> : null}
+      {changed ? <SaveConsequence lines={consequenceLines(view, choice)} /> : null}
       <div>
-        <Button size="lg" disabled={!changed || save.isPending} onClick={() => save.mutate(choice)}>
+        <Button
+          variant="secondary"
+          disabled={!changed || save.isPending}
+          onClick={() => save.mutate(choice)}
+        >
           {save.isPending ? "Salvando…" : "Salvar regras"}
         </Button>
       </div>
@@ -162,21 +152,26 @@ function RulesForm({ view }: { view: ReceivingRulesView }) {
 }
 
 function RulesStatus({ view }: { view: ReceivingRulesView }) {
-  if (view.paymentBeforePreparing && view.paymentBeforePreparingSince !== null) {
+  if (view.paymentBeforePreparing) {
+    return <AdminStatus tone="success" label="Pagamento antes de preparar" />;
+  }
+  if (view.requireReceivingAccount) {
+    return <AdminStatus tone="success" label="Conta exigida" />;
+  }
+  return <AdminStatus tone="neutral" label="Desligadas" />;
+}
+
+/** Since when the strictest rule that is on counts. */
+function RulesSince({ view }: { view: ReceivingRulesView }) {
+  if (view.paymentBeforePreparing) {
     return (
-      <PaymentPill tone="success">
-        {`Pagamento antes de preparar · desde ${formatAbsoluteTime(new Date(view.paymentBeforePreparingSince))}`}
-      </PaymentPill>
+      <SinceLine label="Pagamento antes de preparar" since={view.paymentBeforePreparingSince} />
     );
   }
-  if (view.requireReceivingAccount && view.receivingAccountSince !== null) {
-    return (
-      <PaymentPill tone="success">
-        {`Conta exigida · desde ${formatAbsoluteTime(new Date(view.receivingAccountSince))}`}
-      </PaymentPill>
-    );
+  if (view.requireReceivingAccount) {
+    return <SinceLine label="Conta exigida" since={view.receivingAccountSince} />;
   }
-  return <PaymentPill tone="neutral">Desligadas</PaymentPill>;
+  return null;
 }
 
 /**
@@ -186,38 +181,33 @@ function RulesStatus({ view }: { view: ReceivingRulesView }) {
 export function ReceivingRulesCard() {
   const query = useQuery(receivingRulesQueryOptions());
   return (
-    <section
-      aria-labelledby="receiving-rules-title"
-      className="surface-card grid max-w-3xl gap-4 rounded-3xl bg-card p-5 sm:p-6"
+    <AdminPanel
+      title="Recebimento pelo SellBridge"
+      label="Recebimento pelo SellBridge"
+      description="Valem para todos os fornecedores."
+      actions={query.data === undefined ? undefined : <RulesStatus view={query.data} />}
     >
-      <div className="grid gap-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 id="receiving-rules-title" className="text-subhead font-medium">
-            Recebimento pelo SellBridge
-          </h2>
-          {query.data === undefined ? null : <RulesStatus view={query.data} />}
+      <div className="grid gap-4">
+        <div className="grid gap-2 text-sm text-muted-foreground">
+          <p>
+            O fornecedor recebe pelo Asaas, com o dinheiro guardado até a entrega. Ligue as regras
+            quando o Asaas estiver funcionando; pedidos encaminhados antes de ligar seguem como
+            estavam.
+          </p>
+          <p>
+            Não é a mesma chave de “Exigir conta de recebimento para aprovar”: aquela só vale para
+            quem se cadastra sozinho.
+          </p>
         </div>
-        <p className="text-sm text-muted-foreground">
-          O fornecedor recebe pelo Asaas, com o dinheiro guardado até a entrega. Ligue as regras
-          quando o Asaas estiver funcionando; pedidos encaminhados antes de ligar seguem como
-          estavam.
-        </p>
-        <p className="text-sm text-muted-foreground">
-          Não é a mesma chave de “Exigir conta de recebimento para aprovar”: aquela só segura a
-          aprovação de quem se cadastra sozinho. Estas valem para todos os fornecedores: tiram do
-          catálogo quem não tem a conta e seguram o preparo do pedido até o pagamento.
-        </p>
+        {query.data === undefined ? null : <RulesSince view={query.data} />}
+        <SettingQueryState query={query} skeletonClassName="h-40 rounded-xl" />
+        {query.data === undefined ? null : (
+          <RulesForm
+            key={`${query.data.requireReceivingAccount}-${query.data.paymentBeforePreparing}`}
+            view={query.data}
+          />
+        )}
       </div>
-      {query.isPending ? <Skeleton className="h-40 rounded-2xl" /> : null}
-      {query.isError ? (
-        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
-      ) : null}
-      {query.data === undefined ? null : (
-        <RulesForm
-          key={`${query.data.requireReceivingAccount}-${query.data.paymentBeforePreparing}`}
-          view={query.data}
-        />
-      )}
-    </section>
+    </AdminPanel>
   );
 }

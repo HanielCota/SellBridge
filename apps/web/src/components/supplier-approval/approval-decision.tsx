@@ -1,4 +1,4 @@
-import { Cancel01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { CheckIcon, CloseIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { SUPPLIER_REFUSAL_REASON_MAX_LENGTH } from "@sellbridge/shared/supplier-approval";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
@@ -17,7 +17,7 @@ const MIN_REASON_LENGTH = 10;
 function reasonProblem(typed: string): string | null {
   const length = typed.trim().length;
   if (length < MIN_REASON_LENGTH) {
-    return `Escreva o motivo com pelo menos ${MIN_REASON_LENGTH} letras (agora: ${length}). O fornecedor vai ler.`;
+    return `Escreva o motivo com pelo menos ${MIN_REASON_LENGTH} caracteres (agora: ${length}).`;
   }
   if (length > SUPPLIER_REFUSAL_REASON_MAX_LENGTH) {
     return `Use até ${SUPPLIER_REFUSAL_REASON_MAX_LENGTH} caracteres (agora: ${length}).`;
@@ -41,7 +41,7 @@ function useDecision(supplierName: string, onDecided?: () => void) {
       ]);
       onDecided?.();
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }
 
@@ -97,13 +97,12 @@ function ApproveButton(props: {
   return (
     <>
       <Button
-        size="lg"
         className="justify-self-start"
         variant={props.quiet ? "outline" : "default"}
         disabled={decision.isPending}
         onClick={() => setApproving(true)}
       >
-        <Icon icon={Tick02Icon} aria-hidden="true" />
+        <Icon icon={CheckIcon} aria-hidden="true" />
         {props.label}
       </Button>
       <ConfirmDialog
@@ -154,13 +153,8 @@ export function ApprovalDecision(props: ApprovalDecisionProps) {
         label="Aprovar"
         quiet={props.quiet ?? false}
       />
-      <Button
-        size="lg"
-        variant="outline"
-        disabled={decision.isPending}
-        onClick={() => setRefusing(true)}
-      >
-        <Icon icon={Cancel01Icon} aria-hidden="true" />
+      <Button variant="outline" disabled={decision.isPending} onClick={() => setRefusing(true)}>
+        <Icon icon={CloseIcon} aria-hidden="true" />
         Recusar
       </Button>
       <ConfirmDialog

@@ -65,8 +65,8 @@ test("o fornecedor baixa os próprios produtos pelo menu e reenvia a planilha se
   await seedForeignProduct();
 
   await gotoHydrated(page, "/fornecedor/painel/produtos");
-  await page.getByRole("button", { name: "Editar em planilha" }).click();
-  const exportItem = page.getByRole("menuitem", { name: /Baixar produtos/ });
+  await page.getByRole("button", { name: "Mais ações" }).click();
+  const exportItem = page.getByRole("menuitem", { name: /Exportar produtos/ });
   await expect(exportItem).toContainText("Todos os seus 2 produtos");
   await expect(page.getByRole("menuitem", { name: /Importar planilha/ })).toBeVisible();
   await expect(page.getByRole("menuitem", { name: /Baixar planilha modelo/ })).toBeVisible();

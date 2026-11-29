@@ -44,8 +44,8 @@ export function BreakdownSection({
       <div className="-my-1 flex h-8 items-center justify-between gap-3">
         <h2
           className={cn(
-            "text-subhead font-medium text-muted-foreground",
-            wholeCardLinks && "transition-colors group-hover:text-foreground",
+            "section-title",
+            wholeCardLinks && "transition-colors group-hover:text-brand-text",
           )}
         >
           {title}
@@ -56,7 +56,7 @@ export function BreakdownSection({
             {...(search === undefined ? {} : { search })}
             aria-label={`Ver tudo em ${title.toLowerCase()}`}
             className={cn(
-              "-mr-1.5 flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-sm font-medium text-muted-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+              "-mr-1.5 flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[0.625rem] px-3 text-sm font-medium text-muted-foreground transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
               wholeCardLinks
                 ? "group-hover:bg-selected group-hover:text-selected-foreground after:absolute after:inset-0"
                 : "hover:bg-selected hover:text-selected-foreground",

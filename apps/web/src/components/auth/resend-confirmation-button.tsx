@@ -22,10 +22,12 @@ export function useResendConfirmation(email: string, callbackURL: string, succes
 export function ResendConfirmationButton({
   email,
   variant,
+  size = "default",
   className,
 }: {
   email: string;
   variant: "outline" | "link";
+  size?: "default" | "lg";
   className?: string;
 }) {
   const resend = useResendConfirmation(
@@ -37,6 +39,7 @@ export function ResendConfirmationButton({
     <Button
       type="button"
       variant={variant}
+      size={size}
       className={className}
       disabled={resend.isPending}
       onClick={() => resend.mutate()}

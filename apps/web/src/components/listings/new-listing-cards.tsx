@@ -43,9 +43,7 @@ export function ListingPreview({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-sm font-normal text-muted-foreground">
-          Prévia do anúncio
-        </CardTitle>
+        <CardTitle className="section-title">Prévia do anúncio</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex gap-3 overflow-hidden rounded-2xl bg-background p-2 ring-1 ring-border">

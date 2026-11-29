@@ -1,4 +1,4 @@
-import { ComputerIcon, Logout03Icon, SmartPhone01Icon } from "@hugeicons/core-free-icons";
+import { Logout2Icon, MonitorIcon, SmartphoneIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -37,7 +37,7 @@ function useRevoke() {
           ? "Aparelho desconectado"
           : `${target.tokens.length} acessos desconectados`,
       ),
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
     onSettled: refresh,
   });
   const others = useMutation({
@@ -48,7 +48,7 @@ function useRevoke() {
       }
     },
     onSuccess: () => toast.success("Outros aparelhos desconectados"),
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
     onSettled: refresh,
   });
   return { group, others };
@@ -63,7 +63,7 @@ function SessionGroupRow({
   isRevoking: boolean;
   onRevoke: () => void;
 }) {
-  const shownIcon = group.device.isMobile ? SmartPhone01Icon : ComputerIcon;
+  const shownIcon = group.device.isMobile ? SmartphoneIcon : MonitorIcon;
   const count = group.tokens.length;
   return (
     <li className="flex items-center gap-4 py-3.5 first:pt-0 last:pb-0">
@@ -107,7 +107,7 @@ function SessionGroupRow({
               : undefined
           }
         >
-          <Icon icon={Logout03Icon} aria-hidden="true" />
+          <Icon icon={Logout2Icon} aria-hidden="true" />
           {isRevoking ? "Desconectando…" : "Desconectar"}
         </Button>
       )}

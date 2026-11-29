@@ -1,4 +1,4 @@
-import { ArrowUp03Icon, ViewIcon, ViewOffSlashIcon } from "@hugeicons/core-free-icons";
+import { DoubleAltArrowUpIcon, EyeClosedIcon, EyeIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { cn } from "@/lib/utils";
 import { type ComponentProps, type KeyboardEvent, type ReactNode, useState } from "react";
@@ -103,7 +103,9 @@ function FloatingInput({
         <label
           htmlFor={id}
           className={cn(
-            "pointer-events-none absolute top-1/2 origin-left -translate-y-1/2 text-body text-muted-foreground transition-[top,font-size,color] duration-150 ease-out peer-focus:top-[0.8rem] peer-focus:text-xs peer-[:not(:placeholder-shown)]:top-[0.8rem] peer-[:not(:placeholder-shown)]:text-xs motion-reduce:transition-none",
+            // The label rises by transform only (no layout per frame): its center moves from the field's
+            // middle (28px) to 0.8rem from the top, and 13/17 scales 17px body text to the 13px caption.
+            "pointer-events-none absolute top-1/2 origin-left -translate-y-1/2 text-body text-muted-foreground transition-[translate,scale,color] duration-150 ease-out-strong peer-focus:-translate-y-[calc(50%+0.95rem)] peer-focus:scale-[0.7647] peer-[:not(:placeholder-shown)]:-translate-y-[calc(50%+0.95rem)] peer-[:not(:placeholder-shown)]:scale-[0.7647] motion-reduce:transition-none",
             leading ? "left-11" : "left-4",
           )}
         >
@@ -141,7 +143,7 @@ function usePasswordFieldState() {
 function CapsLockNotice() {
   return (
     <output className="flex items-center gap-1 px-1 text-footnote text-muted-foreground">
-      <Icon icon={ArrowUp03Icon} className="size-4" aria-hidden="true" />
+      <Icon icon={DoubleAltArrowUpIcon} className="size-4" aria-hidden="true" />
       Caps Lock está ativado
     </output>
   );
@@ -159,7 +161,7 @@ export function FloatingPasswordField({
   ...props
 }: FloatingPasswordFieldProps) {
   const state = usePasswordFieldState();
-  const ToggleIcon = state.isVisible ? ViewOffSlashIcon : ViewIcon;
+  const ToggleIcon = state.isVisible ? EyeClosedIcon : EyeIcon;
   const toggle = (
     <button
       type="button"

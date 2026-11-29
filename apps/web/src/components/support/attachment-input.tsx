@@ -1,4 +1,4 @@
-import { Attachment01Icon } from "@hugeicons/core-free-icons";
+import { PaperclipIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { ALLOWED_ATTACHMENT_TYPES, MAX_ATTACHMENTS } from "@sellbridge/shared/schemas";
 import { useId, useRef } from "react";
@@ -86,7 +86,7 @@ export function AttachmentInput({ files, rejected, tip, onAdd, onRemove }: Attac
       />
       <div>
         <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()}>
-          <Icon icon={Attachment01Icon} aria-hidden="true" />
+          <Icon icon={PaperclipIcon} aria-hidden="true" />
           Escolher print ou foto
         </Button>
         <p className="mt-1.5 text-sm text-muted-foreground">

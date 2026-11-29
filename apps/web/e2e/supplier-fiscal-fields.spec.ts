@@ -95,7 +95,7 @@ test("um produto de antes continua à venda e a lista avisa que falta NCM", asyn
   await expect(page.getByText("Falta NCM").filter({ visible: true }).first()).toBeVisible();
   await expect(page.getByText("Aprovado").filter({ visible: true }).first()).toBeVisible();
 
-  await notice.getByRole("button", { name: "Completar" }).click();
+  await notice.getByRole("button", { name: "Ver só estes" }).click();
   await expect(page).toHaveURL(/fiscal=missing/);
   await expect(notice.getByRole("button", { name: "Ver todos os produtos" })).toBeVisible();
 });

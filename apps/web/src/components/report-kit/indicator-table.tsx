@@ -1,5 +1,5 @@
 import { Icon } from "@/components/icons/icon";
-import { ArrowDown02Icon, ArrowRight02Icon, ArrowUp02Icon } from "@hugeicons/core-free-icons";
+import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon } from "@/components/icons/solar";
 import {
   formatReportValue,
   reportChange,
@@ -21,7 +21,7 @@ const TONE_WORDS: Record<ChangeTone, string> = {
   bad: "piorou",
   neutral: "variou",
 };
-const ARROWS = { up: ArrowUp02Icon, down: ArrowDown02Icon, flat: ArrowRight02Icon } as const;
+const ARROWS = { up: ArrowUpIcon, down: ArrowDownIcon, flat: ArrowRightIcon } as const;
 
 /** The value that is compared: the rate when there is one, else the count. */
 function headline(row: ReportMetricRow): {

@@ -122,14 +122,14 @@ test("the store menu shows Desconectar on a short laptop screen and explains how
   await page.setViewportSize({ width: 1280, height: 620 });
 
   await gotoHydrated(page, "/lojas");
-  await expect(page.getByText("Vai conectar outra conta?")).toBeVisible();
+  await expect(page.getByText("Para conectar outra conta", { exact: false })).toBeVisible();
   await page.getByRole("button", { name: "Opções de Ana Moda" }).click();
   const disconnect = page.getByRole("menuitem", { name: "Desconectar" });
 
   await expect(disconnect).toBeInViewport({ ratio: 1 });
   await disconnect.click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("Vai conectar outra conta?")).toBeVisible();
+  await expect(dialog.getByText("Para conectar outra conta", { exact: false })).toBeVisible();
   await dialog.getByRole("button", { name: "Cancelar" }).click();
 });
 
@@ -160,7 +160,7 @@ async function targetState(targetId: string) {
   return target;
 }
 
-const RESUME_OPTION = "Reativar o anúncio que foi pausado quando a loja foi desconectada";
+const RESUME_OPTION = "Reativar o anúncio pausado";
 
 test("reconnecting asks to reactivate what the disconnection paused, checked by default", async ({
   page,

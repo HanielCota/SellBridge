@@ -52,9 +52,7 @@ function CombinationRow({
     <li
       className={cn(
         "grid gap-3 rounded-2xl border p-3",
-        combination === undefined
-          ? "border-dashed border-field-border"
-          : "border-field-border bg-card",
+        combination === undefined ? "border-dashed border-border" : "border-border bg-card",
       )}
     >
       <div className="flex min-h-11 items-center gap-3">
@@ -125,9 +123,9 @@ export function GridCombinations({
 }) {
   if (grid.colors.length === 0 && grid.sizes.length === 0) {
     return (
-      <p className="rounded-2xl border border-dashed border-field-border px-6 py-8 text-center text-sm text-muted-foreground">
-        Adicione as cores ou os tamanhos acima: cada combinação aparece aqui para você informar o
-        SKU e o estoque.
+      <p className="rounded-2xl border border-dashed border-border px-6 py-8 text-center text-sm text-muted-foreground">
+        Adicione as cores ou os tamanhos acima: cada combinação aparece aqui para você digitar o
+        código e o estoque.
       </p>
     );
   }

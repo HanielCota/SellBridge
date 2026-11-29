@@ -70,8 +70,13 @@ test("um link da área de admin abre a tela e liga o modo", async ({ page }) => 
   await page.goto("/admin/clientes");
   await expect(page).toHaveURL(/\/admin\/clientes/);
   await expect(page.getByRole("heading", { name: "Clientes" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Administração" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Clientes", exact: true })).toHaveAttribute(
+  const navigation = page.getByRole("region", { name: "Administração" });
+  await expect(navigation).toBeVisible();
+  await expect(navigation.getByRole("link", { name: "Clientes", exact: true })).toHaveAttribute(
+    "aria-current",
+    "true",
+  );
+  await expect(navigation.getByRole("link", { name: "Lista", exact: true })).toHaveAttribute(
     "aria-current",
     "page",
   );

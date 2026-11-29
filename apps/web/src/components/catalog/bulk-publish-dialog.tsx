@@ -49,7 +49,7 @@ function useBulkPublish(onPublished: (batch: PublishedBatch) => void) {
         queryClient.invalidateQueries({ queryKey: ["listings"] }),
       ]);
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }
 
@@ -118,7 +118,7 @@ function PublishFooter({
   return (
     <div className="space-y-2">
       <FloorProblem problem={floorProblem} />
-      <Button type="submit" size="lg" className="w-full" disabled={!canSubmit}>
+      <Button type="submit" className="w-full" disabled={!canSubmit}>
         <Icon icon={PublishIcon} aria-hidden="true" />
         {isPending ? "Publicando…" : `Publicar em ${pluralize(counts.stores, "loja", "lojas")}`}
       </Button>

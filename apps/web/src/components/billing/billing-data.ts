@@ -65,6 +65,6 @@ export function useBillingAction<Input>(
       await queryClient.invalidateQueries({ queryKey: billingQueryOptions().queryKey });
       toast.success(doneMessage);
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }

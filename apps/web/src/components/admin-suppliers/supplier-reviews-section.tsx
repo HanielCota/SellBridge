@@ -1,12 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ModeratedReviewList } from "@/components/admin-reviews/moderated-review-list";
-import { SectionCard } from "@/components/layout/section-card";
+import { AdminPanel } from "@/components/admin-console";
 import { moderatedReviewsQueryOptions } from "@/features/admin-reviews/reviews.functions";
 
 const SECTION_TITLE = "Avaliações dos revendedores";
 const SECTION_DESCRIPTION =
-  "Só a equipe SellBridge lê os comentários. O fornecedor e os outros revendedores veem só a nota e os motivos.";
+  "Só a equipe do SellBridge lê os comentários. O fornecedor e os outros revendedores veem só a nota e os motivos.";
 
 function SupplierReviewList({ supplierId }: { supplierId: string }) {
   const [page, setPage] = useState(1);
@@ -30,9 +30,9 @@ function SupplierReviewList({ supplierId }: { supplierId: string }) {
  */
 export function SupplierReviewsSection({ supplierId }: { supplierId: string }) {
   return (
-    <SectionCard title={SECTION_TITLE} description={SECTION_DESCRIPTION}>
+    <AdminPanel title={SECTION_TITLE} description={SECTION_DESCRIPTION}>
       {/* Keyed: moving to another supplier starts again on page 1. */}
       <SupplierReviewList key={supplierId} supplierId={supplierId} />
-    </SectionCard>
+    </AdminPanel>
   );
 }

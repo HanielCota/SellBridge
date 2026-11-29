@@ -48,8 +48,7 @@ function PrepareButton({
   return (
     <div className="space-y-2">
       <Button
-        size="lg"
-        className="min-h-11 w-full"
+        className="w-full"
         disabled={reason !== null}
         aria-describedby={reason === null ? undefined : "prepare-blocked"}
         onClick={onPrepare}
@@ -61,7 +60,7 @@ function PrepareButton({
       </Button>
       {reason === null ? (
         <p className="text-center text-xs text-muted-foreground">
-          Nada é publicado agora: você confere preço e lojas e só então clica em Publicar.
+          Nada é publicado ainda: você confere preço e lojas antes de publicar.
         </p>
       ) : (
         <p id="prepare-blocked" className="text-center text-sm text-muted-foreground">
@@ -76,9 +75,9 @@ function ChoiceHeader({ choice }: { choice: ReadyChoice }) {
   return (
     <PageHeader
       title="Seus produtos escolhidos"
-      description={`Você escolheu ${pluralize(choice.products.length, "produto", "produtos")} de ${choice.supplierName}. Desmarque o que não quiser anunciar.`}
+      description={`${pluralize(choice.products.length, "produto", "produtos")} de ${choice.supplierName}. Desmarque o que não quiser anunciar.`}
       actions={
-        <Button asChild variant="outline" className="min-h-11">
+        <Button asChild variant="outline">
           <Link to="/catalogo" search={{ supplier: choice.supplierId }}>
             Ver no catálogo
           </Link>

@@ -1,11 +1,11 @@
 import {
-  AlertCircleIcon,
-  Clock01Icon,
-  Invoice01Icon,
-  ReloadIcon,
-  Tick02Icon,
-  Upload04Icon,
-} from "@hugeicons/core-free-icons";
+  BillIcon,
+  CheckIcon,
+  ClockCircleIcon,
+  DangerCircleIcon,
+  RestartIcon,
+  UploadMinimalisticIcon,
+} from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { accessKeyFormatProblem } from "@sellbridge/shared/nfe-access-key";
 import { MAX_NFE_XML_BYTES } from "@sellbridge/shared/nfe-xml";
@@ -122,10 +122,10 @@ function XmlUploadForm({
         variant="outline"
         disabled={upload.isSending}
         aria-describedby={upload.error === null ? undefined : errorId}
-        className="min-h-11 w-full sm:w-fit"
+        className="w-full sm:w-fit"
         onClick={() => input.current?.click()}
       >
-        <Icon icon={Upload04Icon} aria-hidden="true" />
+        <Icon icon={UploadMinimalisticIcon} aria-hidden="true" />
         {upload.isSending ? "Enviando…" : "Enviar o XML da nota"}
       </Button>
       {upload.error === null ? null : (
@@ -224,12 +224,7 @@ function TypedKeyForm({
         errors={shownError === null ? [] : [shownError]}
         onValueChange={change}
       />
-      <Button
-        type="submit"
-        variant="outline"
-        disabled={isSaving}
-        className="min-h-11 w-full sm:w-fit"
-      >
+      <Button type="submit" variant="outline" disabled={isSaving} className="w-full sm:w-fit">
         {isSaving ? "Salvando…" : "Salvar chave"}
       </Button>
     </form>
@@ -332,10 +327,10 @@ function ErpStopped({
       <Button
         type="button"
         disabled={retry.isSending}
-        className="min-h-11 w-full sm:w-fit"
+        className="w-full sm:w-fit"
         onClick={() => void retry.retry()}
       >
-        <Icon icon={ReloadIcon} aria-hidden="true" />
+        <Icon icon={RestartIcon} aria-hidden="true" />
         {retry.isSending ? "Pedindo…" : "Tentar de novo"}
       </Button>
       {retry.error === null ? null : (
@@ -356,7 +351,7 @@ function WaitingPill({ note }: { note: ResellerSaleNote }) {
       <TonePill
         tone="danger"
         label="Parada no seu Bling"
-        icon={<Icon icon={AlertCircleIcon} aria-hidden="true" className="size-3.5" />}
+        icon={<Icon icon={DangerCircleIcon} aria-hidden="true" className="size-3.5" />}
       />
     );
   }
@@ -364,7 +359,7 @@ function WaitingPill({ note }: { note: ResellerSaleNote }) {
     <TonePill
       tone="warning"
       label={note.issuedByErp ? "Seu Bling está emitindo" : "Esperando a sua nota"}
-      icon={<Icon icon={Clock01Icon} aria-hidden="true" className="size-3.5" />}
+      icon={<Icon icon={ClockCircleIcon} aria-hidden="true" className="size-3.5" />}
     />
   );
 }
@@ -421,7 +416,7 @@ export function ResellerSaleNoteCard({
     <section aria-label="Sua nota de venda" className="space-y-3 rounded-2xl border p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="flex items-center gap-2 text-subhead font-semibold">
-          <Icon icon={Invoice01Icon} aria-hidden="true" className="size-5" />
+          <Icon icon={BillIcon} aria-hidden="true" className="size-5" />
           Sua nota de venda
         </h3>
         {accessKey === null ? (
@@ -430,7 +425,7 @@ export function ResellerSaleNoteCard({
           <TonePill
             tone="success"
             label={foundLabel}
-            icon={<Icon icon={Tick02Icon} aria-hidden="true" className="size-3.5" />}
+            icon={<Icon icon={CheckIcon} aria-hidden="true" className="size-3.5" />}
           />
         )}
       </div>

@@ -19,7 +19,7 @@ test("gotoHydrated returns only once React owns every control, even on a slow ma
   const devtools = await page.context().newCDPSession(page);
   await devtools.send("Emulation.setCPUThrottlingRate", { rate: SLOW_CPU_RATE });
 
-  await gotoHydrated(page, `/admin/fornecedores/${supplier?.id ?? ""}`);
+  await gotoHydrated(page, `/admin/fornecedores/${supplier?.id ?? ""}?secao=produtos`);
 
   expect(await page.evaluate(controlsOwnedByReact)).toBe(true);
 });

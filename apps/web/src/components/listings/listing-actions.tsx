@@ -1,11 +1,14 @@
 import {
-  ArrowUpRight01Icon,
-  BubbleChatIcon,
-  MoreHorizontalIcon,
-  Store01Icon,
-  UnavailableIcon,
-} from "@hugeicons/core-free-icons";
-import { Icon } from "@/components/icons/icon";
+  ArrowRightUpIcon,
+  ChatRoundDotsIcon,
+  ForbiddenCircleIcon,
+  MenuDotsIcon,
+  PauseIcon,
+  PlayIcon,
+  ShopIcon,
+  TagIcon,
+} from "@/components/icons/solar";
+import { Icon, type IconData } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import { LISTING_STATUS_LABELS } from "@sellbridge/shared/schemas";
 import { Link } from "@tanstack/react-router";
@@ -31,12 +34,6 @@ import { CONTROL_HINTS } from "@/components/icons/action-icons";
 import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 import {
-  usePauseMotion,
-  usePlayMotion,
-  useTagMotion,
-  type MenuIconMotion,
-} from "./menu-icon-motion";
-import {
   RUN_STATE_DOT,
   RUN_STATE_LABEL,
   RUN_STATE_TEXT,
@@ -50,7 +47,7 @@ type ListingStore = ListingOverviewRow["stores"][number];
 const ACTION_ITEM = "text-foreground *:[svg]:text-foreground";
 
 function ActionItem({
-  motion,
+  icon,
   label,
   iconClassName,
   trailing,
@@ -58,7 +55,7 @@ function ActionItem({
   keepOpen = false,
   onSelect,
 }: {
-  motion: MenuIconMotion;
+  icon: IconData;
   label: string;
   /** Recolors the icon, e.g. with the listing's state. */
   iconClassName?: string;
@@ -78,9 +75,8 @@ function ActionItem({
         }
         onSelect();
       }}
-      onFocus={motion.onHighlight}
     >
-      {motion.icon}
+      <Icon icon={icon} aria-hidden="true" />
       {label}
       {trailing}
     </DropdownMenuItem>
@@ -88,8 +84,7 @@ function ActionItem({
 }
 
 function EditPriceItem({ onEditPrice }: { onEditPrice: () => void }) {
-  const motion = useTagMotion();
-  return <ActionItem motion={motion} label="Editar preço" onSelect={onEditPrice} />;
+  return <ActionItem icon={TagIcon} label="Editar preço" onSelect={onEditPrice} />;
 }
 
 /** The listing's state in its color, so the action beside it reads as "this is what changes". */
@@ -122,7 +117,7 @@ function UnavailableItem({ named }: { named: ListingRunState }) {
       disabled
       className="text-muted-foreground data-disabled:opacity-100 *:[svg]:text-destructive"
     >
-      <Icon icon={UnavailableIcon} weight="tinted" aria-hidden="true" />
+      <Icon icon={ForbiddenCircleIcon} aria-hidden="true" />
       Não dá para reativar
       <RunStateChip state="off" named={named} />
     </DropdownMenuItem>
@@ -135,8 +130,6 @@ function UnavailableItem({ named }: { named: ListingRunState }) {
  */
 function RunStateItem({ row }: { row: ListingOverviewRow }) {
   const { pause } = useBulkListingActions();
-  const pauseMotion = usePauseMotion();
-  const playMotion = usePlayMotion();
   const state = listingRunState(row);
   // A product the supplier keeps off can still be live somewhere (outside the region): it
   // cannot be switched on, but it can be paused.
@@ -148,7 +141,7 @@ function RunStateItem({ row }: { row: ListingOverviewRow }) {
   if (state === "paused") {
     return (
       <ActionItem
-        motion={playMotion}
+        icon={PlayIcon}
         label="Reativar"
         iconClassName="*:[svg]:text-amber-500"
         trailing={<RunStateChip state="paused" />}
@@ -159,7 +152,7 @@ function RunStateItem({ row }: { row: ListingOverviewRow }) {
   }
   return (
     <ActionItem
-      motion={pauseMotion}
+      icon={PauseIcon}
       label="Pausar"
       iconClassName={state === "live" ? "*:[svg]:text-emerald-500" : "*:[svg]:text-sky-500"}
       trailing={<RunStateChip state={state} named={listingNamedState(row)} />}
@@ -178,7 +171,7 @@ function StoreRowContent({ store }: { store: ListingStore }) {
       <span className="sr-only">, {LISTING_STATUS_LABELS[store.status]}</span>
       {store.externalUrl ? (
         <Icon
-          icon={ArrowUpRight01Icon}
+          icon={ArrowRightUpIcon}
           aria-hidden="true"
           className="size-3.5 opacity-0 transition-[opacity,translate] duration-200 group-data-highlighted/dropdown-menu-item:translate-x-0.5 group-data-highlighted/dropdown-menu-item:-translate-y-0.5 group-data-highlighted/dropdown-menu-item:opacity-100 motion-reduce:transition-none"
         />
@@ -228,7 +221,7 @@ function TalkToSupportItem({ row }: { row: ListingOverviewRow }) {
           to="/suporte/novo"
           search={supportTicketSearch({ kind: "listing", id: row.listingId, name: row.title })}
         >
-          <Icon icon={BubbleChatIcon} weight="tinted" aria-hidden="true" />
+          <Icon icon={ChatRoundDotsIcon} aria-hidden="true" />
           Falar com o suporte
         </Link>
       </DropdownMenuItem>
@@ -249,7 +242,7 @@ function TalkToSupplierItem({ row }: { row: ListingOverviewRow }) {
   return (
     <DropdownMenuItem asChild className={ACTION_ITEM}>
       <Link to="/suporte/fornecedores/novo" search={{ loja: store.storeConnectionId }}>
-        <Icon icon={Store01Icon} weight="tinted" aria-hidden="true" />
+        <Icon icon={ShopIcon} aria-hidden="true" />
         Falar com o fornecedor
       </Link>
     </DropdownMenuItem>
@@ -276,13 +269,13 @@ export function ListingMenu({
             size="sm"
             // The name repeats the state word shown on the button, so it matches what is read.
             aria-label={`Ações de ${row.title}: ${stateLabel}`}
-            className="absolute top-3 right-3 h-8 gap-1.5 rounded-full bg-background pr-2 pl-2.5 text-xs font-medium text-muted-foreground hover:bg-background hover:text-foreground focus-visible:ring-foreground/15 aria-expanded:bg-background"
+            className="absolute top-3 right-3 h-8 gap-1.5 rounded-lg bg-background pr-2 pl-2.5 text-xs font-medium text-muted-foreground hover:bg-background hover:text-foreground focus-visible:ring-foreground/15 aria-expanded:bg-background"
           >
             <span aria-hidden="true" className={cn("size-2 rounded-full", RUN_STATE_DOT[state])} />
             <span aria-hidden="true" className={RUN_STATE_TEXT[state]}>
               {stateLabel}
             </span>
-            <Icon icon={MoreHorizontalIcon} weight="bold" className="size-5" aria-hidden="true" />
+            <Icon icon={MenuDotsIcon} weight="bold" className="size-5" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
       </Hint>

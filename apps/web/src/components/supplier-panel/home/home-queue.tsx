@@ -1,4 +1,4 @@
-import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { CheckCircleIcon } from "@/components/icons/solar";
 import type { SupplierAttentionTarget } from "@sellbridge/shared/supplier-panel-attention";
 import { useState } from "react";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -44,9 +44,9 @@ function AllClear() {
   const profileLink = useTabProfileLink();
   return (
     <EmptyState
-      icon={CheckmarkCircle02Icon}
+      icon={CheckCircleIcon}
       title="Nada esperando por você"
-      description="Pedidos novos aparecem aqui com o prazo de aceite, e produtos para ajustar logo abaixo."
+      description="Pedidos novos e produtos para ajustar aparecem aqui."
       action={
         <Button size="sm" variant="outline" asChild>
           <a href={profileLink(`${SUPPLIER_PANEL_BASE_PATH}/pedidos`)}>Ver pedidos</a>

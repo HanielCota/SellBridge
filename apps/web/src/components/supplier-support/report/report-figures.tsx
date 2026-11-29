@@ -21,17 +21,17 @@ function figuresOf(report: SupplierSupportReport): Figure[] {
     { label: "Primeira resposta", ...firstResponseCopy(report) },
     {
       label: "Respondidas em até 1 dia útil",
-      hint: "Regra de ouro 4: a loja recebe resposta até o próximo dia útil. Mensagem de sexta ou sábado pode ser respondida até segunda.",
+      hint: "Regra de ouro 4: responda até o próximo dia útil. Sexta e sábado valem até segunda",
       ...onTimeCopy(report.answeredOnTime),
     },
     {
       label: "Finalizadas",
-      hint: "Sozinhas: a conversa encerra quando a loja fica 7 dias sem responder.",
+      hint: "Inclui as que encerram sozinhas quando a loja fica 7 dias sem responder",
       ...finishedCopy(report.finished),
     },
     {
       label: "Voltaram",
-      hint: "Conversas finalizadas em que a loja escreveu de novo em até 7 dias: o caso não tinha sido resolvido.",
+      hint: "Finalizadas em que a loja escreveu de novo em até 7 dias",
       ...cameBackCopy(report.cameBack),
     },
   ];
@@ -55,7 +55,7 @@ export function ReportFigures({ report }: { report: SupplierSupportReport }) {
   return (
     <section
       aria-label={`Números dos últimos ${report.days} dias`}
-      className="rounded-3xl bg-card p-5"
+      className="surface-card rounded-3xl bg-card p-5"
     >
       <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-5">
         {figuresOf(report).map((figure) => (

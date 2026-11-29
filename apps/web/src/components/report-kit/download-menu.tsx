@@ -1,10 +1,10 @@
 import {
-  ArrowDown01Icon,
-  ChartColumnIcon,
-  Download04Icon,
-  Pdf01Icon,
-  Table01Icon,
-} from "@hugeicons/core-free-icons";
+  AltArrowDownIcon,
+  Chart2Icon,
+  DownloadMinimalisticIcon,
+  FileTextIcon,
+  TableIcon,
+} from "@/components/icons/solar";
 import { Icon, type IconData } from "@/components/icons/icon";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,9 +27,9 @@ export type DownloadOption = {
 } & ({ href: string } | { onSelect: () => void });
 
 const KIND_ICONS: Record<DownloadKind, IconData> = {
-  spreadsheet: Table01Icon,
-  report: ChartColumnIcon,
-  pdf: Pdf01Icon,
+  spreadsheet: TableIcon,
+  report: Chart2Icon,
+  pdf: FileTextIcon,
 };
 
 interface DownloadMenuProps {
@@ -76,14 +76,19 @@ function OptionItem({ option }: { option: DownloadOption }) {
  * "Baixar": the period on top, then the files of this page (the traditional spreadsheet keeps
  * its place next to the report with charts). Only what downloads now is listed.
  */
-export function DownloadMenu({ periodLabel, options, teamNames, size = "lg" }: DownloadMenuProps) {
+export function DownloadMenu({
+  periodLabel,
+  options,
+  teamNames,
+  size = "default",
+}: DownloadMenuProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="outline" size={size} className="print:hidden">
-          <Icon icon={Download04Icon} aria-hidden="true" />
+          <Icon icon={DownloadMinimalisticIcon} aria-hidden="true" />
           Baixar
-          <Icon icon={ArrowDown01Icon} data-icon="inline-end" aria-hidden="true" />
+          <Icon icon={AltArrowDownIcon} data-icon="inline-end" aria-hidden="true" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-80 max-w-[calc(100vw-2rem)]">

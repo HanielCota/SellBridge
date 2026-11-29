@@ -1,5 +1,5 @@
 import { Icon } from "@/components/icons/icon";
-import { ArrowDown02Icon, ArrowUp02Icon, ArrowUpDownIcon } from "@hugeicons/core-free-icons";
+import { ArrowDownIcon, ArrowUpIcon, SortVerticalIcon } from "@/components/icons/solar";
 import type { CatalogSortColumn } from "@sellbridge/shared/supplier-panel-catalog-schemas";
 import { cn } from "@/lib/utils";
 
@@ -29,9 +29,9 @@ export function SortableHeader({
   const nextDirection = active && current.direction === "asc" ? "desc" : "asc";
   const shownIcon = active
     ? current.direction === "asc"
-      ? ArrowUp02Icon
-      : ArrowDown02Icon
-    : ArrowUpDownIcon;
+      ? ArrowUpIcon
+      : ArrowDownIcon
+    : SortVerticalIcon;
   return (
     <button
       type="button"

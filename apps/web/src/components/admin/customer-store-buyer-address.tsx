@@ -4,7 +4,7 @@ import {
 } from "@sellbridge/shared/buyer-address";
 import { releaseStoreBuyerAddressSchema } from "@sellbridge/shared/schemas";
 import { useState } from "react";
-import { TonePill } from "@/components/data/tone-status";
+import { AdminStatus } from "@/components/admin-console";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormErrorAlert } from "@/components/form/form-feedback";
 import { TextareaField } from "@/components/form/textarea-field";
@@ -50,11 +50,11 @@ export function CustomerStoreBuyerAddressLine({
   }
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <TonePill tone="danger" label={`Compras indo para ${supplier}`} />
+      <AdminStatus tone="danger" label={`Compras indo para ${supplier}`} />
       <span className="text-footnote text-muted-foreground">
         Não publica produtos novos até trocar o endereço de compra.
       </span>
-      <Button size="sm" variant="outline" className="h-11 sm:h-8" onClick={onRelease}>
+      <Button size="sm" variant="outline" onClick={onRelease}>
         Liberar: é alarme falso
       </Button>
     </div>
@@ -119,7 +119,7 @@ export function BuyerAddressReleaseDialog({
       open={target !== null}
       onOpenChange={(open) => (open ? undefined : close())}
       title={`Liberar ${target?.shopName ?? "a loja"} para publicar?`}
-      description={`Use quando o endereço de compra só parece o de ${supplier}, como um revendedor que mora no mesmo prédio. A loja volta a publicar na hora. Se o cliente trocar o endereço e depois ele voltar para um fornecedor, a trava volta.`}
+      description={`Use quando o endereço de compra só parece o de ${supplier}. A loja volta a publicar na hora. Se o endereço mudar e voltar a bater com o de um fornecedor, a trava volta.`}
       confirmLabel="Liberar loja"
       pendingLabel="Liberando…"
       isPending={release.isPending}

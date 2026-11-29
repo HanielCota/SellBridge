@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import { MonthlyReportPage } from "@/components/report-kit/monthly-report-page";
+import { PanelNotice } from "@/components/supplier-panel/panel-notice";
 import { useSupplierSpreadsheets } from "@/components/supplier-panel/report/supplier-download-menu";
 import { supplierReportQueryOptions } from "@/features/supplier-panel/report/supplier-report.queries";
 import { usePanelSupplierId } from "@/features/supplier-panel/use-panel-supplier";
@@ -36,6 +37,7 @@ function SupplierReportPage() {
   );
   return (
     <MonthlyReportPage
+      notice={<PanelNotice />}
       title="Relatório do fornecedor"
       back={{ to: "/fornecedor/painel/desempenho", label: "Desempenho" }}
       period={period}

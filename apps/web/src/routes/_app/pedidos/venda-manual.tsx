@@ -9,7 +9,7 @@ export const Route = createFileRoute("/_app/pedidos/venda-manual")({
 
 function ManualSalePage() {
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         back={<BackLink to="/pedidos" label="Pedidos" />}
         title="Registrar venda manual"

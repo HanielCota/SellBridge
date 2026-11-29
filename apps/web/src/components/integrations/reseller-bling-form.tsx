@@ -304,7 +304,7 @@ export function ResellerBlingForm({ view }: ResellerBlingFormProps) {
         <PaymentFields state={state} methods={view.paymentMethods} onChange={change} />
       </div>
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="submit" className="min-h-11" disabled={save.isPending}>
+        <Button type="submit" disabled={save.isPending}>
           {save.isPending ? "Salvando…" : "Salvar"}
         </Button>
         {saved && !save.isPending ? <TonePill tone="success" label="Salvo" /> : null}

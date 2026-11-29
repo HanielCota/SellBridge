@@ -1,5 +1,5 @@
-import { DeliveryTruck01Icon } from "@hugeicons/core-free-icons";
-import { useRef, useState, type FormEvent } from "react";
+import { DeliveryIcon } from "@/components/icons/solar";
+import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { SHIPMENT_DELAY_LABELS } from "@sellbridge/shared/shipment-delay";
 import { ToneStatus } from "@/components/data/tone-status";
@@ -33,9 +33,12 @@ const INVALID_CODE_MESSAGE = `Confira o que foi digitado. O código dos Correios
 export function OrderTracking({
   trackOrder,
   onTrackOrder,
+  action,
 }: {
   trackOrder: string | undefined;
   onTrackOrder: (orderId: string | undefined) => void;
+  /** The page's own action, at the end of the search row. */
+  action?: ReactNode;
 }) {
   const [searched, setSearched] = useState<string | null>(null);
   const queryClient = useQueryClient();
@@ -60,7 +63,13 @@ export function OrderTracking({
   };
   return (
     <section ref={sectionRef} className="space-y-4" aria-label="Rastreio dos pedidos">
-      <TrackingSearchForm onSearch={search} />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
+        <TrackingSearchForm onSearch={search} />
+        {action === undefined ? null : (
+          // Level with the input under its label, like "Rastrear".
+          <div className="sm:mt-5.5 sm:ms-auto">{action}</div>
+        )}
+      </div>
       {searched === null ? null : <SearchResult query={searched} />}
       {searched === null && trackOrder !== undefined ? <OrderResult orderId={trackOrder} /> : null}
       <InTransitList onOpen={showOrder} />
@@ -82,7 +91,11 @@ function TrackingSearchForm({ onSearch }: { onSearch: (query: string) => void })
     onSearch(parsed.data.query);
   };
   return (
-    <form onSubmit={submit} className="flex flex-col gap-3 sm:flex-row sm:items-start" noValidate>
+    <form
+      onSubmit={submit}
+      className="flex min-w-0 flex-1 flex-col gap-3 sm:flex-row sm:items-start"
+      noValidate
+    >
       <div className="sm:max-w-md sm:flex-1">
         <Field
           label="Código de rastreio ou número do pedido"
@@ -102,7 +115,7 @@ function TrackingSearchForm({ onSearch }: { onSearch: (query: string) => void })
         />
       </div>
       {/* Level with the input below the label (14px line + 8px gap), even under an error. */}
-      <Button type="submit" className="h-10 sm:mt-5.5">
+      <Button type="submit" className="sm:mt-5.5">
         Rastrear
       </Button>
     </form>
@@ -224,7 +237,7 @@ function InTransitList({ onOpen }: { onOpen: (orderId: string) => void }) {
   if (query.data.length === 0) {
     return (
       <EmptyState
-        icon={DeliveryTruck01Icon}
+        icon={DeliveryIcon}
         title="Nenhum pedido a caminho"
         description="Quando um fornecedor enviar um pedido com código de rastreio, ele aparece aqui."
       />
@@ -232,7 +245,7 @@ function InTransitList({ onOpen }: { onOpen: (orderId: string) => void }) {
   }
   return (
     <section aria-labelledby="in-transit-title" className="space-y-2">
-      <h2 id="in-transit-title" className="text-subhead font-medium">
+      <h2 id="in-transit-title" className="section-title">
         Pedidos a caminho
       </h2>
       <ul className="surface-card divide-y rounded-3xl bg-card px-5">

@@ -5,7 +5,7 @@ import { TAX_REGIME_LABELS, TAX_REGIMES, type TaxRegime } from "@sellbridge/shar
 import { companySchema, fullNameSchema } from "@sellbridge/shared/schemas";
 import { useForm, useStore } from "@tanstack/react-form";
 import { getRouteApi } from "@tanstack/react-router";
-import { useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { FloatingTextField } from "@/components/form/floating-field";
 import { BillingNotice } from "@/components/region/billing-holder";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -97,14 +97,18 @@ export function HolderForm({
   return (
     <form
       noValidate
-      className="grid grid-cols-1 gap-5"
+      className="grid grid-cols-1 gap-8"
       onSubmit={(event) => {
         event.preventDefault();
         void submitHolder(form);
       }}
     >
-      <PersonFields form={form} showErrors={hasSubmitted} />
-      <CompanyFields form={form} showErrors={hasSubmitted} />
+      <FieldGroup title="Titular">
+        <PersonFields form={form} showErrors={hasSubmitted} />
+      </FieldGroup>
+      <FieldGroup title="Empresa">
+        <CompanyFields form={form} showErrors={hasSubmitted} />
+      </FieldGroup>
       {/* Keyed by the saved address so a save folds the fields back behind the eye. */}
       <BillingAddressSection
         key={JSON.stringify(lastSaved?.address ?? null)}
@@ -119,15 +123,27 @@ export function HolderForm({
           <AlertDescription>{submitError}</AlertDescription>
         </Alert>
       ) : null}
-      <BillingNotice />
-      <form.Subscribe selector={(state) => state.isSubmitting}>
-        {(isSubmitting) => (
-          <Button type="submit" size="lg" disabled={isSubmitting} className="w-full sm:w-fit">
-            {isSubmitting ? "Salvando…" : submitLabel}
-          </Button>
-        )}
-      </form.Subscribe>
+      <div className="grid gap-4">
+        <BillingNotice />
+        <form.Subscribe selector={(state) => state.isSubmitting}>
+          {(isSubmitting) => (
+            <Button type="submit" disabled={isSubmitting} className="w-full sm:w-fit">
+              {isSubmitting ? "Salvando…" : submitLabel}
+            </Button>
+          )}
+        </form.Subscribe>
+      </div>
     </form>
+  );
+}
+
+/** A titled group of the form, like the "Endereço de cobrança" group below it. */
+function FieldGroup({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <fieldset className="grid gap-3">
+      <legend className="mb-3 text-sm font-medium">{title}</legend>
+      {children}
+    </fieldset>
   );
 }
 
@@ -347,7 +363,7 @@ function StateRegistrationInput({
 }
 
 const STATE_REGISTRATION_HINT =
-  "Informe a inscrição estadual só com números. Se a empresa não tem, marque a opção abaixo.";
+  "Digite a inscrição estadual só com números. Se a empresa não tem, marque a opção abaixo.";
 
 const REGIME_HINTS: Readonly<Record<TaxRegime, string | null>> = {
   simples: "Inclui MEI",

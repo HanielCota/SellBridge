@@ -1,4 +1,4 @@
-import { CheckmarkCircle02Icon, PackageIcon, Store01Icon } from "@hugeicons/core-free-icons";
+import { CheckCircleIcon, LayersIcon, ShopIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { stateSchema } from "@sellbridge/shared/brazilian-states";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
@@ -127,7 +127,7 @@ function SupplierOptions({
   if (suppliers.length === 0) {
     return (
       <EmptyState
-        icon={Store01Icon}
+        icon={ShopIcon}
         title={isFiltered ? "Nenhum fornecedor com esses filtros" : "Nenhum fornecedor ainda"}
         description={emptySuppliersDescription(isFiltered, onboarding)}
       />
@@ -164,7 +164,7 @@ function SupplierOption({
       className={cn(
         "surface-card relative flex cursor-pointer flex-col gap-3 rounded-3xl bg-card p-4 transition-[box-shadow,transform] duration-150 ease-out active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
         "has-[input:focus-visible]:ring-4 has-[input:focus-visible]:ring-ring/30",
-        checked ? "ring-2 ring-brand" : "hover:ring-1 hover:ring-border",
+        checked ? "ring-2 ring-brand-mark" : "hover:ring-1 hover:ring-border",
       )}
     >
       <input
@@ -184,8 +184,7 @@ function SupplierOption({
           </span>
         </span>
         <Icon
-          icon={CheckmarkCircle02Icon}
-          weight="tinted"
+          icon={CheckCircleIcon}
           aria-hidden="true"
           className={cn(
             "size-5 shrink-0 text-brand-text transition-[opacity,transform] duration-200 ease-out motion-reduce:transition-none",
@@ -197,7 +196,7 @@ function SupplierOption({
       <span className="mt-auto flex flex-col gap-3">
         <ReputationSummary reputation={supplier.reputation} />
         <span className="flex items-center gap-1 text-xs text-muted-foreground">
-          <Icon icon={PackageIcon} className="size-3.5" aria-hidden="true" />
+          <Icon icon={LayersIcon} className="size-3.5" aria-hidden="true" />
           {countLabel(supplier.productCount, "produto", "produtos")}
         </span>
       </span>

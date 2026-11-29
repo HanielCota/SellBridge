@@ -1,4 +1,4 @@
-import { Loading03Icon } from "@hugeicons/core-free-icons";
+import { RefreshCircleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ClipboardEvent, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
@@ -118,7 +118,7 @@ export function SendFooter({
           className="w-full sm:w-auto"
         >
           {isSending ? (
-            <Icon icon={Loading03Icon} className="animate-spin" aria-hidden="true" />
+            <Icon icon={RefreshCircleIcon} className="animate-spin" aria-hidden="true" />
           ) : null}
           {isSending ? busyLabel : submitLabel}
         </Button>

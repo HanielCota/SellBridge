@@ -1,68 +1,74 @@
-import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
-import type { Ref, SVGProps } from "react";
-
-/** One Hugeicons glyph (the data, not a component); render it with `Icon`. */
-export type IconData = IconSvgElement;
+import type { ComponentPropsWithRef } from "react";
 
 /**
- * How heavy the glyph looks. Hugeicons' free set is stroke only, so the weights change the stroke
- * and add a fill: `tinted` washes the shape behind the strokes (the inner marks stay readable) and
- * `solid` fills it, for plain shapes like a rating star.
+ * One Solar glyph (from `./solar`, generated): its SVG markup in each style the app draws. Render
+ * it with `Icon` so every icon shares one style.
  */
-export type IconWeight = "light" | "regular" | "bold" | "tinted" | "solid";
+export interface IconData {
+  readonly name: string;
+  /** The outline every icon uses by default. */
+  readonly linear: string;
+  /** The filled shape, for plain shapes like a rating star. */
+  readonly bold: string;
+}
 
-const STROKE_WIDTH: Readonly<Record<IconWeight, number>> = {
-  light: 1.25,
-  regular: 1.5,
-  bold: 2,
-  tinted: 1.5,
-  solid: 1.5,
+/**
+ * How heavy the glyph looks. `light`, `regular` and `bold` are the outline with a thinner or
+ * thicker stroke; `solid` is the filled shape, only for marks that are filled by meaning (a given
+ * rating star). Emphasis (the active menu item) comes from the row's color, never a heavier glyph.
+ */
+export type IconWeight = "light" | "regular" | "bold" | "solid";
+
+/** Solar draws its outlines at 1.5 on a 24-unit grid. */
+const OUTLINE_STROKE = 'stroke-width="1.5"';
+const STROKE_BY_WEIGHT: Readonly<Record<"light" | "bold", string>> = {
+  light: 'stroke-width="1.25"',
+  bold: 'stroke-width="2"',
 };
 
-const FILL: Readonly<Record<IconWeight, { fill?: string; fillOpacity?: number }>> = {
-  light: {},
-  regular: {},
-  bold: {},
-  tinted: { fill: "currentColor", fillOpacity: 0.2 },
-  solid: { fill: "currentColor" },
-};
+function markupFor(icon: IconData, weight: IconWeight): string {
+  if (weight === "solid") return icon.bold;
+  if (weight === "regular") return icon.linear;
+  return icon.linear.replaceAll(OUTLINE_STROKE, STROKE_BY_WEIGHT[weight]);
+}
 
-type SvgAttributes = Omit<
-  SVGProps<SVGSVGElement>,
-  "ref" | "fill" | "fillOpacity" | "stroke" | "strokeWidth" | "width" | "height"
->;
-
-export interface IconProps extends SvgAttributes {
+export interface IconProps extends Omit<
+  ComponentPropsWithRef<"svg">,
+  "children" | "dangerouslySetInnerHTML" | "viewBox"
+> {
   readonly icon: IconData;
   readonly weight?: IconWeight;
   /** Defaults to 1em, so an icon follows the text around it unless a size class says otherwise. */
   readonly size?: string | number;
-  readonly ref?: Ref<SVGSVGElement>;
 }
 
-/** The app's only icon renderer: every icon comes from Hugeicons through here. */
+/**
+ * The app's only icon renderer. The markup comes from the generated `./solar` module (never from
+ * user input), so it is set as the SVG's inner HTML.
+ */
 export function Icon({
   icon,
   weight = "regular",
   size = "1em",
-  ref,
   "aria-label": label,
   "aria-labelledby": labelledBy,
   ...svgProps
 }: IconProps) {
   const isDecorative = !label && !labelledBy;
   return (
-    <HugeiconsIcon
-      ref={ref}
-      icon={icon}
-      size={size}
-      strokeWidth={STROKE_WIDTH[weight]}
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      data-icon={icon.name}
       aria-hidden={isDecorative || undefined}
       aria-label={label}
       aria-labelledby={labelledBy}
       role={isDecorative ? undefined : "img"}
-      {...FILL[weight]}
       {...svgProps}
+      dangerouslySetInnerHTML={{ __html: markupFor(icon, weight) }}
     />
   );
 }

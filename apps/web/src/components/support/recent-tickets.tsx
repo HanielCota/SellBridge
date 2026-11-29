@@ -1,4 +1,4 @@
-import { ArrowRight01Icon } from "@hugeicons/core-free-icons";
+import { AltArrowRightIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { TicketSummary } from "@sellbridge/database/repositories";
 import { useQuery } from "@tanstack/react-query";
@@ -32,7 +32,7 @@ function RecentTicket({ ticket, onNavigate }: { ticket: TicketSummary; onNavigat
           </span>
         </span>
         <Icon
-          icon={ArrowRight01Icon}
+          icon={AltArrowRightIcon}
           className="size-4 shrink-0 text-muted-foreground"
           aria-hidden="true"
         />

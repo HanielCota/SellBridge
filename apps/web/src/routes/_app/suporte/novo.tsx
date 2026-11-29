@@ -1,4 +1,4 @@
-import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
+import { ArrowLeftIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import { newTicketSearchSchema, type NewTicketSearch } from "@sellbridge/shared/schemas";
@@ -145,7 +145,7 @@ function BackToOrigin({ search }: { search: NewTicketSearch }) {
           router.history.back();
         }}
       >
-        <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
+        <Icon icon={ArrowLeftIcon} aria-hidden="true" />
         {origin.label}
       </Link>
     </Button>

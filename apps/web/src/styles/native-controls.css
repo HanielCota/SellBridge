@@ -41,7 +41,7 @@
 
   /*
    * Tailwind v4 leaves buttons with the arrow cursor. Everything that acts on a click shows the
-   * hand; menu and select rows keep the arrow on purpose (`cursor-default`), like native menus.
+   * hand, menu and select rows included (their components set `cursor-pointer`).
    */
   :where(
     button,
@@ -128,7 +128,7 @@
     cursor: pointer;
     transition: background-color 150ms ease-out;
   }
-  @media (hover: hover) {
+  @media (hover: hover) and (pointer: fine) {
     ::file-selector-button:hover {
       background-color: var(--muted);
     }
@@ -234,7 +234,7 @@
   html:root {
     --border: oklch(0 0 0 / 30%);
     --input: oklch(0 0 0 / 40%);
-    --field-border: oklch(0 0 0 / 40%);
+    --field-border: oklch(0 0 0 / 60%);
     --muted-foreground: oklch(0.36 0.008 260);
   }
   html.dark {

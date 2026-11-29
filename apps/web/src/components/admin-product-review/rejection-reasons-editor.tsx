@@ -1,4 +1,4 @@
-import { Delete02Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { AddIcon, TrashBinTrashIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import {
   REVIEW_REASON_PRESETS,
@@ -38,9 +38,9 @@ function ReasonRow({
 }) {
   const fieldId = `reason-field-${reason.key}`;
   return (
-    <li className="space-y-3 rounded-2xl bg-muted/50 p-4">
+    <li className="space-y-3 py-4">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-footnote font-semibold">{reviewReasonTitle(reason.rule)}</p>
+        <p className="text-sm font-semibold">{reviewReasonTitle(reason.rule)}</p>
         <Button
           type="button"
           variant="ghost"
@@ -48,7 +48,7 @@ function ReasonRow({
           onClick={onRemove}
           aria-label="Remover motivo"
         >
-          <Icon icon={Delete02Icon} aria-hidden="true" />
+          <Icon icon={TrashBinTrashIcon} aria-hidden="true" />
         </Button>
       </div>
       <div className="grid gap-2">
@@ -90,7 +90,7 @@ function AddReason({ onAdd }: { onAdd: (rule: ReviewReasonRule) => void }) {
       }}
     >
       <SelectTrigger className="w-full" aria-label="Adicionar motivo">
-        <Icon icon={PlusSignIcon} aria-hidden="true" />
+        <Icon icon={AddIcon} aria-hidden="true" />
         <SelectValue placeholder="Adicionar motivo" />
       </SelectTrigger>
       <SelectContent>
@@ -128,7 +128,7 @@ export function RejectionReasonsEditor({
   return (
     <div className="space-y-3">
       {reasons.length > 0 ? (
-        <ul className="space-y-3">
+        <ul className="divide-y divide-border border-y border-border">
           {reasons.map((reason) => (
             <ReasonRow
               key={reason.key}

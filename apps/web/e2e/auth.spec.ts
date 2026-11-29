@@ -36,9 +36,10 @@ test("cadastra, confirma o e-mail, entra, sai e entra novamente", async ({ page 
   await expect(page).not.toHaveURL(/\/login/);
   await gotoHydrated(page, "/dashboard");
   await expect(page.getByRole("heading", { name: "Visão geral" })).toBeVisible();
-  await expect(page.getByText("Revendedora Teste")).toBeVisible();
+  const account = page.getByRole("button", { name: /Menu do usuário: Revendedora Teste/ });
+  await expect(account).toBeVisible();
 
-  await page.getByRole("button", { name: "Menu do usuário" }).click();
+  await account.click();
   await page.getByRole("menuitem", { name: "Sair da conta", exact: true }).click();
   await expect(page).toHaveURL(/\/login/);
 

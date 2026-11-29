@@ -1,4 +1,4 @@
-import { Store01Icon } from "@hugeicons/core-free-icons";
+import { ShopIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ConversationStore } from "@sellbridge/database/repositories";
 import { Link } from "@tanstack/react-router";
@@ -42,7 +42,7 @@ function StoreOption({
         reason !== null && "cursor-not-allowed opacity-60 hover:bg-card active:scale-100",
       )}
     >
-      <Icon icon={Store01Icon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+      <Icon icon={ShopIcon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <span className="min-w-0">
         <span className="block text-sm font-medium">{store.storeName}</span>
         {store.supplierName === null ? null : (

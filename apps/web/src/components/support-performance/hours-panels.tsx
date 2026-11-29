@@ -1,9 +1,4 @@
-import {
-  Alert02Icon,
-  Cancel01Icon,
-  InformationCircleIcon,
-  Tick02Icon,
-} from "@hugeicons/core-free-icons";
+import { CheckIcon, CloseIcon, DangerTriangleIcon, InfoCircleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type {
   HeatCell,
@@ -12,6 +7,7 @@ import type {
 } from "@sellbridge/shared/support-performance";
 import { Link } from "@tanstack/react-router";
 import { SmartDate } from "@/components/data/smart-date";
+import { Button } from "@/components/ui/button";
 import { formatMinutes, subjectFullLabel } from "@/features/support/performance-format";
 import {
   cellTitle,
@@ -46,11 +42,11 @@ const NOTE_TONES: Record<CellTip["noteTone"], string> = {
   good: "bg-chart-brand/12 text-brand-text",
 };
 
-const NOTE_ICONS: Record<CellTip["noteTone"], typeof Tick02Icon> = {
-  danger: Alert02Icon,
-  warning: Alert02Icon,
-  info: InformationCircleIcon,
-  good: Tick02Icon,
+const NOTE_ICONS: Record<CellTip["noteTone"], typeof CheckIcon> = {
+  danger: DangerTriangleIcon,
+  warning: DangerTriangleIcon,
+  info: InfoCircleIcon,
+  good: CheckIcon,
 };
 
 export function HourCellTip({ anchor, tip }: { anchor: CellAnchor; tip: CellTip }) {
@@ -160,14 +156,9 @@ export function PickedCellPanel({
             {cell.recent.length} mais recentes
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          aria-label="Fechar"
-          className="grid size-10 shrink-0 place-items-center rounded-full bg-card text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          <Icon icon={Cancel01Icon} className="size-4" aria-hidden="true" />
-        </button>
+        <Button variant="ghost" size="icon" onClick={onClose} aria-label="Fechar">
+          <Icon icon={CloseIcon} aria-hidden="true" />
+        </Button>
       </div>
       {cell.recent.length === 0 ? (
         <p className="rounded-xl bg-card px-4 py-5 text-center text-sm text-muted-foreground">

@@ -1,4 +1,4 @@
-import { Tick02Icon } from "@hugeicons/core-free-icons";
+import { CheckIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { CompletenessIssue } from "@sellbridge/shared/supplier-panel-catalog-completeness";
 import { phoneStepLine, type FormStep } from "@/features/supplier-panel/catalog/draft-form";
@@ -31,7 +31,7 @@ function StepMark({ step, pending }: { step: string; pending: number }) {
     return null;
   }
   return (
-    <Icon icon={Tick02Icon} className="ml-auto size-3 text-emerald-600" aria-label="completa" />
+    <Icon icon={CheckIcon} className="ml-auto size-3 text-emerald-600" aria-label="completa" />
   );
 }
 

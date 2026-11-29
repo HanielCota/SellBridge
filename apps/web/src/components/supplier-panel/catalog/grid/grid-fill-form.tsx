@@ -80,15 +80,15 @@ export function GridFillForm({
       onSubmit={submit}
       noValidate
       aria-labelledby="grid-fill-title"
-      className="grid gap-4 rounded-2xl border border-field-border p-4"
+      className="grid gap-4 rounded-2xl border border-border p-4"
     >
       <div className="space-y-1">
         <h3 id="grid-fill-title" className="text-subhead font-semibold">
           Preencher todas as combinações
         </h3>
         <p className="text-footnote text-muted-foreground">
-          Preencha só o que é igual para todas. O código vira o SKU de cada uma (exemplo:
-          TEN-CASUAL-PRETO-38) e não troca um SKU que você já digitou.
+          Preencha só o que é igual para todas. O código base ganha a cor e o tamanho de cada uma
+          (exemplo: TEN-CASUAL-PRETO-38) e não troca um código que você já digitou.
         </p>
       </div>
       <FillFields

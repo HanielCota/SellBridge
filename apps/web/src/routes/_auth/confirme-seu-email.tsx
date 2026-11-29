@@ -1,4 +1,4 @@
-import { Mail01Icon } from "@hugeicons/core-free-icons";
+import { LetterIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSyncExternalStore } from "react";
@@ -36,10 +36,10 @@ function CheckEmailHeader({ email }: { email: string | null }) {
   return (
     <div className="space-y-2 text-center">
       <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-brand/15 text-brand-text">
-        <Icon icon={Mail01Icon} aria-hidden="true" className="size-7" />
+        <Icon icon={LetterIcon} aria-hidden="true" className="size-7" />
       </div>
-      <h1 className="text-3xl leading-tight font-semibold tracking-tight">Confira seu e-mail</h1>
-      <p className="text-body text-balance text-muted-foreground">
+      <h1 className="page-title">Confira seu e-mail</h1>
+      <p className="page-description text-balance">
         {email === null ? (
           "Enviamos um link de confirmação para o e-mail que você cadastrou."
         ) : (
@@ -88,11 +88,7 @@ function CheckEmailPage() {
             e mandamos outro na hora.
           </p>
         ) : (
-          <ResendConfirmationButton
-            email={email}
-            variant="outline"
-            className="h-13 w-full text-body"
-          />
+          <ResendConfirmationButton email={email} variant="outline" size="lg" className="w-full" />
         )}
         <p className="text-center text-subhead text-muted-foreground">
           E-mail errado?{" "}

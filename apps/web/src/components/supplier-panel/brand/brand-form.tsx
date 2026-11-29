@@ -26,29 +26,31 @@ function NewBrandForm({
   categoryNames: readonly string[];
 }) {
   return (
-    <SectionCard
-      title="Cadastre sua marca"
-      description="É assim que os revendedores vão conhecer você. Depois você cadastra os produtos e recebe os pedidos por aqui."
-    >
-      <form noValidate onSubmit={form.submit}>
-        <fieldset disabled={form.isPending} className="grid gap-4">
-          <BrandIdentityFields
-            values={form.values}
-            errors={form.errors}
-            categoryNames={categoryNames}
-            onChange={form.change}
-          />
-          <FormErrorAlert message={form.failure} />
-          <div>
-            <PendingSubmitButton
-              isPending={form.isPending}
-              idleLabel="Cadastrar marca"
-              pendingLabel="Salvando…"
+    <div className="max-w-2xl">
+      <SectionCard
+        title="Cadastre sua marca"
+        description="É assim que os revendedores conhecem você. Depois, você cadastra os produtos."
+      >
+        <form noValidate onSubmit={form.submit}>
+          <fieldset disabled={form.isPending} className="grid gap-4">
+            <BrandIdentityFields
+              values={form.values}
+              errors={form.errors}
+              categoryNames={categoryNames}
+              onChange={form.change}
             />
-          </div>
-        </fieldset>
-      </form>
-    </SectionCard>
+            <FormErrorAlert message={form.failure} />
+            <div>
+              <PendingSubmitButton
+                isPending={form.isPending}
+                idleLabel="Cadastrar marca"
+                pendingLabel="Salvando…"
+              />
+            </div>
+          </fieldset>
+        </form>
+      </SectionCard>
+    </div>
   );
 }
 
@@ -62,8 +64,9 @@ export function BrandForm({ brand, account, categoryNames, onSaved }: BrandFormP
     return <NewBrandForm form={form} categoryNames={categoryNames} />;
   }
   return (
-    <form noValidate onSubmit={form.submit} className="grid gap-6">
-      <fieldset key={form.resetCount} disabled={form.isPending} className="grid min-w-0 gap-6">
+    // One column of cards; the public card is wider only for its catalog preview beside the fields.
+    <form noValidate onSubmit={form.submit} className="grid max-w-4xl gap-8">
+      <fieldset key={form.resetCount} disabled={form.isPending} className="grid min-w-0 gap-8">
         <BrandPublicCard
           values={form.values}
           errors={form.errors}

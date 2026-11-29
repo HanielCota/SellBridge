@@ -25,7 +25,7 @@ test("a conta sem e-mail confirmado vê a etapa e não conecta loja nova", async
   ).toBeVisible();
 
   await gotoHydrated(page, "/dashboard");
-  const setup = page.getByRole("region", { name: "Falta pouco para sua primeira venda" });
+  const setup = page.getByRole("region", { name: "Prepare sua loja" });
   await expect(setup.getByText("Confirme seu e-mail")).toBeVisible();
   await setup.getByRole("button", { name: "Reenviar e-mail" }).click();
   await expect(page.getByText("Enviamos o link de confirmação para o seu e-mail.")).toBeVisible();
@@ -33,6 +33,6 @@ test("a conta sem e-mail confirmado vê a etapa e não conecta loja nova", async
   await confirmEmail(email);
   await gotoHydrated(page, "/dashboard");
   // The step of the setup guide, not any other "/lojas" link the page may show.
-  const guide = page.getByRole("region", { name: "Falta pouco para sua primeira venda" });
+  const guide = page.getByRole("region", { name: "Prepare sua loja" });
   await expect(guide.getByRole("link", { name: "Conectar loja" })).toBeVisible();
 });

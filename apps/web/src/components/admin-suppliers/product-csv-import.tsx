@@ -1,4 +1,4 @@
-import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { AltArrowDownIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { emojisRemovedNotice } from "@sellbridge/shared/emoji";
 import { findSourceLine, SPREADSHEET_KIND_LABEL } from "@sellbridge/shared/catalog-spreadsheet";
@@ -7,13 +7,14 @@ import {
   stockCappedNotice,
   type ProductCsvError,
 } from "@sellbridge/shared/product-csv";
-import { useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { DataTable } from "@/components/data/data-table";
-import { SectionCard } from "@/components/layout/section-card";
+import { AdminPanel } from "@/components/admin-console";
 import { FormErrorAlert } from "@/components/form/form-feedback";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { pluralize } from "@/components/catalog/bulk-publish-parts";
 import { pausedListingsLabel } from "@/features/admin-suppliers/catalog-status";
 import { useProductCsv, type SpreadsheetSummary } from "@/features/admin-suppliers/use-product-csv";
 import { errorMessage } from "@/lib/errors";
@@ -47,14 +48,17 @@ function SpreadsheetSummaryNotice({ summary }: { summary: SpreadsheetSummary }) 
           ))}
         </ul>
         <p>
-          {summary.productCount} produtos lidos da planilha do fornecedor; {summary.enrichedCount}{" "}
-          completados com preço, título, descrição e imagens da Shopee.
+          {pluralize(summary.productCount, "produto lido", "produtos lidos")} da planilha do
+          fornecedor; {summary.enrichedCount.toLocaleString("pt-BR")}{" "}
+          {summary.enrichedCount === 1 ? "completado" : "completados"} com preço, título, descrição
+          e imagens da Shopee.
         </p>
         {unmatched.length > 0 ? (
           <details>
             <summary className="cursor-pointer">
-              {unmatched.length} SKUs da Shopee não existem no catálogo do fornecedor e serão
-              ignorados
+              {unmatched.length === 1
+                ? "1 SKU da Shopee não existe no catálogo do fornecedor e será ignorado"
+                : `${unmatched.length.toLocaleString("pt-BR")} SKUs da Shopee não existem no catálogo do fornecedor e serão ignorados`}
             </summary>
             <p className="mt-2 break-words font-mono text-xs">{unmatched.join(", ")}</p>
           </details>
@@ -77,13 +81,17 @@ function ImportNotices({ notices }: { notices: readonly ImportError[] }) {
     return null;
   }
   return (
-    <ul className="space-y-1 rounded-2xl border border-amber-700/40 p-4 text-sm text-muted-foreground">
-      {notices.map((notice, index) => (
-        <li key={`${notice.line}-${index}`}>
-          <strong className="text-foreground">Linha {notice.location}:</strong> {notice.reason}
-        </li>
-      ))}
-    </ul>
+    <Alert>
+      <AlertDescription>
+        <ul className="space-y-1">
+          {notices.map((notice, index) => (
+            <li key={`${notice.line}-${index}`}>
+              <strong className="text-foreground">Linha {notice.location}:</strong> {notice.reason}
+            </li>
+          ))}
+        </ul>
+      </AlertDescription>
+    </Alert>
   );
 }
 
@@ -92,7 +100,7 @@ function CsvPreview({ importer }: { importer: ReturnType<typeof useProductCsv> }
   if (!result) {
     return (
       <p className="text-sm text-muted-foreground">
-        Selecione um arquivo e gere a prévia antes de importar.
+        Escolha um arquivo e gere a prévia antes de importar.
       </p>
     );
   }
@@ -108,8 +116,9 @@ function CsvPreview({ importer }: { importer: ReturnType<typeof useProductCsv> }
       </Alert>
       {result.errors.length > 0 ? (
         <>
-          <FormErrorAlert message="Corrija todas as linhas com erro e selecione o arquivo novamente. Nenhum produto será importado enquanto houver erros." />
+          <FormErrorAlert message="Corrija as linhas com erro e escolha o arquivo de novo. Nada é importado enquanto houver erro." />
           <DataTable
+            bare
             columns={importErrorColumns}
             data={locateErrors(result.errors, importer.summary)}
             caption="Erros da importação"
@@ -138,47 +147,62 @@ function CsvPreview({ importer }: { importer: ReturnType<typeof useProductCsv> }
   );
 }
 
+function TemplateDownload() {
+  return (
+    <Button asChild variant="outline" size="sm">
+      <a
+        href={`data:text/csv;charset=utf-8,${encodeURIComponent(PRODUCT_CSV_TEMPLATE)}`}
+        download="modelo-produtos.csv"
+      >
+        <Icon icon={DownloadIcon} aria-hidden="true" />
+        Baixar modelo CSV
+      </a>
+    </Button>
+  );
+}
+
+function Folded({ summary, children }: { summary: string; children: ReactNode }) {
+  return (
+    <details className="group text-sm">
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-lg font-medium outline-none focus-visible:ring-4 focus-visible:ring-ring/30 [&::-webkit-details-marker]:hidden">
+        {summary}
+        <Icon
+          icon={AltArrowDownIcon}
+          className="size-3.5 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+          aria-hidden="true"
+        />
+      </summary>
+      <div className="mt-2 space-y-2">{children}</div>
+    </details>
+  );
+}
+
+/** How to fill the files, folded: the team reads it once, then only picks the file. */
 function CsvInstructions({ categories }: { categories: { name: string; slug: string }[] }) {
   return (
     <div className="space-y-3">
-      {" "}
-      <Button asChild variant="outline">
-        <a
-          href={`data:text/csv;charset=utf-8,${encodeURIComponent(PRODUCT_CSV_TEMPLATE)}`}
-          download="modelo-produtos.csv"
-        >
-          <Icon icon={DownloadIcon} aria-hidden="true" />
-          Baixar modelo CSV
-        </a>
-      </Button>
-      <p className="text-sm text-muted-foreground">
-        Planilhas .xlsx: envie o catálogo do fornecedor exportado da EnvioVelox (SKU, Nome produto,
-        Preço de venda, Estoque) e, se quiser, a planilha de anúncios da Shopee junto. O custo vem
-        do Preço de custo ou, se estiver zerado, do Preço de venda do fornecedor; pelo SKU, a Shopee
-        completa preço sugerido, título, descrição e imagens.
-      </p>
-      <p className="text-sm text-muted-foreground">
-        CSV: use custo em reais (12,90 ou 12.90), categoria pelo nome ou pelo identificador da lista
-        abaixo (Moda feminina ou moda-feminina) e imagens separadas por |. Ativo aceita sim ou nao;
-        vazio mantém a situação atual. Sem preço sugerido, o valor atual é mantido; novos produtos
-        usam acréscimo de 50% e final ,90.
-      </p>
-      <p className="text-sm text-muted-foreground">
-        Para o Mercado Livre, preencha marca, modelo e gtin (código de barras com 8, 12, 13 ou 14
-        dígitos), o peso da embalagem em gramas (peso_g) e as medidas em centímetros (altura_cm,
-        largura_cm, comprimento_cm). Muitas categorias recusam o anúncio sem marca e modelo. Uma
-        célula vazia mantém o valor que o produto já tem.
-      </p>
-      <details className="group text-sm">
-        <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-lg font-medium outline-none focus-visible:ring-4 focus-visible:ring-ring/30 [&::-webkit-details-marker]:hidden">
-          Categorias disponíveis
-          <Icon
-            icon={ArrowDown01Icon}
-            className="size-3.5 transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
-            aria-hidden="true"
-          />
-        </summary>
-        <ul className="mt-2 space-y-1">
+      <Folded summary="Como preencher">
+        <p className="text-muted-foreground">
+          Planilhas .xlsx: envie o catálogo do fornecedor exportado da EnvioVelox (SKU, Nome
+          produto, Preço de venda, Estoque) e, se quiser, a planilha de anúncios da Shopee junto. O
+          custo vem do Preço de custo ou, se estiver zerado, do Preço de venda do fornecedor; pelo
+          SKU, a Shopee completa preço sugerido, título, descrição e imagens.
+        </p>
+        <p className="text-muted-foreground">
+          CSV: use custo em reais (12,90 ou 12.90), categoria pelo nome ou pelo identificador da
+          lista abaixo (Moda feminina ou moda-feminina) e imagens separadas por |. Ativo aceita sim
+          ou nao; vazio mantém a situação atual. Sem preço sugerido, o valor atual é mantido; novos
+          produtos usam acréscimo de 50% e final ,90.
+        </p>
+        <p className="text-muted-foreground">
+          Para o Mercado Livre, preencha marca, modelo e gtin (código de barras com 8, 12, 13 ou 14
+          dígitos), o peso da embalagem em gramas (peso_g) e as medidas em centímetros (altura_cm,
+          largura_cm, comprimento_cm). Muitas categorias recusam o anúncio sem marca e modelo. Uma
+          célula vazia mantém o valor que o produto já tem.
+        </p>
+      </Folded>
+      <Folded summary="Categorias disponíveis">
+        <ul className="space-y-1">
           {categories.map((category) => (
             <li key={category.slug}>
               {category.name}: <code>{category.slug}</code>
@@ -188,7 +212,7 @@ function CsvInstructions({ categories }: { categories: { name: string; slug: str
             <li>Sem categorias cadastradas. Deixe a coluna vazia.</li>
           ) : null}
         </ul>
-      </details>
+      </Folded>
     </div>
   );
 }
@@ -249,9 +273,10 @@ export function ProductCsvImport({
     (importer.preview.isError ? errorMessage(importer.preview.error) : null) ??
     (importer.apply.isError ? errorMessage(importer.apply.error) : null);
   return (
-    <SectionCard
+    <AdminPanel
       title="Importar produtos"
-      description="CSV ou planilhas .xlsx, até 1.000 produtos. Códigos existentes serão atualizados; toda a importação será aplicada de uma vez."
+      description="CSV ou planilhas .xlsx, até 1.000 produtos. Códigos que já existem são atualizados."
+      actions={<TemplateDownload />}
     >
       <div className="space-y-4" aria-busy={pending}>
         <CsvInstructions categories={categories} />
@@ -283,6 +308,6 @@ export function ProductCsvImport({
         ) : null}
         <CsvPreview importer={importer} />
       </div>
-    </SectionCard>
+    </AdminPanel>
   );
 }

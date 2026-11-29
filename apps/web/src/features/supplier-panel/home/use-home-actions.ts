@@ -39,7 +39,7 @@ export function useHomeActions(supplierId: string) {
     const shipmentIds = rows.filter((row) => isBatchAcceptable(row)).map((row) => row.id);
     batch.mutate(shipmentIds, {
       onSuccess: announceBatch,
-      onError: (error) => toast.error(errorMessage(error)),
+      onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
     });
   };
   return {

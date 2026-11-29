@@ -5,7 +5,7 @@ import { useActiveIndicator } from "@/components/data/use-active-indicator";
 import { cn } from "@/lib/utils";
 
 /**
- * Pill-style segmented filter. The active background is one shared indicator that
+ * Segmented filter on a muted track. The active background is one shared indicator that
  * glides to the pressed option, so the eye follows the change instead of seeing it
  * blink from one button to another. Before the first measure (SSR, hydration) the
  * active button paints its own background.
@@ -44,7 +44,7 @@ export function SegmentedControl<TValue extends string>({
     <fieldset
       ref={containerRef}
       className={cn(
-        "relative inline-flex h-10 max-w-full min-w-0 shrink-0 items-center overflow-x-auto rounded-full bg-card p-1 [scrollbar-width:none]",
+        "relative inline-flex h-10 max-w-full min-w-0 shrink-0 items-center overflow-x-auto rounded-xl bg-muted p-1 [scrollbar-width:none]",
         stretch ? "w-full" : "w-fit",
       )}
     >
@@ -102,7 +102,7 @@ function SegmentedOption({
       aria-pressed={isPressed}
       onClick={onPress}
       className={cn(
-        "relative inline-flex h-full shrink-0 items-center gap-1.5 rounded-full px-4 text-sm font-medium whitespace-nowrap transition-[color,transform] duration-300 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] active:duration-100 motion-reduce:active:scale-100",
+        "relative inline-flex h-full shrink-0 items-center gap-1.5 rounded-lg px-4 text-sm font-medium whitespace-nowrap transition-[color,transform] duration-150 ease-out-strong outline-none focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.97] active:duration-100 motion-reduce:active:scale-100",
         isPressed ? "text-selected-foreground" : "text-muted-foreground hover:text-foreground",
         isPressed && paintsOwnPill && "bg-selected shadow-sm",
         // The phone sheet leaves 256px for two options with icons: px-4 clipped "Fornecedor" at 375px.

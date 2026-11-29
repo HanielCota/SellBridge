@@ -1,9 +1,9 @@
 import {
-  AlertCircleIcon,
-  CheckmarkCircle02Icon,
-  Loading03Icon,
-  MinusSignCircleIcon,
-} from "@hugeicons/core-free-icons";
+  CheckCircleIcon,
+  DangerCircleIcon,
+  MinusCircleIcon,
+  RefreshCircleIcon,
+} from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { BulkPublishSkip } from "@sellbridge/shared/bulk-publish-plan";
 import { estimatePublishProgress } from "@sellbridge/shared/publish-progress";
@@ -39,19 +39,17 @@ const TONE_CLASS: Record<OutcomeLine["tone"], string> = {
 function OutcomeIcon({ line }: { line: OutcomeLine }) {
   const className = cn("size-5 shrink-0", TONE_CLASS[line.tone]);
   if (line.key === "published") {
-    return (
-      <Icon icon={CheckmarkCircle02Icon} weight="tinted" className={className} aria-hidden="true" />
-    );
+    return <Icon icon={CheckCircleIcon} className={className} aria-hidden="true" />;
   }
   if (line.key === "failed") {
-    return <Icon icon={AlertCircleIcon} weight="tinted" className={className} aria-hidden="true" />;
+    return <Icon icon={DangerCircleIcon} className={className} aria-hidden="true" />;
   }
   if (line.key === "pending") {
     return (
-      <Icon icon={Loading03Icon} className={cn(className, "animate-spin")} aria-hidden="true" />
+      <Icon icon={RefreshCircleIcon} className={cn(className, "animate-spin")} aria-hidden="true" />
     );
   }
-  return <Icon icon={MinusSignCircleIcon} className={className} aria-hidden="true" />;
+  return <Icon icon={MinusCircleIcon} className={className} aria-hidden="true" />;
 }
 
 function OutcomeRows({ tally }: { tally: BulkPublishTally }) {
@@ -137,7 +135,6 @@ export function BulkPublishResult({
       <div className="space-y-2">
         <Button
           type="button"
-          size="lg"
           className="w-full"
           onClick={async () => {
             onClose();
@@ -146,7 +143,7 @@ export function BulkPublishResult({
         >
           Ver publicações
         </Button>
-        <Button type="button" size="lg" variant="ghost" className="w-full" onClick={onClose}>
+        <Button type="button" variant="ghost" className="w-full" onClick={onClose}>
           Fechar
         </Button>
         {running ? (

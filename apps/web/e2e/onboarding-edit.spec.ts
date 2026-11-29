@@ -8,15 +8,23 @@ import {
 } from "./helpers";
 
 async function expectSetupActionsInsideCards(page: Page) {
-  const cards = page.locator('section[aria-labelledby="setup-title"] ol > li');
+  const checklist = page.getByRole("region", { name: "Prepare sua loja" });
+  const cards = checklist.getByRole("listitem");
   await expect(cards).toHaveCount(5);
+  const activeCards = cards.filter({ has: page.getByRole("link").or(page.getByRole("button")) });
+  await expect(activeCards.first()).toBeVisible();
+
   for (const width of [390, 768, 1024, 1280, 1366, 1440, 1920]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const card of await cards.all()) {
+
+    for (const card of await activeCards.all()) {
       const action = card.getByRole("link").or(card.getByRole("button"));
       const cardBox = await card.boundingBox();
       const actionBox = await action.boundingBox();
-      if (cardBox === null || actionBox === null) throw new Error("Missing setup card or action");
+      if (cardBox === null || actionBox === null) {
+        throw new Error("Missing setup card or action");
+      }
+
       expect(actionBox.x, `action left edge at ${width}px`).toBeGreaterThanOrEqual(cardBox.x - 1);
       expect(actionBox.x + actionBox.width, `action right edge at ${width}px`).toBeLessThanOrEqual(
         cardBox.x + cardBox.width + 1,

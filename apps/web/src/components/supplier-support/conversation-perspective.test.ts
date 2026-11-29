@@ -18,7 +18,7 @@ function statusEvent(change: Partial<TicketEventView>): TicketEventView {
 
 describe("describeConversationEvent", () => {
   it("tells a close, an automatic close and a reopen without naming anyone", () => {
-    expect(describeConversationEvent(statusEvent({}))).toBe("Conversa marcada como resolvida");
+    expect(describeConversationEvent(statusEvent({}))).toBe("Conversa finalizada");
     expect(describeConversationEvent(statusEvent({ automatic: true }))).toBe(
       "Conversa encerrada automaticamente por falta de retorno",
     );

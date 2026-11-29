@@ -151,7 +151,7 @@ export function ProductImages(props: ImagesProps) {
   const disabled = props.disabled || upload.sending;
   return (
     <section aria-label="Imagens do produto" className="space-y-4">
-      <h2 className="text-lg font-semibold">Imagens</h2>
+      <h2 className="section-title">Imagens</h2>
       <p className="text-sm text-muted-foreground">
         Até 20 imagens PNG, JPG ou WebP, com até 5 MB cada. A primeira imagem é a capa.
       </p>

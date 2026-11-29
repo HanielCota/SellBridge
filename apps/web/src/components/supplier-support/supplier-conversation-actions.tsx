@@ -1,4 +1,4 @@
-import { Attachment01Icon, CheckmarkCircle02Icon, PackageIcon } from "@hugeicons/core-free-icons";
+import { CheckCircleIcon, LayersIcon, PaperclipIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ConversationSummaryOrder } from "@sellbridge/database/repositories";
 import type { TicketStatus } from "@sellbridge/shared/ticket-rules";
@@ -40,7 +40,7 @@ export function FinishConversationButton({
       });
       await queryClient.invalidateQueries({ queryKey: ["tickets"] });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   return (
     <Button
@@ -51,7 +51,7 @@ export function FinishConversationButton({
       disabled={mutation.isPending}
       onClick={() => mutation.mutate()}
     >
-      <Icon icon={CheckmarkCircle02Icon} aria-hidden="true" />
+      <Icon icon={CheckCircleIcon} aria-hidden="true" />
       {mutation.isPending ? "Finalizando…" : "Finalizar"}
     </Button>
   );
@@ -73,7 +73,7 @@ export function SupplierOrderButton({
   return (
     <Button asChild variant="outline" size="sm" className={SIZE_CLASSES[size]}>
       <a href={profileLink(href)}>
-        <Icon icon={PackageIcon} aria-hidden="true" />
+        <Icon icon={LayersIcon} aria-hidden="true" />
         Ver pedido
       </a>
     </Button>
@@ -93,7 +93,7 @@ function ReceiptButton({ attachmentId, size }: { attachmentId: string | null; si
         target="_blank"
         rel="noreferrer"
       >
-        <Icon icon={Attachment01Icon} aria-hidden="true" />
+        <Icon icon={PaperclipIcon} aria-hidden="true" />
         Ver comprovante
       </a>
     </Button>

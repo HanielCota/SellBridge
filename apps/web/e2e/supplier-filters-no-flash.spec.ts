@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { DEMO_USER, gotoHydrated, signIn } from "./helpers";
+import { DEMO_USER, gotoHydrated, setListFilters, setListSort, signIn } from "./helpers";
 
 /*
  * Regression: changing a filter of /fornecedores dropped the cards and drew six empty skeleton
@@ -32,8 +32,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("trocar a ordem mantém os cartões na tela até chegarem os novos", async ({ page }) => {
-  await page.getByLabel("Ordenar fornecedores").click();
-  await page.getByRole("option", { name: "Melhor avaliados" }).click();
+  await setListSort(page, "Melhor avaliados");
 
   await expect(page).toHaveURL(/sort=reputation/);
   await expect(page.locator('ul[aria-busy="true"]')).toHaveCount(0);
@@ -42,9 +41,7 @@ test("trocar a ordem mantém os cartões na tela até chegarem os novos", async 
 });
 
 test("filtrar pelo nicho mantém os cartões na tela até chegarem os novos", async ({ page }) => {
-  // The niches past the first row wait behind the show-more toggle.
-  await page.getByRole("button", { name: /^Mais \d+ nichos$/ }).click();
-  await page.getByRole("button", { name: "Pet", exact: true }).click();
+  await setListFilters(page, { choose: { Nicho: "Pet" } });
 
   await expect(page).toHaveURL(/niche=Pet/);
   await expect(page.getByRole("link", { name: "Ateliê Divinópolis Confecções" })).toHaveCount(0);

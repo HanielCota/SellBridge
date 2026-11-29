@@ -3,15 +3,14 @@ import { MAX_NEW_SUPPLIER_DELIVERIES } from "@sellbridge/shared/payment-accounts
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
-import { ErrorState } from "@/components/feedback/error-state";
-import { PaymentPill } from "@/components/supplier-payments/supplier-payment-badge";
+import { AdminPanel, AdminStatus } from "@/components/admin-console";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { saveNewSupplierRuleFn } from "@/features/supplier-payments/asaas.functions";
 import { newSupplierRuleQueryOptions } from "@/features/supplier-payments/asaas.queries";
 import { errorMessage } from "@/lib/errors";
+import { SettingQueryState } from "./setting-parts";
 
 /** The number typed, or why it cannot be saved, with the value in the message. */
 function readDeliveries(typed: string): { deliveries: number } | { error: string } {
@@ -40,7 +39,7 @@ function useSaveRule() {
       );
       await queryClient.invalidateQueries({ queryKey: newSupplierRuleQueryOptions().queryKey });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }
 
@@ -61,7 +60,6 @@ function DeliveriesField(props: {
         value={props.typed}
         aria-invalid={props.error === null ? undefined : true}
         aria-describedby={`${fieldId}-hint`}
-        className="h-11"
         onChange={(event) => props.onChange(event.target.value)}
       />
       <p id={`${fieldId}-hint`} className="text-footnote text-muted-foreground" aria-live="polite">
@@ -94,7 +92,7 @@ function RuleForm({ enabled, deliveries }: { enabled: boolean; deliveries: numbe
       />
       <div>
         <Button
-          size="lg"
+          variant="secondary"
           disabled={!changed || "error" in read || save.isPending}
           onClick={() => {
             if ("deliveries" in read) {
@@ -115,39 +113,34 @@ function RuleForm({ enabled, deliveries }: { enabled: boolean; deliveries: numbe
  */
 export function NewSupplierRuleCard() {
   const query = useQuery(newSupplierRuleQueryOptions());
+  const status =
+    query.data === undefined ? undefined : (
+      <AdminStatus
+        tone={query.data.enabled ? "success" : "neutral"}
+        label={query.data.enabled ? `Ligada · ${query.data.deliveries} entregas` : "Desligada"}
+      />
+    );
   return (
-    <section
-      aria-labelledby="new-supplier-rule-title"
-      className="surface-card grid max-w-3xl gap-4 rounded-3xl bg-card p-5 sm:p-6"
+    <AdminPanel
+      title="Proteção para fornecedores novos"
+      label="Proteção para fornecedores novos"
+      actions={status}
     >
-      <div className="grid gap-1.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 id="new-supplier-rule-title" className="text-subhead font-medium">
-            Proteção para fornecedores novos
-          </h2>
-          {query.data === undefined ? null : (
-            <PaymentPill tone={query.data.enabled ? "success" : "neutral"}>
-              {query.data.enabled ? `Ligada · ${query.data.deliveries} entregas` : "Desligada"}
-            </PaymentPill>
-          )}
-        </div>
+      <div className="grid gap-4">
         <p className="text-sm text-muted-foreground">
           Ligada, quem ainda não completou as primeiras entregas só recebe pelo Asaas: o dinheiro
           fica guardado até {ESCROW_RELEASE_DELAY_IN_DAYS} dias depois da entrega. Depois disso, o
           fornecedor escolhe.
         </p>
+        <SettingQueryState query={query} skeletonClassName="h-32 rounded-xl" />
+        {query.data === undefined ? null : (
+          <RuleForm
+            key={`${query.data.enabled}-${query.data.deliveries}`}
+            enabled={query.data.enabled}
+            deliveries={query.data.deliveries}
+          />
+        )}
       </div>
-      {query.isPending ? <Skeleton className="h-32 rounded-2xl" /> : null}
-      {query.isError ? (
-        <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
-      ) : null}
-      {query.data === undefined ? null : (
-        <RuleForm
-          key={`${query.data.enabled}-${query.data.deliveries}`}
-          enabled={query.data.enabled}
-          deliveries={query.data.deliveries}
-        />
-      )}
-    </section>
+    </AdminPanel>
   );
 }

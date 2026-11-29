@@ -1,4 +1,4 @@
-import { Loading03Icon, SentIcon } from "@hugeicons/core-free-icons";
+import { PlainIcon, RefreshCircleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { CompletenessReport } from "@sellbridge/shared/supplier-panel-catalog-completeness";
 import type { ProductReviewStatus } from "@sellbridge/shared/supplier-panel-catalog-status";
@@ -74,9 +74,9 @@ export function SubmitForReview({
           aria-busy={isSubmitting}
         >
           {isSubmitting ? (
-            <Icon icon={Loading03Icon} className="animate-spin" aria-hidden="true" />
+            <Icon icon={RefreshCircleIcon} className="animate-spin" aria-hidden="true" />
           ) : (
-            <Icon icon={SentIcon} aria-hidden="true" />
+            <Icon icon={PlainIcon} aria-hidden="true" />
           )}
           {isSubmitting ? "Publicando…" : "Publicar"}
         </Button>

@@ -1,4 +1,4 @@
-import { CancelCircleIcon, CheckmarkCircle02Icon, Loading03Icon } from "@hugeicons/core-free-icons";
+import { CheckCircleIcon, CloseCircleIcon, RefreshCircleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { FULFILLMENT_LABELS } from "@sellbridge/shared/schemas";
 import {
@@ -36,7 +36,7 @@ function LogIcon({ entry }: { entry: LogEntry }) {
   if (entry.state === "pending") {
     return (
       <Icon
-        icon={Loading03Icon}
+        icon={RefreshCircleIcon}
         aria-hidden="true"
         className="size-5 animate-spin text-muted-foreground"
       />
@@ -45,21 +45,13 @@ function LogIcon({ entry }: { entry: LogEntry }) {
   if (entry.state === "done") {
     return (
       <Icon
-        icon={CheckmarkCircle02Icon}
+        icon={CheckCircleIcon}
         aria-hidden="true"
-        weight="tinted"
         className="size-5 text-emerald-600 dark:text-emerald-500"
       />
     );
   }
-  return (
-    <Icon
-      icon={CancelCircleIcon}
-      aria-hidden="true"
-      weight="tinted"
-      className="size-5 text-destructive"
-    />
-  );
+  return <Icon icon={CloseCircleIcon} aria-hidden="true" className="size-5 text-destructive" />;
 }
 
 function entryText(entry: LogEntry): string {

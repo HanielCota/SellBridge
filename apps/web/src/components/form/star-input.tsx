@@ -1,4 +1,4 @@
-import { StarIcon } from "@hugeicons/core-free-icons";
+import { StarIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
@@ -51,7 +51,10 @@ export function StarInput({
               <Icon
                 icon={StarIcon}
                 weight={rating <= shown ? "solid" : "regular"}
-                className={cn("size-8", rating <= shown ? "text-amber-500" : "text-amber-500/70")}
+                className={cn(
+                  "size-8",
+                  rating <= shown ? "text-amber-500" : "text-muted-foreground",
+                )}
                 aria-hidden="true"
               />
             </label>

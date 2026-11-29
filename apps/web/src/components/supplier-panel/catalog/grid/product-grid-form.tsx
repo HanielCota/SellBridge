@@ -1,9 +1,10 @@
-import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
+import { ArrowLeftIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
+import { PanelNotice } from "../../panel-notice";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
@@ -47,7 +48,7 @@ interface ProductGridFormProps {
 }
 
 const NEW_GRID_HINT =
-  "Informe o nome do produto para começar a salvar sozinho. Depois, você pode sair e continuar quando quiser.";
+  "Digite o nome do produto para começar a salvar sozinho. Depois, você pode sair e continuar quando quiser.";
 const SAVED_GRID_HINT = "Tudo o que você muda é salvo sozinho.";
 
 /** Nothing typed is still on its way to the server. */
@@ -247,7 +248,7 @@ function GridFormHeader({ form, onBack }: { form: GridForm; onBack: () => void }
             if (form.canDiscard()) onBack();
           }}
         >
-          <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
+          <Icon icon={ArrowLeftIcon} aria-hidden="true" />
           Produtos
         </Button>
       }
@@ -305,8 +306,9 @@ function LoadedForm({
   const [step, setStep] = useState<GridFormStepId>("category");
   useSavedAddress(form, onCreated);
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <GridFormHeader form={form} onBack={onBack} />
+      <PanelNotice />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section className="surface-card min-w-0 space-y-6 rounded-3xl bg-card p-5 sm:p-6">
           <FormStepper
@@ -352,8 +354,8 @@ function GridsUnavailable({ onBack }: { onBack: () => void }) {
       <p className="text-sm text-muted-foreground">
         Enquanto isso, cadastre cada cor e tamanho como um produto simples.
       </p>
-      <Button className="min-h-11 justify-self-start" onClick={onBack}>
-        <Icon icon={ArrowLeft02Icon} aria-hidden="true" />
+      <Button className="justify-self-start" onClick={onBack}>
+        <Icon icon={ArrowLeftIcon} aria-hidden="true" />
         Voltar para os produtos
       </Button>
     </section>

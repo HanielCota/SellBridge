@@ -1,4 +1,4 @@
-import { Tick02Icon } from "@hugeicons/core-free-icons";
+import { CheckIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { BrandIcon } from "@/components/brand/brand-logo";
 import { useEffect, useRef } from "react";
@@ -61,7 +61,7 @@ export function StoreBridge({
       <span className="store-bridge-tile relative" data-side="end">
         <MarketplaceMark marketplace={marketplace} className="size-14 rounded-2xl" />
         <span className="store-bridge-check absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-brand text-brand-ink ring-2 ring-card">
-          <Icon icon={Tick02Icon} weight="bold" className="size-3" />
+          <Icon icon={CheckIcon} weight="bold" className="size-3" />
         </span>
       </span>
     </div>

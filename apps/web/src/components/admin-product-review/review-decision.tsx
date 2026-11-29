@@ -1,13 +1,14 @@
-import { Alert02Icon, Cancel01Icon, Tick02Icon } from "@hugeicons/core-free-icons";
+import { CheckIcon, CloseIcon, DangerTriangleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ProductAwaitingReview } from "@sellbridge/database/repositories";
 import { reviewFieldLabel, reviewFieldOptions } from "@sellbridge/shared/supplier-product-review";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { SmartDate } from "@/components/data/smart-date";
-import { SectionCard } from "@/components/layout/section-card";
+import { AdminPanel, AdminStatus } from "@/components/admin-console";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { CompletenessMeter } from "@/components/supplier-panel/catalog/completeness-meter";
-import { ReviewStatus } from "@/components/supplier-panel/catalog/review-status";
+import { PRODUCT_REVIEW_STATUS_LABELS } from "@sellbridge/shared/supplier-panel-catalog-status";
 import { Button } from "@/components/ui/button";
 import { useCatalogAction } from "@/features/admin-suppliers/use-catalog-action";
 import {
@@ -24,6 +25,7 @@ import {
   adminRejectPanelProduct,
 } from "@/features/supplier-panel/catalog/catalog.functions";
 import { RejectionReasonsEditor } from "./rejection-reasons-editor";
+import { REVIEW_STATUS_TONES } from "./review-tones";
 import { CONTROL_HINTS } from "@/components/icons/action-icons";
 import { Hint } from "@/components/ui/hint";
 
@@ -51,9 +53,16 @@ function useReviewActions(onDecided: () => void) {
 /** A product someone already decided: say so instead of offering the buttons again. */
 function AlreadyDecided({ product }: { product: ProductAwaitingReview }) {
   return (
-    <SectionCard title="Análise">
+    <AdminPanel
+      title="Decisão"
+      actions={
+        <AdminStatus
+          tone={REVIEW_STATUS_TONES[product.reviewStatus]}
+          label={PRODUCT_REVIEW_STATUS_LABELS[product.reviewStatus]}
+        />
+      }
+    >
       <div className="space-y-3 text-sm">
-        <ReviewStatus status={product.reviewStatus} />
         <p className="text-muted-foreground">
           {product.reviewedAt === null ? (
             "Não está mais em análise."
@@ -74,7 +83,7 @@ function AlreadyDecided({ product }: { product: ProductAwaitingReview }) {
           </ul>
         ) : null}
       </div>
-    </SectionCard>
+    </AdminPanel>
   );
 }
 
@@ -82,7 +91,7 @@ function AlreadyDecided({ product }: { product: ProductAwaitingReview }) {
  * A product the marketplace would refuse can still be approved (the reviewer may know better),
  * but never without saying so: approving it silently was the panel's most common surprise.
  */
-function ApproveCard({
+function ApproveRow({
   busy,
   blocking,
   onApprove,
@@ -92,27 +101,26 @@ function ApproveCard({
   onApprove: () => void;
 }) {
   return (
-    <SectionCard title="Decisão">
-      <div className="space-y-3">
-        {blocking > 0 ? (
-          <p
-            role="note"
-            className="flex items-start gap-2 rounded-xl bg-amber-500/10 px-3 py-2 text-footnote text-amber-700 dark:text-amber-400"
-          >
-            <Icon icon={Alert02Icon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+    <div className="space-y-3">
+      {blocking > 0 ? (
+        <Alert role="note">
+          <Icon icon={DangerTriangleIcon} aria-hidden="true" />
+          <AlertDescription>
             Com {blocking} {blocking === 1 ? "pendência" : "pendências"}, a publicação no Mercado
             Livre vai falhar.
-          </p>
-        ) : null}
+          </AlertDescription>
+        </Alert>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <Hint label={CONTROL_HINTS.approveProduct} openOnTap={false}>
-          <Button className="w-full" disabled={busy} onClick={onApprove}>
-            <Icon icon={Tick02Icon} aria-hidden="true" />
+          <Button disabled={busy} onClick={onApprove}>
+            <Icon icon={CheckIcon} aria-hidden="true" />
             {blocking > 0 ? "Aprovar mesmo assim" : "Aprovar"}
           </Button>
         </Hint>
         <p className="text-footnote text-muted-foreground">Fica visível para os revendedores.</p>
       </div>
-    </SectionCard>
+    </div>
   );
 }
 
@@ -125,11 +133,59 @@ function CompletenessCard({
   onPick: (field: string) => void;
 }) {
   return (
-    <section className="surface-card space-y-3 rounded-3xl bg-card p-5 sm:p-6">
-      <CompletenessMeter report={product.completeness} onFix={onPick} />
-      <p className="text-footnote text-muted-foreground">
-        Cada item pode virar um motivo de reprovação.
-      </p>
+    <AdminPanel label="Completude">
+      <div className="space-y-3">
+        <CompletenessMeter report={product.completeness} onFix={onPick} />
+        <p className="text-footnote text-muted-foreground">
+          Toque num item para transformá-lo em motivo de reprovação.
+        </p>
+      </div>
+    </AdminPanel>
+  );
+}
+
+interface RejectSectionProps {
+  product: ProductAwaitingReview;
+  reasons: DraftReason[];
+  /** The check of the reasons, once the reviewer tried to send them; null before that. */
+  check: ReturnType<typeof checkRejection> | null;
+  busy: boolean;
+  onReasons: (update: (current: DraftReason[]) => DraftReason[]) => void;
+  onSubmit: () => void;
+}
+
+function RejectSection({ product, reasons, check, busy, onReasons, onSubmit }: RejectSectionProps) {
+  const invalid = check !== null && !check.valid;
+  return (
+    <section aria-labelledby="reject-title" className="space-y-3 border-t border-border pt-5">
+      <div className="space-y-0.5">
+        <h3 id="reject-title" className="text-sm font-semibold">
+          Reprovar
+        </h3>
+        <p className="text-footnote text-muted-foreground">
+          O fornecedor vê cada motivo no campo indicado.
+        </p>
+      </div>
+      <RejectionReasonsEditor
+        reasons={reasons}
+        fieldOptions={reviewFieldOptions(
+          Object.keys(product.mercadoLivreAttributes),
+          reasons.map((reason) => reason.field),
+        )}
+        errorsByKey={invalid ? check.byKey : NO_ERRORS}
+        formError={invalid ? check.formError : null}
+        onAdd={(rule) =>
+          onReasons((current) => addPresetReason(current, rule, crypto.randomUUID()))
+        }
+        onChange={(key, patch) => onReasons((current) => updateReason(current, key, patch))}
+        onRemove={(key) => onReasons((current) => removeReason(current, key))}
+      />
+      <Hint label={CONTROL_HINTS.rejectProduct} openOnTap={false}>
+        <Button variant="outline" disabled={busy} onClick={onSubmit}>
+          <Icon icon={CloseIcon} aria-hidden="true" />
+          Reprovar com {reasons.length} {reasons.length === 1 ? "motivo" : "motivos"}
+        </Button>
+      </Hint>
     </section>
   );
 }
@@ -172,37 +228,25 @@ export function ReviewDecision({ product, onDecided }: ReviewDecisionProps) {
   }
 
   return (
-    <div className="space-y-6">
-      <ApproveCard
-        busy={busy}
-        blocking={product.completeness.blocking.length}
-        onApprove={() => approve.mutate({ data: ref })}
-      />
-      <SectionCard title="Reprovar" description="O fornecedor vê cada motivo no campo indicado.">
-        <div className="space-y-4">
-          <RejectionReasonsEditor
-            reasons={reasons}
-            fieldOptions={reviewFieldOptions(
-              Object.keys(product.mercadoLivreAttributes),
-              reasons.map((reason) => reason.field),
-            )}
-            errorsByKey={showErrors && !check.valid ? check.byKey : NO_ERRORS}
-            formError={showErrors && !check.valid ? check.formError : null}
-            onAdd={(rule) =>
-              setReasons((current) => addPresetReason(current, rule, crypto.randomUUID()))
-            }
-            onChange={(key, patch) => setReasons((current) => updateReason(current, key, patch))}
-            onRemove={(key) => setReasons((current) => removeReason(current, key))}
+    <>
+      <AdminPanel title="Decisão" description="Aprove, ou reprove com um motivo para cada campo.">
+        <div className="space-y-6">
+          <ApproveRow
+            busy={busy}
+            blocking={product.completeness.blocking.length}
+            onApprove={() => approve.mutate({ data: ref })}
           />
-          <Hint label={CONTROL_HINTS.rejectProduct} openOnTap={false}>
-            <Button variant="outline" className="w-full" disabled={busy} onClick={submitRejection}>
-              <Icon icon={Cancel01Icon} aria-hidden="true" />
-              Reprovar com {reasons.length} {reasons.length === 1 ? "motivo" : "motivos"}
-            </Button>
-          </Hint>
+          <RejectSection
+            product={product}
+            reasons={reasons}
+            check={showErrors ? check : null}
+            busy={busy}
+            onReasons={setReasons}
+            onSubmit={submitRejection}
+          />
         </div>
-      </SectionCard>
+      </AdminPanel>
       <CompletenessCard product={product} onPick={addFromIssue} />
-    </div>
+    </>
   );
 }

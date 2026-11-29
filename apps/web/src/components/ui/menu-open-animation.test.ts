@@ -24,6 +24,14 @@ describe("menu open animation", () => {
     const source = readFileSync(new URL("./tooltip.tsx", import.meta.url), "utf8");
 
     expect(source).not.toMatch(/\bdata-(open|closed):/);
-    expect(source).toContain("data-[state=instant-open]:animate-in");
+    expect(source).toContain("data-[state=delayed-open]:animate-in");
+  });
+
+  // Once one tooltip is open, the next one (moving along the rail) shows at once.
+  test("a tooltip opened right after another one appears without animating", () => {
+    const source = readFileSync(new URL("./tooltip.tsx", import.meta.url), "utf8");
+
+    expect(source).toContain("data-[state=instant-open]:animate-none");
+    expect(source).not.toContain("data-[state=instant-open]:animate-in");
   });
 });

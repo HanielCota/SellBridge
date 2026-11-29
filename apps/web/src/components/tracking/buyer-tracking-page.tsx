@@ -27,7 +27,7 @@ function BuyerFrame({ storeName, children }: { storeName: string | null; childre
 
 function Card({ children, label }: { children: ReactNode; label?: string }) {
   return (
-    <section aria-label={label} className="surface-card space-y-4 rounded-3xl bg-card p-5">
+    <section aria-label={label} className="surface-card space-y-4 rounded-3xl bg-card p-5 sm:p-6">
       {children}
     </section>
   );
@@ -39,7 +39,7 @@ function BuyerHistory({ view }: { view: BuyerTrackingView }) {
   }
   return (
     <Card label="Por onde passou">
-      <h2 className="text-subhead font-semibold">Por onde passou</h2>
+      <h2 className="section-title">Por onde passou</h2>
       <DotTimeline>
         {view.history.map((entry) => (
           <DotTimelineItem
@@ -66,9 +66,9 @@ function BuyerParcel({ view }: { view: BuyerTrackingView }) {
       </div>
       <Card label="Situação do pedido">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold tracking-tight">{view.headline}</h1>
+          <h1 className="page-title">{view.headline}</h1>
           {view.subline === null ? null : (
-            <p className="text-sm text-muted-foreground">{view.subline}</p>
+            <p className="text-subhead text-muted-foreground">{view.subline}</p>
           )}
         </div>
         {view.progress === null ? null : <ParcelProgress steps={view.progress} />}
@@ -78,15 +78,16 @@ function BuyerParcel({ view }: { view: BuyerTrackingView }) {
       </Card>
       <BuyerHistory view={view} />
       <Card label="Detalhes do pacote">
+        <h2 className="section-title">Detalhes do pacote</h2>
         {view.destination === null ? null : (
           <div className="space-y-0.5">
             <p className="text-footnote text-muted-foreground">Vai para</p>
-            <p className="text-sm">{view.destination}</p>
+            <p className="text-subhead">{view.destination}</p>
           </div>
         )}
         <div className="space-y-0.5">
           <p className="text-footnote text-muted-foreground">No pacote</p>
-          <ul className="text-sm">
+          <ul className="text-subhead">
             {view.items.map((item) => (
               <li key={item.title}>
                 {item.quantity}× {item.title}
@@ -116,8 +117,8 @@ export function BuyerTrackingPage({ token }: { token: string }) {
     return (
       <BuyerFrame storeName={null}>
         <Card>
-          <h1 className="text-xl font-semibold">Link de rastreio inválido</h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="page-title">Link de rastreio inválido</h1>
+          <p className="text-subhead text-muted-foreground">
             Confira se o link foi copiado inteiro ou peça um novo para a loja onde você comprou.
           </p>
         </Card>

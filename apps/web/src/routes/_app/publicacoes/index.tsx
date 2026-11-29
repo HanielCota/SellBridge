@@ -1,9 +1,11 @@
 import { Icon } from "@/components/icons/icon";
-import { Megaphone01Icon } from "@hugeicons/core-free-icons";
+import { TagPriceIcon } from "@/components/icons/solar";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import {
   LISTING_SORT_LABELS,
+  LISTING_FILTER_STATUSES,
   LISTING_SORTS,
+  type ListingFilterStatus,
   type ListingsSearch,
   listingsSearchSchema,
   MAX_LISTING_BATCH,
@@ -12,21 +14,19 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { PaginationBar } from "@/components/data/pagination-bar";
+import {
+  FilterPanel,
+  ListToolbar,
+  SortMenu,
+  type FilterGroupSpec,
+} from "@/components/data/list-toolbar";
 import { SearchInput } from "@/components/data/search-input";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { BulkActionsBar } from "@/components/listings/bulk-actions-bar";
 import { ListingCard } from "@/components/listings/listing-card";
-import { ListingStatusTabs } from "@/components/listings/listing-status-tabs";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { listingsQueryOptions } from "@/features/listings/listings.queries";
 import { useSelection } from "@/hooks/use-selection";
@@ -73,55 +73,60 @@ function useUpdateSearch() {
     void navigate({ search: (previous) => ({ ...previous, ...patch, page: 1 }), replace: true });
 }
 
+/** The page's action, at the end of the filter row: publishing starts from the catalog. */
+function PublishProductsLink() {
+  return (
+    <Hint label={CONTROL_HINTS.publishFromCatalog} openOnTap={false}>
+      <Button asChild>
+        <Link to="/catalogo">
+          <Icon icon={PublishIcon} aria-hidden="true" />
+          Publicar produtos
+        </Link>
+      </Button>
+    </Hint>
+  );
+}
+
 function ListingsPage() {
   return (
     <>
-      <PageHeader
-        title="Publicações"
-        description="Seus produtos e onde cada um está no ar."
-        actions={
-          <Hint label={CONTROL_HINTS.publishFromCatalog} openOnTap={false}>
-            <Button asChild>
-              <Link to="/catalogo">
-                <Icon icon={PublishIcon} aria-hidden="true" />
-                Publicar produtos
-              </Link>
-            </Button>
-          </Hint>
-        }
-      />
+      <PageHeader title="Publicações" description="Seus produtos e onde cada um está no ar." />
       <ListingsToolbar />
       <ListingsGrid />
     </>
   );
 }
 
-function SortSelect() {
-  const search = Route.useSearch();
-  const updateSearch = useUpdateSearch();
-  const sort = search.sort ?? "recent";
-  return (
-    <Select
-      value={sort}
-      onValueChange={(value) => {
-        const chosen = LISTING_SORTS.find((option) => option === value);
-        updateSearch({ sort: chosen === "recent" ? undefined : chosen });
-      }}
-    >
-      <SelectTrigger className="shrink-0 sm:w-44" aria-label="Ordenar publicações">
-        <SelectValue>{LISTING_SORT_LABELS[sort]}</SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        {LISTING_SORTS.map((option) => (
-          <SelectItem key={option} value={option}>
-            {LISTING_SORT_LABELS[option]}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
+const STATUS_LABELS: Readonly<Record<"all" | ListingFilterStatus, string>> = {
+  all: "Todas",
+  published: "No ar",
+  error: "Com erro",
+  paused: "Pausadas",
+};
+
+/** The status filter, each option with how many listings it holds ("Com erro · 3"). */
+function statusGroup(search: ListingsSearch, data: ListingsPageData | undefined): FilterGroupSpec {
+  const counts = data?.statusCounts;
+  const withCount = (key: "all" | ListingFilterStatus) =>
+    counts === undefined ? STATUS_LABELS[key] : `${STATUS_LABELS[key]} · ${counts[key]}`;
+  return {
+    key: "status",
+    label: "Status",
+    options: (["all", ...LISTING_FILTER_STATUSES] as const).map((key) => ({
+      value: key,
+      label: withCount(key),
+    })),
+    value: search.status ?? "all",
+    defaultValue: "all",
+  };
 }
 
+const SORT_OPTIONS = LISTING_SORTS.map((option) => ({
+  value: option,
+  label: LISTING_SORT_LABELS[option],
+}));
+
+/** Search on the left; "Filtros" (status) and "Ordenar" as compact buttons on the right. */
 function ListingsToolbar() {
   const search = Route.useSearch();
   const updateSearch = useUpdateSearch();
@@ -131,23 +136,34 @@ function ListingsToolbar() {
     commitQuery: (value) => updateSearch({ query: value }),
   });
   return (
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-      <ListingStatusTabs
-        value={search.status}
-        counts={query.data?.statusCounts}
-        onChange={(status) => updateSearch({ status })}
-      />
-      <div className="flex gap-2">
-        <SortSelect />
+    <ListToolbar
+      action={<PublishProductsLink />}
+      search={
         <SearchInput
           label="Buscar publicação"
           placeholder="Buscar produto"
-          className="flex-1 lg:w-64 lg:flex-none"
+          className="w-full"
           value={term}
           onValueChange={setTerm}
         />
-      </div>
-    </div>
+      }
+    >
+      <FilterPanel
+        groups={[statusGroup(search, query.data)]}
+        onApply={({ groups }) => {
+          const status = LISTING_FILTER_STATUSES.find((option) => option === groups.status);
+          updateSearch({ status });
+        }}
+      />
+      <SortMenu
+        value={search.sort ?? "recent"}
+        options={SORT_OPTIONS}
+        onChange={(value) => {
+          const chosen = LISTING_SORTS.find((option) => option === value);
+          updateSearch({ sort: chosen === "recent" ? undefined : chosen });
+        }}
+      />
+    </ListToolbar>
   );
 }
 
@@ -171,7 +187,7 @@ function ListingsGrid() {
     const isFiltered = search.query !== undefined || search.status !== undefined;
     return (
       <EmptyState
-        icon={Megaphone01Icon}
+        icon={TagPriceIcon}
         title={isFiltered ? "Nenhuma publicação nesse filtro" : "Você ainda não publicou produtos"}
         description={
           isFiltered

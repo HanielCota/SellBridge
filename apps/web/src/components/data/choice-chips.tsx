@@ -31,10 +31,10 @@ export function ChoiceChips<TValue extends string>({
           aria-pressed={option === value}
           onClick={() => onChange(option)}
           className={cn(
-            "inline-flex h-9 shrink-0 items-center rounded-full border px-3.5 text-sm font-medium whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+            "inline-flex h-9 shrink-0 items-center rounded-[0.625rem] px-3.5 text-sm font-medium whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
             option === value
-              ? "border-selected bg-selected text-selected-foreground"
-              : "border-border text-foreground hover:bg-foreground/[0.06]",
+              ? "bg-selected text-selected-foreground"
+              : "bg-muted text-foreground hover:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_8%)]",
           )}
         >
           {labels[option]}

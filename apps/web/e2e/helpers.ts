@@ -279,6 +279,116 @@ export async function labelContentMismatches(page: Page): Promise<string[]> {
   );
 }
 
+/** The open area's rail link: "page" on the area's home, "true" on its other pages. */
+export const OPEN_AREA = /^(page|true)$/;
+
+/**
+ * The sidebar shows one area at a time (a profile or the team's pages); the rail at its edge has
+ * one button per area, which goes to that area's home. Does nothing when `name` is already open or
+ * the rail does not list it.
+ */
+export async function switchSidebarArea(
+  page: Page,
+  name: "Revendedor" | "Fornecedor" | "Administração",
+): Promise<void> {
+  const area = page
+    .getByRole("complementary", { name: "Menu lateral" })
+    .getByRole("navigation", { name: "Áreas" })
+    .getByRole("link", { name, exact: true });
+  if ((await area.count()) === 0) return;
+  if ((await area.getAttribute("aria-current")) !== null) return;
+  await area.click();
+  await expect(area).toHaveAttribute("aria-current", OPEN_AREA);
+}
+
+/**
+ * Sets filters through the list toolbar's "Filtros" panel and applies them ("Ver resultados").
+ * `choose` maps a group's label to the option to pick (a button, or a select for long lists); a
+ * RegExp matches options that carry a count ("Atrasados · 3").
+ * `toggle` flips on/off filters by their label.
+ */
+export async function setListFilters(
+  page: Page,
+  {
+    choose = {},
+    toggle = [],
+  }: { choose?: Record<string, string | RegExp>; toggle?: readonly string[] },
+): Promise<void> {
+  await waitForHydration(page);
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  const panel = page
+    .getByRole("dialog")
+    .filter({ has: page.getByRole("button", { name: "Ver resultados" }) });
+  await expect(panel).toBeVisible();
+  for (const [group, option] of Object.entries(choose)) {
+    const field = panel.getByRole("group", { name: group });
+    await expect(field).toBeVisible();
+    const byName = typeof option === "string" ? { name: option, exact: true } : { name: option };
+    const button = field.getByRole("button", byName);
+    if ((await button.count()) > 0) {
+      await button.click();
+      continue;
+    }
+    await field.getByRole("combobox").click();
+    await page.getByRole("option", byName).click();
+  }
+  for (const label of toggle) {
+    await panel.getByLabel(label, { exact: true }).click();
+  }
+  await panel.getByRole("button", { name: "Ver resultados" }).click();
+  await expect(panel).toHaveCount(0);
+}
+
+/**
+ * Opens a page that lives under an item of the sidebar (Pedidos > Avaliações, Clientes >
+ * Pendências…). The entry shows while its item's page is open.
+ */
+export async function openSubpage(page: Page, label: string): Promise<void> {
+  await page
+    .getByRole("navigation", { name: "Principal" })
+    .getByRole("list")
+    .getByRole("link", { name: label, exact: true })
+    .click();
+}
+
+/** The compact period button ("Período: 30 dias") of reports and lists. */
+export function periodButton(scope: Page | Locator): Locator {
+  return scope.getByRole("button", { name: /^Período:/ });
+}
+
+/** Picks a period from the period menu, optionally inside one region of the page. */
+export async function setPeriod(page: Page, label: string, within?: Locator): Promise<void> {
+  const trigger = periodButton(within ?? page);
+  await trigger.click();
+  await page.getByRole("menuitemradio", { name: label, exact: true }).click();
+  await expect(trigger).toHaveAccessibleName(`Período: ${label}`);
+}
+
+/** The overview's period segments (Hoje, 7, 30 and 90 dias, "Mais"). */
+export function overviewPeriods(page: Page): Locator {
+  return page.getByRole("group", { name: "Período" });
+}
+
+/** Picks a period on the overview: a segment, or an option behind "Mais". */
+export async function setOverviewPeriod(page: Page, label: string): Promise<void> {
+  const segment = overviewPeriods(page).getByRole("button", { name: label, exact: true });
+  if ((await segment.count()) > 0) {
+    await segment.click();
+    await expect(segment).toHaveAttribute("aria-pressed", "true");
+    return;
+  }
+  await overviewPeriods(page)
+    .getByRole("button", { name: /^Mais|^6 meses|^Escolher datas/ })
+    .click();
+  await page.getByRole("menuitemradio", { name: label, exact: true }).click();
+}
+
+/** Picks the list's order through the toolbar's "Ordenar" menu. */
+export async function setListSort(page: Page, option: string): Promise<void> {
+  await page.getByRole("button", { name: /^Ordenar/ }).click();
+  await page.getByRole("menuitemradio", { name: option, exact: true }).click();
+}
+
 /** Turns on admin mode from the profile menu (team accounts only; it is off by default). */
 export async function enableAdminMode(page: Page): Promise<void> {
   // The menu only opens once React owns the page; callers may arrive from a full page load.
@@ -291,19 +401,12 @@ export async function enableAdminMode(page: Page): Promise<void> {
     await expect(toggle).toHaveAttribute("aria-checked", "true");
   }
   await page.keyboard.press("Escape");
-  // The sidebar's rail opens one area at a time; the team's sits behind its own entry.
-  const administration = page
-    .getByRole("navigation", { name: "Principal" })
-    .getByRole("button", { name: "Administração", exact: true });
+  // While the account menu is open (and as it fades out) the rest of the page is aria-hidden, so
+  // `switchSidebarArea`, which counts the rail link without waiting, would find none and skip.
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  // The sidebar shows one area at a time; the team's pages are an area of their own.
+  await switchSidebarArea(page, "Administração");
   const section = page.getByRole("region", { name: "Administração", exact: true });
-  // A team member with no business has that area alone, open and with no entry to press.
-  await expect(section.or(administration).first()).toBeVisible();
-  if (
-    (await administration.count()) > 0 &&
-    (await administration.getAttribute("aria-pressed")) === "false"
-  ) {
-    await administration.click();
-  }
   await expect(section).toBeVisible();
   // Every team role sees the support inbox; customer accounts are for admins only.
   await expect(page.getByRole("link", { name: "Chamados" })).toBeVisible();
@@ -317,4 +420,14 @@ export async function stubCepNotFound(page: Page): Promise<void> {
   await page.route("https://viacep.com.br/ws/**", async (route) => {
     await route.fulfill({ json: { erro: true } });
   });
+}
+
+/** Integrações: "Para programadores" starts closed until the account uses a key or a webhook. */
+export async function openDeveloperArea(page: Page) {
+  const area = page.getByRole("region", { name: "Para programadores" });
+  const show = area.getByRole("button", { name: "Mostrar" });
+  if (await show.isVisible()) {
+    await show.click();
+  }
+  return area;
 }

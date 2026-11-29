@@ -119,7 +119,7 @@ test("a sale paid after its month ends stays unpaid in that month and counts whe
   await page.getByRole("tab", { name: "Aguardando pagamento" }).click();
   await expect(unpaidCase).toBeVisible();
   // The sale counts on the day it was paid, saying when it was placed.
-  await gotoHydrated(page, `/financeiro?period=30d&query=${externalId}`);
+  await gotoHydrated(page, `/financeiro/extrato?period=30d&query=${externalId}`);
   const statement = page.getByLabel("Financeiro por pedido");
   await expect(statement.getByText(`pedido em ${placedOn}`)).toBeVisible();
 });

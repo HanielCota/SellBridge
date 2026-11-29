@@ -1,4 +1,5 @@
 import type { ReturnClaimView } from "@sellbridge/database/repositories";
+import { AdminPanel } from "@/components/admin-console";
 import { formatCents, parseBrlToCents } from "@sellbridge/shared/money";
 import {
   REFUSAL_REASON_MAX,
@@ -27,14 +28,14 @@ function useDecideClaim() {
       toast.success(result.status === "credited" ? "Crédito registrado" : "Devolução sem crédito");
       await queryClient.invalidateQueries({ queryKey: ["tickets"] });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }
 
 /** Why the typed amount cannot be credited, or null when it can. */
 function amountProblem(amountCents: number | null, maximumCents: number): string | null {
   if (amountCents === null || amountCents <= 0) {
-    return "Informe o valor do crédito";
+    return "Digite o valor do crédito";
   }
   if (amountCents > maximumCents) {
     return `O crédito vai até ${formatCents(maximumCents)}, o custo pago ao fornecedor`;
@@ -63,7 +64,7 @@ function CreditAmountField({
       </label>
       <div
         className={cn(
-          "flex h-10 items-center gap-2 rounded-xl border border-field-border bg-field px-3.5 sm:max-w-xs focus-within:border-brand-strong focus-within:ring-4 focus-within:ring-brand/20",
+          "flex h-11 items-center gap-2 rounded-xl border border-field-border bg-field px-3.5 sm:max-w-xs focus-within:border-brand-strong focus-within:ring-4 focus-within:ring-brand/20",
           problem !== null &&
             "border-destructive focus-within:border-destructive focus-within:ring-destructive/15",
         )}
@@ -239,25 +240,21 @@ export function ReturnClaimDecision({
   }
   const canDecide = hasStaffPermission(viewerRole, "support.credit_returns");
   return (
-    <section
-      aria-labelledby="return-claim-title"
-      className="surface-card space-y-3 rounded-3xl bg-card p-5"
-    >
-      <h2 id="return-claim-title" className="text-xs text-muted-foreground">
-        Devolução · crédito do fornecedor
-      </h2>
-      <p className="text-sm text-muted-foreground">
-        Pedido <span className="font-medium text-foreground">{claim.externalOrderId}</span> de{" "}
-        {claim.sellerName}, fornecedor {claim.supplierName}. Custo pago ao fornecedor:{" "}
-        <span className="tabular-nums">{formatCents(claim.supplierCostCents)}</span>.
-      </p>
-      <ClaimItems items={claim.items} />
-      {claim.policy === null ? (
-        <ClaimStatusLine status={claim.status}>{claimOutcomeText(claim)}</ClaimStatusLine>
-      ) : (
-        <TeamReturnDetails claim={claim} policy={claim.policy} />
-      )}
-      <DecisionArea claim={claim} canDecide={canDecide} />
-    </section>
+    <AdminPanel title="Devolução · crédito do fornecedor" label="Devolução · crédito do fornecedor">
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          Pedido <span className="font-medium text-foreground">{claim.externalOrderId}</span> de{" "}
+          {claim.sellerName}, fornecedor {claim.supplierName}. Custo pago ao fornecedor:{" "}
+          <span className="tabular-nums">{formatCents(claim.supplierCostCents)}</span>.
+        </p>
+        <ClaimItems items={claim.items} />
+        {claim.policy === null ? (
+          <ClaimStatusLine status={claim.status}>{claimOutcomeText(claim)}</ClaimStatusLine>
+        ) : (
+          <TeamReturnDetails claim={claim} policy={claim.policy} />
+        )}
+        <DecisionArea claim={claim} canDecide={canDecide} />
+      </div>
+    </AdminPanel>
   );
 }

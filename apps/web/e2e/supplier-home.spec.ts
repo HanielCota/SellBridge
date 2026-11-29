@@ -106,7 +106,9 @@ test("o Início do fornecedor mostra vendas, mais vendidos e o que precisa dele"
 
   await gotoHydrated(page, "/fornecedor/painel?period=7d");
   await expect(page.getByRole("heading", { name: "Painel do fornecedor", level: 1 })).toBeVisible();
-  await expect(page.getByText(/Suas primeiras vendas chegaram: R\$\s80 em pedidos/)).toBeVisible();
+  await expect(
+    page.getByText(/Você vendeu R\$\s80 no período, e nada no período anterior/),
+  ).toBeVisible();
   await expect(page.getByRole("link", { name: "Ver valor vendido nos pedidos" })).toContainText(
     "80",
   );
@@ -120,7 +122,7 @@ test("o Início do fornecedor mostra vendas, mais vendidos e o que precisa dele"
 
   const best = page.getByRole("list", { name: "Produtos mais vendidos no período" });
   await expect(best.getByText(PRODUCT)).toBeVisible();
-  await expect(best.getByText("2 peças")).toBeVisible();
+  await expect(best.getByText("2 unidades")).toBeVisible();
   await expect(sales.getByRole("link", { name: /1 pedido para aceitar/ })).toBeVisible();
 
   // The reseller's store, buyer and sale price never reach the supplier's spreadsheet.

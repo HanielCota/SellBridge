@@ -50,6 +50,10 @@ test("admin vê os fornecedores de cada loja do cliente, adiciona um e tira outr
   await expect(page.getByLabel("CEP")).toHaveCount(0);
 
   // The team adds a second supplier to the shop, as the customer would.
+  await page
+    .getByRole("navigation", { name: "Seções da ficha" })
+    .getByRole("link", { name: /^Lojas/ })
+    .click();
   await page.getByRole("button", { name: "Fornecedores de Loja Cliente Admin" }).click();
   const suppliers = page.getByRole("dialog");
   await expect(
@@ -73,6 +77,10 @@ test("admin vê os fornecedores de cada loja do cliente, adiciona um e tira outr
   ).toBeVisible();
   await suppliers.getByRole("button", { name: "Pronto" }).click();
   await expect(page.getByText("Vende Rio Pet Atacado")).toBeVisible();
+  await page
+    .getByRole("navigation", { name: "Seções da ficha" })
+    .getByRole("link", { name: "Histórico" })
+    .click();
   await expect(page.getByText("Adicionou Rio Pet Atacado a uma loja")).toBeVisible();
   await expect(page.getByText("Tirou BH Beauty Distribuidora de uma loja")).toBeVisible();
 });

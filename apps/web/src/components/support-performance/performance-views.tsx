@@ -1,5 +1,3 @@
-import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
-import { Icon } from "@/components/icons/icon";
 import type {
   AgentPerformance,
   HealthMetricKey,
@@ -8,45 +6,48 @@ import type {
   SupportPeriodPreset,
 } from "@sellbridge/shared/support-performance";
 import { STAFF_ROLE_LABELS } from "@sellbridge/shared/staff-access";
-import type {
-  SupportMetricsSearch,
-  SupportPerformanceChart,
-  SupportPerformanceSection,
-} from "@sellbridge/shared/schemas";
-import { Link } from "@tanstack/react-router";
+import type { SupportMetricsSearch, SupportPerformanceChart } from "@sellbridge/shared/schemas";
 import type { ReactNode } from "react";
-import { FilterTabs } from "@/components/data/filter-tabs";
+import { AdminGrid, AdminPage } from "@/components/admin-console";
+import { FilterPanel, ListToolbar, type FilterGroupSpec } from "@/components/data/list-toolbar";
 import { PeriodFilters } from "@/components/reports/period-filters";
 import { periodCaption, tenureText } from "@/features/support/performance-format";
 import { boardStory, personStory } from "@/features/support/performance-story";
-import { AttentionCard } from "./attention-card";
 import { HealthDrillDown } from "./health-drill-down";
-import { HealthMetricTiles } from "./health-metric-tiles";
+import { HealthHero } from "./health-hero";
 import { SubjectsCard, TeamCard } from "./overview-cards";
 import { PersonActionsMenu } from "./person-actions-menu";
 import { PersonChart } from "./performance-charts";
 import { PerformanceChartCard, PersonChartCard } from "./performance-chart-card";
-import { PerformanceHero } from "./performance-hero";
+import { Story } from "./performance-hero";
 import { PersonTiles } from "./performance-tiles";
+import { NextStepsCard } from "./next-steps-card";
 import { LowRatingsCard, NowCard, PersonSubjectsCard } from "./person-cards";
 import { SubjectsSection } from "./subjects-table";
-import { SupportHealthCard } from "./support-health-card";
 import { TeamTable } from "./team-table";
 import { TodayPanel } from "./today-panel";
 
 export type SearchPatch = Partial<SupportMetricsSearch>;
 
-const SECTION_TABS = [
-  { value: "geral", label: "Visão geral" },
-  { value: "equipe", label: "Equipe" },
-  { value: "assuntos", label: "Assuntos" },
-] as const satisfies readonly { value: SupportPerformanceSection; label: string }[];
-
-const ORIGIN_TABS = [
+const ORIGIN_OPTIONS = [
   { value: "todos", label: "Todos" },
   { value: "revendedor", label: "Revendedores" },
   { value: "fornecedor", label: "Fornecedores" },
 ] as const satisfies readonly { value: SupportOrigin; label: string }[];
+
+function originGroup(origin: SupportOrigin): FilterGroupSpec {
+  return {
+    key: "origem",
+    label: "Quem abriu",
+    options: ORIGIN_OPTIONS,
+    value: origin,
+    defaultValue: "todos",
+  };
+}
+
+function toOrigin(value: string | undefined): SupportOrigin {
+  return ORIGIN_OPTIONS.find((option) => option.value === value)?.value ?? "todos";
+}
 
 /** The reports' periods this screen offers, in the same order as the sales dashboard. */
 const PERIOD_PRESETS: readonly SupportPeriodPreset[] = ["today", "7d", "30d", "90d", "custom"];
@@ -71,87 +72,10 @@ function PeriodControl({ report, search, onChange }: ViewProps) {
 }
 
 /**
- * One row of controls under the summary: the sections on the left, and on the right the
- * filters that change the whole page, so they are not taken for a chart's own controls.
+ * The page's controls, in the header: the period of the whole page, "Filtros" (who opened) and
+ * "Baixar". The sections (Visão geral, Equipe, Assuntos) are entries under this page in the menu.
  */
-function Toolbar({ report, search, onChange }: ViewProps) {
-  return (
-    <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-      <FilterTabs
-        legend="Seção"
-        tabs={SECTION_TABS}
-        value={search.secao}
-        onChange={(secao) => onChange({ secao })}
-      />
-      <div className="flex max-w-full min-w-0 flex-wrap items-start gap-2">
-        <FilterTabs
-          legend="Quem abriu"
-          tabs={ORIGIN_TABS}
-          value={search.origem}
-          onChange={(origem) => onChange({ origem })}
-        />
-        <PeriodControl report={report} search={search} onChange={onChange} />
-      </div>
-    </div>
-  );
-}
-
-function scrollToChart() {
-  document
-    .getElementById("support-chart-title")
-    ?.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-function HealthSection({ report, search, onChange }: ViewProps) {
-  const metric =
-    report.health.metrics.find((item) => item.key === search.metrica) ?? report.health.metrics[0];
-  const selectMetric = (metrica: HealthMetricKey) => onChange({ metrica });
-  return (
-    <>
-      <SupportHealthCard
-        report={report}
-        onSelectMetric={selectMetric}
-        onShowHours={() => {
-          onChange({ grafico: "horarios" });
-          scrollToChart();
-        }}
-      />
-      {metric === undefined ? null : (
-        <>
-          <HealthMetricTiles
-            metrics={report.health.metrics}
-            selected={metric.key}
-            onSelect={selectMetric}
-          />
-          <HealthDrillDown metric={metric} report={report} />
-        </>
-      )}
-    </>
-  );
-}
-
-/** The overview in the agreed order: the chart, the day, the health, then the three cards. */
-function Overview({ report, search, onChange }: ViewProps) {
-  return (
-    <>
-      <PerformanceChartCard
-        report={report}
-        chart={search.grafico}
-        onChartChange={(grafico: SupportPerformanceChart) => onChange({ grafico })}
-      />
-      {report.today === null ? null : <TodayPanel report={report} today={report.today} />}
-      <HealthSection report={report} search={search} onChange={onChange} />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <SubjectsCard report={report} />
-        <TeamCard report={report} />
-        <AttentionCard report={report} />
-      </div>
-    </>
-  );
-}
-
-/** The team's screen: the summary, the three sections and the filters each one needs. */
-export function BoardView({
+function HeaderControls({
   report,
   search,
   onChange,
@@ -159,33 +83,133 @@ export function BoardView({
 }: ViewProps & { download?: ReactNode }) {
   return (
     <>
-      <PerformanceHero
-        title="Desempenho do suporte"
-        caption={periodCaption(report.period)}
-        action={download}
-        story={boardStory(report)}
+      <PeriodControl report={report} search={search} onChange={onChange} />
+      <FilterPanel
+        groups={[originGroup(search.origem)]}
+        onApply={({ groups }) => onChange({ origem: toOrigin(groups.origem) })}
       />
-      <Toolbar report={report} search={search} onChange={onChange} />
+      {download}
+    </>
+  );
+}
+
+function scrollToTitle(id: string) {
+  document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/** The target whose detail is open: the one in the address, else the first. */
+function selectedMetric(report: SupportPerformanceReport, search: SupportMetricsSearch) {
+  return (
+    report.health.metrics.find((item) => item.key === search.metrica) ?? report.health.metrics[0]
+  );
+}
+
+/** Picking a target from anywhere on the page opens its detail and brings it into view. */
+function useOverviewHandlers(onChange: (patch: SearchPatch) => void) {
+  return {
+    onSelectMetric: (metrica: HealthMetricKey) => {
+      onChange({ metrica });
+      scrollToTitle("health-drill-down-title");
+    },
+    onShowHours: () => {
+      onChange({ grafico: "horarios" });
+      scrollToTitle("support-chart-title");
+    },
+  };
+}
+
+/**
+ * The overview as a work column and a side rail. The column reads top down: how the support
+ * stands and its targets, the detail of the picked target, the day, then the volume over time.
+ * The rail holds who and what needs the coordination: the next steps, the team, the subjects.
+ * On narrow screens both melt into one column ordered by urgency (`order-*`): the health, the
+ * next steps, the target detail, then the rest.
+ */
+function Overview({ report, search, onChange }: ViewProps) {
+  const metric = selectedMetric(report, search);
+  const handlers = useOverviewHandlers(onChange);
+  return (
+    <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-5 2xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-4">
+        {metric === undefined ? null : (
+          <>
+            <div className="order-1">
+              <HealthHero
+                report={report}
+                selected={metric.key}
+                onSelectMetric={(metrica) => onChange({ metrica })}
+              />
+            </div>
+            <div className="order-3">
+              <HealthDrillDown metric={metric} report={report} />
+            </div>
+          </>
+        )}
+        {report.today === null ? null : (
+          <div className="order-6">
+            <TodayPanel report={report} today={report.today} />
+          </div>
+        )}
+        <div className="order-7">
+          <PerformanceChartCard
+            report={report}
+            chart={search.grafico}
+            onChartChange={(grafico: SupportPerformanceChart) => onChange({ grafico })}
+          />
+        </div>
+      </div>
+      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-4">
+        <div className="order-2">
+          <NextStepsCard report={report} handlers={handlers} />
+        </div>
+        <div className="order-4">
+          <TeamCard report={report} />
+        </div>
+        <div className="order-5">
+          <SubjectsCard report={report} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The header's line: the dates the page covers, then the reading of the period. */
+function PeriodLine({ caption, story }: { caption: string; story: ReactNode }) {
+  return (
+    <>
+      <span>{caption}.</span> {story}
+    </>
+  );
+}
+
+/** The team's screen: one header with the page's controls, then the section the menu picked. */
+export function BoardView({
+  report,
+  search,
+  onChange,
+  download,
+  notice,
+}: ViewProps & { download?: ReactNode; notice?: ReactNode }) {
+  return (
+    <AdminPage
+      title="Desempenho do suporte"
+      description={
+        <PeriodLine
+          caption={periodCaption(report.period)}
+          story={<Story segments={boardStory(report)} />}
+        />
+      }
+      actions={
+        <HeaderControls report={report} search={search} onChange={onChange} download={download} />
+      }
+    >
+      {notice}
       {search.secao === "geral" ? (
         <Overview report={report} search={search} onChange={onChange} />
       ) : null}
       {search.secao === "equipe" ? <TeamTable report={report} /> : null}
       {search.secao === "assuntos" ? <SubjectsSection report={report} /> : null}
-    </>
-  );
-}
-
-function BackToTeam() {
-  return (
-    <Link
-      from="/admin/chamados/metricas"
-      to="/admin/chamados/metricas"
-      search={(previous) => ({ ...previous, pessoa: undefined, secao: "equipe" })}
-      className="-ml-1 inline-flex items-center gap-1.5 rounded-full px-1 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-    >
-      <Icon icon={ArrowLeft02Icon} className="size-4" aria-hidden="true" />
-      Equipe
-    </Link>
+    </AdminPage>
   );
 }
 
@@ -224,7 +248,7 @@ function PersonChartSection({
   );
 }
 
-/** One team member's sheet: the same layout, every figure set against the team. */
+/** One team member's sheet: the same recipe, every figure set against the team. */
 export function PersonView({
   report,
   search,
@@ -232,34 +256,36 @@ export function PersonView({
   agent,
   canReassign,
 }: ViewProps & { agent: AgentPerformance; canReassign: boolean }) {
+  const caption = `${STAFF_ROLE_LABELS[agent.role]} · ${tenureText(agent)} · ${periodCaption(report.period)}`;
   return (
-    <>
-      <PerformanceHero
-        title={agent.name}
-        caption={`${STAFF_ROLE_LABELS[agent.role]} · ${tenureText(agent)} · ${periodCaption(report.period)}`}
-        back={<BackToTeam />}
+    <AdminPage
+      back={{
+        to: "/admin/chamados/metricas",
+        label: "Equipe",
+        search: { ...search, pessoa: undefined, secao: "equipe" },
+      }}
+      title={agent.name}
+      description={<PeriodLine caption={caption} story={<Story segments={personStory(agent)} />} />}
+    >
+      <ListToolbar
         action={<PersonActionsMenu report={report} agent={agent} canReassign={canReassign} />}
-        story={personStory(agent)}
-      />
-      <div className="flex justify-end">
+      >
         <PeriodControl report={report} search={search} onChange={onChange} />
-      </div>
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
-        <PersonTiles
-          agent={agent}
-          team={{
-            resolvedPerAgent: report.overview.resolvedPerAgent,
-            firstResponseMinutes: report.overview.firstResponseMinutes.current,
-            rating: report.overview.rating.value,
-          }}
-        />
-        <PersonChartSection report={report} agent={agent} />
-      </div>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      </ListToolbar>
+      <PersonTiles
+        agent={agent}
+        team={{
+          resolvedPerAgent: report.overview.resolvedPerAgent,
+          firstResponseMinutes: report.overview.firstResponseMinutes.current,
+          rating: report.overview.rating.value,
+        }}
+      />
+      <PersonChartSection report={report} agent={agent} />
+      <AdminGrid columns={3}>
         <NowCard agent={agent} now={new Date(report.until)} />
         <PersonSubjectsCard agent={agent} />
         <LowRatingsCard agent={agent} />
-      </div>
-    </>
+      </AdminGrid>
+    </AdminPage>
   );
 }

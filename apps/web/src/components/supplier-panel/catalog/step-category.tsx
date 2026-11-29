@@ -1,4 +1,4 @@
-import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { CheckCircleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { requiredAttributesFor } from "@sellbridge/shared/supplier-panel-catalog-completeness";
 import { inputIdOf } from "@/features/supplier-panel/catalog/draft-form";
@@ -56,8 +56,7 @@ export function StepCategory({
               </span>
               {checked ? (
                 <Icon
-                  icon={CheckmarkCircle02Icon}
-                  weight="tinted"
+                  icon={CheckCircleIcon}
                   className="size-5 shrink-0 text-primary"
                   aria-hidden="true"
                 />

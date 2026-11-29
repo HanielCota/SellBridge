@@ -1,7 +1,4 @@
-import { Icon } from "@/components/icons/icon";
-import { AlertCircleIcon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
-import type { ReactNode } from "react";
-import { SectionCard } from "@/components/layout/section-card";
+import { AdminFacts, AdminPanel, AdminStatus } from "@/components/admin-console";
 import { SupplierLogo } from "@/components/suppliers/supplier-logo";
 
 interface StarterSupplier {
@@ -11,33 +8,20 @@ interface StarterSupplier {
   state: string;
 }
 
-function StatusRow({
-  label,
-  done,
-  children,
-}: {
-  label: string;
-  done: boolean;
-  children: ReactNode;
-}) {
-  const shownIcon = done ? CheckmarkCircle02Icon : AlertCircleIcon;
+function StarterSupplierValue({ supplier }: { supplier: StarterSupplier | null }) {
+  if (supplier === null) {
+    return <AdminStatus tone="warning" label="Não escolhido" />;
+  }
   return (
-    <div className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="flex min-w-0 items-center gap-2 text-right text-sm font-medium">
-        {children}
-        <Icon
-          icon={shownIcon}
-          weight="tinted"
-          aria-hidden="true"
-          className={
-            done
-              ? "size-4 shrink-0 text-emerald-600 dark:text-emerald-400"
-              : "size-4 shrink-0 text-amber-600 dark:text-amber-400"
-          }
-        />
-      </dd>
-    </div>
+    <span className="flex min-w-0 items-center gap-2">
+      <SupplierLogo name={supplier.name} logoUrl={supplier.logoUrl} />
+      <span className="min-w-0">
+        <span className="block truncate">{supplier.name}</span>
+        <span className="block truncate text-footnote font-normal text-muted-foreground">
+          {supplier.city} - {supplier.state}
+        </span>
+      </span>
+    </span>
   );
 }
 
@@ -53,30 +37,25 @@ export function CustomerHolderCard({
   starterSupplier: StarterSupplier | null;
 }) {
   return (
-    <SectionCard
-      title="Cadastro do cliente"
-      description="Nome e CPF para notas fiscais e cobranças, e o fornecedor escolhido no cadastro."
-    >
-      <dl className="divide-y divide-border">
-        <StatusRow label="Nome e CPF" done={hasHolder}>
-          {hasHolder ? "CPF informado" : "CPF pendente"}
-        </StatusRow>
-        <StatusRow label="Fornecedor do cadastro" done={starterSupplier !== null}>
-          {starterSupplier === null ? (
-            "Não escolhido"
-          ) : (
-            <span className="flex min-w-0 items-center gap-2">
-              <span className="min-w-0 text-right">
-                <span className="block truncate">{starterSupplier.name}</span>
-                <span className="block truncate text-xs font-normal text-muted-foreground">
-                  {starterSupplier.city} - {starterSupplier.state}
-                </span>
-              </span>
-              <SupplierLogo name={starterSupplier.name} logoUrl={starterSupplier.logoUrl} />
-            </span>
-          )}
-        </StatusRow>
-      </dl>
-    </SectionCard>
+    <AdminPanel title="Cadastro" description="O que o cliente preencheu ao criar a conta.">
+      <AdminFacts
+        facts={[
+          {
+            key: "holder",
+            label: "Nome e CPF",
+            value: hasHolder ? (
+              <AdminStatus tone="success" label="CPF informado" />
+            ) : (
+              <AdminStatus tone="warning" label="CPF pendente" />
+            ),
+          },
+          {
+            key: "starter-supplier",
+            label: "Fornecedor do cadastro",
+            value: <StarterSupplierValue supplier={starterSupplier} />,
+          },
+        ]}
+      />
+    </AdminPanel>
   );
 }

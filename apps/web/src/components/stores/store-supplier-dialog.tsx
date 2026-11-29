@@ -1,4 +1,4 @@
-import { Alert02Icon, PlusSignIcon } from "@hugeicons/core-free-icons";
+import { AddIcon, DangerTriangleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -173,7 +173,7 @@ function SupplierListView({
           Pronto
         </Button>
         <Button type="button" onClick={onAdd}>
-          <Icon icon={PlusSignIcon} weight="bold" aria-hidden="true" />
+          <Icon icon={AddIcon} weight="bold" aria-hidden="true" />
           Adicionar fornecedor
         </Button>
       </DialogFooter>
@@ -308,12 +308,7 @@ function RemovalImpact({
       aria-live="polite"
       className="flex gap-3 rounded-2xl bg-amber-500/10 px-4 py-3 text-sm leading-relaxed text-amber-800 dark:text-amber-300"
     >
-      <Icon
-        icon={Alert02Icon}
-        weight="tinted"
-        className="mt-0.5 size-4 shrink-0"
-        aria-hidden="true"
-      />
+      <Icon icon={DangerTriangleIcon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
       <span>
         {parts.join(" e ")}. Nada é apagado: {actions.reactivateNote}
       </span>

@@ -105,7 +105,7 @@ export function ReturnClaimCard({
       aria-labelledby="return-claim-title"
       className="surface-card space-y-3 rounded-3xl bg-card p-5"
     >
-      <h2 id="return-claim-title" className="text-xs text-muted-foreground">
+      <h2 id="return-claim-title" className="section-title">
         Devolução
       </h2>
       {viewer === "supplier" ? supplierBody(claim) : <SellerClaimBody claim={claim} />}

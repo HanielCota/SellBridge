@@ -1,4 +1,4 @@
-import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { CheckCircleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type {
   CompletenessIssue,
@@ -75,7 +75,7 @@ export function CompletenessMeter({
     <section aria-labelledby="completeness-title" className="space-y-4">
       <div className="space-y-2">
         <div className="flex items-baseline justify-between gap-2">
-          <h2 id="completeness-title" className="text-subhead font-semibold">
+          <h2 id="completeness-title" className="section-title">
             Completude
           </h2>
           <span className="text-2xl font-semibold tracking-tight tabular-nums">
@@ -85,7 +85,7 @@ export function CompletenessMeter({
         <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted">
           <div
             className={cn(
-              "h-full rounded-full transition-[width] duration-300 ease-out motion-reduce:transition-none",
+              "h-full rounded-full transition-[width] duration-300 ease-out-strong motion-reduce:transition-none",
               barTone(report),
             )}
             style={{ width: `${report.score}%` }}
@@ -125,7 +125,7 @@ export function CompletenessMeter({
 function NothingPending() {
   return (
     <p className="flex items-center gap-2 text-sm text-emerald-700 dark:text-emerald-400">
-      <Icon icon={CheckmarkCircle02Icon} weight="tinted" className="size-4" aria-hidden="true" />
+      <Icon icon={CheckCircleIcon} className="size-4" aria-hidden="true" />
       Nada pendente.
     </p>
   );

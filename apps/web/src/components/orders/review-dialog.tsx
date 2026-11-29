@@ -1,10 +1,10 @@
 import {
-  CheckmarkBadge01Icon,
-  Comment01Icon,
-  DeliveryTruck01Icon,
-  PackageIcon,
-  Tick02Icon,
-} from "@hugeicons/core-free-icons";
+  ChatLineIcon,
+  CheckIcon,
+  DeliveryIcon,
+  LayersIcon,
+  VerifiedCheckIcon,
+} from "@/components/icons/solar";
 import { Icon, type IconData } from "@/components/icons/icon";
 import {
   REVIEW_ASPECTS,
@@ -52,14 +52,14 @@ function knownTags(tags: readonly string[]): ReviewTag[] {
  * same topic. `fill` paints the icon tile; `check` paints the selected check.
  */
 const ASPECT_STYLES: Record<ReviewAspect, { icon: IconData; fill: string; check: string }> = {
-  dispatch: { icon: DeliveryTruck01Icon, fill: "bg-sky-500", check: "border-sky-500 bg-sky-500" },
+  dispatch: { icon: DeliveryIcon, fill: "bg-sky-500", check: "border-sky-500 bg-sky-500" },
   conformity: {
-    icon: CheckmarkBadge01Icon,
+    icon: VerifiedCheckIcon,
     fill: "bg-violet-500",
     check: "border-violet-500 bg-violet-500",
   },
-  packaging: { icon: PackageIcon, fill: "bg-amber-500", check: "border-amber-500 bg-amber-500" },
-  support: { icon: Comment01Icon, fill: "bg-rose-500", check: "border-rose-500 bg-rose-500" },
+  packaging: { icon: LayersIcon, fill: "bg-amber-500", check: "border-amber-500 bg-amber-500" },
+  support: { icon: ChatLineIcon, fill: "bg-rose-500", check: "border-rose-500 bg-rose-500" },
 };
 
 const TAG_HINTS: Record<ReviewTag, string> = {
@@ -115,7 +115,7 @@ function TagOption({
           aspect.fill,
         )}
       >
-        <Icon icon={TagIcon} weight="tinted" className="size-4.5" aria-hidden="true" />
+        <Icon icon={TagIcon} className="size-4.5" aria-hidden="true" />
       </span>
       <span
         className={cn(
@@ -137,7 +137,7 @@ function TagOption({
             isOn ? cn(aspect.check, "text-white") : "border-foreground/25 text-transparent",
           )}
         >
-          <Icon icon={Tick02Icon} weight="bold" className="size-3" aria-hidden="true" />
+          <Icon icon={CheckIcon} weight="bold" className="size-3" aria-hidden="true" />
         </span>
       </span>
     </button>

@@ -33,8 +33,8 @@ function finishLabel(resume: boolean, count: number): string {
 
 function resumeLabel(count: number): string {
   return count === 1
-    ? "Reativar o anúncio que foi pausado quando a loja foi desconectada"
-    : `Reativar os ${count.toLocaleString("pt-BR")} anúncios que foram pausados quando a loja foi desconectada`;
+    ? "Reativar o anúncio pausado"
+    : `Reativar os ${count.toLocaleString("pt-BR")} anúncios pausados`;
 }
 
 /**
@@ -85,9 +85,8 @@ export function ReconnectResumeDialog({
               {resumeLabel(store?.pausedListings ?? 0)}
             </Label>
             <p className="text-footnote leading-normal text-muted-foreground">
-              Antes de reativar, o SellBridge confere o lucro de cada um. O que daria prejuízo
-              continua pausado, com o motivo em Publicações. Os anúncios que você pausou continuam
-              pausados.
+              O que daria prejuízo continua pausado, com o motivo em Publicações. Os anúncios que
+              você pausou também continuam pausados.
             </p>
           </div>
         </div>

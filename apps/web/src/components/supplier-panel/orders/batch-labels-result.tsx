@@ -1,5 +1,5 @@
 import { Icon } from "@/components/icons/icon";
-import { CancelCircleIcon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { CheckCircleIcon, CloseCircleIcon } from "@/components/icons/solar";
 import { useEffect, useMemo } from "react";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -120,7 +120,7 @@ export function BatchLabelsResult({
 }) {
   const failures = report.results.flatMap((result) => (result.printed ? [] : [result]));
   const allPrinted = failures.length === 0;
-  const shownIcon = allPrinted ? CheckmarkCircle02Icon : CancelCircleIcon;
+  const shownIcon = allPrinted ? CheckCircleIcon : CloseCircleIcon;
   return (
     <output className="block">
       <Alert variant={allPrinted ? "default" : "destructive"}>

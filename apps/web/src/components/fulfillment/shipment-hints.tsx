@@ -28,14 +28,14 @@ const STEP_HINTS: Record<ShipmentOperator, Partial<Record<FulfillmentStatus, str
     accepted: "Marca que o fornecedor aceitou o pedido",
     picking: "Marca que o fornecedor começou a separar o pedido",
     ready: "Marca que o pedido está embalado e pronto para despachar",
-    shipped: "Marca que o pedido foi despachado; informe o rastreio",
+    shipped: "Marca que o pedido foi despachado; digite o rastreio",
     delivered: "Marca que o comprador recebeu o pedido",
   },
   supplier: {
     accepted: "Confirma que você vai atender este pedido",
     picking: "Marca que você começou a separar o pedido",
     ready: "Marca que o pedido está embalado e pronto para despachar",
-    shipped: "Marca que você despachou o pedido; informe o rastreio",
+    shipped: "Marca que você despachou o pedido; digite o rastreio",
   },
 };
 

@@ -1,4 +1,4 @@
-import { BubbleChatIcon, SecurityCheckIcon } from "@hugeicons/core-free-icons";
+import { ChatRoundDotsIcon, ShieldCheckIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
 import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
@@ -86,7 +86,7 @@ function useCheckoutReturn(shipmentId: string) {
         );
       }
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   useEffect(() => {
     if (handled.current) {
@@ -123,7 +123,7 @@ function PayButtons({ shipmentId, gateway }: { shipmentId: string; gateway: stri
       window.location.assign(checkoutUrl);
     },
     onError: async (error) => {
-      toast.error(errorMessage(error));
+      toast.error(errorMessage(error), { id: "action-error" });
       // The click may have found an earlier payment under review or approved: show it.
       await queryClient.invalidateQueries({
         queryKey: resellerSupplierPaymentQueryOptions(shipmentId).queryKey,
@@ -137,7 +137,7 @@ function PayButtons({ shipmentId, gateway }: { shipmentId: string; gateway: stri
       {PAY_CHOICES.map((choice) => (
         <Button
           key={choice.method}
-          size="lg"
+
           variant={choice.primary ? "default" : "outline"}
           disabled={busy}
           onClick={() => start.mutate(choice.method)}
@@ -175,12 +175,7 @@ function WhyNotPaid({ view }: { view: PaymentView }) {
 function ProtectedSeal({ text }: { text: string }) {
   return (
     <p className="flex items-start gap-2 rounded-xl bg-emerald-700 px-3 py-2 text-sm font-medium text-white">
-      <Icon
-        icon={SecurityCheckIcon}
-        aria-hidden="true"
-        className="mt-0.5 size-4 flex-none"
-        weight="tinted"
-      />
+      <Icon icon={ShieldCheckIcon} aria-hidden="true" className="mt-0.5 size-4 flex-none" />
       {text}
     </p>
   );
@@ -205,18 +200,18 @@ function ManualRefundAction({ view }: { view: PaymentView }) {
           amount: formatCents(view.amountCents),
         })}
       >
-        <Icon icon={BubbleChatIcon} aria-hidden="true" />
+        <Icon icon={ChatRoundDotsIcon} aria-hidden="true" />
         Pedir a devolução à equipe
       </Link>
     ) : (
       <Link to="/suporte/$ticketId" params={{ ticketId: manual.ticketId }}>
-        <Icon icon={BubbleChatIcon} aria-hidden="true" />
+        <Icon icon={ChatRoundDotsIcon} aria-hidden="true" />
         Ver o chamado deste pedido
       </Link>
     );
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      <Button asChild size="lg" variant="outline">
+      <Button asChild variant="outline">
         {link}
       </Button>
       <span className="text-sm text-muted-foreground">{SUPPORT_HOURS_TEXT}</span>

@@ -54,7 +54,7 @@ function useSavePreference() {
       if (context?.previous !== undefined) {
         queryClient.setQueryData(queryKey, context.previous);
       }
-      toast.error(errorMessage(error));
+      toast.error(errorMessage(error), { id: "action-error" });
     },
     onSettled: async () => {
       await queryClient.invalidateQueries({ queryKey });

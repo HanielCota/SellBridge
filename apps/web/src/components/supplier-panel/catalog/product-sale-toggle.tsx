@@ -23,7 +23,7 @@ function useSetActive(product: SupplierPanelProduct, onDone: () => void) {
       // The whole panel: the home's catalog figures count only products on sale.
       await queryClient.invalidateQueries({ queryKey: ["supplier-panel", product.supplierId] });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }
 

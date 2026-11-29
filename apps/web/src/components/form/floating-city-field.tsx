@@ -73,7 +73,7 @@ function CitySuggestions({
       // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- a native <datalist> is drawn by the OS and cannot match the form; this is the WAI-ARIA combobox list
       role="listbox"
       aria-label="Cidades sugeridas"
-      className="absolute top-[3.75rem] right-0 left-0 z-50 origin-top animate-in overflow-y-auto rounded-xl border border-field-border bg-popover p-1 text-popover-foreground shadow-xl shadow-black/10 duration-100 fade-in-0 zoom-in-95"
+      className="absolute top-[3.75rem] right-0 left-0 z-50 origin-top animate-in overflow-y-auto rounded-xl border border-border bg-popover p-1 text-popover-foreground shadow-xl shadow-black/10 duration-100 fade-in-0 zoom-in-95"
     >
       {suggestions.map((city, index) => (
         // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- the input owns the keys (arrows, Enter), as the combobox pattern asks
@@ -88,7 +88,7 @@ function CitySuggestions({
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => onPick(city)}
           className={cn(
-            "flex cursor-default items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm text-foreground transition-[background-color] duration-100 select-none hover:row-lift",
+            "flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm text-foreground transition-[background-color] duration-100 select-none hover:row-lift",
             index === activeIndex ? "row-lift" : null,
           )}
         >

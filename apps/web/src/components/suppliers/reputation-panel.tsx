@@ -1,5 +1,5 @@
 import { Icon } from "@/components/icons/icon";
-import { AlertCircleIcon, CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { CheckCircleIcon, DangerCircleIcon } from "@/components/icons/solar";
 import { REVIEW_ASPECT_LABELS } from "@sellbridge/shared/schemas";
 import {
   MIN_REVIEWS_FOR_SCORE,
@@ -103,7 +103,7 @@ function CheckRow({
   /** Legend on the row's name, for names that need explaining. */
   legend?: string;
 }) {
-  const shownIcon = ok === false ? AlertCircleIcon : CheckmarkCircle02Icon;
+  const shownIcon = ok === false ? DangerCircleIcon : CheckCircleIcon;
   return (
     <li className="flex items-center justify-between gap-3 py-2.5 text-sm">
       {legend ? (
@@ -126,7 +126,6 @@ function CheckRow({
         {ok === null ? null : (
           <Icon
             icon={shownIcon}
-            weight="tinted"
             className={cn(
               "size-4",
               ok ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400",

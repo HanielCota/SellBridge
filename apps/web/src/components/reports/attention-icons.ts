@@ -1,36 +1,36 @@
 import {
-  ChartDecreaseIcon,
-  CreditCardNotAcceptIcon,
-  HeadsetIcon,
-  PackageAddIcon,
-  Rocket01Icon,
-  SaleTag02Icon,
-  StarCircleIcon,
-  StoreRemove01Icon,
-  TaskDone01Icon,
-} from "@hugeicons/core-free-icons";
+  CardIcon,
+  ChatSquareQuoteIcon,
+  ChecklistIcon,
+  GraphDownIcon,
+  HeadphonesRoundSoundIcon,
+  LayersMinimalisticIcon,
+  Rocket2Icon,
+  ShopIcon,
+  TagHorizontalIcon,
+} from "@/components/icons/solar";
 import type { IconData } from "@/components/icons/icon";
 
 /**
- * The marks of the "Precisa de você" panel, one per kind of warning. Render them with `Icon` and
- * `weight="tinted"`, so the shape is washed behind its strokes like the rest of the panel.
+ * The marks of the "Precisa de você" panel, one per kind of warning. Render them with `Icon`, as
+ * the same outline every other icon uses.
  */
 
 /** Sales stopped in a store. */
-export const StorePausedIcon: IconData = StoreRemove01Icon;
+export const StorePausedIcon: IconData = ShopIcon;
 /** A listing needs attention. */
-export const ListingAlertIcon: IconData = SaleTag02Icon;
+export const ListingAlertIcon: IconData = TagHorizontalIcon;
 /** The plan payment failed. */
-export const PaymentCardAlertIcon: IconData = CreditCardNotAcceptIcon;
+export const PaymentCardAlertIcon: IconData = CardIcon;
 /** Someone from the team answered. */
-export const SupportHeadsetIcon: IconData = HeadsetIcon;
+export const SupportHeadsetIcon: IconData = HeadphonesRoundSoundIcon;
 /** An order waits for a review. */
-export const ReviewBubbleIcon: IconData = StarCircleIcon;
+export const ReviewBubbleIcon: IconData = ChatSquareQuoteIcon;
 /** A store waits for its first products. */
-export const CatalogBoxIcon: IconData = PackageAddIcon;
+export const CatalogBoxIcon: IconData = LayersMinimalisticIcon;
 /** The first steps are not done. */
-export const OnboardingRocketIcon: IconData = Rocket01Icon;
+export const OnboardingRocketIcon: IconData = Rocket2Icon;
 /** Sales are slipping. */
-export const SalesDropIcon: IconData = ChartDecreaseIcon;
+export const SalesDropIcon: IconData = GraphDownIcon;
 /** Nothing needs attention. */
-export const ChecklistDoneIcon: IconData = TaskDone01Icon;
+export const ChecklistDoneIcon: IconData = ChecklistIcon;

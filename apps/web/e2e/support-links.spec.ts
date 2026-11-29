@@ -60,7 +60,9 @@ test("pergunta qual pedido antes de enviar um chamado de pedido aberto pelo Supo
 
   await expect(page.getByRole("heading", { name: /Qual pedido\?/ })).toBeVisible();
   await page.getByRole("button", { name: "Escolher pedido" }).click();
-  await page.getByLabel("Buscar pedido").fill(order.externalOrderId);
+  await page
+    .getByRole("searchbox", { name: "Buscar pedido", exact: true })
+    .fill(order.externalOrderId);
   await page
     .getByRole("list", { name: "Seus pedidos recentes" })
     .getByRole("button", { name: new RegExp(`#${order.externalOrderId}`) })
@@ -130,7 +132,14 @@ for (const viewport of [
     await expect(bubble).toBeVisible();
     await expect(bubble.getByText("Falar com o suporte")).toHaveCount(0);
 
-    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.evaluate(() => {
+      const panel = document.querySelector(".staff-main-panel");
+      if (panel !== null) {
+        panel.scrollTo(0, panel.scrollHeight);
+      }
+
+      window.scrollTo(0, document.documentElement.scrollHeight);
+    });
     const covered = await bubble.evaluate((element) => {
       const box = element.getBoundingClientRect();
       const controls = document.querySelectorAll("#main-content a[href], #main-content button");

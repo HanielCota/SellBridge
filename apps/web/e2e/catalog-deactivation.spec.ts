@@ -116,7 +116,7 @@ test("admin desativa um produto e o revendedor vê o anúncio pausado e o aviso"
 }) => {
   await signIn(page, ADMIN_USER);
   await enableAdminMode(page);
-  await gotoHydrated(page, `/admin/fornecedores/${supplierId}`);
+  await gotoHydrated(page, `/admin/fornecedores/${supplierId}?secao=produtos`);
   const row = page.getByRole("row", { name: new RegExp(`DES-${stamp}`) });
   await row.getByRole("button", { name: "Desativar" }).click();
   await expect(page.getByText("1 anúncio pausado")).toBeVisible();

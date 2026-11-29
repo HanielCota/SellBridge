@@ -27,8 +27,11 @@ function render(situation: "sold" | "lost", previousOrders: number): string {
 }
 
 describe("SupplierPeriodSummary", () => {
-  it("greets the first sales of a period with no sales before it", () => {
-    expect(render("sold", 0)).toContain("Suas primeiras vendas chegaram");
+  it("says the previous period had no sales without calling them the first ever", () => {
+    const text = render("sold", 0);
+
+    expect(text).toMatch(/Você vendeu R\$\s160 no período, e nada no período anterior/);
+    expect(text).not.toContain("primeiras vendas");
   });
 
   it("reads cancelled and returned orders as money left out, never as sales or a best day", () => {

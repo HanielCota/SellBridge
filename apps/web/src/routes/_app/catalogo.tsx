@@ -1,5 +1,5 @@
 import { Icon } from "@/components/icons/icon";
-import { PackageIcon } from "@hugeicons/core-free-icons";
+import { LayersIcon } from "@/components/icons/solar";
 import type { StoreCatalogProduct } from "@sellbridge/database/repositories";
 import {
   DEFAULT_SELLABLE_PRODUCT_SORT,
@@ -23,23 +23,21 @@ import {
 } from "@/components/catalog/catalog-store-scope";
 import { CatalogProductCard } from "@/components/catalog/catalog-product-card";
 import { PaginationBar } from "@/components/data/pagination-bar";
+import {
+  FilterPanel,
+  ListToolbar,
+  SortMenu,
+  type FilterGroupSpec,
+  type FilterToggleSpec,
+} from "@/components/data/list-toolbar";
 import { SearchInput } from "@/components/data/search-input";
 import { SelectionBar } from "@/components/data/selection-bar";
-import { ACTION_ICONS, CONTROL_HINTS } from "@/components/icons/action-icons";
+import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { Hint } from "@/components/ui/hint";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { sellableCatalogQueryOptions } from "@/features/catalog/catalog.queries";
 import { saleChannelsOf, type SaleChannels } from "@/features/listings/profit";
@@ -48,8 +46,6 @@ import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
 import { feeScheduleQueryOptions } from "@/features/reports/fee-schedule.queries";
 import { prefetchOnServer } from "@/lib/prefetch";
-
-const ALL = "__all__";
 
 export const Route = createFileRoute("/_app/catalogo")({
   validateSearch: sellableCatalogSearchSchema,
@@ -90,109 +86,10 @@ function CatalogSearchInput() {
     <SearchInput
       label="Buscar produto"
       placeholder="Buscar por produto ou código"
-      className="min-w-0 flex-1 sm:min-w-60"
+      className="w-full"
       maxLength={100}
       value={term}
       onValueChange={setTerm}
-    />
-  );
-}
-
-function FilterSelect({
-  label,
-  value,
-  allLabel,
-  options,
-  onChange,
-}: {
-  label: string;
-  value: string | undefined;
-  allLabel?: string;
-  options: { value: string; label: string }[];
-  onChange: (value: string | undefined) => void;
-}) {
-  return (
-    <Select
-      value={value ?? ALL}
-      onValueChange={(next) => onChange(next === ALL ? undefined : next)}
-    >
-      <SelectTrigger className="w-full sm:w-auto sm:min-w-44" aria-label={label}>
-        <SelectValue>
-          {options.find((option) => option.value === value)?.label ?? allLabel}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        {allLabel ? <SelectItem value={ALL}>{allLabel}</SelectItem> : null}
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
-function FilterCheckbox({
-  id,
-  label,
-  hint,
-  checked,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  /** What the filter leaves out, shown on hover. */
-  hint: string;
-  checked: boolean;
-  onChange: (checked: true | undefined) => void;
-}) {
-  return (
-    <Hint label={hint} openOnTap={false}>
-      <div className="flex h-10 items-center gap-2">
-        <Checkbox
-          id={id}
-          checked={checked}
-          onCheckedChange={(next) => onChange(next === true ? true : undefined)}
-        />
-        <Label htmlFor={id} className="font-normal">
-          {label}
-        </Label>
-      </div>
-    </Hint>
-  );
-}
-
-/** The store picker and its grid cell, left out entirely with fewer than 2 stores (no empty gap). */
-function StorePickerSlot({ data }: { data: CatalogData }) {
-  const updateSearch = useUpdateSearch();
-  if (data.scopeStores.length < 2) {
-    return null;
-  }
-  return (
-    <div className="col-span-2 sm:col-span-1">
-      <CatalogStorePicker
-        stores={data.scopeStores}
-        value={data.scope.storeId}
-        onChange={(store) => updateSearch({ store, supplier: undefined })}
-      />
-    </div>
-  );
-}
-
-/** With 2 or more suppliers in the store, the reseller can look at one of them at a time. */
-function SupplierFilter({ data }: { data: CatalogData }) {
-  const updateSearch = useUpdateSearch();
-  if (data.suppliers.length < 2) {
-    return null;
-  }
-  return (
-    <FilterSelect
-      label="Fornecedor"
-      value={data.supplierFilter ?? undefined}
-      allLabel="Todos os fornecedores"
-      options={data.suppliers.map((supplier) => ({ value: supplier.id, label: supplier.name }))}
-      onChange={(supplier) => updateSearch({ supplier })}
     />
   );
 }
@@ -206,57 +103,79 @@ function toSellableSort(value: string | undefined) {
   return SELLABLE_PRODUCT_SORTS.find((option) => option === value) ?? DEFAULT_SELLABLE_PRODUCT_SORT;
 }
 
+const ALL_VALUE = "all";
+
+/** Supplier (with 2 or more in the store), category and the two on/off filters, in one panel. */
+function catalogFilterGroups(data: CatalogData, search: SellableCatalogSearch): FilterGroupSpec[] {
+  const category: FilterGroupSpec = {
+    key: "category",
+    label: "Categoria",
+    options: [
+      { value: ALL_VALUE, label: "Todas as categorias" },
+      ...data.categories.map((item) => ({ value: item.slug, label: item.name })),
+    ],
+    value: search.category ?? ALL_VALUE,
+    defaultValue: ALL_VALUE,
+  };
+  if (data.suppliers.length < 2) return [category];
+  const supplier: FilterGroupSpec = {
+    key: "supplier",
+    label: "Fornecedor",
+    options: [
+      { value: ALL_VALUE, label: "Todos" },
+      ...data.suppliers.map((item) => ({ value: item.id, label: item.name })),
+    ],
+    value: data.supplierFilter ?? ALL_VALUE,
+    defaultValue: ALL_VALUE,
+  };
+  return [supplier, category];
+}
+
+function catalogToggles(search: SellableCatalogSearch): FilterToggleSpec[] {
+  return [
+    { key: "inStock", label: "Só com estoque", checked: search.inStock === true },
+    { key: "unpublished", label: "Ocultar publicados", checked: search.unpublished === true },
+  ];
+}
+
+function chosen(value: string | undefined): string | undefined {
+  return value === undefined || value === ALL_VALUE ? undefined : value;
+}
+
+/** Search on the left; the store, "Filtros" and "Ordenar" as compact buttons on the right. */
 function CatalogFilters({ data }: { data: CatalogData }) {
   const search = Route.useSearch();
   const updateSearch = useUpdateSearch();
+  const storePicker = (
+    <CatalogStorePicker
+      stores={data.scopeStores}
+      value={data.scope.storeId}
+      onChange={(store) => updateSearch({ store, supplier: undefined })}
+    />
+  );
   // With no supplier to show, the search and filters would do nothing: only the store picker stays.
-  if (data.suppliers.length === 0) {
-    return (
-      <CatalogStorePicker
-        stores={data.scopeStores}
-        value={data.scope.storeId}
-        onChange={(store) => updateSearch({ store, supplier: undefined })}
-      />
-    );
-  }
+  if (data.suppliers.length === 0) return storePicker;
   return (
-    <div className="grid grid-cols-2 items-center gap-2 sm:flex sm:flex-wrap sm:gap-3">
-      <StorePickerSlot data={data} />
-      <div className="col-span-2 flex sm:flex-1">
-        <CatalogSearchInput />
-      </div>
-      <SupplierFilter data={data} />
-      <FilterSelect
-        label="Categoria"
-        value={search.category}
-        allLabel="Todas as categorias"
-        options={data.categories.map((category) => ({
-          value: category.slug,
-          label: category.name,
-        }))}
-        onChange={(category) => updateSearch({ category })}
+    <ListToolbar search={<CatalogSearchInput />} action={<SupplierPageLink data={data} />}>
+      {storePicker}
+      <FilterPanel
+        groups={catalogFilterGroups(data, search)}
+        toggles={catalogToggles(search)}
+        onApply={({ groups, toggles }) =>
+          updateSearch({
+            supplier: chosen(groups.supplier),
+            category: chosen(groups.category),
+            inStock: toggles.inStock === true ? true : undefined,
+            unpublished: toggles.unpublished === true ? true : undefined,
+          })
+        }
       />
-      <FilterSelect
-        label="Ordenar"
+      <SortMenu
         value={search.sort}
         options={SORT_OPTIONS}
         onChange={(sort) => updateSearch({ sort: toSellableSort(sort) })}
       />
-      <FilterCheckbox
-        id="in-stock"
-        label="Só com estoque"
-        hint={CONTROL_HINTS.inStockOnly}
-        checked={search.inStock === true}
-        onChange={(inStock) => updateSearch({ inStock })}
-      />
-      <FilterCheckbox
-        id="unpublished"
-        label="Ocultar publicados"
-        hint={CONTROL_HINTS.hidePublished}
-        checked={search.unpublished === true}
-        onChange={(unpublished) => updateSearch({ unpublished })}
-      />
-    </div>
+    </ListToolbar>
   );
 }
 
@@ -330,7 +249,7 @@ function NoProducts() {
   if (!hasActiveFilters(search)) {
     return (
       <EmptyState
-        icon={PackageIcon}
+        icon={LayersIcon}
         title="Este fornecedor ainda não tem produtos à venda"
         description="Volte mais tarde ou fale com ele em Suporte."
       />
@@ -338,7 +257,7 @@ function NoProducts() {
   }
   return (
     <EmptyState
-      icon={PackageIcon}
+      icon={LayersIcon}
       title="Nenhum produto com essa busca ou filtro"
       description="Mude a busca ou limpe os filtros."
       action={
@@ -463,11 +382,7 @@ function CatalogPage() {
   const query = useCatalogQuery();
   return (
     <>
-      <PageHeader
-        title="Catálogo"
-        description={headerDescription(query.data)}
-        actions={<SupplierPageLink data={query.data} />}
-      />
+      <PageHeader title="Catálogo" description={headerDescription(query.data)} />
       {query.data?.scope.kind === "starter" && query.data.suppliers.length > 0 ? (
         <NoStoreNotice />
       ) : null}

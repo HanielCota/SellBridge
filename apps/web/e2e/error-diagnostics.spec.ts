@@ -17,7 +17,10 @@ test("records a route failure automatically and keeps page retry usable", async 
     (response) =>
       response.url().endsWith("/api/diagnostics/errors") && response.request().method() === "POST",
   );
-  await page.getByRole("link", { name: "Lojas", exact: true }).click();
+  await page
+    .getByRole("region", { name: "Revendedor" })
+    .getByRole("link", { name: "Lojas", exact: true })
+    .click();
   await expect(page.getByRole("heading", { name: "Esta página não abriu" })).toBeVisible();
   const response = await delivery;
   expect(response.status()).toBe(204);

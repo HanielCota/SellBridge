@@ -45,7 +45,7 @@ function ScopeBadges({ scopes }: { scopes: readonly string[] }) {
 
 function KeyDates({ apiKey }: { apiKey: ApiKeyView }) {
   return (
-    <dl className="flex flex-wrap gap-x-5 gap-y-1 text-footnote text-muted-foreground">
+    <dl className="flex flex-wrap gap-x-4 gap-y-1 text-footnote text-muted-foreground">
       <div className="flex gap-1">
         <dt>Criada</dt>
         <dd>
@@ -64,6 +64,30 @@ function KeyDates({ apiKey }: { apiKey: ApiKeyView }) {
   );
 }
 
+function RevokeButton({
+  apiKey,
+  onRevoke,
+}: {
+  apiKey: ApiKeyView;
+  onRevoke: (apiKey: ApiKeyView) => void;
+}) {
+  const locked = useIntegrationsLocked();
+  return (
+    <DisabledHint reason={locked ? INTEGRATIONS_LOCKED_REASON : undefined} className="self-start">
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+        disabled={locked}
+        aria-label={`Revogar a chave ${apiKey.name}`}
+        onClick={() => onRevoke(apiKey)}
+      >
+        Revogar
+      </Button>
+    </DisabledHint>
+  );
+}
+
 function ApiKeyRow({
   apiKey,
   onRevoke,
@@ -72,41 +96,33 @@ function ApiKeyRow({
   onRevoke: (apiKey: ApiKeyView) => void;
 }) {
   const { status } = apiKey;
-  const locked = useIntegrationsLocked();
   return (
     <li
       aria-label={apiKey.name}
       className={cn(
-        "flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:justify-between",
-        status !== "active" && "opacity-70",
+        "flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-6",
+        status !== "active" && "bg-muted/30",
       )}
     >
-      <div className="grid min-w-0 gap-2">
+      <div className="grid min-w-0 gap-2.5">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h3 className="truncate text-sm font-semibold">{apiKey.name}</h3>
+          <h4
+            className={cn(
+              "truncate text-sm font-semibold",
+              status !== "active" && "text-muted-foreground",
+            )}
+          >
+            {apiKey.name}
+          </h4>
+          <code className="rounded-md bg-muted px-1.5 py-0.5 text-footnote text-muted-foreground">
+            {apiKey.prefix}…
+          </code>
           <ToneStatus tone={STATUS_TONES[status]} label={API_KEY_STATUS_LABELS[status]} />
         </div>
-        <code className="text-footnote text-muted-foreground">{apiKey.prefix}…</code>
         <ScopeBadges scopes={apiKey.scopes} />
         <KeyDates apiKey={apiKey} />
       </div>
-      {status === "revoked" ? null : (
-        <DisabledHint
-          reason={locked ? INTEGRATIONS_LOCKED_REASON : undefined}
-          className="self-start"
-        >
-          <Button
-            variant="destructive"
-            size="sm"
-            className="self-start"
-            disabled={locked}
-            aria-label={`Revogar a chave ${apiKey.name}`}
-            onClick={() => onRevoke(apiKey)}
-          >
-            Revogar
-          </Button>
-        </DisabledHint>
-      )}
+      {status === "revoked" ? null : <RevokeButton apiKey={apiKey} onRevoke={onRevoke} />}
     </li>
   );
 }
@@ -120,7 +136,7 @@ export function ApiKeyList({
   onRevoke: (apiKey: ApiKeyView) => void;
 }) {
   return (
-    <ul className="divide-y divide-border overflow-hidden rounded-3xl bg-card ring-1 ring-border ring-inset">
+    <ul className="divide-y divide-border">
       {apiKeys.map((apiKey) => (
         <ApiKeyRow key={apiKey.id} apiKey={apiKey} onRevoke={onRevoke} />
       ))}

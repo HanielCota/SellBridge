@@ -1,4 +1,4 @@
-import { Tick02Icon } from "@hugeicons/core-free-icons";
+import { CheckIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import * as React from "react";
 import { cn } from "@/lib/utils";
@@ -19,7 +19,7 @@ function Checkbox({ className, ...props }: React.ComponentProps<typeof CheckboxP
         data-slot="checkbox-indicator"
         className="grid place-content-center text-current transition-none [&>svg]:size-3.5"
       >
-        <Icon icon={Tick02Icon} />
+        <Icon icon={CheckIcon} />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );

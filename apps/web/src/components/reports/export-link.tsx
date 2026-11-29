@@ -1,5 +1,6 @@
-import { ArrowDown01Icon, ChartColumnIcon, Table01Icon } from "@hugeicons/core-free-icons";
+import { AltArrowDownIcon, Chart2Icon, TableIcon } from "@/components/icons/solar";
 import { Icon, type IconData } from "@/components/icons/icon";
+import { buttonVariants } from "@/components/ui/button";
 import { useNavigate } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
@@ -56,8 +57,8 @@ export function ExportLink({
         <DropdownMenuTrigger
           aria-label="Baixar planilha ou relatório"
           className={cn(
-            "flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border border-border text-sm font-medium text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=open]:border-foreground data-[state=open]:text-foreground",
-            labeled ? "px-3.5" : "w-10 min-[1440px]:w-auto min-[1440px]:px-3.5",
+            buttonVariants({ variant: "secondary" }),
+            labeled ? null : "w-11 px-0 min-[1440px]:w-auto min-[1440px]:px-4",
           )}
         >
           <Icon icon={ExportIcon} className="size-4" aria-hidden="true" />
@@ -71,7 +72,7 @@ export function ExportLink({
             )}
           >
             Baixar
-            <Icon icon={ArrowDown01Icon} className="size-3" />
+            <Icon icon={AltArrowDownIcon} className="size-3" />
           </span>
         </DropdownMenuTrigger>
       </Hint>
@@ -79,7 +80,7 @@ export function ExportLink({
         <DropdownMenuItem asChild className="min-h-11 items-start">
           <a href={href} download>
             <OptionText
-              icon={Table01Icon}
+              icon={TableIcon}
               label="Planilha dos pedidos"
               description="Os pedidos do período em CSV, com os filtros da tela"
             />
@@ -90,9 +91,9 @@ export function ExportLink({
           onSelect={() => void navigate({ to: reportTo })}
         >
           <OptionText
-            icon={ChartColumnIcon}
+            icon={Chart2Icon}
             label="Relatório com gráficos"
-            description="O mês com indicadores, gráficos e o que precisa de atenção"
+            description="O mês com indicadores e o que precisa de atenção"
           />
         </DropdownMenuItem>
       </DropdownMenuContent>

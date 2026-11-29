@@ -10,7 +10,7 @@ import {
 } from "@sellbridge/database/schema";
 import { eq } from "drizzle-orm";
 import { e2eDatabase } from "./database";
-import { gotoHydrated, signUp } from "./helpers";
+import { gotoHydrated, setListFilters, signUp } from "./helpers";
 import { giveTestBrand, supplierAccounts } from "./supplier-accounts";
 
 const database = e2eDatabase();
@@ -78,6 +78,19 @@ async function shippedSale(tenantId: string, supplierId: string, shopName: strin
   return order;
 }
 
+/** Opens "Filtros" and checks the queue's status option, with its count, then closes it. */
+async function expectQueueOption(page: Page, option: RegExp) {
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  const panel = page
+    .getByRole("dialog")
+    .filter({ has: page.getByRole("button", { name: "Ver resultados" }) });
+  await expect(
+    panel.getByRole("group", { name: "Situação" }).getByRole("button", { name: option }),
+  ).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+}
+
 async function newPage(browser: Browser): Promise<Page> {
   const context = await browser.newContext({ locale: "pt-BR" });
   return context.newPage();
@@ -113,8 +126,7 @@ test("a store reports a cancellation from the order and the supplier finishes it
 
   // The supplier's queue opens on A fazer, with the order number and its shortcuts.
   await gotoHydrated(supplierPage, "/suporte/revendedores");
-  const tabs = supplierPage.getByRole("group", { name: "Situação das conversas" });
-  await expect(tabs.getByRole("button", { name: /A fazer\s*1/ })).toBeVisible();
+  await expectQueueOption(supplierPage, /^A fazer · 1$/);
   await expect(
     supplierPage
       .getByText(new RegExp(`Cancelamento · Pedido ${order.externalOrderId}`))
@@ -149,13 +161,13 @@ test("a store reports a cancellation from the order and the supplier finishes it
 
   await supplierPage.getByRole("button", { name: "Finalizar" }).filter({ visible: true }).click();
   await expect(supplierPage.getByText("Conversa finalizada")).toBeVisible();
-  await expect(tabs.getByRole("button", { name: /Finalizado\s*1/ })).toBeVisible();
-  await tabs.getByRole("button", { name: /Finalizado/ }).click();
+  await expectQueueOption(supplierPage, /^Finalizado · 1$/);
+  await setListFilters(supplierPage, { choose: { Situação: "Finalizado · 1" } });
   await expect(
     supplierPage.getByRole("link", { name: "Cancelou depois do envio" }).filter({ visible: true }),
   ).toBeVisible();
 
   // The store sees it resolved and can write again, which brings it back to the supplier.
   await resellerPage.reload();
-  await expect(resellerPage.getByText("Conversa resolvida.")).toBeVisible();
+  await expect(resellerPage.getByText("Conversa finalizada.")).toBeVisible();
 });

@@ -1,9 +1,4 @@
-import {
-  File01Icon,
-  PackageIcon,
-  PencilEdit02Icon,
-  TimeQuarterPassIcon,
-} from "@hugeicons/core-free-icons";
+import { AlarmIcon, DocumentTextIcon, LayersIcon, PenIcon } from "@/components/icons/solar";
 import type { SupplierAttentionTarget } from "@sellbridge/shared/supplier-panel-attention";
 import type { CatalogFix } from "@sellbridge/shared/supplier-panel-home-queue";
 import { STOCK_RUNNING_OUT_DAYS } from "@sellbridge/shared/supplier-panel-sales";
@@ -38,7 +33,7 @@ function acceptItems(input: SupplierAttentionInput, hrefFor: HrefFor): Attention
   return [
     {
       key: "accept",
-      icon: TimeQuarterPassIcon,
+      icon: AlarmIcon,
       tone: late ? "danger" : "review",
       title: plural(input.ordersToAccept, "pedido para aceitar", "pedidos para aceitar"),
       description:
@@ -57,7 +52,7 @@ function invoiceItems(input: SupplierAttentionInput, hrefFor: HrefFor): Attentio
   return [
     {
       key: "invoice-stopped",
-      icon: File01Icon,
+      icon: DocumentTextIcon,
       tone: "danger",
       title: plural(
         input.stoppedInvoices,
@@ -77,7 +72,7 @@ function invoiceSetupItems(input: SupplierAttentionInput, hrefFor: HrefFor): Att
   return [
     {
       key: "on-behalf-invoice-off",
-      icon: File01Icon,
+      icon: DocumentTextIcon,
       tone: "danger",
       title: "Nota da venda à ordem desligada",
       description: "A etiqueta sai sem nota. Ligue “Nota fiscal pelo Bling” em Marca.",
@@ -108,7 +103,7 @@ function stockItems(input: SupplierAttentionInput, hrefFor: HrefFor): AttentionR
     const productId = input.runningOut.count === 1 ? input.runningOut.productId : null;
     items.push({
       key: "running-out",
-      icon: PackageIcon,
+      icon: LayersIcon,
       tone: "review",
       title: plural(input.runningOut.count, "produto acabando", "produtos acabando"),
       description: `No ritmo dos últimos 30 dias, o estoque dura até ${STOCK_RUNNING_OUT_DAYS} dias.`,
@@ -132,7 +127,7 @@ function catalogItems(input: SupplierAttentionInput, hrefFor: HrefFor): Attentio
   return [
     {
       key: "rejected",
-      icon: PencilEdit02Icon,
+      icon: PenIcon,
       tone: "review",
       title: plural(rejected.length, "produto para corrigir", "produtos para corrigir"),
       description: one ? first.reason : "A equipe pediu ajustes; abra para ver o motivo.",

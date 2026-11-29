@@ -53,20 +53,27 @@ async function seedUnreadTickets(marker: string): Promise<void> {
 
 /** Scroll positions (every 8 px) where the box is cut by the header's bottom edge. */
 function positionsPartlyUnderHeader(box: Element): number[] {
-  const header = document.querySelector("header");
+  const header = document.querySelector(".app-header");
   if (header === null) {
     throw new Error("app header missing");
   }
-  const lastPosition = Math.min(800, document.documentElement.scrollHeight - window.innerHeight);
+
+  const panel = document.querySelector(".staff-main-panel");
+  const scroller =
+    panel !== null && panel.scrollHeight > panel.clientHeight
+      ? panel
+      : (document.scrollingElement ?? document.documentElement);
+  const lastPosition = Math.min(800, scroller.scrollHeight - scroller.clientHeight);
   const covered: number[] = [];
   for (let position = 0; position <= lastPosition; position += 8) {
-    window.scrollTo(0, position);
+    scroller.scrollTo(0, position);
     const headerBottom = header.getBoundingClientRect().bottom;
     const rect = box.getBoundingClientRect();
     if (rect.top < headerBottom - 1 && rect.bottom > headerBottom + 1) {
       covered.push(position);
     }
   }
+
   return covered;
 }
 

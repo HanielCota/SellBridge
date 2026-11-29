@@ -1,4 +1,4 @@
-import { CheckmarkCircle02Icon } from "@hugeicons/core-free-icons";
+import { CheckCircleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { emojisRemovedNotice } from "@sellbridge/shared/emoji";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -41,13 +41,13 @@ function ImportDone({ outcome, onBack }: { outcome: BlingImportOutcome; onBack: 
   return (
     <output className="surface-card flex flex-col items-center gap-3 rounded-3xl bg-card px-6 py-10 text-center">
       <Icon
-        icon={CheckmarkCircle02Icon}
+        icon={CheckCircleIcon}
         className="size-8 text-emerald-600 dark:text-emerald-500"
         weight="light"
         aria-hidden="true"
       />
       <div className="max-w-md space-y-1">
-        <h2 className="text-subhead font-medium">Importação do Bling concluída</h2>
+        <h2 className="section-title">Importação do Bling concluída</h2>
         <p className="text-sm text-muted-foreground">
           {integer.format(outcome.created)} novos e {integer.format(outcome.updated)} atualizados.
           {outcome.failedRows > 0
@@ -60,14 +60,11 @@ function ImportDone({ outcome, onBack }: { outcome: BlingImportOutcome; onBack: 
       </div>
       <div className="flex flex-wrap justify-center gap-2">
         {outcome.failedRows > 0 ? (
-          <Button
-            size="lg"
-            onClick={() => downloadCsv("bling-produtos-com-erro.csv", outcome.failedRowsCsv)}
-          >
+          <Button onClick={() => downloadCsv("bling-produtos-com-erro.csv", outcome.failedRowsCsv)}>
             Baixar os que ficaram de fora
           </Button>
         ) : null}
-        <Button variant="outline" size="lg" onClick={onBack}>
+        <Button variant="outline" onClick={onBack}>
           Voltar
         </Button>
       </div>

@@ -1,4 +1,4 @@
-import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
+import { AltArrowDownIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { MAX_CUSTOM_DAYS, REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
 import { PERIOD_PRESETS, type PeriodPreset, type PeriodSearch } from "@sellbridge/shared/schemas";
@@ -6,25 +6,18 @@ import { PERIOD_PRESETS, type PeriodPreset, type PeriodSearch } from "@sellbridg
 /** The fixed presets, plus "all" (no date limit) on screens of work to do, like operations. */
 type PeriodChoice = PeriodPreset | "all";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { cn } from "@/lib/utils";
-import {
-  useCallback,
-  useRef,
-  useState,
-  type ComponentProps,
-  type ReactNode,
-  type RefObject,
-} from "react";
+import { useCallback, useState, type ComponentProps, type ReactNode } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
-import { Hint } from "@/components/ui/hint";
-import { useActiveIndicator } from "@/components/data/use-active-indicator";
 import {
-  TRACK_CLASSES,
-  TRACK_FALLBACK_PILL_CLASSES,
-  TRACK_OPTION_CLASSES,
-  TrackPill,
-} from "@/components/data/track-pill";
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useOptimisticChoice } from "@/hooks/use-optimistic-choice";
+import { TOOLBAR_BUTTON_CLASSES } from "@/components/data/list-toolbar";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -44,7 +37,7 @@ import {
 
 const ALL_STORES = "__all__";
 
-/** Short labels for the segmented control (the long ones live in PERIOD_LABELS). */
+/** The periods' names, as the menu and its button show them. */
 const SEGMENT_LABELS: Record<PeriodChoice, string> = {
   all: "Tudo",
   today: "Hoje",
@@ -54,21 +47,6 @@ const SEGMENT_LABELS: Record<PeriodChoice, string> = {
   "180d": "6 meses",
   "365d": "12 meses",
   custom: "Personalizado",
-};
-
-/**
- * Phone labels, so every period fits inside the chart card without a hidden scroll. "Personalizado"
- * is only its calendar icon there: with "Hoje" added, the word no longer fit on a 390px phone.
- */
-const COMPACT_LABELS: Record<PeriodChoice, string> = {
-  all: "Tudo",
-  today: "Hoje",
-  "7d": "7d",
-  "30d": "30d",
-  "90d": "90d",
-  "180d": "6m",
-  "365d": "12m",
-  custom: "",
 };
 
 interface PeriodFiltersProps<Period extends PeriodChoice> {
@@ -103,7 +81,7 @@ export function PeriodFilters<Period extends PeriodChoice>({
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        <PeriodSegments
+        <PeriodMenu
           period={search.period}
           presets={offered}
           onPeriodChange={(period) => {
@@ -139,33 +117,13 @@ export function PeriodFilters<Period extends PeriodChoice>({
   );
 }
 
-/** The period's name: in full on wider screens, short on a phone. */
-function SegmentLabel({ preset }: { preset: PeriodChoice }) {
-  return (
-    <>
-      <span className="max-sm:hidden">{SEGMENT_LABELS[preset]}</span>
-      <span className="sm:hidden" aria-hidden="true">
-        {COMPACT_LABELS[preset]}
-      </span>
-    </>
-  );
-}
-
 const CustomPeriodIcon = ACTION_ICONS.customPeriod.icon;
 
-/** Keeps each option measurable by the sliding pill while it is mounted. */
-function registerOption(options: RefObject<Map<PeriodChoice, HTMLElement>>, preset: PeriodChoice) {
-  return (node: HTMLElement | null) => {
-    if (!node) {
-      options.current.delete(preset);
-      return;
-    }
-    options.current.set(preset, node);
-  };
-}
-
-/** One-click period choice: native radios styled as a segmented control. */
-function PeriodSegments({
+/**
+ * The period as one compact button ("30 dias") that opens the list of periods, instead of a row
+ * of segments always on screen. "Personalizado" opens the calendar under it.
+ */
+function PeriodMenu({
   period,
   presets,
   onPeriodChange,
@@ -175,59 +133,42 @@ function PeriodSegments({
   onPeriodChange: (period: PeriodChoice) => void;
 }) {
   const chosen = useOptimisticChoice(period);
-  const containerRef = useRef<HTMLFieldSetElement>(null);
-  const optionRefs = useRef(new Map<PeriodChoice, HTMLElement>());
-  const indicator = useActiveIndicator(chosen.value, containerRef, optionRefs);
-  // Off until the first pick, so the pill lands in place on load instead of sliding in.
-  const [canAnimate, setCanAnimate] = useState(false);
   return (
-    // min-w-0: a fieldset is as wide as its content by default, which defeats w-full and the scroll.
-    <fieldset ref={containerRef} className={cn(TRACK_CLASSES, "w-full sm:inline-flex sm:w-auto")}>
-      <legend className="sr-only">Período</legend>
-      {indicator ? <TrackPill box={indicator} canAnimate={canAnimate} /> : null}
-      {presets.map((preset) => (
-        <Hint
-          key={preset}
-          label={preset === "custom" ? ACTION_ICONS.customPeriod.hint : undefined}
-          openOnTap={false}
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          variant="secondary"
+          className={TOOLBAR_BUTTON_CLASSES}
+          aria-label={`Período: ${SEGMENT_LABELS[chosen.value]}`}
         >
-          <label
-            ref={registerOption(optionRefs, preset)}
-            className={cn(
-              TRACK_OPTION_CLASSES,
-              "flex-1 px-2.5 sm:flex-none sm:px-3.5",
-              // Unchosen periods answer the pointer with a faint pill of their own.
-              "not-has-checked:hover:bg-foreground/[0.06] has-checked:text-selected-foreground has-checked:hover:text-selected-foreground",
-              // Before the first measure (SSR, hydration) the chosen period paints its own pill.
-              !indicator && preset === chosen.value && TRACK_FALLBACK_PILL_CLASSES,
-              "has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
-            )}
-          >
-            {preset === "custom" ? (
-              <Icon icon={CustomPeriodIcon} className="size-4 sm:size-3.5" aria-hidden="true" />
-            ) : null}
-            <input
-              type="radio"
-              name="period"
-              value={preset}
-              checked={preset === chosen.value}
-              onChange={() => {
-                setCanAnimate(true);
-                chosen.choose(preset);
-                onPeriodChange(preset);
-              }}
-              aria-label={SEGMENT_LABELS[preset]}
-              className="sr-only"
-            />
-            <SegmentLabel preset={preset} />
-          </label>
-        </Hint>
-      ))}
-    </fieldset>
+          <Icon icon={CustomPeriodIcon} aria-hidden="true" />
+          {SEGMENT_LABELS[chosen.value]}
+          <Icon icon={AltArrowDownIcon} aria-hidden="true" className="text-muted-foreground" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-52">
+        <DropdownMenuLabel className="text-xs text-muted-foreground">Período</DropdownMenuLabel>
+        <DropdownMenuRadioGroup
+          value={chosen.value}
+          onValueChange={(value) => {
+            const preset = presets.find((option) => option === value);
+            if (preset === undefined) return;
+            chosen.choose(preset);
+            onPeriodChange(preset);
+          }}
+        >
+          {presets.map((preset) => (
+            <DropdownMenuRadioItem key={preset} value={preset}>
+              {SEGMENT_LABELS[preset]}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
-function StoreSelect({
+export function StoreSelect({
   store,
   stores,
   onStoreChange,
@@ -241,7 +182,7 @@ function StoreSelect({
       value={store ?? ALL_STORES}
       onValueChange={(value) => onStoreChange(value === ALL_STORES ? undefined : value)}
     >
-      <SelectTrigger aria-label="Loja" className="w-full min-w-44 rounded-full sm:w-auto">
+      <SelectTrigger aria-label="Loja" className="w-full min-w-44 sm:w-auto">
         <SelectValue>
           {stores.find((option) => option.id === store)?.name ?? "Todas as lojas"}
         </SelectValue>
@@ -316,7 +257,7 @@ function useCalendarInsideCard() {
 }
 
 /** Trigger showing the applied range; the popover edits a draft until "Aplicar". */
-function CustomRange({
+export function CustomRange({
   from,
   to,
   defaultOpen,
@@ -403,7 +344,7 @@ function RangeTrigger({
     <button
       type="button"
       aria-label={`Período personalizado: ${formatRange(from, to)}. Alterar datas`}
-      className="flex h-10 w-full items-center gap-2.5 rounded-xl border border-field-border bg-field pr-3 pl-3.5 text-sm tabular-nums transition-[border-color,box-shadow,background-color,transform] duration-100 outline-none select-none hover:bg-[color-mix(in_oklch,var(--field),var(--foreground)_3%)] focus-visible:border-brand-strong focus-visible:ring-4 focus-visible:ring-brand/20 active:scale-[0.98] aria-expanded:border-brand-strong motion-reduce:active:scale-100 sm:w-auto sm:self-start"
+      className="flex h-11 w-full items-center gap-2.5 rounded-xl border border-field-border bg-field pr-3 pl-3.5 text-sm tabular-nums transition-[border-color,box-shadow,background-color,transform] duration-100 outline-none select-none hover:bg-[color-mix(in_oklch,var(--field),var(--foreground)_3%)] focus-visible:border-brand-strong focus-visible:ring-4 focus-visible:ring-brand/20 active:scale-[0.98] aria-expanded:border-brand-strong motion-reduce:active:scale-100 sm:w-auto sm:self-start"
       {...props}
     >
       <Icon
@@ -413,7 +354,7 @@ function RangeTrigger({
       />
       <span className="truncate">{formatRange(from, to)}</span>
       <Icon
-        icon={ArrowDown01Icon}
+        icon={AltArrowDownIcon}
         className="ml-auto size-4 shrink-0 text-muted-foreground"
         aria-hidden="true"
       />
@@ -440,7 +381,7 @@ function RangeShortcuts({
             type="button"
             aria-pressed={active}
             onClick={() => onPick({ from: shortcut.from, to: shortcut.to })}
-            className="h-7 rounded-full bg-muted px-3 text-xs font-medium text-muted-foreground transition-[background-color,color,transform] duration-100 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-brand active:scale-95 aria-pressed:bg-brand/15 aria-pressed:text-foreground motion-reduce:active:scale-100"
+            className="h-7 rounded-lg bg-muted px-3 text-xs font-medium text-muted-foreground transition-[background-color,color,transform] duration-100 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-95 aria-pressed:bg-selected aria-pressed:text-selected-foreground motion-reduce:active:scale-100"
           >
             {shortcut.label}
           </button>
@@ -463,7 +404,7 @@ function RangeFooter({
   const complete = draft.to !== null;
   const days = complete ? daysBetween(draft.from, draft.to ?? draft.from) + 1 : 0;
   return (
-    <div className="mt-3 w-[17.5rem] border-t border-field-border pt-3">
+    <div className="mt-3 w-[17.5rem] border-t border-border pt-3">
       <p
         aria-live="polite"
         className="flex h-5 items-baseline justify-between gap-3 px-1 text-sm tabular-nums"

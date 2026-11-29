@@ -1,4 +1,4 @@
-import { Alert02Icon } from "@hugeicons/core-free-icons";
+import { DangerTriangleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { PreparationHold } from "@sellbridge/shared/receiving-rules";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -260,7 +260,7 @@ function DispatchInvoiceAlert({ shipment }: { shipment: PanelShipment }) {
   }
   return (
     <Alert>
-      <Icon icon={Alert02Icon} aria-hidden="true" />
+      <Icon icon={DangerTriangleIcon} aria-hidden="true" />
       <AlertTitle>{reminder.title}</AlertTitle>
       <AlertDescription>{reminder.description}</AlertDescription>
     </Alert>

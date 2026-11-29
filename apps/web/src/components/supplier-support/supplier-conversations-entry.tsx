@@ -1,4 +1,4 @@
-import { Store01Icon } from "@hugeicons/core-free-icons";
+import { ShopIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
@@ -27,7 +27,7 @@ export function SupplierConversationsEntry({ onNavigate }: { onNavigate: () => v
   return (
     <Button asChild variant="outline" className="w-full">
       <Link to="/suporte/fornecedores/novo" onClick={onNavigate}>
-        <Icon icon={Store01Icon} aria-hidden="true" />
+        <Icon icon={ShopIcon} aria-hidden="true" />
         Falar com fornecedor
         <UnreadCount />
       </Link>

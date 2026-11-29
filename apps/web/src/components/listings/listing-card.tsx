@@ -1,4 +1,4 @@
-import { ReloadIcon } from "@hugeicons/core-free-icons";
+import { RestartIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
@@ -102,7 +102,7 @@ function RetryButton({ listingId }: { listingId: string }) {
       onClick={() => retry.mutate([listingId])}
     >
       <Icon
-        icon={ReloadIcon}
+        icon={RestartIcon}
         weight="bold"
         className={cn(retry.isPending && "animate-spin motion-reduce:animate-none")}
         aria-hidden="true"
@@ -133,7 +133,7 @@ function ResendDescriptionButton({ listingId }: { listingId: string }) {
       onClick={() => resend.mutate(listingId)}
     >
       <Icon
-        icon={ReloadIcon}
+        icon={RestartIcon}
         weight="bold"
         className={cn(resend.isPending && "animate-spin motion-reduce:animate-none")}
         aria-hidden="true"
@@ -202,7 +202,12 @@ function StatusFooter({ row }: { row: ListingOverviewRow }) {
         {health.tone !== "error" && row.stock > 0 ? <ProductStockLine stock={row.stock} /> : null}
       </div>
       {health.reason ? (
-        <p className={cn("text-xs", calmReason ? "text-muted-foreground" : "text-destructive")}>
+        <p
+          className={cn(
+            "text-xs wrap-anywhere",
+            calmReason ? "text-muted-foreground" : "text-destructive",
+          )}
+        >
           {health.reason}
         </p>
       ) : null}
@@ -251,7 +256,11 @@ function ListingCardBody({
   return (
     <div className="flex flex-1 flex-col gap-3 p-4">
       <div className="space-y-1">
-        <p className="truncate text-xs text-muted-foreground">
+        {row.stock <= 0 ? <SoldOutBadge /> : null}
+        <p
+          className="truncate text-xs text-muted-foreground"
+          title={row.catalogKind === "seller" ? undefined : row.supplierName}
+        >
           {row.catalogKind === "seller" ? "Seu produto" : row.supplierName}
         </p>
         <h2
@@ -289,8 +298,7 @@ export function ListingCard({
   const [isEditingPrice, setIsEditingPrice] = useState(false);
   const openPriceEditor = () => setIsEditingPrice(true);
   // Out of the supplier's stock or catalog: either way nothing sells, only the first is "Esgotado".
-  const outOfStock = row.stock <= 0;
-  const soldOut = outOfStock || row.unavailable !== null;
+  const soldOut = row.stock <= 0 || row.unavailable !== null;
   // A store error outranks the stock: it keeps its own line and the retry button.
   const health = listingHealth(row);
   const showsSoldOutFooter = health.tone === "attention";
@@ -311,20 +319,17 @@ export function ListingCard({
       aria-label={row.title}
       onClick={handleCardClick}
       className={cn(
-        "group surface-card flex w-full cursor-pointer flex-col overflow-hidden rounded-3xl bg-card select-none",
-        selected && "ring-2 ring-brand",
+        "group surface-card flex w-full cursor-pointer flex-col overflow-hidden rounded-3xl bg-card",
+        selected && "ring-2 ring-brand-mark",
       )}
     >
-      <div className="@container relative">
-        <ProductVisual
-          imageUrl={row.imageUrl}
-          title={row.title}
-          categoryName={row.categoryName}
-          soldOut={soldOut}
-          className="aspect-[16/10]"
-        />
-        {outOfStock ? <SoldOutBadge /> : null}
-      </div>
+      <ProductVisual
+        imageUrl={row.imageUrl}
+        title={row.title}
+        categoryName={row.categoryName}
+        soldOut={soldOut}
+        className="aspect-[16/10]"
+      />
       <Hint label={CONTROL_HINTS.selectListings} openOnTap={false}>
         <Checkbox
           aria-label={`Selecionar ${row.title}`}

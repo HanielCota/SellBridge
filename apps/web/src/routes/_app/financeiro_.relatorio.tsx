@@ -44,7 +44,7 @@ function SellerReportPage() {
     {
       kind: "spreadsheet",
       label: "Planilha dos pedidos",
-      description: "Planilha com cada pedido do período: receita, custo, taxas e lucro",
+      description: "Cada pedido do período, com receita, custo, taxas e lucro",
       href: withProfile(sellerReportSpreadsheetUrl(period)),
     },
   ];

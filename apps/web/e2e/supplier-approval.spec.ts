@@ -118,7 +118,7 @@ test("CNPJ baixado vai para a fila da equipe, que recusa com o motivo", async ({
   await signIn(admin, ADMIN_USER);
   await enableAdminMode(admin);
   await gotoHydrated(admin, "/admin/fornecedores");
-  await admin.getByRole("link", { name: /esperam? sua análise/ }).click();
+  await admin.getByRole("link", { name: /^Cadastros em análise/ }).click();
   await expect(admin).toHaveURL(/\/admin\/fornecedores\/aprovacao/);
   const item = admin.getByRole("listitem").filter({ hasText: name });
   await expect(item.getByText("CNPJ não está ativo na Receita")).toBeVisible();
@@ -127,7 +127,7 @@ test("CNPJ baixado vai para a fila da equipe, que recusa com o motivo", async ({
   await item.getByRole("button", { name: "Recusar" }).click();
   const dialog = admin.getByRole("dialog");
   await dialog.getByRole("button", { name: "Recusar cadastro" }).click();
-  await expect(dialog.getByText(/pelo menos 10 letras/)).toBeVisible();
+  await expect(dialog.getByText(/pelo menos 10 caracteres/)).toBeVisible();
   await dialog
     .getByLabel("Motivo para o fornecedor")
     .fill("O CNPJ está baixado na Receita. Cadastre o CNPJ ativo da empresa.");

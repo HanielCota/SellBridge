@@ -1,4 +1,4 @@
-import { Wallet01Icon } from "@hugeicons/core-free-icons";
+import { Wallet2Icon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
 import { useQuery } from "@tanstack/react-query";
@@ -35,7 +35,7 @@ export function CancelMoneyNote({
     <>
       {note === null ? null : (
         <p className="flex items-start gap-2 rounded-xl bg-muted px-3 py-2 text-sm">
-          <Icon icon={Wallet01Icon} aria-hidden="true" className="mt-0.5 size-4 flex-none" />
+          <Icon icon={Wallet2Icon} aria-hidden="true" className="mt-0.5 size-4 flex-none" />
           <span>
             <strong className="font-medium">O que acontece com o dinheiro: </strong>
             {note}

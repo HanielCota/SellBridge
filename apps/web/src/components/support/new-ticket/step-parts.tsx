@@ -35,7 +35,7 @@ export function StepHeading({
       <p className="text-sm text-muted-foreground">
         Passo {number} de {total}
       </p>
-      <h2 id={id} tabIndex={-1} className="text-base font-semibold outline-none">
+      <h2 id={id} tabIndex={-1} className="section-title outline-none">
         {question}
       </h2>
       {help === undefined ? null : <p className="text-sm text-muted-foreground">{help}</p>}

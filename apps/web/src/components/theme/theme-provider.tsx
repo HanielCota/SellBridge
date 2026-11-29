@@ -9,16 +9,16 @@ const THEME_EVENT = "sellbridge-theme-change";
  * Page background of each theme (`--background` in styles.css, as hex), painted by the mobile
  * browser around the page: status bar, overscroll and the address bar on Android.
  */
-export const THEME_COLORS: Readonly<Record<Theme, string>> = { light: "#f4f5f6", dark: "#0e0e10" };
+export const THEME_COLORS: Readonly<Record<Theme, string>> = { light: "#ffffff", dark: "#191919" };
 
 /**
- * Runs before hydration to avoid a flash of the wrong colors: the saved choice when there is one,
- * otherwise the phone or computer setting (light or dark) on the first visit.
+ * Runs before hydration to avoid a flash of the wrong colors. Light is the default; the dark theme
+ * shows only for someone who picked it in the account menu.
  */
 export const themeInitScript = [
   "(function(){try{",
   `var t=localStorage.getItem("${STORAGE_KEY}");`,
-  'var d=t?t==="dark":matchMedia("(prefers-color-scheme: dark)").matches;',
+  'var d=t==="dark";',
   'document.documentElement.classList.toggle("dark",d);',
   "var m=document.querySelector('meta[name=\"theme-color\"]');",
   `if(m){m.setAttribute("content",d?"${THEME_COLORS.dark}":"${THEME_COLORS.light}");}`,
@@ -34,9 +34,9 @@ function getSnapshot(): Theme {
   return document.documentElement.classList.contains("dark") ? "dark" : "light";
 }
 
-/** The server cannot know the visitor setting; the init script applies the real theme first. */
+/** The server renders the default theme; the init script applies a saved dark choice first. */
 function getServerSnapshot(): Theme {
-  return "dark";
+  return "light";
 }
 
 /**

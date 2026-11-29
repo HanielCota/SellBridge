@@ -44,7 +44,7 @@ export function ProfitSplitBar({
   className?: string;
 }) {
   const whole = costCents + feeCents + Math.max(0, profitCents);
-  const slice = "transition-[width] duration-500 ease-out motion-reduce:transition-none";
+  const slice = "transition-[width] duration-300 ease-out-strong motion-reduce:transition-none";
   return (
     <div
       className={cn("flex h-2.5 gap-0.5 overflow-hidden rounded-full", className)}

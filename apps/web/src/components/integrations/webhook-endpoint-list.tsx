@@ -68,6 +68,30 @@ function EnabledSwitch({ endpoint }: { endpoint: WebhookEndpointRow }) {
   );
 }
 
+function DeleteButton({
+  endpoint,
+  onDelete,
+}: {
+  endpoint: WebhookEndpointRow;
+  onDelete: (endpoint: WebhookEndpointRow) => void;
+}) {
+  const locked = useIntegrationsLocked();
+  return (
+    <DisabledHint reason={locked ? INTEGRATIONS_LOCKED_REASON : undefined}>
+      <Button
+        variant="ghost"
+        size="sm"
+        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+        disabled={locked}
+        aria-label={`Excluir o webhook ${endpoint.url}`}
+        onClick={() => onDelete(endpoint)}
+      >
+        Excluir
+      </Button>
+    </DisabledHint>
+  );
+}
+
 function EndpointRow({
   endpoint,
   onDelete,
@@ -76,13 +100,12 @@ function EndpointRow({
   onDelete: (endpoint: WebhookEndpointRow) => void;
 }) {
   const isEnabled = endpoint.disabledAt === null;
-  const locked = useIntegrationsLocked();
   return (
-    <li aria-label={endpoint.url} className="grid gap-4 px-5 py-4">
+    <li aria-label={endpoint.url} className="grid gap-4 px-5 py-4 sm:px-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div className="grid min-w-0 gap-2">
+        <div className="grid min-w-0 gap-2.5">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h3 className="font-mono text-sm font-semibold break-all">{endpoint.url}</h3>
+            <h4 className="font-mono text-sm font-semibold break-all">{endpoint.url}</h4>
             <ToneStatus
               tone={isEnabled ? "success" : "muted"}
               label={isEnabled ? "Ativo" : "Desativado"}
@@ -96,19 +119,9 @@ function EndpointRow({
             Criado <SmartDate date={endpoint.createdAt} />
           </p>
         </div>
-        <div className="flex shrink-0 items-center gap-3 self-start">
+        <div className="flex shrink-0 items-center gap-2 self-start">
           <EnabledSwitch endpoint={endpoint} />
-          <DisabledHint reason={locked ? INTEGRATIONS_LOCKED_REASON : undefined}>
-            <Button
-              variant="destructive"
-              size="sm"
-              disabled={locked}
-              aria-label={`Excluir o webhook ${endpoint.url}`}
-              onClick={() => onDelete(endpoint)}
-            >
-              Excluir
-            </Button>
-          </DisabledHint>
+          <DeleteButton endpoint={endpoint} onDelete={onDelete} />
         </div>
       </div>
       <WebhookDeliveries deliveries={endpoint.recentDeliveries} />
@@ -125,7 +138,7 @@ export function WebhookEndpointList({
   onDelete: (endpoint: WebhookEndpointRow) => void;
 }) {
   return (
-    <ul className="divide-y divide-border overflow-hidden rounded-3xl bg-card ring-1 ring-border ring-inset">
+    <ul className="divide-y divide-border">
       {endpoints.map((endpoint) => (
         <EndpointRow key={endpoint.id} endpoint={endpoint} onDelete={onDelete} />
       ))}

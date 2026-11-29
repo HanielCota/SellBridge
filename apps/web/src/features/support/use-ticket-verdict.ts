@@ -24,7 +24,7 @@ export function useCloseWithUndo(ticketId: string) {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ["tickets"] });
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   const closeNow = close.mutate;
 
@@ -80,6 +80,6 @@ export function useNotSolved(ticketId: string, onSent: () => void) {
       await queryClient.invalidateQueries({ queryKey: ["tickets"] });
       onSent();
     },
-    onError: (error) => toast.error(errorMessage(error)),
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
 }

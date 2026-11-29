@@ -33,13 +33,21 @@ function longDate(iso: string): string {
   return longDateFormatter.format(new Date(`${iso}T12:00:00.000Z`));
 }
 
+/** "Mês fechado", "Parcial" or, for a picked range, "12 dias". */
+export function reportStatusLabel(period: ReportPeriod): string {
+  if (period.kind === "range") {
+    return `${period.days} ${period.days === 1 ? "dia" : "dias"}`;
+  }
+  return period.status === "closed" ? "Mês fechado" : "Parcial";
+}
+
+/** "1 de outubro de 2026 a 31 de outubro de 2026 · horário de Brasília". */
+export function reportRangeLine(period: ReportPeriod): string {
+  return `${longDate(period.fromDate)} a ${longDate(period.toDate)} · horário de Brasília`;
+}
+
 function StatusTag({ period }: { period: ReportPeriod }) {
-  const label =
-    period.kind === "range"
-      ? `${period.days} ${period.days === 1 ? "dia" : "dias"}`
-      : period.status === "closed"
-        ? "Mês fechado"
-        : "Parcial";
+  const label = reportStatusLabel(period);
   return (
     <span
       className={cn(
@@ -76,6 +84,8 @@ interface MonthlyReportPageProps {
   /** The team block (admin); rendered between the cases and the rules. */
   team?: ReactNode;
   teamNames?: { checked: boolean; onChange: (checked: boolean) => void } | undefined;
+  /** An account notice for the whole page, shown right under the header, never above the title. */
+  notice?: ReactNode;
 }
 
 function ReportSkeleton() {
@@ -137,9 +147,13 @@ function ReportBody({
   );
 }
 
-/** Back link, title with its status, the period line, the period controls and "Baixar". */
-function ReportHeader(props: MonthlyReportPageProps) {
-  const { period } = props;
+type ReportControlsProps = Pick<
+  MonthlyReportPageProps,
+  "period" | "onPeriodChange" | "spreadsheets" | "teamNames"
+>;
+
+/** The month stepper, the period picker and "Baixar" (the page as PDF plus the spreadsheets). */
+export function MonthlyReportControls(props: ReportControlsProps) {
   const pdf: DownloadOption = {
     kind: "pdf",
     label: "Relatório em PDF",
@@ -147,46 +161,53 @@ function ReportHeader(props: MonthlyReportPageProps) {
     onSelect: () => window.print(),
   };
   return (
+    <>
+      <PeriodControls period={props.period} onChange={props.onPeriodChange} />
+      <DownloadMenu
+        periodLabel={reportPeriodLabel(props.period)}
+        options={[pdf, ...props.spreadsheets]}
+        teamNames={props.teamNames}
+      />
+    </>
+  );
+}
+
+/** Back link, title with its status, the period line, the period controls and "Baixar". */
+function ReportHeader(props: MonthlyReportPageProps) {
+  const { period } = props;
+  return (
     <header className="space-y-3">
       <BackLink to={props.back.to} label={props.back.label} />
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{props.title}</h1>
+            <h1 className="page-title">{props.title}</h1>
             <StatusTag period={period} />
           </div>
-          <p className="text-sm text-muted-foreground tabular-nums">
-            {longDate(period.fromDate)} a {longDate(period.toDate)} · horário de Brasília
-          </p>
+          <p className="text-sm text-muted-foreground tabular-nums">{reportRangeLine(period)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <PeriodControls period={period} onChange={props.onPeriodChange} />
-          <DownloadMenu
-            periodLabel={reportPeriodLabel(period)}
-            options={[pdf, ...props.spreadsheets]}
-            teamNames={props.teamNames}
-          />
+          <MonthlyReportControls {...props} />
         </div>
       </div>
+      {props.notice ?? null}
     </header>
   );
 }
 
+type ReportContentProps = Pick<MonthlyReportPageProps, "period" | "query" | "team" | "generatedBy">;
+
 /**
- * The monthly report of any profile: header with the month stepper, the period picker and the
- * "Baixar" menu, then the indicators, the charts, the cases and the rules. Printing this page is
- * the PDF: paper colors, no controls, every tab listed and the rules open.
+ * Everything under the header: the partial-period note, then the indicators, the charts, the
+ * cases, the team block and the rules, and the footer with who generated it. A page that draws
+ * its own header (the team console) renders this under it.
  */
-export function MonthlyReportPage(props: MonthlyReportPageProps) {
+export function MonthlyReportContent(props: ReportContentProps) {
   const [showValues, setShowValues] = useState(true);
   const { period, query } = props;
   const periodLabel = reportPeriodLabel(period);
   return (
-    <div className="space-y-6">
-      <p className="hidden border-b border-black pb-2 text-sm font-semibold print:block">
-        SellBridge · uso interno
-      </p>
-      <ReportHeader {...props} />
+    <>
       {period.status === "partial" && query.data ? (
         <p className="rounded-2xl bg-muted px-4 py-3 text-sm text-muted-foreground">
           Período em andamento: números até hoje às{" "}
@@ -201,7 +222,7 @@ export function MonthlyReportPage(props: MonthlyReportPageProps) {
       {query.data ? (
         <div
           aria-busy={query.isPlaceholderData}
-          className={cn("space-y-6 transition-opacity", query.isPlaceholderData && "opacity-60")}
+          className={cn("space-y-8 transition-opacity", query.isPlaceholderData && "opacity-60")}
         >
           {query.data.report.empty ? (
             <EmptyReport noun={query.data.report.itemNoun} periodLabel={periodLabel} />
@@ -220,6 +241,30 @@ export function MonthlyReportPage(props: MonthlyReportPageProps) {
           />
         </div>
       ) : null}
+    </>
+  );
+}
+
+/** The line only paper shows: the report is for internal use. */
+export function ReportPrintMark() {
+  return (
+    <p className="hidden border-b border-black pb-2 text-sm font-semibold print:block">
+      SellBridge · uso interno
+    </p>
+  );
+}
+
+/**
+ * The monthly report of any profile: header with the month stepper, the period picker and the
+ * "Baixar" menu, then the indicators, the charts, the cases and the rules. Printing this page is
+ * the PDF: paper colors, no controls, every tab listed and the rules open.
+ */
+export function MonthlyReportPage(props: MonthlyReportPageProps) {
+  return (
+    <div className="space-y-8">
+      <ReportPrintMark />
+      <ReportHeader {...props} />
+      <MonthlyReportContent {...props} />
     </div>
   );
 }

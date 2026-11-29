@@ -83,7 +83,7 @@ export function BlingInvoiceSwitch({
     }
     setInvoicing.mutate(false, {
       onSuccess: () => toast.success("Nota fiscal desligada. Pedidos novos não geram nota."),
-      onError: (error) => toast.error(errorMessage(error)),
+      onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
     });
   }
 
@@ -117,7 +117,7 @@ export function BlingInvoiceSwitch({
               setConfirming(false);
               toast.success("Nota fiscal ligada. Os próximos pedidos já saem com nota.");
             },
-            onError: (error) => toast.error(errorMessage(error)),
+            onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
           })
         }
       />

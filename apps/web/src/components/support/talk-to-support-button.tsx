@@ -1,4 +1,4 @@
-import { BubbleChatIcon } from "@hugeicons/core-free-icons";
+import { ChatRoundDotsIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { NewTicketSearch } from "@sellbridge/shared/schemas";
 import { Link } from "@tanstack/react-router";
@@ -12,7 +12,7 @@ export function TalkToSupportButton({ search }: { search: NewTicketSearch }) {
   return (
     <Button asChild variant="outline">
       <Link to="/suporte/novo" search={search}>
-        <Icon icon={BubbleChatIcon} aria-hidden="true" />
+        <Icon icon={ChatRoundDotsIcon} aria-hidden="true" />
         Falar com o suporte
       </Link>
     </Button>
