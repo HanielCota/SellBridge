@@ -2,6 +2,7 @@ import {
   findBillingHolder,
   findBillingOwnerEmail,
   findPayableShipment,
+  type BillingHolder,
   type PayableShipment,
   type ShipmentPayment,
   type SupplierPaymentAccount,
@@ -186,15 +187,20 @@ const CARD_REFUSED_MESSAGE = "O banco recusou o cartão. Confira os dados ou use
 const CARD_UNCONFIRMED_MESSAGE =
   "Não conseguimos confirmar o pagamento agora. Espere alguns minutos e confira este pedido antes de tentar de novo, para não pagar duas vezes.";
 
+/** The account's CNPJ when it sells as a company, else the person's CPF. */
+function accountDocumentOf(holder: BillingHolder): string {
+  return holder.company === null ? holder.cpf : holder.company.cnpj;
+}
+
 /**
- * Who holds the card for the risk check: the same payer the charge was opened for, with the
- * contact confirmed on the card form.
+ * Who holds the card for the risk check, with the CPF or CNPJ and contact confirmed on the card
+ * form. A card of someone other than the account goes with the name printed on it.
  *
  * @throws When the billing name, CPF or e-mail is missing.
  */
 export async function cardHolderOf(
   tenantId: string,
-  contact: CardHolderContact,
+  contact: CardHolderContact & { readonly holderName: string },
 ): Promise<AsaasCardHolder> {
   const [holder, email] = await Promise.all([
     findBillingHolder(database, tenantId),
@@ -204,20 +210,23 @@ export async function cardHolderOf(
     throw validationError(CARD_HOLDER_MESSAGE);
   }
   const company = holder.company;
+  const accountName = company === null ? holder.fullName : company.companyName;
+  const isAccountCard = contact.holderDocument === accountDocumentOf(holder);
   return {
-    name: company === null ? holder.fullName : company.companyName,
+    name: isAccountCard ? accountName : contact.holderName,
     email,
-    cpfCnpj: company === null ? holder.cpf : company.cnpj,
+    cpfCnpj: contact.holderDocument,
     postalCode: contact.cep,
     addressNumber: contact.addressNumber,
     phone: contact.phone,
   };
 }
 
-/** What fills the card form's contact fields: the account's billing data, empty when missing. */
+/** What fills the card form's owner fields: the account's billing data, empty when missing. */
 export async function cardHolderDefaults(tenantId: string): Promise<CardHolderContact> {
   const holder = await findBillingHolder(database, tenantId);
   return {
+    holderDocument: holder === null ? "" : accountDocumentOf(holder),
     phone: holder?.phone ?? "",
     cep: holder?.address?.cep ?? "",
     addressNumber: holder?.address?.number ?? "",

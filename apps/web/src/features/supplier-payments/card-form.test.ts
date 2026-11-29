@@ -4,9 +4,11 @@ import {
   CARD_EXPIRED_MESSAGE,
   CARD_EXPIRY_MESSAGE,
   CARD_NUMBER_MESSAGE,
+  HOLDER_DOCUMENT_MESSAGE,
   cardFormSchema,
   maskCardExpiry,
   maskCardNumber,
+  maskHolderDocument,
   passesLuhn,
 } from "./card-form";
 
@@ -17,6 +19,7 @@ const valid = {
   holderName: "ANA REVENDEDORA",
   expiry: "05/31",
   securityCode: "123",
+  holderDocument: "529.982.247-25",
   phone: "(11) 98765-4321",
   cep: "01001-000",
   addressNumber: "10",
@@ -36,6 +39,7 @@ describe("cardFormSchema", () => {
       holderName: "ANA REVENDEDORA",
       expiry: { month: "05", year: "2031" },
       securityCode: "123",
+      holderDocument: "52998224725",
       phone: "11987654321",
       cep: "01001000",
       addressNumber: "10",
@@ -76,6 +80,33 @@ describe("cardFormSchema", () => {
 
   test("refuses a security code with two digits", () => {
     expect(messageOf({ ...valid, securityCode: "12" })).toBe(CARD_CODE_MESSAGE);
+  });
+});
+
+describe("card owner's CPF or CNPJ", () => {
+  test("keeps only the CPF digits", () => {
+    const parsed = schema.parse(valid);
+
+    expect(parsed.holderDocument).toBe("52998224725");
+  });
+
+  test("accepts a CNPJ", () => {
+    const parsed = schema.parse({ ...valid, holderDocument: "11.222.333/0001-81" });
+
+    expect(parsed.holderDocument).toBe("11222333000181");
+  });
+
+  test("refuses a CPF with a mistyped digit", () => {
+    expect(messageOf({ ...valid, holderDocument: "529.982.247-26" })).toBe(HOLDER_DOCUMENT_MESSAGE);
+  });
+
+  test("refuses an empty document", () => {
+    expect(messageOf({ ...valid, holderDocument: "" })).toBe(HOLDER_DOCUMENT_MESSAGE);
+  });
+
+  test("masks a CPF while it fits and a CNPJ once it is longer", () => {
+    expect(maskHolderDocument("52998224725")).toBe("529.982.247-25");
+    expect(maskHolderDocument("11222333000181")).toBe("11.222.333/0001-81");
   });
 });
 

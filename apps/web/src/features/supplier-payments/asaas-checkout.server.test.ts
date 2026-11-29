@@ -202,6 +202,7 @@ describe("card payment on the server", () => {
     holderName: "ANA REVENDEDORA",
     expiry: { month: "05", year: "2031" },
     securityCode: "123",
+    holderDocument: "52998224725",
     phone: "11912345678",
     cep: "30140071",
     addressNumber: "250",
@@ -246,6 +247,16 @@ describe("card payment on the server", () => {
     });
   });
 
+  it("sends another person's card with the CPF and name typed on the form", async () => {
+    const holderOfOtherCard = await cardHolderOf("tenant-1", {
+      ...card,
+      holderDocument: "11144477735",
+      holderName: "BRUNO SOCIO",
+    });
+
+    expect(holderOfOtherCard).toMatchObject({ name: "BRUNO SOCIO", cpfCnpj: "11144477735" });
+  });
+
   it("never logs Asaas's descriptions when the card payment fails", async () => {
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     mocks.payByCard.mockRejectedValue(
@@ -287,6 +298,11 @@ describe("card payment on the server", () => {
 
     const defaults = await cardHolderDefaults("tenant-1");
 
-    expect(defaults).toEqual({ phone: "", cep: "01001000", addressNumber: "10" });
+    expect(defaults).toEqual({
+      holderDocument: "52998224725",
+      phone: "",
+      cep: "01001000",
+      addressNumber: "10",
+    });
   });
 });

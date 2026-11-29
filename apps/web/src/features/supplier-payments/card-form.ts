@@ -1,5 +1,6 @@
-import { phoneSchema } from "@sellbridge/shared/account-documents";
+import { formatCnpj, isValidCnpj, phoneSchema } from "@sellbridge/shared/account-documents";
 import { cepSchema } from "@sellbridge/shared/billing-address";
+import { formatCpf, isValidCpf } from "@sellbridge/shared/cpf";
 import { freeText } from "@sellbridge/shared/schemas";
 import { z } from "zod";
 
@@ -8,6 +9,7 @@ const CARD_NUMBER_MIN_DIGITS = 13;
 const CARD_NUMBER_MAX_DIGITS = 19;
 const HOLDER_NAME_MAX_LENGTH = 100;
 const ADDRESS_NUMBER_MAX_LENGTH = 10;
+const CPF_LENGTH = 11;
 /** Cards are issued for at most a couple of decades: a later year is a typo. */
 const MAX_YEARS_AHEAD = 20;
 
@@ -37,6 +39,29 @@ export function maskCardNumber(text: string): string {
 export function maskCardExpiry(text: string): string {
   const digits = digitsOf(text).slice(0, 4);
   return digits.length <= 2 ? digits : `${digits.slice(0, 2)}/${digits.slice(2)}`;
+}
+
+/** Letters and digits only, letters in upper case: a CNPJ may carry letters (IN RFB 2.229/2024). */
+function documentCharactersOf(text: string): string {
+  return text.toUpperCase().replaceAll(/[^0-9A-Z]/g, "");
+}
+
+/** Whether the text is a CPF or a CNPJ whose check digits match. */
+export function isValidHolderDocument(text: string): boolean {
+  const characters = documentCharactersOf(text);
+  if (characters.length === CPF_LENGTH) {
+    return isValidCpf(characters);
+  }
+  return isValidCnpj(characters);
+}
+
+/** "123.456.789-09" while it fits a CPF, "11.222.333/0001-81" once it is longer. */
+export function maskHolderDocument(text: string): string {
+  const characters = documentCharactersOf(text);
+  if (characters.length <= CPF_LENGTH && /^\d*$/.test(characters)) {
+    return formatCpf(characters);
+  }
+  return formatCnpj(characters);
 }
 
 /** Month and four-digit year from "MM/AA"; null when it is not a real month. */
@@ -79,6 +104,8 @@ export const CARD_EXPIRY_MESSAGE = "Use mês e ano do cartão, por exemplo 05/31
 export const CARD_EXPIRED_MESSAGE = "Este cartão já venceu. Use outro cartão.";
 export const CARD_CODE_MESSAGE = "O código tem 3 ou 4 números e fica no verso do cartão.";
 export const CARD_NAME_MESSAGE = "Escreva o nome como está impresso no cartão.";
+export const HOLDER_DOCUMENT_MESSAGE =
+  "Confira o CPF (11 números) ou CNPJ (14 caracteres) do dono do cartão.";
 export const ADDRESS_NUMBER_MESSAGE = "Informe o número do endereço ou s/n.";
 
 /**
@@ -120,6 +147,11 @@ export function cardFormSchema(now: () => Date = () => new Date()) {
       .transform(digitsOf)
       .refine((digits) => digits.length === 3 || digits.length === 4, CARD_CODE_MESSAGE),
     // The bank checks the purchase against these; they come filled from the account's billing data.
+    holderDocument: z
+      .string()
+      .max(30)
+      .transform(documentCharactersOf)
+      .refine(isValidHolderDocument, HOLDER_DOCUMENT_MESSAGE),
     phone: z.string().max(30).pipe(phoneSchema),
     cep: z.string().max(20).pipe(cepSchema),
     addressNumber: freeText()
@@ -129,8 +161,9 @@ export function cardFormSchema(now: () => Date = () => new Date()) {
   });
 }
 
-/** Phone, CEP and address number as the reseller confirmed them on the card form (digits). */
+/** The card owner's CPF or CNPJ, phone, CEP and address number as confirmed on the card form. */
 export interface CardHolderContact {
+  readonly holderDocument: string;
   readonly phone: string;
   readonly cep: string;
   readonly addressNumber: string;

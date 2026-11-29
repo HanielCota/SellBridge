@@ -19,6 +19,7 @@ import {
   cardFormSchema,
   maskCardExpiry,
   maskCardNumber,
+  maskHolderDocument,
   type CardFormInput,
   type CardHolderContact,
 } from "@/features/supplier-payments/card-form";
@@ -26,13 +27,14 @@ import { errorMessage } from "@/lib/errors";
 
 const fields = cardFormSchema().shape;
 
-/** The card fields start empty; phone, CEP and number come filled from the account. */
+/** The card fields start empty; the owner's CPF or CNPJ, phone, CEP and number come filled. */
 function startingValues(contact: CardHolderContact): CardFormInput {
   return {
     number: "",
     holderName: "",
     expiry: "",
     securityCode: "",
+    holderDocument: maskHolderDocument(contact.holderDocument),
     phone: formatPhone(contact.phone),
     cep: formatCep(contact.cep),
     addressNumber: contact.addressNumber,
@@ -130,13 +132,24 @@ function CardExpiryAndCode({ form, submitted }: { form: CardForm; submitted: boo
   );
 }
 
-/** Who pays, for the bank's check: filled from the account, editable here. */
+/** Who owns the card, for the bank's check: filled from the account, editable here. */
 function ContactFields({ form, submitted }: { form: CardForm; submitted: boolean }) {
   return (
     <fieldset className="grid gap-3">
       <legend className="mb-1 text-sm text-muted-foreground">
-        Seus dados para o banco conferir a compra
+        Dados do dono do cartão, para o banco conferir a compra
       </legend>
+      <form.Field name="holderDocument" validators={{ onBlur: fields.holderDocument }}>
+        {(field) => (
+          <TextField
+            id="card-holder-document"
+            label="CPF ou CNPJ do dono do cartão"
+            placeholder="123.456.789-09"
+            {...liveFieldBindings(field, submitted)}
+            onValueChange={(value) => field.handleChange(maskHolderDocument(value))}
+          />
+        )}
+      </form.Field>
       <form.Field name="phone" validators={{ onBlur: fields.phone }}>
         {(field) => (
           <TextField

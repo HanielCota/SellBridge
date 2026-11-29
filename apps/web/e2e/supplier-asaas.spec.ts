@@ -302,6 +302,7 @@ test("o revendedor troca o Pix pelo cartão e o Asaas nunca oferece boleto", asy
   const dialog = reseller.getByRole("dialog", { name: "Pagar com cartão" });
   await expect(dialog.getByText(/boleto|parcela|asaas/i)).toHaveCount(0);
   // The bank's check uses the account's contact: it comes filled and stays editable.
+  await expect(dialog.getByLabel("CPF ou CNPJ do dono do cartão")).toHaveValue("529.982.247-25");
   await expect(dialog.getByLabel("Celular com DDD")).toHaveValue("(11) 98765-4321");
   await expect(dialog.getByLabel("CEP")).toHaveValue("01001-000");
   await expect(dialog.getByLabel("Número do endereço")).toHaveValue("10");
