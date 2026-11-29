@@ -94,13 +94,13 @@ test("the sidebar switches between team and business pages without widening the 
   await gotoHydrated(page, "/admin/clientes");
   await expectPageFits(page);
   const nav = sidebar(page);
-  await expect(nav.getByRole("link", { name: "Visão geral" })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Visão geral", exact: true })).toHaveCount(0);
   for (const label of ["Clientes", "Desempenho do suporte", "Auditoria"]) {
     await expect(administration(page).getByRole("link", { name: label })).toBeVisible();
   }
   await nav.getByRole("button", { name: "Meu negócio" }).click();
   await expect(administration(page).getByRole("link", { name: "Clientes" })).toHaveCount(0);
-  await nav.getByRole("link", { name: "Visão geral" }).click();
+  await nav.getByRole("link", { name: "Visão geral", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard/);
 });
 
@@ -227,7 +227,7 @@ test("admin phone menu switches between the reseller and the supplier screens", 
   const sheet = page.getByRole("dialog", { name: "Navegação" });
   const nav = sheet.getByRole("navigation", { name: "Principal" });
   const business = nav.getByRole("button", { name: "Meu negócio" });
-  if ((await business.getAttribute("aria-expanded")) === "false") await business.click();
+  if ((await business.getAttribute("aria-pressed")) === "false") await business.click();
   const profileSwitch = sheet.getByRole("group", { name: "Perfil" });
   const clippedWidth = await profileSwitch.evaluate(
     (element) => element.scrollWidth - element.clientWidth,
@@ -238,8 +238,11 @@ test("admin phone menu switches between the reseller and the supplier screens", 
     "true",
   );
   await expect(nav.getByRole("link", { name: "Catálogo" })).toBeVisible();
-  // The team's own Fornecedores item sits under its title, apart from the supplier profile.
-  await expect(nav.getByRole("heading", { name: "Administração" })).toBeVisible();
+  // The team's own pages (their Fornecedores among them) wait behind their rail entry.
+  await expect(nav.getByRole("button", { name: "Administração" })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
   expect(
     await sidewaysOverflow(nav),
     "the phone menu does not scroll sideways",

@@ -291,15 +291,20 @@ export async function enableAdminMode(page: Page): Promise<void> {
     await expect(toggle).toHaveAttribute("aria-checked", "true");
   }
   await page.keyboard.press("Escape");
+  // The sidebar's rail opens one area at a time; the team's sits behind its own entry.
+  const administration = page
+    .getByRole("navigation", { name: "Principal" })
+    .getByRole("button", { name: "Administração", exact: true });
   const section = page.getByRole("region", { name: "Administração", exact: true });
-  await expect(section).toBeVisible();
-  const administration = section.getByRole("button", { name: "Administração", exact: true });
+  // A team member with no business has that area alone, open and with no entry to press.
+  await expect(section.or(administration).first()).toBeVisible();
   if (
     (await administration.count()) > 0 &&
-    (await administration.getAttribute("aria-expanded")) === "false"
+    (await administration.getAttribute("aria-pressed")) === "false"
   ) {
     await administration.click();
   }
+  await expect(section).toBeVisible();
   // Every team role sees the support inbox; customer accounts are for admins only.
   await expect(page.getByRole("link", { name: "Chamados" })).toBeVisible();
 }
