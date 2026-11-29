@@ -12,6 +12,7 @@ import {
   isAsaasError,
   openAsaasCharge,
   payAsaasChargeByCard,
+  type CardPaymentOutcome,
   readAsaasPixCode,
   reconcileAsaasParcel,
   type AsaasCardHolder,
@@ -43,6 +44,15 @@ async function payerOf(tenantId: string): Promise<AsaasPayer> {
     return { tenantId, name: holder.company.companyName, cpfCnpj: holder.company.cnpj };
   }
   return { tenantId, name: holder.fullName, cpfCnpj: holder.cpf };
+}
+
+/** Like `friendly`, but never logs Asaas's descriptions: on the card path they may echo the card. */
+function cardFriendly(error: unknown): Error {
+  if (isAsaasError(error)) {
+    logger.warn("asaas.card_payment_failed", { status: error.status, codes: error.codes });
+    return validationError(UNCHECKED_MESSAGE);
+  }
+  return friendly(error);
 }
 
 function friendly(error: unknown): Error {
@@ -176,8 +186,12 @@ const CARD_REFUSED_MESSAGE = "O banco recusou o cartão. Confira os dados ou use
 const CARD_UNCONFIRMED_MESSAGE =
   "Não conseguimos confirmar o pagamento agora. Espere alguns minutos e confira este pedido antes de tentar de novo, para não pagar duas vezes.";
 
-/** Who holds the card for the risk check: the same payer the charge was opened for. */
-async function cardHolderOf(tenantId: string): Promise<AsaasCardHolder> {
+/**
+ * Who holds the card for the risk check: the same payer the charge was opened for.
+ *
+ * @throws When the phone or billing address is missing.
+ */
+export async function cardHolderOf(tenantId: string): Promise<AsaasCardHolder> {
   const [holder, email] = await Promise.all([
     findBillingHolder(database, tenantId),
     findBillingOwnerEmail(database, tenantId),
@@ -196,27 +210,33 @@ async function cardHolderOf(tenantId: string): Promise<AsaasCardHolder> {
   };
 }
 
+/** What the reseller reads when the card was not charged; null when it was (or is in review). */
+export function cardRefusalMessage(outcome: CardPaymentOutcome): string | null {
+  if (outcome.kind === "refused") return CARD_REFUSED_MESSAGE;
+  if (outcome.kind === "unconfirmed") return CARD_UNCONFIRMED_MESSAGE;
+  if (outcome.kind === "not_open") return CARD_NOT_OPEN_MESSAGE;
+  return null;
+}
+
 /**
  * Charges the card typed on SellBridge's form on the parcel's open card charge. The card is never
- * stored or logged; a refusal or an unknown outcome comes back as a message the reseller can act on.
+ * stored or logged.
  *
- * @throws When billing data is missing, the charge is not open, the card is refused, the outcome is
- * unknown, or Asaas cannot be reached.
+ * @throws When the charge is not open locally or Asaas cannot be reached.
  */
 export async function payAsaasParcelByCard(input: {
-  tenantId: string;
   account: SupplierPaymentAccount;
   payment: ShipmentPayment;
   card: CardFormValues;
-}): Promise<"paid" | "under_review"> {
+  holder: AsaasCardHolder;
+}): Promise<CardPaymentOutcome> {
   const context = asaasContext();
   const chargeId = input.payment.preferenceId;
   if (context === null || chargeId === null) {
     throw validationError(UNCHECKED_MESSAGE);
   }
-  const holder = await cardHolderOf(input.tenantId);
   try {
-    const outcome = await payAsaasChargeByCard(context, {
+    return await payAsaasChargeByCard(context, {
       account: input.account,
       chargeId,
       card: {
@@ -226,19 +246,9 @@ export async function payAsaasParcelByCard(input: {
         expiryYear: input.card.expiry.year,
         securityCode: input.card.securityCode,
       },
-      holder,
+      holder: input.holder,
     });
-    if (outcome.kind === "refused") {
-      throw validationError(CARD_REFUSED_MESSAGE);
-    }
-    if (outcome.kind === "unconfirmed") {
-      throw validationError(CARD_UNCONFIRMED_MESSAGE);
-    }
-    if (outcome.kind === "not_open") {
-      throw validationError(CARD_NOT_OPEN_MESSAGE);
-    }
-    return outcome.kind;
   } catch (error) {
-    throw friendly(error);
+    throw cardFriendly(error);
   }
 }

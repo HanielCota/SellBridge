@@ -196,7 +196,7 @@ const NO_ACCOUNT_MESSAGE =
   "Você ainda não precisa pagar: o fornecedor ainda não cadastrou onde recebe. Ele já pode preparar o pedido, e o botão para pagar aparece aqui quando a conta dele for aprovada.";
 
 /** Why the reseller cannot pay this parcel here, or null when it can. */
-function checkoutRefusal(payable: PayableShipment, linked: boolean): string | null {
+export function checkoutRefusal(payable: PayableShipment, linked: boolean): string | null {
   if (payable.catalogKind === "seller") {
     return "Este envio é do seu próprio estoque: não há fornecedor para pagar.";
   }
