@@ -130,9 +130,9 @@ function OverviewContent({ data, greeting }: { data: DashboardData; greeting: st
   const setupPending = findNextStep(data.onboarding) !== undefined;
   // While setup is pending the side column is tall, so the rankings fill the space under the
   // revenue card; once it is done "Para hoje" takes its place and the rankings split the full width.
-  const todayClassName = setupPending ? "lg:col-start-2 lg:self-start" : "flex *:flex-1";
+  const todayClassName = setupPending ? "flex *:flex-1 lg:col-start-2" : "flex *:flex-1";
   const rankingsClassName = setupPending
-    ? "grid gap-5 lg:col-start-1 lg:row-start-2 lg:self-start 2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
+    ? "grid gap-5 lg:col-start-1 lg:row-start-2 2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
     : "grid gap-5 lg:col-span-2 lg:grid-cols-2";
   return (
     <>
