@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  foreignKey,
   index,
   integer,
   pgTable,
@@ -102,6 +103,11 @@ export const orderItems = pgTable(
       .references(() => orders.id, { onDelete: "cascade" }),
     listingTargetId: uuid().references(() => listingTargets.id, { onDelete: "set null" }),
     supplierProductId: uuid().references(() => supplierProducts.id, { onDelete: "set null" }),
+    /**
+     * The marketplace's id of the ad this item was sold from ("item" or "item:model" on Shopee),
+     * so an ad made outside SellBridge can be linked to a product later; null before 0122.
+     */
+    externalListingId: text(),
     title: text().notNull(),
     quantity: integer().notNull(),
     unitPriceCents: integer().notNull(),
@@ -123,8 +129,55 @@ export const orderItems = pgTable(
     index("order_items_short_idx")
       .on(table.tenantId)
       .where(sql`${table.stockState} = 'short'`),
+    /** Linking an outside ad finds the other waiting sales of that ad. */
+    index("order_items_unlinked_listing_idx")
+      .on(table.tenantId, table.externalListingId)
+      .where(sql`${table.supplierProductId} is null`),
     // A zero or negative quantity would hand stock back on a sale (stock-reservations).
     check("order_items_quantity_check", sql`${table.quantity} > 0`),
+  ],
+);
+
+/**
+ * An ad the reseller made directly on the marketplace, tied once to the catalog product it sells,
+ * so its orders reach the supplier like those of an ad published here.
+ */
+export const marketplaceListingLinks = pgTable(
+  "marketplace_listing_links",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: text()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    storeConnectionId: uuid().notNull(),
+    /** Same format as `order_items.external_listing_id`. */
+    externalListingId: text().notNull(),
+    supplierProductId: uuid().notNull(),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    // Named by hand: the generated names pass the 63 characters Postgres keeps.
+    foreignKey({
+      name: "marketplace_listing_links_store_fk",
+      columns: [table.storeConnectionId],
+      foreignColumns: [storeConnections.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "marketplace_listing_links_product_fk",
+      columns: [table.supplierProductId],
+      foreignColumns: [supplierProducts.id],
+    }).onDelete("cascade"),
+    uniqueIndex("marketplace_listing_links_store_listing_idx").on(
+      table.storeConnectionId,
+      table.externalListingId,
+    ),
+    index("marketplace_listing_links_tenant_idx").on(table.tenantId),
+    /** The foreign key: deleting a product removes its links. */
+    index("marketplace_listing_links_product_idx").on(table.supplierProductId),
   ],
 );
 
