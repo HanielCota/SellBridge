@@ -93,20 +93,28 @@ function SalesTrend({ row }: { row: ListingOverviewRow }) {
   );
 }
 
-function RetryButton({ listingId }: { listingId: string }) {
+// Two cards side by side on a phone leave about 130px: the label may wrap and the icon gives way.
+const NARROW_CARD_BUTTON = "h-auto min-h-9 whitespace-normal max-sm:px-2";
+const NARROW_CARD_ICON = "max-sm:hidden";
+
+function RetryButton({ listingId, className }: { listingId: string; className?: string }) {
   const { retry } = useBulkListingActions();
   return (
     <Button
       type="button"
       variant="destructive"
       size="sm"
+      className={cn(NARROW_CARD_BUTTON, className)}
       disabled={retry.isPending}
       onClick={() => retry.mutate([listingId])}
     >
       <Icon
         icon={RestartIcon}
         weight="bold"
-        className={cn(retry.isPending && "animate-spin motion-reduce:animate-none")}
+        className={cn(
+          NARROW_CARD_ICON,
+          retry.isPending && "animate-spin motion-reduce:animate-none",
+        )}
         aria-hidden="true"
       />
       Tentar de novo
@@ -126,15 +134,23 @@ function titleEditable(row: ListingOverviewRow): boolean {
 
 /** The retry, plus "Corrigir título" when the title is what a marketplace may have refused. */
 function FailedActions({ row, onEditTitle }: { row: ListingOverviewRow; onEditTitle: () => void }) {
+  if (!titleEditable(row)) {
+    return <RetryButton listingId={row.listingId} />;
+  }
+  // A card is too narrow for both side by side: stack them on the notice's edges.
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <RetryButton listingId={row.listingId} />
-      {titleEditable(row) ? (
-        <Button type="button" variant="outline" size="sm" onClick={onEditTitle}>
-          <Icon icon={PenIcon} weight="bold" aria-hidden="true" />
-          Corrigir título
-        </Button>
-      ) : null}
+    <div className="grid w-full grid-cols-1 gap-2">
+      <RetryButton listingId={row.listingId} className="w-full" />
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className={cn(NARROW_CARD_BUTTON, "w-full")}
+        onClick={onEditTitle}
+      >
+        <Icon icon={PenIcon} weight="bold" className={NARROW_CARD_ICON} aria-hidden="true" />
+        Corrigir título
+      </Button>
     </div>
   );
 }
