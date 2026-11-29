@@ -14,6 +14,13 @@ import { LISTING_MAX_PRICE_CENTS } from "../schemas/stores.ts";
 import { PRODUCT_CSV_ATTRIBUTE_COLUMNS, parseCsvAttributes } from "./product-csv-attributes.ts";
 import { PRODUCT_CSV_FISCAL_COLUMNS, parseCsvFiscal } from "./product-csv-fiscal.ts";
 import { productFiscalPatchSchema, type ProductFiscalPatch } from "./product-fiscal.ts";
+import {
+  cellProblemReason,
+  EXCEL_ERROR_PROBLEM,
+  EXCEL_SCIENTIFIC_PROBLEM,
+} from "./product-csv-problems.ts";
+import { pageLinkReasons } from "./product-csv-image-links.ts";
+import { columnGuide } from "./supplier-panel-import-columns.ts";
 import { MAX_GRID_OPTION_LENGTH, MAX_MODEL_CODE_LENGTH, modelCodeKey } from "./product-grid.ts";
 
 export const PRODUCT_CSV_TEMPLATE =
@@ -153,6 +160,34 @@ function readFormulaGuardedCell(value: string): string {
   return value.startsWith("'") && FORMULA_START.test(value.slice(1)) ? value.slice(1) : value;
 }
 
+/**
+ * Zero-width characters and soft hyphens come along when a code is copied from a web page; kept,
+ * "A-1" and "A-1" with an invisible character would be two products that look the same.
+ */
+const INVISIBLE_CHARACTERS = /[\u00AD\u200B\u2060\uFEFF]/g;
+const IDENTIFIER_JOINERS = /[\u200C\u200D]/g;
+
+/**
+ * What other systems export for "no value". Read as text, a product went on sale titled "NULL"
+ * or described as "undefined"; read as empty, a required cell is refused like any blank one.
+ */
+const EMPTY_MARKERS: ReadonlySet<string> = new Set(["null", "undefined", "nan", "n/a", "-", "—"]);
+
+function readCell(raw: string, column: string): string {
+  const cleaned = raw.replaceAll(INVISIBLE_CHARACTERS, "");
+  const cell = (
+    column === "sku" || column === "codigo_modelo"
+      ? cleaned.replaceAll(IDENTIFIER_JOINERS, "")
+      : cleaned
+  ).trim();
+
+  if (EMPTY_MARKERS.has(cell.toLowerCase())) {
+    return "";
+  }
+
+  return readFormulaGuardedCell(cell);
+}
+
 function finishRecord(cursor: CsvCursor): CsvCursor {
   const fields = [...cursor.fields, cursor.field.trim()];
   const record = { line: cursor.startLine, fields, error: cursor.error };
@@ -276,6 +311,20 @@ function issueReason(message: string): string {
   return CONTACT_REFUSAL_MESSAGES.includes(message) ? message : "valor inválido";
 }
 
+/**
+ * The template separates photos with "|", but people also use a comma or a space; read as one
+ * link, two photos became a broken one. A comma inside a link (an image size) is kept: only one
+ * before the next "http" separates. A space left inside a link is encoded, as a browser does.
+ */
+const IMAGE_SEPARATOR = /\s*\|\s*|[\s,;]+(?=https?:\/\/)/i;
+
+function splitImageUrls(cell: string): string[] {
+  return cell
+    .split(IMAGE_SEPARATOR)
+    .map((url) => url.trim().replaceAll(/\s+/g, "%20"))
+    .filter((url) => url.length > 0);
+}
+
 function rowCandidate(
   values: Readonly<Record<string, string>>,
   sku: string,
@@ -291,10 +340,7 @@ function rowCandidate(
     costCents: parseCsvMoney(values.custo ?? ""),
     stock: /^\d+$/.test(stock) ? Number(stock) : null,
     categorySlug: values.categoria || null,
-    imageUrls: (values.imagens ?? "")
-      .split("|")
-      .map((url) => url.trim())
-      .filter(Boolean),
+    imageUrls: splitImageUrls(values.imagens ?? ""),
     active: parseActive(values.ativo ?? ""),
     suggestedPriceCents: suggestedPrice ? parseCsvMoney(suggestedPrice) : undefined,
     mercadoLivreAttributes,
@@ -345,6 +391,44 @@ function gridCells(
   return { cells: { modelCode, color, size } };
 }
 
+/** What Excel writes in a cell whose formula failed, in Portuguese and in English. */
+const EXCEL_ERROR_CELL =
+  /^#(?:N\/D|N\/A|REF!|VALOR!|VALUE!|DIV\/0!|NOME\?|NAME\?|NUM!|NULO!|NULL!|SPILL!|DESPEJAR!|CALC!)$/i;
+
+/**
+ * "7,89123E+12": Excel shortens a long numeric code and drops its last digits, so two codes
+ * become the same one and a line could update another product.
+ */
+const EXCEL_SCIENTIFIC_NUMBER = /^[+-]?\d+(?:[.,]\d+)?e[+-]?\d+$/i;
+const IMPORT_IDENTIFIER_COLUMNS = ["sku", "codigo_modelo"] as const;
+
+// A failed formula is never a product's code or name: "#REF!" went on sale as a title.
+function excelErrorReasons(values: Readonly<Record<string, string>>): string[] {
+  return Object.entries(values)
+    .filter(([, value]) => EXCEL_ERROR_CELL.test(value))
+    .map(([column]) =>
+      cellProblemReason(
+        columnGuide(column)?.label ?? column,
+        EXCEL_ERROR_PROBLEM,
+        "Corrija a fórmula ou digite o valor no lugar dela",
+      ),
+    );
+}
+
+// Cells Excel broke are refused before anything else reads them as a value.
+function excelDamageReasons(values: Readonly<Record<string, string>>): string[] {
+  const scientificCodes = IMPORT_IDENTIFIER_COLUMNS.filter((column) =>
+    EXCEL_SCIENTIFIC_NUMBER.test(values[column] ?? ""),
+  ).map((column) =>
+    cellProblemReason(
+      columnGuide(column)?.label ?? column,
+      EXCEL_SCIENTIFIC_PROBLEM,
+      "Formate a coluna como Texto e digite o código completo de novo",
+    ),
+  );
+  return [...excelErrorReasons(values), ...scientificCodes];
+}
+
 function validateRecord(
   record: CsvRecord,
   headers: string[],
@@ -357,10 +441,15 @@ function validateRecord(
     return { line: record.line, reason: "Quantidade de colunas diferente do cabeçalho" };
   }
   const values = Object.fromEntries(
-    headers.map((header, index) => [header, readFormulaGuardedCell(record.fields[index] ?? "")]),
+    headers.map((header, index) => [header, readCell(record.fields[index] ?? "", header)]),
   );
   // Same form the schema stores (trimmed, NFC), so "CAFÉ-01" twice in two encodings is caught.
   const sku = (values.sku ?? "").trim().normalize("NFC");
+  const excelDamage = excelDamageReasons(values);
+  if (excelDamage.length > 0) {
+    return { line: record.line, reason: excelDamage.join("; ") };
+  }
+
   if (seen.has(sku)) {
     return { line: record.line, reason: `Código repetido no arquivo: ${sku}` };
   }
@@ -388,6 +477,7 @@ function validateRecord(
     ...("reason" in attributes ? [attributes.reason] : []),
     ...("reason" in fiscal ? [fiscal.reason] : []),
     ...("reason" in grid ? [grid.reason] : []),
+    ...pageLinkReasons(splitImageUrls(values.imagens ?? "")),
   ];
   if (!parsed.success || reasons.length > 0) {
     return { line: record.line, reason: reasons.join("; ") };

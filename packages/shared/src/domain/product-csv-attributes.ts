@@ -1,4 +1,5 @@
 import { isNoGtin, NO_GTIN } from "./product-fiscal.ts";
+import { cellProblemReason, WEIGHT_IN_KILOGRAMS_PROBLEM } from "./product-csv-problems.ts";
 
 /**
  * Item 18: the CSV columns that become Mercado Livre attributes. The marketplace refuses a
@@ -107,11 +108,29 @@ function gtinAttribute(value: string): AttributeResult {
   return { attributes: { [GTIN_COLUMN.attribute]: value } };
 }
 
+const GRAMS_PER_KILOGRAM = 1000;
+/** Below this, a package weight with decimals ("1,2") is kilograms typed in the grams column. */
+const MIN_DECIMAL_PACKAGE_GRAMS = 10;
+
+// "0,5" in the grams column went to the marketplaces as half a gram and shipping was quoted on it.
+function looksLikeKilograms(grams: number): boolean {
+  return grams < 1 || (grams % 1 !== 0 && grams < MIN_DECIMAL_PACKAGE_GRAMS);
+}
+
 function measureAttribute(entry: MeasureColumn, value: string): AttributeResult {
   const measure = parseMeasure(value, entry.maximum);
   if (measure === null) {
     return {
       reason: `${entry.label}: "${value}" deve ser um número em ${entry.unitName}, acima de 0 e até ${entry.maximum}`,
+    };
+  }
+  if (entry.column === "peso_g" && looksLikeKilograms(measure)) {
+    return {
+      reason: cellProblemReason(
+        entry.label,
+        WEIGHT_IN_KILOGRAMS_PROBLEM,
+        `Escreva em gramas: ${value} kg são ${Math.round(measure * GRAMS_PER_KILOGRAM)} g`,
+      ),
     };
   }
   return { attributes: { [entry.attribute]: `${measure} ${entry.unit}` } };
