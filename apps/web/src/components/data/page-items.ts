@@ -14,7 +14,7 @@ function pageRange(from: number, to: number): PageItem[] {
 
 /**
  * The page buttons a pagination bar shows: always the first and last page, the current page with
- * its neighbours, and a gap where pages are skipped, so any page is at most two clicks away.
+ * its neighbours, and a gap where pages are skipped.
  */
 export function pageItems(page: number, totalPages: number): PageItem[] {
   if (!Number.isFinite(totalPages) || totalPages < 1) {

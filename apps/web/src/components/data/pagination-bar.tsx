@@ -28,9 +28,12 @@ export function PaginationBar({
       aria-label="Paginação"
       className="flex flex-col items-center justify-between gap-3 text-sm sm:flex-row"
     >
-      <p className="text-muted-foreground">
-        {total} {total === 1 ? itemLabel.one : itemLabel.other} · página {page} de {totalPages}
-      </p>
+      <div className="flex items-center gap-1.5 text-muted-foreground">
+        <span>
+          {total} {total === 1 ? itemLabel.one : itemLabel.other} ·
+        </span>
+        <PageSelect page={page} totalPages={totalPages} onPageChange={onPageChange} />
+      </div>
       <div className="flex items-center gap-1.5">
         <Button
           variant="outline"
@@ -42,7 +45,6 @@ export function PaginationBar({
           Anterior
         </Button>
         <PageNumbers page={page} totalPages={totalPages} onPageChange={onPageChange} />
-        <PageSelect page={page} totalPages={totalPages} onPageChange={onPageChange} />
         <Button
           variant="outline"
           size="sm"
@@ -59,7 +61,7 @@ export function PaginationBar({
 
 type PageControlProps = Pick<PaginationBarProps, "page" | "totalPages" | "onPageChange">;
 
-/** On wider screens: the numbered pages, so a far page is one click away. */
+/** On wider screens: the first, last and nearby pages as buttons. */
 function PageNumbers({ page, totalPages, onPageChange }: PageControlProps) {
   const items = pageItems(page, totalPages);
   if (items.length <= 1) {
@@ -99,25 +101,30 @@ function PageNumbers({ page, totalPages, onPageChange }: PageControlProps) {
   );
 }
 
-/** On a phone the numbers do not fit, so a page picker takes their place. */
+/** Picks any page directly, so page 15 of 30 is one choice away. */
 function PageSelect({ page, totalPages, onPageChange }: PageControlProps) {
   if (totalPages <= 1) {
-    return null;
+    return (
+      <span>
+        página {page} de {totalPages}
+      </span>
+    );
   }
   return (
-    <label className="sm:hidden">
-      <span className="sr-only">Ir para a página</span>
+    <label className="flex items-center gap-1.5">
+      página
       <select
         value={page}
         onChange={(event) => onPageChange(Number(event.target.value))}
-        className="h-9 rounded-[0.625rem] bg-muted px-2.5 text-sm font-semibold tabular-nums"
+        className="h-9 rounded-[0.625rem] bg-muted px-2 text-sm font-semibold text-foreground tabular-nums"
       >
         {Array.from({ length: totalPages }, (_, index) => index + 1).map((option) => (
           <option key={option} value={option}>
-            {option} de {totalPages}
+            {option}
           </option>
         ))}
       </select>
+      de {totalPages}
     </label>
   );
 }
