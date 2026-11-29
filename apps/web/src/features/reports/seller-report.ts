@@ -11,7 +11,6 @@ import { baseOf, formatReportValue, rateOf } from "@/features/report-kit/report-
 import {
   MONTHLY_REPORT_VERSION,
   type MonthlyReport,
-  type ReportAttentionItem,
   type ReportIndicatorRow,
   type ReportMetricRow,
 } from "@/features/report-kit/report-model";
@@ -218,32 +217,6 @@ function moneyRows(input: SellerReportInput): ReportIndicatorRow[] {
   ];
 }
 
-function attentionOf(input: SellerReportInput): MonthlyReport["attention"] {
-  const { statuses, summary } = input.current;
-  const all = allOrdersOf(statuses);
-  const items: ReportAttentionItem[] = [
-    {
-      label: "Cancelados",
-      count: statuses.cancelled,
-      base: baseOf(all, plural(all, "pedido", "pedidos")),
-    },
-    {
-      label: "Devolvidos",
-      count: statuses.returned,
-      base: baseOf(all, plural(all, "pedido", "pedidos")),
-    },
-    {
-      label: "Sem custo informado",
-      count: summary.pendingCostOrders,
-      base: baseOf(summary.orders, plural(summary.orders, "venda", "vendas")),
-    },
-  ];
-  if (items.every((item) => item.count === 0)) {
-    return null;
-  }
-  return { title: "O que precisa de atenção", items };
-}
-
 export function buildSellerReport(input: SellerReportInput): MonthlyReport {
   return {
     version: MONTHLY_REPORT_VERSION,
@@ -252,7 +225,8 @@ export function buildSellerReport(input: SellerReportInput): MonthlyReport {
     empty: allOrdersOf(input.current.statuses) === 0,
     indicators: [...orderRows(input), ...moneyRows(input)],
     charts: sellerReportCharts(input),
-    attention: attentionOf(input),
+    // "Casos pra olhar" already counts each problem on its tab; a second panel only repeated it.
+    attention: null,
     cases: sellerReportCases(input.cases),
     team: null,
     rules: sellerReportRules(),

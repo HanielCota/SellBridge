@@ -244,7 +244,10 @@ describe("seller report", () => {
     expect(metricRow("Cancelados", report).rate).toBeNull();
     expect(metricRow("Margem", report).rate).toBeNull();
     expect(metricRow("Sem custo informado", report).previous).toBeNull();
-    expect(report.attention).toBeNull();
+  });
+
+  it("leaves the problems to the cases tabs instead of a separate panel", () => {
+    expect(buildSellerReport(input()).attention).toBeNull();
   });
 
   it("compares stores sold in either period and folds the long tail", () => {
