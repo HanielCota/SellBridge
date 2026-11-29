@@ -190,7 +190,7 @@ function ForwardBlockersNotice({
       </ul>
       <p>
         {allLinkable
-          ? "Não achou o produto no catálogo? Abra um chamado para a equipe ajudar."
+          ? "Não achou o produto no catálogo? Ele pode ter saído de venda. Fale com a gente pelo chamado que ajudamos com este pedido."
           : "Cancele o pedido no marketplace ou abra um chamado para a equipe resolver."}{" "}
         <Link to="/suporte/novo" className="font-medium underline underline-offset-4">
           Abrir chamado
