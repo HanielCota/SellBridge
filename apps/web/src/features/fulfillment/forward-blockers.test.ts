@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { forwardBlockers, type ForwardItem } from "./forward-blockers";
+import { forwardBlockers, onlyLinkableBlockers, type ForwardItem } from "./forward-blockers";
 
 const linked: ForwardItem = {
   title: "Camiseta básica",
@@ -51,5 +51,26 @@ describe("forwardBlockers", () => {
 
   it("asks for support when the order came without items", () => {
     expect(forwardBlockers([])).toHaveLength(1);
+  });
+});
+
+describe("onlyLinkableBlockers", () => {
+  const outsideAd: ForwardItem = {
+    ...linked,
+    title: "Kit Chinelo",
+    supplierId: null,
+    linkable: true,
+  };
+
+  it("is true when every stuck item can be tied to a product on the order", () => {
+    expect(onlyLinkableBlockers([linked, outsideAd])).toBe(true);
+  });
+
+  it("is false when another item's supplier was deactivated", () => {
+    expect(onlyLinkableBlockers([outsideAd, { ...linked, supplierActive: false }])).toBe(false);
+  });
+
+  it("is false when the order came without items", () => {
+    expect(onlyLinkableBlockers([])).toBe(false);
   });
 });

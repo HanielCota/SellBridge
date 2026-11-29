@@ -35,3 +35,20 @@ export function forwardBlockers(items: readonly ForwardItem[]): string[] {
     return [];
   });
 }
+
+/**
+ * True when the only blockers are items the reseller can tie to a product on the order itself,
+ * so support is just the fallback. An order with no items or a deactivated supplier still needs
+ * the team.
+ */
+export function onlyLinkableBlockers(items: readonly ForwardItem[]): boolean {
+  if (items.length === 0) {
+    return false;
+  }
+  return items.every((item) => {
+    if (item.supplierId === null) {
+      return item.linkable;
+    }
+    return item.supplierActive !== false;
+  });
+}

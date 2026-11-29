@@ -22,7 +22,11 @@ import {
   firstForwardErrorField,
   forwardErrorsByField,
 } from "@/features/fulfillment/forward-errors";
-import { forwardBlockers } from "@/features/fulfillment/forward-blockers";
+import {
+  forwardBlockers,
+  onlyLinkableBlockers,
+  type ForwardItem,
+} from "@/features/fulfillment/forward-blockers";
 import { forwardOrderFn } from "@/features/fulfillment/fulfillment.functions";
 import { addressImportNeeded } from "@/features/fulfillment/address-import-needed";
 import { marketplaceAddressNote } from "@/features/fulfillment/marketplace-address-note";
@@ -162,11 +166,13 @@ function NotesField({
   );
 }
 
+function forwardItemsOf(detail: Detail): ForwardItem[] {
+  return detail.items.map((item) => ({ ...item, linkable: isLinkable(detail, item) }));
+}
+
 /** Why the order cannot be forwarded, item by item, and where to get it solved. */
 function detailBlockers(detail: Detail): string[] {
-  return forwardBlockers(
-    detail.items.map((item) => ({ ...item, linkable: isLinkable(detail, item) })),
-  );
+  return forwardBlockers(forwardItemsOf(detail));
 }
 
 function ForwardBlockersNotice({
@@ -176,10 +182,7 @@ function ForwardBlockersNotice({
   detail: Detail;
   blockers: readonly string[];
 }) {
-  // Every blocker is an item the reseller can tie here: support is only the fallback.
-  const allLinkable = detail.items.every(
-    (item) => item.supplierId !== null || isLinkable(detail, item),
-  );
+  const allLinkable = onlyLinkableBlockers(forwardItemsOf(detail));
   return (
     <div role="alert" className="grid gap-2 rounded-2xl bg-destructive/10 p-3 text-sm">
       <p className="font-medium text-destructive">Este pedido não pode ser encaminhado agora:</p>
