@@ -42,6 +42,7 @@ import { storesQueryOptions } from "@/features/stores/stores.queries";
 import { useNow } from "@/hooks/use-now";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
+import { cn } from "@/lib/utils";
 import { FulfillmentDialog } from "./order-dialog";
 import {
   ACTION_ICONS,
@@ -50,7 +51,6 @@ import {
 } from "@/components/icons/action-icons";
 import { Hint, HintedText } from "@/components/ui/hint";
 
-const OpenOrderIcon = ACTION_ICONS.openOrder.icon;
 const OverdueIcon = ACTION_ICONS.overdue.icon;
 
 type Search = z.infer<typeof operationsSearchSchema>;
@@ -251,6 +251,9 @@ function toForwardHint(ownItemsOnly: boolean): string {
 
 // Both row actions share one width so the buttons line up down the list.
 const ROW_ACTION_WIDTH = "min-w-48";
+// A touch darker than the shared muted fill, which read as disabled beside the green button.
+const OPEN_ORDER_FILL =
+  "bg-[color-mix(in_oklch,var(--muted),var(--foreground)_5%)] hover:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_10%)]";
 
 function OperationRow({
   row,
@@ -300,9 +303,12 @@ function OperationRow({
         </Button>
       ) : (
         <Hint label={ACTION_ICONS.openOrder.hint} openOnTap={false}>
-          <Button variant="outline" className={ROW_ACTION_WIDTH} onClick={() => onOpen(row)}>
+          <Button
+            variant="outline"
+            className={cn(ROW_ACTION_WIDTH, OPEN_ORDER_FILL)}
+            onClick={() => onOpen(row)}
+          >
             Abrir pedido
-            <Icon icon={OpenOrderIcon} aria-hidden="true" />
           </Button>
         </Hint>
       )}
