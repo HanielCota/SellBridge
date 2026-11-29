@@ -1,6 +1,7 @@
 import type { SupplierPaymentBadge } from "@sellbridge/shared/shipment-payments";
 import { formatAbsoluteTime } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
+import { Icon, type IconData } from "@/components/icons/icon";
 
 const BADGE_TONES = {
   success: "bg-emerald-700 text-white",
@@ -12,14 +13,25 @@ const BADGE_TONES = {
 export type PaymentBadgeTone = keyof typeof BADGE_TONES;
 
 /** A solid status pill with its word: the same on every screen that shows a payment state. */
-export function PaymentPill({ tone, children }: { tone: PaymentBadgeTone; children: string }) {
+export function PaymentPill({
+  tone,
+  icon,
+  children,
+}: {
+  tone: PaymentBadgeTone;
+  icon?: IconData;
+  children: string;
+}) {
   return (
     <span
       className={cn(
-        "inline-flex min-h-6 shrink-0 items-center rounded-full px-2.5 py-0.5 text-xs font-semibold",
+        "inline-flex min-h-6 shrink-0 items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold",
         BADGE_TONES[tone],
       )}
     >
+      {icon === undefined ? null : (
+        <Icon icon={icon} weight="bold" className="size-3.5 shrink-0" aria-hidden="true" />
+      )}
       {children}
     </span>
   );

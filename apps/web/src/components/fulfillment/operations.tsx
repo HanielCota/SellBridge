@@ -1,5 +1,5 @@
 import { Icon } from "@/components/icons/icon";
-import { LayersIcon } from "@/components/icons/solar";
+import { DangerTriangleIcon, LayersIcon } from "@/components/icons/solar";
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
@@ -276,7 +276,9 @@ function OperationRow({
       </div>
       <div className="flex flex-col items-start gap-1">
         {toForward ? (
-          <PaymentPill tone="warning">{toForwardWords(row.ownItemsOnly).badge}</PaymentPill>
+          <PaymentPill tone="warning" icon={DangerTriangleIcon}>
+            {toForwardWords(row.ownItemsOnly).badge}
+          </PaymentPill>
         ) : (
           <HintedText label={ORDER_STATUS_HINTS[row.status] ?? "Situação do pedido"}>
             <OrderStatusBadge status={row.status} />
