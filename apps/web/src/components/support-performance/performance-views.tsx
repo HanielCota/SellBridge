@@ -25,6 +25,7 @@ import { NextStepsCard } from "./next-steps-card";
 import { LowRatingsCard, NowCard, PersonSubjectsCard } from "./person-cards";
 import { SubjectsSection } from "./subjects-table";
 import { TeamTable } from "./team-table";
+import { cn } from "@/lib/utils";
 import { TodayHeadlines, TodayTimeline } from "./today-panel";
 
 export type SearchPatch = Partial<SupportMetricsSearch>;
@@ -127,8 +128,8 @@ function useOverviewHandlers(onChange: (patch: SearchPatch) => void) {
 
 /**
  * The overview in bands: the day's figures first, the health with its four targets and the picked
- * target's drawer, the volume beside what needs the coordination and the team, then the subjects
- * and the day's events side by side. On narrow screens one column, by urgency.
+ * target's drawer, the volume beside what needs the coordination, then the subjects, the team and
+ * the day's events side by side. On narrow screens one column, by urgency.
  */
 function Overview({ report, search, onChange }: ViewProps) {
   const metric = selectedMetric(report, search);
@@ -155,24 +156,25 @@ function Overview({ report, search, onChange }: ViewProps) {
           }
         />
       )}
-      {/* The chart shares its row with "Precisa de você" (same height); the team sits under it. */}
+      {/* The chart shares its row with "Precisa de você", at the same height. */}
       <div className="support-band support-band-rail">
-        <div className="xl:col-start-1 xl:row-start-1">
-          <PerformanceChartCard
-            report={report}
-            chart={search.grafico}
-            onChartChange={(grafico: SupportPerformanceChart) => onChange({ grafico })}
-          />
-        </div>
-        <div className="max-xl:order-first xl:col-start-2 xl:row-start-1">
+        <PerformanceChartCard
+          report={report}
+          chart={search.grafico}
+          onChartChange={(grafico: SupportPerformanceChart) => onChange({ grafico })}
+        />
+        <div className="max-xl:order-first">
           <NextStepsCard report={report} handlers={handlers} />
         </div>
-        <div className="xl:col-start-2 xl:row-start-2">
-          <TeamCard report={report} />
-        </div>
       </div>
-      <div className="support-band support-band-halves">
+      <div
+        className={cn(
+          "support-band",
+          today === null ? "support-band-halves" : "support-band-thirds",
+        )}
+      >
         <SubjectsCard report={report} />
+        <TeamCard report={report} />
         {today === null ? null : <TodayTimeline report={report} today={today} />}
       </div>
     </div>
