@@ -44,6 +44,7 @@ export function SalesSparkline({
         d={`M0,${HEIGHT} L${points.join(" L")} L${WIDTH},${HEIGHT} Z`}
         fill="currentColor"
         fillOpacity={0.1}
+        className="motion-spark-fill"
       />
       <polyline
         points={points.join(" ")}
@@ -52,6 +53,8 @@ export function SalesSparkline({
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
+        pathLength={1}
+        className="motion-spark-line"
       />
     </svg>
   );

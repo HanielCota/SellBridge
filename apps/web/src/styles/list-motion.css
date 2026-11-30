@@ -46,3 +46,29 @@
     transform: translateY(6px);
   }
 }
+
+/* Small sales lines on cards draw from left to right, then their soft fill fades in. */
+@media (prefers-reduced-motion: no-preference) {
+  .motion-spark-line {
+    stroke-dasharray: 1;
+    animation: spark-draw 700ms var(--ease-out-strong)
+      calc(var(--enter-delay, 0ms) + var(--item-delay, 0ms) + 200ms) backwards;
+  }
+
+  .motion-spark-fill {
+    animation: spark-fill 420ms var(--ease-out-strong)
+      calc(var(--enter-delay, 0ms) + var(--item-delay, 0ms) + 500ms) backwards;
+  }
+}
+
+@keyframes spark-draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+
+@keyframes spark-fill {
+  from {
+    opacity: 0;
+  }
+}
