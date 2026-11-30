@@ -127,7 +127,9 @@ export const supplierPanelMiddleware = createMiddleware({ type: "function" })
   .server(async ({ next, data, method, serverFnMeta }) => {
     const requested = panelSupplierSchema.safeParse(data);
     if (!requested.success) {
-      throw validationError("Fornecedor inválido: envie o id do fornecedor (uuid).");
+      throw validationError(
+        "Este endereço do painel está incompleto. Abra o painel pelo menu de novo.",
+      );
     }
     const { headers, requested: profile } = tabProfileRequest();
     const session = await requireTenantSession(headers, profile);

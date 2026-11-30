@@ -125,7 +125,7 @@ async function requireConversation(
   const viewer = await conversationViewerOf(context);
   const access = await findConversationForViewer(database, { ticketId, viewer });
   if (access === null) {
-    throw notFoundError("Conversa não encontrada");
+    throw notFoundError("Conversa não encontrada. Volte à lista de conversas e abra de novo.");
   }
   return viewer;
 }
@@ -189,7 +189,7 @@ export const finishMyConversation = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     const viewer = await conversationViewerOf(context);
     if (viewer.side !== "supplier") {
-      throw notFoundError("Conversa não encontrada");
+      throw notFoundError("Conversa não encontrada. Volte à lista de conversas e abra de novo.");
     }
     await closeConversationForSupplier(database, {
       ticketId: data.ticketId,
@@ -210,7 +210,7 @@ export const staffGetConversation = createServerFn({ method: "GET" })
       listTicketOrders(database, data.ticketId),
     ]);
     if (thread.ticket.audience !== "supplier") {
-      throw notFoundError("Conversa não encontrada");
+      throw notFoundError("Conversa não encontrada. Volte à lista de conversas e abra de novo.");
     }
     return presentConversation(thread, orders, "team");
   });

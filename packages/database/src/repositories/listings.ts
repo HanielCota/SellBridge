@@ -266,7 +266,7 @@ export async function getTargetForPublishing(
     .where(and(eq(listingTargets.tenantId, tenantId), eq(listingTargets.id, listingTargetId)))
     .limit(1);
   if (!row) {
-    throw notFoundError("Publicação não encontrada");
+    throw notFoundError("Publicação não encontrada. Atualize a lista de publicações.");
   }
   const { supplierActive, supplierOpen, ...target } = row;
   return {

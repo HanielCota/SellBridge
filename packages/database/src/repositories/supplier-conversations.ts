@@ -98,7 +98,9 @@ export async function requireConversationStore(
   const storeRows = stores.filter((item) => item.storeConnectionId === input.storeConnectionId);
   const [anyRow] = storeRows;
   if (anyRow === undefined) {
-    throw notFoundError("Loja não encontrada");
+    throw notFoundError(
+      "Loja não encontrada. Escolha outra loja ou confira em Lojas se ela continua conectada.",
+    );
   }
   const store = storeRows.find((item) => item.supplierId === input.supplierId);
   if (store === undefined && anyRow.supplierId !== null) {
@@ -405,7 +407,7 @@ export async function getConversationAttachment(
     )
     .limit(1);
   if (row === undefined) {
-    throw notFoundError("Anexo não encontrado");
+    throw notFoundError("Anexo não encontrado. Atualize a conversa e abra o anexo de novo.");
   }
   return row;
 }

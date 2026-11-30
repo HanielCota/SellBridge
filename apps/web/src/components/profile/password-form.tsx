@@ -19,6 +19,7 @@ import {
   hasPasswordQueryOptions,
 } from "@/features/profile/account.queries";
 import { authClient } from "@/lib/auth-client";
+import { errorMessage } from "@/lib/errors";
 
 const EMPTY = { current: "", next: "", confirm: "" };
 type PasswordValues = typeof EMPTY;
@@ -175,7 +176,7 @@ export function PasswordSection() {
     return <Skeleton className="h-40 w-full rounded-xl" />;
   }
   if (query.isError) {
-    return <p className="text-sm text-destructive">{query.error.message}</p>;
+    return <p className="text-sm text-destructive">{errorMessage(query.error)}</p>;
   }
   if (!query.data) {
     return (

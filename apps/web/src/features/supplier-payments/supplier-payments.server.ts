@@ -282,7 +282,7 @@ function shownAmountCents(payable: PayableShipment, badge: SupplierPaymentBadge)
 export async function loadResellerSupplierPayment(input: { tenantId: string; shipmentId: string }) {
   const payable = await findPayableShipment(database, input);
   if (payable === null) {
-    throw notFoundError("Envio não encontrado.");
+    throw notFoundError("Envio não encontrado. Atualize a página do pedido e tente de novo.");
   }
   const accounts = await receivingAccountsOf(payable.supplierId);
   const provider = providerOfParcel(payable, accounts);
@@ -361,7 +361,7 @@ function orderPageUrl(orderId: string, shipmentId: string): string {
 async function payableWithAccount(input: { tenantId: string; shipmentId: string }) {
   const payable = await findPayableShipment(database, input);
   if (payable === null) {
-    throw notFoundError("Envio não encontrado.");
+    throw notFoundError("Envio não encontrado. Atualize a página do pedido e tente de novo.");
   }
   const accounts = await receivingAccountsOf(payable.supplierId);
   const provider = providerOfParcel(payable, accounts);
@@ -579,7 +579,7 @@ async function reserveParcel(
 export async function confirmAsaasPaymentReturn(input: { tenantId: string; shipmentId: string }) {
   const payable = await findPayableShipment(database, input);
   if (payable === null) {
-    throw notFoundError("Envio não encontrado.");
+    throw notFoundError("Envio não encontrado. Atualize a página do pedido e tente de novo.");
   }
   const accounts = await receivingAccountsOf(payable.supplierId);
   await refreshAsaasParcel({ ...input, account: accounts.asaas });
@@ -644,7 +644,7 @@ export async function confirmSupplierPaymentReturn(input: {
   const context = mercadoPagoContext();
   const payable = await findPayableShipment(database, input);
   if (payable === null) {
-    throw notFoundError("Envio não encontrado.");
+    throw notFoundError("Envio não encontrado. Atualize a página do pedido e tente de novo.");
   }
   if (context === null || payable.payment === null) {
     return loadResellerSupplierPayment(input);

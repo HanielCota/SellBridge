@@ -11,7 +11,7 @@ import { database } from "@/lib/server/database";
 async function resellerTenant(userId: string): Promise<string> {
   const customer = await getCustomer(database, userId);
   if (customer === null) {
-    throw notFoundError("Cliente não encontrado");
+    throw notFoundError("Cliente não encontrado. Volte à lista de clientes e busque de novo.");
   }
   if (customer.tenantId == null || customer.tenantId === "") {
     throw notFoundError("Este cliente ainda não tem um perfil de revenda");

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { adminConfirmProductCsvSchema, MAX_PRODUCT_CSV_BYTES } from "../schemas/admin-suppliers.ts";
 import { freeText } from "../schemas/common.ts";
+import type { ZerosRestored } from "./product-csv.ts";
 import type { ImportRowIssues } from "./supplier-panel-import-issues.ts";
 
 /**
@@ -61,6 +62,8 @@ export interface SupplierImportPreview {
   readonly emojisRemoved: number;
   /** Of the valid rows: codes whose stock was lowered to the most a product may hold. */
   readonly stockCapped: readonly string[];
+  /** Of the valid rows: NCM, CEST and GTIN codes that got back the leading zeros a spreadsheet dropped. */
+  readonly zerosRestored: ZerosRestored;
   readonly issues: readonly ImportRowIssues[];
   readonly priceWarnings: readonly ImportPriceWarning[];
   /** Of the valid rows: products with colours and sizes the import creates or grows. */

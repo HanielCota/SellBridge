@@ -36,7 +36,10 @@ async function exportSupplierSales(request: Request): Promise<Response> {
     Object.fromEntries(new URL(request.url).searchParams),
   );
   if (!parsed.success) {
-    return new Response("Fornecedor inválido: envie o id do fornecedor (uuid).", { status: 400 });
+    return new Response(
+      "Este endereço do painel está incompleto. Abra o painel pelo menu de novo.",
+      { status: 400 },
+    );
   }
   const { supplierId, ...search } = parsed.data;
   const session = await requireTenantRequest(request);

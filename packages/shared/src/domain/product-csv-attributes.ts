@@ -96,16 +96,33 @@ function textAttribute(entry: TextColumn, value: string): AttributeResult {
   return { attributes: { [entry.attribute]: value } };
 }
 
+/** Below this, a short number is not taken for a GTIN that lost its leading zeros. */
+const MIN_GTIN_DIGITS_WITHOUT_ZEROS = 7;
+
+/**
+ * A spreadsheet saves a GTIN as a number and drops its leading zeros (036000291452 arrives as
+ * 36000291452): it is padded to the next GTIN length. Zeros do not change the check digit, so
+ * `isValidGtin` still refuses a wrong code.
+ */
+function withLostLeadingZeros(value: string): string {
+  if (/^\d+$/.test(value) && value.length >= MIN_GTIN_DIGITS_WITHOUT_ZEROS) {
+    const length = [...GTIN_LENGTHS].find((candidate) => candidate >= value.length);
+    return length === undefined ? value : value.padStart(length, "0");
+  }
+  return value;
+}
+
 function gtinAttribute(value: string): AttributeResult {
   if (isNoGtin(value)) {
     return { attributes: { [GTIN_COLUMN.attribute]: NO_GTIN } };
   }
-  if (!isValidGtin(value)) {
+  const gtin = withLostLeadingZeros(value);
+  if (!isValidGtin(gtin)) {
     return {
       reason: `GTIN: "${value}" não é um código de barras válido (8, 12, 13 ou 14 dígitos com dígito verificador, ou SEM GTIN)`,
     };
   }
-  return { attributes: { [GTIN_COLUMN.attribute]: value } };
+  return { attributes: { [GTIN_COLUMN.attribute]: gtin } };
 }
 
 const GRAMS_PER_KILOGRAM = 1000;

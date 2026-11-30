@@ -1,6 +1,6 @@
 import { Icon } from "@/components/icons/icon";
 import { emojisRemovedNotice } from "@sellbridge/shared/emoji";
-import { stockCappedNotice } from "@sellbridge/shared/product-csv";
+import { stockCappedNotice, zerosRestoredNotice } from "@sellbridge/shared/product-csv";
 import { resellerPriceAboveSuggestedWarning } from "@sellbridge/shared/reseller-price-warning";
 import type {
   ImportPriceWarning,
@@ -62,6 +62,14 @@ function EmojiNotice({ products }: { products: number }) {
 
 function StockCappedNotice({ codes }: { codes: readonly string[] }) {
   const notice = stockCappedNotice(codes);
+  if (notice === null) {
+    return null;
+  }
+  return <p className="text-sm text-muted-foreground">{notice}</p>;
+}
+
+function ZerosRestoredNotice({ restored }: { restored: SupplierImportPreview["zerosRestored"] }) {
+  const notice = zerosRestoredNotice(restored);
   if (notice === null) {
     return null;
   }
@@ -132,6 +140,7 @@ function SummaryHeader({ preview }: { preview: SupplierImportPreview }) {
       />
       <EmojiNotice products={preview.emojisRemoved} />
       <StockCappedNotice codes={preview.stockCapped} />
+      <ZerosRestoredNotice restored={preview.zerosRestored} />
       <PriceWarnings warnings={preview.priceWarnings} />
     </>
   );

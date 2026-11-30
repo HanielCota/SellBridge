@@ -25,7 +25,8 @@ export async function assertPrivateProductPublication(
     .where(eq(supplierProducts.id, productId))
     .for("share", { of: [supplierProducts] });
   if (source?.kind !== "seller") return;
-  if (source.owner !== tenantId) throw notFoundError("Produto não encontrado.");
+  if (source.owner !== tenantId)
+    throw notFoundError("Produto não encontrado. Volte ao Catálogo e escolha outro.");
   if (!source.active || !source.productActive || source.reviewStatus !== "approved") {
     throw conflictError("Deixe este produto pronto antes de publicá-lo.");
   }
