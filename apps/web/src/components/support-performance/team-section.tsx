@@ -173,7 +173,7 @@ function PersonFacts({ agent }: { agent: AgentPerformance }) {
   return (
     <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-5">
       {personFacts(agent).map((fact) => (
-        <div key={fact.label} className="flex flex-col rounded-xl bg-muted/60 px-3 py-2.5">
+        <div key={fact.label} className="flex flex-col rounded-xl bg-card px-3 py-2.5">
           <dt className="text-xs text-muted-foreground">{fact.label}</dt>
           <dd className={cn("text-lg font-semibold tabular-nums", FACT_TONES[fact.tone])}>
             {fact.value}
@@ -188,12 +188,12 @@ function PersonFacts({ agent }: { agent: AgentPerformance }) {
 function PersonRow({ agent }: { agent: AgentPerformance }) {
   const standing = standingCopy(agent);
   return (
-    <li>
+    <li className="flex">
       <Link
         from="/admin/chamados/metricas"
         to="/admin/chamados/metricas"
         search={(previous) => ({ ...previous, pessoa: agent.id })}
-        className="surface-interactive grid gap-4 rounded-2xl border p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-5"
+        className="grid w-full gap-4 rounded-2xl bg-muted/70 p-4 transition-colors hover:bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-5"
       >
         <div className="min-w-0">
           <div className="flex items-start gap-3">
@@ -232,7 +232,7 @@ function PeoplePanel({ report }: { report: SupportPerformanceReport }) {
           Ninguém na equipe de suporte ainda. Convide em Equipe.
         </p>
       ) : (
-        <ul className="flex flex-col gap-3">
+        <ul className="grid auto-rows-fr gap-3">
           {peopleBySituation(report.team).map((agent) => (
             <PersonRow key={agent.id} agent={agent} />
           ))}
