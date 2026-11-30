@@ -87,7 +87,7 @@ const DAY_MILLISECONDS = 86_400_000;
 async function requireCustomer(userId: string) {
   const customer = await getCustomer(database, userId);
   if (!customer) {
-    throw notFoundError("Cliente não encontrado");
+    throw notFoundError("Cliente não encontrado. Volte à lista de clientes e busque de novo.");
   }
   return customer;
 }

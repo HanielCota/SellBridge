@@ -140,7 +140,7 @@ describe("recheckBuyerAddressForTenant", () => {
     mocks.findBuyerAddressCheckTarget.mockResolvedValue(null);
 
     await expect(recheckBuyerAddressForTenant("tenant-1", "store-2")).rejects.toThrow(
-      "Loja do Mercado Livre não encontrada ou desconectada",
+      "Sua loja do Mercado Livre está desconectada. Vá em Lojas e toque em Reconectar.",
     );
     expect(mocks.checkStoreBuyerAddress).not.toHaveBeenCalled();
   });

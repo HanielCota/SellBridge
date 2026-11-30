@@ -215,7 +215,9 @@ export async function getDirectorySupplier(
     )
     .limit(1);
   if (!supplier) {
-    throw notFoundError("Fornecedor não encontrado");
+    throw notFoundError(
+      "Fornecedor não encontrado. Volte à lista de fornecedores e escolha outro.",
+    );
   }
   return supplier;
 }
@@ -410,7 +412,7 @@ export async function getSellableCatalogProduct(
     )
     .limit(1);
   if (row === undefined) {
-    throw notFoundError("Produto não encontrado no catálogo");
+    throw notFoundError("Produto não encontrado no catálogo. Volte ao Catálogo e escolha outro.");
   }
   return { ...row, imageUrl: row.imageUrls.at(0) ?? null };
 }

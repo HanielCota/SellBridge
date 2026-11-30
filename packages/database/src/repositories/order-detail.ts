@@ -136,7 +136,9 @@ export async function getOrderDetail(
 ): Promise<OrderDetail> {
   const order = await selectOrder(database, tenantId, orderId);
   if (!order) {
-    throw notFoundError("Pedido não encontrado");
+    throw notFoundError(
+      "Pedido não encontrado. Atualize a página e abra o pedido de novo pela lista.",
+    );
   }
   const [items, adjustments] = await Promise.all([
     selectItems(database, tenantId, orderId),

@@ -46,7 +46,9 @@ export async function assertActiveSupplier(
     .where(and(eq(suppliers.id, supplierId), supplierOpenToResellers(), publicSupplier()))
     .limit(1);
   if (supplier === undefined) {
-    throw notFoundError("Fornecedor não encontrado ou inativo");
+    throw notFoundError(
+      "Este fornecedor não está mais ativo. Escolha outro na lista de fornecedores.",
+    );
   }
 }
 
@@ -80,7 +82,7 @@ async function lockStore(executor: DatabaseExecutor, input: AssignStoreSupplierI
     .for("update")
     .limit(1);
   if (store === undefined) {
-    throw notFoundError("Loja não encontrada");
+    throw notFoundError("Loja não encontrada. Atualize a página de Lojas e tente de novo.");
   }
   return store;
 }

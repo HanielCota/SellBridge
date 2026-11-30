@@ -522,6 +522,9 @@ function validateRecord(
   };
 }
 
+const UNREADABLE_HEADER_MESSAGE =
+  "A primeira linha da planilha não bate com o modelo. Toque em Baixar modelo e copie seus dados nele.";
+
 export function parseProductCsv(
   input: string,
   options: ParseProductCsvOptions = {},
@@ -534,7 +537,7 @@ export function parseProductCsv(
   const records = tokenize(content, firstLine.includes(";") ? ";" : ",");
   const [header, ...recordsToValidate] = records;
   if (!header || header.error) {
-    throw validationError("Cabeçalho CSV inválido");
+    throw validationError(UNREADABLE_HEADER_MESSAGE);
   }
   const headers = header.fields.map((field) => field.toLowerCase());
   if (

@@ -114,7 +114,7 @@ describe("product CSV", () => {
       "sku;sku;titulo;custo;estoque\nA;A;T;1;1",
       "sku;nome;custo;estoque\nA;T;1;1",
     ]) {
-      expect(() => parseProductCsv(invalid)).toThrow(/CSV|produtos/);
+      expect(() => parseProductCsv(invalid)).toThrow(/CSV|produtos|planilha/);
     }
   });
 

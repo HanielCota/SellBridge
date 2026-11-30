@@ -88,7 +88,7 @@ export async function contractStandingUnderSwitch(input: {
     getProfileCreatedAt(database, tenantId),
   ]);
   if (profileCreatedAt === null) {
-    throw notFoundError("Perfil não encontrado");
+    throw notFoundError("Perfil não encontrado. Saia, entre de novo e tente outra vez.");
   }
   return contractStanding({ requiredSince, signedVersionInForce, profileCreatedAt, contract, now });
 }
@@ -245,7 +245,7 @@ interface SignerIdentity {
 async function signerIdentity(profile: SigningProfile): Promise<SignerIdentity> {
   const account = await getSigningAccount(database, profile);
   if (account === null) {
-    throw notFoundError("Conta não encontrada");
+    throw notFoundError("Conta não encontrada. Saia, entre de novo e tente outra vez.");
   }
   return {
     name: account.fullName ?? account.accountName,

@@ -62,7 +62,7 @@ async function lockTenantTicket(transaction: Transaction, ticketId: string, tena
     .limit(1)
     .for("update");
   if (!ticket) {
-    throw notFoundError("Chamado não encontrado");
+    throw notFoundError("Chamado não encontrado. Volte à lista de chamados e abra de novo.");
   }
   return ticket;
 }
@@ -74,7 +74,7 @@ async function findTenantOrder(transaction: Transaction, orderId: string, tenant
     .where(and(eq(orders.id, orderId), eq(orders.tenantId, tenantId)))
     .limit(1);
   if (!order) {
-    throw notFoundError("Pedido não encontrado");
+    throw notFoundError("Pedido não encontrado. Atualize a página e escolha outro pedido.");
   }
   return order;
 }
@@ -247,7 +247,7 @@ export async function listTicketFollowers(
     .where(eq(tickets.id, ticketId))
     .limit(1);
   if (!requester) {
-    throw notFoundError("Chamado não encontrado");
+    throw notFoundError("Chamado não encontrado. Volte à lista de chamados e abra de novo.");
   }
   const others = await database
     .select({

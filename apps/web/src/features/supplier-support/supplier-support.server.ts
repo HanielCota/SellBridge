@@ -184,7 +184,7 @@ export function handleConversationReply(request: Request, ticketIdParam: string 
     const viewer = await conversationViewerOf(session);
     const conversation = await findConversationForViewer(database, { ticketId, viewer });
     if (conversation === null) {
-      throw notFoundError("Conversa não encontrada");
+      throw notFoundError("Conversa não encontrada. Volte à lista de conversas e abra de novo.");
     }
     const { status } = await saveReply({ session, viewer, ticketId, request });
     logger.info("supplier_support.replied", { ticketId, side: viewer.side, status });

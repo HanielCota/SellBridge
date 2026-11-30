@@ -214,7 +214,7 @@ export async function readUploadForm(request: Request, userId: string): Promise<
 async function requireTicketForMessage(ticketId: string, tenantId: string | null) {
   const ticket = await findTicketForMessage(database, { ticketId, tenantId });
   if (ticket === null) {
-    throw notFoundError("Chamado não encontrado");
+    throw notFoundError("Chamado não encontrado. Volte à lista de chamados e abra de novo.");
   }
   return ticket;
 }

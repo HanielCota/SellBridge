@@ -72,7 +72,7 @@ export async function revokeApiKey(
     .where(and(eq(apiKeys.id, id), eq(apiKeys.tenantId, tenantId), isNull(apiKeys.revokedAt)))
     .returning({ id: apiKeys.id });
   if (revoked.length === 0) {
-    throw notFoundError("Chave de API não encontrada");
+    throw notFoundError("Chave de API não encontrada. Atualize a página para ver a lista certa.");
   }
 }
 
