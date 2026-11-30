@@ -140,7 +140,7 @@ function IndicatorValue({ row }: { row: ReportMetricRow }) {
           </span>
         )}
       </span>
-      <span aria-hidden="true" className="relative block h-2 rounded-full bg-muted">
+      <span aria-hidden="true" className="relative block h-2 rounded-full bg-foreground/12">
         <span
           className={cn("absolute inset-y-0 left-0 rounded-full", METER_FILLS[row.sense])}
           style={{ width: `${meter.fill * 100}%` }}
