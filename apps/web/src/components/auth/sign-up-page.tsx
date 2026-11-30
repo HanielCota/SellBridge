@@ -218,13 +218,14 @@ export function SignUpPage({
   return (
     <div data-auth-wide className="motion-list space-y-8">
       <AuthPageHeader title="Criar conta" description={PAGE_COPY[profileKind].description} />
-      <div className="grid gap-5 md:grid-cols-2 md:gap-8">
+      <div className="grid gap-5 md:grid-cols-2 md:gap-0">
         <ProfileColumn
           profileKind={profileKind}
           onProfileChange={setProfileKind}
           hasLojaProntaBenefit={hasLojaProntaBenefit}
         />
-        <div className="grid content-start gap-5">
+        <div className="grid content-start gap-5 md:border-l md:border-border md:pl-8">
+          <ColumnLabel>Seus dados</ColumnLabel>
           {signInOptions.google ? (
             <GoogleSignIn
               callbackURL={redirect ?? "/dashboard"}
@@ -250,6 +251,15 @@ export function SignUpPage({
   );
 }
 
+/** Names each column on wide screens, where they sit side by side; phones read them in order. */
+function ColumnLabel({ children }: { children: string }) {
+  return (
+    <h2 className="hidden text-footnote font-semibold tracking-wide text-muted-foreground uppercase md:block">
+      {children}
+    </h2>
+  );
+}
+
 /** The account type and what it costs; beside the form on wide screens, above it on phones. */
 function ProfileColumn({
   profileKind,
@@ -261,7 +271,8 @@ function ProfileColumn({
   hasLojaProntaBenefit: boolean;
 }) {
   return (
-    <div className="grid content-start gap-5">
+    <div className="grid content-start gap-5 md:pr-8">
+      <ColumnLabel>Tipo de conta</ColumnLabel>
       <SignUpProfileChoice value={profileKind} onChange={onProfileChange} />
       {profileKind === "seller" && hasLojaProntaBenefit ? (
         <p className="motion-swap-in rounded-2xl border border-border bg-muted px-4 py-3 text-subhead">
