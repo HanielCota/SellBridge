@@ -193,7 +193,7 @@ export function upgradeDifferenceCents(input: {
 
 /** What an account may use now. */
 export type BillingAccess =
-  | { kind: "plan"; plan: BillingPlan; source: "subscription" | "courtesy" }
+  | { kind: "plan"; plan: BillingPlan; source: "subscription" | "courtesy" | "loja_pronta" }
   | { kind: "transition"; until: Date }
   | { kind: "free"; salesUsed: number }
   | { kind: "none" };
@@ -205,6 +205,7 @@ export interface BillingAccessInput {
   tenantCreatedAt: Date;
   transition: BillingTransition | null;
   freeSalesUsed?: number;
+  lojaProntaExpiresAt?: Date | null;
 }
 
 function transitionEnd(input: BillingAccessInput, now: Date): Date | null {
@@ -244,6 +245,9 @@ export function billingAccess(input: BillingAccessInput, now = new Date()): Bill
   const until = transitionEnd(input, now);
   if (until !== null) return { kind: "transition", until };
   if (courtesy !== null) return { kind: "plan", plan: courtesy, source: "courtesy" };
+  if (input.lojaProntaExpiresAt && input.lojaProntaExpiresAt > now) {
+    return { kind: "plan", plan: ENTRY_BILLING_PLAN, source: "loja_pronta" };
+  }
   const neverPaid = input.subscription === null || hasNeverPaid(input.subscription);
   if (neverPaid && input.freeSalesUsed !== undefined && input.freeSalesUsed < FREE_SALE_LIMIT) {
     return { kind: "free", salesUsed: input.freeSalesUsed };

@@ -87,3 +87,17 @@ export const billingEvents = pgTable("billing_events", {
   id: text("id").primaryKey(),
   processedAt: timestamp("processed_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/** One purchase identity may activate the benefit for one seller's own workspace. */
+export const lojaProntaLinks = pgTable("loja_pronta_links", {
+  subject: text("subject").primaryKey(),
+  userId: text("user_id")
+    .notNull()
+    .unique()
+    .references(() => user.id, { onDelete: "cascade" }),
+  tenantId: text("tenant_id")
+    .notNull()
+    .unique()
+    .references(() => organization.id, { onDelete: "cascade" }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

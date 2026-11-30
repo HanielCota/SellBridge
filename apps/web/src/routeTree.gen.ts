@@ -14,6 +14,7 @@ import { Route as AppRouteRouteImport } from './routes/_app/route'
 import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as AceitarTermosRouteImport } from './routes/aceitar-termos'
 import { Route as AssinarContratoRouteImport } from './routes/assinar-contrato'
+import { Route as BeneficioLojaProntaRouteImport } from './routes/beneficio-loja-pronta'
 import { Route as OutroPerfilRouteImport } from './routes/outro-perfil'
 import { Route as PrivacidadeRouteImport } from './routes/privacidade'
 import { Route as TermosRouteImport } from './routes/termos'
@@ -198,6 +199,11 @@ const AceitarTermosRoute = AceitarTermosRouteImport.update({
 const AssinarContratoRoute = AssinarContratoRouteImport.update({
   id: '/assinar-contrato',
   path: '/assinar-contrato',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BeneficioLojaProntaRoute = BeneficioLojaProntaRouteImport.update({
+  id: '/beneficio-loja-pronta',
+  path: '/beneficio-loja-pronta',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OutroPerfilRoute = OutroPerfilRouteImport.update({
@@ -1092,6 +1098,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/aceitar-termos': typeof AceitarTermosRoute
   '/assinar-contrato': typeof AssinarContratoRoute
+  '/beneficio-loja-pronta': typeof BeneficioLojaProntaRoute
   '/outro-perfil': typeof OutroPerfilRoute
   '/privacidade': typeof PrivacidadeRoute
   '/termos': typeof TermosRoute
@@ -1259,6 +1266,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/aceitar-termos': typeof AceitarTermosRoute
   '/assinar-contrato': typeof AssinarContratoRoute
+  '/beneficio-loja-pronta': typeof BeneficioLojaProntaRoute
   '/outro-perfil': typeof OutroPerfilRoute
   '/privacidade': typeof PrivacidadeRoute
   '/termos': typeof TermosRoute
@@ -1425,6 +1433,7 @@ export interface FileRoutesById {
   '/_auth': typeof AuthRouteRouteWithChildren
   '/aceitar-termos': typeof AceitarTermosRoute
   '/assinar-contrato': typeof AssinarContratoRoute
+  '/beneficio-loja-pronta': typeof BeneficioLojaProntaRoute
   '/outro-perfil': typeof OutroPerfilRoute
   '/privacidade': typeof PrivacidadeRoute
   '/termos': typeof TermosRoute
@@ -1594,6 +1603,7 @@ export interface FileRouteTypes {
     | '/'
     | '/aceitar-termos'
     | '/assinar-contrato'
+    | '/beneficio-loja-pronta'
     | '/outro-perfil'
     | '/privacidade'
     | '/termos'
@@ -1761,6 +1771,7 @@ export interface FileRouteTypes {
     | '/'
     | '/aceitar-termos'
     | '/assinar-contrato'
+    | '/beneficio-loja-pronta'
     | '/outro-perfil'
     | '/privacidade'
     | '/termos'
@@ -1926,6 +1937,7 @@ export interface FileRouteTypes {
     | '/_auth'
     | '/aceitar-termos'
     | '/assinar-contrato'
+    | '/beneficio-loja-pronta'
     | '/outro-perfil'
     | '/privacidade'
     | '/termos'
@@ -2096,6 +2108,7 @@ export interface RootRouteChildren {
   AuthRouteRoute: typeof AuthRouteRouteWithChildren
   AceitarTermosRoute: typeof AceitarTermosRoute
   AssinarContratoRoute: typeof AssinarContratoRoute
+  BeneficioLojaProntaRoute: typeof BeneficioLojaProntaRoute
   OutroPerfilRoute: typeof OutroPerfilRoute
   PrivacidadeRoute: typeof PrivacidadeRoute
   TermosRoute: typeof TermosRoute
@@ -2220,6 +2233,13 @@ declare module '@tanstack/react-router' {
       path: '/assinar-contrato'
       fullPath: '/assinar-contrato'
       preLoaderRoute: typeof AssinarContratoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/beneficio-loja-pronta': {
+      id: '/beneficio-loja-pronta'
+      path: '/beneficio-loja-pronta'
+      fullPath: '/beneficio-loja-pronta'
+      preLoaderRoute: typeof BeneficioLojaProntaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/outro-perfil': {
@@ -3602,6 +3622,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRouteRoute: AuthRouteRouteWithChildren,
   AceitarTermosRoute: AceitarTermosRoute,
   AssinarContratoRoute: AssinarContratoRoute,
+  BeneficioLojaProntaRoute: BeneficioLojaProntaRoute,
   OutroPerfilRoute: OutroPerfilRoute,
   PrivacidadeRoute: PrivacidadeRoute,
   TermosRoute: TermosRoute,

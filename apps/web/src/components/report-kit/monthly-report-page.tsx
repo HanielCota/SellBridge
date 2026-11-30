@@ -92,6 +92,8 @@ interface MonthlyReportPageProps {
   showStatus?: boolean | undefined;
   /** An account notice for the whole page, shown right under the header, never above the title. */
   notice?: ReactNode;
+  /** A profile's own button on the indicators card, next to the table it changes ("Metas"). */
+  indicatorActions?: ReactNode;
 }
 
 function ReportSkeleton() {
@@ -165,11 +167,13 @@ function ReportBody({
   served,
   showValues,
   team,
+  indicatorActions,
   casesHref,
 }: {
   served: ServedReport;
   showValues: boolean;
   team: ReactNode;
+  indicatorActions: ReactNode;
   casesHref: string | null;
 }) {
   const { report } = served;
@@ -200,7 +204,7 @@ function ReportBody({
         </ReportCard>
       ) : null}
       {team}
-      <IndicatorTable rows={report.indicators} />
+      <IndicatorTable rows={report.indicators} actions={indicatorActions} />
       <ReportRules rules={report.rules} />
     </>
   );
@@ -263,7 +267,7 @@ function ReportHeader(props: MonthlyReportPageProps) {
 
 type ReportContentProps = Pick<
   MonthlyReportPageProps,
-  "period" | "query" | "team" | "generatedBy" | "showStatus"
+  "period" | "query" | "team" | "generatedBy" | "showStatus" | "indicatorActions"
 > & {
   spreadsheets?: readonly DownloadOption[];
   /** A page with its own arrangement of the report (the team console) draws the body itself. */
@@ -314,6 +318,7 @@ export function MonthlyReportContent(props: ReportContentProps) {
               served={query.data}
               showValues
               team={props.team}
+              indicatorActions={props.indicatorActions}
               casesHref={spreadsheetHref(props.spreadsheets ?? [])}
             />
           ) : (

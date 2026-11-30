@@ -5,6 +5,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import type { DownloadOption } from "@/components/report-kit/download-menu";
 import { MonthlyReportPage } from "@/components/report-kit/monthly-report-page";
+import { ReportGoalsButton } from "@/components/reports/report-goals-dialog";
 import {
   sellerReportQueryOptions,
   sellerReportSpreadsheetUrl,
@@ -64,6 +65,7 @@ function SellerReportPage() {
         errorMessage: errorMessage(query.error),
       }}
       spreadsheets={spreadsheets}
+      indicatorActions={<ReportGoalsButton />}
       generatedBy={session.user.name}
     />
   );

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Icon } from "@/components/icons/icon";
 import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon } from "@/components/icons/solar";
 import {
@@ -101,7 +102,7 @@ function pillHint(row: ReportMetricRow): string {
   const sentences = [`${row.label}: ${shown}${base === null ? "" : ` (${base})`}`];
   const goal = targetStatus(value, row.target);
   if (goal !== null && row.target !== null) {
-    sentences.push(`${goal.label}, que é ${targetLabel(row.target, row.rateFormat)}`);
+    sentences.push(`${goal.label}, que é ${targetLabel(row.target, format)}`);
   }
   if (row.previous !== null) {
     sentences.push(`no período anterior: ${formatReportValue(row.previous, format)}`);
@@ -240,15 +241,18 @@ function groupsOf(rows: readonly ReportIndicatorRow[]) {
 export function IndicatorTable({
   rows,
   nested = false,
+  actions,
 }: {
   rows: readonly ReportIndicatorRow[];
   /** Inside another card: no border of its own, gray, with white groups. */
   nested?: boolean;
+  actions?: ReactNode;
 }) {
   return (
     <ReportCard
       title="Indicadores"
       note="Este período comparado com o anterior."
+      actions={actions}
       className={nested ? "border-0 bg-muted/70 shadow-none" : undefined}
     >
       {/* Each group sits in its own tinted block with a real heading, so orders and money read as

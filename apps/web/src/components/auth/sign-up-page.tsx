@@ -203,9 +203,11 @@ function SignUpForm({
 export function SignUpPage({
   initialKind,
   redirect,
+  hasLojaProntaBenefit = false,
 }: {
   initialKind: ProfileKind;
   redirect?: string | undefined;
+  hasLojaProntaBenefit?: boolean;
 }) {
   const signInOptions = authLayoutRoute.useLoaderData();
   const [profileKind, setProfileKind] = useState<ProfileKind>(initialKind);
@@ -214,7 +216,13 @@ export function SignUpPage({
       <AuthPageHeader title="Criar conta" description={PAGE_COPY[profileKind].description} />
       <div className="grid gap-5">
         <SignUpProfileChoice value={profileKind} onChange={setProfileKind} />
-        {profileKind === "seller" ? (
+        {profileKind === "seller" && hasLojaProntaBenefit ? (
+          <p className="rounded-2xl border border-border bg-muted px-4 py-3 text-subhead">
+            O plano Essencial está incluído na sua compra da Loja Pronta. Cadastre-se com o mesmo
+            e-mail para ativar.
+          </p>
+        ) : null}
+        {profileKind === "seller" && !hasLojaProntaBenefit ? (
           <div className="space-y-1 rounded-2xl border border-border bg-muted px-4 py-3 text-subhead">
             <p className="font-semibold">Primeiras {FREE_SALE_LIMIT} vendas sem mensalidade</p>
             <p className="text-muted-foreground">
