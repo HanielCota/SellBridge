@@ -108,6 +108,7 @@ function TrackingSearchForm({ onSearch }: { onSearch: (query: string) => void })
           autoComplete="off"
           spellCheck={false}
           enterKeyHint="search"
+          reserveNote
           onChange={(value) => {
             setTerm(value);
             setError(null);
