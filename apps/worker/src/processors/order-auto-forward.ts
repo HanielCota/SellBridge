@@ -48,14 +48,14 @@ function marketplaceCredentials(
   return resolveStoreCredentials(dependencies.cipher, store);
 }
 
+const AUTO_FORWARD_GAVE_UP_REASON =
+  "O encaminhamento automático desistiu: o marketplace não devolveu o endereço de entrega em nenhuma tentativa. Encaminhe o pedido ao fornecedor à mão.";
+
 /**
  * The address, or null to leave the order with the reseller. A marketplace that has not created
  * the parcel yet answers with an error: thrown for BullMQ to try again later, until the last
  * attempt, which gives up instead (the reseller still forwards by hand).
  */
-const AUTO_FORWARD_GAVE_UP_REASON =
-  "O encaminhamento automático desistiu: o marketplace não devolveu o endereço de entrega em nenhuma tentativa. Encaminhe o pedido ao fornecedor à mão.";
-
 async function readAddressOrGiveUp(
   dependencies: AutoForwardDependencies,
   context: { job: JobContext; credentials: StoreCredentials; candidate: AutoForwardCandidate },
