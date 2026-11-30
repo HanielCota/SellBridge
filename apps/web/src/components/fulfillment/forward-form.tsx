@@ -22,13 +22,18 @@ import {
   firstForwardErrorField,
   forwardErrorsByField,
 } from "@/features/fulfillment/forward-errors";
-import { forwardBlockers } from "@/features/fulfillment/forward-blockers";
+import {
+  forwardBlockers,
+  onlyLinkableBlockers,
+  type ForwardItem,
+} from "@/features/fulfillment/forward-blockers";
 import { forwardOrderFn } from "@/features/fulfillment/fulfillment.functions";
 import { addressImportNeeded } from "@/features/fulfillment/address-import-needed";
 import { marketplaceAddressNote } from "@/features/fulfillment/marketplace-address-note";
 import { getMarketplaceShippingFn } from "@/features/fulfillment/marketplace.functions";
 import { payLaterSentence } from "@/features/orders/order-next-step";
 import { errorMessage } from "@/lib/errors";
+import { ItemProductLink } from "./item-product-link";
 import { AddressImportBar } from "./label-import";
 import { Field } from "./shipment-field";
 
@@ -74,19 +79,26 @@ const ADDRESS_INPUTS: Partial<
   postalCode: { inputMode: "numeric", maxLength: 9, placeholder: "00000-000" },
 };
 const FIELD_ID_PREFIX = "forward-";
+/** An item with no product, sold on Shopee: the reseller ties it to the catalog product. */
+function isLinkable(detail: Detail, item: Detail["items"][number]): boolean {
+  return detail.order.marketplace === "shopee" && item.supplierId === null;
+}
+
 export function ForwardForm({
   detail,
   onForwarded,
+  onItemLinked,
 }: {
   detail: Detail;
   onForwarded: (links: Awaited<ReturnType<typeof forwardOrderFn>>) => Promise<void>;
+  onItemLinked: () => Promise<void>;
 }) {
   const form = useForwardForm(detail, onForwarded);
   const { address, loadAddress, forward } = form;
   const marketplaceImport = detail.order.marketplace === "mercado_livre" ? loadAddress : null;
   useAutomaticAddressLookup(detail.order.marketplaceAddress, marketplaceImport);
   const ownsItems = detail.items.some((item) => item.catalogKind === "seller");
-  const blockers = forwardBlockers(detail.items);
+  const blockers = detailBlockers(detail);
   const unmapped = blockers.length > 0;
   return (
     // The order page's "Enviar ao fornecedor" lands here.
@@ -103,7 +115,7 @@ export function ForwardForm({
       {/* Forwarding creates the supplier orders. Enter in an address field would submit the form
           through its first submit button; this disabled one comes first, so only a click sends. */}
       <button type="submit" disabled hidden aria-hidden="true" />
-      <ForwardItems detail={detail} />
+      <ForwardItems detail={detail} onItemLinked={onItemLinked} />
       <AddressSource
         order={detail.order}
         onAddress={(found) => form.importAddress((previous) => ({ ...previous, ...found }))}
@@ -117,7 +129,7 @@ export function ForwardForm({
         onCepAddress={form.applyCepAddress}
       />
       <NotesField form={form} ownsItems={ownsItems} />
-      {unmapped ? <ForwardBlockersNotice blockers={blockers} /> : null}
+      {unmapped ? <ForwardBlockersNotice detail={detail} blockers={blockers} /> : null}
       <ForwardButton
         pending={forward.isPending}
         ownsItems={ownsItems}
@@ -154,8 +166,23 @@ function NotesField({
   );
 }
 
+function forwardItemsOf(detail: Detail): ForwardItem[] {
+  return detail.items.map((item) => ({ ...item, linkable: isLinkable(detail, item) }));
+}
+
 /** Why the order cannot be forwarded, item by item, and where to get it solved. */
-function ForwardBlockersNotice({ blockers }: { blockers: readonly string[] }) {
+function detailBlockers(detail: Detail): string[] {
+  return forwardBlockers(forwardItemsOf(detail));
+}
+
+function ForwardBlockersNotice({
+  detail,
+  blockers,
+}: {
+  detail: Detail;
+  blockers: readonly string[];
+}) {
+  const allLinkable = onlyLinkableBlockers(forwardItemsOf(detail));
   return (
     <div role="alert" className="grid gap-2 rounded-2xl bg-destructive/10 p-3 text-sm">
       <p className="font-medium text-destructive">Este pedido não pode ser encaminhado agora:</p>
@@ -165,7 +192,9 @@ function ForwardBlockersNotice({ blockers }: { blockers: readonly string[] }) {
         ))}
       </ul>
       <p>
-        Cancele o pedido no marketplace ou abra um chamado para a equipe resolver.{" "}
+        {allLinkable
+          ? "Não achou o produto no catálogo? Ele pode ter saído de venda. Fale com a gente pelo chamado que ajudamos com este pedido."
+          : "Cancele o pedido no marketplace ou abra um chamado para a equipe resolver."}{" "}
         <Link to="/suporte/novo" className="font-medium underline underline-offset-4">
           Abrir chamado
         </Link>
@@ -389,17 +418,28 @@ function emptyAddress(buyerName: string | null): DeliveryAddress {
   };
 }
 
-function ForwardItems({ detail }: { detail: Detail }) {
+function ForwardItems({
+  detail,
+  onItemLinked,
+}: {
+  detail: Detail;
+  onItemLinked: () => Promise<void>;
+}) {
   return (
     <ul className="space-y-2 text-sm">
       {detail.items.map((item) => (
-        <li key={item.id}>
-          {item.quantity} × {item.title} ·{" "}
-          <span className={item.supplierId ? "text-muted-foreground" : "text-destructive"}>
-            {item.catalogKind === "seller"
-              ? "Você envia este item"
-              : (item.supplierName ?? "Sem fornecedor vinculado")}
+        <li key={item.id} className="grid gap-2">
+          <span>
+            {item.quantity} × {item.title} ·{" "}
+            <span className={item.supplierId ? "text-muted-foreground" : "text-destructive"}>
+              {item.catalogKind === "seller"
+                ? "Você envia este item"
+                : (item.supplierName ?? "Sem fornecedor vinculado")}
+            </span>
           </span>
+          {isLinkable(detail, item) ? (
+            <ItemProductLink item={item} onLinked={onItemLinked} />
+          ) : null}
         </li>
       ))}
     </ul>

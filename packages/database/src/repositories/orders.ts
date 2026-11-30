@@ -9,7 +9,14 @@ import {
   reversedAtOfNewOrder,
 } from "@sellbridge/shared/sale-date";
 import type { Database, Transaction } from "../client.ts";
-import { listings, listingTargets, orderItems, orders, supplierProducts } from "../schema/index.ts";
+import {
+  listings,
+  listingTargets,
+  marketplaceListingLinks,
+  orderItems,
+  orders,
+  supplierProducts,
+} from "../schema/index.ts";
 import { reconciledOrderStatus } from "./fulfillment-status.ts";
 import { recordApiEvent } from "./api-events.ts";
 import { assertBillingSaleAccess, lockBillingTenant, nextFreeSaleSlot } from "./billing.ts";
@@ -55,7 +62,7 @@ interface ResolvedListing {
 }
 
 /** Maps marketplace listing ids of this store to our listing targets and supplier costs. */
-async function resolveListings(
+async function resolvePublishedListings(
   database: Database,
   tenantId: string,
   storeConnectionId: string,
@@ -86,6 +93,60 @@ async function resolveListings(
       externalId ? [[externalId, listing]] : [],
     ),
   );
+}
+
+/**
+ * Ads the reseller made directly on the marketplace and tied to a catalog product
+ * (listing-links.ts): the sale reaches the supplier, with no listing target of ours.
+ */
+async function resolveLinkedListings(
+  database: Database,
+  tenantId: string,
+  storeConnectionId: string,
+  externalIds: string[],
+): Promise<Map<string, ResolvedListing>> {
+  if (externalIds.length === 0) {
+    return new Map();
+  }
+  const rows = await database
+    .select({
+      externalId: marketplaceListingLinks.externalListingId,
+      supplierProductId: supplierProducts.id,
+      costCents: supplierProducts.costCents,
+    })
+    .from(marketplaceListingLinks)
+    .innerJoin(supplierProducts, eq(supplierProducts.id, marketplaceListingLinks.supplierProductId))
+    .where(
+      and(
+        eq(marketplaceListingLinks.tenantId, tenantId),
+        eq(marketplaceListingLinks.storeConnectionId, storeConnectionId),
+        inArray(marketplaceListingLinks.externalListingId, externalIds),
+      ),
+    );
+  return new Map(
+    rows.map(({ externalId, ...listing }): [string, ResolvedListing] => [
+      externalId,
+      { ...listing, listingTargetId: null },
+    ]),
+  );
+}
+
+/** A listing published here wins; only the ids it does not know look for a reseller's link. */
+async function resolveListings(
+  database: Database,
+  tenantId: string,
+  storeConnectionId: string,
+  externalIds: string[],
+): Promise<Map<string, ResolvedListing>> {
+  const published = await resolvePublishedListings(
+    database,
+    tenantId,
+    storeConnectionId,
+    externalIds,
+  );
+  const unknown = [...new Set(externalIds)].filter((externalId) => !published.has(externalId));
+  const linked = await resolveLinkedListings(database, tenantId, storeConnectionId, unknown);
+  return new Map([...linked, ...published]);
 }
 
 interface OrderWrite {
@@ -214,6 +275,7 @@ async function insertOrderItems(write: OrderWrite, orderId: string): Promise<voi
         orderId,
         listingTargetId: listing?.listingTargetId ?? null,
         supplierProductId: listing?.supplierProductId ?? null,
+        externalListingId: item.externalListingId,
         title: item.title,
         quantity: item.quantity,
         unitPriceCents: item.unitPriceCents,

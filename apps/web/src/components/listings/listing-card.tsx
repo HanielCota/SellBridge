@@ -1,7 +1,8 @@
-import { RestartIcon } from "@/components/icons/solar";
+import { PenIcon, RestartIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
+import { canEditListingTitle } from "@sellbridge/shared/listing-rules";
 import { LISTING_STATUS_LABELS } from "@sellbridge/shared/schemas";
 import { useState } from "react";
 import { ProductStockLine } from "@/components/catalog/product-stock-line";
@@ -24,6 +25,7 @@ import {
 import { ToneStatus } from "@/components/data/tone-status";
 import { cn } from "@/lib/utils";
 import { EditPriceDialog } from "./edit-price-dialog";
+import { EditTitleDialog } from "./edit-title-dialog";
 import { FailedNotice } from "./failed-notice";
 import { ListingMenu } from "./listing-actions";
 import { ListingLinkButton } from "./listing-link-button";
@@ -91,24 +93,55 @@ function SalesTrend({ row }: { row: ListingOverviewRow }) {
   );
 }
 
-function RetryButton({ listingId }: { listingId: string }) {
+// Two cards side by side on a phone leave about 130px: the label may wrap and the icon gives way.
+const NARROW_CARD_BUTTON = "h-auto min-h-9 whitespace-normal max-sm:px-2";
+const NARROW_CARD_ICON = "max-sm:hidden";
+
+function RetryButton({ listingId, className }: { listingId: string; className?: string }) {
   const { retry } = useBulkListingActions();
   return (
     <Button
       type="button"
       variant="destructive"
       size="sm"
+      className={cn(NARROW_CARD_BUTTON, className)}
       disabled={retry.isPending}
       onClick={() => retry.mutate([listingId])}
     >
       <Icon
         icon={RestartIcon}
         weight="bold"
-        className={cn(retry.isPending && "animate-spin motion-reduce:animate-none")}
+        className={cn(
+          NARROW_CARD_ICON,
+          retry.isPending && "animate-spin motion-reduce:animate-none",
+        )}
         aria-hidden="true"
       />
       Tentar de novo
     </Button>
+  );
+}
+
+/** The retry, plus "Corrigir título" when the title is what a marketplace may have refused. */
+function FailedActions({ row, onEditTitle }: { row: ListingOverviewRow; onEditTitle: () => void }) {
+  if (!canEditListingTitle(row.stores)) {
+    return <RetryButton listingId={row.listingId} />;
+  }
+  // A card is too narrow for both side by side: stack them on the notice's edges.
+  return (
+    <div className="grid w-full grid-cols-1 gap-2">
+      <RetryButton listingId={row.listingId} className="w-full" />
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className={cn(NARROW_CARD_BUTTON, "w-full")}
+        onClick={onEditTitle}
+      >
+        <Icon icon={PenIcon} weight="bold" className={NARROW_CARD_ICON} aria-hidden="true" />
+        Corrigir título
+      </Button>
+    </div>
   );
 }
 
@@ -166,7 +199,7 @@ function MissingDescription({ row }: { row: ListingOverviewRow }) {
 }
 
 /** The catalog's footer, with the publishing status where the catalog has "Publicar". */
-function StatusFooter({ row }: { row: ListingOverviewRow }) {
+function StatusFooter({ row, onEditTitle }: { row: ListingOverviewRow; onEditTitle: () => void }) {
   const health = listingHealth(row);
   const state = listingRunState(row);
   // A pause only alarms when it needs the reseller: a price that no longer pays.
@@ -176,7 +209,7 @@ function StatusFooter({ row }: { row: ListingOverviewRow }) {
     return (
       <div className="space-y-2 border-t border-border pt-3">
         <FailedNotice label={health.label} reason={health.reason} />
-        <RetryButton listingId={row.listingId} />
+        <FailedActions row={row} onEditTitle={onEditTitle} />
         <MissingDescription row={row} />
       </div>
     );
@@ -197,7 +230,7 @@ function StatusFooter({ row }: { row: ListingOverviewRow }) {
           />
           <span className="truncate">{health.label}</span>
         </p>
-        {health.tone === "error" ? <RetryButton listingId={row.listingId} /> : null}
+        {health.tone === "error" ? <FailedActions row={row} onEditTitle={onEditTitle} /> : null}
         {/* Out of stock is already the status line; the badge would only repeat it. */}
         {health.tone !== "error" && row.stock > 0 ? <ProductStockLine stock={row.stock} /> : null}
       </div>
@@ -248,10 +281,12 @@ function ListingCardBody({
   row,
   soldOut,
   showsStatus,
+  onEditTitle,
 }: {
   row: ListingOverviewRow;
   soldOut: boolean;
   showsStatus: boolean;
+  onEditTitle: () => void;
 }) {
   return (
     <div className="flex flex-1 flex-col gap-3 p-4">
@@ -276,7 +311,7 @@ function ListingCardBody({
         <PriceLines row={row} offSale={soldOut} />
         <SalesTrend row={row} />
       </div>
-      {showsStatus ? <StatusFooter row={row} /> : null}
+      {showsStatus ? <StatusFooter row={row} onEditTitle={onEditTitle} /> : null}
       <ListingLinkButton row={row} />
     </div>
   );
@@ -297,6 +332,7 @@ export function ListingCard({
 }) {
   const [isEditingPrice, setIsEditingPrice] = useState(false);
   const openPriceEditor = () => setIsEditingPrice(true);
+  const [isEditingTitle, setIsEditingTitle] = useState(false);
   // Out of the supplier's stock or catalog: either way nothing sells, only the first is "Esgotado".
   const soldOut = row.stock <= 0 || row.unavailable !== null;
   // A store error outranks the stock: it keeps its own line and the retry button.
@@ -339,9 +375,15 @@ export function ListingCard({
         />
       </Hint>
       <ListingMenu row={row} onEditPrice={openPriceEditor} />
-      <ListingCardBody row={row} soldOut={soldOut} showsStatus={!showsSoldOutFooter} />
+      <ListingCardBody
+        row={row}
+        soldOut={soldOut}
+        showsStatus={!showsSoldOutFooter}
+        onEditTitle={() => setIsEditingTitle(true)}
+      />
       {showsSoldOutFooter ? <StoppedFooter row={row} onAdjustPrice={openPriceEditor} /> : null}
       <EditPriceDialog open={isEditingPrice} onOpenChange={setIsEditingPrice} listing={row} />
+      <EditTitleDialog open={isEditingTitle} onOpenChange={setIsEditingTitle} listing={row} />
     </article>
   );
 }

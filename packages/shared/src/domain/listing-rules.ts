@@ -15,6 +15,24 @@ export function canRetryTarget(status: ListingTargetStatus): boolean {
   return status === RETRYABLE_TARGET_STATUS;
 }
 
+/** One store of a listing, as far as editing the listing's title is concerned. */
+export interface TitleEditTarget {
+  readonly status: ListingTargetStatus;
+  /** Whether the marketplace already holds an ad for it (an id or a link came back). */
+  readonly onMarketplace: boolean;
+}
+
+/**
+ * The title may change only while no marketplace holds the ad: every store failed and none
+ * created it, so the retry publishes the new title and nothing live drifts from it.
+ */
+export function canEditListingTitle(targets: readonly TitleEditTarget[]): boolean {
+  if (targets.length === 0) {
+    return false;
+  }
+  return targets.every((target) => canRetryTarget(target.status) && !target.onMarketplace);
+}
+
 export interface PauseTransition {
   readonly from: ListingTargetStatus;
   readonly to: ListingTargetStatus;

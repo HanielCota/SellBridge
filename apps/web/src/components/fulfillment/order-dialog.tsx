@@ -226,7 +226,7 @@ export function OrderOperations({ orderId }: { orderId: string }) {
         </p>
       ) : null}
       {detail.shipments.length === 0 && !blocked ? (
-        <ForwardForm detail={detail} onForwarded={onForwarded} />
+        <ForwardForm detail={detail} onForwarded={onForwarded} onItemLinked={refresh} />
       ) : null}
       {detail.shipments.length > 0 ? (
         <ShipmentList
