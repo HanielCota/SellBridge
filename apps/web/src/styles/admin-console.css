@@ -575,4 +575,29 @@
   .support-band-thirds {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
+
+  /* The subjects card sets the band's height; the cards beside it keep their own height, never
+     taller than it (their content scrolls past that). */
+  .support-band-halves,
+  .support-band-thirds {
+    align-items: start;
+
+    & > .surface-card {
+      height: auto;
+    }
+  }
+
+  .support-band-follower {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    height: 0;
+    min-height: max(100%, 26rem);
+
+    & > .surface-card:only-child {
+      height: auto;
+      min-height: 0;
+      overflow-y: auto;
+    }
+  }
 }

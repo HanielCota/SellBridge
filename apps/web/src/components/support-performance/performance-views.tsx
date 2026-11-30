@@ -164,8 +164,14 @@ function Overview({ report, search, onChange }: ViewProps) {
         )}
       >
         <SubjectsCard report={report} />
-        <TeamCard report={report} />
-        {today === null ? null : <TodayTimeline report={report} today={today} />}
+        <div className="support-band-follower">
+          <TeamCard report={report} />
+        </div>
+        {today === null ? null : (
+          <div className="support-band-follower">
+            <TodayTimeline report={report} today={today} />
+          </div>
+        )}
       </div>
     </div>
   );
