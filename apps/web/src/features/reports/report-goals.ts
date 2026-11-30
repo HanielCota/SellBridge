@@ -62,6 +62,10 @@ const definitionByMetric = new Map<string, ReportGoalDefinition>(
   REPORT_GOALS.map((definition) => [definition.metric, definition]),
 );
 
+const definitionByLabel = new Map<string, ReportGoalEntry>(
+  REPORT_GOALS.map((definition) => [definition.label, definition]),
+);
+
 function isValueInRange(goal: ReportGoal): boolean {
   const definition = definitionByMetric.get(goal.metric);
   if (definition === undefined) {
@@ -215,7 +219,7 @@ function withGoal(
   if (row.kind !== "metric") {
     return row;
   }
-  const definition = REPORT_GOALS.find((item) => item.label === row.label);
+  const definition = definitionByLabel.get(row.label);
   const value = definition === undefined ? undefined : goals.get(definition.metric);
   if (definition === undefined || value === undefined) {
     return row;
