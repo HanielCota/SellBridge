@@ -33,7 +33,10 @@ const searchSchema = z.object({
   total_count: z.number().int().nonnegative(),
 });
 const updateSchema = z.object({
-  success_list: z.array(z.object({ model_id: z.number().int().nonnegative() })).nullish(),
+  // Shopee leaves model_id out of success_list rows for items without variations.
+  success_list: z
+    .array(z.object({ model_id: z.number().int().nonnegative().optional() }))
+    .nullish(),
   failure_list: z.array(z.object({ failed_reason: z.string() })).nullish(),
 });
 const MAX_STOCK = 2_147_483_647;
@@ -259,7 +262,7 @@ export async function publishProduct(
 function checkUpdate(result: z.output<typeof updateSchema>, field: string): void {
   if (
     (result.failure_list?.length ?? 0) > 0 ||
-    !result.success_list?.some((row) => row.model_id === 0)
+    result.success_list?.some((row) => row.model_id === undefined || row.model_id === 0) !== true
   ) {
     throw marketplaceError(
       `A Shopee não confirmou a atualização de ${field}. Confira o anúncio na Central do Vendedor.`,

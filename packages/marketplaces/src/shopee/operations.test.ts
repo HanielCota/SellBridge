@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
+import { logger } from "@sellbridge/shared/logger";
 import { hasMarketplaceCause, LABEL_NOT_READY_CAUSE } from "../errors.ts";
 import type { DownloadImage } from "../tiktok-shop/image-download.ts";
 import {
@@ -290,6 +291,28 @@ describe("Shopee listing and stock", () => {
     expect(calls.some((call) => call.path.endsWith("/upload_image"))).toBe(false);
   });
 
+  it("logs which photo guard fired, with the host but without the link query", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { connector, config } = setup(catalogRoutes);
+    config.downloadImage.mockRejectedValue(new Error("socket hang up"));
+
+    const publishing = connector.publishProduct(
+      STORE,
+      { ...PRODUCT, imageUrls: ["https://photos.example.com/a.jpg?token=secret"] },
+      publishHooks(),
+    );
+
+    await expect(publishing).rejects.toThrow(/foto 1/);
+    expect(warn).toHaveBeenCalledWith("shopee.image_download_failed", {
+      position: 1,
+      host: "photos.example.com",
+      reason: "network",
+      errorName: "Error",
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("secret");
+    warn.mockRestore();
+  });
+
   it("publishes under the first recommended category that has no subcategories", async () => {
     const { connector, calls } = setup({
       ...catalogRoutes,
@@ -484,6 +507,33 @@ describe("Shopee listing and stock", () => {
       { item_id: ITEM_ID, stock_list: [{ model_id: 0, seller_stock: [{ stock: 0 }] }] },
       { item_id: ITEM_ID, price_list: [{ model_id: 0, original_price: 75.9 }] },
     ]);
+  });
+
+  it("accepts a price confirmation without model_id for an item without variations", async () => {
+    const { connector } = setup({
+      "POST /api/v2/product/update_price": () =>
+        success({ failure_list: [], success_list: [{ original_price: 75.9 }] }),
+    });
+
+    const update = connector.updateStockPrice(STORE, {
+      externalId: String(ITEM_ID),
+      priceCents: 7_590,
+    });
+
+    await expect(update).resolves.toBeUndefined();
+  });
+
+  it("fails a sync when Shopee confirms nothing inside an HTTP 200", async () => {
+    const { connector } = setup({
+      "POST /api/v2/product/update_price": () => success({ failure_list: [], success_list: [] }),
+    });
+
+    const update = connector.updateStockPrice(STORE, {
+      externalId: String(ITEM_ID),
+      priceCents: 7_590,
+    });
+
+    await expect(update).rejects.toThrow(/não confirmou a atualização de preço/);
   });
 
   it("fails a sync when Shopee rejects the model inside an HTTP 200", async () => {
