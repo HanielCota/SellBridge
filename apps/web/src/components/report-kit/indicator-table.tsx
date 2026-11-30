@@ -211,7 +211,7 @@ export function IndicatorTable({ rows }: { rows: readonly ReportIndicatorRow[] }
           <section
             key={group.label ?? `group-${index}`}
             aria-label={group.label ?? undefined}
-            className="rounded-2xl bg-muted/55 px-4 pt-4 pb-1"
+            className="rounded-2xl bg-muted/70 px-4 pt-4 pb-1"
           >
             {group.label === null ? null : (
               <div className="mb-2">
