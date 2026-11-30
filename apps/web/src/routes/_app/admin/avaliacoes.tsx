@@ -1,18 +1,26 @@
 import { hasStaffPermission } from "@sellbridge/shared/staff-access";
+import { PERIOD_PRESETS, REVIEW_TAG_LABELS } from "@sellbridge/shared/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { AdminPage, AdminPanel, AdminTabs, type AdminTab } from "@/components/admin-console";
+import { AdminPage, AdminPanel } from "@/components/admin-console";
 import { ModeratedReviewList } from "@/components/admin-reviews/moderated-review-list";
+import { ReviewSummary } from "@/components/admin-reviews/review-summary";
+import { FilterPanel, ListToolbar, type FilterGroupSpec } from "@/components/data/list-toolbar";
+import { SearchInput } from "@/components/data/search-input";
+import { PeriodFilters } from "@/components/reports/period-filters";
 import {
+  RATING_FILTER_LABELS,
+  RATING_FILTERS,
+  TAG_FILTERS,
+  moderationInput,
   moderationSearchSchema,
   type ModerationSearch,
+  type RatingFilter,
+  type TagFilter,
 } from "@/features/admin-reviews/moderation-search";
 import { moderatedReviewsQueryOptions } from "@/features/admin-reviews/reviews.functions";
+import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { prefetchOnServer } from "@/lib/prefetch";
-
-function queryInput(search: ModerationSearch) {
-  return { withCommentOnly: search.withComment, page: search.page };
-}
 
 /**
  * Supplier reviews of every supplier, for moderation only (`reviews.moderate`: supervisors and
@@ -27,56 +35,134 @@ export const Route = createFileRoute("/_app/admin/avaliacoes")({
   validateSearch: moderationSearchSchema,
   loaderDeps: ({ search }) => search,
   loader: ({ context, deps: search }) =>
-    prefetchOnServer(context.queryClient, moderatedReviewsQueryOptions(queryInput(search))),
+    prefetchOnServer(context.queryClient, moderatedReviewsQueryOptions(moderationInput(search))),
   head: () => ({ meta: [{ title: "Avaliações (equipe) | SellBridge" }] }),
   component: ReviewModerationPage,
 });
 
-/** The comments are what moderation reads, so that view comes first and is the default. */
-function reviewTabs(): AdminTab[] {
+const TAG_OPTION_LABELS: Record<TagFilter, string> = { todos: "Todos", ...REVIEW_TAG_LABELS };
+
+function filterGroups(search: ModerationSearch): FilterGroupSpec[] {
   return [
     {
-      key: "with-comment",
-      label: "Com comentário",
-      link: { to: "/admin/avaliacoes", search: { withComment: true, page: 1 } },
+      key: "nota",
+      label: "Nota",
+      options: RATING_FILTERS.map((value) => ({ value, label: RATING_FILTER_LABELS[value] })),
+      value: search.nota,
+      defaultValue: "todas",
     },
     {
-      key: "all",
-      label: "Todas",
-      link: { to: "/admin/avaliacoes", search: { withComment: false, page: 1 } },
+      key: "criterio",
+      label: "Critério",
+      options: TAG_FILTERS.map((value) => ({ value, label: TAG_OPTION_LABELS[value] })),
+      value: search.criterio,
+      defaultValue: "todos",
     },
   ];
+}
+
+function toRating(value: string | undefined): RatingFilter {
+  return RATING_FILTERS.find((option) => option === value) ?? "todas";
+}
+
+function toTag(value: string | undefined): TagFilter {
+  return TAG_FILTERS.find((option) => option === value) ?? "todos";
 }
 
 function useUpdateSearch() {
   const navigate = useNavigate({ from: Route.fullPath });
   return (patch: Partial<ModerationSearch>) =>
     void navigate({
-      search: (previous) => ({ ...previous, ...patch }),
+      search: (previous) => ({ ...previous, page: 1, ...patch }),
       replace: true,
       resetScroll: false,
     });
 }
 
+function ReviewFilters({
+  search,
+  resolved,
+  updateSearch,
+}: {
+  search: ModerationSearch;
+  resolved: { fromDate: string; toDate: string } | null;
+  updateSearch: (patch: Partial<ModerationSearch>) => void;
+}) {
+  const { term, setTerm } = useUrlSearchQuery({
+    urlQuery: search.fornecedor,
+    commitQuery: (value) => updateSearch({ fornecedor: value }),
+  });
+  return (
+    <ListToolbar
+      search={
+        <SearchInput
+          label="Buscar fornecedor"
+          placeholder="Nome do fornecedor"
+          className="w-full"
+          iconClassName="left-3.5"
+          inputClassName="pl-10"
+          value={term}
+          onValueChange={setTerm}
+        />
+      }
+    >
+      <PeriodFilters
+        search={search}
+        presets={PERIOD_PRESETS}
+        resolvedFrom={resolved?.fromDate ?? ""}
+        resolvedTo={resolved?.toDate ?? ""}
+        onChange={(patch) => updateSearch(patch)}
+      />
+      <FilterPanel
+        groups={filterGroups(search)}
+        toggles={[
+          {
+            key: "withComment",
+            label: "Só com comentário",
+            checked: search.withComment,
+            defaultChecked: true,
+          },
+        ]}
+        onApply={({ groups, toggles }) =>
+          updateSearch({
+            nota: toRating(groups.nota),
+            criterio: toTag(groups.criterio),
+            withComment: toggles.withComment ?? true,
+          })
+        }
+      />
+    </ListToolbar>
+  );
+}
+
 function ReviewModerationPage() {
   const search = Route.useSearch();
   const updateSearch = useUpdateSearch();
-  const query = useQuery(moderatedReviewsQueryOptions(queryInput(search)));
+  const query = useQuery(moderatedReviewsQueryOptions(moderationInput(search)));
+  const summary = query.data?.summary ?? null;
   return (
     <AdminPage
       title="Avaliações"
       description="O que os revendedores escreveram sobre os fornecedores. Só a equipe lê os comentários."
-      tabs={
-        <AdminTabs
-          label="Quais avaliações"
-          tabs={reviewTabs()}
-          current={search.withComment ? "with-comment" : "all"}
-        />
-      }
     >
+      <ReviewFilters
+        search={search}
+        resolved={query.data?.period ?? null}
+        updateSearch={updateSearch}
+      />
+      {summary === null ? null : (
+        <ReviewSummary
+          summary={summary}
+          onShowAll={() => updateSearch({ nota: "todas", criterio: "todos", withComment: false })}
+          onShowLow={() => updateSearch({ nota: "baixas", criterio: "todos", withComment: false })}
+          onShowComplaint={(tag) =>
+            updateSearch({ criterio: tag, nota: "todas", withComment: false })
+          }
+        />
+      )}
       <AdminPanel
-        title="Avaliações dos revendedores"
-        label="Avaliações dos revendedores"
+        title="Avaliações dos fornecedores"
+        label="Avaliações dos fornecedores"
         description="Da mais recente à mais antiga."
         {...(query.data === undefined ? {} : { count: query.data.total })}
         flush
@@ -85,11 +171,7 @@ function ReviewModerationPage() {
           query={query}
           showSupplier
           flush
-          emptyText={
-            search.withComment
-              ? "Quando um revendedor comentar uma avaliação, ela aparece aqui."
-              : "Quando um revendedor avaliar um fornecedor, a avaliação aparece aqui."
-          }
+          emptyText="Nenhuma avaliação com esses filtros. Troque o período ou limpe os filtros."
           onPageChange={(page) => updateSearch({ page })}
         />
       </AdminPanel>

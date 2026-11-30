@@ -9,7 +9,11 @@ import { SmartDate } from "@/components/data/smart-date";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Skeleton } from "@/components/ui/skeleton";
-import { hasComment, hasNoReviews, reasonLabels } from "@/features/admin-reviews/moderated-reviews";
+import {
+  hasComment,
+  hasNoReviews,
+  reviewReasons,
+} from "@/features/admin-reviews/moderated-reviews";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 
@@ -45,7 +49,7 @@ function ReviewRow({
   showSupplier: boolean;
   flush: boolean;
 }) {
-  const reasons = reasonLabels(review.tags);
+  const reasons = reviewReasons(review.tags);
   return (
     <li className={cn("space-y-2", flush ? "px-5 py-4" : "py-4 first:pt-0 last:pb-0")}>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -60,7 +64,17 @@ function ReviewRow({
       </div>
       <ReviewComment comment={review.comment} />
       {reasons.length > 0 ? (
-        <p className="text-footnote text-muted-foreground">{reasons.join(" · ")}</p>
+        <ul aria-label="Critérios marcados" className="flex flex-wrap gap-1.5">
+          {reasons.map((reason) => (
+            <li key={reason.label}>
+              <AdminStatus
+                tone={reason.praise ? "success" : "danger"}
+                label={`${reason.praise ? "Elogio" : "Reclamação"}: ${reason.label}`}
+                dot={false}
+              />
+            </li>
+          ))}
+        </ul>
       ) : null}
       <p className="text-footnote break-words text-muted-foreground">
         {review.storeName} · pedido {review.externalOrderId}
