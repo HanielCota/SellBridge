@@ -157,7 +157,7 @@ export function UnreadSubject({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("flex items-center gap-1.5", hanging && "-ml-[9px]")}>
+    <div className={cn("flex items-center gap-1.5", hanging && "-ml-[9px] gap-[11px]")}>
       {unread ? (
         <span className="relative size-2 shrink-0 rounded-full bg-brand">
           <span className="sr-only">{label}</span>
