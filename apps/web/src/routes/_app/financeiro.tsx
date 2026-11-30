@@ -141,7 +141,7 @@ function FinancialSummaryContent() {
 
   const { summary, periodSummary, previous, day, period } = query.data;
   return (
-    <div className="space-y-4">
+    <div className="space-y-8">
       <PeriodRow period={period} onChange={updateSearch} />
       <MoneyOverview current={periodSummary} previous={previous} />
       <div className="grid gap-4 lg:grid-cols-2">

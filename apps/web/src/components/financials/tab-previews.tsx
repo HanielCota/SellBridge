@@ -6,6 +6,7 @@ import type {
 import { formatCents } from "@sellbridge/shared/money";
 import type { ReactNode } from "react";
 import { ProductVisual } from "@/components/catalog/product-visual";
+import { ReportCard } from "@/components/report-kit/report-card";
 import { OrderStatusBadge } from "@/components/reports/order-status-badge";
 import { isVoidOrder, ProfitAmount } from "./order-parts";
 
@@ -24,34 +25,27 @@ function plural(count: number, one: string, many: string): string {
   return `${countFormatter.format(count)} ${count === 1 ? one : many}`;
 }
 
-/** A card that previews another tab: its title, a few rows, a one-line footnote and the way there. */
+/** A card that previews another tab: the report's card, a few rows, a footnote and the way there. */
 function PreviewCard({
   title,
-  id,
+  note,
   link,
   footnote,
   children,
 }: {
   title: string;
-  id: string;
+  note: string;
   link: ReactNode;
   footnote: ReactNode;
   children: ReactNode;
 }) {
   return (
-    <section
-      aria-labelledby={id}
-      className="surface-card flex min-w-0 flex-col gap-3 rounded-3xl bg-card p-5"
-    >
-      <div className="flex min-h-9 items-center justify-between gap-3">
-        <h2 id={id} className="text-subhead font-semibold">
-          {title}
-        </h2>
-        {link}
-      </div>
+    <ReportCard title={title} note={note} actions={link} className="flex flex-col">
       <div className="flex-1">{children}</div>
-      <p className="border-t border-border pt-3 text-footnote text-muted-foreground">{footnote}</p>
-    </section>
+      <p className="mt-3 border-t border-border pt-3 text-footnote text-muted-foreground">
+        {footnote}
+      </p>
+    </ReportCard>
   );
 }
 
@@ -104,8 +98,8 @@ export function ReportPreview({
 }) {
   return (
     <PreviewCard
-      title="Mais vendidos"
-      id="summary-top-products"
+      title="Produtos mais vendidos"
+      note="Os 5 que mais venderam no período, pela receita."
       link={link}
       footnote={<ReportFootnote summary={summary} />}
     >
@@ -189,7 +183,7 @@ export function StatementPreview({
   return (
     <PreviewCard
       title="Últimos pedidos"
-      id="summary-latest-orders"
+      note="Os 5 mais recentes, com o lucro de cada um."
       link={link}
       footnote={<StatementFootnote summary={summary} />}
     >

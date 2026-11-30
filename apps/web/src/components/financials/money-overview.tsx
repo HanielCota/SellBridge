@@ -1,6 +1,7 @@
 import type { SalesSummary } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
 import { ChangeCell } from "@/components/report-kit/indicator-table";
+import { ReportCard } from "@/components/report-kit/report-card";
 import { ReportHeadlines } from "@/components/report-kit/report-headlines";
 import { HintedText } from "@/components/ui/hint";
 import type { ReportMetricRow } from "@/features/report-kit/report-model";
@@ -122,25 +123,17 @@ function PartRow({ part }: { part: MoneyPart }) {
 function WhereMoneyWent({ current, previous }: { current: SalesSummary; previous: SalesSummary }) {
   const parts = moneyBreakdown(current, previous);
   return (
-    <section
-      aria-labelledby="money-split-title"
-      className="surface-card flex flex-col gap-4 rounded-3xl bg-card p-5"
+    <ReportCard
+      title="Para onde foi o dinheiro"
+      note="Valor, parte das vendas e mudança em relação ao período anterior."
     >
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h2 id="money-split-title" className="text-subhead font-semibold">
-          Para onde foi o dinheiro
-        </h2>
-        <p className="text-footnote text-muted-foreground">
-          Valor, parte das vendas e mudança vs. período anterior
-        </p>
-      </div>
       <SplitBar parts={parts} />
-      <ul className="divide-y divide-border">
+      <ul className="mt-2 divide-y divide-border">
         {parts.map((part) => (
           <PartRow key={part.key} part={part} />
         ))}
       </ul>
-    </section>
+    </ReportCard>
   );
 }
 
@@ -156,7 +149,7 @@ export function MoneyOverview({
   previous: SalesSummary;
 }) {
   return (
-    <div className="space-y-4">
+    <div className="space-y-8">
       <ReportHeadlines rows={summaryHeadlines(current, previous)} />
       <WhereMoneyWent current={current} previous={previous} />
     </div>
