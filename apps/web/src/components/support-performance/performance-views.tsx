@@ -145,16 +145,19 @@ function Overview({ report, search, onChange }: ViewProps) {
           detail={<HealthDrillDown metric={metric} report={report} />}
         />
       )}
+      {/* The chart shares its row with "Precisa de você" (same height); the team sits under it. */}
       <div className="support-band support-band-rail">
-        <div className="flex min-w-0 flex-col gap-4 *:shrink-0 xl:gap-5">
+        <div className="xl:col-start-1 xl:row-start-1">
           <PerformanceChartCard
             report={report}
             chart={search.grafico}
             onChartChange={(grafico: SupportPerformanceChart) => onChange({ grafico })}
           />
         </div>
-        <div className="flex min-w-0 flex-col gap-4 *:shrink-0 max-xl:order-first xl:gap-5">
+        <div className="max-xl:order-first xl:col-start-2 xl:row-start-1">
           <NextStepsCard report={report} handlers={handlers} />
+        </div>
+        <div className="xl:col-start-2 xl:row-start-2">
           <TeamCard report={report} />
         </div>
       </div>
