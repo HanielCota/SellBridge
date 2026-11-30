@@ -243,7 +243,7 @@ export function ManualSaleDialog({
   const { draft, errors, step, changeDraft } = sale;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="flex flex-col gap-0 overflow-hidden p-0 sm:max-w-xl max-sm:top-auto max-sm:bottom-0 max-sm:max-h-[92dvh] max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:data-[state=open]:slide-in-from-bottom-8 max-sm:data-[state=open]:zoom-in-100">
+      <DialogContent className="flex flex-col gap-0 overflow-hidden p-0 h-[min(42rem,calc(100dvh-2rem))] sm:max-w-xl max-sm:top-auto max-sm:bottom-0 max-sm:h-[92dvh] max-sm:max-h-[92dvh] max-sm:max-w-full max-sm:translate-y-0 max-sm:rounded-b-none max-sm:data-[state=open]:slide-in-from-bottom-8 max-sm:data-[state=open]:zoom-in-100">
         <form
           noValidate
           className="flex min-h-0 flex-1 flex-col"
