@@ -1,15 +1,25 @@
+import { logger } from "@sellbridge/shared/logger";
 import { isNoBrand, normalizedBrandWords } from "@sellbridge/shared/product-brand";
 import { readPackageMeasure } from "@sellbridge/shared/shipping-weight";
 import { z } from "zod";
 import { marketplaceError } from "../errors.ts";
 import type { PublishProductInput, StoreCredentials } from "../types.ts";
+import { chooseLeafBelow, type ShopeeCategory } from "./category-match.ts";
 import { requestShop, type ShopeeContext } from "./client.ts";
 
 const id = z.number().int().positive();
 const BRAZILIAN_PORTUGUESE = "pt-br";
 const candidateSchema = z.object({ category_id: z.array(id) });
 const categoryTreeSchema = z.object({
-  category_list: z.array(z.object({ category_id: id, has_children: z.boolean() })),
+  category_list: z.array(
+    z.object({
+      category_id: id,
+      parent_category_id: z.number().int().nonnegative().nullish(),
+      has_children: z.boolean(),
+      original_category_name: z.string().nullish(),
+      display_category_name: z.string().nullish(),
+    }),
+  ),
 });
 const translatedName = z.object({ language: z.string(), value: z.string() });
 const fieldsSchema = z.object({
@@ -138,7 +148,29 @@ export async function recommendCategory(
     );
   }
 
-  return firstLeafCategory(context, store, result.category_id);
+  return firstLeafCategory(context, store, result.category_id, title);
+}
+
+const GENERAL_ONLY =
+  "A Shopee só sugeriu categorias gerais para este produto. Escreva no título o tipo exato do produto (ex.: “Vestido midi de linho”) e publique de novo.";
+
+function generalOnlyMessage(options: readonly string[]): string {
+  if (options.length === 0) {
+    return GENERAL_ONLY;
+  }
+  return `A Shopee só sugeriu categorias gerais para este produto. Escreva no título o tipo exato do produto, com o nome que a Shopee usa (${options.join(", ")}), e publique de novo.`;
+}
+
+function toShopeeCategory(
+  category: z.output<typeof categoryTreeSchema>["category_list"][number],
+): ShopeeCategory {
+  const name = category.display_category_name ?? category.original_category_name ?? null;
+  return {
+    categoryId: category.category_id,
+    parentCategoryId: category.parent_category_id ?? null,
+    hasChildren: category.has_children,
+    name: name === null || name.trim() === "" ? null : name.trim(),
+  };
 }
 
 // Shopee only accepts leaf categories on add_item, but category_recommend may suggest parents.
@@ -146,6 +178,7 @@ async function firstLeafCategory(
   context: ShopeeContext,
   store: StoreCredentials,
   recommended: readonly number[],
+  title: string,
 ) {
   const tree = await requestShop(context, {
     accessToken: store.accessToken,
@@ -171,10 +204,13 @@ async function firstLeafCategory(
     );
   }
 
-  throw marketplaceError(
-    "A Shopee só sugeriu categorias gerais para este produto. Escreva no título o tipo exato do produto (ex.: “Vestido midi de linho”) e publique de novo.",
-    { retryable: false },
-  );
+  const choice = chooseLeafBelow(tree.category_list.map(toShopeeCategory), recommended, title);
+  if (choice.kind === "leaf") {
+    logger.info("shopee.category_descended", { recommended, chosen: choice.categoryId });
+    return choice.categoryId;
+  }
+  logger.warn("shopee.category_general_only", { recommended, options: choice.options.length });
+  throw marketplaceError(generalOnlyMessage(choice.options), { retryable: false });
 }
 
 type Category = z.output<typeof fieldsSchema>["list"][number];

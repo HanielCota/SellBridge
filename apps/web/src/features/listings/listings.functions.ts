@@ -7,6 +7,7 @@ import {
   listStoreConnections,
   resetListingErrorsForRetry,
   storesListingProduct,
+  updateUnpublishedListingTitle,
 } from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
 import {
@@ -14,6 +15,7 @@ import {
   createListingSchema,
   listingPriceCentsSchema,
   listingsSearchSchema,
+  listingTitleSchema,
   MAX_LISTING_BATCH,
 } from "@sellbridge/shared/schemas";
 import { createServerFn } from "@tanstack/react-start";
@@ -85,25 +87,35 @@ const listingIdsSchema = z.object({
   listingIds: z.array(z.uuid()).min(1).max(MAX_LISTING_BATCH),
 });
 
+async function retryForTenant(tenantId: string, listingIds: readonly string[]) {
+  const targetIds = await resetListingErrorsForRetry(database, tenantId, listingIds, {
+    billing: billingRules(),
+  });
+  await enqueueTargets(tenantId, targetIds);
+  logger.info("listing.retry_requested", { tenantId, targets: targetIds.length });
+  return { retried: targetIds.length };
+}
+
 /** Puts every failed store of the chosen listings back in the publishing queue. */
 export const retryListings = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware])
   .validator(listingIdsSchema)
+  .handler(async ({ context, data }) => retryForTenant(context.tenantId, data.listingIds));
+
+/**
+ * "Corrigir título": a listing no marketplace took gets the reseller's new title and goes back
+ * to the queue with it, since the retry publishes the listing's own title, not the product's.
+ */
+export const retitleAndRetryListingFn = createServerFn({ method: "POST" })
+  .middleware([tenantMiddleware])
+  .validator(z.object({ listingId: z.uuid(), title: listingTitleSchema }))
   .handler(async ({ context, data }) => {
-    const targetIds = await resetListingErrorsForRetry(
-      database,
-      context.tenantId,
-      data.listingIds,
-      {
-        billing: billingRules(),
-      },
-    );
-    await enqueueTargets(context.tenantId, targetIds);
-    logger.info("listing.retry_requested", {
+    await updateUnpublishedListingTitle(database, context.tenantId, data);
+    logger.info("listing.title_corrected", {
       tenantId: context.tenantId,
-      targets: targetIds.length,
+      listingId: data.listingId,
     });
-    return { retried: targetIds.length };
+    return retryForTenant(context.tenantId, [data.listingId]);
   });
 
 /**

@@ -4,6 +4,8 @@ export interface ForwardItem {
   supplierId: string | null;
   supplierName: string | null;
   supplierActive: boolean | null;
+  /** Sold from an ad made outside SellBridge that the reseller can tie to a product here. */
+  linkable: boolean;
 }
 
 /**
@@ -15,6 +17,11 @@ export function forwardBlockers(items: readonly ForwardItem[]): string[] {
     return ["Este pedido chegou sem itens. Fale com o suporte para conferir a venda."];
   }
   return items.flatMap((item) => {
+    if (item.supplierId === null && item.linkable) {
+      return [
+        `“${item.title}” foi vendido por um anúncio criado direto na Shopee. Toque em “Escolher o produto” ao lado do item e diga qual produto do catálogo é este.`,
+      ];
+    }
     if (item.supplierId === null) {
       return [
         `“${item.title}” não está ligado a um produto do SellBridge: o fornecedor apagou o produto ou o anúncio foi criado fora daqui.`,
@@ -26,5 +33,22 @@ export function forwardBlockers(items: readonly ForwardItem[]): string[] {
       ];
     }
     return [];
+  });
+}
+
+/**
+ * True when the only blockers are items the reseller can tie to a product on the order itself,
+ * so support is just the fallback. An order with no items or a deactivated supplier still needs
+ * the team.
+ */
+export function onlyLinkableBlockers(items: readonly ForwardItem[]): boolean {
+  if (items.length === 0) {
+    return false;
+  }
+  return items.every((item) => {
+    if (item.supplierId === null) {
+      return item.linkable;
+    }
+    return item.supplierActive !== false;
   });
 }

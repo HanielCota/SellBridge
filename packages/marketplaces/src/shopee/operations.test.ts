@@ -146,6 +146,29 @@ describe("Shopee listing and stock", () => {
     });
   });
 
+  it.each([
+    { cest: null, sent: "00" },
+    { cest: "2802100", sent: "2802100" },
+  ])("sends the CEST $sent when the product's CEST is $cest", async ({ cest, sent }) => {
+    const { connector, calls } = setup({
+      ...catalogRoutes,
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+    });
+
+    await connector.publishProduct(
+      STORE,
+      { ...PRODUCT, productFiscal: { ...PRODUCT.productFiscal, cest } },
+      {
+        creationStartedAt: null,
+        beforeCreate: vi.fn<() => Promise<void>>(async () => undefined),
+        creationRejected: vi.fn<() => Promise<void>>(),
+        creationAbsent: vi.fn<() => Promise<void>>(),
+      },
+    );
+
+    expect(calls.at(-1)?.json).toMatchObject({ tax_info: { ncm: "42029200", cest: sent } });
+  });
+
   it("publishes under the first recommended category that has no subcategories", async () => {
     const { connector, calls } = setup({
       ...catalogRoutes,
@@ -181,6 +204,75 @@ describe("Shopee listing and stock", () => {
 
     await expect(publishing).rejects.toThrow(/A Shopee só sugeriu categorias gerais/);
     expect(calls.some((call) => call.path.endsWith("/add_item"))).toBe(false);
+  });
+
+  describe("when Shopee suggests only a general category", () => {
+    const bagRoutes = {
+      ...catalogRoutes,
+      "GET /api/v2/product/category_recommend": () => success({ category_id: [100_001] }),
+      "GET /api/v2/product/get_category": () =>
+        success({
+          category_list: [
+            {
+              category_id: 100_001,
+              parent_category_id: 0,
+              has_children: true,
+              display_category_name: "Bolsas Femininas",
+            },
+            {
+              category_id: 100_021,
+              parent_category_id: 100_001,
+              has_children: false,
+              display_category_name: "Bolsas de Ombro",
+            },
+            {
+              category_id: 100_022,
+              parent_category_id: 100_001,
+              has_children: false,
+              display_category_name: "Bolsas Transversais",
+            },
+          ],
+        }),
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+    };
+
+    it("publishes under the subcategory the title names", async () => {
+      const { connector, calls } = setup(bagRoutes);
+
+      await connector.publishProduct(
+        STORE,
+        { ...PRODUCT, title: "Bolsa feminina baguete pequena de ombro rosa" },
+        {
+          creationStartedAt: null,
+          beforeCreate: vi.fn<() => Promise<void>>(async () => undefined),
+          creationRejected: vi.fn<() => Promise<void>>(),
+          creationAbsent: vi.fn<() => Promise<void>>(),
+        },
+      );
+
+      expect(calls.at(-1)?.json).toMatchObject({ category_id: 100_021 });
+    });
+
+    it("names the subcategories to write when the title fits more than one", async () => {
+      const { connector, calls } = setup(bagRoutes);
+
+      const publishing = connector.publishProduct(
+        STORE,
+        { ...PRODUCT, title: "BOLSA BAGUETE - ROSÊ" },
+        {
+          creationStartedAt: null,
+          beforeCreate: vi.fn<() => Promise<void>>(async () => undefined),
+          creationRejected: vi.fn<() => Promise<void>>(),
+          creationAbsent: vi.fn<() => Promise<void>>(),
+        },
+      );
+
+      await expect(publishing).rejects.toMatchObject({
+        message: expect.stringContaining("(Bolsas de Ombro, Bolsas Transversais)"),
+        details: { retryable: false },
+      });
+      expect(calls.some((call) => call.path.endsWith("/add_item"))).toBe(false);
+    });
   });
 
   it("retries when Shopee omits a recommended category from the tree and no leaf is confirmed", async () => {
