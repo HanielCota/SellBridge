@@ -9,7 +9,7 @@ import {
 } from "@sellbridge/shared/schemas";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useState } from "react";
 import type { z } from "zod";
 import { FilterPanel, ListToolbar } from "@/components/data/list-toolbar";
 import { PaginationBar } from "@/components/data/pagination-bar";
@@ -141,13 +141,12 @@ function OrdersPage() {
       ) : null}
       {search.view === "reviews" ? (
         <>
-          <OrderFilters action={manualSaleButton} />
+          <OrderFilters />
           <OrderList onReview={setTarget} />
         </>
       ) : null}
       {search.view === "tracking" ? (
         <OrderTracking
-          action={manualSaleButton}
           trackOrder={search.trackOrder}
           onTrackOrder={(trackOrder) => updateOperations({ trackOrder })}
         />
@@ -171,10 +170,10 @@ const REVIEW_GROUP_OPTIONS = REVIEW_FILTERS.map((value) => ({
 }));
 
 /**
- * Search on the left; which orders to show (to review, reviewed, all) inside "Filtros"; the page's
- * action last, as on every Pedidos view.
+ * Search on the left; which orders to show (to review, reviewed, all) inside "Filtros". No page
+ * action here: the "Avaliar" on each row is what this view is for.
  */
-function OrderFilters({ action }: { action: ReactNode }) {
+function OrderFilters() {
   const search = Route.useSearch();
   const updateSearch = useOrdersNavigation();
   const { term, setTerm } = useUrlSearchQuery({
@@ -183,7 +182,6 @@ function OrderFilters({ action }: { action: ReactNode }) {
   });
   return (
     <ListToolbar
-      action={action}
       search={
         <SearchInput
           label="Buscar pedido"
