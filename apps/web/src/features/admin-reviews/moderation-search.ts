@@ -95,3 +95,22 @@ export function moderationInput(search: ModerationSearch): ModeratedReviewsInput
       search.fornecedor === undefined || search.fornecedor === "" ? undefined : search.fornecedor,
   };
 }
+
+export type SummaryCardKey = "all" | "low" | "complaint";
+
+/**
+ * The summary card that matches the filters in use, lit like the report's lead card; none when
+ * the filters are something no card applies (a single star count, another complaint).
+ */
+export function activeSummaryCard(
+  filters: { nota: string; criterio: string },
+  topComplaint: string | null,
+): SummaryCardKey | null {
+  if (filters.criterio !== "todos") {
+    return filters.criterio === topComplaint && filters.nota === "todas" ? "complaint" : null;
+  }
+  if (filters.nota === "baixas") {
+    return "low";
+  }
+  return filters.nota === "todas" ? "all" : null;
+}

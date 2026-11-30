@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  activeSummaryCard,
   moderatedReviewsInputSchema,
   moderationInput,
   moderationSearchSchema,
@@ -106,5 +107,18 @@ describe("moderationInput", () => {
 
     expect(input.tag).toBeUndefined();
     expect(input.supplierQuery).toBeUndefined();
+  });
+});
+
+describe("activeSummaryCard", () => {
+  it("lights the card whose filter is in use, not always the first", () => {
+    expect(activeSummaryCard({ nota: "baixas", criterio: "todos" }, "damaged")).toBe("low");
+    expect(activeSummaryCard({ nota: "todas", criterio: "damaged" }, "damaged")).toBe("complaint");
+    expect(activeSummaryCard({ nota: "todas", criterio: "todos" }, "damaged")).toBe("all");
+  });
+
+  it("lights none when no card applies the filters in use", () => {
+    expect(activeSummaryCard({ nota: "5", criterio: "todos" }, "damaged")).toBeNull();
+    expect(activeSummaryCard({ nota: "todas", criterio: "late" }, "damaged")).toBeNull();
   });
 });

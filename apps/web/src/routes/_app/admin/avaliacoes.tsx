@@ -12,6 +12,7 @@ import {
   RATING_FILTER_LABELS,
   RATING_FILTERS,
   TAG_FILTERS,
+  activeSummaryCard,
   moderationInput,
   moderationSearchSchema,
   type ModerationSearch,
@@ -153,6 +154,7 @@ function ReviewModerationPage() {
       {summary === null ? null : (
         <ReviewSummary
           summary={summary}
+          active={activeSummaryCard(search, summary.topComplaint?.tag ?? null)}
           onShowAll={() => updateSearch({ nota: "todas", criterio: "todos", withComment: false })}
           onShowLow={() => updateSearch({ nota: "baixas", criterio: "todos", withComment: false })}
           onShowComplaint={(tag) =>

@@ -1,6 +1,7 @@
 import type { ModerationSummary } from "@sellbridge/database/repositories";
 import { REVIEW_TAG_LABELS, reviewTagSchema, type ReviewTag } from "@sellbridge/shared/schemas";
 import type { ReactNode } from "react";
+import type { SummaryCardKey } from "@/features/admin-reviews/moderation-search";
 import { changeCopy, formatRating } from "@/features/support/performance-format";
 import { cn } from "@/lib/utils";
 
@@ -22,28 +23,30 @@ function SummaryCard({
   label,
   figure,
   change,
-  lead = false,
+  active = false,
   onClick,
 }: {
   label: string;
   figure: string;
   change: ReactNode;
-  lead?: boolean;
+  /** The card whose filter is in use is the one lit. */
+  active?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       onClick={onClick}
+      aria-pressed={active}
       className={cn(
         "surface-interactive flex min-h-32 min-w-0 flex-col gap-1 rounded-3xl p-5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-        lead ? "bg-brand/10" : "bg-card",
+        active ? "bg-brand/10" : "bg-card",
       )}
     >
       <span
         className={cn(
           "text-footnote",
-          lead ? "font-medium text-brand-text" : "text-muted-foreground",
+          active ? "font-medium text-brand-text" : "text-muted-foreground",
         )}
       >
         {label}
@@ -91,15 +94,18 @@ function complaintTag(summary: ModerationSummary): ReviewTag | null {
 
 function ComplaintCard({
   summary,
+  active,
   onShowComplaint,
 }: {
   summary: ModerationSummary;
+  active: boolean;
   onShowComplaint: (tag: ReviewTag) => void;
 }) {
   const tag = complaintTag(summary);
   const times = summary.topComplaint?.count ?? 0;
   return (
     <SummaryCard
+      active={active}
       label="Reclamação mais marcada"
       figure={tag === null ? "Nenhuma" : REVIEW_TAG_LABELS[tag]}
       onClick={() => {
@@ -123,8 +129,10 @@ export function ReviewSummary({
   onShowLow,
   onShowAll,
   onShowComplaint,
+  active,
 }: {
   summary: ModerationSummary;
+  active: SummaryCardKey | null;
   onShowLow: () => void;
   onShowAll: () => void;
   onShowComplaint: (tag: ReviewTag) => void;
@@ -132,7 +140,7 @@ export function ReviewSummary({
   return (
     <section aria-label="Resumo das avaliações" className="grid gap-4 sm:grid-cols-3">
       <SummaryCard
-        lead
+        active={active === "all"}
         label="Nota média"
         figure={summary.average === null ? "—" : formatRating(summary.average)}
         onClick={onShowAll}
@@ -148,6 +156,7 @@ export function ReviewSummary({
         }
       />
       <SummaryCard
+        active={active === "low"}
         label="Notas baixas (1 a 3)"
         figure={count.format(summary.low)}
         onClick={onShowLow}
@@ -161,7 +170,11 @@ export function ReviewSummary({
           />
         }
       />
-      <ComplaintCard summary={summary} onShowComplaint={onShowComplaint} />
+      <ComplaintCard
+        summary={summary}
+        active={active === "complaint"}
+        onShowComplaint={onShowComplaint}
+      />
     </section>
   );
 }
