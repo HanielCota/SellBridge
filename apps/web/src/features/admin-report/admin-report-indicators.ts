@@ -18,7 +18,7 @@ import type {
   ReportValueFormat,
 } from "@/features/report-kit/report-model";
 import type { PeriodRows, WindowRows } from "./admin-report-rows";
-import { ON_TIME_TARGET, RATING_TARGET } from "./admin-report-rules";
+import { NO_REOPEN_TARGET, ON_TIME_TARGET, RATING_TARGET } from "./admin-report-rules";
 
 const countFormatter = new Intl.NumberFormat("pt-BR");
 const P90 = 0.9;
@@ -121,6 +121,7 @@ function closedRows(period: PeriodRows, from: Date, now: Date): ReportIndicatorR
       base: baseOf(noReopen.sample, "encerrados há mais de 7 dias"),
       rate: noReopen.value,
       previous: noReopenOf(previous.resolutions, now).value,
+      target: NO_REOPEN_TARGET,
       sense: "higher_is_better",
     }),
     metric({

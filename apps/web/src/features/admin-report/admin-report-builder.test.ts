@@ -49,9 +49,16 @@ describe("admin monthly report", () => {
     expect(metric("Respondidos dentro do prazo")).toMatchObject({
       rate: 1 / 3,
       base: "de 3 respondidos ou com prazo vencido",
-      target: { value: 0.8, kind: "min" },
+      target: { value: 0.9, kind: "min" },
     });
-    expect(metric("Nota média")).toMatchObject({ rate: 3.5, base: "de 2 notas" });
+    expect(metric("Nota média")).toMatchObject({
+      rate: 3.5,
+      base: "de 2 notas",
+      target: { value: 4.5, kind: "min" },
+    });
+    expect(metric("Resolvidos sem reabrir")).toMatchObject({
+      target: { value: 0.9, kind: "min" },
+    });
   });
 
   it("lists who worked in the period, a former member included, and leaves out who did not", () => {
