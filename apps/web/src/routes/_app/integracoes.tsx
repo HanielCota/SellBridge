@@ -13,6 +13,7 @@ import { resellerBlingOutcomeSearch } from "@/features/reseller-bling/reseller-b
 import { resellerBlingQueryOptions } from "@/features/reseller-bling/reseller-bling.queries";
 import { webhookEndpointsQueryOptions } from "@/features/public-api/webhooks.queries";
 import { prefetchOnServer } from "@/lib/prefetch";
+import { SectionBoundary } from "@/components/feedback/section-boundary";
 
 export const Route = createFileRoute("/_app/integracoes")({
   validateSearch: resellerBlingOutcomeSearch,
@@ -34,10 +35,16 @@ function IntegrationsPage() {
     <IntegrationsLockContext value={isImpersonating}>
       <IntegrationsLayout>
         {isImpersonating ? <IntegrationsLockNotice /> : null}
-        <ResellerBlingSection outcome={bling} />
+        <SectionBoundary section="bling">
+          <ResellerBlingSection outcome={bling} />
+        </SectionBoundary>
         <DeveloperArea>
-          <ApiKeysSection />
-          <WebhooksSection />
+          <SectionBoundary section="api-keys">
+            <ApiKeysSection />
+          </SectionBoundary>
+          <SectionBoundary section="webhooks">
+            <WebhooksSection />
+          </SectionBoundary>
         </DeveloperArea>
       </IntegrationsLayout>
     </IntegrationsLockContext>
