@@ -47,7 +47,14 @@ export function ParcelProgress({ steps }: { steps: readonly ProgressStep[] }) {
             aria-current={step.state === "current" ? "step" : undefined}
           >
             <span className="flex items-center" aria-hidden="true">
-              <span className={cn("size-3 shrink-0 rounded-full", DOT_CLASSES[step.state])} />
+              <span
+                className={cn("relative size-3 shrink-0 rounded-full", DOT_CLASSES[step.state])}
+              >
+                {/* The step it is on breathes like an unread ticket, so the eye finds it first. */}
+                {step.state === "current" ? (
+                  <span className="absolute inset-0 animate-ping rounded-full bg-brand-strong opacity-40 [animation-duration:2s] motion-reduce:hidden" />
+                ) : null}
+              </span>
               {index === steps.length - 1 ? null : (
                 <span
                   className={cn(
