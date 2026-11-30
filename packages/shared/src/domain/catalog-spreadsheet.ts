@@ -286,7 +286,12 @@ function ncmField(text: string): string {
   return trimmed;
 }
 
-/** "Peso (Kg)" in grams, rounded to one decimal; a zero or blank weight is left blank. */
+const MIN_PACKAGE_GRAMS = 1;
+
+/**
+ * "Peso (Kg)" in whole grams (at least 1); a zero or blank weight is left blank. A fraction of a
+ * gram under 10 g would read as kilograms typed in grams and stop the whole sheet.
+ */
 function weightGramsField(text: string): string {
   const kilograms = parseDecimal(text);
   if (kilograms === null) {
@@ -295,7 +300,7 @@ function weightGramsField(text: string): string {
   if (kilograms <= 0) {
     return kilograms === 0 ? "" : text.trim();
   }
-  return String(Math.round(kilograms * GRAMS_PER_KILOGRAM * 10) / 10);
+  return String(Math.max(MIN_PACKAGE_GRAMS, Math.round(kilograms * GRAMS_PER_KILOGRAM)));
 }
 
 function numberedHeaders(headers: readonly string[], pattern: RegExp): string[] {

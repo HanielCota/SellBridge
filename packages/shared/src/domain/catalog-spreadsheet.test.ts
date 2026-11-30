@@ -233,6 +233,33 @@ describe("buildCatalogImport", () => {
     expect(parsed.rows[1]?.product.fiscal?.ncm).toBeUndefined();
   });
 
+  it("rounds a light EnvioVelox weight to whole grams instead of blocking the sheet", () => {
+    const sheet = detectSpreadsheet(
+      {
+        name: "Sheet1",
+        rows: [
+          envioVeloxHeader,
+          envioVeloxRow("ENV-5", "0.0055", "Calçados", ""),
+          envioVeloxRow("ENV-6", "0,0004", "Calçados", ""),
+        ],
+      },
+      "enviovelox.xlsx",
+    );
+    if (sheet === null) {
+      throw new Error("EnvioVelox sheet not detected");
+    }
+
+    const parsed = parseProductCsv(buildCatalogImport({ sheets: [sheet], categories }).csv);
+
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.rows[0]?.product.mercadoLivreAttributes).toMatchObject({
+      SELLER_PACKAGE_WEIGHT: "6 g",
+    });
+    expect(parsed.rows[1]?.product.mercadoLivreAttributes).toMatchObject({
+      SELLER_PACKAGE_WEIGHT: "1 g",
+    });
+  });
+
   it("deve preferir o preço de custo quando ele for maior que zero", () => {
     const withCost = bag.with(3, "20,5");
 
