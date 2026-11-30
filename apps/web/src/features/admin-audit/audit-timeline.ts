@@ -118,19 +118,22 @@ function dayLabel(key: string, now: Date): string {
   return near === null ? date : `${near} · ${date}`;
 }
 
-/** Rows split by calendar day, in the order they came. */
+/**
+ * Rows split by calendar day, in the order they came. A visit sits where its exit was met but is
+ * dated by its entry, so one across midnight joins its own day instead of splitting the next.
+ */
 export function groupAuditByDay(rows: readonly AuditRow[], now: Date): AuditDay[] {
-  const days: AuditDay[] = [];
+  const days = new Map<string, AuditDay>();
   for (const row of rows) {
     const key = brazilDayKey(auditRowDate(row));
-    const last = days.at(-1);
-    if (last?.key === key) {
-      last.rows.push(row);
+    const day = days.get(key);
+    if (day !== undefined) {
+      day.rows.push(row);
       continue;
     }
-    days.push({ key, label: dayLabel(key, now), rows: [row] });
+    days.set(key, { key, label: dayLabel(key, now), rows: [row] });
   }
-  return days;
+  return [...days.values()];
 }
 
 const MINUTES_PER_HOUR = 60;

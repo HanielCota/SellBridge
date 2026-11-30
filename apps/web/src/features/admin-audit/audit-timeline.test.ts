@@ -117,6 +117,23 @@ function visitOf(start: string, end: string | null): AuditVisit {
   };
 }
 
+describe("groupAuditByDay with a visit across midnight", () => {
+  it("keeps one section per day", () => {
+    const now = new Date("2026-11-30T15:00:00Z");
+    const rows = mergeVisits([
+      entry("a", "ban_changed", "2026-11-30T12:00:00Z", "bia"),
+      entry("exit", "impersonation_ended", "2026-11-30T03:10:00Z"),
+      entry("b", "ban_changed", "2026-11-30T03:05:00Z", "bia"),
+      entry("start", "impersonated", "2026-11-30T02:50:00Z"),
+    ]);
+
+    const days = groupAuditByDay(rows, now);
+
+    expect(days.map((day) => day.key)).toEqual(["2026-11-30", "2026-11-29"]);
+    expect(days[0]?.rows.map((row) => row.id)).toEqual(["a", "b"]);
+  });
+});
+
 describe("visitDurationLabel", () => {
   it("writes minutes, then hours and minutes", () => {
     expect(visitDurationLabel(visitOf("2026-11-30T14:00:00Z", "2026-11-30T14:12:30Z"))).toBe(
