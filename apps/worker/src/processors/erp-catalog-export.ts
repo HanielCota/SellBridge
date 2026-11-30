@@ -28,6 +28,8 @@ export interface ErpCatalogExportSummary {
 }
 
 const PRODUCTS_PER_PAGE = 100;
+const CATALOG_EXPORT_UNCONFIGURED_REASON =
+  "O envio do catálogo ao Bling não rodou: faltam as chaves do aplicativo Bling da plataforma. Configure BLING_CLIENT_ID e BLING_CLIENT_SECRET no robô.";
 /** SKUs per `GET /produtos?codigos[]=` lookup, keeping the URL short. */
 const CODES_PER_LOOKUP = 20;
 
@@ -221,7 +223,10 @@ export function createErpCatalogExportProcessor(dependencies: ErpCatalogExportDe
     const { supplierId } = erpCatalogExportJobSchema.parse(data);
     const credentials = dependencies.blingCredentials;
     if (credentials === null) {
-      logger.warn("erp.catalog_export_unconfigured", { supplierId });
+      logger.warn("erp.catalog_export_unconfigured", {
+        supplierId,
+        reason: CATALOG_EXPORT_UNCONFIGURED_REASON,
+      });
       return EMPTY_TALLY.summary;
     }
     const client = supplierBlingClient(

@@ -53,6 +53,9 @@ function marketplaceCredentials(
  * the parcel yet answers with an error: thrown for BullMQ to try again later, until the last
  * attempt, which gives up instead (the reseller still forwards by hand).
  */
+const AUTO_FORWARD_GAVE_UP_REASON =
+  "O encaminhamento automático desistiu: o marketplace não devolveu o endereço de entrega em nenhuma tentativa. Encaminhe o pedido ao fornecedor à mão.";
+
 async function readAddressOrGiveUp(
   dependencies: AutoForwardDependencies,
   context: { job: JobContext; credentials: StoreCredentials; candidate: AutoForwardCandidate },
@@ -63,7 +66,12 @@ async function readAddressOrGiveUp(
     if (context.job.attemptsMade + 1 < context.job.maxAttempts) {
       throw error;
     }
-    logger.warn("order.auto_forward_gave_up", { orderId: context.candidate.orderId, error });
+    logger.warn("order.auto_forward_gave_up", {
+      orderId: context.candidate.orderId,
+      reason: AUTO_FORWARD_GAVE_UP_REASON,
+      problemKey: `auto-forward-gave-up:${context.candidate.orderId}`,
+      error,
+    });
     return "gave_up";
   }
 }

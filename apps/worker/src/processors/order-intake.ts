@@ -31,7 +31,13 @@ async function requestStockSyncSafely(
   }
 }
 
-/** Same as the stock sync: the order is saved, and a failed request is logged, not thrown. */
+const AUTO_FORWARD_DEFERRED_REASON =
+  "A venda foi salva, mas não entrou na fila do encaminhamento automático. Encaminhe o pedido ao fornecedor à mão.";
+
+/**
+ * Same as the stock sync: the order is saved, and a failed request is logged, not thrown. No
+ * sweep asks again, so the log reaches the team on Problemas.
+ */
 async function requestAutoForwardSafely(
   dependencies: OrderIntakeDependencies,
   context: { source: OrderSource; orderId: string },
@@ -42,6 +48,8 @@ async function requestAutoForwardSafely(
     logger.warn("order.auto_forward_deferred", {
       ...context.source,
       orderId: context.orderId,
+      reason: AUTO_FORWARD_DEFERRED_REASON,
+      problemKey: `auto-forward-deferred:${context.orderId}`,
       error,
     });
   }
