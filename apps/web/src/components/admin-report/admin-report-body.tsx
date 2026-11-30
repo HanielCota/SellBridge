@@ -68,7 +68,7 @@ function ResponseCard({ chart }: { chart: ChartOf<"histogram"> }) {
 function ArrivalCard({ chart }: { chart: ChartOf<"heatmap"> }) {
   const peak = heatmapPeak(chart.heatmap);
   return (
-    <ReportCard title={chart.heatmap.title} note={chart.note}>
+    <ReportCard title={chart.heatmap.title} note={chart.note} className="self-start">
       <HeatmapChart heatmap={chart.heatmap} tone="gray" />
       {peak === null ? null : <p className="mt-3 text-footnote text-muted-foreground">{peak}</p>}
     </ReportCard>
