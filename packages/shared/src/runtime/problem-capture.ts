@@ -85,7 +85,12 @@ const SCRUBBERS: readonly { pattern: RegExp; replace: (match: string) => string 
   },
   { pattern: /[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b/g, replace: () => REDACTED },
   { pattern: /\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, replace: () => REDACTED },
-  { pattern: /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, replace: () => REDACTED },
+  // A marketplace item id has 11 digits too ("the product 22912345678 status is abnormal"): it is
+  // what support needs to find the listing, so a number right after "product" or "item" stays.
+  {
+    pattern: /(?<!\b(?:product|item)[\s:=#"]*)\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/gi,
+    replace: () => REDACTED,
+  },
   { pattern: /\b[\w-]{32,}\b/g, replace: (match) => (isUuid(match) ? match : REDACTED) },
 ];
 

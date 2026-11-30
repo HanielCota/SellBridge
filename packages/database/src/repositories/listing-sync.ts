@@ -51,18 +51,44 @@ export interface SentStockUnits {
 
 const REAL_UNITS_ONLY: SentStockUnits = { safetyUnits: 0, showcaseUnits: 0 };
 
+/** Which targets one sync run leaves out. */
+export interface SyncWindow {
+  /** Leaves out targets already tried since this instant, so one run never sends one twice. */
+  attemptedBefore: Date;
+  /**
+   * Targets whose last failure has one of these reasons rest until `restingSince`: the
+   * marketplace refuses every change to them (an item it blocked), so each run only added noise.
+   */
+  restingReasons?: readonly string[];
+  restingSince?: Date;
+}
+
+function outsideRest(window: SyncWindow) {
+  const reasons = window.restingReasons ?? [];
+  if (reasons.length === 0 || window.restingSince === undefined) {
+    return undefined;
+  }
+  return or(
+    isNull(listingTargets.syncError),
+    sql`${listingTargets.syncError} not in (${sql.join(
+      reasons.map((reason) => sql`${reason}`),
+      sql`, `,
+    )})`,
+    lt(listingTargets.syncAttemptedAt, window.restingSince),
+  );
+}
+
 /**
  * Live listings whose stock or price differs from what was last sent to the marketplace
  * (all tenants; used by the worker sync job). Never-attempted targets come first and the
  * rest follow the oldest attempt, so targets that keep failing cannot starve the others.
- * `attemptedBefore` leaves out targets already tried since that instant, so one run never
- * sends the same failing target twice.
+ * `window` narrows one run (see `SyncWindow`).
  */
 export async function findTargetsNeedingSync(
   database: Database,
   limit = 200,
   units: SentStockUnits = REAL_UNITS_ONLY,
-  attemptedBefore?: Date,
+  window?: SyncWindow,
 ): Promise<TargetNeedingSync[]> {
   const live = liveStock(units);
   const rows = await database
@@ -86,12 +112,13 @@ export async function findTargetsNeedingSync(
         sql`${listingTargets.externalId} is not null`,
         sql`(${listingTargets.syncedStock} is distinct from ${live}
           or ${listingTargets.syncedPriceCents} is distinct from ${listings.priceCents})`,
-        attemptedBefore === undefined
+        window === undefined
           ? undefined
           : or(
               isNull(listingTargets.syncAttemptedAt),
-              lt(listingTargets.syncAttemptedAt, attemptedBefore),
+              lt(listingTargets.syncAttemptedAt, window.attemptedBefore),
             ),
+        window === undefined ? undefined : outsideRest(window),
       ),
     )
     .orderBy(sql`${listingTargets.syncAttemptedAt} asc nulls first`, asc(listingTargets.id))

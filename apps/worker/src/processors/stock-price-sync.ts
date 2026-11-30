@@ -4,7 +4,11 @@ import {
   markTargetSyncFailed,
   type TargetNeedingSync,
 } from "@sellbridge/database/repositories";
-import { type ConnectorRegistry, isMarketplaceListingEndedError } from "@sellbridge/marketplaces";
+import {
+  type ConnectorRegistry,
+  isMarketplaceListingEndedError,
+  SHOPEE_ITEM_BLOCKED_MESSAGE,
+} from "@sellbridge/marketplaces";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
 import { userMessageOr } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
@@ -92,6 +96,13 @@ const SYNC_RUN_BUDGET_MILLISECONDS = 4 * 60 * 1000;
  */
 const STORES_IN_PARALLEL = 5;
 
+/**
+ * How long a listing the marketplace blocked rests before the next try. Before, it was tried every
+ * 15 minutes and logged ~96 identical problems a day; this still notices the seller fixing it.
+ */
+const BLOCKED_ITEM_REST_MILLISECONDS = 6 * 60 * 60 * 1000;
+const BLOCKED_ITEM_REASONS = [SHOPEE_ITEM_BLOCKED_MESSAGE];
+
 type BatchSummary = StockPriceSyncSummary & { size: number };
 
 /**
@@ -167,7 +178,11 @@ async function syncBatch(
     dependencies.database,
     run.batchSize,
     { safetyUnits: dependencies.safetyUnits, showcaseUnits: dependencies.showcaseUnits },
-    run.startedAt,
+    {
+      attemptedBefore: run.startedAt,
+      restingReasons: BLOCKED_ITEM_REASONS,
+      restingSince: new Date(run.startedAt.getTime() - BLOCKED_ITEM_REST_MILLISECONDS),
+    },
   );
   const summary = await syncStoresInParallel(dependencies, groupByStore(targets), run.deadline);
   return { ...summary, size: targets.length };
