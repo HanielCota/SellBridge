@@ -90,7 +90,7 @@ function WeeklyBar({
         title={`${title}: ${formatHealthValue(metric.key, point.value)}`}
         className={cn(
           // relative: paints the bar over the dashed target line, which would cross its value.
-          "relative flex min-h-6.5 w-full max-w-14 justify-center rounded-t-lg rounded-b-sm pt-1.5 text-xs font-bold text-card tabular-nums",
+          "relative flex min-h-6.5 w-full max-w-28 justify-center rounded-t-lg rounded-b-sm pt-1.5 text-xs font-bold text-card tabular-nums",
           point.value === null && "bg-muted text-muted-foreground",
           point.value !== null && (met ? "bg-chart-brand" : MISS_BAR[metric.level]),
         )}
@@ -140,9 +140,9 @@ function WeeklyBars({
   return (
     <figure
       aria-label={`${HEALTH_METRIC_LABELS[metric.key]} por período, com a meta`}
-      className="@container min-w-0 space-y-2"
+      className="@container flex min-w-0 flex-1 flex-col gap-2"
     >
-      <div className="relative flex h-44 items-end gap-2 pr-16 shadow-[inset_0_-1px_0_var(--border)] @max-xl:pr-0">
+      <div className="relative flex min-h-44 flex-1 items-end gap-2 pr-16 shadow-[inset_0_-1px_0_var(--border)] @max-xl:pr-0">
         <WeeklyTarget percent={markPercent} label={targetLabel} />
         {points.map((point, index) => (
           <WeeklyBar
@@ -331,9 +331,9 @@ export function HealthDrillDown({
         </span>
       }
       actions={<QueueLink metric={metric} />}
-      className="@container/health-detail scroll-mt-24"
+      className="support-detail scroll-mt-24"
     >
-      <div className="grid items-start gap-x-10 gap-y-6 @min-[38rem]/health-detail:grid-cols-2">
+      <div className="flex flex-1 flex-col gap-6">
         {metric.key === "rating" ? (
           <StarRows report={report} />
         ) : (

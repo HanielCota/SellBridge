@@ -1,5 +1,5 @@
 import { Icon } from "@/components/icons/icon";
-import { AdminGrid, AdminPanel } from "@/components/admin-console";
+import { AdminPanel } from "@/components/admin-console";
 import { buttonVariants } from "@/components/ui/button";
 import type {
   SupportPerformanceReport,
@@ -183,57 +183,61 @@ function Timeline({ report, today }: { report: SupportPerformanceReport; today: 
   );
 }
 
-export function TodayPanel({
-  report,
-  today,
-}: {
+interface TodayProps {
   report: SupportPerformanceReport;
   today: SupportToday;
-}) {
+}
+
+/** The day's figures and who is on it; narrow enough for a quarter of the overview's width. */
+export function TodayPanel({ report, today }: TodayProps) {
   return (
-    <AdminGrid>
-      <AdminPanel
-        label="O dia na equipe"
-        title={
-          <>
-            <DayTitle report={report} today={today} /> na equipe
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-            {statsOf(report, today).map((stat) => (
-              <li key={stat.label}>
-                <span className="admin-stat-label block">{stat.label}</span>
-                <span
-                  className={cn(
-                    "admin-stat-value block",
-                    stat.tone === undefined ? null : STAT_TONES[stat.tone],
-                  )}
-                >
-                  {stat.value}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <People report={report} />
-        </div>
-      </AdminPanel>
-      <AdminPanel
-        title={`O que aconteceu ${today.isToday ? "hoje" : "no dia"}`}
-        actions={
-          <Link
-            to="/admin/chamados"
-            search={{ queue: "all" }}
-            className={buttonVariants({ variant: "secondary", size: "sm" })}
-          >
-            Ver a fila
-            <Icon icon={SeeAllIcon} className="size-3.5" weight="bold" aria-hidden="true" />
-          </Link>
-        }
-      >
-        <Timeline report={report} today={today} />
-      </AdminPanel>
-    </AdminGrid>
+    <AdminPanel
+      label="O dia na equipe"
+      title={
+        <>
+          <DayTitle report={report} today={today} /> na equipe
+        </>
+      }
+    >
+      <div className="@container space-y-4">
+        <ul className="grid grid-cols-2 gap-x-4 gap-y-3 @min-[26rem]:grid-cols-3">
+          {statsOf(report, today).map((stat) => (
+            <li key={stat.label}>
+              <span className="admin-stat-label block">{stat.label}</span>
+              <span
+                className={cn(
+                  "admin-stat-value block",
+                  stat.tone === undefined ? null : STAT_TONES[stat.tone],
+                )}
+              >
+                {stat.value}
+              </span>
+            </li>
+          ))}
+        </ul>
+        <People report={report} />
+      </div>
+    </AdminPanel>
+  );
+}
+
+/** What happened in the day, newest first, with the way into the queue. */
+export function TodayTimeline({ report, today }: TodayProps) {
+  return (
+    <AdminPanel
+      title={`O que aconteceu ${today.isToday ? "hoje" : "no dia"}`}
+      actions={
+        <Link
+          to="/admin/chamados"
+          search={{ queue: "all" }}
+          className={buttonVariants({ variant: "secondary", size: "sm" })}
+        >
+          Ver a fila
+          <Icon icon={SeeAllIcon} className="size-3.5" weight="bold" aria-hidden="true" />
+        </Link>
+      }
+    >
+      <Timeline report={report} today={today} />
+    </AdminPanel>
   );
 }

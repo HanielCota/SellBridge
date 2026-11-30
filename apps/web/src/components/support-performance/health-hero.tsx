@@ -1,4 +1,4 @@
-import { CheckIcon, DangerTriangleIcon, StarIcon } from "@/components/icons/solar";
+import { CheckIcon, DangerTriangleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type {
   HealthLevel,
@@ -8,7 +8,6 @@ import type {
 } from "@sellbridge/shared/support-performance";
 import { AdminPanel } from "@/components/admin-console";
 import { HintedText } from "@/components/ui/hint";
-import { healthHistory } from "@/features/support/performance-actions";
 import { periodWhen } from "@/features/support/performance-format";
 import {
   formatHealthValue,
@@ -22,8 +21,7 @@ import {
 import { cn } from "@/lib/utils";
 
 /*
- * The top of the overview: how the support stands (the verdict, how it moved over the last
- * periods and the customers' rating) and, closing the same card, the four targets. Each target is
+ * The top of the overview: the verdict as a badge on the title and the four targets below it. Each target is
  * a button that opens its detail right below the card, so the targets are shown once.
  */
 
@@ -41,7 +39,7 @@ const LEVEL_FILL: Record<HealthLevel, string> = {
   insufficient: "bg-muted-foreground/30",
 };
 
-const LEVEL_ICON_SURFACE: Record<HealthLevel, string> = {
+const LEVEL_BADGE: Record<HealthLevel, string> = {
   off_target: "bg-destructive/12 text-destructive",
   warning: "bg-amber-500/14 text-amber-700 dark:text-amber-300",
   on_target: "bg-chart-brand/14 text-brand-text",
@@ -50,94 +48,28 @@ const LEVEL_ICON_SURFACE: Record<HealthLevel, string> = {
 
 const count = new Intl.NumberFormat("pt-BR");
 
-function LevelIcon({ level }: { level: HealthLevel }) {
-  const shownIcon = level === "on_target" ? CheckIcon : DangerTriangleIcon;
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "grid size-14 shrink-0 place-items-center rounded-2xl",
-        LEVEL_ICON_SURFACE[level],
-      )}
-    >
-      <Icon icon={shownIcon} className="size-7" />
-    </span>
-  );
-}
-
 interface HeroActions {
   onSelectMetric: (metric: HealthMetricKey) => void;
 }
 
-/** The customers' rating in one line; a click opens the rating detail (by stars). */
-function RatingLine({
-  report,
-  onSelectMetric,
-}: { report: SupportPerformanceReport } & HeroActions) {
-  const { rating } = report.overview;
-  return (
-    <button
-      type="button"
-      onClick={() => onSelectMetric("rating")}
-      className="inline-flex min-h-8 items-center gap-1.5 rounded-md text-footnote text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
-    >
-      <Icon icon={StarIcon} weight="solid" className="size-3.5 text-amber-500" aria-hidden="true" />
-      <strong className="font-semibold text-foreground tabular-nums">
-        {formatHealthValue("rating", rating.value)}
-      </strong>
-      <span className="tabular-nums">
-        nota dos clientes · {count.format(rating.sample)}{" "}
-        {rating.sample === 1 ? "avaliação" : "avaliações"}
-      </span>
-    </button>
-  );
-}
-
-function Verdict({ report, onSelectMetric }: { report: SupportPerformanceReport } & HeroActions) {
+/** The verdict as a badge beside the card's title: the level and how many targets were met. */
+function VerdictBadge({ report }: { report: SupportPerformanceReport }) {
   const { level, metrics } = report.health;
   const met = metrics.filter((metric) => metric.level === "on_target").length;
   return (
-    <div className="flex min-w-0 items-center gap-4">
-      <LevelIcon level={level} />
-      <div className="min-w-0 space-y-0.5">
-        <p className={cn("display-title text-[2rem] sm:text-[2.25rem]", LEVEL_TEXT[level])}>
-          {HEALTH_LEVEL_LABELS[level]}
-        </p>
-        <p className="text-sm text-muted-foreground tabular-nums">
-          {met} de {metrics.length} metas batidas
-        </p>
-        <RatingLine report={report} onSelectMetric={onSelectMetric} />
-      </div>
-    </div>
-  );
-}
-
-/** How the level moved over the last periods: one bar per period, oldest first. */
-function History({ report }: { report: SupportPerformanceReport }) {
-  const history = healthHistory(report);
-  return (
-    <div className="w-full space-y-2 sm:w-72">
-      <p className="text-xs font-medium text-muted-foreground">
-        Últimos {history.steps.length} períodos
-      </p>
-      <ol className="grid grid-cols-5 gap-1.5">
-        {history.steps.map((step) => (
-          <li key={step.title} title={step.title} className="flex flex-col items-center gap-1.5">
-            <span className={cn("block h-2 w-full rounded-full", LEVEL_FILL[step.level])} />
-            <span className="text-caption text-muted-foreground tabular-nums">{step.label}</span>
-            <span className="sr-only">{step.title}</span>
-          </li>
-        ))}
-      </ol>
-      <p
-        className={cn(
-          "text-xs font-medium",
-          history.worse ? "text-destructive" : "text-muted-foreground",
-        )}
-      >
-        {history.text}
-      </p>
-    </div>
+    <span
+      className={cn(
+        "inline-flex h-7 items-center gap-1.5 rounded-full px-3 text-footnote font-semibold tabular-nums",
+        LEVEL_BADGE[level],
+      )}
+    >
+      <Icon
+        icon={level === "on_target" ? CheckIcon : DangerTriangleIcon}
+        className="size-3.5"
+        aria-hidden="true"
+      />
+      {HEALTH_LEVEL_LABELS[level]} · {met} de {metrics.length} metas batidas
+    </span>
   );
 }
 
@@ -161,10 +93,13 @@ function TargetBar({ metric }: { metric: SupportHealthMetric }) {
 function MetricButton({
   metric,
   selected,
+  ratingSample,
   onSelect,
 }: {
   metric: SupportHealthMetric;
   selected: boolean;
+  /** How many ratings the rating stands on; shown on the rating's card only. */
+  ratingSample: number | undefined;
   onSelect: () => void;
 }) {
   return (
@@ -183,6 +118,11 @@ function MetricButton({
       </span>
       <span className="text-2xl font-bold tracking-tight tabular-nums">
         {formatHealthValue(metric.key, metric.current)}
+        {ratingSample === undefined ? null : (
+          <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+            · {count.format(ratingSample)} {ratingSample === 1 ? "avaliação" : "avaliações"}
+          </span>
+        )}
       </span>
       <TargetBar metric={metric} />
       <span className="flex justify-between gap-2 text-xs">
@@ -198,10 +138,12 @@ function MetricButton({
 function MetricPicker({
   metrics,
   selected,
+  ratingSample,
   onSelectMetric,
 }: {
   metrics: readonly SupportHealthMetric[];
   selected: HealthMetricKey;
+  ratingSample: number;
 } & HeroActions) {
   return (
     <fieldset className="support-metrics">
@@ -211,6 +153,7 @@ function MetricPicker({
           key={metric.key}
           metric={metric}
           selected={metric.key === selected}
+          ratingSample={metric.key === "rating" ? ratingSample : undefined}
           onSelect={() => onSelectMetric(metric.key)}
         />
       ))}
@@ -229,18 +172,18 @@ export function HealthHero({
       label="Saúde do suporte"
       className="support-health"
       title={
-        <HintedText label="O pior nível entre as 4 metas" className="hinted-term">
-          Saúde do suporte {periodWhen(report.period)}
-        </HintedText>
+        <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <HintedText label="O pior nível entre as 4 metas" className="hinted-term">
+            Saúde do suporte {periodWhen(report.period)}
+          </HintedText>
+          <VerdictBadge report={report} />
+        </span>
       }
     >
-      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-6">
-        <Verdict report={report} onSelectMetric={onSelectMetric} />
-        <History report={report} />
-      </div>
       <MetricPicker
         metrics={report.health.metrics}
         selected={selected}
+        ratingSample={report.overview.rating.sample}
         onSelectMetric={onSelectMetric}
       />
     </AdminPanel>

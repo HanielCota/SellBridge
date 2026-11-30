@@ -25,7 +25,8 @@ import { NextStepsCard } from "./next-steps-card";
 import { LowRatingsCard, NowCard, PersonSubjectsCard } from "./person-cards";
 import { SubjectsSection } from "./subjects-table";
 import { TeamTable } from "./team-table";
-import { TodayPanel } from "./today-panel";
+import { cn } from "@/lib/utils";
+import { TodayPanel, TodayTimeline } from "./today-panel";
 
 export type SearchPatch = Partial<SupportMetricsSearch>;
 
@@ -126,53 +127,46 @@ function useOverviewHandlers(onChange: (patch: SearchPatch) => void) {
 }
 
 /**
- * The overview as a work column and a side rail. The column reads top down: how the support
- * stands and its targets, the detail of the picked target, the day, then the volume over time.
- * The rail holds who and what needs the coordination: the next steps, the team, the subjects.
- * On narrow screens both melt into one column ordered by urgency (`order-*`): the health, the
- * next steps, the target detail, then the rest.
+ * The overview in bands, each pairing things read together: the health and its four targets;
+ * the picked target's detail beside what needs the coordination and the day; then the volume and
+ * the day's events beside the team and the subjects. On narrow screens one column, by urgency.
  */
 function Overview({ report, search, onChange }: ViewProps) {
   const metric = selectedMetric(report, search);
   const handlers = useOverviewHandlers(onChange);
+  const today = report.today;
   return (
-    <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-5 2xl:grid-cols-[minmax(0,1fr)_24rem]">
-      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-4">
-        {metric === undefined ? null : (
-          <>
-            <div className="order-1">
-              <HealthHero
-                report={report}
-                selected={metric.key}
-                onSelectMetric={(metrica) => onChange({ metrica })}
-              />
-            </div>
-            <div className="order-3">
-              <HealthDrillDown metric={metric} report={report} />
-            </div>
-          </>
+    <div className="flex flex-col gap-4 xl:gap-5">
+      {metric === undefined ? null : (
+        <HealthHero
+          report={report}
+          selected={metric.key}
+          onSelectMetric={(metrica) => onChange({ metrica })}
+        />
+      )}
+      <div
+        className={cn(
+          "support-band",
+          today === null ? "support-band-half" : "support-band-quarters",
         )}
-        {report.today === null ? null : (
-          <div className="order-6">
-            <TodayPanel report={report} today={report.today} />
-          </div>
-        )}
-        <div className="order-7">
+      >
+        {metric === undefined ? null : <HealthDrillDown metric={metric} report={report} />}
+        <div className="max-xl:order-first">
+          <NextStepsCard report={report} handlers={handlers} />
+        </div>
+        {today === null ? null : <TodayPanel report={report} today={today} />}
+      </div>
+      <div className="support-band support-band-rail">
+        <div className="flex min-w-0 flex-col gap-4 xl:gap-5">
           <PerformanceChartCard
             report={report}
             chart={search.grafico}
             onChartChange={(grafico: SupportPerformanceChart) => onChange({ grafico })}
           />
+          {today === null ? null : <TodayTimeline report={report} today={today} />}
         </div>
-      </div>
-      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-4">
-        <div className="order-2">
-          <NextStepsCard report={report} handlers={handlers} />
-        </div>
-        <div className="order-4">
+        <div className="flex min-w-0 flex-col gap-4 xl:gap-5">
           <TeamCard report={report} />
-        </div>
-        <div className="order-5">
           <SubjectsCard report={report} />
         </div>
       </div>
