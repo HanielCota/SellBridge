@@ -9,6 +9,7 @@ import {
   type SellerPeriodNumbers,
   type SellerReportInput,
 } from "./seller-report";
+import { applyReportGoals, REPORT_GOALS } from "./report-goals";
 import { STORE_BARS } from "./seller-report-charts";
 
 function summary(overrides: Partial<SalesSummary> = {}): SalesSummary {
@@ -381,5 +382,43 @@ describe("seller report", () => {
     expect(profitRule?.text).toBe(
       "Receita menos o custo do fornecedor, a taxa do marketplace e os reembolsos, mais as comissões recebidas.",
     );
+  });
+});
+
+describe("seller report goals", () => {
+  it("has a row for every indicator that takes a goal", () => {
+    const report = buildSellerReport(input());
+
+    const labels = new Set(report.indicators.map((row) => row.label));
+    const missing = REPORT_GOALS.filter((goal) => !labels.has(goal.label));
+
+    expect(missing).toEqual([]);
+  });
+
+  it("puts each goal on its row, a rate as a 0–1 share", () => {
+    const goals = [
+      { metric: "orders", value: 100 },
+      { metric: "margin", value: 2000 },
+      { metric: "cancelled", value: 500 },
+    ] as const;
+
+    const report = applyReportGoals(buildSellerReport(input()), goals, "month");
+
+    expect(metricRow("Vendas", report).target).toEqual({ kind: "min", value: 100 });
+    expect(metricRow("Margem", report).target).toEqual({ kind: "min", value: 0.2 });
+    expect(metricRow("Cancelados", report).target).toEqual({ kind: "max", value: 0.05 });
+    expect(metricRow("Aguardando pagamento", report).target).toBeNull();
+  });
+
+  it("shows only rate goals on a custom date range", () => {
+    const goals = [
+      { metric: "revenue", value: 2_000_000 },
+      { metric: "returned", value: 300 },
+    ] as const;
+
+    const report = applyReportGoals(buildSellerReport(input()), goals, "range");
+
+    expect(metricRow("Receita", report).target).toBeNull();
+    expect(metricRow("Devolvidos", report).target).toEqual({ kind: "max", value: 0.03 });
   });
 });

@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Icon } from "@/components/icons/icon";
 import { ArrowDownIcon, ArrowRightIcon, ArrowUpIcon } from "@/components/icons/solar";
 import {
@@ -101,7 +102,7 @@ function pillHint(row: ReportMetricRow): string {
   const sentences = [`${row.label}: ${shown}${base === null ? "" : ` (${base})`}`];
   const goal = targetStatus(value, row.target);
   if (goal !== null && row.target !== null) {
-    sentences.push(`${goal.label}, que é ${targetLabel(row.target, row.rateFormat)}`);
+    sentences.push(`${goal.label}, que é ${targetLabel(row.target, format)}`);
   }
   if (row.previous !== null) {
     sentences.push(`no período anterior: ${formatReportValue(row.previous, format)}`);
@@ -237,9 +238,15 @@ function groupsOf(rows: readonly ReportIndicatorRow[]) {
  * Each indicator on one line: a dot that says good or bad before reading, the figure (rates with
  * a meter and their goal), and one pill with the goal's verdict and the change since before.
  */
-export function IndicatorTable({ rows }: { rows: readonly ReportIndicatorRow[] }) {
+export function IndicatorTable({
+  rows,
+  actions,
+}: {
+  rows: readonly ReportIndicatorRow[];
+  actions?: ReactNode;
+}) {
   return (
-    <ReportCard title="Indicadores" note="Este período comparado com o anterior.">
+    <ReportCard title="Indicadores" note="Este período comparado com o anterior." actions={actions}>
       {/* Each group sits in its own tinted block with a real heading, so orders and money read as
           two parts at a glance. */}
       <div className="space-y-4">
