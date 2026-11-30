@@ -526,6 +526,71 @@ export interface SupplierProductImportPlan {
   notices: ProductCsvError[];
 }
 
+/** A numeric SKU without its leading zeros; null for a SKU with letters or only zeros. */
+function skuWithoutLeadingZeros(sku: string): string | null {
+  return /^0*([1-9]\d*)$/.exec(sku)?.[1] ?? null;
+}
+
+interface PreviousProductMatch {
+  previous: AdminSupplierProduct | undefined;
+  /** Set when the line's SKU had lost the leading zeros of the stored one. */
+  storedSku?: string;
+}
+
+/** How many of the SKUs are the same number once their leading zeros are gone. */
+function countByDigits(skus: Iterable<string>): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const sku of skus) {
+    const digits = skuWithoutLeadingZeros(sku);
+    if (digits !== null) {
+      counts.set(digits, (counts.get(digits) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
+/**
+ * Finds the stored product a line updates. A spreadsheet saves "00123" as the number 123, which
+ * used to create a second product; when exactly one stored numeric SKU matches with more leading
+ * zeros than the line, and no other line of the file is the same number (two lines would write
+ * the same product twice), the line updates it instead.
+ */
+function previousProductMatcher(
+  existing: readonly AdminSupplierProduct[],
+  rows: readonly ProductCsvRow[],
+): (sku: string) => PreviousProductMatch {
+  const existingBySku = new Map(existing.map((product) => [product.sku, product]));
+  const existingCountByDigits = countByDigits(existingBySku.keys());
+  const fileCountByDigits = countByDigits(new Set(rows.map((row) => row.product.sku)));
+  const existingByDigits = new Map(
+    existing.flatMap((product) => {
+      const digits = skuWithoutLeadingZeros(product.sku);
+      return digits === null ? [] : [[digits, product] as const];
+    }),
+  );
+  return (sku) => {
+    const exact = existingBySku.get(sku);
+    const digits = skuWithoutLeadingZeros(sku);
+    if (exact !== undefined || digits === null) {
+      return { previous: exact };
+    }
+    const candidate = existingByDigits.get(digits);
+    const isAmbiguous =
+      existingCountByDigits.get(digits) !== 1 || fileCountByDigits.get(digits) !== 1;
+    if (candidate === undefined || isAmbiguous || candidate.sku.length <= sku.length) {
+      return { previous: undefined };
+    }
+    return { previous: candidate, storedSku: candidate.sku };
+  };
+}
+
+function leadingZerosNotice(line: number, sku: string, storedSku: string): ProductCsvError {
+  return {
+    line,
+    reason: `SKU "${sku}" lido como "${storedSku}", o produto que já existe: a planilha apagou os zeros da frente`,
+  };
+}
+
 function planImportRows(input: {
   supplierId: string;
   rows: readonly ProductCsvRow[];
@@ -534,7 +599,7 @@ function planImportRows(input: {
   /** The supplier's regime, to check a line's own ICMS code; null while it is not filled. */
   regime: TaxRegime | null;
 }): SupplierProductImportPlan {
-  const existingBySku = new Map(input.existing.map((product) => [product.sku, product]));
+  const matchPrevious = previousProductMatcher(input.existing, input.rows);
   const categoryIdOf = categoryIdResolver(input.availableCategories);
   const plan: SupplierProductImportPlan = {
     created: 0,
@@ -554,7 +619,10 @@ function planImportRows(input: {
       plan.errors.push({ line: row.line, reason: icmsProblem });
       continue;
     }
-    const previous = existingBySku.get(product.sku);
+    const { previous, storedSku } = matchPrevious(product.sku);
+    if (storedSku !== undefined) {
+      plan.notices.push(leadingZerosNotice(row.line, product.sku, storedSku));
+    }
     if (matchedCategoryId === undefined) {
       plan.notices.push({
         line: row.line,
@@ -569,6 +637,10 @@ function planImportRows(input: {
     }
     plan.products.push({
       ...product,
+      sku: storedSku ?? product.sku,
+      // A blank cell keeps what the product already has, as the import help promises.
+      description: product.description === "" ? (previous?.description ?? "") : product.description,
+      imageUrls: product.imageUrls.length === 0 ? (previous?.imageUrls ?? []) : product.imageUrls,
       active: product.active ?? previous?.active ?? true,
       supplierId: input.supplierId,
       categoryId: matchedCategoryId ?? previous?.categoryId ?? null,
@@ -616,6 +688,22 @@ function importRevision(
   });
 }
 
+/** The lines' SKUs, plus the stored numeric SKUs that match one without its leading zeros. */
+function importedSkusCondition(rows: readonly ProductCsvRow[]) {
+  const skus = rows.map((row) => row.product.sku);
+  const digits = [...new Set(skus.flatMap((sku) => skuWithoutLeadingZeros(sku) ?? []))];
+  if (digits.length === 0) {
+    return inArray(supplierProducts.sku, skus);
+  }
+  return or(
+    inArray(supplierProducts.sku, skus),
+    and(
+      sql`${supplierProducts.sku} ~ '^[0-9]+$'`,
+      inArray(sql`ltrim(${supplierProducts.sku}, '0')`, digits),
+    ),
+  );
+}
+
 export async function previewSupplierProductImport(
   database: DatabaseExecutor,
   supplierId: string,
@@ -628,15 +716,7 @@ export async function previewSupplierProductImport(
       : await database
           .select()
           .from(supplierProducts)
-          .where(
-            and(
-              eq(supplierProducts.supplierId, supplierId),
-              inArray(
-                supplierProducts.sku,
-                rows.map((row) => row.product.sku),
-              ),
-            ),
-          )
+          .where(and(eq(supplierProducts.supplierId, supplierId), importedSkusCondition(rows)))
           .orderBy(asc(supplierProducts.sku));
   const availableCategories = await listAdminCategories(database);
   const gridPlan = planGridImport({

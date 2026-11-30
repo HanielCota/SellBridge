@@ -11,6 +11,7 @@ import {
   parseProductCsv,
   PRODUCT_CSV_TEMPLATE,
   stockCappedNotice,
+  zerosRestoredNotice,
 } from "./product-csv.ts";
 
 const header = "sku;titulo;custo;estoque";
@@ -285,5 +286,26 @@ describe("stock above the limit in the team import", () => {
       "7 produtos tinham estoque acima de 10.000.000 (A, B, C, D, E e mais 2) e entram com 10.000.000, o máximo aceito.",
     );
     expect(stockCappedNotice([])).toBeNull();
+  });
+});
+
+describe("leading zeros a spreadsheet dropped", () => {
+  it("counts the codes that got their leading zeros back, by column", () => {
+    const parsed = parseProductCsv(
+      `${header};ncm;cest;gtin
+A;Mel;1;5;4090000;100100;36000291452
+B;Café;1;5;9012100;;
+C;Outro;1;5;85176200;;`,
+    );
+
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.zerosRestored).toEqual({ ncm: 2, cest: 1, gtin: 1 });
+  });
+
+  it("groups the padded codes in one notice", () => {
+    expect(zerosRestoredNotice({ ncm: 12, cest: 0, gtin: 1 })).toBe(
+      "A planilha apagou o zero da frente de alguns códigos e nós completamos: NCM de 12 produtos e GTIN de 1 produto. Confira se estão certos antes de importar.",
+    );
+    expect(zerosRestoredNotice({ ncm: 0, cest: 0, gtin: 0 })).toBeNull();
   });
 });

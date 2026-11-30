@@ -19,6 +19,12 @@ describe("parseCsvFiscal", () => {
     expect(reason).toContain("CFOP dentro do estado");
   });
 
+  it("restores the leading zero a spreadsheet drops from a numeric NCM and CEST", () => {
+    const result = parseCsvFiscal({ ncm: "4090000", cest: "100100" });
+
+    expect(result).toEqual({ fiscal: { ncm: "04090000", cest: "0100100" } });
+  });
+
   it("reads a line without fiscal cells as no change", () => {
     expect(parseCsvFiscal({})).toEqual({ fiscal: {} });
   });

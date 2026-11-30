@@ -5,6 +5,7 @@ import { findSourceLine, SPREADSHEET_KIND_LABEL } from "@sellbridge/shared/catal
 import {
   PRODUCT_CSV_TEMPLATE,
   stockCappedNotice,
+  zerosRestoredNotice,
   type ProductCsvError,
 } from "@sellbridge/shared/product-csv";
 import { type ReactNode, useRef } from "react";
@@ -112,6 +113,7 @@ function CsvPreview({ importer }: { importer: ReturnType<typeof useProductCsv> }
           {result.errors.length} linhas com erro.
           {withLeadingSpace(emojisRemovedNotice(result.emojisRemoved))}
           {withLeadingSpace(stockCappedNotice(result.stockCapped))}
+          {withLeadingSpace(zerosRestoredNotice(result.zerosRestored))}
         </AlertDescription>
       </Alert>
       {result.errors.length > 0 ? (
