@@ -111,7 +111,7 @@ function NewAccountOverview({ data, greeting }: { data: DashboardData; greeting:
   return (
     <>
       <OverviewHeader greeting={greeting} story={NEW_ACCOUNT_STORY} filters={null} />
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
+      <div className="overview-grid grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
         <SectionBoundary section="first-sale">
           <FirstSaleCard />
         </SectionBoundary>
@@ -149,7 +149,7 @@ function OverviewContent({ data, greeting }: { data: DashboardData; greeting: st
         filters={<OverviewFilters data={data} />}
       />
       {/* One shared first row, so the revenue card and the first side card end at the same line. */}
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-stretch">
+      <div className="overview-grid grid gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-stretch">
         <SectionBoundary section="revenue">
           <RevenueCard
             current={summary}
@@ -181,8 +181,54 @@ function OverviewContent({ data, greeting }: { data: DashboardData; greeting: st
   );
 }
 
+const SKELETON_CARD = "surface-card rounded-3xl bg-card";
+const SKELETON_ROWS = ["a", "b", "c", "d"];
+
+/** The revenue card: the big number, the chart and the four figures under it. */
+function RevenueSkeleton() {
+  return (
+    <div className={cn(SKELETON_CARD, "grid gap-4 p-5 sm:p-6")}>
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-10 w-56" />
+        <Skeleton className="h-4 w-44" />
+      </div>
+      <Skeleton className="h-56 rounded-2xl" />
+      <div className="grid grid-cols-2 gap-4 border-t border-border pt-4 sm:grid-cols-4">
+        {SKELETON_ROWS.map((key) => (
+          <div key={key} className="space-y-2">
+            <Skeleton className="h-3.5 w-16" />
+            <Skeleton className="h-6 w-24" />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A side or ranking card: a title, then rows with a circle and two lines. */
+function ListSkeleton({ rows }: { rows: number }) {
+  return (
+    <div className={cn(SKELETON_CARD, "grid content-start gap-4 p-5 sm:p-6")}>
+      <Skeleton className="h-5 w-32" />
+      {SKELETON_ROWS.slice(0, rows).map((key) => (
+        <div key={key} className="flex items-center gap-3">
+          <Skeleton className="size-9 shrink-0 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-3 w-1/2" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * Shown while the numbers load on the browser (the server usually sends them ready): the cards
+ * in their places and shapes, so the page does not jump when the data arrives.
+ */
 function OverviewSkeleton() {
-  // The loaded layout's shapes, so nothing jumps when the data arrives.
   return (
     <output className="block space-y-6" aria-busy="true" aria-label="Carregando visão geral">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
@@ -193,12 +239,12 @@ function OverviewSkeleton() {
         <Skeleton className="h-11 w-80 max-w-full rounded-xl" />
       </div>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
-        <Skeleton className="h-[30rem] rounded-3xl" />
-        <Skeleton className="h-72 rounded-3xl" />
+        <RevenueSkeleton />
+        <ListSkeleton rows={4} />
       </div>
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <Skeleton className="h-80 rounded-3xl" />
-        <Skeleton className="h-80 rounded-3xl" />
+        <ListSkeleton rows={4} />
+        <ListSkeleton rows={2} />
       </div>
     </output>
   );

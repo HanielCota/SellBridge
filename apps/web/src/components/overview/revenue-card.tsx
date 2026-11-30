@@ -128,7 +128,7 @@ function SecondaryStats({ current, previous }: { current: Totals; previous: Tota
   const ticket = averageTicketCents(current);
   const margin = marginStat(current, previous);
   return (
-    <dl className="mt-auto grid grid-cols-2 border-t border-border sm:grid-cols-4 [&>div]:border-border max-sm:[&>div:nth-child(n+3)]:border-t max-sm:[&>div:nth-child(even)]:border-l sm:[&>div+div]:border-l">
+    <dl className="overview-stagger mt-auto grid grid-cols-2 border-t border-border sm:grid-cols-4 [&>div]:border-border max-sm:[&>div:nth-child(n+3)]:border-t max-sm:[&>div:nth-child(even)]:border-l sm:[&>div+div]:border-l">
       <Stat
         label="Lucro"
         value={formatCents(current.profitCents)}

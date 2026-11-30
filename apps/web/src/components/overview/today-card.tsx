@@ -39,7 +39,7 @@ function TaskRow({ item }: { item: AttentionItem }) {
       </span>
       <Icon
         icon={AltArrowRightIcon}
-        className="size-4 shrink-0 text-muted-foreground/70"
+        className="overview-nudge size-4 shrink-0 text-muted-foreground/70"
         aria-hidden="true"
       />
     </Link>
