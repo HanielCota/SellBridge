@@ -20,6 +20,11 @@ export interface CatalogRecord {
   readonly categorySlug: string;
   readonly imageUrls: readonly string[];
   readonly suggestedPrice: string;
+  /** The sheet's Marca, NCM, Origem and weight (in grams), as the product CSV columns take them. */
+  readonly brand: string;
+  readonly ncm: string;
+  readonly origin: string;
+  readonly weightGrams: string;
   readonly color: string | null;
   readonly size: string | null;
   /** Whether a Shopee listing supplied its title, description and photos. */

@@ -89,6 +89,44 @@ const sandal = [
   "Calçados",
 ];
 
+const envioVeloxHeader = [
+  "SKU",
+  "GTIN/EAN",
+  "Nome produto",
+  "Descrição",
+  "NCM",
+  "Origem",
+  "Preço de custo",
+  "Preço de venda",
+  "Estoque",
+  "Fornecedor",
+  "Peso (Kg)",
+  "URL Imagem 1",
+  "Marca",
+  "Cor",
+  "Tamanho",
+  "Categoria Pai",
+  "Categoria Filho",
+];
+const envioVeloxRow = (sku: string, weight: string, parent: string, child: string) => [
+  sku,
+  "3700000000017",
+  "SANDALIA BABY",
+  "Sandália leve",
+  "64021900",
+  "0",
+  "0",
+  "14.7",
+  "50",
+  "StockShopp",
+  weight,
+  "https://cdn.example/s.jpg",
+  "Passo Leve",
+  "",
+  "",
+  parent,
+  child,
+];
 describe("detectSpreadsheet", () => {
   it("deve reconhecer o catálogo do fornecedor e numerar as linhas como na planilha", () => {
     const sheet = supplierSheet([bag, ["", "", ""], sandal]);
@@ -137,6 +175,89 @@ describe("buildCatalogImport", () => {
       imageUrls: ["https://cdn.example/1.jpg", "https://cdn.example/2.jpg"],
     });
     expect(result).toMatchObject({ productCount: 1, enrichedCount: 0, unmatchedListingSkus: [] });
+  });
+
+  it("fills NCM, origin, weight in grams, brand and category from an EnvioVelox sheet", () => {
+    const sheet = detectSpreadsheet(
+      {
+        name: "Sheet1",
+        rows: [
+          envioVeloxHeader,
+          envioVeloxRow("ENV-1", "0.25", "Calçados", "Calçados femininos"),
+          envioVeloxRow("ENV-2", "0,7", "Brinquedos", ""),
+        ],
+      },
+      "enviovelox.xlsx",
+    );
+    if (sheet === null) {
+      throw new Error("EnvioVelox sheet not detected");
+    }
+
+    const parsed = parseProductCsv(buildCatalogImport({ sheets: [sheet], categories }).csv);
+
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.rows[0]?.product).toMatchObject({
+      sku: "ENV-1",
+      categorySlug: "calcados",
+      fiscal: { ncm: "64021900", origin: 0 },
+      mercadoLivreAttributes: { BRAND: "Passo Leve", SELLER_PACKAGE_WEIGHT: "250 g" },
+    });
+    // An unknown category reaches the import as typed, so it can say why the product has none.
+    expect(parsed.rows[1]?.product).toMatchObject({
+      sku: "ENV-2",
+      categorySlug: "Brinquedos",
+      mercadoLivreAttributes: { BRAND: "Passo Leve", SELLER_PACKAGE_WEIGHT: "700 g" },
+    });
+  });
+
+  it("reads an NCM that lost its leading zero and leaves an all-zero NCM blank", () => {
+    const sheet = detectSpreadsheet(
+      {
+        name: "Sheet1",
+        rows: [
+          envioVeloxHeader,
+          envioVeloxRow("ENV-3", "0.25", "Calçados", "").with(4, "4090000"),
+          envioVeloxRow("ENV-4", "0.25", "Calçados", "").with(4, "00000000"),
+        ],
+      },
+      "enviovelox.xlsx",
+    );
+    if (sheet === null) {
+      throw new Error("EnvioVelox sheet not detected");
+    }
+
+    const parsed = parseProductCsv(buildCatalogImport({ sheets: [sheet], categories }).csv);
+
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.rows[0]?.product.fiscal).toMatchObject({ ncm: "04090000" });
+    expect(parsed.rows[1]?.product.fiscal?.ncm).toBeUndefined();
+  });
+
+  it("rounds a light EnvioVelox weight to whole grams instead of blocking the sheet", () => {
+    const sheet = detectSpreadsheet(
+      {
+        name: "Sheet1",
+        rows: [
+          envioVeloxHeader,
+          envioVeloxRow("ENV-5", "0.0055", "Calçados", ""),
+          envioVeloxRow("ENV-6", "0,0004", "Calçados", ""),
+        ],
+      },
+      "enviovelox.xlsx",
+    );
+    if (sheet === null) {
+      throw new Error("EnvioVelox sheet not detected");
+    }
+
+    const parsed = parseProductCsv(buildCatalogImport({ sheets: [sheet], categories }).csv);
+
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.rows[0]?.product.mercadoLivreAttributes).toMatchObject({
+      SELLER_PACKAGE_WEIGHT: "6 g",
+    });
+    expect(parsed.rows[1]?.product.mercadoLivreAttributes).toMatchObject({
+      SELLER_PACKAGE_WEIGHT: "1 g",
+    });
   });
 
   it("deve preferir o preço de custo quando ele for maior que zero", () => {
