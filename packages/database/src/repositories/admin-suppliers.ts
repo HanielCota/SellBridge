@@ -533,33 +533,47 @@ interface PreviousProductMatch {
   storedSku?: string;
 }
 
+/** How many of the SKUs are the same number once their leading zeros are gone. */
+function countByDigits(skus: Iterable<string>): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const sku of skus) {
+    const digits = skuWithoutLeadingZeros(sku);
+    if (digits !== null) {
+      counts.set(digits, (counts.get(digits) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
+
 /**
  * Finds the stored product a line updates. A spreadsheet saves "00123" as the number 123, which
- * used to create a second product; when exactly one stored numeric SKU matches without its leading
- * zeros, and the file does not bring that SKU too, the line updates it instead.
+ * used to create a second product; when exactly one stored numeric SKU matches with more leading
+ * zeros than the line, and no other line of the file is the same number (two lines would write
+ * the same product twice), the line updates it instead.
  */
 function previousProductMatcher(
   existing: readonly AdminSupplierProduct[],
   rows: readonly ProductCsvRow[],
 ): (sku: string) => PreviousProductMatch {
   const existingBySku = new Map(existing.map((product) => [product.sku, product]));
-  const skusInFile = new Set(rows.map((row) => row.product.sku));
-  const existingByDigits = new Map<string, AdminSupplierProduct[]>();
-  for (const product of existing) {
-    const digits = skuWithoutLeadingZeros(product.sku);
-    if (digits !== null) {
-      existingByDigits.set(digits, [...(existingByDigits.get(digits) ?? []), product]);
-    }
-  }
+  const existingCountByDigits = countByDigits(existingBySku.keys());
+  const fileCountByDigits = countByDigits(new Set(rows.map((row) => row.product.sku)));
+  const existingByDigits = new Map(
+    existing.flatMap((product) => {
+      const digits = skuWithoutLeadingZeros(product.sku);
+      return digits === null ? [] : [[digits, product] as const];
+    }),
+  );
   return (sku) => {
     const exact = existingBySku.get(sku);
     const digits = skuWithoutLeadingZeros(sku);
     if (exact !== undefined || digits === null) {
       return { previous: exact };
     }
-    const candidates = existingByDigits.get(digits) ?? [];
-    const candidate = candidates.length === 1 ? candidates[0] : undefined;
-    if (candidate === undefined || skusInFile.has(candidate.sku)) {
+    const candidate = existingByDigits.get(digits);
+    const isAmbiguous =
+      existingCountByDigits.get(digits) !== 1 || fileCountByDigits.get(digits) !== 1;
+    if (candidate === undefined || isAmbiguous || candidate.sku.length <= sku.length) {
       return { previous: undefined };
     }
     return { previous: candidate, storedSku: candidate.sku };
