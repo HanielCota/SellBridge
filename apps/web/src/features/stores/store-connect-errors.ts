@@ -7,6 +7,8 @@ export const STORE_CONNECT_ERROR_MESSAGES = {
     "A conexão foi cancelada no marketplace. Para tentar de novo, clique em Conectar e aceite o acesso.",
   expired: "A conexão demorou demais. Clique em Conectar de novo.",
   marketplace: "O marketplace recusou a conexão. Tente de novo em instantes.",
+  seller_registration:
+    "A Shopee ainda não liberou sua loja para ligar ao SellBridge. Termine o cadastro de vendedor na Central do Vendedor da Shopee e depois clique em Conectar loja de novo.",
   shop_in_use:
     "Esta loja já está conectada em outra conta do SellBridge. Desconecte-a lá antes de conectar aqui.",
   plan_limit: "Seu plano não permite mais lojas. Mude para um plano maior em Assinatura.",
@@ -28,6 +30,7 @@ export const STORE_CONNECT_ERROR_CODES = [
   "cancelled",
   "expired",
   "marketplace",
+  "seller_registration",
   "shop_in_use",
   "plan_limit",
   "plan_required",

@@ -13,7 +13,7 @@ import {
   upsertStoreConnection,
 } from "@sellbridge/database/repositories";
 import { isMarketplaceError, type MarketplaceId } from "@sellbridge/marketplaces";
-import { isAppError } from "@sellbridge/shared/errors";
+import { isAppError, type AppError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { marketplaceSchema } from "@sellbridge/shared/schemas";
 import { z } from "zod";
@@ -55,9 +55,20 @@ function storesPageWithError(request: Request, code: StoreConnectErrorCode): Res
   return redirectTo(request, "/lojas", { erro: code });
 }
 
+/** Shopee refuses shops that have not finished Seller Registration in its Seller Center. */
+const SELLER_REGISTRATION_REFUSALS = new Set(["error_kyc_auth", "common.error_kyc_auth"]);
+
+function isSellerRegistrationRefusal(error: AppError): boolean {
+  const details: object = error.details;
+  const causes = "causes" in details ? details.causes : undefined;
+  return (
+    Array.isArray(causes) && causes.some((cause) => SELLER_REGISTRATION_REFUSALS.has(String(cause)))
+  );
+}
+
 function connectErrorCode(error: unknown): StoreConnectErrorCode {
   if (isMarketplaceError(error)) {
-    return "marketplace";
+    return isSellerRegistrationRefusal(error) ? "seller_registration" : "marketplace";
   }
   if (isAppError(error) && error.code === "CONFLICT") {
     return "shop_in_use";
