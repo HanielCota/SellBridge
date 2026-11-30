@@ -12,12 +12,12 @@ import { formatPercent } from "@/lib/percent";
 import {
   ORIGIN_LABELS,
   formatMinutes,
-  formatRate,
   periodSearch,
   subjectFullLabel,
   subjectQueueSearch,
   topicLabel,
 } from "./performance-format";
+import { supportGapText } from "./performance-people";
 
 /*
  * The plain-language parts of the performance screen: the one-line summary under the title and
@@ -151,7 +151,7 @@ export function attentionCopy(item: AttentionItem, scope: AttentionScope): Atten
     return {
       key: `support-${item.agentId}`,
       title: `${item.name} precisa de apoio`,
-      description: `${formatRate(item.onTime)} no prazo · ${formatRate(item.noReopen)} sem reabrir`,
+      description: supportGapText(item),
       tone: "review",
       link: {
         to: "/admin/chamados/metricas",

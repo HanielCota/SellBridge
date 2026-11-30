@@ -203,7 +203,7 @@ describe("attentionCopy", () => {
       },
       { period: PERIOD_7, origin: "fornecedor" },
     );
-    expect(copy.description).toBe("71% no prazo · 82% sem reabrir");
+    expect(copy.description).toBe("71% no prazo");
     // The sheet opens on the same period and customers that flagged the person.
     expect(copy.link).toEqual({
       to: "/admin/chamados/metricas",

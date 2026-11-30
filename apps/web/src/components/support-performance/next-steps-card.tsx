@@ -89,7 +89,7 @@ function StepBody({ step, index }: { step: HealthAction; index: number }) {
       >
         {index + 1}
       </span>
-      <RowText title={step.title} detail={`${step.detail} · ${step.cta}`} />
+      <RowText title={step.title} detail={step.detail} />
       <RowArrow />
     </>
   );

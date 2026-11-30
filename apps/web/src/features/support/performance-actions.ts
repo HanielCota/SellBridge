@@ -1,5 +1,4 @@
 import type {
-  AgentPerformance,
   HealthLevel,
   HealthMetricKey,
   SupportBucket,
@@ -11,11 +10,11 @@ import {
   bucketLabel,
   bucketTitle,
   formatMinutes,
-  formatRate,
   subjectFullLabel,
   subjectQueueSearch,
 } from "./performance-format";
 import { formatHealthValue, HEALTH_LEVEL_LABELS } from "./performance-health";
+import { supportGapText } from "./performance-people";
 
 /*
  * The health card's two halves in words: what turns the level green again, most urgent first,
@@ -37,7 +36,6 @@ export interface HealthAction {
   key: string;
   title: string;
   detail: string;
-  cta: string;
   tone: "danger" | "warning";
   target: HealthActionTarget;
 }
@@ -50,29 +48,16 @@ function behind(metric: SupportHealthMetric | undefined): metric is SupportHealt
   return metric !== undefined && (metric.level === "warning" || metric.level === "off_target");
 }
 
-function firstName(agent: Pick<AgentPerformance, "name">): string {
-  return agent.name.split(" ")[0] ?? agent.name;
-}
-
 function overdueAction(report: SupportPerformanceReport): HealthAction[] {
   const item = report.attention.find((attention) => attention.kind === "overdue");
   if (item?.kind !== "overdue") {
     return [];
   }
-  const holders = report.team
-    .filter((agent) => agent.overdueNow > 0)
-    .toSorted((first, second) => second.overdueNow - first.overdueNow)
-    .slice(0, 2)
-    .map((agent) => `${agent.overdueNow} com ${firstName(agent)}`);
   return [
     {
       key: "overdue",
       title: `Responder ${item.count === 1 ? "o chamado atrasado" : `os ${count.format(item.count)} chamados atrasados`}`,
-      detail: [
-        `O mais antigo espera há ${formatMinutes(item.oldestAwaitingMinutes)}`,
-        ...holders,
-      ].join(" · "),
-      cta: "Abrir na fila",
+      detail: `O mais antigo espera há ${formatMinutes(item.oldestAwaitingMinutes)}`,
       tone: "danger",
       target: { kind: "queue", search: { queue: "overdue" } },
     },
@@ -107,7 +92,6 @@ function onTimeAction(report: SupportPerformanceReport): HealthAction[] {
       key: "on_time",
       title: "Reforçar a 1ª resposta",
       detail: slowest === null ? detail : `${detail} · pior horário: ${slowest}`,
-      cta: "Ver horários",
       tone: metric.level === "off_target" ? "danger" : "warning",
       target: { kind: "hours" },
     },
@@ -121,8 +105,7 @@ function supportActions(report: SupportPerformanceReport): HealthAction[] {
           {
             key: `support-${item.agentId}`,
             title: `Dar apoio a ${item.name.split(" ")[0] ?? item.name}`,
-            detail: `${formatRate(item.onTime)} no prazo · ${formatRate(item.noReopen)} sem reabrir`,
-            cta: "Ver ficha",
+            detail: supportGapText(item),
             tone: "warning" as const,
             target: { kind: "person" as const, agentId: item.agentId },
           },
@@ -141,7 +124,6 @@ function risingAction(report: SupportPerformanceReport): HealthAction[] {
       key: "rising",
       title: "Olhar o assunto que disparou",
       detail: `“${subjectFullLabel(item.subject)}” +${count.format(item.current - item.previous)}`,
-      cta: "Abrir na fila",
       tone: "warning",
       target: { kind: "queue", search: subjectQueueSearch(item.subject) },
     },
@@ -165,7 +147,6 @@ function metricAction(
       key,
       title: words.title,
       detail: `${formatHealthValue(key, metric.current)} ${words.noun} (meta ${formatHealthValue(key, metric.target)})`,
-      cta: "Ver detalhe",
       tone: metric.level === "off_target" ? "danger" : "warning",
       target: { kind: "metric", metric: key },
     },
