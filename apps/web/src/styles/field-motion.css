@@ -4,13 +4,13 @@
  */
 @media (prefers-reduced-motion: no-preference) {
   .motion-field-error {
-    animation: field-error-in 200ms var(--ease-out-strong);
+    animation: field-error-in 360ms var(--ease-out-strong);
   }
 }
 
 @keyframes field-error-in {
   from {
     opacity: 0;
-    transform: translateY(-4px);
+    transform: translateY(-6px);
   }
 }
