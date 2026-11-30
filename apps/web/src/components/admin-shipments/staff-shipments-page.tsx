@@ -109,12 +109,13 @@ function ShipmentRow({
   return (
     <TableRow
       data-state={selected ? "selected" : undefined}
-      className={cn(selected && "bg-muted/50")}
+      // The order button stretches over the whole row, so a click anywhere opens the tracking.
+      className={cn("relative cursor-pointer hover:bg-muted/40", selected && "bg-muted/50")}
     >
       <TableCell className="align-top whitespace-normal">
         <button
           type="button"
-          className="rounded text-left font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [overflow-wrap:anywhere] underline-offset-4 hover:underline"
+          className="rounded text-left font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [overflow-wrap:anywhere] underline-offset-4 after:absolute after:inset-0 after:content-[''] hover:underline"
           aria-pressed={selected}
           onClick={() => onSelect(row.shipmentId)}
         >
@@ -156,11 +157,11 @@ function MobileShipmentRow({
   onSelect: (shipmentId: string) => void;
 }) {
   return (
-    <li className={cn("space-y-1.5 px-5 py-4", selected && "bg-muted/50")}>
+    <li className={cn("relative space-y-1.5 px-5 py-4", selected && "bg-muted/50")}>
       <div className="flex items-start justify-between gap-3">
         <button
           type="button"
-          className="min-w-0 rounded text-left font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [overflow-wrap:anywhere] underline-offset-4 hover:underline"
+          className="min-w-0 rounded text-left font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [overflow-wrap:anywhere] underline-offset-4 after:absolute after:inset-0 after:content-[''] hover:underline"
           aria-pressed={selected}
           onClick={() => onSelect(row.shipmentId)}
         >
