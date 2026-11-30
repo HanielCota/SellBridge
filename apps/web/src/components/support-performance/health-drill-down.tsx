@@ -4,6 +4,7 @@ import { Icon } from "@/components/icons/icon";
 import type {
   HealthDrillItem,
   HealthLevel,
+  HealthMetricKey,
   SupportHealthMetric,
   SupportPerformanceReport,
 } from "@sellbridge/shared/support-performance";
@@ -23,6 +24,7 @@ import {
   healthTargetShort,
 } from "@/features/support/performance-health";
 import { cn } from "@/lib/utils";
+import { LateWaitBars } from "./late-wait-bars";
 
 /*
  * The tickets behind the chosen target: on the left the target bucket by bucket as plain bars
@@ -301,6 +303,30 @@ function QueueLink({ metric }: { metric: SupportHealthMetric }) {
   );
 }
 
+const CHART_WORDS: Record<HealthMetricKey, string> = {
+  on_time: "por dia",
+  overdue_now: "por tempo de espera",
+  no_reopen: "por dia",
+  rating: "por estrelas",
+};
+
+/** The picture each target is read by: stars, the late tickets now, or the target day by day. */
+function DrawerChart({
+  metric,
+  report,
+}: {
+  metric: SupportHealthMetric;
+  report: SupportPerformanceReport;
+}) {
+  if (metric.key === "rating") {
+    return <StarRows report={report} />;
+  }
+  if (metric.key === "overdue_now") {
+    return <LateWaitBars report={report} />;
+  }
+  return <WeeklyBars metric={metric} report={report} />;
+}
+
 /**
  * The picked target's drawer, opened under its card: the target day by day on the left, the worst
  * cases on the right. Lives inside the health card so it reads as part of the card clicked.
@@ -319,17 +345,15 @@ export function HealthDrillDown({
           <span id="health-drill-down-title" className="font-medium text-foreground">
             {HEALTH_METRIC_LABELS[metric.key]}
           </span>
-          {metric.key === "rating" ? null : ` · por dia · ${healthTargetShort(metric)}`}
+          {metric.key === "rating"
+            ? null
+            : ` · ${CHART_WORDS[metric.key]} · ${healthTargetShort(metric)}`}
           {" · "}
           <span className={cn("font-medium", LEVEL_TEXT[metric.level])}>
             {healthForecast(metric)}
           </span>
         </p>
-        {metric.key === "rating" ? (
-          <StarRows report={report} />
-        ) : (
-          <WeeklyBars metric={metric} report={report} />
-        )}
+        <DrawerChart metric={metric} report={report} />
       </div>
       <div className="min-w-0 space-y-2">
         <DrillTickets metric={metric} report={report} />
