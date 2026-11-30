@@ -17,7 +17,10 @@ export function AuthShell({ children }: { children: ReactNode }) {
         className="flex flex-1 flex-col items-center justify-center px-4 pb-16"
       >
         <div className="flex w-full max-w-md flex-col items-center">
-          <BrandLogo className="motion-rise mb-8 text-2xl" iconClassName="size-10" />
+          <BrandLogo
+            className="motion-rise mb-8 text-2xl"
+            iconClassName="motion-logo-pop size-10"
+          />
           <div className="motion-rise surface-card w-full rounded-3xl bg-card px-5 py-8 [--enter-delay:60ms] sm:px-8">
             {children}
           </div>

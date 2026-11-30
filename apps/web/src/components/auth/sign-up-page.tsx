@@ -217,13 +217,13 @@ export function SignUpPage({
       <div className="grid gap-5">
         <SignUpProfileChoice value={profileKind} onChange={setProfileKind} />
         {profileKind === "seller" && hasLojaProntaBenefit ? (
-          <p className="rounded-2xl border border-border bg-muted px-4 py-3 text-subhead">
+          <p className="motion-swap-in rounded-2xl border border-border bg-muted px-4 py-3 text-subhead">
             O plano Essencial está incluído na sua compra da Loja Pronta. Cadastre-se com o mesmo
             e-mail para ativar.
           </p>
         ) : null}
         {profileKind === "seller" && !hasLojaProntaBenefit ? (
-          <div className="space-y-1 rounded-2xl border border-border bg-muted px-4 py-3 text-subhead">
+          <div className="motion-swap-in space-y-1 rounded-2xl border border-border bg-muted px-4 py-3 text-subhead">
             <p className="font-semibold">Primeiras {FREE_SALE_LIMIT} vendas sem mensalidade</p>
             <p className="text-muted-foreground">
               A partir da {FREE_SALE_LIMIT + 1}ª venda, assine o plano {ENTRY_BILLING_PLAN.name} por{" "}

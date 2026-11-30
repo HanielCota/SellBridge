@@ -1,5 +1,5 @@
 import { DoubleAltArrowUpIcon, EyeClosedIcon, EyeIcon } from "@/components/icons/solar";
-import { Icon } from "@/components/icons/icon";
+import { Icon, type IconData } from "@/components/icons/icon";
 import { cn } from "@/lib/utils";
 import { type ComponentProps, type KeyboardEvent, type ReactNode, useState } from "react";
 import { keyboardDefaultsForType } from "@/lib/input-keyboard";
@@ -155,13 +155,26 @@ interface FloatingPasswordFieldProps extends Omit<FloatingFieldProps, "type"> {
 }
 
 /** Floating-label password field with a show/hide toggle and a Caps Lock warning. */
+/** Both eyes stay mounted and cross-fade, so the toggle morphs instead of blinking. */
+function SwapIcon({ icon, shown }: { icon: IconData; shown: boolean }) {
+  return (
+    <Icon
+      icon={icon}
+      aria-hidden="true"
+      className={cn(
+        "absolute inset-0 size-[18px] transition-[opacity,scale,filter] duration-200 ease-out-strong motion-reduce:transition-none",
+        shown ? "blur-none scale-100 opacity-100" : "blur-[4px] scale-25 opacity-0",
+      )}
+    />
+  );
+}
+
 export function FloatingPasswordField({
   onBlur,
   showStrength = false,
   ...props
 }: FloatingPasswordFieldProps) {
   const state = usePasswordFieldState();
-  const ToggleIcon = state.isVisible ? EyeClosedIcon : EyeIcon;
   const toggle = (
     <button
       type="button"
@@ -170,7 +183,10 @@ export function FloatingPasswordField({
       aria-pressed={state.isVisible}
       className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
     >
-      <Icon icon={ToggleIcon} className="size-[18px]" aria-hidden="true" />
+      <span className="relative size-[18px]">
+        <SwapIcon icon={EyeIcon} shown={!state.isVisible} />
+        <SwapIcon icon={EyeClosedIcon} shown={state.isVisible} />
+      </span>
     </button>
   );
   return (
