@@ -196,7 +196,7 @@ function CardPrivacyNote() {
   return (
     <p className="flex items-start gap-2 text-sm text-muted-foreground">
       <Icon icon={LockIcon} aria-hidden="true" className="mt-0.5 size-4 flex-none" />
-      Os dados do cartão vão direto para o pagamento e não ficam guardados no SellBridge.
+      Não guardamos os dados do cartão.
     </p>
   );
 }
