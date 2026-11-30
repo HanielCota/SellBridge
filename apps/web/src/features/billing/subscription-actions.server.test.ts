@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   holder: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   email: vi.fn<(...input: unknown[]) => Promise<string | null>>(),
   courtesy: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  lojaPronta: vi.fn<() => Promise<Date | null>>(),
   enableInvoices: vi.fn<(...input: unknown[]) => Promise<string>>(),
   client: {
     findSubscriber: vi.fn<(...input: unknown[]) => Promise<string | null>>(),
@@ -35,6 +36,7 @@ vi.mock("@sellbridge/database/repositories", () => ({
   requireBillingOwner: mocks.owner,
   getBillingAccount: mocks.account,
   getBillingCourtesy: mocks.courtesy,
+  findLojaProntaBenefit: mocks.lojaPronta,
   saveBillingAccount: mocks.save,
   tryLockBillingCheckout: mocks.tryLock,
   findBillingHolder: mocks.holder,
@@ -123,6 +125,7 @@ beforeEach(() => {
   mocks.tryLock.mockResolvedValue(true);
   mocks.account.mockResolvedValue(null);
   mocks.courtesy.mockResolvedValue(null);
+  mocks.lojaPronta.mockResolvedValue(null);
   mocks.holder.mockResolvedValue(HOLDER);
   mocks.email.mockResolvedValue("dono@example.com");
   mocks.client.findSubscriber.mockResolvedValue(null);
@@ -427,6 +430,16 @@ describe("first subscription", () => {
       expect(create).toHaveBeenCalledWith(expect.objectContaining({ valueCents: 4_990 }));
     },
   );
+
+  it("does not send an Essencial subscription to Asaas while Loja Pronta includes it", async () => {
+    mocks.lojaPronta.mockResolvedValue(new Date(Date.now() + 86_400_000));
+
+    await expect(
+      startSubscription({ ...input, plan: "essential", method: "pix" }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(mocks.client.createSubscriber).not.toHaveBeenCalled();
+    expect(mocks.client.createPixSubscription).not.toHaveBeenCalled();
+  });
 
   it("reuses the customer already bound to the tenant", async () => {
     mocks.account.mockResolvedValue(

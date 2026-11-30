@@ -86,6 +86,7 @@ export * from "./customer-care.ts";
 export * from "./admin-suppliers.ts";
 export * from "./admin-supplier-options.ts";
 export * from "./billing.ts";
+export * from "./loja-pronta.ts";
 export * from "./fulfillment.ts";
 export * from "./order-label-parcels.ts";
 export * from "./shipment-labels.ts";

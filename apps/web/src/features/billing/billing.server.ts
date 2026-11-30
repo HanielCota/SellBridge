@@ -144,6 +144,9 @@ export async function billingSummary(tenantId: string, userId: string) {
     notice: enabled ? noticeView(billingNotice(input, now)) : null,
     access: accessView(enabled ? billingAccess(input, now) : null),
     courtesy: courtesyView(input.courtesy),
+    ...(input.lojaProntaExpiresAt && input.lojaProntaExpiresAt > now
+      ? { lojaProntaExpiresAt: input.lojaProntaExpiresAt.toISOString() }
+      : {}),
     enabled,
   };
 }

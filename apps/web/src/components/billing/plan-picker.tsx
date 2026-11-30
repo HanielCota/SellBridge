@@ -129,6 +129,10 @@ function CardAction({
   onChoose: ChoosePlan;
 }) {
   const state = planCardState(plan, data, currentPlanOf(data)?.id === plan.id);
+  if (state.kind === "loja_pronta") {
+    return <StatusLine>Incluído na Loja Pronta</StatusLine>;
+  }
+
   if (state.kind === "in_use") return <StatusLine>Plano em uso</StatusLine>;
   if (state.kind === "starts") return <StatusLine>{`Começa em ${state.on}`}</StatusLine>;
   if (state.kind !== "button") return null;

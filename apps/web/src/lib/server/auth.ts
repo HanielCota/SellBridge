@@ -61,6 +61,7 @@ import {
 import { createSendCooldown, mustConfirmBeforeSession } from "./email-confirmation.ts";
 import { parseSignUpBody } from "./sign-up-body.ts";
 import { isLeakedPasswordCheckOn, leakedPasswordCheck } from "./leaked-password";
+import { lojaProntaBridge } from "../../features/auth/loja-pronta-bridge.server";
 import {
   afterAccountDeletion,
   assertDeletionRequest,
@@ -650,6 +651,7 @@ export const auth = betterAuth({
     },
   },
   plugins: [
+    lojaProntaBridge,
     organization({
       allowUserToCreateOrganization: false,
       disableOrganizationDeletion: true,

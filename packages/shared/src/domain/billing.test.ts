@@ -89,6 +89,41 @@ describe("paid plan", () => {
 });
 
 describe("billing access", () => {
+  it("grants the Loja Pronta entry plan through the active purchase term", () => {
+    const expiry = new Date("2026-12-20T12:00:00Z");
+    const input = {
+      tenantCreatedAt: newTenant,
+      subscription: null,
+      courtesy: null,
+      transition,
+      lojaProntaExpiresAt: expiry,
+      freeSalesUsed: FREE_SALE_LIMIT,
+    };
+
+    expect(billingAccess(input, now)).toEqual({
+      kind: "plan",
+      plan: ENTRY_BILLING_PLAN,
+      source: "loja_pronta",
+    });
+    expect(billingAccess(input, expiry)).toEqual({ kind: "none" });
+    expect(billingAccess({ ...input, subscription }, now)).toMatchObject({
+      kind: "plan",
+      plan: { id: "pro" },
+      source: "subscription",
+    });
+    expect(
+      billingAccess({ ...input, courtesy: { plan: "start", expiresAt: null } }, now),
+    ).toMatchObject({
+      kind: "plan",
+      plan: { id: "start" },
+      source: "courtesy",
+    });
+    expect(billingAccess({ ...input, tenantCreatedAt: existingTenant }, now)).toEqual({
+      kind: "transition",
+      until: transition.endsAt,
+    });
+  });
+
   it("keeps the free offer until the last sale slot is used", () => {
     const input = {
       subscription: null,
