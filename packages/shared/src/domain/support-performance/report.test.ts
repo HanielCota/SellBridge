@@ -287,7 +287,13 @@ describe("buildSupportPerformanceReport", () => {
       },
     ];
     const result = report({ queue });
-    expect(result.queue).toEqual({ open: 2, waiting: 2, overdue: 1, unassigned: 1 });
+    expect(result.queue).toEqual({
+      open: 2,
+      waiting: 2,
+      overdue: 1,
+      unassigned: 1,
+      unassignedOverdue: 0,
+    });
     expect(agent(result, "bia").standing).toBe("overdue");
     expect(result.team[0]?.id).toBe("bia");
     expect(result.attention.map((item) => item.kind)).toEqual(["overdue", "unassigned"]);

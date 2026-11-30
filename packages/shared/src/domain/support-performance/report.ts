@@ -64,6 +64,7 @@ function queueSummary(queue: readonly QueueRow[]) {
     waiting: queue.filter((row) => row.awaitingSince !== null).length,
     overdue: queue.filter((row) => row.overdue).length,
     unassigned: queue.filter((row) => row.assigneeId === null).length,
+    unassignedOverdue: queue.filter((row) => row.assigneeId === null && row.overdue).length,
   };
 }
 

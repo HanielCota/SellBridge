@@ -338,7 +338,14 @@ export interface SupportPerformanceReport {
     resolvedPerAgent: number | null;
   };
   /** `open`: every ticket not closed; `waiting`: the ones where support owes an answer. */
-  queue: { open: number; waiting: number; overdue: number; unassigned: number };
+  queue: {
+    open: number;
+    waiting: number;
+    overdue: number;
+    unassigned: number;
+    /** Late tickets nobody has taken. */
+    unassignedOverdue: number;
+  };
   series: SeriesPoint[];
   heatmap: HeatCell[];
   subjects: SubjectPerformance[];

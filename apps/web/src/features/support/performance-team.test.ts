@@ -1,6 +1,12 @@
 import type { AgentPerformance } from "@sellbridge/shared/support-performance";
 import { describe, expect, it } from "vitest";
-import { peopleBySituation, personFacts, personReason, resolvedRanking } from "./performance-team";
+import {
+  loadNow,
+  peopleBySituation,
+  personFacts,
+  personReason,
+  resolvedRanking,
+} from "./performance-team";
 
 function agent(overrides: Partial<AgentPerformance>): AgentPerformance {
   return {
@@ -138,5 +144,16 @@ describe("peopleBySituation", () => {
     ]);
 
     expect(people.map((person) => person.id)).toEqual(["late", "help", "good", "idle"]);
+  });
+});
+
+describe("loadNow", () => {
+  it("counts the late tickets nobody has", () => {
+    const rows = loadNow({
+      team: [],
+      queue: { open: 3, waiting: 3, overdue: 2, unassigned: 3, unassignedOverdue: 2 },
+    });
+
+    expect(rows).toEqual([{ id: null, name: "Sem responsável", open: 3, overdue: 2 }]);
   });
 });

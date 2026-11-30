@@ -51,7 +51,7 @@ function report(
     until: "2026-10-24T15:00:00.000Z",
     bucket: "week",
     overview,
-    queue: { open: 0, waiting: 0, overdue: 0, unassigned: 0 },
+    queue: { open: 0, waiting: 0, overdue: 0, unassigned: 0, unassignedOverdue: 0 },
     series: [],
     heatmap: [],
     subjects: [],

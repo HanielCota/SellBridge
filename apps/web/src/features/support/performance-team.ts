@@ -146,7 +146,7 @@ export interface LoadRow {
 }
 
 /** Open tickets with each person now, the late ones first, then the ones nobody took. */
-export function loadNow(report: SupportPerformanceReport): LoadRow[] {
+export function loadNow(report: Pick<SupportPerformanceReport, "team" | "queue">): LoadRow[] {
   const people = report.team
     .filter((agent) => agent.openNow > 0)
     .map((agent) => ({
@@ -166,7 +166,12 @@ export function loadNow(report: SupportPerformanceReport): LoadRow[] {
   }
   return [
     ...people,
-    { id: null, name: "Sem responsável", open: report.queue.unassigned, overdue: 0 },
+    {
+      id: null,
+      name: "Sem responsável",
+      open: report.queue.unassigned,
+      overdue: report.queue.unassignedOverdue,
+    },
   ];
 }
 
