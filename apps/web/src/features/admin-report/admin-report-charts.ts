@@ -1,5 +1,4 @@
 import { monthRange, trendMonths, type ReportPeriod } from "@sellbridge/shared/report-period";
-import { TICKET_CATEGORY_LABELS } from "@sellbridge/shared/schemas";
 import { SUPPORT_HOURS } from "@sellbridge/shared/support-hours";
 import {
   brazilWeekdayHour,
@@ -17,6 +16,7 @@ import type { ReportBucket, ReportChart } from "@/features/report-kit/report-mod
 import { firstResponseMinutesOf } from "./admin-report-indicators";
 import { rowsWithin, type PeriodRows } from "./admin-report-rows";
 import { ON_TIME_TARGET } from "./admin-report-rules";
+import { REPORT_TOPIC_LABELS } from "./admin-report-topics";
 
 const P90 = 0.9;
 const WEEKDAY_LABELS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
@@ -36,7 +36,7 @@ const RESPONSE_BUCKETS: readonly { label: string; below: number }[] = [
 
 function byCategoryChart(period: PeriodRows): ReportChart {
   const items = TICKET_CATEGORIES.map((category) => ({
-    label: TICKET_CATEGORY_LABELS[category],
+    label: REPORT_TOPIC_LABELS[category],
     current: period.current.opened.filter((row) => row.category === category).length,
     previous: period.previous.opened.filter((row) => row.category === category).length,
   })).filter((item) => item.current > 0 || item.previous > 0);

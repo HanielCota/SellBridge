@@ -1,6 +1,5 @@
 import type { AdminReportRows } from "@sellbridge/database/repositories";
 import type { ReportPeriod } from "@sellbridge/shared/report-period";
-import { TICKET_CATEGORY_LABELS } from "@sellbridge/shared/schemas";
 import {
   MONTHLY_REPORT_VERSION,
   type MonthlyReport,
@@ -12,6 +11,7 @@ import { adminHeadlines } from "./admin-report-headlines";
 import { adminIndicators } from "./admin-report-indicators";
 import { adminTeamOf, periodRowsOf, type AdminTeamMember } from "./admin-report-rows";
 import { adminReportRules } from "./admin-report-rules";
+import { REPORT_TOPIC_LABELS } from "./admin-report-topics";
 
 /** "Retrabalho": the share of a person's settled closes that came back. */
 function reworkRate(member: AdminTeamMember): number | null {
@@ -27,7 +27,7 @@ export function teamRowOf(member: AdminTeamMember): ReportTeamRow {
     name: performance.name,
     days: performance.activeDays,
     total: performance.resolved.current ?? 0,
-    topCategory: member.topCategory === null ? null : TICKET_CATEGORY_LABELS[member.topCategory],
+    topCategory: member.topCategory === null ? null : REPORT_TOPIC_LABELS[member.topCategory],
     medianMinutes: performance.firstResponseMinutes,
     onTimeRate: performance.onTime.value,
     reworkRate: reworkRate(member),

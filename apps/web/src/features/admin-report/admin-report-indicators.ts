@@ -1,5 +1,4 @@
 import type { AdminReportRows, PlatformAccountCounts } from "@sellbridge/database/repositories";
-import { TICKET_CATEGORY_LABELS } from "@sellbridge/shared/schemas";
 import {
   median,
   minutesBetween,
@@ -19,6 +18,7 @@ import type {
 } from "@/features/report-kit/report-model";
 import type { PeriodRows, WindowRows } from "./admin-report-rows";
 import { NO_REOPEN_TARGET, ON_TIME_TARGET, RATING_TARGET } from "./admin-report-rules";
+import { REPORT_TOPIC_LABELS } from "./admin-report-topics";
 
 const countFormatter = new Intl.NumberFormat("pt-BR");
 const P90 = 0.9;
@@ -68,7 +68,7 @@ function createdRows(period: PeriodRows, now: Date): ReportIndicatorRow[] {
     if (count === 0 && before === 0) {
       return [];
     }
-    const label = TICKET_CATEGORY_LABELS[category];
+    const label = REPORT_TOPIC_LABELS[category];
     return [metric({ label, count, previous: before, sense: "neutral", indent: true })];
   });
   return [

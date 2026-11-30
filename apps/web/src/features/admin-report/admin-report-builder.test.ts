@@ -61,6 +61,13 @@ describe("admin monthly report", () => {
     });
   });
 
+  it("names each topic once, the same in the indicators and the topic chart", () => {
+    const bars = chart("grouped_bars").items.map((item) => item.label);
+
+    expect(bars).toContain("Dinheiro das vendas ou cobrança");
+    expect(metric("Dinheiro das vendas ou cobrança").indent).toBe(true);
+  });
+
   it("leads with the team tab's five figures, under its names", () => {
     const headlines = report().headlines;
 
