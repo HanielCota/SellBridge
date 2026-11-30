@@ -100,6 +100,41 @@ describe("captureProblem", () => {
     expect(otherStore?.fingerprint).not.toBe(first?.fingerprint);
   });
 
+  it.each([
+    ["order.auto_forward_gave_up", "orders"],
+    ["order.auto_forward_deferred", "orders"],
+    ["store.held_event_check_failed", "orders"],
+    ["erp.catalog_read_unconfigured", "invoices"],
+    ["erp.catalog_export_unconfigured", "invoices"],
+  ] as const)("records %s, a failure its worker ends without throwing, under %s", (event, area) => {
+    const captured = captureProblem(
+      entry("warn", event, { reason: "Encaminhe o pedido ao fornecedor à mão." }),
+      "worker",
+      OCCURRED_AT,
+    );
+
+    expect(captured).toMatchObject({
+      event,
+      area,
+      message: "Encaminhe o pedido ao fornecedor à mão.",
+    });
+  });
+
+  it("keeps each order's gave-up forward as its own problem", () => {
+    const first = captureProblem(
+      entry("warn", "order.auto_forward_gave_up", { problemKey: "auto-forward-gave-up:order-1" }),
+      "worker",
+      OCCURRED_AT,
+    );
+    const second = captureProblem(
+      entry("warn", "order.auto_forward_gave_up", { problemKey: "auto-forward-gave-up:order-2" }),
+      "worker",
+      OCCURRED_AT,
+    );
+
+    expect(first?.fingerprint).not.toBe(second?.fingerprint);
+  });
+
   it("ignores other warnings", () => {
     const captured = captureProblem(
       entry("warn", "web.server_function_refused", {}),
@@ -162,6 +197,17 @@ describe("scrubText", () => {
     const text = "at 3f2a1b4c-1d2e-4f50-8a9b-0c1d2e3f4a5b (drizzle-orm@0.45.4/index.js:10)";
 
     expect(scrubText(text)).toBe(text);
+  });
+
+  it("keeps the marketplace item id support needs to find the listing", () => {
+    const text =
+      "All the fields cannot be updated because the product 22912345678 status is abnormal";
+
+    expect(scrubText(text)).toBe(text);
+  });
+
+  it("still hides a bare CPF that is not an item id", () => {
+    expect(scrubText("comprador 98765432100 recusado")).toBe("comprador [redacted] recusado");
   });
 });
 

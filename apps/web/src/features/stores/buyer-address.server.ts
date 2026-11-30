@@ -66,7 +66,9 @@ export async function recheckBuyerAddressForTenant(
 ): Promise<BuyerAddressResult> {
   const store = await findBuyerAddressCheckTarget(database, tenantId, storeConnectionId);
   if (store === null) {
-    throw notFoundError("Loja do Mercado Livre não encontrada ou desconectada");
+    throw notFoundError(
+      "Sua loja do Mercado Livre está desconectada. Vá em Lojas e toque em Reconectar.",
+    );
   }
   const last = store.lastCheck;
   if (last !== null && Date.now() - last.checkedAt.getTime() < RECHECK_INTERVAL_MILLISECONDS) {

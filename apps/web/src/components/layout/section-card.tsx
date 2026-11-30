@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { SectionBoundary } from "@/components/feedback/section-boundary";
 
 interface SectionCardProps {
   title: string;
@@ -14,7 +15,9 @@ export function SectionCard({ title, description, children }: SectionCardProps) 
         <h2 className="section-title">{title}</h2>
         {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
       </div>
-      <div className="mt-5">{children}</div>
+      <div className="mt-5">
+        <SectionBoundary section={title}>{children}</SectionBoundary>
+      </div>
     </section>
   );
 }

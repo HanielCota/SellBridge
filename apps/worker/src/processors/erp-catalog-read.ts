@@ -18,6 +18,8 @@ import { erpCatalogReadJobSchema } from "@sellbridge/shared/queues";
 import { supplierBlingClient, type ErpBlingDependencies } from "./erp-bling-client.ts";
 
 const UNAVAILABLE_MESSAGE = "A integração com o Bling não está disponível no momento.";
+const NO_APP_KEYS_REASON =
+  "A leitura do catálogo no Bling não rodou: faltam as chaves do aplicativo Bling da plataforma. Configure BLING_CLIENT_ID e BLING_CLIENT_SECRET no robô.";
 const FAILED_MESSAGE = "Não foi possível ler o seu Bling agora. Tente de novo em alguns minutos.";
 const TOO_MUCH_TEXT_MESSAGE =
   "Os produtos do seu Bling têm texto demais para importar de uma vez. Encurte as descrições das variações e tente de novo.";
@@ -48,7 +50,7 @@ export function createErpCatalogReadProcessor(dependencies: ErpBlingDependencies
     }
     const credentials = dependencies.blingCredentials;
     if (credentials === null) {
-      logger.warn("erp.catalog_read_unconfigured", { supplierId });
+      logger.warn("erp.catalog_read_unconfigured", { supplierId, reason: NO_APP_KEYS_REASON });
       await failErpCatalogRead(dependencies.database, { readId, error: UNAVAILABLE_MESSAGE });
       return "failed";
     }

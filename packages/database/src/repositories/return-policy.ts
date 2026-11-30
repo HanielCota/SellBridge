@@ -96,7 +96,7 @@ async function lockClaim(executor: DatabaseExecutor, claimId: string): Promise<L
     .limit(1)
     .for("update", { of: returnClaims });
   if (claim === undefined) {
-    throw notFoundError("Devolução não encontrada");
+    throw notFoundError("Devolução não encontrada. Atualize a página e tente de novo.");
   }
   return claim;
 }
@@ -126,7 +126,7 @@ async function lockClaimFor(
   const claim = await lockClaim(executor, input.claimId);
   const actual = sideOf(claim, input.tenantId);
   if (actual === null || (side !== "either" && actual !== side)) {
-    throw notFoundError("Devolução não encontrada");
+    throw notFoundError("Devolução não encontrada. Atualize a página e tente de novo.");
   }
   if (claim.policyStep === null) {
     throw conflictError("A equipe SellBridge cuida desta devolução pelo chamado");
@@ -150,7 +150,7 @@ export async function requireReturnSide(
     .limit(1);
   const side = claim === undefined ? null : sideOf(claim, input.tenantId);
   if (side === null) {
-    throw notFoundError("Devolução não encontrada");
+    throw notFoundError("Devolução não encontrada. Atualize a página e tente de novo.");
   }
   return side;
 }

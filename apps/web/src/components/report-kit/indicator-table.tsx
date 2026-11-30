@@ -200,7 +200,8 @@ function IndicatorItem({ row }: { row: ReportMetricRow }) {
       <span aria-hidden="true" className={cn("size-2.5 rounded-full", TONE_DOTS[tone])} />
       <span className="min-w-0">
         <span className="block font-medium">
-          {row.label}
+          {/* Its own element, so the label reads (and is found) apart from the status said aloud. */}
+          <span>{row.label}</span>
           <span className="sr-only">: {TONE_STATUS[tone]}</span>
         </span>
         {base === null ? null : <span className="block text-xs text-muted-foreground">{base}</span>}

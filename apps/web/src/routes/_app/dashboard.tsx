@@ -3,6 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
+import { SectionBoundary } from "@/components/feedback/section-boundary";
 import { FirstSaleCard } from "@/components/overview/first-sale-card";
 import { OverviewHeader } from "@/components/overview/overview-header";
 import { PeriodSwitcher } from "@/components/overview/period-switcher";
@@ -111,10 +112,16 @@ function NewAccountOverview({ data, greeting }: { data: DashboardData; greeting:
     <>
       <OverviewHeader greeting={greeting} story={NEW_ACCOUNT_STORY} filters={null} />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
-        <FirstSaleCard />
+        <SectionBoundary section="first-sale">
+          <FirstSaleCard />
+        </SectionBoundary>
         <div className="grid gap-5">
-          <TodayCard stores={data.stores} showMeiTip={false} duringSetup />
-          <SetupChecklist progress={data.onboarding} />
+          <SectionBoundary section="today">
+            <TodayCard stores={data.stores} showMeiTip={false} duringSetup />
+          </SectionBoundary>
+          <SectionBoundary section="setup">
+            <SetupChecklist progress={data.onboarding} />
+          </SectionBoundary>
         </div>
       </div>
     </>
@@ -143,21 +150,31 @@ function OverviewContent({ data, greeting }: { data: DashboardData; greeting: st
       />
       {/* One shared first row, so the revenue card and the first side card end at the same line. */}
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-stretch">
-        <RevenueCard
-          current={summary}
-          previous={previous}
-          points={data.timeseries}
-          previousPoints={data.previousTimeseries}
-          grain={period.bucket}
-          days={period.days}
-        />
-        <SetupChecklist progress={data.onboarding} />
+        <SectionBoundary section="revenue">
+          <RevenueCard
+            current={summary}
+            previous={previous}
+            points={data.timeseries}
+            previousPoints={data.previousTimeseries}
+            grain={period.bucket}
+            days={period.days}
+          />
+        </SectionBoundary>
+        <SectionBoundary section="setup">
+          <SetupChecklist progress={data.onboarding} />
+        </SectionBoundary>
         <div className={todayClassName}>
-          <TodayCard stores={data.stores} showMeiTip={data.onboarding.sellsAsPerson === true} />
+          <SectionBoundary section="today">
+            <TodayCard stores={data.stores} showMeiTip={data.onboarding.sellsAsPerson === true} />
+          </SectionBoundary>
         </div>
         <div className={rankingsClassName}>
-          <TopProductsCard products={data.topProducts} />
-          <StoreSalesCard stores={data.byStore} />
+          <SectionBoundary section="top-products">
+            <TopProductsCard products={data.topProducts} />
+          </SectionBoundary>
+          <SectionBoundary section="store-sales">
+            <StoreSalesCard stores={data.byStore} />
+          </SectionBoundary>
         </div>
       </div>
     </>

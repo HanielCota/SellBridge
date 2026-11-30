@@ -147,7 +147,7 @@ export async function createGridListingForTenant(
   command: CreateGridListingCommand,
 ): Promise<GridListingOutcome> {
   if (!productGridEnabled()) {
-    throw notFoundError("Produto não encontrado no catálogo");
+    throw notFoundError("Produto não encontrado no catálogo. Volte ao Catálogo e escolha outro.");
   }
   const model = await getSellableProductModel(database, tenantId, command.modelId);
   const chosen = chosenCombinations(model, command.supplierProductIds);

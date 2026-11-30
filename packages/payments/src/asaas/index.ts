@@ -3,7 +3,9 @@ export {
   createAsaasAccountClient,
   createAsaasPlatformClient,
   type AsaasAccountClient,
+  type AsaasCardHolder,
   type AsaasCreatedAccount,
+  type AsaasCreditCard,
   type AsaasNewAccount,
   type AsaasNewCharge,
   type AsaasPlatformClient,
@@ -19,6 +21,8 @@ export {
 } from "./http.ts";
 export { asaasDueDate, asaasValueFromCents, centsFromAsaasValue } from "./money.ts";
 export type { AsaasPayment } from "./schemas.ts";
+export { readAsaasPixCode, type AsaasPixCode } from "./pix-code.ts";
+export { payAsaasChargeByCard, type CardPaymentOutcome } from "./card-payment.ts";
 export {
   ASAAS_WEBHOOK_TOKEN_HEADER,
   ASAAS_WEBHOOK_TOKEN_MAX_LENGTH,

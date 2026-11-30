@@ -667,7 +667,12 @@ describe("openAsaasCharge", () => {
 
     const result = await openAsaasCharge(context, opening);
 
-    expect(result).toEqual({ kind: "opened", checkoutUrl: "https://asaas.test/i/1" });
+    expect(result).toEqual({
+      kind: "opened",
+      checkoutUrl: "https://asaas.test/i/1",
+      chargeId: "pay_1",
+      dueDate: null,
+    });
     expect(requests.map((request) => request.method)).toEqual(["GET"]);
   });
 
@@ -738,7 +743,12 @@ describe("openAsaasCharge", () => {
 
     const result = await openAsaasCharge(context, opening);
 
-    expect(result).toEqual({ kind: "opened", checkoutUrl: "https://asaas.test/i/1" });
+    expect(result).toEqual({
+      kind: "opened",
+      checkoutUrl: "https://asaas.test/i/1",
+      chargeId: "pay_new",
+      dueDate: null,
+    });
     expect(requests.map((request) => `${request.method} ${request.path}`)).toEqual([
       "GET /v3/payments",
       "DELETE /v3/payments/pay_1",

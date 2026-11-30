@@ -28,7 +28,7 @@ export async function setSupplierStoreOpen(
       .where(eq(suppliers.id, input.supplierId))
       .for("update");
     if (supplier === undefined) {
-      throw notFoundError("Fornecedor não encontrado");
+      throw notFoundError("Fornecedor não encontrado. Atualize a página e tente de novo.");
     }
     if (!supplier.active) {
       throw conflictError(SUPPLIER_OFF_STORE_MESSAGE);
