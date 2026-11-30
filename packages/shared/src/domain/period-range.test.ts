@@ -7,6 +7,7 @@ import {
   resolvePeriod,
 } from "./period-range.ts";
 import { periodSearchSchema } from "../schemas/period.ts";
+import { resolveReportPeriod } from "./report-period.ts";
 
 const now = new Date("2026-10-08T15:30:00Z");
 
@@ -92,6 +93,39 @@ describe("resolvePeriod", () => {
     [{ period: "custom" as const, from: "9999-12-31", to: "9999-12-31" }],
   ])("falls back to 30 days for invalid custom input %j", (search) => {
     expect(resolvePeriod(search, now).days).toBe(30);
+  });
+});
+
+describe("resolvePeriod for this month", () => {
+  it("runs from day 1 to today and keeps the whole previous month to compare", () => {
+    const period = resolvePeriod({ period: "month" }, now);
+
+    expect(period).toMatchObject({
+      fromDate: "2026-10-01",
+      toDate: "2026-10-08",
+      days: 8,
+      previousFromDate: "2026-09-01",
+      previousToDate: "2026-09-08",
+    });
+    expect(period.previousTo).toEqual(period.from);
+  });
+
+  it("compares with the same stretch as the monthly sales report", () => {
+    const period = resolvePeriod({ period: "month" }, now);
+    const report = resolveReportPeriod({}, now);
+
+    expect({ from: period.from, to: period.to }).toEqual({ from: report.from, to: report.to });
+    expect(comparablePreviousRange(period, now)).toEqual({
+      from: report.previous.from,
+      to: report.previous.to,
+    });
+  });
+
+  it("stops the previous month at its end when this month is longer", () => {
+    const period = resolvePeriod({ period: "month" }, new Date("2026-03-31T15:00:00Z"));
+
+    expect(period.previousFromDate).toBe("2026-02-01");
+    expect(period.previousToDate).toBe("2026-02-28");
   });
 });
 

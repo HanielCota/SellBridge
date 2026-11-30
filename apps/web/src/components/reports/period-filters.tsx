@@ -46,6 +46,7 @@ const SEGMENT_LABELS: Record<PeriodChoice, string> = {
   "90d": "90 dias",
   "180d": "6 meses",
   "365d": "12 meses",
+  month: "Este mês",
   custom: "Personalizado",
 };
 
