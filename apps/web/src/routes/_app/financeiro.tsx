@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PeriodFilters } from "@/components/reports/period-filters";
 import { MoneyOverview } from "@/components/financials/money-overview";
 import { ProfitSummary } from "@/components/financials/profit-summary";
+import { ReportPreview, StatementPreview } from "@/components/financials/tab-previews";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateRange } from "@/features/reports/dashboard-metrics";
@@ -54,7 +55,7 @@ function useSummaryNavigation() {
 function StatementLink() {
   const search = Route.useSearch();
   return (
-    <Button asChild variant="outline">
+    <Button asChild variant="ghost" size="sm">
       <Link
         to="/financeiro/extrato"
         search={{
@@ -72,15 +73,52 @@ function StatementLink() {
   );
 }
 
+function ReportLink() {
+  return (
+    <Button asChild variant="ghost" size="sm">
+      <Link to="/financeiro/relatorio">
+        Ver relatório
+        <Icon icon={ArrowRightIcon} aria-hidden="true" />
+      </Link>
+    </Button>
+  );
+}
+
 function FinancialSummaryPage() {
   return (
     <>
       <PageHeader
         title="Financeiro"
-        description="Para onde foi o dinheiro do período: receita, custos, taxas e lucro."
+        description="O período em resumo: quanto entrou, para onde foi, o que mais vendeu e os últimos pedidos."
       />
       <FinancialSummaryContent />
     </>
+  );
+}
+
+/** The period picker on top, as on the statement: it drives every card below. */
+function PeriodRow({
+  period,
+  onChange,
+}: {
+  period: { fromDate: string; toDate: string; days: number };
+  onChange: (patch: Partial<FinancialSearch>) => void;
+}) {
+  const search = Route.useSearch();
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+      <p className="text-sm text-muted-foreground">
+        {formatDateRange(period.fromDate, period.toDate)} · comparado com os {period.days} dias
+        anteriores
+      </p>
+      <PeriodFilters
+        search={search}
+        resolvedFrom={period.fromDate}
+        resolvedTo={period.toDate}
+        // Another period has other days: a picked one would not carry over meaningfully.
+        onChange={(patch) => onChange({ ...patch, day: undefined })}
+      />
+    </div>
   );
 }
 
@@ -104,7 +142,20 @@ function FinancialSummaryContent() {
   const { summary, periodSummary, previous, day, period } = query.data;
   return (
     <div className="space-y-4">
+      <PeriodRow period={period} onChange={updateSearch} />
       <MoneyOverview current={periodSummary} previous={previous} />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <ReportPreview
+          products={query.data.topProducts}
+          summary={periodSummary}
+          link={<ReportLink />}
+        />
+        <StatementPreview
+          rows={query.data.orders.items}
+          summary={periodSummary}
+          link={<StatementLink />}
+        />
+      </div>
       <ProfitSummary
         summary={summary}
         pickedDay={day}
@@ -118,23 +169,6 @@ function FinancialSummaryContent() {
           summary: periodSummary,
           previous,
           exportUrl: withProfile(financialExportUrl(search)),
-          action: <StatementLink />,
-          filters: (
-            // The dates sit beside the period button that picks them.
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-              <PeriodFilters
-                search={search}
-                resolvedFrom={period.fromDate}
-                resolvedTo={period.toDate}
-                // Another period has other days: a picked one would not carry over meaningfully.
-                onChange={(patch) => updateSearch({ ...patch, day: undefined })}
-              />
-              <p className="text-sm text-muted-foreground">
-                {formatDateRange(period.fromDate, period.toDate)} · comparado com os {period.days}{" "}
-                dias anteriores
-              </p>
-            </div>
-          ),
         }}
       />
     </div>
