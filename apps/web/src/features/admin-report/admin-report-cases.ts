@@ -29,14 +29,25 @@ function ticketHref(ticketId: string): string {
   return `/admin/chamados/${ticketId}`;
 }
 
-function caseTitle(row: SubjectKey & { ticketId: string }): string {
-  return `#${ticketCode(row.ticketId)} · ${subjectFullLabel(row)}`;
+/** What the customer asked about leads; the code, for finding it in the list, goes last. */
+function caseTitle(row: SubjectKey): string {
+  return subjectFullLabel(row);
 }
 
-function tabOf(key: string, label: string, items: readonly ReportCase[]): ReportCaseTab {
+function codeOf(ticketId: string): string {
+  return `#${ticketCode(ticketId)}`;
+}
+
+function tabOf(
+  key: string,
+  label: string,
+  note: string,
+  items: readonly ReportCase[],
+): ReportCaseTab {
   return {
     key,
     label,
+    note,
     items: items.slice(0, CASES_PER_TAB),
     more: Math.max(0, items.length - CASES_PER_TAB),
   };
@@ -66,7 +77,7 @@ function lowRatingCase(row: RatingRow): ReportCase {
     id: `rating-${row.ticketId}-${row.ratedAt.toISOString()}`,
     title: caseTitle(row),
     detail: row.comment?.trim() ? `"${row.comment.trim()}"` : "Sem comentário.",
-    meta: `Nota ${row.rating} · ${dayFormatter.format(row.ratedAt)}`,
+    meta: `Nota ${row.rating} · ${dayFormatter.format(row.ratedAt)} · ${codeOf(row.ticketId)}`,
     href: ticketHref(row.ticketId),
   };
 }
@@ -81,7 +92,7 @@ function lateCase(row: OpenedTicketRow, now: Date): ReportCase {
     id: `late-${row.ticketId}`,
     title: caseTitle(row),
     detail: `Prioridade ${TICKET_PRIORITY_LABELS[row.priority].toLowerCase()}: ${waited} (prazo ${target}h).`,
-    meta: `Aberto em ${dayFormatter.format(row.createdAt)}`,
+    meta: `Aberto em ${dayFormatter.format(row.createdAt)} · ${codeOf(row.ticketId)}`,
     href: ticketHref(row.ticketId),
   };
 }
@@ -90,8 +101,8 @@ function reopenedCase(row: ResolutionRow): ReportCase {
   return {
     id: `reopened-${row.ticketId}-${row.closedAt.toISOString()}`,
     title: caseTitle(row),
-    detail: "Voltou em até 7 dias depois de encerrado.",
-    meta: `Encerrado em ${dayFormatter.format(row.closedAt)}`,
+    detail: `Encerrado em ${dayFormatter.format(row.closedAt)} · ${codeOf(row.ticketId)}`,
+    meta: null,
     href: ticketHref(row.ticketId),
   };
 }
@@ -102,12 +113,23 @@ export function adminCases(period: PeriodRows, now: Date): ReportCaseTab[] {
     .filter((row) => row.cameBack)
     .toSorted((first, second) => second.closedAt.getTime() - first.closedAt.getTime());
   return [
-    tabOf("notas-baixas", "Notas baixas", lowRatings(current.ratings).map(lowRatingCase)),
     tabOf(
-      "fora-do-prazo",
-      "Fora do prazo",
+      "voltaram",
+      "Voltaram depois de resolvidos",
+      "O cliente voltou em até 7 dias depois de o chamado ser encerrado.",
+      reopened.map(reopenedCase),
+    ),
+    tabOf(
+      "notas-baixas",
+      "Notas baixas",
+      `Notas de 1 a ${LOW_RATING_MAX} estrelas dadas no período.`,
+      lowRatings(current.ratings).map(lowRatingCase),
+    ),
+    tabOf(
+      "com-atraso",
+      "Respondidos com atraso no mês",
+      "A primeira resposta passou do prazo da prioridade.",
       lateTickets(current.opened, now).map((row) => lateCase(row, now)),
     ),
-    tabOf("reabertos", "Reabertos", reopened.map(reopenedCase)),
   ];
 }

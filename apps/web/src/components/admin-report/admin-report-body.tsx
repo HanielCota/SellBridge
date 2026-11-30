@@ -144,7 +144,12 @@ export function AdminReportBody({
       </Pair>
       <Pair>
         {arrival === null ? null : <ArrivalCard chart={arrival} />}
-        <ReportCases tabs={report.cases} moreHref={casesHref} />
+        <ReportCases
+          tabs={report.cases}
+          moreHref={casesHref}
+          note="Os chamados que pedem uma ação neste período."
+          linkLabel="Ver chamado"
+        />
       </Pair>
       {report.team === null ? null : (
         <ReportTeam

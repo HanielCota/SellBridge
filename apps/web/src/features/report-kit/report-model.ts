@@ -96,6 +96,8 @@ export interface ReportCase {
 export interface ReportCaseTab {
   key: string;
   label: string;
+  /** What the tab lists, in a sentence under the tabs. */
+  note?: string | null | undefined;
   items: ReportCase[];
   /** How many more did not fit; they are in the spreadsheet. */
   more: number;

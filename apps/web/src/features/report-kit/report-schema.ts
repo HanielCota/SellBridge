@@ -107,6 +107,7 @@ const chart = z.discriminatedUnion("kind", [
 const caseTab = z.object({
   key: z.string(),
   label: z.string(),
+  note: note.optional(),
   items: z.array(
     z.object({
       id: z.string(),

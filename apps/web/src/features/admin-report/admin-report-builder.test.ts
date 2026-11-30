@@ -122,8 +122,20 @@ describe("admin monthly report", () => {
       detail: '"Demorou demais"',
       href: "/admin/chamados/bbbbbbbb-0000-0000-0000-000000000000",
     });
-    expect(tabs.find((tab) => tab.key === "fora-do-prazo")?.items).toHaveLength(2);
-    expect(tabs.find((tab) => tab.key === "reabertos")?.items).toHaveLength(1);
+    expect(tabs.find((tab) => tab.key === "com-atraso")?.items).toHaveLength(2);
+    expect(tabs.find((tab) => tab.key === "voltaram")?.items).toHaveLength(1);
+  });
+
+  it("opens the cases on the ones that came back and leads each case with its subject", () => {
+    const tabs = report().cases;
+
+    expect(tabs.map((tab) => tab.label)).toEqual([
+      "Voltaram depois de resolvidos",
+      "Notas baixas",
+      "Respondidos com atraso no mês",
+    ]);
+    expect(tabs[1]?.items[0]?.title.startsWith("#")).toBe(false);
+    expect(tabs[1]?.items[0]?.meta).toMatch(/#[0-9A-F]+$/);
   });
 
   it("states the credit rule and survives the snapshot round trip", () => {
