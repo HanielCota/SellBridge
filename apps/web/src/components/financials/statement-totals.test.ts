@@ -1,6 +1,6 @@
 import type { SalesSummary } from "@sellbridge/database/repositories";
 import { describe, expect, it } from "vitest";
-import { statementFigures } from "./statement-totals";
+import { statementTotalParts } from "./statement-totals";
 
 function summary(overrides: Partial<SalesSummary> = {}): SalesSummary {
   return {
@@ -24,28 +24,26 @@ function summary(overrides: Partial<SalesSummary> = {}): SalesSummary {
   };
 }
 
-function detailOf(label: string, data: SalesSummary): string | undefined {
-  return statementFigures(data).find((figure) => figure.label === label)?.detail;
-}
-
-describe("statement figures", () => {
-  it("shows the average sale when there are paid sales", () => {
-    const detail = detailOf("Vendas", summary({ orders: 2, averageTicketCents: 4_500 }));
-    expect(detail).toMatch(/^Média de R\$\s45,00 por venda$/);
+describe("statement total parts", () => {
+  it("shows what the paid sales brought in", () => {
+    const parts = statementTotalParts(summary({ orders: 2, revenueCents: 9_000 }));
+    expect(parts[0]).toMatch(/^de R\$\s90,00 em 2 vendas$/);
   });
 
-  it("says there are no paid sales when the average is missing", () => {
-    expect(detailOf("Vendas", summary())).toBe("Nenhuma venda paga");
+  it("says there are no paid sales when there are none", () => {
+    expect(statementTotalParts(summary())).toEqual(["Nenhuma venda paga"]);
   });
 
   it("shows the money given back on cancellations", () => {
-    const detail = detailOf("Cancelados", summary({ cancelledOrders: 1, refundCents: 3_290 }));
-    expect(detail).toMatch(/^R\$\s32,90 devolvidos ao comprador$/);
+    const parts = statementTotalParts(summary({ cancelledOrders: 1, refundCents: 3_290 }));
+    expect(parts[1]).toMatch(/^1 cancelado \(R\$\s32,90 devolvidos ao comprador\)$/);
   });
 
   it("shows what unpaid orders add up to only when there are some", () => {
     const waiting = summary({ unpaidOrders: 3, unpaidTotalCents: 12_000 });
-    expect(detailOf("Aguardando pagamento", waiting)).toMatch(/^R\$\s120,00 que ainda não contam$/);
-    expect(detailOf("Aguardando pagamento", summary())).toBe("Nenhum pedido esperando");
+    expect(statementTotalParts(waiting)[1]).toMatch(
+      /^3 pedidos aguardando pagamento \(R\$\s120,00 que ainda não contam\)$/,
+    );
+    expect(statementTotalParts(summary())).toHaveLength(1);
   });
 });
