@@ -10,6 +10,7 @@ import {
   actOnAdminSellerProduct,
   inspectSellerProduct,
   listAdminCatalogProducts,
+  listAdminProductFilterOptions,
   saveAdminSellerProduct,
 } from "./seller-product-admin.ts";
 
@@ -187,5 +188,31 @@ describe("administrative seller product interventions", () => {
         })
       ).items,
     ).toEqual([]);
+  });
+
+  it("filters the admin catalog by situation, stock and category", async () => {
+    const created = await createProduct();
+    const scope = { origin: "all" as const, query: created.sku, page: 1, pageSize: 25 };
+
+    const matching = await listAdminCatalogProducts(database, {
+      ...scope,
+      situation: "rascunho",
+      stock: "com",
+      categoryId,
+    });
+    const approved = await listAdminCatalogProducts(database, { ...scope, situation: "aprovado" });
+    const empty = await listAdminCatalogProducts(database, { ...scope, stock: "sem" });
+
+    expect(matching.items.map((row) => row.product.id)).toEqual([created.id]);
+    expect(approved.items).toEqual([]);
+    expect(empty.items).toEqual([]);
+  });
+
+  it("offers the categories in use as filter options", async () => {
+    await createProduct();
+
+    const options = await listAdminProductFilterOptions(database);
+
+    expect(options.categories.map((category) => category.id)).toContain(categoryId);
   });
 });

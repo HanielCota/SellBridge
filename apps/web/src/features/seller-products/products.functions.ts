@@ -2,6 +2,7 @@ import {
   archiveSellerProduct,
   listSellerProducts,
   listAdminCatalogProducts,
+  listAdminProductFilterOptions,
   actOnAdminSellerProduct,
   inspectSellerProduct,
   setAdminSellerPublicationsPaused,
@@ -11,11 +12,14 @@ import {
   adminSellerProductScopeSchema,
   adminSaveSellerProductSchema,
   sellerDuplicateProductSchema,
+  ADMIN_PRODUCT_SITUATIONS,
+  ADMIN_PRODUCT_STOCK_FILTERS,
   sellerProductListSearchSchema,
   sellerProductRefSchema,
   sellerSaveProductSchema,
 } from "@sellbridge/shared/seller-catalog-schemas";
 import { createServerFn } from "@tanstack/react-start";
+import { optionalParameter } from "@sellbridge/shared/schemas";
 import { z } from "zod";
 import { database } from "@/lib/server/database";
 import { adminMiddleware, tenantMiddleware } from "@/lib/server/middleware";
@@ -73,6 +77,10 @@ export const adminProductListSearchSchema = sellerProductListSearchSchema
   .extend({
     origin: z.enum(["all", "seller", "supplier"]).default("all"),
     tenantId: z.string().min(1).max(200).optional(),
+    situacao: optionalParameter(z.enum(ADMIN_PRODUCT_SITUATIONS)),
+    estoque: optionalParameter(z.enum(ADMIN_PRODUCT_STOCK_FILTERS)),
+    categoria: optionalParameter(z.uuid()),
+    fornecedor: optionalParameter(z.uuid()),
   });
 const adminRef = adminSellerProductScopeSchema.extend(sellerProductRefSchema.shape);
 const adminAction = adminRef.extend({
@@ -82,7 +90,19 @@ const adminAction = adminRef.extend({
 export const adminListCatalogProductsFn = createServerFn({ method: "GET" })
   .middleware([adminMiddleware])
   .validator(adminProductListSearchSchema)
-  .handler(async ({ data }) => listAdminCatalogProducts(database, data));
+  .handler(async ({ data }) =>
+    listAdminCatalogProducts(database, {
+      ...data,
+      situation: data.situacao,
+      stock: data.estoque,
+      categoryId: data.categoria,
+      supplierId: data.fornecedor,
+    }),
+  );
+/** The suppliers and categories the product list's "Filtros" offer. */
+export const adminProductFilterOptionsFn = createServerFn({ method: "GET" })
+  .middleware([adminMiddleware])
+  .handler(async () => listAdminProductFilterOptions(database));
 export const adminSellerProductFormFn = createServerFn({ method: "GET" })
   .middleware([adminMiddleware])
   .validator(adminRef)

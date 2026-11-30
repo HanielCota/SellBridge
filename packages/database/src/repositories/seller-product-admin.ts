@@ -2,10 +2,15 @@ import { changedProductFields } from "@sellbridge/shared/supplier-panel-catalog-
 import { hasErrorCode, validationError } from "@sellbridge/shared/errors";
 import type { SellerSaveProductInput } from "@sellbridge/shared/seller-catalog-schemas";
 import { toPaginated, type Pagination } from "@sellbridge/shared/schemas";
-import { and, asc, count, desc, eq } from "drizzle-orm";
+import type {
+  AdminProductSituation,
+  AdminProductStockFilter,
+} from "@sellbridge/shared/seller-catalog-schemas";
+import { and, asc, count, desc, eq, gt, lte, ne, sql, type SQL } from "drizzle-orm";
 import type { Database, Transaction } from "../client.ts";
 import {
   adminAuditEvents,
+  categories,
   listings,
   listingTargets,
   organization,
@@ -140,17 +145,77 @@ export async function setAdminSellerPublicationsPaused(
   );
 }
 
+/** The same words as the list's pills: a rejection wins, then archived, then the review. */
+const SITUATION_CONDITIONS: Record<AdminProductSituation, () => SQL | undefined> = {
+  reprovado: () => eq(supplierProducts.reviewStatus, "rejected"),
+  arquivado: () =>
+    and(eq(supplierProducts.active, false), ne(supplierProducts.reviewStatus, "rejected")),
+  "em-analise": () =>
+    and(eq(supplierProducts.active, true), eq(supplierProducts.reviewStatus, "in_review")),
+  aprovado: () =>
+    and(eq(supplierProducts.active, true), eq(supplierProducts.reviewStatus, "approved")),
+  rascunho: () =>
+    and(eq(supplierProducts.active, true), eq(supplierProducts.reviewStatus, "draft")),
+};
+
+/** Sellable stock is what is left after the units held by paid orders. */
+const sellableStock = sql`${supplierProducts.stock} - ${supplierProducts.reservedStock}`;
+
+/** What the admin product list's "Filtros" keep; a field left out keeps everyone. */
+export interface AdminCatalogFilter {
+  situation?: AdminProductSituation | undefined;
+  stock?: AdminProductStockFilter | undefined;
+  categoryId?: string | undefined;
+  supplierId?: string | undefined;
+}
+
+function catalogFilterConditions(filter: AdminCatalogFilter): (SQL | undefined)[] {
+  const stock =
+    filter.stock === undefined
+      ? undefined
+      : filter.stock === "com"
+        ? gt(sellableStock, 0)
+        : lte(sellableStock, 0);
+  return [
+    filter.situation === undefined ? undefined : SITUATION_CONDITIONS[filter.situation](),
+    stock,
+    filter.categoryId === undefined
+      ? undefined
+      : eq(supplierProducts.categoryId, filter.categoryId),
+    filter.supplierId === undefined ? undefined : eq(suppliers.id, filter.supplierId),
+  ];
+}
+
+/** The suppliers (catalog of suppliers only) and the categories in use, for "Filtros". */
+export async function listAdminProductFilterOptions(database: Database) {
+  const [supplierRows, categoryRows] = await Promise.all([
+    database
+      .select({ id: suppliers.id, name: suppliers.name })
+      .from(suppliers)
+      .where(eq(suppliers.catalogKind, "supplier"))
+      .orderBy(asc(suppliers.name)),
+    database
+      .selectDistinct({ id: categories.id, name: categories.name })
+      .from(categories)
+      .innerJoin(supplierProducts, eq(supplierProducts.categoryId, categories.id))
+      .orderBy(asc(categories.name)),
+  ]);
+  return { suppliers: supplierRows, categories: categoryRows };
+}
+
 export async function listAdminCatalogProducts(
   database: Database,
-  input: Pagination & {
-    query?: string | undefined;
-    origin: "all" | "seller" | "supplier";
-    tenantId?: string | undefined;
-  },
+  input: Pagination &
+    AdminCatalogFilter & {
+      query?: string | undefined;
+      origin: "all" | "seller" | "supplier";
+      tenantId?: string | undefined;
+    },
 ) {
   const condition = and(
     input.origin === "all" ? undefined : eq(suppliers.catalogKind, input.origin),
     input.tenantId === undefined ? undefined : eq(suppliers.ownerTenantId, input.tenantId),
+    ...catalogFilterConditions(input),
     input.query === undefined
       ? undefined
       : matchesEveryWord(input.query, [
