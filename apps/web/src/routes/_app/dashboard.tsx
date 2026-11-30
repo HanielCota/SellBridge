@@ -14,7 +14,12 @@ import { TodayCard } from "@/components/overview/today-card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { teamHomeFor } from "@/features/auth/team-mode";
 import { findNextStep } from "@/features/onboarding/setup-progress";
-import { brazilHour, overviewGreeting, overviewStory } from "@/features/overview/overview-copy";
+import {
+  brazilHour,
+  isBeforeFirstSale,
+  overviewGreeting,
+  overviewStory,
+} from "@/features/overview/overview-copy";
 import { dashboardQueryOptions } from "@/features/reports/reports.queries";
 import { errorMessage } from "@/lib/errors";
 import { prefetchOnServer } from "@/lib/prefetch";
@@ -99,11 +104,8 @@ function OverviewFilters({ data }: { data: DashboardData }) {
   );
 }
 
-/** Before the first sale every number is zero: the page shows the way to it instead. */
-function isBeforeFirstSale(data: DashboardData): boolean {
-  const setupPending = findNextStep(data.onboarding) !== undefined;
-  return setupPending && data.summary.orders === 0 && data.summary.cancelledOrders === 0;
-}
+/** The overview opens on the last 30 days; the first-sale page only replaces that view. */
+const DEFAULT_PERIOD = "30d";
 
 const NEW_ACCOUNT_STORY = "Faltam poucos passos para sua loja começar a vender.";
 
@@ -130,7 +132,14 @@ function NewAccountOverview({ data, greeting }: { data: DashboardData; greeting:
 
 function OverviewContent({ data, greeting }: { data: DashboardData; greeting: string }) {
   const search = Route.useSearch();
-  if (isBeforeFirstSale(data)) {
+  const beforeFirstSale = isBeforeFirstSale({
+    setupPending: findNextStep(data.onboarding) !== undefined,
+    orders: data.summary.orders,
+    cancelledOrders: data.summary.cancelledOrders,
+    previousOrders: data.previous.orders,
+    onDefaultPeriod: search.period === DEFAULT_PERIOD,
+  });
+  if (beforeFirstSale) {
     return <NewAccountOverview data={data} greeting={greeting} />;
   }
   const { summary, previous, period } = data;
