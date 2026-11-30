@@ -80,30 +80,20 @@ export function PeriodFilters<Period extends PeriodChoice>({
   const isOffered = (value: PeriodChoice): value is Period => offered.includes(value);
   const customPeriod = search.period === "custom" ? search.period : null;
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <PeriodMenu
-          value={search.period}
-          options={offered.map((preset) => ({ value: preset, label: SEGMENT_LABELS[preset] }))}
-          onChange={(period) => {
-            if (!isOffered(period)) return;
-            setOpenCalendar(period === "custom");
-            onChange(
-              period === "custom"
-                ? { period, from: resolvedFrom, to: resolvedTo }
-                : { period, from: undefined, to: undefined },
-            );
-          }}
-        />
-        {stores === undefined ? null : (
-          <StoreSelect
-            store={search.store}
-            stores={stores}
-            onStoreChange={(store) => onChange({ store })}
-          />
-        )}
-        {extra}
-      </div>
+    <div className="flex flex-wrap items-center gap-2">
+      <PeriodMenu
+        value={search.period}
+        options={offered.map((preset) => ({ value: preset, label: SEGMENT_LABELS[preset] }))}
+        onChange={(period) => {
+          if (!isOffered(period)) return;
+          setOpenCalendar(period === "custom");
+          onChange(
+            period === "custom"
+              ? { period, from: resolvedFrom, to: resolvedTo }
+              : { period, from: undefined, to: undefined },
+          );
+        }}
+      />
       {customPeriod ? (
         <CustomRange
           key={`${resolvedFrom}-${resolvedTo}`}
@@ -114,6 +104,14 @@ export function PeriodFilters<Period extends PeriodChoice>({
           onApply={(from, to) => onChange({ period: customPeriod, from, to })}
         />
       ) : null}
+      {stores === undefined ? null : (
+        <StoreSelect
+          store={search.store}
+          stores={stores}
+          onStoreChange={(store) => onChange({ store })}
+        />
+      )}
+      {extra}
     </div>
   );
 }
@@ -349,24 +347,16 @@ function RangeTrigger({
   ...props
 }: { from: string; to: string } & ComponentProps<"button">) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="secondary"
       aria-label={`Período personalizado: ${formatRange(from, to)}. Alterar datas`}
-      className="flex h-11 w-full items-center gap-2.5 rounded-xl border border-field-border bg-field pr-3 pl-3.5 text-sm tabular-nums transition-[border-color,box-shadow,background-color,transform] duration-100 outline-none select-none hover:bg-[color-mix(in_oklch,var(--field),var(--foreground)_3%)] focus-visible:border-brand-strong focus-visible:ring-4 focus-visible:ring-brand/20 active:scale-[0.98] aria-expanded:border-brand-strong motion-reduce:active:scale-100 sm:w-auto sm:self-start"
+      className={`${TOOLBAR_BUTTON_CLASSES} tabular-nums`}
       {...props}
     >
-      <Icon
-        icon={CustomPeriodIcon}
-        className="size-4 shrink-0 text-muted-foreground"
-        aria-hidden="true"
-      />
+      <Icon icon={CustomPeriodIcon} aria-hidden="true" />
       <span className="truncate">{formatRange(from, to)}</span>
-      <Icon
-        icon={AltArrowDownIcon}
-        className="ml-auto size-4 shrink-0 text-muted-foreground"
-        aria-hidden="true"
-      />
-    </button>
+      <Icon icon={AltArrowDownIcon} aria-hidden="true" className="text-muted-foreground" />
+    </Button>
   );
 }
 
