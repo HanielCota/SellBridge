@@ -1,4 +1,4 @@
-import { AltArrowDownIcon, CheckIcon, DangerTriangleIcon } from "@/components/icons/solar";
+import { CheckIcon, DangerTriangleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type {
   HealthLevel,
@@ -116,11 +116,6 @@ function MetricButton({
         <span className="min-w-0 flex-1 truncate text-footnote font-medium text-muted-foreground">
           {HEALTH_METRIC_LABELS[metric.key]}
         </span>
-        <Icon
-          icon={AltArrowDownIcon}
-          className="support-metric-arrow size-4 shrink-0 text-muted-foreground"
-          aria-hidden="true"
-        />
       </span>
       <span className="text-2xl font-bold tracking-tight tabular-nums">
         {formatHealthValue(metric.key, metric.current)}

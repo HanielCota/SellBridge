@@ -458,6 +458,7 @@
   border-top: 1px solid var(--border);
 
   &:has(+ .support-drawer) {
+    align-items: start;
     margin-bottom: 0;
   }
 }
@@ -475,6 +476,9 @@
   .support-drawer {
     grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
     gap: 2rem;
+    /* One height for every target (the tallest, three cases and the "more" line), so picking
+       another card never moves the page below. */
+    grid-template-rows: minmax(16.5rem, auto);
   }
 }
 
@@ -498,23 +502,20 @@
     inset 1px 0 0 0 var(--border),
     inset 0 1px 0 0 var(--border);
   margin: -1px 0 0 -1px;
-  transition: background-color 150ms ease-out;
-
-  /* The picked metric keeps a green ground: its drawer opens right under the cards. */
   cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    padding-bottom 220ms cubic-bezier(0.2, 0, 0, 1);
 
+  /* The picked card is green and reaches down into its drawer, like an open tab; picking another
+     grows that one and shrinks this one back. */
   &[aria-pressed="true"] {
+    padding-bottom: 1.875rem;
     background-color: color-mix(in oklch, var(--brand) 14%, transparent);
   }
 
-  /* The arrow beside each name says the card opens something; the picked one points up. */
-  & .support-metric-arrow {
-    transition: transform 150ms ease-out;
-  }
-
-  &[aria-pressed="true"] .support-metric-arrow {
-    transform: rotate(180deg);
-    color: var(--brand-text);
+  @media (prefers-reduced-motion: reduce) {
+    transition: background-color 150ms ease-out;
   }
 
   &:focus-visible {
