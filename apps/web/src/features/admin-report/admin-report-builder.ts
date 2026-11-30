@@ -8,6 +8,7 @@ import {
 } from "@/features/report-kit/report-model";
 import { adminAttention, adminCases } from "./admin-report-cases";
 import { adminCharts } from "./admin-report-charts";
+import { adminHeadlines } from "./admin-report-headlines";
 import { adminIndicators } from "./admin-report-indicators";
 import { adminTeamOf, periodRowsOf, type AdminTeamMember } from "./admin-report-rows";
 import { adminReportRules } from "./admin-report-rules";
@@ -46,13 +47,14 @@ export function buildAdminReport(input: {
   const { current } = periodRows;
   const empty =
     current.opened.length === 0 && current.resolutions.length === 0 && current.ratings.length === 0;
+  const indicators = adminIndicators({ rows, period: periodRows, from: period.from, now });
   return {
     version: MONTHLY_REPORT_VERSION,
     title: "Relatório do suporte e da equipe",
     itemNoun: "chamado",
     empty,
-    headlines: [],
-    indicators: adminIndicators({ rows, period: periodRows, from: period.from, now }),
+    headlines: adminHeadlines(indicators),
+    indicators,
     charts: adminCharts({ rows: rows.performance, period: periodRows, reportPeriod: period, now }),
     attention: adminAttention(periodRows, rows.performance.queue),
     cases: adminCases(periodRows, now),
