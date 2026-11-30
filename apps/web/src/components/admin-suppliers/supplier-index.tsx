@@ -8,7 +8,11 @@ import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AdminPanel, AdminStatus } from "@/components/admin-console";
 import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
-import { ListToolbar } from "@/components/data/list-toolbar";
+import { FilterPanel, ListToolbar } from "@/components/data/list-toolbar";
+import {
+  supplierFilterGroups,
+  supplierFilterPatch,
+} from "@/features/admin-suppliers/supplier-filters";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import { SearchInput } from "@/components/data/search-input";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -104,8 +108,8 @@ function SupplierEmpty({ withoutPanel, searching }: { withoutPanel: boolean; sea
       <EmptyState
         bare
         icon={ShopIcon}
-        title="Nenhum fornecedor com essa busca"
-        description="Busque por outro nome, nicho ou cidade."
+        title="Nenhum fornecedor com essa busca ou esses filtros"
+        description="Busque por outro nome, nicho ou cidade, ou toque em Limpar nos Filtros."
       />
     );
   }
@@ -156,7 +160,13 @@ function SupplierTable({
     return (
       <SupplierEmpty
         withoutPanel={search.panel === "none"}
-        searching={(search.query ?? "") !== ""}
+        searching={
+          (search.query ?? "") !== "" ||
+          [search.situacao, search.recebimento, search.uf, search.nicho].some(
+            (value) => value !== undefined,
+          ) ||
+          search.panel === "has"
+        }
       />
     );
   }
@@ -196,10 +206,18 @@ interface SupplierIndexProps {
   search: AdminSupplierListSearch;
   onSearch: (query: string | undefined) => void;
   onPageChange: (page: number) => void;
+  /** What "Filtros" applied, already back on the first page. */
+  onFilter: (patch: ReturnType<typeof supplierFilterPatch>) => void;
   onCreated: (supplierId: string) => void;
 }
 
-export function SupplierIndex({ search, onSearch, onPageChange, onCreated }: SupplierIndexProps) {
+export function SupplierIndex({
+  search,
+  onSearch,
+  onPageChange,
+  onFilter,
+  onCreated,
+}: SupplierIndexProps) {
   const [creating, setCreating] = useState(false);
   const query = useQuery(adminSuppliersQueryOptions(search));
   const { term, setTerm } = useUrlSearchQuery({ urlQuery: search.query, commitQuery: onSearch });
@@ -225,7 +243,12 @@ export function SupplierIndex({ search, onSearch, onPageChange, onCreated }: Sup
             onToggle={() => setCreating((current) => !current)}
           />
         }
-      />
+      >
+        <FilterPanel
+          groups={supplierFilterGroups(search, query.data?.filterOptions)}
+          onApply={({ groups }) => onFilter(supplierFilterPatch(groups))}
+        />
+      </ListToolbar>
       {creating ? (
         <AdminPanel
           title="Novo fornecedor"

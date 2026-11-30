@@ -2,6 +2,7 @@ import { loadProductCategories } from "@/lib/server/reference-data";
 import { createHash } from "node:crypto";
 import {
   countSuppliersWithoutPanel,
+  listSupplierFilterOptions,
   getAdminSupplier,
   importSupplierProducts,
   listAdminSupplierProducts,
@@ -32,13 +33,20 @@ import { database } from "@/lib/server/database";
 import { productGridEnabled } from "@/lib/server/product-grid-switch";
 import { requestStockSync } from "@/lib/server/stock-sync";
 
-/** A page of suppliers, and how many active ones still have no panel login. */
+/** A page of suppliers, how many active ones still have no panel login, and the filter options. */
 export async function loadAdminSuppliers(search: AdminSupplierListSearch) {
-  const [page, withoutPanelCount] = await Promise.all([
-    listAdminSuppliers(database, search.query, search, { withoutPanel: search.panel === "none" }),
+  const [page, withoutPanelCount, filterOptions] = await Promise.all([
+    listAdminSuppliers(database, search.query, search, {
+      panel: search.panel,
+      situation: search.situacao,
+      receiving: search.recebimento,
+      state: search.uf,
+      niche: search.nicho,
+    }),
     countSuppliersWithoutPanel(database),
+    listSupplierFilterOptions(database),
   ]);
-  return { ...page, withoutPanelCount };
+  return { ...page, withoutPanelCount, filterOptions };
 }
 
 /** The supplier, the categories for its products and the shops that sell it. */
