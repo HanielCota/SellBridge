@@ -2,6 +2,9 @@ import { SUPPLIER_PAY_METHODS } from "@sellbridge/shared/shipment-payments";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { supplierPanelMiddleware, tenantMiddleware } from "@/lib/server/middleware";
+import { cardFormSchema } from "./card-form";
+import { cardHolderDefaults } from "./asaas-checkout.server";
+import { payParcelByCard } from "./card-payment.server";
 import {
   confirmSupplierPaymentReturn,
   loadPaymentAccount,
@@ -49,6 +52,25 @@ export const startSupplierCheckoutFn = createServerFn({ method: "POST" })
         tenantId: context.tenantId,
         shipmentId: data.shipmentId,
         payMethod: data.payMethod,
+        impersonatedBy: context.impersonatedBy,
+      }),
+  );
+
+/** Fills the card form's phone, CEP and address number from the account's billing data. */
+export const getCardHolderDefaultsFn = createServerFn({ method: "GET" })
+  .middleware([tenantMiddleware])
+  .handler(async ({ context }) => await cardHolderDefaults(context.tenantId));
+
+/** The card goes straight to the payment: this function never stores or logs it. */
+export const payParcelByCardFn = createServerFn({ method: "POST" })
+  .middleware([tenantMiddleware])
+  .validator(z.object({ shipmentId: z.uuid(), card: cardFormSchema() }))
+  .handler(
+    async ({ data, context }) =>
+      await payParcelByCard({
+        tenantId: context.tenantId,
+        shipmentId: data.shipmentId,
+        card: data.card,
         impersonatedBy: context.impersonatedBy,
       }),
   );

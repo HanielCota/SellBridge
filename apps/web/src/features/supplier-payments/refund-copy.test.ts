@@ -29,6 +29,35 @@ describe("resellerRefundText", () => {
     );
   });
 
+  test("never names Asaas to the reseller, in any refund state", () => {
+    const states = [
+      { badge: { kind: "refunded" as const, refundedAt: null }, refund: null },
+      {
+        badge: { kind: "refunded" as const, refundedAt: null },
+        refund: { reason: "cancelled" as const, failed: false },
+      },
+      {
+        badge: { kind: "refunding" as const },
+        refund: { reason: "cancelled" as const, failed: true },
+      },
+      {
+        badge: { kind: "refunding" as const },
+        refund: { reason: "cancelled" as const, failed: false },
+      },
+    ];
+
+    const texts = states.map((state) =>
+      resellerRefundText({ ...state, amountCents: 5990, provider: "asaas", paymentMethod: "PIX" }),
+    );
+
+    expect(texts).toEqual([
+      "O pagamento voltou para você.",
+      `O envio foi cancelado. Devolvemos ${AMOUNT} para você.`,
+      `O envio foi cancelado. Não conseguimos devolver ${AMOUNT} automaticamente. Nossa equipe já foi avisada e vai falar com você.`,
+      `O envio foi cancelado. Estamos devolvendo ${AMOUNT} para você por Pix. Se a devolução não sair sozinha, a equipe do SellBridge cuida dela.`,
+    ]);
+  });
+
   test("says the team gives the money back and how to ask, with the last day", () => {
     const text = resellerRefundText({
       badge: { kind: "refunding" },
@@ -40,7 +69,7 @@ describe("resellerRefundText", () => {
     });
 
     expect(text).toBe(
-      `O envio foi cancelado. Quem devolve os ${AMOUNT} é a equipe do SellBridge. Peça a devolução pelo botão abaixo: o prazo vai até 20 de dez., e depois dessa data o Asaas libera o valor ao fornecedor.`,
+      `O envio foi cancelado. Quem devolve os ${AMOUNT} é a equipe do SellBridge. Peça a devolução pelo botão abaixo: o prazo vai até 20 de dez., e depois dessa data o valor é liberado ao fornecedor.`,
     );
   });
 
@@ -55,7 +84,7 @@ describe("resellerRefundText", () => {
     });
 
     expect(text).toBe(
-      `O envio foi cancelado. Quem devolve os ${AMOUNT} é a equipe do SellBridge. O Asaas já liberou o valor ao fornecedor, então a equipe acerta a devolução com ele. Peça pelo botão abaixo.`,
+      `O envio foi cancelado. Quem devolve os ${AMOUNT} é a equipe do SellBridge. O valor já foi liberado ao fornecedor, então a equipe acerta a devolução com ele. Peça pelo botão abaixo.`,
     );
   });
 
@@ -115,7 +144,7 @@ describe("resellerRefundText", () => {
     });
 
     expect(text).toBe(
-      `O envio foi cancelado. Estamos devolvendo ${AMOUNT} no seu cartão pelo Asaas. O estorno aparece na fatura do cartão em até 10 dias úteis, ou na fatura seguinte se a atual já fechou.`,
+      `O envio foi cancelado. Estamos devolvendo ${AMOUNT} no seu cartão. O estorno aparece na fatura do cartão em até 10 dias úteis, ou na fatura seguinte se a atual já fechou.`,
     );
   });
 
@@ -128,7 +157,7 @@ describe("resellerRefundText", () => {
       paymentMethod: "PIX",
     });
 
-    expect(text).toContain("por Pix, pelo Asaas. Se o Asaas não devolver sozinho");
+    expect(text).toContain("por Pix. Se a devolução não sair sozinha");
   });
 
   test("says the team checks with the supplier before the money moves", () => {
