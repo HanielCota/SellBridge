@@ -92,7 +92,9 @@ export function adminTeamOf(
       previousResolutions: period.previous.resolutions,
       ratings: period.current.ratings,
       replies: period.current.replies,
-      queue: rows.performance.queue,
+      // The month is judged on its own tickets: today's queue would freeze into a closed month's
+      // snapshot (the strip above the report shows the queue right now).
+      queue: [],
     },
     // One bucket (no per-week chart), and the team's own subject yardstick for each word.
     { now, bucketStarts: [], teamBySubject: teamBySubject(period.current.resolutions, now) },

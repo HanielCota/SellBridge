@@ -97,6 +97,13 @@ describe("admin monthly report", () => {
     expect(team[1]?.facts.find((fact) => fact.label === "No prazo")?.value).toBe("0%");
   });
 
+  it("judges a closed month's team without the tickets late today", () => {
+    const team = report().team ?? [];
+
+    expect(team.map((row) => row.standing.text)).not.toContain("1 fora do prazo");
+    expect(team.every((row) => row.reason.startsWith("Tem ") === false)).toBe(true);
+  });
+
   it("gives each person the team tab's word and the reason for it", () => {
     const [first] = report().team ?? [];
 
