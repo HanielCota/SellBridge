@@ -81,7 +81,7 @@ function HeadlineCard({ row, lead }: { row: ReportMetricRow; lead: boolean }) {
 /** The figures the report leads with, compared with the period before; the first stands out. */
 export function ReportHeadlines({
   rows,
-  columns = 4,
+  columns = rows.length >= 5 ? 5 : 4,
 }: {
   rows: readonly ReportMetricRow[];
   columns?: 4 | 5;

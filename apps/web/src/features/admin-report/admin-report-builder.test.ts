@@ -61,17 +61,18 @@ describe("admin monthly report", () => {
     });
   });
 
-  it("leads with the Desempenho screen's four targets, under its names", () => {
+  it("leads with the team tab's five figures, under its names", () => {
     const headlines = report().headlines;
 
     expect(headlines.map((row) => [row.label, row.target])).toEqual([
-      ["1ª resposta no prazo", { value: 0.9, kind: "min" }],
-      ["Fora do prazo agora", { value: 2, kind: "max" }],
-      ["Resolvidos sem reabrir", { value: 0.9, kind: "min" }],
+      ["Resolvidos", null],
+      ["1ª resposta (normal)", null],
+      ["Respondidos no prazo", { value: 0.9, kind: "min" }],
+      ["Resolvidos que não voltaram", { value: 0.9, kind: "min" }],
       ["Nota dos clientes", { value: 4.5, kind: "min" }],
     ]);
-    expect(headlines[0]).toMatchObject({ count: 1 / 3, countFormat: "rate", rate: null });
-    expect(headlines[3]).toMatchObject({ count: 3.5, countFormat: "rating" });
+    expect(headlines[2]).toMatchObject({ count: 1 / 3, countFormat: "rate", rate: null });
+    expect(headlines[4]).toMatchObject({ count: 3.5, countFormat: "rating" });
   });
 
   it("lists who worked in the period, a former member included, and leaves out who did not", () => {

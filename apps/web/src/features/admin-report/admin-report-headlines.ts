@@ -1,22 +1,18 @@
-import { SUPPORT_TARGETS } from "@sellbridge/shared/support-performance";
 import type { ReportIndicatorRow, ReportMetricRow } from "@/features/report-kit/report-model";
 
-/** The indicator each card comes from, and the name the "Desempenho" screen gives it. */
+/** The indicator each card comes from, and the name the team tab of "Desempenho" gives it. */
 const HEADLINES = [
-  { from: "Respondidos dentro do prazo", label: "1ª resposta no prazo" },
-  { from: "Atrasados agora", label: "Fora do prazo agora" },
-  { from: "Resolvidos sem reabrir", label: "Resolvidos sem reabrir" },
+  { from: "Encerrados", label: "Resolvidos" },
+  { from: "Primeira resposta (mediana)", label: "1ª resposta (normal)" },
+  { from: "Respondidos dentro do prazo", label: "Respondidos no prazo" },
+  { from: "Resolvidos sem reabrir", label: "Resolvidos que não voltaram" },
   { from: "Nota média", label: "Nota dos clientes" },
 ] as const;
 
-/** "Desempenho" caps the tickets late right now; the indicator only counts them. */
-const OVERDUE_LIMIT = { value: SUPPORT_TARGETS.overdue_now, kind: "max" } as const;
-
 /** A rate indicator reads its rate as the card's figure; a count keeps its count. */
 function asHeadline(row: ReportMetricRow, label: string): ReportMetricRow {
-  const target = label === "Fora do prazo agora" ? OVERDUE_LIMIT : row.target;
   if (row.rate === null) {
-    return { ...row, label, target, indent: false };
+    return { ...row, label, indent: false };
   }
   return {
     ...row,
@@ -24,14 +20,13 @@ function asHeadline(row: ReportMetricRow, label: string): ReportMetricRow {
     count: row.rate,
     countFormat: row.rateFormat,
     rate: null,
-    target,
     indent: false,
   };
 }
 
 /**
- * The report's four leading cards: the "Desempenho" screen's four targets, under its names, so the
- * two screens open on the same figures.
+ * The report's five leading cards: the same five figures, under the same names, as the team tab
+ * of "Desempenho", so the two screens open on the same numbers.
  */
 export function adminHeadlines(indicators: readonly ReportIndicatorRow[]): ReportMetricRow[] {
   const byLabel = new Map<string, ReportMetricRow>();

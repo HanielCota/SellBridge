@@ -200,9 +200,10 @@ export interface ServedReport {
 
 /**
  * 2: sales filed by their payment date. 3: cancellations, returns and refunds counted in the
- * month they happened. Months kept under an older version are rebuilt once when read.
+ * month they happened. 5: the support report in the team tab's words and layout. Months kept
+ * under an older version are rebuilt once when read.
  */
-export const MONTHLY_REPORT_VERSION = 4;
+export const MONTHLY_REPORT_VERSION = 5;
 /** Below this many ratings a person's average says more about luck: "Poucas notas". */
 export const MIN_RATINGS_FOR_AVERAGE = 10;
 /** Cases listed on the page per tab; the rest are in the spreadsheet. */
