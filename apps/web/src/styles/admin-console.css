@@ -513,6 +513,14 @@
   /* The picked card is green and reaches down into its drawer, like an open tab; picking another
      grows that one and shrinks this one back. The negative margin matches the extra padding, so
      the row (and the drawer under it) keeps its height through the animation. */
+  /* Each closed card is a box of its own; the open one has no bottom line, it runs into its drawer. */
+  &[aria-pressed="false"] {
+    box-shadow:
+      inset 1px 0 0 0 var(--border),
+      inset 0 1px 0 0 var(--border),
+      inset 0 -1px 0 0 var(--border);
+  }
+
   &[aria-pressed="true"] {
     padding-bottom: 1.875rem;
     margin-bottom: -0.75rem;
