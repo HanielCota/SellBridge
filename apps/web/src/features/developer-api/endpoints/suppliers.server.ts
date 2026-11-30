@@ -15,6 +15,7 @@ import {
   toPaginationMeta,
 } from "@/features/public-api/endpoint";
 import { database } from "@/lib/server/database";
+import { productGridEnabled } from "@/lib/server/product-grid-switch";
 import { defineDeveloperEndpoint } from "../developer-endpoint.server";
 
 const supplierSchema = z.object({
@@ -85,6 +86,7 @@ const supplierChoicesSchema = pageEnvelope(
   }),
 ).extend({
   selected: z.array(z.object({ requestedId: z.uuid(), product: choiceSchema })),
+  groupedShopeePublicationEnabled: z.boolean(),
 });
 
 /** Contact e-mail and fiscal profile stay out: they are the supplier's, not catalog data. */
@@ -188,6 +190,11 @@ export const listDeveloperSupplierProductChoices = defineDeveloperEndpoint({
       listDeveloperSupplierChoices(database, params.supplierId, query),
       resolveDeveloperSupplierChoices(database, params.supplierId, ids),
     ]);
-    return { data: page.items, selected, pagination: toPaginationMeta(page) };
+    return {
+      data: page.items,
+      selected,
+      pagination: toPaginationMeta(page),
+      groupedShopeePublicationEnabled: productGridEnabled(),
+    };
   },
 });

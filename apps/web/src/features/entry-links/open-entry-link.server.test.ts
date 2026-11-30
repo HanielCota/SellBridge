@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { notFoundError } from "@sellbridge/shared/errors";
 
 const mocks = vi.hoisted(() => ({
   claimDeveloperEntryLink: vi.fn<() => Promise<unknown>>(),
   getSellableProducts: vi.fn<() => Promise<unknown[]>>(),
+  getSellableProductModel: vi.fn<() => Promise<unknown>>(),
 }));
 
 vi.mock("@/lib/server/database", () => ({ database: {} }));
@@ -33,6 +35,7 @@ beforeEach(() => {
     link: { id: "link-1", supplierId: SUPPLIER_ID, productIds: ["p1", "p2"] },
   });
   mocks.getSellableProducts.mockResolvedValue([sellable("p1"), sellable("p2")]);
+  mocks.getSellableProductModel.mockRejectedValue(notFoundError("Produto indisponível"));
 });
 
 describe("openEntryLinkFor", () => {
@@ -53,6 +56,23 @@ describe("openEntryLinkFor", () => {
     const view = await openEntryLinkFor(RESELLER, SECRET, NOW);
 
     expect(view).toMatchObject({ kind: "ready", unavailableCount: 1 });
+  });
+
+  it("shows all the variants of a chosen model under one product", async () => {
+    const model = {
+      ...sellable("p2"),
+      catalogKind: "supplier",
+      combinations: [
+        { id: "pink", color: "Rosa" },
+        { id: "green", color: "Verde" },
+      ],
+    };
+    mocks.getSellableProducts.mockResolvedValue([sellable("p1")]);
+    mocks.getSellableProductModel.mockResolvedValue(model);
+
+    const view = await openEntryLinkFor(RESELLER, SECRET, NOW);
+
+    expect(view).toMatchObject({ kind: "ready", models: [model], unavailableCount: 0 });
   });
 
   it("says the products are gone when none is offered anymore", async () => {

@@ -234,7 +234,9 @@ export async function listSubscribedBillingAccounts(database: DatabaseExecutor) 
 export async function billingUsage(database: DatabaseExecutor, tenantId: string) {
   const [listingCounts, storeCounts] = await Promise.all([
     database
-      .select({ value: count() })
+      .select({
+        value: count(sql`distinct coalesce(${listingTargets.shopeeGroupId}, ${listingTargets.id})`),
+      })
       .from(listingTargets)
       .where(and(eq(listingTargets.tenantId, tenantId), ne(listingTargets.status, "error"))),
     database

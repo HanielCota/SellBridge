@@ -1,7 +1,10 @@
 import { DEFAULT_FEE_SCHEDULE } from "@sellbridge/shared/fee-model";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const switches = vi.hoisted(() => ({ gridEnabled: true }));
+const switches = vi.hoisted(() => ({
+  gridEnabled: true,
+  channel: "mercado_livre" as "mercado_livre" | "shopee",
+}));
 
 const mocks = vi.hoisted(() => ({
   getSellableProductModel: vi.fn<() => Promise<unknown>>(),
@@ -32,7 +35,7 @@ vi.mock("./mercado-livre-rates.server", () => ({ readMercadoLivreRates: async ()
 vi.mock("./publish-listing.server", () => ({
   assertConnectedStores: async (_tenantId: string, storeIds: string[]) => ({
     storeIds,
-    channels: ["mercado_livre"],
+    channels: [switches.channel],
   }),
   assertStoresSellSuppliers: async () => {},
   enqueueTargets,
@@ -81,6 +84,7 @@ function command(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   switches.gridEnabled = true;
+  switches.channel = "mercado_livre";
   mocks.getSellableProductModel.mockResolvedValue(MODEL);
   mocks.createListingFamilyWithListings.mockImplementation(async (_database, _tenant, input) => ({
     familyId: "family-1",
@@ -95,6 +99,21 @@ beforeEach(() => {
 });
 
 describe("createGridListingForTenant", () => {
+  it("sends the entire grid to Shopee, including the size that is out of stock", async () => {
+    switches.channel = "shopee";
+
+    const outcome = await createGridListingForTenant("tenant-a", command());
+
+    expect(mocks.createListingFamilyWithListings.mock.calls[0]?.[2].listings).toEqual([
+      expect.objectContaining({ supplierProductId: "38" }),
+      expect.objectContaining({ supplierProductId: "39", shopeeOnly: true }),
+      expect.objectContaining({ supplierProductId: "40" }),
+    ]);
+    expect(outcome.skipped).toEqual([]);
+    await expect(
+      createGridListingForTenant("tenant-a", command({ supplierProductIds: ["38"] })),
+    ).rejects.toMatchObject({ code: "VALIDATION" });
+  });
   it("answers as missing while grids are off", async () => {
     switches.gridEnabled = false;
 

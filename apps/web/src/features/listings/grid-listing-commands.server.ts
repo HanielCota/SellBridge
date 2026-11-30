@@ -89,10 +89,13 @@ async function pricedCombinations(
     if (combination === undefined) {
       throw new Error(`Combination ${draft.supplierProductId} missing from its own draft list`);
     }
-    const live = await readMercadoLivreRates(tenantId, {
-      productId: combination.id,
-      storeIds: input.storeIds,
-    });
+    const live =
+      input.storeIds.length > 0
+        ? await readMercadoLivreRates(tenantId, {
+            productId: combination.id,
+            storeIds: input.storeIds,
+          })
+        : null;
     priced.push({
       title: draft.title,
       priceCents: draft.priceCents,
@@ -132,15 +135,41 @@ function skippedOutcome(
   ];
 }
 
+function prepareDrafts(
+  model: SellableProductModel,
+  command: CreateGridListingCommand,
+  hasShopee: boolean,
+) {
+  const chosen = chosenCombinations(model, command.supplierProductIds);
+
+  if (hasShopee && chosen.length !== model.combinations.length) {
+    throw validationError(
+      "A Shopee precisa de todas as variações deste produto. Atualize a seleção e tente de novo.",
+    );
+  }
+
+  const outOfStock = chosen.filter((combination) =>
+    isOutOfStock(combination.stock, environment.STOCK_SAFETY_UNITS),
+  );
+  const inStock = chosen.filter((combination) => !outOfStock.includes(combination));
+
+  if (inStock.length === 0) {
+    throw conflictError(
+      "As cores e tamanhos escolhidos estão sem estoque. Escolha outros ou espere o fornecedor repor.",
+    );
+  }
+
+  const combinations = hasShopee ? model.combinations : inStock;
+  const otherProductIds = new Set(inStock.map(({ id }) => id));
+  const drafts = combinationDrafts(model, combinations, command).map((draft) =>
+    otherProductIds.has(draft.supplierProductId) ? draft : { ...draft, shopeeOnly: true },
+  );
+  return { drafts, outOfStock };
+}
+
 /**
- * Publishes a colour and size grid on the tenant's stores, by the rules of one listing at a
- * time: every combination must ship now, keep the fee floor on each store's marketplace and
- * not be listed in that store already. Each combination becomes its own listing; Mercado Livre
- * shows them on one page through the family name. Combinations out of stock or already listed
- * in a store stay out and are reported.
- *
- * @throws AppError NOT_FOUND while grids are off or the grid is hidden; VALIDATION for a
- *   combination not on sale; CONFLICT when nothing is left to publish or a price loses money.
+ * Shopee receives every published combination of the supplier model as one listing.
+ * Other destinations retain individually selected, sellable combinations.
  */
 export async function createGridListingForTenant(
   tenantId: string,
@@ -149,25 +178,19 @@ export async function createGridListingForTenant(
   if (!productGridEnabled()) {
     throw notFoundError("Produto não encontrado no catálogo. Volte ao Catálogo e escolha outro.");
   }
+
   const model = await getSellableProductModel(database, tenantId, command.modelId);
-  const chosen = chosenCombinations(model, command.supplierProductIds);
-  const outOfStock = chosen.filter((combination) =>
-    isOutOfStock(combination.stock, environment.STOCK_SAFETY_UNITS),
-  );
-  const inStock = chosen.filter((combination) => !outOfStock.includes(combination));
-  if (inStock.length === 0) {
-    throw conflictError(
-      "As cores e tamanhos escolhidos estão sem estoque. Escolha outros ou espere o fornecedor repor.",
-    );
-  }
-  const drafts = combinationDrafts(model, inStock, command);
   const { storeIds, channels } = await assertConnectedStores(tenantId, command.storeConnectionIds);
+  const { drafts, outOfStock } = prepareDrafts(model, command, channels.includes("shopee"));
   await assertStoresSellSuppliers(tenantId, storeIds, [model.supplierId]);
   const combinations = new Map(
     model.combinations.map((combination) => [combination.id, combination]),
   );
   assertBatchKeepsMargin(
-    await pricedCombinations(tenantId, drafts, { combinations, storeIds }),
+    await pricedCombinations(tenantId, drafts, {
+      combinations,
+      storeIds: channels.includes("mercado_livre") ? storeIds : [],
+    }),
     feeScheduleFrom(environment),
     channels,
   );
@@ -192,7 +215,11 @@ export async function createGridListingForTenant(
   return {
     familyId: created.familyId,
     published: created.listed.length,
-    skipped: skippedOutcome(combinations, outOfStock, created.skipped),
+    skipped: skippedOutcome(
+      combinations,
+      channels.some((channel) => channel !== "shopee") ? outOfStock : [],
+      created.skipped,
+    ),
     targetIds: created.targetIds,
   };
 }

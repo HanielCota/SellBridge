@@ -1,9 +1,12 @@
 import {
   claimDeveloperEntryLink,
   getSellableProducts,
+  getSellableProductModel,
   type SellableCatalogProduct,
+  type SellableProductModel,
 } from "@sellbridge/database/repositories";
 import { isStaffRole } from "@sellbridge/shared/staff-access";
+import { hasErrorCode } from "@sellbridge/shared/errors";
 import {
   entryChoiceFreshSince,
   entryLinkTokenSchema,
@@ -19,10 +22,31 @@ export type EntryLinkView =
       supplierName: string;
       /** Whole catalog rows: the bulk publish review prices them as the catalog does. */
       products: SellableCatalogProduct[];
+      models: SellableProductModel[];
       /** Chosen in the other project but no longer offered (switched off since). */
       unavailableCount: number;
     }
   | { kind: "invalid" | "expired" | "used" | "team_visit" | "staff_account" | "unavailable" };
+
+async function findEntryModels(tenantId: string, supplierId: string, modelIds: string[]) {
+  const candidates = await Promise.all(
+    modelIds.map(async (id) => {
+      try {
+        return await getSellableProductModel(database, tenantId, id);
+      } catch (error) {
+        if (hasErrorCode(error, "NOT_FOUND")) {
+          return null;
+        }
+
+        throw error;
+      }
+    }),
+  );
+  return candidates.filter(
+    (model): model is SellableProductModel =>
+      model?.supplierId === supplierId && model.catalogKind === "supplier",
+  );
+}
 
 /**
  * Claims the choice the browser brought from the link for the signed-in reseller and shows it.
@@ -59,7 +83,13 @@ export async function openEntryLinkFor(
   }
   const products = await getSellableProducts(database, context.tenantId, claim.link.productIds);
   const offered = products.filter((product) => product.supplierId === claim.link.supplierId);
-  const supplierName = offered[0]?.supplierName ?? null;
+  const ids = new Set(products.map(({ id }) => id));
+  const models = await findEntryModels(
+    context.tenantId,
+    claim.link.supplierId,
+    claim.link.productIds.filter((id) => !ids.has(id)),
+  );
+  const supplierName = offered[0]?.supplierName ?? models[0]?.supplierName ?? null;
   if (supplierName === null) {
     return { kind: "unavailable" };
   }
@@ -68,6 +98,7 @@ export async function openEntryLinkFor(
     supplierId: claim.link.supplierId,
     supplierName,
     products: offered,
-    unavailableCount: claim.link.productIds.length - offered.length,
+    models,
+    unavailableCount: claim.link.productIds.length - offered.length - models.length,
   };
 }

@@ -2,7 +2,20 @@ import type { BillingRules } from "@sellbridge/shared/billing";
 import { assertBillingCapacity } from "./billing.ts";
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
 import { toPaginated, type Paginated, type Pagination } from "@sellbridge/shared/schemas";
-import { and, asc, count, desc, eq, ilike, inArray, lt, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  lt,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { ListingEventData } from "@sellbridge/shared/public-api";
 import type { CatalogAvailability } from "@sellbridge/shared/catalog-availability";
 import type { Database, DatabaseExecutor, Transaction } from "../client.ts";
@@ -239,12 +252,8 @@ export interface TargetForPublishing {
   familyName: string | null;
 }
 
-export async function getTargetForPublishing(
-  database: Database,
-  tenantId: string,
-  listingTargetId: string,
-): Promise<TargetForPublishing> {
-  const [row] = await database
+async function publicationRows(database: Database, tenantId: string, condition: SQL) {
+  const rows = await database
     .select({
       target: listingTargets,
       listing: listings,
@@ -263,15 +272,10 @@ export async function getTargetForPublishing(
     .innerJoin(supplierProducts, eq(supplierProducts.id, listings.supplierProductId))
     .innerJoin(suppliers, eq(suppliers.id, supplierProducts.supplierId))
     .innerJoin(storeConnections, eq(storeConnections.id, listingTargets.storeConnectionId))
-    .where(and(eq(listingTargets.tenantId, tenantId), eq(listingTargets.id, listingTargetId)))
-    .limit(1);
-  if (!row) {
-    throw notFoundError("Publicação não encontrada. Atualize a lista de publicações.");
-  }
-  const { supplierActive, supplierOpen, ...target } = row;
-  return {
-    ...target,
-    // A product back in review or rejected in the supplier panel is not published (0039).
+    .where(and(eq(listingTargets.tenantId, tenantId), condition))
+    .orderBy(asc(listingTargets.id));
+  return rows.map(({ supplierActive, supplierOpen, ...row }): TargetForPublishing => ({
+    ...row,
     availability: {
       productActive:
         row.product.active &&
@@ -283,7 +287,60 @@ export async function getTargetForPublishing(
       supplierOpen,
       priceCoversCost: row.listing.priceCents > row.product.costCents,
     },
-  };
+  }));
+}
+
+export async function getTargetForPublishing(
+  database: Database,
+  tenantId: string,
+  listingTargetId: string,
+): Promise<TargetForPublishing> {
+  const [row] = await publicationRows(database, tenantId, eq(listingTargets.id, listingTargetId));
+
+  if (!row) {
+    throw notFoundError("Publicação não encontrada. Atualize a lista de publicações.");
+  }
+
+  return row;
+}
+
+export function getShopeeGroupTargets(database: Database, tenantId: string, groupId: string) {
+  return publicationRows(database, tenantId, eq(listingTargets.shopeeGroupId, groupId));
+}
+
+function lockShopeeGroup(transaction: Transaction, tenantId: string, groupId: string) {
+  return transaction
+    .select({
+      id: listingTargets.id,
+      status: listingTargets.status,
+      attempts: listingTargets.attempts,
+      pauseRequested: listingTargets.pauseRequested,
+    })
+    .from(listingTargets)
+    .where(and(eq(listingTargets.tenantId, tenantId), eq(listingTargets.shopeeGroupId, groupId)))
+    .orderBy(asc(listingTargets.id))
+    .for("update");
+}
+
+export async function claimShopeeGroup(database: Database, tenantId: string, groupId: string) {
+  return database.transaction(async (transaction) => {
+    const rows = await lockShopeeGroup(transaction, tenantId, groupId);
+
+    if (rows.length === 0 || rows.some(({ status }) => status !== "pending")) {
+      return false;
+    }
+
+    await transaction
+      .update(listingTargets)
+      .set({ status: "publishing", attempts: sql`${listingTargets.attempts} + 1` })
+      .where(
+        inArray(
+          listingTargets.id,
+          rows.map(({ id }) => id),
+        ),
+      );
+    return true;
+  });
 }
 
 /**
@@ -347,10 +404,16 @@ export async function failStalledPublications(
   reason: string,
 ): Promise<number> {
   return database.transaction(async (transaction) => {
+    const age = lt(listingTargets.updatedAt, olderThan);
+    const publishing = eq(listingTargets.status, "publishing");
+    const groupIds = transaction
+      .select({ id: listingTargets.shopeeGroupId })
+      .from(listingTargets)
+      .where(and(publishing, age, isNotNull(listingTargets.shopeeGroupId)));
     const stalled = await transaction
       .update(listingTargets)
       .set({ status: "error", errorReason: reason })
-      .where(and(eq(listingTargets.status, "publishing"), lt(listingTargets.updatedAt, olderThan)))
+      .where(and(publishing, or(age, inArray(listingTargets.shopeeGroupId, groupIds))))
       .returning(listingEventColumns);
     for (const row of stalled) {
       await recordListingEvent(transaction, "listing.failed", row);
@@ -394,42 +457,56 @@ const PUBLISH_RESULT_STATUSES = ["pending", "publishing", "error"] as const;
 /** A failure only applies while a publication is in flight, never over a finished one. */
 const FAILURE_STATUSES = ["pending", "publishing"] as const;
 
+type PublishedTarget = {
+  externalId: string;
+  externalUrl: string | null;
+  descriptionError?: string | null;
+};
+
+async function persistTargetPublished(
+  transaction: Transaction,
+  listingTargetId: string,
+  result: PublishedTarget,
+): Promise<void> {
+  const blockedReason = await publicationBlockedReason(transaction, listingTargetId);
+  const mayPublish = blockedReason === null;
+  const [updated] = await transaction
+    .update(listingTargets)
+    .set({
+      externalId: result.externalId,
+      externalUrl: result.externalUrl,
+      status: sql`case when ${listingTargets.pauseRequested} or ${!mayPublish} then 'paused'::listing_target_status else 'published'::listing_target_status end`,
+      pauseRequested: sql`${listingTargets.pauseRequested} or ${!mayPublish}`,
+      // A pause asked meanwhile keeps its reason; one the rules impose names the rule.
+      pauseReason: sql`case when ${listingTargets.pauseRequested} then coalesce(${listingTargets.pauseReason}, 'seller') else ${blockedReason}::text end`,
+      errorReason: null,
+      publishedAt: new Date(),
+      // A refused description keeps the listing live, with the warning on its card (13.b).
+      descriptionError: result.descriptionError ?? null,
+      descriptionFailedAt: (result.descriptionError ?? null) === null ? null : new Date(),
+      descriptionAttempts: 0,
+    })
+    .where(
+      and(
+        eq(listingTargets.id, listingTargetId),
+        inArray(listingTargets.status, PUBLISH_RESULT_STATUSES),
+      ),
+    )
+    .returning(listingEventColumns);
+  if (!updated) {
+    throw notFoundError("Esta publicação já foi feita ou não existe mais. Atualize a página.");
+  }
+  await recordListingEvent(transaction, "listing.published", updated);
+}
+
 export async function markTargetPublished(
   database: Database,
   listingTargetId: string,
-  result: { externalId: string; externalUrl: string | null; descriptionError?: string | null },
+  result: PublishedTarget,
 ): Promise<void> {
-  await database.transaction(async (transaction) => {
-    const blockedReason = await publicationBlockedReason(transaction, listingTargetId);
-    const mayPublish = blockedReason === null;
-    const [updated] = await transaction
-      .update(listingTargets)
-      .set({
-        externalId: result.externalId,
-        externalUrl: result.externalUrl,
-        status: sql`case when ${listingTargets.pauseRequested} or ${!mayPublish} then 'paused'::listing_target_status else 'published'::listing_target_status end`,
-        pauseRequested: sql`${listingTargets.pauseRequested} or ${!mayPublish}`,
-        // A pause asked meanwhile keeps its reason; one the rules impose names the rule.
-        pauseReason: sql`case when ${listingTargets.pauseRequested} then coalesce(${listingTargets.pauseReason}, 'seller') else ${blockedReason}::text end`,
-        errorReason: null,
-        publishedAt: new Date(),
-        // A refused description keeps the listing live, with the warning on its card (13.b).
-        descriptionError: result.descriptionError ?? null,
-        descriptionFailedAt: (result.descriptionError ?? null) === null ? null : new Date(),
-        descriptionAttempts: 0,
-      })
-      .where(
-        and(
-          eq(listingTargets.id, listingTargetId),
-          inArray(listingTargets.status, PUBLISH_RESULT_STATUSES),
-        ),
-      )
-      .returning(listingEventColumns);
-    if (!updated) {
-      throw notFoundError("Esta publicação já foi feita ou não existe mais. Atualize a página.");
-    }
-    await recordListingEvent(transaction, "listing.published", updated);
-  });
+  await database.transaction((transaction) =>
+    persistTargetPublished(transaction, listingTargetId, result),
+  );
 }
 
 /**
@@ -439,34 +516,40 @@ export async function markTargetPublished(
  * failure, after the target was published, paused or ended by the stalled sweeper, changes
  * nothing.
  */
+async function persistTargetFailed(
+  transaction: Transaction,
+  listingTargetId: string,
+  reason: string,
+  options: { final: boolean },
+): Promise<void> {
+  const [updated] = await transaction
+    .update(listingTargets)
+    .set({
+      status: sql`case when ${listingTargets.pauseRequested} or ${options.final} then 'error'::listing_target_status else 'pending'::listing_target_status end`,
+      errorReason: reason,
+    })
+    .where(
+      and(eq(listingTargets.id, listingTargetId), inArray(listingTargets.status, FAILURE_STATUSES)),
+    )
+    .returning(listingEventColumns);
+  if (!options.final && updated?.status !== "error") {
+    return;
+  }
+  await recordListingEvent(transaction, "listing.failed", updated);
+  if (updated !== undefined) {
+    await notifyListingFailed(transaction, listingTargetId, new Date());
+  }
+}
+
 export async function markTargetFailed(
   database: Database,
   listingTargetId: string,
   reason: string,
   options: { final: boolean },
 ): Promise<void> {
-  await database.transaction(async (transaction) => {
-    const [updated] = await transaction
-      .update(listingTargets)
-      .set({
-        status: sql`case when ${listingTargets.pauseRequested} or ${options.final} then 'error'::listing_target_status else 'pending'::listing_target_status end`,
-        errorReason: reason,
-      })
-      .where(
-        and(
-          eq(listingTargets.id, listingTargetId),
-          inArray(listingTargets.status, FAILURE_STATUSES),
-        ),
-      )
-      .returning(listingEventColumns);
-    if (!options.final && updated?.status !== "error") {
-      return;
-    }
-    await recordListingEvent(transaction, "listing.failed", updated);
-    if (updated !== undefined) {
-      await notifyListingFailed(transaction, listingTargetId, new Date());
-    }
-  });
+  await database.transaction((transaction) =>
+    persistTargetFailed(transaction, listingTargetId, reason, options),
+  );
 }
 
 /** A publication can only end while it is on the marketplace. */
@@ -484,7 +567,11 @@ export async function markTargetListingEnded(
   reason: string,
 ): Promise<boolean> {
   return database.transaction(async (transaction) => {
-    const [updated] = await transaction
+    const [target] = await transaction
+      .select({ groupId: listingTargets.shopeeGroupId })
+      .from(listingTargets)
+      .where(eq(listingTargets.id, listingTargetId));
+    const updated = await transaction
       .update(listingTargets)
       .set({
         status: "error",
@@ -496,20 +583,23 @@ export async function markTargetListingEnded(
         descriptionFailedAt: null,
         descriptionAttempts: 0,
         creationStartedAt: null,
+        shopeeVariationStartedAt: null,
       })
       .where(
         and(
-          eq(listingTargets.id, listingTargetId),
+          target?.groupId
+            ? eq(listingTargets.shopeeGroupId, target.groupId)
+            : eq(listingTargets.id, listingTargetId),
           inArray(listingTargets.status, LIVE_TARGET_STATUSES),
         ),
       )
       .returning(listingEventColumns);
-    if (updated === undefined) {
-      return false;
+    for (const row of updated) {
+      await recordListingEvent(transaction, "listing.failed", row);
+      await notifyListingFailed(transaction, row.listingTargetId, new Date());
     }
-    await recordListingEvent(transaction, "listing.failed", updated);
-    await notifyListingFailed(transaction, listingTargetId, new Date());
-    return true;
+
+    return updated.length > 0;
   });
 }
 
@@ -520,6 +610,103 @@ export async function markTargetListingEnded(
 export interface PublicationClaim {
   readonly listingTargetId: string;
   readonly attempts: number;
+}
+
+export interface ShopeeGroupClaim {
+  tenantId: string;
+  groupId: string;
+  attempts: ReadonlyMap<string, number>;
+}
+
+async function validateShopeeGroupClaim(transaction: Transaction, claim: ShopeeGroupClaim) {
+  const rows = await lockShopeeGroup(transaction, claim.tenantId, claim.groupId);
+
+  if (
+    rows.length !== claim.attempts.size ||
+    rows.some(
+      ({ id, status, attempts }) => status !== "publishing" || claim.attempts.get(id) !== attempts,
+    )
+  ) {
+    throw conflictError("A publicação não está mais em processamento");
+  }
+
+  return rows;
+}
+
+export async function setShopeeGroupProgress(
+  database: Database,
+  claim: ShopeeGroupClaim,
+  field: "creationStartedAt" | "shopeeVariationStartedAt",
+  started: boolean,
+) {
+  await database.transaction(async (transaction) => {
+    await validateShopeeGroupClaim(transaction, claim);
+    await transaction
+      .update(listingTargets)
+      .set({ [field]: started ? new Date() : null })
+      .where(eq(listingTargets.shopeeGroupId, claim.groupId));
+  });
+}
+
+export async function saveShopeeGroupModels(
+  database: Database,
+  claim: ShopeeGroupClaim,
+  models: readonly (PublishedTarget & { targetId: string })[],
+) {
+  const byTarget = new Map(models.map((model) => [model.targetId, model]));
+
+  await database.transaction(async (transaction) => {
+    const rows = await validateShopeeGroupClaim(transaction, claim);
+
+    if (models.length !== rows.length || rows.some(({ id }) => !byTarget.has(id))) {
+      throw conflictError("A Shopee não confirmou todas as variações");
+    }
+
+    for (const { targetId, externalId, externalUrl } of models) {
+      await transaction
+        .update(listingTargets)
+        .set({ externalId, externalUrl })
+        .where(eq(listingTargets.id, targetId));
+    }
+  });
+}
+
+export async function markShopeeGroupPublished(
+  database: Database,
+  claim: ShopeeGroupClaim,
+  models: readonly (PublishedTarget & { targetId: string })[],
+) {
+  await database.transaction(async (transaction) => {
+    await validateShopeeGroupClaim(transaction, claim);
+
+    for (const model of models) {
+      await persistTargetPublished(transaction, model.targetId, model);
+    }
+  });
+}
+
+export async function markShopeeGroupFailed(
+  database: Database,
+  claim: ShopeeGroupClaim,
+  reason: string,
+  final: boolean,
+) {
+  await database.transaction(async (transaction) => {
+    const rows = await lockShopeeGroup(transaction, claim.tenantId, claim.groupId);
+
+    if (
+      rows.length !== claim.attempts.size ||
+      rows.some(({ id, attempts }) => claim.attempts.get(id) !== attempts)
+    ) {
+      return;
+    }
+
+    const ended = final || rows.some(({ pauseRequested }) => pauseRequested);
+
+    for (const { id } of rows) {
+      await persistTargetFailed(transaction, id, reason, { final: ended });
+    }
+  });
 }
 
 /**

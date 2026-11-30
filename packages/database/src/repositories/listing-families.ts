@@ -1,6 +1,7 @@
 import type { BillingRules } from "@sellbridge/shared/billing";
 import { conflictError, notFoundError, validationError } from "@sellbridge/shared/errors";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { randomUUID } from "node:crypto";
+import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
 import type { Database, DatabaseExecutor, Transaction } from "../client.ts";
 import {
   listingFamilies,
@@ -138,6 +139,8 @@ export interface FamilyListingDraft {
   title: string;
   description: string;
   priceCents: number;
+  /** Out-of-stock or unselected combinations kept in the complete Shopee model. */
+  shopeeOnly?: boolean;
 }
 
 export interface NewListingFamilyInput {
@@ -169,7 +172,11 @@ async function lockStores(
   storeConnectionIds: readonly string[],
 ) {
   return transaction
-    .select({ id: storeConnections.id, name: storeConnections.shopName })
+    .select({
+      id: storeConnections.id,
+      name: storeConnections.shopName,
+      marketplace: storeConnections.marketplace,
+    })
     .from(storeConnections)
     .where(
       and(
@@ -211,12 +218,13 @@ async function assertCombinationsOfModel(
   transaction: Transaction,
   modelId: string,
   productIds: readonly string[],
+  requireAll: boolean,
 ): Promise<void> {
   const [model] = await transaction
     .select({ id: productModels.id })
     .from(productModels)
     .where(eq(productModels.id, modelId))
-    .for("key share");
+    .for(requireAll ? "share" : "key share");
   if (model === undefined) {
     throw notFoundError("Produto não encontrado no catálogo. Volte ao Catálogo e escolha outro.");
   }
@@ -224,10 +232,20 @@ async function assertCombinationsOfModel(
     .select({ id: supplierProducts.id })
     .from(supplierProducts)
     .where(
-      and(inArray(supplierProducts.id, [...productIds]), eq(supplierProducts.modelId, modelId)),
+      and(
+        eq(supplierProducts.modelId, modelId),
+        requireAll ? productListable() : inArray(supplierProducts.id, [...productIds]),
+      ),
     );
-  if (combinations.length !== new Set(productIds).size) {
-    throw validationError("Uma das cores ou tamanhos escolhidos não é deste produto.");
+  const selected = new Set(productIds);
+
+  if (
+    combinations.length !== productIds.length ||
+    combinations.some(({ id }) => !selected.has(id))
+  ) {
+    throw validationError(
+      "As variações do produto mudaram. Atualize a página e confira a seleção.",
+    );
   }
 }
 
@@ -290,12 +308,24 @@ function planFamilyListings(
 
 async function insertFamilyListing(
   transaction: Transaction,
-  input: { tenantId: string; familyId: string; planned: PlannedListing },
+  input: {
+    tenantId: string;
+    familyId: string;
+    planned: PlannedListing;
+    shopeeGroups: ReadonlyMap<string, string>;
+  },
 ) {
-  const { tenantId, familyId, planned } = input;
+  const { tenantId, familyId, planned, shopeeGroups } = input;
   const [listing] = await transaction
     .insert(listings)
-    .values({ ...planned.draft, tenantId, familyId })
+    .values({
+      supplierProductId: planned.draft.supplierProductId,
+      title: planned.draft.title,
+      description: planned.draft.description,
+      priceCents: planned.draft.priceCents,
+      tenantId,
+      familyId,
+    })
     .returning({ id: listings.id });
   if (listing === undefined) {
     throw conflictError("Não foi possível criar o anúncio");
@@ -308,21 +338,91 @@ async function insertFamilyListing(
         listingId: listing.id,
         storeConnectionId,
         idempotencyKey: listingIdempotencyKey(listing.id, storeConnectionId),
+        shopeeGroupId: shopeeGroups.get(storeConnectionId) ?? null,
       })),
     )
     .returning({ id: listingTargets.id });
   return { listingId: listing.id, targetIds: targets.map((target) => target.id) };
 }
 
+async function assertNoShopeeListing(
+  transaction: Transaction,
+  tenantId: string,
+  modelId: string,
+  storeIds: string[],
+) {
+  if (storeIds.length === 0) {
+    return;
+  }
+
+  const [existing] = await transaction
+    .select({ id: listingTargets.id })
+    .from(listingTargets)
+    .innerJoin(listings, eq(listings.id, listingTargets.listingId))
+    .innerJoin(supplierProducts, eq(supplierProducts.id, listings.supplierProductId))
+    .leftJoin(listingFamilies, eq(listingFamilies.id, listings.familyId))
+    .where(
+      and(
+        eq(listingTargets.tenantId, tenantId),
+        inArray(listingTargets.storeConnectionId, storeIds),
+        or(eq(listingFamilies.modelId, modelId), eq(supplierProducts.modelId, modelId)),
+      ),
+    )
+    .limit(1);
+
+  if (existing) {
+    throw conflictError(
+      "Este modelo já tem uma publicação em uma das lojas Shopee escolhidas. Confira em Publicações.",
+    );
+  }
+}
+
+async function planStoreGrid(
+  transaction: Transaction,
+  tenantId: string,
+  input: NewListingFamilyInput,
+  storeConnectionIds: readonly string[],
+) {
+  const stores = await lockStores(transaction, tenantId, storeConnectionIds);
+
+  if (stores.length !== new Set(storeConnectionIds).size) {
+    throw notFoundError("Uma ou mais lojas escolhidas não estão mais disponíveis.");
+  }
+
+  const shopeeIds = stores
+    .filter(({ marketplace }) => marketplace === "shopee")
+    .map(({ id }) => id);
+  const otherStores = stores.filter(({ marketplace }) => marketplace !== "shopee");
+  const productIds = input.listings.map(({ supplierProductId }) => supplierProductId);
+  await assertNoShopeeListing(transaction, tenantId, input.modelId, shopeeIds);
+  await assertCombinationsOfModel(transaction, input.modelId, productIds, shopeeIds.length > 0);
+
+  const { planned: otherListings, skipped } = planFamilyListings(
+    input.listings.filter((draft) => !draft.shopeeOnly),
+    otherStores,
+    await storesAlreadyListing(transaction, tenantId, productIds),
+  );
+  const otherStoreIds = new Map(
+    otherListings.map((item) => [item.draft.supplierProductId, item.storeConnectionIds]),
+  );
+  const planned = input.listings.flatMap((draft) => {
+    const storeIds = [...(otherStoreIds.get(draft.supplierProductId) ?? []), ...shopeeIds];
+    return storeIds.length ? [{ draft, storeConnectionIds: storeIds }] : [];
+  });
+  const requested =
+    shopeeIds.length +
+    otherListings.reduce((total, item) => total + item.storeConnectionIds.length, 0);
+  return {
+    planned,
+    skipped,
+    requested,
+    shopeeGroups: new Map(shopeeIds.map((id) => [id, randomUUID()])),
+  };
+}
+
 /**
- * Publishes a grid on the tenant's stores in one transaction: one ordinary listing per
- * combination, all in the tenant's family of the model (created on the first publication). A
- * combination already listed in a store stays out of that store and is reported as skipped.
- * The plan counts one slot per combination and store.
- *
- * @throws AppError VALIDATION when no store or combination is given, or a combination is not
- *   the model's; CONFLICT when every combination is already listed in every chosen store;
- *   NOT_FOUND when the model is gone; FORBIDDEN when the plan has no room.
+ * Saves one target per combination to keep stock and order routing. On Shopee all the store's
+ * targets share a parent and one plan slot. Other stores keep their per-combination behavior.
  */
 export async function createListingFamilyWithListings(
   database: Database,
@@ -333,17 +433,18 @@ export async function createListingFamilyWithListings(
   if (storeConnectionIds.length === 0) {
     throw validationError("Escolha ao menos uma loja de destino");
   }
+
   if (input.listings.length === 0) {
     throw validationError("Escolha ao menos uma cor ou tamanho para publicar");
   }
-  const productIds = input.listings.map((draft) => draft.supplierProductId);
+
   return database.transaction(async (transaction) => {
-    const stores = await lockStores(transaction, tenantId, storeConnectionIds);
-    if (stores.length !== new Set(storeConnectionIds).size) {
-      throw notFoundError("Uma ou mais lojas escolhidas não estão mais disponíveis.");
-    }
-    const alreadyListing = await storesAlreadyListing(transaction, tenantId, productIds);
-    const { planned, skipped } = planFamilyListings(input.listings, stores, alreadyListing);
+    const { planned, skipped, requested, shopeeGroups } = await planStoreGrid(
+      transaction,
+      tenantId,
+      input,
+      storeConnectionIds,
+    );
     if (planned.length === 0) {
       throw conflictError(
         "Todas as cores e tamanhos escolhidos já estão publicados nessas lojas. Veja em Publicações.",
@@ -357,20 +458,25 @@ export async function createListingFamilyWithListings(
         storeIds,
       );
     }
-    await assertCombinationsOfModel(transaction, input.modelId, productIds);
+
     if (input.billing !== null) {
       await assertBillingCapacity(transaction, {
         tenantId,
         rules: input.billing,
         resource: "listings",
-        requested: planned.reduce((total, item) => total + item.storeConnectionIds.length, 0),
+        requested,
       });
     }
     const familyId = await familyFor(transaction, tenantId, input);
     const listed: CreatedListingFamily["listed"] = [];
     const targetIds: string[] = [];
     for (const item of planned) {
-      const created = await insertFamilyListing(transaction, { tenantId, familyId, planned: item });
+      const created = await insertFamilyListing(transaction, {
+        tenantId,
+        familyId,
+        planned: item,
+        shopeeGroups,
+      });
       listed.push({
         supplierProductId: item.draft.supplierProductId,
         listingId: created.listingId,
