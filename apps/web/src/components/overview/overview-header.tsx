@@ -15,8 +15,8 @@ export function OverviewHeader({
   filters: ReactNode;
 }) {
   return (
-    <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-      <div className="min-w-0 space-y-1.5">
+    <header className="flex flex-col gap-5 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between">
+      <div className="min-w-0 space-y-1.5 lg:min-w-80 lg:flex-1">
         <h1 className="page-title">
           <span className="sr-only">Visão geral: </span>
           <span suppressHydrationWarning>{greeting}</span>

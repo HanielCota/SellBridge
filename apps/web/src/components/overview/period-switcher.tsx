@@ -174,8 +174,8 @@ function QuickPeriods({
 }
 
 /**
- * The period as segments (Hoje, 7, 30 and 90 dias, "Mais"), the store beside it, and the dates
- * under them once "Escolher datas" is picked.
+ * The period as segments (Hoje, 7, 30 and 90 dias, "Mais"), then on the same row the dates once
+ * "Escolher datas" is picked and the store: one line of filters, like the reports.
  */
 export function PeriodSwitcher({
   search,
@@ -204,17 +204,8 @@ export function PeriodSwitcher({
   }
 
   return (
-    <div className="flex flex-col gap-2 lg:items-end">
-      <div className="flex flex-wrap items-center gap-2">
-        <QuickPeriods period={chosen.value} onPick={pick} />
-        {stores.length > 1 ? (
-          <StoreSelect
-            store={search.store}
-            stores={stores}
-            onStoreChange={(store) => onChange({ store })}
-          />
-        ) : null}
-      </div>
+    <div className="flex flex-wrap items-center gap-2 lg:ms-auto lg:shrink-0 lg:flex-nowrap lg:justify-end">
+      <QuickPeriods period={chosen.value} onPick={pick} />
       {search.period === "custom" ? (
         <CustomRange
           key={`${resolvedFrom}-${resolvedTo}`}
@@ -223,6 +214,13 @@ export function PeriodSwitcher({
           defaultOpen={openCalendar}
           onOpenChange={setOpenCalendar}
           onApply={(from, to) => onChange({ period: "custom", from, to })}
+        />
+      ) : null}
+      {stores.length > 1 ? (
+        <StoreSelect
+          store={search.store}
+          stores={stores}
+          onStoreChange={(store) => onChange({ store })}
         />
       ) : null}
     </div>
