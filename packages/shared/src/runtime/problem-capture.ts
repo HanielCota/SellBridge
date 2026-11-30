@@ -43,6 +43,12 @@ const RECORDED_WARNINGS: Readonly<Record<string, (fields: Record<string, unknown
   "supplier_payments.receiving_account_missing": () => true,
   // A sale the periodic order check brought in: its notice was lost, which the team must know.
   "order.found_by_check": () => true,
+  // Failures a worker ends on its own without throwing, so no job failure reports them (29/11/2026).
+  "order.auto_forward_gave_up": () => true,
+  "order.auto_forward_deferred": () => true,
+  "store.held_event_check_failed": () => true,
+  "erp.catalog_read_unconfigured": () => true,
+  "erp.catalog_export_unconfigured": () => true,
 };
 
 interface AreaRule {
@@ -70,7 +76,7 @@ const AREA_RULES: readonly AreaRule[] = [
   {
     area: "orders",
     events:
-      /^order|^fulfillment\.|^shipment\.|^supplier_panel\.|^store\.order|^webhook\.(enqueue|rejected)|reservation|reserve|label/,
+      /^order|^fulfillment\.|^shipment\.|^supplier_panel\.|^store\.order|^store\.held_event|^webhook\.(enqueue|rejected)|reservation|reserve|label/,
     queues: /^webhook-event|^order-|shipment-tracking/,
   },
 ];
