@@ -35,6 +35,8 @@ function customer(id: string, overrides: Partial<CustomerSummary> = {}): Custome
     hasSupplier: true,
     stores: [{ marketplace: "shopee", shopName: "Loja", status: "connected", supplierName: null }],
     waitingTickets: 0,
+    oldestWaitingSince: null,
+    nextResponseDueAt: null,
     lastSeenAt: NOW,
     courtesyExpiresAt: null,
     ...overrides,

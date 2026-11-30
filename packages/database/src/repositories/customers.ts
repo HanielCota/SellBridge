@@ -97,6 +97,24 @@ function countedOrdersBetween(tenantId: SQLWrapper, from: Date, to: Date): SQL {
 }
 
 /** Per-tenant counters computed in the same query, so the list needs a single round trip. */
+/** The customer's tickets that wait for the team: how many, since when, and the next deadline. */
+function waitingTicketColumns(tenantId: typeof member.organizationId) {
+  return {
+    waitingTickets:
+      sql`(select count(*) from tickets k where k.tenant_id = ${tenantId} and k.status = 'open')`.mapWith(
+        Number,
+      ),
+    oldestWaitingSince:
+      sql`(select min(k.awaiting_since) from tickets k where k.tenant_id = ${tenantId} and k.status = 'open')`.mapWith(
+        parseOptionalDate,
+      ),
+    nextResponseDueAt:
+      sql`(select min(k.response_due_at) from tickets k where k.tenant_id = ${tenantId} and k.status = 'open')`.mapWith(
+        parseOptionalDate,
+      ),
+  };
+}
+
 function customerColumns(now: Date) {
   const tenantId = member.organizationId;
   const since = activitySince(now);
@@ -136,10 +154,7 @@ function customerColumns(now: Date) {
       sql`(select coalesce(json_agg(json_build_object('marketplace', s.marketplace, 'shopName', s.shop_name, 'status', s.status, 'supplierName', (select string_agg(f.name, ', ' order by f.name) from store_suppliers ss join suppliers f on f.id = ss.supplier_id where ss.store_connection_id = s.id)) order by s.shop_name), '[]'::json) from store_connections s where s.tenant_id = ${tenantId} and s.status <> 'disconnected')`.mapWith(
         parseStores,
       ),
-    waitingTickets:
-      sql`(select count(*) from tickets k where k.tenant_id = ${tenantId} and k.status = 'open')`.mapWith(
-        Number,
-      ),
+    ...waitingTicketColumns(tenantId),
     courtesyExpiresAt:
       sql`(select bc.expires_at from billing_courtesies bc where bc.tenant_id = ${tenantId})`.mapWith(
         parseOptionalDate,
