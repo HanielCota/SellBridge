@@ -126,9 +126,9 @@ function useOverviewHandlers(onChange: (patch: SearchPatch) => void) {
 }
 
 /**
- * The overview in bands: the day's figures first (single-day periods), the health and its four
- * targets, the picked target's detail beside what needs the coordination, then the volume and the
- * day's events beside the team and the subjects. On narrow screens one column, by urgency.
+ * The overview in bands: the day's figures first, the health with its four targets and the picked
+ * target's drawer, then the volume and the day's events beside what needs the coordination, the
+ * team and the subjects. On narrow screens one column, by urgency.
  */
 function Overview({ report, search, onChange }: ViewProps) {
   const metric = selectedMetric(report, search);
@@ -142,14 +142,9 @@ function Overview({ report, search, onChange }: ViewProps) {
           report={report}
           selected={metric.key}
           onSelectMetric={(metrica) => onChange({ metrica })}
+          detail={<HealthDrillDown metric={metric} report={report} />}
         />
       )}
-      <div className="support-band support-band-detail">
-        {metric === undefined ? null : <HealthDrillDown metric={metric} report={report} />}
-        <div className="max-xl:order-first">
-          <NextStepsCard report={report} handlers={handlers} />
-        </div>
-      </div>
       <div className="support-band support-band-rail">
         <div className="flex min-w-0 flex-col gap-4 xl:gap-5">
           <PerformanceChartCard
@@ -159,7 +154,8 @@ function Overview({ report, search, onChange }: ViewProps) {
           />
           {today === null ? null : <TodayTimeline report={report} today={today} />}
         </div>
-        <div className="flex min-w-0 flex-col gap-4 xl:gap-5">
+        <div className="flex min-w-0 flex-col gap-4 max-xl:order-first xl:gap-5">
+          <NextStepsCard report={report} handlers={handlers} />
           <TeamCard report={report} />
           <SubjectsCard report={report} />
         </div>

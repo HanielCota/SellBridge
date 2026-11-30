@@ -1,4 +1,4 @@
-import { CheckIcon, DangerTriangleIcon } from "@/components/icons/solar";
+import { AltArrowDownIcon, CheckIcon, DangerTriangleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type {
   HealthLevel,
@@ -18,6 +18,7 @@ import {
   healthStatusWords,
   healthTargetShort,
 } from "@/features/support/performance-health";
+import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 
 /*
@@ -115,6 +116,11 @@ function MetricButton({
         <span className="min-w-0 flex-1 truncate text-footnote font-medium text-muted-foreground">
           {HEALTH_METRIC_LABELS[metric.key]}
         </span>
+        <Icon
+          icon={AltArrowDownIcon}
+          className="support-metric-arrow size-4 shrink-0 text-muted-foreground"
+          aria-hidden="true"
+        />
       </span>
       <span className="text-2xl font-bold tracking-tight tabular-nums">
         {formatHealthValue(metric.key, metric.current)}
@@ -166,7 +172,13 @@ export function HealthHero({
   report,
   selected,
   onSelectMetric,
-}: { report: SupportPerformanceReport; selected: HealthMetricKey } & HeroActions) {
+  detail,
+}: {
+  report: SupportPerformanceReport;
+  selected: HealthMetricKey;
+  /** The picked target's drawer, opened under the four targets. */
+  detail?: ReactNode;
+} & HeroActions) {
   return (
     <AdminPanel
       label="Saúde do suporte"
@@ -186,6 +198,7 @@ export function HealthHero({
         ratingSample={report.overview.rating.sample}
         onSelectMetric={onSelectMetric}
       />
+      {detail}
     </AdminPanel>
   );
 }
