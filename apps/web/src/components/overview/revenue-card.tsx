@@ -2,6 +2,7 @@ import { ArrowRightDownIcon, ArrowRightUpIcon } from "@/components/icons/solar";
 import type { ReactNode } from "react";
 import { formatCents } from "@sellbridge/shared/money";
 import { Icon } from "@/components/icons/icon";
+import { useCountingNumber } from "@/hooks/use-counting-number";
 import { RevenueChart } from "@/components/overview/revenue-chart";
 import {
   averageTicketCents,
@@ -63,7 +64,7 @@ function TrendPill({ trend }: { trend: Trend }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-sm font-medium tabular-nums",
+        "inline-flex items-center gap-0.5 rounded-full px-2 py-0.5 text-sm font-medium tabular-nums transition-colors duration-300",
         up
           ? "bg-emerald-500/12 text-emerald-700 dark:text-emerald-300"
           : "bg-destructive/12 text-destructive",
@@ -80,6 +81,22 @@ function TrendPill({ trend }: { trend: Trend }) {
   );
 }
 
+/** A figure that counts from its old value to the new one when the period changes. */
+function Counting({ value, format }: { value: number; format: (value: number) => string }) {
+  return <>{format(useCountingNumber(value))}</>;
+}
+
+/** The big revenue number, its cents smaller, counting like the figures under it. */
+function RevenueAmount({ cents }: { cents: number }) {
+  const money = splitMoney(useCountingNumber(cents));
+  return (
+    <span className="font-heading text-4xl font-semibold tracking-tight tabular-nums sm:text-[2.5rem]">
+      {money.whole}
+      <span className="text-2xl text-muted-foreground/70">{money.fraction}</span>
+    </span>
+  );
+}
+
 function Stat({
   label,
   value,
@@ -87,7 +104,7 @@ function Stat({
   tone,
 }: {
   label: string;
-  value: string;
+  value: ReactNode;
   change: ReactNode;
   tone: string;
 }) {
@@ -117,7 +134,7 @@ function marginStat(current: Totals, previous: Totals) {
   const points = marginChangePoints(current, previous);
   const tone = toneOf(pointsDirection(points));
   return {
-    value: margin === null ? "—" : formatPercent(margin),
+    value: margin === null ? "—" : <Counting value={margin} format={formatPercent} />,
     change: points === null ? "sem comparação" : formatMarginChange(points),
     tone,
   };
@@ -131,17 +148,17 @@ function SecondaryStats({ current, previous }: { current: Totals; previous: Tota
     <dl className="overview-stagger mt-auto grid grid-cols-2 border-t border-border sm:grid-cols-4 [&>div]:border-border max-sm:[&>div:nth-child(n+3)]:border-t max-sm:[&>div:nth-child(even)]:border-l sm:[&>div+div]:border-l">
       <Stat
         label="Lucro"
-        value={formatCents(current.profitCents)}
+        value={<Counting value={current.profitCents} format={formatCents} />}
         {...trendStat(trendOf(current.profitCents, previous.profitCents))}
       />
       <Stat
         label="Pedidos"
-        value={COUNT.format(current.orders)}
+        value={<Counting value={current.orders} format={(orders) => COUNT.format(orders)} />}
         {...trendStat(trendOf(current.orders, previous.orders))}
       />
       <Stat
         label="Ticket médio"
-        value={ticket === null ? "—" : formatCents(ticket)}
+        value={ticket === null ? "—" : <Counting value={ticket} format={formatCents} />}
         {...trendStat(ticketTrend(current, previous))}
       />
       <Stat label="Margem" {...margin} />
@@ -173,7 +190,6 @@ export function RevenueCard({
   grain: PointGrain;
   days: number;
 }) {
-  const money = splitMoney(current.revenueCents);
   const pendingCostCopy = current.pendingCostOrders === 1 ? "venda" : "vendas";
   return (
     <section
@@ -185,10 +201,7 @@ export function RevenueCard({
           Faturamento
         </h2>
         <p className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="font-heading text-4xl font-semibold tracking-tight tabular-nums sm:text-[2.5rem]">
-            {money.whole}
-            <span className="text-2xl text-muted-foreground/70">{money.fraction}</span>
-          </span>
+          <RevenueAmount cents={current.revenueCents} />
           <TrendPill trend={trendOf(current.revenueCents, previous.revenueCents)} />
         </p>
         <p className="text-footnote text-muted-foreground tabular-nums">

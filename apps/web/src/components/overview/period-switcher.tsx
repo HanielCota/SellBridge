@@ -1,5 +1,5 @@
 import { AltArrowDownIcon } from "@/components/icons/solar";
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import type { PeriodPreset, PeriodSearch } from "@sellbridge/shared/schemas";
 import { Icon } from "@/components/icons/icon";
 import { CustomRange, StoreSelect } from "@/components/reports/period-filters";
@@ -29,8 +29,54 @@ const MORE_PERIODS = [
 
 type PeriodPatch = Partial<Pick<PeriodSearch, "period" | "from" | "to" | "store">>;
 
+/**
+ * Until the sliding pill has measured where the chosen segment is (the server render, the first
+ * paint), the chosen segment paints its own background; then the pill takes over.
+ */
 const SEGMENT_CLASS_NAME =
-  "h-9 rounded-lg px-3 text-footnote font-medium whitespace-nowrap text-muted-foreground transition-colors duration-100 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:bg-selected aria-pressed:text-selected-foreground aria-pressed:shadow-sm";
+  "relative z-10 h-9 rounded-lg px-3 text-footnote font-medium whitespace-nowrap text-muted-foreground transition-[color,transform] duration-100 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.96] motion-reduce:active:scale-100 aria-pressed:text-selected-foreground group-data-[pill=off]/periods:aria-pressed:bg-selected group-data-[pill=off]/periods:aria-pressed:shadow-sm";
+
+interface PillPlace {
+  left: number;
+  width: number;
+}
+
+/** Where the chosen segment sits inside the bar, re-read when the choice or the width changes. */
+function usePillPlace() {
+  const barRef = useRef<HTMLFieldSetElement>(null);
+  const [place, setPlace] = useState<PillPlace | null>(null);
+  useLayoutEffect(() => {
+    const bar = barRef.current;
+    if (bar === null) {
+      return undefined;
+    }
+    const measure = () => {
+      const chosen = bar.querySelector<HTMLElement>('[aria-pressed="true"]');
+      setPlace(chosen === null ? null : { left: chosen.offsetLeft, width: chosen.offsetWidth });
+    };
+    measure();
+    const resized = new ResizeObserver(measure);
+    resized.observe(bar);
+    const chosenChanged = new MutationObserver(measure);
+    chosenChanged.observe(bar, { subtree: true, attributeFilter: ["aria-pressed"] });
+    return () => {
+      resized.disconnect();
+      chosenChanged.disconnect();
+    };
+  }, []);
+  return { barRef, place };
+}
+
+/** One background that slides to the period just picked, so the click reads at once. */
+function SlidingPill({ place }: { place: PillPlace }) {
+  return (
+    <span
+      aria-hidden="true"
+      className="absolute top-1 bottom-1 left-0 rounded-lg bg-selected shadow-sm transition-[transform,width] duration-250 ease-(--ease-out-strong) motion-reduce:transition-none"
+      style={{ width: place.width, transform: `translateX(${place.left}px)` }}
+    />
+  );
+}
 
 function moreLabel(period: PeriodPreset): string {
   return MORE_PERIODS.find((option) => option.value === period)?.label ?? "Mais";
@@ -102,9 +148,15 @@ function QuickPeriods({
   period: PeriodPreset;
   onPick: (period: PeriodPreset) => void;
 }) {
+  const { barRef, place } = usePillPlace();
   return (
-    <fieldset className="inline-flex h-11 min-w-0 items-center rounded-xl bg-muted p-1">
+    <fieldset
+      ref={barRef}
+      data-pill={place === null ? "off" : "on"}
+      className="group/periods relative inline-flex h-11 min-w-0 items-center rounded-xl bg-muted p-1"
+    >
       <legend className="sr-only">Período</legend>
+      {place === null ? null : <SlidingPill place={place} />}
       {QUICK_PERIODS.map((option) => (
         <button
           key={option.value}
