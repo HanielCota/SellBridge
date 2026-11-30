@@ -19,6 +19,7 @@ import type { EntryLinkPageData } from "@/features/entry-links/entry-link.functi
 import { saleChannelsOf, type SaleChannels } from "@/features/listings/profit";
 import { ChosenProductCard } from "./chosen-product-card";
 import { PlanCheckPanel } from "./plan-check-panel";
+import { ShopeeModels } from "./shopee-models";
 
 type ReadyChoice = Extract<EntryLinkPageData, { kind: "ready" }>;
 
@@ -75,7 +76,7 @@ function ChoiceHeader({ choice }: { choice: ReadyChoice }) {
   return (
     <PageHeader
       title="Seus produtos escolhidos"
-      description={`${pluralize(choice.products.length, "produto", "produtos")} de ${choice.supplierName}. Desmarque o que não quiser anunciar.`}
+      description={`${pluralize(choice.products.length + choice.models.length, "produto", "produtos")} de ${choice.supplierName}.`}
       actions={
         <Button asChild variant="outline">
           <Link to="/catalogo" search={{ supplier: choice.supplierId }}>
@@ -141,30 +142,37 @@ export function PrepareListings({ choice }: { choice: ReadyChoice }) {
     <>
       <ChoiceHeader choice={choice} />
       <UnavailableNotice count={choice.unavailableCount} />
-      <PlanCheckPanel
-        room={choice.planRoom}
-        check={check}
-        productCount={tickedProducts.length}
-        storeCount={reviewStores.length}
-      />
-      <PrepareButton
-        listings={check.listings}
-        reason={blockedReason(tickedProducts.length, check)}
-        onPrepare={() => setReviewOpen(true)}
-      />
-      <ChosenProductList
-        products={choice.products}
-        ticked={ticked}
-        channels={saleChannelsOf(reviewStores)}
-        onTickedChange={setTicked}
-      />
-      <BulkPublishDialog
-        open={reviewOpen}
-        onOpenChange={setReviewOpen}
-        products={tickedProducts}
-        stores={choice.stores}
-        start={{ storeIds: mercadoLivreIds, priceKind: "suggested" }}
-      />
+      {choice.models.length > 0 ? (
+        <ShopeeModels models={choice.models} stores={choice.stores} />
+      ) : null}
+      {choice.products.length > 0 ? (
+        <>
+          <PlanCheckPanel
+            room={choice.planRoom}
+            check={check}
+            productCount={tickedProducts.length}
+            storeCount={reviewStores.length}
+          />
+          <PrepareButton
+            listings={check.listings}
+            reason={blockedReason(tickedProducts.length, check)}
+            onPrepare={() => setReviewOpen(true)}
+          />
+          <ChosenProductList
+            products={choice.products}
+            ticked={ticked}
+            channels={saleChannelsOf(reviewStores)}
+            onTickedChange={setTicked}
+          />
+          <BulkPublishDialog
+            open={reviewOpen}
+            onOpenChange={setReviewOpen}
+            products={tickedProducts}
+            stores={choice.stores}
+            start={{ storeIds: mercadoLivreIds, priceKind: "suggested" }}
+          />
+        </>
+      ) : null}
     </>
   );
 }

@@ -34,10 +34,18 @@ permissions in the Shopee app, and configure its live push callback.
 
 ## Publish and synchronize
 
-- A listing uses one SKU. SellBridge assigns it a stable reference beginning with `SB-` in
+- SellBridge assigns the listing a stable reference beginning with `SB-` in
   Shopee so the worker can recover a creation when the response was lost. SellBridge uses the
   Shopee category recommendation and matches
   the category's attributes and brand against the product information already saved.
+- A supplier model from a selection link uses one item per Shopee store and counts as one
+  listing for the plan. All offered combinations become Shopee models. A combination with no
+  stock remains in the listing with zero units. Prices and stock are synchronized per model.
+- The worker creates a hidden item and records the Shopee model IDs before showing the item.
+  Retrying an uncertain response reads the existing item and models. Existing individual
+  Shopee listings are kept as-is. If one already belongs to the product and store, publishing
+  a grouped duplicate is refused. The web and worker release requires migration 0125, and
+  publishing grouped choices is available when `PRODUCT_GRID_ENABLED=true` on the web app.
 - Set the product's price, description, weight, package dimensions, and public HTTPS photos
   (JPG or PNG). The connector uses the shop's enabled shipping channels with compatible sizes
   and weights. Add missing required information before retrying a refused publication.
@@ -50,7 +58,7 @@ permissions in the Shopee app, and configure its live push callback.
 - Order status pushes trigger an authenticated read of the sale. The scheduled check uses the
   order's update time to recover recent changes, including changes to older orders. Reconnection
   queues a catch-up by creation time for the shop.
-  Imported items are linked to SellBridge listings by the Shopee item ID.
+  Imported items are linked by the Shopee item ID and, for a grid, by its model ID.
   Pending cancellation and return requests retain the last confirmed order status.
 - On an eligible order, use **Gerar etiqueta da Shopee**. For supported channels, SellBridge
   arranges drop-off or a pickup with an unambiguous address and time, requests the standard PDF

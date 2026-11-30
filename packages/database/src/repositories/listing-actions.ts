@@ -15,7 +15,7 @@ import {
   pauseTransition,
   RETRYABLE_TARGET_STATUS,
 } from "@sellbridge/shared/listing-rules";
-import { and, count, eq, inArray } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import type { Database, DatabaseExecutor } from "../client.ts";
 import {
   listings,
@@ -289,15 +289,35 @@ export async function resetListingErrorsForRetry(
     if (allowedIds.length === 0 && blocked[0] !== undefined) {
       throw conflictError(unavailableListingMessage(blocked[0].reason));
     }
-    const failedTargets = and(
+    const retryableTargets = and(
       eq(listingTargets.tenantId, tenantId),
-      inArray(listingTargets.listingId, allowedIds),
       eq(listingTargets.status, RETRYABLE_TARGET_STATUS),
       targetMatchesStoreSupplier(),
     );
+    const selectedGroups = transaction
+      .select({ id: listingTargets.shopeeGroupId })
+      .from(listingTargets)
+      .where(
+        and(
+          retryableTargets,
+          inArray(listingTargets.listingId, allowedIds),
+          isNotNull(listingTargets.shopeeGroupId),
+        ),
+      );
+    const failedTargets = and(
+      retryableTargets,
+      or(
+        inArray(listingTargets.listingId, allowedIds),
+        inArray(listingTargets.shopeeGroupId, selectedGroups),
+      ),
+    );
     if (options.billing !== null) {
       const [failed] = await transaction
-        .select({ value: count() })
+        .select({
+          value: count(
+            sql`distinct coalesce(${listingTargets.shopeeGroupId}, ${listingTargets.id})`,
+          ),
+        })
         .from(listingTargets)
         .where(failedTargets);
       await assertBillingCapacity(transaction, {

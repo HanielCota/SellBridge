@@ -12,6 +12,7 @@ import { requestPublic, type ShopeeContext } from "./client.ts";
 
 const MAX_PRODUCT_IMAGES = 9;
 const JPEG_QUALITY = 90;
+const MAX_LOGGED_CONTENT_TYPE_LENGTH = 100;
 // A small, highly compressed WebP can declare 16383x16383 pixels and take over 2 GB to decode.
 const MAX_WEBP_PIXELS = 25_000_000;
 // Shopee upload_image accepts only JPG, JPEG and PNG; webp photos are converted to JPEG first.
@@ -71,7 +72,26 @@ async function toShopeeFormat(bytes: Uint8Array<ArrayBuffer>, mime: string, posi
   return { bytes: await convertToJpeg(bytes, position), mime: "image/jpeg", fileName: "photo.jpg" };
 }
 
-async function uploadImage(context: ShopeeContext, source: string, position: number) {
+type DownloadFailureReason =
+  | "rejected_url"
+  | "non_public_address"
+  | "too_large"
+  | "network"
+  | "http_status"
+  | "content_type"
+  | "empty";
+
+// Logs only the host, never the full URL: supplier links can carry tokens in the query string.
+function logDownloadFailure(
+  position: number,
+  host: string | null,
+  reason: DownloadFailureReason,
+  detail: Record<string, string | number> = {},
+) {
+  logger.warn("shopee.image_download_failed", { position, host, reason, ...detail });
+}
+
+function acceptedUrl(source: string): URL | null {
   const url = URL.parse(source);
   if (
     url === null ||
@@ -80,30 +100,77 @@ async function uploadImage(context: ShopeeContext, source: string, position: num
     url.password !== "" ||
     isNonPublicAddress(hostnameWithoutBrackets(url.hostname))
   ) {
+    return null;
+  }
+
+  return url;
+}
+
+function thrownFailureReason(error: unknown, tooLarge: Error): DownloadFailureReason {
+  if (error === tooLarge) {
+    return "too_large";
+  }
+
+  if (error instanceof NonPublicImageAddressError) {
+    return "non_public_address";
+  }
+
+  return "network";
+}
+
+async function downloadPhoto(context: ShopeeContext, url: URL, position: number) {
+  const tooLarge = downloadError(position, false);
+  const download =
+    context.config.downloadImage ??
+    downloadPublicFile(resolveHostWithDns, MAX_IMAGE_BYTES, () => tooLarge);
+  try {
+    return await download(url);
+  } catch (error) {
+    const reason = thrownFailureReason(error, tooLarge);
+    const errorName = error instanceof Error ? error.name : typeof error;
+    logDownloadFailure(position, url.hostname, reason, { errorName });
+    throw downloadError(position, reason === "network" && isRetryableError(error));
+  }
+}
+
+function rejectedPhotoReason(
+  photo: { readonly status: number; readonly bytes: Uint8Array },
+  mime: string | undefined,
+): DownloadFailureReason | null {
+  if (photo.status !== 200) {
+    return "http_status";
+  }
+
+  if (mime === undefined || !ACCEPTED_MIME_TYPES.has(mime)) {
+    return "content_type";
+  }
+
+  if (photo.bytes.length === 0) {
+    return "empty";
+  }
+
+  if (photo.bytes.length > MAX_IMAGE_BYTES) {
+    return "too_large";
+  }
+
+  return null;
+}
+
+async function uploadImage(context: ShopeeContext, source: string, position: number) {
+  const url = acceptedUrl(source);
+  if (url === null) {
+    logDownloadFailure(position, URL.parse(source)?.hostname ?? null, "rejected_url");
     throw downloadError(position, false);
   }
 
-  const download =
-    context.config.downloadImage ??
-    downloadPublicFile(resolveHostWithDns, MAX_IMAGE_BYTES, () => downloadError(position, false));
-  let photo: Awaited<ReturnType<typeof download>>;
-  try {
-    photo = await download(url);
-  } catch (error) {
-    throw downloadError(
-      position,
-      !(error instanceof NonPublicImageAddressError) && isRetryableError(error),
-    );
-  }
-
+  const photo = await downloadPhoto(context, url, position);
   const mime = photo.contentType.split(";")[0]?.toLowerCase();
-  if (
-    photo.status !== 200 ||
-    mime === undefined ||
-    !ACCEPTED_MIME_TYPES.has(mime) ||
-    photo.bytes.length === 0 ||
-    photo.bytes.length > MAX_IMAGE_BYTES
-  ) {
+  const rejected = rejectedPhotoReason(photo, mime);
+  if (rejected !== null || mime === undefined) {
+    logDownloadFailure(position, url.hostname, rejected ?? "content_type", {
+      status: photo.status,
+      contentType: (mime ?? "").slice(0, MAX_LOGGED_CONTENT_TYPE_LENGTH),
+    });
     throw downloadError(position, photo.status >= 500 || photo.status === 429);
   }
 

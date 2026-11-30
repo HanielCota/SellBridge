@@ -81,6 +81,27 @@ export interface PublishedListing {
   descriptionError?: string | null;
 }
 
+export interface ShopeeListingModel {
+  targetId: string;
+  color: string | null;
+  size: string | null;
+  gtin?: string | null;
+  priceCents: Cents;
+  stock: number;
+}
+
+export interface PublishedShopeeModel extends PublishedListing {
+  targetId: string;
+}
+
+export interface ShopeeModelPublishOptions extends PublishOptions {
+  knownItemId?: string;
+  variationsStarted: boolean;
+  beforeInitVariations: () => Promise<void>;
+  variationsRejected: () => Promise<void>;
+  recordModels: (models: readonly PublishedShopeeModel[]) => Promise<void>;
+}
+
 export interface DescriptionUpdate {
   externalId: string;
   plainText: string;
@@ -186,6 +207,12 @@ export interface MarketplaceConnector {
     input: PublishProductInput,
     options?: PublishOptions,
   ): Promise<PublishedListing>;
+  publishShopeeModels?(
+    credentials: StoreCredentials,
+    input: PublishProductInput,
+    models: readonly ShopeeListingModel[],
+    options: ShopeeModelPublishOptions,
+  ): Promise<PublishedShopeeModel[]>;
   updateStockPrice(credentials: StoreCredentials, update: StockPriceUpdate): Promise<void>;
   /** Replaces the description of a live listing (the resend of a description that failed). */
   updateDescription(credentials: StoreCredentials, update: DescriptionUpdate): Promise<void>;

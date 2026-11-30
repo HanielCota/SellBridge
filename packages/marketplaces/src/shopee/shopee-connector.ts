@@ -1,6 +1,7 @@
 import type { MarketplaceConnector, StoreCredentials } from "../types.ts";
 import { isShopeeConfigured, type ShopeeConfig, type ShopeeContext } from "./client.ts";
 import { publishProduct, updateDescription, updateStockPrice } from "./listings.ts";
+import { publishShopeeModels } from "./variations.ts";
 import {
   readShopeeBuyerBilling as readBuyerBilling,
   readShopeeSaleInvoice as readSaleInvoice,
@@ -37,6 +38,8 @@ export function createShopeeConnector(config: ShopeeConfig): MarketplaceConnecto
     refreshTokens: async (refreshToken, store) =>
       refreshTokens(context, refreshToken, store.externalShopId),
     publishProduct: async (store, input, options) => publishProduct(context, store, input, options),
+    publishShopeeModels: (store, input, models, options) =>
+      publishShopeeModels(context, store, { input, models, options }),
     updateStockPrice: async (store, update) => updateStockPrice(context, store, update),
     updateDescription: async (store, update) => updateDescription(context, store, update),
     listOrders: async (store, since) => listOrders(context, store, since),

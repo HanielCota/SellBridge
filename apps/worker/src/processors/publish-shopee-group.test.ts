@@ -1,0 +1,205 @@
+import { randomUUID } from "node:crypto";
+import { schema } from "@sellbridge/database";
+import {
+  billingUsage,
+  createListingFamilyWithListings,
+  createProductModel,
+  markTargetListingEnded,
+  resetListingErrorsForRetry,
+  upsertMarketplaceOrder,
+} from "@sellbridge/database/repositories";
+import { marketplaceError, type MarketplaceConnector } from "@sellbridge/marketplaces";
+import { eq, inArray } from "drizzle-orm";
+import { afterAll, expect, it, vi } from "vitest";
+import {
+  createTestProduct,
+  createTestStore,
+  createTestTenants,
+  createWorkerTestEnvironment,
+} from "../testing/fixtures.ts";
+import { createPublishListingProcessor } from "./publish-listing.ts";
+
+const environment = createWorkerTestEnvironment();
+const { database } = environment;
+afterAll(async () => database.$client.end());
+
+it("publishes one item for all variants, retries the group, and maps a sale to the chosen SKU", async () => {
+  const tenants = await createTestTenants(database, 1);
+  const supplier = await createTestProduct(database, {
+    sku: randomUUID(),
+    title: "Tênis",
+    stock: 4,
+  });
+  const tenantId = tenants.first;
+
+  try {
+    const store = await createTestStore(environment, tenantId);
+    await database
+      .update(schema.storeConnections)
+      .set({ marketplace: "shopee" })
+      .where(eq(schema.storeConnections.id, store.id));
+    await database
+      .insert(schema.storeSuppliers)
+      .values({ storeConnectionId: store.id, supplierId: supplier.supplierId });
+    const sizes = ["38", "39"];
+    const { modelId, combinationIds } = await createProductModel(database, {
+      supplierId: supplier.supplierId,
+      reviewStatus: "approved",
+      values: {
+        title: "Tênis Casual",
+        description: "Tênis casual para usar no dia a dia.",
+        categoryId: null,
+        imageUrls: [],
+        mercadoLivreAttributes: {},
+        mercadoLivreCategoryId: null,
+        mercadoLivreCategoryName: null,
+        warrantyType: null,
+        warrantyDays: null,
+        videoUrl: null,
+        madeToOrderDays: null,
+        carrierOnly: false,
+        fiscal: { ncm: "64039990", origin: 0, unit: "PAR", netWeightGrams: 400 },
+      },
+      grid: {
+        colors: [{ name: "Preto", imageUrls: [] }],
+        sizes,
+        combinations: sizes.map((size) => ({
+          color: "Preto",
+          size,
+          sku: randomUUID(),
+          gtin: null,
+          costCents: 2000,
+          suggestedPriceCents: 5000,
+          stock: size === "38" ? 0 : 4,
+          netWeightGrams: null,
+        })),
+      },
+    });
+    const create = () =>
+      createListingFamilyWithListings(
+        database,
+        tenantId,
+        {
+          modelId,
+          familyName: "Tênis Casual",
+          billing: null,
+          listings: combinationIds.map((supplierProductId) => ({
+            supplierProductId,
+            title: "Tênis Casual",
+            description: "Tênis para o dia a dia.",
+            priceCents: 5000,
+          })),
+        },
+        [store.id],
+      );
+    const created = await create();
+    await expect(create()).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(await billingUsage(database, tenantId)).toMatchObject({ listings: 1 });
+    const readTargets = () =>
+      database
+        .select()
+        .from(schema.listingTargets)
+        .where(inArray(schema.listingTargets.id, created.targetIds));
+    const [firstTargetId] = created.targetIds;
+    const [firstListing] = created.listed;
+
+    if (!firstTargetId || !firstListing) {
+      throw new Error("Publication group was not created");
+    }
+    expect(new Set((await readTargets()).map(({ shopeeGroupId }) => shopeeGroupId)).size).toBe(1);
+
+    const publishShopeeModels = vi
+      .fn<NonNullable<MarketplaceConnector["publishShopeeModels"]>>()
+      .mockImplementationOnce(async (_store, _input, _models, options) => {
+        await options.beforeCreate();
+        await options.beforeInitVariations();
+        throw marketplaceError("Resposta temporariamente indisponível", { retryable: true });
+      })
+      .mockImplementationOnce(async (_store, input, models, options) => {
+        expect(options.creationStartedAt).toBeInstanceOf(Date);
+        expect(options.variationsStarted).toBe(true);
+        expect(input.title).toBe("Tênis Casual");
+        const stockBySize = new Map(models.map(({ size, stock }) => [size, stock]));
+        expect(stockBySize.get("38")).toBe(0);
+        expect(stockBySize.get("39")).toBe(4);
+        const mapped = models.map(({ targetId, size }) => ({
+          targetId,
+          externalId: `123:${size}`,
+          externalUrl: "https://shopee.com.br/product/42/123",
+        }));
+        await options.recordModels(mapped);
+        expect((await readTargets()).map(({ status }) => status)).toEqual([
+          "publishing",
+          "publishing",
+        ]);
+        return mapped;
+      });
+    const plainPublication = vi.fn<MarketplaceConnector["publishProduct"]>();
+    const sync = vi.fn<MarketplaceConnector["updateStockPrice"]>(async () => {});
+    const publish = createPublishListingProcessor({
+      ...environment,
+      safetyUnits: 0,
+      showcaseUnits: 0,
+      acquireRateLimit: async () => {},
+      connectors: {
+        ...environment.connectors,
+        shopee: {
+          ...environment.connectors.shopee,
+          publishShopeeModels,
+          publishProduct: plainPublication,
+          updateStockPrice: sync,
+        },
+      },
+    });
+    const job = (listingTargetId: string, attemptsMade: number) => ({
+      data: { tenantId, listingTargetId },
+      attemptsMade,
+      maxAttempts: 3,
+    });
+
+    await expect(publish(job(firstTargetId, 0))).rejects.toThrow(/temporariamente/);
+    expect((await readTargets()).every(({ status }) => status === "pending")).toBe(true);
+    const outcomes = await Promise.all(created.targetIds.map((id) => publish(job(id, 1))));
+    expect(outcomes.filter((outcome) => outcome === "published")).toHaveLength(1);
+    expect(publishShopeeModels).toHaveBeenCalledTimes(2);
+    expect(plainPublication).not.toHaveBeenCalled();
+    expect(sync).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ externalId: "123:39", stock: 4 }),
+    );
+
+    const target = (await readTargets()).find(({ externalId }) => externalId === "123:39");
+    const [listing] = await database
+      .select()
+      .from(schema.listings)
+      .where(eq(schema.listings.id, target?.listingId ?? ""));
+    const order = await upsertMarketplaceOrder(database, tenantId, store.id, {
+      externalOrderId: randomUUID(),
+      status: "paid",
+      totalCents: 5000,
+      buyerName: "Compradora de teste",
+      orderedAt: new Date(),
+      items: [
+        { externalListingId: "123:39", title: "Tênis preto 39", quantity: 1, unitPriceCents: 5000 },
+      ],
+    });
+    const [item] = await database
+      .select()
+      .from(schema.orderItems)
+      .where(eq(schema.orderItems.orderId, order.orderId));
+    expect(item?.supplierProductId).toBe(listing?.supplierProductId);
+    expect(item?.listingTargetId).toBe(target?.id);
+
+    await markTargetListingEnded(database, firstTargetId, "Anúncio removido");
+    expect((await readTargets()).every(({ status }) => status === "error")).toBe(true);
+    expect(
+      await resetListingErrorsForRetry(database, tenantId, [firstListing.listingId], {
+        billing: null,
+      }),
+    ).toHaveLength(2);
+    expect(await billingUsage(database, tenantId)).toMatchObject({ listings: 1 });
+  } finally {
+    await tenants.cleanup();
+    await supplier.cleanup();
+  }
+});

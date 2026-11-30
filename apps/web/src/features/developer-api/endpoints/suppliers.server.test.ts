@@ -15,7 +15,9 @@ const {
 }));
 
 vi.mock("@/lib/server/database", () => ({ database: {} }));
-vi.mock("@/lib/server/environment", () => ({ environment: { DEVELOPER_EMAILS: [] } }));
+vi.mock("@/lib/server/environment", () => ({
+  environment: { DEVELOPER_EMAILS: [], PRODUCT_GRID_ENABLED: true },
+}));
 vi.mock("@sellbridge/database/repositories", () => ({
   listAdminSupplierProducts,
   listDeveloperSupplierChoices,

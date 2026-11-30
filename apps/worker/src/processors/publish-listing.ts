@@ -1,18 +1,28 @@
 import type { Database } from "@sellbridge/database";
 import {
   claimTargetForPublishing,
+  claimShopeeGroup,
+  getShopeeGroupTargets,
   getTargetForPublishing,
   markTargetFailed,
   markTargetPublished,
+  markShopeeGroupFailed,
+  markShopeeGroupPublished,
+  saveShopeeGroupModels,
+  setShopeeGroupProgress,
   setTargetCreationStarted,
   type TargetForPublishing,
+  type ShopeeGroupClaim,
 } from "@sellbridge/database/repositories";
 import {
   type ConnectorRegistry,
   isRetryableError,
   type PublishedListing,
   type PublishProductInput,
+  type ShopeeListingModel,
+  type ShopeeModelPublishOptions,
   type StoreCredentials,
+  marketplaceError,
 } from "@sellbridge/marketplaces";
 import { colorInBlingName } from "@sellbridge/marketplaces/bling";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
@@ -246,29 +256,36 @@ function outcomeWithoutPublishing(row: TargetForPublishing): PublishOutcome | nu
  * A product deactivated after the job was queued is not sent, nor one whose shop stopped selling
  * its supplier meanwhile, nor one whose supplier the receiving-account rule now hides.
  */
-async function requireSellable(
-  dependencies: PublishDependencies,
-  row: TargetForPublishing,
-): Promise<void> {
+function sellableRefusal(row: TargetForPublishing): string | null {
   if (row.target.pauseRequested) {
-    await failPermanently(
-      dependencies,
-      row.target.id,
-      "Esta publicação foi interrompida. Reative o produto e publique de novo.",
-    );
+    return "Esta publicação foi interrompida. Reative o produto e publique de novo.";
   }
+
   const reason = unavailableReason(row.availability);
+
   if (reason !== null) {
-    await failPermanently(dependencies, row.target.id, unavailableMessage(reason));
+    return unavailableMessage(reason);
   }
+
   if (
     row.source.catalogKind === "supplier" &&
     storeSupplierRefusal(row.storeSupplierIds, row.product.supplierId) === "other_supplier"
   ) {
-    await failPermanently(dependencies, row.target.id, STORE_SUPPLIER_CHANGED_MESSAGE);
+    return STORE_SUPPLIER_CHANGED_MESSAGE;
   }
+
   if (!row.supplierReceivingRuleMet) {
-    await failPermanently(dependencies, row.target.id, SUPPLIER_WITHOUT_RECEIVING_MESSAGE);
+    return SUPPLIER_WITHOUT_RECEIVING_MESSAGE;
+  }
+
+  return null;
+}
+
+async function requireSellable(dependencies: PublishDependencies, row: TargetForPublishing) {
+  const reason = sellableRefusal(row);
+
+  if (reason !== null) {
+    await failPermanently(dependencies, row.target.id, reason);
   }
 }
 
@@ -296,6 +313,130 @@ async function claimWhenRateAllows(
   return claimTargetForPublishing(dependencies.database, row.target.id);
 }
 
+function shopeeGroupOptions(
+  database: Database,
+  claim: ShopeeGroupClaim,
+  target: TargetForPublishing["target"],
+): ShopeeModelPublishOptions {
+  const knownItemId = target.creationStartedAt && target.externalId?.split(":")[0];
+  return {
+    creationStartedAt: target.creationStartedAt,
+    ...(knownItemId ? { knownItemId } : {}),
+    variationsStarted: target.shopeeVariationStartedAt !== null,
+    beforeCreate: () => setShopeeGroupProgress(database, claim, "creationStartedAt", true),
+    creationRejected: () => setShopeeGroupProgress(database, claim, "creationStartedAt", false),
+    creationAbsent: async () => {
+      throw marketplaceError(
+        "A Shopee ainda não localizou o anúncio anterior. Confira na Central do Vendedor antes de tentar de novo.",
+        { retryable: false },
+      );
+    },
+    beforeInitVariations: () =>
+      setShopeeGroupProgress(database, claim, "shopeeVariationStartedAt", true),
+    variationsRejected: () =>
+      setShopeeGroupProgress(database, claim, "shopeeVariationStartedAt", false),
+    recordModels: (models) => saveShopeeGroupModels(database, claim, models),
+  };
+}
+
+async function publishGroupOnShopee(
+  dependencies: PublishDependencies,
+  claim: ShopeeGroupClaim,
+  rows: readonly [TargetForPublishing, ...TargetForPublishing[]],
+  models: readonly ShopeeListingModel[],
+) {
+  const [first] = rows;
+
+  for (const row of rows) {
+    const reason = sellableRefusal(row);
+
+    if (reason !== null) {
+      throw marketplaceError(`${row.listing.title}: ${reason}`, { retryable: false });
+    }
+  }
+
+  const credentials = publishingCredentials(dependencies, first);
+  const connector = dependencies.connectors.shopee;
+
+  if (credentials === null || !connector.publishShopeeModels) {
+    throw marketplaceError("Conecte novamente a loja Shopee para publicar o produto.", {
+      retryable: false,
+    });
+  }
+
+  const inputs = rows.map((row) => toPublishProductInput(row, dependencies));
+  const representative = inputs.reduce((selected, input) =>
+    (input.packageWeightGrams ?? 0) > (selected.packageWeightGrams ?? 0) ? input : selected,
+  );
+  return connector.publishShopeeModels(
+    credentials,
+    {
+      ...representative,
+      idempotencyKey: claim.groupId,
+      title: first.familyName ?? first.listing.title,
+      imageUrls: [...new Set(inputs.flatMap((input) => input.imageUrls))].slice(0, 9),
+      priceCents: Math.min(...models.map(({ priceCents }) => priceCents)),
+    },
+    models,
+    shopeeGroupOptions(dependencies.database, claim, first.target),
+  );
+}
+
+async function publishClaimedShopeeGroup(
+  dependencies: PublishDependencies,
+  job: JobContext,
+  tenantId: string,
+  groupId: string,
+): Promise<PublishOutcome> {
+  const { database } = dependencies;
+  const [first, ...others] = await getShopeeGroupTargets(database, tenantId, groupId);
+
+  if (!first || first.store.marketplace !== "shopee") {
+    throw new UnrecoverableError("Grupo de publicação da Shopee indisponível.");
+  }
+
+  const rows = [first, ...others] as const;
+  const claim: ShopeeGroupClaim = {
+    tenantId,
+    groupId,
+    attempts: new Map(rows.map(({ target }) => [target.id, target.attempts])),
+  };
+  const models = rows.map((row) => ({
+    targetId: row.target.id,
+    color: row.product.color,
+    size: row.product.size,
+    gtin: row.product.mercadoLivreAttributes.GTIN ?? null,
+    priceCents: row.listing.priceCents,
+    stock: unitsToSend(row, dependencies),
+  }));
+  try {
+    const mapped = await publishGroupOnShopee(dependencies, claim, rows, models);
+    await markShopeeGroupPublished(database, claim, mapped);
+  } catch (error) {
+    const reason = userMessageOr(error, UNEXPECTED_FAILURE_REASON);
+    await expireStoreOnAuthError(database, first.store, error);
+    const final = !isRetryableError(error) || job.attemptsMade + 1 >= job.maxAttempts;
+    await markShopeeGroupFailed(database, claim, reason, final);
+    logger.warn("listing.shopee_group_failed", { tenantId, groupId, error, final });
+
+    if (final) {
+      throw new UnrecoverableError(reason);
+    }
+
+    throw error;
+  }
+
+  for (const { targetId } of models) {
+    await reconcilePublicationStock(dependencies, { tenantId, targetId }).catch(
+      (error: unknown) => {
+        logger.warn("listing.shopee_model_sync_pending", { tenantId, targetId, error });
+      },
+    );
+  }
+
+  return "published";
+}
+
 export function createPublishListingProcessor(dependencies: PublishDependencies) {
   return async function processPublishListing(job: JobContext): Promise<PublishOutcome> {
     const { tenantId, listingTargetId } = parsePublishJob(job);
@@ -310,6 +451,22 @@ export function createPublishListingProcessor(dependencies: PublishDependencies)
       }
       return skipped;
     }
+
+    if (row.target.shopeeGroupId !== null && row.store.marketplace === "shopee") {
+      await dependencies.acquireRateLimit(storeRateKey(row.store));
+      const claimed = await claimShopeeGroup(
+        dependencies.database,
+        tenantId,
+        row.target.shopeeGroupId,
+      );
+
+      if (!claimed) {
+        return "not_pending";
+      }
+
+      return publishClaimedShopeeGroup(dependencies, job, tenantId, row.target.shopeeGroupId);
+    }
+
     await requireSellable(dependencies, row);
     await requireCredentials(dependencies, row);
     const claimed = await claimWhenRateAllows(dependencies, row);

@@ -1,7 +1,13 @@
 import { createHmac } from "node:crypto";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
+import { logger } from "@sellbridge/shared/logger";
 import { hasMarketplaceCause, LABEL_NOT_READY_CAUSE } from "../errors.ts";
+import type {
+  MarketplaceConnector,
+  ShopeeListingModel,
+  ShopeeModelPublishOptions,
+} from "../types.ts";
 import type { DownloadImage } from "../tiktok-shop/image-download.ts";
 import {
   createShopeeConnector,
@@ -120,7 +126,123 @@ function successfulUpdate() {
   return success({ failure_list: [], success_list: [{ model_id: 0 }] });
 }
 
+function publishModels(
+  connector: MarketplaceConnector,
+  models: ShopeeListingModel[],
+  options: ShopeeModelPublishOptions,
+) {
+  if (!connector.publishShopeeModels) {
+    throw new Error("Shopee model publishing is unavailable");
+  }
+
+  return connector.publishShopeeModels(STORE, PRODUCT, models, options);
+}
+
 describe("Shopee listing and stock", () => {
+  it("publishes one hidden parent, records every variation, then activates the listing", async () => {
+    const models = [
+      { targetId: "first", color: "Azul", size: "38", priceCents: 10990, stock: 3 },
+      { targetId: "second", color: "Azul", size: "39", priceCents: 11990, stock: 0 },
+      { targetId: "third", color: "Rosa", size: "38", priceCents: 12990, stock: 2 },
+      { targetId: "fourth", color: "Rosa", size: "39", priceCents: 13990, stock: 1 },
+    ];
+    const tiers = [
+      { name: "Cor", option_list: [{ option: "Azul" }, { option: "Rosa" }] },
+      { name: "Tamanho", option_list: [{ option: "38" }, { option: "39" }] },
+    ];
+    const recordModels = vi.fn<ShopeeModelPublishOptions["recordModels"]>(async () => {});
+    let initialized = false;
+    const { connector, calls } = setup({
+      ...catalogRoutes,
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+      "GET /api/v2/product/get_model_list": () =>
+        success(
+          initialized
+            ? {
+                tier_variation: tiers,
+                model: models
+                  .map((model, index) => ({
+                    model_id: 65 + index,
+                    model_sku: `SB-${model.targetId}`,
+                    tier_index: [Math.floor(index / 2), index % 2],
+                  }))
+                  .toReversed(),
+              }
+            : { model: [{ model_id: 0 }] },
+        ),
+      "POST /api/v2/product/init_tier_variation": () => {
+        initialized = true;
+        return success({});
+      },
+      "POST /api/v2/product/unlist_item": () => {
+        expect(recordModels).toHaveBeenCalledOnce();
+        return success({ success_list: [{ item_id: ITEM_ID, unlist: false }] });
+      },
+      "POST /api/v2/product/update_stock": () => success({ success_list: [{ model_id: 66 }] }),
+      "POST /api/v2/product/update_price": () => success({ success_list: [{ model_id: 66 }] }),
+    });
+    const result = await publishModels(connector, models, {
+      ...publishHooks(),
+      variationsStarted: false,
+      beforeInitVariations: vi.fn<() => Promise<void>>(async () => {}),
+      variationsRejected: vi.fn<() => Promise<void>>(async () => {}),
+      recordModels,
+    });
+
+    expect(result.map(({ externalId }) => externalId)).toEqual(
+      [65, 66, 67, 68].map((modelId) => `${ITEM_ID}:${modelId}`),
+    );
+    expect(calls.filter(({ path }) => path.endsWith("/add_item")).map(({ json }) => json)).toEqual([
+      expect.objectContaining({ item_status: "UNLIST", seller_stock: [{ stock: 0 }] }),
+    ]);
+    expect(calls.find(({ path }) => path.endsWith("/init_tier_variation"))?.json).toMatchObject({
+      item_id: ITEM_ID,
+      tier_variation: tiers,
+      model: [
+        { tier_index: [0, 0], seller_stock: [{ stock: 3 }], original_price: 109.9 },
+        { tier_index: [0, 1], seller_stock: [{ stock: 0 }], original_price: 119.9 },
+        { tier_index: [1, 0], seller_stock: [{ stock: 2 }], original_price: 129.9 },
+        { tier_index: [1, 1], seller_stock: [{ stock: 1 }], original_price: 139.9 },
+      ],
+    });
+    expect(calls.at(-1)?.json).toEqual({ item_list: [{ item_id: ITEM_ID, unlist: false }] });
+    await connector.updateStockPrice(STORE, {
+      externalId: `${ITEM_ID}:66`,
+      stock: 4,
+      priceCents: 9990,
+    });
+    expect(calls.slice(-2).map(({ json }) => json)).toEqual([
+      { item_id: ITEM_ID, stock_list: [{ model_id: 66, seller_stock: [{ stock: 4 }] }] },
+      { item_id: ITEM_ID, price_list: [{ model_id: 66, original_price: 99.9 }] },
+    ]);
+  });
+
+  it("does not initialize or show an unconfirmed variation grid after an uncertain write", async () => {
+    const { connector, calls } = setup({
+      "GET /api/v2/product/get_model_list": () => success({ tier_variation: [], model: [] }),
+    });
+    const options = {
+      ...publishHooks(),
+      knownItemId: String(ITEM_ID),
+      variationsStarted: true,
+      beforeInitVariations: vi.fn<() => Promise<void>>(async () => {}),
+      variationsRejected: vi.fn<() => Promise<void>>(async () => {}),
+      recordModels: vi.fn<ShopeeModelPublishOptions["recordModels"]>(async () => {}),
+    };
+
+    await expect(
+      publishModels(
+        connector,
+        [{ targetId: "first", color: "Azul", size: null, priceCents: 10990, stock: 3 }],
+        options,
+      ),
+    ).rejects.toThrow(/ainda não confirmou/);
+
+    expect(calls.map(({ path }) => path)).toEqual(["/api/v2/product/get_model_list"]);
+    expect(options.recordModels).not.toHaveBeenCalled();
+    expect(options.beforeInitVariations).not.toHaveBeenCalled();
+  });
+
   it("uploads a photo and publishes the listing with its required data", async () => {
     const beforeCreate = vi.fn<() => Promise<void>>(async () => undefined);
     const { connector, calls } = setup({
@@ -288,6 +410,28 @@ describe("Shopee listing and stock", () => {
       details: { retryable: false },
     });
     expect(calls.some((call) => call.path.endsWith("/upload_image"))).toBe(false);
+  });
+
+  it("logs which photo guard fired, with the host but without the link query", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { connector, config } = setup(catalogRoutes);
+    config.downloadImage.mockRejectedValue(new Error("socket hang up"));
+
+    const publishing = connector.publishProduct(
+      STORE,
+      { ...PRODUCT, imageUrls: ["https://photos.example.com/a.jpg?token=secret"] },
+      publishHooks(),
+    );
+
+    await expect(publishing).rejects.toThrow(/foto 1/);
+    expect(warn).toHaveBeenCalledWith("shopee.image_download_failed", {
+      position: 1,
+      host: "photos.example.com",
+      reason: "network",
+      errorName: "Error",
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("secret");
+    warn.mockRestore();
   });
 
   it("publishes under the first recommended category that has no subcategories", async () => {
@@ -484,6 +628,33 @@ describe("Shopee listing and stock", () => {
       { item_id: ITEM_ID, stock_list: [{ model_id: 0, seller_stock: [{ stock: 0 }] }] },
       { item_id: ITEM_ID, price_list: [{ model_id: 0, original_price: 75.9 }] },
     ]);
+  });
+
+  it("accepts a price confirmation without model_id for an item without variations", async () => {
+    const { connector } = setup({
+      "POST /api/v2/product/update_price": () =>
+        success({ failure_list: [], success_list: [{ original_price: 75.9 }] }),
+    });
+
+    const update = connector.updateStockPrice(STORE, {
+      externalId: String(ITEM_ID),
+      priceCents: 7_590,
+    });
+
+    await expect(update).resolves.toBeUndefined();
+  });
+
+  it("fails a sync when Shopee confirms nothing inside an HTTP 200", async () => {
+    const { connector } = setup({
+      "POST /api/v2/product/update_price": () => success({ failure_list: [], success_list: [] }),
+    });
+
+    const update = connector.updateStockPrice(STORE, {
+      externalId: String(ITEM_ID),
+      priceCents: 7_590,
+    });
+
+    await expect(update).rejects.toThrow(/não confirmou a atualização de preço/);
   });
 
   it("fails a sync when Shopee rejects the model inside an HTTP 200", async () => {
