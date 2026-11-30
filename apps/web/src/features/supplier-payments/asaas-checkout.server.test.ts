@@ -279,6 +279,22 @@ describe("card payment on the server", () => {
     expect(JSON.stringify(warn.mock.calls)).not.toContain("4111111111111111");
   });
 
+  it("tells the reseller not to pay again when Asaas could not even be read back", async () => {
+    vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    mocks.payByCard.mockRejectedValue(
+      new AsaasError("Asaas unreachable on /v3/payments/pay_1", { status: null }),
+    );
+
+    await expect(
+      payAsaasParcelByCard({
+        account,
+        payment: { ...payment, preferenceId: "pay_1" },
+        card,
+        holder,
+      }),
+    ).rejects.toThrow(/para não pagar duas vezes/);
+  });
+
   it("tells the reseller the bank refused the card", () => {
     expect(cardRefusalMessage({ kind: "refused" })).toBe(
       "O banco recusou o cartão. Confira os dados ou use outro cartão.",

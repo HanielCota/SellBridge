@@ -51,7 +51,8 @@ async function payerOf(tenantId: string): Promise<AsaasPayer> {
 function cardFriendly(error: unknown): Error {
   if (isAsaasError(error)) {
     logger.warn("asaas.card_payment_failed", { status: error.status, codes: error.codes });
-    return validationError(UNCHECKED_MESSAGE);
+    // The card may have gone through before the answer was lost: never invite a blind retry.
+    return validationError(error.outcomeUnknown ? CARD_UNCONFIRMED_MESSAGE : UNCHECKED_MESSAGE);
   }
   return friendly(error);
 }
