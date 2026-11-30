@@ -91,7 +91,7 @@ function ResetPasswordPage() {
   const search = Route.useSearch();
   const token = search.error ? undefined : search.token;
   return (
-    <div className="space-y-8">
+    <div className="motion-list space-y-8">
       <AuthPageHeader
         title="Criar nova senha"
         description={
