@@ -12,6 +12,8 @@ import { requestPublic, type ShopeeContext } from "./client.ts";
 
 const MAX_PRODUCT_IMAGES = 9;
 const JPEG_QUALITY = 90;
+// A small, highly compressed WebP can declare 16383x16383 pixels and take over 2 GB to decode.
+const MAX_WEBP_PIXELS = 25_000_000;
 // Shopee upload_image accepts only JPG, JPEG and PNG; webp photos are converted to JPEG first.
 const ACCEPTED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
 const imageSchema = z.object({
@@ -29,7 +31,14 @@ async function convertToJpeg(bytes: Uint8Array<ArrayBuffer>, position: number) {
   const { default: sharp } = await import("sharp");
   let jpeg: Uint8Array<ArrayBuffer>;
   try {
-    const converted = await sharp(bytes)
+    const image = sharp(bytes, { limitInputPixels: MAX_WEBP_PIXELS });
+    // The content type comes from the remote server; decode only real WebP content.
+    const { format } = await image.metadata();
+    if (format !== "webp") {
+      throw new Error(`expected webp content, got ${format}`);
+    }
+
+    const converted = await image
       .rotate()
       .flatten({ background: "#ffffff" })
       .jpeg({ quality: JPEG_QUALITY })

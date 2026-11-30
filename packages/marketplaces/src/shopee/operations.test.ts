@@ -253,6 +253,43 @@ describe("Shopee listing and stock", () => {
     });
   });
 
+  it("refuses a webp photo above the pixel limit without decoding it", async () => {
+    const webp = await sharp({
+      create: { width: 6000, height: 5000, channels: 3, background: "#ffffff" },
+    })
+      .webp({ quality: 10 })
+      .toBuffer();
+    const { connector, calls, config } = setup(catalogRoutes);
+    config.downloadImage.mockResolvedValue({
+      status: 200,
+      contentType: "image/webp",
+      bytes: new Uint8Array(webp),
+    });
+
+    await expect(connector.publishProduct(STORE, PRODUCT, publishHooks())).rejects.toMatchObject({
+      message: expect.stringContaining("Não foi possível baixar a foto 1"),
+      details: { retryable: false },
+    });
+    expect(calls.some((call) => call.path.endsWith("/upload_image"))).toBe(false);
+  });
+
+  it("refuses non-webp content served as image/webp", async () => {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8"/></svg>';
+    const { connector, calls, config } = setup(catalogRoutes);
+    config.downloadImage.mockResolvedValue({
+      status: 200,
+      contentType: "image/webp",
+      bytes: new TextEncoder().encode(svg),
+    });
+
+    await expect(connector.publishProduct(STORE, PRODUCT, publishHooks())).rejects.toMatchObject({
+      message: expect.stringContaining("Não foi possível baixar a foto 1"),
+      details: { retryable: false },
+    });
+    expect(calls.some((call) => call.path.endsWith("/upload_image"))).toBe(false);
+  });
+
   it("publishes under the first recommended category that has no subcategories", async () => {
     const { connector, calls } = setup({
       ...catalogRoutes,
