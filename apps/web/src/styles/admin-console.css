@@ -471,7 +471,7 @@
   display: grid;
   gap: 1.5rem;
   margin: 0 -1.25rem -1.25rem;
-  padding: 0.5rem 1.25rem 1.25rem;
+  padding: 1.5rem 1.25rem 1.25rem;
 }
 
 @container support-health (min-width: 54rem) {
