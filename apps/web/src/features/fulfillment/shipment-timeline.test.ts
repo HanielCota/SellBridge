@@ -19,7 +19,7 @@ describe("shipment status tone", () => {
     ["shipped", "info"],
     ["delivered", "success"],
     ["not_delivered", "warning"],
-    // Same red as a returned order.
+    // Same greyish brown as a returned order.
     ["returned", "returned"],
     ["cancelled", "muted"],
   ] as const)("%s → %s", (status, tone) => {
