@@ -160,6 +160,10 @@ export function UnreadSubject({
     <div className={cn("flex items-center gap-1.5", hanging && "-ml-[9px] gap-[11px]")}>
       {unread ? (
         <span className="relative size-2 shrink-0 rounded-full bg-brand">
+          <span
+            className="absolute inset-0 animate-ping rounded-full bg-brand opacity-40 [animation-duration:2s] motion-reduce:hidden"
+            aria-hidden="true"
+          />
           <span className="sr-only">{label}</span>
         </span>
       ) : (
