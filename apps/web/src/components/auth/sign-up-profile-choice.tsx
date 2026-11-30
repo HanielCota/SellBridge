@@ -12,16 +12,16 @@ interface ProfileOption {
 
 const PROFILE_OPTIONS: readonly ProfileOption[] = [
   {
-    kind: "seller",
-    title: "Quero vender",
-    summary: "Venda produtos de fornecedores nas suas lojas.",
-    icon: ShopIcon,
-  },
-  {
     kind: "supplier",
     title: "Quero fornecer",
     summary: "Cadastre seus produtos para revendedores.",
     icon: LayersIcon,
+  },
+  {
+    kind: "seller",
+    title: "Quero vender",
+    summary: "Venda produtos de fornecedores nas suas lojas.",
+    icon: ShopIcon,
   },
 ];
 
