@@ -484,10 +484,10 @@
   }
 }
 
-/* Three across (late-now rides in the on-time card) only when the card is wide enough. */
+/* Four across only when the card itself is wide enough for every label to fit. */
 @container support-health (min-width: 54rem) {
   .support-metrics {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 

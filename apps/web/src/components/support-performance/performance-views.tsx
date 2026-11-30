@@ -106,10 +106,10 @@ function scrollToTitle(id: string) {
 }
 
 /** The target whose detail is open: the one in the address, else the first. */
-/** "Fora do prazo agora" lives inside the on-time card, so asking for it opens that card. */
 function selectedMetric(report: SupportPerformanceReport, search: SupportMetricsSearch) {
-  const key = search.metrica === "overdue_now" ? "on_time" : search.metrica;
-  return report.health.metrics.find((item) => item.key === key) ?? report.health.metrics[0];
+  return (
+    report.health.metrics.find((item) => item.key === search.metrica) ?? report.health.metrics[0]
+  );
 }
 
 /** Picking a target from anywhere on the page opens its detail and brings it into view. */
@@ -143,17 +143,7 @@ function Overview({ report, search, onChange }: ViewProps) {
           report={report}
           selected={metric.key}
           onSelectMetric={(metrica) => onChange({ metrica })}
-          detail={
-            <HealthDrillDown
-              metric={metric}
-              report={report}
-              lateNow={
-                metric.key === "on_time"
-                  ? report.health.metrics.find((item) => item.key === "overdue_now")
-                  : undefined
-              }
-            />
-          }
+          detail={<HealthDrillDown metric={metric} report={report} />}
         />
       )}
       {/* The chart shares its row with "Precisa de você", at the same height. */}
