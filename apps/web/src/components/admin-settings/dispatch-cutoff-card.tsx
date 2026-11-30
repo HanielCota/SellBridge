@@ -1,19 +1,21 @@
 import { dispatchCutoffSettingsSchema } from "@sellbridge/shared/dispatch-cutoff";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import { toast } from "sonner";
-import { AdminPanel, AdminStatus } from "@/components/admin-console";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import {
   type CutoffChoice,
   cutoffConsequence,
 } from "@/features/dispatch-cutoff/cutoff-consequence";
 import { saveDispatchCutoffFn } from "@/features/dispatch-cutoff/dispatch-cutoff.functions";
 import { dispatchCutoffQueryOptions } from "@/features/dispatch-cutoff/dispatch-cutoff.queries";
-import { errorMessage } from "@/lib/errors";
-import { SaveConsequence, SettingQueryState, SinceLine } from "./setting-parts";
+import { SettingQueryState, SinceLine } from "./setting-parts";
+import {
+  RuleLine,
+  switchConfirmLabel,
+  switchQuestion,
+  useConfirmedRule,
+  useRuleSave,
+} from "./setting-rule";
 
 type CutoffView = Awaited<
   ReturnType<
@@ -29,6 +31,8 @@ const TIME_FIELDS: readonly { key: TimeField; label: string }[] = [
   { key: "tiktokShop", label: "TikTok Shop" },
 ];
 
+const TITLE = "Prazo de postagem pelo horário de corte";
+
 function choiceOf(view: CutoffView): CutoffChoice {
   return {
     enabled: view.enabled,
@@ -36,13 +40,6 @@ function choiceOf(view: CutoffView): CutoffChoice {
     shopee: view.shopee,
     tiktokShop: view.tiktokShop,
   };
-}
-
-function sameChoice(first: CutoffChoice, second: CutoffChoice): boolean {
-  return (
-    first.enabled === second.enabled &&
-    TIME_FIELDS.every((field) => first[field.key] === second[field.key])
-  );
 }
 
 /** What is wrong with each typed time, said next to it; empty when all are fine. */
@@ -56,49 +53,46 @@ function timeErrors(choice: CutoffChoice): Partial<Record<TimeField, string>> {
   );
 }
 
-function useSaveCutoff() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (choice: CutoffChoice) => saveDispatchCutoffFn({ data: choice }),
-    onSuccess: async (saved) => {
-      toast.success(
-        saved.enabled
-          ? "Salvo: o prazo pelo horário de corte está ligado."
-          : "Salvo: o prazo pelo horário de corte está desligado.",
-      );
-      await queryClient.invalidateQueries({ queryKey: dispatchCutoffQueryOptions().queryKey });
-    },
-    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
-  });
+/** The consequence copy is written for a "Salvar" button; the dialog says when it applies. */
+function withoutSavePrefix(line: string | null): string[] {
+  if (line === null) {
+    return [];
+  }
+  const text = line.replace(/^Ao salvar: /, "");
+  return [text.charAt(0).toUpperCase() + text.slice(1)];
 }
 
-/** What saving changes, written before the click (only when something changes). */
-function Consequence({ view, choice }: { view: CutoffView; choice: CutoffChoice }) {
-  const consequence = cutoffConsequence(choiceOf(view), choice);
-  return <SaveConsequence lines={consequence === null ? [] : [consequence]} />;
+function savedMessage(saved: CutoffChoice): string {
+  return saved.enabled
+    ? "Salvo: o prazo pelo horário de corte está ligado."
+    : "Salvo: o prazo pelo horário de corte está desligado.";
 }
 
 function TimeInput(props: {
   label: string;
   value: string;
   error: string | undefined;
+  disabled: boolean;
   onChange: (value: string) => void;
+  onCommit: () => void;
 }) {
   const inputId = useId();
   const errorId = `${inputId}-error`;
   return (
     <div className="grid gap-1.5">
-      <label htmlFor={inputId} className="text-sm font-medium">
+      <label htmlFor={inputId} className="text-footnote font-medium">
         {props.label}
       </label>
       <Input
         id={inputId}
         type="time"
-        className="sm:max-w-40"
+        className="w-32"
         value={props.value}
+        disabled={props.disabled}
         aria-invalid={props.error === undefined ? undefined : true}
         aria-describedby={props.error === undefined ? undefined : errorId}
         onChange={(event) => props.onChange(event.target.value)}
+        onBlur={props.onCommit}
       />
       {props.error === undefined ? null : (
         <p id={errorId} role="alert" className="text-footnote text-destructive">
@@ -109,56 +103,76 @@ function TimeInput(props: {
   );
 }
 
-function CutoffForm({ view }: { view: CutoffView }) {
-  const switchId = useId();
-  const [choice, setChoice] = useState<CutoffChoice>(() => choiceOf(view));
-  const save = useSaveCutoff();
+/** The times save when the field is left, with "Desfazer" in the toast; no "Salvar" button. */
+function CutoffTimes({ view }: { view: CutoffView }) {
+  const save = useRuleSave<CutoffChoice>({
+    save: async (next) => await saveDispatchCutoffFn({ data: next }),
+    queryKey: dispatchCutoffQueryOptions().queryKey,
+    savedMessage: () => "Salvo: horário de corte atualizado.",
+  });
+  const saved = choiceOf(view);
+  const [choice, setChoice] = useState<CutoffChoice>(saved);
   const errors = timeErrors(choice);
-  const hasErrors = Object.keys(errors).length > 0;
-  const changed = !sameChoice(choice, choiceOf(view));
+  const commit = (field: TimeField) => {
+    if (errors[field] !== undefined || choice[field] === saved[field]) {
+      return;
+    }
+    save.mutate({ value: { ...saved, [field]: choice[field] }, previous: saved });
+  };
   return (
-    <div className="grid gap-4">
-      <div className="grid gap-1">
-        <div className="flex min-h-11 items-center gap-3">
-          <Switch
-            id={switchId}
-            checked={choice.enabled}
-            aria-describedby={`${switchId}-hint`}
-            onCheckedChange={(checked) => setChoice({ ...choice, enabled: checked })}
-          />
-          <label htmlFor={switchId} className="text-sm font-medium">
-            Dar prazo de postagem pelo horário de corte
-          </label>
-        </div>
-        <p id={`${switchId}-hint`} className="ps-14 text-footnote text-muted-foreground">
-          Venda que chega ao fornecedor antes do horário é postada até o fim daquele dia útil.
-          Depois do horário, até o fim do próximo dia útil. Sábado, domingo e feriado nacional não
-          contam. Exemplo: com o corte às 14:30, a venda de sexta às 15:00 é postada até segunda.
-        </p>
-      </div>
-      <fieldset className="grid gap-3 sm:grid-cols-3">
-        <legend className="mb-2 text-sm font-medium">Horário de corte de cada marketplace</legend>
+    <div className="grid gap-2 pt-1">
+      <div className="flex flex-wrap gap-3">
         {TIME_FIELDS.map((field) => (
           <TimeInput
             key={field.key}
             label={field.label}
             value={choice[field.key]}
             error={errors[field.key]}
+            disabled={save.isPending}
             onChange={(value) => setChoice({ ...choice, [field.key]: value })}
+            onCommit={() => commit(field.key)}
           />
         ))}
-      </fieldset>
-      {changed ? <Consequence view={view} choice={choice} /> : null}
-      <div>
-        <Button
-          variant="secondary"
-          disabled={!changed || hasErrors || save.isPending}
-          onClick={() => save.mutate(choice)}
-        >
-          {save.isPending ? "Salvando…" : "Salvar horários"}
-        </Button>
       </div>
+      {view.enabled ? (
+        <p className="max-w-2xl text-footnote text-muted-foreground">
+          Um horário novo vale na hora também para os pedidos que já estão com o fornecedor.
+        </p>
+      ) : null}
     </div>
+  );
+}
+
+function CutoffRule({ view }: { view: CutoffView }) {
+  const rule = useConfirmedRule<CutoffChoice>({
+    save: async (choice) => await saveDispatchCutoffFn({ data: choice }),
+    queryKey: dispatchCutoffQueryOptions().queryKey,
+    savedMessage,
+  });
+  const saved = choiceOf(view);
+  return (
+    <>
+      <RuleLine
+        title={TITLE}
+        description="Para o pedido que chega sem data do marketplace: antes do horário de corte, é postado até o fim daquele dia útil; depois, até o fim do próximo. Sábado, domingo e feriado nacional não contam."
+        on={view.enabled}
+        switchDisabled={rule.save.isPending}
+        meta={<SinceLine label="Ligada" since={view.since} />}
+        onToggle={(next) => {
+          const choice = { ...saved, enabled: next };
+          rule.ask({
+            value: choice,
+            previous: saved,
+            title: switchQuestion(TITLE, next),
+            confirmLabel: switchConfirmLabel(next),
+            lines: withoutSavePrefix(cutoffConsequence(saved, choice)),
+          });
+        }}
+      >
+        <CutoffTimes key={`${view.mercadoLivre}-${view.shopee}-${view.tiktokShop}`} view={view} />
+      </RuleLine>
+      {rule.dialog}
+    </>
   );
 }
 
@@ -168,35 +182,12 @@ function CutoffForm({ view }: { view: CutoffView }) {
  */
 export function DispatchCutoffCard() {
   const query = useQuery(dispatchCutoffQueryOptions());
-  const since = query.data?.since ?? null;
-  const status =
-    query.data === undefined ? undefined : (
-      <AdminStatus
-        tone={since === null ? "neutral" : "success"}
-        label={since === null ? "Desligado" : "Ligado"}
-      />
-    );
-  return (
-    <AdminPanel
-      title="Prazo de postagem pelo horário de corte"
-      label="Prazo de postagem pelo horário de corte"
-      description="Para o pedido que chega sem data de postagem."
-      actions={status}
-    >
-      <div className="grid gap-4">
-        <p className="text-sm text-muted-foreground">
-          Quando o marketplace manda a data de postagem, vale a dele: o Mercado Livre já conta o
-          horário de corte da loja.
-        </p>
-        <SinceLine label="Ligado" since={since} />
-        <SettingQueryState query={query} skeletonClassName="h-40 rounded-xl" />
-        {query.data === undefined ? null : (
-          <CutoffForm
-            key={`${query.data.enabled}-${query.data.mercadoLivre}-${query.data.shopee}-${query.data.tiktokShop}`}
-            view={query.data}
-          />
-        )}
+  if (query.data === undefined) {
+    return (
+      <div className="p-5">
+        <SettingQueryState query={query} skeletonClassName="h-32 rounded-xl" />
       </div>
-    </AdminPanel>
-  );
+    );
+  }
+  return <CutoffRule view={query.data} />;
 }

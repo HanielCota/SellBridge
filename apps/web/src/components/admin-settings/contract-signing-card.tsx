@@ -1,40 +1,19 @@
 import { CONTRACT_SIGNING_GRACE_DAYS } from "@sellbridge/shared/contract-documents";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useId, useState } from "react";
-import { toast } from "sonner";
-import { AdminPanel, AdminStatus } from "@/components/admin-console";
-import { Button } from "@/components/ui/button";
-import { Switch } from "@/components/ui/switch";
 import type { ContractSigningSettingsView } from "@/features/contract-signing/contract-signing-settings.server";
 import { saveContractSigningSettingsFn } from "@/features/contract-signing/contract-signing.functions";
 import { contractSigningSettingsQueryOptions } from "@/features/contract-signing/contract-signing.queries";
-import { errorMessage } from "@/lib/errors";
-import { SaveConsequence, SettingQueryState, SinceLine } from "./setting-parts";
+import { SettingQueryState, SinceLine } from "./setting-parts";
+import { RuleLine, switchConfirmLabel, switchQuestion, useConfirmedRule } from "./setting-rule";
 
-function useSaveSwitch() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (required: boolean) => saveContractSigningSettingsFn({ data: { required } }),
-    onSuccess: async (saved) => {
-      toast.success(
-        saved.required
-          ? "Salvo: a assinatura do contrato passou a ser pedida."
-          : "Salvo: a assinatura do contrato está desligada.",
-      );
-      await queryClient.invalidateQueries({
-        queryKey: contractSigningSettingsQueryOptions().queryKey,
-      });
-    },
-    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
-  });
-}
+const TITLE = "Assinatura do contrato";
 
 function profilesPhrase(total: number, one: string, many: string): string {
   return total === 1 ? `1 ${one}` : `${total} ${many}`;
 }
 
-/** What saving changes, written before the click. */
+/** What saving changes, one line each. */
 function consequenceLines(view: ContractSigningSettingsView, required: boolean): string[] {
   if (!required) {
     return [
@@ -50,80 +29,62 @@ function consequenceLines(view: ContractSigningSettingsView, required: boolean):
   ];
 }
 
-function SwitchForm({ view }: { view: ContractSigningSettingsView }) {
-  const switchId = useId();
-  const [required, setRequired] = useState(view.required);
-  const save = useSaveSwitch();
-  const changed = required !== view.required;
+const LINK_CLASSES = "underline underline-offset-2";
+
+function ContractRule({ view }: { view: ContractSigningSettingsView }) {
+  const rule = useConfirmedRule<boolean>({
+    save: async (required) => await saveContractSigningSettingsFn({ data: { required } }),
+    queryKey: contractSigningSettingsQueryOptions().queryKey,
+    savedMessage: (required) =>
+      required
+        ? "Salvo: a assinatura do contrato passou a ser pedida."
+        : "Salvo: a assinatura do contrato está desligada.",
+  });
   return (
-    <div className="grid gap-4">
-      <div className="grid gap-1">
-        <div className="flex min-h-11 items-center gap-3">
-          <Switch
-            id={switchId}
-            checked={required}
-            aria-describedby={`${switchId}-hint`}
-            onCheckedChange={setRequired}
-          />
-          <label htmlFor={switchId} className="text-sm font-medium">
-            Pedir a assinatura do contrato
-          </label>
-        </div>
-        <p id={`${switchId}-hint`} className="ps-14 text-footnote text-muted-foreground">
-          Revendedores e fornecedores leem o resumo, marcam cada ponto e assinam com um código
-          enviado ao e-mail.
-        </p>
-      </div>
-      {changed ? <SaveConsequence lines={consequenceLines(view, required)} /> : null}
-      <div>
-        <Button
-          variant="secondary"
-          disabled={!changed || save.isPending}
-          onClick={() => save.mutate(required)}
-        >
-          {save.isPending ? "Salvando…" : "Salvar"}
-        </Button>
-      </div>
-    </div>
+    <>
+      <RuleLine
+        title={TITLE}
+        description={
+          <>
+            Revendedores e fornecedores leem o resumo, marcam cada ponto e assinam com um código
+            enviado ao e-mail. Veja o{" "}
+            <Link to="/contrato/vendedor" target="_blank" className={LINK_CLASSES}>
+              contrato de vendedor
+            </Link>{" "}
+            e o{" "}
+            <Link to="/contrato/fornecedor" target="_blank" className={LINK_CLASSES}>
+              de fornecedor
+            </Link>
+            .
+          </>
+        }
+        on={view.required}
+        switchDisabled={rule.save.isPending}
+        meta={<SinceLine label="Ligada" since={view.requiredSince} />}
+        onToggle={(next) =>
+          rule.ask({
+            value: next,
+            previous: view.required,
+            title: switchQuestion(TITLE, next),
+            confirmLabel: switchConfirmLabel(next),
+            lines: consequenceLines(view, next),
+          })
+        }
+      />
+      {rule.dialog}
+    </>
   );
 }
 
 /** Admin: the switch that asks every profile to sign its contract (contracts, section 1). */
 export function ContractSigningCard() {
   const query = useQuery(contractSigningSettingsQueryOptions());
-  const since = query.data?.requiredSince ?? null;
-  const status =
-    query.data === undefined ? undefined : (
-      <AdminStatus
-        tone={since === null ? "neutral" : "success"}
-        label={since === null ? "Desligada" : "Ligada"}
-      />
-    );
-  return (
-    <AdminPanel
-      title="Assinatura do contrato"
-      label="Assinatura do contrato"
-      description="Revendedores e fornecedores assinam o contrato pelo painel."
-      actions={status}
-    >
-      <div className="grid gap-4">
-        <p className="text-sm text-muted-foreground">
-          Veja os contratos:{" "}
-          <Link to="/contrato/vendedor" target="_blank" className="underline underline-offset-2">
-            contrato de vendedor
-          </Link>{" "}
-          e{" "}
-          <Link to="/contrato/fornecedor" target="_blank" className="underline underline-offset-2">
-            contrato de fornecedor
-          </Link>
-          .
-        </p>
-        <SinceLine label="Ligada" since={since} />
-        <SettingQueryState query={query} skeletonClassName="h-32 rounded-xl" />
-        {query.data === undefined ? null : (
-          <SwitchForm key={String(query.data.required)} view={query.data} />
-        )}
+  if (query.data === undefined) {
+    return (
+      <div className="p-5">
+        <SettingQueryState query={query} skeletonClassName="h-16 rounded-xl" />
       </div>
-    </AdminPanel>
-  );
+    );
+  }
+  return <ContractRule view={query.data} />;
 }
