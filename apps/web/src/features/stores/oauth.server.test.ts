@@ -301,7 +301,6 @@ describe("redirects on a trusted host other than APP_URL", () => {
   });
 });
 
-// Item 26.b (L1): a store is only connected by someone whose e-mail is confirmed.
 describe("a marketplace refusing the connection", () => {
   it("asks the reseller to finish Shopee seller registration when Shopee answers error_kyc_auth", async () => {
     mocks.exchangeCode.mockRejectedValue(
@@ -309,6 +308,20 @@ describe("a marketplace refusing the connection", () => {
         retryable: false,
         status: 403,
         causes: ["error_kyc_auth"],
+      }),
+    );
+
+    const location = await redirectedTo();
+
+    expect(location.searchParams.get("erro")).toBe("seller_registration");
+  });
+
+  it("recognizes the common-prefixed Shopee seller registration refusal", async () => {
+    mocks.exchangeCode.mockRejectedValue(
+      marketplaceError("refused", {
+        retryable: false,
+        status: 403,
+        causes: ["common.error_kyc_auth"],
       }),
     );
 
@@ -328,6 +341,7 @@ describe("a marketplace refusing the connection", () => {
   });
 });
 
+// Item 26.b (L1): a store is only connected by someone whose e-mail is confirmed.
 describe("verified e-mail before a new store", () => {
   it("refuses a new shop while the e-mail is not confirmed, without saving it", async () => {
     mocks.isUserEmailVerified.mockResolvedValue(false);

@@ -12,8 +12,12 @@ import {
   isUserEmailVerified,
   upsertStoreConnection,
 } from "@sellbridge/database/repositories";
-import { isMarketplaceError, type MarketplaceId } from "@sellbridge/marketplaces";
-import { isAppError, type AppError } from "@sellbridge/shared/errors";
+import {
+  hasMarketplaceCause,
+  isMarketplaceError,
+  type MarketplaceId,
+} from "@sellbridge/marketplaces";
+import { isAppError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { marketplaceSchema } from "@sellbridge/shared/schemas";
 import { z } from "zod";
@@ -56,14 +60,10 @@ function storesPageWithError(request: Request, code: StoreConnectErrorCode): Res
 }
 
 /** Shopee refuses shops that have not finished Seller Registration in its Seller Center. */
-const SELLER_REGISTRATION_REFUSALS = new Set(["error_kyc_auth", "common.error_kyc_auth"]);
+const SELLER_REGISTRATION_REFUSALS = ["error_kyc_auth", "common.error_kyc_auth"] as const;
 
-function isSellerRegistrationRefusal(error: AppError): boolean {
-  const details: object = error.details;
-  const causes = "causes" in details ? details.causes : undefined;
-  return (
-    Array.isArray(causes) && causes.some((cause) => SELLER_REGISTRATION_REFUSALS.has(String(cause)))
-  );
+function isSellerRegistrationRefusal(error: unknown): boolean {
+  return SELLER_REGISTRATION_REFUSALS.some((cause) => hasMarketplaceCause(error, cause));
 }
 
 function connectErrorCode(error: unknown): StoreConnectErrorCode {
