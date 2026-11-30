@@ -247,7 +247,7 @@ function ListingsCards({ data, loadingNext }: { data: ListingsPageData; loadingN
         key={data.items.map((row) => row.listingId).join()}
         className={cn(
           GRID,
-          "motion-rise motion-list transition-opacity motion-reduce:transition-none",
+          "motion-grid transition-opacity motion-reduce:transition-none",
           loadingNext && "opacity-60",
         )}
         aria-label="Publicações"

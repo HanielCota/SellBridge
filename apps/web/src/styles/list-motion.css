@@ -72,3 +72,40 @@
     opacity: 0;
   }
 }
+
+/*
+ * Big cards in a grid settle in instead of sliding: a small scale up with the fade reads better
+ * than a 6px rise on a card this tall. Same stagger as the lists, a touch wider apart.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .motion-grid > * {
+    animation: card-settle 420ms var(--ease-out-strong)
+      calc(var(--enter-delay, 0ms) + var(--item-delay, 0ms)) backwards;
+
+    &:nth-child(2) {
+      --item-delay: 50ms;
+    }
+    &:nth-child(3) {
+      --item-delay: 100ms;
+    }
+    &:nth-child(4) {
+      --item-delay: 150ms;
+    }
+    &:nth-child(5) {
+      --item-delay: 200ms;
+    }
+    &:nth-child(6) {
+      --item-delay: 250ms;
+    }
+    &:nth-child(n + 7) {
+      --item-delay: 300ms;
+    }
+  }
+}
+
+@keyframes card-settle {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
