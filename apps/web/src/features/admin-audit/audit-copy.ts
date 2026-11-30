@@ -1,6 +1,8 @@
 import { SELLER_PRODUCT_ACTION_LABELS } from "@/features/seller-products/action-labels";
 import type { AuditEntry } from "@sellbridge/database/repositories";
 import {
+  CUSTOMER_ROLE_LABELS,
+  CUSTOMER_ROLES,
   TICKET_CATEGORY_LABELS,
   TICKET_PRIORITY_LABELS,
   TICKET_STATUS_LABELS,
@@ -137,10 +139,27 @@ function describeReportExport(details: AuditDetails): string {
   return details?.["names"] === false ? `${withPeriod}, sem os nomes da equipe` : withPeriod;
 }
 
+/** Changes to the SellBridge team itself, recorded on the person's account. */
+function describeTeamChange(entry: DescribedEntry): string | null {
+  if (entry.action === "team_invite_cancelled") {
+    return "Cancelou o convite para a equipe";
+  }
+  if (entry.action !== "ban_changed" || entry.details?.["team"] !== true) {
+    return null;
+  }
+  return entry.details["banned"] === true
+    ? "Tirou o acesso ao painel da equipe"
+    : "Devolveu o acesso ao painel da equipe";
+}
+
 /** One line of the audit, in the team's words. */
 export function describeAuditEntry(entry: DescribedEntry): string {
   if (entry.action === "report.exported") {
     return describeReportExport(entry.details);
+  }
+  const teamChange = describeTeamChange(entry);
+  if (teamChange !== null) {
+    return teamChange;
   }
   if (entry.source === "account") {
     return describeAdminEvent(entry.action, entry.details);
@@ -171,4 +190,62 @@ export function auditActorLabel(
     return "Usuário removido";
   }
   return entry.source === "catalog" ? "Fornecedor pelo link" : "O próprio cliente";
+}
+
+type SubjectEntry = Pick<AuditEntry, "source" | "action" | "details" | "entityType">;
+
+const TEAM_ACTIONS = new Set(["team_invite_cancelled"]);
+
+/** What the "Sobre" column points at, under its name: "Cliente", "Fornecedor", "Chamado"… */
+export function auditSubjectKind(entry: SubjectEntry): string {
+  if (entry.source === "support") {
+    return "Chamado";
+  }
+  if (entry.source === "catalog") {
+    return entry.entityType === "product" ? "Produto" : "Fornecedor";
+  }
+  const isTeam = TEAM_ACTIONS.has(entry.action) || entry.details?.["team"] === true;
+  if (isTeam || (entry.action === "role_changed" && entry.details?.["from"] !== undefined)) {
+    return "Equipe";
+  }
+  return entry.details?.["profileKind"] === "supplier" ? "Fornecedor" : "Cliente";
+}
+
+export interface AuditChange {
+  label: string;
+  before: string;
+  after: string;
+}
+
+const TICKET_CHANGE_LABELS: Readonly<Record<string, [string, Readonly<Record<string, string>>]>> = {
+  "ticket.status_changed": ["Situação", STATUS_LABELS],
+  "ticket.priority_changed": ["Prioridade", PRIORITY_LABELS],
+  "ticket.category_changed": ["Tema", CATEGORY_LABELS],
+};
+
+function roleLabel(value: string | null): string {
+  const role = CUSTOMER_ROLES.find((known) => known === value);
+  return role === undefined ? "—" : CUSTOMER_ROLE_LABELS[role];
+}
+
+/** The before and after the side panel shows, for the actions that keep the old value. */
+export function auditChange(entry: Pick<AuditEntry, "action" | "details">): AuditChange | null {
+  const ticketChange = TICKET_CHANGE_LABELS[entry.action];
+  if (ticketChange !== undefined) {
+    const [label, labels] = ticketChange;
+    return {
+      label,
+      before: labelOf(labels, textDetail(entry.details, "from")),
+      after: labelOf(labels, textDetail(entry.details, "to")),
+    };
+  }
+  const from = textDetail(entry.details, "from");
+  if (entry.action !== "role_changed" || from === null) {
+    return null;
+  }
+  return {
+    label: "Cargo",
+    before: roleLabel(from),
+    after: roleLabel(textDetail(entry.details, "role")),
+  };
 }

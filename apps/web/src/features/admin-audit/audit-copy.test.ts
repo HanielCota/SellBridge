@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { auditActorLabel, describeAuditEntry } from "./audit-copy";
+import { auditActorLabel, auditChange, auditSubjectKind, describeAuditEntry } from "./audit-copy";
 
 const base = { details: null, subjectLabel: null };
 
@@ -122,5 +122,65 @@ describe("audit copy", () => {
         details: { kind: "chamados", period: "2026-10-01..2026-10-15", names: false },
       }),
     ).toBe("Baixou a planilha dos chamados de 01/10/2026 a 15/10/2026, sem os nomes da equipe");
+  });
+});
+
+describe("team changes", () => {
+  it("names taking away and giving back team access and cancelling an invite", () => {
+    const access = { ...base, source: "account" as const, action: "ban_changed" };
+
+    expect(describeAuditEntry({ ...access, details: { banned: true, team: true } })).toBe(
+      "Tirou o acesso ao painel da equipe",
+    );
+    expect(describeAuditEntry({ ...access, details: { banned: false, team: true } })).toBe(
+      "Devolveu o acesso ao painel da equipe",
+    );
+    expect(
+      describeAuditEntry({ ...base, source: "account", action: "team_invite_cancelled" }),
+    ).toBe("Cancelou o convite para a equipe");
+  });
+});
+
+describe("auditSubjectKind", () => {
+  const account = { source: "account" as const, entityType: null, details: null };
+
+  it("tells customers, suppliers, products, tickets and the team apart", () => {
+    expect(auditSubjectKind({ ...account, action: "ban_changed" })).toBe("Cliente");
+    expect(
+      auditSubjectKind({
+        ...account,
+        action: "impersonated",
+        details: { profileKind: "supplier" },
+      }),
+    ).toBe("Fornecedor");
+    expect(
+      auditSubjectKind({
+        ...account,
+        action: "role_changed",
+        details: { role: "agent", from: "admin" },
+      }),
+    ).toBe("Equipe");
+    expect(
+      auditSubjectKind({ ...account, source: "catalog", entityType: "product", action: "x" }),
+    ).toBe("Produto");
+    expect(auditSubjectKind({ ...account, source: "support", action: "ticket.assigned" })).toBe(
+      "Chamado",
+    );
+  });
+});
+
+describe("auditChange", () => {
+  it("shows a ticket status change in the team's words", () => {
+    expect(
+      auditChange({ action: "ticket.status_changed", details: { from: "open", to: "closed" } }),
+    ).toEqual({ label: "Situação", before: "Aguardando suporte", after: "Encerrado" });
+  });
+
+  it("shows a team role change and nothing for actions without the old value", () => {
+    expect(
+      auditChange({ action: "role_changed", details: { role: "supervisor", from: "agent" } }),
+    ).toEqual({ label: "Cargo", before: "Atendente", after: "Supervisor" });
+    expect(auditChange({ action: "role_changed", details: { role: "agent" } })).toBeNull();
+    expect(auditChange({ action: "email_changed", details: null })).toBeNull();
   });
 });
