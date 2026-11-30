@@ -131,6 +131,10 @@ describe("team pages that only had a link inside another page", () => {
     expect(activeNavItemTo(ADMIN_NAV_ITEMS, "/admin/chamados/ticket-1")).toBe("/admin/chamados");
   });
 
+  it("lights the support metrics on the support report", () => {
+    expect(activeNavItemTo(ADMIN_NAV_ITEMS, "/admin/relatorio")).toBe("/admin/chamados/metricas");
+  });
+
   // Since 2026-11-04 products need no team review: the old queue left the menu, so a link into
   // it lights Fornecedores, the page it lives under.
   it("lights the suppliers on the old review queue, which left the menu", () => {

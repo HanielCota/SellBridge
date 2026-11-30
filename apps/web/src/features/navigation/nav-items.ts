@@ -107,6 +107,8 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   {
     label: "Desempenho do suporte",
     to: "/admin/chamados/metricas",
+    // The support report is the fourth entry of this item's submenu.
+    also: ["/admin/relatorio"],
     permission: "support.metrics",
     group: "Atendimento",
   },
