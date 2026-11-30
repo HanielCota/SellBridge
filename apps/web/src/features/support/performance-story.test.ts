@@ -57,7 +57,7 @@ function report(
     subjects: [],
     team: [],
     attention,
-    health: { level: "insufficient", metrics: [], ratingCounts: [0, 0, 0, 0, 0] },
+    health: { level: "insufficient", metrics: [], ratingCounts: [0, 0, 0, 0, 0], lateByWait: [] },
     today: null,
   };
   return full;

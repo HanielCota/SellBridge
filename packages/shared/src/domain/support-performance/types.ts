@@ -297,10 +297,22 @@ export interface SupportHealthMetric {
   drillDownTotal: number;
 }
 
+export type LateWaitKey = "up_to_2h" | "from_2h_to_8h" | "from_8h_to_24h" | "over_24h";
+
+/** The tickets late right now that have waited this long, and with whom they are. */
+export interface LateWaitBucket {
+  key: LateWaitKey;
+  total: number;
+  /** One entry per assignee, most tickets first; `agentId` null is "sem responsável". */
+  byAgent: { agentId: string | null; count: number }[];
+}
+
 export interface SupportHealth {
   /** The worst level among the metrics that could be measured. */
   level: HealthLevel;
   metrics: SupportHealthMetric[];
+  /** The late-right-now tickets by how long they have waited, split by assignee. */
+  lateByWait: LateWaitBucket[];
   /** Ratings given in the period by stars: index 0 is 1 star, index 4 is 5 stars. */
   ratingCounts: [number, number, number, number, number];
 }
