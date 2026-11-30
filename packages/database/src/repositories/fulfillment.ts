@@ -459,7 +459,7 @@ export async function rotateSupplierLink(database: Database, tenantId: string, s
     .returning({ id: orderShipments.id });
   if (!shipment)
     throw notFoundError(
-      "Envio não encontrado ou encerrado. Atualize a página do pedido; se ele foi encerrado, envie o pedido de novo.",
+      "Este envio não aceita mais link novo. Atualize a página do pedido; se ele foi cancelado, use Reencaminhar ao fornecedor.",
     );
   return { shipmentId, token: link.token };
 }

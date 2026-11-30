@@ -39,7 +39,7 @@ type Claimed = Extract<BuyerQuestionAnswerClaim, { kind: "claimed" }>["question"
 function refusalOf(claim: Exclude<BuyerQuestionAnswerClaim, { kind: "claimed" }>): Error {
   if (claim.kind === "not_found") {
     return notFoundError(
-      "Esta pergunta já foi respondida ou removida. Atualize a lista de perguntas.",
+      "Esta pergunta não está mais na sua lista. Atualize a lista de perguntas.",
     );
   }
   if (claim.kind === "already_sending") {
