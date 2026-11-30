@@ -99,7 +99,7 @@ function AllNumbers({ served }: { served: ServedReport }) {
           <p className="mb-3 text-footnote text-muted-foreground">
             A mesma lista da planilha, para quem quiser conferir.
           </p>
-          <IndicatorTable rows={served.report.indicators} />
+          <IndicatorTable rows={served.report.indicators} nested />
         </div>
       </details>
     </>

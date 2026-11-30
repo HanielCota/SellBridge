@@ -237,9 +237,20 @@ function groupsOf(rows: readonly ReportIndicatorRow[]) {
  * Each indicator on one line: a dot that says good or bad before reading, the figure (rates with
  * a meter and their goal), and one pill with the goal's verdict and the change since before.
  */
-export function IndicatorTable({ rows }: { rows: readonly ReportIndicatorRow[] }) {
+export function IndicatorTable({
+  rows,
+  nested = false,
+}: {
+  rows: readonly ReportIndicatorRow[];
+  /** Inside another card: no border of its own, gray, with white groups. */
+  nested?: boolean;
+}) {
   return (
-    <ReportCard title="Indicadores" note="Este período comparado com o anterior.">
+    <ReportCard
+      title="Indicadores"
+      note="Este período comparado com o anterior."
+      className={nested ? "border-0 bg-muted/70 shadow-none" : undefined}
+    >
       {/* Each group sits in its own tinted block with a real heading, so orders and money read as
           two parts at a glance. */}
       <div className="space-y-4">
@@ -247,7 +258,7 @@ export function IndicatorTable({ rows }: { rows: readonly ReportIndicatorRow[] }
           <section
             key={group.label ?? `group-${index}`}
             aria-label={group.label ?? undefined}
-            className="rounded-2xl bg-muted/70 px-4 pt-4 pb-1"
+            className={cn("rounded-2xl px-4 pt-4 pb-1", nested ? "bg-card" : "bg-muted/70")}
           >
             {group.label === null ? null : (
               <div className="mb-2">
