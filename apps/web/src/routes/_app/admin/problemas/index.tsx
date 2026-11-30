@@ -12,6 +12,27 @@ import { ProblemList } from "@/components/admin-problems/problem-list";
 import { FilterPanel, ListToolbar, type FilterGroupSpec } from "@/components/data/list-toolbar";
 import { PeriodMenu, type PeriodOption } from "@/components/reports/period-filters";
 import { problemListQueryOptions } from "@/features/admin-problems/problems.queries";
+import { Icon } from "@/components/icons/icon";
+import { InfoCircleIcon } from "@/components/icons/solar";
+import { HintedText } from "@/components/ui/hint";
+
+const RETENTION_HINT =
+  "Cada problema some 30 dias depois da última vez. Devolução e pagamento guardado ficam até serem resolvidos.";
+
+function ProblemsTitle() {
+  return (
+    <span className="inline-flex items-center gap-2">
+      Problemas
+      <HintedText label={RETENTION_HINT} className="inline-flex text-muted-foreground">
+        <Icon
+          icon={InfoCircleIcon}
+          aria-label="Por quanto tempo os problemas ficam aqui"
+          className="size-5"
+        />
+      </HintedText>
+    </span>
+  );
+}
 
 export const Route = createFileRoute("/_app/admin/problemas/")({
   validateSearch: problemSearchSchema,
@@ -84,8 +105,8 @@ function ProblemsPage() {
   const showingResolved = search.status === "resolved";
   return (
     <AdminPage
-      title="Problemas"
-      description="Erros do site e das tarefas automáticas, do mais recente ao mais antigo."
+      title={<ProblemsTitle />}
+      description="O que falhou no site e nas tarefas automáticas. Primeiro o que mexe com dinheiro."
       tabs={
         <AdminTabs
           label="Situação dos problemas"
@@ -107,11 +128,7 @@ function ProblemsPage() {
           }
         />
       </ListToolbar>
-      <AdminPanel
-        label={showingResolved ? "Problemas resolvidos" : "Problemas em aberto"}
-        description="Cada um some 30 dias depois da última vez; devolução e pagamento guardado ficam até serem resolvidos."
-        flush
-      >
+      <AdminPanel label={showingResolved ? "Problemas resolvidos" : "Problemas em aberto"} flush>
         <ProblemList
           query={query}
           showingResolved={showingResolved}
