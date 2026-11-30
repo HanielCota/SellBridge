@@ -25,13 +25,20 @@ interface PlotPoint {
 const CHART_DRAW_DELAY_IN_MS = 250;
 const CHART_DRAW_DURATION_IN_MS = 800;
 
-function drawInProps(animate: boolean) {
+interface DrawIn {
+  isAnimationActive: boolean;
+  animationBegin: number;
+  animationDuration: number;
+  animationEasing: "ease-out";
+}
+
+function drawInProps(animate: boolean): DrawIn {
   return {
     isAnimationActive: animate,
     animationBegin: CHART_DRAW_DELAY_IN_MS,
     animationDuration: CHART_DRAW_DURATION_IN_MS,
     animationEasing: "ease-out",
-  } satisfies { animationEasing: "ease-out" | "linear" };
+  };
 }
 
 const CHART_CONFIG = {
