@@ -7,6 +7,7 @@ import { ErrorState } from "@/components/feedback/error-state";
 import { Icon } from "@/components/icons/icon";
 import { PageHeader } from "@/components/layout/page-header";
 import { PeriodFilters } from "@/components/reports/period-filters";
+import { MoneyOverview } from "@/components/financials/money-overview";
 import { ProfitSummary } from "@/components/financials/profit-summary";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -102,37 +103,40 @@ function FinancialSummaryContent() {
 
   const { summary, periodSummary, previous, day, period } = query.data;
   return (
-    <ProfitSummary
-      summary={summary}
-      pickedDay={day}
-      onPickDay={(picked) => updateSearch({ day: picked ?? undefined })}
-      chart={{
-        points: query.data.timeseries,
-        previousPoints: query.data.previousTimeseries,
-        monthlyPoints: query.data.monthly,
-        bucket: period.bucket,
-        periodDays: period.days,
-        summary: periodSummary,
-        previous,
-        exportUrl: withProfile(financialExportUrl(search)),
-        action: <StatementLink />,
-        filters: (
-          // The dates sit beside the period button that picks them.
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-            <PeriodFilters
-              search={search}
-              resolvedFrom={period.fromDate}
-              resolvedTo={period.toDate}
-              // Another period has other days: a picked one would not carry over meaningfully.
-              onChange={(patch) => updateSearch({ ...patch, day: undefined })}
-            />
-            <p className="text-sm text-muted-foreground">
-              {formatDateRange(period.fromDate, period.toDate)} · comparado com os {period.days}{" "}
-              dias anteriores
-            </p>
-          </div>
-        ),
-      }}
-    />
+    <div className="space-y-4">
+      <MoneyOverview current={periodSummary} previous={previous} />
+      <ProfitSummary
+        summary={summary}
+        pickedDay={day}
+        onPickDay={(picked) => updateSearch({ day: picked ?? undefined })}
+        chart={{
+          points: query.data.timeseries,
+          previousPoints: query.data.previousTimeseries,
+          monthlyPoints: query.data.monthly,
+          bucket: period.bucket,
+          periodDays: period.days,
+          summary: periodSummary,
+          previous,
+          exportUrl: withProfile(financialExportUrl(search)),
+          action: <StatementLink />,
+          filters: (
+            // The dates sit beside the period button that picks them.
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <PeriodFilters
+                search={search}
+                resolvedFrom={period.fromDate}
+                resolvedTo={period.toDate}
+                // Another period has other days: a picked one would not carry over meaningfully.
+                onChange={(patch) => updateSearch({ ...patch, day: undefined })}
+              />
+              <p className="text-sm text-muted-foreground">
+                {formatDateRange(period.fromDate, period.toDate)} · comparado com os {period.days}{" "}
+                dias anteriores
+              </p>
+            </div>
+          ),
+        }}
+      />
+    </div>
   );
 }
