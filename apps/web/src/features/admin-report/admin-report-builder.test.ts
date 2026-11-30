@@ -101,7 +101,7 @@ describe("admin monthly report", () => {
     const team = report().team ?? [];
 
     expect(team.map((row) => row.standing.text)).not.toContain("1 fora do prazo");
-    expect(team.every((row) => row.reason.startsWith("Tem ") === false)).toBe(true);
+    expect(team.some((row) => row.reason.startsWith("Tem "))).toBe(false);
   });
 
   it("gives each person the team tab's word and the reason for it", () => {
