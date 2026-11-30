@@ -189,11 +189,13 @@ function ReportBody({
   showValues,
   onShowValuesChange,
   team,
+  casesHref,
 }: {
   served: ServedReport;
   showValues: boolean;
   onShowValuesChange: (show: boolean) => void;
   team: ReactNode;
+  casesHref: string | null;
 }) {
   const { report } = served;
   const layout = arrangeCharts(report.charts);
@@ -211,7 +213,7 @@ function ReportBody({
       {layout.calendar === null ? null : (
         <ChartCard chart={layout.calendar} showValues={showValues} />
       )}
-      <ReportCases tabs={report.cases} />
+      <ReportCases tabs={report.cases} moreHref={casesHref} />
       <ChartPair row={layout.companion} columns="lg:grid-cols-2" showValues={showValues} />
       {layout.wide.map((chart) => (
         <ChartCard key={chartTitle(chart)} chart={chart} showValues={showValues} />
@@ -280,7 +282,22 @@ function ReportHeader(props: MonthlyReportPageProps) {
   );
 }
 
-type ReportContentProps = Pick<MonthlyReportPageProps, "period" | "query" | "team" | "generatedBy">;
+type ReportContentProps = Pick<
+  MonthlyReportPageProps,
+  "period" | "query" | "team" | "generatedBy"
+> & {
+  spreadsheets?: readonly DownloadOption[];
+};
+
+/** The first spreadsheet that can be downloaded by link: it lists every case of the period. */
+function spreadsheetHref(options: readonly DownloadOption[]): string | null {
+  for (const option of options) {
+    if (option.kind === "spreadsheet" && "href" in option) {
+      return option.href;
+    }
+  }
+  return null;
+}
 
 /**
  * Everything under the header: the partial-period note, then the indicators, the charts, the
@@ -318,6 +335,7 @@ export function MonthlyReportContent(props: ReportContentProps) {
               showValues={showValues}
               onShowValuesChange={setShowValues}
               team={props.team}
+              casesHref={spreadsheetHref(props.spreadsheets ?? [])}
             />
           )}
           <ReportFooter
