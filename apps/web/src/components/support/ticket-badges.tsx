@@ -163,7 +163,7 @@ export function UnreadSubject({
           <span className="sr-only">{label}</span>
         </span>
       ) : (
-        <span className="size-2 shrink-0" aria-hidden="true" />
+        <span className="size-2 shrink-0 rounded-full bg-muted-foreground/30" aria-hidden="true" />
       )}
       <div className="min-w-0 flex-1">{children}</div>
     </div>
