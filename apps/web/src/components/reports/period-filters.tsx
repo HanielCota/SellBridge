@@ -83,9 +83,9 @@ export function PeriodFilters<Period extends PeriodChoice>({
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-2">
         <PeriodMenu
-          period={search.period}
-          presets={offered}
-          onPeriodChange={(period) => {
+          value={search.period}
+          options={offered.map((preset) => ({ value: preset, label: SEGMENT_LABELS[preset] }))}
+          onChange={(period) => {
             if (!isOffered(period)) return;
             setOpenCalendar(period === "custom");
             onChange(
@@ -120,30 +120,37 @@ export function PeriodFilters<Period extends PeriodChoice>({
 
 const CustomPeriodIcon = ACTION_ICONS.customPeriod.icon;
 
+/** One entry of the period list: what the URL keeps and what the button shows. */
+export interface PeriodOption<Value extends string> {
+  value: Value;
+  label: string;
+}
+
 /**
  * The period as one compact button ("30 dias") that opens the list of periods, instead of a row
- * of segments always on screen. "Personalizado" opens the calendar under it.
+ * of segments always on screen. Screens with their own periods (the team's errors) pass them here.
  */
-function PeriodMenu({
-  period,
-  presets,
-  onPeriodChange,
+export function PeriodMenu<Value extends string>({
+  value,
+  options,
+  onChange,
 }: {
-  period: PeriodChoice;
-  presets: readonly PeriodChoice[];
-  onPeriodChange: (period: PeriodChoice) => void;
+  value: Value;
+  options: readonly PeriodOption<Value>[];
+  onChange: (value: Value) => void;
 }) {
-  const chosen = useOptimisticChoice(period);
+  const chosen = useOptimisticChoice(value);
+  const chosenLabel = options.find((option) => option.value === chosen.value)?.label ?? "";
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="secondary"
           className={TOOLBAR_BUTTON_CLASSES}
-          aria-label={`Período: ${SEGMENT_LABELS[chosen.value]}`}
+          aria-label={`Período: ${chosenLabel}`}
         >
           <Icon icon={CustomPeriodIcon} aria-hidden="true" />
-          {SEGMENT_LABELS[chosen.value]}
+          {chosenLabel}
           <Icon icon={AltArrowDownIcon} aria-hidden="true" className="text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
@@ -151,16 +158,16 @@ function PeriodMenu({
         <DropdownMenuLabel className="text-xs text-muted-foreground">Período</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={chosen.value}
-          onValueChange={(value) => {
-            const preset = presets.find((option) => option === value);
-            if (preset === undefined) return;
-            chosen.choose(preset);
-            onPeriodChange(preset);
+          onValueChange={(picked) => {
+            const option = options.find((candidate) => candidate.value === picked);
+            if (option === undefined) return;
+            chosen.choose(option.value);
+            onChange(option.value);
           }}
         >
-          {presets.map((preset) => (
-            <DropdownMenuRadioItem key={preset} value={preset}>
-              {SEGMENT_LABELS[preset]}
+          {options.map((option) => (
+            <DropdownMenuRadioItem key={option.value} value={option.value}>
+              {option.label}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>

@@ -9,8 +9,8 @@ import { useInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { AdminPage, AdminPanel, AdminTabs, type AdminTab } from "@/components/admin-console";
 import { ProblemList } from "@/components/admin-problems/problem-list";
-import { FilterTabs, type FilterTab } from "@/components/data/filter-tabs";
 import { FilterPanel, ListToolbar, type FilterGroupSpec } from "@/components/data/list-toolbar";
+import { PeriodMenu, type PeriodOption } from "@/components/reports/period-filters";
 import { problemListQueryOptions } from "@/features/admin-problems/problems.queries";
 
 export const Route = createFileRoute("/_app/admin/problemas/")({
@@ -31,7 +31,7 @@ const STATUS_TABS: readonly { key: ProblemStatusFilter; label: string }[] = [
   { key: "resolved", label: "Resolvidos" },
 ];
 
-const PERIOD_TABS: FilterTab<ProblemPeriod>[] = [
+const PERIOD_OPTIONS: readonly PeriodOption<ProblemPeriod>[] = [
   { value: "24h", label: "24 horas" },
   { value: "7d", label: "7 dias" },
   { value: "30d", label: "30 dias" },
@@ -95,9 +95,8 @@ function ProblemsPage() {
       }
     >
       <ListToolbar>
-        <FilterTabs
-          legend="Período"
-          tabs={PERIOD_TABS}
+        <PeriodMenu
+          options={PERIOD_OPTIONS}
           value={search.period}
           onChange={(period) => updateSearch({ period })}
         />
