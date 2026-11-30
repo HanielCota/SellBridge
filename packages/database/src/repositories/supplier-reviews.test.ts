@@ -8,7 +8,7 @@ import {
   createTestTenantPair,
   testStoreInput,
 } from "../testing/fixtures.ts";
-import { listReviewsForModeration } from "./review-moderation.ts";
+import { listReviewsForModeration, summarizeReviewsForModeration } from "./review-moderation.ts";
 import { upsertStoreConnection } from "./stores.ts";
 import {
   countPendingReviews,
@@ -264,6 +264,63 @@ describe("supplier reviews", () => {
     );
     expect(reviews.items.map((review) => review.comment)).toContain(
       "Atrasou. Fale comigo: [removido] ou [removido]",
+    );
+  });
+
+  it("narrows the moderation list by stars, aspect tag and supplier name", async () => {
+    const scope = { supplierId: catalog.supplierId, withCommentOnly: false };
+    const page = { page: 1, pageSize: 20 };
+
+    const low = await listReviewsForModeration(database, { ...scope, ratingMax: 3 }, page);
+    const praised = await listReviewsForModeration(
+      database,
+      { ...scope, tag: "packaging:good" },
+      page,
+    );
+    const byName = await listReviewsForModeration(
+      database,
+      { ...scope, supplierQuery: "fornecedor de teste rev" },
+      page,
+    );
+    const otherName = await listReviewsForModeration(
+      database,
+      { ...scope, supplierQuery: "nenhum fornecedor assim" },
+      page,
+    );
+
+    expect(low.items.map((review) => review.rating)).toEqual([3]);
+    expect(praised.items.map((review) => review.comment)).toEqual(["Chegou antes do prazo"]);
+    expect(byName.total).toBe(2);
+    expect(otherName.total).toBe(0);
+  });
+
+  it("keeps the moderation list inside the period", async () => {
+    const tomorrow = new Date(Date.now() + DAY);
+
+    const future = await listReviewsForModeration(
+      database,
+      { supplierId: catalog.supplierId, withCommentOnly: false, from: tomorrow },
+      { page: 1, pageSize: 20 },
+    );
+
+    expect(future.total).toBe(0);
+  });
+
+  it("summarizes the period's average, low ratings and most marked complaint", async () => {
+    const now = Date.now();
+
+    const summary = await summarizeReviewsForModeration(database, {
+      from: new Date(now - DAY),
+      to: new Date(now + DAY),
+      previousFrom: new Date(now - 3 * DAY),
+      previousTo: new Date(now - DAY),
+    });
+
+    expect(summary.total).toBeGreaterThanOrEqual(2);
+    expect(summary.low).toBeGreaterThanOrEqual(1);
+    expect(summary.average).not.toBeNull();
+    expect(summary.topComplaint).toEqual(
+      expect.objectContaining({ tag: expect.stringMatching(/:bad$/) }),
     );
   });
 });
