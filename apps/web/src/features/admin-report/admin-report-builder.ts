@@ -5,7 +5,7 @@ import {
   type MonthlyReport,
   type ReportTeamRow,
 } from "@/features/report-kit/report-model";
-import { adminAttention, adminCases } from "./admin-report-cases";
+import { adminCases } from "./admin-report-cases";
 import { adminCharts } from "./admin-report-charts";
 import { adminHeadlines } from "./admin-report-headlines";
 import { adminIndicators } from "./admin-report-indicators";
@@ -56,7 +56,7 @@ export function buildAdminReport(input: {
     headlines: adminHeadlines(indicators),
     indicators,
     charts: adminCharts({ rows: rows.performance, period: periodRows, reportPeriod: period, now }),
-    attention: adminAttention(periodRows, rows.performance.queue),
+    attention: null,
     cases: adminCases(periodRows, now),
     team: adminTeamOf(rows, periodRows, now).map(teamRowOf),
     rules: adminReportRules(period),

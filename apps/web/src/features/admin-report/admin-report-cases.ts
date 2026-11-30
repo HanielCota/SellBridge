@@ -3,16 +3,14 @@ import {
   answeredOnTime,
   minutesBetween,
   type OpenedTicketRow,
-  type QueueRow,
   type RatingRow,
   type ResolutionRow,
   type SubjectKey,
 } from "@sellbridge/shared/support-performance";
 import { RESPONSE_TARGET_HOURS, ticketCode } from "@sellbridge/shared/ticket-rules";
-import { baseOf, formatMinutes } from "@/features/report-kit/report-format";
+import { formatMinutes } from "@/features/report-kit/report-format";
 import {
   CASES_PER_TAB,
-  type MonthlyReport,
   type ReportCase,
   type ReportCaseTab,
 } from "@/features/report-kit/report-model";
@@ -112,36 +110,4 @@ export function adminCases(period: PeriodRows, now: Date): ReportCaseTab[] {
     ),
     tabOf("reabertos", "Reabertos", reopened.map(reopenedCase)),
   ];
-}
-
-export function adminAttention(
-  period: PeriodRows,
-  queue: readonly QueueRow[],
-): NonNullable<MonthlyReport["attention"]> {
-  const { current } = period;
-  return {
-    title: "Pede atenção",
-    items: [
-      {
-        label: "Atrasados agora",
-        count: queue.filter((row) => row.overdue).length,
-        base: baseOf(queue.length, "na fila"),
-      },
-      {
-        label: "Reabertos",
-        count: current.resolutions.filter((row) => row.cameBack).length,
-        base: baseOf(current.resolutions.length, "encerrados"),
-      },
-      {
-        label: "Notas baixas",
-        count: lowRatings(current.ratings).length,
-        base: baseOf(current.ratings.length, "notas"),
-      },
-      {
-        label: "Sem resposta",
-        count: current.opened.filter((row) => row.firstResponseAt === null).length,
-        base: baseOf(current.opened.length, "criados"),
-      },
-    ],
-  };
 }

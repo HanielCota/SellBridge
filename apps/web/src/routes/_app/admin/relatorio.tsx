@@ -6,6 +6,7 @@ import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import type { DownloadOption } from "@/components/report-kit/download-menu";
 import { AdminPage } from "@/components/admin-console";
+import { AdminReportBody } from "@/components/admin-report/admin-report-body";
 import { QueueNowStrip } from "@/components/admin-report/queue-now-strip";
 import { ListToolbar } from "@/components/data/list-toolbar";
 import {
@@ -14,10 +15,8 @@ import {
   ReportPrintMark,
   type ReportQueryState,
 } from "@/components/report-kit/monthly-report-page";
-import { ReportTeam } from "@/components/report-kit/report-team";
 import { reportHeadingLine } from "@/features/admin-report/admin-report-heading";
 import { adminExportHref } from "@/features/admin-report/admin-download-links";
-import { CREDIT_RULE } from "@/features/admin-report/admin-report-rules";
 import { adminReportQueryOptions } from "@/features/admin-report/admin-report.queries";
 import { errorMessage } from "@/lib/errors";
 import { prefetchOnServer } from "@/lib/prefetch";
@@ -60,11 +59,7 @@ function spreadsheetsOf(hrefOf: (kind: "equipe" | "chamados") => string): Downlo
   ];
 }
 
-type ReportTeamRows = NonNullable<ReportQueryState["data"]>["report"]["team"];
-
-function useReportQuery(search: ReportPeriodSearch): ReportQueryState & {
-  team: ReportTeamRows | undefined;
-} {
+function useReportQuery(search: ReportPeriodSearch): ReportQueryState {
   const query = useQuery(adminReportQueryOptions(periodSearchOf(search)));
   return {
     data: query.data,
@@ -74,7 +69,6 @@ function useReportQuery(search: ReportPeriodSearch): ReportQueryState & {
     isPlaceholderData: query.isPlaceholderData,
     refetch: query.refetch,
     errorMessage: errorMessage(query.error),
-    team: query.data?.report.team,
   };
 }
 
@@ -101,13 +95,13 @@ function AdminReportPage() {
   const spreadsheets = spreadsheetsOf((kind) =>
     withProfile(adminExportHref(kind, periodSearch, showNames)),
   );
-  const team =
-    query.team === undefined || query.team === null ? null : (
-      <ReportTeam
-        rows={query.team}
-        showNames={showNames}
-        onShowNamesChange={setShowNames}
-        creditRule={CREDIT_RULE}
+  const chamadosHref = withProfile(adminExportHref("chamados", periodSearch, showNames));
+  const body =
+    query.data === undefined ? null : (
+      <AdminReportBody
+        served={query.data}
+        casesHref={chamadosHref}
+        names={{ show: showNames, onChange: setShowNames }}
       />
     );
   return (
@@ -136,7 +130,7 @@ function AdminReportPage() {
         period={period}
         showStatus={false}
         query={query}
-        team={team}
+        body={body}
         generatedBy={session.user.name}
       />
     </AdminPage>

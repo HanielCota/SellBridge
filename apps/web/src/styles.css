@@ -863,3 +863,14 @@ body:has([data-bulk-actions]) [data-sonner-toaster][data-y-position="bottom"] {
     }
   }
 }
+
+/* A month with no tickets in a report chart: striped, so it never reads as a real zero. */
+@utility report-hatch {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--muted),
+    var(--muted) 4px,
+    color-mix(in oklab, var(--foreground) 10%, var(--muted)) 4px,
+    color-mix(in oklab, var(--foreground) 10%, var(--muted)) 8px
+  );
+}

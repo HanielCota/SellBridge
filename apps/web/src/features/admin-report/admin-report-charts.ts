@@ -4,7 +4,6 @@ import {
   brazilWeekdayHour,
   isSupportHour,
   median,
-  noReopenOf,
   onTimeOf,
   ratingRate,
   type OpenedTicketRow,
@@ -26,12 +25,12 @@ const OUTSIDE_LABEL = "Fora do horário";
 
 /** Upper bounds (exclusive, in minutes) of the first-response histogram. */
 const RESPONSE_BUCKETS: readonly { label: string; below: number }[] = [
-  { label: "até 1h", below: 60 },
-  { label: "1–4h", below: 4 * 60 },
-  { label: "4–8h", below: 8 * 60 },
-  { label: "8–24h", below: 24 * 60 },
-  { label: "1–2d", below: 48 * 60 },
-  { label: "+2d", below: Number.POSITIVE_INFINITY },
+  { label: "até 1 h", below: 60 },
+  { label: "1–4 h", below: 4 * 60 },
+  { label: "4–8 h", below: 8 * 60 },
+  { label: "8–24 h", below: 24 * 60 },
+  { label: "1–2 dias", below: 48 * 60 },
+  { label: "+2 dias", below: Number.POSITIVE_INFINITY },
 ];
 
 function byCategoryChart(period: PeriodRows): ReportChart {
@@ -42,8 +41,8 @@ function byCategoryChart(period: PeriodRows): ReportChart {
   })).filter((item) => item.current > 0 || item.previous > 0);
   return {
     kind: "grouped_bars",
-    title: "Por assunto",
-    note: "Chamados criados no período e no período anterior.",
+    title: "Por tema",
+    note: "Chamados abertos no período, comparados com o período anterior.",
     format: "count",
     items,
   };
@@ -61,8 +60,8 @@ function onTimeTrendChart(
   });
   return {
     kind: "trend",
-    title: "Dentro do prazo mês a mês",
-    note: "Primeiras respostas no prazo, pelo mês em que o chamado foi aberto.",
+    title: "Respondidos no prazo, mês a mês",
+    note: "Pelo mês em que o chamado foi aberto.",
     format: "rate",
     target: ON_TIME_TARGET,
     points,
@@ -87,37 +86,6 @@ function responseHistogram(opened: readonly OpenedTicketRow[]): ReportChart {
     buckets,
     median: middle === null ? null : formatMinutes(middle),
     percentile90: high === null ? null : formatMinutes(high),
-  };
-}
-
-/** How many of the rate's sample passed. */
-function shareOf(rate: { value: number | null; sample: number }): number {
-  return Math.round((rate.value ?? 0) * rate.sample);
-}
-
-function splitChart(period: PeriodRows, now: Date): ReportChart {
-  const noReopen = noReopenOf(period.current.resolutions, now);
-  const onTime = onTimeOf(period.current.opened, now);
-  return {
-    kind: "split",
-    title: "Resolvido de primeira",
-    note: null,
-    rows: [
-      {
-        label: "Resolvidos sem reabrir",
-        yesLabel: "Não voltaram",
-        yes: shareOf(noReopen),
-        noLabel: "Voltaram",
-        no: noReopen.sample - shareOf(noReopen),
-      },
-      {
-        label: "Respondidos no prazo",
-        yesLabel: "No prazo",
-        yes: shareOf(onTime),
-        noLabel: "Fora do prazo",
-        no: onTime.sample - shareOf(onTime),
-      },
-    ],
   };
 }
 
@@ -166,7 +134,7 @@ function arrivalHeatmap(opened: readonly OpenedTicketRow[]): ReportChart {
       cells,
       unit: "chamados",
     },
-    note: "Chamados criados por dia da semana e hora, no horário de Brasília.",
+    note: "Chamados abertos por dia e hora (Brasília). Mais escuro = mais chamados.",
   };
 }
 
@@ -181,7 +149,6 @@ export function adminCharts(input: {
     byCategoryChart(period),
     onTimeTrendChart(input.rows, input.reportPeriod, now),
     responseHistogram(period.current.opened),
-    splitChart(period, now),
     ratingChart(period),
     arrivalHeatmap(period.current.opened),
   ];

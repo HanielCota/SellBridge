@@ -266,6 +266,8 @@ type ReportContentProps = Pick<
   "period" | "query" | "team" | "generatedBy" | "showStatus"
 > & {
   spreadsheets?: readonly DownloadOption[];
+  /** A page with its own arrangement of the report (the team console) draws the body itself. */
+  body?: ReactNode;
 };
 
 /** The first spreadsheet that can be downloaded by link: it lists every case of the period. */
@@ -307,13 +309,15 @@ export function MonthlyReportContent(props: ReportContentProps) {
         >
           {query.data.report.empty ? (
             <EmptyReport noun={query.data.report.itemNoun} periodLabel={periodLabel} />
-          ) : (
+          ) : props.body === undefined ? (
             <ReportBody
               served={query.data}
               showValues
               team={props.team}
               casesHref={spreadsheetHref(props.spreadsheets ?? [])}
             />
+          ) : (
+            props.body
           )}
           <ReportFooter
             savedAt={query.data.savedAt}
