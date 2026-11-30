@@ -1,4 +1,4 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { type Browser, expect, type Locator, type Page, test } from "@playwright/test";
 import {
   member,
   orderItems,
@@ -244,6 +244,12 @@ function reviewsTab(page: Page) {
     .getByRole("link", { name: "Avaliações", exact: true });
 }
 
+/** Opens the "Filtros" panel and returns its "Só com comentário" switch. */
+async function onlyWithComment(page: Page): Promise<Locator> {
+  await page.getByRole("button", { name: /^Filtros/ }).click();
+  return page.getByRole("dialog").getByLabel("Só com comentário", { exact: true });
+}
+
 test("o supervisor abre a aba Avaliações e lê os comentários de todos os fornecedores", async ({
   browser,
 }) => {
@@ -262,14 +268,11 @@ test("o supervisor abre a aba Avaliações e lê os comentários de todos os for
   await expect(reviewsTab(page)).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("heading", { name: "Avaliações", level: 1 })).toBeVisible();
 
-  // "Com comentário" is the default view, and the review names the supplier, the store and the
+  // "Só com comentário" is on by default, and the review names the supplier, the store and the
   // order.
-  const views = page.getByRole("navigation", { name: "Quais avaliações" });
-  await expect(views.getByRole("link", { name: "Com comentário" })).toHaveAttribute(
-    "aria-current",
-    "page",
-  );
-  const list = page.getByRole("region", { name: "Avaliações dos revendedores" });
+  await expect(await onlyWithComment(page)).toBeChecked();
+  await page.keyboard.press("Escape");
+  const list = page.getByRole("region", { name: "Avaliações dos fornecedores" });
   const review = list.getByRole("listitem").filter({ hasText: COMMENT });
   await expect(review.getByText(SUPPLIER)).toBeVisible();
   await expect(review.getByText(`${storeName} · pedido ${ORDER}`)).toBeVisible();
@@ -277,9 +280,10 @@ test("o supervisor abre a aba Avaliações e lê os comentários de todos os for
   await expect.poll(() => listCall).not.toBe("");
 
   // The view follows the address.
-  await views.getByRole("link", { name: "Todas" }).click();
+  await setListFilters(page, { toggle: ["Só com comentário"] });
   await expect(page).toHaveURL(/withComment=false/);
-  await expect(views.getByRole("link", { name: "Todas" })).toHaveAttribute("aria-current", "page");
+  await expect(await onlyWithComment(page)).not.toBeChecked();
+  await page.keyboard.press("Escape");
 
   // The agent: no tab, the address sends them to the inbox, the function answers 403.
   const agent = await teamPage(browser, "agent");

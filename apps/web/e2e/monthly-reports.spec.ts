@@ -61,7 +61,7 @@ test("the admin monthly report downloads team and ticket spreadsheets after perm
   await signIn(page, ADMIN_USER);
   expect((await page.request.get("/api/admin/exportar/equipe")).status()).toBe(403);
   await enableAdminMode(page);
-  await expectReport(page, "/admin/relatorio", "Relatório do suporte e da equipe");
+  await expectReport(page, "/admin/relatorio", "Relatório do suporte");
   await downloadCsv(page, "Planilha da equipe");
   await downloadCsv(page, "Planilha dos chamados");
 });

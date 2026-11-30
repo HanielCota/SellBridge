@@ -40,6 +40,8 @@ test("o dono convida uma pessoa para a equipe já com o cargo", async ({ page })
   await dialog.getByRole("button", { name: "Enviar convite" }).click();
 
   await expect(page.getByText("Convite enviado. A pessoa cria a senha pelo e-mail.")).toBeVisible();
+  // Someone who has not entered yet is listed under its own tab.
+  await page.getByRole("link", { name: /^Convites pendentes/ }).click();
   const row = page.getByRole("row", { name: new RegExp(name) });
   await expect(row).toContainText("Supervisor");
   await expect(row).toContainText("Convite enviado");
