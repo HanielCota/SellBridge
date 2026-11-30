@@ -84,7 +84,7 @@ function AdminReportPage() {
   const query = useReportQuery(search);
   // The clock of the page's first render: "today" for a partial month and the future-month cap.
   const [now] = useState(() => new Date());
-  // One switch for the screen and the files: hidden names are "Atendente N" in both.
+  // Names on the spreadsheets only: the screen always shows them; hidden ones read "Atendente N".
   const [showNames, setShowNames] = useState(true);
   const period = useMemo(() => resolveReportPeriod(search, now), [search, now]);
   const onPeriodChange = useCallback(
@@ -98,11 +98,7 @@ function AdminReportPage() {
   const chamadosHref = withProfile(adminExportHref("chamados", periodSearch, showNames));
   const body =
     query.data === undefined ? null : (
-      <AdminReportBody
-        served={query.data}
-        casesHref={chamadosHref}
-        names={{ show: showNames, onChange: setShowNames }}
-      />
+      <AdminReportBody served={query.data} casesHref={chamadosHref} />
     );
   return (
     <AdminPage

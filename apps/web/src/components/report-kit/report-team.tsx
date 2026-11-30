@@ -1,5 +1,3 @@
-import { Label } from "@/components/ui/label";
-import { Switch } from "@/components/ui/switch";
 import type { ReportPersonFact, ReportTeamRow } from "@/features/report-kit/report-model";
 import { cn } from "@/lib/utils";
 import { ReportCard } from "./report-card";
@@ -16,11 +14,6 @@ const FACT_TONES: Record<ReportPersonFact["tone"], string> = {
   bad: "text-destructive",
   neutral: "",
 };
-
-/** The same "Atendente N" as in the spreadsheets: both follow the report's order. */
-function displayName(row: ReportTeamRow, index: number, showNames: boolean): string {
-  return showNames ? row.name : `Atendente ${index + 1}`;
-}
 
 function PersonFacts({ facts }: { facts: readonly ReportPersonFact[] }) {
   return (
@@ -64,33 +57,20 @@ function PersonRow({ row, name }: { row: ReportTeamRow; name: string }) {
 /** The team as the team tab shows it: each person's word, why, and five facts. */
 export function ReportTeam({
   rows,
-  showNames,
-  onShowNamesChange,
   creditRule,
 }: {
   rows: readonly ReportTeamRow[];
-  showNames: boolean;
-  onShowNamesChange: (show: boolean) => void;
   /** Who gets the credit for a ticket, in one sentence; the full rules are in "Como contamos". */
   creditRule: string;
 }) {
   return (
-    <ReportCard
-      title="Equipe"
-      note={`${creditRule} Mesma leitura da aba Equipe.`}
-      actions={
-        <div className="flex min-h-11 items-center gap-2 print:hidden">
-          <Switch id="report-show-names" checked={showNames} onCheckedChange={onShowNamesChange} />
-          <Label htmlFor="report-show-names">Mostrar nomes</Label>
-        </div>
-      }
-    >
+    <ReportCard title="Equipe" note={`${creditRule} Mesma leitura da aba Equipe.`}>
       {rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">Ninguém da equipe atuou neste período.</p>
       ) : (
         <ul className="grid gap-3">
-          {rows.map((row, index) => (
-            <PersonRow key={row.id} row={row} name={displayName(row, index, showNames)} />
+          {rows.map((row) => (
+            <PersonRow key={row.id} row={row} name={row.name} />
           ))}
         </ul>
       )}

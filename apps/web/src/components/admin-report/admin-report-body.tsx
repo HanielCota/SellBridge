@@ -114,12 +114,9 @@ function AllNumbers({ served }: { served: ServedReport }) {
 export function AdminReportBody({
   served,
   casesHref,
-  names,
 }: {
   served: ServedReport;
   casesHref: string | null;
-  /** One switch for the screen and the files: hidden names are "Atendente N" in both. */
-  names: { show: boolean; onChange: (show: boolean) => void };
 }) {
   const { report } = served;
   const topics = chartOf(report.charts, "grouped_bars");
@@ -151,14 +148,7 @@ export function AdminReportBody({
           linkLabel="Ver chamado"
         />
       </Pair>
-      {report.team === null ? null : (
-        <ReportTeam
-          rows={report.team}
-          showNames={names.show}
-          onShowNamesChange={names.onChange}
-          creditRule={CREDIT_RULE}
-        />
-      )}
+      {report.team === null ? null : <ReportTeam rows={report.team} creditRule={CREDIT_RULE} />}
       <AllNumbers served={served} />
       <ReportRules rules={report.rules} />
     </>
