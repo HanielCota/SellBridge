@@ -83,13 +83,14 @@ function StepProgress({ step }: { step: ManualSaleStep }) {
       </p>
       <div className="grid grid-cols-3 gap-1.5" aria-hidden="true">
         {MANUAL_SALE_STEPS.map((item, itemIndex) => (
-          <span
-            key={item}
-            className={cn(
-              "h-1.5 rounded-full transition-colors duration-300 motion-reduce:transition-none",
-              itemIndex <= index ? "bg-selected" : "bg-muted",
-            )}
-          />
+          <span key={item} className="h-1.5 overflow-hidden rounded-full bg-muted">
+            <span
+              className={cn(
+                "motion-step-fill block h-full origin-left rounded-full bg-selected",
+                itemIndex <= index ? "scale-x-100" : "scale-x-0",
+              )}
+            />
+          </span>
         ))}
       </div>
     </div>
@@ -99,7 +100,7 @@ function StepProgress({ step }: { step: ManualSaleStep }) {
 function SaleTotal({ total }: { total: number | null }) {
   const shown = useCountingNumber(total ?? 0);
   return (
-    <p className="text-sm text-muted-foreground" aria-live="polite">
+    <p className="motion-rise text-sm text-muted-foreground" aria-live="polite">
       Total:{" "}
       <span className="font-semibold text-foreground tabular-nums">
         {total === null ? "confira os preços" : formatCents(Math.round(shown))}
@@ -137,20 +138,28 @@ function StepFooter({
   );
 }
 
-/** The current step, entering again each time the step changes. */
+type StepDirection = "forward" | "back";
+
+/** The current step, entering again from the side it lies on each time the step changes. */
 function StepBody({
   step,
+  direction,
   draft,
   errors,
   changeDraft,
 }: {
   step: ManualSaleStep;
+  direction: StepDirection;
   draft: ManualSaleDraft;
   errors: DraftErrors;
   changeDraft: (next: ManualSaleDraft, changedFields: readonly string[]) => void;
 }) {
   return (
-    <div key={step} className="motion-rise min-h-0 flex-1 overflow-y-auto px-6 pb-6">
+    <div
+      key={step}
+      data-direction={direction}
+      className="motion-step min-h-0 flex-1 overflow-y-auto px-6 pb-6"
+    >
       {step === "sale" ? (
         <SaleStep
           draft={draft}
@@ -182,6 +191,7 @@ function useManualSaleSteps(onRecorded: () => void) {
   const [draft, setDraft] = useState<ManualSaleDraft>(EMPTY_MANUAL_SALE);
   const [errors, setErrors] = useState<DraftErrors>({});
   const [step, setStep] = useState<ManualSaleStep>("sale");
+  const [direction, setDirection] = useState<StepDirection>("forward");
   const mutation = useRecordManualSale(() => {
     onRecorded();
     setDraft(EMPTY_MANUAL_SALE);
@@ -198,19 +208,24 @@ function useManualSaleSteps(onRecorded: () => void) {
     const errorStep = firstStepWithError(blocking);
     if (errorStep !== null) {
       setErrors(blocking);
+      setDirection(errorStep === step ? direction : "back");
       setStep(errorStep);
       focusFirstError(blocking);
       return;
     }
     setErrors({});
     if (step !== "review" || result.sale === null) {
+      setDirection("forward");
       setStep(nextStep(step));
       return;
     }
     mutation.mutate(result.sale);
   };
-  const back = () => setStep(previousStep(step));
-  return { draft, errors, step, changeDraft, goOn, back, pending: mutation.isPending };
+  const back = () => {
+    setDirection("back");
+    setStep(previousStep(step));
+  };
+  return { draft, errors, step, direction, changeDraft, goOn, back, pending: mutation.isPending };
 }
 
 /**
@@ -245,7 +260,13 @@ export function ManualSaleDialog({
             </DialogDescription>
             <StepProgress step={step} />
           </DialogHeader>
-          <StepBody step={step} draft={draft} errors={errors} changeDraft={changeDraft} />
+          <StepBody
+            step={step}
+            direction={sale.direction}
+            draft={draft}
+            errors={errors}
+            changeDraft={changeDraft}
+          />
           <StepFooter
             step={step}
             total={draftTotalCents(draft)}
