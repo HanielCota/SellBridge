@@ -20,18 +20,19 @@ import { ProductStockLine } from "./product-stock-line";
 import { ProductVisual } from "./product-visual";
 import { SoldOutFooter, SoldOutRibbon } from "./sold-out";
 
-/** A loss is said as one, in red: a negative margin read like a thin one hid it (23/11/2026). */
-function MarginWords({ margin }: { margin: number }) {
-  const words = marginWords(margin);
+/** " · margem 12%", amber when thin; nothing on a loss, so the card shows only the cost. */
+function MarginWords({ margin }: { margin: number | undefined }) {
+  const words = margin === undefined ? null : marginWords(margin);
+  if (margin === undefined || words === null) {
+    return null;
+  }
   return (
-    <span
-      className={cn(
-        words.loss && "font-medium text-destructive",
-        !words.loss && isThinMargin(margin) && "text-amber-700 dark:text-amber-500",
-      )}
-    >
-      {words.text}
-    </span>
+    <>
+      {" · "}
+      <span className={cn(isThinMargin(margin) && "text-amber-700 dark:text-amber-500")}>
+        {words}
+      </span>
+    </>
   );
 }
 
@@ -65,12 +66,7 @@ function PriceLines({
       </p>
       <p className="text-sm text-muted-foreground">
         custo {formatCents(product.costCents)}
-        {margin === undefined ? null : (
-          <>
-            {" · "}
-            <MarginWords margin={margin} />
-          </>
-        )}
+        <MarginWords margin={margin} />
       </p>
     </div>
   );
