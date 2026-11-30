@@ -99,6 +99,39 @@ export interface ParsedProductCsv {
   emojisRemoved: number;
   /** Codes whose stock was lowered to `MAX_PRODUCT_STOCK` (only with `capStock`). */
   stockCapped: string[];
+  /** Valid rows whose NCM, CEST or GTIN got back the leading zeros a spreadsheet dropped. */
+  zerosRestored: ZerosRestored;
+}
+
+export interface ZerosRestored {
+  ncm: number;
+  cest: number;
+  gtin: number;
+}
+
+const ZERO_RESTORING_COLUMNS = ["ncm", "cest", "gtin"] as const;
+
+/** The stored code of a column that may get its leading zeros back, or undefined when blank. */
+function storedCode(product: ProductCsvRow["product"], column: keyof ZerosRestored): unknown {
+  if (column === "gtin") {
+    return product.mercadoLivreAttributes?.GTIN;
+  }
+  return product.fiscal?.[column];
+}
+
+// The cell said "4090000" and the product stores "04090000": the parsers padded it.
+function restoredZeroColumns(
+  record: CsvRecord,
+  headers: readonly string[],
+  product: ProductCsvRow["product"],
+): (keyof ZerosRestored)[] {
+  return ZERO_RESTORING_COLUMNS.filter((column) => {
+    const cell = readCell(record.fields[headers.indexOf(column)] ?? "", column);
+    const stored = storedCode(product, column);
+    return (
+      typeof stored === "string" && stored !== cell && stored === cell.padStart(stored.length, "0")
+    );
+  });
 }
 
 /** The record with its stock cell lowered to the limit, or null when it is within it. */
@@ -517,7 +550,13 @@ export function parseProductCsv(
   if (recordsToValidate.length === 0) {
     throw validationError("O CSV não contém produtos");
   }
-  const result: ParsedProductCsv = { rows: [], errors: [], emojisRemoved: 0, stockCapped: [] };
+  const result: ParsedProductCsv = {
+    rows: [],
+    errors: [],
+    emojisRemoved: 0,
+    stockCapped: [],
+    zerosRestored: { ncm: 0, cest: 0, gtin: 0 },
+  };
   const stockColumn = headers.indexOf("estoque");
   const seen = new Set<string>();
   const descriptionColumn = headers.indexOf("descricao");
@@ -535,6 +574,9 @@ export function parseProductCsv(
     }
     if (hasEmoji(record.fields[descriptionColumn] ?? "")) {
       result.emojisRemoved += 1;
+    }
+    for (const column of restoredZeroColumns(record, headers, validated.product)) {
+      result.zerosRestored[column] += 1;
     }
   }
   return result;
@@ -554,4 +596,32 @@ export function stockCappedNotice(codes: readonly string[]): string | null {
   const listed = codes.slice(0, MAX_LISTED_CODES).join(", ");
   const rest = codes.length > MAX_LISTED_CODES ? ` e mais ${codes.length - MAX_LISTED_CODES}` : "";
   return `${codes.length} produtos tinham estoque acima de ${STOCK_LIMIT} (${listed}${rest}) e entram com ${STOCK_LIMIT}, o máximo aceito.`;
+}
+
+const ZERO_RESTORED_LABELS: Readonly<Record<keyof ZerosRestored, string>> = {
+  ncm: "NCM",
+  cest: "CEST",
+  gtin: "GTIN",
+};
+
+function productCount(products: number): string {
+  return products === 1 ? "1 produto" : `${PRODUCT_COUNT.format(products)} produtos`;
+}
+
+const PRODUCT_COUNT = new Intl.NumberFormat("pt-BR");
+
+/**
+ * One notice for every code a spreadsheet dropped leading zeros from, so a catalog of food (NCM
+ * from 01 to 09) does not show one warning per line. Null when no code was padded.
+ */
+export function zerosRestoredNotice(restored: ZerosRestored): string | null {
+  const parts = ZERO_RESTORING_COLUMNS.filter((column) => restored[column] > 0).map(
+    (column) => `${ZERO_RESTORED_LABELS[column]} de ${productCount(restored[column])}`,
+  );
+  if (parts.length === 0) {
+    return null;
+  }
+  const listed =
+    parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(", ")} e ${parts.at(-1)}`;
+  return `A planilha apagou o zero da frente de alguns códigos e nós completamos: ${listed}. Confira se estão certos antes de importar.`;
 }
