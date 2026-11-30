@@ -77,7 +77,7 @@ function ReportLink() {
   return (
     <Button asChild variant="ghost" size="sm">
       <Link to="/financeiro/relatorio">
-        Ver relatório
+        Ver relatório do mês
         <Icon icon={ArrowRightIcon} aria-hidden="true" />
       </Link>
     </Button>
