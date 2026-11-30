@@ -1,12 +1,31 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useId, useState } from "react";
+import { toast } from "sonner";
+import { AdminPanel, AdminStatus } from "@/components/admin-console";
+import { Button } from "@/components/ui/button";
+import { Switch } from "@/components/ui/switch";
 import { saveSignupRulesFn } from "@/features/signup-rules/signup-rules.functions";
 import { signupRulesQueryOptions } from "@/features/signup-rules/signup-rules.queries";
-import { SettingQueryState, SinceLine } from "./setting-parts";
-import { RuleLine, switchConfirmLabel, switchQuestion, useConfirmedRule } from "./setting-rule";
+import { errorMessage } from "@/lib/errors";
+import { SaveConsequence, SettingQueryState, SinceLine } from "./setting-parts";
 
-const TITLE = "Regras de cadastro dos contratos";
+function useSaveSignupRules() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (enabled: boolean) => saveSignupRulesFn({ data: { enabled } }),
+    onSuccess: async (since) => {
+      toast.success(
+        since === null
+          ? "Desligado: o cadastro volta a aceitar fornecedor MEI e conta de recebimento no CPF."
+          : "Ligado: fornecedor novo precisa ser ME, EPP ou maior.",
+      );
+      await queryClient.invalidateQueries({ queryKey: signupRulesQueryOptions().queryKey });
+    },
+    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
+  });
+}
 
-/** What saving changes, one line each. */
+/** What saving changes, written before the click. */
 function consequenceLines(enabled: boolean): string[] {
   if (enabled) {
     return [
@@ -18,36 +37,30 @@ function consequenceLines(enabled: boolean): string[] {
   return ["O cadastro volta a aceitar fornecedor MEI e conta de recebimento no CPF."];
 }
 
-function SignupRule({ since }: { since: string | Date | null }) {
-  const enabled = since !== null;
-  const rule = useConfirmedRule<boolean>({
-    save: async (next) => await saveSignupRulesFn({ data: { enabled: next } }),
-    queryKey: signupRulesQueryOptions().queryKey,
-    savedMessage: (next) =>
-      next
-        ? "Ligada: fornecedor novo precisa ser ME, EPP ou maior."
-        : "Desligada: o cadastro volta a aceitar fornecedor MEI.",
-  });
+function SignupRulesForm({ storedEnabled }: { storedEnabled: boolean }) {
+  const switchId = useId();
+  const [enabled, setEnabled] = useState(storedEnabled);
+  const save = useSaveSignupRules();
+  const changed = enabled !== storedEnabled;
   return (
-    <>
-      <RuleLine
-        title={TITLE}
-        description="Fornecedor novo precisa ser empresa ME, EPP ou maior; MEI é recusado na hora e a conta de recebimento só abre no CNPJ. Ligue quando os contratos estiverem assinados."
-        on={enabled}
-        switchDisabled={rule.save.isPending}
-        meta={<SinceLine label="Ligada" since={since} />}
-        onToggle={(next) =>
-          rule.ask({
-            value: next,
-            previous: enabled,
-            title: switchQuestion(TITLE, next),
-            confirmLabel: switchConfirmLabel(next),
-            lines: consequenceLines(next),
-          })
-        }
-      />
-      {rule.dialog}
-    </>
+    <div className="grid gap-4">
+      <div className="flex min-h-11 items-center gap-3">
+        <Switch id={switchId} checked={enabled} onCheckedChange={setEnabled} />
+        <label htmlFor={switchId} className="text-sm font-medium">
+          Aplicar as regras de cadastro dos contratos
+        </label>
+      </div>
+      {changed ? <SaveConsequence lines={consequenceLines(enabled)} /> : null}
+      <div>
+        <Button
+          variant="secondary"
+          disabled={!changed || save.isPending}
+          onClick={() => save.mutate(enabled)}
+        >
+          {save.isPending ? "Salvando…" : "Salvar"}
+        </Button>
+      </div>
+    </div>
   );
 }
 
@@ -57,12 +70,32 @@ function SignupRule({ since }: { since: string | Date | null }) {
  */
 export function SignupRulesCard() {
   const query = useQuery(signupRulesQueryOptions());
-  if (query.data === undefined) {
-    return (
-      <div className="p-5">
-        <SettingQueryState query={query} skeletonClassName="h-16 rounded-xl" />
-      </div>
+  const since = query.data ?? null;
+  const status =
+    query.data === undefined ? undefined : (
+      <AdminStatus
+        tone={since === null ? "neutral" : "success"}
+        label={since === null ? "Desligado" : "Ligado"}
+      />
     );
-  }
-  return <SignupRule since={query.data} />;
+  return (
+    <AdminPanel
+      title="Regras de cadastro dos contratos"
+      label="Regras de cadastro dos contratos"
+      description="Ligue quando os contratos estiverem assinados."
+      actions={status}
+    >
+      <div className="grid gap-4">
+        <p className="text-sm text-muted-foreground">
+          Ligado, fornecedor novo precisa ser empresa ME, EPP ou maior: MEI é recusado na hora e a
+          conta de recebimento só abre no CNPJ. Quem já está cadastrado continua como está.
+        </p>
+        <SinceLine label="Ligado" since={since} />
+        <SettingQueryState query={query} skeletonClassName="h-11 rounded-xl" />
+        {query.data === undefined ? null : (
+          <SignupRulesForm key={String(query.data)} storedEnabled={query.data !== null} />
+        )}
+      </div>
+    </AdminPanel>
+  );
 }
