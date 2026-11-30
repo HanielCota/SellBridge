@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
+import { logger } from "@sellbridge/shared/logger";
 import { hasMarketplaceCause, LABEL_NOT_READY_CAUSE } from "../errors.ts";
 import type { DownloadImage } from "../tiktok-shop/image-download.ts";
 import {
@@ -288,6 +289,28 @@ describe("Shopee listing and stock", () => {
       details: { retryable: false },
     });
     expect(calls.some((call) => call.path.endsWith("/upload_image"))).toBe(false);
+  });
+
+  it("logs which photo guard fired, with the host but without the link query", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { connector, config } = setup(catalogRoutes);
+    config.downloadImage.mockRejectedValue(new Error("socket hang up"));
+
+    const publishing = connector.publishProduct(
+      STORE,
+      { ...PRODUCT, imageUrls: ["https://photos.example.com/a.jpg?token=secret"] },
+      publishHooks(),
+    );
+
+    await expect(publishing).rejects.toThrow(/foto 1/);
+    expect(warn).toHaveBeenCalledWith("shopee.image_download_failed", {
+      position: 1,
+      host: "photos.example.com",
+      reason: "network",
+      errorName: "Error",
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("secret");
+    warn.mockRestore();
   });
 
   it("publishes under the first recommended category that has no subcategories", async () => {
