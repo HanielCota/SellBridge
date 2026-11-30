@@ -132,12 +132,24 @@ describe("customer ranking", () => {
       },
     ]);
     const entries = listIssueEntries(ranked, { triage });
-    expect(countQueues(entries, "admin", NOW)).toEqual({ open: 3, mine: 2, snoozed: 1 });
+    // Customers, not issues: a customer with several open issues counts once.
+    expect(countQueues(entries, "admin", NOW)).toEqual({ open: 2, mine: 2, snoozed: 1 });
     expect(filterQueue(entries, "mine", "admin", NOW).map((entry) => entry.issue.kind)).toEqual([
       "store",
       "onboarding",
     ]);
     expect(filterQueue(entries, "snoozed", "admin", NOW)[0]?.customer.id).toBe("ticket");
+  });
+
+  it("counts a customer with two open issues once, as the inbox shows one row each", () => {
+    const entries = listIssueEntries(ranked, { triage: indexTriage([]) });
+    const [first] = entries;
+    const twice =
+      first === undefined
+        ? entries
+        : [...entries, { ...first, issue: { kind: "listings" as const, count: 1 } }];
+
+    expect(countQueues(twice, "admin", NOW).open).toBe(countQueues(entries, "admin", NOW).open);
   });
 
   it("groups customers by stage and leaves blocked ones out", () => {

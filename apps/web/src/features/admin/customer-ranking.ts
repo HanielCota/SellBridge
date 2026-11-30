@@ -156,16 +156,16 @@ export function filterQueue(
   return entries.filter((entry) => inQueue(entry, queue, adminId, now));
 }
 
+/** How many customers each queue holds. */
 export function countQueues(
   entries: readonly CustomerIssueEntry[],
   adminId: string,
   now: Date,
 ): QueueCounts {
-  return {
-    open: filterQueue(entries, "open", adminId, now).length,
-    mine: filterQueue(entries, "mine", adminId, now).length,
-    snoozed: filterQueue(entries, "snoozed", adminId, now).length,
-  };
+  // Customers, not issues: the inbox shows one row per customer.
+  const customersIn = (queue: IssueQueue) =>
+    new Set(filterQueue(entries, queue, adminId, now).map((entry) => entry.customer.id)).size;
+  return { open: customersIn("open"), mine: customersIn("mine"), snoozed: customersIn("snoozed") };
 }
 
 /** Customers grouped by stage, the weakest first in each column; blocked accounts stay out. */
