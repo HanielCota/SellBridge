@@ -2,6 +2,7 @@ import { CloseIcon, MagniferIcon, Wallet2Icon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { OrderFinancialRow } from "@sellbridge/database/repositories";
 import {
+  FINANCIAL_PERIOD_PRESETS,
   FINANCIAL_SORTS,
   financialSearchSchema,
   ORDER_STAGES,
@@ -291,6 +292,7 @@ function OrderFilters({ day, stores, period }: OrderFiltersProps) {
       >
         <PeriodFilters
           search={search}
+          presets={FINANCIAL_PERIOD_PRESETS}
           resolvedFrom={period.fromDate}
           resolvedTo={period.toDate}
           // Another period has other days: a picked one would not carry over meaningfully.

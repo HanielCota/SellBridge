@@ -1,5 +1,9 @@
 import { ArrowRightIcon } from "@/components/icons/solar";
-import { financialSearchSchema, type FinancialSearch } from "@sellbridge/shared/schemas";
+import {
+  FINANCIAL_PERIOD_PRESETS,
+  financialSearchSchema,
+  type FinancialSearch,
+} from "@sellbridge/shared/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useCallback } from "react";
@@ -108,11 +112,14 @@ function PeriodRow({
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
       <p className="text-sm text-muted-foreground">
-        {formatDateRange(period.fromDate, period.toDate)} · comparado com os {period.days} dias
-        anteriores
+        {formatDateRange(period.fromDate, period.toDate)} ·{" "}
+        {search.period === "month"
+          ? "comparado com o mês anterior até o mesmo dia"
+          : `comparado com os ${period.days} dias anteriores`}
       </p>
       <PeriodFilters
         search={search}
+        presets={FINANCIAL_PERIOD_PRESETS}
         resolvedFrom={period.fromDate}
         resolvedTo={period.toDate}
         // Another period has other days: a picked one would not carry over meaningfully.
@@ -141,7 +148,7 @@ function FinancialSummaryContent() {
 
   const { summary, periodSummary, previous, day, period } = query.data;
   return (
-    <div className="space-y-8">
+    <div className="space-y-4">
       <PeriodRow period={period} onChange={updateSearch} />
       <MoneyOverview current={periodSummary} previous={previous} />
       <div className="grid gap-4 lg:grid-cols-2">
