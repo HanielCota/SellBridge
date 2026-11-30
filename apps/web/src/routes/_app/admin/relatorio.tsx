@@ -5,17 +5,17 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { useCallback, useMemo, useState } from "react";
 import type { DownloadOption } from "@/components/report-kit/download-menu";
-import { AdminPage, AdminStatus } from "@/components/admin-console";
+import { AdminPage } from "@/components/admin-console";
+import { QueueNowStrip } from "@/components/admin-report/queue-now-strip";
 import { ListToolbar } from "@/components/data/list-toolbar";
 import {
   MonthlyReportContent,
   MonthlyReportControls,
   ReportPrintMark,
-  reportRangeLine,
-  reportStatusLabel,
   type ReportQueryState,
 } from "@/components/report-kit/monthly-report-page";
 import { ReportTeam } from "@/components/report-kit/report-team";
+import { reportHeadingLine } from "@/features/admin-report/admin-report-heading";
 import { adminExportHref } from "@/features/admin-report/admin-download-links";
 import { CREDIT_RULE } from "@/features/admin-report/admin-report-rules";
 import { adminReportQueryOptions } from "@/features/admin-report/admin-report.queries";
@@ -34,26 +34,13 @@ export const Route = createFileRoute("/_app/admin/relatorio")({
   loaderDeps: ({ search }) => periodSearchOf(search),
   loader: ({ context, deps: search }) =>
     prefetchOnServer(context.queryClient, adminReportQueryOptions(search)),
-  head: () => ({ meta: [{ title: "Relatório do suporte e da equipe | SellBridge" }] }),
+  head: () => ({ meta: [{ title: "Relatório do suporte | SellBridge" }] }),
   component: AdminReportPage,
 });
 
 /** Only the report's own params: another month replaces `mes`, `de` and `ate` together. */
 function periodSearchOf(search: ReportPeriodSearch): ReportPeriodSearch {
   return { mes: search.mes, de: search.de, ate: search.ate };
-}
-
-/** The page's period at a glance: its status pill and the exact dates it covers. */
-function PeriodLine({ period }: { period: ReturnType<typeof resolveReportPeriod> }) {
-  return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
-      <AdminStatus
-        tone={period.status === "closed" ? "success" : "neutral"}
-        label={reportStatusLabel(period)}
-      />
-      {reportRangeLine(period)}
-    </span>
-  );
 }
 
 function spreadsheetsOf(hrefOf: (kind: "equipe" | "chamados") => string): DownloadOption[] {
@@ -125,8 +112,12 @@ function AdminReportPage() {
     );
   return (
     <AdminPage
-      title="Relatório do suporte e da equipe"
-      description={<PeriodLine period={period} />}
+      title="Relatório do suporte"
+      description={
+        <span className="tabular-nums">
+          {reportHeadingLine(period, query.data?.generatedAt ?? null)}
+        </span>
+      }
     >
       <ReportPrintMark />
       <div className="print:hidden">
@@ -136,11 +127,14 @@ function AdminReportPage() {
             onPeriodChange={onPeriodChange}
             spreadsheets={spreadsheets}
             teamNames={{ checked: showNames, onChange: setShowNames }}
+            showStatus={false}
           />
         </ListToolbar>
       </div>
+      <QueueNowStrip />
       <MonthlyReportContent
         period={period}
+        showStatus={false}
         query={query}
         team={team}
         generatedBy={session.user.name}

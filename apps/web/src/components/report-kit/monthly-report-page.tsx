@@ -88,6 +88,8 @@ interface MonthlyReportPageProps {
   /** The team block (admin); rendered between the cases and the rules. */
   team?: ReactNode;
   teamNames?: { checked: boolean; onChange: (checked: boolean) => void } | undefined;
+  /** False where the page title already carries the period's status (the team console). */
+  showStatus?: boolean | undefined;
   /** An account notice for the whole page, shown right under the header, never above the title. */
   notice?: ReactNode;
 }
@@ -206,7 +208,7 @@ function ReportBody({
 
 type ReportControlsProps = Pick<
   MonthlyReportPageProps,
-  "period" | "onPeriodChange" | "spreadsheets" | "teamNames"
+  "period" | "onPeriodChange" | "spreadsheets" | "teamNames" | "showStatus"
 >;
 
 /** The month stepper, the period picker and "Baixar" (the page as PDF plus the spreadsheets). */
@@ -219,7 +221,11 @@ export function MonthlyReportControls(props: ReportControlsProps) {
   };
   return (
     <>
-      <PeriodControls period={props.period} onChange={props.onPeriodChange} />
+      <PeriodControls
+        period={props.period}
+        onChange={props.onPeriodChange}
+        showStatus={props.showStatus}
+      />
       <DownloadMenu
         periodLabel={reportPeriodLabel(props.period)}
         options={[pdf, ...props.spreadsheets]}
@@ -257,7 +263,7 @@ function ReportHeader(props: MonthlyReportPageProps) {
 
 type ReportContentProps = Pick<
   MonthlyReportPageProps,
-  "period" | "query" | "team" | "generatedBy"
+  "period" | "query" | "team" | "generatedBy" | "showStatus"
 > & {
   spreadsheets?: readonly DownloadOption[];
 };
@@ -282,7 +288,7 @@ export function MonthlyReportContent(props: ReportContentProps) {
   const periodLabel = reportPeriodLabel(period);
   return (
     <>
-      {period.status === "partial" && query.data ? (
+      {period.status === "partial" && query.data && props.showStatus !== false ? (
         <p className="-mt-5 flex items-center gap-2 text-footnote text-muted-foreground">
           <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-brand" />
           Período em andamento: números até hoje às{" "}

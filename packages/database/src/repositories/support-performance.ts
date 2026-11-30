@@ -186,7 +186,8 @@ async function replyRows(database: Database, since: Date): Promise<TeamReplyRow[
     );
 }
 
-async function queueRows(database: Database, now: Date): Promise<QueueRow[]> {
+/** The platform tickets still open right now, with who has each and whether it is late. */
+export async function getSupportQueueRows(database: Database, now: Date): Promise<QueueRow[]> {
   return database
     .select({
       ...subjectColumns,
@@ -231,7 +232,7 @@ export async function getSupportPerformanceRows(
     resolutionRows(database, input.previousSince),
     ratingRows(database, input.previousSince),
     replyRows(database, input.since),
-    queueRows(database, input.now),
+    getSupportQueueRows(database, input.now),
     staffRows(database),
   ]);
   return { opened, resolutions, ratings, replies, queue, staff };
