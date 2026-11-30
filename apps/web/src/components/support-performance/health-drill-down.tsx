@@ -129,9 +129,9 @@ function WeeklyBars({
   return (
     <figure
       aria-label={`${HEALTH_METRIC_LABELS[metric.key]} por período, com a meta`}
-      className="@container flex min-w-0 flex-col gap-2"
+      className="@container flex min-w-0 flex-1 flex-col gap-2"
     >
-      <div className="relative flex h-28 items-end gap-3 shadow-[inset_0_-1px_0_var(--border)]">
+      <div className="relative flex min-h-28 flex-1 items-end gap-3 shadow-[inset_0_-1px_0_var(--border)]">
         <WeeklyTarget percent={markPercent} />
         {points.map((point, index) => (
           <WeeklyBar
@@ -166,7 +166,7 @@ function StarRows({ report }: { report: SupportPerformanceReport }) {
   const total = counts.reduce((sum, amount) => sum + amount, 0);
   const rows = counts.map((amount, index) => ({ stars: index + 1, amount })).toReversed();
   return (
-    <div className="space-y-3">
+    <div className="flex flex-1 flex-col gap-3">
       <p className="flex items-baseline gap-2">
         <span className="text-3xl font-semibold tracking-tight tabular-nums">
           {formatHealthValue("rating", report.overview.rating.value)}
@@ -181,7 +181,7 @@ function StarRows({ report }: { report: SupportPerformanceReport }) {
           / 5 · {count.format(total)} {total === 1 ? "avaliação" : "avaliações"}
         </span>
       </p>
-      <ul className="space-y-1.5" aria-label="Notas por estrelas">
+      <ul className="flex flex-1 flex-col justify-around gap-1.5" aria-label="Notas por estrelas">
         {rows.map((row) => (
           <li
             key={row.stars}
@@ -314,7 +314,7 @@ export function HealthDrillDown({
 }) {
   return (
     <section aria-labelledby="health-drill-down-title" className="support-drawer scroll-mt-24">
-      <div className="min-w-0 space-y-3">
+      <div className="flex min-w-0 flex-col gap-3">
         <p className="text-footnote text-muted-foreground">
           <span id="health-drill-down-title" className="font-medium text-foreground">
             {HEALTH_METRIC_LABELS[metric.key]}
