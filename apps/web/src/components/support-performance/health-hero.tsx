@@ -91,16 +91,34 @@ function TargetBar({ metric }: { metric: SupportHealthMetric }) {
   );
 }
 
+/** "Fora do prazo agora" inside the on-time card: the same deadline, seen right now. */
+function LateNowLine({ metric }: { metric: SupportHealthMetric }) {
+  return (
+    <span className="flex justify-between gap-2 border-t border-border pt-2 text-xs">
+      <span className="text-muted-foreground">
+        {HEALTH_METRIC_LABELS[metric.key]}:{" "}
+        <strong className={cn("font-semibold tabular-nums", LEVEL_TEXT[metric.level])}>
+          {formatHealthValue(metric.key, metric.current)}
+        </strong>
+      </span>
+      <span className="text-muted-foreground tabular-nums">{healthTargetShort(metric)}</span>
+    </span>
+  );
+}
+
 function MetricButton({
   metric,
   selected,
   ratingSample,
+  lateNow,
   onSelect,
 }: {
   metric: SupportHealthMetric;
   selected: boolean;
   /** How many ratings the rating stands on; shown on the rating's card only. */
   ratingSample: number | undefined;
+  /** The late-right-now target, shown inside the on-time card. */
+  lateNow: SupportHealthMetric | undefined;
   onSelect: () => void;
 }) {
   return (
@@ -132,6 +150,7 @@ function MetricButton({
         </span>
         <span className="text-muted-foreground tabular-nums">{healthTargetShort(metric)}</span>
       </span>
+      {lateNow === undefined ? null : <LateNowLine metric={lateNow} />}
     </button>
   );
 }
@@ -146,18 +165,23 @@ function MetricPicker({
   selected: HealthMetricKey;
   ratingSample: number;
 } & HeroActions) {
+  const lateNow = metrics.find((metric) => metric.key === "overdue_now");
+  const picked = selected === "overdue_now" ? "on_time" : selected;
   return (
     <fieldset className="support-metrics">
       <legend className="sr-only">Metas do suporte</legend>
-      {metrics.map((metric) => (
-        <MetricButton
-          key={metric.key}
-          metric={metric}
-          selected={metric.key === selected}
-          ratingSample={metric.key === "rating" ? ratingSample : undefined}
-          onSelect={() => onSelectMetric(metric.key)}
-        />
-      ))}
+      {metrics
+        .filter((metric) => metric.key !== "overdue_now")
+        .map((metric) => (
+          <MetricButton
+            key={metric.key}
+            metric={metric}
+            selected={metric.key === picked}
+            ratingSample={metric.key === "rating" ? ratingSample : undefined}
+            lateNow={metric.key === "on_time" ? lateNow : undefined}
+            onSelect={() => onSelectMetric(metric.key)}
+          />
+        ))}
     </fieldset>
   );
 }

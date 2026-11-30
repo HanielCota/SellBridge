@@ -308,9 +308,12 @@ function QueueLink({ metric }: { metric: SupportHealthMetric }) {
 export function HealthDrillDown({
   metric,
   report,
+  lateNow,
 }: {
   metric: SupportHealthMetric;
   report: SupportPerformanceReport;
+  /** On the on-time drawer: the late-right-now target, for its way into the late queue. */
+  lateNow?: SupportHealthMetric | undefined;
 }) {
   return (
     <section aria-labelledby="health-drill-down-title" className="support-drawer scroll-mt-24">
@@ -333,7 +336,7 @@ export function HealthDrillDown({
       </div>
       <div className="min-w-0 space-y-2">
         <DrillTickets metric={metric} report={report} />
-        <QueueLink metric={metric} />
+        <QueueLink metric={lateNow ?? metric} />
       </div>
     </section>
   );
