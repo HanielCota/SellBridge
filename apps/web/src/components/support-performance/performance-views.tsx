@@ -50,7 +50,14 @@ function toOrigin(value: string | undefined): SupportOrigin {
 }
 
 /** The reports' periods this screen offers, in the same order as the sales dashboard. */
-const PERIOD_PRESETS: readonly SupportPeriodPreset[] = ["today", "7d", "30d", "90d", "custom"];
+const PERIOD_PRESETS: readonly SupportPeriodPreset[] = [
+  "month",
+  "today",
+  "7d",
+  "30d",
+  "90d",
+  "custom",
+];
 
 interface ViewProps {
   report: SupportPerformanceReport;

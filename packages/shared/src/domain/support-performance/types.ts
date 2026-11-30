@@ -12,7 +12,7 @@ export const SUPPORT_ORIGINS = ["todos", "revendedor", "fornecedor"] as const;
 export type SupportOrigin = (typeof SUPPORT_ORIGINS)[number];
 
 /** The periods the screen offers: the reports' presets, from today to a custom range. */
-export const SUPPORT_PERIODS = ["today", "7d", "30d", "90d", "custom"] as const;
+export const SUPPORT_PERIODS = ["month", "today", "7d", "30d", "90d", "custom"] as const;
 export type SupportPeriodPreset = (typeof SUPPORT_PERIODS)[number];
 
 /** Hour by hour for one day, day by day up to six weeks, week by week beyond. */

@@ -172,10 +172,13 @@ export function bucketTitle(start: string, bucket: SupportBucket): string {
     : `Semana de ${day}`;
 }
 
-/** "hoje", "em 30 dias" or "no período escolhido", after a figure's name. */
+/** "hoje", "neste mês", "em 30 dias" or "no período escolhido", after a figure's name. */
 export function periodWhen(period: SupportPeriod): string {
   if (period.preset === "today") {
     return "hoje";
+  }
+  if (period.preset === "month") {
+    return "neste mês";
   }
   return period.preset === "custom" ? "no período escolhido" : `em ${period.days} dias`;
 }

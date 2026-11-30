@@ -145,3 +145,35 @@ describe("support report periods", () => {
     ]);
   });
 });
+
+// 2026-10-24 12:00 in Brasília: this month has lived 23 days and 12 hours.
+function monthPeriod(previousUntil?: Date): SupportReportPeriod {
+  return { preset: "month", ...resolvePeriod({ period: "month" }, NOW), previousUntil };
+}
+
+describe("support report comparison window", () => {
+  const lateInPreviousMonth = opened({ createdAt: new Date("2026-09-28T15:00:00Z") });
+  const earlyInPreviousMonth = opened({ createdAt: new Date("2026-09-10T15:00:00Z") });
+
+  it("compares with the stretch of the previous month already lived when cut", () => {
+    const result = buildSupportPerformanceReport({
+      rows: rows({ opened: [lateInPreviousMonth, earlyInPreviousMonth] }),
+      now: NOW,
+      period: monthPeriod(new Date("2026-09-24T15:00:00Z")),
+      origin: "todos",
+    });
+
+    expect(result.overview.opened.previous).toBe(1);
+  });
+
+  it("keeps the whole previous window when no cut is given", () => {
+    const result = buildSupportPerformanceReport({
+      rows: rows({ opened: [lateInPreviousMonth, earlyInPreviousMonth] }),
+      now: NOW,
+      period: monthPeriod(),
+      origin: "todos",
+    });
+
+    expect(result.overview.opened.previous).toBe(2);
+  });
+});

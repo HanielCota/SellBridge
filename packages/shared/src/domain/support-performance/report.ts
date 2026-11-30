@@ -45,13 +45,15 @@ interface Bounds {
   /** Exclusive end of the period; a custom range in the past ends before today. */
   until: Date;
   previousSince: Date;
+  /** Exclusive end of the comparison window: the period's start, or earlier when cut. */
+  previousUntil: Date;
 }
 
 function splitAt<Row>(rows: readonly Row[], bounds: Bounds, dateOf: (row: Row) => Date) {
   return {
     current: rows.filter((row) => dateOf(row) >= bounds.since && dateOf(row) < bounds.until),
     previous: rows.filter(
-      (row) => dateOf(row) >= bounds.previousSince && dateOf(row) < bounds.since,
+      (row) => dateOf(row) >= bounds.previousSince && dateOf(row) < bounds.previousUntil,
     ),
   };
 }
@@ -249,6 +251,11 @@ export interface SupportReportPeriod {
   from: Date;
   to: Date;
   previousFrom: Date;
+  /**
+   * Where the comparison window stops; left out, it runs up to the period's start. An ongoing
+   * period passes the same stretch already lived, as the monthly report compares.
+   */
+  previousUntil?: Date | undefined;
   days: number;
   bucket: SupportBucket;
   fromDate: string;
@@ -258,6 +265,15 @@ export interface SupportReportPeriod {
 const DAYS_PER_WEEK = 7;
 const DAY_MILLISECONDS = 86_400_000;
 
+function boundsOf(period: SupportReportPeriod): Bounds {
+  return {
+    since: period.from,
+    until: period.to,
+    previousSince: period.previousFrom,
+    previousUntil: period.previousUntil ?? period.from,
+  };
+}
+
 /** Builds the whole support performance report from the raw rows of two periods. */
 export function buildSupportPerformanceReport(input: {
   rows: SupportPerformanceRows;
@@ -266,7 +282,7 @@ export function buildSupportPerformanceReport(input: {
   origin: SupportOrigin;
 }): SupportPerformanceReport {
   const { period, now } = input;
-  const bounds = { since: period.from, until: period.to, previousSince: period.previousFrom };
+  const bounds = boundsOf(period);
   const until = new Date(Math.min(now.getTime(), period.to.getTime()));
   const starts = bucketStarts(period.from, until, period.bucket);
   const { opened, resolutions, ratings, queue, replies } = rowsOfPeriod(input, bounds);
