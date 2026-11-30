@@ -137,7 +137,12 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     permission: "settings.manage",
     group: "Equipe",
   },
-  { label: "Equipe", to: "/admin/equipe", permission: "customers.manage", group: "Equipe" },
+  {
+    label: "Acessos da equipe",
+    to: "/admin/equipe",
+    permission: "customers.manage",
+    group: "Equipe",
+  },
   { label: "Auditoria", to: "/admin/auditoria", permission: "audit.view", group: "Equipe" },
   // Review comments sit next to the suppliers they talk about, for moderation (admin, supervisor).
   {

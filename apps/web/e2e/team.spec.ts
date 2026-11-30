@@ -18,7 +18,7 @@ test("o dono convida uma pessoa para a equipe já com o cargo", async ({ page })
   await signIn(page, ADMIN_USER);
   await enableAdminMode(page);
   await gotoHydrated(page, "/admin/equipe");
-  await expect(page.getByRole("heading", { level: 1, name: "Equipe" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Acessos da equipe" })).toBeVisible();
   expect((await new AxeBuilder({ page }).analyze()).violations.map((item) => item.id)).toEqual([]);
 
   await page.getByRole("button", { name: "Convidar pessoa" }).first().click();

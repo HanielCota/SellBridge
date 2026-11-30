@@ -29,7 +29,7 @@ const teamQueryOptions = () => queryOptions({ queryKey: ["team"], queryFn: () =>
 
 export const Route = createFileRoute("/_app/admin/equipe")({
   loader: ({ context }) => prefetchOnServer(context.queryClient, teamQueryOptions()),
-  head: () => ({ meta: [{ title: "Equipe | SellBridge" }] }),
+  head: () => ({ meta: [{ title: "Acessos da equipe | SellBridge" }] }),
   component: TeamPage,
 });
 
@@ -283,7 +283,7 @@ function TeamPage() {
   const canInvite = query.data?.canInvite ?? false;
   return (
     <AdminPage
-      title="Equipe"
+      title="Acessos da equipe"
       description="Quem atende os chamados e cuida dos clientes, com o cargo de cada pessoa."
       actions={<InviteButton canInvite={canInvite} onClick={() => setInviting(true)} />}
     >
