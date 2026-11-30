@@ -14,7 +14,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex flex-1 flex-col items-center justify-center px-4 pb-16"
+        className="flex flex-1 flex-col items-center px-4 pt-[6svh] pb-16 sm:pt-[10svh]"
       >
         <div className="flex w-full max-w-md flex-col items-center">
           <BrandLogo
