@@ -54,6 +54,17 @@ describe("product CSV Mercado Livre attributes (item 18)", () => {
     );
   });
 
+  it("restores the leading zeros a spreadsheet drops from a GTIN when its check digit holds", () => {
+    const parsed = parseProductCsv(
+      `${header}\nA;Tênis;89,90;5;;;36000291452;;;;\nB;Tênis;89,90;5;;;36000291453;;;;`,
+    );
+
+    expect(parsed.rows[0]?.product.mercadoLivreAttributes).toEqual({ GTIN: "036000291452" });
+    expect(parsed.errors).toEqual([
+      { line: 3, reason: expect.stringMatching(/GTIN.*36000291453.*dígito verificador/) },
+    ]);
+  });
+
   it("checks GTIN-8, 12, 13 and 14 by their check digit", () => {
     for (const valid of ["96385074", "036000291452", "7891234567895", "17891234567892"]) {
       expect(isValidGtin(valid)).toBe(true);

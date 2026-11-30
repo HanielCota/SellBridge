@@ -294,7 +294,7 @@ export async function disconnectStore(
     .where(and(eq(storeConnections.tenantId, tenantId), eq(storeConnections.id, storeConnectionId)))
     .returning({ id: storeConnections.id });
   if (!row) {
-    throw notFoundError("Loja não encontrada");
+    throw notFoundError("Loja não encontrada. Atualize a página de Lojas e tente de novo.");
   }
 }
 

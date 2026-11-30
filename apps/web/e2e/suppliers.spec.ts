@@ -292,6 +292,8 @@ test.describe("fornecedores e catálogo", () => {
 
   test("mostra erro amigável para fornecedor inexistente", async ({ page }) => {
     await gotoHydrated(page, "/fornecedores/00000000-0000-4000-8000-000000000000");
-    await expect(page.getByText("Fornecedor não encontrado")).toBeVisible();
+    await expect(
+      page.getByText("Fornecedor não encontrado. Volte à lista de fornecedores e escolha outro."),
+    ).toBeVisible();
   });
 });

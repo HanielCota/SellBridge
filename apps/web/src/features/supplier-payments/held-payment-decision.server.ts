@@ -28,7 +28,7 @@ function isDecidable(payment: ShipmentPayment): boolean {
 export async function loadHeldPaymentDecision(shipmentPaymentId: string) {
   const payment = await findShipmentPaymentById(database, shipmentPaymentId);
   if (payment?.provider !== "asaas") {
-    throw notFoundError("Pagamento não encontrado.");
+    throw notFoundError("Pagamento não encontrado. Volte a Problemas e abra de novo.");
   }
   return {
     amountCents: payment.amountCents,
@@ -49,7 +49,7 @@ export async function loadHeldPaymentDecision(shipmentPaymentId: string) {
 export async function loadManualRefund(shipmentPaymentId: string) {
   const found = await findManualRefundCase(database, shipmentPaymentId);
   if (found?.payment.provider !== "asaas") {
-    throw notFoundError("Pagamento não encontrado.");
+    throw notFoundError("Pagamento não encontrado. Volte a Problemas e abra de novo.");
   }
   const { payment } = found;
   const now = new Date();

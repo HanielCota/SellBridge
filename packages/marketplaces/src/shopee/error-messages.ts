@@ -21,8 +21,18 @@ const KNOWN_MESSAGES: Readonly<Record<string, string>> = {
     "A loja está bloqueada na Shopee. Resolva o bloqueio na Central do Vendedor e conecte a loja de novo.",
 };
 
+/**
+ * Shopee refuses every change to an item it banned, deleted or holds for review
+ * ("... the product <id> status is abnormal"). Trying again cannot help until the seller fixes it.
+ */
+const ITEM_ABNORMAL_PATTERN = /status is abnormal/i;
+
+export const SHOPEE_ITEM_BLOCKED_MESSAGE =
+  "A Shopee bloqueou este anúncio (banido, apagado ou em análise) e não aceita mudanças nele. Resolva na Central do Vendedor da Shopee; o SellBridge volta a atualizar o anúncio sozinho depois.";
+
 /** Refusals told apart by Shopee's `message`, seen in production answers to `add_item`. */
 const KNOWN_TEXTS: readonly { readonly pattern: RegExp; readonly explanation: string }[] = [
+  { pattern: ITEM_ABNORMAL_PATTERN, explanation: SHOPEE_ITEM_BLOCKED_MESSAGE },
   {
     pattern: /CEST of NCM/i,
     explanation:

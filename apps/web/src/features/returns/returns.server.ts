@@ -74,7 +74,7 @@ async function storeSidePhotos(
   const claimId = parseId(claimIdParam, "Devolução");
   const side = await requireReturnSide(database, { claimId, tenantId: session.tenantId });
   if (side !== expected) {
-    throw notFoundError("Devolução não encontrada");
+    throw notFoundError("Devolução não encontrada. Atualize a página e tente de novo.");
   }
   const formData = await readUploadForm(request, session.userId);
   const files = await validateAttachments(formData);

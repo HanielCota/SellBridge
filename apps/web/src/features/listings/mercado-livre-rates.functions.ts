@@ -34,7 +34,7 @@ export const getListingMercadoLivreRates = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) => {
     const scope = await findListingPricingScope(database, context.tenantId, data.listingId);
     if (scope === null) {
-      throw notFoundError("Publicação não encontrada");
+      throw notFoundError("Publicação não encontrada. Atualize a lista de publicações.");
     }
     return readMercadoLivreRates(context.tenantId, scope);
   });

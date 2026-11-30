@@ -136,7 +136,7 @@ beforeEach(() => {
     query.provider === "asaas" ? asaasAccount : account,
   );
   mocks.findChoice.mockResolvedValue(null);
-  mocks.openAsaasCheckout.mockResolvedValue({ checkoutUrl: ASAAS_CHECKOUT });
+  mocks.openAsaasCheckout.mockResolvedValue({ kind: "redirect", checkoutUrl: ASAAS_CHECKOUT });
   mocks.start.mockResolvedValue({ ...earlierPayment, checkoutExpiresAt: null });
   mocks.createCheckout.mockResolvedValue({
     preferenceId: "pref-second",
@@ -177,7 +177,8 @@ describe("startSupplierCheckout", () => {
 
     const result = await startSupplierCheckout(request);
 
-    expect(result.checkoutUrl).toContain("pref_id=second");
+    expect(result).toMatchObject({ kind: "redirect" });
+    expect(result.kind === "redirect" ? result.checkoutUrl : null).toContain("pref_id=second");
     expect(mocks.save).toHaveBeenCalledWith(
       {},
       expect.objectContaining({ preferenceId: "pref-second" }),
@@ -193,7 +194,7 @@ describe("startSupplierCheckout across providers", () => {
 
     const result = await startSupplierCheckout(request);
 
-    expect(result.checkoutUrl).toBe(earlierPayment.checkoutUrl);
+    expect(result.kind === "redirect" ? result.checkoutUrl : null).toBe(earlierPayment.checkoutUrl);
     expect(mocks.openAsaasCheckout).not.toHaveBeenCalled();
   });
 
@@ -203,7 +204,7 @@ describe("startSupplierCheckout across providers", () => {
 
     const result = await startSupplierCheckout(request);
 
-    expect(result.checkoutUrl).toBe(ASAAS_CHECKOUT);
+    expect(result.kind === "redirect" ? result.checkoutUrl : null).toBe(ASAAS_CHECKOUT);
     expect(mocks.start).toHaveBeenCalledWith({}, expect.objectContaining({ provider: "asaas" }));
     expect(mocks.createCheckout).not.toHaveBeenCalled();
   });
@@ -234,7 +235,8 @@ describe("startSupplierCheckout across providers", () => {
       account: asaasAccount,
       payment: asaasAttempt,
     });
-    expect(result.checkoutUrl).toContain("pref_id=second");
+    expect(result).toMatchObject({ kind: "redirect" });
+    expect(result.kind === "redirect" ? result.checkoutUrl : null).toContain("pref_id=second");
   });
 
   it("says an Asaas payment that got there first is protected, not with the supplier", async () => {
@@ -284,7 +286,7 @@ describe("startSupplierCheckout across providers", () => {
     expect(mocks.openAsaasCheckout).toHaveBeenCalledWith(
       expect.objectContaining({ payMethod: "CREDIT_CARD" }),
     );
-    expect(result.checkoutUrl).toBe(ASAAS_CHECKOUT);
+    expect(result.kind === "redirect" ? result.checkoutUrl : null).toBe(ASAAS_CHECKOUT);
   });
 
   it("leaves the Asaas charges alone while the parcel is still paid through Asaas", async () => {
@@ -295,7 +297,7 @@ describe("startSupplierCheckout across providers", () => {
     const result = await startSupplierCheckout(request);
 
     expect(mocks.leaveAsaasCharges).not.toHaveBeenCalled();
-    expect(result.checkoutUrl).toBe(ASAAS_CHECKOUT);
+    expect(result.kind === "redirect" ? result.checkoutUrl : null).toBe(ASAAS_CHECKOUT);
   });
 });
 

@@ -43,6 +43,12 @@ const RECORDED_WARNINGS: Readonly<Record<string, (fields: Record<string, unknown
   "supplier_payments.receiving_account_missing": () => true,
   // A sale the periodic order check brought in: its notice was lost, which the team must know.
   "order.found_by_check": () => true,
+  // Failures a worker ends on its own without throwing, so no job failure reports them (29/11/2026).
+  "order.auto_forward_gave_up": () => true,
+  "order.auto_forward_deferred": () => true,
+  "store.held_event_check_failed": () => true,
+  "erp.catalog_read_unconfigured": () => true,
+  "erp.catalog_export_unconfigured": () => true,
 };
 
 interface AreaRule {
@@ -70,7 +76,7 @@ const AREA_RULES: readonly AreaRule[] = [
   {
     area: "orders",
     events:
-      /^order|^fulfillment\.|^shipment\.|^supplier_panel\.|^store\.order|^webhook\.(enqueue|rejected)|reservation|reserve|label/,
+      /^order|^fulfillment\.|^shipment\.|^supplier_panel\.|^store\.order|^store\.held_event|^webhook\.(enqueue|rejected)|reservation|reserve|label/,
     queues: /^webhook-event|^order-|shipment-tracking/,
   },
 ];
@@ -85,7 +91,12 @@ const SCRUBBERS: readonly { pattern: RegExp; replace: (match: string) => string 
   },
   { pattern: /[\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}\b/g, replace: () => REDACTED },
   { pattern: /\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g, replace: () => REDACTED },
-  { pattern: /\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/g, replace: () => REDACTED },
+  // A marketplace item id has 11 digits too ("the product 22912345678 status is abnormal"): it is
+  // what support needs to find the listing, so a number right after "product" or "item" stays.
+  {
+    pattern: /(?<!\b(?:product|item)[\s:=#"]*)\b\d{3}\.?\d{3}\.?\d{3}-?\d{2}\b/gi,
+    replace: () => REDACTED,
+  },
   { pattern: /\b[\w-]{32,}\b/g, replace: (match) => (isUuid(match) ? match : REDACTED) },
 ];
 

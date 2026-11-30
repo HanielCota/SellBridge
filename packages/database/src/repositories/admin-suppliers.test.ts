@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { conflictError } from "@sellbridge/shared/errors";
 import { parseProductCsv } from "@sellbridge/shared/product-csv";
 import { suggestedTaxDefaults } from "@sellbridge/shared/supplier-fiscal";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { listings, storeConnections, supplierProducts, suppliers } from "../schema/index.ts";
 import { createTestDatabase, createTestTenants, testStoreInput } from "../testing/fixtures.ts";
@@ -427,6 +427,70 @@ describe("admin suppliers", () => {
       .set({ fiscalProfile: null })
       .where(eq(suppliers.id, supplierId));
     expect(refusal).toMatchObject({ message: expect.stringContaining("CSOSN") });
+  });
+
+  it("updates the product whose numeric SKU lost its leading zeros in a spreadsheet", async () => {
+    await importRows("sku;titulo;custo;estoque\n00777;Zeros;10,00;5");
+    const content = "sku;titulo;custo;estoque\n777;Zeros atualizado;11,00;6";
+
+    const preview = await previewSupplierProductImport(
+      database,
+      supplierId,
+      parseProductCsv(content).rows,
+    );
+    await importRows(content);
+    const stored = await database
+      .select({ sku: supplierProducts.sku, title: supplierProducts.title })
+      .from(supplierProducts)
+      .where(
+        and(
+          eq(supplierProducts.supplierId, supplierId),
+          inArray(supplierProducts.sku, ["777", "00777"]),
+        ),
+      );
+
+    expect(preview).toMatchObject({ created: 0, updated: 1, newSkus: [] });
+    expect(preview.notices).toEqual([
+      { line: 2, reason: expect.stringContaining('"777" lido como "00777"') },
+    ]);
+    expect(stored).toEqual([{ sku: "00777", title: "Zeros atualizado" }]);
+  });
+
+  it("keeps two lines that differ only in leading zeros as separate products", async () => {
+    await importRows("sku;titulo;custo;estoque\n00778;Zeros;10,00;5");
+    const content = "sku;titulo;custo;estoque\n778;Sem zeros;11,00;6\n0778;Um zero;12,00;7";
+
+    const result = await importRows(content);
+    const stored = await database
+      .select({ sku: supplierProducts.sku, title: supplierProducts.title })
+      .from(supplierProducts)
+      .where(
+        and(
+          eq(supplierProducts.supplierId, supplierId),
+          inArray(supplierProducts.sku, ["778", "0778", "00778"]),
+        ),
+      )
+      .orderBy(asc(supplierProducts.sku));
+
+    expect(result).toMatchObject({ created: 2, updated: 0 });
+    expect(stored).toEqual([
+      { sku: "00778", title: "Zeros" },
+      { sku: "0778", title: "Um zero" },
+      { sku: "778", title: "Sem zeros" },
+    ]);
+  });
+
+  it("does not drop the leading zeros a line brings to match a shorter stored SKU", async () => {
+    await importRows("sku;titulo;custo;estoque\n779;Sem zeros;10,00;5");
+    const content = "sku;titulo;custo;estoque\n00779;Com zeros;11,00;6";
+
+    const preview = await previewSupplierProductImport(
+      database,
+      supplierId,
+      parseProductCsv(content).rows,
+    );
+
+    expect(preview).toMatchObject({ created: 1, updated: 0, newSkus: ["00779"], notices: [] });
   });
 
   it("previews and upserts by supplier/SKU while retaining ids and suggested prices", async () => {

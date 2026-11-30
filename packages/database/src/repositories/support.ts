@@ -255,7 +255,7 @@ async function lockTicket(transaction: Transaction, ticketId: string, tenantId: 
     .limit(1)
     .for("update");
   if (!ticket) {
-    throw notFoundError("Chamado não encontrado");
+    throw notFoundError("Chamado não encontrado. Volte à lista de chamados e abra de novo.");
   }
   return ticket;
 }
@@ -456,7 +456,7 @@ export async function rateTicket(
     const ticket = await lockTicket(transaction, input.ticketId, input.tenantId);
     // Ratings measure the team; a supplier conversation is not the team's to be rated on.
     if (ticket.audience !== "platform") {
-      throw notFoundError("Chamado não encontrado");
+      throw notFoundError("Chamado não encontrado. Volte à lista de chamados e abra de novo.");
     }
     assertCanRate(ticket.status, ticket.ratedAt);
     const comment = input.comment?.trim();
@@ -611,7 +611,7 @@ export async function markTicketRead(
     )
     .limit(1);
   if (!message) {
-    throw notFoundError("Chamado não encontrado");
+    throw notFoundError("Chamado não encontrado. Volte à lista de chamados e abra de novo.");
   }
   await markRead(database, input.ticketId, input.userId, message.createdAt);
 }
@@ -826,7 +826,7 @@ async function findThreadTicket(
     .where(websiteTicketSql(ticketId, tenantId))
     .limit(1);
   if (!ticket) {
-    throw notFoundError("Chamado não encontrado");
+    throw notFoundError("Chamado não encontrado. Volte à lista de chamados e abra de novo.");
   }
   return ticket;
 }
@@ -1085,7 +1085,7 @@ export async function getAttachment(
     )
     .limit(1);
   if (!row) {
-    throw notFoundError("Anexo não encontrado");
+    throw notFoundError("Anexo não encontrado. Atualize a conversa e abra o anexo de novo.");
   }
   return row;
 }

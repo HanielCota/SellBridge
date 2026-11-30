@@ -19,6 +19,7 @@ import { DraftProductsNotice } from "./draft-products-notice";
 import { TeamNoticesCard } from "./team-notices-card";
 import { SupplierSalesOverview } from "./supplier-sales-overview";
 import type { SupplierSalesSearch } from "@/features/supplier-panel/sales/sales-search";
+import { SectionBoundary } from "@/components/feedback/section-boundary";
 
 interface SupplierHomeProps {
   supplierId: string;
@@ -71,7 +72,9 @@ export function SupplierHome(props: SupplierHomeProps) {
     <div className="space-y-8">
       {header}
       <PanelNotice />
-      <TeamNoticesCard supplierId={supplierId} active={active} />
+      <SectionBoundary section="team-notices">
+        <TeamNoticesCard supplierId={supplierId} active={active} />
+      </SectionBoundary>
       <DraftProductsNotice
         count={query.data?.draftProducts ?? 0}
         draftsHref={hrefFor({ area: "catalog", filter: "draft" })}
@@ -84,11 +87,15 @@ export function SupplierHome(props: SupplierHomeProps) {
       ) : query.data === undefined ? (
         <HomeQueueSkeleton />
       ) : (
-        <HomeQueue supplierId={supplierId} data={query.data} hrefFor={hrefFor} active={active} />
+        <SectionBoundary section="queue">
+          <HomeQueue supplierId={supplierId} data={query.data} hrefFor={hrefFor} active={active} />
+        </SectionBoundary>
       )}
       <section aria-label="Vendas do fornecedor" className="space-y-6">
         <h2 className="section-title">Suas vendas</h2>
-        <SupplierSalesOverview {...props} />
+        <SectionBoundary section="sales">
+          <SupplierSalesOverview {...props} />
+        </SectionBoundary>
       </section>
     </div>
   );

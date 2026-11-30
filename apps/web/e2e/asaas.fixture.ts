@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { logger } from "@sellbridge/shared/logger";
 import type { Plugin } from "vite";
+import { fakePixQrPngBase64 } from "./pix-qr-image.ts";
 
 /**
  * A local stand-in for Asaas (supplier accounts, Conta Escrow, charges, the hosted invoice page,
@@ -43,6 +44,8 @@ interface Charge {
   externalReference: string;
   description: string;
   successUrl: string;
+  /** `YYYY-MM-DD`, as SellBridge sent it. */
+  dueDate: string;
   split: unknown;
   billingType: string;
   deleted: boolean;
@@ -145,6 +148,7 @@ function chargeBody(charge: Charge) {
     netValue: charge.value,
     billingType: charge.billingType,
     externalReference: charge.externalReference,
+    dueDate: charge.dueDate,
     invoiceUrl: invoice.href,
     deleted: charge.deleted,
     escrow: charge.escrow,
@@ -254,6 +258,7 @@ async function createCharge(account: Account, request: IncomingMessage, response
     successUrl: textOf(recordOf(body.callback).successUrl),
     split: body.split,
     billingType: textOf(body.billingType),
+    dueDate: textOf(body.dueDate),
     deleted: false,
     escrow: null,
     refunds: [],
@@ -292,6 +297,30 @@ function ownCharge(request: IncomingMessage, chargeId: string): Charge | null {
   return charge;
 }
 
+/** A card number the fake bank always refuses, like Asaas's sandbox decline card. */
+export const ASAAS_FIXTURE_REFUSED_CARD = "4000000000000002";
+
+/** `POST /v3/payments/{id}/payWithCreditCard`: charges the open card charge at once. */
+async function payWithCard(
+  request: IncomingMessage,
+  charge: Charge,
+  response: ServerResponse,
+): Promise<void> {
+  const body = await readJson(request);
+  const number = textOf(recordOf(body.creditCard).number);
+  if (charge.billingType !== "CREDIT_CARD" || charge.status !== "PENDING") {
+    json(response, 400, { errors: [{ code: "invalid_action", description: "Cobrança fechada." }] });
+    return;
+  }
+  if (number === ASAAS_FIXTURE_REFUSED_CARD) {
+    json(response, 400, {
+      errors: [{ code: "invalid_creditCard", description: "Transação não autorizada." }],
+    });
+    return;
+  }
+  json(response, 200, chargeBody(receive(charge, "CREDIT_CARD")));
+}
+
 function chargeAction(
   request: IncomingMessage,
   chargeId: string,
@@ -315,7 +344,29 @@ function chargeAction(
     json(response, charge.escrow === null ? 404 : 200, charge.escrow ?? {});
     return;
   }
+  if (action === "/pixQrCode") {
+    pixQrCode(charge, response);
+    return;
+  }
+  if (action === "/payWithCreditCard" && request.method === "POST") {
+    void payWithCard(request, charge, response);
+    return;
+  }
   json(response, 200, chargeBody(charge));
+}
+
+/** The Pix code of a charge, as `GET /v3/payments/{id}/pixQrCode` answers. */
+function pixQrCode(charge: Charge, response: ServerResponse): void {
+  if (charge.billingType !== "PIX" || charge.status !== "PENDING") {
+    json(response, 400, { errors: [{ code: "invalid_action", description: "Cobrança sem Pix." }] });
+    return;
+  }
+  const payload = `00020101021226820014br.gov.bcb.pix2560e2e.sellbridge.test/pix/${charge.id}5204000053039865802BR5925SELLBRIDGE TESTE6009SAO PAULO62070503***6304E2E0`;
+  json(response, 200, {
+    encodedImage: fakePixQrPngBase64(payload),
+    payload,
+    expirationDate: `${dayFromNow(365)} 23:59:59`,
+  });
 }
 
 /** Charges are replaced, never changed in place. */

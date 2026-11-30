@@ -180,6 +180,27 @@ describe("order auto-forward", () => {
     expect(await shipmentsOf(order.id)).toEqual([]);
   });
 
+  it("names the account and store when it gives up, so the problem shows whose order it is", async () => {
+    const warn = vi.spyOn(logger, "warn");
+    try {
+      const order = await paidOrder();
+      readAddress.mockRejectedValue(
+        marketplaceError("O Mercado Livre ainda não criou o envio deste pedido.", {
+          retryable: false,
+        }),
+      );
+
+      await processor()(job(order.id, 4));
+
+      expect(warn).toHaveBeenCalledWith(
+        "order.auto_forward_gave_up",
+        expect.objectContaining({ tenantId: tenants.first, storeConnectionId: storeId }),
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("keeps the forward when the e-mail fails and says so in the history", async () => {
     const order = await paidOrder();
     sendEmail.mockRejectedValue(new Error("provider down"));
