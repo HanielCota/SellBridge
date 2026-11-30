@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { hasComment, hasNoReviews, reasonLabels } from "./moderated-reviews";
+import { hasComment, hasNoReviews, reviewReasons } from "./moderated-reviews";
 
-describe("reasonLabels", () => {
-  it("names each known reason and skips tags the app no longer knows", () => {
-    expect(reasonLabels(["dispatch:bad", "old:tag", "packaging:good"])).toEqual([
-      "Atrasou o despacho",
-      "Boa embalagem",
+describe("reviewReasons", () => {
+  it("names each known reason as praise or complaint and skips tags the app no longer knows", () => {
+    expect(reviewReasons(["dispatch:bad", "old:tag", "packaging:good"])).toEqual([
+      { label: "Atrasou o despacho", praise: false },
+      { label: "Boa embalagem", praise: true },
     ]);
-    expect(reasonLabels([])).toEqual([]);
+    expect(reviewReasons([])).toEqual([]);
   });
 });
 
