@@ -146,7 +146,7 @@ function Overview({ report, search, onChange }: ViewProps) {
         />
       )}
       <div className="support-band support-band-rail">
-        <div className="flex min-w-0 flex-col gap-4 xl:gap-5">
+        <div className="flex min-w-0 flex-col gap-4 *:shrink-0 xl:gap-5">
           <PerformanceChartCard
             report={report}
             chart={search.grafico}
@@ -154,7 +154,7 @@ function Overview({ report, search, onChange }: ViewProps) {
           />
           {today === null ? null : <TodayTimeline report={report} today={today} />}
         </div>
-        <div className="flex min-w-0 flex-col gap-4 max-xl:order-first xl:gap-5">
+        <div className="flex min-w-0 flex-col gap-4 *:shrink-0 max-xl:order-first xl:gap-5">
           <NextStepsCard report={report} handlers={handlers} />
           <TeamCard report={report} />
           <SubjectsCard report={report} />
