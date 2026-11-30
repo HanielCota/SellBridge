@@ -63,7 +63,7 @@ export async function lockSupplier(database: DatabaseExecutor, supplierId: strin
     .where(eq(suppliers.id, supplierId))
     .for("update");
   if (supplier === undefined) {
-    throw notFoundError("Fornecedor não encontrado");
+    throw notFoundError("Fornecedor não encontrado. Atualize a página e tente de novo.");
   }
 }
 
@@ -283,7 +283,9 @@ export async function addCombinationsToModel(
     .from(productModels)
     .where(and(eq(productModels.id, modelId), eq(productModels.supplierId, supplierId)));
   if (model === undefined) {
-    throw notFoundError("Modelo não encontrado neste fornecedor");
+    throw notFoundError(
+      "Modelo não encontrado neste fornecedor. Atualize a página e abra o produto de novo pela lista.",
+    );
   }
   const storedColors = await transaction
     .select({ name: productModelColors.name, imageUrls: productModelColors.imageUrls })
@@ -385,7 +387,9 @@ export async function updateProductModel(
       .where(and(eq(productModels.id, modelId), eq(productModels.supplierId, supplierId)))
       .returning({ id: productModels.id });
     if (model === undefined) {
-      throw notFoundError("Modelo não encontrado neste fornecedor");
+      throw notFoundError(
+        "Modelo não encontrado neste fornecedor. Atualize a página e abra o produto de novo pela lista.",
+      );
     }
     await rewriteCombinations(transaction, modelId, values);
   });

@@ -198,6 +198,17 @@ describe("scrubText", () => {
 
     expect(scrubText(text)).toBe(text);
   });
+
+  it("keeps the marketplace item id support needs to find the listing", () => {
+    const text =
+      "All the fields cannot be updated because the product 22912345678 status is abnormal";
+
+    expect(scrubText(text)).toBe(text);
+  });
+
+  it("still hides a bare CPF that is not an item id", () => {
+    expect(scrubText("comprador 98765432100 recusado")).toBe("comprador [redacted] recusado");
+  });
 });
 
 function duplicatePayment(problemKey: string) {

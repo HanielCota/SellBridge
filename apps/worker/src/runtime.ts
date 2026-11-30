@@ -35,6 +35,7 @@ import { createRedisSlotStore } from "@sellbridge/shared/redis-slots";
 import { createTokenCipher } from "@sellbridge/shared/token-cipher";
 import { createCnpjLookup } from "@sellbridge/shared/cnpj-lookup";
 import { installErrorAlerts } from "@sellbridge/shared/error-alerts";
+import { installProcessSafetyNet } from "@sellbridge/shared/process-safety-net";
 import { installProblemRecorder } from "@sellbridge/database/problem-recorder";
 import { installPortugueseZodMessages } from "@sellbridge/shared/zod-messages";
 import { conflictError } from "@sellbridge/shared/errors";
@@ -838,6 +839,7 @@ export async function startWorker(
   options: WorkerOptions = {},
 ): Promise<void> {
   installErrorAlerts({ webhookUrl: environment.ALERT_WEBHOOK_URL, service: "worker" });
+  installProcessSafetyNet({ service: "worker" });
   installPortugueseZodMessages();
   const context = createContext(connectors, options);
   installProblemRecorder(context.database, { service: "worker" });

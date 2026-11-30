@@ -220,7 +220,7 @@ export async function findReturnPhoto(
       row.sellerTenantId === input.tenantId ||
       row.supplierOrganizationId === input.tenantId);
   if (!allowed) {
-    throw notFoundError("Foto não encontrada");
+    throw notFoundError("Foto não encontrada. Atualize a página do pedido e tente de novo.");
   }
   return { storageKey: row.storageKey, fileName: row.fileName, mimeType: row.mimeType };
 }

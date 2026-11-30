@@ -107,7 +107,9 @@ async function writeModel(
     .for("update");
   if (stored === undefined || stored.supplierId !== input.supplierId) {
     // The id exists under another supplier: never reveal or touch it.
-    throw notFoundError("Produto não encontrado neste fornecedor");
+    throw notFoundError(
+      "Produto não encontrado neste fornecedor. Atualize a lista de produtos e abra de novo.",
+    );
   }
   const sameVersion =
     input.expectedUpdatedAt !== undefined &&
@@ -495,7 +497,9 @@ async function requireModel(
 ): Promise<ProductModelDetail> {
   const detail = await getProductModel(transaction, ref);
   if (detail === null) {
-    throw notFoundError("Produto não encontrado neste fornecedor");
+    throw notFoundError(
+      "Produto não encontrado neste fornecedor. Atualize a lista de produtos e abra de novo.",
+    );
   }
   return detail;
 }

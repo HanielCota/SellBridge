@@ -73,7 +73,7 @@ async function upsertTenantProfile(
       .returning();
     if (saved === undefined) {
       // An upsert always returns its row; this only guards the destructuring.
-      throw notFoundError("Cadastro não encontrado");
+      throw notFoundError("Cadastro não encontrado. Atualize a página e tente de novo.");
     }
     return saved;
   } catch (error) {
@@ -283,7 +283,10 @@ export async function saveProductSourceChoice(
         .from(suppliers)
         .where(and(eq(suppliers.id, supplierId), supplierOpenToResellers(), publicSupplier()))
         .for("share");
-      if (supplier === undefined) throw notFoundError("Fornecedor não encontrado ou inativo.");
+      if (supplier === undefined)
+        throw notFoundError(
+          "Este fornecedor não está mais ativo. Escolha outro na lista de fornecedores.",
+        );
     }
     await upsertTenantProfile(transaction, {
       tenantId,

@@ -104,7 +104,7 @@ export async function closeConversationForSupplier(
       .limit(1)
       .for("update");
     if (ticket === undefined) {
-      throw notFoundError("Conversa não encontrada");
+      throw notFoundError("Conversa não encontrada. Volte à lista de conversas e abra de novo.");
     }
     if (ticket.status === "closed") {
       return;

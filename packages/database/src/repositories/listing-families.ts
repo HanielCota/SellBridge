@@ -122,7 +122,7 @@ export async function getSellableProductModel(
   const rows = await sellableCombinationRows(database, tenantId, modelId);
   const [first] = rows;
   if (first === undefined) {
-    throw notFoundError("Produto não encontrado no catálogo");
+    throw notFoundError("Produto não encontrado no catálogo. Volte ao Catálogo e escolha outro.");
   }
   return {
     ...first.model,
@@ -218,7 +218,7 @@ async function assertCombinationsOfModel(
     .where(eq(productModels.id, modelId))
     .for("key share");
   if (model === undefined) {
-    throw notFoundError("Produto não encontrado no catálogo");
+    throw notFoundError("Produto não encontrado no catálogo. Volte ao Catálogo e escolha outro.");
   }
   const combinations = await transaction
     .select({ id: supplierProducts.id })

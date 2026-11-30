@@ -2,18 +2,26 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   openCharge: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  readPixCode: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  payByCard: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  holderPhone: vi.fn<() => string | null>(() => "11987654321"),
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
   findBillingHolder: async () => ({
     fullName: "Ana Revendedora",
     cpf: "52998224725",
+    phone: mocks.holderPhone(),
     company: null,
+    address: { cep: "01001000", number: "10" },
   }),
+  findBillingOwnerEmail: async () => "ana@revenda.test",
   findPayableShipment: async () => null,
 }));
 vi.mock("@sellbridge/payments/asaas", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@sellbridge/payments/asaas")>()),
   openAsaasCharge: mocks.openCharge,
+  readAsaasPixCode: mocks.readPixCode,
+  payAsaasChargeByCard: mocks.payByCard,
 }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
 vi.mock("@/lib/server/marketplaces", () => ({
@@ -37,7 +45,13 @@ import type {
   ShipmentPayment,
   SupplierPaymentAccount,
 } from "@sellbridge/database/repositories";
-import { openAsaasCheckout } from "./asaas-checkout.server";
+import {
+  cardHolderDefaults,
+  cardHolderOf,
+  cardRefusalMessage,
+  openAsaasCheckout,
+  payAsaasParcelByCard,
+} from "./asaas-checkout.server";
 
 const SUPPLIER_ID = "5f0c9a3e-6a1f-4d7e-9a43-8b2d1c3e4f50";
 const payment: ShipmentPayment = {
@@ -115,6 +129,48 @@ describe("openAsaasCheckout", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     mocks.openCharge.mockReset();
+    mocks.readPixCode.mockReset();
+  });
+
+  const opened = {
+    kind: "opened",
+    checkoutUrl: "https://sandbox.asaas.com/i/pay_1",
+    chargeId: "pay_1",
+    dueDate: "2026-12-12",
+  };
+
+  it("hands the reseller the Pix code instead of the gateway's page", async () => {
+    mocks.openCharge.mockResolvedValue(opened);
+    mocks.readPixCode.mockResolvedValue({
+      qrCodePngBase64: "iVBORw0KGgo=",
+      copyCode: "00020101021226820014br.gov.bcb.pix",
+      validUntil: new Date("2026-12-13T02:59:59Z"),
+    });
+
+    const result = await openAsaasCheckout(checkout);
+
+    expect(result).toEqual({
+      kind: "pix",
+      pix: {
+        qrCodePngBase64: "iVBORw0KGgo=",
+        copyCode: "00020101021226820014br.gov.bcb.pix",
+        validUntil: "2026-12-13T02:59:59.000Z",
+      },
+    });
+    expect(JSON.stringify(result)).not.toContain("asaas");
+    expect(mocks.readPixCode).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ chargeId: "pay_1", dueDate: "2026-12-12" }),
+    );
+  });
+
+  it("opens SellBridge's own card form instead of the gateway's page", async () => {
+    mocks.openCharge.mockResolvedValue(opened);
+
+    const result = await openAsaasCheckout({ ...checkout, payMethod: "CREDIT_CARD" });
+
+    expect(result).toEqual({ kind: "card" });
+    expect(mocks.readPixCode).not.toHaveBeenCalled();
   });
 
   it("logs Asaas's own reason when Asaas refuses the charge", async () => {
@@ -137,5 +193,132 @@ describe("openAsaasCheckout", () => {
         issues: ["A data de vencimento é inválida."],
       }),
     );
+  });
+});
+
+describe("card payment on the server", () => {
+  const card = {
+    number: "4111111111111111",
+    holderName: "ANA REVENDEDORA",
+    expiry: { month: "05", year: "2031" },
+    securityCode: "123",
+    holderDocument: "52998224725",
+    phone: "11912345678",
+    cep: "30140071",
+    addressNumber: "250",
+  };
+  const holder = {
+    name: "Ana Revendedora",
+    email: "ana@revenda.test",
+    cpfCnpj: "52998224725",
+    postalCode: "01001000",
+    addressNumber: "10",
+    phone: "11987654321",
+  };
+
+  afterEach(() => {
+    mocks.payByCard.mockReset();
+    mocks.holderPhone.mockReset();
+    mocks.holderPhone.mockReturnValue("11987654321");
+  });
+
+  it("charges the card on the open charge with the reseller's billing data", async () => {
+    mocks.payByCard.mockResolvedValue({ kind: "paid" });
+
+    const result = await payAsaasParcelByCard({
+      account,
+      payment: { ...payment, preferenceId: "pay_1" },
+      card,
+      holder: await cardHolderOf("tenant-1", card),
+    });
+
+    expect(result).toEqual({ kind: "paid" });
+    expect(mocks.payByCard).toHaveBeenCalledWith(expect.anything(), {
+      account,
+      chargeId: "pay_1",
+      card: {
+        holderName: "ANA REVENDEDORA",
+        number: "4111111111111111",
+        expiryMonth: "05",
+        expiryYear: "2031",
+        securityCode: "123",
+      },
+      holder: { ...holder, phone: "11912345678", postalCode: "30140071", addressNumber: "250" },
+    });
+  });
+
+  it("sends another person's card with the CPF and name typed on the form", async () => {
+    const holderOfOtherCard = await cardHolderOf("tenant-1", {
+      ...card,
+      holderDocument: "11144477735",
+      holderName: "BRUNO SOCIO",
+    });
+
+    expect(holderOfOtherCard).toMatchObject({ name: "BRUNO SOCIO", cpfCnpj: "11144477735" });
+  });
+
+  it("never logs Asaas's descriptions when the card payment fails", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    mocks.payByCard.mockRejectedValue(
+      new AsaasError("Asaas answered 422 on /v3/payments/pay_1/payWithCreditCard", {
+        status: 422,
+        codes: ["invalid_creditCard"],
+        issues: ["Cartão 4111111111111111 inválido"],
+      }),
+    );
+
+    await expect(
+      payAsaasParcelByCard({
+        account,
+        payment: { ...payment, preferenceId: "pay_1" },
+        card,
+        holder,
+      }),
+    ).rejects.toThrow(/Não conseguimos conferir/);
+
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("4111111111111111");
+  });
+
+  it("tells the reseller not to pay again when Asaas could not even be read back", async () => {
+    vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    mocks.payByCard.mockRejectedValue(
+      new AsaasError("Asaas unreachable on /v3/payments/pay_1", { status: null }),
+    );
+
+    await expect(
+      payAsaasParcelByCard({
+        account,
+        payment: { ...payment, preferenceId: "pay_1" },
+        card,
+        holder,
+      }),
+    ).rejects.toThrow(/para não pagar duas vezes/);
+  });
+
+  it("tells the reseller the bank refused the card", () => {
+    expect(cardRefusalMessage({ kind: "refused" })).toBe(
+      "O banco recusou o cartão. Confira os dados ou use outro cartão.",
+    );
+  });
+
+  it("tells the reseller not to pay again while the outcome is unknown", () => {
+    expect(cardRefusalMessage({ kind: "unconfirmed" })).toContain("para não pagar duas vezes");
+  });
+
+  it("has no message when the card was charged", () => {
+    expect(cardRefusalMessage({ kind: "paid" })).toBeNull();
+  });
+
+  it("fills the form's contact from the account's billing data, empty when missing", async () => {
+    mocks.holderPhone.mockReturnValue(null);
+
+    const defaults = await cardHolderDefaults("tenant-1");
+
+    expect(defaults).toEqual({
+      holderDocument: "52998224725",
+      phone: "",
+      cep: "01001000",
+      addressNumber: "10",
+    });
   });
 });

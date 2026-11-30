@@ -23,6 +23,14 @@ Leia também `AGENTS.md` (Turborepo) e, para trabalho por itens, `docs/prompts/e
 - Revisar espaçamento entre linhas e indentação antes de terminar (Prettier no projeto).
 - Textos de tela em português do Brasil; código, comentários, commits e PRs em inglês.
 
+## Mensagens de erro para quem usa
+
+Vale para código novo ou alterado; código antigo não é reescrito só por isso.
+
+- Erro que a pessoa deve ler: `AppError` ou um atalho (`notFoundError`, `validationError`, `conflictError`…) com a mensagem em português dizendo o que aconteceu e o que fazer ("Este produto está sem estoque. Adicione unidades antes de publicar."). Nunca só "inválido" ou "não encontrado".
+- `throw new Error` comum chega ao navegador como a mensagem genérica (o servidor troca); use só para o que nunca deveria acontecer.
+- Na tela, todo erro passa por `errorMessage()` de `@/lib/errors` (toast, aviso no campo, quadro de erro); nunca `error.message` direto.
+
 ## Testes de regressão
 
 - Toda correção de bug vem com um teste de regressão que reproduz o bug: o teste precisa falhar sem a correção e passar com ela (rodar nos dois estados antes de concluir).

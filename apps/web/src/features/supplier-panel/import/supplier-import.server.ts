@@ -202,6 +202,7 @@ export async function previewSupplierImport(
     updated: prepared?.preview.updated ?? 0,
     emojisRemoved: prepared?.preview.emojisRemoved ?? 0,
     stockCapped: prepared?.preview.stockCapped ?? [],
+    zerosRestored: prepared?.preview.zerosRestored ?? { ncm: 0, cest: 0, gtin: 0 },
     issues: onSpreadsheetRows(issues, catalog),
     priceWarnings: priceWarnings(normalized, failedLines, catalog),
     grids: prepared?.preview.grids ?? 0,
