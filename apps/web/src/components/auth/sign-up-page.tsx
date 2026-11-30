@@ -216,10 +216,7 @@ export function SignUpPage({
   const signInOptions = authLayoutRoute.useLoaderData();
   const [profileKind, setProfileKind] = useState<ProfileKind>(initialKind);
   return (
-    <div
-      data-auth-wide
-      className="motion-list grid gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-0"
-    >
+    <div data-auth-wide className="motion-list grid gap-8 md:grid-cols-2 md:gap-0">
       <div className="md:col-start-2 md:row-start-1 md:px-10 md:pt-10 md:pb-8">
         <AuthPageHeader title="Criar conta" description={PAGE_COPY[profileKind].description} />
       </div>
