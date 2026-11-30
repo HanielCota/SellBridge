@@ -14,7 +14,6 @@ import {
   auditActorLabel,
   describeAuditEntry,
   describeVisit,
-  visitInsideLabels,
   visitSpanLabel,
 } from "@/features/admin-audit/audit-copy";
 import type { AuditListData } from "@/features/admin-audit/audit.queries";
@@ -24,6 +23,7 @@ import {
   mergeVisits,
   type AuditDay,
   type AuditRow,
+  type AuditVisit,
 } from "@/features/admin-audit/audit-timeline";
 import { useNow } from "@/hooks/use-now";
 import { errorMessage } from "@/lib/errors";
@@ -75,28 +75,32 @@ function Who({ entry }: { entry: AuditEntry }) {
   );
 }
 
-/** The sentence opens the side panel; under it the area dot, or the visit's span and inside. */
+/** "11:00 → 11:18 · pelo chamado #6CFB95 · 2 ações lá dentro": one line, the list in the panel. */
+function visitLine(row: AuditVisit): string {
+  const count = row.actions.length;
+  const inside = count === 0 ? "" : ` · ${count} ${count === 1 ? "ação" : "ações"} lá dentro`;
+  return `${visitSpanLabel(row)}${inside}`;
+}
+
+/**
+ * Every row is two lines, so the list keeps one height: the sentence (it opens the side panel)
+ * and, under it, the area or the visit's span. What was done inside lives in the panel.
+ */
 function What({ row, showArea, onOpen }: { row: AuditRow; showArea: boolean; onOpen: () => void }) {
   const title = row.kind === "visit" ? describeVisit(row) : describeAuditEntry(row.entry);
-  const inside = row.kind === "visit" ? visitInsideLabels(row) : [];
   return (
     <span className="block min-w-0 space-y-1">
       <button
         type="button"
         onClick={onOpen}
-        className="rounded-sm text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="block max-w-full truncate rounded-sm text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         {title}
       </button>
-      {row.kind === "visit" && (
-        <span className="block text-footnote text-muted-foreground">{visitSpanLabel(row)}</span>
-      )}
-      {inside.length > 0 && (
-        <span className="block text-footnote text-muted-foreground">
-          Lá dentro: {inside.join(" · ")}
-        </span>
-      )}
-      {showArea && row.kind === "entry" && <AreaDot entry={row.entry} />}
+      {row.kind === "visit" ? (
+        <span className="block truncate text-footnote text-muted-foreground">{visitLine(row)}</span>
+      ) : null}
+      {showArea && row.kind === "entry" ? <AreaDot entry={row.entry} /> : null}
     </span>
   );
 }
@@ -112,7 +116,7 @@ function AuditLine({
 }) {
   const entry = rowEntry(row);
   return (
-    <li className={`${ROW_GRID} items-start px-5 py-3 hover:bg-muted/40`}>
+    <li className={`${ROW_GRID} items-start px-5 py-3 md:h-[4.625rem] hover:bg-muted/40`}>
       <span className="pt-0.5 text-sm text-muted-foreground tabular-nums">
         {formatClock(auditRowDate(row))}
       </span>
