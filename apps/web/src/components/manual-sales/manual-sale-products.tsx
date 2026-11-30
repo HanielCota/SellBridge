@@ -1,7 +1,7 @@
-import { AddIcon, TrashBinTrashIcon } from "@/components/icons/solar";
+import { AddIcon, CheckIcon, TrashBinTrashIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ProductVisual } from "@/components/catalog/product-visual";
 import { SearchInput } from "@/components/data/search-input";
@@ -15,9 +15,12 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { maskCurrencyInput } from "@/lib/currency-mask";
 
 const SEARCH_DELAY_MILLISECONDS = 250;
+// The server takes at most this many pages; past it, typing narrows the search instead.
+const MAX_RESULT_PAGES = 50;
 export const PRODUCT_SEARCH_ID = "manual-sale-product-search";
 
-export type FoundProduct = Awaited<ReturnType<typeof searchManualSaleProductsFn>>[number];
+type ProductPage = Awaited<ReturnType<typeof searchManualSaleProductsFn>>;
+export type FoundProduct = ProductPage["items"][number];
 
 function stockLabel(stock: number): string {
   if (stock <= 0) {
@@ -43,7 +46,20 @@ function addLabel(isChosen: boolean): string {
   return isChosen ? "Adicionado" : "Adicionar";
 }
 
-/** Finds the products to add: by name or code, from every supplier the reseller can sell. */
+function useProductPages(query: string) {
+  return useInfiniteQuery({
+    queryKey: ["manual-sale-products", query],
+    queryFn: ({ pageParam }) => searchManualSaleProductsFn({ data: { query, page: pageParam } }),
+    initialPageParam: 1,
+    getNextPageParam: (last: ProductPage) =>
+      last.page < Math.min(last.totalPages, MAX_RESULT_PAGES) ? last.page + 1 : undefined,
+  });
+}
+
+/**
+ * Finds the products to add, by name or code, from every supplier the reseller can sell: a few
+ * at a time, with how many match, so a big catalog never lands on screen all at once.
+ */
 export function ProductSearch({
   error,
   chosenIds,
@@ -55,10 +71,9 @@ export function ProductSearch({
 }) {
   const [search, setSearch] = useState("");
   const query = useDebouncedValue(search.trim(), SEARCH_DELAY_MILLISECONDS);
-  const results = useQuery({
-    queryKey: ["manual-sale-products", query],
-    queryFn: () => searchManualSaleProductsFn({ data: { query } }),
-  });
+  const results = useProductPages(query);
+  const products = results.data?.pages.flatMap((page) => page.items);
+  const total = results.data?.pages[0]?.total ?? 0;
   return (
     <div className="space-y-2">
       <div id={PRODUCT_SEARCH_ID} tabIndex={-1} className="outline-none">
@@ -75,30 +90,111 @@ export function ProductSearch({
           {error}
         </p>
       )}
-      <ProductResults
-        products={results.data}
-        loading={results.isPending}
-        chosenIds={chosenIds}
-        onAdd={onAdd}
-      />
+      {products === undefined ? (
+        <ResultsSkeleton />
+      ) : (
+        <ProductResults
+          key={query}
+          products={products}
+          total={total}
+          searching={query !== ""}
+          chosenIds={chosenIds}
+          onAdd={onAdd}
+          more={{
+            left: results.hasNextPage ? total - products.length : 0,
+            loading: results.isFetchingNextPage,
+            onLoad: () => void results.fetchNextPage(),
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+const SKELETON_ROWS = ["a", "b", "c"];
+
+/** The results in their own shape while they load: photo, two lines and the button. */
+function ResultsSkeleton() {
+  return (
+    <output
+      aria-label="Carregando produtos"
+      className="block divide-y rounded-xl border border-border"
+    >
+      {SKELETON_ROWS.map((key) => (
+        <div key={key} className="flex items-center gap-3 px-3 py-2.5">
+          <Skeleton className="size-12 shrink-0 rounded-lg" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-48 max-w-full" />
+            <Skeleton className="h-3.5 w-64 max-w-full" />
+          </div>
+          <Skeleton className="h-9 w-28 rounded-xl" />
+        </div>
+      ))}
+    </output>
+  );
+}
+
+function countLine(total: number, searching: boolean): string {
+  const noun = total === 1 ? "produto" : "produtos";
+  if (searching) {
+    return `${total} ${noun} com essa busca`;
+  }
+  return `${total} ${noun} à venda. Digite o nome ou o código para achar mais rápido.`;
+}
+
+function FoundRow({
+  product,
+  chosen,
+  onAdd,
+}: {
+  product: FoundProduct;
+  chosen: boolean;
+  onAdd: (product: FoundProduct) => void;
+}) {
+  return (
+    <li className="flex items-center gap-3 px-3 py-2.5">
+      <ProductThumb imageUrl={product.imageUrl} title={product.title} />
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-2 block text-sm font-medium break-words">{product.title}</span>
+        <span className="block text-footnote break-words text-muted-foreground">
+          {product.supplierName} · código {product.sku} · {stockLabel(product.stock)} · sugerido{" "}
+          {formatCents(product.suggestedPriceCents)}
+        </span>
+      </span>
+      <Button
+        type="button"
+        size="sm"
+        variant="outline"
+        disabled={chosen}
+        onClick={() => onAdd(product)}
+        aria-label={`${addLabel(chosen)} ${product.title}, código ${product.sku}`}
+      >
+        {chosen ? (
+          <Icon icon={CheckIcon} aria-hidden="true" className="motion-icon-pop" />
+        ) : (
+          <Icon icon={AddIcon} aria-hidden="true" />
+        )}
+        {addLabel(chosen)}
+      </Button>
+    </li>
   );
 }
 
 function ProductResults({
   products,
-  loading,
+  total,
+  searching,
   chosenIds,
   onAdd,
+  more,
 }: {
-  products: FoundProduct[] | undefined;
-  loading: boolean;
+  products: FoundProduct[];
+  total: number;
+  searching: boolean;
   chosenIds: ReadonlySet<string>;
   onAdd: (product: FoundProduct) => void;
+  more: { left: number; loading: boolean; onLoad: () => void };
 }) {
-  if (loading || products === undefined) {
-    return <Skeleton className="h-28 w-full rounded-xl" />;
-  }
   if (products.length === 0) {
     return (
       <p className="rounded-xl bg-muted/50 p-4 text-sm text-muted-foreground">
@@ -107,33 +203,35 @@ function ProductResults({
     );
   }
   return (
-    <ul aria-label="Produtos encontrados" className="divide-y rounded-xl border border-border">
-      {products.map((product) => (
-        <li key={product.id} className="flex items-center gap-3 px-3 py-2.5">
-          <ProductThumb imageUrl={product.imageUrl} title={product.title} />
-          <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 block text-sm font-medium break-words">
-              {product.title}
-            </span>
-            <span className="block text-footnote break-words text-muted-foreground">
-              {product.supplierName} · código {product.sku} · {stockLabel(product.stock)} · sugerido{" "}
-              {formatCents(product.suggestedPriceCents)}
-            </span>
-          </span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            disabled={chosenIds.has(product.id)}
-            onClick={() => onAdd(product)}
-            aria-label={`${addLabel(chosenIds.has(product.id))} ${product.title}, código ${product.sku}`}
-          >
-            <Icon icon={AddIcon} aria-hidden="true" />
-            {addLabel(chosenIds.has(product.id))}
-          </Button>
-        </li>
-      ))}
-    </ul>
+    <div className="space-y-2">
+      <p className="text-footnote text-muted-foreground" aria-live="polite">
+        {countLine(total, searching)}
+      </p>
+      <ul
+        aria-label="Produtos encontrados"
+        className="motion-list divide-y rounded-xl border border-border"
+      >
+        {products.map((product) => (
+          <FoundRow
+            key={product.id}
+            product={product}
+            chosen={chosenIds.has(product.id)}
+            onAdd={onAdd}
+          />
+        ))}
+      </ul>
+      {more.left <= 0 ? null : (
+        <Button
+          type="button"
+          variant="secondary"
+          className="w-full"
+          disabled={more.loading}
+          onClick={more.onLoad}
+        >
+          {more.loading ? "Carregando…" : `Mostrar mais produtos (faltam ${more.left})`}
+        </Button>
+      )}
+    </div>
   );
 }
 
