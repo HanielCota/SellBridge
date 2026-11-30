@@ -204,14 +204,22 @@ function groupsOf(rows: readonly ReportIndicatorRow[]) {
 export function IndicatorTable({ rows }: { rows: readonly ReportIndicatorRow[] }) {
   return (
     <ReportCard title="Indicadores" note="Este período comparado com o anterior.">
-      <div className="space-y-5">
+      {/* Each group sits in its own tinted block with a real heading, so orders and money read as
+          two parts at a glance. */}
+      <div className="space-y-4">
         {groupsOf(rows).map((group, index) => (
-          <section key={group.label ?? `group-${index}`} aria-label={group.label ?? undefined}>
+          <section
+            key={group.label ?? `group-${index}`}
+            aria-label={group.label ?? undefined}
+            className="rounded-2xl bg-muted/55 px-4 pt-4 pb-1"
+          >
             {group.label === null ? null : (
-              <h3 className="mb-1 text-footnote font-semibold text-muted-foreground">
-                {group.label}
-                {group.note === null ? null : <span className="font-normal"> · {group.note}</span>}
-              </h3>
+              <div className="mb-2">
+                <h3 className="text-base font-semibold">{group.label}</h3>
+                {group.note === null ? null : (
+                  <p className="text-xs text-muted-foreground">{group.note}</p>
+                )}
+              </div>
             )}
             <ul>
               {group.rows.map((row) => (
