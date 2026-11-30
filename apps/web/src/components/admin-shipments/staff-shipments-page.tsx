@@ -52,8 +52,8 @@ const NO_TRACKING_YET = "Sem rastreio ainda";
 /** When the parcel last changed, so "Aguardando fornecedor" says since when it waits. */
 function LastChange({ row }: { row: StaffShipmentRow }) {
   return (
-    <p className="text-footnote text-muted-foreground">
-      Última mudança: <SmartDate date={new Date(row.updatedAt)} />
+    <p className="text-footnote whitespace-nowrap text-muted-foreground">
+      Mudou <SmartDate date={new Date(row.updatedAt)} />
     </p>
   );
 }
@@ -73,6 +73,7 @@ function ShipmentStatus({ row }: { row: StaffShipmentRow }) {
     <AdminStatus
       tone={ADMIN_TONES[FULFILLMENT_TONES[row.status]]}
       label={shipmentStatusLabel(row.status, row.catalogKind)}
+      dot={false}
     />
   );
 }
@@ -81,7 +82,7 @@ function DelayStatus({ row }: { row: StaffShipmentRow }) {
   if (row.delay === null) {
     return null;
   }
-  return <AdminStatus tone="warning" label={SHIPMENT_DELAY_LABELS[row.delay]} />;
+  return <AdminStatus tone="warning" label={SHIPMENT_DELAY_LABELS[row.delay]} dot={false} />;
 }
 
 /** The work queues as tabs, each with how many parcels it holds ("Atrasados 3"). */
@@ -110,7 +111,7 @@ function ShipmentRow({
     <TableRow
       data-state={selected ? "selected" : undefined}
       // The order button stretches over the whole row, so a click anywhere opens the tracking.
-      className={cn("relative cursor-pointer hover:bg-muted/40", selected && "bg-muted/50")}
+      className={cn("relative h-26 cursor-pointer hover:bg-muted/40", selected && "bg-muted/50")}
     >
       <TableCell className="align-top whitespace-normal">
         <button
@@ -275,10 +276,10 @@ function ShipmentsTableBody({
       <Table className="table-fixed max-md:hidden">
         <TableHeader>
           <TableRow>
-            <TableHead className="w-[24%]">Pedido</TableHead>
+            <TableHead className="w-[22%]">Pedido</TableHead>
             <TableHead className="w-[26%]">Revendedor e fornecedor</TableHead>
-            <TableHead className="w-[28%]">Rastreio</TableHead>
-            <TableHead className="w-[22%]">Situação</TableHead>
+            <TableHead className="w-[25%]">Rastreio</TableHead>
+            <TableHead className="w-[27%]">Situação</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
