@@ -24,7 +24,7 @@ import { PersonTiles } from "./performance-tiles";
 import { NextStepsCard } from "./next-steps-card";
 import { LowRatingsCard, NowCard, PersonSubjectsCard } from "./person-cards";
 import { SubjectsSection } from "./subjects-table";
-import { TeamTable } from "./team-table";
+import { TeamSection } from "./team-section";
 import { cn } from "@/lib/utils";
 import { TodayHeadlines, TodayTimeline } from "./today-panel";
 
@@ -211,7 +211,7 @@ export function BoardView({
       {search.secao === "geral" ? (
         <Overview report={report} search={search} onChange={onChange} />
       ) : null}
-      {search.secao === "equipe" ? <TeamTable report={report} /> : null}
+      {search.secao === "equipe" ? <TeamSection report={report} /> : null}
       {search.secao === "assuntos" ? <SubjectsSection report={report} /> : null}
     </AdminPage>
   );

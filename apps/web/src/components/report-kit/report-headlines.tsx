@@ -79,12 +79,23 @@ function HeadlineCard({ row, lead }: { row: ReportMetricRow; lead: boolean }) {
 }
 
 /** The figures the report leads with, compared with the period before; the first stands out. */
-export function ReportHeadlines({ rows }: { rows: readonly ReportMetricRow[] }) {
+export function ReportHeadlines({
+  rows,
+  columns = 4,
+}: {
+  rows: readonly ReportMetricRow[];
+  columns?: 4 | 5;
+}) {
   if (rows.length === 0) {
     return null;
   }
   return (
-    <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <dl
+      className={cn(
+        "grid gap-4 sm:grid-cols-2",
+        columns === 4 ? "lg:grid-cols-4" : "lg:grid-cols-3 xl:grid-cols-5",
+      )}
+    >
       {rows.map((row, index) => (
         <HeadlineCard key={row.label} row={row} lead={index === 0} />
       ))}
