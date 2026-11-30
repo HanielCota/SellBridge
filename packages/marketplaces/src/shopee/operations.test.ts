@@ -486,6 +486,33 @@ describe("Shopee listing and stock", () => {
     ]);
   });
 
+  it("accepts a price confirmation without model_id for an item without variations", async () => {
+    const { connector } = setup({
+      "POST /api/v2/product/update_price": () =>
+        success({ failure_list: [], success_list: [{ original_price: 75.9 }] }),
+    });
+
+    const update = connector.updateStockPrice(STORE, {
+      externalId: String(ITEM_ID),
+      priceCents: 7_590,
+    });
+
+    await expect(update).resolves.toBeUndefined();
+  });
+
+  it("fails a sync when Shopee confirms nothing inside an HTTP 200", async () => {
+    const { connector } = setup({
+      "POST /api/v2/product/update_price": () => success({ failure_list: [], success_list: [] }),
+    });
+
+    const update = connector.updateStockPrice(STORE, {
+      externalId: String(ITEM_ID),
+      priceCents: 7_590,
+    });
+
+    await expect(update).rejects.toThrow(/não confirmou a atualização de preço/);
+  });
+
   it("fails a sync when Shopee rejects the model inside an HTTP 200", async () => {
     const { connector } = setup({
       "POST /api/v2/product/update_stock": () =>
