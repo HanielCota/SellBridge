@@ -1,4 +1,5 @@
 import { isProductSourceSetupComplete } from "@sellbridge/shared/product-sources";
+import { previousOffsetDays } from "@sellbridge/shared/period-range";
 import {
   EMPTY_STORE_ACTIVITY,
   findOnboardingProfile,
@@ -219,6 +220,8 @@ export const getFinancials = createServerFn({ method: "GET" })
         toDate: period.toDate,
         days: period.days,
         bucket: period.bucket,
+        /** How far back the previous period starts, for the chart's comparison line. */
+        previousOffsetDays: previousOffsetDays(period),
       },
       day: picked.day,
       summary,

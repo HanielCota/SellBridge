@@ -172,7 +172,7 @@ function FinancialSummaryContent() {
           previousPoints: query.data.previousTimeseries,
           monthlyPoints: query.data.monthly,
           bucket: period.bucket,
-          periodDays: period.days,
+          periodDays: period.previousOffsetDays,
           summary: periodSummary,
           previous,
           exportUrl: withProfile(financialExportUrl(search)),

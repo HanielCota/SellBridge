@@ -4,6 +4,7 @@ import {
   comparablePreviousRange,
   comparesSameStretch,
   dayRangeWithin,
+  previousOffsetDays,
   resolvePeriod,
 } from "./period-range.ts";
 import { periodSearchSchema } from "../schemas/period.ts";
@@ -244,5 +245,19 @@ describe("chartRanges", () => {
   it("draws longer periods whole", () => {
     const period = resolvePeriod({ period: "7d" }, now);
     expect(chartRanges(period, now).current).toEqual({ from: period.from, to: period.to });
+  });
+});
+
+describe("previousOffsetDays", () => {
+  it("is the previous month's length for this month, not the days lived", () => {
+    const period = resolvePeriod({ period: "month" }, now);
+
+    expect(previousOffsetDays(period)).toBe(30);
+  });
+
+  it("is the period's length for a rolling preset", () => {
+    const period = resolvePeriod({ period: "7d" }, now);
+
+    expect(previousOffsetDays(period)).toBe(7);
   });
 });

@@ -94,6 +94,14 @@ export function comparablePreviousRange(
 }
 
 /**
+ * How many days the previous period starts before this one: its length for a rolling preset, the
+ * previous month's length for "month". A chart moves the previous points by it to lay them over.
+ */
+export function previousOffsetDays(period: Pick<ResolvedPeriod, "from" | "previousFrom">): number {
+  return Math.round((period.from.getTime() - period.previousFrom.getTime()) / DAY_MILLISECONDS);
+}
+
+/**
  * Whether the period is still running ("parcial, até hoje"): its change is then measured against
  * the same stretch of the previous one (`comparablePreviousRange`).
  */
