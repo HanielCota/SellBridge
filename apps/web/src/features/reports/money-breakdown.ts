@@ -1,4 +1,6 @@
 import type { SalesSummary } from "@sellbridge/database/repositories";
+import type { ReportMetricRow } from "@/features/report-kit/report-model";
+import { marginOf } from "./seller-report";
 
 export type MoneyPartKey = "cost" | "fee" | "refund" | "pendingCost" | "commission" | "profit";
 
@@ -49,17 +51,53 @@ export function moneyBreakdown(current: SalesSummary, previous: SalesSummary): M
   return parts;
 }
 
-/** Profit as a share of revenue, 0 to 1 (negative on a loss); null when nothing was sold. */
-export function profitMargin(summary: SalesSummary): number | null {
-  return shareOf(summary.profitCents, summary.revenueCents);
+function headlineRow(
+  row: Pick<ReportMetricRow, "label" | "base" | "count" | "countFormat" | "previous">,
+): ReportMetricRow {
+  return {
+    kind: "metric",
+    rate: null,
+    rateFormat: "rate",
+    target: null,
+    sense: "higher_is_better",
+    indent: false,
+    ...row,
+  };
 }
 
-/** The margin change in percentage points, rounded to one decimal; null without both margins. */
-export function marginChangeInPoints(current: SalesSummary, previous: SalesSummary): number | null {
-  const now = profitMargin(current);
-  const before = profitMargin(previous);
-  if (now === null || before === null) {
-    return null;
-  }
-  return Math.round((now - before) * 1000) / 10;
+/**
+ * The summary tab's four cards, built like the sales report's so the same figure reads the same
+ * on both: revenue, profit, margin (computed as the report does) and sales.
+ */
+export function summaryHeadlines(current: SalesSummary, previous: SalesSummary): ReportMetricRow[] {
+  return [
+    headlineRow({
+      label: "Receita",
+      base: "o que os compradores pagaram nas vendas do período; cancelados não entram",
+      count: current.revenueCents,
+      countFormat: "cents",
+      previous: previous.revenueCents,
+    }),
+    headlineRow({
+      label: "Lucro",
+      base: "receita menos o custo do fornecedor, as taxas do marketplace e os reembolsos",
+      count: current.profitCents,
+      countFormat: "cents",
+      previous: previous.profitCents,
+    }),
+    headlineRow({
+      label: "Margem de lucro",
+      base: "lucro sobre a receita das vendas com custo informado",
+      count: marginOf(current),
+      countFormat: "rate",
+      previous: marginOf(previous),
+    }),
+    headlineRow({
+      label: "Vendas",
+      base: "pedidos pagos, enviados ou entregues no período",
+      count: current.orders,
+      countFormat: "count",
+      previous: previous.orders,
+    }),
+  ];
 }

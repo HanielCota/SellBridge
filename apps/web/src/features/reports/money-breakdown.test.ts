@@ -1,6 +1,6 @@
 import type { SalesSummary } from "@sellbridge/database/repositories";
 import { describe, expect, it } from "vitest";
-import { marginChangeInPoints, moneyBreakdown, profitMargin } from "./money-breakdown";
+import { moneyBreakdown, summaryHeadlines } from "./money-breakdown";
 
 function summaryOf(overrides: Partial<SalesSummary>): SalesSummary {
   return {
@@ -63,17 +63,33 @@ describe("moneyBreakdown", () => {
   });
 });
 
-describe("profit margin", () => {
-  it("is profit over revenue, and null without revenue", () => {
-    expect(profitMargin(summaryOf({ revenueCents: 2_000, profitCents: 500 }))).toBe(0.25);
-    expect(profitMargin(summaryOf({ profitCents: 500 }))).toBeNull();
+describe("summaryHeadlines", () => {
+  it("lists revenue, profit, margin and sales with the previous period", () => {
+    const current = summaryOf({ revenueCents: 2_000, profitCents: 500, orders: 4 });
+    const previous = summaryOf({ revenueCents: 1_000, profitCents: 300, orders: 3 });
+
+    const rows = summaryHeadlines(current, previous);
+
+    expect(rows.map((row) => [row.label, row.count, row.previous])).toEqual([
+      ["Receita", 2_000, 1_000],
+      ["Lucro", 500, 300],
+      ["Margem de lucro", 0.25, 0.3],
+      ["Vendas", 4, 3],
+    ]);
   });
 
-  it("changes in percentage points rounded to one decimal", () => {
-    const current = summaryOf({ revenueCents: 3_000, profitCents: 1_000 });
-    const previous = summaryOf({ revenueCents: 1_000, profitCents: 300 });
+  it("leaves sales of unknown cost out of the margin, as the sales report does", () => {
+    const current = summaryOf({
+      revenueCents: 2_000,
+      pendingCostRevenueCents: 1_000,
+      profitCents: 500,
+    });
 
-    expect(marginChangeInPoints(current, previous)).toBe(3.3);
-    expect(marginChangeInPoints(current, summaryOf({}))).toBeNull();
+    const margin = summaryHeadlines(current, summaryOf({})).find(
+      (row) => row.label === "Margem de lucro",
+    );
+
+    expect(margin?.count).toBe(0.5);
+    expect(margin?.previous).toBeNull();
   });
 });

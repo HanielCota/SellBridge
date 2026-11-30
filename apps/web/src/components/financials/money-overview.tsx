@@ -1,12 +1,12 @@
 import type { SalesSummary } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
-import type { ReactNode } from "react";
-import { DeltaBadge, MoneyFigure, TrendBadge } from "@/components/reports/figures";
+import { ChangeCell } from "@/components/report-kit/indicator-table";
+import { ReportHeadlines } from "@/components/report-kit/report-headlines";
 import { HintedText } from "@/components/ui/hint";
+import type { ReportMetricRow } from "@/features/report-kit/report-model";
 import {
-  marginChangeInPoints,
   moneyBreakdown,
-  profitMargin,
+  summaryHeadlines,
   type MoneyPart,
   type MoneyPartKey,
 } from "@/features/reports/money-breakdown";
@@ -16,10 +16,6 @@ const percentFormatter = new Intl.NumberFormat("pt-BR", {
   style: "percent",
   maximumFractionDigits: 1,
 });
-const pointsFormatter = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
-const countFormatter = new Intl.NumberFormat("pt-BR");
-
-const PREVIOUS_SUFFIX = "vs. anterior";
 
 const PART_LOOK: Record<MoneyPartKey, { label: string; swatch: string; hint?: string }> = {
   cost: {
@@ -42,121 +38,23 @@ const PART_LOOK: Record<MoneyPartKey, { label: string; swatch: string; hint?: st
   profit: { label: "Lucro", swatch: "bg-brand" },
 };
 
-/** A cost rising is not good news, so its change stays neutral instead of the brand's "up" color. */
 const COST_PARTS: ReadonlySet<MoneyPartKey> = new Set(["cost", "fee", "refund", "pendingCost"]);
 
-function Tile({
-  label,
-  lead = false,
-  children,
-  footer,
-}: {
-  label: string;
-  lead?: boolean;
-  children: ReactNode;
-  footer: ReactNode;
-}) {
-  return (
-    <div
-      className={cn(
-        "surface-card flex min-w-0 flex-col gap-1 rounded-3xl p-5",
-        lead ? "bg-brand/10" : "bg-card",
-      )}
-    >
-      <dt
-        className={cn(
-          "text-footnote",
-          lead ? "font-medium text-brand-text" : "text-muted-foreground",
-        )}
-      >
-        {label}
-      </dt>
-      <dd className="font-heading text-2xl leading-tight font-semibold tracking-tight tabular-nums">
-        {children}
-      </dd>
-      <dd className="mt-auto flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote text-muted-foreground">
-        {footer}
-      </dd>
-    </div>
-  );
-}
-
-function MarginChange({ current, previous }: { current: SalesSummary; previous: SalesSummary }) {
-  const points = marginChangeInPoints(current, previous);
-  if (points === null) {
-    return null;
-  }
-  const direction = points > 0 ? "up" : points < 0 ? "down" : "flat";
-  return (
-    <DeltaBadge
-      direction={direction}
-      label={`${pointsFormatter.format(Math.abs(points))} p.p.`}
-      suffix={PREVIOUS_SUFFIX}
-    />
-  );
-}
-
-function HeadlineTiles({ current, previous }: { current: SalesSummary; previous: SalesSummary }) {
-  const margin = profitMargin(current);
-  return (
-    <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      <Tile
-        label="Receita"
-        lead
-        footer={
-          <TrendBadge
-            current={current.revenueCents}
-            previous={previous.revenueCents}
-            suffix={PREVIOUS_SUFFIX}
-          />
-        }
-      >
-        <MoneyFigure cents={current.revenueCents} />
-      </Tile>
-      <Tile
-        label="Lucro"
-        footer={
-          <TrendBadge
-            current={current.profitCents}
-            previous={previous.profitCents}
-            suffix={PREVIOUS_SUFFIX}
-          />
-        }
-      >
-        <MoneyFigure
-          cents={current.profitCents}
-          className={current.profitCents < 0 ? "text-destructive" : ""}
-        />
-      </Tile>
-      <Tile label="Margem de lucro" footer={<MarginChange current={current} previous={previous} />}>
-        {margin === null ? "—" : percentFormatter.format(margin)}
-      </Tile>
-      <Tile
-        label="Vendas"
-        footer={
-          <>
-            <span className="tabular-nums">
-              Ticket médio{" "}
-              {current.averageTicketCents === null ? "—" : formatCents(current.averageTicketCents)}
-            </span>
-            <TrendBadge current={current.orders} previous={previous.orders} />
-          </>
-        }
-      >
-        {countFormatter.format(current.orders)}
-      </Tile>
-    </dl>
-  );
-}
-
-function PartChange({ part }: { part: MoneyPart }) {
-  return (
-    <TrendBadge
-      current={part.cents}
-      previous={part.previousCents}
-      className={COST_PARTS.has(part.key) ? "text-muted-foreground" : ""}
-    />
-  );
+/** Profit and commissions rising is good news; a cost rising only follows the sales, so stays neutral. */
+function partRow(part: MoneyPart): ReportMetricRow {
+  return {
+    kind: "metric",
+    label: PART_LOOK[part.key].label,
+    base: null,
+    count: part.cents,
+    countFormat: "cents",
+    rate: null,
+    rateFormat: "rate",
+    previous: part.previousCents,
+    target: null,
+    sense: COST_PARTS.has(part.key) ? "neutral" : "higher_is_better",
+    indent: false,
+  };
 }
 
 function SplitBar({ parts }: { parts: readonly MoneyPart[] }) {
@@ -185,7 +83,7 @@ function PartRow({ part }: { part: MoneyPart }) {
   const look = PART_LOOK[part.key];
   const isLoss = part.key === "profit" && part.cents < 0;
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto_4.5rem_5rem]">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-0.5 py-2.5 sm:grid-cols-[minmax(0,1fr)_auto_4.5rem_7.5rem]">
       <span className="flex min-w-0 items-center gap-2 text-sm">
         <span aria-hidden="true" className={cn("size-2.5 shrink-0 rounded-full", look.swatch)} />
         {look.hint === undefined ? (
@@ -215,7 +113,7 @@ function PartRow({ part }: { part: MoneyPart }) {
           : percentFormatter.format(Math.abs(part.shareOfRevenue))}
       </span>
       <span className="text-right">
-        <PartChange part={part} />
+        <ChangeCell row={partRow(part)} />
       </span>
     </li>
   );
@@ -259,7 +157,7 @@ export function MoneyOverview({
 }) {
   return (
     <div className="space-y-4">
-      <HeadlineTiles current={current} previous={previous} />
+      <ReportHeadlines rows={summaryHeadlines(current, previous)} />
       <WhereMoneyWent current={current} previous={previous} />
     </div>
   );
