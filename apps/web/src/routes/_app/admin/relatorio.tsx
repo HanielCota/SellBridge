@@ -125,7 +125,6 @@ function AdminReportPage() {
     );
   return (
     <AdminPage
-      back={{ to: "/admin/chamados/metricas", label: "Desempenho do suporte" }}
       title="Relatório do suporte e da equipe"
       description={<PeriodLine period={period} />}
     >

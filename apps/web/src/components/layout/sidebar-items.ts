@@ -117,6 +117,7 @@ export const SUBMENUS: Readonly<Partial<Record<NavItem["to"], readonly SubItem[]
     { label: "Visão geral", to: "/admin/chamados/metricas", search: { secao: "geral" } },
     { label: "Equipe", to: "/admin/chamados/metricas", search: { secao: "equipe" } },
     { label: "Assuntos", to: "/admin/chamados/metricas", search: { secao: "assuntos" } },
+    { label: "Relatório", to: "/admin/relatorio" },
   ],
 };
 
