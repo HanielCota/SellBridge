@@ -54,6 +54,10 @@ import {
   CONFIRMATION_CALLBACK_URL,
   EMAIL_NOT_CONFIRMED_CODE,
 } from "../../features/auth/sign-in-error.ts";
+import {
+  CONFIRMATION_LINK_LIFETIME_IN_SECONDS,
+  CONFIRMATION_LINK_LIFETIME_TEXT,
+} from "../../features/auth/confirmation-link.ts";
 import { createSendCooldown, mustConfirmBeforeSession } from "./email-confirmation.ts";
 import { parseSignUpBody } from "./sign-up-body.ts";
 import { isLeakedPasswordCheckOn, leakedPasswordCheck } from "./leaked-password";
@@ -294,11 +298,11 @@ async function sendVerificationEmail({ user, url }: { user: { email: string }; u
   const email = renderActionEmail(
     {
       subject: "Confirme seu e-mail no SellBridge",
-      preview: "Falta só confirmar o seu e-mail. O link vale por 1 hora.",
+      preview: `Falta só confirmar o seu e-mail. O link vale por ${CONFIRMATION_LINK_LIFETIME_TEXT}.`,
       heading: "Confirme o seu e-mail",
       paragraphs: [
         "Falta só um passo para confirmar o e-mail da sua conta no SellBridge.",
-        "O botão abaixo vale por 1 hora.",
+        `O botão abaixo vale por ${CONFIRMATION_LINK_LIFETIME_TEXT}.`,
       ],
       actionLabel: "Confirmar e-mail",
       actionUrl: url,
@@ -546,6 +550,7 @@ export const auth = betterAuth({
   emailVerification: {
     sendVerificationEmail,
     sendOnSignUp: true,
+    expiresIn: CONFIRMATION_LINK_LIFETIME_IN_SECONDS,
     // The link proves the mailbox, not who set the password: it opens no session, so whoever
     // opens it (or a mail scanner) never lands in an account someone else registered.
     autoSignInAfterVerification: false,

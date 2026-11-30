@@ -10,7 +10,11 @@ import {
 } from "@sellbridge/shared/catalog-availability";
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
 import type { ListingPauseReason } from "@sellbridge/shared/listing-pause-reasons";
-import { pauseTransition, RETRYABLE_TARGET_STATUS } from "@sellbridge/shared/listing-rules";
+import {
+  canEditListingTitle,
+  pauseTransition,
+  RETRYABLE_TARGET_STATUS,
+} from "@sellbridge/shared/listing-rules";
 import { and, count, eq, inArray } from "drizzle-orm";
 import type { Database, DatabaseExecutor } from "../client.ts";
 import {
@@ -226,6 +230,45 @@ export async function updateListingPrice(
     .update(listings)
     .set({ priceCents })
     .where(and(eq(listings.tenantId, tenantId), eq(listings.id, listingId)));
+}
+
+/**
+ * Replaces the title of a listing no marketplace holds yet, so the retry publishes it. The
+ * listing's stores stay locked until the change commits: a retry cannot claim one meanwhile.
+ *
+ * @throws {AppError} NOT_FOUND when the listing is not the tenant's.
+ * @throws {AppError} CONFLICT when a store is live, queued or already created the ad.
+ */
+export async function updateUnpublishedListingTitle(
+  database: Database,
+  tenantId: string,
+  input: { listingId: string; title: string },
+): Promise<void> {
+  await requireTenantListings(database, tenantId, [input.listingId]);
+  await database.transaction(async (transaction) => {
+    const targets = await transaction
+      .select({ status: listingTargets.status, externalId: listingTargets.externalId })
+      .from(listingTargets)
+      .where(
+        and(eq(listingTargets.tenantId, tenantId), eq(listingTargets.listingId, input.listingId)),
+      )
+      .for("update");
+    const editable = canEditListingTitle(
+      targets.map((target) => ({
+        status: target.status,
+        onMarketplace: target.externalId !== null,
+      })),
+    );
+    if (!editable) {
+      throw conflictError(
+        "O título só pode ser corrigido enquanto o anúncio não entrou no ar em nenhuma loja.",
+      );
+    }
+    await transaction
+      .update(listings)
+      .set({ title: input.title })
+      .where(and(eq(listings.tenantId, tenantId), eq(listings.id, input.listingId)));
+  });
 }
 
 /**

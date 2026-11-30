@@ -212,6 +212,8 @@ function fulfillmentItems(database: Database, tenantId: string, orderId: string)
       catalogKind: suppliers.catalogKind,
       supplierActive: suppliers.active,
       sku: supplierProducts.sku,
+      /** The marketplace sent the ad id: linking the item also ties the ad's next sales. */
+      adKnown: sql<boolean>`${orderItems.externalListingId} is not null`,
     })
     .from(orderItems)
     .leftJoin(supplierProducts, eq(supplierProducts.id, orderItems.supplierProductId))
