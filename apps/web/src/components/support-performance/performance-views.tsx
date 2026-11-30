@@ -184,7 +184,7 @@ function Overview({ report, search, onChange }: ViewProps) {
 function PeriodLine({ caption, story }: { caption: string; story: ReactNode }) {
   return (
     <>
-      <span>{caption}.</span> {story}
+      <span>{caption}</span> · {story}
     </>
   );
 }

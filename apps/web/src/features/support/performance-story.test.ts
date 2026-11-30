@@ -145,21 +145,9 @@ describe("standingCopy", () => {
 });
 
 describe("boardStory", () => {
-  it("says whether the team kept up with what came in", () => {
+  it("keeps to the resolved tickets and their change", () => {
     const story = text(boardStory(report()));
-    expect(story).toBe("128 chamados resolvidos, 9% a mais. Entraram 150: a fila cresceu 22.");
-  });
-
-  it("names the subject that rose the most", () => {
-    const rising = report({}, [
-      {
-        kind: "rising_subject",
-        subject: { origin: "seller", category: "store", situationId: "store-disconnected" },
-        current: 10,
-        previous: 3,
-      },
-    ]);
-    expect(text(boardStory(rising))).toContain("O que mais cresceu: “A loja desligou”.");
+    expect(story).toBe("128 chamados resolvidos, 9% a mais.");
   });
 
   it("says so when nothing happened", () => {
