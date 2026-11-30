@@ -35,7 +35,12 @@ function HeadlineCard({ row, lead }: { row: ReportMetricRow; lead: boolean }) {
         <dd className="font-heading text-2xl leading-tight font-semibold tracking-tight tabular-nums">
           {row.count === null ? "—" : formatReportValue(row.count, row.countFormat)}
         </dd>
-        {row.rate === null ? null : (
+        {/* A card without a rate keeps its line empty, so every row of cards is one height. */}
+        {row.rate === null ? (
+          <dd aria-hidden="true" className="text-footnote">
+            &nbsp;
+          </dd>
+        ) : (
           <dd className="text-footnote text-muted-foreground tabular-nums">
             {formatReportValue(row.rate, row.rateFormat)} {row.base}
           </dd>
