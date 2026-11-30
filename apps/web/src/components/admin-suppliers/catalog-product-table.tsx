@@ -172,7 +172,6 @@ export function CatalogProductTable({ query, onOpen, onPageChange }: CatalogProd
           page={query.data.page}
           totalPages={query.data.totalPages}
           total={query.data.total}
-          itemLabel={{ one: "produto", other: "produtos" }}
           onPageChange={onPageChange}
         />
       }

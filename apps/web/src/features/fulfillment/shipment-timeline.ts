@@ -5,7 +5,7 @@ import {
 } from "@sellbridge/shared/schemas";
 import type { StatusTone } from "@/components/data/tone-status";
 
-/** Same palette as the order status (`OrderStatusBadge`): a returned parcel is as red as its order. */
+/** Same palette as the order status (`OrderStatusBadge`): a returned parcel has the same brown as its order. */
 export const FULFILLMENT_TONES: Record<FulfillmentStatus, StatusTone> = {
   forwarded: "muted",
   accepted: "info",
@@ -14,7 +14,7 @@ export const FULFILLMENT_TONES: Record<FulfillmentStatus, StatusTone> = {
   shipped: "info",
   delivered: "success",
   not_delivered: "warning",
-  returned: "danger",
+  returned: "returned",
   cancelled: "muted",
 };
 

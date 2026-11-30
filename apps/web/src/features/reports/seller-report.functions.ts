@@ -1,7 +1,6 @@
 import {
   getOrderStatusCounts,
   getSalesByStore,
-  getSalesHeatmap,
   getSalesSummary,
   getSalesTimeseries,
   getTopProducts,
@@ -82,20 +81,34 @@ async function loadCases(scope: ReportScope) {
   return { cost_pending: costPending, unpaid, cancelled, returned, undone_earlier: undoneEarlier };
 }
 
+/** Sales of every day of the period, for the calendar. */
+async function loadCalendar(scope: ReportScope, period: ReportPeriod) {
+  const days = await getSalesTimeseries(database, scope, "day");
+  return {
+    fromDate: period.fromDate,
+    toDate: period.toDate,
+    days: days.map((day) => ({
+      date: day.date,
+      orders: day.orders,
+      revenueCents: day.revenueCents,
+    })),
+  };
+}
+
 async function computeSellerReport(tenantId: string, period: ReportPeriod): Promise<MonthlyReport> {
   const scope = scopeOf(tenantId, period);
-  const [current, previous, trend, heatmap, cases] = await Promise.all([
+  const [current, previous, trend, calendar, cases] = await Promise.all([
     loadPeriodNumbers(scope, TOP_PRODUCTS),
     loadPeriodNumbers(scopeOf(tenantId, period.previous), PREVIOUS_PRODUCTS),
     loadTrend(tenantId, period),
-    getSalesHeatmap(database, scope),
+    loadCalendar(scope, period),
     loadCases(scope),
   ]);
   return buildSellerReport({
     current,
     previous,
     trend,
-    heatmap,
+    calendar,
     cases,
   });
 }

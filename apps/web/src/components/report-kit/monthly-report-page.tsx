@@ -3,7 +3,9 @@ import type { ReportPeriodSearch } from "@sellbridge/shared/schemas";
 import type { LinkProps } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
+import { HeaderActions } from "@/components/layout/header-actions";
 import { BackLink } from "@/components/layout/page-header";
+import { Hint } from "@/components/ui/hint";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
@@ -14,7 +16,10 @@ import { IndicatorTable } from "./indicator-table";
 import { PeriodControls } from "./period-controls";
 import { AttentionChart } from "./bar-charts";
 import { ReportCard } from "./report-card";
-import { ReportChartsGrid } from "./report-charts";
+import { arrangeCharts, type ChartRow } from "@/features/report-kit/chart-layout";
+import type { ReportChart } from "@/features/report-kit/report-model";
+import { ChartCard, chartTitle } from "./report-charts";
+import { ReportHeadlines } from "./report-headlines";
 import { ReportCases, ReportFooter, ReportRules } from "./report-sections";
 
 const longDateFormatter = new Intl.DateTimeFormat("pt-BR", {
@@ -112,26 +117,108 @@ function EmptyReport({ noun, periodLabel }: { noun: string; periodLabel: string 
   );
 }
 
+function ValuesSwitch({
+  checked,
+  onCheckedChange,
+}: {
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  // Below 2xl the header has no room for the words: they move to the hint, so it stays one line.
+  return (
+    <div className="flex min-h-11 shrink-0 items-center gap-2 print:hidden">
+      {/* The hint wraps a span: on the switch itself, the tooltip's data-state replaced the switch's
+          and the track lost its on color. */}
+      <Hint label="Valores nas barras">
+        <span className="inline-flex shrink-0">
+          <Switch id="report-show-values" checked={checked} onCheckedChange={onCheckedChange} />
+        </span>
+      </Hint>
+      <Label htmlFor="report-show-values" className="max-2xl:sr-only">
+        Valores nas barras
+      </Label>
+    </div>
+  );
+}
+
+/** A main chart on the wider side and its companion beside it; `columns` sets the split. */
+function ChartPair({
+  row,
+  columns,
+  showValues,
+}: {
+  row: ChartRow | null;
+  columns: string;
+  showValues: boolean;
+}) {
+  if (row === null) {
+    return null;
+  }
+  if (row.side === null) {
+    return <ChartCard chart={row.main} showValues={showValues} />;
+  }
+  return (
+    <div className={cn("grid gap-4 print:block", columns)}>
+      <ChartCard chart={row.main} showValues={showValues} />
+      <ChartCard chart={row.side} showValues={showValues} />
+    </div>
+  );
+}
+
+function PairedCharts({
+  charts,
+  showValues,
+}: {
+  charts: readonly ReportChart[];
+  showValues: boolean;
+}) {
+  if (charts.length === 0) {
+    return null;
+  }
+  return (
+    <div className="grid gap-4 md:grid-cols-2 print:grid-cols-2">
+      {charts.map((chart) => (
+        <ChartCard key={chartTitle(chart)} chart={chart} showValues={showValues} />
+      ))}
+    </div>
+  );
+}
+
 function ReportBody({
   served,
   showValues,
   onShowValuesChange,
   team,
+  casesHref,
 }: {
   served: ServedReport;
   showValues: boolean;
   onShowValuesChange: (show: boolean) => void;
   team: ReactNode;
+  casesHref: string | null;
 }) {
   const { report } = served;
+  const layout = arrangeCharts(report.charts);
   return (
     <>
-      <IndicatorTable rows={report.indicators} />
-      <div className="flex min-h-11 items-center justify-end gap-2 print:hidden">
-        <Switch id="report-show-values" checked={showValues} onCheckedChange={onShowValuesChange} />
-        <Label htmlFor="report-show-values">Valores nas barras</Label>
-      </div>
-      <ReportChartsGrid charts={report.charts} showValues={showValues} />
+      <ReportHeadlines rows={report.headlines} />
+      <HeaderActions>
+        <ValuesSwitch checked={showValues} onCheckedChange={onShowValuesChange} />
+      </HeaderActions>
+      <ChartPair
+        row={layout.lead}
+        columns="lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"
+        showValues={showValues}
+      />
+      {layout.calendar === null ? null : (
+        <ChartCard chart={layout.calendar} showValues={showValues} />
+      )}
+      <ReportCases tabs={report.cases} moreHref={casesHref} />
+      <ChartPair row={layout.companion} columns="lg:grid-cols-2" showValues={showValues} />
+      {layout.wide.map((chart) => (
+        <ChartCard key={chartTitle(chart)} chart={chart} showValues={showValues} />
+      ))}
+      <PairedCharts charts={layout.paired} showValues={showValues} />
       {report.attention ? (
         <ReportCard
           title={report.attention.title}
@@ -140,8 +227,8 @@ function ReportBody({
           <AttentionChart items={report.attention.items} />
         </ReportCard>
       ) : null}
-      <ReportCases tabs={report.cases} />
       {team}
+      <IndicatorTable rows={report.indicators} />
       <ReportRules rules={report.rules} />
     </>
   );
@@ -195,7 +282,22 @@ function ReportHeader(props: MonthlyReportPageProps) {
   );
 }
 
-type ReportContentProps = Pick<MonthlyReportPageProps, "period" | "query" | "team" | "generatedBy">;
+type ReportContentProps = Pick<
+  MonthlyReportPageProps,
+  "period" | "query" | "team" | "generatedBy"
+> & {
+  spreadsheets?: readonly DownloadOption[];
+};
+
+/** The first spreadsheet that can be downloaded by link: it lists every case of the period. */
+function spreadsheetHref(options: readonly DownloadOption[]): string | null {
+  for (const option of options) {
+    if (option.kind === "spreadsheet" && "href" in option) {
+      return option.href;
+    }
+  }
+  return null;
+}
 
 /**
  * Everything under the header: the partial-period note, then the indicators, the charts, the
@@ -209,7 +311,8 @@ export function MonthlyReportContent(props: ReportContentProps) {
   return (
     <>
       {period.status === "partial" && query.data ? (
-        <p className="rounded-2xl bg-muted px-4 py-3 text-sm text-muted-foreground">
+        <p className="-mt-5 flex items-center gap-2 text-footnote text-muted-foreground">
+          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-brand" />
           Período em andamento: números até hoje às{" "}
           {timeFormatter.format(new Date(query.data.generatedAt))}
           {period.kind === "month" ? "; o mês fecha no dia 1º e aí não muda mais." : "."}
@@ -232,6 +335,7 @@ export function MonthlyReportContent(props: ReportContentProps) {
               showValues={showValues}
               onShowValuesChange={setShowValues}
               team={props.team}
+              casesHref={spreadsheetHref(props.spreadsheets ?? [])}
             />
           )}
           <ReportFooter

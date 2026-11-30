@@ -323,8 +323,11 @@
      * Browsers read this from the root element only, so it lives on html, not body.
      */
     overscroll-behavior: none;
-    scrollbar-width: thin;
-    scrollbar-color: color-mix(in oklch, var(--foreground) 22%, transparent) transparent;
+    /* Firefox only: Chromium draws arrow buttons with these, so it uses the pseudo-elements. */
+    @supports not selector(::-webkit-scrollbar) {
+      scrollbar-width: thin;
+      scrollbar-color: color-mix(in oklch, var(--foreground) 22%, transparent) transparent;
+    }
   }
   html.dark {
     color-scheme: dark;

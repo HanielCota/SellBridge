@@ -139,7 +139,6 @@ function QueueBody({ search, onPageChange }: ApprovalQueueProps) {
           page={query.data.page}
           totalPages={query.data.totalPages}
           total={query.data.total}
-          itemLabel={{ one: "fornecedor", other: "fornecedores" }}
           onPageChange={onPageChange}
         />
       </div>

@@ -92,6 +92,7 @@ const ADMIN_TONES: Readonly<Record<StatusTone, AdminTone>> = {
   danger: "danger",
   info: "info",
   muted: "neutral",
+  returned: "neutral",
 };
 
 /** The sale status, and under a draft what keeps it off sale. */
@@ -206,7 +207,6 @@ function ProductTable({
           page={query.data.page}
           totalPages={query.data.totalPages}
           total={query.data.total}
-          itemLabel={{ one: "produto", other: "produtos" }}
           onPageChange={onPageChange}
         />
       }

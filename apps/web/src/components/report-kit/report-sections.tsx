@@ -3,6 +3,7 @@ import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import type { ReportCase, ReportCaseTab, ReportRule } from "@/features/report-kit/report-model";
+import { caseCount, openingCaseTab } from "@/features/report-kit/report-cases";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { ReportCard } from "./report-card";
@@ -38,7 +39,27 @@ function CaseItem({ item }: { item: ReportCase }) {
   );
 }
 
-function CaseList({ tab }: { tab: ReportCaseTab }) {
+/** The cases that did not fit: a link straight to the spreadsheet that lists them all. */
+function MoreCases({ more, href }: { more: number; href: string | null }) {
+  const left = more === 1 ? "Mais 1 caso" : `Mais ${more} casos`;
+  if (href === null) {
+    return <p className="pt-3 text-footnote text-muted-foreground">{left} na planilha.</p>;
+  }
+  return (
+    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 pt-3 text-footnote text-muted-foreground">
+      {left} não couberam aqui.
+      <a
+        href={href}
+        download
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }), "print:hidden")}
+      >
+        Baixar a planilha com todos
+      </a>
+    </p>
+  );
+}
+
+function CaseList({ tab, moreHref }: { tab: ReportCaseTab; moreHref: string | null }) {
   if (tab.items.length === 0) {
     return <p className="py-3 text-sm text-muted-foreground">Nenhum caso neste período.</p>;
   }
@@ -49,9 +70,7 @@ function CaseList({ tab }: { tab: ReportCaseTab }) {
           <CaseItem key={item.id} item={item} />
         ))}
       </ul>
-      {tab.more > 0 ? (
-        <p className="pt-2 text-footnote text-muted-foreground">Mais {tab.more} na planilha.</p>
-      ) : null}
+      {tab.more > 0 ? <MoreCases more={tab.more} href={moreHref} /> : null}
     </>
   );
 }
@@ -59,8 +78,15 @@ function CaseList({ tab }: { tab: ReportCaseTab }) {
 /**
  * Tabs on screen; on paper every list prints, one under the other, each with its title.
  */
-export function ReportCases({ tabs }: { tabs: readonly ReportCaseTab[] }) {
-  const [current, setCurrent] = useState(tabs[0]?.key ?? "");
+export function ReportCases({
+  tabs,
+  moreHref = null,
+}: {
+  tabs: readonly ReportCaseTab[];
+  /** The spreadsheet that lists every case, for the ones past the first few. */
+  moreHref?: string | null;
+}) {
+  const [current, setCurrent] = useState(() => openingCaseTab(tabs));
   if (tabs.length === 0) {
     return null;
   }
@@ -83,10 +109,10 @@ export function ReportCases({ tabs }: { tabs: readonly ReportCaseTab[] }) {
             aria-selected={tab.key === current}
             aria-controls={`report-panel-${tab.key}`}
             onClick={() => setCurrent(tab.key)}
-            className="flex h-11 items-center gap-1.5 rounded-xl bg-muted px-4 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-selected:bg-selected aria-selected:font-medium aria-selected:text-selected-foreground"
+            className="flex h-11 items-center gap-1.5 rounded-xl whitespace-nowrap bg-muted px-4 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-selected:bg-selected aria-selected:font-medium aria-selected:text-selected-foreground"
           >
             {tab.label}
-            <span className="tabular-nums">{tab.items.length + tab.more}</span>
+            <span className="tabular-nums">{caseCount(tab)}</span>
           </button>
         ))}
       </div>
@@ -99,7 +125,7 @@ export function ReportCases({ tabs }: { tabs: readonly ReportCaseTab[] }) {
           className={cn(tab.key !== current && "hidden print:block", "print:mb-4")}
         >
           <h3 className="mb-1 hidden text-sm font-semibold print:block">{tab.label}</h3>
-          <CaseList tab={tab} />
+          <CaseList tab={tab} moreHref={moreHref} />
         </div>
       ))}
     </ReportCard>

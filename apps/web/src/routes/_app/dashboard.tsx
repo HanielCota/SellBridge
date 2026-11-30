@@ -134,6 +134,13 @@ function OverviewContent({ data, greeting }: { data: DashboardData; greeting: st
     return <NewAccountOverview data={data} greeting={greeting} />;
   }
   const { summary, previous, period } = data;
+  const setupPending = findNextStep(data.onboarding) !== undefined;
+  // While setup is pending the side column is tall, so the rankings fill the space under the
+  // revenue card; once it is done "Para hoje" takes its place and the rankings split the full width.
+  const todayClassName = setupPending ? "flex *:flex-1 lg:col-start-2" : "flex *:flex-1";
+  const rankingsClassName = setupPending
+    ? "grid gap-5 lg:col-start-1 lg:row-start-2 2xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]"
+    : "grid gap-5 lg:col-span-2 lg:grid-cols-2";
   return (
     <>
       <OverviewHeader
@@ -141,7 +148,8 @@ function OverviewContent({ data, greeting }: { data: DashboardData; greeting: st
         story={overviewStory({ ...period, preset: search.period }, summary, previous)}
         filters={<OverviewFilters data={data} />}
       />
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem]">
+      {/* One shared first row, so the revenue card and the first side card end at the same line. */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-stretch">
         <SectionBoundary section="revenue">
           <RevenueCard
             current={summary}
@@ -152,22 +160,22 @@ function OverviewContent({ data, greeting }: { data: DashboardData; greeting: st
             days={period.days}
           />
         </SectionBoundary>
-        <div className="grid gap-5">
-          <SectionBoundary section="setup">
-            <SetupChecklist progress={data.onboarding} />
-          </SectionBoundary>
+        <SectionBoundary section="setup">
+          <SetupChecklist progress={data.onboarding} />
+        </SectionBoundary>
+        <div className={todayClassName}>
           <SectionBoundary section="today">
             <TodayCard stores={data.stores} showMeiTip={data.onboarding.sellsAsPerson === true} />
           </SectionBoundary>
         </div>
-      </div>
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-        <SectionBoundary section="top-products">
-          <TopProductsCard products={data.topProducts} />
-        </SectionBoundary>
-        <SectionBoundary section="store-sales">
-          <StoreSalesCard stores={data.byStore} />
-        </SectionBoundary>
+        <div className={rankingsClassName}>
+          <SectionBoundary section="top-products">
+            <TopProductsCard products={data.topProducts} />
+          </SectionBoundary>
+          <SectionBoundary section="store-sales">
+            <StoreSalesCard stores={data.byStore} />
+          </SectionBoundary>
+        </div>
       </div>
     </>
   );

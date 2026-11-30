@@ -51,6 +51,7 @@ export function buildAdminReport(input: {
     title: "Relatório do suporte e da equipe",
     itemNoun: "chamado",
     empty,
+    headlines: [],
     indicators: adminIndicators({ rows, period: periodRows, from: period.from, now }),
     charts: adminCharts({ rows: rows.performance, period: periodRows, reportPeriod: period, now }),
     attention: adminAttention(periodRows, rows.performance.queue),

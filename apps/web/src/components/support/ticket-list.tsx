@@ -92,7 +92,6 @@ export function TicketList({
         page={tickets.page}
         totalPages={tickets.totalPages}
         total={tickets.total}
-        itemLabel={{ one: "chamado", other: "chamados" }}
         onPageChange={onPageChange}
       />
     </div>

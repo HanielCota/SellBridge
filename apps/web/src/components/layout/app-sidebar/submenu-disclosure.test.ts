@@ -13,10 +13,15 @@ function visit(state: SubmenuDisclosure, pagesOpen: readonly boolean[]): Submenu
 }
 
 describe("submenu disclosure", () => {
-  it("follows the item's page when nothing was chosen", () => {
+  it("opens when the item's page opens", () => {
     const state = initialSubmenuDisclosure(false);
     expect(isSubmenuOpen(state, false)).toBe(false);
     expect(isSubmenuOpen(state, true)).toBe(true);
+  });
+
+  it("stays open after leaving the item's page", () => {
+    const visitedAndLeft = visit(initialSubmenuDisclosure(true), [false]);
+    expect(isSubmenuOpen(visitedAndLeft, false)).toBe(true);
   });
 
   it("holds the chevron's choice while the page stays the same", () => {
@@ -24,15 +29,21 @@ describe("submenu disclosure", () => {
     expect(isSubmenuOpen(closed, true)).toBe(false);
   });
 
-  it("opens again on a later visit after being closed on the item's page", () => {
+  it("stays closed on other pages after the chevron closed it", () => {
+    const closedOnPage = toggleSubmenu(initialSubmenuDisclosure(true), true);
+    const left = visit(closedOnPage, [false]);
+    expect(isSubmenuOpen(left, false)).toBe(false);
+  });
+
+  it("opens again on a later visit after being closed", () => {
     const closedOnPage = toggleSubmenu(initialSubmenuDisclosure(true), true);
     const leftAndBack = visit(closedOnPage, [false, true]);
     expect(isSubmenuOpen(leftAndBack, true)).toBe(true);
   });
 
-  it("stays closed elsewhere after being opened from another page and visited", () => {
+  it("stays open elsewhere after being opened from another page and visited", () => {
     const openedElsewhere = toggleSubmenu(initialSubmenuDisclosure(false), false);
     const visitedAndLeft = visit(openedElsewhere, [true, false]);
-    expect(isSubmenuOpen(visitedAndLeft, false)).toBe(false);
+    expect(isSubmenuOpen(visitedAndLeft, false)).toBe(true);
   });
 });

@@ -11,7 +11,7 @@ export const ORDER_TONES: Record<OrderStatus, StatusTone> = {
   shipped: "info",
   delivered: "success",
   cancelled: "muted",
-  returned: "danger",
+  returned: "returned",
 };
 
 /** Accepts the raw status string from the database; unknown values show as-is in gray. */

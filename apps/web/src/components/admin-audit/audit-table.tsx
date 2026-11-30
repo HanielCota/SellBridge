@@ -224,7 +224,6 @@ export function AuditTable({ query, filtered, onClearFilters, onPageChange }: Au
           page={query.data.page}
           totalPages={query.data.totalPages}
           total={query.data.total}
-          itemLabel={{ one: "ação", other: "ações" }}
           onPageChange={onPageChange}
         />
       }

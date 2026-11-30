@@ -191,7 +191,6 @@ export function ConversationTable({
           page={page.page}
           totalPages={page.totalPages}
           total={page.total}
-          itemLabel={{ one: "conversa", other: "conversas" }}
           onPageChange={onPageChange}
         />
       }

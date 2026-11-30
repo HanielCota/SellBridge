@@ -197,9 +197,13 @@
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior-block: contain;
-  scrollbar-width: thin;
-  scrollbar-color: color-mix(in srgb, var(--foreground) 20%, transparent) transparent;
   padding: 0.75rem 0.625rem 1rem;
+
+  /* Firefox only; Chromium gets the arrow-free bar from native-controls.css. */
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--foreground) 20%, transparent) transparent;
+  }
 }
 
 .menu-list {

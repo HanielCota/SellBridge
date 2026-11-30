@@ -343,9 +343,9 @@ export const TERM_HINTS = {
 
 /** What each order state means for the reseller, keyed like `ORDER_STATUS_LABELS`. */
 export const ORDER_STATUS_HINTS: Readonly<Record<string, string>> = {
-  pending: "O comprador ainda não pagou; não encaminhe ainda",
-  paid: "O comprador pagou; o pedido pode ir para o fornecedor",
-  shipped: "O fornecedor despachou; o pedido está a caminho",
+  pending: "O comprador ainda não pagou. Espere o pagamento para enviar.",
+  paid: "O comprador já pagou. Pode enviar ao fornecedor.",
+  shipped: "O fornecedor já despachou. O pedido está a caminho.",
   delivered: "O comprador recebeu o pedido",
   cancelled: "O pedido foi cancelado e não será enviado",
   returned: "O comprador devolveu o pedido",
@@ -356,7 +356,7 @@ export const SHIPMENT_DELAY_HINTS: Readonly<Record<string, string>> = {
   accept_overdue: "O fornecedor não aceitou o pedido no prazo",
   dispatch_overdue: "O fornecedor não despachou o pedido no prazo",
   delivery_overdue: "A entrega passou da data prevista",
-  awaiting_confirmation: "O pedido parece entregue; confirme a entrega",
+  awaiting_confirmation: "Parece que o pedido chegou. Confirme a entrega.",
 };
 /** What the supplier's next-step button does, keyed by the status it leads to. */
 export const SUPPLIER_NEXT_STEP_HINTS: Readonly<Record<string, string>> = {

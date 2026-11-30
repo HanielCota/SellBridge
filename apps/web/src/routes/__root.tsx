@@ -57,6 +57,18 @@ function RootComponent() {
   useEffect(() => {
     document.documentElement.dataset.hydrated = "true";
   }, []);
+  // Dev-only element picker: hover an element and press Ctrl+C to copy its component and source.
+  // Browsers driven by tests (Playwright sets navigator.webdriver) skip it: its overlay canvas sits
+  // outside every landmark and fails the accessibility checks. A failed load stays visible as an
+  // unhandled rejection in the dev console.
+  useEffect(() => {
+    async function loadElementPicker() {
+      await import("react-grab");
+    }
+    if (import.meta.env.DEV && !navigator.webdriver) {
+      void loadElementPicker();
+    }
+  }, []);
   return (
     <RootDocument>
       <Outlet />

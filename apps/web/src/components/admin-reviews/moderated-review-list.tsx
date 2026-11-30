@@ -134,7 +134,6 @@ export function ModeratedReviewList({
           page={query.data.page}
           totalPages={query.data.totalPages}
           total={query.data.total}
-          itemLabel={{ one: "avaliação", other: "avaliações" }}
           onPageChange={onPageChange}
         />
       </div>

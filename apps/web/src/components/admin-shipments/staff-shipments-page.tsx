@@ -65,6 +65,7 @@ const ADMIN_TONES: Record<StatusTone, AdminTone> = {
   danger: "danger",
   info: "info",
   muted: "neutral",
+  returned: "neutral",
 };
 
 function ShipmentStatus({ row }: { row: StaffShipmentRow }) {
@@ -242,7 +243,6 @@ function ShipmentsTable({
           page={query.data.page}
           totalPages={query.data.totalPages}
           total={query.data.total}
-          itemLabel={{ one: "envio", other: "envios" }}
           onPageChange={onPageChange}
         />
       </div>

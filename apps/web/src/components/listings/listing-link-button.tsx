@@ -2,6 +2,7 @@ import { AltArrowDownIcon, SquareArrowRightUpIcon } from "@/components/icons/sol
 import { Icon } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
+import { SECONDARY_ACTION_FILL } from "@/components/data/row-action";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -17,11 +18,12 @@ import {
 } from "@/features/listings/listing-link";
 
 const BUTTON_CLASS = "self-start max-sm:w-full";
+const ACTIVE_BUTTON_CLASS = `${BUTTON_CLASS} ${SECONDARY_ACTION_FILL}`;
 
 /** The ad on Mercado Livre, in a new tab: the link the marketplace gave when it published it. */
 function OpenListingButton({ title, url }: { title: string; url: string }) {
   return (
-    <Button asChild variant="outline" size="sm" className={BUTTON_CLASS}>
+    <Button asChild variant="outline" size="sm" className={ACTIVE_BUTTON_CLASS}>
       <a
         href={url}
         target="_blank"
@@ -81,7 +83,7 @@ function StoreLinksMenu({ title, entries }: { title: string; entries: StoreListi
           type="button"
           variant="outline"
           size="sm"
-          className={BUTTON_CLASS}
+          className={ACTIVE_BUTTON_CLASS}
           aria-label={`Ver anúncio de ${title}: escolher a loja`}
         >
           Ver anúncio

@@ -221,7 +221,7 @@ test.describe("fornecedores e catálogo", () => {
     await expect(
       page.getByRole("heading", { name: "Ateliê Divinópolis Confecções" }),
     ).toBeVisible();
-    await expect(page.getByText(/produtos · página 1 de/)).toBeVisible();
+    await expect(page.getByRole("textbox", { name: /^Página, de 1 a/ })).toHaveValue("1");
 
     await setListFilters(page, { toggle: ["Só com estoque"] });
     await expect(page).toHaveURL(/inStock=true/);

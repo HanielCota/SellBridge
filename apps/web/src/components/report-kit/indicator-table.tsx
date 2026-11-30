@@ -7,6 +7,8 @@ import {
   targetStatus,
   type ChangeTone,
 } from "@/features/report-kit/report-format";
+import { Hint } from "@/components/ui/hint";
+import { indicatorTone, rateMeter } from "@/features/report-kit/indicator-view";
 import type { ReportIndicatorRow, ReportMetricRow } from "@/features/report-kit/report-model";
 import { cn } from "@/lib/utils";
 import { ReportCard } from "./report-card";
@@ -24,7 +26,7 @@ const TONE_WORDS: Record<ChangeTone, string> = {
 const ARROWS = { up: ArrowUpIcon, down: ArrowDownIcon, flat: ArrowRightIcon } as const;
 
 /** The value that is compared: the rate when there is one, else the count. */
-function headline(row: ReportMetricRow): {
+export function headline(row: ReportMetricRow): {
   value: number | null;
   format: ReportMetricRow["rateFormat"];
 } {
@@ -34,7 +36,14 @@ function headline(row: ReportMetricRow): {
   return { value: row.count, format: row.countFormat };
 }
 
-function ChangeCell({ row }: { row: ReportMetricRow }) {
+export function ChangeCell({
+  row,
+  align = "end",
+}: {
+  row: ReportMetricRow;
+  /** "start" in a card, where the comparison reads under the figure. */
+  align?: "start" | "end";
+}) {
   const { value, format } = headline(row);
   const change = reportChange(value, row.previous, format, row.sense);
   if (change === null || row.previous === null) {
@@ -42,7 +51,7 @@ function ChangeCell({ row }: { row: ReportMetricRow }) {
   }
   const Arrow = ARROWS[change.direction];
   return (
-    <span className="flex flex-col items-end">
+    <span className={cn("flex flex-col", align === "start" ? "items-start" : "items-end")}>
       <span className={cn("inline-flex items-center gap-1 font-medium", TONE_CLASSES[change.tone])}>
         <Icon icon={Arrow} className="size-3" weight="bold" aria-hidden="true" />
         <span className="sr-only">{TONE_WORDS[change.tone]}:</span>
@@ -55,95 +64,206 @@ function ChangeCell({ row }: { row: ReportMetricRow }) {
   );
 }
 
-function TargetCell({ row }: { row: ReportMetricRow }) {
-  if (row.target === null) {
-    return <span className="text-muted-foreground">—</span>;
+const TONE_DOTS: Record<ChangeTone, string> = {
+  good: "bg-brand",
+  bad: "bg-destructive",
+  neutral: "bg-muted-foreground/60",
+};
+const TONE_PILLS: Record<ChangeTone, string> = {
+  good: "bg-brand/15 text-brand-text",
+  bad: "bg-destructive/15 text-destructive",
+  neutral: "bg-muted text-muted-foreground",
+};
+const TONE_STATUS: Record<ChangeTone, string> = {
+  good: "está bem",
+  bad: "pede atenção",
+  neutral: "sem comparação",
+};
+const METER_FILLS: Record<ReportMetricRow["sense"], string> = {
+  lower_is_better: "bg-destructive",
+  higher_is_better: "bg-chart-brand",
+  neutral: "bg-muted-foreground",
+};
+
+/** "11 de 83 pedidos" when the row has both a count and a rate; the base alone otherwise. */
+function baseLine(row: ReportMetricRow): string | null {
+  if (row.rate !== null && row.count !== null && row.base !== null) {
+    return `${formatReportValue(row.count, row.countFormat)} ${row.base}`;
   }
-  const status = targetStatus(headline(row).value, row.target);
+  return row.base;
+}
+
+/** The pill in words: the figure, what it is out of, the goal and the previous period. */
+function pillHint(row: ReportMetricRow): string {
+  const { value, format } = headline(row);
+  const shown = value === null ? "sem dado" : formatReportValue(value, format);
+  const base = baseLine(row);
+  const sentences = [`${row.label}: ${shown}${base === null ? "" : ` (${base})`}`];
+  const goal = targetStatus(value, row.target);
+  if (goal !== null && row.target !== null) {
+    sentences.push(`${goal.label}, que é ${targetLabel(row.target, row.rateFormat)}`);
+  }
+  if (row.previous !== null) {
+    sentences.push(`no período anterior: ${formatReportValue(row.previous, format)}`);
+  }
+  return `${sentences.join("; ")}.`;
+}
+
+/** How far a rate is from its goal, in points: what is missing, or the room left. */
+function meterHint(row: ReportMetricRow): string | undefined {
+  if (row.rate === null || row.target === null) {
+    return undefined;
+  }
+  const gap = Math.abs(row.rate - row.target.value);
+  const points = reportChange(gap, 0, "rate", "neutral")?.amount ?? "0 p.p.";
+  const met = targetStatus(row.rate, row.target)?.met === true;
+  if (met) {
+    return `Dentro da meta: sobram ${points} até o limite de ${targetLabel(row.target, row.rateFormat)}.`;
+  }
+  return `Fora da meta: faltam ${points} para voltar a ${targetLabel(row.target, row.rateFormat)}.`;
+}
+
+/** The goal's verdict, the change and the earlier value, in one pill colored by the verdict. */
+function ChangePill({ row, tone }: { row: ReportMetricRow; tone: ChangeTone }) {
+  const { value, format } = headline(row);
+  const change = reportChange(value, row.previous, format, row.sense);
+  const goal = targetStatus(value, row.target);
+  if (change === null && goal === null) {
+    return null;
+  }
+  const parts = [
+    goal?.label,
+    change === null ? undefined : change.amount,
+    row.previous === null ? undefined : `antes ${formatReportValue(row.previous, format)}`,
+  ].filter((part) => part !== undefined);
+  const Arrow = change === null ? null : ARROWS[change.direction];
   return (
-    <span className="flex flex-col items-end">
-      <span>{targetLabel(row.target, row.rateFormat)}</span>
-      {status ? (
-        <span className={cn("text-xs", status.met ? "text-brand-text" : "text-destructive")}>
-          {status.label}
+    <Hint label={pillHint(row)}>
+      <span
+        className={cn(
+          "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap tabular-nums",
+          TONE_PILLS[tone],
+        )}
+      >
+        {Arrow === null ? null : (
+          <Icon icon={Arrow} className="size-3" weight="bold" aria-hidden="true" />
+        )}
+        {parts.join(" · ")}
+      </span>
+    </Hint>
+  );
+}
+
+/** The figure; a rate also draws a meter with its goal marked when it has one. */
+function IndicatorValue({ row }: { row: ReportMetricRow }) {
+  const { value, format } = headline(row);
+  const shown = value === null ? "—" : formatReportValue(value, format);
+  if (row.rate === null || row.rateFormat !== "rate") {
+    return <span className="text-base font-semibold tabular-nums">{shown}</span>;
+  }
+  const goal = row.target?.value ?? null;
+  const meter = rateMeter(row.rate, goal);
+  return (
+    <span className="block space-y-1.5">
+      <span className="flex items-baseline justify-between gap-3">
+        <span className="text-base font-semibold tabular-nums">{shown}</span>
+        {row.target === null ? null : (
+          <span className="text-xs text-muted-foreground">
+            meta {targetLabel(row.target, row.rateFormat)}
+          </span>
+        )}
+      </span>
+      <Hint label={meterHint(row)}>
+        <span className="relative block h-2 rounded-full bg-foreground/12">
+          <span
+            className={cn("absolute inset-y-0 left-0 rounded-full", METER_FILLS[row.sense])}
+            style={{ width: `${meter.fill * 100}%` }}
+          />
+          {meter.goal === null ? null : (
+            <span
+              className="absolute -inset-y-1 w-0.5 rounded-full bg-foreground"
+              style={{ left: `${meter.goal * 100}%` }}
+            />
+          )}
         </span>
-      ) : null}
+      </Hint>
     </span>
   );
 }
 
-function MetricRow({ row }: { row: ReportMetricRow }) {
+function IndicatorItem({ row }: { row: ReportMetricRow }) {
+  const tone = indicatorTone(row);
+  const base = baseLine(row);
   return (
-    <tr className="border-t border-border">
-      <th scope="row" className={cn("py-3 pr-4 text-left font-normal", row.indent && "pl-5")}>
-        <span className="block font-medium">{row.label}</span>
-        {row.base ? <span className="block text-xs text-muted-foreground">{row.base}</span> : null}
-      </th>
-      <td className="px-3 py-3 text-right">
-        {row.count === null ? "—" : formatReportValue(row.count, row.countFormat)}
-      </td>
-      <td className="px-3 py-3 text-right font-medium">
-        {row.rate === null ? "—" : formatReportValue(row.rate, row.rateFormat)}
-      </td>
-      <td className="px-3 py-3 text-right">
-        <TargetCell row={row} />
-      </td>
-      <td className="py-3 pl-3 text-right">
-        <ChangeCell row={row} />
-      </td>
-    </tr>
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-t border-border py-3 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,14rem)_17rem] sm:gap-x-6">
+      <span aria-hidden="true" className={cn("size-2.5 rounded-full", TONE_DOTS[tone])} />
+      <span className="min-w-0">
+        <span className="block font-medium">
+          {/* Its own element, so the label reads (and is found) apart from the status said aloud. */}
+          <span>{row.label}</span>
+          <span className="sr-only">: {TONE_STATUS[tone]}</span>
+        </span>
+        {base === null ? null : <span className="block text-xs text-muted-foreground">{base}</span>}
+      </span>
+      <span className="col-start-2 sm:col-start-auto">
+        <IndicatorValue row={row} />
+      </span>
+      <span className="col-start-2 sm:col-start-auto sm:justify-self-end">
+        <ChangePill row={row} tone={tone} />
+      </span>
+    </li>
   );
 }
 
-function GroupRow({ label, note }: { label: string; note: string | null }) {
-  return (
-    <tr className="border-t border-border bg-muted/60">
-      <th scope="colgroup" colSpan={5} className="px-3 py-2 text-left text-xs font-semibold">
-        {label}
-        {note ? <span className="font-normal text-muted-foreground"> · {note}</span> : null}
-      </th>
-    </tr>
-  );
+/** The groups of the table: each title with the rows under it, until the next title. */
+function groupsOf(rows: readonly ReportIndicatorRow[]) {
+  const groups: { label: string | null; note: string | null; rows: ReportMetricRow[] }[] = [];
+  for (const row of rows) {
+    if (row.kind === "group") {
+      groups.push({ label: row.label, note: row.note, rows: [] });
+      continue;
+    }
+    const last = groups.at(-1);
+    if (last === undefined) {
+      groups.push({ label: null, note: null, rows: [row] });
+      continue;
+    }
+    last.rows.push(row);
+  }
+  return groups;
 }
 
-/** Indicador | Nº | Taxa | Meta | vs. período anterior, with group rows and indented parts. */
+/**
+ * Each indicator on one line: a dot that says good or bad before reading, the figure (rates with
+ * a meter and their goal), and one pill with the goal's verdict and the change since before.
+ */
 export function IndicatorTable({ rows }: { rows: readonly ReportIndicatorRow[] }) {
   return (
-    <ReportCard title="Indicadores" note="Cada taxa diz sobre o quê foi calculada.">
-      {/* Relative so the cells' screen-reader texts (absolute) stay inside the scroller: without
-          it they escaped it and the whole phone page scrolled sideways. */}
-      <div className="relative -mx-5 overflow-x-auto px-5">
-        <table className="w-full min-w-[40rem] text-sm tabular-nums">
-          <caption className="sr-only">Indicadores do período com meta e comparação</caption>
-          <thead>
-            <tr className="text-xs text-muted-foreground">
-              <th scope="col" className="py-3 pr-4 text-left font-normal">
-                Indicador
-              </th>
-              <th scope="col" className="px-3 py-3 text-right font-normal">
-                Nº
-              </th>
-              <th scope="col" className="px-3 py-3 text-right font-normal">
-                Taxa
-              </th>
-              <th scope="col" className="px-3 py-3 text-right font-normal">
-                Meta
-              </th>
-              <th scope="col" className="py-3 pl-3 text-right font-normal">
-                Período anterior
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((row, index) =>
-              row.kind === "group" ? (
-                <GroupRow key={`group-${index}`} label={row.label} note={row.note} />
-              ) : (
-                <MetricRow key={`${row.label}-${index}`} row={row} />
-              ),
+    <ReportCard title="Indicadores" note="Este período comparado com o anterior.">
+      {/* Each group sits in its own tinted block with a real heading, so orders and money read as
+          two parts at a glance. */}
+      <div className="space-y-4">
+        {groupsOf(rows).map((group, index) => (
+          <section
+            key={group.label ?? `group-${index}`}
+            aria-label={group.label ?? undefined}
+            className="rounded-2xl bg-muted/70 px-4 pt-4 pb-1"
+          >
+            {group.label === null ? null : (
+              <div className="mb-2">
+                <h3 className="text-base font-semibold">{group.label}</h3>
+                {group.note === null ? null : (
+                  <p className="text-xs text-muted-foreground">{group.note}</p>
+                )}
+              </div>
             )}
-          </tbody>
-        </table>
+            <ul>
+              {group.rows.map((row) => (
+                <IndicatorItem key={row.label} row={row} />
+              ))}
+            </ul>
+          </section>
+        ))}
       </div>
     </ReportCard>
   );

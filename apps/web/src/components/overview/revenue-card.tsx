@@ -128,7 +128,7 @@ function SecondaryStats({ current, previous }: { current: Totals; previous: Tota
   const ticket = averageTicketCents(current);
   const margin = marginStat(current, previous);
   return (
-    <dl className="grid grid-cols-2 border-t border-border sm:grid-cols-4 [&>div]:border-border max-sm:[&>div:nth-child(n+3)]:border-t max-sm:[&>div:nth-child(even)]:border-l sm:[&>div+div]:border-l">
+    <dl className="mt-auto grid grid-cols-2 border-t border-border sm:grid-cols-4 [&>div]:border-border max-sm:[&>div:nth-child(n+3)]:border-t max-sm:[&>div:nth-child(even)]:border-l sm:[&>div+div]:border-l">
       <Stat
         label="Lucro"
         value={formatCents(current.profitCents)}
@@ -178,7 +178,7 @@ export function RevenueCard({
   return (
     <section
       aria-labelledby="revenue-label"
-      className="surface-card overflow-hidden rounded-3xl bg-card"
+      className="surface-card flex flex-col overflow-hidden rounded-3xl bg-card"
     >
       <div className="grid gap-1 px-5 pt-5 sm:px-6 sm:pt-6">
         <h2 id="revenue-label" className="text-footnote font-medium text-muted-foreground">

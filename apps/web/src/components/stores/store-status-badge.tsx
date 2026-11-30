@@ -18,6 +18,8 @@ const TONE_CHIP_CLASSES: Record<StatusTone, string> = {
   danger: "bg-destructive/12 text-destructive",
   info: "bg-sky-500/12 text-sky-700 dark:text-sky-400",
   muted: "bg-muted text-muted-foreground",
+  returned:
+    "bg-[oklch(0.55_0.07_55/0.16)] text-[oklch(0.38_0.06_55)] dark:bg-[oklch(0.7_0.06_60/0.18)] dark:text-[oklch(0.84_0.04_60)]",
 };
 
 function healthLabel(status: StoreHealth): string {

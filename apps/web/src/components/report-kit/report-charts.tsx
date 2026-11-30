@@ -1,10 +1,11 @@
 import type { ReportChart } from "@/features/report-kit/report-model";
 import { GroupedBarsChart, HistogramChart, SplitChart } from "./bar-charts";
+import { CalendarChart } from "./calendar-chart";
 import { HeatmapChart, RatingChart } from "./rating-heatmap-charts";
 import { ReportCard } from "./report-card";
 import { TrendChart } from "./trend-chart";
 
-function chartTitle(chart: ReportChart): string {
+export function chartTitle(chart: ReportChart): string {
   return chart.kind === "heatmap" ? chart.heatmap.title : chart.title;
 }
 
@@ -38,27 +39,17 @@ function ChartBody({ chart, showValues }: { chart: ReportChart; showValues: bool
   if (chart.kind === "rating") {
     return <RatingChart average={chart.average} counts={chart.counts} />;
   }
+  if (chart.kind === "calendar") {
+    return <CalendarChart fromDate={chart.fromDate} toDate={chart.toDate} days={chart.days} />;
+  }
   return <HeatmapChart heatmap={chart.heatmap} />;
 }
 
-/** The chart cards, as many per row as fit at 340px or more; one column on phones. */
-export function ReportChartsGrid({
-  charts,
-  showValues,
-}: {
-  charts: readonly ReportChart[];
-  showValues: boolean;
-}) {
-  if (charts.length === 0) {
-    return null;
-  }
+/** One chart in its card. */
+export function ChartCard({ chart, showValues }: { chart: ReportChart; showValues: boolean }) {
   return (
-    <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))] print:grid-cols-2">
-      {charts.map((chart) => (
-        <ReportCard key={chartTitle(chart)} title={chartTitle(chart)} note={chart.note}>
-          <ChartBody chart={chart} showValues={showValues} />
-        </ReportCard>
-      ))}
-    </div>
+    <ReportCard title={chartTitle(chart)} note={chart.note}>
+      <ChartBody chart={chart} showValues={showValues} />
+    </ReportCard>
   );
 }

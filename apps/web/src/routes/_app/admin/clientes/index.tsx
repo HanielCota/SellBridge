@@ -453,7 +453,6 @@ function CustomersTable({
           page={query.data.page}
           totalPages={query.data.totalPages}
           total={query.data.total}
-          itemLabel={{ one: "cliente", other: "clientes" }}
           onPageChange={onPageChange}
         />
       }
