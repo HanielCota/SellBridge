@@ -1,6 +1,7 @@
 import type { ReactElement } from "react";
 import { ProductVisual } from "@/components/catalog/product-visual";
 import { Hint } from "@/components/ui/hint";
+import { cn } from "@/lib/utils";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { barAxis, positionOf, type ChartAxis } from "@/features/report-kit/chart-scale";
 import { formatCompactValue, formatReportValue, rateOf } from "@/features/report-kit/report-format";
@@ -43,12 +44,15 @@ function Bar({
   format,
   color,
   showValue,
+  quiet = false,
 }: {
   value: number;
   axis: ChartAxis;
   format: ReportValueFormat;
   color: string;
   showValue: boolean;
+  /** The previous period's label, in the muted color so the current one stands out. */
+  quiet?: boolean;
 }) {
   return (
     <div className="relative flex h-full min-w-0 flex-1 flex-col justify-end">
@@ -57,7 +61,12 @@ function Bar({
         style={{ height: `${positionOf(value, axis)}%`, background: color }}
       >
         {showValue ? (
-          <span className="absolute left-1/2 -translate-x-1/2 -translate-y-full pb-0.5 text-center text-[11px] font-medium whitespace-nowrap tabular-nums">
+          <span
+            className={cn(
+              "absolute left-1/2 -translate-x-1/2 -translate-y-full pb-0.5 text-center text-[11px] font-medium whitespace-nowrap tabular-nums",
+              quiet && "text-muted-foreground",
+            )}
+          >
             {formatCompactValue(value, format)}
           </span>
         ) : null}
@@ -128,8 +137,6 @@ function BarHint({
   );
 }
 
-const CROWDED_GROUPS = 3;
-
 /** Current period in the brand color next to the previous one in the comparison color. */
 export function GroupedBarsChart({
   items,
@@ -141,8 +148,6 @@ export function GroupedBarsChart({
   showValues: boolean;
 }) {
   const axis = barAxis(items.flatMap((item) => [item.current, item.previous]));
-  // Past three groups the bars get too thin for two labels each: only the current one keeps it.
-  const crowded = items.length > CROWDED_GROUPS;
   return (
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the chart is drawn with HTML and SVG, which an <img> cannot hold; the label carries every number
     <figure role="img" aria-label={describeBars(items, format)}>
@@ -159,7 +164,8 @@ export function GroupedBarsChart({
                     axis={axis}
                     format={format}
                     color="var(--chart-compare)"
-                    showValue={showValues && !crowded}
+                    showValue={showValues}
+                    quiet
                   />
                   <Bar
                     value={item.current}
