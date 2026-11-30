@@ -127,8 +127,8 @@ function useOverviewHandlers(onChange: (patch: SearchPatch) => void) {
 
 /**
  * The overview in bands: the day's figures first, the health with its four targets and the picked
- * target's drawer, then the volume and the day's events beside what needs the coordination, the
- * team and the subjects. On narrow screens one column, by urgency.
+ * target's drawer, the volume beside what needs the coordination and the team, then the subjects
+ * and the day's events side by side. On narrow screens one column, by urgency.
  */
 function Overview({ report, search, onChange }: ViewProps) {
   const metric = selectedMetric(report, search);
@@ -152,13 +152,15 @@ function Overview({ report, search, onChange }: ViewProps) {
             chart={search.grafico}
             onChartChange={(grafico: SupportPerformanceChart) => onChange({ grafico })}
           />
-          {today === null ? null : <TodayTimeline report={report} today={today} />}
         </div>
         <div className="flex min-w-0 flex-col gap-4 *:shrink-0 max-xl:order-first xl:gap-5">
           <NextStepsCard report={report} handlers={handlers} />
           <TeamCard report={report} />
-          <SubjectsCard report={report} />
         </div>
+      </div>
+      <div className="support-band support-band-halves">
+        <SubjectsCard report={report} />
+        {today === null ? null : <TodayTimeline report={report} today={today} />}
       </div>
     </div>
   );
