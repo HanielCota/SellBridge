@@ -33,7 +33,11 @@ interface SignUpProfileChoiceProps {
 /** Seller or supplier, picked before the form: the rest of the sign-up follows this choice. */
 export function SignUpProfileChoice({ value, onChange }: SignUpProfileChoiceProps) {
   return (
-    <div role="radiogroup" aria-label="Tipo de conta" className="grid grid-cols-2 gap-3">
+    <div
+      role="radiogroup"
+      aria-label="Tipo de conta"
+      className="grid grid-cols-2 gap-3 md:grid-cols-1"
+    >
       {PROFILE_OPTIONS.map((option) => (
         <ProfileOptionCard
           key={option.kind}

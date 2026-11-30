@@ -16,7 +16,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
         tabIndex={-1}
         className="flex flex-1 flex-col items-center px-4 pt-[6svh] pb-16 sm:pt-[10svh]"
       >
-        <div className="flex w-full max-w-md flex-col items-center">
+        <div className="flex w-full max-w-md flex-col items-center md:has-[[data-auth-wide]]:max-w-3xl">
           <BrandLogo
             className="motion-rise mb-8 text-2xl"
             iconClassName="motion-logo-pop size-10"

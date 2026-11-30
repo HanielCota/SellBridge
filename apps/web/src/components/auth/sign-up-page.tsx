@@ -216,34 +216,25 @@ export function SignUpPage({
   const signInOptions = authLayoutRoute.useLoaderData();
   const [profileKind, setProfileKind] = useState<ProfileKind>(initialKind);
   return (
-    <div className="motion-list space-y-8">
+    <div data-auth-wide className="motion-list space-y-8">
       <AuthPageHeader title="Criar conta" description={PAGE_COPY[profileKind].description} />
-      <div className="grid gap-5">
-        <SignUpProfileChoice value={profileKind} onChange={setProfileKind} />
-        {profileKind === "seller" && hasLojaProntaBenefit ? (
-          <p className="motion-swap-in rounded-2xl border border-border bg-muted px-4 py-3 text-subhead">
-            O plano Essencial está incluído na sua compra da Loja Pronta. Cadastre-se com o mesmo
-            e-mail para ativar.
-          </p>
-        ) : null}
-        {profileKind === "seller" && !hasLojaProntaBenefit ? (
-          <div className="motion-swap-in space-y-1 rounded-2xl border border-border bg-muted px-4 py-3 text-subhead">
-            <p className="font-semibold">Primeiras {FREE_SALE_LIMIT} vendas sem mensalidade</p>
-            <p className="text-muted-foreground">
-              A partir da {FREE_SALE_LIMIT + 1}ª venda, assine o plano {ENTRY_BILLING_PLAN.name} por{" "}
-              {formatCents(ENTRY_BILLING_PLAN.priceCents)} por mês para continuar.
-            </p>
-          </div>
-        ) : null}
-        {signInOptions.google ? (
-          <GoogleSignIn
-            callbackURL={redirect ?? "/dashboard"}
-            onBeforeRedirect={async () => {
-              await rememberSignUpProfileFn({ data: { kind: profileKind } });
-            }}
-          />
-        ) : null}
-        <SignUpForm profileKind={profileKind} redirect={redirect} />
+      <div className="grid gap-5 md:grid-cols-2 md:gap-8">
+        <ProfileColumn
+          profileKind={profileKind}
+          onProfileChange={setProfileKind}
+          hasLojaProntaBenefit={hasLojaProntaBenefit}
+        />
+        <div className="grid content-start gap-5">
+          {signInOptions.google ? (
+            <GoogleSignIn
+              callbackURL={redirect ?? "/dashboard"}
+              onBeforeRedirect={async () => {
+                await rememberSignUpProfileFn({ data: { kind: profileKind } });
+              }}
+            />
+          ) : null}
+          <SignUpForm profileKind={profileKind} redirect={redirect} />
+        </div>
       </div>
       <p className="text-center text-subhead text-muted-foreground">
         Já tem conta?{" "}
@@ -255,6 +246,38 @@ export function SignUpPage({
           Entrar
         </Link>
       </p>
+    </div>
+  );
+}
+
+/** The account type and what it costs; beside the form on wide screens, above it on phones. */
+function ProfileColumn({
+  profileKind,
+  onProfileChange,
+  hasLojaProntaBenefit,
+}: {
+  profileKind: ProfileKind;
+  onProfileChange: (kind: ProfileKind) => void;
+  hasLojaProntaBenefit: boolean;
+}) {
+  return (
+    <div className="grid content-start gap-5">
+      <SignUpProfileChoice value={profileKind} onChange={onProfileChange} />
+      {profileKind === "seller" && hasLojaProntaBenefit ? (
+        <p className="motion-swap-in rounded-2xl border border-border bg-muted px-4 py-3 text-subhead">
+          O plano Essencial está incluído na sua compra da Loja Pronta. Cadastre-se com o mesmo
+          e-mail para ativar.
+        </p>
+      ) : null}
+      {profileKind === "seller" && !hasLojaProntaBenefit ? (
+        <div className="motion-swap-in space-y-1 rounded-2xl border border-border bg-muted px-4 py-3 text-subhead">
+          <p className="font-semibold">Primeiras {FREE_SALE_LIMIT} vendas sem mensalidade</p>
+          <p className="text-muted-foreground">
+            A partir da {FREE_SALE_LIMIT + 1}ª venda, assine o plano {ENTRY_BILLING_PLAN.name} por{" "}
+            {formatCents(ENTRY_BILLING_PLAN.priceCents)} por mês para continuar.
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }
