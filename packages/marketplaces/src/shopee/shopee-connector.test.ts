@@ -1,6 +1,7 @@
 import { createHmac } from "node:crypto";
 import { isAppError } from "@sellbridge/shared/errors";
-import { describe, expect, it } from "vitest";
+import { logger } from "@sellbridge/shared/logger";
+import { describe, expect, it, vi } from "vitest";
 import { isMarketplaceAuthError, isRetryableError } from "../errors.ts";
 import { createShopeeConnector } from "./shopee-connector.ts";
 import { signShopCall } from "./signing.ts";
@@ -312,6 +313,25 @@ describe("Shopee token refresh", () => {
     const error = await caught(connector.refreshTokens("r", { externalShopId: SHOP_ID }));
 
     expect(messageOf(error)).toBe("Resposta inesperada da Shopee");
+  });
+
+  it("logs the status, path, request and field of an answer it cannot read", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { access_token: _dropped, ...withoutAccessToken } = TOKEN_RESPONSE;
+    const { connector } = setup({
+      "POST /api/v2/auth/access_token/get": () => jsonResponse(withoutAccessToken),
+    });
+
+    const error = await caught(connector.refreshTokens("r", { externalShopId: SHOP_ID }));
+
+    expect(messageOf(error)).toBe("Resposta inesperada da Shopee");
+    expect(warn).toHaveBeenCalledWith("shopee.unexpected_response", {
+      status: 200,
+      path: "/api/v2/auth/access_token/get",
+      requestId: TOKEN_RESPONSE.request_id,
+      fieldPath: "access_token",
+    });
+    warn.mockRestore();
   });
 });
 
