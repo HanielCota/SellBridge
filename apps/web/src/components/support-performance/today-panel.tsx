@@ -29,11 +29,6 @@ const clock = new Intl.DateTimeFormat("pt-BR", {
   minute: "2-digit",
   timeZone: "America/Sao_Paulo",
 });
-const dayMonth = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  timeZone: "UTC",
-});
 
 interface Stat {
   label: string;
@@ -86,13 +81,6 @@ const STAT_TONES: Record<NonNullable<Stat["tone"]>, string> = {
   info: "text-sky-700 dark:text-sky-300",
   warning: "text-amber-700 dark:text-amber-300",
 };
-
-function DayTitle({ report, today }: { report: SupportPerformanceReport; today: SupportToday }) {
-  if (today.isToday) {
-    return "Hoje";
-  }
-  return `Em ${dayMonth.format(new Date(`${report.period.fromDate}T12:00:00Z`))}`;
-}
 
 function People({ report }: { report: SupportPerformanceReport }) {
   const people = report.team
@@ -209,10 +197,7 @@ interface TodayProps {
  */
 export function TodayHeadlines({ report, today }: TodayProps) {
   return (
-    <section aria-label="O dia na equipe" className="space-y-3">
-      <h2 className="text-footnote font-semibold text-muted-foreground">
-        <DayTitle report={report} today={today} /> {today.isToday ? "até agora" : "na equipe"}
-      </h2>
+    <section aria-label="O dia na equipe">
       <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
         {statsOf(report, today).map((stat) => (
           <div
