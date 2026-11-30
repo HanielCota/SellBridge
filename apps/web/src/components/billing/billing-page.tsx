@@ -33,6 +33,12 @@ export function BillingPage({
           {RETURN_MESSAGES[returned]}
         </output>
       )}
+      {data.lojaProntaExpiresAt ? (
+        <p className="rounded-2xl bg-muted px-4 py-3">
+          O plano Essencial está incluído na sua compra da Loja Pronta enquanto o acesso da compra
+          estiver ativo.
+        </p>
+      ) : null}
       <SubscriptionHero data={data} askCancel={askCancel} onChoose={choose} />
       <PlanPicker data={data} quiet={heroLeads(data)} onChoose={choose} />
       <BillingFaq />

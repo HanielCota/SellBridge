@@ -1,4 +1,4 @@
-import type { BillingPlan } from "@sellbridge/shared/billing";
+import { ENTRY_BILLING_PLAN, type BillingPlan } from "@sellbridge/shared/billing";
 import {
   dateLabel,
   hasLiveSubscription,
@@ -12,6 +12,7 @@ const PAY_FIRST_REASON = "Pague a mensalidade em aberto antes de trocar de plano
 export type PlanCardState =
   | { kind: "off" }
   | { kind: "in_use" }
+  | { kind: "loja_pronta" }
   | { kind: "starts"; on: string }
   | { kind: "courtesy" }
   | { kind: "button"; label: string; reason: string | null };
@@ -31,6 +32,10 @@ export function planCardState(
   data: BillingData,
   isCurrent: boolean,
 ): PlanCardState {
+  if (data.lojaProntaExpiresAt && plan.id === ENTRY_BILLING_PLAN.id) {
+    return { kind: "loja_pronta" };
+  }
+
   if (data.courtesy !== null) return isCurrent ? { kind: "in_use" } : { kind: "courtesy" };
   if (!data.enabled) return { kind: "off" };
   const live = hasLiveSubscription(data);

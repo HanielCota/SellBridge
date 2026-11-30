@@ -9,6 +9,7 @@ import {
 import { and, eq, count, isNotNull, ne, sql } from "drizzle-orm";
 import { forbiddenError } from "@sellbridge/shared/errors";
 import type { Database, DatabaseExecutor } from "../client.ts";
+import { findLojaProntaBenefit } from "./loja-pronta.ts";
 import {
   billingAccounts,
   billingCourtesies,
@@ -140,18 +141,21 @@ export async function findBillingAccessInput(
   rules: BillingRules,
   lockedTenantCreatedAt?: Date,
 ) {
-  const [tenantCreatedAt, account, courtesy, freeSalesUsed] = await Promise.all([
-    lockedTenantCreatedAt ?? findBillingTenantCreatedAt(database, tenantId),
-    getBillingAccount(database, tenantId),
-    getBillingCourtesy(database, tenantId),
-    billingFreeSalesUsed(database, tenantId),
-  ]);
+  const [tenantCreatedAt, account, courtesy, freeSalesUsed, lojaProntaExpiresAt] =
+    await Promise.all([
+      lockedTenantCreatedAt ?? findBillingTenantCreatedAt(database, tenantId),
+      getBillingAccount(database, tenantId),
+      getBillingCourtesy(database, tenantId),
+      billingFreeSalesUsed(database, tenantId),
+      findLojaProntaBenefit(database, tenantId),
+    ]);
   return {
     subscription: account,
     courtesy,
     tenantCreatedAt,
     transition: rules.transition,
     freeSalesUsed,
+    lojaProntaExpiresAt,
   };
 }
 

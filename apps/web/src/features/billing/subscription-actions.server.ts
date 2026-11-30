@@ -1,6 +1,7 @@
 import {
   findBillingHolder,
   findBillingOwnerEmail,
+  findLojaProntaBenefit,
   getBillingAccount,
   getBillingCourtesy,
   requireBillingOwner,
@@ -18,6 +19,7 @@ import {
 import {
   billingPlan,
   courtesyBillingPlan,
+  ENTRY_BILLING_PLAN,
   isBillingPlanId,
   type BillingPlan,
   type BillingPlanId,
@@ -276,6 +278,17 @@ async function assertNoCourtesy(tenantId: string): Promise<void> {
   );
 }
 
+async function assertPlanIsNotIncluded(tenantId: string, plan: BillingPlanId) {
+  if (plan !== ENTRY_BILLING_PLAN.id) {
+    return;
+  }
+
+  const expiresAt = await findLojaProntaBenefit(database, tenantId);
+  if (expiresAt && expiresAt > new Date()) {
+    throw conflictError("O plano Essencial já está incluído na sua compra da Loja Pronta.");
+  }
+}
+
 /** The first subscription: Pix paid every month, or a card that renews by itself. */
 export async function startSubscription(input: {
   tenantId: string;
@@ -290,6 +303,7 @@ export async function startSubscription(input: {
     const account = await getBillingAccount(database, input.tenantId);
     assertNoPendingBillingCreation(account?.pendingReference);
     await assertNoCourtesy(input.tenantId);
+    await assertPlanIsNotIncluded(input.tenantId, input.plan);
     if (account !== null && isLive(account)) {
       throw conflictError("Você já tem um plano. Para trocar, use o botão do plano que você quer.");
     }
@@ -340,6 +354,7 @@ export async function quotePlanChange(input: {
   plan: BillingPlanId;
 }) {
   await requireBillingOwner(database, input.tenantId, input.userId);
+  await assertPlanIsNotIncluded(input.tenantId, input.plan);
   const client = billingClient();
   const account = await liveAccount(input.tenantId);
   try {
@@ -462,6 +477,7 @@ async function openUpgradeCharge(
  */
 export async function changePlan(input: { tenantId: string; userId: string; plan: BillingPlanId }) {
   await requireBillingOwner(database, input.tenantId, input.userId);
+  await assertPlanIsNotIncluded(input.tenantId, input.plan);
   const client = billingClient();
   const plan = billingPlan(input.plan);
   return withBillingLock(input.tenantId, async () => {
