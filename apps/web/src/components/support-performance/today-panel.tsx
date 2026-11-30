@@ -213,7 +213,7 @@ export function TodayHeadlines({ report, today }: TodayProps) {
             >
               {stat.value}
             </dd>
-            <dd className="mt-auto pt-6 text-footnote text-muted-foreground">{stat.note ?? " "}</dd>
+            <dd className="pt-1 text-footnote text-muted-foreground">{stat.note ?? " "}</dd>
           </div>
         ))}
       </dl>
