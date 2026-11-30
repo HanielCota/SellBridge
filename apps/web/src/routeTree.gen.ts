@@ -166,6 +166,7 @@ import { Route as ApiV1WebhookEndpointsEndpointIdDeliveriesRouteImport } from '.
 import { Route as ApiDevV1OrganizationsOrganizationIdIndexRouteImport } from './routes/api/dev/v1/organizations/$organizationId/index'
 import { Route as ApiDevV1OrganizationsOrganizationIdPlanUsageRouteImport } from './routes/api/dev/v1/organizations/$organizationId/plan-usage'
 import { Route as ApiDevV1OrganizationsOrganizationIdStoresRouteImport } from './routes/api/dev/v1/organizations/$organizationId/stores'
+import { Route as ApiDevV1SuppliersSupplierIdChoicesRouteImport } from './routes/api/dev/v1/suppliers/$supplierId/choices'
 import { Route as ApiDevV1SuppliersSupplierIdProductsRouteImport } from './routes/api/dev/v1/suppliers/$supplierId/products'
 import { Route as ApiDevV1OrganizationsOrganizationIdFinancialsSummaryRouteImport } from './routes/api/dev/v1/organizations/$organizationId/financials/summary'
 import { Route as ApiDevV1OrganizationsOrganizationIdListingsIndexRouteImport } from './routes/api/dev/v1/organizations/$organizationId/listings/index'
@@ -1025,6 +1026,12 @@ const ApiDevV1OrganizationsOrganizationIdStoresRoute =
     path: '/api/dev/v1/organizations/$organizationId/stores',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiDevV1SuppliersSupplierIdChoicesRoute =
+  ApiDevV1SuppliersSupplierIdChoicesRouteImport.update({
+    id: '/api/dev/v1/suppliers/$supplierId/choices',
+    path: '/api/dev/v1/suppliers/$supplierId/choices',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiDevV1SuppliersSupplierIdProductsRoute =
   ApiDevV1SuppliersSupplierIdProductsRouteImport.update({
     id: '/api/dev/v1/suppliers/$supplierId/products',
@@ -1249,6 +1256,7 @@ export interface FileRoutesByFullPath {
   '/api/v1/webhook-endpoints/$endpointId/': typeof ApiV1WebhookEndpointsEndpointIdIndexRoute
   '/api/dev/v1/organizations/$organizationId/plan-usage': typeof ApiDevV1OrganizationsOrganizationIdPlanUsageRoute
   '/api/dev/v1/organizations/$organizationId/stores': typeof ApiDevV1OrganizationsOrganizationIdStoresRoute
+  '/api/dev/v1/suppliers/$supplierId/choices': typeof ApiDevV1SuppliersSupplierIdChoicesRoute
   '/api/dev/v1/suppliers/$supplierId/products': typeof ApiDevV1SuppliersSupplierIdProductsRoute
   '/api/dev/v1/organizations/$organizationId/': typeof ApiDevV1OrganizationsOrganizationIdIndexRoute
   '/api/dev/v1/organizations/$organizationId/financials/summary': typeof ApiDevV1OrganizationsOrganizationIdFinancialsSummaryRoute
@@ -1413,6 +1421,7 @@ export interface FileRoutesByTo {
   '/api/v1/webhook-endpoints/$endpointId': typeof ApiV1WebhookEndpointsEndpointIdIndexRoute
   '/api/dev/v1/organizations/$organizationId/plan-usage': typeof ApiDevV1OrganizationsOrganizationIdPlanUsageRoute
   '/api/dev/v1/organizations/$organizationId/stores': typeof ApiDevV1OrganizationsOrganizationIdStoresRoute
+  '/api/dev/v1/suppliers/$supplierId/choices': typeof ApiDevV1SuppliersSupplierIdChoicesRoute
   '/api/dev/v1/suppliers/$supplierId/products': typeof ApiDevV1SuppliersSupplierIdProductsRoute
   '/api/dev/v1/organizations/$organizationId': typeof ApiDevV1OrganizationsOrganizationIdIndexRoute
   '/api/dev/v1/organizations/$organizationId/financials/summary': typeof ApiDevV1OrganizationsOrganizationIdFinancialsSummaryRoute
@@ -1584,6 +1593,7 @@ export interface FileRoutesById {
   '/api/v1/webhook-endpoints/$endpointId/': typeof ApiV1WebhookEndpointsEndpointIdIndexRoute
   '/api/dev/v1/organizations/$organizationId/plan-usage': typeof ApiDevV1OrganizationsOrganizationIdPlanUsageRoute
   '/api/dev/v1/organizations/$organizationId/stores': typeof ApiDevV1OrganizationsOrganizationIdStoresRoute
+  '/api/dev/v1/suppliers/$supplierId/choices': typeof ApiDevV1SuppliersSupplierIdChoicesRoute
   '/api/dev/v1/suppliers/$supplierId/products': typeof ApiDevV1SuppliersSupplierIdProductsRoute
   '/api/dev/v1/organizations/$organizationId/': typeof ApiDevV1OrganizationsOrganizationIdIndexRoute
   '/api/dev/v1/organizations/$organizationId/financials/summary': typeof ApiDevV1OrganizationsOrganizationIdFinancialsSummaryRoute
@@ -1754,6 +1764,7 @@ export interface FileRouteTypes {
     | '/api/v1/webhook-endpoints/$endpointId/'
     | '/api/dev/v1/organizations/$organizationId/plan-usage'
     | '/api/dev/v1/organizations/$organizationId/stores'
+    | '/api/dev/v1/suppliers/$supplierId/choices'
     | '/api/dev/v1/suppliers/$supplierId/products'
     | '/api/dev/v1/organizations/$organizationId/'
     | '/api/dev/v1/organizations/$organizationId/financials/summary'
@@ -1918,6 +1929,7 @@ export interface FileRouteTypes {
     | '/api/v1/webhook-endpoints/$endpointId'
     | '/api/dev/v1/organizations/$organizationId/plan-usage'
     | '/api/dev/v1/organizations/$organizationId/stores'
+    | '/api/dev/v1/suppliers/$supplierId/choices'
     | '/api/dev/v1/suppliers/$supplierId/products'
     | '/api/dev/v1/organizations/$organizationId'
     | '/api/dev/v1/organizations/$organizationId/financials/summary'
@@ -2088,6 +2100,7 @@ export interface FileRouteTypes {
     | '/api/v1/webhook-endpoints/$endpointId/'
     | '/api/dev/v1/organizations/$organizationId/plan-usage'
     | '/api/dev/v1/organizations/$organizationId/stores'
+    | '/api/dev/v1/suppliers/$supplierId/choices'
     | '/api/dev/v1/suppliers/$supplierId/products'
     | '/api/dev/v1/organizations/$organizationId/'
     | '/api/dev/v1/organizations/$organizationId/financials/summary'
@@ -2184,6 +2197,7 @@ export interface RootRouteChildren {
   ApiV1WebhookEndpointsEndpointIdIndexRoute: typeof ApiV1WebhookEndpointsEndpointIdIndexRoute
   ApiDevV1OrganizationsOrganizationIdPlanUsageRoute: typeof ApiDevV1OrganizationsOrganizationIdPlanUsageRoute
   ApiDevV1OrganizationsOrganizationIdStoresRoute: typeof ApiDevV1OrganizationsOrganizationIdStoresRoute
+  ApiDevV1SuppliersSupplierIdChoicesRoute: typeof ApiDevV1SuppliersSupplierIdChoicesRoute
   ApiDevV1SuppliersSupplierIdProductsRoute: typeof ApiDevV1SuppliersSupplierIdProductsRoute
   ApiDevV1OrganizationsOrganizationIdIndexRoute: typeof ApiDevV1OrganizationsOrganizationIdIndexRoute
   ApiDevV1OrganizationsOrganizationIdFinancialsSummaryRoute: typeof ApiDevV1OrganizationsOrganizationIdFinancialsSummaryRoute
@@ -3299,6 +3313,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDevV1OrganizationsOrganizationIdStoresRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/dev/v1/suppliers/$supplierId/choices': {
+      id: '/api/dev/v1/suppliers/$supplierId/choices'
+      path: '/api/dev/v1/suppliers/$supplierId/choices'
+      fullPath: '/api/dev/v1/suppliers/$supplierId/choices'
+      preLoaderRoute: typeof ApiDevV1SuppliersSupplierIdChoicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/dev/v1/suppliers/$supplierId/products': {
       id: '/api/dev/v1/suppliers/$supplierId/products'
       path: '/api/dev/v1/suppliers/$supplierId/products'
@@ -3707,6 +3728,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiDevV1OrganizationsOrganizationIdPlanUsageRoute,
   ApiDevV1OrganizationsOrganizationIdStoresRoute:
     ApiDevV1OrganizationsOrganizationIdStoresRoute,
+  ApiDevV1SuppliersSupplierIdChoicesRoute:
+    ApiDevV1SuppliersSupplierIdChoicesRoute,
   ApiDevV1SuppliersSupplierIdProductsRoute:
     ApiDevV1SuppliersSupplierIdProductsRoute,
   ApiDevV1OrganizationsOrganizationIdIndexRoute:

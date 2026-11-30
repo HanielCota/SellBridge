@@ -104,6 +104,9 @@ export const listingTargets = pgTable(
     pauseReason: text(),
     externalId: text(),
     externalUrl: text(),
+    /** One Shopee item per group, with a separate target for each model ID. */
+    shopeeGroupId: uuid(),
+    shopeeVariationStartedAt: timestamp({ withTimezone: true }),
     errorReason: text(),
     attempts: integer().notNull().default(0),
     idempotencyKey: text().notNull(),
@@ -139,5 +142,8 @@ export const listingTargets = pgTable(
     check("listing_targets_attempts_check", sql`${table.attempts} >= 0`),
     /** Every incoming order maps the marketplace's listing ids of one store to our targets. */
     index("listing_targets_store_external_idx").on(table.storeConnectionId, table.externalId),
+    index("listing_targets_shopee_group_idx")
+      .on(table.shopeeGroupId)
+      .where(sql`${table.shopeeGroupId} is not null`),
   ],
 );

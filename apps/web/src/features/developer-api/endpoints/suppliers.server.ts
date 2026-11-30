@@ -2,7 +2,9 @@ import {
   type AdminSupplierProduct,
   type DeveloperSupplier,
   listAdminSupplierProducts,
+  listDeveloperSupplierChoices,
   listSuppliersForDeveloper,
+  resolveDeveloperSupplierChoices,
 } from "@sellbridge/database/repositories";
 import { availableUnits } from "@sellbridge/shared/stock-reservation";
 import { z } from "zod";
@@ -13,6 +15,7 @@ import {
   toPaginationMeta,
 } from "@/features/public-api/endpoint";
 import { database } from "@/lib/server/database";
+import { productGridEnabled } from "@/lib/server/product-grid-switch";
 import { defineDeveloperEndpoint } from "../developer-endpoint.server";
 
 const supplierSchema = z.object({
@@ -59,6 +62,31 @@ const supplierProductSchema = z.object({
   reviewStatus: z.string().describe("Situação da revisão do produto pela equipe."),
   createdAt: z.iso.datetime(),
   updatedAt: z.iso.datetime(),
+});
+
+const choiceSchema = z.object({
+  id: z.uuid(),
+  title: z.string(),
+  hasVariations: z.boolean(),
+});
+const selectedChoiceIds = z.array(z.uuid()).max(100);
+
+const supplierChoicesSchema = pageEnvelope(
+  choiceSchema.extend({
+    sku: z.string().nullable(),
+    color: z.string().nullable(),
+    size: z.string().nullable(),
+    costCents: z.number().int(),
+    suggestedPriceCents: z.number().int().nullable(),
+    stock: z.number().int().nonnegative(),
+    imageUrls: z.array(z.string()),
+    variations: z.array(
+      z.object({ id: z.uuid(), color: z.string().nullable(), size: z.string().nullable() }),
+    ),
+  }),
+).extend({
+  selected: z.array(z.object({ requestedId: z.uuid(), product: choiceSchema })),
+  groupedShopeePublicationEnabled: z.boolean(),
 });
 
 /** Contact e-mail and fiscal profile stay out: they are the supplier's, not catalog data. */
@@ -135,5 +163,38 @@ export const listDeveloperSupplierProducts = defineDeveloperEndpoint({
   handle: async ({ params, query }) => {
     const page = await listAdminSupplierProducts(database, params.supplierId, undefined, query);
     return { data: page.items.map(presentSupplierProduct), pagination: toPaginationMeta(page) };
+  },
+});
+
+export const listDeveloperSupplierProductChoices = defineDeveloperEndpoint({
+  path: "/suppliers/{supplierId}/choices",
+  operationId: "listSupplierProductChoices",
+  tag: "Fornecedores",
+  summary: "Listar produtos agrupados por modelo",
+  description:
+    "Produtos oferecidos por um fornecedor público. Cada modelo reúne suas variações em uma opção. O estoque representa as unidades disponíveis após as reservas. Os IDs de modelos servem para salvar e retomar escolhas.",
+  scope: "suppliers:read",
+  params: z.object({ supplierId: z.uuid().describe("Id do fornecedor (veja `GET /suppliers`).") }),
+  query: pageQuerySchema.extend({
+    selected: z
+      .string()
+      .max(3700)
+      .refine((value) => selectedChoiceIds.safeParse(value.split(",")).success)
+      .optional()
+      .describe("IDs salvos, separados por vírgula. Aceita IDs antigos de variações."),
+  }),
+  response: supplierChoicesSchema,
+  handle: async ({ params, query }) => {
+    const ids = query.selected?.split(",") ?? [];
+    const [page, selected] = await Promise.all([
+      listDeveloperSupplierChoices(database, params.supplierId, query),
+      resolveDeveloperSupplierChoices(database, params.supplierId, ids),
+    ]);
+    return {
+      data: page.items,
+      selected,
+      pagination: toPaginationMeta(page),
+      groupedShopeePublicationEnabled: productGridEnabled(),
+    };
   },
 });

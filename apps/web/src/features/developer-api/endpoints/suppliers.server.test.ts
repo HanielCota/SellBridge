@@ -2,15 +2,26 @@ import { logger } from "@sellbridge/shared/logger";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { developerRouteHandler } from "../developer-endpoint.server";
 
-const { listAdminSupplierProducts, recordDeveloperApiRequest } = vi.hoisted(() => ({
+const {
+  listAdminSupplierProducts,
+  listDeveloperSupplierChoices,
+  resolveDeveloperSupplierChoices,
+  recordDeveloperApiRequest,
+} = vi.hoisted(() => ({
   listAdminSupplierProducts: vi.fn<() => Promise<unknown>>(),
+  listDeveloperSupplierChoices: vi.fn<() => Promise<unknown>>(),
+  resolveDeveloperSupplierChoices: vi.fn<() => Promise<unknown>>(),
   recordDeveloperApiRequest: vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock("@/lib/server/database", () => ({ database: {} }));
-vi.mock("@/lib/server/environment", () => ({ environment: { DEVELOPER_EMAILS: [] } }));
+vi.mock("@/lib/server/environment", () => ({
+  environment: { DEVELOPER_EMAILS: [], PRODUCT_GRID_ENABLED: true },
+}));
 vi.mock("@sellbridge/database/repositories", () => ({
   listAdminSupplierProducts,
+  listDeveloperSupplierChoices,
+  resolveDeveloperSupplierChoices,
   recordDeveloperApiRequest,
 }));
 vi.mock("../developer-address-limit.server", () => ({
@@ -32,7 +43,8 @@ vi.mock("../developer-rate-limit.server", () => ({
   enforceDeveloperRateLimit: async () => ({ ok: true, value: {} }),
 }));
 
-const { listDeveloperSupplierProducts } = await import("./suppliers.server");
+const { listDeveloperSupplierProducts, listDeveloperSupplierProductChoices } =
+  await import("./suppliers.server");
 const supplierId = "a5ea1ed3-0b19-4f1e-9b70-58a4d8cb4567";
 const now = new Date("2026-11-25T12:00:00Z");
 const imageUrls = ["https://images.example.com/front.jpg", "https://images.example.com/back.jpg"];
@@ -61,8 +73,41 @@ function readProducts() {
 
 beforeEach(() => {
   listAdminSupplierProducts.mockReset();
+  listDeveloperSupplierChoices.mockReset();
+  resolveDeveloperSupplierChoices.mockReset();
   recordDeveloperApiRequest.mockReset();
   recordDeveloperApiRequest.mockResolvedValue(undefined);
+});
+
+it("validates saved IDs and keeps choices separate from the SKU endpoint", async () => {
+  const readChoices = (selected: string) =>
+    developerRouteHandler(listDeveloperSupplierProductChoices)({
+      request: new Request(
+        `https://sellbridge.example/api/dev/v1/suppliers/${supplierId}/choices?selected=${selected}`,
+      ),
+      params: { supplierId },
+    });
+
+  expect((await readChoices("invalid")).status).toBe(400);
+  expect(listDeveloperSupplierChoices).not.toHaveBeenCalled();
+
+  const choice = { id: supplierId, title: "Bolsa", hasVariations: true };
+  const selected = [{ requestedId: product.id, product: choice }];
+  listDeveloperSupplierChoices.mockResolvedValue({
+    items: [],
+    page: 1,
+    pageSize: 20,
+    total: 0,
+    totalPages: 0,
+  });
+  resolveDeveloperSupplierChoices.mockResolvedValue(selected);
+
+  const response = await readChoices(product.id);
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ data: [], selected });
+  expect(resolveDeveloperSupplierChoices).toHaveBeenCalledWith({}, supplierId, [product.id]);
+  expect(listAdminSupplierProducts).not.toHaveBeenCalled();
 });
 
 afterEach(() => {

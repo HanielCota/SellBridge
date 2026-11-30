@@ -1,12 +1,14 @@
 import {
   createDeveloperEntryLink,
   findOfferedSupplierProductIds,
+  resolveDeveloperSupplierChoices,
 } from "@sellbridge/database/repositories";
 import { validationError } from "@sellbridge/shared/errors";
 import { z } from "zod";
 import { dataEnvelope } from "@/features/public-api/endpoint";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
+import { productGridEnabled } from "@/lib/server/product-grid-switch";
 import { defineDeveloperBodyEndpoint } from "../developer-endpoint.server";
 import {
   ENTRY_LINK_LIFETIME_MINUTES,
@@ -26,7 +28,7 @@ const entryLinkBodySchema = z.object({
     .max(MAX_ENTRY_LINK_PRODUCTS)
     .transform((ids) => [...new Set(ids)])
     .describe(
-      `Produtos escolhidos desse fornecedor, de 1 a ${MAX_ENTRY_LINK_PRODUCTS} (veja \`GET /suppliers/{supplierId}/products\`).`,
+      `IDs de até ${MAX_ENTRY_LINK_PRODUCTS} produtos ou modelos do fornecedor. Consulte a lista de escolhas em /suppliers/{supplierId}/choices.`,
     ),
 });
 
@@ -53,9 +55,17 @@ export const createDeveloperEntryLinkEndpoint = defineDeveloperBodyEndpoint({
     const offered = new Set(
       await findOfferedSupplierProductIds(database, body.supplierId, body.productIds),
     );
-    const refused = body.productIds.flatMap((productId) =>
-      offered.has(productId) ? [] : [productId],
+    const unresolved = body.productIds.filter((id) => !offered.has(id));
+    const choices =
+      unresolved.length > 0 && productGridEnabled()
+        ? await resolveDeveloperSupplierChoices(database, body.supplierId, unresolved)
+        : [];
+    const models = new Map(
+      choices.flatMap(({ requestedId, product }) =>
+        product.hasVariations ? [[requestedId, product.id] as const] : [],
+      ),
     );
+    const refused = unresolved.filter((id) => !models.has(id));
     if (refused.length > 0) {
       throw validationError(
         "Alguns produtos não estão disponíveis no catálogo desse fornecedor. Revise a seleção e tente de novo.",
@@ -68,7 +78,7 @@ export const createDeveloperEntryLinkEndpoint = defineDeveloperBodyEndpoint({
       tokenHash,
       keyId: caller.developerApiKeyId,
       supplierId: body.supplierId,
-      productIds: body.productIds,
+      productIds: [...new Set(body.productIds.map((id) => models.get(id) ?? id))],
       expiresAt,
     });
     return {

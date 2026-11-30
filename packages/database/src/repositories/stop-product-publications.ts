@@ -1,5 +1,5 @@
 import type { ListingPauseReason } from "@sellbridge/shared/listing-pause-reasons";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, or } from "drizzle-orm";
 import type { DatabaseExecutor } from "../client.ts";
 import { listings, listingTargets } from "../schema/index.ts";
 
@@ -19,6 +19,10 @@ export async function stopProductPublications(
     eq(listingTargets.tenantId, tenantId),
     inArray(listingTargets.listingId, productListings),
   );
+  const affectedGroups = executor
+    .select({ id: listingTargets.shopeeGroupId })
+    .from(listingTargets)
+    .where(and(scope, isNotNull(listingTargets.shopeeGroupId)));
   // In-flight publications land paused with the reason too (markTargetPublished keeps it).
   await executor
     .update(listingTargets)
@@ -30,7 +34,13 @@ export async function stopProductPublications(
       status: "error",
       errorReason: "Produto arquivado. Restaure o produto e publique de novo.",
     })
-    .where(and(scope, eq(listingTargets.status, "pending")));
+    .where(
+      and(
+        eq(listingTargets.tenantId, tenantId),
+        eq(listingTargets.status, "pending"),
+        or(scope, inArray(listingTargets.shopeeGroupId, affectedGroups)),
+      ),
+    );
   const paused = await executor
     .update(listingTargets)
     .set({ status: "paused", pauseReason: ARCHIVED })

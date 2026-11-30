@@ -2,12 +2,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   findOfferedSupplierProductIds: vi.fn<() => Promise<string[]>>(),
+  resolveDeveloperSupplierChoices: vi.fn<() => Promise<unknown[]>>(),
   createDeveloperEntryLink: vi.fn<(database: unknown, link: unknown) => Promise<{ id: string }>>(),
 }));
 
 vi.mock("@/lib/server/database", () => ({ database: {} }));
 vi.mock("@/lib/server/environment", () => ({
-  environment: { APP_URL: "https://app.sellbridge.test/", DEVELOPER_EMAILS: [] },
+  environment: {
+    APP_URL: "https://app.sellbridge.test/",
+    DEVELOPER_EMAILS: [],
+    PRODUCT_GRID_ENABLED: true,
+  },
 }));
 vi.mock("@sellbridge/database/repositories", () => mocks);
 
@@ -42,6 +47,7 @@ async function createLink(productIds: string[]) {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.findOfferedSupplierProductIds.mockResolvedValue([PRODUCT_A, PRODUCT_B]);
+  mocks.resolveDeveloperSupplierChoices.mockResolvedValue([]);
   mocks.createDeveloperEntryLink.mockResolvedValue({ id: "link-1" });
 });
 
@@ -80,5 +86,23 @@ describe("createDeveloperEntryLinkEndpoint", () => {
       details: { issues: [PRODUCT_B] },
     });
     expect(mocks.createDeveloperEntryLink).not.toHaveBeenCalled();
+  });
+
+  it("stores a grid model once even when older selections carry several variant IDs", async () => {
+    mocks.findOfferedSupplierProductIds.mockResolvedValue([]);
+    const modelId = "3b6c2c8e-8f0e-4c7a-9a39-3d4b2a1e0f13";
+    mocks.resolveDeveloperSupplierChoices.mockResolvedValue(
+      [PRODUCT_A, PRODUCT_B].map((requestedId) => ({
+        requestedId,
+        product: { id: modelId, title: "Tênis", hasVariations: true },
+      })),
+    );
+
+    await createLink([PRODUCT_A, PRODUCT_B]);
+
+    expect(mocks.createDeveloperEntryLink).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ productIds: [modelId] }),
+    );
   });
 });

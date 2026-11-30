@@ -49,7 +49,7 @@ const AMBIGUOUS_CREATION_ERRORS = [
   "error_system_busy",
 ];
 
-function priceInReais(cents: number): number {
+export function priceInReais(cents: number): number {
   if (assertCents(cents) <= 0) {
     throw marketplaceError("O preço do anúncio precisa ser maior que zero.", { retryable: false });
   }
@@ -57,7 +57,7 @@ function priceInReais(cents: number): number {
   return cents / 100;
 }
 
-function stockQuantity(stock: number): number {
+export function stockQuantity(stock: number): number {
   if (!Number.isSafeInteger(stock) || stock < 0 || stock > MAX_STOCK) {
     throw marketplaceError("Informe uma quantidade de estoque válida para a Shopee.", {
       retryable: false,
@@ -67,13 +67,21 @@ function stockQuantity(stock: number): number {
   return stock;
 }
 
-function listedId(externalId: string): number {
-  const id = Number(externalId);
-  if (!/^\d+$/.test(externalId) || !Number.isSafeInteger(id) || id <= 0) {
+function listingIds(externalId: string): { itemId: number; modelId: number } {
+  const [item, model = "0"] = externalId.split(":");
+  const itemId = Number(item);
+  const modelId = Number(model);
+
+  if (
+    !/^\d+(?::[1-9]\d*)?$/.test(externalId) ||
+    !Number.isSafeInteger(itemId) ||
+    itemId <= 0 ||
+    !Number.isSafeInteger(modelId)
+  ) {
     throw marketplaceError("O código do anúncio da Shopee é inválido.", { retryable: false });
   }
 
-  return id;
+  return { itemId, modelId };
 }
 
 function packageWeight(grams: number | null | undefined): number {
@@ -125,7 +133,7 @@ async function findExisting(context: ShopeeContext, store: StoreCredentials, sku
   return result.item_id_list[0];
 }
 
-function creationRefused(error: unknown): boolean {
+export function creationRefused(error: unknown): boolean {
   if (isMarketplaceAuthError(error)) {
     return true;
   }
@@ -138,7 +146,13 @@ function creationRefused(error: unknown): boolean {
   }
 
   const status = error.details.status;
-  return typeof status === "number" && status >= 200 && status < 500 && status !== 408;
+  return (
+    typeof status === "number" &&
+    status >= 200 &&
+    status < 500 &&
+    status !== 408 &&
+    (status >= 400 || Array.isArray(Reflect.get(error.details, "causes")))
+  );
 }
 
 function descriptionText(description: string): string {
@@ -176,6 +190,11 @@ function productCest(cest: string | null): string {
   return cest.trim();
 }
 
+export function shopeeGtin(value: string | null | undefined): string {
+  const code = value?.trim();
+  return code && /^\d{8,14}$/.test(code) ? code : "00";
+}
+
 async function listingBody(
   context: ShopeeContext,
   store: StoreCredentials,
@@ -194,7 +213,6 @@ async function listingBody(
     readListingAttributes(context, store, categoryId, input),
     readListingBrand(context, store, categoryId, input.mercadoLivreAttributes?.BRAND),
   ]);
-  const gtin = input.mercadoLivreAttributes?.GTIN?.trim();
   return {
     original_price: originalPrice,
     description,
@@ -210,7 +228,7 @@ async function listingBody(
     attribute_list: attributes,
     brand,
     tax_info: productTaxInfo(input),
-    gtin_code: gtin && /^\d{8,14}$/.test(gtin) ? gtin : "00",
+    gtin_code: shopeeGtin(input.mercadoLivreAttributes?.GTIN),
     seller_stock: [{ stock }],
   };
 }
@@ -219,7 +237,7 @@ export async function publishProduct(
   context: ShopeeContext,
   store: StoreCredentials,
   input: PublishProductInput,
-  options?: PublishOptions,
+  options?: PublishOptions & { itemStatus?: "UNLIST" },
 ): Promise<PublishedListing> {
   const sku = publicationSku(input.idempotencyKey);
   if (options?.creationStartedAt != null) {
@@ -247,7 +265,7 @@ export async function publishProduct(
       path: "/api/v2/product/add_item",
       payload: "response",
       schema: createdSchema,
-      json: body,
+      json: { ...body, item_status: options?.itemStatus ?? "NORMAL" },
     });
     return published(store, created.item_id);
   } catch (error) {
@@ -259,10 +277,10 @@ export async function publishProduct(
   }
 }
 
-function checkUpdate(result: z.output<typeof updateSchema>, field: string): void {
+function checkUpdate(result: z.output<typeof updateSchema>, modelId: number, field: string): void {
   if (
     (result.failure_list?.length ?? 0) > 0 ||
-    result.success_list?.some((row) => row.model_id === undefined || row.model_id === 0) !== true
+    result.success_list?.some((row) => (row.model_id ?? 0) === modelId) !== true
   ) {
     throw marketplaceError(
       `A Shopee não confirmou a atualização de ${field}. Confira o anúncio na Central do Vendedor.`,
@@ -291,7 +309,7 @@ export async function updateStockPrice(
   store: StoreCredentials,
   update: StockPriceUpdate,
 ) {
-  const itemId = listedId(update.externalId);
+  const { itemId, modelId } = listingIds(update.externalId);
   const stock = update.stock === undefined ? undefined : stockQuantity(update.stock);
   const price = update.priceCents === undefined ? undefined : priceInReais(update.priceCents);
   await updateLiveListing(async () => {
@@ -303,9 +321,9 @@ export async function updateStockPrice(
         path: "/api/v2/product/update_stock",
         payload: "response",
         schema: updateSchema,
-        json: { item_id: itemId, stock_list: [{ model_id: 0, seller_stock: [{ stock }] }] },
+        json: { item_id: itemId, stock_list: [{ model_id: modelId, seller_stock: [{ stock }] }] },
       });
-      checkUpdate(result, "estoque");
+      checkUpdate(result, modelId, "estoque");
     }
 
     if (price !== undefined) {
@@ -316,9 +334,9 @@ export async function updateStockPrice(
         path: "/api/v2/product/update_price",
         payload: "response",
         schema: updateSchema,
-        json: { item_id: itemId, price_list: [{ model_id: 0, original_price: price }] },
+        json: { item_id: itemId, price_list: [{ model_id: modelId, original_price: price }] },
       });
-      checkUpdate(result, "preço");
+      checkUpdate(result, modelId, "preço");
     }
   });
 }
@@ -337,7 +355,7 @@ export async function updateDescription(
       payload: "response",
       schema: createdSchema,
       json: {
-        item_id: listedId(update.externalId),
+        item_id: listingIds(update.externalId).itemId,
         description: descriptionText(update.plainText),
       },
     });
