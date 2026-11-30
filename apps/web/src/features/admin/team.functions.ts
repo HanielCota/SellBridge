@@ -124,11 +124,23 @@ async function inviteTeamMember(adminId: string, data: InviteTeamMemberInput) {
 
 export const adminListTeam = createServerFn({ method: "GET" })
   .middleware([adminMiddleware])
-  .handler(async ({ context }) => ({
-    members: await listStaffMembers(database),
-    canInvite: isPlatformOwner(context.actor, environment.ADMIN_EMAILS),
-    viewerId: context.userId,
-  }));
+  .handler(async ({ context }) => {
+    const members = await listStaffMembers(database);
+    return {
+      members: members.map((member) => ({
+        ...member,
+        // Why role and access are fixed for this row (self, owner address); null when free.
+        lockedReason: teamChangeRefusal({
+          actorId: context.userId,
+          person: member,
+          change: { kind: "access", active: true },
+          ownerEmails: environment.ADMIN_EMAILS,
+        }),
+      })),
+      canInvite: isPlatformOwner(context.actor, environment.ADMIN_EMAILS),
+      viewerId: context.userId,
+    };
+  });
 
 /**
  * Invites a person into the team with a role (item 28.a): a new address gets an account and
