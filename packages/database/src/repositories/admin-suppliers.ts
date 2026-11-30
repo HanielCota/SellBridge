@@ -8,6 +8,9 @@ import {
   type AdminProductValues,
   type AdminSupplierValues,
   type Pagination,
+  type SupplierPanelFilter,
+  type SupplierReceivingFilter,
+  type SupplierSituationFilter,
 } from "@sellbridge/shared/schemas";
 import type { ProductCsvError, ProductCsvRow } from "@sellbridge/shared/product-csv";
 import { planGridImport, type GridImportPlan } from "@sellbridge/shared/product-grid-import";
@@ -23,7 +26,20 @@ import {
   type ProductFiscalPatch,
   type TaxRegime,
 } from "@sellbridge/shared/product-fiscal";
-import { and, asc, count, eq, getTableColumns, inArray, isNull, or, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  count,
+  eq,
+  getTableColumns,
+  inArray,
+  isNotNull,
+  isNull,
+  not,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { Database, DatabaseExecutor } from "../client.ts";
 import {
   categories,
@@ -54,19 +70,56 @@ export type AdminSupplierProduct = typeof supplierProducts.$inferSelect;
 /** A row of the admin supplier list: whether it can be paid through SellBridge rides along. */
 export type AdminSupplierListItem = AdminSupplier & { receivingAccountApproved: boolean };
 
+/** What the team's "Filtros" keep; a field left out keeps everyone. */
+export interface AdminSupplierListFilter {
+  panel?: SupplierPanelFilter | undefined;
+  situation?: SupplierSituationFilter | undefined;
+  receiving?: SupplierReceivingFilter | undefined;
+  state?: string | undefined;
+  niche?: string | undefined;
+}
+
+/** The same words the list shows: approval first, then the team's on/off switch. */
+const SITUATION_CONDITIONS: Record<SupplierSituationFilter, () => SQL | undefined> = {
+  ativo: () => and(eq(suppliers.approvalStatus, "approved"), eq(suppliers.active, true)),
+  desativado: () => and(eq(suppliers.approvalStatus, "approved"), eq(suppliers.active, false)),
+  "em-analise": () => eq(suppliers.approvalStatus, "pending"),
+  recusado: () => eq(suppliers.approvalStatus, "refused"),
+};
+
+function filterConditions(filter: AdminSupplierListFilter): (SQL | undefined)[] {
+  const panel =
+    filter.panel === undefined
+      ? undefined
+      : filter.panel === "none"
+        ? isNull(suppliers.organizationId)
+        : isNotNull(suppliers.organizationId);
+  const receiving =
+    filter.receiving === undefined
+      ? undefined
+      : filter.receiving === "aprovada"
+        ? receivingAccountApproved()
+        : not(receivingAccountApproved());
+  return [
+    panel,
+    filter.situation === undefined ? undefined : SITUATION_CONDITIONS[filter.situation](),
+    receiving,
+    filter.state === undefined ? undefined : eq(suppliers.state, filter.state),
+    filter.niche === undefined ? undefined : eq(suppliers.niche, filter.niche),
+  ];
+}
+
 /** Global catalog operations are only exposed through admin-protected server functions. */
 export async function listAdminSuppliers(
   database: Database,
   search: string | undefined,
   pagination: Pagination,
-  filter: { withoutPanel: boolean } = { withoutPanel: false },
+  filter: AdminSupplierListFilter = {},
 ) {
   const searchCondition = search
     ? matchesEveryWord(search, [suppliers.name, suppliers.niche, suppliers.city])
     : undefined;
-  // The suppliers the team still runs for them: no panel login, orders only by link.
-  const panelCondition = filter.withoutPanel ? isNull(suppliers.organizationId) : undefined;
-  const condition = and(publicSupplier(), searchCondition, panelCondition);
+  const condition = and(publicSupplier(), searchCondition, ...filterConditions(filter));
   const [total] = await database.select({ value: count() }).from(suppliers).where(condition);
   const items: AdminSupplierListItem[] = await database
     .select({
@@ -79,6 +132,22 @@ export async function listAdminSuppliers(
     .limit(pagination.pageSize)
     .offset((pagination.page - 1) * pagination.pageSize);
   return toPaginated(items, total?.value ?? 0, pagination);
+}
+
+function byName(first: string, second: string): number {
+  return first.localeCompare(second, "pt-BR");
+}
+
+/** The niches and states of the platform's suppliers, for the list's "Filtros". */
+export async function listSupplierFilterOptions(database: Database) {
+  const rows = await database
+    .selectDistinct({ niche: suppliers.niche, state: suppliers.state })
+    .from(suppliers)
+    .where(publicSupplier());
+  return {
+    niches: [...new Set(rows.map((row) => row.niche))].toSorted(byName),
+    states: [...new Set(rows.map((row) => row.state))].toSorted(byName),
+  };
 }
 
 /** A draft says what keeps it off sale; any other status lists nothing. */
