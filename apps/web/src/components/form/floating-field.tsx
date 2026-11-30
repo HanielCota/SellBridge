@@ -38,7 +38,7 @@ function FieldFootnote({
 }) {
   if (message) {
     return (
-      <p id={id} className="px-1 text-footnote text-destructive">
+      <p id={id} className="motion-field-error px-1 text-footnote text-destructive">
         {message}
       </p>
     );
