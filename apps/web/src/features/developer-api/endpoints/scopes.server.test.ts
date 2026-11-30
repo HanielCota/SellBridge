@@ -25,6 +25,7 @@ describe("developer endpoint scopes", () => {
     [reads.getDeveloperCatalogProduct, "catalog:read"],
     [suppliers.listDeveloperSuppliers, "suppliers:read"],
     [suppliers.listDeveloperSupplierProducts, "suppliers:read"],
+    [suppliers.listDeveloperSupplierProductChoices, "suppliers:read"],
     [tickets.listDeveloperTickets, "support:read"],
     [tickets.getDeveloperTicket, "support:read"],
     [entryLinks.createDeveloperEntryLinkEndpoint, "links:create"],

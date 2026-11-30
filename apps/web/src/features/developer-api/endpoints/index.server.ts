@@ -16,7 +16,11 @@ import {
   listDeveloperStores,
 } from "./organization-reads.server";
 import { getDeveloperOrganization, listDeveloperOrganizations } from "./organizations.server";
-import { listDeveloperSupplierProducts, listDeveloperSuppliers } from "./suppliers.server";
+import {
+  listDeveloperSupplierProductChoices,
+  listDeveloperSupplierProducts,
+  listDeveloperSuppliers,
+} from "./suppliers.server";
 import { getDeveloperTicket, listDeveloperTickets } from "./tickets.server";
 
 /**
@@ -27,6 +31,7 @@ export const DEVELOPER_ENDPOINTS = [
   getDeveloperMe,
   listDeveloperSuppliers,
   listDeveloperSupplierProducts,
+  listDeveloperSupplierProductChoices,
   listDeveloperOrganizations,
   getDeveloperOrganization,
   getDeveloperPlanUsage,
