@@ -7,6 +7,7 @@ import {
   ticketMessages,
   tickets,
   user,
+  userActivity,
 } from "../../schema/index.ts";
 import { ensureAccount } from "../../seed/accounts.ts";
 import { createRandom, type Random } from "./random.ts";
@@ -304,6 +305,12 @@ async function ensureAgents(database: Database, password: string, now: number) {
       .update(user)
       .set({ role: agent.role, createdAt: new Date(now - agent.joinedDaysAgo * DAY) })
       .where(eq(user.id, account.userId));
+    // They answer tickets every day, so the team page lists them as people who already entered.
+    const lastSeenAt = new Date(now - DAY);
+    await database
+      .insert(userActivity)
+      .values({ userId: account.userId, lastSeenAt })
+      .onConflictDoUpdate({ target: userActivity.userId, set: { lastSeenAt } });
     agents.push({ ...agent, userId: account.userId });
   }
   return agents;
