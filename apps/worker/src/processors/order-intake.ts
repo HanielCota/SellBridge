@@ -40,13 +40,15 @@ const AUTO_FORWARD_DEFERRED_REASON =
  */
 async function requestAutoForwardSafely(
   dependencies: OrderIntakeDependencies,
-  context: { source: OrderSource; orderId: string },
+  context: { source: OrderSource; store: { id: string; tenantId: string }; orderId: string },
 ): Promise<void> {
   try {
     await dependencies.requestAutoForward(context.orderId);
   } catch (error) {
     logger.warn("order.auto_forward_deferred", {
       ...context.source,
+      tenantId: context.store.tenantId,
+      storeConnectionId: context.store.id,
       orderId: context.orderId,
       reason: AUTO_FORWARD_DEFERRED_REASON,
       problemKey: `auto-forward-deferred:${context.orderId}`,
@@ -84,7 +86,7 @@ export async function saveMarketplaceOrder(
     await requestStockSyncSafely(dependencies, source);
   }
   if (order.status === "paid" && result.orderStatus === "paid") {
-    await requestAutoForwardSafely(dependencies, { source, orderId: result.orderId });
+    await requestAutoForwardSafely(dependencies, { source, store, orderId: result.orderId });
   }
 
   return result;

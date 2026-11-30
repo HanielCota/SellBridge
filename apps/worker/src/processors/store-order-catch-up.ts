@@ -179,6 +179,8 @@ async function recheckHeldEvent(
     if (isFinalMarketplaceAnswer(error)) {
       logger.warn("store.held_event_check_failed", {
         webhookEventId: event.id,
+        tenantId: check.store.tenantId,
+        storeConnectionId: check.store.id,
         reason: HELD_EVENT_CHECK_FAILED_REASON,
         problemKey: `held-event:${event.id}`,
         error,

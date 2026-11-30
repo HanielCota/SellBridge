@@ -68,6 +68,8 @@ async function readAddressOrGiveUp(
     }
     logger.warn("order.auto_forward_gave_up", {
       orderId: context.candidate.orderId,
+      tenantId: context.candidate.tenantId,
+      storeConnectionId: context.candidate.store.id,
       reason: AUTO_FORWARD_GAVE_UP_REASON,
       problemKey: `auto-forward-gave-up:${context.candidate.orderId}`,
       error,
