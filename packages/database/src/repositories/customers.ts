@@ -15,10 +15,11 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../client.ts";
-import { member, tenantProfile, user } from "../schema/index.ts";
+import { member, tenantProfile, tickets, user } from "../schema/index.ts";
 import { isCountedOrder } from "./sql/counted-orders.ts";
 import { sqlIntegerSchema, timestampOf } from "./sql/raw-values.ts";
 import { containsPattern } from "./sql/search-pattern.ts";
+import { responseDueAtSql } from "./support-deadline.ts";
 
 /** How far back the "recent activity" numbers look. */
 const CUSTOMER_ACTIVITY_DAYS = 30;
@@ -96,7 +97,6 @@ function countedOrdersBetween(tenantId: SQLWrapper, from: Date, to: Date): SQL {
   return sql`o.tenant_id = ${tenantId} and o.ordered_at >= ${timestampOf(from)} and o.ordered_at < ${timestampOf(to)} and ${isCountedOrder(sql.raw("o.status"))}`;
 }
 
-/** Per-tenant counters computed in the same query, so the list needs a single round trip. */
 /** The customer's tickets that wait for the team: how many, since when, and the next deadline. */
 function waitingTicketColumns(tenantId: typeof member.organizationId) {
   return {
@@ -108,13 +108,15 @@ function waitingTicketColumns(tenantId: typeof member.organizationId) {
       sql`(select min(k.awaiting_since) from tickets k where k.tenant_id = ${tenantId} and k.status = 'open')`.mapWith(
         parseOptionalDate,
       ),
+    // The deadline is computed from the wait, as the queue does; `response_due_at` is not kept.
     nextResponseDueAt:
-      sql`(select min(k.response_due_at) from tickets k where k.tenant_id = ${tenantId} and k.status = 'open')`.mapWith(
+      sql`(select min(${responseDueAtSql}) from ${tickets} where ${tickets.tenantId} = ${tenantId} and ${tickets.status} = 'open' and ${tickets.awaitingSince} is not null)`.mapWith(
         parseOptionalDate,
       ),
   };
 }
 
+/** Per-tenant counters computed in the same query, so the list needs a single round trip. */
 function customerColumns(now: Date) {
   const tenantId = member.organizationId;
   const since = activitySince(now);
