@@ -119,6 +119,7 @@ function LoginFields({ form, hasSubmitted, submitError, clearSubmitError }: Logi
               label="E-mail"
               type="email"
               autoComplete="email"
+              reserveFootnote
               invalid={submitError !== null}
               {...bindings}
               onValueChange={(value) => {
@@ -140,6 +141,7 @@ function LoginFields({ form, hasSubmitted, submitError, clearSubmitError }: Logi
               id="password"
               label="Senha"
               autoComplete="current-password"
+              reserveFootnote
               {...bindings}
               errors={submitError ? [submitError] : bindings.errors}
               onValueChange={(value) => {

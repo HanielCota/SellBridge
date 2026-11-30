@@ -109,6 +109,7 @@ function SignUpFields({ form, hasSubmitted }: { form: SignUpFormApi; hasSubmitte
             id="name"
             label="Nome"
             autoComplete="name"
+            reserveFootnote
             {...liveFieldBindings(field, hasSubmitted)}
           />
         )}
@@ -120,6 +121,7 @@ function SignUpFields({ form, hasSubmitted }: { form: SignUpFormApi; hasSubmitte
             label="E-mail"
             type="email"
             autoComplete="email"
+            reserveFootnote
             {...liveFieldBindings(field, hasSubmitted)}
           />
         )}
@@ -133,6 +135,7 @@ function SignUpFields({ form, hasSubmitted }: { form: SignUpFormApi; hasSubmitte
             id="password"
             label="Senha"
             autoComplete="new-password"
+            reserveFootnote
             hint={passwordHint(field.state.value)}
             showStrength
             {...liveFieldBindings(field, hasSubmitted)}
@@ -149,6 +152,7 @@ function SignUpFields({ form, hasSubmitted }: { form: SignUpFormApi; hasSubmitte
             />
             <InlineFormError
               message={hasSubmitted ? termsErrorMessage(field.state.meta.errors) : null}
+              reserveSpace
             />
           </div>
         )}

@@ -18,6 +18,8 @@ interface FloatingFieldProps extends NativeInputProps {
   hint?: string | undefined;
   /** Marks the field invalid without a message of its own (the message lives elsewhere). */
   invalid?: boolean | undefined;
+  /** Keeps one empty line under the field, so a message that shows up later pushes nothing down. */
+  reserveFootnote?: boolean | undefined;
 }
 
 interface FloatingInputProps extends FloatingFieldProps {
@@ -31,10 +33,12 @@ function FieldFootnote({
   id,
   message,
   hint,
+  reserve,
 }: {
   id: string;
   message: string | null;
   hint?: string | undefined;
+  reserve: boolean;
 }) {
   if (message) {
     return (
@@ -48,6 +52,13 @@ function FieldFootnote({
       <p id={id} className="px-1 text-footnote text-muted-foreground">
         {hint}
       </p>
+    );
+  }
+  if (reserve) {
+    return (
+      <span aria-hidden="true" className="px-1 text-footnote">
+        {"\u00a0"}
+      </span>
     );
   }
   return null;
@@ -68,6 +79,7 @@ function FloatingInput({
   leading,
   trailing,
   notice,
+  reserveFootnote = false,
   className,
   ...inputProps
 }: FloatingInputProps) {
@@ -114,7 +126,7 @@ function FloatingInput({
         {trailing}
       </div>
       {notice}
-      <FieldFootnote id={footnoteId} message={message} hint={hint} />
+      <FieldFootnote id={footnoteId} message={message} hint={hint} reserve={reserveFootnote} />
     </div>
   );
 }
