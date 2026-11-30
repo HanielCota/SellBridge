@@ -55,6 +55,7 @@ export function buildSupplierReport(input: SupplierReportInput): MonthlyReport {
     title: "Relatório do fornecedor",
     itemNoun: "pedido",
     empty,
+    headlines: [],
     indicators: supplierIndicators(input, current, previous),
     charts: supplierCharts(input, current),
     attention: supplierAttention(input, current),

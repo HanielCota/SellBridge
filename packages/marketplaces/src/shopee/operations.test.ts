@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import { hasMarketplaceCause, LABEL_NOT_READY_CAUSE } from "../errors.ts";
 import type { DownloadImage } from "../tiktok-shop/image-download.ts";
@@ -62,6 +63,15 @@ function setup(routes: Record<string, Responder> = {}) {
     })),
   };
   return { ...api, config, connector: createShopeeConnector(config) };
+}
+
+function publishHooks() {
+  return {
+    creationStartedAt: null,
+    beforeCreate: vi.fn<() => Promise<void>>(async () => undefined),
+    creationRejected: vi.fn<() => Promise<void>>(),
+    creationAbsent: vi.fn<() => Promise<void>>(),
+  };
 }
 
 const catalogRoutes = {
@@ -146,6 +156,140 @@ describe("Shopee listing and stock", () => {
     });
   });
 
+  it.each([
+    { cest: null, sent: "00" },
+    { cest: "2802100", sent: "2802100" },
+  ])("sends the CEST $sent when the product's CEST is $cest", async ({ cest, sent }) => {
+    const { connector, calls } = setup({
+      ...catalogRoutes,
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+    });
+
+    await connector.publishProduct(
+      STORE,
+      { ...PRODUCT, productFiscal: { ...PRODUCT.productFiscal, cest } },
+      {
+        creationStartedAt: null,
+        beforeCreate: vi.fn<() => Promise<void>>(async () => undefined),
+        creationRejected: vi.fn<() => Promise<void>>(),
+        creationAbsent: vi.fn<() => Promise<void>>(),
+      },
+    );
+
+    expect(calls.at(-1)?.json).toMatchObject({ tax_info: { ncm: "42029200", cest: sent } });
+  });
+
+  it("converts a webp photo to JPEG before uploading it to Shopee", async () => {
+    const webp = await sharp({
+      create: { width: 8, height: 8, channels: 4, background: "rgba(0, 90, 200, 0.5)" },
+    })
+      .webp()
+      .toBuffer();
+    const { connector, calls, config } = setup({
+      ...catalogRoutes,
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+    });
+    config.downloadImage.mockResolvedValue({
+      status: 200,
+      contentType: "image/webp",
+      bytes: new Uint8Array(webp),
+    });
+
+    await connector.publishProduct(STORE, PRODUCT, publishHooks());
+
+    const image = calls.find((call) => call.path.endsWith("/upload_image"))?.form?.get("image");
+    expect(image).toBeInstanceOf(File);
+    if (!(image instanceof File)) {
+      return;
+    }
+    expect(image.type).toBe("image/jpeg");
+    expect(image.name).toBe("photo.jpg");
+    const metadata = await sharp(new Uint8Array(await image.arrayBuffer())).metadata();
+    expect(metadata.format).toBe("jpeg");
+    expect(metadata.width).toBe(8);
+  });
+
+  it.each([
+    { contentType: "image/png", fileName: "photo.png", bytes: [137, 80, 78, 71] },
+    {
+      contentType: "image/jpeg; charset=binary",
+      fileName: "photo.jpg",
+      bytes: [255, 216, 255, 224],
+    },
+  ])("uploads a $contentType photo unchanged", async ({ contentType, fileName, bytes }) => {
+    const { connector, calls, config } = setup({
+      ...catalogRoutes,
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+    });
+    config.downloadImage.mockResolvedValue({
+      status: 200,
+      contentType,
+      bytes: new Uint8Array(bytes),
+    });
+
+    await connector.publishProduct(STORE, PRODUCT, publishHooks());
+
+    const image = calls.find((call) => call.path.endsWith("/upload_image"))?.form?.get("image");
+    expect(image).toBeInstanceOf(File);
+    if (!(image instanceof File)) {
+      return;
+    }
+    expect(image.name).toBe(fileName);
+    expect(image.type).toBe(contentType.split(";")[0]);
+    expect([...new Uint8Array(await image.arrayBuffer())]).toEqual(bytes);
+  });
+
+  it("refuses a damaged webp photo without retrying", async () => {
+    const { connector, config } = setup(catalogRoutes);
+    config.downloadImage.mockResolvedValue({
+      status: 200,
+      contentType: "image/webp",
+      bytes: new Uint8Array([82, 73, 70, 70, 0, 0, 0, 0]),
+    });
+
+    await expect(connector.publishProduct(STORE, PRODUCT, publishHooks())).rejects.toMatchObject({
+      message: expect.stringContaining("Não foi possível baixar a foto 1"),
+      details: { retryable: false },
+    });
+  });
+
+  it("refuses a webp photo above the pixel limit without decoding it", async () => {
+    const webp = await sharp({
+      create: { width: 6000, height: 5000, channels: 3, background: "#ffffff" },
+    })
+      .webp({ quality: 10 })
+      .toBuffer();
+    const { connector, calls, config } = setup(catalogRoutes);
+    config.downloadImage.mockResolvedValue({
+      status: 200,
+      contentType: "image/webp",
+      bytes: new Uint8Array(webp),
+    });
+
+    await expect(connector.publishProduct(STORE, PRODUCT, publishHooks())).rejects.toMatchObject({
+      message: expect.stringContaining("Não foi possível baixar a foto 1"),
+      details: { retryable: false },
+    });
+    expect(calls.some((call) => call.path.endsWith("/upload_image"))).toBe(false);
+  });
+
+  it("refuses non-webp content served as image/webp", async () => {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8"/></svg>';
+    const { connector, calls, config } = setup(catalogRoutes);
+    config.downloadImage.mockResolvedValue({
+      status: 200,
+      contentType: "image/webp",
+      bytes: new TextEncoder().encode(svg),
+    });
+
+    await expect(connector.publishProduct(STORE, PRODUCT, publishHooks())).rejects.toMatchObject({
+      message: expect.stringContaining("Não foi possível baixar a foto 1"),
+      details: { retryable: false },
+    });
+    expect(calls.some((call) => call.path.endsWith("/upload_image"))).toBe(false);
+  });
+
   it("publishes under the first recommended category that has no subcategories", async () => {
     const { connector, calls } = setup({
       ...catalogRoutes,
@@ -181,6 +325,75 @@ describe("Shopee listing and stock", () => {
 
     await expect(publishing).rejects.toThrow(/A Shopee só sugeriu categorias gerais/);
     expect(calls.some((call) => call.path.endsWith("/add_item"))).toBe(false);
+  });
+
+  describe("when Shopee suggests only a general category", () => {
+    const bagRoutes = {
+      ...catalogRoutes,
+      "GET /api/v2/product/category_recommend": () => success({ category_id: [100_001] }),
+      "GET /api/v2/product/get_category": () =>
+        success({
+          category_list: [
+            {
+              category_id: 100_001,
+              parent_category_id: 0,
+              has_children: true,
+              display_category_name: "Bolsas Femininas",
+            },
+            {
+              category_id: 100_021,
+              parent_category_id: 100_001,
+              has_children: false,
+              display_category_name: "Bolsas de Ombro",
+            },
+            {
+              category_id: 100_022,
+              parent_category_id: 100_001,
+              has_children: false,
+              display_category_name: "Bolsas Transversais",
+            },
+          ],
+        }),
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+    };
+
+    it("publishes under the subcategory the title names", async () => {
+      const { connector, calls } = setup(bagRoutes);
+
+      await connector.publishProduct(
+        STORE,
+        { ...PRODUCT, title: "Bolsa feminina baguete pequena de ombro rosa" },
+        {
+          creationStartedAt: null,
+          beforeCreate: vi.fn<() => Promise<void>>(async () => undefined),
+          creationRejected: vi.fn<() => Promise<void>>(),
+          creationAbsent: vi.fn<() => Promise<void>>(),
+        },
+      );
+
+      expect(calls.at(-1)?.json).toMatchObject({ category_id: 100_021 });
+    });
+
+    it("names the subcategories to write when the title fits more than one", async () => {
+      const { connector, calls } = setup(bagRoutes);
+
+      const publishing = connector.publishProduct(
+        STORE,
+        { ...PRODUCT, title: "BOLSA BAGUETE - ROSÊ" },
+        {
+          creationStartedAt: null,
+          beforeCreate: vi.fn<() => Promise<void>>(async () => undefined),
+          creationRejected: vi.fn<() => Promise<void>>(),
+          creationAbsent: vi.fn<() => Promise<void>>(),
+        },
+      );
+
+      await expect(publishing).rejects.toMatchObject({
+        message: expect.stringContaining("(Bolsas de Ombro, Bolsas Transversais)"),
+        details: { retryable: false },
+      });
+      expect(calls.some((call) => call.path.endsWith("/add_item"))).toBe(false);
+    });
   });
 
   it("retries when Shopee omits a recommended category from the tree and no leaf is confirmed", async () => {

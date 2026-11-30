@@ -1,6 +1,5 @@
 import type {
   OrderStatusCounts,
-  SalesHeatmapCell,
   SalesSummary,
   SellerReportCase,
   SellerReportCaseKind,
@@ -41,7 +40,12 @@ export interface SellerReportInput {
   previous: SellerPeriodNumbers;
   /** Oldest first, the period's month last. */
   trend: readonly SellerTrendMonth[];
-  heatmap: readonly SalesHeatmapCell[];
+  /** The period's days (`YYYY-MM-DD`, Brazil time) and the sales of each, for the calendar. */
+  calendar: {
+    fromDate: string;
+    toDate: string;
+    days: readonly { date: string; orders: number; revenueCents: number }[];
+  };
   cases: Record<SellerReportCaseKind, { total: number; items: readonly SellerReportCase[] }>;
 }
 
@@ -217,12 +221,55 @@ function moneyRows(input: SellerReportInput): ReportIndicatorRow[] {
   ];
 }
 
+/** Revenue, profit, sales and what was lost: the month in four cards before the detail. */
+function headlinesOf(input: SellerReportInput): ReportMetricRow[] {
+  const { current, previous } = input;
+  const all = allOrdersOf(current.statuses);
+  const previousAll = allOrdersOf(previous.statuses);
+  const lost = current.statuses.cancelled + current.statuses.returned;
+  const previousLost = previous.statuses.cancelled + previous.statuses.returned;
+  return [
+    metric({
+      label: "Receita",
+      base: "o que os compradores pagaram nas vendas do período; cancelados não entram",
+      count: current.summary.revenueCents,
+      countFormat: "cents",
+      previous: previous.summary.revenueCents,
+      sense: "higher_is_better",
+    }),
+    metric({
+      label: "Lucro",
+      base: "receita menos o custo do fornecedor, as taxas do marketplace e os reembolsos",
+      count: current.summary.profitCents,
+      countFormat: "cents",
+      previous: previous.summary.profitCents,
+      sense: "higher_is_better",
+    }),
+    metric({
+      label: "Vendas",
+      base: "pedidos pagos, enviados ou entregues no período",
+      count: current.summary.orders,
+      previous: previous.summary.orders,
+      sense: "higher_is_better",
+    }),
+    metric({
+      label: "Cancelados e devolvidos",
+      base: baseOf(all, plural(all, "pedido", "pedidos")),
+      count: lost,
+      rate: rateOf(lost, all),
+      previous: rateOf(previousLost, previousAll),
+      sense: "lower_is_better",
+    }),
+  ];
+}
+
 export function buildSellerReport(input: SellerReportInput): MonthlyReport {
   return {
     version: MONTHLY_REPORT_VERSION,
     title: "Relatório de vendas",
     itemNoun: "pedido",
     empty: allOrdersOf(input.current.statuses) === 0,
+    headlines: headlinesOf(input),
     indicators: [...orderRows(input), ...moneyRows(input)],
     charts: sellerReportCharts(input),
     // "Casos pra olhar" already counts each problem on its tab; a second panel only repeated it.

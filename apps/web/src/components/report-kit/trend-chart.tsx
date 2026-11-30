@@ -11,6 +11,7 @@ import type {
   ReportTrendPoint,
   ReportValueFormat,
 } from "@/features/report-kit/report-model";
+import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 
 const shortMonth = new Intl.DateTimeFormat("pt-BR", { month: "short", timeZone: "UTC" });
@@ -150,13 +151,18 @@ function Dot({
       className="absolute -translate-x-1/2 -translate-y-1/2"
       style={{ left: `${point.left}%`, top: `${point.top}%` }}
     >
-      <span
-        aria-hidden="true"
-        className={cn(
-          "block size-2.5 rounded-full border-2 border-chart-brand",
-          below ? "bg-card" : "bg-chart-brand",
-        )}
-      />
+      {/* A wider ring than the dot catches the pointer; the month's exact value shows on hover. */}
+      <Hint label={`${monthLabel(point.month)}: ${formatReportValue(point.value, format)}`}>
+        <span className="group/dot -m-2 block rounded-full p-2">
+          <span
+            aria-hidden="true"
+            className={cn(
+              "block size-2.5 rounded-full border-2 border-chart-brand transition-transform duration-150 group-hover/dot:scale-150 motion-reduce:transition-none",
+              below ? "bg-card" : "bg-chart-brand",
+            )}
+          />
+        </span>
+      </Hint>
       {showValue ? (
         <span
           className={cn(

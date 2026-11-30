@@ -37,6 +37,8 @@ export interface SessionUser {
   id: string;
   name: string;
   email: string;
+  /** False until the e-mail is confirmed: the profile page offers a new link. */
+  emailVerified: boolean;
   role: string;
   /** Profile photo URL (uploaded or from Google); null shows the initials. */
   image: string | null;
@@ -102,6 +104,7 @@ export const getAppSession = createServerFn({ method: "GET" }).handler(
         id: session.user.id,
         name: session.user.name,
         email: session.user.email,
+        emailVerified: session.user.emailVerified,
         role,
         image: session.user.image ?? null,
         createdAt: new Date(session.user.createdAt).toISOString(),

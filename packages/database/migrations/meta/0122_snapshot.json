@@ -1,5 +1,5 @@
 {
-  "id": "8a372f5f-735c-4365-95f8-1e79348c28c1",
+  "id": "cbd809be-e242-4aa7-9598-cbfac18f605e",
   "prevId": "a651e4d5-2881-4aec-b82d-ee9179ce43e7",
   "version": "7",
   "dialect": "postgresql",
@@ -3407,6 +3407,156 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.marketplace_listing_links": {
+      "name": "marketplace_listing_links",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "store_connection_id": {
+          "name": "store_connection_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "external_listing_id": {
+          "name": "external_listing_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supplier_product_id": {
+          "name": "supplier_product_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "marketplace_listing_links_store_listing_idx": {
+          "name": "marketplace_listing_links_store_listing_idx",
+          "columns": [
+            {
+              "expression": "store_connection_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "external_listing_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "marketplace_listing_links_tenant_idx": {
+          "name": "marketplace_listing_links_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "marketplace_listing_links_product_idx": {
+          "name": "marketplace_listing_links_product_idx",
+          "columns": [
+            {
+              "expression": "supplier_product_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "marketplace_listing_links_tenant_id_organization_id_fk": {
+          "name": "marketplace_listing_links_tenant_id_organization_id_fk",
+          "tableFrom": "marketplace_listing_links",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "marketplace_listing_links_store_fk": {
+          "name": "marketplace_listing_links_store_fk",
+          "tableFrom": "marketplace_listing_links",
+          "tableTo": "store_connections",
+          "columnsFrom": [
+            "store_connection_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "marketplace_listing_links_product_fk": {
+          "name": "marketplace_listing_links_product_fk",
+          "tableFrom": "marketplace_listing_links",
+          "tableTo": "supplier_products",
+          "columnsFrom": [
+            "supplier_product_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.order_adjustments": {
       "name": "order_adjustments",
       "schema": "",
@@ -3570,6 +3720,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "external_listing_id": {
+          "name": "external_listing_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "title": {
           "name": "title",
           "type": "text",
@@ -3688,6 +3844,28 @@
           ],
           "isUnique": false,
           "where": "\"order_items\".\"stock_state\" = 'short'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "order_items_unlinked_listing_idx": {
+          "name": "order_items_unlinked_listing_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "external_listing_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"order_items\".\"supplier_product_id\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -9413,71 +9591,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.report_goals": {
-      "name": "report_goals",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "metric": {
-          "name": "metric",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "value": {
-          "name": "value",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "report_goals_tenant_id_organization_id_fk": {
-          "name": "report_goals_tenant_id_organization_id_fk",
-          "tableFrom": "report_goals",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "report_goals_tenant_id_metric_pk": {
-          "name": "report_goals_tenant_id_metric_pk",
-          "columns": [
-            "tenant_id",
-            "metric"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "report_goals_value_non_negative": {
-          "name": "report_goals_value_non_negative",
-          "value": "\"report_goals\".\"value\" >= 0"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.erp_catalog_reads": {

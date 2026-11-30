@@ -735,6 +735,26 @@ ATTR-1;Com atributos;12,90;5;;PL-300;;`);
     });
   });
 
+  it("keeps the description and images when their CSV cells are blank", async () => {
+    const header = "sku;titulo;descricao;custo;estoque;imagens";
+    await importRows(`${header}
+KEEP-1;Com descrição;Algodão penteado;12,90;5;https://example.com/a.jpg|https://example.com/b.jpg`);
+
+    await importRows(`${header}
+KEEP-1;Com descrição;;13,90;6;`);
+
+    const updated = await listAdminSupplierProducts(database, supplierId, "KEEP-1", {
+      page: 1,
+      pageSize: 20,
+    });
+    expect(updated.items[0]).toMatchObject({
+      description: "Algodão penteado",
+      imageUrls: ["https://example.com/a.jpg", "https://example.com/b.jpg"],
+      costCents: 1390,
+      stock: 6,
+    });
+  });
+
   it("preserves an inactive product when the CSV omits its active flag", async () => {
     const product = await saveAdminSupplierProduct(database, {
       supplierId,

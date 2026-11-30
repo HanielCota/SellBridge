@@ -17,7 +17,16 @@ describe("isNoBrand", () => {
     },
   );
 
-  it.each(["Tramontina", "Marca Própria", "Sem Igual Moda"])(
+  it.each(["NOVO", "Novo", "usado", "Seminovo"])(
+    "treats the condition %j typed as a brand as no brand",
+    (brand) => {
+      const result = isNoBrand(brand);
+
+      expect(result).toBe(true);
+    },
+  );
+
+  it.each(["Tramontina", "Marca Própria", "Sem Igual Moda", "Novo Mundo"])(
     "keeps %j as a real brand",
     (brand) => {
       const result = isNoBrand(brand);

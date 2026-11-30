@@ -1,5 +1,4 @@
 import type {
-  SalesHeatmapCell,
   SellerReportCase,
   SellerReportCaseKind,
   StoreBreakdown,
@@ -10,7 +9,6 @@ import type {
   ReportBarItem,
   ReportCaseTab,
   ReportChart,
-  ReportHeatmap,
   ReportRule,
   ReportSplitRow,
 } from "@/features/report-kit/report-model";
@@ -19,10 +17,6 @@ import type { SellerPeriodNumbers, SellerReportInput } from "./seller-report";
 /** Bars of the store chart before the rest fold into "Outras lojas". */
 export const STORE_BARS = 5;
 const PRODUCT_BARS = 5;
-
-const WEEKDAYS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"] as const;
-// Short labels: at 390px the fourth column of "18h–24h" was cut.
-const TIME_BANDS = ["0–6h", "6–12h", "12–18h", "18–24h"] as const;
 
 const shortDate = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
@@ -68,22 +62,14 @@ function productBars(
     label: product.title,
     current: product.revenueCents,
     previous: previous.find((before) => before.title === product.title)?.revenueCents ?? 0,
+    photo: { url: product.imageUrl, category: product.categoryName },
   }));
 }
 
-function heatmapOf(cells: readonly SalesHeatmapCell[]): ReportHeatmap {
-  return {
-    title: "Quando você vende",
-    rowLabels: [...WEEKDAYS],
-    columnLabels: [...TIME_BANDS],
-    cells: WEEKDAYS.map((_, dayIndex) =>
-      TIME_BANDS.map(
-        (__, band) =>
-          cells.find((cell) => cell.weekday === dayIndex + 1 && cell.band === band)?.orders ?? 0,
-      ),
-    ),
-    unit: "vendas",
-  };
+function lostDetail(cancelled: number, returned: number): string {
+  const cancelledWords = cancelled === 1 ? "1 cancelado" : `${cancelled} cancelados`;
+  const returnedWords = returned === 1 ? "1 devolvido" : `${returned} devolvidos`;
+  return `${cancelledWords} e ${returnedWords}`;
 }
 
 function splitRow(label: string, period: SellerPeriodNumbers): ReportSplitRow {
@@ -93,6 +79,8 @@ function splitRow(label: string, period: SellerPeriodNumbers): ReportSplitRow {
     yes: period.summary.orders,
     noLabel: "Cancelados ou devolvidos",
     no: period.statuses.cancelled + period.statuses.returned,
+    yesDetail: `${formatReportValue(period.summary.revenueCents, "cents")} em vendas`,
+    noDetail: lostDetail(period.statuses.cancelled, period.statuses.returned),
   };
 }
 
@@ -124,9 +112,16 @@ export function sellerReportCharts(input: SellerReportInput): ReportChart[] {
       rows: [splitRow("Este período", current), splitRow("Período anterior", previous)],
     },
     {
-      kind: "heatmap",
-      heatmap: heatmapOf(input.heatmap),
-      note: "Vendas por dia da semana e horário de Brasília.",
+      kind: "calendar",
+      title: "Vendas por dia",
+      note: "Vendas e receita de cada dia do período.",
+      fromDate: input.calendar.fromDate,
+      toDate: input.calendar.toDate,
+      days: input.calendar.days.map((day) => ({
+        date: day.date,
+        sales: day.orders,
+        revenueCents: day.revenueCents,
+      })),
     },
   ];
   if (current.topProducts.length === 0) {

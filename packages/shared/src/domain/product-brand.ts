@@ -22,6 +22,13 @@ const NO_BRAND_WORDS: ReadonlySet<string> = new Set([
   "nobrand",
   "n/a",
   "-",
+  // A condition, not a brand: the EnvioVelox catalog fills Marca with "NOVO" on every product.
+  "novo",
+  "nova",
+  "usado",
+  "usada",
+  "seminovo",
+  "seminova",
 ]);
 
 /** Lower case, no accents, single spaces and no closing period: how brand words are compared. */

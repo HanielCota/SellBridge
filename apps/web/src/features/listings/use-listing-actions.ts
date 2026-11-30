@@ -5,6 +5,7 @@ import { errorMessage } from "@/lib/errors";
 import { type CacheSnapshot, restoreQueries, snapshotQueries } from "@/lib/optimistic";
 import {
   resendDescriptions,
+  retitleAndRetryListingFn,
   retryListings,
   setListingsPausedFn,
   updateListingPriceFn,
@@ -111,6 +112,25 @@ export function useResendDescription() {
         resent > 0 ? "Descrição reenviada para o marketplace" : "Nenhuma descrição pendente",
       );
       await refresh();
+    },
+    onError: showError,
+  });
+}
+
+/** "Corrigir título": saves the new title of a refused listing and publishes it again. */
+export function useRetitleListing(onSaved: () => void) {
+  const refresh = useRefreshListings();
+  return useMutation({
+    mutationFn: (input: { listingId: string; title: string }) =>
+      retitleAndRetryListingFn({ data: input }),
+    onSuccess: async ({ retried }) => {
+      toast.success(
+        retried > 0
+          ? "Título corrigido. Estamos publicando de novo."
+          : "Título corrigido. Toque em Tentar de novo para publicar.",
+      );
+      await refresh();
+      onSaved();
     },
     onError: showError,
   });

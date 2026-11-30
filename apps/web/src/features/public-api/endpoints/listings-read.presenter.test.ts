@@ -18,6 +18,7 @@ function store(
     pauseReason: null,
     descriptionError: null,
     attempts: 1,
+    onMarketplace: false,
     externalUrl: null,
     publishedAt: null,
     storeName: "Loja",

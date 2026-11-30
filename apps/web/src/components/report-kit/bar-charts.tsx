@@ -1,3 +1,8 @@
+import type { ReactElement } from "react";
+import { ProductVisual } from "@/components/catalog/product-visual";
+import { Hint } from "@/components/ui/hint";
+import { cn } from "@/lib/utils";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { barAxis, positionOf, type ChartAxis } from "@/features/report-kit/chart-scale";
 import { formatCompactValue, formatReportValue, rateOf } from "@/features/report-kit/report-format";
 import type {
@@ -39,12 +44,15 @@ function Bar({
   format,
   color,
   showValue,
+  quiet = false,
 }: {
   value: number;
   axis: ChartAxis;
   format: ReportValueFormat;
   color: string;
   showValue: boolean;
+  /** The previous period's label, in the muted color so the current one stands out. */
+  quiet?: boolean;
 }) {
   return (
     <div className="relative flex h-full min-w-0 flex-1 flex-col justify-end">
@@ -53,7 +61,12 @@ function Bar({
         style={{ height: `${positionOf(value, axis)}%`, background: color }}
       >
         {showValue ? (
-          <span className="absolute left-1/2 -translate-x-1/2 -translate-y-full pb-0.5 text-center text-[11px] font-medium whitespace-nowrap tabular-nums">
+          <span
+            className={cn(
+              "absolute left-1/2 -translate-x-1/2 -translate-y-full pb-0.5 text-center text-[11px] font-medium whitespace-nowrap tabular-nums",
+              quiet && "text-muted-foreground",
+            )}
+          >
             {formatCompactValue(value, format)}
           </span>
         ) : null}
@@ -66,12 +79,12 @@ function Legend() {
   return (
     <p className="mt-3 flex gap-4 text-footnote text-muted-foreground">
       <span className="inline-flex items-center gap-1.5">
-        <span className="size-2.5 rounded-sm bg-chart-brand" aria-hidden="true" />
-        Este período
-      </span>
-      <span className="inline-flex items-center gap-1.5">
         <span className="size-2.5 rounded-sm bg-chart-compare" aria-hidden="true" />
         Período anterior
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="size-2.5 rounded-sm bg-chart-brand" aria-hidden="true" />
+        Este período
       </span>
     </p>
   );
@@ -86,7 +99,43 @@ function describeBars(items: readonly ReportBarItem[], format: ReportValueFormat
     .join("; ");
 }
 
-const CROWDED_GROUPS = 3;
+/** What a group's bars say, on hover: the whole name, then both periods. */
+function barHint(item: ReportBarItem, format: ReportValueFormat): string {
+  return `${item.label}: ${formatReportValue(item.current, format)} neste período, ${formatReportValue(item.previous, format)} no anterior`;
+}
+
+/** The hover detail of a group: a product shows its photo beside the numbers. */
+function BarHint({
+  item,
+  format,
+  children,
+}: {
+  item: ReportBarItem;
+  format: ReportValueFormat;
+  children: ReactElement;
+}) {
+  const label = barHint(item, format);
+  if (item.photo === undefined) {
+    return <Hint label={label}>{children}</Hint>;
+  }
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{children}</TooltipTrigger>
+      <TooltipContent className="flex max-w-80 items-center gap-3">
+        <span className="size-12 shrink-0 overflow-hidden rounded-lg">
+          <ProductVisual
+            imageUrl={item.photo.url}
+            title={item.label}
+            categoryName={item.photo.category}
+            compact
+            className="size-full"
+          />
+        </span>
+        <span>{label}</span>
+      </TooltipContent>
+    </Tooltip>
+  );
+}
 
 /** Current period in the brand color next to the previous one in the comparison color. */
 export function GroupedBarsChart({
@@ -99,8 +148,6 @@ export function GroupedBarsChart({
   showValues: boolean;
 }) {
   const axis = barAxis(items.flatMap((item) => [item.current, item.previous]));
-  // Past three groups the bars get too thin for two labels each: only the current one keeps it.
-  const crowded = items.length > CROWDED_GROUPS;
   return (
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the chart is drawn with HTML and SVG, which an <img> cannot hold; the label carries every number
     <figure role="img" aria-label={describeBars(items, format)}>
@@ -109,22 +156,26 @@ export function GroupedBarsChart({
           <PlotGrid axis={axis} format={format} />
           <div className="absolute inset-y-0 right-0 left-18 flex items-end gap-3">
             {items.map((item) => (
-              <div key={item.label} className="flex h-full min-w-0 flex-1 items-end gap-1">
-                <Bar
-                  value={item.current}
-                  axis={axis}
-                  format={format}
-                  color="var(--chart-brand)"
-                  showValue={showValues}
-                />
-                <Bar
-                  value={item.previous}
-                  axis={axis}
-                  format={format}
-                  color="var(--chart-compare)"
-                  showValue={showValues && !crowded}
-                />
-              </div>
+              <BarHint key={item.label} item={item} format={format}>
+                <div className="flex h-full min-w-0 flex-1 items-end gap-1 rounded-md transition-colors duration-150 hover:bg-foreground/5 motion-reduce:transition-none">
+                  {/* Earlier on the left, now on the right: the eye reads the change in time order. */}
+                  <Bar
+                    value={item.previous}
+                    axis={axis}
+                    format={format}
+                    color="var(--chart-compare)"
+                    showValue={showValues}
+                    quiet
+                  />
+                  <Bar
+                    value={item.current}
+                    axis={axis}
+                    format={format}
+                    color="var(--chart-brand)"
+                    showValue={showValues}
+                  />
+                </div>
+              </BarHint>
             ))}
           </div>
         </div>
@@ -198,18 +249,29 @@ export function HistogramChart({
   );
 }
 
+function splitHint(label: string, count: number, detail: string | undefined): string {
+  return detail === undefined ? `${label}: ${count}` : `${label}: ${count} (${detail})`;
+}
+
 function SplitRow({ row }: { row: ReportSplitRow }) {
   const total = row.yes + row.no;
   const yesShare = rateOf(row.yes, total) ?? 0;
   return (
     <div className="space-y-1.5">
       <p className="text-sm font-medium">{row.label}</p>
-      <div className="flex h-3 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-        <span className="bg-chart-brand" style={{ width: `${yesShare * 100}%` }} />
-        <span
-          className="bg-destructive/70"
-          style={{ width: `${total === 0 ? 0 : (1 - yesShare) * 100}%` }}
-        />
+      <div className="flex h-3 overflow-hidden rounded-full bg-muted">
+        <Hint label={splitHint(row.yesLabel, row.yes, row.yesDetail)}>
+          <span
+            className="bg-chart-brand transition-opacity hover:opacity-80"
+            style={{ width: `${yesShare * 100}%` }}
+          />
+        </Hint>
+        <Hint label={splitHint(row.noLabel, row.no, row.noDetail)}>
+          <span
+            className="bg-destructive/70 transition-opacity hover:opacity-80"
+            style={{ width: `${total === 0 ? 0 : (1 - yesShare) * 100}%` }}
+          />
+        </Hint>
       </div>
       <p className="flex justify-between gap-3 text-xs tabular-nums">
         <span>

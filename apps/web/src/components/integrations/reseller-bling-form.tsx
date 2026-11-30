@@ -99,7 +99,7 @@ const ISSUE_CHOICES = [
     value: true,
     label: "Pelo meu Bling (automático)",
     description:
-      "O SellBridge cria a nota no seu Bling, envia à SEFAZ e manda para o Mercado Livre.",
+      "O SellBridge cria a nota no seu Bling, envia à SEFAZ e manda para o Mercado Livre e a Shopee.",
   },
 ] as const;
 

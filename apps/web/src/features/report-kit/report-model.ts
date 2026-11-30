@@ -46,6 +46,15 @@ export interface ReportBarItem {
   label: string;
   current: number;
   previous: number;
+  /** A product's photo for the hover detail; absent on bars that are not products. */
+  photo?: { url: string | null; category: string | null } | undefined;
+}
+
+export interface ReportCalendarDay {
+  /** `YYYY-MM-DD`, Brazil time. */
+  date: string;
+  sales: number;
+  revenueCents: number;
 }
 
 export interface ReportTrendPoint {
@@ -59,6 +68,9 @@ export interface ReportSplitRow {
   yes: number;
   noLabel: string;
   no: number;
+  /** What each side holds, for the hover ("R$ 8.176,00 em vendas", "11 cancelados e 9 devolvidos"). */
+  yesDetail?: string | undefined;
+  noDetail?: string | undefined;
 }
 
 export interface ReportBucket {
@@ -131,7 +143,16 @@ export type ReportChart =
       /** Count of each rating, 5 stars first. */
       counts: { stars: number; count: number }[];
     }
-  | { kind: "heatmap"; heatmap: ReportHeatmap; note: string | null };
+  | { kind: "heatmap"; heatmap: ReportHeatmap; note: string | null }
+  | {
+      kind: "calendar";
+      title: string;
+      note: string | null;
+      /** First and last day drawn, `YYYY-MM-DD`; days with no sale are left out of `days`. */
+      fromDate: string;
+      toDate: string;
+      days: ReportCalendarDay[];
+    };
 
 export interface ReportTeamRow {
   id: string;
@@ -160,6 +181,8 @@ export interface MonthlyReport {
   itemNoun: string;
   /** True when the period had nothing to report. */
   empty: boolean;
+  /** The few figures the page leads with, as cards above everything else; empty for none. */
+  headlines: ReportMetricRow[];
   indicators: ReportIndicatorRow[];
   charts: ReportChart[];
   attention: { title: string; items: ReportAttentionItem[] } | null;
@@ -179,7 +202,7 @@ export interface ServedReport {
  * 2: sales filed by their payment date. 3: cancellations, returns and refunds counted in the
  * month they happened. Months kept under an older version are rebuilt once when read.
  */
-export const MONTHLY_REPORT_VERSION = 3;
+export const MONTHLY_REPORT_VERSION = 4;
 /** Below this many ratings a person's average says more about luck: "Poucas notas". */
 export const MIN_RATINGS_FOR_AVERAGE = 10;
 /** Cases listed on the page per tab; the rest are in the spreadsheet. */
