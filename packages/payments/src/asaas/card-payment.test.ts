@@ -202,13 +202,36 @@ describe("payAsaasChargeByCard", () => {
     expect(requests.map((request) => request.method)).toEqual(["GET"]);
   });
 
-  test("never charges a card again on a charge already paid", async () => {
+  test("never charges a card again on a charge already paid, and records it as paid", async () => {
     replies = [{ status: 200, body: charge("CONFIRMED") }];
+
+    const outcome = await payAsaasChargeByCard(context, payment);
+
+    expect(outcome).toEqual({ kind: "paid" });
+    expect(requests.map((request) => request.method)).toEqual(["GET"]);
+    expect(mocks.apply).toHaveBeenCalledWith(context, {
+      account,
+      charge: expect.objectContaining({ id: "pay_1", status: "CONFIRMED" }),
+    });
+  });
+
+  test("reports a charge already in the risk check without sending the card again", async () => {
+    replies = [{ status: 200, body: charge("AWAITING_RISK_ANALYSIS") }];
+
+    const outcome = await payAsaasChargeByCard(context, payment);
+
+    expect(outcome).toEqual({ kind: "under_review" });
+    expect(requests.map((request) => request.method)).toEqual(["GET"]);
+  });
+
+  test("never sends the card to an overdue charge", async () => {
+    replies = [{ status: 200, body: charge("OVERDUE") }];
 
     const outcome = await payAsaasChargeByCard(context, payment);
 
     expect(outcome).toEqual({ kind: "not_open" });
     expect(requests.map((request) => request.method)).toEqual(["GET"]);
+    expect(mocks.apply).not.toHaveBeenCalled();
   });
 
   test("passes other refusals on without the descriptions Asaas sent", async () => {

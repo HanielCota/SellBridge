@@ -17,7 +17,7 @@ export type CardPaymentOutcome =
   | { kind: "refused" }
   /** The answer never came and the charge still looks unpaid: the payer must not try again yet. */
   | { kind: "unconfirmed" }
-  /** The charge is no longer an open card charge (paid, removed, or opened for Pix): nothing sent. */
+  /** The charge is no longer an open card charge (removed, overdue, or opened for Pix): nothing sent. */
   | { kind: "not_open" };
 
 function outcomeOf(charge: AsaasPayment): CardPaymentOutcome {
@@ -29,6 +29,24 @@ function outcomeOf(charge: AsaasPayment): CardPaymentOutcome {
     return { kind: "under_review" };
   }
   return { kind: "unconfirmed" };
+}
+
+/**
+ * A card charge no longer pending before anything is sent: an earlier attempt whose answer was
+ * lost may have paid it, so a paid or reviewed charge is recorded and reported as such instead of
+ * asking the payer to start over; anything else (overdue, refunded) is not open.
+ */
+async function settledOutcome(
+  context: AsaasContext,
+  account: SupplierPaymentAccount,
+  charge: AsaasPayment,
+): Promise<CardPaymentOutcome> {
+  const status = asaasChargeState(charge).status;
+  if (status !== "approved" && status !== "in_process") {
+    return { kind: "not_open" };
+  }
+  await applyAsaasCharge(context, { account, charge });
+  return outcomeOf(charge);
 }
 
 /**
@@ -53,8 +71,11 @@ export async function payAsaasChargeByCard(
   const { account, chargeId } = input;
   return withAsaasAccount(context, account, async (client) => {
     const open = await client.getCharge(chargeId);
-    if (open.billingType !== "CREDIT_CARD" || open.status !== "PENDING" || open.deleted === true) {
+    if (open.billingType !== "CREDIT_CARD" || open.deleted === true) {
       return { kind: "not_open" };
+    }
+    if (open.status !== "PENDING") {
+      return settledOutcome(context, account, open);
     }
     try {
       const charge = await client.payWithCreditCard(chargeId, input.card, input.holder);
