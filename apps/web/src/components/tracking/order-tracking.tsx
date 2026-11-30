@@ -24,7 +24,56 @@ import { errorMessage } from "@/lib/errors";
 import { BuyerLinkButton } from "./buyer-link-button";
 import { ManualTracking, TrackingParcel } from "./tracking-parcel";
 
-const INVALID_CODE_MESSAGE = `Confira o que foi digitado. O código dos Correios tem 2 letras, 9 números e 2 letras, como ${CORREIOS_CODE_EXAMPLE}. O número do pedido tem só números.`;
+const INVALID_CODE_MESSAGE = `Confira: código como ${CORREIOS_CODE_EXAMPLE} ou pedido só com números.`;
+
+/**
+ * Runs a search from the box. A text that is neither a code nor an order number comes back as the
+ * field's own message (only the server knows the reseller's codes from other carriers), and any
+ * message in the field takes the old result off the screen, so two messages never show at once.
+ */
+function useTrackingSearch(onTrackOrder: (orderId: string | undefined) => void) {
+  const queryClient = useQueryClient();
+  const [searched, setSearched] = useState<string | null>(null);
+  const [looking, setLooking] = useState(false);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const showFieldError = (message: string) => {
+    onTrackOrder(undefined);
+    setSearched(null);
+    setFieldError(message);
+  };
+  const search = async (query: string) => {
+    onTrackOrder(undefined);
+    setSearched(null);
+    setFieldError(null);
+    setLooking(true);
+    try {
+      // Always fresh: the same text again is a "look again", the carrier may have scanned since.
+      const result = await queryClient.fetchQuery({
+        ...trackingSearchQueryOptions(query),
+        staleTime: 0,
+      });
+      if (result.kind === "invalid_code") {
+        setFieldError(INVALID_CODE_MESSAGE);
+        return;
+      }
+      setSearched(query);
+    } catch {
+      // The result block reads the same query and shows the error with "Tentar de novo".
+      setSearched(query);
+    } finally {
+      setLooking(false);
+    }
+  };
+  return {
+    searched,
+    looking,
+    fieldError,
+    search,
+    showFieldError,
+    clearSearch: () => setSearched(null),
+    clearFieldError: () => setFieldError(null),
+  };
+}
 
 /**
  * The Pedidos "Rastreio" tab: one box for a tracking code or an order number, the result with
@@ -37,19 +86,12 @@ export function OrderTracking({
   trackOrder: string | undefined;
   onTrackOrder: (orderId: string | undefined) => void;
 }) {
-  const [searched, setSearched] = useState<string | null>(null);
-  const queryClient = useQueryClient();
+  const tracking = useTrackingSearch(onTrackOrder);
+  const { searched } = tracking;
   const sectionRef = useRef<HTMLElement>(null);
-  const search = (query: string) => {
-    onTrackOrder(undefined);
-    setSearched(query);
-    // The same text again is a "look again": the carrier may have scanned the parcel since.
-    if (query === searched) {
-      void queryClient.invalidateQueries({ queryKey: trackingSearchQueryOptions(query).queryKey });
-    }
-  };
   const showOrder = (orderId: string) => {
-    setSearched(null);
+    tracking.clearSearch();
+    tracking.clearFieldError();
     onTrackOrder(orderId);
     // The result opens above the list: without this, a tap on a phone seems to do nothing.
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -60,7 +102,14 @@ export function OrderTracking({
   };
   return (
     <section ref={sectionRef} className="space-y-4" aria-label="Rastreio dos pedidos">
-      <TrackingSearchForm onSearch={search} />
+      <TrackingSearchForm
+        error={tracking.fieldError}
+        looking={tracking.looking}
+        onSearch={(query) => void tracking.search(query)}
+        onInvalid={tracking.showFieldError}
+        onEdit={tracking.clearFieldError}
+      />
+      {tracking.looking ? <ResultSkeleton /> : null}
       {/* A new search or another order rises in again; the same one refreshed stays still. */}
       {searched === null ? null : (
         <div key={searched} className="motion-rise">
@@ -77,17 +126,27 @@ export function OrderTracking({
   );
 }
 
-function TrackingSearchForm({ onSearch }: { onSearch: (query: string) => void }) {
+function TrackingSearchForm({
+  error,
+  looking,
+  onSearch,
+  onInvalid,
+  onEdit,
+}: {
+  error: string | null;
+  looking: boolean;
+  onSearch: (query: string) => void;
+  onInvalid: (message: string) => void;
+  onEdit: () => void;
+}) {
   const [term, setTerm] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const parsed = trackingQuerySchema.safeParse({ query: term });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Confira o que foi digitado");
+      onInvalid(parsed.error.issues[0]?.message ?? "Confira o que foi digitado");
       return;
     }
-    setError(null);
     onSearch(parsed.data.query);
   };
   return (
@@ -111,13 +170,13 @@ function TrackingSearchForm({ onSearch }: { onSearch: (query: string) => void })
           reserveNote
           onChange={(value) => {
             setTerm(value);
-            setError(null);
+            onEdit();
           }}
         />
       </div>
       {/* Level with the input below the label (14px line + 8px gap), even under an error. */}
-      <Button type="submit" className="sm:mt-5.5">
-        Rastrear
+      <Button type="submit" className="sm:mt-5.5" disabled={looking}>
+        {looking ? "Rastreando…" : "Rastrear"}
       </Button>
     </form>
   );
@@ -201,8 +260,9 @@ function ResultMessage({ children }: { children: string }) {
 }
 
 function TrackingResult({ result, query }: { result: TrackingSearchResult; query: string | null }) {
+  // The box shows this as its own message instead; a result read from the cache may still say it.
   if (result.kind === "invalid_code") {
-    return <ResultMessage>{INVALID_CODE_MESSAGE}</ResultMessage>;
+    return null;
   }
   if (result.kind === "order_not_found") {
     return (
