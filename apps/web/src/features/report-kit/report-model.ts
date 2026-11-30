@@ -156,17 +156,23 @@ export type ReportChart =
       days: ReportCalendarDay[];
     };
 
+export interface ReportPersonFact {
+  label: string;
+  value: string;
+  /** What the figure is out of or compared with ("o esperado era 88%"). */
+  note: string;
+  tone: "good" | "bad" | "neutral";
+}
+
+/** One person as the team tab shows them: their word, why, and five facts. */
 export interface ReportTeamRow {
   id: string;
   name: string;
-  days: number;
-  total: number;
-  topCategory: string | null;
-  medianMinutes: number | null;
-  onTimeRate: number | null;
-  reworkRate: number | null;
-  averageRating: number | null;
-  ratings: number;
+  /** "Atendente · em experiência". */
+  role: string;
+  standing: { text: string; tone: "danger" | "warning" | "good" | "muted" };
+  reason: string;
+  facts: ReportPersonFact[];
 }
 
 export interface ReportRule {

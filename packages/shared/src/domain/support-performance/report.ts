@@ -171,7 +171,7 @@ function attention(input: {
  * The team's "sem reabrir" per subject. Only closes a team member resolved: a customer closing
  * on their own says nothing about what the team achieves on that subject.
  */
-function teamBySubject(resolutions: readonly ResolutionRow[], now: Date): Map<string, Rate> {
+export function teamBySubject(resolutions: readonly ResolutionRow[], now: Date): Map<string, Rate> {
   const groups = new Map<string, ResolutionRow[]>();
   for (const row of resolutions.filter((resolution) => resolution.resolverId !== null)) {
     groups.set(subjectKeyOf(row), [...(groups.get(subjectKeyOf(row)) ?? []), row]);

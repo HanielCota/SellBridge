@@ -85,18 +85,24 @@ describe("admin monthly report", () => {
   it("lists who worked in the period, a former member included, and leaves out who did not", () => {
     const team = report().team ?? [];
     expect(team.map((row) => row.id)).toEqual([ANA.id, BIA.id, CARLA.id]);
-    expect(team[0]).toMatchObject({
-      name: "Ana Souza",
-      days: 2,
-      total: 1,
-      topCategory: "Pedido ou entrega",
-    });
-    expect(team[1]).toMatchObject({
-      averageRating: 2,
-      ratings: 1,
-      medianMinutes: 300,
-      onTimeRate: 0,
-    });
+    expect(team[0]?.name).toBe("Ana Souza");
+    expect(team[0]?.facts.map((fact) => fact.label)).toEqual([
+      "Resolveu",
+      "Responde em",
+      "No prazo",
+      "Não voltaram",
+      "Nota",
+    ]);
+    expect(team[1]?.facts.find((fact) => fact.label === "Nota")?.value).toBe("2");
+    expect(team[1]?.facts.find((fact) => fact.label === "No prazo")?.value).toBe("0%");
+  });
+
+  it("gives each person the team tab's word and the reason for it", () => {
+    const [first] = report().team ?? [];
+
+    expect(first?.standing.text).not.toBe("");
+    expect(first?.reason).not.toBe("");
+    expect(first?.role).toContain("·");
   });
 
   it("draws the charts from the same rows", () => {

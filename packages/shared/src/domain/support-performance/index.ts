@@ -10,7 +10,11 @@ export {
 } from "./rules.ts";
 export { subjectKeyOf } from "./subjects.ts";
 export { supportHourColumns } from "./calendar.ts";
-export { buildSupportPerformanceReport, type SupportReportPeriod } from "./report.ts";
+export {
+  buildSupportPerformanceReport,
+  teamBySubject,
+  type SupportReportPeriod,
+} from "./report.ts";
 export { DRILL_DOWN_SHOWN, SUPPORT_TARGETS } from "./health.ts";
 // The monthly admin report reuses the same rules on calendar months, so both screens agree.
 export { answeredOnTime, buildTeam, onTimeOf, ratingRate } from "./team.ts";
