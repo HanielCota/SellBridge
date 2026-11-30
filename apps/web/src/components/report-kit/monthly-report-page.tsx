@@ -75,7 +75,10 @@ export interface ReportQueryState {
 
 interface MonthlyReportPageProps {
   title: string;
-  back: { to: NonNullable<LinkProps["to"]>; label: string };
+  /** What the report is for, under the title, as on the other tabs of its section. */
+  description?: string;
+  /** Left out where the report is a tab of its own section, reached from the sidebar. */
+  back?: { to: NonNullable<LinkProps["to"]>; label: string };
   period: ReportPeriod;
   onPeriodChange: (search: ReportPeriodSearch) => void;
   query: ReportQueryState;
@@ -226,18 +229,21 @@ export function MonthlyReportControls(props: ReportControlsProps) {
   );
 }
 
-/** Back link, title with its status, the period line, the period controls and "Baixar". */
+/** Back link (when any), title with its status, the period line, the period controls and "Baixar". */
 function ReportHeader(props: MonthlyReportPageProps) {
   const { period } = props;
   return (
     <header className="space-y-3">
-      <BackLink to={props.back.to} label={props.back.label} />
+      {props.back === undefined ? null : <BackLink to={props.back.to} label={props.back.label} />}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="page-title">{props.title}</h1>
             <StatusTag period={period} />
           </div>
+          {props.description === undefined ? null : (
+            <p className="page-description max-w-2xl">{props.description}</p>
+          )}
           <p className="text-sm text-muted-foreground tabular-nums">{reportRangeLine(period)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
