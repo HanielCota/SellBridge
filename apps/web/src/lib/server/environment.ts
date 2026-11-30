@@ -1,4 +1,5 @@
 import { installErrorAlerts } from "@sellbridge/shared/error-alerts";
+import { installProcessSafetyNet } from "@sellbridge/shared/process-safety-net";
 import { parseEnvironment, retiredVariablesIn } from "@sellbridge/shared/environment";
 import { loadRootEnvironmentFile } from "@sellbridge/shared/environment-file";
 import { logger } from "@sellbridge/shared/logger";
@@ -20,6 +21,7 @@ export const environment: ServerEnvironment = parseEnvironment(
 );
 
 installErrorAlerts({ webhookUrl: environment.ALERT_WEBHOOK_URL, service: "web" });
+installProcessSafetyNet({ service: "web" });
 
 for (const variable of retiredVariablesIn(process.env, RETIRED_VARIABLES)) {
   logger.warn("environment.retired_variable", {
