@@ -38,8 +38,13 @@ const dayMonth = new Intl.DateTimeFormat("pt-BR", {
 interface Stat {
   label: string;
   value: string;
+  /** Under the figure: what it covers ("até agora", "agora"). */
+  note?: string;
   tone?: "danger" | "info" | "warning";
 }
+
+const SO_FAR = "até agora";
+const RIGHT_NOW = "agora";
 
 function statsOf(report: SupportPerformanceReport, today: SupportToday): Stat[] {
   const day: Stat[] = [
@@ -52,10 +57,20 @@ function statsOf(report: SupportPerformanceReport, today: SupportToday): Stat[] 
   ];
   if (today.isToday) {
     return [
-      ...day,
-      { label: "Na fila agora", value: count.format(report.queue.open) },
-      { label: "Sem responsável", value: count.format(report.queue.unassigned), tone: "info" },
-      { label: "Fora do prazo agora", value: count.format(report.queue.overdue), tone: "danger" },
+      ...day.map((stat) => ({ ...stat, note: SO_FAR })),
+      { label: "Na fila agora", value: count.format(report.queue.open), note: RIGHT_NOW },
+      {
+        label: "Sem responsável",
+        value: count.format(report.queue.unassigned),
+        note: RIGHT_NOW,
+        tone: "info",
+      },
+      {
+        label: "Fora do prazo agora",
+        value: count.format(report.queue.overdue),
+        note: RIGHT_NOW,
+        tone: "danger",
+      },
     ];
   }
   return [
@@ -213,6 +228,7 @@ export function TodayHeadlines({ report, today }: TodayProps) {
             >
               {stat.value}
             </dd>
+            <dd className="mt-auto pt-6 text-footnote text-muted-foreground">{stat.note ?? " "}</dd>
           </div>
         ))}
       </dl>
