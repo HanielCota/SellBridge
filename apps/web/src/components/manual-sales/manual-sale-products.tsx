@@ -3,11 +3,13 @@ import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
+import { ProductVisual } from "@/components/catalog/product-visual";
 import { SearchInput } from "@/components/data/search-input";
 import { TextField } from "@/components/form/form-field";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DraftErrors, DraftItem } from "@/features/manual-sales/manual-sale-draft";
+import { draftItemTotalCents } from "@/features/manual-sales/manual-sale-draft";
 import { searchManualSaleProductsFn } from "@/features/manual-sales/manual-sale.functions";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { maskCurrencyInput } from "@/lib/currency-mask";
@@ -22,6 +24,19 @@ function stockLabel(stock: number): string {
     return "Sem estoque";
   }
   return stock === 1 ? "1 em estoque" : `${stock} em estoque`;
+}
+
+/** The product photo as a small square, the same in the results, the sale and the summary. */
+function ProductThumb({ imageUrl, title }: { imageUrl: string | null; title: string }) {
+  return (
+    <ProductVisual
+      imageUrl={imageUrl}
+      title={title}
+      categoryName={null}
+      compact
+      className="size-12 shrink-0 rounded-lg"
+    />
+  );
 }
 
 function addLabel(isChosen: boolean): string {
@@ -95,6 +110,7 @@ function ProductResults({
     <ul aria-label="Produtos encontrados" className="divide-y rounded-xl border border-border">
       {products.map((product) => (
         <li key={product.id} className="flex items-center gap-3 px-3 py-2.5">
+          <ProductThumb imageUrl={product.imageUrl} title={product.title} />
           <span className="min-w-0 flex-1">
             <span className="line-clamp-2 block text-sm font-medium break-words">
               {product.title}
@@ -138,8 +154,9 @@ export function SaleItemRow({
   const quantityError = errors[`items.${index}.quantity`];
   const priceError = errors[`items.${index}.unitPriceCents`];
   return (
-    <li className="space-y-3 rounded-xl border border-border p-3">
+    <li className="motion-rise space-y-3 rounded-xl border border-border p-3">
       <div className="flex items-start gap-3">
+        <ProductThumb imageUrl={item.imageUrl} title={item.title} />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-medium break-words">{item.title}</span>
           <span className="block text-footnote text-muted-foreground">
@@ -174,6 +191,25 @@ export function SaleItemRow({
           onValueChange={(price) => onChange({ price: maskCurrencyInput(price) })}
         />
       </div>
+    </li>
+  );
+}
+
+/** One product as the summary shows it: photo, name, how many and the line's total. */
+export function SaleItemSummary({ item }: { item: DraftItem }) {
+  const lineTotal = draftItemTotalCents(item);
+  return (
+    <li className="flex items-center gap-3 p-3">
+      <ProductThumb imageUrl={item.imageUrl} title={item.title} />
+      <span className="min-w-0 flex-1">
+        <span className="line-clamp-2 block text-sm font-medium break-words">{item.title}</span>
+        <span className="block text-footnote text-muted-foreground">
+          {item.quantity} × R$ {item.price}
+        </span>
+      </span>
+      <span className="shrink-0 text-sm font-semibold tabular-nums">
+        {lineTotal === null ? "—" : formatCents(lineTotal)}
+      </span>
     </li>
   );
 }

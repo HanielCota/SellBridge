@@ -38,21 +38,26 @@ test("registers a Shopee sale by hand, reads its label and forwards it to the su
   await signIn(page, DEMO_USER);
   await gotoHydrated(page, "/pedidos");
   // While the page settles after signing in, the old and the new view can both be on screen.
-  const manualSaleLink = page.getByRole("link", { name: "Registrar venda manual" });
-  await expect(manualSaleLink).toHaveCount(1);
-  await manualSaleLink.click();
-  await expect(page.getByRole("heading", { name: "Registrar venda manual" })).toBeVisible();
+  const manualSaleButton = page.getByRole("button", { name: "Registrar venda manual" });
+  await expect(manualSaleButton).toHaveCount(1);
+  await manualSaleButton.click();
+  const dialog = page.getByRole("dialog", { name: "Registrar venda manual" });
+  await expect(dialog.getByText("Etapa 1 de 3 · A venda")).toBeVisible();
 
-  await page.getByRole("button", { name: "Registrar venda" }).click();
-  await expect(page.getByLabel("Número do pedido")).toBeFocused();
-  await expect(page.getByText("Adicione pelo menos um produto")).toBeVisible();
-
-  await page.getByLabel("Número do pedido").fill(externalOrderId);
+  // A step only goes on once its own fields are right; the first one to fix gets the focus.
+  await dialog.getByRole("button", { name: "Continuar" }).click();
+  await expect(dialog.getByLabel("Número do pedido")).toBeFocused();
+  await dialog.getByLabel("Número do pedido").fill(externalOrderId);
   await expect(
-    page.getByText("Digite o número do pedido, como aparece na Shopee ou no TikTok Shop"),
+    dialog.getByText("Digite o número do pedido, como aparece na Shopee ou no TikTok Shop"),
   ).toBeHidden();
-  await page.getByLabel("Nome do comprador").fill("Maria da Silva");
-  await page.getByLabel("Buscar produto").fill(product.title);
+  await dialog.getByLabel("Nome do comprador").fill("Maria da Silva");
+  await dialog.getByRole("button", { name: "Continuar" }).click();
+
+  await expect(dialog.getByText("Etapa 2 de 3 · Produtos")).toBeVisible();
+  await dialog.getByRole("button", { name: "Continuar" }).click();
+  await expect(dialog.getByText("Adicione pelo menos um produto")).toBeVisible();
+  await dialog.getByLabel("Buscar produto").fill(product.title);
   // Products can share a title (two suppliers, or two variants): the button names the code too.
   await page
     .getByRole("button", { name: `Adicionar ${product.title}, código ${product.sku}` })
@@ -61,17 +66,19 @@ test("registers a Shopee sale by hand, reads its label and forwards it to the su
   expect(await labelContentMismatches(page)).toEqual([]);
   const item = page.getByRole("list", { name: "Produtos da venda" });
   await item.getByLabel("Quantidade").fill("2");
+  await dialog.getByRole("button", { name: "Continuar" }).click();
+  await expect(dialog.getByText("Etapa 3 de 3 · Conferir")).toBeVisible();
   // The fee comes from Shopee's table for the price, and the reseller corrects it from the order.
   const estimate = estimatedManualSaleFeeCents("shopee", [
     { quantity: 2, unitPriceCents: product.suggestedPriceCents },
   ]);
-  const fee = page.getByLabel("Taxa da Shopee (R$)");
+  const fee = dialog.getByLabel("Taxa da Shopee (R$)");
   await expect(fee).toHaveValue(formatCents(estimate).replace(/^R\$\s/, ""));
   await fee.fill("");
   await fee.pressSequentially("1234");
   await expect(fee).toHaveValue("12,34");
   await expect(page.getByRole("button", { name: "Usar o cálculo da tabela" })).toBeVisible();
-  await page.getByRole("button", { name: "Registrar venda" }).click();
+  await dialog.getByRole("button", { name: "Registrar venda", exact: true }).click();
 
   await expect(page).toHaveURL(/\/pedidos\/[0-9a-f-]{36}/);
   await page.getByLabel("Arquivo da etiqueta de envio").setInputFiles(labelFile);
@@ -100,8 +107,14 @@ test("fits a phone screen without sideways scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await signIn(page, DEMO_USER);
 
-  await gotoHydrated(page, "/pedidos/venda-manual");
-  await expect(page.getByRole("list", { name: "Produtos encontrados" })).toBeVisible();
+  await gotoHydrated(page, "/pedidos");
+  await page.getByRole("button", { name: "Registrar venda manual" }).click();
+  const dialog = page.getByRole("dialog", { name: "Registrar venda manual" });
+  await dialog.getByLabel("Número do pedido").fill("SHOPEE-PHONE");
+  await dialog.getByLabel("Nome do comprador").fill("Maria da Silva");
+  await dialog.getByRole("button", { name: "Continuar" }).click();
+  await expect(dialog.getByRole("list", { name: "Produtos encontrados" })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Continuar" })).toBeInViewport();
 
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth,

@@ -8,7 +8,7 @@ import {
   type OrderReviewSearch,
 } from "@sellbridge/shared/schemas";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { useCallback, useState, type ReactNode } from "react";
 import type { z } from "zod";
 import { FilterPanel, ListToolbar } from "@/components/data/list-toolbar";
@@ -20,6 +20,7 @@ import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { Operations, operationsQuery } from "@/components/fulfillment/operations";
 import { OrderTracking } from "@/components/tracking/order-tracking";
+import { ManualSaleDialog } from "@/components/manual-sales/manual-sale-dialog";
 import { ReviewAction } from "@/components/orders/review-action";
 import { ReviewDialog, type ReviewTarget } from "@/components/orders/review-dialog";
 import { OrderStatusBadge } from "@/components/reports/order-status-badge";
@@ -104,19 +105,19 @@ const VIEW_DESCRIPTIONS: Readonly<Record<OrdersSearch["view"], string>> = {
 };
 
 /** Sales from Shopee and TikTok Shop, which have no integration yet, are registered by hand. */
-function ManualSaleLink() {
+function ManualSaleButton({ onOpen }: { onOpen: () => void }) {
   return (
-    <Button asChild>
-      <Link to="/pedidos/venda-manual">
-        <Icon icon={AddIcon} aria-hidden="true" />
-        Registrar venda manual
-      </Link>
+    <Button type="button" onClick={onOpen}>
+      <Icon icon={AddIcon} aria-hidden="true" />
+      Registrar venda manual
     </Button>
   );
 }
 
 function OrdersPage() {
   const [target, setTarget] = useState<ReviewTarget | null>(null);
+  const [manualSaleOpen, setManualSaleOpen] = useState(false);
+  const manualSaleButton = <ManualSaleButton onOpen={() => setManualSaleOpen(true)} />;
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const router = useRouter();
@@ -136,21 +137,22 @@ function OrdersPage() {
     <>
       <PageHeader title="Pedidos" description={VIEW_DESCRIPTIONS[search.view]} />
       {search.view === "operations" ? (
-        <Operations search={search} onChange={updateOperations} action={<ManualSaleLink />} />
+        <Operations search={search} onChange={updateOperations} action={manualSaleButton} />
       ) : null}
       {search.view === "reviews" ? (
         <>
-          <OrderFilters action={<ManualSaleLink />} />
+          <OrderFilters action={manualSaleButton} />
           <OrderList onReview={setTarget} />
         </>
       ) : null}
       {search.view === "tracking" ? (
         <OrderTracking
-          action={<ManualSaleLink />}
+          action={manualSaleButton}
           trackOrder={search.trackOrder}
           onTrackOrder={(trackOrder) => updateOperations({ trackOrder })}
         />
       ) : null}
+      <ManualSaleDialog open={manualSaleOpen} onOpenChange={setManualSaleOpen} />
       <ReviewDialog
         target={target}
         onOpenChange={(open) => {

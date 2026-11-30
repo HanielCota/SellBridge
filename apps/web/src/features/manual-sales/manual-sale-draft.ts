@@ -14,6 +14,7 @@ export interface DraftItem {
   readonly title: string;
   readonly supplierName: string;
   readonly stock: number;
+  readonly imageUrl: string | null;
   /** What the reseller types: the quantity and the price ("49,90"). */
   readonly quantity: string;
   readonly price: string;
@@ -46,6 +47,7 @@ export function addDraftItem(
     title: string;
     supplierName: string;
     stock: number;
+    imageUrl?: string | null;
     suggestedPriceCents: number;
   },
 ): ManualSaleDraft {
@@ -60,6 +62,7 @@ export function addDraftItem(
     title: product.title,
     supplierName: product.supplierName,
     stock: product.stock,
+    imageUrl: product.imageUrl ?? null,
     quantity: "1",
     price: formatCentsForField(product.suggestedPriceCents),
   };
@@ -127,12 +130,18 @@ function feeCentsOf(draft: ManualSaleDraft): number {
   return parseBrlToCents(draft.fee) ?? Number.NaN;
 }
 
+/** One product line in cents (quantity times price), or null while either is not a number yet. */
+export function draftItemTotalCents(item: DraftItem): number | null {
+  const line = quantityOf(item) * priceOf(item);
+  return Number.isFinite(line) ? line : null;
+}
+
 /** The sale total in cents, or null while a quantity or price is not a number yet. */
 export function draftTotalCents(draft: ManualSaleDraft): number | null {
   let total = 0;
   for (const item of draft.items) {
-    const line = quantityOf(item) * priceOf(item);
-    if (!Number.isFinite(line)) {
+    const line = draftItemTotalCents(item);
+    if (line === null) {
       return null;
     }
     total += line;
