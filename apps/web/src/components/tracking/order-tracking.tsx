@@ -20,6 +20,7 @@ import {
   trackingSearchQueryOptions,
 } from "@/features/tracking/order-tracking.queries";
 import type { TrackingSearchResult } from "@/features/tracking/tracking-views";
+import { showsOpenedOrder } from "@/features/tracking/opened-order";
 import { errorMessage } from "@/lib/errors";
 import { BuyerLinkButton } from "./buyer-link-button";
 import { ManualTracking, TrackingParcel } from "./tracking-parcel";
@@ -116,7 +117,7 @@ export function OrderTracking({
           <SearchResult query={searched} />
         </div>
       )}
-      {searched === null && trackOrder !== undefined ? (
+      {trackOrder !== undefined && showsOpenedOrder({ trackOrder, ...tracking }) ? (
         <div key={trackOrder} className="motion-rise">
           <OrderResult orderId={trackOrder} />
         </div>
