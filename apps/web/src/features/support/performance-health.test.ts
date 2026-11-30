@@ -32,6 +32,8 @@ describe("support health copy", () => {
 
   it("formats each metric in its own unit", () => {
     expect(formatHealthValue("on_time", 0.84)).toBe("84%");
+    // One decimal, as the monthly report shows the same rate.
+    expect(formatHealthValue("no_reopen", 0.865)).toBe("86,5%");
     expect(formatHealthValue("overdue_now", 3)).toBe("3");
     expect(formatHealthValue("rating", 4.62)).toBe("4,6");
     expect(formatHealthValue("no_reopen", null)).toBe("—");
