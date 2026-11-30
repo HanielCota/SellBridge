@@ -178,3 +178,19 @@ describe("support report comparison window", () => {
     expect(result.overview.opened.previous).toBe(2);
   });
 });
+
+describe("support report chart on this month", () => {
+  it("lays the previous month over the same days of this one", () => {
+    const tenthOfSeptember = opened({ createdAt: new Date("2026-09-10T15:00:00Z") });
+
+    const result = buildSupportPerformanceReport({
+      rows: rows({ opened: [tenthOfSeptember] }),
+      now: NOW,
+      period: monthPeriod(),
+      origin: "todos",
+    });
+
+    const tenth = result.series.find((point) => point.start === "2026-10-10");
+    expect(tenth?.previousOpened).toBe(1);
+  });
+});

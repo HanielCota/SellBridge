@@ -263,7 +263,6 @@ export interface SupportReportPeriod {
 }
 
 const DAYS_PER_WEEK = 7;
-const DAY_MILLISECONDS = 86_400_000;
 
 function boundsOf(period: SupportReportPeriod): Bounds {
   return {
@@ -313,7 +312,8 @@ export function buildSupportPerformanceReport(input: {
       starts,
       activeAgents: team.filter((agent) => (agent.resolved.current ?? 0) > 0).length,
       now,
-      shiftMilliseconds: period.days * DAY_MILLISECONDS,
+      // The previous period starts this far back; for "month" it is the previous month's length.
+      shiftMilliseconds: period.from.getTime() - period.previousFrom.getTime(),
     }),
     heatmap: buildHeatmap({ opened: opened.current, replies, weeks: weeksIn(period), now }),
     subjects,
