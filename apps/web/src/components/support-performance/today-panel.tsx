@@ -221,6 +221,14 @@ export function TodayHeadlines({ report, today }: TodayProps) {
   );
 }
 
+/**
+ * The people table counts the whole period, so under "what happened today" it only holds when the
+ * period is that one day; inside a month it would show the month beside an empty day.
+ */
+export function showsPeopleOfTheDay(report: Pick<SupportPerformanceReport, "period">): boolean {
+  return report.period.days === 1;
+}
+
 /** What happened in the day, newest first, with the way into the queue. */
 export function TodayTimeline({ report, today }: TodayProps) {
   return (
@@ -238,7 +246,7 @@ export function TodayTimeline({ report, today }: TodayProps) {
       }
     >
       <div className="space-y-6">
-        <People report={report} />
+        {showsPeopleOfTheDay(report) ? <People report={report} /> : null}
         <Timeline report={report} today={today} />
       </div>
     </AdminPanel>
