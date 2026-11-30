@@ -162,7 +162,7 @@ function GoalsForm({ saved, onDone }: { saved: readonly ReportGoal[]; onDone: ()
     mutationFn: () => saveReportGoals({ data: { goals } }),
     onError: (error) => toast.error(errorMessage(error)),
     onSuccess: async () => {
-      toast.success("Metas salvas. O relatório já mostra cada uma na coluna Meta.");
+      toast.success("Metas salvas. Cada indicador do relatório já mostra se está na meta.");
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["report-goals"] }),
         queryClient.invalidateQueries({ queryKey: ["seller-report"] }),
@@ -227,7 +227,7 @@ function GoalsBody({ onDone }: { onDone: () => void }) {
   return <GoalsForm saved={query.data} onDone={onDone} />;
 }
 
-/** "Metas" in the sales report header: the reseller's monthly goals, shown in the Meta column. */
+/** "Metas" on the sales report's Indicadores card: the reseller's goals, judged on each row. */
 export function ReportGoalsButton() {
   const [open, setOpen] = useState(false);
   return (
