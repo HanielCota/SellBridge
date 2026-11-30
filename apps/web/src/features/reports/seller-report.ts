@@ -231,6 +231,7 @@ function headlinesOf(input: SellerReportInput): ReportMetricRow[] {
   return [
     metric({
       label: "Receita",
+      base: "o que os compradores pagaram nas vendas do período; cancelados não entram",
       count: current.summary.revenueCents,
       countFormat: "cents",
       previous: previous.summary.revenueCents,
@@ -238,6 +239,7 @@ function headlinesOf(input: SellerReportInput): ReportMetricRow[] {
     }),
     metric({
       label: "Lucro",
+      base: "receita menos o custo do fornecedor, as taxas do marketplace e os reembolsos",
       count: current.summary.profitCents,
       countFormat: "cents",
       previous: previous.summary.profitCents,
@@ -245,6 +247,7 @@ function headlinesOf(input: SellerReportInput): ReportMetricRow[] {
     }),
     metric({
       label: "Vendas",
+      base: "pedidos pagos, enviados ou entregues no período",
       count: current.summary.orders,
       previous: previous.summary.orders,
       sense: "higher_is_better",

@@ -1,36 +1,50 @@
 import { formatReportValue } from "@/features/report-kit/report-format";
 import type { ReportMetricRow } from "@/features/report-kit/report-model";
+import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 import { ChangeCell } from "./indicator-table";
 
+/** What the card counts, in a sentence: the base alone, or the rate with what it is out of. */
+function headlineHint(row: ReportMetricRow): string | undefined {
+  if (row.base === null) {
+    return undefined;
+  }
+  if (row.rate === null || row.count === null) {
+    return `${row.label}: ${row.base}`;
+  }
+  return `${row.label}: ${formatReportValue(row.count, row.countFormat)} ${row.base}, ${formatReportValue(row.rate, row.rateFormat)} do total`;
+}
+
 function HeadlineCard({ row, lead }: { row: ReportMetricRow; lead: boolean }) {
   return (
-    <div
-      className={cn(
-        "surface-card flex min-w-0 flex-col gap-1 rounded-3xl p-5",
-        lead ? "bg-brand/10" : "bg-card",
-      )}
-    >
-      <dt
+    <Hint label={headlineHint(row)}>
+      <div
         className={cn(
-          "text-footnote",
-          lead ? "font-medium text-brand-text" : "text-muted-foreground",
+          "surface-card flex min-w-0 flex-col gap-1 rounded-3xl p-5",
+          lead ? "bg-brand/10" : "bg-card",
         )}
       >
-        {row.label}
-      </dt>
-      <dd className="font-heading text-2xl leading-tight font-semibold tracking-tight tabular-nums">
-        {row.count === null ? "—" : formatReportValue(row.count, row.countFormat)}
-      </dd>
-      {row.rate === null ? null : (
-        <dd className="text-footnote text-muted-foreground tabular-nums">
-          {formatReportValue(row.rate, row.rateFormat)} {row.base}
+        <dt
+          className={cn(
+            "text-footnote",
+            lead ? "font-medium text-brand-text" : "text-muted-foreground",
+          )}
+        >
+          {row.label}
+        </dt>
+        <dd className="font-heading text-2xl leading-tight font-semibold tracking-tight tabular-nums">
+          {row.count === null ? "—" : formatReportValue(row.count, row.countFormat)}
         </dd>
-      )}
-      <dd className="mt-auto text-footnote">
-        <ChangeCell row={row} align="start" />
-      </dd>
-    </div>
+        {row.rate === null ? null : (
+          <dd className="text-footnote text-muted-foreground tabular-nums">
+            {formatReportValue(row.rate, row.rateFormat)} {row.base}
+          </dd>
+        )}
+        <dd className="mt-auto text-footnote">
+          <ChangeCell row={row} align="start" />
+        </dd>
+      </div>
+    </Hint>
   );
 }
 

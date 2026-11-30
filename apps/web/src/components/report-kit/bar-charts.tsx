@@ -249,18 +249,29 @@ export function HistogramChart({
   );
 }
 
+function splitHint(label: string, count: number, detail: string | undefined): string {
+  return detail === undefined ? `${label}: ${count}` : `${label}: ${count} (${detail})`;
+}
+
 function SplitRow({ row }: { row: ReportSplitRow }) {
   const total = row.yes + row.no;
   const yesShare = rateOf(row.yes, total) ?? 0;
   return (
     <div className="space-y-1.5">
       <p className="text-sm font-medium">{row.label}</p>
-      <div className="flex h-3 overflow-hidden rounded-full bg-muted" aria-hidden="true">
-        <span className="bg-chart-brand" style={{ width: `${yesShare * 100}%` }} />
-        <span
-          className="bg-destructive/70"
-          style={{ width: `${total === 0 ? 0 : (1 - yesShare) * 100}%` }}
-        />
+      <div className="flex h-3 overflow-hidden rounded-full bg-muted">
+        <Hint label={splitHint(row.yesLabel, row.yes, row.yesDetail)}>
+          <span
+            className="bg-chart-brand transition-opacity hover:opacity-80"
+            style={{ width: `${yesShare * 100}%` }}
+          />
+        </Hint>
+        <Hint label={splitHint(row.noLabel, row.no, row.noDetail)}>
+          <span
+            className="bg-destructive/70 transition-opacity hover:opacity-80"
+            style={{ width: `${total === 0 ? 0 : (1 - yesShare) * 100}%` }}
+          />
+        </Hint>
       </div>
       <p className="flex justify-between gap-3 text-xs tabular-nums">
         <span>

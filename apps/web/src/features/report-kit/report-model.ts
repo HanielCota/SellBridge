@@ -68,6 +68,9 @@ export interface ReportSplitRow {
   yes: number;
   noLabel: string;
   no: number;
+  /** What each side holds, for the hover ("R$ 8.176,00 em vendas", "11 cancelados e 9 devolvidos"). */
+  yesDetail?: string | undefined;
+  noDetail?: string | undefined;
 }
 
 export interface ReportBucket {

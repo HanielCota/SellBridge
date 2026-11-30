@@ -66,6 +66,12 @@ function productBars(
   }));
 }
 
+function lostDetail(cancelled: number, returned: number): string {
+  const cancelledWords = cancelled === 1 ? "1 cancelado" : `${cancelled} cancelados`;
+  const returnedWords = returned === 1 ? "1 devolvido" : `${returned} devolvidos`;
+  return `${cancelledWords} e ${returnedWords}`;
+}
+
 function splitRow(label: string, period: SellerPeriodNumbers): ReportSplitRow {
   return {
     label,
@@ -73,6 +79,8 @@ function splitRow(label: string, period: SellerPeriodNumbers): ReportSplitRow {
     yes: period.summary.orders,
     noLabel: "Cancelados ou devolvidos",
     no: period.statuses.cancelled + period.statuses.returned,
+    yesDetail: `${formatReportValue(period.summary.revenueCents, "cents")} em vendas`,
+    noDetail: lostDetail(period.statuses.cancelled, period.statuses.returned),
   };
 }
 

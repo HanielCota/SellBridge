@@ -71,6 +71,8 @@ const chart = z.discriminatedUnion("kind", [
         yes: z.number(),
         noLabel: z.string(),
         no: z.number(),
+        yesDetail: z.string().optional(),
+        noDetail: z.string().optional(),
       }),
     ),
   }),

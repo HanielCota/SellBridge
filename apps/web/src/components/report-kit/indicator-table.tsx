@@ -7,6 +7,7 @@ import {
   targetStatus,
   type ChangeTone,
 } from "@/features/report-kit/report-format";
+import { Hint } from "@/components/ui/hint";
 import { indicatorTone, rateMeter } from "@/features/report-kit/indicator-view";
 import type { ReportIndicatorRow, ReportMetricRow } from "@/features/report-kit/report-model";
 import { cn } from "@/lib/utils";
@@ -92,6 +93,36 @@ function baseLine(row: ReportMetricRow): string | null {
   return row.base;
 }
 
+/** The pill in words: the figure, what it is out of, the goal and the previous period. */
+function pillHint(row: ReportMetricRow): string {
+  const { value, format } = headline(row);
+  const shown = value === null ? "sem dado" : formatReportValue(value, format);
+  const base = baseLine(row);
+  const sentences = [`${row.label}: ${shown}${base === null ? "" : ` (${base})`}`];
+  const goal = targetStatus(value, row.target);
+  if (goal !== null && row.target !== null) {
+    sentences.push(`${goal.label}, que é ${targetLabel(row.target, row.rateFormat)}`);
+  }
+  if (row.previous !== null) {
+    sentences.push(`no período anterior: ${formatReportValue(row.previous, format)}`);
+  }
+  return `${sentences.join("; ")}.`;
+}
+
+/** How far a rate is from its goal, in points: what is missing, or the room left. */
+function meterHint(row: ReportMetricRow): string | undefined {
+  if (row.rate === null || row.target === null) {
+    return undefined;
+  }
+  const gap = Math.abs(row.rate - row.target.value);
+  const points = reportChange(gap, 0, "rate", "neutral")?.amount ?? "0 p.p.";
+  const met = targetStatus(row.rate, row.target)?.met === true;
+  if (met) {
+    return `Dentro da meta: sobram ${points} até o limite de ${targetLabel(row.target, row.rateFormat)}.`;
+  }
+  return `Fora da meta: faltam ${points} para voltar a ${targetLabel(row.target, row.rateFormat)}.`;
+}
+
 /** The goal's verdict, the change and the earlier value, in one pill colored by the verdict. */
 function ChangePill({ row, tone }: { row: ReportMetricRow; tone: ChangeTone }) {
   const { value, format } = headline(row);
@@ -107,17 +138,19 @@ function ChangePill({ row, tone }: { row: ReportMetricRow; tone: ChangeTone }) {
   ].filter((part) => part !== undefined);
   const Arrow = change === null ? null : ARROWS[change.direction];
   return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap tabular-nums",
-        TONE_PILLS[tone],
-      )}
-    >
-      {Arrow === null ? null : (
-        <Icon icon={Arrow} className="size-3" weight="bold" aria-hidden="true" />
-      )}
-      {parts.join(" · ")}
-    </span>
+    <Hint label={pillHint(row)}>
+      <span
+        className={cn(
+          "inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap tabular-nums",
+          TONE_PILLS[tone],
+        )}
+      >
+        {Arrow === null ? null : (
+          <Icon icon={Arrow} className="size-3" weight="bold" aria-hidden="true" />
+        )}
+        {parts.join(" · ")}
+      </span>
+    </Hint>
   );
 }
 
@@ -140,18 +173,20 @@ function IndicatorValue({ row }: { row: ReportMetricRow }) {
           </span>
         )}
       </span>
-      <span aria-hidden="true" className="relative block h-2 rounded-full bg-foreground/12">
-        <span
-          className={cn("absolute inset-y-0 left-0 rounded-full", METER_FILLS[row.sense])}
-          style={{ width: `${meter.fill * 100}%` }}
-        />
-        {meter.goal === null ? null : (
+      <Hint label={meterHint(row)}>
+        <span className="relative block h-2 rounded-full bg-foreground/12">
           <span
-            className="absolute -inset-y-1 w-0.5 rounded-full bg-foreground"
-            style={{ left: `${meter.goal * 100}%` }}
+            className={cn("absolute inset-y-0 left-0 rounded-full", METER_FILLS[row.sense])}
+            style={{ width: `${meter.fill * 100}%` }}
           />
-        )}
-      </span>
+          {meter.goal === null ? null : (
+            <span
+              className="absolute -inset-y-1 w-0.5 rounded-full bg-foreground"
+              style={{ left: `${meter.goal * 100}%` }}
+            />
+          )}
+        </span>
+      </Hint>
     </span>
   );
 }
