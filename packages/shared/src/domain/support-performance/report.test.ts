@@ -321,6 +321,29 @@ describe("buildSupportPerformanceReport", () => {
   });
 });
 
+describe("the day the overview leads with", () => {
+  it("counts only today's tickets inside a longer period that reaches today", () => {
+    const result = report({ opened: [opened({ createdAt: daysAgo(0, 1) }), opened()] });
+
+    expect(result.today?.isToday).toBe(true);
+    expect(result.today?.opened).toBe(1);
+  });
+
+  it("has no day for a period that ended before today", () => {
+    const result = buildSupportPerformanceReport({
+      rows: rowsWith({ opened: [opened()] }),
+      now: NOW,
+      period: {
+        preset: "custom",
+        ...resolvePeriod({ period: "custom", from: "2026-10-01", to: "2026-10-10" }, NOW),
+      },
+      origin: "todos",
+    });
+
+    expect(result.today).toBeNull();
+  });
+});
+
 describe("review findings (2026-10-25)", () => {
   it("does not let customers closing on their own raise the yardstick", () => {
     const resolutions = [

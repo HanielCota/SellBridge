@@ -110,7 +110,7 @@ describe("support report periods", () => {
     expect(result.series.reduce((sum, point) => sum + point.opened, 0)).toBe(0);
   });
 
-  it("builds the day panel only for a single day, with its timeline newest first", () => {
+  it("builds the day panel for a single day, with its timeline newest first", () => {
     const day = report(
       {
         opened: [opened({ ticketId: "new", createdAt: hoursAgo(1) })],
@@ -121,7 +121,8 @@ describe("support report periods", () => {
     );
     expect(day.today?.isToday).toBe(true);
     expect(day.today?.events.map((event) => event.kind)).toEqual(["opened", "resolved", "rated"]);
-    expect(report({}, { period: "7d" }).today).toBeNull();
+    // A longer period that reaches today leads with today too.
+    expect(report({}, { period: "7d" }).today?.isToday).toBe(true);
   });
 
   it("gives every heatmap cell its wait, its top subject and its latest tickets", () => {

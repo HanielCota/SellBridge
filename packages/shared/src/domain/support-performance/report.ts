@@ -14,7 +14,7 @@ import { buildSupportHealth } from "./health.ts";
 import { buildSubjects, subjectKeyOf } from "./subjects.ts";
 import { buildSeries, firstResponseMinutes } from "./series.ts";
 import { buildTeam, onTimeOf, ratingRate } from "./team.ts";
-import { buildToday } from "./today.ts";
+import { todayOf } from "./today.ts";
 import type {
   AgentPerformance,
   AttentionItem,
@@ -320,15 +320,12 @@ export function buildSupportPerformanceReport(input: {
     team,
     attention: attention({ queue, now, subjects, team, opened: opened.current }),
     health: buildSupportHealth({ opened, resolutions, ratings, queue, now }),
-    today:
-      period.days === 1
-        ? buildToday({
-            ...currentRows({ opened, resolutions, ratings }),
-            replies,
-            fromDate: period.fromDate,
-            now,
-          })
-        : null,
+    today: todayOf({
+      ...currentRows({ opened, resolutions, ratings }),
+      replies,
+      period,
+      now,
+    }),
   };
 }
 
