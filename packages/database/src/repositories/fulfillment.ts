@@ -254,7 +254,10 @@ export async function getFulfillmentDetail(database: Database, tenantId: string,
     .select()
     .from(orders)
     .where(and(eq(orders.id, orderId), eq(orders.tenantId, tenantId)));
-  if (!order) throw notFoundError("Pedido não encontrado");
+  if (!order)
+    throw notFoundError(
+      "Pedido não encontrado. Atualize a página e abra o pedido de novo pela lista.",
+    );
   const [items, shipments, stores] = await Promise.all([
     fulfillmentItems(database, tenantId, orderId),
     detailShipments(database, tenantId, orderId),
@@ -269,7 +272,10 @@ export async function getFulfillmentDetail(database: Database, tenantId: string,
       ),
   ]);
   const [store] = stores;
-  if (!store) throw notFoundError("Loja do pedido não encontrada");
+  if (!store)
+    throw notFoundError(
+      "Loja do pedido não encontrada. Confira em Lojas se ela continua conectada.",
+    );
   const shipmentIds = shipments.map((row) => row.id);
   const [events, invoices, purchaseInvoices, resellerNotes] = await Promise.all([
     eventsForShipments(database, shipmentIds),
@@ -316,7 +322,10 @@ export async function forwardOrder(
       .from(orders)
       .where(and(eq(orders.id, input.orderId), eq(orders.tenantId, tenantId)))
       .for("update");
-    if (!order) throw notFoundError("Pedido não encontrado");
+    if (!order)
+      throw notFoundError(
+        "Pedido não encontrado. Atualize a página e abra o pedido de novo pela lista.",
+      );
     if (order.status !== "paid") throw conflictError("Só dá para encaminhar pedido pago.");
     const existing = await transaction
       .select({ id: orderShipments.id })
@@ -355,7 +364,8 @@ export async function reforwardShipment(database: Database, tenantId: string, sh
           publicShipmentSource(),
         ),
       );
-    if (!candidate) throw notFoundError("Envio não encontrado");
+    if (!candidate)
+      throw notFoundError("Envio não encontrado. Atualize a página do pedido e tente de novo.");
     // The order first, like every other fulfillment write.
     const [order] = await transaction
       .select({ status: orders.status })
@@ -447,7 +457,10 @@ export async function rotateSupplierLink(database: Database, tenantId: string, s
       ),
     )
     .returning({ id: orderShipments.id });
-  if (!shipment) throw notFoundError("Envio não encontrado ou encerrado");
+  if (!shipment)
+    throw notFoundError(
+      "Este envio não aceita mais link novo. Atualize a página do pedido; se ele foi cancelado, use Reencaminhar ao fornecedor.",
+    );
   return { shipmentId, token: link.token };
 }
 
@@ -457,7 +470,8 @@ export async function revokeSupplierLink(database: Database, tenantId: string, s
     .set({ supplierTokenHash: null, supplierTokenExpiresAt: null })
     .where(and(eq(orderShipments.id, shipmentId), eq(orderShipments.tenantId, tenantId)))
     .returning({ id: orderShipments.id });
-  if (!shipment) throw notFoundError("Envio não encontrado");
+  if (!shipment)
+    throw notFoundError("Envio não encontrado. Atualize a página do pedido e tente de novo.");
 }
 
 /**
@@ -508,7 +522,7 @@ export async function getSupplierShipment(database: Database, token: string) {
         gt(orderShipments.supplierTokenExpiresAt, new Date()),
       ),
     );
-  if (!row) throw notFoundError("Link inválido, expirado ou revogado");
+  if (!row) throw notFoundError("Este link não vale mais. Peça um link novo ao revendedor.");
   const {
     supplierTokenHash: _hash,
     supplierTokenExpiresAt: _expiry,
@@ -689,13 +703,17 @@ export async function updateShipment(
       .select()
       .from(orderShipments)
       .where(and(eq(orderShipments.id, input.shipmentId), accessFilter));
-    if (!candidate) throw notFoundError("Envio não encontrado");
+    if (!candidate)
+      throw notFoundError("Envio não encontrado. Atualize a página do pedido e tente de novo.");
     const [order] = await transaction
       .select()
       .from(orders)
       .where(and(eq(orders.id, candidate.orderId), eq(orders.tenantId, candidate.tenantId)))
       .for("update");
-    if (!order) throw notFoundError("Pedido não encontrado");
+    if (!order)
+      throw notFoundError(
+        "Pedido não encontrado. Atualize a página e abra o pedido de novo pela lista.",
+      );
     if (["cancelled", "returned", "pending"].includes(order.status) && input.status !== "cancelled")
       throw conflictError("O pedido não está liberado para envio");
     const [shipment] = await transaction

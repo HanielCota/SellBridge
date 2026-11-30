@@ -132,6 +132,7 @@ export async function previewAdminProductCsv(input: z.infer<typeof adminProductC
     updated: plan.updated,
     emojisRemoved: parsed.emojisRemoved,
     stockCapped: parsed.stockCapped,
+    zerosRestored: parsed.zerosRestored,
     errors: [...parsed.errors, ...plan.errors].toSorted(
       (first, second) => first.line - second.line,
     ),

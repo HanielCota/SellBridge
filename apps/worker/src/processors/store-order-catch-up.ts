@@ -14,6 +14,9 @@ import { MAX_CATCH_UP_ROUNDS, type StoreOrderCatchUpJob } from "@sellbridge/shar
 import { decryptStoreCredentials } from "../lib/store-access.ts";
 import { type OrderIntakeDependencies, saveMarketplaceOrder } from "./order-intake.ts";
 
+const HELD_EVENT_CHECK_FAILED_REASON =
+  "Uma venda feita enquanto a loja estava desconectada não foi trazida: o marketplace recusou a consulta. Confira as vendas no marketplace e lance à mão a que faltar.";
+
 export type CatchUpDependencies = OrderIntakeDependencies & {
   connectors: ConnectorRegistry;
   /** Schedules the next round of a catch-up that stopped at a limit. */
@@ -174,7 +177,14 @@ async function recheckHeldEvent(
     return null;
   } catch (error) {
     if (isFinalMarketplaceAnswer(error)) {
-      logger.warn("store.held_event_check_failed", { webhookEventId: event.id, error });
+      logger.warn("store.held_event_check_failed", {
+        webhookEventId: event.id,
+        tenantId: check.store.tenantId,
+        storeConnectionId: check.store.id,
+        reason: HELD_EVENT_CHECK_FAILED_REASON,
+        problemKey: `held-event:${event.id}`,
+        error,
+      });
       return userMessageOr(error, "Falha ao conferir o evento na reconexão");
     }
 

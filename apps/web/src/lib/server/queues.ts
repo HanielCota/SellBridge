@@ -168,6 +168,35 @@ export async function forgetErpNotice(eventId: string): Promise<void> {
   await client.runCommand("del", [erpNoticeKey(eventId)]);
 }
 
+/** Long enough for Asaas to answer or for its notice to arrive after a timeout. */
+const CARD_ATTEMPT_TTL_IN_SECONDS = 180;
+
+function cardAttemptKey(paymentId: string): string {
+  return `sellbridge:card-attempt:${paymentId}`;
+}
+
+/**
+ * Holds the parcel payment for one card attempt at a time, across tabs and web instances; false
+ * while another attempt is running or its outcome is still unknown.
+ */
+export async function claimCardAttempt(paymentId: string): Promise<boolean> {
+  const client = await getPublishQueue().getBackend().client;
+  const answer = await client.runCommand("set", [
+    cardAttemptKey(paymentId),
+    "1",
+    "EX",
+    String(CARD_ATTEMPT_TTL_IN_SECONDS),
+    "NX",
+  ]);
+  return answer === "OK";
+}
+
+/** Frees the parcel for another card once the last attempt had a clear answer. */
+export async function releaseCardAttempt(paymentId: string): Promise<void> {
+  const client = await getPublishQueue().getBackend().client;
+  await client.runCommand("del", [cardAttemptKey(paymentId)]);
+}
+
 let orderMessageFollowUpQueue: Queue | null = null;
 
 /**

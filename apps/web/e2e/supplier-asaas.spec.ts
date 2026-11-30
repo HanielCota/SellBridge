@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { installProblemRecorder } from "@sellbridge/database/problem-recorder";
 import { findSupplierPaymentAccount, listHeldPayments } from "@sellbridge/database/repositories";
 import {
@@ -11,6 +11,7 @@ import {
   problemEvents,
   shipmentPayments,
   storeConnections,
+  tenantProfile,
   supplierProducts,
   ticketOrders,
   tickets,
@@ -18,7 +19,7 @@ import {
 import { settleHeldPayment } from "@sellbridge/payments/asaas";
 import { createTokenCipher } from "@sellbridge/shared/token-cipher";
 import { and, eq, sql } from "drizzle-orm";
-import { E2E_ASAAS_ENV } from "./asaas.fixture";
+import { ASAAS_FIXTURE_REFUSED_CARD, E2E_ASAAS_ENV } from "./asaas.fixture";
 import { requireEnvironmentVariable } from "./environment";
 import { ADMIN_USER, DEMO_USER, gotoHydrated, signIn } from "./helpers";
 import { e2eDatabase } from "./database";
@@ -55,6 +56,7 @@ test.afterAll(async () => {
 });
 
 interface FakeAsaasCharge {
+  id: string;
   billingType: string;
   deleted: boolean;
   value: number;
@@ -68,6 +70,27 @@ async function asaasChargesOf(page: Page, reference: string): Promise<FakeAsaasC
   );
   const body: { data: FakeAsaasCharge[] } = await response.json();
   return body.data;
+}
+
+/**
+ * Pays the parcel by Pix in SellBridge's own dialog: the QR code and the copy code show, the
+ * fake Asaas receives the Pix and the dialog closes by itself once the notice arrives.
+ */
+async function payByPixInDialog(reseller: Page, shipmentId: string): Promise<void> {
+  await reseller.getByRole("button", { name: "Pagar com Pix" }).click();
+  const dialog = reseller.getByRole("dialog", { name: "Pagar com Pix" });
+  await expect(dialog.getByRole("img", { name: /QR code do Pix de R\$\s80,00/ })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Copiar código Pix" })).toBeVisible();
+  await expect(dialog.getByText(/asaas/i)).toHaveCount(0);
+  const [payment] = await database
+    .select({ id: shipmentPayments.id })
+    .from(shipmentPayments)
+    .where(eq(shipmentPayments.shipmentId, shipmentId));
+  const open = (await asaasChargesOf(reseller, payment?.id ?? "")).find(
+    (charge) => charge.billingType === "PIX" && !charge.deleted,
+  );
+  await reseller.request.get(`/__e2e/asaas/test/receber/${open?.id ?? "missing"}`);
+  await expect(dialog).toHaveCount(0);
 }
 
 async function demoStore() {
@@ -210,12 +233,9 @@ test("o fornecedor abre a conta Asaas e o revendedor paga com o dinheiro protegi
     reseller.getByText("Pagamento protegido: liberado ao fornecedor só depois da entrega"),
   ).toBeVisible();
   await expect(reseller.getByText(/boleto/i)).toHaveCount(0);
-  await reseller.getByRole("button", { name: "Pagar com Pix" }).click();
-  await expect(reseller.getByText("Total: R$ 80,00")).toBeVisible();
-  await expect(reseller.getByRole("button", { name: "Pagar com boleto" })).toHaveCount(0);
-  await reseller.getByRole("button", { name: "Pagar com Pix" }).click();
+  await payByPixInDialog(reseller, sale.shipmentId);
   await expect(reseller.getByText(/Fornecedor pago ·/)).toBeVisible();
-  await expect(reseller.getByText("R$ 80,00 pagos por Pix no Asaas.")).toBeVisible();
+  await expect(reseller.getByText("R$ 80,00 pagos por Pix.")).toBeVisible();
   await reseller.context().close();
 
   const [payment] = await database
@@ -224,6 +244,43 @@ test("o fornecedor abre a conta Asaas e o revendedor paga com o dinheiro protegi
     .where(eq(shipmentPayments.shipmentId, sale.shipmentId));
   expect(payment).toMatchObject({ provider: "asaas", status: "approved", escrowStatus: "active" });
 });
+
+/** The phone and billing address the card's risk check needs, on the demo reseller. */
+async function giveDemoCardHolderData(): Promise<() => Promise<void>> {
+  const { tenantId } = await demoStore();
+  const [before] = await database
+    .select({ phone: tenantProfile.phone, billingAddress: tenantProfile.billingAddress })
+    .from(tenantProfile)
+    .where(eq(tenantProfile.tenantId, tenantId));
+  await database
+    .update(tenantProfile)
+    .set({
+      phone: "11987654321",
+      billingAddress: {
+        cep: "01001000",
+        street: "Praça da Sé",
+        number: "10",
+        complement: "",
+        neighborhood: "Sé",
+        city: "São Paulo",
+        state: "SP",
+      },
+    })
+    .where(eq(tenantProfile.tenantId, tenantId));
+  return async () => {
+    await database
+      .update(tenantProfile)
+      .set({ phone: before?.phone ?? null, billingAddress: before?.billingAddress ?? null })
+      .where(eq(tenantProfile.tenantId, tenantId));
+  };
+}
+
+async function fillCard(dialog: Locator, number: string): Promise<void> {
+  await dialog.getByLabel("Número do cartão").fill(number);
+  await dialog.getByLabel("Nome impresso no cartão").fill("ANA R SOUZA");
+  await dialog.getByLabel("Validade").fill("0531");
+  await dialog.getByLabel("Código de segurança").fill("123");
+}
 
 test("o revendedor troca o Pix pelo cartão e o Asaas nunca oferece boleto", async ({
   page,
@@ -234,19 +291,39 @@ test("o revendedor troca o Pix pelo cartão e o Asaas nunca oferece boleto", asy
   const sale = await forwardedSale(supplierId);
   await openApprovedAsaasAccount(page);
 
+  const restoreHolder = await giveDemoCardHolderData();
   const reseller = await (await browser.newContext({ locale: "pt-BR" })).newPage();
   await signIn(reseller, DEMO_USER);
   await gotoHydrated(reseller, `/pedidos/${sale.orderId}`);
   await reseller.getByRole("button", { name: "Pagar com Pix" }).click();
-  await expect(reseller.getByText("Total: R$ 80,00")).toBeVisible();
-  await gotoHydrated(reseller, `/pedidos/${sale.orderId}`);
+  await expect(reseller.getByRole("dialog", { name: "Pagar com Pix" })).toBeVisible();
+  await reseller.keyboard.press("Escape");
   await reseller.getByRole("button", { name: "Pagar com cartão" }).click();
-  await expect(reseller.getByText("Total: R$ 80,00")).toBeVisible();
-  await expect(reseller.getByRole("button", { name: "Pagar com Pix" })).toHaveCount(0);
-  await expect(reseller.getByRole("button", { name: "Pagar com boleto" })).toHaveCount(0);
+  const dialog = reseller.getByRole("dialog", { name: "Pagar com cartão" });
+  await expect(dialog.getByText(/boleto|parcela|asaas/i)).toHaveCount(0);
+  // The bank's check uses the account's contact: it comes filled and stays editable.
+  await expect(dialog.getByLabel("CPF ou CNPJ do dono do cartão")).toHaveValue("529.982.247-25");
+  await expect(dialog.getByLabel("Celular com DDD")).toHaveValue("(11) 98765-4321");
+  await expect(dialog.getByLabel("CEP")).toHaveValue("01001-000");
+  await expect(dialog.getByLabel("Número do endereço")).toHaveValue("10");
+  await fillCard(dialog, "4111 1111 1111 1112");
+  await dialog.getByRole("button", { name: /^Pagar R\$\s80,00 à vista$/ }).click();
+  await expect(dialog.getByText("Confira o número do cartão")).toBeVisible();
+  await fillCard(dialog, ASAAS_FIXTURE_REFUSED_CARD);
+  await dialog.getByRole("button", { name: /^Pagar R\$\s80,00 à vista$/ }).click();
+  await expect(
+    dialog.getByText("O banco recusou o cartão. Confira os dados ou use outro cartão."),
+  ).toBeVisible();
+  // Closing forgets the typed card: it is not there when the dialog opens again.
+  await reseller.keyboard.press("Escape");
   await reseller.getByRole("button", { name: "Pagar com cartão" }).click();
-  await expect(reseller.getByText("R$ 80,00 pagos por cartão de crédito no Asaas.")).toBeVisible();
+  await expect(dialog.getByLabel("Número do cartão")).toHaveValue("");
+  await fillCard(dialog, "4111 1111 1111 1111");
+  await dialog.getByRole("button", { name: /^Pagar R\$\s80,00 à vista$/ }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(reseller.getByText("R$ 80,00 pagos por cartão de crédito.")).toBeVisible();
   await reseller.context().close();
+  await restoreHolder();
 
   const [payment] = await database
     .select()
@@ -271,9 +348,7 @@ test("a parte do SellBridge sai só do valor dos produtos, nunca do frete", asyn
   const reseller = await (await browser.newContext({ locale: "pt-BR" })).newPage();
   await signIn(reseller, DEMO_USER);
   await gotoHydrated(reseller, `/pedidos/${sale.orderId}`);
-  await reseller.getByRole("button", { name: "Pagar com Pix" }).click();
-  await expect(reseller.getByText("Total: R$ 80,00")).toBeVisible();
-  await reseller.getByRole("button", { name: "Pagar com Pix" }).click();
+  await payByPixInDialog(reseller, sale.shipmentId);
   await expect(reseller.getByText(/Fornecedor pago ·/)).toBeVisible();
   await reseller.context().close();
 
@@ -334,7 +409,7 @@ test("o revendedor vê por que o pagamento protegido está voltando", async ({ p
   await expect(reseller.getByText("Devolução em andamento")).toBeVisible();
   await expect(
     reseller.getByText(
-      "O fornecedor não postou o envio no prazo. Estamos devolvendo R$ 80,00 para você pelo Asaas.",
+      "O fornecedor não postou o envio no prazo. Estamos devolvendo R$ 80,00 para você.",
     ),
   ).toBeVisible();
 
@@ -345,9 +420,7 @@ test("o revendedor vê por que o pagamento protegido está voltando", async ({ p
   await gotoHydrated(reseller, `/pedidos/${sale.orderId}`);
   await expect(reseller.getByText(/Pagamento devolvido ·/)).toBeVisible();
   await expect(
-    reseller.getByText(
-      "O fornecedor não postou o envio no prazo. Devolvemos R$ 80,00 para você pelo Asaas.",
-    ),
+    reseller.getByText("O fornecedor não postou o envio no prazo. Devolvemos R$ 80,00 para você."),
   ).toBeVisible();
   await reseller.context().close();
 });
@@ -411,9 +484,8 @@ test("a devolução de um Pix que o Asaas recusa vai para a equipe e o revendedo
   const reseller = await (await browser.newContext({ locale: "pt-BR" })).newPage();
   await signIn(reseller, DEMO_USER);
   await gotoHydrated(reseller, `/pedidos/${sale.orderId}`);
-  await reseller.getByRole("button", { name: "Pagar com Pix" }).click();
-  await reseller.getByRole("button", { name: "Pagar com Pix" }).click();
-  await expect(reseller.getByText("R$ 80,00 pagos por Pix no Asaas.")).toBeVisible();
+  await payByPixInDialog(reseller, sale.shipmentId);
+  await expect(reseller.getByText("R$ 80,00 pagos por Pix.")).toBeVisible();
 
   // The parcel is cancelled before the supplier accepts: the rule gives the money back.
   await database

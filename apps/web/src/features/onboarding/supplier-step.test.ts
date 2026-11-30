@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { UNEXPECTED_ERROR_MESSAGE } from "@/lib/errors";
+import { CONNECTION_ERROR_MESSAGE, UNEXPECTED_ERROR_MESSAGE } from "@/lib/errors";
 import {
   onlySupplierToPreselect,
   SAVED_BUT_STUCK_MESSAGE,
@@ -42,11 +42,20 @@ describe("saveThenContinue", () => {
 
   it("hides a browser error behind the friendly message", async () => {
     const outcome = await saveThenContinue(
-      () => Promise.reject(new TypeError("Failed to fetch")),
+      () => Promise.reject(new TypeError("Cannot read properties of undefined (reading 'id')")),
       () => Promise.resolve(),
     );
 
     expect(outcome).toEqual({ kind: "not_saved", message: UNEXPECTED_ERROR_MESSAGE });
+  });
+
+  it("asks to check the internet when saving never reached the server", async () => {
+    const outcome = await saveThenContinue(
+      () => Promise.reject(new TypeError("Failed to fetch")),
+      () => Promise.resolve(),
+    );
+
+    expect(outcome).toEqual({ kind: "not_saved", message: CONNECTION_ERROR_MESSAGE });
   });
 });
 

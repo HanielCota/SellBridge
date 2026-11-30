@@ -24,7 +24,7 @@ export function showsProtectionSeal(view: {
  */
 export function protectionSealText(badge: SupplierPaymentBadge): string {
   if (badge.kind === "refunding" || badge.kind === "held") {
-    return "Pagamento protegido: o valor está guardado no Asaas e não foi para o fornecedor";
+    return "Pagamento protegido: o valor está guardado e não foi para o fornecedor";
   }
   return "Pagamento protegido: liberado ao fornecedor só depois da entrega";
 }

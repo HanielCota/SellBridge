@@ -3,6 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { CONFIRMATION_CALLBACK_URL } from "@/features/auth/sign-in-error";
 import { authClient } from "@/lib/auth-client";
+import { errorMessage } from "@/lib/errors";
 
 /** Sends the confirmation link to `email` again; shared by the sign-up, the login and the setup. */
 export function useResendConfirmation(email: string, callbackURL: string, successMessage: string) {
@@ -14,7 +15,7 @@ export function useResendConfirmation(email: string, callbackURL: string, succes
       }
     },
     onSuccess: () => toast.success(successMessage),
-    onError: (error) => toast.error(error.message),
+    onError: (error) => toast.error(errorMessage(error)),
   });
 }
 

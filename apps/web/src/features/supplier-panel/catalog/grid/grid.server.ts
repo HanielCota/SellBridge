@@ -70,7 +70,9 @@ async function loadAvailableModelForm(input: { supplierId: string; modelId?: str
     }),
   ]);
   if (input.modelId !== undefined && model === null) {
-    throw notFoundError("Produto não encontrado neste fornecedor");
+    throw notFoundError(
+      "Produto não encontrado neste fornecedor. Atualize a lista de produtos e abra de novo.",
+    );
   }
   return {
     available: true as const,

@@ -177,11 +177,31 @@ interface ReadOptions<TResponse> {
   readonly schema: z.ZodType<TResponse>;
   readonly payload: PayloadPlace;
   readonly isIdempotent: boolean;
+  /** API path, logged when the answer cannot be read. */
+  readonly path: string;
   /** Turns a refusal into a more specific error (an expired authorization code); null keeps it. */
   readonly explainRefusal?: (envelope: ShopeeEnvelope, body: unknown) => AppError | null;
 }
 
 const UNEXPECTED_RESPONSE = "Resposta inesperada da Shopee";
+
+/**
+ * The reseller only sees "Resposta inesperada"; the log keeps what support needs to tell a body
+ * that is not JSON from a field Shopee changed. Field names only, never values.
+ */
+function unexpectedResponseError(
+  response: Response,
+  path: string,
+  detail: { requestId?: string | undefined; fieldPath?: string | undefined },
+): AppError {
+  logger.warn("shopee.unexpected_response", {
+    status: response.status,
+    path,
+    requestId: forLog(detail.requestId),
+    fieldPath: forLog(detail.fieldPath),
+  });
+  return marketplaceError(UNEXPECTED_RESPONSE, { retryable: false, status: response.status });
+}
 
 /** Reads the payload of a successful response; anything else becomes a typed error. */
 async function readPayload<TResponse>(
@@ -191,7 +211,7 @@ async function readPayload<TResponse>(
   const { envelope, body } = await readBody(response);
   if (isRefusal(response, envelope)) {
     if (response.ok && envelope === null) {
-      throw marketplaceError(UNEXPECTED_RESPONSE, { retryable: false });
+      throw unexpectedResponseError(response, options.path, { fieldPath: "(not JSON)" });
     }
     const specific = envelope === null ? null : (options.explainRefusal?.(envelope, body) ?? null);
     if (specific !== null) {
@@ -203,7 +223,10 @@ async function readPayload<TResponse>(
   const candidate = options.payload === "top" ? body : Reflect.get(Object(body), "response");
   const parsed = options.schema.safeParse(candidate);
   if (!parsed.success) {
-    throw marketplaceError(UNEXPECTED_RESPONSE, { retryable: false });
+    throw unexpectedResponseError(response, options.path, {
+      requestId: envelope?.request_id,
+      fieldPath: parsed.error.issues[0]?.path.map(String).join("."),
+    });
   }
   return parsed.data;
 }

@@ -12,7 +12,10 @@ import {
   asaasPaymentListSchema,
   asaasPaymentSchema,
   asaasPendingDocumentListSchema,
+  asaasPixKeySchema,
+  asaasPixQrCodeSchema,
   type AsaasPayment,
+  type AsaasPixQrCode,
 } from "./schemas.ts";
 
 /** Payment and account-status events a supplier account sends to SellBridge's endpoint. */
@@ -262,6 +265,95 @@ function chargeCalls(call: AccountCall) {
   };
 }
 
+/** The card as the payer typed it. Never stored or logged: it only passes through to Asaas. */
+export interface AsaasCreditCard {
+  readonly holderName: string;
+  /** Digits only. */
+  readonly number: string;
+  /** Two digits, "01" to "12". */
+  readonly expiryMonth: string;
+  /** Four digits. */
+  readonly expiryYear: string;
+  /** Three or four digits. */
+  readonly securityCode: string;
+}
+
+/** Who holds the card, as Asaas asks for its risk check. */
+export interface AsaasCardHolder {
+  readonly name: string;
+  readonly email: string;
+  /** Digits only. */
+  readonly cpfCnpj: string;
+  /** Digits only. */
+  readonly postalCode: string;
+  readonly addressNumber: string;
+  /** Digits with area code. */
+  readonly phone: string;
+}
+
+function cardPaymentBody(card: AsaasCreditCard, holder: AsaasCardHolder) {
+  return {
+    creditCard: {
+      holderName: card.holderName,
+      number: card.number,
+      expiryMonth: card.expiryMonth,
+      expiryYear: card.expiryYear,
+      ccv: card.securityCode,
+    },
+    creditCardHolderInfo: {
+      name: holder.name,
+      email: holder.email,
+      cpfCnpj: holder.cpfCnpj,
+      postalCode: holder.postalCode,
+      addressNumber: holder.addressNumber,
+      phone: holder.phone,
+    },
+  };
+}
+
+function cardCalls(call: AccountCall) {
+  return {
+    /**
+     * Pays an open card charge at once (`POST /v3/payments/{id}/payWithCreditCard`). Not
+     * idempotent: after a timeout the charge is read back, never paid again blindly.
+     */
+    async payWithCreditCard(
+      paymentId: string,
+      card: AsaasCreditCard,
+      holder: AsaasCardHolder,
+    ): Promise<AsaasPayment> {
+      return call({
+        path: paymentPath(paymentId, "/payWithCreditCard"),
+        method: "POST",
+        body: cardPaymentBody(card, holder),
+        schema: asaasPaymentSchema,
+      });
+    },
+  };
+}
+
+function pixCalls(call: AccountCall) {
+  return {
+    /** The QR code and the "copia e cola" code of a Pix charge; the request carries no body. */
+    async getPixQrCode(paymentId: string): Promise<AsaasPixQrCode> {
+      return call({ path: paymentPath(paymentId, "/pixQrCode"), schema: asaasPixQrCodeSchema });
+    },
+
+    /**
+     * Gives the account a random Pix key: Asaas generates no QR code for an account without one
+     * ("Você não possui uma chave Pix cadastrada", sandbox, 28/11/2026).
+     */
+    async createRandomPixKey(): Promise<void> {
+      await call({
+        path: "/pix/addressKeys",
+        method: "POST",
+        body: { type: "EVP" },
+        schema: asaasPixKeySchema,
+      });
+    },
+  };
+}
+
 function heldMoneyCalls(call: AccountCall) {
   return {
     async getChargeEscrow(paymentId: string) {
@@ -302,6 +394,8 @@ export function createAsaasAccountClient(http: AsaasHttpOptions, apiKey: string)
   return {
     ...customerCalls(call),
     ...chargeCalls(call),
+    ...pixCalls(call),
+    ...cardCalls(call),
     ...heldMoneyCalls(call),
     ...accountReviewCalls(call),
   };

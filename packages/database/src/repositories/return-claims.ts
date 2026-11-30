@@ -197,7 +197,7 @@ export async function decideReturnClaim(
       .limit(1)
       .for("update");
     if (claim === undefined) {
-      throw notFoundError("Devolução não encontrada");
+      throw notFoundError("Devolução não encontrada. Atualize a página e tente de novo.");
     }
     assertClaimUndecided(claim.status);
     assertTeamMayDecide(claim.policyStep);

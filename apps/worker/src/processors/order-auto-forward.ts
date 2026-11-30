@@ -48,6 +48,9 @@ function marketplaceCredentials(
   return resolveStoreCredentials(dependencies.cipher, store);
 }
 
+const AUTO_FORWARD_GAVE_UP_REASON =
+  "O encaminhamento automático desistiu: o marketplace não devolveu o endereço de entrega em nenhuma tentativa. Encaminhe o pedido ao fornecedor à mão.";
+
 /**
  * The address, or null to leave the order with the reseller. A marketplace that has not created
  * the parcel yet answers with an error: thrown for BullMQ to try again later, until the last
@@ -63,7 +66,14 @@ async function readAddressOrGiveUp(
     if (context.job.attemptsMade + 1 < context.job.maxAttempts) {
       throw error;
     }
-    logger.warn("order.auto_forward_gave_up", { orderId: context.candidate.orderId, error });
+    logger.warn("order.auto_forward_gave_up", {
+      orderId: context.candidate.orderId,
+      tenantId: context.candidate.tenantId,
+      storeConnectionId: context.candidate.store.id,
+      reason: AUTO_FORWARD_GAVE_UP_REASON,
+      problemKey: `auto-forward-gave-up:${context.candidate.orderId}`,
+      error,
+    });
     return "gave_up";
   }
 }

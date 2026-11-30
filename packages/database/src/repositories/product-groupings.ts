@@ -562,7 +562,9 @@ export async function separateGroupedModel(
     await lockSupplier(transaction, input.supplierId);
     const model = await getProductModel(transaction, input);
     if (model === null) {
-      throw notFoundError("Produto não encontrado neste fornecedor");
+      throw notFoundError(
+        "Produto não encontrado neste fornecedor. Atualize a lista de produtos e abra de novo.",
+      );
     }
     const grouping = await findModelGrouping(transaction, input);
     if (grouping === null) {

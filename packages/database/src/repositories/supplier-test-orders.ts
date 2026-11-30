@@ -66,7 +66,7 @@ async function dispatchHours(database: Database, supplierId: string): Promise<nu
     .where(eq(suppliers.id, supplierId))
     .limit(1);
   if (supplier === undefined) {
-    throw notFoundError("Fornecedor não encontrado");
+    throw notFoundError("Fornecedor não encontrado. Atualize a página e tente de novo.");
   }
   return supplier.hours;
 }
@@ -134,7 +134,9 @@ export async function advanceSupplierTestOrder(
   }
   const current = await getSupplierTestOrder(database, input.supplierId);
   if (current === null || current.id !== input.testOrderId) {
-    throw notFoundError("Pedido de teste não encontrado");
+    throw notFoundError(
+      "Pedido de teste não encontrado. Atualize a página e crie outro se precisar.",
+    );
   }
   throw conflictError("Este pedido de teste já avançou. Atualize a página.");
 }
@@ -158,6 +160,8 @@ export async function deleteSupplierTestOrder(
     )
     .returning({ id: supplierTestOrders.id });
   if (deleted.length === 0) {
-    throw notFoundError("Pedido de teste não encontrado");
+    throw notFoundError(
+      "Pedido de teste não encontrado. Atualize a página e crie outro se precisar.",
+    );
   }
 }

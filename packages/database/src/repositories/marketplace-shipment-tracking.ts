@@ -267,7 +267,10 @@ export async function applyMarketplaceShipment(
       .from(orders)
       .where(and(eq(orders.id, orderId), eq(orders.tenantId, tenantId)))
       .for("update");
-    if (!order) throw notFoundError("Pedido não encontrado");
+    if (!order)
+      throw notFoundError(
+        "Pedido não encontrado. Atualize a página e abra o pedido de novo pela lista.",
+      );
     // Settled: a later reading (the return seen again, a lagging "shipped") changes nothing.
     if (order.status === "returned") return { changed: false };
     const shipment = await trackedParcelOf(transaction, order);
