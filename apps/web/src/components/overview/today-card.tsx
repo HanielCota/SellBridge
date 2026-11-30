@@ -1,4 +1,6 @@
 import { AltArrowRightIcon, CheckIcon } from "@/components/icons/solar";
+import { Skeleton } from "@/components/ui/skeleton";
+import { todayView } from "@/features/overview/today-view";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Icon } from "@/components/icons/icon";
@@ -60,10 +62,29 @@ function AllClear() {
   );
 }
 
-function useTodayItems(stores: readonly StoreState[]): AttentionItem[] {
+function TodaySkeleton() {
+  return (
+    <output className="grid gap-3 px-5 pt-4 pb-5 sm:px-6" aria-label="Carregando o que fazer hoje">
+      {["a", "b"].map((key) => (
+        <div key={key} className="flex items-center gap-3">
+          <Skeleton className="size-9 shrink-0 rounded-full" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-3/4" />
+            <Skeleton className="h-3 w-1/2" />
+          </div>
+        </div>
+      ))}
+    </output>
+  );
+}
+
+function useTodayItems(stores: readonly StoreState[]): {
+  items: AttentionItem[];
+  pending: boolean;
+} {
   const counts = useQuery(attentionCountsQueryOptions());
   const notice = useQuery(billingNoticeQueryOptions());
-  return buildAttentionItems(
+  const items = buildAttentionItems(
     {
       failedListings: counts.data?.failedListings ?? 0,
       unreadSupportReplies: counts.data?.unreadSupportReplies ?? 0,
@@ -74,6 +95,7 @@ function useTodayItems(stores: readonly StoreState[]): AttentionItem[] {
     stores,
     notice.data,
   );
+  return { items, pending: counts.isPending };
 }
 
 function countLabel(count: number): string {
@@ -90,9 +112,10 @@ export function TodayCard({
   showMeiTip: boolean;
   duringSetup?: boolean;
 }) {
-  const allItems = useTodayItems(stores);
-  const items = duringSetup ? allItems.filter((item) => item.tone === "danger") : allItems;
-  if (duringSetup && items.length === 0) {
+  const today = useTodayItems(stores);
+  const items = duringSetup ? today.items.filter((item) => item.tone === "danger") : today.items;
+  const view = todayView(today.pending, items.length);
+  if (duringSetup && view !== "list") {
     return null;
   }
 
@@ -111,9 +134,9 @@ export function TodayCard({
           </span>
         )}
       </div>
-      {items.length === 0 ? (
-        <AllClear />
-      ) : (
+      {view === "loading" ? <TodaySkeleton /> : null}
+      {view === "clear" ? <AllClear /> : null}
+      {view === "list" ? (
         <ul className="grid gap-0.5 px-2 pt-3 pb-2 sm:px-3">
           {items.map((item) => (
             <li key={item.key}>
@@ -121,7 +144,7 @@ export function TodayCard({
             </li>
           ))}
         </ul>
-      )}
+      ) : null}
       {showMeiTip ? <MeiTip showProfileLink className="mx-5 mt-auto mb-5 sm:mx-6" /> : null}
     </section>
   );
