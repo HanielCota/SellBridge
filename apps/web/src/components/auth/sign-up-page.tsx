@@ -216,28 +216,30 @@ export function SignUpPage({
   const signInOptions = authLayoutRoute.useLoaderData();
   const [profileKind, setProfileKind] = useState<ProfileKind>(initialKind);
   return (
-    <div data-auth-wide className="motion-list space-y-8">
-      <AuthPageHeader title="Criar conta" description={PAGE_COPY[profileKind].description} />
-      <div className="grid gap-5 md:grid-cols-2 md:gap-0">
-        <ProfileColumn
-          profileKind={profileKind}
-          onProfileChange={setProfileKind}
-          hasLojaProntaBenefit={hasLojaProntaBenefit}
-        />
-        <div className="grid content-start gap-5 md:border-l md:border-border md:pl-8">
-          <ColumnLabel>Seus dados</ColumnLabel>
-          {signInOptions.google ? (
-            <GoogleSignIn
-              callbackURL={redirect ?? "/dashboard"}
-              onBeforeRedirect={async () => {
-                await rememberSignUpProfileFn({ data: { kind: profileKind } });
-              }}
-            />
-          ) : null}
-          <SignUpForm profileKind={profileKind} redirect={redirect} />
-        </div>
+    <div
+      data-auth-wide
+      className="motion-list grid gap-8 md:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] md:gap-0"
+    >
+      <div className="md:col-start-2 md:row-start-1 md:px-10 md:pt-10 md:pb-8">
+        <AuthPageHeader title="Criar conta" description={PAGE_COPY[profileKind].description} />
       </div>
-      <p className="text-center text-subhead text-muted-foreground">
+      <ProfileColumn
+        profileKind={profileKind}
+        onProfileChange={setProfileKind}
+        hasLojaProntaBenefit={hasLojaProntaBenefit}
+      />
+      <div className="grid content-start gap-5 md:col-start-2 md:px-10">
+        {signInOptions.google ? (
+          <GoogleSignIn
+            callbackURL={redirect ?? "/dashboard"}
+            onBeforeRedirect={async () => {
+              await rememberSignUpProfileFn({ data: { kind: profileKind } });
+            }}
+          />
+        ) : null}
+        <SignUpForm profileKind={profileKind} redirect={redirect} />
+      </div>
+      <p className="text-center text-subhead text-muted-foreground md:col-start-2 md:px-10 md:pt-6 md:pb-10">
         Já tem conta?{" "}
         <Link
           to="/login"
@@ -251,16 +253,10 @@ export function SignUpPage({
   );
 }
 
-/** Names each column on wide screens, where they sit side by side; phones read them in order. */
-function ColumnLabel({ children }: { children: string }) {
-  return (
-    <h2 className="hidden text-footnote font-semibold tracking-wide text-muted-foreground uppercase md:block">
-      {children}
-    </h2>
-  );
-}
-
-/** The account type and what it costs; beside the form on wide screens, above it on phones. */
+/**
+ * The account type and what it costs. On wide screens it is the card's tinted left side, running
+ * its whole height beside the form; on phones it sits above the form.
+ */
 function ProfileColumn({
   profileKind,
   onProfileChange,
@@ -271,17 +267,19 @@ function ProfileColumn({
   hasLojaProntaBenefit: boolean;
 }) {
   return (
-    <div className="grid content-start gap-5 md:pr-8">
-      <ColumnLabel>Tipo de conta</ColumnLabel>
+    <div className="grid content-start gap-5 md:col-start-1 md:row-span-3 md:row-start-1 md:border-r md:border-border md:bg-muted/60 md:p-8 md:pt-10">
+      <h2 className="hidden text-xl font-semibold tracking-tight text-balance md:block">
+        Como você vai usar o SellBridge?
+      </h2>
       <SignUpProfileChoice value={profileKind} onChange={onProfileChange} />
       {profileKind === "seller" && hasLojaProntaBenefit ? (
-        <p className="motion-swap-in rounded-2xl border border-border bg-muted px-4 py-3 text-subhead">
+        <p className="motion-swap-in rounded-2xl border border-border bg-muted px-4 py-3 text-subhead md:bg-card">
           O plano Essencial está incluído na sua compra da Loja Pronta. Cadastre-se com o mesmo
           e-mail para ativar.
         </p>
       ) : null}
       {profileKind === "seller" && !hasLojaProntaBenefit ? (
-        <div className="motion-swap-in space-y-1 rounded-2xl border border-border bg-muted px-4 py-3 text-subhead">
+        <div className="motion-swap-in space-y-1 rounded-2xl border border-border bg-muted px-4 py-3 text-subhead md:bg-card">
           <p className="font-semibold">Primeiras {FREE_SALE_LIMIT} vendas sem mensalidade</p>
           <p className="text-muted-foreground">
             A partir da {FREE_SALE_LIMIT + 1}ª venda, assine o plano {ENTRY_BILLING_PLAN.name} por{" "}
