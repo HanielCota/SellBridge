@@ -1,14 +1,10 @@
 import { reportPeriodLabel, type ReportPeriod } from "@sellbridge/shared/report-period";
 import type { ReportPeriodSearch } from "@sellbridge/shared/schemas";
 import type { LinkProps } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
-import { HeaderActions } from "@/components/layout/header-actions";
 import { BackLink } from "@/components/layout/page-header";
-import { Hint } from "@/components/ui/hint";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 import type { ServedReport } from "@/features/report-kit/report-model";
 import { cn } from "@/lib/utils";
 import { DownloadMenu, type DownloadOption } from "./download-menu";
@@ -117,30 +113,6 @@ function EmptyReport({ noun, periodLabel }: { noun: string; periodLabel: string 
   );
 }
 
-function ValuesSwitch({
-  checked,
-  onCheckedChange,
-}: {
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
-}) {
-  // Below 2xl the header has no room for the words: they move to the hint, so it stays one line.
-  return (
-    <div className="flex min-h-11 shrink-0 items-center gap-2 print:hidden">
-      {/* The hint wraps a span: on the switch itself, the tooltip's data-state replaced the switch's
-          and the track lost its on color. */}
-      <Hint label="Valores nas barras">
-        <span className="inline-flex shrink-0">
-          <Switch id="report-show-values" checked={checked} onCheckedChange={onCheckedChange} />
-        </span>
-      </Hint>
-      <Label htmlFor="report-show-values" className="max-2xl:sr-only">
-        Valores nas barras
-      </Label>
-    </div>
-  );
-}
-
 /** A main chart on the wider side and its companion beside it; `columns` sets the split. */
 function ChartPair({
   row,
@@ -187,13 +159,11 @@ function PairedCharts({
 function ReportBody({
   served,
   showValues,
-  onShowValuesChange,
   team,
   casesHref,
 }: {
   served: ServedReport;
   showValues: boolean;
-  onShowValuesChange: (show: boolean) => void;
   team: ReactNode;
   casesHref: string | null;
 }) {
@@ -202,9 +172,6 @@ function ReportBody({
   return (
     <>
       <ReportHeadlines rows={report.headlines} />
-      <HeaderActions>
-        <ValuesSwitch checked={showValues} onCheckedChange={onShowValuesChange} />
-      </HeaderActions>
       <ChartPair
         row={layout.lead}
         columns="lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"
@@ -305,7 +272,6 @@ function spreadsheetHref(options: readonly DownloadOption[]): string | null {
  * its own header (the team console) renders this under it.
  */
 export function MonthlyReportContent(props: ReportContentProps) {
-  const [showValues, setShowValues] = useState(true);
   const { period, query } = props;
   const periodLabel = reportPeriodLabel(period);
   return (
@@ -332,8 +298,7 @@ export function MonthlyReportContent(props: ReportContentProps) {
           ) : (
             <ReportBody
               served={query.data}
-              showValues={showValues}
-              onShowValuesChange={setShowValues}
+              showValues
               team={props.team}
               casesHref={spreadsheetHref(props.spreadsheets ?? [])}
             />
