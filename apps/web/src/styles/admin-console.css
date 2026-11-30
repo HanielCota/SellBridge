@@ -517,12 +517,8 @@
     gap: 1.25rem;
   }
 
-  .support-band-quarters {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  .support-band-half {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+  .support-band-detail {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 1fr);
   }
 
   .support-band-rail {

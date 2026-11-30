@@ -188,36 +188,35 @@ interface TodayProps {
   today: SupportToday;
 }
 
-/** The day's figures and who is on it; narrow enough for a quarter of the overview's width. */
-export function TodayPanel({ report, today }: TodayProps) {
+/**
+ * The day's figures as cards, the way the Financeiro summary leads: name, figure, and what the
+ * figure counts. Comes first on the overview.
+ */
+export function TodayHeadlines({ report, today }: TodayProps) {
   return (
-    <AdminPanel
-      label="O dia na equipe"
-      title={
-        <>
-          <DayTitle report={report} today={today} /> na equipe
-        </>
-      }
-    >
-      <div className="@container space-y-4">
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-3 @min-[26rem]:grid-cols-3">
-          {statsOf(report, today).map((stat) => (
-            <li key={stat.label}>
-              <span className="admin-stat-label block">{stat.label}</span>
-              <span
-                className={cn(
-                  "admin-stat-value block",
-                  stat.tone === undefined ? null : STAT_TONES[stat.tone],
-                )}
-              >
-                {stat.value}
-              </span>
-            </li>
-          ))}
-        </ul>
-        <People report={report} />
-      </div>
-    </AdminPanel>
+    <section aria-label="O dia na equipe" className="space-y-3">
+      <h2 className="text-footnote font-semibold text-muted-foreground">
+        <DayTitle report={report} today={today} /> {today.isToday ? "até agora" : "na equipe"}
+      </h2>
+      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+        {statsOf(report, today).map((stat) => (
+          <div
+            key={stat.label}
+            className="surface-card flex min-w-0 flex-col gap-1 rounded-3xl p-5"
+          >
+            <dt className="text-footnote text-muted-foreground">{stat.label}</dt>
+            <dd
+              className={cn(
+                "font-heading text-2xl leading-tight font-semibold tracking-tight tabular-nums",
+                stat.tone === undefined ? null : STAT_TONES[stat.tone],
+              )}
+            >
+              {stat.value}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </section>
   );
 }
 
@@ -237,7 +236,10 @@ export function TodayTimeline({ report, today }: TodayProps) {
         </Link>
       }
     >
-      <Timeline report={report} today={today} />
+      <div className="space-y-6">
+        <People report={report} />
+        <Timeline report={report} today={today} />
+      </div>
     </AdminPanel>
   );
 }

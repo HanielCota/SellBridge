@@ -25,8 +25,7 @@ import { NextStepsCard } from "./next-steps-card";
 import { LowRatingsCard, NowCard, PersonSubjectsCard } from "./person-cards";
 import { SubjectsSection } from "./subjects-table";
 import { TeamTable } from "./team-table";
-import { cn } from "@/lib/utils";
-import { TodayPanel, TodayTimeline } from "./today-panel";
+import { TodayHeadlines, TodayTimeline } from "./today-panel";
 
 export type SearchPatch = Partial<SupportMetricsSearch>;
 
@@ -127,9 +126,9 @@ function useOverviewHandlers(onChange: (patch: SearchPatch) => void) {
 }
 
 /**
- * The overview in bands, each pairing things read together: the health and its four targets;
- * the picked target's detail beside what needs the coordination and the day; then the volume and
- * the day's events beside the team and the subjects. On narrow screens one column, by urgency.
+ * The overview in bands: the day's figures first (single-day periods), the health and its four
+ * targets, the picked target's detail beside what needs the coordination, then the volume and the
+ * day's events beside the team and the subjects. On narrow screens one column, by urgency.
  */
 function Overview({ report, search, onChange }: ViewProps) {
   const metric = selectedMetric(report, search);
@@ -137,6 +136,7 @@ function Overview({ report, search, onChange }: ViewProps) {
   const today = report.today;
   return (
     <div className="flex flex-col gap-4 xl:gap-5">
+      {today === null ? null : <TodayHeadlines report={report} today={today} />}
       {metric === undefined ? null : (
         <HealthHero
           report={report}
@@ -144,17 +144,11 @@ function Overview({ report, search, onChange }: ViewProps) {
           onSelectMetric={(metrica) => onChange({ metrica })}
         />
       )}
-      <div
-        className={cn(
-          "support-band",
-          today === null ? "support-band-half" : "support-band-quarters",
-        )}
-      >
+      <div className="support-band support-band-detail">
         {metric === undefined ? null : <HealthDrillDown metric={metric} report={report} />}
         <div className="max-xl:order-first">
           <NextStepsCard report={report} handlers={handlers} />
         </div>
-        {today === null ? null : <TodayPanel report={report} today={today} />}
       </div>
       <div className="support-band support-band-rail">
         <div className="flex min-w-0 flex-col gap-4 xl:gap-5">
