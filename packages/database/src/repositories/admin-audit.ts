@@ -112,7 +112,7 @@ const AUDIT_UNION = sql`
   where "change"."automatic" = false and "staff"."role" in ${STAFF_ROLES_SQL}
 `;
 
-function auditFilters(search: AuditSearch) {
+function auditFilters(search: Omit<AuditSearch, "page" | "pageSize">) {
   const conditions = [sql`true`];
   if (search.source !== undefined) {
     conditions.push(sql`"audit"."source" = ${search.source}`);

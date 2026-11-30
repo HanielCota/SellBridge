@@ -8,7 +8,14 @@ import {
   TICKET_STATUS_LABELS,
 } from "@sellbridge/shared/schemas";
 import { monthLabel } from "@sellbridge/shared/report-period";
-import { contactKindsLabel, describeAdminEvent } from "@/features/admin/admin-actions";
+import type { AuditPeriod } from "@sellbridge/shared/schemas";
+import {
+  contactKindsLabel,
+  describeAdminEvent,
+  impersonatedActionLabel,
+} from "@/features/admin/admin-actions";
+import { formatClock } from "@/lib/relative-time";
+import { visitDurationLabel, type AuditVisit } from "./audit-timeline";
 import {
   SUPPLIER_FLAG_REASON_LABELS,
   SUPPLIER_FLAG_REASONS,
@@ -248,4 +255,68 @@ export function auditChange(entry: Pick<AuditEntry, "action" | "details">): Audi
     before: roleLabel(from),
     after: roleLabel(textDetail(entry.details, "role")),
   };
+}
+
+/** "Entrou na conta do fornecedor por 18 min"; without the exit, just the entry. */
+export function describeVisit(visit: AuditVisit): string {
+  const whose =
+    visit.start.details?.["profileKind"] === "supplier" ? "do fornecedor" : "do cliente";
+  const duration = visitDurationLabel(visit);
+  return duration === null
+    ? `Entrou na conta ${whose}`
+    : `Entrou na conta ${whose} por ${duration}`;
+}
+
+/** "02:31 → 02:49 · pelo chamado #6CFB95 · sem nada alterado". */
+export function visitSpanLabel(visit: AuditVisit): string {
+  const start = formatClock(new Date(visit.start.createdAt));
+  const span =
+    visit.end === null
+      ? `${start} · sem saída registrada`
+      : `${start} → ${formatClock(new Date(visit.end.createdAt))}`;
+  const ticket = textDetail(visit.start.details, "ticketCode");
+  const reason = ticket === null ? [] : [`pelo chamado #${ticket}`];
+  const nothing = visit.end !== null && visit.actions.length === 0 ? ["sem nada alterado"] : [];
+  return [span, ...reason, ...nothing].join(" · ");
+}
+
+/** What was done inside, one line each: "Atualizou um envio". */
+export function visitInsideLabels(visit: AuditVisit): string[] {
+  return visit.actions.map((action) => {
+    const label = impersonatedActionLabel(action.details);
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  });
+}
+
+const PERIOD_PHRASES: Record<AuditPeriod, string> = {
+  hoje: "hoje",
+  "7-dias": "nos últimos 7 dias",
+  "30-dias": "nos últimos 30 dias",
+};
+
+export const AUDIT_PERIOD_LABELS: Record<AuditPeriod, string> = {
+  hoje: "Hoje",
+  "7-dias": "7 dias",
+  "30-dias": "30 dias",
+};
+
+interface EmptyFilters {
+  actorName: string | null;
+  period: AuditPeriod | undefined;
+  query: string | undefined;
+  areaChosen: boolean;
+}
+
+/** "Nenhuma ação de Camila nos últimos 7 dias"; null when nothing is filtered. */
+export function auditEmptyTitle(filters: EmptyFilters): string | null {
+  const query = filters.query?.trim() ?? "";
+  const parts = [
+    filters.actorName === null ? null : `de ${filters.actorName}`,
+    query === "" ? null : `com “${query}”`,
+    filters.period === undefined ? null : PERIOD_PHRASES[filters.period],
+  ].filter((part) => part !== null);
+  if (parts.length > 0) {
+    return ["Nenhuma ação", ...parts].join(" ");
+  }
+  return filters.areaChosen ? "Nenhuma ação nesta área" : null;
 }

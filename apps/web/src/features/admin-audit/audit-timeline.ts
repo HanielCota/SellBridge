@@ -1,7 +1,7 @@
 import type { AuditEntry } from "@sellbridge/database/repositories";
 import { startOfBrazilDay } from "@sellbridge/shared/period-range";
 import type { AuditPeriod } from "@sellbridge/shared/schemas";
-import { brazilDayKey, formatShortDate, nearDayName } from "@/lib/relative-time";
+import { brazilDayKey, nearDayName } from "@/lib/relative-time";
 
 const DAY_MILLISECONDS = 86_400_000;
 const PERIOD_DAYS: Record<AuditPeriod, number> = { hoje: 1, "7-dias": 7, "30-dias": 30 };
@@ -109,23 +109,26 @@ export interface AuditDay {
   rows: AuditRow[];
 }
 
-/** "Hoje", "Ontem" or "28/11/2026", in Brazil time. */
-function dayLabel(key: string, date: Date, now: Date): string {
-  return nearDayName(key, now) ?? formatShortDate(date);
+/** "Hoje · 30/11", "Ontem · 29/11", "28/11", or "28/11/2025" in another year; Brazil time. */
+function dayLabel(key: string, now: Date): string {
+  const [year = "", month = "", day = ""] = key.split("-");
+  const sameYear = year === brazilDayKey(now).slice(0, 4);
+  const date = sameYear ? `${day}/${month}` : `${day}/${month}/${year}`;
+  const near = nearDayName(key, now);
+  return near === null ? date : `${near} · ${date}`;
 }
 
 /** Rows split by calendar day, in the order they came. */
 export function groupAuditByDay(rows: readonly AuditRow[], now: Date): AuditDay[] {
   const days: AuditDay[] = [];
   for (const row of rows) {
-    const date = auditRowDate(row);
-    const key = brazilDayKey(date);
+    const key = brazilDayKey(auditRowDate(row));
     const last = days.at(-1);
     if (last?.key === key) {
       last.rows.push(row);
       continue;
     }
-    days.push({ key, label: dayLabel(key, date, now), rows: [row] });
+    days.push({ key, label: dayLabel(key, now), rows: [row] });
   }
   return days;
 }

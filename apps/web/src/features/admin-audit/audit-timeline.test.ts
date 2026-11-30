@@ -87,20 +87,22 @@ describe("mergeVisits", () => {
 });
 
 describe("groupAuditByDay", () => {
-  it("names today and yesterday and spells older days in Brazil time", () => {
+  it("names today and yesterday and adds the year only to another year", () => {
     const now = new Date("2026-11-30T15:00:00Z");
     const rows = mergeVisits([
       entry("a", "ban_changed", "2026-11-30T12:00:00Z"),
       entry("b", "ban_changed", "2026-11-30T02:00:00Z"),
       entry("c", "ban_changed", "2026-11-28T12:00:00Z"),
+      entry("d", "ban_changed", "2025-12-15T12:00:00Z"),
     ]);
 
     const days = groupAuditByDay(rows, now);
 
     expect(days.map((day) => [day.label, day.rows.length])).toEqual([
-      ["Hoje", 1],
-      ["Ontem", 1],
-      ["28/11/2026", 1],
+      ["Hoje · 30/11", 1],
+      ["Ontem · 29/11", 1],
+      ["28/11", 1],
+      ["15/12/2025", 1],
     ]);
   });
 });
