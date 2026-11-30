@@ -1,21 +1,34 @@
 import { CatchBoundary, useRouter, type ErrorComponentProps } from "@tanstack/react-router";
 import { createContext, use, useEffect, useState, type ReactNode } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
-import { errorMessage, UNEXPECTED_ERROR_MESSAGE } from "@/lib/errors";
+import { isAppError } from "@sellbridge/shared/errors";
+import { errorMessage } from "@/lib/errors";
 import { reportRouteError } from "@/lib/report-route-error";
 
 /**
- * What a broken section says: a message we wrote on purpose, or the section's default
- * ("Esta parte não abriu...") for a bug, whose message means nothing to the person.
+ * What a broken section says: a message we wrote on purpose (an `AppError`), or the section's
+ * default ("Esta parte não abriu...") for anything else. A render error is a bug, and even a plain
+ * `Error` there carries an internal English message.
  */
 export function sectionErrorMessage(error: unknown): string | undefined {
-  const message = errorMessage(error);
-  return message === UNEXPECTED_ERROR_MESSAGE ? undefined : message;
+  if (isAppError(error)) {
+    return errorMessage(error);
+  }
+  return undefined;
 }
 
-/** The place a section error is reported from: the route template plus the section's name. */
+/**
+ * The place a section error is reported from: the route template plus the section's name, in
+ * the characters an error report accepts (a card title has spaces and accents).
+ */
 export function sectionReportRoute(routeId: string, section: string): string {
-  return `${routeId}#${section}`;
+  const slug = section
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^\w-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return `${routeId}/section.${slug === "" ? "unnamed" : slug}`;
 }
 
 const SectionNameContext = createContext("section");

@@ -1,6 +1,7 @@
 import { AppError } from "@sellbridge/shared/errors";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { errorReportSchema } from "@/lib/error-diagnostics";
 import { ErrorState } from "./error-state";
 import { sectionErrorMessage, sectionReportRoute } from "./section-boundary";
 
@@ -17,14 +18,23 @@ describe("sectionErrorMessage", () => {
     expect(sectionErrorMessage(error)).toBeUndefined();
   });
 
-  it("falls back to the section default for an empty message", () => {
-    expect(sectionErrorMessage(new Error("  "))).toBeUndefined();
+  it("falls back to the section default for a plain error with an internal message", () => {
+    expect(sectionErrorMessage(new Error("unexpected listing state"))).toBeUndefined();
   });
 });
 
 describe("sectionReportRoute", () => {
   it("names the route template and the section", () => {
-    expect(sectionReportRoute("/_app/integracoes", "api-keys")).toBe("/_app/integracoes#api-keys");
+    expect(sectionReportRoute("/_app/integracoes", "api-keys")).toBe(
+      "/_app/integracoes/section.api-keys",
+    );
+  });
+
+  it("turns a card title into characters an error report accepts", () => {
+    const route = sectionReportRoute("/_app/configuracoes", "Aparelhos conectados");
+
+    expect(route).toBe("/_app/configuracoes/section.aparelhos-conectados");
+    expect(errorReportSchema.shape.route.safeParse(route).success).toBe(true);
   });
 });
 
