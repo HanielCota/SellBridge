@@ -1,3 +1,4 @@
+import { marketplaceError } from "@sellbridge/marketplaces";
 import { conflictError, unauthorizedError } from "@sellbridge/shared/errors";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -297,6 +298,46 @@ describe("redirects on a trusted host other than APP_URL", () => {
       "mercado_livre",
     );
     expect(new URL(response.headers.get("location") ?? "").origin).toBe("https://sellbridge.test");
+  });
+});
+
+describe("a marketplace refusing the connection", () => {
+  it("asks the reseller to finish Shopee seller registration when Shopee answers error_kyc_auth", async () => {
+    mocks.exchangeCode.mockRejectedValue(
+      marketplaceError("complete the Seller Registration on Shopee Seller Center first", {
+        retryable: false,
+        status: 403,
+        causes: ["error_kyc_auth"],
+      }),
+    );
+
+    const location = await redirectedTo();
+
+    expect(location.searchParams.get("erro")).toBe("seller_registration");
+  });
+
+  it("recognizes the common-prefixed Shopee seller registration refusal", async () => {
+    mocks.exchangeCode.mockRejectedValue(
+      marketplaceError("refused", {
+        retryable: false,
+        status: 403,
+        causes: ["common.error_kyc_auth"],
+      }),
+    );
+
+    const location = await redirectedTo();
+
+    expect(location.searchParams.get("erro")).toBe("seller_registration");
+  });
+
+  it("keeps the generic refusal message for other marketplace errors", async () => {
+    mocks.exchangeCode.mockRejectedValue(
+      marketplaceError("refused", { retryable: false, status: 403, causes: ["error_param"] }),
+    );
+
+    const location = await redirectedTo();
+
+    expect(location.searchParams.get("erro")).toBe("marketplace");
   });
 });
 
