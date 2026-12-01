@@ -63,6 +63,10 @@ export interface FilterGroupSpec {
   value: string;
   /** What "Limpar" goes back to; also what does not count as an active filter. */
   defaultValue: string;
+  /** Shown in place of the choices while another filter must come first ("Escolha um estado primeiro"). */
+  lockedHint?: string;
+  /** Always a dropdown, even with few choices, to match a related field shown as one. */
+  asDropdown?: boolean;
 }
 
 /** An on/off filter of the panel ("Só com estoque"). */
@@ -145,7 +149,7 @@ function FilterGroupField({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const asButtons = group.options.length <= MAX_OPTION_BUTTONS;
+  const asButtons = group.asDropdown !== true && group.options.length <= MAX_OPTION_BUTTONS;
   return (
     <fieldset className="grid gap-2">
       <legend className="mb-2 text-sm font-medium text-muted-foreground">{group.label}</legend>
@@ -157,6 +161,7 @@ function FilterGroupField({
           options={group.options}
           value={value}
           onChange={onChange}
+          lockedHint={group.lockedHint}
         />
       )}
     </fieldset>

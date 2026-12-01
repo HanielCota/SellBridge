@@ -19,10 +19,18 @@ describe("locationGroups", () => {
     expect(options).toEqual(["Todas as cidades", "Campinas", "São Paulo"]);
   });
 
-  it("hides the city while every state is picked", () => {
+  it("keeps the city in sight but locked while every state is picked", () => {
     const groups = locationGroups({ state: ALL_STATES, city: "Goiânia" }, LOCATIONS);
+    const city = groups.find((group) => group.key === "city");
 
-    expect(groups.map((group) => group.key)).toEqual(["state"]);
+    expect(city?.lockedHint).toBe("Escolha um estado primeiro");
+    expect(city?.value).toBe(ALL_CITIES);
+  });
+
+  it("shows the city as a dropdown, like the state, even with few cities", () => {
+    const groups = locationGroups({ state: "GO", city: ALL_CITIES }, LOCATIONS);
+
+    expect(groups.find((group) => group.key === "city")?.asDropdown).toBe(true);
   });
 
   it("shows every city when the picked one belongs to another state", () => {
