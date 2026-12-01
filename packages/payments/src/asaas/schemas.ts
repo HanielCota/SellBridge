@@ -18,6 +18,15 @@ export const asaasErrorResponseSchema = z.object({
   errors: z.array(z.object({ code: z.string().optional(), description: z.string().optional() })),
 });
 
+/**
+ * Some refusals come as one top-level message instead of `errors` (sandbox, 01/12/2026: the
+ * subaccount trial limit answered `{ message, code }`).
+ */
+export const asaasSingleErrorResponseSchema = z.object({
+  code: z.string().min(1),
+  message: z.string().optional(),
+});
+
 export const asaasCreatedAccountSchema = z.object({
   id: z.string().min(1),
   walletId: z.string().min(1),

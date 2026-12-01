@@ -53,6 +53,7 @@ vi.mock("@/lib/server/environment", () => ({
   },
 }));
 
+import { ASAAS_SUBACCOUNT_LIMIT_CODE, AsaasError } from "@sellbridge/payments/asaas";
 import type { AsaasAccountForm } from "./asaas-account-form";
 import { chooseReceivingProvider, openSupplierAsaasAccount } from "./asaas-receiving.server";
 
@@ -185,6 +186,21 @@ describe("openSupplierAsaasAccount under the contract sign-up rules", () => {
     mocks.signupRulesSince.mockResolvedValue(new Date("2026-11-21T12:00:00Z"));
 
     await expect(openAccount(companyForm)).resolves.toEqual({ protectedNow: true });
+  });
+
+  it("tells the supplier account opening is paused when Asaas stops new subaccounts", async () => {
+    mocks.signupRulesSince.mockResolvedValue(null);
+    mocks.openAsaasAccount.mockRejectedValue(
+      new AsaasError("Asaas answered 403 on /v3/accounts", {
+        status: 403,
+        codes: [ASAAS_SUBACCOUNT_LIMIT_CODE],
+        issues: ["O limite de uso do teste controlado para criação de subcontas foi atingido."],
+      }),
+    );
+
+    const opening = openAccount(companyForm);
+
+    await expect(opening).rejects.toThrow("não está abrindo contas novas no Asaas");
   });
 
   it("opens any CNPJ as before while the rules are off", async () => {

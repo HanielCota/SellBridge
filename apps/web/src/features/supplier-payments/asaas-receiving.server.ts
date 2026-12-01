@@ -5,6 +5,7 @@ import {
   saveSupplierPaymentChoice,
 } from "@sellbridge/database/repositories";
 import {
+  ASAAS_SUBACCOUNT_LIMIT_CODE,
   AsaasAccountKeyMissingError,
   isAsaasError,
   openAsaasAccount,
@@ -39,6 +40,8 @@ import { paymentAccountOwnerRefusal, type PaymentAccountActor } from "./mercado-
 
 const UNAVAILABLE = "O recebimento com proteção pelo Asaas ainda não está disponível.";
 const ASAAS_DOWN = "Não conseguimos falar com o Asaas agora. Tente de novo em alguns minutos.";
+const SUBACCOUNT_LIMIT =
+  "No momento o SellBridge não está abrindo contas novas no Asaas. Nossa equipe já foi avisada e vai liberar; tente de novo mais tarde.";
 
 function requireOwner(actor: PaymentAccountActor): void {
   const refusal = paymentAccountOwnerRefusal(actor);
@@ -130,7 +133,16 @@ function newAccountFrom(form: AsaasAccountForm): AsaasNewAccount {
 }
 
 /** Asaas's own words for a refused account (they name the field), or a generic message. */
-function asaasRefusal(error: unknown): Error {
+function asaasRefusal(error: unknown, supplierId: string): Error {
+  if (isAsaasError(error) && error.codes.includes(ASAAS_SUBACCOUNT_LIMIT_CODE)) {
+    // Asaas's words here speak to SellBridge, not to the supplier, so the team hears them.
+    logger.error("asaas.subaccount_limit_reached", {
+      supplierId,
+      reason:
+        "O Asaas parou de abrir subcontas: conclua a homologação do BaaS na conta do SellBridge.",
+    });
+    return validationError(SUBACCOUNT_LIMIT);
+  }
   if (error instanceof AsaasAccountKeyMissingError) {
     return validationError(
       "O Asaas abriu a conta, mas o SellBridge ainda não consegue cobrar por ela. Nossa equipe já foi avisada.",
@@ -204,7 +216,7 @@ export async function openSupplierAsaasAccount(input: {
     });
     return { protectedNow: opened.protectedNow };
   } catch (error) {
-    throw asaasRefusal(error);
+    throw asaasRefusal(error, input.supplierId);
   }
 }
 
