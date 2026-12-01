@@ -50,8 +50,7 @@ export function priceOf(data: BillingData, planId: BillingPlanId): number | unde
 
 /**
  * Runs a subscription action: a Pix code opens in its window here, an Asaas page (card) opens in
- * the same tab; an action done here
- * refreshes the page and says what changed.
+ * the same tab; an action done here refreshes the page and says what changed.
  */
 export function useBillingAction<Input>(
   action: (input: Input) => Promise<BillingPayment>,
