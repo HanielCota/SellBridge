@@ -33,6 +33,18 @@ function citiesOf(state: string, locations: readonly SupplierLocation[]): readon
   return locations.find((location) => location.state === state)?.cities ?? [];
 }
 
+function lockedCityGroup(hint: string): FilterGroupSpec {
+  return {
+    key: "city",
+    label: "Cidade",
+    options: [{ value: ALL_CITIES, label: "Todas as cidades" }],
+    value: ALL_CITIES,
+    defaultValue: ALL_CITIES,
+    lockedHint: hint,
+    asDropdown: true,
+  };
+}
+
 /**
  * State, then the cities of the state picked in the panel. The city stays in sight but locked
  * while every state is picked, so the filter is found before it can be used.
@@ -42,20 +54,12 @@ export function locationGroups(
   locations: readonly SupplierLocation[],
 ): FilterGroupSpec[] {
   if (choice.state === ALL_STATES) {
-    return [
-      stateGroup(choice.state),
-      {
-        key: "city",
-        label: "Cidade",
-        options: [{ value: ALL_CITIES, label: "Todas as cidades" }],
-        value: ALL_CITIES,
-        defaultValue: ALL_CITIES,
-        lockedHint: "Escolha um estado primeiro",
-        asDropdown: true,
-      },
-    ];
+    return [stateGroup(choice.state), lockedCityGroup("Escolha um estado primeiro")];
   }
   const cities = citiesOf(choice.state, locations);
+  if (cities.length === 0) {
+    return [stateGroup(choice.state), lockedCityGroup("Nenhum fornecedor neste estado ainda")];
+  }
   const city: FilterGroupSpec = {
     key: "city",
     label: "Cidade",

@@ -27,6 +27,14 @@ describe("locationGroups", () => {
     expect(city?.value).toBe(ALL_CITIES);
   });
 
+  it("locks the city and says so when the state has no supplier yet", () => {
+    const groups = locationGroups({ state: "AM", city: ALL_CITIES }, LOCATIONS);
+
+    expect(groups.find((group) => group.key === "city")?.lockedHint).toBe(
+      "Nenhum fornecedor neste estado ainda",
+    );
+  });
+
   it("shows the city as a dropdown, like the state, even with few cities", () => {
     const groups = locationGroups({ state: "GO", city: ALL_CITIES }, LOCATIONS);
 
