@@ -20,6 +20,8 @@ export const ADMIN_ACTIONS = [
   "sessions_revoked",
   "password_reset_sent",
   "onboarding_reminder_sent",
+  "team_ticket_opened",
+  "group_notice_sent",
   "region_updated",
   "store_supplier_changed",
   "store_supplier_added",
@@ -164,6 +166,8 @@ const ACTION_COPY: Record<AdminAction, (details: AdminEventDetails | null) => st
   sessions_revoked: () => "Desconectou o cliente de todos os aparelhos",
   password_reset_sent: () => "Enviou redefinição de senha",
   onboarding_reminder_sent: () => "Enviou lembrete dos primeiros passos",
+  team_ticket_opened: () => "Abriu um chamado com uma mensagem da equipe",
+  group_notice_sent: () => "Mandou uma mensagem da equipe para um grupo de revendedores",
   // Kept for the history of accounts changed before the address stopped being asked for.
   region_updated: (details) => `Mudou a região${details?.state ? ` para ${details.state}` : ""}`,
   // Kept for the history of shops changed while each one sold a single supplier.
