@@ -95,6 +95,7 @@ function SalesOverview({ data, home, supplierId, search, onSearchChange, hrefFor
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
         <SupplierKpiTiles
           compact
+          className="motion-grid motion-tile-lines grid gap-4 [--enter-delay:120ms] sm:grid-cols-2 xl:grid-cols-1"
           summary={data.summary}
           previous={data.previous}
           points={data.timeseries}

@@ -92,7 +92,7 @@ function TileBody({
           <div className="flex min-h-4 flex-wrap items-center gap-x-1.5 text-xs">{change}</div>
         </div>
         {trend === undefined ? null : (
-          <Sparkline values={trend} tone={trendTone} className="mb-1" />
+          <Sparkline values={trend} tone={trendTone} className="tile-trend mb-1" />
         )}
       </div>
       {chart}
