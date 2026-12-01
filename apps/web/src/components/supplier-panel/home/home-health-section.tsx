@@ -24,6 +24,7 @@ import {
   homeMetricValue,
   LEVEL_TEXT_CLASSES,
   levelSentence,
+  metricGoalLabel,
   metricHint,
 } from "./health-format";
 
@@ -60,6 +61,10 @@ function MetricTile({ metric }: { metric: HealthMetric }) {
       >
         {HEALTH_METRIC_LABELS[metric.key]}
       </HintedText>
+      {/* In sight, not only in the hover: on a phone the goal was never seen. */}
+      <p className="text-xs text-muted-foreground tabular-nums">
+        {metricGoalLabel(metric.definition)}
+      </p>
     </div>
   );
 }

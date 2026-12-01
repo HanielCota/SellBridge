@@ -63,6 +63,12 @@ export function formatHealthTarget(definition: HealthMetricDefinition): string {
   return `meta ${sign} ${formatHealthValue(definition, definition.target)}`;
 }
 
+/** The goal under each value on the home, in words: "meta 90% ou mais", "meta até 2%". */
+export function metricGoalLabel(definition: HealthMetricDefinition): string {
+  const goal = formatHealthValue(definition, definition.target);
+  return definition.direction === "higher_is_better" ? `meta ${goal} ou mais` : `meta até ${goal}`;
+}
+
 export const HEALTH_LEVEL_TONES: Record<HealthLevel, StatusTone> = {
   green: "success",
   yellow: "warning",

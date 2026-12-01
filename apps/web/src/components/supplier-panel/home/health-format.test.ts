@@ -8,6 +8,7 @@ import {
   formatHealthValue,
   healthDelta,
   homeMetricValue,
+  metricGoalLabel,
   sampleNote,
 } from "./health-format";
 
@@ -103,5 +104,19 @@ describe("homeMetricValue", () => {
     );
 
     expect(text).toBe("Sem avaliações");
+  });
+});
+
+describe("metricGoalLabel", () => {
+  it("says the goal in words for a share that should be high", () => {
+    expect(metricGoalLabel(metric({ key: "dispatch_on_time" }).definition)).toBe(
+      "meta 90% ou mais",
+    );
+  });
+
+  it("says the goal in words for a share that should stay low", () => {
+    expect(metricGoalLabel(metric({ key: "supplier_cancellations" }).definition)).toBe(
+      "meta até 2%",
+    );
   });
 });
