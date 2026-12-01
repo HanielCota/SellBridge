@@ -295,3 +295,30 @@
       calc(var(--enter-delay, 0ms) + var(--item-delay, 0ms) + 200ms) backwards;
   }
 }
+
+/* A read's answer lands: its line flashes green or red for a moment, readable at a glance. */
+@media (prefers-reduced-motion: no-preference) {
+  .scan-flash-done {
+    animation:
+      list-rise-small 360ms var(--ease-out-strong) backwards,
+      scan-flash-done 1200ms ease-out;
+  }
+
+  .scan-flash-failed {
+    animation:
+      list-rise-small 360ms var(--ease-out-strong) backwards,
+      scan-flash-failed 1200ms ease-out;
+  }
+}
+
+@keyframes scan-flash-done {
+  from {
+    background-color: rgb(16 185 129 / 22%);
+  }
+}
+
+@keyframes scan-flash-failed {
+  from {
+    background-color: rgb(239 68 68 / 18%);
+  }
+}

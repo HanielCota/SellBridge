@@ -22,7 +22,9 @@ export async function scanSupplierShipment(input: SupplierScanInput): Promise<Sc
   const matches = await findSupplierShipmentsByCode(database, input.supplierId, input.code);
   const [shipment, another] = matches;
   if (shipment === undefined) {
-    throw notFoundError("Nenhum pedido seu em aberto com este código.");
+    throw notFoundError(
+      "Nenhum pedido seu em aberto com este código. Confira se é a etiqueta do SellBridge ou digite o número do pedido.",
+    );
   }
   if (another !== undefined) {
     throw conflictError("Mais de um pedido com este código: abra pela lista de pedidos.");
