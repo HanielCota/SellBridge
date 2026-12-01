@@ -6,6 +6,7 @@ import {
 } from "@sellbridge/shared/contract-signing";
 import { useEffect, useState } from "react";
 import { errorMessage } from "@/lib/errors";
+import { confirmAllSummaryItems } from "./summary-selection";
 import { requestContractCodeFn, signContractFn } from "./contract-signing.functions";
 import type { PendingSigningCode } from "./contract-signing.server";
 
@@ -57,6 +58,15 @@ function useSummaryChoice(contract: ContractDocument, allTicked: boolean) {
     remaining.delete(itemId);
     setHighlighted(remaining);
   }
+  function toggleAll(checked: boolean) {
+    setConfirmed(
+      confirmAllSummaryItems(
+        contract.summary.map((item) => item.id),
+        checked,
+      ),
+    );
+    setHighlighted(new Set());
+  }
   /** Highlights what is unticked, moves to the first one and says so; null when all are ticked. */
   function missingMessage(): string | null {
     const unchecked = uncheckedSummaryItems(contract, [...confirmed]);
@@ -68,7 +78,7 @@ function useSummaryChoice(contract: ContractDocument, allTicked: boolean) {
     document.getElementById(summaryItemElementId(first))?.focus();
     return uncheckedMessage(unchecked.length);
   }
-  return { confirmed, highlighted, toggle, missingMessage };
+  return { confirmed, highlighted, toggle, toggleAll, missingMessage };
 }
 
 /** Asking for a code: where it went, and the wait before another one. */

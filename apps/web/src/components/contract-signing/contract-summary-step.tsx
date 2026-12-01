@@ -6,6 +6,7 @@ import { AuthSubmitButton } from "@/components/auth/auth-page";
 import { submitHandler } from "@/components/form/form-bindings";
 import { Checkbox } from "@/components/ui/checkbox";
 import { summaryItemElementId } from "@/features/contract-signing/use-contract-signing";
+import { areAllSummaryItemsConfirmed } from "@/features/contract-signing/summary-selection";
 import { cn } from "@/lib/utils";
 
 interface ContractSummaryStepProps {
@@ -16,10 +17,12 @@ interface ContractSummaryStepProps {
   error: string | null;
   isPending: boolean;
   onToggle: (itemId: string, checked: boolean) => void;
+  onToggleAll: (checked: boolean) => void;
   onSubmit: () => Promise<void>;
 }
 
 const SUMMARY_ERROR_ID = "contract-summary-error";
+const CHECK_ALL_ID = "contract-item-all";
 
 /** Step 1: one box per summary line, the full contract a tap away, then the code by e-mail. */
 export function ContractSummaryStep(props: ContractSummaryStepProps) {
@@ -44,6 +47,20 @@ export function ContractSummaryStep(props: ContractSummaryStepProps) {
           />
         ))}
       </fieldset>
+      <label
+        htmlFor={CHECK_ALL_ID}
+        className="flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl bg-muted px-4 py-3"
+      >
+        <Checkbox
+          id={CHECK_ALL_ID}
+          checked={areAllSummaryItemsConfirmed(
+            contract.summary.map((item) => item.id),
+            props.confirmed,
+          )}
+          onCheckedChange={(state) => props.onToggleAll(state === true)}
+        />
+        <span className="text-subhead font-medium">Li e concordo com todos os pontos acima</span>
+      </label>
       <Link
         to={contract.path}
         target="_blank"
