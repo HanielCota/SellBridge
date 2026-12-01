@@ -52,6 +52,16 @@ test("o dono convida uma pessoa para a equipe já com o cargo", async ({ page })
     .from(user)
     .where(eq(user.email, email));
   expect(invited).toEqual({ role: "supervisor", emailVerified: true });
+
+  await row.getByRole("button", { name: `Ações de ${name}` }).click();
+  await page.getByRole("menuitem", { name: "Cancelar convite" }).click();
+  const cancellation = page.getByRole("dialog", { name: `Cancelar o convite de ${name}?` });
+  await cancellation.getByRole("button", { name: "Cancelar convite" }).click();
+  await expect(page.getByText(`Convite de ${name} cancelado`)).toBeVisible();
+  await expect(row).toHaveCount(0);
+  expect(await database.select({ id: user.id }).from(user).where(eq(user.email, email))).toEqual(
+    [],
+  );
 });
 
 /** The token of the newest set-password link Better Auth stored for this account. */

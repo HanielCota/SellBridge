@@ -11,15 +11,16 @@ export interface TeamPerson {
   id: string;
   email: string;
   banned: boolean;
-  lastSeenAt: Date | null;
+  pendingInvite: boolean;
 }
 
 /** Blocked first: a blocked person who never came in is still out, not invited. */
-export function teamTabOf(person: Pick<TeamPerson, "banned" | "lastSeenAt">): TeamTab {
+export function teamTabOf(person: Pick<TeamPerson, "banned" | "pendingInvite">): TeamTab {
   if (person.banned) {
     return "blocked";
   }
-  return person.lastSeenAt === null ? "invited" : "active";
+
+  return person.pendingInvite ? "invited" : "active";
 }
 
 export function countTeamTabs(people: readonly TeamPerson[]): Record<TeamTab, number> {
@@ -52,8 +53,9 @@ export function teamChangeRefusal(input: {
   if (ownerEmails.includes(person.email.toLowerCase())) {
     return "Este e-mail é de um dono da plataforma: o acesso dele vem da configuração.";
   }
-  if (change.kind === "cancel_invite" && person.lastSeenAt !== null) {
-    return "Esta pessoa já entrou no painel. Para tirar o acesso, use Tirar o acesso.";
+  if (change.kind === "cancel_invite" && teamTabOf(person) !== "invited") {
+    return "Esta conta não tem um convite pendente. Para tirar o acesso, use Tirar o acesso.";
   }
+
   return null;
 }

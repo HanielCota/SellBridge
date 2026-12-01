@@ -1,23 +1,21 @@
 import { describe, expect, it } from "vitest";
 import { countTeamTabs, teamChangeRefusal, teamTabOf, type TeamPerson } from "./team-access";
 
-const SEEN = new Date("2026-11-30T10:00:00Z");
-
 function person(overrides: Partial<TeamPerson> = {}): TeamPerson {
-  return { id: "ana", email: "ana@time.local", banned: false, lastSeenAt: SEEN, ...overrides };
+  return { id: "ana", email: "ana@time.local", banned: false, pendingInvite: false, ...overrides };
 }
 
 describe("teamTabOf", () => {
   it("puts someone who never came in under the pending invites", () => {
-    expect(teamTabOf(person({ lastSeenAt: null }))).toBe("invited");
+    expect(teamTabOf(person({ pendingInvite: true }))).toBe("invited");
   });
 
   it("keeps a blocked person out even if they never came in", () => {
-    expect(teamTabOf(person({ banned: true, lastSeenAt: null }))).toBe("blocked");
+    expect(teamTabOf(person({ banned: true, pendingInvite: true }))).toBe("blocked");
   });
 
   it("counts each tab", () => {
-    const people = [person(), person({ lastSeenAt: null }), person({ banned: true })];
+    const people = [person(), person({ pendingInvite: true }), person({ banned: true })];
 
     expect(countTeamTabs(people)).toEqual({ active: 1, invited: 1, blocked: 1 });
   });
@@ -64,11 +62,11 @@ describe("teamChangeRefusal", () => {
 
     expect(
       teamChangeRefusal({ actorId: "dono", person: person(), change, ownerEmails: owners }),
-    ).toContain("já entrou");
+    ).toContain("não tem um convite pendente");
     expect(
       teamChangeRefusal({
         actorId: "dono",
-        person: person({ lastSeenAt: null }),
+        person: person({ pendingInvite: true }),
         change,
         ownerEmails: owners,
       }),

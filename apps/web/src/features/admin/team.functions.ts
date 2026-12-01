@@ -1,4 +1,5 @@
 import {
+  cancelPendingTeamInvite,
   findAccountByEmail,
   listStaffMembers,
   recordAdminEvent,
@@ -22,7 +23,7 @@ import { auth } from "@/lib/server/auth";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { adminMiddleware } from "@/lib/server/middleware";
-import { teamChangeRefusal, type TeamChange } from "./team-access";
+import { teamChangeRefusal, teamTabOf, type TeamChange } from "./team-access";
 
 const memberIdSchema = z.object({ userId: z.string().min(1).max(64) });
 
@@ -170,8 +171,8 @@ export const adminResendTeamInvite = createServerFn({ method: "POST" })
         "Pessoa não encontrada na equipe. Atualize a página de Equipe e tente de novo.",
       );
     }
-    if (member.lastSeenAt !== null) {
-      throw conflictError("Esta pessoa já entrou no SellBridge; use Redefinir senha na ficha");
+    if (teamTabOf(member) !== "invited") {
+      throw conflictError("Esta conta não tem um convite pendente. Use Redefinir senha na ficha.");
     }
     await sendInviteLink(member.email);
     await recordAdminEvent(database, {
@@ -275,7 +276,7 @@ export const adminSetTeamAccess = createServerFn({ method: "POST" })
 
 /**
  * Cancels the invite of someone who never came in: the account is removed, so the link stops
- * working. The audit row is written first; its person becomes empty once the account is gone.
+ * working. The database rechecks pending status and writes the audit in the same transaction.
  */
 export const adminCancelTeamInvite = createServerFn({ method: "POST" })
   .middleware([adminMiddleware])
@@ -284,13 +285,16 @@ export const adminCancelTeamInvite = createServerFn({ method: "POST" })
     requireOwner(context.actor);
     const change: TeamChange = { kind: "cancel_invite" };
     const member = await requireChangeableMember(context.userId, data.userId, change);
-    await recordAdminEvent(database, {
+    const cancelled = await cancelPendingTeamInvite(database, {
       adminId: context.userId,
       userId: member.id,
-      action: "team_invite_cancelled",
-      details: { role: member.role },
+      email: member.email,
     });
-    await auth.api.removeUser({ body: { userId: member.id }, headers: getRequestHeaders() });
+
+    if (!cancelled) {
+      throw conflictError("O convite não está mais pendente. Atualize a página e tente de novo.");
+    }
+
     logger.info("admin.team_invite_cancelled", { adminId: context.userId, userId: member.id });
     return { ok: true };
   });
