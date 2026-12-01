@@ -61,6 +61,28 @@ async function deliver(fetchImplementation: typeof fetch, url: string, text: str
   }
 }
 
+/**
+ * Every queue logs its failures under the same events ("worker.error", "job.failed_final"), so the
+ * quiet window is per event and queue: an alert from one queue does not hide another's failures.
+ */
+function alertKey(entry: ProblemLogEntry): string {
+  const queue = loggedQueue(entry.line);
+  return queue === undefined ? entry.event : `${entry.event}:${queue}`;
+}
+
+function loggedQueue(line: string): string | undefined {
+  try {
+    const parsed: unknown = JSON.parse(line);
+    if (typeof parsed !== "object" || parsed === null || !("queue" in parsed)) {
+      return undefined;
+    }
+    return typeof parsed.queue === "string" ? parsed.queue : undefined;
+  } catch {
+    // The logger always writes JSON; a line that is not still alerts, under its event alone.
+    return undefined;
+  }
+}
+
 /** Starts posting error logs to the webhook; returns the function that stops it. */
 export function installErrorAlerts(options: ErrorAlertOptions): () => void {
   const { webhookUrl } = options;
@@ -77,12 +99,13 @@ export function installErrorAlerts(options: ErrorAlertOptions): () => void {
       return;
     }
     const current = now();
-    const window = windows.get(entry.event);
+    const key = alertKey(entry);
+    const window = windows.get(key);
     if (window !== undefined && current - window.sentAt < cooldown) {
-      windows.set(entry.event, { ...window, repeats: window.repeats + 1 });
+      windows.set(key, { ...window, repeats: window.repeats + 1 });
       return;
     }
-    windows.set(entry.event, { sentAt: current, repeats: 0 });
+    windows.set(key, { sentAt: current, repeats: 0 });
     const text = alertText(options.service, entry, window?.repeats ?? 0);
     void deliver(fetchImplementation, webhookUrl, text);
   });

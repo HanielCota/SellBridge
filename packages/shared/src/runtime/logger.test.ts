@@ -32,6 +32,44 @@ describe("logger", () => {
     expect(line).toContain("parâmetros omitidos");
   });
 
+  it("writes the provider status, its refusal codes and the wrapped network error", () => {
+    const socket = Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" });
+    const fetchFailed = new TypeError("fetch failed", { cause: socket });
+    const refused = Object.assign(new Error("Não foi possível publicar"), {
+      name: "AppError",
+      code: "EXTERNAL_PROVIDER",
+      details: { status: 503, retryable: true, causes: ["item.price.invalid"] },
+      cause: fetchFailed,
+    });
+
+    const line = stderrLine(() => logger.error("worker.error", { error: refused }));
+
+    expect(JSON.parse(line).error).toMatchObject({
+      code: "EXTERNAL_PROVIDER",
+      details: { status: 503, retryable: true, causes: ["item.price.invalid"] },
+      cause: { name: "TypeError", message: "fetch failed", cause: { code: "ECONNRESET" } },
+    });
+  });
+
+  it("keeps the provider's free-text issues and a wrapped query's values out of the logs", () => {
+    const refused = Object.assign(new Error("Nota recusada"), {
+      details: { status: 400, issues: ["CPF 123.456.789-00 inválido"] },
+      cause: new FailedQuery(Object.assign(new Error("duplicate key"), { code: "23505" })),
+    });
+
+    const line = stderrLine(() => logger.error("erp.invoice_failed", { error: refused }));
+
+    expect(line).not.toContain("123.456.789-00");
+    expect(line).not.toContain("Maria Silva");
+    expect(line).toContain("23505");
+  });
+
+  it("still writes the entry when a field cannot become JSON", () => {
+    const line = stderrLine(() => logger.error("job.failed", { size: 10n }));
+
+    expect(JSON.parse(line)).toMatchObject({ level: "error", event: "job.failed" });
+  });
+
   it("redacts personal fields by name", () => {
     const line = stderrLine(() =>
       logger.warn("profile.updated", { cpf: "123.456.789-00", phoneNumber: "11999990000" }),

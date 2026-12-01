@@ -70,6 +70,7 @@ import { startHealthServer } from "./health.ts";
 import { isLastAttempt, toJobContext } from "./lib/job-context.ts";
 import { reportJobFailure } from "./lib/job-failure-report.ts";
 import { createRateLimiter } from "./lib/rate-limiter.ts";
+import { recurringJobTemplate } from "./lib/recurring-job.ts";
 import { environment } from "./environment.ts";
 import { createPublishListingProcessor } from "./processors/publish-listing.ts";
 import { createListingAiPersonalizer } from "./lib/listing-ai.ts";
@@ -765,11 +766,7 @@ function deliveryWorkers(context: WorkerContext): Worker[] {
 }
 
 async function scheduleRecurring(queue: Queue, id: string, every: number): Promise<void> {
-  await queue.upsertJobScheduler(
-    id,
-    { every },
-    { name: id, data: {}, opts: { removeOnComplete: 10, removeOnFail: 50 } },
-  );
+  await queue.upsertJobScheduler(id, { every }, recurringJobTemplate(id));
 }
 
 async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {

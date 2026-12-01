@@ -57,9 +57,59 @@ function isFailedQuery(error: Error): boolean {
  * logged with the database error code and the stack frames only.
  */
 function serializeError(error: Error): Record<string, unknown> {
-  if (!isFailedQuery(error)) {
-    return { name: error.name, message: error.message, stack: error.stack };
+  if (isFailedQuery(error)) {
+    return serializeFailedQuery(error);
   }
+  return {
+    name: error.name,
+    code: errorCode(error),
+    details: providerDetails(error),
+    message: error.message,
+    stack: error.stack,
+    cause: serializeCause(error.cause, 1),
+  };
+}
+
+/** How many wrapped errors below the logged one are written: enough to reach a socket error. */
+const CAUSE_DEPTH_LIMIT = 3;
+
+/**
+ * The error a failure wraps, down to the root (a refused fetch, a database error). Only its name,
+ * code and message: the stack is the logged error's, and a failed query keeps its values out.
+ */
+function serializeCause(cause: unknown, depth: number): Record<string, unknown> | undefined {
+  if (!(cause instanceof Error) || depth > CAUSE_DEPTH_LIMIT) {
+    return undefined;
+  }
+  if (isFailedQuery(cause)) {
+    const { name, code, message } = serializeFailedQuery(cause);
+    return { name, code, message };
+  }
+  return {
+    name: cause.name,
+    code: errorCode(cause),
+    details: providerDetails(cause),
+    message: cause.message,
+    cause: serializeCause(cause.cause, depth + 1),
+  };
+}
+
+/** The AppError details that say what a provider answered; free-text `issues` may quote data. */
+const PROVIDER_DETAIL_KEYS = ["status", "retryable", "causes", "listingEnded"] as const;
+
+function providerDetails(error: Error): Record<string, unknown> | undefined {
+  if (!("details" in error) || typeof error.details !== "object" || error.details === null) {
+    return undefined;
+  }
+  const details: object = error.details;
+  const kept = PROVIDER_DETAIL_KEYS.filter((key) => Object.hasOwn(details, key)).map((key) => [
+    key,
+    Reflect.get(details, key),
+  ]);
+  return kept.length === 0 ? undefined : Object.fromEntries(kept);
+}
+
+function serializeFailedQuery(error: Error): Record<string, unknown> {
   const frames = (error.stack ?? "")
     .split("\n")
     .filter((line) => line.trimStart().startsWith("at "));
@@ -118,12 +168,27 @@ function notifyOne(listener: (entry: ProblemLogEntry) => void, entry: ProblemLog
   }
 }
 
+/**
+ * A field JSON cannot hold (a BigInt, a circular object such as a queue job) must not turn the
+ * log call into a second error that hides the first: the entry is written without its fields.
+ */
+function serializedEntry(
+  entry: LogFields & { readonly level: LogLevel; readonly event: string; readonly time: string },
+): string {
+  try {
+    return JSON.stringify(entry, serializeValue);
+  } catch (error) {
+    const { level, event, time } = entry;
+    return JSON.stringify({ level, event, time, unserializableFields: String(error) });
+  }
+}
+
 function write(level: LogLevel, event: string, fields: LogFields): void {
   if (LEVEL_PRIORITY[level] < LEVEL_PRIORITY[minimumLevel()]) {
     return;
   }
-  const entry = { level, event, time: new Date().toISOString(), ...fields };
-  const line = `${JSON.stringify(entry, serializeValue)}\n`;
+  const time = new Date().toISOString();
+  const line = `${serializedEntry({ level, event, time, ...fields })}\n`;
   if (level === "error" || level === "warn") {
     process.stderr.write(line);
     notifyProblemListeners({ level, event, line: line.trimEnd() });

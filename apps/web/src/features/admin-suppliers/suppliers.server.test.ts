@@ -299,4 +299,27 @@ describe("admin CSV orchestration", () => {
     ).resolves.toMatchObject({ active: false, pausedTargets: 1, synchronizationQueued: true });
     expect(mocks.enqueue).toHaveBeenCalledTimes(2);
   });
+  it("logs why a catalog write failed before telling the admin to try again", async () => {
+    const lostConnection = new Error("Connection terminated unexpectedly");
+    mocks.saveSupplier.mockRejectedValue(lostConnection);
+
+    await expect(
+      writeAdminSupplier({
+        supplierId,
+        name: "Fornecedor",
+        niche: "Casa",
+        description: "",
+        state: "MG",
+        city: "Belo Horizonte",
+        logoUrl: null,
+        contactEmail: null,
+        acceptWithinHours: 24,
+        dispatchWithinHours: 48,
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+
+    expect(mocks.warn).toHaveBeenCalledWith("admin_catalog.write_failed", {
+      error: lostConnection,
+    });
+  });
 });

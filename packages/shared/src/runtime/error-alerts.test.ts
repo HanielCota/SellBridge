@@ -97,6 +97,23 @@ describe("error alerts", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("alerts a failure from each queue, though the queues log under the same event", async () => {
+    const fetchMock = okFetch();
+    uninstall = installErrorAlerts({
+      webhookUrl: WEBHOOK_URL,
+      service: "worker",
+      fetch: fetchMock,
+    });
+
+    logger.error("worker.error", { queue: "stock-sync" });
+    logger.error("worker.error", { queue: "erp-invoices" });
+    logger.error("worker.error", { queue: "stock-sync" });
+    await flush();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(sentBody(fetchMock, 1).text).toContain("erp-invoices");
+  });
+
   it("sends the same event once per cooldown and counts the repeats", async () => {
     const fetchMock = okFetch();
     let now = 1_000_000;
