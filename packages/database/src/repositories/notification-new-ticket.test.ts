@@ -3,7 +3,6 @@ import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { notificationDeliveries, notificationPreferences, user } from "../schema/index.ts";
 import { createTestDatabase, createTestTenantPair } from "../testing/fixtures.ts";
-import { serializeWithoutIdsOrTimes } from "../testing/serialize.ts";
 import { queueNewTicketNotices } from "./notification-producers.ts";
 import { createTicket } from "./support-create.ts";
 
@@ -62,7 +61,7 @@ async function emailsOf(userId: string, ticketId: string) {
 }
 
 describe("queueNewTicketNotices", () => {
-  it("e-mails the active support team, never the store, with a link to the team's inbox", async () => {
+  it("no longer e-mails the support team: new tickets wait in the team's inbox", async () => {
     const { ticketId } = await createTicket(database, {
       tenantId: tenants.tenantA,
       userId: people.reseller,
@@ -71,20 +70,12 @@ describe("queueNewTicketNotices", () => {
       body: "Meu CPF e a conta 1234-5 estão no anexo.",
       attachments: [],
     });
-    await queueNewTicketNotices(database, ticketId);
-    await queueNewTicketNotices(database, ticketId);
 
-    const [toAgent] = await emailsOf(people.agent, ticketId);
-    expect(toAgent?.tenantId).toBeNull();
-    expect(toAgent?.content).toMatchObject({
-      subject: "Chamado novo: Repasse não caiu",
-      actionPath: `/admin/chamados/${ticketId}`,
-    });
-    expect(serializeWithoutIdsOrTimes(toAgent?.content)).not.toContain("1234-5");
-    expect(await emailsOf(people.agent, ticketId)).toHaveLength(1);
-    expect(await emailsOf(people.admin, ticketId)).toHaveLength(1);
+    const queued = await queueNewTicketNotices(database, ticketId);
+
+    expect(queued).toBe(0);
+    expect(await emailsOf(people.agent, ticketId)).toEqual([]);
+    expect(await emailsOf(people.admin, ticketId)).toEqual([]);
     expect(await emailsOf(people.reseller, ticketId)).toEqual([]);
-    expect(await emailsOf(people.banned, ticketId)).toEqual([]);
-    expect(await emailsOf(people.muted, ticketId)).toEqual([]);
   });
 });

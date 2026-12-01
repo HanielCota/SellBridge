@@ -12,6 +12,7 @@ import {
 import { createTestDatabase, createTestUsers } from "../testing/fixtures.ts";
 import { createInvoiceScenario } from "../testing/shipment-invoice-fixtures.ts";
 import { invoiceStoppedEvents } from "./notification-invoice-events.ts";
+import { invoiceIssuedEvents } from "./notification-order-news-events.ts";
 import {
   findErpConnection,
   recordErpRefreshFailure,
@@ -317,9 +318,9 @@ function authorize(invoiceId: string) {
 }
 
 describe("authorized notes for the reseller", () => {
-  it("e-mails the reseller's people once, with the parcel's note to attach", async () => {
+  it("no longer e-mails the reseller: the note shows once in the bell, opening the order", async () => {
     const created = await authorizedScenario();
-    const userId = await addMember(created.tenantId);
+    await addMember(created.tenantId);
 
     await authorize(created.invoiceId);
     await authorize(created.invoiceId);
@@ -328,13 +329,31 @@ describe("authorized notes for the reseller", () => {
       .select()
       .from(notificationDeliveries)
       .where(eq(notificationDeliveries.tenantId, created.tenantId));
-    expect(deliveries).toHaveLength(1);
-    expect(deliveries[0]).toMatchObject({
-      recipientId: userId,
-      event: "invoice_authorized",
-      channel: "email",
-      content: { invoiceShipmentId: created.shipmentId },
+    const bell = await invoiceIssuedEvents(database, {
+      tenantId: created.tenantId,
+      since: new Date(Date.now() - 60_000),
+      limit: 10,
     });
+    expect(deliveries).toEqual([]);
+    expect(bell).toEqual([
+      expect.objectContaining({
+        kind: "invoice_issued",
+        invoiceId: created.invoiceId,
+        invoiceNumber: "1234",
+      }),
+    ]);
+  });
+
+  it("keeps a note out of the bell before SEFAZ authorizes it", async () => {
+    const created = await authorizedScenario();
+
+    const bell = await invoiceIssuedEvents(database, {
+      tenantId: created.tenantId,
+      since: new Date(Date.now() - 60_000),
+      limit: 10,
+    });
+
+    expect(bell).toEqual([]);
   });
 
   it("lists a parcel's note from its first step, and its number once SEFAZ authorized it", async () => {
@@ -413,29 +432,7 @@ async function attentionDeliveries(organizationId: string) {
 }
 
 describe("stopped notes for the supplier", () => {
-  it("e-mails the supplier's people once when a note stops", async () => {
-    const created = await authorizedScenario();
-    const organizationId = await supplierWorkspace(created.supplierId);
-
-    await markShipmentInvoiceAttention(database, {
-      invoiceId: created.invoiceId,
-      problem: "Falta o NCM",
-    });
-    await markShipmentInvoiceAttention(database, {
-      invoiceId: created.invoiceId,
-      problem: "Falta o NCM do produto",
-    });
-
-    const deliveries = await attentionDeliveries(organizationId);
-    expect(deliveries).toHaveLength(1);
-    expect(deliveries[0]).toMatchObject({
-      event: "invoice_attention",
-      channel: "email",
-      content: { actionPath: "/fornecedor/painel/pedidos?tab=problem" },
-    });
-  });
-
-  it("e-mails again when the note stops again after a retry", async () => {
+  it("no longer e-mails the supplier when a note stops, nor when it stops again", async () => {
     const created = await authorizedScenario();
     const organizationId = await supplierWorkspace(created.supplierId);
     const stop = () =>
@@ -451,7 +448,7 @@ describe("stopped notes for the supplier", () => {
     });
     await stop();
 
-    expect(await attentionDeliveries(organizationId)).toHaveLength(2);
+    expect(await attentionDeliveries(organizationId)).toEqual([]);
   });
 
   it("tells no one when there is nothing for the supplier to fix", async () => {

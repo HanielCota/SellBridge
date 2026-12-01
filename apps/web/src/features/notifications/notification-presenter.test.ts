@@ -69,6 +69,54 @@ describe("presentNotification", () => {
     expect(notification.href).toBe("/pedidos/order-9");
   });
 
+  it("tells the reseller a note was issued and leads to the order with its files", () => {
+    const notification = presentNotification({
+      kind: "invoice_issued",
+      entityId: "order-4",
+      invoiceId: "invoice-7",
+      at,
+      externalOrderId: "ML-10",
+      supplierName: "Casa Norte",
+      invoiceNumber: "1234",
+    });
+
+    expect(notification).toMatchObject({
+      id: "invoice-issued:invoice-7",
+      title: "Nota fiscal nº 1234 emitida no pedido #ML-10",
+      detail: "Casa Norte emitiu a nota. Baixe o XML e o DANFE no pedido.",
+      href: "/pedidos/order-4",
+    });
+  });
+
+  it("names an issued note without a number when the ERP sent none", () => {
+    const notification = presentNotification({
+      kind: "invoice_issued",
+      entityId: "order-4",
+      invoiceId: "invoice-7",
+      at,
+      externalOrderId: "ML-10",
+      supplierName: "Casa Norte",
+      invoiceNumber: null,
+    });
+
+    expect(notification.title).toBe("Nota fiscal emitida no pedido #ML-10");
+  });
+
+  it("tells the reseller an order was delivered and leads to it", () => {
+    const notification = presentNotification({
+      kind: "order_delivered",
+      entityId: "order-4",
+      at,
+      externalOrderId: "ML-10",
+    });
+
+    expect(notification).toMatchObject({
+      id: "delivered:order-4",
+      title: "Pedido #ML-10 entregue",
+      href: "/pedidos/order-4",
+    });
+  });
+
   it("sends the supplier from a stopped note to the orders with a problem", () => {
     const notification = presentNotification({
       kind: "invoice_stopped",

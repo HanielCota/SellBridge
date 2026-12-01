@@ -42,6 +42,8 @@ const TAB_OF_KIND: Record<NotificationKind, Exclude<NotificationTab, "all">> = {
   supplier_conversation: "messages",
   review_pending: "messages",
   buyer_question: "messages",
+  invoice_issued: "sales",
+  order_delivered: "sales",
 };
 
 export function belongsToTab(notification: AppNotification, tab: NotificationTab): boolean {

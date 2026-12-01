@@ -40,11 +40,19 @@ import { invoiceStoppedEvents, type InvoiceStoppedEvent } from "./notification-i
 import { marketplaceClaimEvents, type MarketplaceClaimEvent } from "./notification-claim-events.ts";
 import { buyerQuestionEvents, type BuyerQuestionEvent } from "./notification-question-events.ts";
 import { findHeldStoresForBell } from "./store-buyer-address.ts";
+import {
+  invoiceIssuedEvents,
+  orderDeliveredEvents,
+  type InvoiceIssuedEvent,
+  type OrderDeliveredEvent,
+} from "./notification-order-news-events.ts";
 
 export type {
   BuyerQuestionEvent,
+  InvoiceIssuedEvent,
   InvoiceStoppedEvent,
   MarketplaceClaimEvent,
+  OrderDeliveredEvent,
   OrderMessageEvent,
   SupportReplyEvent,
   SupplierConversationEvent,
@@ -146,7 +154,9 @@ export type NotificationEvent =
   | ListingUnavailableEvent
   | InvoiceStoppedEvent
   | MarketplaceClaimEvent
-  | BuyerQuestionEvent;
+  | BuyerQuestionEvent
+  | InvoiceIssuedEvent
+  | OrderDeliveredEvent;
 
 export type { ShipmentLateEvent };
 
@@ -479,6 +489,8 @@ async function recentEvents(
     invoiceStoppedEvents(database, input.tenantId, PER_KIND),
     marketplaceClaimEvents(database, input.tenantId, PER_KIND),
     buyerQuestionEvents(database, input.tenantId, PER_KIND),
+    invoiceIssuedEvents(database, { tenantId: input.tenantId, since: since(), limit: PER_KIND }),
+    orderDeliveredEvents(database, { tenantId: input.tenantId, since: since(), limit: PER_KIND }),
   ]);
   return lists.flat();
 }

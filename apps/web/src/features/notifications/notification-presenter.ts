@@ -175,6 +175,26 @@ function invoiceStopped(event: Extract<NotificationEvent, { kind: "invoice_stopp
   };
 }
 
+/** For the reseller: the supplier issued a parcel's note; its files are on the order. */
+function invoiceIssued(event: Extract<NotificationEvent, { kind: "invoice_issued" }>) {
+  const number = event.invoiceNumber === null ? "" : ` nº ${event.invoiceNumber}`;
+  return {
+    id: `invoice-issued:${event.invoiceId}`,
+    title: `Nota fiscal${number} emitida no pedido #${event.externalOrderId}`,
+    detail: `${event.supplierName} emitiu a nota. Baixe o XML e o DANFE no pedido.`,
+    href: `/pedidos/${event.entityId}`,
+  };
+}
+
+function orderDelivered(event: Extract<NotificationEvent, { kind: "order_delivered" }>) {
+  return {
+    id: `delivered:${event.entityId}`,
+    title: `Pedido #${event.externalOrderId} entregue`,
+    detail: "O comprador recebeu. Avalie o fornecedor no pedido.",
+    href: `/pedidos/${event.entityId}`,
+  };
+}
+
 /**
  * A buyer's claim still open: the reseller is told what to do and until when; the supplier
  * only follows it, from its own orders.
@@ -270,6 +290,10 @@ export function presentNotification(event: NotificationEvent): AppNotification {
       return { ...base, ...marketplaceClaim(event) };
     case "buyer_question":
       return { ...base, ...buyerQuestion(event) };
+    case "invoice_issued":
+      return { ...base, ...invoiceIssued(event) };
+    case "order_delivered":
+      return { ...base, ...orderDelivered(event) };
   }
   return {
     ...base,
