@@ -110,6 +110,7 @@ describe("erp catalog export", () => {
     });
     const process = createErpCatalogExportProcessor({
       database,
+      refreshLockDatabase: database,
       cipher,
       blingCredentials: credentials,
       limiter,
@@ -137,6 +138,7 @@ describe("erp catalog export", () => {
     });
     const process = createErpCatalogExportProcessor({
       database,
+      refreshLockDatabase: database,
       cipher,
       blingCredentials: credentials,
       limiter,
@@ -186,6 +188,7 @@ describe("erp catalog export result", () => {
     });
     const process = createErpCatalogExportProcessor({
       database,
+      refreshLockDatabase: database,
       cipher,
       blingCredentials: credentials,
       limiter,
@@ -212,6 +215,7 @@ describe("erp catalog export result", () => {
     });
     const process = createErpCatalogExportProcessor({
       database,
+      refreshLockDatabase: database,
       cipher,
       blingCredentials: credentials,
       limiter,
@@ -279,6 +283,7 @@ describe("erp token refresh", () => {
     );
     const process = createErpTokenRefreshProcessor({
       database,
+      refreshLockDatabase: database,
       cipher,
       blingCredentials: credentials,
       fetchImplementation,
@@ -319,6 +324,7 @@ describe("erp token refresh", () => {
     );
     const process = createErpTokenRefreshProcessor({
       database,
+      refreshLockDatabase: database,
       cipher,
       blingCredentials: credentials,
       fetchImplementation,
@@ -339,6 +345,7 @@ describe("erp token refresh", () => {
     );
     const process = createErpTokenRefreshProcessor({
       database,
+      refreshLockDatabase: database,
       cipher,
       blingCredentials: credentials,
       fetchImplementation,
@@ -357,6 +364,7 @@ describe("erp token refresh", () => {
     const fetchImplementation = vi.fn<typeof fetch>();
     const process = createErpTokenRefreshProcessor({
       database,
+      refreshLockDatabase: database,
       cipher,
       blingCredentials: null,
       fetchImplementation,

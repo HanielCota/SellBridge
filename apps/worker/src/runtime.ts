@@ -179,6 +179,11 @@ function createContext(connectors: ConnectorRegistry, options: WorkerOptions) {
       sharedSlots: createRedisSlotStore(queues.erpInvoices, "bling"),
     }),
     database: createDatabase(environment.DATABASE_URL),
+    /** Bling renewal locks wait on Bling: they must not take connections from the main pool. */
+    refreshLockDatabase: createDatabase(environment.DATABASE_URL, {
+      maxConnections: 2,
+      applicationName: "sellbridge-erp-refresh-lock",
+    }),
     cipher: createTokenCipher(environment.TOKEN_ENCRYPTION_KEY),
     acquireRateLimit: createRateLimiter({ tokensPerInterval: 5, intervalMilliseconds: 1000 })
       .acquire,
@@ -262,6 +267,7 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
   const processDeletedStorePause = createDeletedStorePauseProcessor({ connectors, cipher });
   const processErpRefresh = createErpTokenRefreshProcessor({
     database,
+    refreshLockDatabase: context.refreshLockDatabase,
     cipher,
     blingCredentials: blingCredentials(),
     fetchImplementation: fetch,
@@ -357,6 +363,7 @@ function resellerSaleIssueDependencies(context: WorkerContext): ResellerSaleIssu
         : resellerBlingClient(
             {
               database,
+              refreshLockDatabase: context.refreshLockDatabase,
               cipher,
               blingCredentials: credentials,
               limiter: context.blingLimiter,
@@ -418,6 +425,7 @@ function createResellerInvoiceReader(context: WorkerContext) {
 function erpWorkers(context: WorkerContext): Worker[] {
   const dependencies = {
     database: context.database,
+    refreshLockDatabase: context.refreshLockDatabase,
     cipher: context.cipher,
     blingCredentials: blingCredentials(),
     limiter: context.blingLimiter,
@@ -726,6 +734,7 @@ function deliveryWorkers(context: WorkerContext): Worker[] {
       database,
       readFile: blingInvoiceFileReader({
         database,
+        refreshLockDatabase: context.refreshLockDatabase,
         cipher,
         blingCredentials: blingCredentials(),
         limiter: context.blingLimiter,
@@ -839,6 +848,7 @@ function registerShutdown(
         logger.error("worker.close_failed", { error: closing.reason });
     }
     await context.database.$client.end({ timeout: 5 });
+    await context.refreshLockDatabase.$client.end({ timeout: 5 });
     process.exit(0);
   }
   process.once("SIGINT", () => void shutdown("SIGINT"));

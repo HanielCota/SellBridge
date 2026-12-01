@@ -9,6 +9,26 @@ function json(status: number, body: unknown) {
   return new Response(JSON.stringify(body), { status });
 }
 
+const noop = (): void => {};
+
+/** One renewal at a time, as the database lock does across the web app and the worker. */
+function serialLock(): BlingConnectionStore["withRefreshLock"] {
+  let tail: Promise<void> = Promise.resolve();
+  return async (_connectionId, refresh) => {
+    const previous = tail;
+    let release = noop;
+    tail = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await previous;
+    try {
+      return await refresh();
+    } finally {
+      release();
+    }
+  };
+}
+
 function storeWith(status = "connected") {
   const saved = {
     id: "connection-1",
@@ -24,6 +44,7 @@ function storeWith(status = "connected") {
     markPermissionMissing: vi.fn<NonNullable<BlingConnectionStore["markPermissionMissing"]>>(
       async () => {},
     ),
+    withRefreshLock: serialLock(),
   };
   return { store, saved };
 }
@@ -181,6 +202,7 @@ describe("storedBlingAccess", () => {
       load: store.load,
       rotate: store.rotate,
       markExpired: store.markExpired,
+      withRefreshLock: store.withRefreshLock,
     };
 
     const access = storedBlingAccess({
@@ -192,5 +214,49 @@ describe("storedBlingAccess", () => {
     });
 
     expect(access.permissionMissing).toBeUndefined();
+  });
+
+  it("lets two renewals at once share one new pair instead of expiring the connection", async () => {
+    let saved = {
+      id: "connection-1",
+      status: "connected",
+      accessTokenEnc: cipher.encrypt("access-old"),
+      refreshTokenEnc: cipher.encrypt("refresh-old"),
+      expiresAt: new Date(0),
+    };
+    const store: BlingConnectionStore = {
+      load: async () => saved,
+      rotate: vi.fn<BlingConnectionStore["rotate"]>(async (_id, previous, tokens) => {
+        if (previous !== saved.refreshTokenEnc) {
+          return false;
+        }
+        saved = { ...saved, ...tokens };
+        return true;
+      }),
+      markExpired: vi.fn<BlingConnectionStore["markExpired"]>(async () => {}),
+      withRefreshLock: serialLock(),
+    };
+    // Bling: the first use of a refresh token issues a new pair, any later use is refused.
+    const fetchImplementation = vi.fn<typeof fetch>(async () => {
+      if (fetchImplementation.mock.calls.length === 1) {
+        await new Promise((settle) => setTimeout(settle, 20));
+        return json(200, {
+          access_token: "a2",
+          refresh_token: "r2",
+          expires_in: 21600,
+          token_type: "Bearer",
+        });
+      }
+      return json(400, { error: { type: "invalid_grant", message: "x" } });
+    });
+    const access = () =>
+      storedBlingAccess({ accountKey: "s1", credentials, cipher, store, fetchImplementation });
+
+    const [first, second] = await Promise.all([access().refresh(), access().refresh()]);
+
+    expect(first.accessToken).toBe("a2");
+    expect(second.accessToken).toBe("a2");
+    expect(fetchImplementation).toHaveBeenCalledTimes(1);
+    expect(store.markExpired).not.toHaveBeenCalled();
   });
 });

@@ -6,6 +6,8 @@ import {
   recordResellerErpRefreshFailure,
   rotateErpTokens,
   rotateResellerErpTokens,
+  withErpRefreshLock,
+  type ErpConnectionKind,
 } from "@sellbridge/database/repositories";
 import { isMarketplaceAuthError, type FetchLike } from "@sellbridge/marketplaces";
 import {
@@ -19,6 +21,8 @@ import type { TokenCipher } from "@sellbridge/shared/token-cipher";
 
 export interface ErpTokenRefreshDependencies {
   readonly database: Database;
+  /** A small pool of its own for the Bling renewal lock (`withErpRefreshLock`). */
+  readonly refreshLockDatabase: Database;
   readonly cipher: TokenCipher;
   /** Null while the Bling app keys are not configured: nothing is refreshed. */
   readonly blingCredentials: BlingAppCredentials | null;
@@ -40,6 +44,7 @@ const PASSING_FAILURE_MESSAGE = "Falha ao renovar o acesso ao Bling; tentaremos 
 /** A connection to renew, a supplier's or a reseller's, with how its table saves the outcome. */
 interface RefreshTarget {
   readonly id: string;
+  readonly kind: ErpConnectionKind;
   readonly refreshTokenEnc: string | null;
   /** Who owns it, for the logs: `{ supplierId }` or `{ tenantId }`. */
   readonly owner: Readonly<Record<string, string>>;
@@ -47,8 +52,10 @@ interface RefreshTarget {
   readonly recordFailure: typeof recordErpRefreshFailure;
 }
 
+type RenewalDependencies = ErpTokenRefreshDependencies & { blingCredentials: BlingAppCredentials };
+
 async function refreshOne(
-  dependencies: ErpTokenRefreshDependencies & { blingCredentials: BlingAppCredentials },
+  dependencies: RenewalDependencies,
   connection: RefreshTarget,
 ): Promise<keyof ErpTokenRefreshSummary> {
   const refreshTokenEnc = connection.refreshTokenEnc;
@@ -60,6 +67,19 @@ async function refreshOne(
     });
     return "failed";
   }
+  // A renewal of the same account on demand (web or worker) waits, and the other way round.
+  return withErpRefreshLock(
+    dependencies.refreshLockDatabase,
+    { kind: connection.kind, connectionId: connection.id },
+    async () => renewHeld(dependencies, connection, refreshTokenEnc),
+  );
+}
+
+async function renewHeld(
+  dependencies: RenewalDependencies,
+  connection: RefreshTarget,
+  refreshTokenEnc: string,
+): Promise<keyof ErpTokenRefreshSummary> {
   try {
     const tokens = await refreshBlingTokens(
       {
@@ -110,6 +130,7 @@ async function expiringConnections(database: Database): Promise<RefreshTarget[]>
   return [
     ...suppliers.map((connection) => ({
       id: connection.id,
+      kind: "supplier" as const,
       refreshTokenEnc: connection.refreshTokenEnc,
       owner: { supplierId: connection.supplierId },
       rotate: rotateErpTokens,
@@ -117,6 +138,7 @@ async function expiringConnections(database: Database): Promise<RefreshTarget[]>
     })),
     ...resellers.map((connection) => ({
       id: connection.id,
+      kind: "reseller" as const,
       refreshTokenEnc: connection.refreshTokenEnc,
       owner: { tenantId: connection.tenantId },
       rotate: rotateResellerErpTokens,

@@ -6,6 +6,7 @@ import {
   recordResellerErpRefreshFailure,
   rotateErpTokens,
   rotateResellerErpTokens,
+  withErpRefreshLock,
 } from "@sellbridge/database/repositories";
 import {
   createBlingClient,
@@ -16,6 +17,7 @@ import {
 } from "@sellbridge/marketplaces/bling";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
+import { erpRefreshLockDatabase } from "@/lib/server/erp-refresh-lock-database";
 import { tokenCipher } from "@/lib/server/marketplaces";
 import { sharedRateSlots } from "@/lib/server/queues";
 import { blingCredentialsFrom } from "./bling-connection";
@@ -52,6 +54,8 @@ export function supplierBlingClient(
             expired: true,
           });
         },
+        withRefreshLock: async (connectionId, refresh) =>
+          withErpRefreshLock(erpRefreshLockDatabase(), { kind: "supplier", connectionId }, refresh),
         markPermissionMissing: async (connectionId, accessTokenEnc) => {
           await markErpPermissionMissing(database, {
             connectionId,
@@ -81,6 +85,8 @@ export function resellerBlingClient(
         load: async () => findResellerErpConnection(database, { tenantId, provider: "bling" }),
         rotate: async (connectionId, previousRefreshTokenEnc, tokens) =>
           rotateResellerErpTokens(database, { connectionId, previousRefreshTokenEnc, tokens }),
+        withRefreshLock: async (connectionId, refresh) =>
+          withErpRefreshLock(erpRefreshLockDatabase(), { kind: "reseller", connectionId }, refresh),
         markExpired: async (connectionId, refreshTokenEnc, lastError) => {
           await recordResellerErpRefreshFailure(database, {
             connectionId,
