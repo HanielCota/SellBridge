@@ -19,13 +19,13 @@ function totalStock(grid: GridFormState): number {
 }
 
 /** "R$ 99,90" when every combination asks the same, "R$ 99,90 a R$ 119,90" otherwise. */
-function PriceRange({ grid }: { grid: GridFormState }) {
+function PriceRange({ grid, onFix }: { grid: GridFormState; onFix: (field: string) => void }) {
   const prices = grid.combinations
     .map((combination) => parseCsvMoney(combination.suggestedPrice))
     .filter((cents) => cents !== null && cents > 0)
     .map((cents) => cents ?? 0);
   if (prices.length === 0) {
-    return <>Não informado</>;
+    return <Missing field="grid.combinations" onFix={onFix} />;
   }
   const lowest = Math.min(...prices);
   const highest = Math.max(...prices);
@@ -115,7 +115,7 @@ export function GridReviewStep({
         </SummaryRow>
         <SummaryRow label="Estoque">{countOf(totalStock(grid), "unidade", "unidades")}</SummaryRow>
         <SummaryRow label="Preço sugerido">
-          <PriceRange grid={grid} />
+          <PriceRange grid={grid} onFix={onFix} />
         </SummaryRow>
         <SummaryRow label="Fotos">
           {values.imageUrls.length === 0 ? (
