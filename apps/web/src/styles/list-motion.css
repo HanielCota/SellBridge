@@ -203,3 +203,50 @@
     clip-path: inset(0 0 0 0);
   }
 }
+
+/*
+ * Monthly reports: the blocks rise in order, the figures one after another, and each chart
+ * draws from the left once it scrolls into view. Paper (the PDF) always shows every chart.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .report-motion > * {
+    animation: list-rise 420ms var(--ease-out-strong) var(--block-delay, 0ms) backwards;
+
+    &:nth-child(2) {
+      --block-delay: 80ms;
+    }
+    &:nth-child(n + 3) {
+      --block-delay: 160ms;
+    }
+  }
+
+  .report-motion dl > * {
+    animation: list-rise-small 360ms var(--ease-out-strong) var(--item-delay, 0ms) backwards;
+
+    &:nth-child(2) {
+      --item-delay: 50ms;
+    }
+    &:nth-child(3) {
+      --item-delay: 100ms;
+    }
+    &:nth-child(n + 4) {
+      --item-delay: 150ms;
+    }
+  }
+
+  /* The child is clipped, not the watched box: a fully clipped box never counts as in view. */
+  .reveal-on-view:not(.is-seen) > * {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  .reveal-on-view.is-seen > * {
+    animation: chart-reveal 1000ms var(--ease-out-strong) 150ms backwards;
+  }
+}
+
+@media print {
+  .reveal-on-view > * {
+    clip-path: none;
+    animation: none;
+  }
+}
