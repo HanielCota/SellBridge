@@ -3,6 +3,7 @@ import {
   averageTicketCents,
   brazilHour,
   firstNameOf,
+  isBeforeFirstSale,
   formatMarginChange,
   greetingFor,
   marginChangePoints,
@@ -122,5 +123,27 @@ describe("marginChangePoints", () => {
     expect(formatMarginChange(1.2)).toBe("+1,2 p.p.");
     expect(formatMarginChange(-0.5)).toBe("−0,5 p.p.");
     expect(formatMarginChange(0)).toBe("igual");
+  });
+});
+
+describe("isBeforeFirstSale", () => {
+  const quiet = {
+    setupPending: true,
+    orders: 0,
+    cancelledOrders: 0,
+    previousOrders: 0,
+    onDefaultPeriod: true,
+  };
+
+  it("keeps the normal page when a quiet period is picked, so the period buttons stay", () => {
+    expect(isBeforeFirstSale({ ...quiet, onDefaultPeriod: false })).toBe(false);
+  });
+
+  it("keeps the normal page when the period before had sales", () => {
+    expect(isBeforeFirstSale({ ...quiet, previousOrders: 3 })).toBe(false);
+  });
+
+  it("shows the way to the first sale on the default view of a new account", () => {
+    expect(isBeforeFirstSale(quiet)).toBe(true);
   });
 });

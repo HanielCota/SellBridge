@@ -17,7 +17,7 @@ function splitHref(href: string): { to: string; search: Record<string, string> }
   return { to: url.pathname, search: Object.fromEntries(url.searchParams) };
 }
 
-function CaseItem({ item }: { item: ReportCase }) {
+function CaseItem({ item, linkLabel }: { item: ReportCase; linkLabel: string }) {
   return (
     <li className="flex flex-wrap items-start gap-x-4 gap-y-1 border-t border-border py-3 first:border-t-0">
       <div className="min-w-0 flex-1">
@@ -32,7 +32,7 @@ function CaseItem({ item }: { item: ReportCase }) {
           {...splitHref(item.href)}
           className={cn(buttonVariants({ variant: "link" }), "print:hidden")}
         >
-          Ver item
+          {linkLabel}
         </Link>
       ) : null}
     </li>
@@ -59,7 +59,15 @@ function MoreCases({ more, href }: { more: number; href: string | null }) {
   );
 }
 
-function CaseList({ tab, moreHref }: { tab: ReportCaseTab; moreHref: string | null }) {
+function CaseList({
+  tab,
+  moreHref,
+  linkLabel,
+}: {
+  tab: ReportCaseTab;
+  moreHref: string | null;
+  linkLabel: string;
+}) {
   if (tab.items.length === 0) {
     return <p className="py-3 text-sm text-muted-foreground">Nenhum caso neste período.</p>;
   }
@@ -67,7 +75,7 @@ function CaseList({ tab, moreHref }: { tab: ReportCaseTab; moreHref: string | nu
     <>
       <ul>
         {tab.items.map((item) => (
-          <CaseItem key={item.id} item={item} />
+          <CaseItem key={item.id} item={item} linkLabel={linkLabel} />
         ))}
       </ul>
       {tab.more > 0 ? <MoreCases more={tab.more} href={moreHref} /> : null}
@@ -81,20 +89,22 @@ function CaseList({ tab, moreHref }: { tab: ReportCaseTab; moreHref: string | nu
 export function ReportCases({
   tabs,
   moreHref = null,
+  note = "Os itens que pedem uma ação, com o link para cada um.",
+  linkLabel = "Ver item",
 }: {
   tabs: readonly ReportCaseTab[];
   /** The spreadsheet that lists every case, for the ones past the first few. */
   moreHref?: string | null;
+  note?: string;
+  /** The link on each case ("Ver chamado"). */
+  linkLabel?: string;
 }) {
   const [current, setCurrent] = useState(() => openingCaseTab(tabs));
   if (tabs.length === 0) {
     return null;
   }
   return (
-    <ReportCard
-      title="Casos pra olhar"
-      note="Os itens que pedem uma ação, com o link para cada um."
-    >
+    <ReportCard title="Casos pra olhar" note={note}>
       <div
         role="tablist"
         aria-label="Tipos de caso"
@@ -125,7 +135,8 @@ export function ReportCases({
           className={cn(tab.key !== current && "hidden print:block", "print:mb-4")}
         >
           <h3 className="mb-1 hidden text-sm font-semibold print:block">{tab.label}</h3>
-          <CaseList tab={tab} moreHref={moreHref} />
+          {tab.note ? <p className="mb-1 text-footnote text-muted-foreground">{tab.note}</p> : null}
+          <CaseList tab={tab} moreHref={moreHref} linkLabel={linkLabel} />
         </div>
       ))}
     </ReportCard>

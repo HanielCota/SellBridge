@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { RESPONSE_TARGET_HOURS } from "@sellbridge/shared/ticket-rules";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -28,6 +29,8 @@ const userId = randomUUID();
 let tenants: Awaited<ReturnType<typeof createTestTenants>>;
 let tenantId = "";
 const DAY = 86_400_000;
+const HOUR = 3_600_000;
+const awaitingSince = new Date(Date.now() - 30 * HOUR);
 
 beforeAll(async () => {
   tenants = await createTestTenants(database, 1);
@@ -83,7 +86,7 @@ beforeAll(async () => {
     },
   ]);
   await database.insert(tickets).values([
-    { tenantId, createdById: userId, subject: "Aguardando", status: "open" },
+    { tenantId, createdById: userId, subject: "Aguardando", status: "open", awaitingSince },
     { tenantId, createdById: userId, subject: "Respondido", status: "answered" },
   ]);
   await database.insert(session).values([
@@ -134,6 +137,8 @@ describe("customers", () => {
       hasSupplier: false,
       previousOrders: 1,
       waitingTickets: 1,
+      oldestWaitingSince: awaitingSince,
+      nextResponseDueAt: new Date(awaitingSince.getTime() + RESPONSE_TARGET_HOURS.normal * HOUR),
       stores: [
         {
           marketplace: "mock",

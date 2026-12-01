@@ -49,26 +49,67 @@ describe("admin monthly report", () => {
     expect(metric("Respondidos dentro do prazo")).toMatchObject({
       rate: 1 / 3,
       base: "de 3 respondidos ou com prazo vencido",
-      target: { value: 0.8, kind: "min" },
+      target: { value: 0.9, kind: "min" },
     });
-    expect(metric("Nota média")).toMatchObject({ rate: 3.5, base: "de 2 notas" });
+    expect(metric("Nota média")).toMatchObject({
+      rate: 3.5,
+      base: "de 2 notas",
+      target: { value: 4.5, kind: "min" },
+    });
+    expect(metric("Resolvidos sem reabrir")).toMatchObject({
+      target: { value: 0.9, kind: "min" },
+    });
+  });
+
+  it("names each topic once, the same in the indicators and the topic chart", () => {
+    const bars = chart("grouped_bars").items.map((item) => item.label);
+
+    expect(bars).toContain("Dinheiro das vendas ou cobrança");
+    expect(metric("Dinheiro das vendas ou cobrança").indent).toBe(true);
+  });
+
+  it("leads with the team tab's five figures, under its names", () => {
+    const headlines = report().headlines;
+
+    expect(headlines.map((row) => [row.label, row.target])).toEqual([
+      ["Resolvidos", null],
+      ["1ª resposta (normal)", null],
+      ["Respondidos no prazo", { value: 0.9, kind: "min" }],
+      ["Resolvidos que não voltaram", { value: 0.9, kind: "min" }],
+      ["Nota dos clientes", { value: 4.5, kind: "min" }],
+    ]);
+    expect(headlines[2]).toMatchObject({ count: 1 / 3, countFormat: "rate", rate: null });
+    expect(headlines[4]).toMatchObject({ count: 3.5, countFormat: "rating" });
   });
 
   it("lists who worked in the period, a former member included, and leaves out who did not", () => {
     const team = report().team ?? [];
     expect(team.map((row) => row.id)).toEqual([ANA.id, BIA.id, CARLA.id]);
-    expect(team[0]).toMatchObject({
-      name: "Ana Souza",
-      days: 2,
-      total: 1,
-      topCategory: "Pedido ou entrega",
-    });
-    expect(team[1]).toMatchObject({
-      averageRating: 2,
-      ratings: 1,
-      medianMinutes: 300,
-      onTimeRate: 0,
-    });
+    expect(team[0]?.name).toBe("Ana Souza");
+    expect(team[0]?.facts.map((fact) => fact.label)).toEqual([
+      "Resolveu",
+      "Responde em",
+      "No prazo",
+      "Não voltaram",
+      "Nota",
+    ]);
+    expect(team[1]?.facts.find((fact) => fact.label === "Nota")?.value).toBe("2");
+    expect(team[1]?.facts.find((fact) => fact.label === "No prazo")?.value).toBe("0%");
+  });
+
+  it("judges a closed month's team without the tickets late today", () => {
+    const team = report().team ?? [];
+
+    expect(team.map((row) => row.standing.text)).not.toContain("1 fora do prazo");
+    expect(team.some((row) => row.reason.startsWith("Tem "))).toBe(false);
+  });
+
+  it("gives each person the team tab's word and the reason for it", () => {
+    const [first] = report().team ?? [];
+
+    expect(first?.standing.text).not.toBe("");
+    expect(first?.reason).not.toBe("");
+    expect(first?.role).toContain("·");
   });
 
   it("draws the charts from the same rows", () => {
@@ -94,8 +135,20 @@ describe("admin monthly report", () => {
       detail: '"Demorou demais"',
       href: "/admin/chamados/bbbbbbbb-0000-0000-0000-000000000000",
     });
-    expect(tabs.find((tab) => tab.key === "fora-do-prazo")?.items).toHaveLength(2);
-    expect(tabs.find((tab) => tab.key === "reabertos")?.items).toHaveLength(1);
+    expect(tabs.find((tab) => tab.key === "com-atraso")?.items).toHaveLength(2);
+    expect(tabs.find((tab) => tab.key === "voltaram")?.items).toHaveLength(1);
+  });
+
+  it("opens the cases on the ones that came back and leads each case with its subject", () => {
+    const tabs = report().cases;
+
+    expect(tabs.map((tab) => tab.label)).toEqual([
+      "Voltaram depois de resolvidos",
+      "Notas baixas",
+      "Respondidos com atraso no mês",
+    ]);
+    expect(tabs[1]?.items[0]?.title.startsWith("#")).toBe(false);
+    expect(tabs[1]?.items[0]?.meta).toMatch(/#[0-9A-F]+$/);
   });
 
   it("states the credit rule and survives the snapshot round trip", () => {

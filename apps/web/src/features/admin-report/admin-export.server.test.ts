@@ -44,6 +44,8 @@ const CUSTOMER: CustomerSummary = {
   hasSupplier: false,
   stores: [],
   waitingTickets: 0,
+  oldestWaitingSince: null,
+  nextResponseDueAt: null,
   lastSeenAt: NOW,
   courtesyExpiresAt: null,
 };

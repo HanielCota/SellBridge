@@ -2,6 +2,7 @@ import type { AdminReportRows } from "@sellbridge/database/repositories";
 import type { ReportPeriod } from "@sellbridge/shared/report-period";
 import {
   buildTeam,
+  teamBySubject,
   type AgentPerformance,
   type OpenedTicketRow,
   type RatingRow,
@@ -10,6 +11,7 @@ import {
   type TeamReplyRow,
 } from "@sellbridge/shared/support-performance";
 import type { TicketCategory } from "@sellbridge/shared/ticket-rules";
+import { peopleBySituation } from "@/features/support/performance-team";
 
 /*
  * The support rows cut to calendar windows (the report's period and the one it is compared
@@ -75,7 +77,7 @@ function worked(agent: AgentPerformance): boolean {
 }
 
 /**
- * Everyone who worked in the period (replied or closed), most closes first and then by name:
+ * Everyone who worked in the period (replied or closed), who needs a look first as on the team tab:
  * the order "Atendente 1, 2…" follows on the page and in every spreadsheet.
  */
 export function adminTeamOf(
@@ -90,22 +92,17 @@ export function adminTeamOf(
       previousResolutions: period.previous.resolutions,
       ratings: period.current.ratings,
       replies: period.current.replies,
-      queue: rows.performance.queue,
+      // The month is judged on its own tickets: today's queue would freeze into a closed month's
+      // snapshot (the strip above the report shows the queue right now).
+      queue: [],
     },
-    // One bucket and no subject yardstick: the report has no per-week chart or standing.
-    { now, bucketStarts: [], teamBySubject: new Map() },
+    // One bucket (no per-week chart), and the team's own subject yardstick for each word.
+    { now, bucketStarts: [], teamBySubject: teamBySubject(period.current.resolutions, now) },
   );
-  return team
-    .filter(worked)
-    .toSorted(
-      (first, second) =>
-        (second.resolved.current ?? 0) - (first.resolved.current ?? 0) ||
-        first.name.localeCompare(second.name, "pt-BR"),
-    )
-    .map((performance) => ({
-      performance,
-      former: formerIds.has(performance.id),
-      replies: period.current.replies.filter((row) => row.authorId === performance.id).length,
-      topCategory: topCategoryOf(performance),
-    }));
+  return peopleBySituation(team.filter(worked)).map((performance) => ({
+    performance,
+    former: formerIds.has(performance.id),
+    replies: period.current.replies.filter((row) => row.authorId === performance.id).length,
+    topCategory: topCategoryOf(performance),
+  }));
 }

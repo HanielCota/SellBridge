@@ -29,14 +29,14 @@ export function wholeMarginPercent(marginPercent: number): number {
 }
 
 /**
- * The margin in the catalog's words: a negative one is a loss and is called one, never "margem
- * -2%", which read like a thin margin (partners' report of 23/11/2026).
+ * The margin in the catalog's words, or null on a loss: the card then shows only the cost
+ * (Guilherme, 30/11/2026), never "margem -2%" nor a "prejuízo" tag.
  */
-export function marginWords(marginPercent: number): { text: string; loss: boolean } {
+export function marginWords(marginPercent: number): string | null {
   if (marginPercent < 0) {
-    return { text: "prejuízo", loss: true };
+    return null;
   }
-  return { text: `margem ${wholeMarginPercent(marginPercent)}%`, loss: false };
+  return `margem ${wholeMarginPercent(marginPercent)}%`;
 }
 
 export function isLowStock(stock: number): boolean {

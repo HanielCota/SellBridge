@@ -43,7 +43,7 @@ describe("team navigation", () => {
     expect(labels.slice(labels.indexOf("Envios") + 1)).toEqual([
       "Problemas",
       "Configurações",
-      "Equipe",
+      "Acessos da equipe",
       "Auditoria",
       "Avaliações",
     ]);
@@ -129,6 +129,10 @@ describe("team pages that only had a link inside another page", () => {
       "/admin/chamados/metricas",
     );
     expect(activeNavItemTo(ADMIN_NAV_ITEMS, "/admin/chamados/ticket-1")).toBe("/admin/chamados");
+  });
+
+  it("lights the support metrics on the support report", () => {
+    expect(activeNavItemTo(ADMIN_NAV_ITEMS, "/admin/relatorio")).toBe("/admin/chamados/metricas");
   });
 
   // Since 2026-11-04 products need no team review: the old queue left the menu, so a link into

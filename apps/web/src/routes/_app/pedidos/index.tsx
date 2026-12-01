@@ -29,6 +29,7 @@ import { SupplierLogo } from "@/components/suppliers/supplier-logo";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { operationsQueryOptions } from "@/features/fulfillment/fulfillment.queries";
+import { attentionCountsQueryOptions } from "@/features/navigation/navigation.queries";
 import type { listOrderReviews } from "@/features/orders/orders.functions";
 import { orderReviewsQueryOptions } from "@/features/orders/orders.queries";
 import {
@@ -75,7 +76,12 @@ export const Route = createFileRoute("/_app/pedidos/")({
     if (search.view === "tracking") {
       return prefetchTracking(context.queryClient, search.trackOrder);
     }
-    return prefetchOnServer(context.queryClient, operationsQueryOptions(operationsQuery(search)));
+    // The "pedidos pagos esperando" notice reads its own count: fetched with the list, so it
+    // arrives with the page instead of popping in a moment later.
+    return Promise.all([
+      prefetchOnServer(context.queryClient, operationsQueryOptions(operationsQuery(search))),
+      prefetchOnServer(context.queryClient, attentionCountsQueryOptions()),
+    ]);
   },
   head: () => ({ meta: [{ title: "Pedidos | SellBridge" }] }),
   component: OrdersPage,

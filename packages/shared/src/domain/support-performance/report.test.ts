@@ -287,7 +287,13 @@ describe("buildSupportPerformanceReport", () => {
       },
     ];
     const result = report({ queue });
-    expect(result.queue).toEqual({ open: 2, waiting: 2, overdue: 1, unassigned: 1 });
+    expect(result.queue).toEqual({
+      open: 2,
+      waiting: 2,
+      overdue: 1,
+      unassigned: 1,
+      unassignedOverdue: 0,
+    });
     expect(agent(result, "bia").standing).toBe("overdue");
     expect(result.team[0]?.id).toBe("bia");
     expect(result.attention.map((item) => item.kind)).toEqual(["overdue", "unassigned"]);
@@ -318,6 +324,29 @@ describe("buildSupportPerformanceReport", () => {
     });
     expect(quarter.bucket).toBe("week");
     expect(quarter.series.every((point) => /^\d{4}-\d{2}-\d{2}$/.test(point.start))).toBe(true);
+  });
+});
+
+describe("the day the overview leads with", () => {
+  it("counts only today's tickets inside a longer period that reaches today", () => {
+    const result = report({ opened: [opened({ createdAt: daysAgo(0, 1) }), opened()] });
+
+    expect(result.today?.isToday).toBe(true);
+    expect(result.today?.opened).toBe(1);
+  });
+
+  it("has no day for a period that ended before today", () => {
+    const result = buildSupportPerformanceReport({
+      rows: rowsWith({ opened: [opened()] }),
+      now: NOW,
+      period: {
+        preset: "custom",
+        ...resolvePeriod({ period: "custom", from: "2026-10-01", to: "2026-10-10" }, NOW),
+      },
+      origin: "todos",
+    });
+
+    expect(result.today).toBeNull();
   });
 });
 

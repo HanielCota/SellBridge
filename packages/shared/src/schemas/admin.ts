@@ -154,9 +154,15 @@ export const AUDIT_SOURCES = ["account", "catalog", "support"] as const;
 export const auditSourceSchema = z.enum(AUDIT_SOURCES);
 export type AuditSourceFilter = z.infer<typeof auditSourceSchema>;
 
+/** How far back the trail goes; the URL keeps the team's words. */
+export const AUDIT_PERIODS = ["hoje", "7-dias", "30-dias"] as const;
+export type AuditPeriod = (typeof AUDIT_PERIODS)[number];
+
 /** `/admin/auditoria` (item 28.b): what the team did, newest first. */
 export const auditSearchSchema = z.object({
   source: optionalParameter(auditSourceSchema),
+  actor: optionalParameter(z.string().trim().min(1).max(64)),
+  period: optionalParameter(z.enum(AUDIT_PERIODS)),
   query: withFallback(searchQuery().optional(), undefined),
   page: withFallback(pageNumberSchema.default(1), 1),
   pageSize: withFallback(z.coerce.number().int().min(10).max(100).default(25), 25),

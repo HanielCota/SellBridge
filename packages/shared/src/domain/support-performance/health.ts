@@ -4,6 +4,8 @@ import type {
   HealthDrillItem,
   HealthLevel,
   HealthMetricKey,
+  LateWaitBucket,
+  LateWaitKey,
   OpenedTicketRow,
   QueueRow,
   Rate,
@@ -225,6 +227,44 @@ function ratingCountsOf(ratings: readonly RatingRow[]): SupportHealth["ratingCou
   return counts;
 }
 
+const HOUR_MINUTES = 60;
+const LATE_WAIT_LIMITS: readonly { key: LateWaitKey; upToMinutes: number }[] = [
+  { key: "up_to_2h", upToMinutes: 2 * HOUR_MINUTES },
+  { key: "from_2h_to_8h", upToMinutes: 8 * HOUR_MINUTES },
+  { key: "from_8h_to_24h", upToMinutes: 24 * HOUR_MINUTES },
+  { key: "over_24h", upToMinutes: Number.POSITIVE_INFINITY },
+];
+
+function lateWaitKey(minutes: number): LateWaitKey {
+  const limit = LATE_WAIT_LIMITS.find((candidate) => minutes <= candidate.upToMinutes);
+  if (limit === undefined) {
+    throw new Error(`no wait bucket for ${minutes} minutes`);
+  }
+  return limit.key;
+}
+
+/** How many tickets each assignee has; null is "sem responsável". Most tickets first. */
+function countByAgent(rows: readonly QueueRow[]): LateWaitBucket["byAgent"] {
+  const counts = new Map<string | null, number>();
+  for (const row of rows) {
+    counts.set(row.assigneeId, (counts.get(row.assigneeId) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([agentId, count]) => ({ agentId, count }))
+    .toSorted((first, second) => second.count - first.count);
+}
+
+/** The late-right-now tickets in four wait bands, each split by who has the ticket. */
+export function lateByWait(queue: readonly QueueRow[], now: Date): LateWaitBucket[] {
+  const late = queue.filter((row) => row.overdue);
+  const waitKeyOf = (row: QueueRow) =>
+    lateWaitKey(row.awaitingSince === null ? 0 : minutesBetween(row.awaitingSince, now));
+  return LATE_WAIT_LIMITS.map(({ key }) => {
+    const rows = late.filter((row) => waitKeyOf(row) === key);
+    return { key, total: rows.length, byAgent: countByAgent(rows) };
+  });
+}
+
 export function buildSupportHealth(input: {
   opened: Periods<OpenedTicketRow>;
   resolutions: Periods<ResolutionRow>;
@@ -242,5 +282,6 @@ export function buildSupportHealth(input: {
     level: overallLevel(metrics.map((metric) => metric.level)),
     metrics,
     ratingCounts: ratingCountsOf(input.ratings.current),
+    lateByWait: lateByWait(input.queue, input.now),
   };
 }

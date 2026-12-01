@@ -8,7 +8,12 @@ import {
   createTestTenants,
   createTestUsers,
 } from "../testing/fixtures.ts";
-import { listAuditEntries, recordCatalogEvent } from "./admin-audit.ts";
+import {
+  countAuditBySource,
+  listAuditActors,
+  listAuditEntries,
+  recordCatalogEvent,
+} from "./admin-audit.ts";
 import { recordAdminEvent } from "./customer-care.ts";
 
 /*
@@ -134,5 +139,17 @@ describe("global audit", () => {
     expect(result.items).toEqual([
       expect.objectContaining({ action: "supplier.saved", actorName: null, actorId: null }),
     ]);
+  });
+  it("counts each source with the same filters as the list", async () => {
+    const counts = await countAuditBySource(database, { actorId: staffId });
+
+    expect(counts).toEqual({ account: 1, catalog: 1, support: 1 });
+  });
+
+  it("lists the people who acted, without the resellers", async () => {
+    const actors = await listAuditActors(database);
+
+    expect(actors).toContainEqual({ id: staffId, name: "Ana Admin" });
+    expect(actors.map((actor) => actor.id)).not.toContain(customerId);
   });
 });

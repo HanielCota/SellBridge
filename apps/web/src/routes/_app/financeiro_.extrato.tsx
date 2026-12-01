@@ -2,6 +2,7 @@ import { CloseIcon, MagniferIcon, Wallet2Icon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { OrderFinancialRow } from "@sellbridge/database/repositories";
 import {
+  FINANCIAL_PERIOD_PRESETS,
   FINANCIAL_SORTS,
   financialSearchSchema,
   ORDER_STAGES,
@@ -26,7 +27,6 @@ import { ExportLink } from "@/components/reports/export-link";
 import { PeriodFilters } from "@/components/reports/period-filters";
 import { ALL_STORES, chosenStore, storeFilterGroup } from "@/components/reports/store-filter-group";
 import { type DayTotal, OrderStatement } from "@/components/financials/order-statement";
-import { StatementTotals } from "@/components/financials/statement-totals";
 import { SupplierCreditsProvider } from "@/components/financials/supplier-credit";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -104,11 +104,10 @@ function StatementContent() {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
 
-  const { days, day, orders, stores, period, summary } = query.data;
+  const { days, day, orders, stores, period } = query.data;
   const hasFilters = search.query !== undefined || search.stage !== undefined;
   return (
     <section aria-labelledby="extrato-heading" className="space-y-4">
-      <StatementTotals summary={summary} />
       <OrderFilters day={day} stores={stores} period={period} />
       <SupplierCreditsProvider credits={query.data.supplierCredits}>
         <FinancialOrders
@@ -291,6 +290,7 @@ function OrderFilters({ day, stores, period }: OrderFiltersProps) {
       >
         <PeriodFilters
           search={search}
+          presets={FINANCIAL_PERIOD_PRESETS}
           resolvedFrom={period.fromDate}
           resolvedTo={period.toDate}
           // Another period has other days: a picked one would not carry over meaningfully.

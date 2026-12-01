@@ -3,7 +3,6 @@ import {
   type AgentPerformance,
 } from "@sellbridge/shared/support-performance";
 import { formatPercent } from "@/lib/percent";
-import { formatSmartDate } from "@/lib/relative-time";
 import { formatMinutes, formatRate } from "./performance-format";
 
 /*
@@ -73,11 +72,14 @@ export function standingReason(agent: AgentPerformance): string {
   return `${formatRate(agent.onTime)} no prazo · ${noReopen}`;
 }
 
-/** What is with the person right now and when they last answered. */
-export function nowLine(agent: Pick<AgentPerformance, "openNow" | "lastReplyAt">): string {
-  const open = `${count.format(agent.openNow)} ${agent.openNow === 1 ? "chamado" : "chamados"} com a pessoa`;
-  if (agent.lastReplyAt === null) {
-    return `${open} · sem respostas no período`;
+/**
+ * The one figure that put the person on the "precisa de apoio" list: first replies on time when
+ * they fell under the minimum, otherwise tickets solved without reopening.
+ */
+export function supportGapText(agent: Pick<AgentPerformance, "onTime" | "noReopen">): string {
+  const onTime = agent.onTime.value;
+  if (onTime !== null && onTime < ON_TIME_NEEDS_SUPPORT_BELOW) {
+    return `${formatRate(agent.onTime)} no prazo`;
   }
-  return `${open} · respondeu ${formatSmartDate(new Date(agent.lastReplyAt))}`;
+  return `${formatRate(agent.noReopen)} sem reabrir`;
 }

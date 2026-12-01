@@ -1,24 +1,22 @@
+import { useState } from "react";
 import {
   CUSTOMER_ISSUE_KINDS,
   ISSUE_QUEUES,
   type CustomerIssueKind,
-  type CustomerIssuesSearch,
   type IssueQueue,
 } from "@sellbridge/shared/schemas";
-import { Link } from "@tanstack/react-router";
-import { CustomerIssueRow } from "@/components/admin/customer-issue-row";
-import { IssueTriageControls } from "@/components/admin/issue-triage-controls";
-import type { FilterGroupSpec, FilterSelection } from "@/components/data/list-toolbar";
+import { CustomerIssueGroupRow } from "@/components/admin/customer-issue-group-row";
+import type { FilterGroupSpec } from "@/components/data/list-toolbar";
 import { ChecklistDoneIcon } from "@/components/reports/attention-icons";
 import { EmptyState } from "@/components/feedback/empty-state";
-import { AdminRows, AdminStatus } from "@/components/admin-console";
+import { AdminRows } from "@/components/admin-console";
 import type {
   CustomerIssueEntry,
   IssueCounts,
   QueueCounts,
 } from "@/features/admin/customer-ranking";
+import { groupIssuesByCustomer } from "@/features/admin/customer-issue-groups";
 import { ISSUE_KIND_LABELS } from "@/features/admin/issue-copy";
-import { formatAbsoluteTime } from "@/lib/relative-time";
 
 const ALL_KINDS = "all";
 
@@ -30,8 +28,8 @@ const QUEUE_LABELS: Record<IssueQueue, string> = {
 
 const EMPTY_QUEUE: Record<IssueQueue, { title: string; description: string }> = {
   open: {
-    title: "Fila zerada",
-    description: "Nenhuma loja, publicação, chamado ou cliente parado esperando por você.",
+    title: "Nenhuma pendência agora. Tudo em dia.",
+    description: "Quando um cliente precisar de ajuda, ele aparece aqui.",
   },
   mine: {
     title: "Nada com você",
@@ -72,37 +70,36 @@ export function appliedIssueKind(value: string | undefined): CustomerIssueKind |
   return CUSTOMER_ISSUE_KINDS.find((option) => option === value);
 }
 
-/** The inbox's "Filtros": the queue and the kind of issue, each option with its count. */
-export function issueFilterGroups(
-  search: Pick<CustomerIssuesSearch, "queue" | "issue">,
-  counts: { queues: QueueCounts; kinds: IssueCounts } | undefined,
-): FilterGroupSpec[] {
-  const queue: FilterGroupSpec = {
-    key: "queue",
-    label: "Fila",
-    options: ISSUE_QUEUES.map((option) => ({
-      value: option,
-      label: withCount(QUEUE_LABELS[option], counts?.queues[option]),
-    })),
-    value: search.queue,
-    defaultValue: "open",
-  };
-  return [queue, issueKindGroup(search.issue, counts?.kinds)];
-}
-
-/** The search patch for what the inbox's "Filtros" panel applied. */
-export function issueFilterPatch(
-  groups: FilterSelection["groups"],
-): Pick<CustomerIssuesSearch, "queue" | "issue"> {
-  return {
-    queue: ISSUE_QUEUES.find((option) => option === groups.queue) ?? "open",
-    issue: appliedIssueKind(groups.issue),
-  };
-}
-
-/** The queue's name for the panel title ("Abertas", "Comigo", "Adiadas"). */
-export function queueLabel(queue: IssueQueue): string {
-  return QUEUE_LABELS[queue];
+/**
+ * The queues as tabs over the list ("Abertas · 4", "Comigo · 1", "Adiadas · 0"), so the queue in
+ * view is always on screen instead of inside "Filtros".
+ */
+export function QueueTabs({
+  queue,
+  counts,
+  onChange,
+}: {
+  queue: IssueQueue;
+  counts: QueueCounts | undefined;
+  onChange: (queue: IssueQueue) => void;
+}) {
+  return (
+    <fieldset className="m-0 flex min-w-0 flex-wrap gap-1.5 border-0 p-0">
+      <legend className="sr-only">Fila</legend>
+      {ISSUE_QUEUES.map((option) => (
+        <button
+          key={option}
+          type="button"
+          aria-pressed={option === queue}
+          onClick={() => onChange(option)}
+          className="flex h-11 items-center gap-1.5 rounded-xl bg-muted px-4 text-sm whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:bg-selected aria-pressed:font-medium aria-pressed:text-selected-foreground"
+        >
+          {QUEUE_LABELS[option]}
+          {counts === undefined ? null : <span className="tabular-nums">{counts[option]}</span>}
+        </button>
+      ))}
+    </fieldset>
+  );
 }
 
 function QueueClear({ queue }: { queue: IssueQueue }) {
@@ -112,55 +109,9 @@ function QueueClear({ queue }: { queue: IssueQueue }) {
   );
 }
 
-interface EntryProps {
-  entry: CustomerIssueEntry;
-  adminId: string;
-  /** The server only puts still-sleeping issues in the snoozed queue. */
-  snoozed: boolean;
-}
-
-/** Who took the issue and until when it sleeps, so two people never work on the same thing. */
-function TriageStatuses({ entry, adminId, snoozed }: EntryProps) {
-  const { triage } = entry;
-  if (triage === null) {
-    return null;
-  }
-  const snoozedUntil = snoozed ? triage.snoozedUntil : null;
-  const isMine = triage.assigneeId === adminId;
-  return (
-    <>
-      {triage.assigneeId === null ? null : (
-        <AdminStatus
-          tone={isMine ? "info" : "neutral"}
-          label={isMine ? "Com você" : `Com ${triage.assigneeName ?? "outra pessoa da equipe"}`}
-        />
-      )}
-      {snoozedUntil === null ? null : (
-        <AdminStatus tone="neutral" label={`Volta em ${formatAbsoluteTime(snoozedUntil)}`} />
-      )}
-    </>
-  );
-}
-
-function CustomerContext({ entry, adminId, snoozed }: EntryProps) {
-  const { customer } = entry;
-  return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <Link
-        to="/admin/clientes/$userId"
-        params={{ userId: customer.id }}
-        className="font-medium text-foreground underline-offset-4 hover:underline"
-      >
-        {customer.name}
-      </Link>
-      <TriageStatuses entry={entry} adminId={adminId} snoozed={snoozed} />
-    </span>
-  );
-}
-
 /**
- * The team's work queue: every open problem across customers, the most urgent kind first and,
- * inside a kind, the weakest account first. Each row can be taken, snoozed or resolved.
+ * The team's work queue: one row per customer with every open problem of theirs, the customer with
+ * the most urgent problem first and, among equals, the weakest account first.
  */
 export function CustomerIssuesInbox({
   entries,
@@ -172,26 +123,21 @@ export function CustomerIssuesInbox({
   adminId: string;
 }) {
   const snoozed = queue === "snoozed";
+  // The clock of the first render: how long each customer has waited.
+  const [now] = useState(() => new Date());
   if (entries.length === 0) {
     return <QueueClear queue={queue} />;
   }
+
   return (
     <AdminRows label="Pendências da fila">
-      {entries.map((entry) => (
-        <CustomerIssueRow
-          key={`${entry.customer.id}-${entry.issue.kind}`}
-          customer={entry.customer}
-          issue={entry.issue}
-          context={<CustomerContext entry={entry} adminId={adminId} snoozed={snoozed} />}
-          controls={
-            <IssueTriageControls
-              userId={entry.customer.id}
-              issue={entry.issue.kind}
-              triage={entry.triage}
-              adminId={adminId}
-              snoozed={snoozed}
-            />
-          }
+      {groupIssuesByCustomer(entries).map((group) => (
+        <CustomerIssueGroupRow
+          key={group.customer.id}
+          group={group}
+          adminId={adminId}
+          snoozed={snoozed}
+          now={now}
         />
       ))}
     </AdminRows>

@@ -1,0 +1,48 @@
+/*
+ * Lists arrive in order: a notice or card rises, then its first rows one after another. Only the
+ * first rows wait (a long list must not crawl in), and nobody who asked the system for less
+ * motion sees any of it. Same timing as the overview (dashboard-motion.css).
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .motion-rise {
+    animation: list-rise 420ms var(--ease-out-strong) var(--enter-delay, 0ms) backwards;
+  }
+
+  .motion-list > * {
+    animation: list-rise-small 360ms var(--ease-out-strong)
+      calc(var(--enter-delay, 0ms) + var(--item-delay, 0ms)) backwards;
+
+    &:nth-child(2) {
+      --item-delay: 40ms;
+    }
+    &:nth-child(3) {
+      --item-delay: 80ms;
+    }
+    &:nth-child(4) {
+      --item-delay: 120ms;
+    }
+    &:nth-child(5) {
+      --item-delay: 160ms;
+    }
+    &:nth-child(6) {
+      --item-delay: 200ms;
+    }
+    &:nth-child(n + 7) {
+      --item-delay: 240ms;
+    }
+  }
+}
+
+@keyframes list-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes list-rise-small {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}

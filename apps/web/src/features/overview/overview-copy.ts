@@ -149,3 +149,23 @@ export function formatMarginChange(points: number): string {
 export function ticketTrend(current: SalesTotals, previous: SalesTotals): Trend {
   return trendOf(averageTicketCents(current), averageTicketCents(previous));
 }
+
+interface FirstSaleInput {
+  setupPending: boolean;
+  orders: number;
+  cancelledOrders: number;
+  previousOrders: number;
+  /** The default view (the last 30 days); any other period was picked on purpose. */
+  onDefaultPeriod: boolean;
+}
+
+/**
+ * Before the first sale every number is zero and the page shows the way to it instead. A period
+ * the person picked is never that: a quiet "Hoje" swapped the page and hid the period buttons.
+ */
+export function isBeforeFirstSale(input: FirstSaleInput): boolean {
+  if (!input.onDefaultPeriod || !input.setupPending) {
+    return false;
+  }
+  return input.orders === 0 && input.cancelledOrders === 0 && input.previousOrders === 0;
+}

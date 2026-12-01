@@ -213,15 +213,15 @@ describe("marginShortcutPrices", () => {
 });
 
 describe("marginWords", () => {
-  it("calls a negative margin a loss instead of a margin", () => {
-    expect(marginWords(-2.4)).toEqual({ text: "prejuízo", loss: true });
+  it("says nothing about a negative margin", () => {
+    expect(marginWords(-2.4)).toBeNull();
   });
 
   it("writes a positive margin as a whole percent", () => {
-    expect(marginWords(19.8)).toEqual({ text: "margem 19%", loss: false });
+    expect(marginWords(19.8)).toBe("margem 19%");
   });
 
   it("writes a break-even price as a zero margin", () => {
-    expect(marginWords(0)).toEqual({ text: "margem 0%", loss: false });
+    expect(marginWords(0)).toBe("margem 0%");
   });
 });

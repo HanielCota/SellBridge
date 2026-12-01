@@ -25,6 +25,9 @@ function SuppliersPage() {
       onPageChange={(page) =>
         void navigate({ search: (previous) => ({ ...previous, page }), replace: true })
       }
+      onFilter={(patch) =>
+        void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true })
+      }
       onCreated={(supplierId) =>
         void navigate({ to: "/admin/fornecedores/$supplierId", params: { supplierId } })
       }

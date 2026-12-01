@@ -96,6 +96,8 @@ export interface ReportCase {
 export interface ReportCaseTab {
   key: string;
   label: string;
+  /** What the tab lists, in a sentence under the tabs. */
+  note?: string | null | undefined;
   items: ReportCase[];
   /** How many more did not fit; they are in the spreadsheet. */
   more: number;
@@ -154,17 +156,23 @@ export type ReportChart =
       days: ReportCalendarDay[];
     };
 
+export interface ReportPersonFact {
+  label: string;
+  value: string;
+  /** What the figure is out of or compared with ("o esperado era 88%"). */
+  note: string;
+  tone: "good" | "bad" | "neutral";
+}
+
+/** One person as the team tab shows them: their word, why, and five facts. */
 export interface ReportTeamRow {
   id: string;
   name: string;
-  days: number;
-  total: number;
-  topCategory: string | null;
-  medianMinutes: number | null;
-  onTimeRate: number | null;
-  reworkRate: number | null;
-  averageRating: number | null;
-  ratings: number;
+  /** "Atendente · em experiência". */
+  role: string;
+  standing: { text: string; tone: "danger" | "warning" | "good" | "muted" };
+  reason: string;
+  facts: ReportPersonFact[];
 }
 
 export interface ReportRule {
@@ -200,9 +208,10 @@ export interface ServedReport {
 
 /**
  * 2: sales filed by their payment date. 3: cancellations, returns and refunds counted in the
- * month they happened. Months kept under an older version are rebuilt once when read.
+ * month they happened. 5: the support report in the team tab's words and layout. Months kept
+ * under an older version are rebuilt once when read.
  */
-export const MONTHLY_REPORT_VERSION = 4;
+export const MONTHLY_REPORT_VERSION = 5;
 /** Below this many ratings a person's average says more about luck: "Poucas notas". */
 export const MIN_RATINGS_FOR_AVERAGE = 10;
 /** Cases listed on the page per tab; the rest are in the spreadsheet. */

@@ -33,10 +33,12 @@ function todayInBrazil(): string {
 interface PeriodControlsProps {
   period: ReportPeriod;
   onChange: (search: ReportPeriodSearch) => void;
+  /** False where the page already says "parcial" or "mês fechado" under its title. */
+  showStatus?: boolean | undefined;
 }
 
 /** ‹ Setembro de 2026 ›, with "mês fechado" or "parcial, até hoje" under it. */
-function MonthStepper({ period, onChange }: PeriodControlsProps) {
+function MonthStepper({ period, onChange, showStatus = true }: PeriodControlsProps) {
   const month = period.month ?? period.toDate.slice(0, 7);
   const isCurrent = month >= todayInBrazil().slice(0, 7);
   return (
@@ -51,9 +53,11 @@ function MonthStepper({ period, onChange }: PeriodControlsProps) {
       </Button>
       <div className="min-w-40 text-center" aria-live="polite">
         <p className="text-subhead font-semibold tabular-nums">{monthLabel(month)}</p>
-        <p className="text-xs text-muted-foreground">
-          {period.status === "closed" ? "mês fechado" : "parcial, até hoje"}
-        </p>
+        {showStatus ? (
+          <p className="text-xs text-muted-foreground">
+            {period.status === "closed" ? "mês fechado" : "parcial, até hoje"}
+          </p>
+        ) : null}
       </div>
       <Button
         variant="ghost"

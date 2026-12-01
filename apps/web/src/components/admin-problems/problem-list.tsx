@@ -1,6 +1,10 @@
 import { CheckCircleIcon, DangerCircleIcon } from "@/components/icons/solar";
 import type { ProblemListItem } from "@sellbridge/database/repositories";
-import { isMoneyProblem, PROBLEM_AREA_LABELS } from "@sellbridge/shared/problem-areas";
+import {
+  isMoneyProblem,
+  PROBLEM_AREA_LABELS,
+  PROBLEM_SERVICE_LABELS,
+} from "@sellbridge/shared/problem-areas";
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
@@ -11,7 +15,13 @@ import { ErrorState } from "@/components/feedback/error-state";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { occurrencesLabel, problemWhenLabel } from "@/features/admin-problems/problem-copy";
+import {
+  isKnownProblemEvent,
+  problemTitle,
+  sortProblemsForTriage,
+} from "@/features/admin-problems/problem-titles";
 import { errorMessage } from "@/lib/errors";
+import { ProblemRowActions } from "./problem-row-actions";
 
 interface ProblemListPage {
   items: ProblemListItem[];
@@ -29,7 +39,11 @@ function ProblemWhen({ item }: { item: ProblemListItem }) {
   );
 }
 
+/** The area, except "Outro" on an event whose sentence already says what it is. */
 function AreaTag({ item }: { item: ProblemListItem }) {
+  if (item.area === "other" && isKnownProblemEvent(item.event)) {
+    return null;
+  }
   return <AdminStatus tone="neutral" label={PROBLEM_AREA_LABELS[item.area]} />;
 }
 
@@ -41,23 +55,65 @@ function MoneyTag({ item }: { item: ProblemListItem }) {
   return <AdminStatus tone="warning" label="Dinheiro esperando a equipe" />;
 }
 
-/** The message opens the detail: the whole problem, its context and "Marcar como resolvido". */
-function ProblemMessage({ item }: { item: ProblemListItem }) {
+/** The plain sentence opens the detail: context, history and the money steps. */
+function ProblemTitle({ item }: { item: ProblemListItem }) {
   return (
     <Link
       to="/admin/problemas/$problemId"
       params={{ problemId: item.id }}
       className="line-clamp-2 font-medium break-words underline-offset-4 hover:underline"
     >
-      {item.message}
+      {problemTitle(item)}
     </Link>
+  );
+}
+
+/** "Tarefas em segundo plano · erp.stock_check_failed": where to look in the logs. */
+function ProblemWhere({ item }: { item: ProblemListItem }) {
+  return (
+    <p className="text-footnote text-muted-foreground">
+      {PROBLEM_SERVICE_LABELS[item.service]} · <span className="font-mono">{item.event}</span>
+    </p>
+  );
+}
+
+/** The logged message, folded: the developer's words, not the team's. */
+function TechnicalDetails({ item }: { item: ProblemListItem }) {
+  return (
+    <details className="text-footnote text-muted-foreground">
+      <summary className="w-fit cursor-pointer rounded-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+        Ver detalhes técnicos
+      </summary>
+      <p className="mt-1 max-w-2xl font-mono break-words whitespace-pre-wrap">{item.message}</p>
+      <p className="mt-1">Primeira vez {problemWhenLabel(new Date(item.firstSeenAt))}</p>
+    </details>
+  );
+}
+
+/** The sentence first, then where it happened, the tags, how often and when last. */
+function ProblemSummary({ item }: { item: ProblemListItem }) {
+  return (
+    <div className="max-w-2xl min-w-72 space-y-1.5">
+      <ProblemTitle item={item} />
+      <ProblemWhere item={item} />
+      <div className="flex flex-wrap items-center gap-2 text-footnote text-muted-foreground">
+        <AreaTag item={item} />
+        <MoneyTag item={item} />
+        <span className="tabular-nums">{occurrencesLabel(item.occurrences)}</span>
+        <span aria-hidden="true">·</span>
+        <span>
+          última <ProblemWhen item={item} />
+        </span>
+      </div>
+      <TechnicalDetails item={item} />
+    </div>
   );
 }
 
 /** The reseller or supplier the problem was about, linked to their admin page when known. */
 function ProblemAccount({ item }: { item: ProblemListItem }) {
   if (item.accountName === null) {
-    return <span className="text-sm text-muted-foreground">Sem conta ligada</span>;
+    return <span className="text-sm text-muted-foreground">Nenhum cliente ligado</span>;
   }
   const store =
     item.storeName === null ? null : (
@@ -85,58 +141,33 @@ function ProblemAccount({ item }: { item: ProblemListItem }) {
   );
 }
 
-/** The message first, with the area and when it last happened under it. */
-function ProblemSummary({ item }: { item: ProblemListItem }) {
-  return (
-    <div className="max-w-2xl min-w-72 space-y-1.5">
-      <ProblemMessage item={item} />
-      <div className="flex flex-wrap items-center gap-2 text-footnote text-muted-foreground">
-        <AreaTag item={item} />
-        <MoneyTag item={item} />
-        <ProblemWhen item={item} />
-      </div>
-    </div>
-  );
-}
-
 const columnHelper = createServerColumnHelper<ProblemListItem>();
 const columns = columnHelper.columns([
-  columnHelper.accessor("message", {
+  columnHelper.display({
+    id: "problem",
     header: "Problema",
     cell: (info) => <ProblemSummary item={info.row.original} />,
   }),
-  columnHelper.accessor("occurrences", {
-    header: () => <span className="block text-right">Repetições</span>,
-    cell: (info) => (
-      <span className="block text-right text-sm whitespace-nowrap tabular-nums">
-        {occurrencesLabel(info.getValue())}
-      </span>
-    ),
-  }),
   columnHelper.display({
     id: "account",
-    header: "Conta",
+    header: "Cliente afetado",
     cell: (info) => <ProblemAccount item={info.row.original} />,
+  }),
+  columnHelper.display({
+    id: "actions",
+    header: () => <span className="sr-only">Ações</span>,
+    cell: (info) => (
+      <ProblemRowActions item={info.row.original} title={problemTitle(info.row.original)} />
+    ),
   }),
 ]);
 
 function MobileProblemRow({ row }: { row: ProblemListItem }) {
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <AreaTag item={row} />
-          <MoneyTag item={row} />
-        </div>
-        <span className="text-sm text-muted-foreground tabular-nums">
-          {occurrencesLabel(row.occurrences)}
-        </span>
-      </div>
-      <ProblemMessage item={row} />
-      <p className="text-sm text-muted-foreground">
-        <ProblemWhen item={row} />
-      </p>
+    <div className="space-y-3">
+      <ProblemSummary item={row} />
       <ProblemAccount item={row} />
+      <ProblemRowActions item={row} title={problemTitle(row)} />
     </div>
   );
 }
@@ -146,7 +177,7 @@ function ProblemSkeleton() {
   return (
     <output className="block space-y-3 p-5" aria-label="Carregando problemas">
       {["a", "b", "c", "d", "e"].map((key) => (
-        <div key={key} className="grid grid-cols-[1fr_5rem_9rem] items-center gap-4">
+        <div key={key} className="grid grid-cols-[1fr_9rem_11rem] items-center gap-4">
           <Skeleton className="h-11" />
           <Skeleton className="h-4" />
           <Skeleton className="h-4" />
@@ -255,7 +286,7 @@ export function ProblemList({
       </div>
     );
   }
-  const items = query.data.pages.flatMap((page) => page.items);
+  const items = sortProblemsForTriage(query.data.pages.flatMap((page) => page.items));
   if (items.length === 0) {
     return (
       <ProblemEmpty

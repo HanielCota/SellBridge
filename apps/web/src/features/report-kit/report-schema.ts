@@ -107,6 +107,7 @@ const chart = z.discriminatedUnion("kind", [
 const caseTab = z.object({
   key: z.string(),
   label: z.string(),
+  note: note.optional(),
   items: z.array(
     z.object({
       id: z.string(),
@@ -122,14 +123,20 @@ const caseTab = z.object({
 const teamRow = z.object({
   id: z.string(),
   name: z.string(),
-  days: z.number(),
-  total: z.number(),
-  topCategory: z.string().nullable(),
-  medianMinutes: z.number().nullable(),
-  onTimeRate: z.number().nullable(),
-  reworkRate: z.number().nullable(),
-  averageRating: z.number().nullable(),
-  ratings: z.number(),
+  role: z.string(),
+  standing: z.object({
+    text: z.string(),
+    tone: z.enum(["danger", "warning", "good", "muted"]),
+  }),
+  reason: z.string(),
+  facts: z.array(
+    z.object({
+      label: z.string(),
+      value: z.string(),
+      note: z.string(),
+      tone: z.enum(["good", "bad", "neutral"]),
+    }),
+  ),
 });
 
 const monthlyReportSchema = z.object({

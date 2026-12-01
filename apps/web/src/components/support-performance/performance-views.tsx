@@ -24,8 +24,9 @@ import { PersonTiles } from "./performance-tiles";
 import { NextStepsCard } from "./next-steps-card";
 import { LowRatingsCard, NowCard, PersonSubjectsCard } from "./person-cards";
 import { SubjectsSection } from "./subjects-table";
-import { TeamTable } from "./team-table";
-import { TodayPanel } from "./today-panel";
+import { TeamSection } from "./team-section";
+import { cn } from "@/lib/utils";
+import { TodayHeadlines, TodayTimeline } from "./today-panel";
 
 export type SearchPatch = Partial<SupportMetricsSearch>;
 
@@ -50,7 +51,14 @@ function toOrigin(value: string | undefined): SupportOrigin {
 }
 
 /** The reports' periods this screen offers, in the same order as the sales dashboard. */
-const PERIOD_PRESETS: readonly SupportPeriodPreset[] = ["today", "7d", "30d", "90d", "custom"];
+const PERIOD_PRESETS: readonly SupportPeriodPreset[] = [
+  "month",
+  "today",
+  "7d",
+  "30d",
+  "90d",
+  "custom",
+];
 
 interface ViewProps {
   report: SupportPerformanceReport;
@@ -119,55 +127,51 @@ function useOverviewHandlers(onChange: (patch: SearchPatch) => void) {
 }
 
 /**
- * The overview as a work column and a side rail. The column reads top down: how the support
- * stands and its targets, the detail of the picked target, the day, then the volume over time.
- * The rail holds who and what needs the coordination: the next steps, the team, the subjects.
- * On narrow screens both melt into one column ordered by urgency (`order-*`): the health, the
- * next steps, the target detail, then the rest.
+ * The overview in bands: the day's figures first, the health with its four targets and the picked
+ * target's drawer, the volume beside what needs the coordination, then the subjects, the team and
+ * the day's events side by side. On narrow screens one column, by urgency.
  */
 function Overview({ report, search, onChange }: ViewProps) {
   const metric = selectedMetric(report, search);
   const handlers = useOverviewHandlers(onChange);
+  const today = report.today;
   return (
-    <div className="flex flex-col gap-4 xl:grid xl:grid-cols-[minmax(0,1fr)_22rem] xl:items-start xl:gap-5 2xl:grid-cols-[minmax(0,1fr)_24rem]">
-      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-4">
-        {metric === undefined ? null : (
-          <>
-            <div className="order-1">
-              <HealthHero
-                report={report}
-                selected={metric.key}
-                onSelectMetric={(metrica) => onChange({ metrica })}
-              />
-            </div>
-            <div className="order-3">
-              <HealthDrillDown metric={metric} report={report} />
-            </div>
-          </>
-        )}
-        {report.today === null ? null : (
-          <div className="order-6">
-            <TodayPanel report={report} today={report.today} />
-          </div>
-        )}
-        <div className="order-7">
-          <PerformanceChartCard
-            report={report}
-            chart={search.grafico}
-            onChartChange={(grafico: SupportPerformanceChart) => onChange({ grafico })}
-          />
-        </div>
-      </div>
-      <div className="contents xl:flex xl:min-w-0 xl:flex-col xl:gap-4">
-        <div className="order-2">
+    <div className="flex flex-col gap-4 xl:gap-5">
+      {today === null ? null : <TodayHeadlines report={report} today={today} />}
+      {metric === undefined ? null : (
+        <HealthHero
+          report={report}
+          selected={metric.key}
+          onSelectMetric={(metrica) => onChange({ metrica })}
+          detail={<HealthDrillDown metric={metric} report={report} />}
+        />
+      )}
+      {/* The chart shares its row with "Precisa de você", at the same height. */}
+      <div className="support-band support-band-rail">
+        <PerformanceChartCard
+          report={report}
+          chart={search.grafico}
+          onChartChange={(grafico: SupportPerformanceChart) => onChange({ grafico })}
+        />
+        <div className="max-xl:order-first">
           <NextStepsCard report={report} handlers={handlers} />
         </div>
-        <div className="order-4">
+      </div>
+      <div
+        className={cn(
+          "support-band",
+          today === null ? "support-band-halves" : "support-band-thirds",
+        )}
+      >
+        <SubjectsCard report={report} />
+        <div className="support-band-follower">
           <TeamCard report={report} />
         </div>
-        <div className="order-5">
-          <SubjectsCard report={report} />
-        </div>
+        {today === null ? null : (
+          <div className="support-band-follower">
+            <TodayTimeline report={report} today={today} />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -177,7 +181,7 @@ function Overview({ report, search, onChange }: ViewProps) {
 function PeriodLine({ caption, story }: { caption: string; story: ReactNode }) {
   return (
     <>
-      <span>{caption}.</span> {story}
+      <span>{caption}</span> · {story}
     </>
   );
 }
@@ -207,7 +211,7 @@ export function BoardView({
       {search.secao === "geral" ? (
         <Overview report={report} search={search} onChange={onChange} />
       ) : null}
-      {search.secao === "equipe" ? <TeamTable report={report} /> : null}
+      {search.secao === "equipe" ? <TeamSection report={report} /> : null}
       {search.secao === "assuntos" ? <SubjectsSection report={report} /> : null}
     </AdminPage>
   );

@@ -1,9 +1,6 @@
 import { TICKET_PRIORITY_LABELS } from "@sellbridge/shared/schemas";
 import { SUPPORT_HOURS } from "@sellbridge/shared/support-hours";
-import {
-  CAME_BACK_WINDOW_DAYS,
-  ON_TIME_NEEDS_SUPPORT_BELOW,
-} from "@sellbridge/shared/support-performance";
+import { CAME_BACK_WINDOW_DAYS, SUPPORT_TARGETS } from "@sellbridge/shared/support-performance";
 import { RESPONSE_TARGET_HOURS, TICKET_PRIORITIES } from "@sellbridge/shared/ticket-rules";
 import type { ReportRule, ReportTarget } from "@/features/report-kit/report-model";
 
@@ -12,10 +9,16 @@ import type { ReportRule, ReportTarget } from "@/features/report-kit/report-mode
  * "Desempenho" screen's rules in `@sellbridge/shared/support-performance`), not a wish.
  */
 
-/** Share of first replies inside the deadline the team aims for: below it someone needs support. */
-export const ON_TIME_TARGET: ReportTarget = { value: ON_TIME_NEEDS_SUPPORT_BELOW, kind: "min" };
+/*
+ * The team's targets are the "Desempenho" screen's, so both screens judge a figure the same way
+ * (decided on 2026-11-30).
+ */
+/** Share of first replies inside the deadline the team aims for. */
+export const ON_TIME_TARGET: ReportTarget = { value: SUPPORT_TARGETS.on_time, kind: "min" };
+/** Share of closes that did not come back the team aims for. */
+export const NO_REOPEN_TARGET: ReportTarget = { value: SUPPORT_TARGETS.no_reopen, kind: "min" };
 /** The average rating the team aims for. */
-export const RATING_TARGET: ReportTarget = { value: 4, kind: "min" };
+export const RATING_TARGET: ReportTarget = { value: SUPPORT_TARGETS.rating, kind: "min" };
 /** A rating at or below this is a low one (the same cut as "Desempenho"). */
 export const LOW_RATING_MAX = 3;
 

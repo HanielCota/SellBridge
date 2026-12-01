@@ -1,7 +1,15 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
 import { problemListFooter } from "./problem-list";
+
+// The row actions call server functions, which read the server environment on import.
+vi.mock("@/features/admin-problems/problems.functions", () => ({
+  adminSetProblemResolved: vi.fn<() => Promise<unknown>>(),
+  adminListProblems: vi.fn<() => Promise<unknown>>(),
+  adminGetProblem: vi.fn<() => Promise<unknown>>(),
+  adminCountOpenMoneyProblems: vi.fn<() => Promise<unknown>>(),
+}));
 
 interface Row {
   id: string;

@@ -51,13 +51,13 @@ function report(
     until: "2026-10-24T15:00:00.000Z",
     bucket: "week",
     overview,
-    queue: { open: 0, waiting: 0, overdue: 0, unassigned: 0 },
+    queue: { open: 0, waiting: 0, overdue: 0, unassigned: 0, unassignedOverdue: 0 },
     series: [],
     heatmap: [],
     subjects: [],
     team: [],
     attention,
-    health: { level: "insufficient", metrics: [], ratingCounts: [0, 0, 0, 0, 0] },
+    health: { level: "insufficient", metrics: [], ratingCounts: [0, 0, 0, 0, 0], lateByWait: [] },
     today: null,
   };
   return full;
@@ -145,21 +145,9 @@ describe("standingCopy", () => {
 });
 
 describe("boardStory", () => {
-  it("says whether the team kept up with what came in", () => {
+  it("keeps to the resolved tickets and their change", () => {
     const story = text(boardStory(report()));
-    expect(story).toBe("128 chamados resolvidos, 9% a mais. Entraram 150: a fila cresceu 22.");
-  });
-
-  it("names the subject that rose the most", () => {
-    const rising = report({}, [
-      {
-        kind: "rising_subject",
-        subject: { origin: "seller", category: "store", situationId: "store-disconnected" },
-        current: 10,
-        previous: 3,
-      },
-    ]);
-    expect(text(boardStory(rising))).toContain("O que mais cresceu: “A loja desligou”.");
+    expect(story).toBe("128 chamados resolvidos, 9% a mais.");
   });
 
   it("says so when nothing happened", () => {
@@ -215,7 +203,7 @@ describe("attentionCopy", () => {
       },
       { period: PERIOD_7, origin: "fornecedor" },
     );
-    expect(copy.description).toBe("71% no prazo · 82% sem reabrir");
+    expect(copy.description).toBe("71% no prazo");
     // The sheet opens on the same period and customers that flagged the person.
     expect(copy.link).toEqual({
       to: "/admin/chamados/metricas",

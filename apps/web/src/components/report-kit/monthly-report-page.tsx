@@ -1,14 +1,10 @@
 import { reportPeriodLabel, type ReportPeriod } from "@sellbridge/shared/report-period";
 import type { ReportPeriodSearch } from "@sellbridge/shared/schemas";
 import type { LinkProps } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
-import { HeaderActions } from "@/components/layout/header-actions";
 import { BackLink } from "@/components/layout/page-header";
-import { Hint } from "@/components/ui/hint";
-import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 import type { ServedReport } from "@/features/report-kit/report-model";
 import { cn } from "@/lib/utils";
 import { DownloadMenu, type DownloadOption } from "./download-menu";
@@ -79,7 +75,10 @@ export interface ReportQueryState {
 
 interface MonthlyReportPageProps {
   title: string;
-  back: { to: NonNullable<LinkProps["to"]>; label: string };
+  /** What the report is for, under the title, as on the other tabs of its section. */
+  description?: string;
+  /** Left out where the report is a tab of its own section, reached from the sidebar. */
+  back?: { to: NonNullable<LinkProps["to"]>; label: string };
   period: ReportPeriod;
   onPeriodChange: (search: ReportPeriodSearch) => void;
   query: ReportQueryState;
@@ -89,6 +88,8 @@ interface MonthlyReportPageProps {
   /** The team block (admin); rendered between the cases and the rules. */
   team?: ReactNode;
   teamNames?: { checked: boolean; onChange: (checked: boolean) => void } | undefined;
+  /** False where the page title already carries the period's status (the team console). */
+  showStatus?: boolean | undefined;
   /** An account notice for the whole page, shown right under the header, never above the title. */
   notice?: ReactNode;
   /** A profile's own button on the indicators card, next to the table it changes ("Metas"). */
@@ -115,30 +116,6 @@ function EmptyReport({ noun, periodLabel }: { noun: string; periodLabel: string 
         Nenhum {noun} em {periodLabel}
       </p>
       <p className="mt-1 text-sm text-muted-foreground">Escolha outro mês ou um período maior.</p>
-    </div>
-  );
-}
-
-function ValuesSwitch({
-  checked,
-  onCheckedChange,
-}: {
-  checked: boolean;
-  onCheckedChange: (checked: boolean) => void;
-}) {
-  // Below 2xl the header has no room for the words: they move to the hint, so it stays one line.
-  return (
-    <div className="flex min-h-11 shrink-0 items-center gap-2 print:hidden">
-      {/* The hint wraps a span: on the switch itself, the tooltip's data-state replaced the switch's
-          and the track lost its on color. */}
-      <Hint label="Valores nas barras">
-        <span className="inline-flex shrink-0">
-          <Switch id="report-show-values" checked={checked} onCheckedChange={onCheckedChange} />
-        </span>
-      </Hint>
-      <Label htmlFor="report-show-values" className="max-2xl:sr-only">
-        Valores nas barras
-      </Label>
     </div>
   );
 }
@@ -189,14 +166,12 @@ function PairedCharts({
 function ReportBody({
   served,
   showValues,
-  onShowValuesChange,
   team,
   indicatorActions,
   casesHref,
 }: {
   served: ServedReport;
   showValues: boolean;
-  onShowValuesChange: (show: boolean) => void;
   team: ReactNode;
   indicatorActions: ReactNode;
   casesHref: string | null;
@@ -206,9 +181,6 @@ function ReportBody({
   return (
     <>
       <ReportHeadlines rows={report.headlines} />
-      <HeaderActions>
-        <ValuesSwitch checked={showValues} onCheckedChange={onShowValuesChange} />
-      </HeaderActions>
       <ChartPair
         row={layout.lead}
         columns="lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"
@@ -240,7 +212,7 @@ function ReportBody({
 
 type ReportControlsProps = Pick<
   MonthlyReportPageProps,
-  "period" | "onPeriodChange" | "spreadsheets" | "teamNames"
+  "period" | "onPeriodChange" | "spreadsheets" | "teamNames" | "showStatus"
 >;
 
 /** The month stepper, the period picker and "Baixar" (the page as PDF plus the spreadsheets). */
@@ -253,7 +225,11 @@ export function MonthlyReportControls(props: ReportControlsProps) {
   };
   return (
     <>
-      <PeriodControls period={props.period} onChange={props.onPeriodChange} />
+      <PeriodControls
+        period={props.period}
+        onChange={props.onPeriodChange}
+        showStatus={props.showStatus}
+      />
       <DownloadMenu
         periodLabel={reportPeriodLabel(props.period)}
         options={[pdf, ...props.spreadsheets]}
@@ -263,18 +239,21 @@ export function MonthlyReportControls(props: ReportControlsProps) {
   );
 }
 
-/** Back link, title with its status, the period line, the period controls and "Baixar". */
+/** Back link (when any), title with its status, the period line, the period controls and "Baixar". */
 function ReportHeader(props: MonthlyReportPageProps) {
   const { period } = props;
   return (
     <header className="space-y-3">
-      <BackLink to={props.back.to} label={props.back.label} />
+      {props.back === undefined ? null : <BackLink to={props.back.to} label={props.back.label} />}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="page-title">{props.title}</h1>
             <StatusTag period={period} />
           </div>
+          {props.description === undefined ? null : (
+            <p className="page-description max-w-2xl">{props.description}</p>
+          )}
           <p className="text-sm text-muted-foreground tabular-nums">{reportRangeLine(period)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -288,9 +267,11 @@ function ReportHeader(props: MonthlyReportPageProps) {
 
 type ReportContentProps = Pick<
   MonthlyReportPageProps,
-  "period" | "query" | "team" | "generatedBy" | "indicatorActions"
+  "period" | "query" | "team" | "generatedBy" | "showStatus" | "indicatorActions"
 > & {
   spreadsheets?: readonly DownloadOption[];
+  /** A page with its own arrangement of the report (the team console) draws the body itself. */
+  body?: ReactNode;
 };
 
 /** The first spreadsheet that can be downloaded by link: it lists every case of the period. */
@@ -309,12 +290,11 @@ function spreadsheetHref(options: readonly DownloadOption[]): string | null {
  * its own header (the team console) renders this under it.
  */
 export function MonthlyReportContent(props: ReportContentProps) {
-  const [showValues, setShowValues] = useState(true);
   const { period, query } = props;
   const periodLabel = reportPeriodLabel(period);
   return (
     <>
-      {period.status === "partial" && query.data ? (
+      {period.status === "partial" && query.data && props.showStatus !== false ? (
         <p className="-mt-5 flex items-center gap-2 text-footnote text-muted-foreground">
           <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-brand" />
           Período em andamento: números até hoje às{" "}
@@ -333,15 +313,16 @@ export function MonthlyReportContent(props: ReportContentProps) {
         >
           {query.data.report.empty ? (
             <EmptyReport noun={query.data.report.itemNoun} periodLabel={periodLabel} />
-          ) : (
+          ) : props.body === undefined ? (
             <ReportBody
               served={query.data}
-              showValues={showValues}
-              onShowValuesChange={setShowValues}
+              showValues
               team={props.team}
               indicatorActions={props.indicatorActions}
               casesHref={spreadsheetHref(props.spreadsheets ?? [])}
             />
+          ) : (
+            props.body
           )}
           <ReportFooter
             savedAt={query.data.savedAt}

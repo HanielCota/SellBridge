@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { useReducedMotion } from "@/hooks/use-reduced-motion";
 import { Area, AreaChart, CartesianGrid, Line, XAxis, YAxis } from "recharts";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { formatMoney, renderActiveDot } from "@/components/reports/chart-frame";
@@ -18,6 +19,26 @@ interface PlotPoint {
   date: string;
   current: number;
   previous: number | null;
+}
+
+/** The line draws in after its card has risen; also when the period changes. */
+const CHART_DRAW_DELAY_IN_MS = 250;
+const CHART_DRAW_DURATION_IN_MS = 800;
+
+interface DrawIn {
+  isAnimationActive: boolean;
+  animationBegin: number;
+  animationDuration: number;
+  animationEasing: "ease-out";
+}
+
+function drawInProps(animate: boolean): DrawIn {
+  return {
+    isAnimationActive: animate,
+    animationBegin: CHART_DRAW_DELAY_IN_MS,
+    animationDuration: CHART_DRAW_DURATION_IN_MS,
+    animationEasing: "ease-out",
+  };
 }
 
 const CHART_CONFIG = {
@@ -95,6 +116,7 @@ export function RevenueChart({
 }) {
   const gradientId = `revenue-fill-${useId().replace(/:/g, "")}`;
   const data = alignPeriods(points, previousPoints);
+  const drawIn = drawInProps(!useReducedMotion());
   return (
     <figure aria-label="Gráfico: faturamento" className="m-0">
       <ChartContainer config={CHART_CONFIG} className="aspect-auto h-56 w-full">
@@ -125,7 +147,7 @@ export function RevenueChart({
             strokeDasharray="3 4"
             dot={false}
             activeDot={false}
-            isAnimationActive={false}
+            {...drawIn}
           />
           <Area
             type="monotone"
@@ -134,7 +156,7 @@ export function RevenueChart({
             strokeWidth={2.25}
             fill={`url(#${gradientId})`}
             activeDot={renderActiveDot("var(--color-current)", 4.5)}
-            isAnimationActive={false}
+            {...drawIn}
           />
         </AreaChart>
       </ChartContainer>

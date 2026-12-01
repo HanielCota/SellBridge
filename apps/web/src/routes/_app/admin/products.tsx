@@ -4,8 +4,13 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
 import {
   adminListCatalogProductsFn,
+  adminProductFilterOptionsFn,
   adminProductListSearchSchema,
 } from "@/features/seller-products/products.functions";
+import {
+  adminProductFilterGroups,
+  adminProductFilterPatch,
+} from "@/features/seller-products/admin-product-filters";
 import { AdminPage, AdminPanel, AdminTabs, type AdminTab } from "@/components/admin-console";
 import { CatalogProductTable } from "@/components/admin-suppliers/catalog-product-table";
 import { ProductEditor } from "@/components/seller-products/product-editor";
@@ -25,6 +30,9 @@ export const Route = createFileRoute("/_app/admin/products")({
 });
 
 type AdminProductSearch = z.infer<typeof adminProductListSearchSchema>;
+
+/** Suppliers and categories change rarely: the filter list is reused for a few minutes. */
+const FILTER_OPTIONS_STALE_MS = 5 * 60_000;
 
 /** Where a product comes from, as tabs: one tap, and the origin stays in the address. */
 const ORIGIN_TABS = [
@@ -51,12 +59,16 @@ function customerToggles(search: AdminProductSearch): FilterToggleSpec[] {
 
 function filterPatch(
   search: AdminProductSearch,
-  { toggles }: FilterSelection,
+  { groups, toggles }: FilterSelection,
 ): Partial<AdminProductSearch> {
-  return { tenantId: toggles.customer === true ? search.tenantId : undefined, page: 1 };
+  return {
+    ...adminProductFilterPatch(groups),
+    tenantId: toggles.customer === true ? search.tenantId : undefined,
+    page: 1,
+  };
 }
 
-/** Search on the left; the customer filter, when the list came from a customer, in "Filtros". */
+/** Search on the left; "Filtros" with situation, stock, category, supplier and the customer. */
 function AdminProductsToolbar({
   search,
   onChange,
@@ -67,6 +79,11 @@ function AdminProductsToolbar({
   const { term, setTerm } = useUrlSearchQuery({
     urlQuery: search.query,
     commitQuery: (query) => onChange({ query, page: 1 }),
+  });
+  const options = useQuery({
+    queryKey: ["admin-catalog", "filter-options"],
+    queryFn: () => adminProductFilterOptionsFn(),
+    staleTime: FILTER_OPTIONS_STALE_MS,
   });
   return (
     <ListToolbar
@@ -80,13 +97,11 @@ function AdminProductsToolbar({
         />
       }
     >
-      {search.tenantId === undefined ? null : (
-        <FilterPanel
-          groups={[]}
-          toggles={customerToggles(search)}
-          onApply={(selection) => onChange(filterPatch(search, selection))}
-        />
-      )}
+      <FilterPanel
+        groups={adminProductFilterGroups(search, options.data)}
+        toggles={customerToggles(search)}
+        onApply={(selection) => onChange(filterPatch(search, selection))}
+      />
     </ListToolbar>
   );
 }
