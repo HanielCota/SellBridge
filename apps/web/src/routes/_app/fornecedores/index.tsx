@@ -5,7 +5,9 @@ import {
   SUPPLIER_SORTS,
   supplierListSearchSchema,
 } from "@sellbridge/shared/schemas";
+import { stateSchema } from "@sellbridge/shared/brazilian-states";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   FilterPanel,
@@ -30,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { listSuppliers } from "@/features/suppliers/suppliers.functions";
+import { stateCitiesQueryOptions } from "@/features/cities/cities.queries";
 import { suppliersQueryOptions } from "@/features/suppliers/suppliers.queries";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
@@ -80,6 +83,16 @@ function nicheGroup(search: SupplierSearch, niches: readonly string[]): FilterGr
   };
 }
 
+/** Every city of the state picked in the panel, loaded as soon as it is picked. */
+function useCitiesOfDraftState(appliedState: string) {
+  const [draftState, setDraftState] = useState<string>(appliedState);
+  const parsed = stateSchema.safeParse(draftState);
+  const cities = useQuery(stateCitiesQueryOptions(parsed.success ? parsed.data : null)).data?.map(
+    (city) => city.name,
+  );
+  return { cities, setDraftState };
+}
+
 /** Search on the left; niche and place inside "Filtros"; the order inside "Ordenar". */
 function SupplierFilters() {
   const search = Route.useSearch();
@@ -88,8 +101,9 @@ function SupplierFilters() {
     ...suppliersQueryOptions(search),
     placeholderData: keepPreviousData,
   });
-  const locations = data?.locations ?? [];
   const appliedLocation = { state: search.state ?? ALL_STATES, city: search.city ?? ALL_CITIES };
+  const { cities, setDraftState } = useCitiesOfDraftState(appliedLocation.state);
+  const niche = nicheGroup(search, data?.niches ?? []);
   const update = (patch: Partial<SupplierSearch>) =>
     void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
   const { term, setTerm } = useUrlSearchQuery({
@@ -109,21 +123,19 @@ function SupplierFilters() {
       }
     >
       <FilterPanel
-        groups={[
-          nicheGroup(search, data?.niches ?? []),
-          ...locationGroups(appliedLocation, locations),
-        ]}
+        groups={[niche, ...locationGroups(appliedLocation, cities)]}
         groupsForDraft={(draft) => [
-          nicheGroup(search, data?.niches ?? []),
+          niche,
           ...locationGroups(
             { state: draft.state ?? ALL_STATES, city: draft.city ?? ALL_CITIES },
-            locations,
+            cities,
           ),
         ]}
+        onDraftChange={(draft) => setDraftState(draft.state ?? ALL_STATES)}
         onApply={({ groups }) =>
           update({
             niche: groups.niche === ALL_OPTION ? undefined : groups.niche,
-            ...locationOf({ state: groups.state, city: groups.city }, locations),
+            ...locationOf({ state: groups.state, city: groups.city }, cities ?? []),
           })
         }
       />

@@ -216,15 +216,22 @@ export function FilterPanel({
   toggles = [],
   onApply,
   groupsForDraft,
+  onDraftChange,
 }: {
   groups: readonly FilterGroupSpec[];
   toggles?: readonly FilterToggleSpec[];
   onApply: (selection: FilterSelection) => void;
   /** Groups that change with the choices still in the panel (a city list that follows the state). */
   groupsForDraft?: (draftGroups: FilterSelection["groups"]) => readonly FilterGroupSpec[];
+  /** Hears each choice still in the panel, so the page can load what a draft choice needs. */
+  onDraftChange?: (draftGroups: FilterSelection["groups"]) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<FilterSelection>(() => selectionOf(groups, toggles));
+  const [draft, setDraftState] = useState<FilterSelection>(() => selectionOf(groups, toggles));
+  const setDraft = (next: FilterSelection) => {
+    setDraftState(next);
+    onDraftChange?.(next.groups);
+  };
   const trigger = useRef<HTMLButtonElement>(null);
   const applied = useRef(false);
   const onOpenChange = (next: boolean) => {
