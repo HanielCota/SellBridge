@@ -17,7 +17,7 @@ function OwnFlagCount({ supplierId }: { supplierId: string }) {
     return null;
   }
   return (
-    <p className="text-sm font-medium">
+    <p className="motion-rise text-sm font-medium">
       Hoje você tem {supplierFlagCountLabel(query.data.length)}.
     </p>
   );
@@ -32,7 +32,7 @@ function HowFlagsWork({ supplierId }: { supplierId: string }) {
       <h2 id="flags-how-title" className="section-title">
         Quando uma regra é quebrada
       </h2>
-      <ul className="list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
+      <ul className="motion-list list-disc space-y-1.5 pl-5 text-sm text-muted-foreground [--enter-delay:240ms]">
         <li>
           A equipe pode aplicar uma advertência e conta no painel o motivo e a regra quebrada.
         </li>
@@ -64,33 +64,36 @@ export function GoldenRulesPage({ supplierId }: { supplierId: string }) {
         description="O que o SellBridge espera de todo fornecedor. Siga as 5 e sua conta fica em dia."
       />
       <PanelNotice />
-      <section
-        aria-labelledby="golden-rules-title"
-        className="surface-card rounded-3xl bg-card px-5 pt-5 pb-2 sm:px-6 sm:pt-6"
-      >
-        <h2 id="golden-rules-title" className="section-title">
-          As 5 regras
-        </h2>
-        <GoldenRulesList className="mt-2" />
-      </section>
-      <HowFlagsWork supplierId={supplierId} />
-      <section
-        id="devolucoes"
-        aria-labelledby="returns-policy-title"
-        className="surface-card grid gap-3 rounded-3xl bg-card p-5 sm:p-6"
-      >
-        <h2 id="returns-policy-title" className="section-title">
-          Devoluções
-        </h2>
-        <ReturnPolicyText />
-        {/* Moving the money for a closed return is not automated yet (decision of 19/11/2026). */}
-        <p className="rounded-2xl bg-muted px-4 py-3 text-sm">
-          <span className="font-semibold">Como o dinheiro sai:</span> enquanto a devolução está
-          aberta, o dinheiro do pedido continua guardado no Asaas. O valor que você deve fica
-          anotado na devolução e a equipe do SellBridge combina o acerto com você. Nada sai da sua
-          conta sem aviso.
-        </p>
-      </section>
+      {/* The three cards settle in one after another; their rows follow inside each. */}
+      <div className="motion-grid grid gap-8">
+        <section
+          aria-labelledby="golden-rules-title"
+          className="surface-card rounded-3xl bg-card px-5 pt-5 pb-2 sm:px-6 sm:pt-6"
+        >
+          <h2 id="golden-rules-title" className="section-title">
+            As 5 regras
+          </h2>
+          <GoldenRulesList className="motion-list mt-2 [--enter-delay:120ms]" />
+        </section>
+        <HowFlagsWork supplierId={supplierId} />
+        <section
+          id="devolucoes"
+          aria-labelledby="returns-policy-title"
+          className="surface-card grid gap-3 rounded-3xl bg-card p-5 sm:p-6"
+        >
+          <h2 id="returns-policy-title" className="section-title">
+            Devoluções
+          </h2>
+          <ReturnPolicyText />
+          {/* Moving the money for a closed return is not automated yet (decision of 19/11/2026). */}
+          <p className="rounded-2xl bg-muted px-4 py-3 text-sm">
+            <span className="font-semibold">Como o dinheiro sai:</span> enquanto a devolução está
+            aberta, o dinheiro do pedido continua guardado no Asaas. O valor que você deve fica
+            anotado na devolução e a equipe do SellBridge combina o acerto com você. Nada sai da sua
+            conta sem aviso.
+          </p>
+        </section>
+      </div>
     </div>
   );
 }
