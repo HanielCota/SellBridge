@@ -15,6 +15,10 @@ describe("profileRedirectFor", () => {
     expect(profileRedirectFor("supplier", "/suporte/novo")).toBeNull();
   });
 
+  it("lets a supplier profile open the settings from the rail", () => {
+    expect(profileRedirectFor("supplier", "/configuracoes")).toBeNull();
+  });
+
   it("sends a seller profile from the supplier panel to its overview", () => {
     expect(profileRedirectFor("seller", "/fornecedor/painel/pedidos")).toBe("/dashboard");
   });
