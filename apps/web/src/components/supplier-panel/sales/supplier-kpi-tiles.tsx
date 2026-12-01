@@ -39,6 +39,8 @@ interface SupplierKpiTilesProps extends SupplierKpiSeries {
   running?: boolean;
   /** The grid; the home stacks the tiles beside its chart, the Vendas page lays them in a row. */
   className?: string;
+  /** Name, number and change with a small line beside them, for the home column. */
+  compact?: boolean;
 }
 
 /** A supplier tile: every one leads to the orders, the supplier's detail page. */
@@ -68,6 +70,22 @@ const AVERAGE_ORDER: KpiMeasure<SupplierSalesPoint> = {
   amount: (point) => point.receivableCents,
   per: (point) => point.orders,
 };
+
+type TileShape = Pick<StatTileProps, "chart" | "trend" | "trendTone">;
+
+/** The full compare chart under the figure, or only the period's line beside it when compact. */
+function tileShape(
+  series: SupplierKpiSeries & { compact: boolean },
+  measure: KpiMeasure<SupplierSalesPoint>,
+  parts: TrendTagParts | null,
+  format: KpiValueFormat,
+): TileShape {
+  if (series.compact) {
+    const story = buildKpiStory(series.points, null, measure, series.offsetDays);
+    return { trend: story.map((point) => point.value ?? 0), trendTone: parts?.tone ?? "neutral" };
+  }
+  return { chart: tileChart(series, measure, parts, format) };
+}
 
 function tileChart(
   series: SupplierKpiSeries,
@@ -115,6 +133,7 @@ export function SupplierKpiTiles({
   situation,
   running = false,
   className = "grid gap-4 sm:grid-cols-2 xl:grid-cols-1",
+  compact = false,
   ...series
 }: SupplierKpiTilesProps) {
   const labels = supplierAmountLabels(situation);
@@ -125,7 +144,9 @@ export function SupplierKpiTiles({
   const orders = tag(summary.orders, previous.orders);
   const units = tag(summary.units, previous.units);
   const average = tag(summary.averageOrderCents, previous.averageOrderCents);
-  const versus = versusText(running);
+  // The compact column sits under the sentence that already names the comparison.
+  const versus = compact ? undefined : versusText(running);
+  const shapeSeries = { ...series, compact };
   return (
     <div className={className}>
       <KpiTile
@@ -133,7 +154,7 @@ export function SupplierKpiTiles({
         icon="wallet"
         figure={<MoneyFigure cents={summary.receivableCents} />}
         change={<TrendTag parts={amount} suffix={versus} />}
-        chart={tileChart(series, RECEIVABLE, amount, MONEY_VALUE)}
+        {...tileShape(shapeSeries, RECEIVABLE, amount, MONEY_VALUE)}
       />
       <KpiTile
         label="Pedidos"
@@ -141,7 +162,7 @@ export function SupplierKpiTiles({
         hint="Ver os pedidos dos revendedores"
         figure={<Count value={summary.orders} />}
         change={<TrendTag parts={orders} suffix={versus} />}
-        chart={tileChart(series, ORDERS, orders, ORDERS_VALUE)}
+        {...tileShape(shapeSeries, ORDERS, orders, ORDERS_VALUE)}
       />
       <KpiTile
         label={labels.units}
@@ -149,7 +170,7 @@ export function SupplierKpiTiles({
         hint="Unidades dos seus produtos nos pedidos do período"
         figure={<Count value={summary.units} />}
         change={<TrendTag parts={units} suffix={versus} />}
-        chart={tileChart(series, UNITS, units, UNITS_VALUE)}
+        {...tileShape(shapeSeries, UNITS, units, UNITS_VALUE)}
       />
       <KpiTile
         label="Ticket médio"
@@ -158,7 +179,7 @@ export function SupplierKpiTiles({
         isTerm
         figure={<AverageFigure cents={summary.averageOrderCents} />}
         change={<TrendTag parts={average} suffix={versus} />}
-        chart={tileChart(series, AVERAGE_ORDER, average, MONEY_VALUE)}
+        {...tileShape(shapeSeries, AVERAGE_ORDER, average, MONEY_VALUE)}
       />
     </div>
   );
