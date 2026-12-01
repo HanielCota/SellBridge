@@ -88,10 +88,30 @@ const LANDLINE_SHAPE = /^\d{4}[\s.-]\d{4}$/;
 
 /** A short number right after these words is the document they name, not a phone. */
 const DOCUMENT_BEFORE =
-  /(?:nota|fiscal|nf|nfe|codigo|cod|protocolo|rastreio|rastreamento|lote|sku|ref|(?:pedido|numero|nota)\s*(?:no|n\.|#)?)\s*[:#.]?\s*$/;
+  /(?:nota|fiscal|nf|nfe|codigo|cod|protocolo|rastreio|rastreamento|lote|sku|ref|(?:pedido|numero|nota|peca|modelo|serie)\s*(?:no|n\.|#)?)\s*[:#.]?\s*$/;
 
 /** The longest digit string a phone takes: 55 + area code + nine digits. */
 const LONGEST_PHONE = 13;
+
+/**
+ * The shapes of an NF-e access key (44 digits, whole or in groups of four) and of a boleto's
+ * typed line (47 digits, or 48 for utilities). Only the real shapes count: matching the digit
+ * count alone would let a phone padded with digits up to 44 slip through.
+ */
+const DOCUMENT_KEY_SHAPES: readonly RegExp[] = [
+  /^\d{44}$/,
+  /^\d{4}(?:[\s.]\d{4}){10}$/,
+  /^\d{47}$/,
+  /^\d{5}\.?\d{5}\s?\d{5}\.?\d{6}\s?\d{5}\.?\d{6}\s?\d\s?\d{14}$/,
+  /^\d{48}$/,
+  /^\d{11}[\s-]?\d(?:\s\d{11}[\s-]?\d){3}$/,
+];
+
+/** Sizes go up by one or two ("38 39 40", "36 38 40"); a phone's digit groups never line up so. */
+const LARGEST_LIST_STEP = 2;
+
+/** Model years a product names ("2015 2016"), not a landline's two halves. */
+const YEAR = /^(?:19|20)\d{2}$/;
 
 function spelledAsDigits(text: string): string {
   return text
@@ -119,13 +139,44 @@ function hasAreaCode(digits: string): boolean {
 
 interface Candidate {
   digits: string;
+  /** The digit groups the candidate joins, in order. */
+  groups: readonly string[];
   /** The candidate as typed, separators included. */
   shape: string;
   /** Right after a word that names a document ("nota fiscal 9876…"). */
   afterDocumentWord: boolean;
 }
 
-function isPhoneNumber({ digits: typed, shape, afterDocumentWord }: Candidate): boolean {
+/** Two model years in a row ("2015-2016", "2023 2024"). */
+function isYearPair(groups: readonly string[]): boolean {
+  const [first, second] = groups;
+  if (groups.length !== 2 || first === undefined || second === undefined) {
+    return false;
+  }
+  return YEAR.test(first) && YEAR.test(second) && Number(second) - Number(first) === 1;
+}
+
+/** Three or more same-width numbers going up in one even step: sizes or years listed in order. */
+function isAscendingList(groups: readonly string[]): boolean {
+  const [first, second] = groups;
+  if (groups.length < 3 || first === undefined || second === undefined || first.length < 2) {
+    return false;
+  }
+  const step = Number(second) - Number(first);
+  if (step < 1 || step > LARGEST_LIST_STEP) {
+    return false;
+  }
+  return groups.every(
+    (group, index) =>
+      group.length === first.length && Number(group) === Number(first) + step * index,
+  );
+}
+
+function isPhoneNumber(candidate: Candidate): boolean {
+  const { digits: typed, groups, shape, afterDocumentWord } = candidate;
+  if (isYearPair(groups) || isAscendingList(groups)) {
+    return false;
+  }
   const digits = nationalDigits(typed);
   if (digits.length === 8) {
     return !afterDocumentWord && /^[2-5]/.test(digits) && LANDLINE_SHAPE.test(shape);
@@ -150,17 +201,28 @@ function candidatesIn(run: string, afterDocumentWord: boolean): Candidate[] {
   const groups = Array.from(run.matchAll(/\d+/g));
   return groups.flatMap((first, start) => {
     const found: Candidate[] = [];
-    let digits = "";
+    const joined: string[] = [];
     for (const group of groups.slice(start)) {
-      digits += group[0];
+      joined.push(group[0]);
+      const digits = joined.join("");
       if (digits.length > LONGEST_PHONE) {
         break;
       }
       const shape = run.slice(first.index, group.index + group[0].length);
-      found.push({ digits, shape, afterDocumentWord: afterDocumentWord && start === 0 });
+      found.push({
+        digits,
+        groups: [...joined],
+        shape,
+        afterDocumentWord: afterDocumentWord && start === 0,
+      });
     }
     return found;
   });
+}
+
+/** An NF-e access key or a boleto line typed in groups: a document number, not phones. */
+function isDocumentKey(run: string): boolean {
+  return DOCUMENT_KEY_SHAPES.some((shape) => shape.test(run));
 }
 
 /** Whether `plain` (see `plainText`) holds a Brazilian phone number. */
@@ -168,7 +230,7 @@ export function hasPhone(plain: string): boolean {
   const text = spelledAsDigits(plain);
   return Array.from(text.matchAll(DIGIT_RUN)).some((match) => {
     const run = match[0];
-    if (PRICE_SHAPE.test(run)) {
+    if (PRICE_SHAPE.test(run) || isDocumentKey(run)) {
       return false;
     }
     const before = text.slice(Math.max(0, match.index - 24), match.index);
