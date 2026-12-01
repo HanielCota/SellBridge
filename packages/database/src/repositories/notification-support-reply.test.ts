@@ -51,7 +51,7 @@ async function newTicket() {
   return ticketId;
 }
 
-async function emailsFor(userId: string, ticketId: string) {
+async function noticesFor(userId: string, ticketId: string, channel: "email" | "push" = "push") {
   const rows = await database
     .select()
     .from(notificationDeliveries)
@@ -59,27 +59,28 @@ async function emailsFor(userId: string, ticketId: string) {
       and(
         eq(notificationDeliveries.recipientId, userId),
         eq(notificationDeliveries.event, "support_reply"),
-        eq(notificationDeliveries.channel, "email"),
+        eq(notificationDeliveries.channel, channel),
       ),
     );
   return rows.filter((row) => row.dedupeKey.startsWith(`ticket:${ticketId}:`));
 }
 
 describe("queueSupportReplyNotices", () => {
-  it("queues the reply e-mail to the requester, linking to the ticket without the reply", async () => {
+  it("notifies the requester, linking to the ticket without the reply, never by e-mail", async () => {
     const ticketId = await newTicket();
     await queueSupportReplyNotices(database, { ticketId, at: new Date() });
-    const [email] = await emailsFor(requester, ticketId);
+    const [email] = await noticesFor(requester, ticketId);
+    expect(await noticesFor(requester, ticketId, "email")).toEqual([]);
     expect(email?.tenantId).toBe(tenants.tenantA);
     expect(email?.content).toMatchObject({
       subject: "Nova resposta no seu chamado: Pedido atrasado",
       actionPath: `/suporte/${ticketId}`,
     });
     expect(JSON.stringify(email?.content)).not.toContain("não chegou");
-    expect(await emailsFor(outsider, ticketId)).toEqual([]);
+    expect(await noticesFor(outsider, ticketId)).toEqual([]);
   });
 
-  it("reaches colleagues who follow the ticket, minus who muted it or turned e-mails off", async () => {
+  it("reaches colleagues who follow the ticket, minus who muted it or turned notices off", async () => {
     const ticketId = await newTicket();
     await addTicketFollower(database, {
       ticketId,
@@ -88,7 +89,7 @@ describe("queueSupportReplyNotices", () => {
       actorId: requester,
     });
     await queueSupportReplyNotices(database, { ticketId, at: new Date() });
-    expect(await emailsFor(colleague, ticketId)).toHaveLength(1);
+    expect(await noticesFor(colleague, ticketId)).toHaveLength(1);
 
     await setTicketNotifications(database, {
       ticketId,
@@ -98,9 +99,9 @@ describe("queueSupportReplyNotices", () => {
     });
     await database
       .insert(notificationPreferences)
-      .values({ userId: requester, event: "support_reply", channel: "email", enabled: false });
+      .values({ userId: requester, event: "support_reply", channel: "push", enabled: false });
     await queueSupportReplyNotices(database, { ticketId, at: new Date(Date.now() + 1000) });
-    expect(await emailsFor(colleague, ticketId)).toHaveLength(1);
-    expect(await emailsFor(requester, ticketId)).toHaveLength(1);
+    expect(await noticesFor(colleague, ticketId)).toHaveLength(1);
+    expect(await noticesFor(requester, ticketId)).toHaveLength(1);
   });
 });

@@ -21,7 +21,7 @@ export const PREFERENCE_CHANNEL_LABELS: Record<PreferenceChannel, string> = {
 };
 
 export interface PreferenceCell {
-  /** False when the event never goes out on this channel (deliveries have no bell entry). */
+  /** False when the event never goes out on this channel (most notices left e-mail on 30/11/2026). */
   available: boolean;
   enabled: boolean;
 }
@@ -99,7 +99,7 @@ export function buildPreferenceRows(
   }));
 }
 
-/** The bell entry each event stands for (deliveries have none). */
+/** The bell entry each event stands for (team-only events have none). */
 const BELL_KIND_OF_EVENT: Partial<Record<NotificationEventName, NotificationKind>> = {
   sale_paid: "sale",
   shipment_late: "shipment_late",
@@ -111,6 +111,8 @@ const BELL_KIND_OF_EVENT: Partial<Record<NotificationEventName, NotificationKind
   marketplace_claim: "marketplace_claim",
   store_buyer_address: "store_problem",
   store_order_message: "order_message",
+  invoice_authorized: "invoice_issued",
+  order_delivered: "order_delivered",
 };
 
 /** Bell entries the person turned off ("No app" switched off). */

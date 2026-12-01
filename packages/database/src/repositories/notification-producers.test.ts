@@ -1,3 +1,4 @@
+import { orderDeliveredEvents } from "./notification-order-news-events.ts";
 import { randomUUID } from "node:crypto";
 import { formatCents } from "@sellbridge/shared/money";
 import { and, eq } from "drizzle-orm";
@@ -64,7 +65,7 @@ afterAll(async () => {
   await database.$client.end();
 });
 
-async function emailsOf(userId: string, event: string) {
+async function deliveriesOf(userId: string, event: string, channel: "email" | "push") {
   return database
     .select()
     .from(notificationDeliveries)
@@ -72,9 +73,17 @@ async function emailsOf(userId: string, event: string) {
       and(
         eq(notificationDeliveries.recipientId, userId),
         eq(notificationDeliveries.event, event),
-        eq(notificationDeliveries.channel, "email"),
+        eq(notificationDeliveries.channel, channel),
       ),
     );
+}
+
+async function emailsOf(userId: string, event: string) {
+  return deliveriesOf(userId, event, "email");
+}
+
+async function pushesOf(userId: string, event: string) {
+  return deliveriesOf(userId, event, "push");
 }
 
 function paidOrder(orderedAt: Date) {
@@ -92,33 +101,26 @@ function paidOrder(orderedAt: Date) {
 }
 
 describe("sale paid", () => {
-  it("e-mails the workspace's members once, with the amount and a link to the order", async () => {
+  it("notifies the workspace's members once, with the amount and a link to the order", async () => {
     const order = paidOrder(new Date());
     const { orderId } = await upsertMarketplaceOrder(database, tenants.tenantA, storeA, order);
     await upsertMarketplaceOrder(database, tenants.tenantA, storeA, { ...order, totalCents: 2600 });
-    const emails = (await emailsOf(ownerA, "sale_paid")).filter(
+    const pushes = (await pushesOf(ownerA, "sale_paid")).filter(
       (row) => row.dedupeKey === `order:${orderId}:paid`,
     );
-    expect(emails).toHaveLength(1);
-    expect(emails[0]?.tenantId).toBe(tenants.tenantA);
-    expect(emails[0]?.content).toMatchObject({
+    expect(pushes).toHaveLength(1);
+    expect(pushes[0]?.tenantId).toBe(tenants.tenantA);
+    expect(pushes[0]?.content).toMatchObject({
       subject: `Venda paga de ${formatCents(2500)}`,
       actionPath: `/pedidos/${orderId}`,
     });
-    expect(await emailsOf(ownerB, "sale_paid")).toEqual([]);
+    expect(await pushesOf(ownerB, "sale_paid")).toEqual([]);
   });
 
-  it("does not e-mail old sales the first sync brings in", async () => {
-    const order = paidOrder(new Date(Date.now() - 3 * 24 * 60 * 60 * 1000));
-    const { orderId } = await upsertMarketplaceOrder(database, tenants.tenantA, storeA, order);
-    const emails = await emailsOf(ownerA, "sale_paid");
-    expect(emails.some((row) => row.dedupeKey === `order:${orderId}:paid`)).toBe(false);
-  });
-
-  it("respects a person who turned sale e-mails off", async () => {
+  it("never e-mails a sale, even to a person who had switched sale e-mails on", async () => {
     await database
       .insert(notificationPreferences)
-      .values({ userId: ownerA, event: "sale_paid", channel: "email", enabled: false });
+      .values({ userId: ownerA, event: "sale_paid", channel: "email", enabled: true });
     const { orderId } = await upsertMarketplaceOrder(
       database,
       tenants.tenantA,
@@ -131,10 +133,34 @@ describe("sale paid", () => {
       .delete(notificationPreferences)
       .where(eq(notificationPreferences.userId, ownerA));
   });
+
+  it("does not notify old sales the first sync brings in", async () => {
+    const order = paidOrder(new Date(Date.now() - 3 * 24 * 60 * 60 * 1000));
+    const { orderId } = await upsertMarketplaceOrder(database, tenants.tenantA, storeA, order);
+    const emails = await pushesOf(ownerA, "sale_paid");
+    expect(emails.some((row) => row.dedupeKey === `order:${orderId}:paid`)).toBe(false);
+  });
+
+  it("respects a person who turned sale push notices off", async () => {
+    await database
+      .insert(notificationPreferences)
+      .values({ userId: ownerA, event: "sale_paid", channel: "push", enabled: false });
+    const { orderId } = await upsertMarketplaceOrder(
+      database,
+      tenants.tenantA,
+      storeA,
+      paidOrder(new Date()),
+    );
+    const emails = await pushesOf(ownerA, "sale_paid");
+    expect(emails.some((row) => row.dedupeKey === `order:${orderId}:paid`)).toBe(false);
+    await database
+      .delete(notificationPreferences)
+      .where(eq(notificationPreferences.userId, ownerA));
+  });
 });
 
 describe("order delivered", () => {
-  it("e-mails a delivery to a person who turned it on (off by default)", async () => {
+  it("never e-mails a delivery, even to a person who had switched it on", async () => {
     const order = paidOrder(new Date());
     await upsertMarketplaceOrder(database, tenants.tenantA, storeA, order);
     await database
@@ -145,7 +171,38 @@ describe("order delivered", () => {
       status: "delivered",
     });
     const emails = await emailsOf(ownerA, "order_delivered");
-    expect(emails.map((row) => row.dedupeKey)).toContain(`order:${orderId}:delivered`);
+    expect(emails.map((row) => row.dedupeKey)).not.toContain(`order:${orderId}:delivered`);
+    await database
+      .delete(notificationPreferences)
+      .where(eq(notificationPreferences.userId, ownerA));
+  });
+});
+
+describe("order delivered in the bell", () => {
+  it("lists a delivered order for the store's workspace only", async () => {
+    const order = paidOrder(new Date());
+    await upsertMarketplaceOrder(database, tenants.tenantA, storeA, order);
+    const { orderId } = await upsertMarketplaceOrder(database, tenants.tenantA, storeA, {
+      ...order,
+      status: "delivered",
+    });
+    const since = new Date(Date.now() - 60_000);
+
+    const ownBell = await orderDeliveredEvents(database, {
+      tenantId: tenants.tenantA,
+      since,
+      limit: 50,
+    });
+    const otherBell = await orderDeliveredEvents(database, {
+      tenantId: tenants.tenantB,
+      since,
+      limit: 50,
+    });
+
+    expect(ownBell).toContainEqual(
+      expect.objectContaining({ kind: "order_delivered", entityId: orderId }),
+    );
+    expect(otherBell.some((event) => event.entityId === orderId)).toBe(false);
   });
 });
 
@@ -192,13 +249,20 @@ async function createTarget() {
 }
 
 describe("listing failed", () => {
-  it("e-mails only when the last attempt fails", async () => {
+  it("notifies only when the last attempt fails, and never by e-mail", async () => {
+    await database
+      .insert(notificationPreferences)
+      .values({ userId: ownerA, event: "listing_failed", channel: "push", enabled: true });
     const retrying = await createTarget();
     await markTargetFailed(database, retrying, "Categoria inválida", { final: false });
     const failing = await createTarget();
     await markTargetFailed(database, failing, "Categoria inválida", { final: true });
-    const keys = (await emailsOf(ownerA, "listing_failed")).map((row) => row.dedupeKey);
+    const keys = (await pushesOf(ownerA, "listing_failed")).map((row) => row.dedupeKey);
     expect(keys.some((key) => key.startsWith(`listing-target:${retrying}:`))).toBe(false);
     expect(keys.some((key) => key.startsWith(`listing-target:${failing}:`))).toBe(true);
+    expect(await emailsOf(ownerA, "listing_failed")).toEqual([]);
+    await database
+      .delete(notificationPreferences)
+      .where(eq(notificationPreferences.userId, ownerA));
   });
 });

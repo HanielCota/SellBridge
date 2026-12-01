@@ -84,41 +84,42 @@ async function lateParcel(dispatchDeadlineAt: Date) {
   return shipment.id;
 }
 
-async function lateEmails(userId: string, shipmentId: string) {
+async function lateNotices(userId: string, shipmentId: string, channel: "email" | "push") {
   return database
     .select()
     .from(notificationDeliveries)
     .where(
       and(
         eq(notificationDeliveries.recipientId, userId),
-        eq(notificationDeliveries.channel, "email"),
+        eq(notificationDeliveries.channel, channel),
         eq(notificationDeliveries.dedupeKey, `shipment:${shipmentId}:late:dispatch_overdue`),
       ),
     );
 }
 
 describe("queueLateShipmentNotices", () => {
-  it("e-mails the workspace once when a parcel just became late", async () => {
+  it("notifies the workspace once when a parcel just became late, never by e-mail", async () => {
     const shipmentId = await lateParcel(new Date(Date.now() - 2 * DAY));
     await queueLateShipmentNotices(database, { now: new Date(), tenantId: tenants.tenantA });
     await queueLateShipmentNotices(database, { now: new Date(), tenantId: tenants.tenantA });
-    const emails = await lateEmails(ownerA, shipmentId);
-    expect(emails).toHaveLength(1);
-    expect(emails[0]?.content).toMatchObject({
+    const pushes = await lateNotices(ownerA, shipmentId, "push");
+    expect(pushes).toHaveLength(1);
+    expect(await lateNotices(ownerA, shipmentId, "email")).toEqual([]);
+    expect(pushes[0]?.content).toMatchObject({
       subject: expect.stringContaining("Despacho atrasado"),
     });
-    expect(await lateEmails(ownerB, shipmentId)).toEqual([]);
+    expect(await lateNotices(ownerB, shipmentId, "push")).toEqual([]);
   });
 
   it("leaves alone parcels that were already late long ago", async () => {
     const shipmentId = await lateParcel(new Date(Date.now() - 20 * DAY));
     await queueLateShipmentNotices(database, { now: new Date(), tenantId: tenants.tenantA });
-    expect(await lateEmails(ownerA, shipmentId)).toEqual([]);
+    expect(await lateNotices(ownerA, shipmentId, "push")).toEqual([]);
   });
 
   it("ignores parcels on time", async () => {
     const shipmentId = await lateParcel(new Date(Date.now() + 2 * DAY));
     await queueLateShipmentNotices(database, { now: new Date(), tenantId: tenants.tenantA });
-    expect(await lateEmails(ownerA, shipmentId)).toEqual([]);
+    expect(await lateNotices(ownerA, shipmentId, "push")).toEqual([]);
   });
 });
