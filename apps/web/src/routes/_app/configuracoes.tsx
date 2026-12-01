@@ -151,11 +151,16 @@ function SettingsPage() {
     isImpersonating: session.impersonatedBy !== null,
   };
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       <PageHeader title="Configurações" />
       <div className="settings-layout">
         <SettingsNav sections={sections} open={open} />
-        <section aria-label={SECTION_LABELS[open].label} className="settings-content">
+        {/* A newly picked section enters again: its cards settle in one after another. */}
+        <section
+          key={open}
+          aria-label={SECTION_LABELS[open].label}
+          className="settings-content motion-grid"
+        >
           <Content context={context} />
         </section>
       </div>
