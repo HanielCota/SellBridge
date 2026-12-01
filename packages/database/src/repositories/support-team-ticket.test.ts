@@ -90,7 +90,7 @@ describe("openTeamTicket", () => {
     expect(events.find((event) => event.entityId === ticketId)?.fromTeam).toBe(true);
   });
 
-  it("queues the support reply notice for the reseller", async () => {
+  it("queues the bell notice for the reseller and never an e-mail", async () => {
     const ticketId = await openNotice();
 
     await queueSupportReplyNotices(database, { ticketId, at: new Date() });
@@ -103,8 +103,9 @@ describe("openTeamTicket", () => {
           eq(notificationDeliveries.event, "support_reply"),
         ),
       );
+    const ours = notices.filter((row) => row.dedupeKey.startsWith(`ticket:${ticketId}:`));
 
-    expect(notices.some((row) => row.dedupeKey.startsWith(`ticket:${ticketId}:`))).toBe(true);
+    expect(ours.map((row) => row.channel)).toEqual(["push"]);
   });
 
   it("stays out of the opened-ticket metrics", async () => {
