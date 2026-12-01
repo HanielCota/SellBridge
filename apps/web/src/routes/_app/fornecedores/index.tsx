@@ -207,7 +207,7 @@ function hasFilters(search: SupplierSearch): boolean {
 }
 
 function SupplierList({ search }: { search: SupplierSearch }) {
-  const query = useQuery(suppliersQueryOptions(search));
+  const query = useQuery({ ...suppliersQueryOptions(search), placeholderData: keepPreviousData });
   const navigate = useNavigate({ from: Route.fullPath });
 
   if (query.isPending) {
@@ -242,11 +242,14 @@ function SupplierList({ search }: { search: SupplierSearch }) {
     );
   }
 
+  // A new set of cards (filter, order) settles in again; the same cards refreshed stay still,
+  // and the old ones dim while the next set loads.
   return (
     <ul
+      key={query.data.suppliers.map((supplier) => supplier.id).join()}
       aria-busy={query.isPlaceholderData}
       className={cn(
-        "grid gap-4 transition-opacity sm:grid-cols-2 xl:grid-cols-3",
+        "motion-grid grid gap-4 transition-opacity motion-reduce:transition-none sm:grid-cols-2 xl:grid-cols-3",
         query.isPlaceholderData && "opacity-60",
       )}
     >
@@ -299,6 +302,7 @@ function SupplierCard({ supplier }: { supplier: SupplierWithReputation }) {
   );
 }
 
+/** The cards in their own shape while the list loads: logo and name, text, level, niche. */
 function SupplierListSkeleton() {
   return (
     <output
@@ -307,7 +311,30 @@ function SupplierListSkeleton() {
       aria-label="Carregando fornecedores"
     >
       {Array.from({ length: 6 }, (_, index) => (
-        <Skeleton key={index} className="h-56 rounded-3xl" />
+        <div key={index} className="surface-card flex flex-col gap-6 rounded-3xl bg-card p-6">
+          <div className="flex items-start gap-3">
+            <Skeleton className="size-11 shrink-0 rounded-lg" />
+            <div className="w-full space-y-2 pt-0.5">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-3.5 w-1/3" />
+            </div>
+          </div>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Skeleton className="h-3.5 w-full" />
+              <Skeleton className="h-3.5 w-4/5" />
+            </div>
+            <div className="space-y-2">
+              <Skeleton className="h-1.5 w-full rounded-full" />
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="h-3.5 w-20" />
+            </div>
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-3.5 w-16" />
+            </div>
+          </div>
+        </div>
       ))}
     </output>
   );
