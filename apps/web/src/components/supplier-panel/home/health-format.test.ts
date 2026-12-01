@@ -89,19 +89,19 @@ describe("homeMetricValue", () => {
     expect(text).toBe("0%");
   });
 
-  it("counts zero orders instead of zero percent on time when there is no order", () => {
+  it("says there are no orders yet instead of zero percent on time when there is no order", () => {
     const text = homeMetricValue(
       metric({ key: "accept_on_time", value: null, sample: 0, level: "insufficient" }),
     );
 
-    expect(text).toBe("0 pedidos");
+    expect(text).toBe("Sem pedidos");
   });
 
-  it("counts zero reviews when there is no review", () => {
+  it("says there are no reviews yet when there is no review", () => {
     const text = homeMetricValue(
       metric({ key: "average_rating", value: null, sample: 0, level: "insufficient" }),
     );
 
-    expect(text).toBe("0 avaliações");
+    expect(text).toBe("Sem avaliações");
   });
 });

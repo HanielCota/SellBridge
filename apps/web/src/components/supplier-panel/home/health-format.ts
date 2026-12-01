@@ -33,13 +33,14 @@ export function homeMetricValue(metric: HealthMetric): string {
   if (metric.value !== null) {
     return formatHealthValue(metric.definition, metric.value);
   }
+  // Words, not a zero: a share with nothing to measure must not read as nothing done on time.
   if (metric.definition.unit === "stars") {
-    return "0 avaliações";
+    return "Sem avaliações";
   }
   if (metric.definition.direction === "lower_is_better") {
     return percent.format(0);
   }
-  return "0 pedidos";
+  return "Sem pedidos";
 }
 
 /** What the metric measures and its goal, so the number reads without opening Desempenho. */
