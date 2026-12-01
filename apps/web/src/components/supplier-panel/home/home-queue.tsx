@@ -202,7 +202,7 @@ export function HomeQueue({ supplierId, data, hrefFor, active }: HomeQueueProps)
   const empty = orderTotals.accept + orderTotals.progress === 0 && data.catalog.length === 0;
   return (
     <div className="space-y-4">
-      <div className="surface-card overflow-hidden rounded-2xl bg-card pb-1.5">
+      <div className="motion-rise surface-card overflow-hidden rounded-2xl bg-card pb-1.5">
         <HomeHealthSection
           supplierId={supplierId}
           health={data.health}

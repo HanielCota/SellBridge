@@ -266,3 +266,20 @@
     translate: 0 2px;
   }
 }
+
+/* A page's stacked blocks rise one after another (supplier home, sales). */
+@media (prefers-reduced-motion: no-preference) {
+  .motion-stack > * {
+    animation: list-rise 420ms var(--ease-out-strong) var(--block-delay, 0ms) backwards;
+
+    &:nth-child(2) {
+      --block-delay: 60ms;
+    }
+    &:nth-child(3) {
+      --block-delay: 120ms;
+    }
+    &:nth-child(n + 4) {
+      --block-delay: 180ms;
+    }
+  }
+}
