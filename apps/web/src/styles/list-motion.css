@@ -142,7 +142,7 @@
     transition: translate 200ms var(--ease-out-strong);
   }
 
-  :is(a, button):is(:hover, :focus-visible) > .motion-nudge-x {
+  :is(a, button):is(:hover, :focus-visible) .motion-nudge-x {
     translate: 3px 0;
   }
 }

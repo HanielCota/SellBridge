@@ -178,6 +178,7 @@ function summaryItems(data: SupplierHomeData, now: Date): HomeSummaryItem[] {
       label: "No catálogo",
       note: catalogNote(data.catalog),
       pressing: false,
+      warning: data.catalog.length > 0,
     },
   ];
 }
