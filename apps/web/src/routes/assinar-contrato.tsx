@@ -84,6 +84,7 @@ function SignContractPage() {
             error={signing.summaryError}
             isPending={signing.request.isSending}
             onToggle={signing.summary.toggle}
+            onToggleAll={signing.summary.toggleAll}
             onSubmit={signing.submitSummary}
           />
         ) : (
