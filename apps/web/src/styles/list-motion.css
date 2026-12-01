@@ -149,7 +149,8 @@
 
 /*
  * Financeiro › Resumo: the blocks rise in order, the figures one after another, the money split
- * grows from the left and the chart reveals left to right, like the overview.
+ * grows from the left and the chart reveals left to right once scrolled into view (or on a new
+ * chart type), like the overview.
  */
 @media (prefers-reduced-motion: no-preference) {
   .finance-motion > * {
@@ -185,8 +186,12 @@
     animation: level-fill 600ms var(--ease-out-strong) 200ms backwards;
   }
 
-  .finance-motion .recharts-wrapper {
-    animation: chart-reveal 900ms var(--ease-out-strong) 300ms backwards;
+  .chart-reveal:not(.is-seen) .recharts-wrapper {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  .chart-reveal.is-seen .recharts-wrapper {
+    animation: chart-reveal 1000ms var(--ease-out-strong) 150ms backwards;
   }
 }
 

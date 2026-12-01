@@ -6,7 +6,7 @@ import {
 } from "@sellbridge/shared/schemas";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
-import { useCallback } from "react";
+import { type ReactNode, useCallback } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Icon } from "@/components/icons/icon";
 import { PageHeader } from "@/components/layout/page-header";
@@ -20,6 +20,7 @@ import { formatDateRange } from "@/features/reports/dashboard-metrics";
 import { opensStatement } from "@/features/reports/financial-pages";
 import { financialExportUrl, financialsQueryOptions } from "@/features/reports/reports.queries";
 import { errorMessage } from "@/lib/errors";
+import { useSeenOnce } from "@/hooks/use-seen-once";
 import { prefetchOnServer } from "@/lib/prefetch";
 import { cn } from "@/lib/utils";
 import { useTabProfileLink } from "@/lib/tab-profile";
@@ -168,21 +169,33 @@ function FinancialSummaryContent() {
           link={<StatementLink />}
         />
       </div>
-      <ProfitSummary
-        summary={summary}
-        pickedDay={day}
-        onPickDay={(picked) => updateSearch({ day: picked ?? undefined })}
-        chart={{
-          points: query.data.timeseries,
-          previousPoints: query.data.previousTimeseries,
-          monthlyPoints: query.data.monthly,
-          bucket: period.bucket,
-          periodDays: period.previousOffsetDays,
-          summary: periodSummary,
-          previous,
-          exportUrl: withProfile(financialExportUrl(search)),
-        }}
-      />
+      <ChartReveal>
+        <ProfitSummary
+          summary={summary}
+          pickedDay={day}
+          onPickDay={(picked) => updateSearch({ day: picked ?? undefined })}
+          chart={{
+            points: query.data.timeseries,
+            previousPoints: query.data.previousTimeseries,
+            monthlyPoints: query.data.monthly,
+            bucket: period.bucket,
+            periodDays: period.previousOffsetDays,
+            summary: periodSummary,
+            previous,
+            exportUrl: withProfile(financialExportUrl(search)),
+          }}
+        />
+      </ChartReveal>
+    </div>
+  );
+}
+
+/** The chart draws from the left once it scrolls into view, not while it is still off screen. */
+function ChartReveal({ children }: { children: ReactNode }) {
+  const { ref, seen } = useSeenOnce<HTMLDivElement>();
+  return (
+    <div ref={ref} className={cn("chart-reveal", seen && "is-seen")}>
+      {children}
     </div>
   );
 }
