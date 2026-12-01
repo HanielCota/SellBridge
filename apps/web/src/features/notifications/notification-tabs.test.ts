@@ -16,6 +16,8 @@ describe("belongsToTab", () => {
     expect(belongsToTab(notificationOf("listing_unavailable"), "problems")).toBe(true);
     expect(belongsToTab(notificationOf("support_reply"), "messages")).toBe(true);
     expect(belongsToTab(notificationOf("review_pending"), "messages")).toBe(true);
+    expect(belongsToTab(notificationOf("invoice_issued"), "sales")).toBe(true);
+    expect(belongsToTab(notificationOf("order_delivered"), "sales")).toBe(true);
     expect(belongsToTab(notificationOf("sale"), "problems")).toBe(false);
   });
 

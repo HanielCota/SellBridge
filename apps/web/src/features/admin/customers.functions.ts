@@ -75,7 +75,6 @@ import {
 } from "./customer-ranking";
 import { customerContactForStaff, NO_CUSTOMER_CONTACT } from "./customer-contact";
 import { presentCustomerStores } from "./customer-stores.server";
-import { onboardingReminderEmail } from "./onboarding-reminder";
 import { type ProfileSaveSteps, saveCustomerProfile } from "./email-change.server";
 
 /** Weeks of orders behind the sparkline in a customer's quick view. */
@@ -397,22 +396,6 @@ export const adminSendCustomerPasswordReset = createServerFn({ method: "POST" })
       body: { email: customer.email, redirectTo: "/redefinir-senha" },
     });
     await recordAdminAction(context.userId, data.userId, "password_reset_sent");
-    return { ok: true };
-  });
-
-export const adminSendOnboardingReminder = createServerFn({ method: "POST" })
-  .middleware([adminMiddleware])
-  .validator(customerIdSchema)
-  .handler(async ({ context, data }) => {
-    const customer = await requireCustomer(data.userId);
-    const { nextStep } = assessCustomerHealth(customer);
-    if (!nextStep) {
-      throw conflictError("Este cliente já concluiu os primeiros passos");
-    }
-    await sendEmail(onboardingReminderEmail(customer, nextStep, environment.APP_URL));
-    await recordAdminAction(context.userId, data.userId, "onboarding_reminder_sent", {
-      step: nextStep,
-    });
     return { ok: true };
   });
 

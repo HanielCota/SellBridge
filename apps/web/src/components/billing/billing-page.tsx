@@ -1,7 +1,8 @@
 import type { BillingPlan, BillingPlanId } from "@sellbridge/shared/billing";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { PageHeader } from "@/components/layout/page-header";
 import { useBillingData } from "./billing-data";
+import { BillingPixProvider } from "./billing-pix";
 import { BillingFaq } from "./billing-faq";
 import { PlanCheckout } from "./plan-checkout";
 import { PlanPicker } from "./plan-picker";
@@ -25,24 +26,27 @@ export function BillingPage({
   const [checkoutId, setCheckoutId] = useState<BillingPlanId | null>(null);
   const checkoutPlan = data.plans.find((plan) => plan.id === checkoutId) ?? null;
   const choose = (plan: BillingPlan) => setCheckoutId(plan.id);
+  const closeCheckout = useCallback(() => setCheckoutId(null), []);
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-8 pb-16">
-      <PageHeader title="Assinatura" description="Seu plano, o uso e a mensalidade." />
-      {returned === undefined ? null : (
-        <output className="block rounded-2xl bg-muted px-4 py-3">
-          {RETURN_MESSAGES[returned]}
-        </output>
-      )}
-      {data.lojaProntaExpiresAt ? (
-        <p className="rounded-2xl bg-muted px-4 py-3">
-          O plano Essencial está incluído na sua compra da Loja Pronta enquanto o acesso da compra
-          estiver ativo.
-        </p>
-      ) : null}
-      <SubscriptionHero data={data} askCancel={askCancel} onChoose={choose} />
-      <PlanPicker data={data} quiet={heroLeads(data)} onChoose={choose} />
-      <BillingFaq />
-      <PlanCheckout data={data} plan={checkoutPlan} onClose={() => setCheckoutId(null)} />
-    </div>
+    <BillingPixProvider onShow={closeCheckout}>
+      <div className="mx-auto w-full max-w-6xl space-y-8 pb-16">
+        <PageHeader title="Assinatura" description="Seu plano, o uso e a mensalidade." />
+        {returned === undefined ? null : (
+          <output className="block rounded-2xl bg-muted px-4 py-3">
+            {RETURN_MESSAGES[returned]}
+          </output>
+        )}
+        {data.lojaProntaExpiresAt ? (
+          <p className="rounded-2xl bg-muted px-4 py-3">
+            O plano Essencial está incluído na sua compra da Loja Pronta enquanto o acesso da compra
+            estiver ativo.
+          </p>
+        ) : null}
+        <SubscriptionHero data={data} askCancel={askCancel} onChoose={choose} />
+        <PlanPicker data={data} quiet={heroLeads(data)} onChoose={choose} />
+        <BillingFaq />
+        <PlanCheckout data={data} plan={checkoutPlan} onClose={closeCheckout} />
+      </div>
+    </BillingPixProvider>
   );
 }

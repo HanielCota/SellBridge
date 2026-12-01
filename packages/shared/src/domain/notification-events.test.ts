@@ -23,20 +23,61 @@ const sale = {
   itemCount: 3,
 };
 
+const EMAIL_KEPT = [
+  "store_expired",
+  "marketplace_claim",
+  "shipment_problem",
+  "receiving_account_needed",
+] as const;
+
+const EMAIL_REMOVED = [
+  "sale_paid",
+  "shipment_late",
+  "order_delivered",
+  "listing_failed",
+  "support_reply",
+  "order_message",
+  "supplier_conversation",
+  "invoice_authorized",
+  "invoice_attention",
+  "store_buyer_address",
+  "store_order_message",
+  "ticket_created",
+  "receiving_account_waiting",
+] as const;
+
+const BELL_ONLY_FOR_TEAM = new Set(["ticket_created", "receiving_account_waiting"]);
+
 describe("channelEnabled", () => {
   it("uses the event default when the person never chose", () => {
-    expect(channelEnabled("sale_paid", "email", undefined)).toBe(true);
-    expect(channelEnabled("order_delivered", "email", undefined)).toBe(false);
+    expect(channelEnabled("store_expired", "email", undefined)).toBe(true);
+    expect(channelEnabled("order_delivered", "push", undefined)).toBe(false);
   });
 
   it("follows the saved choice", () => {
-    expect(channelEnabled("sale_paid", "email", false)).toBe(false);
-    expect(channelEnabled("order_delivered", "email", true)).toBe(true);
+    expect(channelEnabled("store_expired", "email", false)).toBe(false);
+    expect(channelEnabled("order_delivered", "push", true)).toBe(true);
   });
 
   it("never sends on a channel the event cannot use", () => {
-    expect(channelEnabled("order_delivered", "in_app", true)).toBe(false);
+    expect(channelEnabled("invoice_authorized", "push", true)).toBe(false);
   });
+
+  it.each(EMAIL_KEPT)("still e-mails %s", (event) => {
+    expect(channelEnabled(event, "email", undefined)).toBe(true);
+  });
+
+  it.each(EMAIL_REMOVED)("no longer e-mails %s, even to who had switched it on", (event) => {
+    expect(channelEnabled(event, "email", undefined)).toBe(false);
+    expect(channelEnabled(event, "email", true)).toBe(false);
+  });
+
+  it.each(EMAIL_REMOVED.filter((event) => !BELL_ONLY_FOR_TEAM.has(event)))(
+    "keeps %s in the bell",
+    (event) => {
+      expect(channelEnabled(event, "in_app", undefined)).toBe(true);
+    },
+  );
 });
 
 describe("salePaidContent", () => {
@@ -88,7 +129,7 @@ describe("every event renders valid content", () => {
 });
 
 describe("invoice authorized notice", () => {
-  it("reaches the reseller by e-mail only, with the parcel's note attached", () => {
+  it("reaches the reseller in the bell only, opening the order with the note", () => {
     const content = invoiceAuthorizedContent({
       orderId: "o-1",
       shipmentId: "8a6e0804-2bd0-4672-b79a-d4b259a1b2a0",
@@ -99,18 +140,18 @@ describe("invoice authorized notice", () => {
 
     expect(content.invoiceShipmentId).toBe("8a6e0804-2bd0-4672-b79a-d4b259a1b2a0");
     expect(content.actionPath).toBe("/pedidos/o-1");
-    expect(channelEnabled("invoice_authorized", "email", undefined)).toBe(true);
-    expect(channelEnabled("invoice_authorized", "in_app", undefined)).toBe(false);
+    expect(channelEnabled("invoice_authorized", "email", undefined)).toBe(false);
+    expect(channelEnabled("invoice_authorized", "in_app", undefined)).toBe(true);
   });
 });
 
 describe("invoice attention notice", () => {
-  it("tells the supplier in the bell and by e-mail, opening the orders with a problem", () => {
+  it("tells the supplier in the bell only, opening the orders with a problem", () => {
     const content = invoiceAttentionContent({ externalOrderId: "2000001" });
 
     expect(content.subject).toBe("Nota fiscal com problema: pedido #2000001");
     expect(content.actionPath).toBe("/fornecedor/painel/pedidos?tab=problem");
-    expect(channelEnabled("invoice_attention", "email", undefined)).toBe(true);
+    expect(channelEnabled("invoice_attention", "email", undefined)).toBe(false);
     expect(channelEnabled("invoice_attention", "in_app", undefined)).toBe(true);
   });
 });

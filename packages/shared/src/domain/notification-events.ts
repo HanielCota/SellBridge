@@ -38,28 +38,29 @@ interface EventDefinition {
 }
 
 /**
- * Wording on the preferences screen and default channels. The bell already shows every one of
- * these except deliveries (a delivered order only shows up as a review to make); push is listed
- * so the choice is saved, though no push provider is wired yet.
+ * Wording on the preferences screen and default channels. The bell shows every reseller event;
+ * e-mail is kept only for what must reach someone outside the app (a store disconnected, a
+ * claim, a delivery problem, a supplier's receiving account).
+ * Push is listed so the choice is saved, though no push provider is wired yet.
  */
 export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, EventDefinition> = {
   sale_paid: {
     audience: "reseller",
     label: "Venda paga",
     description: "Um pedido foi pago e precisa ser encaminhado ao fornecedor.",
-    defaults: { in_app: true, email: true, push: true },
+    defaults: { in_app: true, push: true },
   },
   shipment_late: {
     audience: "reseller",
     label: "Envio atrasado",
     description: "Um pacote passou do prazo de despacho ou de entrega.",
-    defaults: { in_app: true, email: true, push: true },
+    defaults: { in_app: true, push: true },
   },
   order_delivered: {
     audience: "reseller",
     label: "Pedido entregue",
-    description: "O comprador recebeu o pedido.",
-    defaults: { email: false, push: false },
+    description: "O comprador recebeu o pedido. Avalie o fornecedor por ele.",
+    defaults: { in_app: true, push: false },
   },
   store_expired: {
     audience: "reseller",
@@ -71,26 +72,26 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
     audience: "reseller",
     label: "Erro de publicação",
     description: "O marketplace recusou um anúncio.",
-    defaults: { in_app: true, email: true, push: false },
+    defaults: { in_app: true, push: false },
   },
   support_reply: {
     audience: "reseller",
     label: "Resposta do suporte",
     description: "A equipe respondeu um chamado seu.",
-    defaults: { in_app: true, email: true, push: true },
+    defaults: { in_app: true, push: true },
   },
   order_message: {
     audience: "reseller",
     label: "Mensagem do fornecedor",
     description: "O fornecedor escreveu nas mensagens de um pedido.",
-    defaults: { in_app: true, email: true, push: true },
+    defaults: { in_app: true, push: true },
   },
   // Both directions: the supplier hears about a reseller's message, the reseller about a reply.
   supplier_conversation: {
     audience: "reseller",
     label: "Conversa entre loja e fornecedor",
     description: "Chegou uma mensagem nova numa conversa entre loja e fornecedor.",
-    defaults: { in_app: true, email: true, push: true },
+    defaults: { in_app: true, push: true },
   },
   // Both sides: the reseller answers the buyer, the supplier gets the parcel back or resends it.
   shipment_problem: {
@@ -100,19 +101,19 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
       "A transportadora não conseguiu entregar um pacote ou ele voltou. Para o fornecedor, também a venda cancelada antes do envio.",
     defaults: { in_app: true, email: true, push: true },
   },
-  // E-mail only: it carries the note's files, which the bell cannot.
+  // The XML and DANFE stay on the order's page; the bell points there.
   invoice_authorized: {
     audience: "reseller",
     label: "Nota fiscal emitida",
-    description: "O fornecedor emitiu a nota fiscal de um pacote. O XML e o DANFE vão no e-mail.",
-    defaults: { email: true },
+    description: "O fornecedor emitiu a nota fiscal de um pacote. O XML e o DANFE ficam no pedido.",
+    defaults: { in_app: true },
   },
-  // For the supplier, in the bell and by e-mail.
+  // For the supplier, in the bell.
   invoice_attention: {
     audience: "reseller",
     label: "Nota fiscal com problema",
     description: "A nota fiscal de um pacote parou e só sai depois que você corrigir.",
-    defaults: { in_app: true, email: true },
+    defaults: { in_app: true },
   },
   // Both sides: the reseller answers the buyer on the marketplace, the supplier may get it back.
   marketplace_claim: {
@@ -125,7 +126,7 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
     audience: "reseller",
     label: "Suas compras indo para o fornecedor",
     description: "As compras pessoais da sua conta do marketplace estão indo para o fornecedor.",
-    defaults: { in_app: true, email: true, push: true },
+    defaults: { in_app: true, push: true },
   },
   // For the supplier: a new parcel waits until its receiving account is approved.
   receiving_account_needed: {
@@ -134,26 +135,26 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
     description: "Chegou um pedido que só segue depois que você ligar a conta de recebimento.",
     defaults: { in_app: true, email: true, push: true },
   },
-  // The team also sees it in Problemas; e-mail is the outside nudge.
+  // The team sees it in Problemas; nothing goes out.
   receiving_account_waiting: {
     audience: "staff",
     label: "Pedido parado sem conta de recebimento",
     description: "Um pedido espera o fornecedor ligar a conta de recebimento.",
-    defaults: { email: true },
+    defaults: {},
   },
   // For the supplier with a panel: the other direction of `order_message`.
   store_order_message: {
     audience: "reseller",
     label: "Mensagem da loja num pedido",
     description: "Uma loja escreveu nas mensagens de um pedido seu.",
-    defaults: { in_app: true, email: true, push: true },
+    defaults: { in_app: true, push: true },
   },
-  // The team already sees new tickets in the "Chamados" badge; e-mail is the outside nudge.
+  // The team sees new tickets in the "Chamados" badge; nothing goes out.
   ticket_created: {
     audience: "staff",
     label: "Chamado novo",
     description: "Um lojista abriu um chamado.",
-    defaults: { email: true },
+    defaults: {},
   },
 };
 

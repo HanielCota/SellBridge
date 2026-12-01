@@ -1,8 +1,6 @@
 import type { CustomerIssue } from "@sellbridge/shared/customer-health";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
-import { adminSendOnboardingReminder } from "@/features/admin/customers.functions";
-import { useAdminAction } from "@/features/admin/use-admin-action";
 import { useImpersonate } from "@/features/admin/use-impersonate";
 
 interface IssueActionProps {
@@ -17,26 +15,10 @@ const IMPERSONATE_TARGETS = {
   cooling: { path: "/dashboard", label: "Ver painel" },
 } as const;
 
-function ReminderButton({ userId }: { userId: string }) {
-  const remind = useAdminAction(
-    () => adminSendOnboardingReminder({ data: { userId } }),
-    "Lembrete enviado por e-mail",
-  );
-  return (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={remind.isPending}
-      onClick={() => remind.mutate(undefined)}
-    >
-      {remind.isPending ? "Enviando…" : "Enviar lembrete"}
-    </Button>
-  );
-}
-
 /**
  * The one button that moves an issue forward: open the customer's account on the page where it
- * is fixed, answer their ticket, or nudge them by e-mail.
+ * is fixed, or answer their ticket. Onboarding has none: the customer sees their next step in
+ * the app.
  */
 export function CustomerIssueAction({ customer, issue }: IssueActionProps) {
   const { impersonate, pendingUserId } = useImpersonate();
@@ -50,7 +32,7 @@ export function CustomerIssueAction({ customer, issue }: IssueActionProps) {
     );
   }
   if (issue.kind === "onboarding") {
-    return <ReminderButton userId={customer.id} />;
+    return null;
   }
   if (issue.kind === "courtesy") {
     return (

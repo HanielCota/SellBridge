@@ -29,6 +29,7 @@ const mocks = vi.hoisted(() => ({
     changeSubscriptionValue: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
     createOneOffCharge: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
     getCharge: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+    getPixQrCode: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
     findSubscriptionsOfCustomer: vi.fn<(...input: unknown[]) => Promise<unknown[]>>(),
   },
 }));
@@ -511,6 +512,28 @@ describe("first subscription", () => {
 
       expect(mocks.client.listSubscriptionCharges).toHaveBeenCalledWith("sub_waiting");
       expect(result).toEqual({ url: OPEN_PIX.invoiceUrl });
+    });
+
+    it("opens the waiting Pix of the dearer plan as a code to pay inside SellBridge", async () => {
+      mocks.account.mockResolvedValue({
+        ...cancelledStart("active"),
+        pendingPlan: "elite",
+        pendingReference: "subscription:sub_waiting",
+      });
+      mocks.client.listSubscriptionCharges.mockResolvedValue([{ ...OPEN_PIX, billingType: "PIX" }]);
+      mocks.client.getPixQrCode.mockResolvedValue({ encodedImage: "iVBO", payload: "000201" });
+
+      const result = await openPendingPayment({ tenantId: "tenant-a", userId: "owner-a" });
+
+      expect(result).toMatchObject({
+        url: OPEN_PIX.invoiceUrl,
+        pix: {
+          paymentId: "pay_1",
+          amountCents: 19_700,
+          description: "SellBridge Elite · mensalidade",
+          copyCode: "000201",
+        },
+      });
     });
 
     it("charges a dearer plan by card today", async () => {

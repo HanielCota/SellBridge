@@ -51,7 +51,7 @@ function MethodOption({
   );
 }
 
-/** Card or Pix: both open the Asaas page; the choice is the only thing asked here. */
+/** Card or Pix: the card goes to the Asaas page, the Pix code opens here. */
 export function PaymentMethodDialog({
   open,
   onOpenChange,
@@ -85,7 +85,7 @@ export function PaymentMethodDialog({
           <MethodOption
             icon={<PixMark className="size-7" aria-hidden="true" />}
             title="Pix"
-            description="Todo mês chega um Pix novo no seu e-mail para você pagar."
+            description="Você paga aqui mesmo, com o QR code ou o código. Depois, todo mês chega um Pix novo no seu e-mail."
             disabled={pending}
             onClick={() => onChoose("pix")}
           />

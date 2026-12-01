@@ -127,7 +127,7 @@ async function bellEntry(shipmentId: string) {
 }
 
 describe("a store message on an order, for the supplier with a panel", () => {
-  it("queues the supplier's notice and marks the order until the supplier opens it", async () => {
+  it("queues the supplier's notice, never by e-mail, and marks the order until it opens", async () => {
     const { order, shipmentId } = await forwardedParcel();
     await write(shipmentId, SHIPMENT_ACTORS.reseller, "Pode caprichar na embalagem? É presente.");
     const sendEmail = vi.fn<SendEmail>(async () => {});
@@ -137,17 +137,16 @@ describe("a store message on an order, for the supplier with a panel", () => {
       { shipmentId, author: "reseller", messageKey: randomUUID() },
     );
     const deliveries = await database
-      .select({ recipientId: notificationDeliveries.recipientId })
+      .select({ channel: notificationDeliveries.channel })
       .from(notificationDeliveries)
       .where(
         and(
           eq(notificationDeliveries.event, "store_order_message"),
           eq(notificationDeliveries.recipientId, supplierUserId),
-          eq(notificationDeliveries.channel, "email"),
         ),
       );
 
-    expect(deliveries).toHaveLength(1);
+    expect(deliveries).toEqual([{ channel: "push" }]);
     expect(sendEmail).not.toHaveBeenCalled();
     expect((await listedRow(shipmentId))?.hasUnreadStoreMessage).toBe(true);
     expect(await bellEntry(shipmentId)).toMatchObject({
