@@ -45,6 +45,7 @@ import {
   storeRateKey,
 } from "../lib/store-access.ts";
 import type { JobContext } from "../lib/job-context.ts";
+import type { ListingAiPersonalizer } from "../lib/listing-ai.ts";
 import { reconcilePublicationStock, unitsToSend } from "./publication-stock.ts";
 
 export interface PublishDependencies {
@@ -57,6 +58,7 @@ export interface PublishDependencies {
   safetyUnits: number;
   /** Units Shopee listings show on top of the real ones (SHOPEE_SHOWCASE_UNITS). */
   showcaseUnits: number;
+  personalize?: ListingAiPersonalizer | undefined;
 }
 
 /** `not_pending`: another job owns the target, or it already failed or is paused. */
@@ -64,6 +66,8 @@ export type PublishOutcome = "published" | "paused" | "already_published" | "not
 
 const UNEXPECTED_FAILURE_REASON =
   "A publicação falhou por um erro do SellBridge. Clique em Tentar de novo; se continuar, fale com o suporte.";
+const DISCONNECTED_STORE_REASON =
+  "A loja está desconectada. Conecte a loja de novo em Lojas e clique em Tentar de novo.";
 
 async function loadTarget(dependencies: PublishDependencies, tenantId: string, targetId: string) {
   try {
@@ -162,22 +166,64 @@ function parsePublishJob(job: JobContext): { tenantId: string; listingTargetId: 
   return parsed.data;
 }
 
-async function callMarketplace(attempt: PublishAttempt): Promise<PublishedListing> {
+function currentContent(
+  original: PublishProductInput,
+  current: PublishProductInput,
+  prepared: Pick<PublishProductInput, "description" | "imageUrls">,
+): PublishProductInput {
+  return {
+    ...current,
+    description:
+      current.description === original.description ? prepared.description : current.description,
+    imageUrls:
+      current.imageUrls.length === original.imageUrls.length &&
+      current.imageUrls.every((image, index) => image === original.imageUrls[index])
+        ? prepared.imageUrls
+        : current.imageUrls,
+  };
+}
+
+async function callMarketplace(attempt: PublishAttempt) {
   const { dependencies, row } = attempt;
-  const connector = dependencies.connectors[row.store.marketplace];
   // Read right after this run's claim, so `attempts` is the claim this run holds.
   const claim = { listingTargetId: row.target.id, attempts: row.target.attempts };
+  const original = toPublishProductInput(row, dependencies);
+  let input = original;
+  let credentials = attempt.credentials;
+  let current = row;
+
   try {
-    return await connector.publishProduct(
-      attempt.credentials,
-      toPublishProductInput(row, dependencies),
-      {
-        creationStartedAt: row.target.creationStartedAt,
-        beforeCreate: () => setTargetCreationStarted(dependencies.database, claim, true),
-        creationRejected: () => setTargetCreationStarted(dependencies.database, claim, false),
-        creationAbsent: () => setTargetCreationStarted(dependencies.database, claim, false),
-      },
-    );
+    const prepared = await dependencies.personalize?.(row.store, row.target.id, original);
+
+    if (prepared !== undefined && prepared !== original) {
+      current = await loadTarget(dependencies, attempt.tenantId, row.target.id);
+
+      if (current.target.status !== "publishing" || current.target.attempts !== claim.attempts) {
+        return null;
+      }
+
+      const reason = sellableRefusal(current);
+      const activeCredentials = publishingCredentials(dependencies, current);
+
+      if (reason !== null || activeCredentials === null) {
+        throw marketplaceError(reason ?? DISCONNECTED_STORE_REASON, { retryable: false });
+      }
+
+      const fresh = toPublishProductInput(current, dependencies);
+      input = currentContent(original, fresh, prepared);
+      credentials = activeCredentials;
+    }
+
+    const connector = dependencies.connectors[current.store.marketplace];
+    const result = await connector.publishProduct(credentials, input, {
+      creationStartedAt: current.target.creationStartedAt,
+      beforeCreate: () => setTargetCreationStarted(dependencies.database, claim, true),
+      creationRejected: () => setTargetCreationStarted(dependencies.database, claim, false),
+      creationAbsent: () => setTargetCreationStarted(dependencies.database, claim, false),
+    });
+    const publishedDescription =
+      current.listing.description === input.description ? undefined : input.description;
+    return { result, input, publishedDescription };
   } catch (error) {
     return handlePublishFailure(attempt, error);
   }
@@ -190,7 +236,7 @@ async function callMarketplace(attempt: PublishAttempt): Promise<PublishedListin
  */
 async function persistPublishedListing(
   attempt: PublishAttempt,
-  result: PublishedListing,
+  result: PublishedListing & { publishedDescription?: string },
 ): Promise<void> {
   try {
     await markTargetPublished(attempt.dependencies.database, attempt.listingTargetId, result);
@@ -206,8 +252,17 @@ async function persistPublishedListing(
 }
 
 async function publishClaimedTarget(attempt: PublishAttempt): Promise<PublishOutcome> {
-  const result = await callMarketplace(attempt);
-  await persistPublishedListing(attempt, result);
+  const published = await callMarketplace(attempt);
+
+  if (published === null) {
+    return "not_pending";
+  }
+
+  const { result, input, publishedDescription } = published;
+  await persistPublishedListing(
+    attempt,
+    publishedDescription === undefined ? result : { ...result, publishedDescription },
+  );
   const status = await reconcilePublicationStock(attempt.dependencies, {
     tenantId: attempt.tenantId,
     targetId: attempt.listingTargetId,
@@ -215,8 +270,8 @@ async function publishClaimedTarget(attempt: PublishAttempt): Promise<PublishOut
       ? {}
       : {
           sent: {
-            stock: unitsToSend(attempt.row, attempt.dependencies),
-            priceCents: attempt.row.listing.priceCents,
+            stock: input.stock,
+            priceCents: input.priceCents,
           },
         }),
   });
@@ -294,13 +349,11 @@ async function requireCredentials(
   row: TargetForPublishing,
 ): Promise<StoreCredentials> {
   const credentials = publishingCredentials(dependencies, row);
+
   if (!credentials) {
-    return failPermanently(
-      dependencies,
-      row.target.id,
-      "A loja está desconectada. Conecte a loja de novo em Lojas e clique em Tentar de novo.",
-    );
+    return failPermanently(dependencies, row.target.id, DISCONNECTED_STORE_REASON);
   }
+
   return credentials;
 }
 
@@ -339,14 +392,43 @@ function shopeeGroupOptions(
   };
 }
 
-async function publishGroupOnShopee(
+type ShopeeGroupRows = readonly [TargetForPublishing, ...TargetForPublishing[]];
+
+function shopeeGroupModels(
+  dependencies: PublishDependencies,
+  rows: ShopeeGroupRows,
+): ShopeeListingModel[] {
+  return rows.map((row) => ({
+    targetId: row.target.id,
+    color: row.product.color,
+    size: row.product.size,
+    gtin: row.product.mercadoLivreAttributes.GTIN ?? null,
+    priceCents: row.listing.priceCents,
+    stock: unitsToSend(row, dependencies),
+  }));
+}
+
+function shopeeGroupInput(
   dependencies: PublishDependencies,
   claim: ShopeeGroupClaim,
-  rows: readonly [TargetForPublishing, ...TargetForPublishing[]],
+  rows: ShopeeGroupRows,
   models: readonly ShopeeListingModel[],
-) {
+): PublishProductInput {
   const [first] = rows;
+  const inputs = rows.map((row) => toPublishProductInput(row, dependencies));
+  const representative = inputs.reduce((selected, input) =>
+    (input.packageWeightGrams ?? 0) > (selected.packageWeightGrams ?? 0) ? input : selected,
+  );
+  return {
+    ...representative,
+    idempotencyKey: claim.groupId,
+    title: first.familyName ?? first.listing.title,
+    imageUrls: [...new Set(inputs.flatMap((input) => input.imageUrls))],
+    priceCents: Math.min(...models.map(({ priceCents }) => priceCents)),
+  };
+}
 
+function assertShopeeGroupSellable(rows: ShopeeGroupRows) {
   for (const row of rows) {
     const reason = sellableRefusal(row);
 
@@ -354,9 +436,17 @@ async function publishGroupOnShopee(
       throw marketplaceError(`${row.listing.title}: ${reason}`, { retryable: false });
     }
   }
+}
 
-  const credentials = publishingCredentials(dependencies, first);
+async function publishGroupOnShopee(
+  dependencies: PublishDependencies,
+  claim: ShopeeGroupClaim,
+  rows: ShopeeGroupRows,
+) {
+  assertShopeeGroupSellable(rows);
+  let [first] = rows;
   const connector = dependencies.connectors.shopee;
+  let credentials = publishingCredentials(dependencies, first);
 
   if (credentials === null || !connector.publishShopeeModels) {
     throw marketplaceError("Conecte novamente a loja Shopee para publicar o produto.", {
@@ -364,19 +454,49 @@ async function publishGroupOnShopee(
     });
   }
 
-  const inputs = rows.map((row) => toPublishProductInput(row, dependencies));
-  const representative = inputs.reduce((selected, input) =>
-    (input.packageWeightGrams ?? 0) > (selected.packageWeightGrams ?? 0) ? input : selected,
-  );
+  let models = shopeeGroupModels(dependencies, rows);
+  const original = shopeeGroupInput(dependencies, claim, rows, models);
+  let input = original;
+  const prepared = await dependencies.personalize?.(first.store, claim.groupId, original);
+
+  if (prepared !== undefined && prepared !== original) {
+    const [current, ...others] = await getShopeeGroupTargets(
+      dependencies.database,
+      claim.tenantId,
+      claim.groupId,
+    );
+
+    if (
+      !current ||
+      others.length + 1 !== claim.attempts.size ||
+      [current, ...others].some(
+        ({ target }) =>
+          target.status !== "publishing" || target.attempts !== claim.attempts.get(target.id),
+      )
+    ) {
+      return null;
+    }
+
+    const freshRows = [current, ...others] as const;
+    assertShopeeGroupSellable(freshRows);
+    credentials = publishingCredentials(dependencies, current);
+
+    if (credentials === null) {
+      throw marketplaceError(DISCONNECTED_STORE_REASON, { retryable: false });
+    }
+
+    first = current;
+    models = shopeeGroupModels(dependencies, freshRows);
+    input = currentContent(
+      original,
+      shopeeGroupInput(dependencies, claim, freshRows, models),
+      prepared,
+    );
+  }
+
   return connector.publishShopeeModels(
     credentials,
-    {
-      ...representative,
-      idempotencyKey: claim.groupId,
-      title: first.familyName ?? first.listing.title,
-      imageUrls: [...new Set(inputs.flatMap((input) => input.imageUrls))].slice(0, 9),
-      priceCents: Math.min(...models.map(({ priceCents }) => priceCents)),
-    },
+    { ...input, imageUrls: input.imageUrls.slice(0, 9) },
     models,
     shopeeGroupOptions(dependencies.database, claim, first.target),
   );
@@ -401,16 +521,13 @@ async function publishClaimedShopeeGroup(
     groupId,
     attempts: new Map(rows.map(({ target }) => [target.id, target.attempts])),
   };
-  const models = rows.map((row) => ({
-    targetId: row.target.id,
-    color: row.product.color,
-    size: row.product.size,
-    gtin: row.product.mercadoLivreAttributes.GTIN ?? null,
-    priceCents: row.listing.priceCents,
-    stock: unitsToSend(row, dependencies),
-  }));
   try {
-    const mapped = await publishGroupOnShopee(dependencies, claim, rows, models);
+    const mapped = await publishGroupOnShopee(dependencies, claim, rows);
+
+    if (mapped === null) {
+      return "not_pending";
+    }
+
     await markShopeeGroupPublished(database, claim, mapped);
   } catch (error) {
     const reason = userMessageOr(error, UNEXPECTED_FAILURE_REASON);
@@ -426,7 +543,9 @@ async function publishClaimedShopeeGroup(
     throw error;
   }
 
-  for (const { targetId } of models) {
+  for (const {
+    target: { id: targetId },
+  } of rows) {
     await reconcilePublicationStock(dependencies, { tenantId, targetId }).catch(
       (error: unknown) => {
         logger.warn("listing.shopee_model_sync_pending", { tenantId, targetId, error });

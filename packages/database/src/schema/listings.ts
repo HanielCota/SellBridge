@@ -126,6 +126,8 @@ export const listingTargets = pgTable(
      * once it goes through. The sync job retries it a few times, then only the reseller's resend.
      */
     descriptionError: text(),
+    /** Store-specific description selected for this publication and any later description resend. */
+    publishedDescription: text(),
     descriptionFailedAt: timestamp({ withTimezone: true }),
     descriptionAttempts: integer().notNull().default(0),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),

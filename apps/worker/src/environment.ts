@@ -58,6 +58,13 @@ const workerEnvironmentSchema = z
     ...mercadoPagoEnvironmentFields,
     ...asaasEnvironmentFields,
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
+    LISTING_AI_DEEPSEEK_API_KEY: z.string().trim().min(1).optional(),
+    LISTING_AI_OPENAI_API_KEY: z.string().trim().min(1).optional(),
+    LISTING_AI_STORE_IDS: z
+      .string()
+      .transform((value) => value.split(",").map((id) => id.trim()))
+      .pipe(z.array(z.uuid()).min(1))
+      .optional(),
     /**
      * Sellable units kept off the marketplaces, per product, as a buffer against shelf counts
      * that lag behind reality. 0 (the default) offers everything that is sellable.
@@ -91,6 +98,19 @@ const workerEnvironmentSchema = z
   })
   .superRefine((value, context) => {
     refusePrivateWebhookUrlsInProduction(value, context);
+
+    if (
+      value.LISTING_AI_DEEPSEEK_API_KEY !== undefined &&
+      value.LISTING_AI_OPENAI_API_KEY !== undefined &&
+      !value.APP_URL.startsWith("https://")
+    ) {
+      context.addIssue({
+        code: "custom",
+        path: ["APP_URL"],
+        message: "Listing AI requires a public HTTPS application URL",
+      });
+    }
+
     if (value.NODE_ENV === "production") {
       refuseMercadoPagoStandInsInProduction(value, context);
       refuseAsaasStandInsInProduction(value, context);
