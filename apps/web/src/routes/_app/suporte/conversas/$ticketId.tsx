@@ -58,7 +58,7 @@ function ConversationPage() {
   );
   if (query.isPending) {
     return (
-      <div className="mx-auto w-full max-w-3xl">
+      <div className="w-full">
         <Skeleton className="h-96 rounded-3xl" aria-label="Carregando conversa" />
       </div>
     );
@@ -153,7 +153,7 @@ function ConversationView({ detail }: { detail: ConversationDetail }) {
   const { session } = Route.useRouteContext();
   const { conversation, side } = detail;
   return (
-    <div className="mx-auto w-full max-w-3xl space-y-6">
+    <div className="w-full space-y-6">
       <div className="space-y-3">
         <BackLink
           to={conversationsPath(session.profileKind)}
