@@ -93,8 +93,19 @@ const DOCUMENT_BEFORE =
 /** The longest digit string a phone takes: 55 + area code + nine digits. */
 const LONGEST_PHONE = 13;
 
-/** Digit counts of an NF-e access key (44) and of a boleto's typed line (47, or 48 for utilities). */
-const DOCUMENT_KEY_LENGTHS: ReadonlySet<number> = new Set([44, 47, 48]);
+/**
+ * The shapes of an NF-e access key (44 digits, whole or in groups of four) and of a boleto's
+ * typed line (47 digits, or 48 for utilities). Only the real shapes count: matching the digit
+ * count alone would let a phone padded with digits up to 44 slip through.
+ */
+const DOCUMENT_KEY_SHAPES: readonly RegExp[] = [
+  /^\d{44}$/,
+  /^\d{4}(?:[\s.]\d{4}){10}$/,
+  /^\d{47}$/,
+  /^\d{5}\.?\d{5}\s?\d{5}\.?\d{6}\s?\d{5}\.?\d{6}\s?\d\s?\d{14}$/,
+  /^\d{48}$/,
+  /^\d{11}[\s-]?\d(?:\s\d{11}[\s-]?\d){3}$/,
+];
 
 /** Sizes go up by one or two ("38 39 40", "36 38 40"); a phone's digit groups never line up so. */
 const LARGEST_LIST_STEP = 2;
@@ -211,7 +222,7 @@ function candidatesIn(run: string, afterDocumentWord: boolean): Candidate[] {
 
 /** An NF-e access key or a boleto line typed in groups: a document number, not phones. */
 function isDocumentKey(run: string): boolean {
-  return DOCUMENT_KEY_LENGTHS.has(run.replace(/\D/g, "").length);
+  return DOCUMENT_KEY_SHAPES.some((shape) => shape.test(run));
 }
 
 /** Whether `plain` (see `plainText`) holds a Brazilian phone number. */

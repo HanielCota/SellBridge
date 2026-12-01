@@ -142,6 +142,8 @@ const BLOCKED: ReadonlyArray<readonly [string, ContactKind]> = [
   ["Tamanhos 36 38 40, liga 11 98765-4321", "phone"],
   ["Ano 2015 zap 3333-4444", "phone"],
   ["Fixo 3333-3335", "phone"],
+  // A phone padded with digits up to an NF-e key's 44 is not a key.
+  ["zap 11 98765-4321 1234 5678 9012 3456 7890 1234 5678 9012 3", "phone"],
 ];
 
 /** Everyday text in shipment instructions and occurrences: none of it is a contact. */
