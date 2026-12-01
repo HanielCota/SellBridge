@@ -57,6 +57,21 @@ const CHECKOUT = {
 };
 
 describe("Asaas billing client", () => {
+  test("reads the Pix code of a plan charge with SellBridge's own key", async () => {
+    const { client, sent } = clientAnswering({
+      encodedImage: "iVBORw0KGgo=",
+      payload: "00020101021226820014br.gov.bcb.pix",
+      expirationDate: "2026-12-05 23:59:59",
+    });
+
+    const code = await client.getPixQrCode("pay_1");
+
+    expect(sent).toEqual([
+      { method: "GET", url: "https://asaas.test/v3/payments/pay_1/pixQrCode", body: null },
+    ]);
+    expect(code.payload).toBe("00020101021226820014br.gov.bcb.pix");
+  });
+
   test("changes the monthly value of pending charges too", async () => {
     const { client, sent } = clientAnswering(SUBSCRIPTION);
 

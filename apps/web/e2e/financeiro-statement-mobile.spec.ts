@@ -24,8 +24,9 @@ async function boxOf(locator: Locator): Promise<Box> {
 test("no celular, a etapa do pedido no extrato não cobre o valor da linha", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await signIn(page, DEMO_USER);
-  // The default period is the calendar month, which is empty of seed orders on its first days.
-  await gotoHydrated(page, "/financeiro/extrato?period=90d");
+  // The statement opens on this month, and the demo orders still waiting for payment are the last
+  // two days' ones: on the first days of a month they fall in the month before.
+  await gotoHydrated(page, "/financeiro/extrato?period=30d");
 
   const row = page
     .getByRole("button")

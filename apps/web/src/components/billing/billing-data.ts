@@ -1,8 +1,10 @@
 import { BILLING_PLANS, type BillingPlan, type BillingPlanId } from "@sellbridge/shared/billing";
 import { useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
+import type { BillingPayment } from "@/features/billing/billing-payment";
 import { billingQueryOptions } from "@/features/billing/billing.queries";
 import { errorMessage } from "@/lib/errors";
+import { useShowBillingPix } from "./billing-pix-context";
 
 export { dateLabel, lastDayLabel } from "./billing-copy";
 
@@ -47,17 +49,22 @@ export function priceOf(data: BillingData, planId: BillingPlanId): number | unde
 }
 
 /**
- * Runs a subscription action: an Asaas page opens in the same tab; an action done here
- * refreshes the page and says what changed.
+ * Runs a subscription action: a Pix code opens in its window here, an Asaas page (card) opens in
+ * the same tab; an action done here refreshes the page and says what changed.
  */
 export function useBillingAction<Input>(
-  action: (input: Input) => Promise<{ url: string | null }>,
+  action: (input: Input) => Promise<BillingPayment>,
   doneMessage: string,
 ) {
   const queryClient = useQueryClient();
+  const showPix = useShowBillingPix();
   return useMutation({
     mutationFn: action,
     onSuccess: async (result) => {
+      if (result.pix !== undefined && showPix !== null) {
+        showPix(result.pix);
+        return;
+      }
       if (result.url !== null) {
         window.location.assign(result.url);
         return;
