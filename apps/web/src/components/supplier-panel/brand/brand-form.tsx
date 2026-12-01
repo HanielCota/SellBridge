@@ -65,7 +65,7 @@ export function BrandForm({ brand, account, categoryNames, onSaved }: BrandFormP
   }
   return (
     // One column of cards; the public card is wider only for its catalog preview beside the fields.
-    <form noValidate onSubmit={form.submit} className="grid max-w-4xl gap-8">
+    <form noValidate onSubmit={form.submit} className="grid gap-8">
       {/* The cards settle in one after another (again after "Descartar", which rebuilds them). */}
       <fieldset
         key={form.resetCount}
