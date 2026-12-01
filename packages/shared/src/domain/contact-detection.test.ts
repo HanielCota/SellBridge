@@ -137,6 +137,11 @@ const BLOCKED: ReadonlyArray<readonly [string, ContactKind]> = [
   ["quarenta e sete 98765-4321", "phone"],
   ["noventa e oito setenta e seis cinquenta e quatro trinta e dois um", "phone"],
   ["oitenta e um três três três três quatro quatro quatro quatro", "phone"],
+  // Phones next to the product words that name a code or a list.
+  ["Modelo 11 98765-4321", "phone"],
+  ["Tamanhos 36 38 40, liga 11 98765-4321", "phone"],
+  ["Ano 2015 zap 3333-4444", "phone"],
+  ["Fixo 3333-3335", "phone"],
 ];
 
 /** Everyday text in shipment instructions and occurrences: none of it is a contact. */
@@ -209,6 +214,21 @@ const ALLOWED: readonly string[] = [
   "Rua Vinte e Cinco de Março, 1234",
   "Custa noventa e nove reais e noventa centavos",
   "Dez peças de trinta centímetros",
+  // Sizes, years and codes in product descriptions and shipment notes.
+  "Tênis tamanho 39 40 41 42 43",
+  "Numeração 33 34 35 36 37 38 39",
+  "Tamanhos 36 38 40 42 44 46",
+  "Calçados 35, 36, 37, 38, 39 e 40",
+  "Farol Gol G5 2008 2009 2010",
+  "Compatível 2015-2016",
+  "Modelos 2015 2016",
+  "Ano 2023 2024",
+  "Modelo 3456-7890",
+  "Peça nº 4567 8901",
+  "Série 3456 7890",
+  "NF 3525 1112 3456 7800 0199 5500 1000 0012 3410 0012 3456",
+  "Chave 35251112345678000199550010000012341000123456",
+  "Boleto 34191.79001 01043.510047 91020.150008 1 23450000010000",
 ];
 
 describe("findContactDetails", () => {
