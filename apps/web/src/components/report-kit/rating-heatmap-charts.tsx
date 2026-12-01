@@ -89,8 +89,29 @@ export function RatingChart({
   );
 }
 
+/** Gray reads as "how many" only, where brand green beside other charts would read as good news. */
+function cellColors(strength: number, tone: "brand" | "gray") {
+  if (tone === "gray") {
+    return {
+      backgroundColor: `color-mix(in oklab, var(--foreground) ${Math.round(strength * 0.7)}%, var(--muted))`,
+      color: strength > 70 ? "var(--background)" : "var(--foreground)",
+    };
+  }
+  return {
+    backgroundColor: `color-mix(in oklab, var(--chart-brand) ${strength}%, var(--muted))`,
+    // Dark ink only on the strongest cells; mid tones keep the page's text color (4.5:1).
+    color: strength > 75 ? "var(--brand-ink)" : "var(--foreground)",
+  };
+}
+
 /** Weekday × time band, with the number inside every cell; it is a real table. */
-export function HeatmapChart({ heatmap }: { heatmap: ReportHeatmap }) {
+export function HeatmapChart({
+  heatmap,
+  tone = "brand",
+}: {
+  heatmap: ReportHeatmap;
+  tone?: "brand" | "gray";
+}) {
   const top = Math.max(1, ...heatmap.cells.flat());
   return (
     <div className="-mx-1 overflow-x-auto px-1">
@@ -123,11 +144,7 @@ export function HeatmapChart({ heatmap }: { heatmap: ReportHeatmap }) {
                   <td
                     key={column}
                     className="h-8 rounded-md text-center font-medium"
-                    style={{
-                      backgroundColor: `color-mix(in oklab, var(--chart-brand) ${strength}%, var(--muted))`,
-                      // Dark ink only on the strongest cells; mid tones keep the page's text color (4.5:1).
-                      color: strength > 75 ? "var(--brand-ink)" : "var(--foreground)",
-                    }}
+                    style={cellColors(strength, tone)}
                   >
                     {count}
                   </td>

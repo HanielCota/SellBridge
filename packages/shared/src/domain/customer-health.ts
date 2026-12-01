@@ -77,6 +77,10 @@ export interface CustomerSignals {
   failedListings: number;
   /** Tickets waiting for the support team. */
   waitingTickets: number;
+  /** Since when the longest-waiting of those tickets waits; null when none owes an answer. */
+  oldestWaitingSince: Date | null;
+  /** The earliest answer deadline among them; past it, the customer waits too long. */
+  nextResponseDueAt: Date | null;
   recentOrders: number;
   /** Orders in the period right before the recent one, to spot a drop. */
   previousOrders: number;
@@ -89,7 +93,7 @@ export interface CustomerSignals {
 export type CustomerIssue =
   | { kind: "store"; stores: readonly CustomerStoreSignal[] }
   | { kind: "listings"; count: number }
-  | { kind: "ticket"; count: number }
+  | { kind: "ticket"; count: number; waitingSince: Date | null; dueAt: Date | null }
   | { kind: "onboarding"; nextStep: OnboardingStep; completedSteps: number; idleDays: number }
   | { kind: "cooling"; reason: "decline"; dropPercent: number }
   | { kind: "cooling"; reason: "inactive"; idleDays: number }
@@ -205,7 +209,14 @@ function collectIssues(signals: CustomerSignals, now: Date): CustomerIssue[] {
   const issues: (CustomerIssue | null)[] = [
     stores.length > 0 ? { kind: "store", stores } : null,
     signals.failedListings > 0 ? { kind: "listings", count: signals.failedListings } : null,
-    signals.waitingTickets > 0 ? { kind: "ticket", count: signals.waitingTickets } : null,
+    signals.waitingTickets > 0
+      ? {
+          kind: "ticket",
+          count: signals.waitingTickets,
+          waitingSince: signals.oldestWaitingSince,
+          dueAt: signals.nextResponseDueAt,
+        }
+      : null,
     onboardingIssue(signals, now),
     coolingIssue(signals, now),
     courtesyIssue(signals, now),

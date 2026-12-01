@@ -278,13 +278,14 @@ test("admin vê as advertências na ficha e a ação na auditoria", async ({ pag
   await expect(section.getByText("Histórico (1)")).toBeVisible();
 
   await gotoHydrated(page, `/admin/auditoria?query=${encodeURIComponent(SUPPLIER_NAME)}`);
+  // Each entry's sentence opens its details, so it reads as a button.
   await expect(
-    page.getByRole("cell", {
+    page.getByRole("button", {
       name: "Aplicou uma advertência ao fornecedor: Tentou passar contato fora da plataforma",
     }),
   ).toBeVisible();
   await expect(
-    page.getByRole("cell", { name: "Retirou uma advertência do fornecedor" }),
+    page.getByRole("button", { name: "Retirou uma advertência do fornecedor" }),
   ).toBeVisible();
 });
 

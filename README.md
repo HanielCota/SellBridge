@@ -134,6 +134,30 @@ Supplier and product deactivation only hides items from the reseller catalog. Ex
 
 The existing schema already contains `active` columns and the unique supplier/SKU index; this feature requires no migration or production seed.
 
+### AI-assisted listing content
+
+Set both `LISTING_AI_DEEPSEEK_API_KEY` and `LISTING_AI_OPENAI_API_KEY` on the worker to enable
+personalization for new publication jobs. Set `LISTING_AI_STORE_IDS` to a comma-separated list
+of store connection UUIDs for a pilot. The worker and web app must use the same database, and
+`APP_URL` must be public HTTPS so marketplaces can retrieve generated photos.
+
+DeepSeek Flash rewrites each description in Brazilian Portuguese. OpenAI GPT-Image-2.6 Flare
+edits the catalog cover to produce three additional 1024 × 1024 photos at medium quality.
+The original cover stays first, followed by the generated set and any
+remaining original photos that fit the marketplace's gallery limit. A grouped Shopee listing
+uses one description and one gallery for the item. If a rewrite is unusable or a full set of
+three images is unavailable, the original description or gallery is used. Successful generations
+are reused for retries with the same source. An attempt without a confirmed response is recorded
+without repeating the billable request.
+
+In the admin console, **Configurações → Custos de IA por loja** shows the last 30 days of measured
+usage, split by text and images, with totals and an average per listing processed. It estimates
+USD costs from each provider's reported usage and flags requests with missing usage. DeepSeek
+uses peak rates for the estimate, including its cached-input rate, so off-peak text can cost
+less. OpenAI edits use standard text-input, image-input, and image-output rates. Taxes, exchange
+rates, and storage are outside the estimate. The public image links are backed by the database
+so they work across separate web and worker deployments.
+
 ## Public API
 
 Other systems (ERPs, spreadsheets, in-house tools) can integrate through a versioned REST API at `/api/v1`. Create a key in **Integrações** (account menu), then:

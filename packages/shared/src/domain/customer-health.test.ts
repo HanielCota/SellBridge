@@ -18,6 +18,8 @@ function signals(overrides: Partial<CustomerSignals> = {}): CustomerSignals {
     publishedListings: 10,
     failedListings: 0,
     waitingTickets: 0,
+    oldestWaitingSince: null,
+    nextResponseDueAt: null,
     recentOrders: 20,
     previousOrders: 18,
     lastSeenAt: daysAgo(0),
@@ -156,5 +158,21 @@ describe("healthLevel", () => {
     expect(healthLevel(69)).toBe("attention");
     expect(healthLevel(40)).toBe("attention");
     expect(healthLevel(39)).toBe("critical");
+  });
+});
+
+describe("waiting tickets", () => {
+  it("says since when the oldest waits and when the first answer is due", () => {
+    const health = assessCustomerHealth(
+      signals({ waitingTickets: 2, oldestWaitingSince: daysAgo(1), nextResponseDueAt: NOW }),
+      NOW,
+    );
+
+    expect(health.issues).toContainEqual({
+      kind: "ticket",
+      count: 2,
+      waitingSince: daysAgo(1),
+      dueAt: NOW,
+    });
   });
 });

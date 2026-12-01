@@ -95,6 +95,44 @@ function metric(result: ReturnType<typeof health>, key: HealthMetricKey) {
   return found;
 }
 
+describe("late tickets by how long they waited", () => {
+  it("puts each late ticket in its wait band and splits the band by assignee", () => {
+    const result = health({
+      queue: [
+        queued({ overdue: true, awaitingSince: new Date(NOW.getTime() - HOUR) }),
+        queued({ overdue: true, awaitingSince: new Date(NOW.getTime() - 30 * HOUR) }),
+        queued({
+          overdue: true,
+          assigneeId: null,
+          awaitingSince: new Date(NOW.getTime() - 30 * HOUR),
+        }),
+        queued({ overdue: false, awaitingSince: new Date(NOW.getTime() - 40 * HOUR) }),
+      ],
+    });
+
+    expect(result.lateByWait.map((bucket) => [bucket.key, bucket.total])).toEqual([
+      ["up_to_2h", 1],
+      ["from_2h_to_8h", 0],
+      ["from_8h_to_24h", 0],
+      ["over_24h", 2],
+    ]);
+    expect(result.lateByWait.at(-1)?.byAgent).toEqual(
+      expect.arrayContaining([
+        { agentId: "ana", count: 1 },
+        { agentId: null, count: 1 },
+      ]),
+    );
+  });
+
+  it("keeps a ticket at exactly two hours in the first band", () => {
+    const result = health({
+      queue: [queued({ overdue: true, awaitingSince: new Date(NOW.getTime() - 2 * HOUR) })],
+    });
+
+    expect(result.lateByWait[0]?.total).toBe(1);
+  });
+});
+
 describe("support health against targets", () => {
   it("reads a share below its target as a warning first, then off target", () => {
     expect(levelAgainstTarget({ value: 0.92, sample: 10 }, 0.9, 0.05)).toBe("on_target");

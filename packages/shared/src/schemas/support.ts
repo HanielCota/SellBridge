@@ -270,7 +270,8 @@ export type SupportPerformanceChart = (typeof SUPPORT_PERFORMANCE_CHARTS)[number
  * uses the reports' names (`period`, `from`, `to`), so the same calendar and links work here.
  */
 export const supportPerformanceInputSchema = z.object({
-  period: withFallback(z.enum(SUPPORT_PERIODS).default("30d"), "30d"),
+  // Opens on this month, as the monthly support report counts it.
+  period: withFallback(z.enum(SUPPORT_PERIODS).default("month"), "month"),
   from: optionalParameter(isoDateSchema),
   to: optionalParameter(isoDateSchema),
   origem: withFallback(z.enum(SUPPORT_ORIGINS).default("todos"), "todos"),

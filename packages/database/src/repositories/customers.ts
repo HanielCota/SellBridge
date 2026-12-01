@@ -15,10 +15,11 @@ import {
 } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../client.ts";
-import { member, tenantProfile, user } from "../schema/index.ts";
+import { member, tenantProfile, tickets, user } from "../schema/index.ts";
 import { isCountedOrder } from "./sql/counted-orders.ts";
 import { sqlIntegerSchema, timestampOf } from "./sql/raw-values.ts";
 import { containsPattern } from "./sql/search-pattern.ts";
+import { responseDueAtSql } from "./support-deadline.ts";
 
 /** How far back the "recent activity" numbers look. */
 const CUSTOMER_ACTIVITY_DAYS = 30;
@@ -96,6 +97,25 @@ function countedOrdersBetween(tenantId: SQLWrapper, from: Date, to: Date): SQL {
   return sql`o.tenant_id = ${tenantId} and o.ordered_at >= ${timestampOf(from)} and o.ordered_at < ${timestampOf(to)} and ${isCountedOrder(sql.raw("o.status"))}`;
 }
 
+/** The customer's tickets that wait for the team: how many, since when, and the next deadline. */
+function waitingTicketColumns(tenantId: typeof member.organizationId) {
+  return {
+    waitingTickets:
+      sql`(select count(*) from tickets k where k.tenant_id = ${tenantId} and k.status = 'open')`.mapWith(
+        Number,
+      ),
+    oldestWaitingSince:
+      sql`(select min(k.awaiting_since) from tickets k where k.tenant_id = ${tenantId} and k.status = 'open')`.mapWith(
+        parseOptionalDate,
+      ),
+    // The deadline is computed from the wait, as the queue does; `response_due_at` is not kept.
+    nextResponseDueAt:
+      sql`(select min(${responseDueAtSql}) from ${tickets} where ${tickets.tenantId} = ${tenantId} and ${tickets.status} = 'open' and ${tickets.awaitingSince} is not null)`.mapWith(
+        parseOptionalDate,
+      ),
+  };
+}
+
 /** Per-tenant counters computed in the same query, so the list needs a single round trip. */
 function customerColumns(now: Date) {
   const tenantId = member.organizationId;
@@ -136,10 +156,7 @@ function customerColumns(now: Date) {
       sql`(select coalesce(json_agg(json_build_object('marketplace', s.marketplace, 'shopName', s.shop_name, 'status', s.status, 'supplierName', (select string_agg(f.name, ', ' order by f.name) from store_suppliers ss join suppliers f on f.id = ss.supplier_id where ss.store_connection_id = s.id)) order by s.shop_name), '[]'::json) from store_connections s where s.tenant_id = ${tenantId} and s.status <> 'disconnected')`.mapWith(
         parseStores,
       ),
-    waitingTickets:
-      sql`(select count(*) from tickets k where k.tenant_id = ${tenantId} and k.status = 'open')`.mapWith(
-        Number,
-      ),
+    ...waitingTicketColumns(tenantId),
     courtesyExpiresAt:
       sql`(select bc.expires_at from billing_courtesies bc where bc.tenant_id = ${tenantId})`.mapWith(
         parseOptionalDate,

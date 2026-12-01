@@ -317,13 +317,14 @@ test("the support performance page uses the usual title and fits its narrow bars
 }) => {
   await signIn(page, ADMIN_USER);
   await enableAdminMode(page);
-  await page.setViewportSize({ width: 1024, height: 900 });
+  // At this width the target chart sits in a narrow band of the overview (about 440px).
+  await page.setViewportSize({ width: 960, height: 900 });
   await gotoHydrated(page, "/admin/chamados/metricas");
   const title = page.getByRole("heading", { name: "Desempenho do suporte", level: 1 });
   await expect(title).toBeVisible();
 
   await expect(title).toHaveClass(/\badmin-title\b/);
-  // Beside the menu this box is about 440px: ten bars read "25/1" and their "100%" touched.
+  // In that box ten bars read "25/1" and their "100%" touched.
   const bars = page.getByRole("figure", { name: /por período, com a meta$/ });
   const fit = await bars.evaluate((figure) => {
     const shown = [...figure.querySelectorAll<HTMLElement>("span.tabular-nums")].filter(

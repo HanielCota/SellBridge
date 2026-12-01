@@ -257,7 +257,7 @@ test.describe("fornecedores e catálogo", () => {
     const panel = page.getByRole("dialog").filter({
       has: page.getByRole("button", { name: "Ver resultados" }),
     });
-    await panel.getByRole("group", { name: "Estado" }).getByRole("combobox").click();
+    await panel.getByRole("button", { name: "Estado: " }).click();
     await expect(page.getByRole("option", { name: "Roraima", exact: true })).toBeVisible();
     await page.getByRole("option", { name: "Minas Gerais", exact: true }).click();
     await panel.getByRole("button", { name: "Ver resultados" }).click();

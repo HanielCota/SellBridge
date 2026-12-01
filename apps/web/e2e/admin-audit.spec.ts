@@ -69,12 +69,14 @@ test("a desativação de um produto aparece na auditoria do admin", async ({ pag
 
   await page
     .getByRole("navigation", { name: "Área da auditoria" })
-    .getByRole("link", { name: "Catálogo", exact: true })
+    // The tab carries how many entries it holds ("Catálogo 3").
+    .getByRole("link", { name: /^Catálogo/ })
     .click();
   await expect(page).toHaveURL(/source=catalog/);
   await page.getByLabel("Buscar na auditoria").fill(PRODUCT);
   await expect(page).toHaveURL(/query=/);
-  const row = page.getByRole("row", { name: new RegExp(PRODUCT) });
+  // The trail is a list grouped by day; each entry is one item.
+  const row = page.getByRole("listitem").filter({ hasText: PRODUCT });
   await expect(row).toContainText("Desativou o produto");
   // The name the trail shows is whatever the shared database holds for the seeded admin, which
   // other work may have renamed; the seed's "Admin SellBridge" is only the starting value.

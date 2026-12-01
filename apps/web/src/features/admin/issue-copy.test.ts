@@ -24,7 +24,9 @@ describe("describeIssue", () => {
       "2 lojas desconectadas",
     );
     expect(describeIssue({ kind: "listings", count: 1 }).title).toBe("1 publicação com erro");
-    expect(describeIssue({ kind: "ticket", count: 3 }).badge).toBe("3 chamados");
+    expect(describeIssue({ kind: "ticket", count: 3, waitingSince: null, dueAt: null }).badge).toBe(
+      "3 chamados",
+    );
   });
 
   it("says which first step is missing", () => {
@@ -56,7 +58,11 @@ describe("healthHeadline", () => {
 
   it("leads with the most urgent issue, then the next step", () => {
     expect(
-      healthHeadline({ ...base, nextStep: "listing", issues: [{ kind: "ticket", count: 1 }] }),
+      healthHeadline({
+        ...base,
+        nextStep: "listing",
+        issues: [{ kind: "ticket", count: 1, waitingSince: null, dueAt: null }],
+      }),
     ).toBe("1 chamado aguardando resposta");
     expect(healthHeadline({ ...base, nextStep: "listing", issues: [] })).toBe(
       "Próximo passo: publicação",

@@ -883,6 +883,13 @@
       "when": 1796068546181,
       "tag": "0125_shopee_listing_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1796083380584,
+      "tag": "0126_listing_ai",
+      "breakpoints": true
     }
   ]
 }

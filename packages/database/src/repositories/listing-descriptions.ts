@@ -38,7 +38,7 @@ export async function findTargetsWithPendingDescription(
     .select({
       targetId: listingTargets.id,
       externalId: listingTargets.externalId,
-      plainText: listings.description,
+      plainText: sql<string>`coalesce(${listingTargets.publishedDescription}, ${listings.description})`,
       store: storeConnections,
     })
     .from(listingTargets)

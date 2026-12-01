@@ -41,11 +41,7 @@ export function OverviewCard({
   children: ReactNode;
 }) {
   return (
-    <AdminPanel
-      title={title}
-      label={title}
-      className="flex h-full flex-col [&>div:last-child]:flex-1"
-    >
+    <AdminPanel title={title} label={title} className="flex flex-col [&>div:last-child]:flex-1">
       <div className="flex h-full flex-col">
         {children}
         {more === null ? null : <MoreButton more={more} />}

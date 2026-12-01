@@ -139,6 +139,7 @@ import { Route as ApiOauthMarketplaceCallbackRouteImport } from './routes/api/oa
 import { Route as ApiOauthMarketplaceStartRouteImport } from './routes/api/oauth/$marketplace/start'
 import { Route as ApiPedidosOrderIdEtiquetaRouteImport } from './routes/api/pedidos/$orderId/etiqueta'
 import { Route as ApiPedidosOrderIdNotaFiscalRouteImport } from './routes/api/pedidos/$orderId/nota-fiscal'
+import { Route as ApiPublicacaoImagensImageIdRouteImport } from './routes/api/publicacao/imagens/$imageId'
 import { Route as ApiSuporteAnexosAttachmentIdRouteImport } from './routes/api/suporte/anexos/$attachmentId'
 import { Route as ApiSuporteChamadosIndexRouteImport } from './routes/api/suporte/chamados/index'
 import { Route as ApiSuporteConversasIndexRouteImport } from './routes/api/suporte/conversas/index'
@@ -871,6 +872,12 @@ const ApiPedidosOrderIdNotaFiscalRoute =
     path: '/api/pedidos/$orderId/nota-fiscal',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicacaoImagensImageIdRoute =
+  ApiPublicacaoImagensImageIdRouteImport.update({
+    id: '/api/publicacao/imagens/$imageId',
+    path: '/api/publicacao/imagens/$imageId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiSuporteAnexosAttachmentIdRoute =
   ApiSuporteAnexosAttachmentIdRouteImport.update({
     id: '/api/suporte/anexos/$attachmentId',
@@ -1224,6 +1231,7 @@ export interface FileRoutesByFullPath {
   '/api/oauth/$marketplace/start': typeof ApiOauthMarketplaceStartRoute
   '/api/pedidos/$orderId/etiqueta': typeof ApiPedidosOrderIdEtiquetaRoute
   '/api/pedidos/$orderId/nota-fiscal': typeof ApiPedidosOrderIdNotaFiscalRoute
+  '/api/publicacao/imagens/$imageId': typeof ApiPublicacaoImagensImageIdRoute
   '/api/suporte/anexos/$attachmentId': typeof ApiSuporteAnexosAttachmentIdRoute
   '/api/v1/financials/summary': typeof ApiV1FinancialsSummaryRoute
   '/api/v1/listings/$listingId': typeof ApiV1ListingsListingIdRoute
@@ -1389,6 +1397,7 @@ export interface FileRoutesByTo {
   '/api/oauth/$marketplace/start': typeof ApiOauthMarketplaceStartRoute
   '/api/pedidos/$orderId/etiqueta': typeof ApiPedidosOrderIdEtiquetaRoute
   '/api/pedidos/$orderId/nota-fiscal': typeof ApiPedidosOrderIdNotaFiscalRoute
+  '/api/publicacao/imagens/$imageId': typeof ApiPublicacaoImagensImageIdRoute
   '/api/suporte/anexos/$attachmentId': typeof ApiSuporteAnexosAttachmentIdRoute
   '/api/v1/financials/summary': typeof ApiV1FinancialsSummaryRoute
   '/api/v1/listings/$listingId': typeof ApiV1ListingsListingIdRoute
@@ -1561,6 +1570,7 @@ export interface FileRoutesById {
   '/api/oauth/$marketplace/start': typeof ApiOauthMarketplaceStartRoute
   '/api/pedidos/$orderId/etiqueta': typeof ApiPedidosOrderIdEtiquetaRoute
   '/api/pedidos/$orderId/nota-fiscal': typeof ApiPedidosOrderIdNotaFiscalRoute
+  '/api/publicacao/imagens/$imageId': typeof ApiPublicacaoImagensImageIdRoute
   '/api/suporte/anexos/$attachmentId': typeof ApiSuporteAnexosAttachmentIdRoute
   '/api/v1/financials/summary': typeof ApiV1FinancialsSummaryRoute
   '/api/v1/listings/$listingId': typeof ApiV1ListingsListingIdRoute
@@ -1732,6 +1742,7 @@ export interface FileRouteTypes {
     | '/api/oauth/$marketplace/start'
     | '/api/pedidos/$orderId/etiqueta'
     | '/api/pedidos/$orderId/nota-fiscal'
+    | '/api/publicacao/imagens/$imageId'
     | '/api/suporte/anexos/$attachmentId'
     | '/api/v1/financials/summary'
     | '/api/v1/listings/$listingId'
@@ -1897,6 +1908,7 @@ export interface FileRouteTypes {
     | '/api/oauth/$marketplace/start'
     | '/api/pedidos/$orderId/etiqueta'
     | '/api/pedidos/$orderId/nota-fiscal'
+    | '/api/publicacao/imagens/$imageId'
     | '/api/suporte/anexos/$attachmentId'
     | '/api/v1/financials/summary'
     | '/api/v1/listings/$listingId'
@@ -2068,6 +2080,7 @@ export interface FileRouteTypes {
     | '/api/oauth/$marketplace/start'
     | '/api/pedidos/$orderId/etiqueta'
     | '/api/pedidos/$orderId/nota-fiscal'
+    | '/api/publicacao/imagens/$imageId'
     | '/api/suporte/anexos/$attachmentId'
     | '/api/v1/financials/summary'
     | '/api/v1/listings/$listingId'
@@ -2176,6 +2189,7 @@ export interface RootRouteChildren {
   ApiOauthMarketplaceStartRoute: typeof ApiOauthMarketplaceStartRoute
   ApiPedidosOrderIdEtiquetaRoute: typeof ApiPedidosOrderIdEtiquetaRoute
   ApiPedidosOrderIdNotaFiscalRoute: typeof ApiPedidosOrderIdNotaFiscalRoute
+  ApiPublicacaoImagensImageIdRoute: typeof ApiPublicacaoImagensImageIdRoute
   ApiSuporteAnexosAttachmentIdRoute: typeof ApiSuporteAnexosAttachmentIdRoute
   ApiV1FinancialsSummaryRoute: typeof ApiV1FinancialsSummaryRoute
   ApiV1ListingsListingIdRoute: typeof ApiV1ListingsListingIdRoute
@@ -3124,6 +3138,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPedidosOrderIdNotaFiscalRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/publicacao/imagens/$imageId': {
+      id: '/api/publicacao/imagens/$imageId'
+      path: '/api/publicacao/imagens/$imageId'
+      fullPath: '/api/publicacao/imagens/$imageId'
+      preLoaderRoute: typeof ApiPublicacaoImagensImageIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/suporte/anexos/$attachmentId': {
       id: '/api/suporte/anexos/$attachmentId'
       path: '/api/suporte/anexos/$attachmentId'
@@ -3699,6 +3720,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOauthMarketplaceStartRoute: ApiOauthMarketplaceStartRoute,
   ApiPedidosOrderIdEtiquetaRoute: ApiPedidosOrderIdEtiquetaRoute,
   ApiPedidosOrderIdNotaFiscalRoute: ApiPedidosOrderIdNotaFiscalRoute,
+  ApiPublicacaoImagensImageIdRoute: ApiPublicacaoImagensImageIdRoute,
   ApiSuporteAnexosAttachmentIdRoute: ApiSuporteAnexosAttachmentIdRoute,
   ApiV1FinancialsSummaryRoute: ApiV1FinancialsSummaryRoute,
   ApiV1ListingsListingIdRoute: ApiV1ListingsListingIdRoute,

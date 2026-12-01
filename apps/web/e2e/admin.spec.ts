@@ -111,13 +111,11 @@ test("admin edita um cliente, entra como ele e volta", async ({ browser }) => {
   await expect(renamedView.getByText("Último acesso do cliente")).toBeVisible();
 });
 
-/** The queue options carry their counts ("Comigo · 1"), so the helper's exact match is not used. */
+/** The queues sit over the list and carry their counts ("Comigo 1"), so they are matched by start. */
 async function chooseIssueQueue(page: Page, option: RegExp): Promise<void> {
-  await page.getByRole("button", { name: /^Filtros/ }).click();
-  const panel = page.getByRole("dialog");
-  await panel.getByRole("group", { name: "Fila" }).getByRole("button", { name: option }).click();
-  await panel.getByRole("button", { name: "Ver resultados" }).click();
-  await expect(panel).toHaveCount(0);
+  const queue = page.getByRole("group", { name: "Fila" }).getByRole("button", { name: option });
+  await queue.click();
+  await expect(queue).toHaveAttribute("aria-pressed", "true");
 }
 
 test("admin finds customers by issue and journey", async ({ page, browser }) => {
@@ -137,13 +135,22 @@ test("admin finds customers by issue and journey", async ({ page, browser }) => 
     const queue = page.getByRole("region", { name: "Pendências" });
     await expect(queue).toBeVisible();
 
-    // Taking an issue moves it into the admin's own queue; letting it go puts it back.
-    await queue.getByRole("button", { name: "Assumir" }).first().click();
-    await expect(page.getByText("Pendência atribuída a você")).toBeVisible();
+    // Taking a customer moves it into the admin's own queue; letting it go puts it back. Both
+    // live in the row's "more actions" menu.
+    await queue
+      .getByRole("button", { name: /^Mais ações para / })
+      .first()
+      .click();
+    await page.getByRole("menuitem", { name: "Assumir" }).click();
+    await expect(page.getByText("Cliente atribuído a você")).toBeVisible();
     await chooseIssueQueue(page, /^Comigo/);
     await expect(queue.getByText("Com você").first()).toBeVisible();
-    await queue.getByRole("button", { name: "Devolver para a equipe" }).first().click();
-    await expect(page.getByText("Pendência devolvida para a equipe")).toBeVisible();
+    await queue
+      .getByRole("button", { name: /^Mais ações para / })
+      .first()
+      .click();
+    await page.getByRole("menuitem", { name: "Devolver para a equipe" }).click();
+    await expect(page.getByText("Cliente devolvido para a equipe")).toBeVisible();
     await chooseIssueQueue(page, /^Abertas/);
     await openSubpage(page, "Jornada");
     await expect(page.getByRole("region", { name: "Vendendo" })).toBeVisible();

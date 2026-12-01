@@ -36,21 +36,21 @@ test("a coordenação abre o desempenho pelo menu e navega pelas seções", asyn
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Precisa de você" })).toBeVisible();
 
-  // Each metric opens the tickets behind it, like the supplier's Desempenho.
-  await expect(page.getByText(/Saúde do suporte em 30 dias/)).toBeVisible();
+  // Each metric opens the tickets behind it, like the supplier's Desempenho. The screen opens on
+  // this month, as the monthly support report counts it.
+  await expect(page.getByText(/Saúde do suporte neste mês/)).toBeVisible();
   await page
     .getByRole("group", { name: "Metas do suporte" })
     .getByRole("button", { name: /^Resolvidos sem reabrir/ })
     .click();
   await expect(page).toHaveURL(/metrica=no_reopen/);
-  await expect(
-    page.getByRole("heading", { level: 2, name: "Resolvidos sem reabrir" }),
-  ).toBeVisible();
+  // The picked target opens as a drawer under the four targets, named after it.
+  await expect(page.getByRole("region", { name: "Resolvidos sem reabrir" })).toBeVisible();
 
   // The sections are entries under "Desempenho do suporte" in the menu.
   await openSubpage(page, "Equipe");
   await expect(page).toHaveURL(/secao=equipe/);
-  await expect(page.getByRole("heading", { name: /Por pessoa/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^Pessoas/ })).toBeVisible();
 
   await openSubpage(page, "Assuntos");
   await expect(page).toHaveURL(/secao=assuntos/);

@@ -12,12 +12,12 @@ import { formatPercent } from "@/lib/percent";
 import {
   ORIGIN_LABELS,
   formatMinutes,
-  formatRate,
   periodSearch,
   subjectFullLabel,
   subjectQueueSearch,
   topicLabel,
 } from "./performance-format";
+import { supportGapText } from "./performance-people";
 
 /*
  * The plain-language parts of the performance screen: the one-line summary under the title and
@@ -49,40 +49,20 @@ function resolvedChange(current: number, previous: number | null): StorySegment[
   ];
 }
 
-/** "128 chamados resolvidos, 9% a mais. Entraram 150: a fila cresceu 22. O que mais cresceu: …" */
+/**
+ * "128 chamados resolvidos, 9% a mais." The queue and the subject that rose are in "Precisa de
+ * você", so the line under the title keeps to the one number.
+ */
 export function boardStory(report: SupportPerformanceReport): StorySegment[] {
   const resolved = report.overview.resolved.current ?? 0;
   const opened = report.overview.opened.current ?? 0;
   if (resolved === 0 && opened === 0) {
     return [{ text: "Nenhum chamado no período." }];
   }
-  const inflow: StorySegment[] =
-    opened > resolved
-      ? [
-          { text: ` Entraram ${count.format(opened)}: ` },
-          { text: `a fila cresceu ${count.format(opened - resolved)}`, tone: "bad" },
-          { text: "." },
-        ]
-      : [
-          { text: ` Entraram ${count.format(opened)}: ` },
-          { text: "a equipe deu conta", tone: "good" },
-          { text: "." },
-        ];
-  const rising = report.attention.find((item) => item.kind === "rising_subject");
-  const risingSegments: StorySegment[] =
-    rising?.kind === "rising_subject"
-      ? [
-          { text: " O que mais cresceu: " },
-          { text: `“${subjectFullLabel(rising.subject)}”`, tone: "bad" },
-          { text: "." },
-        ]
-      : [];
   return [
     { text: plural(resolved, "chamado resolvido", "chamados resolvidos"), tone: "strong" },
     ...resolvedChange(resolved, report.overview.resolved.previous),
     { text: "." },
-    ...inflow,
-    ...risingSegments,
   ];
 }
 
@@ -171,7 +151,7 @@ export function attentionCopy(item: AttentionItem, scope: AttentionScope): Atten
     return {
       key: `support-${item.agentId}`,
       title: `${item.name} precisa de apoio`,
-      description: `${formatRate(item.onTime)} no prazo · ${formatRate(item.noReopen)} sem reabrir`,
+      description: supportGapText(item),
       tone: "review",
       link: {
         to: "/admin/chamados/metricas",

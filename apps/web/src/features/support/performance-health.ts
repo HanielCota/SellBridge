@@ -7,7 +7,7 @@ import type {
 } from "@sellbridge/shared/support-performance";
 import { MINIMUM_RESOLVED_TO_COMPARE } from "@sellbridge/shared/support-performance";
 import type { StatusTone } from "@/components/data/tone-status";
-import { formatPercent } from "@/lib/percent";
+import { formatReportValue } from "@/features/report-kit/report-format";
 import {
   changeCopy,
   EMPTY_FIGURE,
@@ -79,7 +79,8 @@ export function formatHealthValue(key: HealthMetricKey, value: number | null): s
   if (key === "overdue_now") {
     return count.format(value);
   }
-  return key === "rating" ? formatRating(value) : formatPercent(value);
+  // The monthly report's format, so "86,5%" reads the same on both screens.
+  return key === "rating" ? formatRating(value) : formatReportValue(value, "rate");
 }
 
 /** The line beside each value: "meta: 90% ou mais", "meta: até 2". */

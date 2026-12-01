@@ -15,6 +15,18 @@ export const sellerProductListSearchSchema = z.object({
 });
 export type SellerProductListSearch = z.infer<typeof sellerProductListSearchSchema>;
 
+/** The admin product list's "Situação" filter, in the words of its pills. */
+export const ADMIN_PRODUCT_SITUATIONS = [
+  "aprovado",
+  "em-analise",
+  "rascunho",
+  "arquivado",
+  "reprovado",
+] as const;
+export type AdminProductSituation = (typeof ADMIN_PRODUCT_SITUATIONS)[number];
+export const ADMIN_PRODUCT_STOCK_FILTERS = ["com", "sem"] as const;
+export type AdminProductStockFilter = (typeof ADMIN_PRODUCT_STOCK_FILTERS)[number];
+
 export const sellerProductRefSchema = z.object({ productId: z.uuid() });
 
 /** Ownership is supplied by the authenticated session, never by this request body. */

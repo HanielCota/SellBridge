@@ -45,7 +45,7 @@ import {
 import { hasStaffPermission } from "@sellbridge/shared/staff-access";
 import { isAssistantMessage } from "@sellbridge/shared/support-assistant";
 import { buildSupportPerformanceReport } from "@sellbridge/shared/support-performance";
-import { resolvePeriod } from "@sellbridge/shared/period-range";
+import { comparablePreviousRange, resolvePeriod } from "@sellbridge/shared/period-range";
 import { customerContactForStaff } from "@/features/admin/customer-contact";
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
@@ -382,7 +382,10 @@ export const staffSupportPerformance = createServerFn({ method: "GET" })
   .validator(supportPerformanceInputSchema)
   .handler(async ({ data }) => {
     const now = new Date();
-    const period = { preset: data.period, ...resolvePeriod(data, now) };
+    const resolved = resolvePeriod(data, now);
+    // An ongoing period compares with the same stretch of the one before, like the monthly report.
+    const previousUntil = comparablePreviousRange(resolved, now).to;
+    const period = { preset: data.period, ...resolved, previousUntil };
     const rows = await getSupportPerformanceRows(database, {
       previousSince: period.previousFrom,
       since: period.from,

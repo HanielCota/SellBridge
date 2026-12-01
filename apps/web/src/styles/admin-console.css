@@ -452,10 +452,36 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   min-width: 0;
-  margin: 1.5rem -1.25rem -1.25rem;
+  margin: 0.5rem -1.25rem -1.25rem;
   padding: 0;
   border: 0;
   border-top: 1px solid var(--border);
+
+  /* Room under the cards for the picked one to reach into, kept whichever is picked so the
+     drawer below never moves. */
+  &:has(+ .support-drawer) {
+    align-items: start;
+    margin-bottom: 0;
+    padding-bottom: 0.75rem;
+  }
+}
+
+/* The picked target's drawer: edge to edge under the targets. */
+.support-drawer {
+  display: grid;
+  gap: 1.5rem;
+  margin: 0 -1.25rem -1.25rem;
+  padding: 1.5rem 1.25rem 1.25rem;
+}
+
+@container support-health (min-width: 54rem) {
+  .support-drawer {
+    grid-template-columns: minmax(0, 1fr) minmax(18rem, 24rem);
+    gap: 2rem;
+    /* One height for every target (the tallest, three cases and the "more" line), so picking
+       another card never moves the page below. */
+    grid-template-rows: minmax(16.5rem, auto);
+  }
 }
 
 /* Four across only when the card itself is wide enough for every label to fit. */
@@ -478,23 +504,32 @@
     inset 1px 0 0 0 var(--border),
     inset 0 1px 0 0 var(--border);
   margin: -1px 0 0 -1px;
-  transition: background-color 150ms ease-out;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease-out,
+    padding-bottom 220ms cubic-bezier(0.2, 0, 0, 1),
+    margin-bottom 220ms cubic-bezier(0.2, 0, 0, 1);
 
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0 0 auto;
-    height: 2px;
-    background-color: transparent;
-    transition: background-color 150ms ease-out;
+  /* The picked card is green and reaches down into its drawer, like an open tab; picking another
+     grows that one and shrinks this one back. The negative margin matches the extra padding, so
+     the row (and the drawer under it) keeps its height through the animation. */
+  /* Each closed card is a box of its own; the open one has no bottom line, it runs into its drawer. */
+  &[aria-pressed="false"] {
+    box-shadow:
+      inset 1px 0 0 0 var(--border),
+      inset 0 1px 0 0 var(--border),
+      inset 0 -1px 0 0 var(--border);
   }
 
   &[aria-pressed="true"] {
-    background-color: color-mix(in oklch, var(--muted) 60%, transparent);
+    padding-bottom: 1.875rem;
+    margin-bottom: -0.75rem;
+    background-color: color-mix(in oklch, var(--brand) 14%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--brand-strong) 55%, transparent);
+  }
 
-    &::before {
-      background-color: var(--foreground);
-    }
+  @media (prefers-reduced-motion: reduce) {
+    transition: background-color 150ms ease-out;
   }
 
   &:focus-visible {
@@ -504,6 +539,65 @@
   @media (hover: hover) and (pointer: fine) {
     &:hover:not([aria-pressed="true"]) {
       background-color: color-mix(in oklch, var(--muted) 35%, transparent);
+    }
+  }
+}
+
+/* The support overview's bands: cards side by side share the row's height. */
+.support-band {
+  display: grid;
+  gap: 1rem;
+  align-items: stretch;
+
+  & > * {
+    min-width: 0;
+  }
+
+  & > .surface-card,
+  & > * > .surface-card:only-child {
+    height: 100%;
+  }
+}
+
+@media (width >= 80rem) {
+  .support-band {
+    gap: 1.25rem;
+  }
+
+  .support-band-rail {
+    grid-template-columns: minmax(0, 1fr) 22rem;
+  }
+
+  .support-band-halves {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .support-band-thirds {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  /* The subjects card sets the band's height; the cards beside it keep their own height, never
+     taller than it (their content scrolls past that). */
+  .support-band-halves,
+  .support-band-thirds {
+    align-items: start;
+
+    & > .surface-card {
+      height: auto;
+    }
+  }
+
+  .support-band-follower {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    height: 0;
+    min-height: max(100%, 26rem);
+
+    & > .surface-card:only-child {
+      height: auto;
+      min-height: 0;
+      overflow-y: auto;
     }
   }
 }

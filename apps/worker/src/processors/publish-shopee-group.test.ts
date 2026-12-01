@@ -17,7 +17,7 @@ import {
   createTestTenants,
   createWorkerTestEnvironment,
 } from "../testing/fixtures.ts";
-import { createPublishListingProcessor } from "./publish-listing.ts";
+import { createPublishListingProcessor, type PublishDependencies } from "./publish-listing.ts";
 
 const environment = createWorkerTestEnvironment();
 const { database } = environment;
@@ -108,6 +108,13 @@ it("publishes one item for all variants, retries the group, and maps a sale to t
     }
     expect(new Set((await readTargets()).map(({ shopeeGroupId }) => shopeeGroupId)).size).toBe(1);
 
+    const personalized = {
+      description: "Tênis casual para atividades cotidianas.",
+      imageUrls: ["https://example.com/cover.png", "https://example.com/generated.png"],
+    };
+    const personalize = vi.fn<NonNullable<PublishDependencies["personalize"]>>(
+      async () => personalized,
+    );
     const publishShopeeModels = vi
       .fn<NonNullable<MarketplaceConnector["publishShopeeModels"]>>()
       .mockImplementationOnce(async (_store, _input, _models, options) => {
@@ -119,6 +126,7 @@ it("publishes one item for all variants, retries the group, and maps a sale to t
         expect(options.creationStartedAt).toBeInstanceOf(Date);
         expect(options.variationsStarted).toBe(true);
         expect(input.title).toBe("Tênis Casual");
+        expect(input).toMatchObject(personalized);
         const stockBySize = new Map(models.map(({ size, stock }) => [size, stock]));
         expect(stockBySize.get("38")).toBe(0);
         expect(stockBySize.get("39")).toBe(4);
@@ -141,6 +149,7 @@ it("publishes one item for all variants, retries the group, and maps a sale to t
       safetyUnits: 0,
       showcaseUnits: 0,
       acquireRateLimit: async () => {},
+      personalize,
       connectors: {
         ...environment.connectors,
         shopee: {
@@ -162,6 +171,12 @@ it("publishes one item for all variants, retries the group, and maps a sale to t
     const outcomes = await Promise.all(created.targetIds.map((id) => publish(job(id, 1))));
     expect(outcomes.filter((outcome) => outcome === "published")).toHaveLength(1);
     expect(publishShopeeModels).toHaveBeenCalledTimes(2);
+    expect(personalize).toHaveBeenCalledTimes(2);
+    expect(personalize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: store.id }),
+      (await readTargets())[0]?.shopeeGroupId,
+      expect.anything(),
+    );
     expect(plainPublication).not.toHaveBeenCalled();
     expect(sync).toHaveBeenCalledWith(
       expect.anything(),

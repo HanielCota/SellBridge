@@ -157,13 +157,17 @@ export function UnreadSubject({
   children: ReactNode;
 }) {
   return (
-    <div className={cn("flex items-start gap-1.5", hanging && "-ml-3.5")}>
+    <div className={cn("flex items-center gap-1.5", hanging && "-ml-[9px] gap-[11px]")}>
       {unread ? (
-        <span className="relative mt-1.5 size-2 shrink-0 rounded-full bg-brand">
+        <span className="relative size-2 shrink-0 rounded-full bg-brand">
+          <span
+            className="absolute inset-0 animate-ping rounded-full bg-brand opacity-40 [animation-duration:2s] motion-reduce:hidden"
+            aria-hidden="true"
+          />
           <span className="sr-only">{label}</span>
         </span>
       ) : (
-        <span className="size-2 shrink-0" aria-hidden="true" />
+        <span className="size-2 shrink-0 rounded-full bg-muted-foreground/30" aria-hidden="true" />
       )}
       <div className="min-w-0 flex-1">{children}</div>
     </div>

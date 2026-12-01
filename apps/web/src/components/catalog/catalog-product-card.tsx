@@ -3,6 +3,7 @@ import { Icon } from "@/components/icons/icon";
 import type { StoreCatalogProduct } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
 import { Link } from "@tanstack/react-router";
+import { SmartDate } from "@/components/data/smart-date";
 import { cn } from "@/lib/utils";
 import { ACTION_ICONS, CONTROL_HINTS, TERM_HINTS } from "@/components/icons/action-icons";
 import { Button } from "@/components/ui/button";
@@ -18,20 +19,21 @@ import { useFeeSchedule } from "@/features/reports/fee-schedule.queries";
 import { ProductHeatTag } from "./product-heat-tag";
 import { ProductStockLine } from "./product-stock-line";
 import { ProductVisual } from "./product-visual";
-import { SoldOutFooter, SoldOutRibbon } from "./sold-out";
+import { SoldOutRibbon } from "./sold-out";
 
-/** A loss is said as one, in red: a negative margin read like a thin one hid it (23/11/2026). */
-function MarginWords({ margin }: { margin: number }) {
-  const words = marginWords(margin);
+/** " · margem 12%", amber when thin; nothing on a loss, so the card shows only the cost. */
+function MarginWords({ margin }: { margin: number | undefined }) {
+  const words = margin === undefined ? null : marginWords(margin);
+  if (margin === undefined || words === null) {
+    return null;
+  }
   return (
-    <span
-      className={cn(
-        words.loss && "font-medium text-destructive",
-        !words.loss && isThinMargin(margin) && "text-amber-700 dark:text-amber-500",
-      )}
-    >
-      {words.text}
-    </span>
+    <>
+      {" · "}
+      <span className={cn(isThinMargin(margin) && "text-amber-700 dark:text-amber-500")}>
+        {words}
+      </span>
+    </>
   );
 }
 
@@ -65,12 +67,7 @@ function PriceLines({
       </p>
       <p className="text-sm text-muted-foreground">
         custo {formatCents(product.costCents)}
-        {margin === undefined ? null : (
-          <>
-            {" · "}
-            <MarginWords margin={margin} />
-          </>
-        )}
+        <MarginWords margin={margin} />
       </p>
     </div>
   );
@@ -104,14 +101,33 @@ function CardBody({ product, channels }: { product: StoreCatalogProduct; channel
 
 const PublishIcon = ACTION_ICONS.publish.icon;
 
+/** Sold out: the reason in red on the white card, then when it was last updated, like the rest. */
+function SoldOutLine({ updatedAt }: { updatedAt: Date | undefined }) {
+  return (
+    <span className="flex flex-col text-xs">
+      <span className="font-medium text-destructive">Sem estoque no fornecedor</span>
+      {updatedAt === undefined ? null : (
+        <span className="text-muted-foreground">
+          atualizado <SmartDate date={updatedAt} />
+        </span>
+      )}
+    </span>
+  );
+}
+
 function StockFooter({ product }: { product: StoreCatalogProduct }) {
+  const soldOut = product.stock <= 0;
   return (
     <div className="mx-4 mb-4 flex flex-wrap items-center justify-between gap-2 self-start border-t border-border pt-3">
       {/* As tall as the publish button, so published cards keep the price row level. */}
       <span className="flex min-h-8 items-center">
-        <ProductStockLine stock={product.stock} updatedAt={product.stockUpdatedAt} />
+        {soldOut ? (
+          <SoldOutLine updatedAt={product.stockUpdatedAt} />
+        ) : (
+          <ProductStockLine stock={product.stock} updatedAt={product.stockUpdatedAt} />
+        )}
       </span>
-      {product.published ? null : (
+      {product.published || soldOut ? null : (
         <Hint label={ACTION_ICONS.publish.hint} openOnTap={false}>
           <Button asChild variant="secondary" size="sm">
             <Link to="/publicacoes/nova" search={{ productId: product.id }}>
@@ -203,7 +219,7 @@ export function CatalogProductCard({
         </Hint>
       ) : null}
       {product.published ? <PublishedBadge /> : null}
-      {soldOut ? <SoldOutFooter /> : <StockFooter product={product} />}
+      <StockFooter product={product} />
     </article>
   );
 }

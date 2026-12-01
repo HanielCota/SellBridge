@@ -5,7 +5,16 @@ import { withFallback, optionalParameter } from "./fallback.ts";
 export const PERIOD_PRESETS = ["today", "7d", "30d", "90d", "180d", "custom"] as const;
 /** A year back: only screens that ask for it offer it (the supplier home). */
 export const YEAR_PERIOD_PRESET = "365d";
-export const periodPresetSchema = z.enum([...PERIOD_PRESETS, YEAR_PERIOD_PRESET]);
+/**
+ * The calendar month so far, compared with the previous month up to the same moment, as the
+ * monthly sales report counts it: only screens that ask for it offer it (the financial tabs).
+ */
+export const MONTH_PERIOD_PRESET = "month";
+export const periodPresetSchema = z.enum([
+  ...PERIOD_PRESETS,
+  YEAR_PERIOD_PRESET,
+  MONTH_PERIOD_PRESET,
+]);
 export type PeriodPreset = z.infer<typeof periodPresetSchema>;
 
 export const PERIOD_LABELS: Record<PeriodPreset, string> = {
@@ -15,6 +24,7 @@ export const PERIOD_LABELS: Record<PeriodPreset, string> = {
   "90d": "Últimos 90 dias",
   "180d": "Últimos 6 meses",
   "365d": "Últimos 12 meses",
+  month: "Este mês",
   custom: "Personalizado",
 };
 

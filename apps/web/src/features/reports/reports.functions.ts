@@ -1,4 +1,5 @@
 import { isProductSourceSetupComplete } from "@sellbridge/shared/product-sources";
+import { previousOffsetDays } from "@sellbridge/shared/period-range";
 import {
   EMPTY_STORE_ACTIVITY,
   findOnboardingProfile,
@@ -33,6 +34,8 @@ import {
 
 /** How many orders a picked day loads at once: the schema's largest page. */
 const PICKED_DAY_PAGE_SIZE = 100;
+/** Best sellers the financial summary lists; the sales report has the full ranking. */
+const SUMMARY_TOP_PRODUCTS = 5;
 
 /** Above this many days, the composition chart groups the sales by month. */
 const MONTHLY_FROM_DAYS = 120;
@@ -191,6 +194,7 @@ export const getFinancials = createServerFn({ method: "GET" })
       monthly,
       orders,
       stores,
+      topProducts,
     ] = await Promise.all([
       getSalesSummary(database, picked.scope),
       picked.day ? getSalesSummary(database, scope) : null,
@@ -204,6 +208,7 @@ export const getFinancials = createServerFn({ method: "GET" })
       period.days > MONTHLY_FROM_DAYS ? getSalesTimeseries(database, scope, "month") : null,
       listOrderFinancials(database, picked.scope, statementQuery(data, picked.day)),
       listStoreConnections(database, context.tenantId),
+      getTopProducts(database, scope, SUMMARY_TOP_PRODUCTS),
     ]);
     const returnedOrderIds = orders.items
       .filter((row) => row.status === "returned")
@@ -215,6 +220,8 @@ export const getFinancials = createServerFn({ method: "GET" })
         toDate: period.toDate,
         days: period.days,
         bucket: period.bucket,
+        /** How far back the previous period starts, for the chart's comparison line. */
+        previousOffsetDays: previousOffsetDays(period),
       },
       day: picked.day,
       summary,
@@ -233,5 +240,7 @@ export const getFinancials = createServerFn({ method: "GET" })
       /** Where the supplier's credit stands for each returned order on this page. */
       supplierCredits,
       stores: stores.map((store) => ({ id: store.id, name: store.shopName })),
+      /** The best sellers of the whole period, for the summary tab. */
+      topProducts,
     };
   });

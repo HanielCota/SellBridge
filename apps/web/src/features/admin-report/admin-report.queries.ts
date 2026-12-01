@@ -1,6 +1,6 @@
 import type { ReportPeriodSearch } from "@sellbridge/shared/schemas";
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
-import { getAdminMonthlyReport } from "./admin-report.functions";
+import { getAdminMonthlyReport, getAdminQueueNow } from "./admin-report.functions";
 
 export const adminReportQueryOptions = (search: ReportPeriodSearch) =>
   queryOptions({
@@ -13,4 +13,10 @@ export const adminReportQueryOptions = (search: ReportPeriodSearch) =>
     ],
     queryFn: () => getAdminMonthlyReport({ data: search }),
     placeholderData: keepPreviousData,
+  });
+
+export const adminQueueNowQueryOptions = () =>
+  queryOptions({
+    queryKey: ["admin", "support-queue-now"],
+    queryFn: () => getAdminQueueNow(),
   });

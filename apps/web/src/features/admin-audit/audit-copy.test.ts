@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { auditActorLabel, describeAuditEntry } from "./audit-copy";
+import type { AuditEntry } from "@sellbridge/database/repositories";
+import {
+  auditActorLabel,
+  auditChange,
+  auditEmptyTitle,
+  auditSubjectKind,
+  describeAuditEntry,
+  describeVisit,
+  visitInsideLabels,
+  visitSpanLabel,
+} from "./audit-copy";
 
 const base = { details: null, subjectLabel: null };
 
@@ -122,5 +132,131 @@ describe("audit copy", () => {
         details: { kind: "chamados", period: "2026-10-01..2026-10-15", names: false },
       }),
     ).toBe("Baixou a planilha dos chamados de 01/10/2026 a 15/10/2026, sem os nomes da equipe");
+  });
+});
+
+describe("team changes", () => {
+  it("names taking away and giving back team access and cancelling an invite", () => {
+    const access = { ...base, source: "account" as const, action: "ban_changed" };
+
+    expect(describeAuditEntry({ ...access, details: { banned: true, team: true } })).toBe(
+      "Tirou o acesso ao painel da equipe",
+    );
+    expect(describeAuditEntry({ ...access, details: { banned: false, team: true } })).toBe(
+      "Devolveu o acesso ao painel da equipe",
+    );
+    expect(
+      describeAuditEntry({ ...base, source: "account", action: "team_invite_cancelled" }),
+    ).toBe("Cancelou o convite para a equipe");
+  });
+});
+
+describe("auditSubjectKind", () => {
+  const account = { source: "account" as const, entityType: null, details: null };
+
+  it("tells customers, suppliers, products, tickets and the team apart", () => {
+    expect(auditSubjectKind({ ...account, action: "ban_changed" })).toBe("Cliente");
+    expect(
+      auditSubjectKind({
+        ...account,
+        action: "impersonated",
+        details: { profileKind: "supplier" },
+      }),
+    ).toBe("Fornecedor");
+    expect(
+      auditSubjectKind({
+        ...account,
+        action: "role_changed",
+        details: { role: "agent", from: "admin" },
+      }),
+    ).toBe("Equipe");
+    expect(
+      auditSubjectKind({ ...account, source: "catalog", entityType: "product", action: "x" }),
+    ).toBe("Produto");
+    expect(auditSubjectKind({ ...account, source: "support", action: "ticket.assigned" })).toBe(
+      "Chamado",
+    );
+  });
+});
+
+describe("auditChange", () => {
+  it("shows a ticket status change in the team's words", () => {
+    expect(
+      auditChange({ action: "ticket.status_changed", details: { from: "open", to: "closed" } }),
+    ).toEqual({ label: "Situação", before: "Aguardando suporte", after: "Encerrado" });
+  });
+
+  it("shows a team role change and nothing for actions without the old value", () => {
+    expect(
+      auditChange({ action: "role_changed", details: { role: "supervisor", from: "agent" } }),
+    ).toEqual({ label: "Cargo", before: "Atendente", after: "Supervisor" });
+    expect(auditChange({ action: "role_changed", details: { role: "agent" } })).toBeNull();
+    expect(auditChange({ action: "email_changed", details: null })).toBeNull();
+  });
+});
+
+function visitEntry(id: string, action: string, at: string, details: AuditEntry["details"]) {
+  return {
+    id,
+    source: "account" as const,
+    action,
+    actorId: "ana",
+    actorName: "Ana",
+    subjectLabel: "Ateliê",
+    subjectId: "u1",
+    entityType: null,
+    details,
+    createdAt: new Date(at),
+  };
+}
+
+describe("visit copy", () => {
+  it("says whose account, for how long, why and what was done inside", () => {
+    const visit = {
+      kind: "visit" as const,
+      id: "v",
+      start: visitEntry("s", "impersonated", "2026-11-30T05:31:00Z", {
+        profileKind: "supplier",
+        ticketCode: "6CFB95",
+      }),
+      end: visitEntry("e", "impersonation_ended", "2026-11-30T05:49:00Z", null),
+      actions: [
+        visitEntry("a", "acted_as_customer", "2026-11-30T05:40:00Z", {
+          action: "updateShipmentFn",
+        }),
+      ],
+    };
+
+    expect(describeVisit(visit)).toBe("Entrou na conta do fornecedor por 18 min");
+    expect(visitSpanLabel(visit)).toBe("02:31 → 02:49 · pelo chamado #6CFB95");
+    expect(visitInsideLabels(visit)).toEqual(["Atualizou um envio"]);
+  });
+
+  it("marks a visit with no change and one with no exit", () => {
+    const start = visitEntry("s", "impersonated", "2026-11-30T05:10:00Z", null);
+    const end = visitEntry("e", "impersonation_ended", "2026-11-30T05:14:00Z", null);
+
+    expect(visitSpanLabel({ kind: "visit", id: "v", start, end, actions: [] })).toBe(
+      "02:10 → 02:14 · sem nada alterado",
+    );
+    expect(describeVisit({ kind: "visit", id: "v", start, end: null, actions: [] })).toBe(
+      "Entrou na conta do cliente",
+    );
+  });
+});
+
+describe("auditEmptyTitle", () => {
+  const none = { actorName: null, period: undefined, query: undefined, areaChosen: false };
+
+  it("says which person and period found nothing", () => {
+    expect(auditEmptyTitle({ ...none, actorName: "Camila", period: "7-dias" })).toBe(
+      "Nenhuma ação de Camila nos últimos 7 dias",
+    );
+  });
+
+  it("has no filtered title without filters and a short one for an area alone", () => {
+    expect(auditEmptyTitle(none)).toBeNull();
+    expect(auditEmptyTitle({ ...none, query: "  " })).toBeNull();
+    expect(auditEmptyTitle({ ...none, areaChosen: true })).toBe("Nenhuma ação nesta área");
   });
 });

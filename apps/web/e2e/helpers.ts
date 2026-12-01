@@ -303,8 +303,9 @@ export async function switchSidebarArea(
 
 /**
  * Sets filters through the list toolbar's "Filtros" panel and applies them ("Ver resultados").
- * `choose` maps a group's label to the option to pick (a button, or a select for long lists); a
- * RegExp matches options that carry a count ("Atrasados · 3").
+ * `choose` maps a group's label to the option to pick: a button, or, for long lists, an option of
+ * the searchable list its "<group>: <choice>" field opens. A RegExp matches options that carry a
+ * count ("Atrasados · 3").
  * `toggle` flips on/off filters by their label.
  */
 export async function setListFilters(
@@ -329,8 +330,8 @@ export async function setListFilters(
       await button.click();
       continue;
     }
-    await field.getByRole("combobox").click();
-    await page.getByRole("option", byName).click();
+    await field.getByRole("button", { name: `${group}: ` }).click();
+    await field.getByRole("option", byName).click();
   }
   for (const label of toggle) {
     await panel.getByLabel(label, { exact: true }).click();

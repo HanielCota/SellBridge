@@ -8,3 +8,5 @@ export const auditQueryOptions = (search: AuditSearchParams) =>
     queryFn: () => adminListAudit({ data: search }),
     placeholderData: keepPreviousData,
   });
+
+export type AuditListData = Awaited<ReturnType<typeof adminListAudit>>;

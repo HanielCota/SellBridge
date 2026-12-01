@@ -2,7 +2,16 @@ import { z } from "zod";
 import { pageNumberSchema, searchQuery } from "./common.ts";
 import { withFallback, optionalParameter } from "./fallback.ts";
 import { orderStatusSchema, type OrderStatus } from "./orders.ts";
-import { isoDateSchema, periodSearchSchema } from "./period.ts";
+import {
+  isoDateSchema,
+  MONTH_PERIOD_PRESET,
+  PERIOD_PRESETS,
+  periodPresetSchema,
+  periodSearchSchema,
+} from "./period.ts";
+
+/** The financial tabs open on this month, so their figures match the monthly sales report. */
+export const FINANCIAL_PERIOD_PRESETS = [MONTH_PERIOD_PRESET, ...PERIOD_PRESETS] as const;
 
 export const FINANCIAL_SORTS = ["orderedAt", "revenue", "profit", "status"] as const;
 export const financialSortSchema = z.enum(FINANCIAL_SORTS);
@@ -27,6 +36,7 @@ export function stageOfStatus(status: OrderStatus): OrderStage | undefined {
 
 export const financialSearchSchema = periodSearchSchema
   .extend({
+    period: withFallback(periodPresetSchema.default(MONTH_PERIOD_PRESET), MONTH_PERIOD_PRESET),
     stage: optionalParameter(orderStageSchema),
     /** One calendar day of the period, picked on the profit chart; ignored when outside it. */
     day: optionalParameter(isoDateSchema),

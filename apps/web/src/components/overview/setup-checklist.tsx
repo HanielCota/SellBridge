@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { CheckIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { SetupStepAction } from "@/components/onboarding/setup-step-action";
@@ -13,6 +14,10 @@ import { cn } from "@/lib/utils";
 
 const RING_RADIUS = 18;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
+/** Where the fill animation starts: the whole ring empty. */
+const RING_STYLE: CSSProperties & Record<"--ring-length", number> = {
+  "--ring-length": RING_LENGTH,
+};
 
 /** How far the setup went, as a ring with "1/5" inside. */
 function ProgressRing({ done, total }: { done: number; total: number }) {
@@ -42,7 +47,8 @@ function ProgressRing({ done, total }: { done: number; total: number }) {
         strokeDasharray={RING_LENGTH}
         strokeDashoffset={offset}
         transform="rotate(-90 22 22)"
-        className="stroke-brand-mark transition-[stroke-dashoffset] duration-500 motion-reduce:transition-none"
+        style={RING_STYLE}
+        className="overview-ring stroke-brand-mark transition-[stroke-dashoffset] duration-500 motion-reduce:transition-none"
       />
       <text
         x="22"
@@ -68,7 +74,9 @@ function StepMarker({ state }: { state: StepState }) {
         state === "later" && "border-foreground/15",
       )}
     >
-      {state === "done" ? <Icon icon={CheckIcon} className="size-3" aria-hidden="true" /> : null}
+      {state === "done" ? (
+        <Icon icon={CheckIcon} className="overview-check size-3" aria-hidden="true" />
+      ) : null}
     </span>
   );
 }

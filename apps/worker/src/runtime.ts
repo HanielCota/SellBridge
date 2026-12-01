@@ -72,6 +72,7 @@ import { reportJobFailure } from "./lib/job-failure-report.ts";
 import { createRateLimiter } from "./lib/rate-limiter.ts";
 import { environment } from "./environment.ts";
 import { createPublishListingProcessor } from "./processors/publish-listing.ts";
+import { createListingAiPersonalizer } from "./lib/listing-ai.ts";
 import { createPublishRecoveryProcessor, type RecoveryJob } from "./processors/publish-recovery.ts";
 import { createAutoForwardProcessor } from "./processors/order-auto-forward.ts";
 import { createStockPriceSyncProcessor } from "./processors/stock-price-sync.ts";
@@ -244,7 +245,18 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
     safetyUnits: environment.STOCK_SAFETY_UNITS,
     showcaseUnits: environment.SHOPEE_SHOWCASE_UNITS,
   };
-  const processPublish = createPublishListingProcessor(options);
+  const deepSeekApiKey = environment.LISTING_AI_DEEPSEEK_API_KEY;
+  const openAiApiKey = environment.LISTING_AI_OPENAI_API_KEY;
+  const personalize =
+    deepSeekApiKey === undefined || openAiApiKey === undefined
+      ? undefined
+      : createListingAiPersonalizer({
+          database,
+          appUrl: environment.APP_URL,
+          keys: { deepSeekApiKey, openAiApiKey },
+          storeIds: environment.LISTING_AI_STORE_IDS,
+        });
+  const processPublish = createPublishListingProcessor({ ...options, personalize });
   const processStock = createStockPriceSyncProcessor(options);
   const processRefresh = createTokenRefreshProcessor({ database, connectors, cipher });
   const processDeletedStorePause = createDeletedStorePauseProcessor({ connectors, cipher });

@@ -1,11 +1,7 @@
 import type { AuditEntry, TicketExportRow } from "@sellbridge/database/repositories";
 import type { HealthLevel } from "@sellbridge/shared/customer-health";
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
-import {
-  TICKET_CATEGORY_LABELS,
-  TICKET_PRIORITY_LABELS,
-  TICKET_STATUS_LABELS,
-} from "@sellbridge/shared/schemas";
+import { TICKET_PRIORITY_LABELS, TICKET_STATUS_LABELS } from "@sellbridge/shared/schemas";
 import { STAFF_ROLE_LABELS } from "@sellbridge/shared/staff-access";
 import { answeredOnTime, minutesBetween } from "@sellbridge/shared/support-performance";
 import { RESPONSE_TARGET_HOURS, ticketCode } from "@sellbridge/shared/ticket-rules";
@@ -18,6 +14,7 @@ import type { CsvValue } from "@/features/report-kit/csv-file";
 import { MIN_RATINGS_FOR_AVERAGE } from "@/features/report-kit/report-model";
 import { subjectLabel, topicLabel } from "@/features/support/performance-format";
 import type { AdminTeamMember } from "./admin-report-rows";
+import { REPORT_TOPIC_LABELS } from "./admin-report-topics";
 
 /*
  * The rows of the admin spreadsheets, as plain cells. Privacy by construction: no column takes
@@ -81,7 +78,7 @@ export function teamCsv(members: readonly AdminTeamMember[], names: boolean): Cs
       total,
       member.replies,
       performance.activeDays === 0 ? null : Math.round((total / performance.activeDays) * 10) / 10,
-      member.topCategory === null ? null : TICKET_CATEGORY_LABELS[member.topCategory],
+      member.topCategory === null ? null : REPORT_TOPIC_LABELS[member.topCategory],
       rounded(performance.firstResponseMinutes),
       { rate: performance.onTime.value },
       { rate: noReopen === null ? null : 1 - noReopen },

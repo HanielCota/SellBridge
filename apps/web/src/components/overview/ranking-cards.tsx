@@ -48,7 +48,7 @@ function RankingCard({
         </h2>
         <Link to={to} className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "-me-2")}>
           {linkLabel}
-          <Icon icon={AltArrowRightIcon} className="size-3.5" aria-hidden="true" />
+          <Icon icon={AltArrowRightIcon} className="overview-nudge size-3.5" aria-hidden="true" />
         </Link>
       </div>
       {children}
@@ -61,7 +61,7 @@ function ShareBar({ share }: { share: number }) {
   return (
     <span className="mt-2 block h-1 overflow-hidden rounded-full bg-muted" aria-hidden="true">
       <span
-        className="block h-full rounded-full bg-brand"
+        className="overview-share-bar block h-full rounded-full bg-brand"
         style={{ width: `${Math.max(2, Math.round(share * 100))}%` }}
       />
     </span>

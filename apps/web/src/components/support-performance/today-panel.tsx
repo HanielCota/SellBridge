@@ -1,5 +1,5 @@
 import { Icon } from "@/components/icons/icon";
-import { AdminGrid, AdminPanel } from "@/components/admin-console";
+import { AdminPanel } from "@/components/admin-console";
 import { buttonVariants } from "@/components/ui/button";
 import type {
   SupportPerformanceReport,
@@ -29,17 +29,17 @@ const clock = new Intl.DateTimeFormat("pt-BR", {
   minute: "2-digit",
   timeZone: "America/Sao_Paulo",
 });
-const dayMonth = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  timeZone: "UTC",
-});
 
 interface Stat {
   label: string;
   value: string;
+  /** Under the figure: what it covers ("até agora", "agora"). */
+  note?: string;
   tone?: "danger" | "info" | "warning";
 }
+
+const SO_FAR = "até agora";
+const RIGHT_NOW = "agora";
 
 function statsOf(report: SupportPerformanceReport, today: SupportToday): Stat[] {
   const day: Stat[] = [
@@ -52,10 +52,20 @@ function statsOf(report: SupportPerformanceReport, today: SupportToday): Stat[] 
   ];
   if (today.isToday) {
     return [
-      ...day,
-      { label: "Na fila agora", value: count.format(report.queue.open) },
-      { label: "Sem responsável", value: count.format(report.queue.unassigned), tone: "info" },
-      { label: "Fora do prazo agora", value: count.format(report.queue.overdue), tone: "danger" },
+      ...day.map((stat) => ({ ...stat, note: SO_FAR })),
+      { label: "Na fila agora", value: count.format(report.queue.open), note: RIGHT_NOW },
+      {
+        label: "Sem responsável",
+        value: count.format(report.queue.unassigned),
+        note: RIGHT_NOW,
+        tone: "info",
+      },
+      {
+        label: "Fora do prazo agora",
+        value: count.format(report.queue.overdue),
+        note: RIGHT_NOW,
+        tone: "danger",
+      },
     ];
   }
   return [
@@ -71,13 +81,6 @@ const STAT_TONES: Record<NonNullable<Stat["tone"]>, string> = {
   info: "text-sky-700 dark:text-sky-300",
   warning: "text-amber-700 dark:text-amber-300",
 };
-
-function DayTitle({ report, today }: { report: SupportPerformanceReport; today: SupportToday }) {
-  if (today.isToday) {
-    return "Hoje";
-  }
-  return `Em ${dayMonth.format(new Date(`${report.period.fromDate}T12:00:00Z`))}`;
-}
 
 function People({ report }: { report: SupportPerformanceReport }) {
   const people = report.team
@@ -183,57 +186,69 @@ function Timeline({ report, today }: { report: SupportPerformanceReport; today: 
   );
 }
 
-export function TodayPanel({
-  report,
-  today,
-}: {
+interface TodayProps {
   report: SupportPerformanceReport;
   today: SupportToday;
-}) {
+}
+
+/**
+ * The day's figures as cards, the way the Financeiro summary leads: name, figure, and what the
+ * figure counts. Comes first on the overview.
+ */
+export function TodayHeadlines({ report, today }: TodayProps) {
   return (
-    <AdminGrid>
-      <AdminPanel
-        label="O dia na equipe"
-        title={
-          <>
-            <DayTitle report={report} today={today} /> na equipe
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <ul className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
-            {statsOf(report, today).map((stat) => (
-              <li key={stat.label}>
-                <span className="admin-stat-label block">{stat.label}</span>
-                <span
-                  className={cn(
-                    "admin-stat-value block",
-                    stat.tone === undefined ? null : STAT_TONES[stat.tone],
-                  )}
-                >
-                  {stat.value}
-                </span>
-              </li>
-            ))}
-          </ul>
-          <People report={report} />
-        </div>
-      </AdminPanel>
-      <AdminPanel
-        title={`O que aconteceu ${today.isToday ? "hoje" : "no dia"}`}
-        actions={
-          <Link
-            to="/admin/chamados"
-            search={{ queue: "all" }}
-            className={buttonVariants({ variant: "secondary", size: "sm" })}
+    <section aria-label="O dia na equipe">
+      <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+        {statsOf(report, today).map((stat) => (
+          <div
+            key={stat.label}
+            className="surface-card flex min-w-0 flex-col gap-1 rounded-3xl p-5"
           >
-            Ver a fila
-            <Icon icon={SeeAllIcon} className="size-3.5" weight="bold" aria-hidden="true" />
-          </Link>
-        }
-      >
+            <dt className="text-footnote text-muted-foreground">{stat.label}</dt>
+            <dd
+              className={cn(
+                "font-heading text-2xl leading-tight font-semibold tracking-tight tabular-nums",
+                stat.tone === undefined ? null : STAT_TONES[stat.tone],
+              )}
+            >
+              {stat.value}
+            </dd>
+            <dd className="pt-1 text-footnote text-muted-foreground">{stat.note ?? " "}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/**
+ * The people table counts the whole period, so under "what happened today" it only holds when the
+ * period is that one day; inside a month it would show the month beside an empty day.
+ */
+export function showsPeopleOfTheDay(report: Pick<SupportPerformanceReport, "period">): boolean {
+  return report.period.days === 1;
+}
+
+/** What happened in the day, newest first, with the way into the queue. */
+export function TodayTimeline({ report, today }: TodayProps) {
+  return (
+    <AdminPanel
+      title={`O que aconteceu ${today.isToday ? "hoje" : "no dia"}`}
+      actions={
+        <Link
+          to="/admin/chamados"
+          search={{ queue: "all" }}
+          className={buttonVariants({ variant: "secondary", size: "sm" })}
+        >
+          Ver a fila
+          <Icon icon={SeeAllIcon} className="size-3.5" weight="bold" aria-hidden="true" />
+        </Link>
+      }
+    >
+      <div className="space-y-6">
+        {showsPeopleOfTheDay(report) ? <People report={report} /> : null}
         <Timeline report={report} today={today} />
-      </AdminPanel>
-    </AdminGrid>
+      </div>
+    </AdminPanel>
   );
 }

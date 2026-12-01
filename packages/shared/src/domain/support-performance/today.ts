@@ -11,8 +11,9 @@ import type {
 } from "./types.ts";
 
 /*
- * The day panel of a single-day period: the day's numbers and a short timeline of what happened
- * to tickets, newest first. "Right now" figures (queue, late) come from the report's queue.
+ * The day's numbers and a short timeline of what happened to tickets, newest first: the picked day
+ * of a single-day period, or today inside any longer period that reaches it. "Right now" figures
+ * (queue, late) come from the report's queue.
  */
 
 const EVENTS_SHOWN = 8;
@@ -75,4 +76,34 @@ export function buildToday(input: {
     cameBack: input.resolutions.filter((row) => row.cameBack).length,
     events: events(input),
   };
+}
+
+/**
+ * The day the overview leads with: the whole period when it is one day, today when a longer
+ * period reaches today, and none for a period that ended before today.
+ */
+export function todayOf(input: {
+  opened: readonly OpenedTicketRow[];
+  resolutions: readonly ResolutionRow[];
+  ratings: readonly RatingRow[];
+  replies: readonly TeamReplyRow[];
+  period: { days: number; fromDate: string; toDate: string };
+  now: Date;
+}): SupportToday | null {
+  const { period, now } = input;
+  if (period.days === 1) {
+    return buildToday({ ...input, fromDate: period.fromDate });
+  }
+  const today = brazilDay(now);
+  if (period.toDate !== today) {
+    return null;
+  }
+  return buildToday({
+    opened: input.opened.filter((row) => brazilDay(row.createdAt) === today),
+    resolutions: input.resolutions.filter((row) => brazilDay(row.closedAt) === today),
+    ratings: input.ratings.filter((row) => brazilDay(row.ratedAt) === today),
+    replies: input.replies.filter((row) => brazilDay(row.createdAt) === today),
+    fromDate: today,
+    now,
+  });
 }

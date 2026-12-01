@@ -40,12 +40,17 @@ function TicketSubjectCell({ ticket }: { ticket: StaffTicketSummary }) {
   const unread = showsUnread(ticket);
   return (
     <UnreadSubject unread={unread} label={UNREAD_LABEL} hanging>
-      {/* A long subject (order numbers and all) wraps instead of widening the table. */}
+      {/* A long subject (order numbers and all) wraps to two lines instead of widening the table;
+          the rest shows on hover. */}
       <div className="min-w-48 space-y-0.5 wrap-anywhere whitespace-normal">
         <Link
           to="/admin/chamados/$ticketId"
           params={{ ticketId: ticket.id }}
-          className={cn(unreadSubjectClass(unread), "underline-offset-4 hover:underline")}
+          title={ticket.subject}
+          className={cn(
+            unreadSubjectClass(unread),
+            "line-clamp-2 underline-offset-4 hover:underline",
+          )}
         >
           {ticket.subject}
         </Link>

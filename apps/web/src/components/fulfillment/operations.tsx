@@ -24,6 +24,7 @@ import { PeriodFilters } from "@/components/reports/period-filters";
 import { chosenStore, storeFilterGroup } from "@/components/reports/store-filter-group";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { operationsQueryOptions } from "@/features/fulfillment/fulfillment.queries";
 import {
   ORDER_TO_FORWARD_LABEL,
@@ -90,7 +91,7 @@ export function Operations({
         onShowThem={() => onChange({ stage: "unforwarded", opPage: 1 })}
       />
       {query.isPending ? (
-        <Skeleton className="h-64 rounded-3xl" />
+        <OperationsSkeleton />
       ) : query.isError ? (
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />
       ) : query.data.items.length === 0 ? (
@@ -101,8 +102,13 @@ export function Operations({
         />
       ) : (
         <>
+          {/* A new set of rows (filter, page) enters again; the same rows refreshed stay still. */}
           <ul
-            className="surface-card divide-y rounded-3xl bg-card px-5"
+            key={query.data.items.map((row) => row.id).join()}
+            className={cn(
+              "motion-rise motion-list surface-card divide-y overflow-hidden rounded-3xl bg-card transition-opacity motion-reduce:transition-none",
+              query.isPlaceholderData && "opacity-60",
+            )}
             aria-busy={query.isFetching}
           >
             {query.data.items.map((row) => (
@@ -119,6 +125,30 @@ export function Operations({
       )}
       <FulfillmentDialog order={opened} onClose={() => setOpened(null)} />
     </section>
+  );
+}
+
+const SKELETON_ROWS = ["a", "b", "c", "d", "e"];
+
+/** The list in its own shape while it loads: three lines, a status and the button per row. */
+function OperationsSkeleton() {
+  return (
+    <output
+      aria-label="Carregando pedidos"
+      className="surface-card block divide-y overflow-hidden rounded-3xl bg-card"
+    >
+      {SKELETON_ROWS.map((key) => (
+        <div key={key} className="flex items-center gap-3 px-5 py-4 sm:min-h-[7.5625rem]">
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-4 w-64 max-w-full" />
+            <Skeleton className="h-3.5 w-52 max-w-full" />
+          </div>
+          <Skeleton className="hidden h-6 w-20 rounded-full sm:block" />
+          <Skeleton className="h-11 w-40 rounded-xl" />
+        </div>
+      ))}
+    </output>
   );
 }
 
@@ -139,7 +169,7 @@ function OrdersToForwardStrip({
     return null;
   }
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="motion-rise flex flex-col gap-3 rounded-2xl bg-amber-500/10 p-4 sm:flex-row sm:items-center sm:justify-between">
       <p className="text-sm font-medium text-amber-900 dark:text-amber-200">
         {ordersToForwardTitle(waiting)}
       </p>
@@ -250,7 +280,7 @@ function OperationRow({
 }) {
   const toForward = waitsToBeForwarded(row);
   return (
-    <li className="flex flex-wrap items-center gap-3 py-4 sm:min-h-[7.5625rem]">
+    <li className="flex flex-wrap items-center gap-3 px-5 py-4 transition-colors duration-150 hover:bg-muted/40 sm:min-h-[7.5625rem]">
       {/* At least 15rem for the order's text: on a phone, status and action wrap below it. */}
       <div className="min-w-0 flex-[1_1_15rem]">
         <p className="font-medium">

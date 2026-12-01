@@ -17,7 +17,6 @@ import {
   topicLabel,
 } from "@/features/support/performance-format";
 import {
-  nowLine,
   standingReason,
   subjectTrend,
   type SubjectTrend,
@@ -156,7 +155,6 @@ function TeamRow({ agent }: { agent: AgentPerformance }) {
           <span className="block text-xs text-muted-foreground tabular-nums">
             {standingReason(agent)}
           </span>
-          <span className="block text-xs text-muted-foreground tabular-nums">{nowLine(agent)}</span>
         </span>
         <Icon
           icon={AltArrowRightIcon}

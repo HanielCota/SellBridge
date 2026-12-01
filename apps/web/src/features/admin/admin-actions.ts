@@ -103,7 +103,7 @@ export const IMPERSONATED_ACTION_COPY: Readonly<Record<string, string>> = {
   "profile.update": "mudou o nome ou a foto do perfil",
 };
 
-function impersonatedActionLabel(details: AdminEventDetails | null): string {
+export function impersonatedActionLabel(details: AdminEventDetails | null): string {
   const action = details?.action;
   const label = typeof action === "string" ? IMPERSONATED_ACTION_COPY[action] : undefined;
   return label ?? "fez uma alteração";

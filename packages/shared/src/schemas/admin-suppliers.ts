@@ -98,9 +98,34 @@ export const adminSupplierSearchSchema = z.object({
   pageSize: withFallback(z.coerce.number().int().min(5).max(50).default(20), 20),
 });
 export type AdminSupplierSearch = z.infer<typeof adminSupplierSearchSchema>;
-/** The supplier list's address: "panel=none" keeps only suppliers with no panel login yet. */
+export const SUPPLIER_SITUATION_FILTERS = [
+  "ativo",
+  "desativado",
+  "em-analise",
+  "recusado",
+] as const;
+export type SupplierSituationFilter = (typeof SUPPLIER_SITUATION_FILTERS)[number];
+export const SUPPLIER_RECEIVING_FILTERS = ["aprovada", "sem-conta"] as const;
+export type SupplierReceivingFilter = (typeof SUPPLIER_RECEIVING_FILTERS)[number];
+export const SUPPLIER_PANEL_FILTERS = ["none", "has"] as const;
+export type SupplierPanelFilter = (typeof SUPPLIER_PANEL_FILTERS)[number];
+
+/**
+ * The supplier list's address: the text search plus the "Filtros" panel. "panel=none" (the
+ * "Sem painel" tab) keeps only suppliers with no panel login yet; "panel=has" only those with one.
+ */
 export const adminSupplierListSearchSchema = adminSupplierSearchSchema.extend({
-  panel: optionalParameter(z.enum(["none"])),
+  panel: optionalParameter(z.enum(SUPPLIER_PANEL_FILTERS)),
+  situacao: optionalParameter(z.enum(SUPPLIER_SITUATION_FILTERS)),
+  recebimento: optionalParameter(z.enum(SUPPLIER_RECEIVING_FILTERS)),
+  uf: optionalParameter(
+    z
+      .string()
+      .trim()
+      .toUpperCase()
+      .regex(/^[A-Z]{2}$/),
+  ),
+  nicho: optionalParameter(z.string().trim().min(1).max(80)),
 });
 export type AdminSupplierListSearch = z.infer<typeof adminSupplierListSearchSchema>;
 export const adminSupplierIdSchema = z.object({ supplierId: z.uuid() });

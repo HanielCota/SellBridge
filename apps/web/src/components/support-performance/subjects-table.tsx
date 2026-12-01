@@ -1,180 +1,181 @@
-import type { ProfileKind } from "@sellbridge/shared/profile-kind";
-import { AdminPanel } from "@/components/admin-console";
 import {
   subjectKeyOf,
   type SubjectPerformance,
   type SupportPerformanceReport,
 } from "@sellbridge/shared/support-performance";
 import { Link } from "@tanstack/react-router";
-import { Fragment } from "react";
-import { HintedText } from "@/components/ui/hint";
+import { AdminPanel } from "@/components/admin-console";
 import {
   EMPTY_FIGURE,
   ORIGIN_LABELS,
-  formatMinutes,
   formatRate,
   formatRating,
-  rateSampleText,
   subjectLabel,
   subjectQueueSearch,
   topicLabel,
 } from "@/features/support/performance-format";
+import {
+  subjectFactsText,
+  topicSummaries,
+  type TopicSummary,
+} from "@/features/support/performance-subjects";
 import { cn } from "@/lib/utils";
 import { TopicsChart, TopicsLegend } from "./topics-chart";
 
 /*
- * Complaints by subject: each topic with its situations under it, how they moved against the
- * previous period and how well the team solves them. "Melhor resultado" names who to learn from.
+ * Complaints by subject: one card per topic with its total and how it moved, then its
+ * situations, the most opened first, each with a bar of its size and only the facts measured.
  */
 
 const count = new Intl.NumberFormat("pt-BR");
 const RISING_FROM = 3;
 
-interface TopicGroup {
-  key: string;
-  origin: ProfileKind;
-  category: SubjectPerformance["category"];
-  subjects: SubjectPerformance[];
-}
-
-function topicGroups(subjects: readonly SubjectPerformance[]): TopicGroup[] {
-  const groups = new Map<string, TopicGroup>();
-  for (const subject of subjects) {
-    const key = `${subject.origin}|${subject.category}`;
-    const group = groups.get(key) ?? {
-      key,
-      origin: subject.origin,
-      category: subject.category,
-      subjects: [],
-    };
-    groups.set(key, { ...group, subjects: [...group.subjects, subject] });
+function deltaTone(difference: number): string {
+  if (difference >= RISING_FROM) {
+    return "bg-destructive/12 text-destructive";
   }
-  return [...groups.values()];
+  if (difference < 0) {
+    return "bg-brand/15 text-brand-text";
+  }
+  return "bg-muted text-muted-foreground";
 }
 
-function Delta({ current, previous }: { current: number; previous: number }) {
-  const difference = current - previous;
+function deltaText(difference: number): string {
   if (difference === 0) {
-    return <span className="text-muted-foreground">=</span>;
+    return "igual a antes";
   }
-  const rising = difference >= RISING_FROM;
+  return `${difference > 0 ? "+" : "−"}${count.format(Math.abs(difference))} que antes`;
+}
+
+function DeltaPill({ current, previous }: { current: number; previous: number }) {
+  const difference = current - previous;
   return (
     <span
       className={cn(
-        rising ? "font-medium text-destructive" : "text-muted-foreground",
-        difference < 0 && "text-brand-text",
+        "inline-flex shrink-0 items-center rounded-full px-2 py-0.5 text-xs font-semibold whitespace-nowrap tabular-nums",
+        deltaTone(difference),
       )}
     >
-      {difference > 0 ? "+" : "−"}
-      {count.format(Math.abs(difference))}
+      {deltaText(difference)}
     </span>
   );
 }
 
-function SubjectRow({
+function TopicFact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex flex-col rounded-xl bg-card px-3 py-2">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="font-semibold tabular-nums">{value}</dd>
+    </div>
+  );
+}
+
+function SubjectItem({
   subject,
-  nameOf,
+  topicTotal,
+  bestName,
 }: {
   subject: SubjectPerformance;
-  nameOf: (id: string | null) => string;
+  topicTotal: number;
+  bestName: string | null;
 }) {
+  const facts = subjectFactsText(subject);
+  const share = topicTotal === 0 ? 0 : subject.opened.current / topicTotal;
+  const difference = subject.opened.current - subject.opened.previous;
   return (
-    <tr>
-      <th scope="row" className="py-3 pr-3 pl-4 text-left font-normal">
-        <Link
-          to="/admin/chamados"
-          search={subjectQueueSearch(subject)}
-          className="rounded outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          {subjectLabel(subject)}
-        </Link>
-      </th>
-      <td className="px-3 py-3 text-right font-medium">{count.format(subject.opened.current)}</td>
-      <td className="px-3 py-3 text-right">
-        <Delta current={subject.opened.current} previous={subject.opened.previous} />
-      </td>
-      <td className="px-3 py-3 text-right">{formatMinutes(subject.resolveMinutes)}</td>
-      <td className="px-3 py-3 text-right">
-        <HintedText label={rateSampleText(subject.noReopen, "encerrados")}>
-          {formatRate(subject.noReopen)}
-        </HintedText>
-      </td>
-      <td className="px-3 py-3 text-right">{formatRating(subject.rating.value)}</td>
-      <td className="py-3 pl-3 text-left text-muted-foreground">{nameOf(subject.bestAgentId)}</td>
-    </tr>
-  );
-}
-
-function TopicRows({
-  group,
-  nameOf,
-  showOrigin,
-}: {
-  group: TopicGroup;
-  nameOf: (id: string | null) => string;
-  showOrigin: boolean;
-}) {
-  const opened = group.subjects.reduce((sum, subject) => sum + subject.opened.current, 0);
-  const previous = group.subjects.reduce((sum, subject) => sum + subject.opened.previous, 0);
-  return (
-    <Fragment>
-      <tr className="bg-muted/40">
-        <th scope="rowgroup" className="rounded-l-lg py-2.5 pr-3 pl-2 text-left font-medium">
-          {topicLabel(group.origin, group.category)}
-          {showOrigin ? (
-            <span className="ml-2 text-xs font-normal text-muted-foreground">
-              {ORIGIN_LABELS[group.origin]}
-            </span>
-          ) : null}
-        </th>
-        <td className="px-3 py-2.5 text-right font-medium">{count.format(opened)}</td>
-        <td className="px-3 py-2.5 text-right">
-          <Delta current={opened} previous={previous} />
-        </td>
-        <td colSpan={4} className="rounded-r-lg">
-          <span className="sr-only">Detalhes nas linhas abaixo</span>
-        </td>
-      </tr>
-      {group.subjects.map((subject) => (
-        <SubjectRow key={subjectKeyOf(subject)} subject={subject} nameOf={nameOf} />
-      ))}
-    </Fragment>
-  );
-}
-
-const HEADERS = ["Chamados", "Antes", "Até resolver", "Sem reabrir", "Nota"] as const;
-
-function SubjectsTableHead() {
-  return (
-    <thead>
-      <tr className="text-footnote text-muted-foreground">
-        <th scope="col" className="pb-2 text-left font-normal">
-          Assunto
-        </th>
-        {HEADERS.map((header) => (
-          <th key={header} scope="col" className="px-3 pb-2 text-right font-normal">
-            {header === "Antes" ? (
-              <HintedText
-                label="Diferença para o período anterior do mesmo tamanho"
-                className="hinted-term"
+    <li>
+      <Link
+        to="/admin/chamados"
+        search={subjectQueueSearch(subject)}
+        className="block rounded-xl px-3 py-2.5 outline-none transition-colors hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <span className="flex items-baseline justify-between gap-3 text-sm">
+          <span className="min-w-0 truncate font-medium">{subjectLabel(subject)}</span>
+          <span className="flex shrink-0 items-baseline gap-2 tabular-nums">
+            {difference === 0 ? null : (
+              <span
+                className={cn(
+                  "text-xs",
+                  difference >= RISING_FROM && "font-medium text-destructive",
+                  difference < 0 && "text-brand-text",
+                  difference > 0 && difference < RISING_FROM && "text-muted-foreground",
+                )}
               >
-                {header}
-              </HintedText>
-            ) : (
-              header
+                {difference > 0 ? "+" : "−"}
+                {count.format(Math.abs(difference))}
+              </span>
             )}
-          </th>
+            <b className="font-semibold">{count.format(subject.opened.current)}</b>
+          </span>
+        </span>
+        <span aria-hidden="true" className="mt-1.5 block h-1.5 rounded-full bg-card">
+          <span
+            className="block h-full rounded-full bg-chart-brand"
+            style={{ width: `${share * 100}%` }}
+          />
+        </span>
+        {facts === null && bestName === null ? null : (
+          <span className="mt-1.5 block text-xs text-muted-foreground">
+            {facts ?? "Nenhum resolvido ainda"}
+            {bestName === null ? null : ` · melhor resultado: ${bestName}`}
+          </span>
+        )}
+      </Link>
+    </li>
+  );
+}
+
+function TopicCard({
+  topic,
+  showOrigin,
+  nameOf,
+}: {
+  topic: TopicSummary;
+  showOrigin: boolean;
+  nameOf: (id: string | null) => string | null;
+}) {
+  return (
+    <section
+      aria-label={topicLabel(topic.origin, topic.category)}
+      className="flex flex-col gap-3 rounded-2xl bg-muted/70 p-4"
+    >
+      <header className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h3 className="font-semibold">
+            {topicLabel(topic.origin, topic.category)}
+            {showOrigin ? (
+              <span className="ml-2 text-xs font-normal text-muted-foreground">
+                {ORIGIN_LABELS[topic.origin]}
+              </span>
+            ) : null}
+          </h3>
+          <p className="text-2xl font-semibold tracking-tight tabular-nums">
+            {count.format(topic.opened)}
+            <span className="ml-1.5 text-sm font-normal tracking-normal text-muted-foreground">
+              {topic.opened === 1 ? "chamado" : "chamados"}
+            </span>
+          </p>
+        </div>
+        <DeltaPill current={topic.opened} previous={topic.previous} />
+      </header>
+      <dl className="grid grid-cols-2 gap-2">
+        <TopicFact label="Sem reabrir" value={formatRate(topic.noReopen)} />
+        <TopicFact
+          label="Nota"
+          value={topic.rating.value === null ? EMPTY_FIGURE : formatRating(topic.rating.value)}
+        />
+      </dl>
+      <ul className="-mx-1 flex flex-col">
+        {topic.subjects.map((subject) => (
+          <SubjectItem
+            key={subjectKeyOf(subject)}
+            subject={subject}
+            topicTotal={topic.opened}
+            bestName={nameOf(subject.bestAgentId)}
+          />
         ))}
-        <th scope="col" className="pb-2 pl-3 text-left font-normal">
-          <HintedText
-            label="Quem mais resolveu sem o cliente voltar, com ao menos 5 encerrados"
-            className="hinted-term"
-          >
-            Melhor resultado
-          </HintedText>
-        </th>
-      </tr>
-    </thead>
+      </ul>
+    </section>
   );
 }
 
@@ -191,34 +192,28 @@ function TopicsChartCard({ report }: { report: SupportPerformanceReport }) {
   );
 }
 
-function SubjectsTableCard({ report }: { report: SupportPerformanceReport }) {
+function SubjectsCard({ report }: { report: SupportPerformanceReport }) {
   const names = new Map(
     report.team.map((agent) => [agent.id, agent.name.split(" ")[0] ?? agent.name]),
   );
-  const nameOf = (id: string | null) =>
-    id === null ? EMPTY_FIGURE : (names.get(id) ?? EMPTY_FIGURE);
-  const groups = topicGroups(report.subjects);
+  const nameOf = (id: string | null) => (id === null ? null : (names.get(id) ?? null));
+  const topics = topicSummaries(report.subjects);
+  const showOrigin = new Set(report.subjects.map((subject) => subject.origin)).size > 1;
   return (
-    <AdminPanel title="Assuntos" count={groups.length}>
-      {groups.length === 0 ? (
+    <AdminPanel
+      title="Assuntos"
+      description="Cada tema com as situações que os clientes escolheram. Clique numa situação para ver os chamados."
+      count={topics.length}
+    >
+      {topics.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">
           Os assuntos aparecem aqui assim que chegarem chamados.
         </p>
       ) : (
-        <div className="relative overflow-x-auto">
-          <table className="w-full min-w-[48rem] border-separate border-spacing-0 text-sm tabular-nums">
-            <SubjectsTableHead />
-            <tbody>
-              {groups.map((group) => (
-                <TopicRows
-                  key={group.key}
-                  group={group}
-                  nameOf={nameOf}
-                  showOrigin={new Set(report.subjects.map((subject) => subject.origin)).size > 1}
-                />
-              ))}
-            </tbody>
-          </table>
+        <div className="grid items-start gap-3 lg:grid-cols-2">
+          {topics.map((topic) => (
+            <TopicCard key={topic.key} topic={topic} showOrigin={showOrigin} nameOf={nameOf} />
+          ))}
         </div>
       )}
     </AdminPanel>
@@ -229,7 +224,7 @@ export function SubjectsSection({ report }: { report: SupportPerformanceReport }
   return (
     <>
       <TopicsChartCard report={report} />
-      <SubjectsTableCard report={report} />
+      <SubjectsCard report={report} />
     </>
   );
 }

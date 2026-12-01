@@ -14,7 +14,7 @@ import { buildSupportHealth } from "./health.ts";
 import { buildSubjects, subjectKeyOf } from "./subjects.ts";
 import { buildSeries, firstResponseMinutes } from "./series.ts";
 import { buildTeam, onTimeOf, ratingRate } from "./team.ts";
-import { buildToday } from "./today.ts";
+import { todayOf } from "./today.ts";
 import type {
   AgentPerformance,
   AttentionItem,
@@ -45,13 +45,15 @@ interface Bounds {
   /** Exclusive end of the period; a custom range in the past ends before today. */
   until: Date;
   previousSince: Date;
+  /** Exclusive end of the comparison window: the period's start, or earlier when cut. */
+  previousUntil: Date;
 }
 
 function splitAt<Row>(rows: readonly Row[], bounds: Bounds, dateOf: (row: Row) => Date) {
   return {
     current: rows.filter((row) => dateOf(row) >= bounds.since && dateOf(row) < bounds.until),
     previous: rows.filter(
-      (row) => dateOf(row) >= bounds.previousSince && dateOf(row) < bounds.since,
+      (row) => dateOf(row) >= bounds.previousSince && dateOf(row) < bounds.previousUntil,
     ),
   };
 }
@@ -62,6 +64,7 @@ function queueSummary(queue: readonly QueueRow[]) {
     waiting: queue.filter((row) => row.awaitingSince !== null).length,
     overdue: queue.filter((row) => row.overdue).length,
     unassigned: queue.filter((row) => row.assigneeId === null).length,
+    unassignedOverdue: queue.filter((row) => row.assigneeId === null && row.overdue).length,
   };
 }
 
@@ -169,7 +172,7 @@ function attention(input: {
  * The team's "sem reabrir" per subject. Only closes a team member resolved: a customer closing
  * on their own says nothing about what the team achieves on that subject.
  */
-function teamBySubject(resolutions: readonly ResolutionRow[], now: Date): Map<string, Rate> {
+export function teamBySubject(resolutions: readonly ResolutionRow[], now: Date): Map<string, Rate> {
   const groups = new Map<string, ResolutionRow[]>();
   for (const row of resolutions.filter((resolution) => resolution.resolverId !== null)) {
     groups.set(subjectKeyOf(row), [...(groups.get(subjectKeyOf(row)) ?? []), row]);
@@ -249,6 +252,11 @@ export interface SupportReportPeriod {
   from: Date;
   to: Date;
   previousFrom: Date;
+  /**
+   * Where the comparison window stops; left out, it runs up to the period's start. An ongoing
+   * period passes the same stretch already lived, as the monthly report compares.
+   */
+  previousUntil?: Date | undefined;
   days: number;
   bucket: SupportBucket;
   fromDate: string;
@@ -256,7 +264,15 @@ export interface SupportReportPeriod {
 }
 
 const DAYS_PER_WEEK = 7;
-const DAY_MILLISECONDS = 86_400_000;
+
+function boundsOf(period: SupportReportPeriod): Bounds {
+  return {
+    since: period.from,
+    until: period.to,
+    previousSince: period.previousFrom,
+    previousUntil: period.previousUntil ?? period.from,
+  };
+}
 
 /** Builds the whole support performance report from the raw rows of two periods. */
 export function buildSupportPerformanceReport(input: {
@@ -266,7 +282,7 @@ export function buildSupportPerformanceReport(input: {
   origin: SupportOrigin;
 }): SupportPerformanceReport {
   const { period, now } = input;
-  const bounds = { since: period.from, until: period.to, previousSince: period.previousFrom };
+  const bounds = boundsOf(period);
   const until = new Date(Math.min(now.getTime(), period.to.getTime()));
   const starts = bucketStarts(period.from, until, period.bucket);
   const { opened, resolutions, ratings, queue, replies } = rowsOfPeriod(input, bounds);
@@ -297,22 +313,20 @@ export function buildSupportPerformanceReport(input: {
       starts,
       activeAgents: team.filter((agent) => (agent.resolved.current ?? 0) > 0).length,
       now,
-      shiftMilliseconds: period.days * DAY_MILLISECONDS,
+      // The previous period starts this far back; for "month" it is the previous month's length.
+      shiftMilliseconds: period.from.getTime() - period.previousFrom.getTime(),
     }),
     heatmap: buildHeatmap({ opened: opened.current, replies, weeks: weeksIn(period), now }),
     subjects,
     team,
     attention: attention({ queue, now, subjects, team, opened: opened.current }),
     health: buildSupportHealth({ opened, resolutions, ratings, queue, now }),
-    today:
-      period.days === 1
-        ? buildToday({
-            ...currentRows({ opened, resolutions, ratings }),
-            replies,
-            fromDate: period.fromDate,
-            now,
-          })
-        : null,
+    today: todayOf({
+      ...currentRows({ opened, resolutions, ratings }),
+      replies,
+      period,
+      now,
+    }),
   };
 }
 

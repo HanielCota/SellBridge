@@ -15,10 +15,8 @@ import { CustomerAttentionStats } from "@/components/admin/customer-attention-st
 import {
   appliedIssueKind,
   CustomerIssuesInbox,
-  issueFilterGroups,
-  issueFilterPatch,
   issueKindGroup,
-  queueLabel,
+  QueueTabs,
 } from "@/components/admin/customer-issues-inbox";
 import { CustomerJourneyBoard } from "@/components/admin/customer-journey-board";
 import { CustomerQuickView } from "@/components/admin/customer-quick-view";
@@ -309,20 +307,16 @@ function ListControls({ search }: { search: CustomersSearch }) {
   );
 }
 
-/** The inbox's "Filtros": its queue and the kind of issue. */
+/** The inbox's "Filtros": the kind of issue; the queue is in the tabs over the list. */
 function IssuesControls({ search }: { search: CustomersSearch }) {
   const query = useQuery(
     customerIssuesQueryOptions({ query: search.query, issue: search.issue, queue: search.queue }),
   );
   const updateSearch = useUpdateSearch();
-  const counts =
-    query.data === undefined
-      ? undefined
-      : { queues: query.data.queueCounts, kinds: query.data.issueCounts };
   return (
     <FilterPanel
-      groups={issueFilterGroups(search, counts)}
-      onApply={({ groups }) => updateSearch(issueFilterPatch(groups))}
+      groups={[issueKindGroup(search.issue, query.data?.issueCounts)]}
+      onApply={({ groups }) => updateSearch({ issue: appliedIssueKind(groups.issue) })}
     />
   );
 }
@@ -493,17 +487,23 @@ function IssuesBody({ search }: { search: CustomersSearch }) {
 }
 
 function IssuesView({ search }: { search: CustomersSearch }) {
+  const updateSearch = useUpdateSearch();
   const query = useQuery(
     customerIssuesQueryOptions({ query: search.query, issue: search.issue, queue: search.queue }),
   );
   return (
     <AdminPanel
       label="Pendências"
-      title={`Fila: ${queueLabel(search.queue)}`}
+      title={
+        <QueueTabs
+          queue={search.queue}
+          counts={query.data?.queueCounts}
+          onChange={(queue) => updateSearch({ queue })}
+        />
+      }
       {...(query.data === undefined
         ? {}
         : {
-            count: query.data.total,
             description: issuesDescription(query.data.entries.length, query.data.total),
           })}
       flush

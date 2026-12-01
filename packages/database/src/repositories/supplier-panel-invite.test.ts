@@ -316,9 +316,51 @@ describe("listAdminSuppliers without a panel", () => {
       database,
       name,
       { page: 1, pageSize: 20 },
-      { withoutPanel: true },
+      { panel: "none" },
     );
 
     expect(page.items.map((supplier) => supplier.id)).toEqual([managed]);
+  });
+});
+
+describe("listAdminSuppliers with the list's filters", () => {
+  it("keeps the suppliers matching situation, state and niche together", async () => {
+    const name = `Filtros ${randomUUID()}`;
+    const match = await insertSupplier({ name, state: "MG", niche: "Calçados" });
+    await insertSupplier({ name, state: "MG", niche: "Calçados", active: false });
+    await insertSupplier({ name, state: "SP", niche: "Calçados" });
+    await insertSupplier({ name, state: "MG", niche: "Casa" });
+    await insertSupplier({ name, state: "MG", niche: "Calçados", approvalStatus: "pending" });
+
+    const page = await listAdminSuppliers(
+      database,
+      name,
+      { page: 1, pageSize: 20 },
+      { situation: "ativo", state: "MG", niche: "Calçados", receiving: "sem-conta", panel: "none" },
+    );
+
+    expect(page.items.map((supplier) => supplier.id)).toEqual([match]);
+  });
+
+  it("finds the paused and the refused by their own words", async () => {
+    const name = `Situação ${randomUUID()}`;
+    const paused = await insertSupplier({ name, active: false });
+    const refused = await insertSupplier({ name, approvalStatus: "refused" });
+
+    const pausedPage = await listAdminSuppliers(
+      database,
+      name,
+      { page: 1, pageSize: 20 },
+      { situation: "desativado" },
+    );
+    const refusedPage = await listAdminSuppliers(
+      database,
+      name,
+      { page: 1, pageSize: 20 },
+      { situation: "recusado" },
+    );
+
+    expect(pausedPage.items.map((supplier) => supplier.id)).toEqual([paused]);
+    expect(refusedPage.items.map((supplier) => supplier.id)).toEqual([refused]);
   });
 });

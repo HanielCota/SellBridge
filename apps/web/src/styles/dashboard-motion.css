@@ -88,3 +88,118 @@ body:has([data-dashboard])
 :where([data-dashboard-overlay])[data-state] {
   --disclosure-offset-y: 0px;
 }
+
+/*
+ * The overview arrives in order: each card rises a little, then its rows, then the bars and the
+ * ring fill. Only on the first paint (the elements stay mounted when the period changes), and
+ * never for someone who asked the system for less motion.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .overview-grid > :nth-child(1) {
+    --enter-delay: 0ms;
+  }
+
+  .overview-grid > :nth-child(2) {
+    --enter-delay: 70ms;
+  }
+
+  .overview-grid > :nth-child(3) {
+    --enter-delay: 140ms;
+  }
+
+  .overview-grid > :nth-child(4) {
+    --enter-delay: 210ms;
+  }
+
+  .overview-grid > :nth-child(4) > :nth-child(2) {
+    --enter-delay: 280ms;
+  }
+
+  [data-dashboard] .overview-grid .surface-card {
+    animation: overview-rise 420ms var(--ease-out-strong) var(--enter-delay, 0ms) backwards;
+  }
+
+  [data-dashboard] .overview-grid .surface-card :is(ol, ul) > li,
+  [data-dashboard] .overview-stagger > * {
+    animation: overview-rise-small 360ms var(--ease-out-strong)
+      calc(var(--enter-delay, 0ms) + 140ms + var(--item-delay, 0ms)) backwards;
+  }
+
+  [data-dashboard] .overview-grid :is(ol, ul, .overview-stagger) > * {
+    &:nth-child(2) {
+      --item-delay: 45ms;
+    }
+    &:nth-child(3) {
+      --item-delay: 90ms;
+    }
+    &:nth-child(4) {
+      --item-delay: 135ms;
+    }
+    &:nth-child(5) {
+      --item-delay: 180ms;
+    }
+    &:nth-child(n + 6) {
+      --item-delay: 225ms;
+    }
+  }
+
+  [data-dashboard] .overview-share-bar {
+    transform-origin: left;
+    animation: overview-grow 700ms var(--ease-out-strong)
+      calc(var(--enter-delay, 0ms) + 260ms + var(--item-delay, 0ms)) backwards;
+  }
+
+  [data-dashboard] .overview-ring {
+    animation: overview-ring-fill 900ms var(--ease-out-strong) calc(var(--enter-delay, 0ms) + 200ms)
+      backwards;
+  }
+
+  [data-dashboard] .overview-check {
+    animation: overview-pop 320ms var(--ease-out-strong)
+      calc(var(--enter-delay, 0ms) + 260ms + var(--item-delay, 0ms)) backwards;
+  }
+
+  /* A trailing arrow leans the way the link goes: the hint that it opens another page. */
+  [data-dashboard] :is(a, button) > svg:last-child:not(:only-child),
+  [data-dashboard] .overview-nudge {
+    transition: transform 160ms var(--ease-out-strong);
+  }
+
+  [data-dashboard] :is(a, button):is(:hover, :focus-visible) > svg:last-child:not(:only-child),
+  [data-dashboard] :is(a, button):is(:hover, :focus-visible) .overview-nudge {
+    transform: translateX(2px);
+  }
+}
+
+@keyframes overview-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+@keyframes overview-rise-small {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@keyframes overview-grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes overview-ring-fill {
+  from {
+    stroke-dashoffset: var(--ring-length);
+  }
+}
+
+@keyframes overview-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}

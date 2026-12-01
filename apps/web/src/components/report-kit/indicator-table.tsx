@@ -196,7 +196,7 @@ function IndicatorItem({ row }: { row: ReportMetricRow }) {
   const tone = indicatorTone(row);
   const base = baseLine(row);
   return (
-    <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-t border-border py-3 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,14rem)_17rem] sm:gap-x-6">
+    <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-t border-border py-3 @3xl:grid-cols-[auto_minmax(0,1fr)_minmax(0,14rem)_17rem] @3xl:gap-x-6">
       <span aria-hidden="true" className={cn("size-2.5 rounded-full", TONE_DOTS[tone])} />
       <span className="min-w-0">
         <span className="block font-medium">
@@ -206,10 +206,10 @@ function IndicatorItem({ row }: { row: ReportMetricRow }) {
         </span>
         {base === null ? null : <span className="block text-xs text-muted-foreground">{base}</span>}
       </span>
-      <span className="col-start-2 sm:col-start-auto">
+      <span className="col-start-2 @3xl:col-start-auto">
         <IndicatorValue row={row} />
       </span>
-      <span className="col-start-2 sm:col-start-auto sm:justify-self-end">
+      <span className="col-start-2 @3xl:col-start-auto @3xl:justify-self-end">
         <ChangePill row={row} tone={tone} />
       </span>
     </li>
@@ -240,13 +240,21 @@ function groupsOf(rows: readonly ReportIndicatorRow[]) {
  */
 export function IndicatorTable({
   rows,
+  nested = false,
   actions,
 }: {
   rows: readonly ReportIndicatorRow[];
+  /** Inside another card: no border of its own, gray, with white groups. */
+  nested?: boolean;
   actions?: ReactNode;
 }) {
   return (
-    <ReportCard title="Indicadores" note="Este período comparado com o anterior." actions={actions}>
+    <ReportCard
+      title="Indicadores"
+      note="Este período comparado com o anterior."
+      actions={actions}
+      className={nested ? "border-0 bg-muted/70 shadow-none" : undefined}
+    >
       {/* Each group sits in its own tinted block with a real heading, so orders and money read as
           two parts at a glance. */}
       <div className="space-y-4">
@@ -254,7 +262,7 @@ export function IndicatorTable({
           <section
             key={group.label ?? `group-${index}`}
             aria-label={group.label ?? undefined}
-            className="rounded-2xl bg-muted/70 px-4 pt-4 pb-1"
+            className={cn("rounded-2xl px-4 pt-4 pb-1", nested ? "bg-card" : "bg-muted/70")}
           >
             {group.label === null ? null : (
               <div className="mb-2">
@@ -264,7 +272,8 @@ export function IndicatorTable({
                 )}
               </div>
             )}
-            <ul>
+            {/* Sized by its own width: inside another card the four columns need more room. */}
+            <ul className="@container">
               {group.rows.map((row) => (
                 <IndicatorItem key={row.label} row={row} />
               ))}

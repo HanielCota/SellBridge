@@ -1,7 +1,7 @@
 import type { PeriodPreset, PeriodSearch } from "../schemas/period.ts";
 import { DAY_MILLISECONDS } from "./time.ts";
 
-const PRESET_DAYS: Record<Exclude<PeriodPreset, "custom">, number> = {
+const PRESET_DAYS: Record<Exclude<PeriodPreset, "custom" | "month">, number> = {
   today: 1,
   "7d": 7,
   "30d": 30,
@@ -94,6 +94,14 @@ export function comparablePreviousRange(
 }
 
 /**
+ * How many days the previous period starts before this one: its length for a rolling preset, the
+ * previous month's length for "month". A chart moves the previous points by it to lay them over.
+ */
+export function previousOffsetDays(period: Pick<ResolvedPeriod, "from" | "previousFrom">): number {
+  return Math.round((period.from.getTime() - period.previousFrom.getTime()) / DAY_MILLISECONDS);
+}
+
+/**
  * Whether the period is still running ("parcial, até hoje"): its change is then measured against
  * the same stretch of the previous one (`comparablePreviousRange`).
  */
@@ -169,6 +177,44 @@ function buildPeriod(firstDay: Date, days: number): ResolvedPeriod {
   };
 }
 
+/** Midnight, in Brazil time, of day 1 of the month `delta` months from the one `isoDate` is in. */
+function firstOfMonth(isoDate: string, delta: number): Date {
+  const year = Number(isoDate.slice(0, 4));
+  const monthIndex = Number(isoDate.slice(5, 7)) - 1 + delta;
+  const first = parseIsoDate(new Date(Date.UTC(year, monthIndex, 1)).toISOString().slice(0, 10));
+  if (first === null) {
+    throw new Error(`Invalid month start for ${isoDate}`);
+  }
+  return first;
+}
+
+/**
+ * The calendar month up to today, as the monthly sales report counts it. The comparison window is
+ * the whole previous month; `comparablePreviousRange` cuts it to the stretch already lived, so the
+ * change matches the report's.
+ */
+function resolveMonthSoFar(now: Date): ResolvedPeriod {
+  const today = startOfBrazilDay(now);
+  const todayDate = toIsoDate(today);
+  const from = firstOfMonth(todayDate, 0);
+  const previousFrom = firstOfMonth(todayDate, -1);
+  const to = new Date(today.getTime() + DAY_MILLISECONDS);
+  const days = Math.round((to.getTime() - from.getTime()) / DAY_MILLISECONDS);
+  const livedEnd = Math.min(from.getTime(), previousFrom.getTime() + days * DAY_MILLISECONDS);
+  return {
+    from,
+    to,
+    previousFrom,
+    previousTo: from,
+    days,
+    bucket: bucketFor(days),
+    fromDate: toIsoDate(from),
+    toDate: todayDate,
+    previousFromDate: toIsoDate(previousFrom),
+    previousToDate: toIsoDate(new Date(livedEnd - DAY_MILLISECONDS)),
+  };
+}
+
 function resolveCustom(from: string | undefined, to: string | undefined): ResolvedPeriod | null {
   if (!from || !to) {
     return null;
@@ -203,6 +249,9 @@ export function resolvePeriod(
       return custom;
     }
     return resolvePeriod({ period: "30d" }, now);
+  }
+  if (search.period === "month") {
+    return resolveMonthSoFar(now);
   }
   const days = PRESET_DAYS[search.period];
   const today = startOfBrazilDay(now);

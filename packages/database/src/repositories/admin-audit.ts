@@ -112,7 +112,7 @@ const AUDIT_UNION = sql`
   where "change"."automatic" = false and "staff"."role" in ${STAFF_ROLES_SQL}
 `;
 
-function auditFilters(search: AuditSearch) {
+function auditFilters(search: Omit<AuditSearch, "page" | "pageSize">) {
   const conditions = [sql`true`];
   if (search.source !== undefined) {
     conditions.push(sql`"audit"."source" = ${search.source}`);
@@ -212,4 +212,48 @@ async function countAudit(database: Database, search: AuditSearch): Promise<numb
     select count(*) as "total" from (${AUDIT_UNION}) as "audit" where ${auditFilters(search)}
   `);
   return z.array(z.object({ total: z.coerce.number() })).parse([...result])[0]?.total ?? 0;
+}
+
+export type AuditSourceCounts = Record<AuditSource, number>;
+
+/** The tab counts: the same filters as the list, every source at once. */
+export async function countAuditBySource(
+  database: Database,
+  search: Omit<AuditSearch, "page" | "pageSize" | "source">,
+): Promise<AuditSourceCounts> {
+  const result = await database.execute(sql`
+    select "audit"."source" as "source", count(*) as "total"
+    from (${AUDIT_UNION}) as "audit"
+    where ${auditFilters(search)}
+    group by "audit"."source"
+  `);
+  const rows = z
+    .array(
+      z.object({ source: z.enum(["account", "catalog", "support"]), total: z.coerce.number() }),
+    )
+    .parse([...result]);
+  const counts: AuditSourceCounts = { account: 0, catalog: 0, support: 0 };
+  for (const row of rows) {
+    counts[row.source] = row.total;
+  }
+  return counts;
+}
+
+export interface AuditActor {
+  id: string;
+  name: string;
+}
+
+const MAX_AUDIT_ACTORS = 100;
+
+/** Who appears in the trail, for the "Pessoa da equipe" filter; removed people have no name. */
+export async function listAuditActors(database: Database): Promise<AuditActor[]> {
+  const result = await database.execute(sql`
+    select distinct "audit"."actor_id" as "id", "audit"."actor_name" as "name"
+    from (${AUDIT_UNION}) as "audit"
+    where "audit"."actor_id" is not null and "audit"."actor_name" is not null
+    order by "audit"."actor_name"
+    limit ${MAX_AUDIT_ACTORS}
+  `);
+  return z.array(z.object({ id: z.string(), name: z.string() })).parse([...result]);
 }

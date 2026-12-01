@@ -54,6 +54,11 @@ const clock = new Intl.DateTimeFormat("pt-BR", {
   minute: "2-digit",
   timeZone: REPORT_TIME_ZONE,
 });
+/** The time of day, in Brazil time: "14:30". */
+export function formatClock(date: Date): string {
+  return clock.format(date);
+}
+
 const NEAR_DAY_NAMES: Record<number, string> = { [-1]: "ontem", 0: "hoje", 1: "amanhã" };
 
 /**

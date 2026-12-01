@@ -11,14 +11,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
+import { OptionCombobox } from "./option-combobox";
 import { cn } from "@/lib/utils";
 
 /**
@@ -142,33 +136,6 @@ function OptionButtons({
   );
 }
 
-function OptionSelect({
-  group,
-  value,
-  onChange,
-}: {
-  group: FilterGroupSpec;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Select value={value} onValueChange={onChange}>
-      <SelectTrigger className="w-full" aria-label={group.label}>
-        <SelectValue>
-          {group.options.find((option) => option.value === value)?.label ?? group.label}
-        </SelectValue>
-      </SelectTrigger>
-      <SelectContent>
-        {group.options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
 function FilterGroupField({
   group,
   value,
@@ -185,7 +152,12 @@ function FilterGroupField({
       {asButtons ? (
         <OptionButtons group={group} value={value} onChange={onChange} />
       ) : (
-        <OptionSelect group={group} value={value} onChange={onChange} />
+        <OptionCombobox
+          label={group.label}
+          options={group.options}
+          value={value}
+          onChange={onChange}
+        />
       )}
     </fieldset>
   );

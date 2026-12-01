@@ -46,6 +46,7 @@ const SEGMENT_LABELS: Record<PeriodChoice, string> = {
   "90d": "90 dias",
   "180d": "6 meses",
   "365d": "12 meses",
+  month: "Este mês",
   custom: "Personalizado",
 };
 
@@ -79,30 +80,20 @@ export function PeriodFilters<Period extends PeriodChoice>({
   const isOffered = (value: PeriodChoice): value is Period => offered.includes(value);
   const customPeriod = search.period === "custom" ? search.period : null;
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        <PeriodMenu
-          period={search.period}
-          presets={offered}
-          onPeriodChange={(period) => {
-            if (!isOffered(period)) return;
-            setOpenCalendar(period === "custom");
-            onChange(
-              period === "custom"
-                ? { period, from: resolvedFrom, to: resolvedTo }
-                : { period, from: undefined, to: undefined },
-            );
-          }}
-        />
-        {stores === undefined ? null : (
-          <StoreSelect
-            store={search.store}
-            stores={stores}
-            onStoreChange={(store) => onChange({ store })}
-          />
-        )}
-        {extra}
-      </div>
+    <div className="flex flex-wrap items-center gap-2">
+      <PeriodMenu
+        value={search.period}
+        options={offered.map((preset) => ({ value: preset, label: SEGMENT_LABELS[preset] }))}
+        onChange={(period) => {
+          if (!isOffered(period)) return;
+          setOpenCalendar(period === "custom");
+          onChange(
+            period === "custom"
+              ? { period, from: resolvedFrom, to: resolvedTo }
+              : { period, from: undefined, to: undefined },
+          );
+        }}
+      />
       {customPeriod ? (
         <CustomRange
           key={`${resolvedFrom}-${resolvedTo}`}
@@ -113,36 +104,51 @@ export function PeriodFilters<Period extends PeriodChoice>({
           onApply={(from, to) => onChange({ period: customPeriod, from, to })}
         />
       ) : null}
+      {stores === undefined ? null : (
+        <StoreSelect
+          store={search.store}
+          stores={stores}
+          onStoreChange={(store) => onChange({ store })}
+        />
+      )}
+      {extra}
     </div>
   );
 }
 
 const CustomPeriodIcon = ACTION_ICONS.customPeriod.icon;
 
+/** One entry of the period list: what the URL keeps and what the button shows. */
+export interface PeriodOption<Value extends string> {
+  value: Value;
+  label: string;
+}
+
 /**
  * The period as one compact button ("30 dias") that opens the list of periods, instead of a row
- * of segments always on screen. "Personalizado" opens the calendar under it.
+ * of segments always on screen. Screens with their own periods (the team's errors) pass them here.
  */
-function PeriodMenu({
-  period,
-  presets,
-  onPeriodChange,
+export function PeriodMenu<Value extends string>({
+  value,
+  options,
+  onChange,
 }: {
-  period: PeriodChoice;
-  presets: readonly PeriodChoice[];
-  onPeriodChange: (period: PeriodChoice) => void;
+  value: Value;
+  options: readonly PeriodOption<Value>[];
+  onChange: (value: Value) => void;
 }) {
-  const chosen = useOptimisticChoice(period);
+  const chosen = useOptimisticChoice(value);
+  const chosenLabel = options.find((option) => option.value === chosen.value)?.label ?? "";
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button
           variant="secondary"
           className={TOOLBAR_BUTTON_CLASSES}
-          aria-label={`Período: ${SEGMENT_LABELS[chosen.value]}`}
+          aria-label={`Período: ${chosenLabel}`}
         >
           <Icon icon={CustomPeriodIcon} aria-hidden="true" />
-          {SEGMENT_LABELS[chosen.value]}
+          {chosenLabel}
           <Icon icon={AltArrowDownIcon} aria-hidden="true" className="text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>
@@ -150,16 +156,16 @@ function PeriodMenu({
         <DropdownMenuLabel className="text-xs text-muted-foreground">Período</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={chosen.value}
-          onValueChange={(value) => {
-            const preset = presets.find((option) => option === value);
-            if (preset === undefined) return;
-            chosen.choose(preset);
-            onPeriodChange(preset);
+          onValueChange={(picked) => {
+            const option = options.find((candidate) => candidate.value === picked);
+            if (option === undefined) return;
+            chosen.choose(option.value);
+            onChange(option.value);
           }}
         >
-          {presets.map((preset) => (
-            <DropdownMenuRadioItem key={preset} value={preset}>
-              {SEGMENT_LABELS[preset]}
+          {options.map((option) => (
+            <DropdownMenuRadioItem key={option.value} value={option.value}>
+              {option.label}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
@@ -341,24 +347,16 @@ function RangeTrigger({
   ...props
 }: { from: string; to: string } & ComponentProps<"button">) {
   return (
-    <button
-      type="button"
+    <Button
+      variant="secondary"
       aria-label={`Período personalizado: ${formatRange(from, to)}. Alterar datas`}
-      className="flex h-11 w-full items-center gap-2.5 rounded-xl border border-field-border bg-field pr-3 pl-3.5 text-sm tabular-nums transition-[border-color,box-shadow,background-color,transform] duration-100 outline-none select-none hover:bg-[color-mix(in_oklch,var(--field),var(--foreground)_3%)] focus-visible:border-brand-strong focus-visible:ring-4 focus-visible:ring-brand/20 active:scale-[0.98] aria-expanded:border-brand-strong motion-reduce:active:scale-100 sm:w-auto sm:self-start"
+      className={`${TOOLBAR_BUTTON_CLASSES} tabular-nums`}
       {...props}
     >
-      <Icon
-        icon={CustomPeriodIcon}
-        className="size-4 shrink-0 text-muted-foreground"
-        aria-hidden="true"
-      />
+      <Icon icon={CustomPeriodIcon} aria-hidden="true" />
       <span className="truncate">{formatRange(from, to)}</span>
-      <Icon
-        icon={AltArrowDownIcon}
-        className="ml-auto size-4 shrink-0 text-muted-foreground"
-        aria-hidden="true"
-      />
-    </button>
+      <Icon icon={AltArrowDownIcon} aria-hidden="true" className="text-muted-foreground" />
+    </Button>
   );
 }
 

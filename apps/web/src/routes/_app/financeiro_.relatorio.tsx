@@ -52,7 +52,7 @@ function SellerReportPage() {
   return (
     <MonthlyReportPage
       title="Relatório de vendas"
-      back={{ to: "/financeiro", label: "Financeiro" }}
+      description="O mês fechado, para baixar e guardar: vendas, lucro, produtos e os casos pra olhar."
       period={period}
       onPeriodChange={onPeriodChange}
       query={{
