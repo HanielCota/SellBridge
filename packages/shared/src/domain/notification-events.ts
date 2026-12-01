@@ -40,7 +40,7 @@ interface EventDefinition {
 /**
  * Wording on the preferences screen and default channels. The bell shows every reseller event;
  * e-mail is kept only for what must reach someone outside the app (a store disconnected, a
- * claim, a delivery problem, a supplier's receiving account), per the 30/11/2026 decision.
+ * claim, a delivery problem, a supplier's receiving account).
  * Push is listed so the choice is saved, though no push provider is wired yet.
  */
 export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, EventDefinition> = {
@@ -135,7 +135,7 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
     description: "Chegou um pedido que só segue depois que você ligar a conta de recebimento.",
     defaults: { in_app: true, email: true, push: true },
   },
-  // The team sees it in Problemas; nothing goes out (cut from e-mail on 30/11/2026).
+  // The team sees it in Problemas; nothing goes out.
   receiving_account_waiting: {
     audience: "staff",
     label: "Pedido parado sem conta de recebimento",
@@ -149,7 +149,7 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
     description: "Uma loja escreveu nas mensagens de um pedido seu.",
     defaults: { in_app: true, push: true },
   },
-  // The team sees new tickets in the "Chamados" badge; nothing goes out (cut from e-mail on 30/11/2026).
+  // The team sees new tickets in the "Chamados" badge; nothing goes out.
   ticket_created: {
     audience: "staff",
     label: "Chamado novo",

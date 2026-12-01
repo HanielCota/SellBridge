@@ -21,7 +21,7 @@ export const PREFERENCE_CHANNEL_LABELS: Record<PreferenceChannel, string> = {
 };
 
 export interface PreferenceCell {
-  /** False when the event never goes out on this channel (most notices left e-mail on 30/11/2026). */
+  /** False when the event never goes out on this channel (most notices have no e-mail). */
   available: boolean;
   enabled: boolean;
 }

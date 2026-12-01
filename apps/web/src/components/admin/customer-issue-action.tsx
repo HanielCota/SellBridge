@@ -17,8 +17,8 @@ const IMPERSONATE_TARGETS = {
 
 /**
  * The one button that moves an issue forward: open the customer's account on the page where it
- * is fixed, or answer their ticket. Onboarding has none since the reminder e-mail was cut
- * (30/11/2026): the customer sees their next step in the app.
+ * is fixed, or answer their ticket. Onboarding has none: the customer sees their next step in
+ * the app.
  */
 export function CustomerIssueAction({ customer, issue }: IssueActionProps) {
   const { impersonate, pendingUserId } = useImpersonate();
