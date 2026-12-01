@@ -1132,6 +1132,34 @@ describe("Shopee label", () => {
       /só libera a etiqueta depois que a nota fiscal da venda/,
     );
   });
+
+  it.each([
+    "/api/v2/logistics/get_shipping_document_parameter",
+    "/api/v2/logistics/create_shipping_document",
+  ])("tells the row reason when Shopee fails the whole document batch at %s", async (path) => {
+    const { config } = setup({
+      "GET /api/v2/order/get_order_detail": () => orderDetail("PROCESSED"),
+      "POST /api/v2/logistics/get_shipping_document_result": () =>
+        refusal("logistics.shipping_document_should_print_first", "should print first"),
+      "GET /api/v2/logistics/get_tracking_number": () => success({ tracking_number: "BR001" }),
+      "POST /api/v2/logistics/get_shipping_document_parameter": () =>
+        success({
+          result_list: [{ ...parcel, selectable_shipping_document_type: ["NORMAL_AIR_WAYBILL"] }],
+        }),
+      "POST /api/v2/logistics/create_shipping_document": () => success({ result_list: [parcel] }),
+      [`POST ${path}`]: () =>
+        jsonResponse({
+          request_id: "req-batch",
+          error: "common.batch_api_all_failed",
+          message: "All failed, please check result_list for detail",
+          response: { result_list: [{ ...parcel, fail_error: "logistics.lack_of_invoice_data" }] },
+        }),
+    });
+
+    await expect(getShopeeShippingLabel(config, STORE, SERIAL)).rejects.toThrow(
+      /só libera a etiqueta depois que a nota fiscal da venda/,
+    );
+  });
 });
 
 describe("Shopee pickup confirmation", () => {
