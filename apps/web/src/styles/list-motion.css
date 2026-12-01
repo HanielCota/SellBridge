@@ -8,7 +8,10 @@
     animation: list-rise 420ms var(--ease-out-strong) var(--enter-delay, 0ms) backwards;
   }
 
-  .motion-list > * {
+  /* Tables too: the desktop rows and, on the phone, the cards that replace them. */
+  .motion-list > *,
+  .motion-table-rows tbody > tr,
+  .motion-table-rows > div > ul > li {
     animation: list-rise-small 360ms var(--ease-out-strong)
       calc(var(--enter-delay, 0ms) + var(--item-delay, 0ms)) backwards;
 
