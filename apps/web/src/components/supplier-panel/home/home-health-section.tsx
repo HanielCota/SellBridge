@@ -44,7 +44,9 @@ function MetricTile({ metric }: { metric: HealthMetric }) {
     <div className="space-y-0.5">
       <p
         className={cn(
-          "text-xl font-semibold tabular-nums",
+          "font-semibold tabular-nums",
+          // "Sem pedidos" in the small size, on the same line height as a figure.
+          metric.value === null ? "flex min-h-7 items-center text-subhead" : "text-xl",
           metric.level === "yellow" && "text-amber-700 dark:text-amber-300",
           metric.level === "red" && "text-destructive",
           metric.level === "insufficient" && "text-muted-foreground",
@@ -151,18 +153,19 @@ function FlagsBlock({
           />
         )}
         <h2 className="section-title flex-1">{clear ? "Sem advertências" : "Advertências"}</h2>
-        <Button size="sm" variant="outline" asChild>
-          <Link to="/fornecedor/painel/regras">
-            Ver as 5 regras
-            <Icon icon={AltArrowRightIcon} aria-hidden="true" />
-          </Link>
-        </Button>
       </div>
       <FlagMeter count={count} active={active} />
       <p className="text-footnote text-muted-foreground">
         {clear ? "Sua conta está em dia." : `${supplierFlagCountLabel(count)}.`}{" "}
         {SUPPLIER_FLAG_LIMIT_WARNING}
       </p>
+      {/* Under the sentence, not beside the title: the narrow column broke the title in two. */}
+      <Button size="sm" variant="outline" asChild>
+        <Link to="/fornecedor/painel/regras">
+          Ver as 5 regras
+          <Icon icon={AltArrowRightIcon} aria-hidden="true" />
+        </Link>
+      </Button>
       {highlighted ? <HighlightBadge /> : null}
     </section>
   );
