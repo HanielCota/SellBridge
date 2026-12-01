@@ -168,9 +168,19 @@ function CategoryStep({
   );
 }
 
-function ReviewStep({ form }: { form: ProductForm }) {
+/** The open step; a newly chosen one slides in fresh (the caller keys it by step). */
+function StepContent(props: Parameters<typeof StepBody>[0]) {
+  return (
+    <div className="motion-rise">
+      <StepBody {...props} />
+    </div>
+  );
+}
+
+function ReviewStep({ form, onFix }: { form: ProductForm; onFix: (field: string) => void }) {
   return (
     <StepReview
+      onFix={onFix}
       values={form.values}
       categoryName={form.category?.name ?? null}
       status={form.status}
@@ -183,7 +193,7 @@ function ReviewStep({ form }: { form: ProductForm }) {
   );
 }
 
-function StepContent({
+function StepBody({
   step,
   form,
   categories,
@@ -191,8 +201,10 @@ function StepContent({
   supplierId,
   onChooseGrid,
   product,
+  onFix,
 }: {
   step: FormStepId;
+  onFix: (field: string) => void;
   form: ProductForm;
   categories: FormData["categories"];
   taxDefaults: FormData["taxDefaults"];
@@ -235,7 +247,7 @@ function StepContent({
       return <StepImages {...stepProps} supplierId={supplierId} />;
     }
     default: {
-      return <ReviewStep form={form} />;
+      return <ReviewStep form={form} onFix={onFix} />;
     }
   }
 }
@@ -300,17 +312,17 @@ function LoadedForm({
             steps={FORM_STEPS}
             stepOf={stepOfField}
           />
-          <div key={step} className="motion-rise">
-            <StepContent
-              step={step}
-              form={form}
-              categories={data.categories}
-              taxDefaults={data.taxDefaults}
-              supplierId={supplierId}
-              onChooseGrid={data.productGridEnabled ? onChooseGrid : undefined}
-              product={data.product}
-            />
-          </div>
+          <StepContent
+            key={step}
+            onFix={focusOn}
+            step={step}
+            form={form}
+            categories={data.categories}
+            taxDefaults={data.taxDefaults}
+            supplierId={supplierId}
+            onChooseGrid={data.productGridEnabled ? onChooseGrid : undefined}
+            product={data.product}
+          />
           <AutosaveIndicator
             state={form.autosave.state}
             onRetry={form.autosave.retry}
