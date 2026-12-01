@@ -24,6 +24,7 @@ import {
   type KindAttribute,
   missingKindDefinitions,
 } from "./category-kind.ts";
+import { takesSheetValues } from "./category-choice.ts";
 import { brandToSend } from "./generic-brand.ts";
 import { isPackageAttribute, packageAttributeValue } from "./package-measures.ts";
 import { saleTermsFor } from "./sale-terms.ts";
@@ -102,12 +103,15 @@ async function updateLiveItem(
   }
 }
 
-async function predictCategory(
+/** How many of Mercado Livre's category guesses are weighed against the product's sheet. */
+const CATEGORY_GUESSES = 5;
+
+async function predictCategories(
   context: MercadoLivreContext,
   prediction: { title: string; accessToken: string },
-): Promise<string> {
+): Promise<string[]> {
   const query = new URLSearchParams([
-    ["limit", "1"],
+    ["limit", String(CATEGORY_GUESSES)],
     ["q", prediction.title],
   ]);
   const predictions = await requestJson(context, {
@@ -115,14 +119,13 @@ async function predictCategory(
     path: `/sites/${SITE_ID}/domain_discovery/search?${query.toString()}`,
     init: { accessToken: prediction.accessToken },
   });
-  const [first] = predictions;
-  if (!first) {
+  if (predictions.length === 0) {
     throw marketplaceError(
       "O Mercado Livre não sugeriu uma categoria para este título. Ajuste o título e clique em Tentar de novo.",
       { retryable: false },
     );
   }
-  return first.category_id;
+  return predictions.map((guess) => guess.category_id);
 }
 
 function itemBody(
@@ -421,6 +424,45 @@ async function readDefinitions(
 
 const categoryNameSchema = z.object({ name: z.string().max(255) });
 
+interface ChosenCategory {
+  readonly categoryId: string;
+  readonly definitions: FichaAttribute[];
+}
+
+/**
+ * The category to publish in: the supplier's own pick, else the first title guess whose lists
+ * take the sheet's values. The title alone can put a boot in sandals; the sheet's "Bota" says
+ * the boots guess is the right one. No guess takes them all: the first guess, as before.
+ */
+async function chooseCategory(
+  context: MercadoLivreContext,
+  store: StoreCredentials,
+  product: { title: string; input: PublishProductInput },
+): Promise<ChosenCategory> {
+  const chosen = product.input.mercadoLivreCategoryId;
+  if (chosen !== undefined && chosen !== null) {
+    return { categoryId: chosen, definitions: await readDefinitions(context, store, chosen) };
+  }
+  const provided = product.input.mercadoLivreAttributes ?? {};
+  const guesses = await predictCategories(context, {
+    title: product.title,
+    accessToken: store.accessToken,
+  });
+  let firstGuess: ChosenCategory | null = null;
+  for (const categoryId of guesses) {
+    const definitions = await readDefinitions(context, store, categoryId);
+    if (takesSheetValues(definitions, provided)) {
+      return { categoryId, definitions };
+    }
+    firstGuess ??= { categoryId, definitions };
+  }
+  if (firstGuess === null) {
+    throw new Error("Mercado Livre returned category guesses but none was read");
+  }
+  logger.warn("mercado_livre.no_category_takes_sheet", { categoryId: firstGuess.categoryId });
+  return firstGuess;
+}
+
 /**
  * The kind fields (see `category-kind.ts`) the supplier left empty, answered by the title, else
  * by the category name. The category is read only when the title answered none.
@@ -549,10 +591,7 @@ async function checkedItemBody(
   input: PublishProductInput,
 ) {
   const title = input.title.slice(0, MAX_TITLE_LENGTH);
-  const categoryId =
-    input.mercadoLivreCategoryId ??
-    (await predictCategory(context, { title, accessToken: store.accessToken }));
-  const definitions = await readDefinitions(context, store, categoryId);
+  const { categoryId, definitions } = await chooseCategory(context, store, { title, input });
   const seller = await requestJson(context, {
     schema: sellerCapabilitiesSchema,
     path: `/users/${encodeURIComponent(store.externalShopId)}`,
