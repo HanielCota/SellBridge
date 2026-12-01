@@ -30,6 +30,8 @@ import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import { HintedText } from "@/components/ui/hint";
+import { salesMonthOf } from "@/features/supplier-panel/sales/home-links";
+import { ROW_LINK_CLASSES, RowArrow } from "../sales/supplier-sales-cards";
 
 const count = new Intl.NumberFormat("pt-BR");
 
@@ -200,38 +202,50 @@ function OperationNowCard({ now }: { now: SupplierOperationData["now"] }) {
 function MonthlyRevenueCard({ months }: { months: SupplierOperationData["months"] }) {
   const sold = monthsFromFirstSale(months);
   return (
-    <BreakdownSection title="Vendido por mês" to="/fornecedor/painel/vendas" hint="Ver suas vendas">
+    <BreakdownSection
+      title="Vendido por mês"
+      to="/fornecedor/painel/vendas"
+      hint="Ver suas vendas"
+      wholeCardLinks={false}
+    >
       {sold.length > 0 ? (
         <>
           <p className="mb-2 text-xs text-muted-foreground">
-            {/* The card is one stretched link: the term sits above it so hover and focus reach it. */}
             <HintedText
               label={`Estimativa: o valor vendido menos os 4% do SellBridge e a tarifa do Asaas (${formatCents(ASAAS_PIX_FEE_CENTS)} por pedido no Pix). O primeiro e o último mês contam só os dias do período.`}
-              className="relative z-10 cursor-help underline decoration-dotted underline-offset-4"
+              className="cursor-help underline decoration-dotted underline-offset-4"
             >
               “Você recebe” já desconta as taxas
             </HintedText>
           </p>
           <ol className="-my-1 divide-y text-sm" aria-label="Vendido em cada mês">
             {sold.toReversed().map((month) => (
-              <li key={month.date} className="flex items-center justify-between gap-3 py-2">
-                <span className="space-y-0.5">
-                  <span className="block font-medium">{formatMonth(month.date)}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {formatOrders(month.orders)}
+              <li key={month.date}>
+                <Link
+                  to="/fornecedor/painel/vendas"
+                  search={{ mes: salesMonthOf(month.date) }}
+                  className={cn(ROW_LINK_CLASSES, "py-2")}
+                >
+                  <span className="shrink-0 space-y-0.5">
+                    <span className="block font-medium">{formatMonth(month.date)}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {formatOrders(month.orders)}
+                    </span>
                   </span>
-                </span>
-                <span className="space-y-0.5 text-right">
-                  <span className="block font-medium tabular-nums">
-                    {formatCents(month.receivableCents)}
-                  </span>
-                  <span className="block text-xs text-muted-foreground tabular-nums">
-                    Você recebe cerca de{" "}
-                    {formatCents(
-                      supplierNetForOrders(month.receivableCents, month.orders).netCents,
-                    )}
-                  </span>
-                </span>
+                  <RowArrow className="min-w-0 shrink">
+                    <span className="space-y-0.5 text-right">
+                      <span className="block font-medium tabular-nums">
+                        {formatCents(month.receivableCents)}
+                      </span>
+                      <span className="block text-xs text-muted-foreground tabular-nums">
+                        Você recebe cerca de{" "}
+                        {formatCents(
+                          supplierNetForOrders(month.receivableCents, month.orders).netCents,
+                        )}
+                      </span>
+                    </span>
+                  </RowArrow>
+                </Link>
               </li>
             ))}
           </ol>
