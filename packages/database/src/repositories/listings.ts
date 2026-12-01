@@ -461,6 +461,7 @@ type PublishedTarget = {
   externalId: string;
   externalUrl: string | null;
   descriptionError?: string | null;
+  publishedDescription?: string;
 };
 
 async function persistTargetPublished(
@@ -483,6 +484,7 @@ async function persistTargetPublished(
       publishedAt: new Date(),
       // A refused description keeps the listing live, with the warning on its card (13.b).
       descriptionError: result.descriptionError ?? null,
+      publishedDescription: result.publishedDescription ?? null,
       descriptionFailedAt: (result.descriptionError ?? null) === null ? null : new Date(),
       descriptionAttempts: 0,
     })

@@ -1,6 +1,7 @@
 import { UnrecoverableError } from "bullmq";
 import { eq } from "drizzle-orm";
 import { schema } from "@sellbridge/database";
+import { findTargetsWithPendingDescription } from "@sellbridge/database/repositories";
 import { marketplaceError, type MarketplaceConnector } from "@sellbridge/marketplaces";
 import { unavailableMessage } from "@sellbridge/shared/catalog-availability";
 import { STORE_SUPPLIER_CHANGED_MESSAGE } from "@sellbridge/shared/store-supplier";
@@ -12,7 +13,7 @@ import {
   createTestTenants,
   createWorkerTestEnvironment,
 } from "../testing/fixtures.ts";
-import { createPublishListingProcessor } from "./publish-listing.ts";
+import { createPublishListingProcessor, type PublishDependencies } from "./publish-listing.ts";
 
 const persistence = vi.hoisted(() => ({ failNextPublishedSave: false }));
 
@@ -39,7 +40,7 @@ const publishProduct = vi.fn<MarketplaceConnector["publishProduct"]>(async (cred
 const updateStockPrice = vi.fn<MarketplaceConnector["updateStockPrice"]>(
   async (credentials, update) => mockConnector.updateStockPrice(credentials, update),
 );
-const processPublish = createPublishListingProcessor({
+const publishDependencies: PublishDependencies = {
   ...environment,
   connectors: {
     ...environment.connectors,
@@ -48,7 +49,8 @@ const processPublish = createPublishListingProcessor({
   acquireRateLimit: async () => {},
   safetyUnits: 0,
   showcaseUnits: 0,
-});
+};
+const processPublish = createPublishListingProcessor(publishDependencies);
 
 let tenants: Awaited<ReturnType<typeof createTestTenants>>;
 let catalog: Awaited<ReturnType<typeof createTestProduct>>;
@@ -108,6 +110,36 @@ afterAll(async () => {
 });
 
 describe("publish-listing processor", () => {
+  it("sends the personalized content and uses it for a later description resend", async () => {
+    const { tenantId, targetId } = await createTarget("Personalized product");
+    const personalized = {
+      description: "Uma nova apresentação para esta loja.",
+      imageUrls: ["https://example.com/cover.png", "https://example.com/generated.png"],
+    };
+    const personalize = vi.fn<NonNullable<PublishDependencies["personalize"]>>(
+      async () => personalized,
+    );
+    const publish = createPublishListingProcessor({ ...publishDependencies, personalize });
+    publishProduct.mockImplementationOnce(async (credentials, input) => ({
+      ...(await mockConnector.publishProduct(credentials, input)),
+      descriptionError: "Description rejected",
+    }));
+
+    const job = { data: { tenantId, listingTargetId: targetId }, attemptsMade: 0, maxAttempts: 5 };
+    await expect(publish(job)).resolves.toBe("published");
+    expect(personalize).toHaveBeenCalledWith(
+      expect.objectContaining({ id: connectedStoreId }),
+      targetId,
+      expect.anything(),
+    );
+    expect(publishProduct.mock.lastCall?.[1]).toMatchObject(personalized);
+    expect(
+      (await findTargetsWithPendingDescription(database)).find(
+        ({ targetId: id }) => id === targetId,
+      ),
+    ).toMatchObject({ plainText: personalized.description });
+  });
+
   it("publishes and is idempotent on re-run", async () => {
     const { tenantId, targetId } = await createTarget("Camiseta básica de algodão");
     const job = { data: { tenantId, listingTargetId: targetId }, attemptsMade: 0, maxAttempts: 5 };

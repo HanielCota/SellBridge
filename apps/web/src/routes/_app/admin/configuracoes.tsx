@@ -1,6 +1,7 @@
 import { hasStaffPermission } from "@sellbridge/shared/staff-access";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { DispatchCutoffCard } from "@/components/admin-settings/dispatch-cutoff-card";
+import { ListingAiCosts } from "@/components/admin-settings/listing-ai-costs";
 import { ContractSigningCard } from "@/components/admin-settings/contract-signing-card";
 import { RequireReceivingAccountCard } from "@/components/admin-settings/require-receiving-account-card";
 import { ReceivingRulesCard } from "@/components/admin-settings/receiving-rules-card";
@@ -37,7 +38,7 @@ function SettingsPage() {
   return (
     <AdminPage
       title="Configurações"
-      description="Regras que valem para toda a plataforma. Cada bloco salva sozinho."
+      description="Gerencie as regras da plataforma e acompanhe os custos de publicação."
     >
       <AdminSections>
         <AdminSection
@@ -62,6 +63,7 @@ function SettingsPage() {
           <ReturnAnswerDaysCard />
         </AdminSection>
       </AdminSections>
+      <ListingAiCosts />
     </AdminPage>
   );
 }
