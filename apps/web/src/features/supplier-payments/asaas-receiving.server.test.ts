@@ -205,6 +205,23 @@ describe("openSupplierAsaasAccount under the contract sign-up rules", () => {
     );
   });
 
+  it("keeps Asaas's words about SellBridge's own key away from the supplier", async () => {
+    mocks.signupRulesSince.mockResolvedValue(null);
+    mocks.openAsaasAccount.mockRejectedValue(
+      new AsaasError("Asaas answered 401 on /v3/accounts", {
+        status: 401,
+        codes: ["invalid_access_token"],
+        issues: ["A chave de API fornecida é inválida"],
+      }),
+    );
+
+    const opening = openAccount(companyForm);
+
+    await expect(opening).rejects.toThrow(
+      "Não conseguimos falar com o Asaas agora. Tente de novo em alguns minutos.",
+    );
+  });
+
   it("opens any CNPJ as before while the rules are off", async () => {
     mocks.signupRulesSince.mockResolvedValue(null);
 

@@ -40,6 +40,8 @@ import { paymentAccountOwnerRefusal, type PaymentAccountActor } from "./mercado-
 
 const UNAVAILABLE = "O recebimento com proteção pelo Asaas ainda não está disponível.";
 const ASAAS_DOWN = "Não conseguimos falar com o Asaas agora. Tente de novo em alguns minutos.";
+/** Asaas's status for a refused form; its words then name the field to fix. */
+const FORM_REFUSED_STATUS = 400;
 const SUBACCOUNT_LIMIT =
   "Não conseguimos abrir sua conta agora. Nossa equipe já foi avisada e vai te ajudar. Tente de novo mais tarde.";
 
@@ -148,7 +150,13 @@ function asaasRefusal(error: unknown, supplierId: string): Error {
       "O Asaas abriu a conta, mas o SellBridge ainda não consegue cobrar por ela. Nossa equipe já foi avisada.",
     );
   }
-  if (isAsaasError(error) && error.issues.length > 0 && !error.outcomeUnknown) {
+  // Only a 400 refuses the form's data; other refusals speak to SellBridge, not to the supplier.
+  if (
+    isAsaasError(error) &&
+    error.status === FORM_REFUSED_STATUS &&
+    error.issues.length > 0 &&
+    !error.outcomeUnknown
+  ) {
     return validationError(`O Asaas recusou o cadastro: ${error.issues.join(" ")}`);
   }
   if (isAsaasError(error)) {
