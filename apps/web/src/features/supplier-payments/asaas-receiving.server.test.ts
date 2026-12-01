@@ -188,7 +188,7 @@ describe("openSupplierAsaasAccount under the contract sign-up rules", () => {
     await expect(openAccount(companyForm)).resolves.toEqual({ protectedNow: true });
   });
 
-  it("tells the supplier account opening is paused when Asaas stops new subaccounts", async () => {
+  it("shows a generic message and alerts the team when Asaas stops new subaccounts", async () => {
     mocks.signupRulesSince.mockResolvedValue(null);
     mocks.openAsaasAccount.mockRejectedValue(
       new AsaasError("Asaas answered 403 on /v3/accounts", {
@@ -200,7 +200,9 @@ describe("openSupplierAsaasAccount under the contract sign-up rules", () => {
 
     const opening = openAccount(companyForm);
 
-    await expect(opening).rejects.toThrow("não está abrindo contas novas no Asaas");
+    await expect(opening).rejects.toThrow(
+      "Não conseguimos abrir sua conta agora. Nossa equipe já foi avisada e vai te ajudar. Tente de novo mais tarde.",
+    );
   });
 
   it("opens any CNPJ as before while the rules are off", async () => {

@@ -41,7 +41,7 @@ import { paymentAccountOwnerRefusal, type PaymentAccountActor } from "./mercado-
 const UNAVAILABLE = "O recebimento com proteção pelo Asaas ainda não está disponível.";
 const ASAAS_DOWN = "Não conseguimos falar com o Asaas agora. Tente de novo em alguns minutos.";
 const SUBACCOUNT_LIMIT =
-  "No momento o SellBridge não está abrindo contas novas no Asaas. Nossa equipe já foi avisada e vai liberar; tente de novo mais tarde.";
+  "Não conseguimos abrir sua conta agora. Nossa equipe já foi avisada e vai te ajudar. Tente de novo mais tarde.";
 
 function requireOwner(actor: PaymentAccountActor): void {
   const refusal = paymentAccountOwnerRefusal(actor);
