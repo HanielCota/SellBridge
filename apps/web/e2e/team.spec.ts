@@ -80,7 +80,12 @@ async function latestInviteToken(userId: string): Promise<string> {
 }
 
 /** The owner invites an attendant; the attendant creates the password and signs in. */
-async function inviteAndSignInAttendant(browser: Browser): Promise<{ page: Page; userId: string }> {
+async function inviteAndSignInAttendant(browser: Browser): Promise<{
+  page: Page;
+  userId: string;
+  name: string;
+  credentials: { email: string; password: string };
+}> {
   const email = uniqueEmail("atendente");
   const name = `Ana ${email.slice(10, 23)}`;
   const password = "senha-da-atendente-123";
@@ -113,8 +118,39 @@ async function inviteAndSignInAttendant(browser: Browser): Promise<{ page: Page;
   await page.getByRole("button", { name: "Salvar nova senha" }).click();
   await expect(page).toHaveURL(/\/login/);
   await signIn(page, { email, password });
-  return { page, userId: invited.id };
+  return { page, userId: invited.id, name, credentials: { email, password } };
 }
+
+test("tirar e devolver o acesso da equipe encerra a sessão e permite novo login", async ({
+  browser,
+  page: owner,
+}) => {
+  const { page: attendant, name, credentials } = await inviteAndSignInAttendant(browser);
+
+  try {
+    await signIn(owner, ADMIN_USER);
+    await enableAdminMode(owner);
+    await gotoHydrated(owner, "/admin/equipe");
+    await owner.getByRole("button", { name: `Ações de ${name}` }).click();
+    await owner.getByRole("menuitem", { name: "Tirar o acesso" }).click();
+    const confirmation = owner.getByRole("dialog", { name: `Tirar o acesso de ${name}?` });
+    await confirmation.getByRole("button", { name: "Tirar o acesso" }).click();
+    await expect(owner.getByText(`${name} não tem mais acesso ao painel`)).toBeVisible();
+
+    await attendant.reload();
+    await expect(attendant).toHaveURL(/\/login/);
+
+    await owner.getByRole("link", { name: /^Sem acesso/ }).click();
+    await owner.getByRole("button", { name: `Ações de ${name}` }).click();
+    await owner.getByRole("menuitem", { name: "Devolver o acesso" }).click();
+    await expect(owner.getByText(`${name} voltou a ter acesso ao painel`)).toBeVisible();
+
+    await signIn(attendant, credentials);
+    await expect(attendant).toHaveURL(/\/admin\/chamados/);
+  } finally {
+    await attendant.close();
+  }
+});
 
 // Regression: the invite also created a reseller organization for the new team member.
 test("a atendente convidada cria a senha e entra na fila, sem empresa de revendedor", async ({
