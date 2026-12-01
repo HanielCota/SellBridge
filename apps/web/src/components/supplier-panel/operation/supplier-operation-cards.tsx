@@ -29,6 +29,7 @@ import {
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
+import { HintedText } from "@/components/ui/hint";
 
 const count = new Intl.NumberFormat("pt-BR");
 
@@ -128,7 +129,7 @@ function nowRows(now: SupplierOperationData["now"]): NowRow[] {
   return [
     {
       key: "waiting",
-      label: "Pedidos esperando você",
+      label: "Pedidos para aceitar ou separar",
       value: now.waiting,
       late: false,
       search: { tab: "todo" },
@@ -203,9 +204,13 @@ function MonthlyRevenueCard({ months }: { months: SupplierOperationData["months"
       {sold.length > 0 ? (
         <>
           <p className="mb-2 text-xs text-muted-foreground">
-            “Você recebe” é uma estimativa: o valor vendido menos os 4% do SellBridge e a tarifa do
-            Asaas ({formatCents(ASAAS_PIX_FEE_CENTS)} por pedido no Pix). O primeiro e o último mês
-            contam só os dias do período.
+            {/* The card is one stretched link: the term sits above it so hover and focus reach it. */}
+            <HintedText
+              label={`Estimativa: o valor vendido menos os 4% do SellBridge e a tarifa do Asaas (${formatCents(ASAAS_PIX_FEE_CENTS)} por pedido no Pix). O primeiro e o último mês contam só os dias do período.`}
+              className="relative z-10 cursor-help underline decoration-dotted underline-offset-4"
+            >
+              “Você recebe” já desconta as taxas
+            </HintedText>
           </p>
           <ol className="-my-1 divide-y text-sm" aria-label="Vendido em cada mês">
             {sold.toReversed().map((month) => (
