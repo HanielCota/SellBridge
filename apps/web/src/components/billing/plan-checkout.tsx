@@ -40,7 +40,7 @@ function SubscribeDialog({
         if (!open) onClose();
       }}
       title={`Como você quer pagar o ${plan.name}?`}
-      description={`${formatCents(priceCents)} por mês. O pagamento é feito na página segura do Asaas.`}
+      description={`${formatCents(priceCents)} por mês.`}
       pending={subscribe.isPending}
       onChoose={(method) => subscribe.mutate(method)}
     />

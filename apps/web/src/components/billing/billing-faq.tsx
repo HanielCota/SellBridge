@@ -15,7 +15,7 @@ const QUESTIONS: readonly { question: string; answer: string }[] = [
   {
     question: "Como eu pago?",
     answer:
-      "Todo mês, no cartão ou por Pix, na página segura do Asaas. No cartão a mensalidade renova sozinha; no Pix chega um pagamento novo no seu e-mail.",
+      "Todo mês, no cartão ou por Pix. No cartão você digita os dados uma vez na página segura do Asaas e a mensalidade renova sozinha; no Pix você paga aqui mesmo, com o QR code ou o código, e todo mês chega um Pix novo no seu e-mail.",
   },
   {
     question: "E se eu me arrepender?",

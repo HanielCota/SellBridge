@@ -21,7 +21,7 @@ export {
 } from "./http.ts";
 export { asaasDueDate, asaasValueFromCents, centsFromAsaasValue } from "./money.ts";
 export type { AsaasPayment } from "./schemas.ts";
-export { readAsaasPixCode, type AsaasPixCode } from "./pix-code.ts";
+export { pixValidUntil, readAsaasPixCode, type AsaasPixCode } from "./pix-code.ts";
 export { payAsaasChargeByCard, type CardPaymentOutcome } from "./card-payment.ts";
 export {
   ASAAS_WEBHOOK_TOKEN_HEADER,

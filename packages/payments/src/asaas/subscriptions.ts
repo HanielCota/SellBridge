@@ -6,7 +6,9 @@ import {
   asaasCustomerListSchema,
   asaasCustomerSchema,
   asaasDeletedSchema,
+  asaasPixQrCodeSchema,
   webLink,
+  type AsaasPixQrCode,
 } from "./schemas.ts";
 
 /**
@@ -331,6 +333,14 @@ function chargeCalls(call: PlatformCall) {
             : { callback: { successUrl: charge.successUrl, autoRedirect: true } }),
         },
         schema: asaasSubscriptionChargeSchema,
+      });
+    },
+
+    /** The QR code and "copia e cola" code of a Pix charge, paid inside SellBridge. */
+    async getPixQrCode(chargeId: string): Promise<AsaasPixQrCode> {
+      return call({
+        path: `/payments/${encodeURIComponent(chargeId)}/pixQrCode`,
+        schema: asaasPixQrCodeSchema,
       });
     },
 
