@@ -218,10 +218,12 @@ function StepContent({
         />
       );
     }
-    case "details": {
+    case "details":
+    case "shipping": {
       return (
         <StepDetails
           {...stepProps}
+          part={step === "details" ? "product" : "shipping"}
           required={form.required}
           taxDefaults={taxDefaults}
           mercadoLivre={{ supplierId, ficha: form.ficha }}

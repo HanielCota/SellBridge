@@ -28,7 +28,7 @@ async function storedProduct(sku: string) {
 
 async function openNewProduct(page: Page, sku: string) {
   await gotoHydrated(page, "/fornecedor/painel/produtos?product=novo");
-  await page.getByRole("button", { name: /2\..*Dados obrigatórios/ }).click();
+  await page.getByRole("button", { name: /2\..*Dados do produto/ }).click();
   await page.getByLabel("Código", { exact: true }).fill(sku);
   await page.getByLabel("Título", { exact: true }).fill("Bolsinha infantil preta com zíper");
 }
@@ -162,7 +162,11 @@ test("keeps side by side sheet inputs on the same line on a computer screen", as
   const topOf = async (name: string) =>
     (await page.getByRole("textbox", { name, exact: true }).boundingBox())?.y;
   expect(await topOf("Marca")).toBe(await topOf("Modelo (obrigatório)"));
-  expect(await topOf("Código de barras (GTIN)")).toBe(await topOf("Peso da embalagem (g)"));
+  // The two weights share a row in the shipping step, a hint under one never pushing the other.
+  await page.getByRole("button", { name: /4..*Envio e nota fiscal/ }).click();
+  expect(await topOf("Peso da embalagem (g)")).toBe(
+    await topOf("Peso do produto sem embalagem (g)"),
+  );
 });
 
 // Regression: a saved product without a Mercado Livre category got the first guess filled in on
@@ -195,7 +199,7 @@ test("opening an approved product without a Mercado Livre category changes nothi
   const before = await storedRow();
 
   await gotoHydrated(page, `/fornecedor/painel/produtos?product=${product.id}`);
-  await page.getByRole("button", { name: /2..*Dados obrigatórios/ }).click();
+  await page.getByRole("button", { name: /2..*Dados do produto/ }).click();
   // Mercado Livre answered with its guess, whether the form offers it or fills it in.
   await expect(page.getByText(/Categoria (sugerida )?no Mercado Livre:/)).toBeVisible({
     timeout: SAVE_TIMEOUT,

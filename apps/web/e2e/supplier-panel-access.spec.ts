@@ -91,7 +91,7 @@ test("supplier draft keeps its saved address and fields after a reload", async (
   const email = await accounts.signUp(page, "Supplier saved draft fixture");
   await giveBrand(email, "Supplier saved draft fixture");
   await gotoHydrated(page, "/fornecedor/painel/produtos?product=novo");
-  await page.getByRole("button", { name: /2\..*Dados obrigatórios/ }).click();
+  await page.getByRole("button", { name: /2\..*Dados do produto/ }).click();
   const sku = `RESUME-${Date.now()}`;
   await page.getByLabel("Código", { exact: true }).fill(sku);
   await page.getByLabel("Título", { exact: true }).fill("Supplier draft kept after reload");
@@ -102,7 +102,7 @@ test("supplier draft keeps its saved address and fields after a reload", async (
     .poll(() => new URL(page.url()).searchParams.get("product"))
     .toMatch(/^[a-f0-9-]{36}$/);
   await gotoHydrated(page, page.url());
-  await page.getByRole("button", { name: /2\..*Dados obrigatórios/ }).click();
+  await page.getByRole("button", { name: /2\..*Dados do produto/ }).click();
   await expect(page.getByLabel("Código", { exact: true })).toHaveValue(sku);
   await expect(page.getByLabel("Título", { exact: true })).toHaveValue(
     "Supplier draft kept after reload",
@@ -119,7 +119,7 @@ test("supplier keeps unsaved input when leaving the draft is cancelled", async (
   const email = await accounts.signUp(page, "Supplier unsaved draft fixture");
   await giveBrand(email, "Supplier unsaved draft fixture");
   await gotoHydrated(page, "/fornecedor/painel/produtos?product=novo");
-  await page.getByRole("button", { name: /2\..*Dados obrigatórios/ }).click();
+  await page.getByRole("button", { name: /2\..*Dados do produto/ }).click();
   await page.getByLabel("Título", { exact: true }).fill("Unfinished supplier product");
   let confirmationShown = false;
   page.once("dialog", async (dialog) => {
