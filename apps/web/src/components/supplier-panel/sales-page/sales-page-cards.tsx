@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { HintedText } from "@/components/ui/hint";
 import type { SupplierSalesPageData } from "@/features/supplier-panel/sales-page/sales-page.queries";
 import { cn } from "@/lib/utils";
-import { HomePhoto } from "../home/home-photo";
+import { HomePhoto } from "../home/home-list";
 
 const count = new Intl.NumberFormat("pt-BR");
 

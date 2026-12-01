@@ -4,12 +4,12 @@ import {
   SUPPLIER_PARCEL_STAGES,
   type SupplierParcelStageCounts,
 } from "@sellbridge/shared/supplier-panel-sales";
-import { ToneStatus } from "@/components/data/tone-status";
+import { TonePill, ToneStatus } from "@/components/data/tone-status";
 import { BreakdownSection } from "@/components/reports/breakdown-section";
 import type { SupplierSalesData } from "@/features/supplier-panel/sales/sales.queries";
 import { formatStockUnits } from "@/features/supplier-panel/operation/operation-format";
 import { stockForecast } from "@/features/supplier-panel/sales/stock-forecast";
-import { HomePhoto } from "../home/home-photo";
+import { HomePhoto } from "../home/home-list";
 
 const count = new Intl.NumberFormat("pt-BR");
 
@@ -38,7 +38,12 @@ export function ParcelStagesCard({ stages }: { stages: SupplierParcelStageCounts
               {stage === "accept" && stages.accept > 0 ? (
                 <ToneStatus tone="warning" label={SUPPLIER_PARCEL_STAGE_LABELS.accept} />
               ) : (
-                <span className="text-muted-foreground">{SUPPLIER_PARCEL_STAGE_LABELS[stage]}</span>
+                <span className="flex items-center gap-2 text-muted-foreground">
+                  {SUPPLIER_PARCEL_STAGE_LABELS[stage]}
+                  {stage === "preparing" && stages.preparing > 0 ? (
+                    <TonePill tone="success" label="com você" showDot={false} />
+                  ) : null}
+                </span>
               )}
               <span className="font-medium tabular-nums">{count.format(stages[stage])}</span>
             </li>
@@ -53,7 +58,8 @@ type TopProduct = SupplierSalesData["topProducts"][number];
 
 function TopProductRow({ product }: { product: TopProduct }) {
   const forecast = stockForecast(product.daysLeft);
-  const stockUnits = formatStockUnits(product.availableStock);
+  // "Estoque para ~83 dias · 51 unidades": the forecast already says "estoque".
+  const stockUnits = formatStockUnits(product.availableStock)?.replace(/ em estoque$/u, "") ?? null;
   return (
     <li className="flex items-center gap-3 py-2.5">
       <HomePhoto imageUrl={product.imageUrl} title={product.title} />
@@ -66,10 +72,11 @@ function TopProductRow({ product }: { product: TopProduct }) {
         </span>
         {/* No legend here: the card is one big link, so the row holds nothing else to focus. */}
         {/* Wraps under a long forecast so it never runs into the price beside it. */}
-        <ToneStatus tone={forecast.tone} label={forecast.label} className="whitespace-normal" />
-        {stockUnits === null ? null : (
-          <span className="block text-xs text-muted-foreground tabular-nums">{stockUnits}</span>
-        )}
+        <ToneStatus
+          tone={forecast.tone}
+          label={stockUnits === null ? forecast.label : `${forecast.label} · ${stockUnits}`}
+          className="whitespace-normal"
+        />
       </span>
       <span className="shrink-0 text-right">
         <span className="block text-sm font-medium tabular-nums">
