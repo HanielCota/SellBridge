@@ -250,3 +250,19 @@
     animation: none;
   }
 }
+
+/* Assinatura: usage bars fill from the left once the status card is in; "Ver planos" points down. */
+@media (prefers-reduced-motion: no-preference) {
+  .usage-fill {
+    transform-origin: left center;
+    animation: level-fill 600ms var(--ease-out-strong) 250ms backwards;
+  }
+
+  .motion-nudge-y {
+    transition: translate 200ms var(--ease-out-strong);
+  }
+
+  :is(a, button):is(:hover, :focus-visible) > .motion-nudge-y {
+    translate: 0 2px;
+  }
+}
