@@ -302,8 +302,8 @@ function LoadedForm({
     <div className="space-y-8">
       <ProductFormHeader form={form} onBack={onBack} />
       <PanelNotice />
-      {/* The form keeps a readable width (~42rem of fields) with the checklist beside it. */}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,46rem)_20rem]">
+      {/* The same width as the colour and size form, so switching between them never jumps. */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section className="surface-card min-w-0 space-y-6 rounded-3xl bg-card p-5 sm:p-6">
           <FormStepper
             current={step}
