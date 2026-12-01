@@ -7,6 +7,7 @@ import { lastAdminActionAt, recordAdminEvent } from "./customer-care.ts";
 import { queueSupportReplyNotices } from "./notification-producers.ts";
 import { openTeamTicket } from "./support-create.ts";
 import { getSupportPerformanceRows } from "./support-performance.ts";
+import { supportReplyEvents } from "./notification-reply-events.ts";
 import { listUnreadSupportReplies } from "./support.ts";
 
 const database = createTestDatabase();
@@ -75,6 +76,18 @@ describe("openTeamTicket", () => {
 
     expect(mine.map((row) => row.ticketId)).toContain(ticketId);
     expect(others.map((row) => row.ticketId)).not.toContain(ticketId);
+  });
+
+  it("tells the bell the team wrote first", async () => {
+    const ticketId = await openNotice();
+
+    const events = await supportReplyEvents(
+      database,
+      { tenantId: tenants.tenantA, userId: reseller },
+      50,
+    );
+
+    expect(events.find((event) => event.entityId === ticketId)?.fromTeam).toBe(true);
   });
 
   it("queues the support reply notice for the reseller", async () => {

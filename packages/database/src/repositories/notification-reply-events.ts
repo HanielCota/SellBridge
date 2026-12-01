@@ -1,4 +1,5 @@
 import { SHIPMENT_ACTORS } from "@sellbridge/shared/schemas";
+import { TEAM_NOTICE_SITUATION_ID } from "@sellbridge/shared/ticket-rules";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import { orders, orderShipments, shipmentEvents, suppliers } from "../schema/index.ts";
@@ -17,6 +18,8 @@ export interface SupportReplyEvent {
   entityId: string;
   at: Date;
   subject: string;
+  /** The team opened the ticket to tell the reseller something; nobody asked first. */
+  fromTeam?: boolean;
 }
 
 /** A supplier message, read by the store. */
@@ -43,6 +46,7 @@ export async function supportReplyEvents(
     kind: "support_reply" as const,
     entityId: row.ticketId,
     subject: row.subject,
+    fromTeam: row.situationId === TEAM_NOTICE_SITUATION_ID,
     at: row.repliedAt,
   }));
 }

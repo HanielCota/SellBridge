@@ -686,13 +686,18 @@ export async function listUnreadSupportReplies(
   tenantId: string,
   readerId: string,
   limit: number,
-): Promise<{ ticketId: string; subject: string; repliedAt: Date }[]> {
+): Promise<{ ticketId: string; subject: string; situationId: string | null; repliedAt: Date }[]> {
   const repliedAt = sql<Date>`(
     select max(reply_m.created_at) from ticket_messages reply_m
     where reply_m.ticket_id = "tickets"."id" and reply_m.is_admin and not reply_m.is_internal
   )`.mapWith(tickets.updatedAt);
   return database
-    .select({ ticketId: tickets.id, subject: tickets.subject, repliedAt })
+    .select({
+      ticketId: tickets.id,
+      subject: tickets.subject,
+      situationId: tickets.situationId,
+      repliedAt,
+    })
     .from(tickets)
     .where(
       and(
