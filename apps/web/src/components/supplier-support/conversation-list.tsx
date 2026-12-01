@@ -11,7 +11,7 @@ import { PaginationBar } from "@/components/data/pagination-bar";
 import { SmartDate } from "@/components/data/smart-date";
 import { Icon } from "@/components/icons/icon";
 import { SupplierConversationActions } from "@/components/supplier-support/supplier-conversation-actions";
-import { UnreadTag } from "@/components/support/ticket-list";
+import { supportListClass, UnreadTag } from "@/components/support/ticket-list";
 import { TicketStatusBadge } from "@/components/support/ticket-status-badge";
 import { cn } from "@/lib/utils";
 
@@ -105,19 +105,23 @@ function ConversationRow({ row, side }: { row: ConversationSummary; side: Conver
 export function ConversationList({
   side,
   page,
+  stale = false,
   onPageChange,
 }: {
   side: ConversationSide;
   page: { items: ConversationSummary[]; page: number; totalPages: number; total: number };
+  /** The rows of the previous page or filter, shown while the new ones load. */
+  stale?: boolean;
   onPageChange: (page: number) => void;
 }) {
   return (
     <div className="space-y-4">
       <ul
+        key={page.items.map((row) => row.id).join()}
         aria-label={
           side === "reseller" ? "Suas conversas com fornecedores" : "Conversas de revendedores"
         }
-        className="surface-card divide-y divide-border overflow-hidden rounded-3xl bg-card"
+        className={supportListClass(stale)}
       >
         {page.items.map((row) => (
           <ConversationRow key={row.id} row={row} side={side} />

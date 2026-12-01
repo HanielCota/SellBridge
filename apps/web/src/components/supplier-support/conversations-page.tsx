@@ -21,9 +21,9 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { SupportLayout } from "@/components/support/support-layout";
 import { ConversationList } from "@/components/supplier-support/conversation-list";
+import { SupportListSkeleton } from "@/components/support/ticket-list";
 import { conversationsLabel } from "@/components/supplier-support/support-area-tabs";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { myConversationsQueryOptions } from "@/features/supplier-support/supplier-support.queries";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
@@ -316,7 +316,7 @@ function ConversationResults({
     return (
       <div className="space-y-4">
         <ListToolbar action={action} />
-        <Skeleton className="h-64 rounded-3xl" aria-label="Carregando conversas" />
+        <SupportListSkeleton label="Carregando conversas" />
       </div>
     );
   }
@@ -354,6 +354,7 @@ function ConversationResults({
         <ConversationList
           side={side}
           page={query.data}
+          stale={query.isPlaceholderData}
           onPageChange={(page) => onChange({ page })}
         />
       )}

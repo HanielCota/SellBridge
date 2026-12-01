@@ -12,9 +12,8 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Icon } from "@/components/icons/icon";
 import { SupportLayout } from "@/components/support/support-layout";
-import { TicketList, type TicketPage } from "@/components/support/ticket-list";
+import { SupportListSkeleton, TicketList, type TicketPage } from "@/components/support/ticket-list";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { CUSTOMER_TICKET_STATUS_LABELS } from "@/features/support/customer-ticket-state";
 import { myTicketsQueryOptions } from "@/features/support/support.queries";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
@@ -142,7 +141,7 @@ function TicketsSection({
     return (
       <>
         <ListToolbar action={<NewTicketLink />} />
-        <Skeleton className="h-64 rounded-3xl" aria-label="Carregando chamados" />
+        <SupportListSkeleton label="Carregando chamados" />
       </>
     );
   }
@@ -169,7 +168,12 @@ function TicketsSection({
       {isEmpty ? (
         <NoMatch onClearFilter={onClearFilter} />
       ) : (
-        <TicketList tickets={query.data} kind={session.profileKind} onPageChange={onPageChange} />
+        <TicketList
+          tickets={query.data}
+          kind={session.profileKind}
+          stale={query.isPlaceholderData}
+          onPageChange={onPageChange}
+        />
       )}
     </section>
   );
