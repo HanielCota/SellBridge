@@ -42,6 +42,27 @@ function aboutLine(row: ConversationSummary): ReactNode {
 }
 
 /**
+ * The row's right side: the supplier's shortcuts while it is open (the queue tab already says
+ * where it stands), otherwise the situation.
+ */
+function RowEnd({ row, side }: { row: ConversationSummary; side: ConversationSide }) {
+  if (side === "supplier" && row.status !== "closed") {
+    return (
+      <SupplierConversationActions
+        conversation={row}
+        size="compact"
+        className="relative z-10 shrink-0 flex-nowrap justify-end"
+      />
+    );
+  }
+  return (
+    <span className="shrink-0 max-sm:hidden">
+      <TicketStatusBadge status={row.status} labels={CONVERSATION_STATUS_LABELS[side]} />
+    </span>
+  );
+}
+
+/**
  * One conversation as one row, the same as the SellBridge tickets beside it: the subject (bold
  * while a message waits unread), who and what under it, the situation on the right. The whole
  * row opens it; the supplier's shortcuts sit above that link so they stay their own buttons.
@@ -69,17 +90,8 @@ function ConversationRow({ row, side }: { row: ConversationSummary; side: Conver
           <SmartDate date={row.updatedAt} />
           {row.hasUnread ? <UnreadTag>Mensagem nova</UnreadTag> : null}
         </span>
-        {side === "supplier" ? (
-          <SupplierConversationActions
-            conversation={row}
-            size="compact"
-            className="relative z-10 pt-2 empty:hidden"
-          />
-        ) : null}
       </span>
-      <span className="shrink-0 max-sm:hidden">
-        <TicketStatusBadge status={row.status} labels={CONVERSATION_STATUS_LABELS[side]} />
-      </span>
+      <RowEnd row={row} side={side} />
       <Icon
         icon={AltArrowRightIcon}
         className="size-4 shrink-0 text-muted-foreground"
