@@ -11,6 +11,7 @@ import {
 import {
   DeveloperCard,
   DeveloperCardBody,
+  DeveloperRowsSkeleton,
   DeveloperCardEmpty,
 } from "@/components/integrations/integrations-layout";
 import { WebhookEndpointList } from "@/components/integrations/webhook-endpoint-list";
@@ -20,7 +21,6 @@ import {
 } from "@/components/integrations/integrations-lock";
 import { Button } from "@/components/ui/button";
 import { DisabledHint } from "@/components/ui/hint";
-import { Skeleton } from "@/components/ui/skeleton";
 import { webhookEndpointsQueryOptions } from "@/features/public-api/webhooks.queries";
 import { errorMessage } from "@/lib/errors";
 
@@ -34,11 +34,7 @@ function WebhooksContent({
   const query = useQuery(webhookEndpointsQueryOptions());
   const locked = useIntegrationsLocked();
   if (query.isPending) {
-    return (
-      <DeveloperCardBody>
-        <Skeleton className="h-24 rounded-2xl" aria-busy="true" aria-label="Carregando webhooks" />
-      </DeveloperCardBody>
-    );
+    return <DeveloperRowsSkeleton label="Carregando webhooks" />;
   }
   if (query.isError) {
     return (

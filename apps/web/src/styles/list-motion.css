@@ -124,3 +124,14 @@
     transform: scaleX(0);
   }
 }
+
+/* An arrow on a link that leaves the page leans toward where it goes. */
+@media (prefers-reduced-motion: no-preference) {
+  .motion-nudge {
+    transition: translate 200ms var(--ease-out-strong);
+  }
+
+  :is(a, button):is(:hover, :focus-visible) > .motion-nudge {
+    translate: 2px -2px;
+  }
+}
