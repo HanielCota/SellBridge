@@ -16,7 +16,9 @@ function Amount({
   return (
     <div>
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className={strong ? "font-semibold tabular-nums" : "tabular-nums"}>{value}</dd>
+      <dd className={strong ? "text-base font-semibold tabular-nums" : "text-base tabular-nums"}>
+        {value}
+      </dd>
     </div>
   );
 }
@@ -33,8 +35,8 @@ function StatementLineItem({ line }: { line: StatementLineView }) {
   const pill = statementSituationPill(line.situation);
   const returned = line.bucket === "returned";
   return (
-    <li className="surface-card space-y-3 rounded-2xl bg-card p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2">
+    <li className="surface-card grid gap-4 rounded-2xl bg-card p-5 transition-colors duration-150 hover:bg-muted/30 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)] lg:items-center lg:gap-8">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-2 lg:block lg:space-y-2">
         <div className="min-w-0">
           <p className="font-medium break-words">{line.itemsLabel}</p>
           <p className="text-sm text-muted-foreground">
@@ -43,7 +45,7 @@ function StatementLineItem({ line }: { line: StatementLineView }) {
         </div>
         <PaymentPill tone={pill.tone}>{pill.text}</PaymentPill>
       </div>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-4">
         <Amount label="Vendido" value={formatCents(line.soldCents)} />
         <Amount
           label="4% do SellBridge"
@@ -59,7 +61,8 @@ function StatementLineItem({ line }: { line: StatementLineView }) {
 /** The period's paid parcels, newest payment first. */
 export function StatementLines({ lines }: { lines: readonly StatementLineView[] }) {
   return (
-    <ul className="max-w-3xl space-y-3" aria-label="Pedidos pagos">
+    // Rows enter one after another; "Mostrar mais pedidos" only adds rows below them.
+    <ul className="motion-list space-y-3 [--enter-delay:120ms]" aria-label="Pedidos pagos">
       {lines.map((line) => (
         <StatementLineItem key={line.id} line={line} />
       ))}
