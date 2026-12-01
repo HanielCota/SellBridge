@@ -59,7 +59,7 @@ function CompanyFields({ values, errors, onChange }: BrandFiscalCardProps) {
     });
   };
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid items-start gap-4 sm:grid-cols-2">
       <TextField
         id="brand-fiscal-cnpj"
         label="CNPJ"
@@ -163,7 +163,7 @@ function AddressFields(props: BrandFiscalCardProps) {
   const changeLine = (key: (typeof ADDRESS_LINES)[number]["key"], next: string) =>
     onChange(key === "fiscalCity" ? { fiscalCity: next, fiscalIbgeCode: "" } : { [key]: next });
   return (
-    <fieldset className="grid gap-4 sm:grid-cols-6">
+    <fieldset className="grid items-start gap-4 sm:grid-cols-6">
       <legend className="mb-2 text-sm font-semibold">Endereço fiscal</legend>
       <CepField {...props} />
       {ADDRESS_LINES.map((line) => (
@@ -301,7 +301,7 @@ function OnBehalfCfopFields({ values, errors, onChange }: BrandFiscalCardProps) 
         Já vêm com os códigos de costume (5923/6923 e 5119/6119). Se você fabrica os produtos, a
         venda ao revendedor costuma ser 5118/6118: confira com o seu contador.
       </p>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid items-start gap-4 sm:grid-cols-2">
         {fields.map(({ field, label }) => (
           <TextField
             key={field}
@@ -342,7 +342,7 @@ function InvoiceModelChoice({ values, onChange }: BrandFiscalCardProps) {
           <label
             key={model}
             className={cn(
-              "grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-2xl border p-4 has-checked:border-2 has-checked:border-brand has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+              "grid grid-cols-[auto_1fr] content-start gap-x-3 gap-y-1 rounded-2xl border p-4 has-checked:border-brand has-checked:ring-1 has-checked:ring-brand has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
               available ? "cursor-pointer" : "cursor-not-allowed text-muted-foreground",
             )}
           >
