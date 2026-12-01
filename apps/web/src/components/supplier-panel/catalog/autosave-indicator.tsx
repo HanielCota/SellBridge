@@ -17,10 +17,18 @@ function StatusLine({ state }: { state: AutosaveState }) {
       );
     }
     case "needs-sku": {
-      return <span className="text-muted-foreground">Digite o código para salvar</span>;
+      return (
+        <span className="text-amber-700 dark:text-amber-400">
+          Ainda não salvo: falta o código do produto
+        </span>
+      );
     }
     case "needs-title": {
-      return <span className="text-muted-foreground">Digite o nome do produto para salvar</span>;
+      return (
+        <span className="text-amber-700 dark:text-amber-400">
+          Ainda não salvo: falta o nome do produto
+        </span>
+      );
     }
     case "invalid": {
       return (

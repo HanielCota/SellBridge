@@ -298,15 +298,17 @@ function LoadedForm({
             steps={FORM_STEPS}
             stepOf={stepOfField}
           />
-          <StepContent
-            step={step}
-            form={form}
-            categories={data.categories}
-            taxDefaults={data.taxDefaults}
-            supplierId={supplierId}
-            onChooseGrid={data.productGridEnabled ? onChooseGrid : undefined}
-            product={data.product}
-          />
+          <div key={step} className="motion-rise">
+            <StepContent
+              step={step}
+              form={form}
+              categories={data.categories}
+              taxDefaults={data.taxDefaults}
+              supplierId={supplierId}
+              onChooseGrid={data.productGridEnabled ? onChooseGrid : undefined}
+              product={data.product}
+            />
+          </div>
           <AutosaveIndicator
             state={form.autosave.state}
             onRetry={form.autosave.retry}
@@ -314,11 +316,18 @@ function LoadedForm({
           />
           <StepNavigation step={step} onChange={setStep} />
         </section>
-        <aside className="surface-card rounded-3xl bg-card p-5 lg:sticky lg:top-24">
-          <CompletenessMeter report={form.report} onFix={focusOn} />
-        </aside>
+        <ChecklistAside report={form.report} onFix={focusOn} />
       </div>
     </div>
+  );
+}
+
+/** What is left to publish, beside the form; it settles in just after the step. */
+function ChecklistAside(props: Parameters<typeof CompletenessMeter>[0]) {
+  return (
+    <aside className="motion-rise surface-card rounded-3xl bg-card p-5 [--enter-delay:120ms] lg:sticky lg:top-24">
+      <CompletenessMeter {...props} />
+    </aside>
   );
 }
 
