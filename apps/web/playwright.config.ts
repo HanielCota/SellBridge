@@ -41,6 +41,13 @@ process.env.E2E_MARKETPLACE_SECRET ??= randomBytes(32).toString("hex");
 const port = Number(process.env.E2E_PORT ?? 3100);
 const workerHealthPort = Number(process.env.E2E_WORKER_HEALTH_PORT ?? 3101);
 const appUrl = `http://localhost:${port}`;
+/**
+ * Plan billing changes every account's limits, so it is on only in a second site, used by the
+ * specs in `BILLING_SPECS`; the launch dates put every test account after the transition.
+ */
+const billingPort = Number(process.env.E2E_BILLING_PORT ?? port + 2);
+const billingUrl = `http://localhost:${billingPort}`;
+const BILLING_SPECS = /billing-pix.spec.ts$/;
 
 /**
  * E2E queues live in their own Redis database, so a local `pnpm dev` worker
@@ -81,7 +88,14 @@ export default defineConfig({
     trace: "retain-on-failure",
     locale: "pt-BR",
   },
-  projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
+  projects: [
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: BILLING_SPECS },
+    {
+      name: "billing",
+      use: { ...devices["Desktop Chrome"], baseURL: billingUrl },
+      testMatch: BILLING_SPECS,
+    },
+  ],
   webServer: [
     {
       command: `pnpm exec vite dev --config e2e/vite.config.ts --port ${port} --strictPort`,
@@ -89,6 +103,19 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
       env: { APP_URL: appUrl, BETTER_AUTH_URL: appUrl, REDIS_URL: redisUrl },
+    },
+    {
+      command: `pnpm exec vite dev --config e2e/vite.config.ts --port ${billingPort} --strictPort`,
+      url: `${billingUrl}/login`,
+      reuseExistingServer: !process.env.CI,
+      timeout: 120_000,
+      env: {
+        APP_URL: billingUrl,
+        BETTER_AUTH_URL: billingUrl,
+        REDIS_URL: redisUrl,
+        BILLING_LAUNCHED_AT: "2026-01-01T00:00:00Z",
+        BILLING_TRANSITION_ENDS_AT: "2026-02-01T00:00:00Z",
+      },
     },
     {
       command: "pnpm --filter @sellbridge/worker exec tsx src/testing/start-e2e.ts",
