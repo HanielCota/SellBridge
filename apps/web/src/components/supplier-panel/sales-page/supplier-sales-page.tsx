@@ -117,16 +117,12 @@ function SalesContent({ data, running }: { data: SupplierSalesPageData; running:
       <PlotRevealOnView>
         <SalesOrdersChart data={data} />
       </PlotRevealOnView>
-      {/* Two stacked columns: each card ends at its last row and the next one follows it. */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
-        <div className="motion-grid grid gap-4 [--enter-delay:120ms]">
-          <ChannelsCard data={data} />
-          <SoldOutCard data={data} />
-        </div>
-        <div className="motion-grid grid gap-4 [--enter-delay:160ms]">
-          <BestSellersCard data={data} />
-          <IdleCard data={data} />
-        </div>
+      {/* Paired by size: the two short cards side by side, then the two long lists. */}
+      <div className="motion-grid grid grid-cols-1 gap-4 [--enter-delay:120ms] lg:grid-cols-2">
+        <ChannelsCard data={data} />
+        <SoldOutCard data={data} />
+        <BestSellersCard data={data} />
+        <IdleCard data={data} />
       </div>
     </>
   );
