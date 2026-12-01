@@ -15,6 +15,7 @@ import {
   isPaidCharge,
   type AsaasBillingClient,
   type AsaasCheckoutPayer,
+  type AsaasSubscriptionCharge,
 } from "@sellbridge/payments/asaas";
 import {
   billingPlan,
@@ -30,6 +31,8 @@ import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { billingClient } from "./billing-config.server";
+import type { BillingPayment } from "./billing-payment";
+import { billingPaymentOf } from "./billing-pix.server";
 import {
   assertNoPendingBillingCreation,
   reserveBillingCreation,
@@ -63,6 +66,10 @@ function dayLabel(date: Date): string {
     day: "2-digit",
     month: "2-digit",
   });
+}
+
+function monthlyFeeDescription(planId: string): string {
+  return `${planDescription(planId)} · mensalidade`;
 }
 
 function isLive(account: BillingAccount): boolean {
@@ -212,7 +219,7 @@ async function openPixSubscription(
       "O Pix ainda não ficou pronto. Abra a assinatura de novo em alguns segundos.",
     );
   }
-  return { url: first.invoiceUrl };
+  return billingPaymentOf(client, first, monthlyFeeDescription(input.plan.id));
 }
 
 async function openCardCheckout(
@@ -381,7 +388,7 @@ function planChangeView(change: PlanChange) {
 async function applyPlanChange(
   client: AsaasBillingClient,
   input: { tenantId: string; account: BillingAccount; plan: BillingPlan; change: PlanChange },
-): Promise<{ url: string | null }> {
+): Promise<BillingPayment> {
   const { tenantId, account, plan, change } = input;
   if (change.kind === "keep" || account.subscriptionId === null) return { url: null };
   if (change.kind === "upgrade_pay")
@@ -449,6 +456,7 @@ async function openUpgradeCharge(
   if (account.customerId === null) throw conflictError("Você ainda não tem uma assinatura ativa.");
   await retireUnpaid(client, { ...account, subscriptionId: null });
   const customerId = account.customerId;
+  const description = `Diferença para o plano ${plan.name} até ${dayLabel(change.until)}`;
   const charge = await reserveBillingCreation(
     tenantId,
     account.pendingReference,
@@ -458,7 +466,7 @@ async function openUpgradeCharge(
         billingType: account.paymentMethod === "credit_card" ? "CREDIT_CARD" : "PIX",
         valueCents: change.differenceCents,
         dueDate: asaasDueDate(new Date(), 0),
-        description: `Diferença para o plano ${plan.name} até ${dayLabel(change.until)}`,
+        description,
         externalReference: upgradeReference(tenantId, reference, change.until),
         successUrl: returnUrl("troca"),
       }),
@@ -468,7 +476,7 @@ async function openUpgradeCharge(
     pendingReference: `${CHARGE_REFERENCE}${charge.id}`,
   });
   if (charge.invoiceUrl == null) throw validationError("Não foi possível abrir o pagamento agora.");
-  return { url: charge.invoiceUrl };
+  return billingPaymentOf(client, charge, description);
 }
 
 /**
@@ -488,10 +496,10 @@ export async function changePlan(input: { tenantId: string; userId: string; plan
 }
 
 /** The first Pix of a subscription that waits for it to take over, still open. */
-async function waitingPixLink(
+async function waitingPixCharge(
   client: AsaasBillingClient,
   reference: string | null,
-): Promise<string | null> {
+): Promise<AsaasSubscriptionCharge | null> {
   if (reference?.startsWith(SUBSCRIPTION_REFERENCE) !== true) return null;
   const charges = await client.listSubscriptionCharges(
     reference.slice(SUBSCRIPTION_REFERENCE.length),
@@ -500,11 +508,18 @@ async function waitingPixLink(
     (charge) =>
       (charge.status === "PENDING" || charge.status === "OVERDUE") && charge.invoiceUrl != null,
   );
-  return open?.invoiceUrl ?? null;
+  return open ?? null;
 }
 
-/** The Asaas page of what is waiting for payment: an upgrade difference or the monthly fee. */
-export async function openPendingPayment(input: { tenantId: string; userId: string }) {
+function planNameOf(planId: string | null | undefined): string {
+  return planId != null && isBillingPlanId(planId) ? billingPlan(planId).name : "";
+}
+
+/** What is waiting for payment, an upgrade difference or the monthly fee, by Pix code or page. */
+export async function openPendingPayment(input: {
+  tenantId: string;
+  userId: string;
+}): Promise<BillingPayment> {
   await requireBillingOwner(database, input.tenantId, input.userId);
   const client = billingClient();
   return withBillingLock(input.tenantId, async () => {
@@ -516,10 +531,15 @@ export async function openPendingPayment(input: { tenantId: string; userId: stri
     if (!lapsed && reference?.startsWith(CHARGE_REFERENCE) === true) {
       const charge = await client.getCharge(reference.slice(CHARGE_REFERENCE.length));
       // A card difference is CONFIRMED before RECEIVED: neither is still waiting for payment.
-      if (charge.invoiceUrl != null && !isPaidCharge(charge)) return { url: charge.invoiceUrl };
+      if (charge.invoiceUrl != null && !isPaidCharge(charge)) {
+        const description = `Diferença para o plano ${planNameOf(account?.pendingPlan)}`;
+        return billingPaymentOf(client, charge, description);
+      }
     }
-    const waiting = await waitingPixLink(client, reference);
-    if (waiting !== null) return { url: waiting };
+    const waiting = await waitingPixCharge(client, reference);
+    if (waiting !== null) {
+      return billingPaymentOf(client, waiting, monthlyFeeDescription(account?.pendingPlan ?? ""));
+    }
     if (account?.subscriptionId == null) throw validationError("Não há pagamento em aberto agora.");
     const { state } = await readSubscriptionState(client, {
       subscriptionId: account.subscriptionId,
@@ -527,7 +547,7 @@ export async function openPendingPayment(input: { tenantId: string; userId: stri
     });
     if (state.openCharge?.invoiceUrl == null)
       throw validationError("Não há pagamento em aberto agora.");
-    return { url: state.openCharge.invoiceUrl };
+    return billingPaymentOf(client, state.openCharge, monthlyFeeDescription(account.plan));
   });
 }
 
