@@ -2,6 +2,7 @@ import {
   BellBingIcon,
   CartLarge2Icon,
   ChatSquareQuestionMarkIcon,
+  CheckCircleIcon,
   ClockCircleIcon,
   DangerCircleIcon,
   DocumentTextIcon,
@@ -103,6 +104,9 @@ const KIND_STYLES: Record<NotificationKind, { icon: IconData; className: string 
     icon: QuestionCircleIcon,
     className: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
   },
+  // Order news, like a sale: the brand tint.
+  invoice_issued: { icon: DocumentTextIcon, className: "bg-brand/15 text-brand-text" },
+  order_delivered: { icon: CheckCircleIcon, className: "bg-brand/15 text-brand-text" },
 };
 
 /** A sale shows what it sold, with the sale's own icon as a badge; everything else, its icon. */
