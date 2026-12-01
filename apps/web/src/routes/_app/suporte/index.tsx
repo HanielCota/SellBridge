@@ -160,7 +160,9 @@ function TicketsSection({
   }
   return (
     <section aria-labelledby="my-tickets-title" className="space-y-4">
-      <h2 id="my-tickets-title" className="section-title">
+      {/* Named for screen readers only: the side cards start level with the search, as on the
+          Revendedores tab, which has no title either. */}
+      <h2 id="my-tickets-title" className="sr-only">
         Seus chamados
       </h2>
       <TicketFilters {...filters} />
