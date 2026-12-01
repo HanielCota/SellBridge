@@ -26,7 +26,7 @@ function NewBrandForm({
   categoryNames: readonly string[];
 }) {
   return (
-    <div className="max-w-2xl">
+    <div className="motion-rise max-w-2xl">
       <SectionCard
         title="Cadastre sua marca"
         description="É assim que os revendedores conhecem você. Depois, você cadastra os produtos."
@@ -66,7 +66,12 @@ export function BrandForm({ brand, account, categoryNames, onSaved }: BrandFormP
   return (
     // One column of cards; the public card is wider only for its catalog preview beside the fields.
     <form noValidate onSubmit={form.submit} className="grid max-w-4xl gap-8">
-      <fieldset key={form.resetCount} disabled={form.isPending} className="grid min-w-0 gap-8">
+      {/* The cards settle in one after another (again after "Descartar", which rebuilds them). */}
+      <fieldset
+        key={form.resetCount}
+        disabled={form.isPending}
+        className="motion-grid grid min-w-0 gap-8"
+      >
         <BrandPublicCard
           values={form.values}
           errors={form.errors}
