@@ -2,12 +2,14 @@ import { ArrowLeftIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { PanelNotice } from "../panel-notice";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supplierPanelProductFormQueryOptions } from "@/features/supplier-panel/catalog/catalog.queries";
+import { isFormSwitchFresh } from "@/features/supplier-panel/catalog/form-switch";
 import {
   inputIdOf,
   FORM_STEPS,
@@ -170,8 +172,9 @@ function CategoryStep({
 
 /** The open step; a newly chosen one slides in fresh (the caller keys it by step). */
 function StepContent(props: Parameters<typeof StepBody>[0]) {
+  const [quiet] = useState(() => isFormSwitchFresh());
   return (
-    <div className="motion-rise">
+    <div className={quiet ? undefined : "motion-rise"}>
       <StepBody {...props} />
     </div>
   );
@@ -337,9 +340,15 @@ function LoadedForm({
 }
 
 /** What is left to publish, beside the form; it settles in just after the step. */
-function ChecklistAside(props: Parameters<typeof CompletenessMeter>[0]) {
+export function ChecklistAside(props: Parameters<typeof CompletenessMeter>[0]) {
+  const [quiet] = useState(() => isFormSwitchFresh());
   return (
-    <aside className="motion-rise surface-card rounded-3xl bg-card p-5 [--enter-delay:120ms] lg:sticky lg:top-24">
+    <aside
+      className={cn(
+        "surface-card rounded-3xl bg-card p-5 [--enter-delay:120ms] lg:sticky lg:top-24",
+        !quiet && "motion-rise",
+      )}
+    >
       <CompletenessMeter {...props} />
     </aside>
   );

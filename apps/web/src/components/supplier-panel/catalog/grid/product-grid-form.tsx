@@ -13,16 +13,17 @@ import {
   type GridFormStepId,
 } from "@/features/supplier-panel/catalog/grid/grid-form-steps";
 import { supplierPanelModelFormQueryOptions } from "@/features/supplier-panel/catalog/grid/grid.queries";
+import { isFormSwitchFresh } from "@/features/supplier-panel/catalog/form-switch";
 import { useGridForm } from "@/features/supplier-panel/catalog/grid/use-grid-form";
 import { isReadyToPublish } from "@/features/supplier-panel/catalog/publish-readiness";
 import { errorMessage } from "@/lib/errors";
 import { AutosaveIndicator } from "../autosave-indicator";
-import { CompletenessMeter } from "../completeness-meter";
 import { FormStepper } from "../form-stepper";
 import type { ReasonsByField } from "../field-reason";
 import { ReviewStatus } from "../review-status";
 import { StepCategory } from "../step-category";
 import { StepDetails } from "../step-details";
+import { ChecklistAside } from "../product-step-form";
 import { GridOptionsStep } from "./grid-options-step";
 import { GridPhotosStep } from "./grid-photos-step";
 import { GridReviewStep } from "./grid-review-step";
@@ -119,8 +120,9 @@ function PhotosStep({
 
 /** The open step; a newly chosen one slides in fresh (the caller keys it by step). */
 function StepContent(props: Parameters<typeof StepBody>[0]) {
+  const [quiet] = useState(() => isFormSwitchFresh());
   return (
-    <div className="motion-rise">
+    <div className={quiet ? undefined : "motion-rise"}>
       <StepBody {...props} />
     </div>
   );
@@ -346,12 +348,7 @@ function LoadedForm({
           />
           <StepNavigation step={step} onChange={setStep} />
         </section>
-        <aside className="motion-rise surface-card rounded-3xl bg-card p-5 [--enter-delay:120ms] lg:sticky lg:top-24">
-          <CompletenessMeter
-            report={form.report}
-            onFix={(field) => setStep(gridStepOfField(field))}
-          />
-        </aside>
+        <ChecklistAside report={form.report} onFix={(field) => setStep(gridStepOfField(field))} />
       </div>
       <GroupedGridSection supplierId={supplierId} modelId={modelId} data={data} onBack={onBack} />
     </div>
