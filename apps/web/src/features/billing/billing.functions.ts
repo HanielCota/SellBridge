@@ -3,6 +3,7 @@ import { BILLING_PLAN_IDS } from "@sellbridge/shared/billing";
 import { z } from "zod";
 import { tenantMiddleware } from "@/lib/server/middleware";
 import { billingWriteMiddleware } from "./billing-middleware";
+import { isBillingPixPaid } from "./billing-pix.server";
 import { billingSummary, findBillingNotice, findPaidDaysLeft } from "./billing.server";
 import { cancelSubscription, quoteCancellation } from "./subscription-cancel.server";
 import {
@@ -40,6 +41,14 @@ export const changeBillingPlan = createServerFn({ method: "POST" })
 export const openBillingPayment = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware, billingWriteMiddleware])
   .handler(async ({ context }) => openPendingPayment(context));
+
+/** Whether the plan charge shown in the Pix window was paid, read again every few seconds. */
+export const checkBillingPix = createServerFn({ method: "GET" })
+  .middleware([tenantMiddleware])
+  .validator(z.object({ paymentId: z.string().trim().min(1).max(100) }))
+  .handler(async ({ context, data }) =>
+    isBillingPixPaid({ ...context, paymentId: data.paymentId }),
+  );
 
 export const changeBillingPaymentMethod = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware, billingWriteMiddleware])

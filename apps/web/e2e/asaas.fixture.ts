@@ -39,6 +39,11 @@ interface Escrow {
 interface Charge {
   id: string;
   accountId: string;
+  customer: string;
+  /** The plan subscription that generated it; null for a one-off charge. */
+  subscription: string | null;
+  /** `YYYY-MM-DD` the money came in. */
+  paymentDate: string | null;
   status: string;
   value: number;
   externalReference: string;
@@ -58,6 +63,18 @@ const customers = new Map<string, { accountId: string; externalReference: string
 const charges = new Map<string, Charge>();
 /** Plan subscriptions a test seeds, with their charges: only read back, never charged here. */
 const subscriptions = new Map<string, { subscription: unknown; charges: unknown[] }>();
+/** Pix plan subscriptions SellBridge opened here; their charges live in `charges`. */
+const pixSubscriptions = new Map<string, Record<string, unknown>>();
+
+/** SellBridge's own account: the plans' customers and charges, under the platform key. */
+const PLATFORM_ACCOUNT: Account = {
+  id: "platform",
+  walletId: E2E_ASAAS_ENV.ASAAS_WALLET_ID,
+  escrowDays: null,
+  webhookUrl: "",
+  webhookToken: "",
+  approval: "APPROVED",
+};
 
 const escape = (value: string) =>
   value
@@ -134,6 +151,11 @@ function isPlatform(request: IncomingMessage): boolean {
   return keyOf(request) === E2E_ASAAS_ENV.ASAAS_API_KEY;
 }
 
+/** Whose customers and charges the key reads: a supplier account, or SellBridge's for the plans. */
+function chargeOwnerOf(request: IncomingMessage): Account | null {
+  return isPlatform(request) ? PLATFORM_ACCOUNT : accountOf(request);
+}
+
 function dayFromNow(days: number): string {
   return new Date(Date.now() + days * DAY_IN_MS).toISOString().slice(0, 10);
 }
@@ -143,7 +165,10 @@ function chargeBody(charge: Charge) {
   invoice.searchParams.set("id", charge.id);
   return {
     id: charge.id,
+    customer: charge.customer,
+    subscription: charge.subscription,
     status: charge.status,
+    paymentDate: charge.paymentDate,
     value: charge.value,
     netValue: charge.value,
     billingType: charge.billingType,
@@ -224,7 +249,7 @@ async function customersEndpoint(
   url: URL,
   response: ServerResponse,
 ): Promise<void> {
-  const account = accountOf(request);
+  const account = chargeOwnerOf(request);
   if (account === null) {
     json(response, 401, {});
     return;
@@ -251,6 +276,9 @@ async function createCharge(account: Account, request: IncomingMessage, response
   const charge: Charge = {
     id: `pay_${randomUUID()}`,
     accountId: account.id,
+    customer: textOf(body.customer),
+    subscription: null,
+    paymentDate: null,
     status: "PENDING",
     value: numberOf(body.value),
     externalReference: textOf(body.externalReference),
@@ -272,7 +300,7 @@ async function chargesEndpoint(
   url: URL,
   response: ServerResponse,
 ): Promise<void> {
-  const account = accountOf(request);
+  const account = chargeOwnerOf(request);
   if (account === null) {
     json(response, 401, {});
     return;
@@ -289,7 +317,7 @@ async function chargesEndpoint(
 }
 
 function ownCharge(request: IncomingMessage, chargeId: string): Charge | null {
-  const account = accountOf(request);
+  const account = chargeOwnerOf(request);
   const charge = charges.get(chargeId);
   if (account === null || charge === undefined || charge.accountId !== account.id) {
     return null;
@@ -457,7 +485,12 @@ function receive(charge: Charge, billingType: string): Charge {
           expirationDate: dayFromNow(escrowDays),
           finishReason: null,
         };
-  const received = saveCharge(charge, { status: "RECEIVED", billingType, escrow });
+  const received = saveCharge(charge, {
+    status: "RECEIVED",
+    billingType,
+    escrow,
+    paymentDate: dayFromNow(0),
+  });
   notify(received, "PAYMENT_RECEIVED");
   return received;
 }
@@ -570,6 +603,73 @@ async function seedSubscription(request: IncomingMessage, response: ServerRespon
   json(response, 200, { id });
 }
 
+/** A Pix plan subscription, with its first charge due on `nextDueDate`, as Asaas opens it. */
+async function createPixSubscription(request: IncomingMessage, response: ServerResponse) {
+  if (!isPlatform(request)) {
+    json(response, 401, {});
+    return;
+  }
+  const body = await readJson(request);
+  const subscription = {
+    id: `sub_${randomUUID()}`,
+    customer: textOf(body.customer),
+    status: "ACTIVE",
+    value: numberOf(body.value),
+    billingType: textOf(body.billingType),
+    nextDueDate: textOf(body.nextDueDate),
+    externalReference: textOf(body.externalReference),
+  };
+  pixSubscriptions.set(subscription.id, subscription);
+  const charge: Charge = {
+    id: `pay_${randomUUID()}`,
+    accountId: PLATFORM_ACCOUNT.id,
+    customer: subscription.customer,
+    subscription: subscription.id,
+    paymentDate: null,
+    status: "PENDING",
+    value: subscription.value,
+    externalReference: subscription.externalReference,
+    description: textOf(body.description),
+    successUrl: "",
+    split: null,
+    billingType: subscription.billingType,
+    dueDate: subscription.nextDueDate,
+    deleted: false,
+    escrow: null,
+    refunds: [],
+  };
+  charges.set(charge.id, charge);
+  json(response, 200, subscription);
+}
+
+/** The Pix plan subscriptions of a customer, as `GET /v3/subscriptions?customer=` lists them. */
+function subscriptionsOfCustomer(url: URL, response: ServerResponse): void {
+  const customer = url.searchParams.get("customer");
+  const data = [...pixSubscriptions.values()].filter((item) => item.customer === customer);
+  json(response, 200, { hasMore: false, data });
+}
+
+/** A Pix plan subscription SellBridge opened here, and its charges. */
+function pixSubscriptionEndpoint(
+  subscriptionId: string,
+  action: string | undefined,
+  response: ServerResponse,
+): boolean {
+  const subscription = pixSubscriptions.get(subscriptionId);
+  if (subscription === undefined) {
+    return false;
+  }
+  if (action === "payments") {
+    const data = [...charges.values()]
+      .filter((charge) => charge.subscription === subscriptionId)
+      .map(chargeBody);
+    json(response, 200, { hasMore: false, data });
+    return true;
+  }
+  json(response, 200, subscription);
+  return true;
+}
+
 /** A plan subscription and its charges, read with SellBridge's own key. */
 function subscriptionEndpoint(
   request: IncomingMessage,
@@ -577,6 +677,9 @@ function subscriptionEndpoint(
   action: string | undefined,
   response: ServerResponse,
 ): void {
+  if (isPlatform(request) && request.method === "GET") {
+    if (pixSubscriptionEndpoint(subscriptionId, action, response)) return;
+  }
   const seeded = isPlatform(request) ? subscriptions.get(subscriptionId) : undefined;
   if (seeded === undefined || request.method !== "GET") {
     json(response, 404, {});
@@ -623,6 +726,10 @@ async function handleApi(
   if (resource === "payments" && id === undefined) return chargesEndpoint(request, url, response);
   if (resource === "payments" && id !== undefined)
     return chargeAction(request, id, action === undefined ? "" : `/${action}`, response);
+  if (path === "/subscriptions" && request.method === "POST")
+    return createPixSubscription(request, response);
+  if (path === "/subscriptions" && isPlatform(request))
+    return subscriptionsOfCustomer(url, response);
   if (resource === "subscriptions" && id !== undefined)
     return subscriptionEndpoint(request, id, action, response);
   if (resource === "escrow" && action === "finish" && id !== undefined)
