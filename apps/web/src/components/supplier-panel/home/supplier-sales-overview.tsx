@@ -40,10 +40,10 @@ function HomeSkeleton() {
         <Skeleton className="h-4 w-72 max-w-full" />
         <Skeleton className="h-6 w-full max-w-2xl" />
       </div>
-      <div className="grid gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
+      <div className="grid gap-4 xl:grid-cols-[480px_minmax(0,1fr)]">
+        <div className="grid gap-4 sm:grid-cols-2">
           {Array.from({ length: 4 }, (_, index) => (
-            <Skeleton key={index} className="h-36 rounded-3xl" />
+            <Skeleton key={index} className="h-60 rounded-3xl" />
           ))}
         </div>
         <Skeleton className="h-[426px] rounded-3xl xl:h-auto" />
@@ -92,8 +92,9 @@ function SalesOverview({ data, home, supplierId, search, onSearchChange, hrefFor
           situation={search.situation}
         />
       </div>
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[480px_minmax(0,1fr)]">
         <SupplierKpiTiles
+          className="grid gap-4 sm:grid-cols-2"
           summary={data.summary}
           previous={data.previous}
           points={data.timeseries}
@@ -117,7 +118,10 @@ function SalesOverview({ data, home, supplierId, search, onSearchChange, hrefFor
         search={{ period: search.period, from: search.from, to: search.to }}
       />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ParcelStagesCard stages={data.parcelStages} />
+        {/* Ends at its last step instead of stretching to the longer best-sellers card. */}
+        <div className="lg:self-start">
+          <ParcelStagesCard stages={data.parcelStages} />
+        </div>
         <SupplierTopProducts products={data.topProducts} />
       </div>
     </>
