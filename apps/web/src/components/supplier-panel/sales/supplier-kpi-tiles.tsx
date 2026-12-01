@@ -71,24 +71,8 @@ const AVERAGE_ORDER: KpiMeasure<SupplierSalesPoint> = {
   per: (point) => point.orders,
 };
 
-type TileShape = Pick<StatTileProps, "chart" | "trend" | "trendTone">;
-
-/** The full compare chart under the figure, or only the period's line beside it when compact. */
-function tileShape(
-  series: SupplierKpiSeries & { compact: boolean },
-  measure: KpiMeasure<SupplierSalesPoint>,
-  parts: TrendTagParts | null,
-  format: KpiValueFormat,
-): TileShape {
-  if (series.compact) {
-    const story = buildKpiStory(series.points, null, measure, series.offsetDays);
-    return { trend: story.map((point) => point.value ?? 0), trendTone: parts?.tone ?? "neutral" };
-  }
-  return { chart: tileChart(series, measure, parts, format) };
-}
-
 function tileChart(
-  series: SupplierKpiSeries,
+  series: SupplierKpiSeries & { compact: boolean },
   measure: KpiMeasure<SupplierSalesPoint>,
   parts: TrendTagParts | null,
   format: KpiValueFormat,
@@ -100,8 +84,13 @@ function tileChart(
       bucket={series.bucket}
       tone={parts?.tone ?? "neutral"}
       format={format}
+      legend={!series.compact}
     />
   );
+}
+
+function averageBefore(cents: number | null): string {
+  return cents === null ? "sem pedidos" : MONEY_VALUE.bare(cents);
 }
 
 function AverageFigure({ cents }: { cents: number | null }) {
@@ -144,8 +133,8 @@ export function SupplierKpiTiles({
   const orders = tag(summary.orders, previous.orders);
   const units = tag(summary.units, previous.units);
   const average = tag(summary.averageOrderCents, previous.averageOrderCents);
-  // The compact column sits under the sentence that already names the comparison.
-  const versus = compact ? undefined : versusText(running);
+  // The compact column sits under the sentence that names the comparison: it shows the figure.
+  const versus = (before: string) => (compact ? `antes: ${before}` : versusText(running));
   const shapeSeries = { ...series, compact };
   return (
     <div className={className}>
@@ -153,24 +142,26 @@ export function SupplierKpiTiles({
         {...amountTileName(situation)}
         icon="wallet"
         figure={<MoneyFigure cents={summary.receivableCents} />}
-        change={<TrendTag parts={amount} suffix={versus} />}
-        {...tileShape(shapeSeries, RECEIVABLE, amount, MONEY_VALUE)}
+        change={
+          <TrendTag parts={amount} suffix={versus(MONEY_VALUE.bare(previous.receivableCents))} />
+        }
+        chart={tileChart(shapeSeries, RECEIVABLE, amount, MONEY_VALUE)}
       />
       <KpiTile
         label="Pedidos"
         icon="bag"
         hint="Ver os pedidos dos revendedores"
         figure={<Count value={summary.orders} />}
-        change={<TrendTag parts={orders} suffix={versus} />}
-        {...tileShape(shapeSeries, ORDERS, orders, ORDERS_VALUE)}
+        change={<TrendTag parts={orders} suffix={versus(count.format(previous.orders))} />}
+        chart={tileChart(shapeSeries, ORDERS, orders, ORDERS_VALUE)}
       />
       <KpiTile
         label={labels.units}
         icon="box"
         hint="Unidades dos seus produtos nos pedidos do período"
         figure={<Count value={summary.units} />}
-        change={<TrendTag parts={units} suffix={versus} />}
-        {...tileShape(shapeSeries, UNITS, units, UNITS_VALUE)}
+        change={<TrendTag parts={units} suffix={versus(count.format(previous.units))} />}
+        chart={tileChart(shapeSeries, UNITS, units, UNITS_VALUE)}
       />
       <KpiTile
         label="Ticket médio"
@@ -178,8 +169,10 @@ export function SupplierKpiTiles({
         hint={`${TERM_HINTS.supplierAverageOrder}; veja os pedidos`}
         isTerm
         figure={<AverageFigure cents={summary.averageOrderCents} />}
-        change={<TrendTag parts={average} suffix={versus} />}
-        {...tileShape(shapeSeries, AVERAGE_ORDER, average, MONEY_VALUE)}
+        change={
+          <TrendTag parts={average} suffix={versus(averageBefore(previous.averageOrderCents))} />
+        }
+        chart={tileChart(shapeSeries, AVERAGE_ORDER, average, MONEY_VALUE)}
       />
     </div>
   );

@@ -286,7 +286,7 @@
 
 /* Compact stat tiles: each small line draws from the left once its tile has settled in. */
 @media (prefers-reduced-motion: no-preference) {
-  .motion-tile-lines .tile-trend {
+  .motion-tile-lines [data-slot="compare-sparkline"] .recharts-surface {
     animation: chart-reveal 700ms var(--ease-out-strong)
       calc(var(--enter-delay, 0ms) + var(--item-delay, 0ms) + 200ms) backwards;
   }
