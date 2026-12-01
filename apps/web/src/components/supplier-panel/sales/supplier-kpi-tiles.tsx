@@ -14,7 +14,7 @@ import { buildKpiStory, type KpiMeasure } from "@/features/reports/kpi-story";
 import { trendTagParts, type TrendTagParts } from "@/features/reports/trend-tone";
 import {
   runningPeriodTrend,
-  versusText,
+  beforeText,
 } from "@/features/supplier-panel/sales/running-period-trend";
 import {
   supplierAmountLabels,
@@ -133,8 +133,8 @@ export function SupplierKpiTiles({
   const orders = tag(summary.orders, previous.orders);
   const units = tag(summary.units, previous.units);
   const average = tag(summary.averageOrderCents, previous.averageOrderCents);
-  // The compact column sits under the sentence that names the comparison: it shows the figure.
-  const versus = (before: string) => (compact ? `antes: ${before}` : versusText(running));
+  // The compact home column keeps it short; the sales page names the same days while running.
+  const versus = (before: string) => beforeText(before, !compact && running);
   const shapeSeries = { ...series, compact };
   return (
     <div className={className}>
