@@ -374,6 +374,39 @@ export async function markStoreStatus(
   });
 }
 
+export interface StoreAccessRefusal {
+  storeConnectionId: string;
+  /** The access token the marketplace refused: nothing changes if another one was saved since. */
+  accessTokenEnc: string;
+  lastError: string;
+  now: Date;
+}
+
+/**
+ * Hands a refused access token to the token refresh run instead of expiring the store: it is
+ * marked as expiring now, so the next run renews it with the refresh token, and only a refused
+ * renewal expires the store. Applies only to a connected store that has a refresh token and still
+ * holds the refused access token; returns whether it applied.
+ */
+export async function markStoreAccessRefused(
+  database: Database,
+  refusal: StoreAccessRefusal,
+): Promise<boolean> {
+  const updated = await database
+    .update(storeConnections)
+    .set({ expiresAt: refusal.now, lastError: refusal.lastError })
+    .where(
+      and(
+        eq(storeConnections.id, refusal.storeConnectionId),
+        eq(storeConnections.status, "connected"),
+        eq(storeConnections.accessTokenEnc, refusal.accessTokenEnc),
+        isNotNull(storeConnections.refreshTokenEnc),
+      ),
+    )
+    .returning({ id: storeConnections.id });
+  return updated.length > 0;
+}
+
 /** A burst of events writes the store row once a minute, not once per event. */
 const WEBHOOK_STAMP_STEP = sql`interval '1 minute'`;
 
