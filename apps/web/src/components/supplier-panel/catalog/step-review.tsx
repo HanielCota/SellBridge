@@ -35,7 +35,7 @@ export function SummaryRow({ label, children }: { label: ReactNode; children: Re
 }
 
 /** A value still missing: amber, with the way to the field that takes it. */
-function Missing({ field, onFix }: { field: string; onFix: (field: string) => void }) {
+export function Missing({ field, onFix }: { field: string; onFix: (field: string) => void }) {
   return (
     <button
       type="button"

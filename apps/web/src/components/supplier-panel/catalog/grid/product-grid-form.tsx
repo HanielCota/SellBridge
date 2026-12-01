@@ -117,14 +117,25 @@ function PhotosStep({
   );
 }
 
-function StepContent({
+/** The open step; a newly chosen one slides in fresh (the caller keys it by step). */
+function StepContent(props: Parameters<typeof StepBody>[0]) {
+  return (
+    <div className="motion-rise">
+      <StepBody {...props} />
+    </div>
+  );
+}
+
+function StepBody({
   step,
   form,
   data,
   supplierId,
   onChooseSingle,
+  onFix,
 }: {
   step: GridFormStepId;
+  onFix: (field: string) => void;
   form: GridForm;
   data: FormData;
   supplierId: string;
@@ -165,14 +176,15 @@ function StepContent({
       return <PhotosStep form={form} errors={errors} supplierId={supplierId} />;
     }
     default: {
-      return <ReviewStep form={form} />;
+      return <ReviewStep form={form} onFix={onFix} />;
     }
   }
 }
 
-function ReviewStep({ form }: { form: GridForm }) {
+function ReviewStep({ form, onFix }: { form: GridForm; onFix: (field: string) => void }) {
   return (
     <GridReviewStep
+      onFix={onFix}
       values={form.values}
       grid={form.grid}
       modelCode={form.saved?.code ?? null}
@@ -319,6 +331,8 @@ function LoadedForm({
             stepOf={gridStepOfField}
           />
           <StepContent
+            key={step}
+            onFix={(field) => setStep(gridStepOfField(field))}
             step={step}
             form={form}
             data={data}
@@ -332,7 +346,7 @@ function LoadedForm({
           />
           <StepNavigation step={step} onChange={setStep} />
         </section>
-        <aside className="surface-card rounded-3xl bg-card p-5 lg:sticky lg:top-24">
+        <aside className="motion-rise surface-card rounded-3xl bg-card p-5 [--enter-delay:120ms] lg:sticky lg:top-24">
           <CompletenessMeter
             report={form.report}
             onFix={(field) => setStep(gridStepOfField(field))}
