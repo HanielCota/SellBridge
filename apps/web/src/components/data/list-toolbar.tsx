@@ -210,10 +210,13 @@ export function FilterPanel({
   groups,
   toggles = [],
   onApply,
+  groupsForDraft,
 }: {
   groups: readonly FilterGroupSpec[];
   toggles?: readonly FilterToggleSpec[];
   onApply: (selection: FilterSelection) => void;
+  /** Groups that change with the choices still in the panel (a city list that follows the state). */
+  groupsForDraft?: (draftGroups: FilterSelection["groups"]) => readonly FilterGroupSpec[];
 }) {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState<FilterSelection>(() => selectionOf(groups, toggles));
@@ -244,13 +247,27 @@ export function FilterPanel({
           trigger.current?.focus({ preventScroll: true });
         }}
       >
-        <FilterPanelBody groups={groups} toggles={toggles} draft={draft} setDraft={setDraft} />
+        <FilterPanelBody
+          groups={groupsForDraft?.(draft.groups) ?? groups}
+          toggles={toggles}
+          draft={draft}
+          setDraft={setDraft}
+        />
         <Button className="w-full" onClick={apply}>
           Ver resultados
         </Button>
       </PopoverContent>
     </Popover>
   );
+}
+
+/** A draft value the group no longer offers (a city of another state) shows as the default. */
+function draftValueOf(group: FilterGroupSpec, draft: FilterSelection): string {
+  const value = draft.groups[group.key];
+  if (value === undefined || !group.options.some((option) => option.value === value)) {
+    return group.defaultValue;
+  }
+  return value;
 }
 
 function FilterPanelBody({
@@ -280,7 +297,7 @@ function FilterPanelBody({
         <FilterGroupField
           key={group.key}
           group={group}
-          value={draft.groups[group.key] ?? group.defaultValue}
+          value={draftValueOf(group, draft)}
           onChange={(value) => setGroup(group.key, value)}
         />
       ))}

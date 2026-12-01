@@ -1,6 +1,5 @@
 import { LayersIcon, ShopIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
-import { stateSchema } from "@sellbridge/shared/brazilian-states";
 import {
   SUPPLIER_SORT_LABELS,
   SUPPLIER_SORTS,
@@ -21,10 +20,11 @@ import { PageHeader } from "@/components/layout/page-header";
 import { ReputationSummary } from "@/components/suppliers/reputation";
 import { SupplierLogo } from "@/components/suppliers/supplier-logo";
 import {
-  ALL_STATES,
-  STATE_OPTIONS,
-  stateLabel,
-} from "@/components/suppliers/supplier-state-select";
+  ALL_CITIES,
+  locationGroups,
+  locationOf,
+} from "@/components/suppliers/supplier-location-filters";
+import { ALL_STATES } from "@/components/suppliers/supplier-state-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -62,17 +62,10 @@ function SuppliersPage() {
 }
 
 type SupplierSearch = ReturnType<typeof Route.useSearch>;
-type SupplierLocation = { state: string; cities: readonly string[] };
-
 const SORT_OPTIONS = SUPPLIER_SORTS.map((value) => ({
   value,
   label: SUPPLIER_SORT_LABELS[value],
 }));
-
-/** A city option carries its state, so a city picked across all states also narrows the state. */
-function cityValue(state: string, city: string): string {
-  return `${state}/${city}`;
-}
 
 function nicheGroup(search: SupplierSearch, niches: readonly string[]): FilterGroupSpec {
   return {
@@ -87,65 +80,6 @@ function nicheGroup(search: SupplierSearch, niches: readonly string[]): FilterGr
   };
 }
 
-/** Every state, even the ones without suppliers yet: a reseller looks for their own. */
-function stateGroup(search: SupplierSearch): FilterGroupSpec {
-  return {
-    key: "state",
-    label: "Estado",
-    options: [
-      { value: ALL_STATES, label: stateLabel(ALL_STATES) },
-      ...STATE_OPTIONS.map((state) => ({ value: state, label: stateLabel(state) })),
-    ],
-    value: search.state ?? ALL_STATES,
-    defaultValue: ALL_STATES,
-  };
-}
-
-/** The cities with active suppliers: of the state applied, or of every state with its code. */
-function cityGroup(
-  search: SupplierSearch,
-  locations: readonly SupplierLocation[],
-): FilterGroupSpec {
-  const shown =
-    search.state === undefined
-      ? locations
-      : locations.filter((location) => location.state === search.state);
-  const options = shown.flatMap((location) =>
-    location.cities.map((city) => ({
-      value: cityValue(location.state, city),
-      label: search.state === undefined ? `${city} (${location.state})` : city,
-    })),
-  );
-  const current =
-    search.state === undefined || search.city === undefined
-      ? ALL_OPTION
-      : cityValue(search.state, search.city);
-  return {
-    key: "city",
-    label: "Cidade",
-    options: [{ value: ALL_OPTION, label: "Todas as cidades" }, ...options],
-    value: current,
-    defaultValue: ALL_OPTION,
-  };
-}
-
-/**
- * The state and city to apply: a city keeps only if it is in the state chosen; a city picked with
- * every state chosen brings its own state along.
- */
-function locationOf(stateChoice: string | undefined, cityChoice: string | undefined) {
-  const state = stateSchema.safeParse(stateChoice);
-  const [cityState, city] = (cityChoice ?? "").split("/");
-  const cityStateParsed = stateSchema.safeParse(cityState);
-  if (city === undefined || city === "" || !cityStateParsed.success) {
-    return { state: state.success ? state.data : undefined, city: undefined };
-  }
-  if (!state.success) {
-    return { state: cityStateParsed.data, city };
-  }
-  return { state: state.data, city: state.data === cityStateParsed.data ? city : undefined };
-}
-
 /** Search on the left; niche and place inside "Filtros"; the order inside "Ordenar". */
 function SupplierFilters() {
   const search = Route.useSearch();
@@ -154,6 +88,8 @@ function SupplierFilters() {
     ...suppliersQueryOptions(search),
     placeholderData: keepPreviousData,
   });
+  const locations = data?.locations ?? [];
+  const appliedLocation = { state: search.state ?? ALL_STATES, city: search.city ?? ALL_CITIES };
   const update = (patch: Partial<SupplierSearch>) =>
     void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
   const { term, setTerm } = useUrlSearchQuery({
@@ -175,13 +111,19 @@ function SupplierFilters() {
       <FilterPanel
         groups={[
           nicheGroup(search, data?.niches ?? []),
-          stateGroup(search),
-          cityGroup(search, data?.locations ?? []),
+          ...locationGroups(appliedLocation, locations),
+        ]}
+        groupsForDraft={(draft) => [
+          nicheGroup(search, data?.niches ?? []),
+          ...locationGroups(
+            { state: draft.state ?? ALL_STATES, city: draft.city ?? ALL_CITIES },
+            locations,
+          ),
         ]}
         onApply={({ groups }) =>
           update({
             niche: groups.niche === ALL_OPTION ? undefined : groups.niche,
-            ...locationOf(groups.state, groups.city),
+            ...locationOf({ state: groups.state, city: groups.city }, locations),
           })
         }
       />
