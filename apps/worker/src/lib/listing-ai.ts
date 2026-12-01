@@ -160,15 +160,16 @@ async function personalizedGallery(
     const prior = byStep.get(step);
 
     if (prior !== undefined) {
-      if (prior.imageDigest !== null) {
-        images.set(prior.imageDigest, prior.id);
+      if (prior.imageDigest === null || images.has(prior.imageDigest)) {
+        return original;
       }
 
+      images.set(prior.imageDigest, prior.id);
       continue;
     }
 
     if (reference === null) {
-      continue;
+      return original;
     }
 
     const backdrop = BACKDROPS[(shopStyle + step) % BACKDROPS.length];
@@ -177,13 +178,17 @@ async function personalizedGallery(
       provider.image(reference, scene),
     );
 
-    if (generated !== null) {
-      images.set(createHash("md5").update(generated.value.image).digest("hex"), generated.id);
+    if (generated === null) {
+      return original;
     }
-  }
 
-  if (images.size !== COMPOSITIONS.length) {
-    return original;
+    const digest = createHash("md5").update(generated.value.image).digest("hex");
+
+    if (images.has(digest)) {
+      return original;
+    }
+
+    images.set(digest, generated.id);
   }
 
   const additional = Array.from(images.values(), (id) =>

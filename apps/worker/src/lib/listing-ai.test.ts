@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { schema } from "@sellbridge/database";
 import { findListingAiImage, listingAiCostsByStore } from "@sellbridge/database/repositories";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, expect, it, vi } from "vitest";
 import { createWorkerTestEnvironment } from "../testing/fixtures.ts";
 import { createListingAiPersonalizer } from "./listing-ai.ts";
@@ -144,5 +144,29 @@ it("routes text and images to their providers and reuses the measured results on
     await database
       .delete(schema.listingAiGenerations)
       .where(inArray(schema.listingAiGenerations.storeId, [store.id, otherStore.id]));
+  }
+});
+
+it("stops spending when a reserved image step cannot produce a usable gallery", async () => {
+  const store = { id: randomUUID(), marketplace: "shopee", shopName: "Photo test" } as const;
+  const publicationId = randomUUID();
+  const original = { description: "", imageUrls: ["https://media.example.com/cover.png"] };
+  const provider = vi.fn<typeof fetch>(async () => Response.json({ data: [] }));
+  vi.stubGlobal("fetch", provider);
+
+  try {
+    const personalize = createListingAiPersonalizer({
+      database,
+      appUrl: "https://sellbridge.example.com",
+      keys: { deepSeekApiKey: "deepseek-test-key", openAiApiKey: "openai-test-key" },
+    });
+    await expect(personalize(store, publicationId, original)).resolves.toEqual(original);
+    await expect(personalize(store, publicationId, original)).resolves.toEqual(original);
+    expect(provider).toHaveBeenCalledTimes(1);
+  } finally {
+    vi.unstubAllGlobals();
+    await database
+      .delete(schema.listingAiGenerations)
+      .where(eq(schema.listingAiGenerations.storeId, store.id));
   }
 });
