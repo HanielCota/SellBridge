@@ -17,12 +17,12 @@ export interface TicketPage {
   total: number;
 }
 
-/** A reply the customer has not read yet: a dot and a word, so it is not color alone. */
-function NewReplyTag() {
+/** Something the reader has not read yet: a dot and a word, so it is not color alone. */
+export function UnreadTag({ children }: { children: string }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-text">
       <span aria-hidden="true" className="size-2 rounded-full bg-brand" />
-      Resposta nova
+      {children}
     </span>
   );
 }
@@ -52,7 +52,7 @@ function TicketRow({ ticket, kind }: { ticket: TicketSummary; kind: ProfileKind 
             <TicketCategoryLabel category={ticket.category} kind={kind} />
             <span aria-hidden="true">·</span>
             <SmartDate date={ticket.updatedAt} />
-            {ticket.hasUnread ? <NewReplyTag /> : null}
+            {ticket.hasUnread ? <UnreadTag>Resposta nova</UnreadTag> : null}
           </span>
         </span>
         <span className="shrink-0 max-sm:hidden">

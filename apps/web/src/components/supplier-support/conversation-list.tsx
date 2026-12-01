@@ -1,3 +1,4 @@
+import { AltArrowRightIcon } from "@/components/icons/solar";
 import type { ConversationSummary } from "@sellbridge/database/repositories";
 import {
   CONVERSATION_STATUS_LABELS,
@@ -6,11 +7,11 @@ import {
 } from "@sellbridge/shared/supplier-conversation-topics";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import { SmartDate } from "@/components/data/smart-date";
+import { Icon } from "@/components/icons/icon";
 import { SupplierConversationActions } from "@/components/supplier-support/supplier-conversation-actions";
-import { UnreadSubject, unreadSubjectClass } from "@/components/support/ticket-badges";
+import { UnreadTag } from "@/components/support/ticket-list";
 import { TicketStatusBadge } from "@/components/support/ticket-status-badge";
 import { cn } from "@/lib/utils";
 
@@ -40,134 +41,56 @@ function aboutLine(row: ConversationSummary): ReactNode {
   );
 }
 
-const UNREAD_LABEL = "Mensagem nova";
-
-/** The unread message has its dot beside the subject, so the status always shows here. */
-function ConversationState({ row, side }: { row: ConversationSummary; side: ConversationSide }) {
-  return <TicketStatusBadge status={row.status} labels={CONVERSATION_STATUS_LABELS[side]} />;
-}
-
-function ConversationSubject({ row, side }: { row: ConversationSummary; side: ConversationSide }) {
+/**
+ * One conversation as one row, the same as the SellBridge tickets beside it: the subject (bold
+ * while a message waits unread), who and what under it, the situation on the right. The whole
+ * row opens it; the supplier's shortcuts sit above that link so they stay their own buttons.
+ */
+function ConversationRow({ row, side }: { row: ConversationSummary; side: ConversationSide }) {
   return (
-    <UnreadSubject unread={row.hasUnread} label={UNREAD_LABEL} hanging>
-      <div className="space-y-0.5">
+    <li className="relative flex items-center gap-4 px-5 py-4 has-[a[data-row-link]:hover]:bg-muted/50 has-[a[data-row-link]:focus-visible]:bg-muted/50">
+      <span className="min-w-0 flex-1 space-y-1">
         <Link
           to="/suporte/conversas/$ticketId"
           params={{ ticketId: row.id }}
-          className={cn(unreadSubjectClass(row.hasUnread), "underline-offset-4 hover:underline")}
+          data-row-link=""
+          className={cn(
+            "block wrap-anywhere outline-none after:absolute after:inset-0 after:content-['']",
+            row.hasUnread ? "font-semibold" : "font-medium",
+          )}
         >
           {row.subject}
         </Link>
-        <p className="text-sm text-muted-foreground">
-          {counterpartLine(row, side)} · {aboutLine(row)}
-        </p>
-      </div>
-    </UnreadSubject>
-  );
-}
-
-function MobileConversationRow({
-  row,
-  side,
-}: {
-  row: ConversationSummary;
-  side: ConversationSide;
-}) {
-  if (side === "supplier") {
-    return <MobileSupplierRow row={row} />;
-  }
-  return (
-    <Link to="/suporte/conversas/$ticketId" params={{ ticketId: row.id }} className="block">
-      <UnreadSubject unread={row.hasUnread} label={UNREAD_LABEL}>
-        <div className="space-y-1.5">
-          <div className="flex items-start justify-between gap-3">
-            <p className={cn("min-w-0", unreadSubjectClass(row.hasUnread))}>{row.subject}</p>
-            <ConversationState row={row} side={side} />
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {counterpartLine(row, side)} · {aboutLine(row)} · <SmartDate date={row.updatedAt} />
-          </p>
-        </div>
-      </UnreadSubject>
-    </Link>
-  );
-}
-
-/** The supplier acts from the card, so only the subject opens the conversation. */
-function MobileSupplierRow({ row }: { row: ConversationSummary }) {
-  return (
-    <UnreadSubject unread={row.hasUnread} label={UNREAD_LABEL}>
-      <div className="space-y-3">
-        <div className="space-y-1.5">
-          <div className="flex items-start justify-between gap-3">
-            <Link
-              to="/suporte/conversas/$ticketId"
-              params={{ ticketId: row.id }}
-              className={cn(
-                "min-w-0 underline-offset-4 hover:underline",
-                unreadSubjectClass(row.hasUnread),
-              )}
-            >
-              {row.subject}
-            </Link>
-            <ConversationState row={row} side="supplier" />
-          </div>
-          <p className="text-sm text-muted-foreground">
-            {counterpartLine(row, "supplier")} · {aboutLine(row)} ·{" "}
-            <SmartDate date={row.updatedAt} />
-          </p>
-        </div>
-        <SupplierConversationActions conversation={row} size="touch" />
-      </div>
-    </UnreadSubject>
-  );
-}
-
-const columnHelper = createServerColumnHelper<ConversationSummary>();
-
-const subjectColumn = (side: ConversationSide) =>
-  columnHelper.accessor("subject", {
-    header: "Assunto",
-    cell: (info) => <ConversationSubject row={info.row.original} side={side} />,
-  });
-
-const stateColumn = (side: ConversationSide) =>
-  columnHelper.accessor("status", {
-    header: "Situação",
-    cell: (info) => <ConversationState row={info.row.original} side={side} />,
-  });
-
-const updatedColumn = columnHelper.accessor("updatedAt", {
-  header: "Última atualização",
-  cell: (info) => (
-    <SmartDate date={info.getValue()} className="whitespace-nowrap text-muted-foreground" />
-  ),
-});
-
-const RESELLER_COLUMNS = columnHelper.columns([
-  subjectColumn("reseller"),
-  stateColumn("reseller"),
-  updatedColumn,
-]);
-
-const SUPPLIER_COLUMNS = columnHelper.columns([
-  subjectColumn("supplier"),
-  stateColumn("supplier"),
-  updatedColumn,
-  columnHelper.display({
-    id: "actions",
-    header: "Ações",
-    cell: (info) => (
-      <SupplierConversationActions
-        conversation={info.row.original}
-        size="compact"
-        className="flex-nowrap justify-end"
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+          <span>
+            {counterpartLine(row, side)} · {aboutLine(row)}
+          </span>
+          <span aria-hidden="true">·</span>
+          <SmartDate date={row.updatedAt} />
+          {row.hasUnread ? <UnreadTag>Mensagem nova</UnreadTag> : null}
+        </span>
+        {side === "supplier" ? (
+          <SupplierConversationActions
+            conversation={row}
+            size="compact"
+            className="relative z-10 pt-2 empty:hidden"
+          />
+        ) : null}
+      </span>
+      <span className="shrink-0 max-sm:hidden">
+        <TicketStatusBadge status={row.status} labels={CONVERSATION_STATUS_LABELS[side]} />
+      </span>
+      <Icon
+        icon={AltArrowRightIcon}
+        className="size-4 shrink-0 text-muted-foreground"
+        aria-hidden="true"
       />
-    ),
-  }),
-]);
+    </li>
+  );
+}
 
-export function ConversationTable({
+/** The conversations as a list of rows in one card, then the pages, like the SellBridge tab. */
+export function ConversationList({
   side,
   page,
   onPageChange,
@@ -177,23 +100,23 @@ export function ConversationTable({
   onPageChange: (page: number) => void;
 }) {
   return (
-    <DataTable
-      columns={side === "reseller" ? RESELLER_COLUMNS : SUPPLIER_COLUMNS}
-      data={page.items}
-      getRowId={(row) => row.id}
-      pinLastColumn={side === "supplier"}
-      caption={
-        side === "reseller" ? "Suas conversas com fornecedores" : "Conversas de revendedores"
-      }
-      renderMobileRow={(row) => <MobileConversationRow row={row} side={side} />}
-      footer={
-        <PaginationBar
-          page={page.page}
-          totalPages={page.totalPages}
-          total={page.total}
-          onPageChange={onPageChange}
-        />
-      }
-    />
+    <div className="space-y-4">
+      <ul
+        aria-label={
+          side === "reseller" ? "Suas conversas com fornecedores" : "Conversas de revendedores"
+        }
+        className="surface-card divide-y divide-border overflow-hidden rounded-3xl bg-card"
+      >
+        {page.items.map((row) => (
+          <ConversationRow key={row.id} row={row} side={side} />
+        ))}
+      </ul>
+      <PaginationBar
+        page={page.page}
+        totalPages={page.totalPages}
+        total={page.total}
+        onPageChange={onPageChange}
+      />
+    </div>
   );
 }

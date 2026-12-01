@@ -20,7 +20,7 @@ import { SearchInput } from "@/components/data/search-input";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { SupportLayout } from "@/components/support/support-layout";
-import { ConversationTable } from "@/components/supplier-support/conversation-list";
+import { ConversationList } from "@/components/supplier-support/conversation-list";
 import { conversationsLabel } from "@/components/supplier-support/support-area-tabs";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -351,7 +351,7 @@ function ConversationResults({
       {query.data.items.length === 0 ? (
         <EmptyResults kind={kind} side={side} search={search} />
       ) : (
-        <ConversationTable
+        <ConversationList
           side={side}
           page={query.data}
           onPageChange={(page) => onChange({ page })}
