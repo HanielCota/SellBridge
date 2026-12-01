@@ -135,3 +135,66 @@
     translate: 2px -2px;
   }
 }
+
+/* Arrows on links to another page nudge the way they point. */
+@media (prefers-reduced-motion: no-preference) {
+  .motion-nudge-x {
+    transition: translate 200ms var(--ease-out-strong);
+  }
+
+  :is(a, button):is(:hover, :focus-visible) > .motion-nudge-x {
+    translate: 3px 0;
+  }
+}
+
+/*
+ * Financeiro › Resumo: the blocks rise in order, the figures one after another, the money split
+ * grows from the left and the chart reveals left to right, like the overview.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .finance-motion > * {
+    animation: list-rise 420ms var(--ease-out-strong) var(--block-delay, 0ms) backwards;
+
+    &:nth-child(2) {
+      --block-delay: 60ms;
+    }
+    &:nth-child(3) {
+      --block-delay: 160ms;
+    }
+    &:nth-child(n + 4) {
+      --block-delay: 220ms;
+    }
+  }
+
+  .finance-motion dl > * {
+    animation: list-rise-small 360ms var(--ease-out-strong) var(--item-delay, 0ms) backwards;
+
+    &:nth-child(2) {
+      --item-delay: 50ms;
+    }
+    &:nth-child(3) {
+      --item-delay: 100ms;
+    }
+    &:nth-child(n + 4) {
+      --item-delay: 150ms;
+    }
+  }
+
+  .finance-motion .money-split {
+    transform-origin: left center;
+    animation: level-fill 600ms var(--ease-out-strong) 200ms backwards;
+  }
+
+  .finance-motion .recharts-wrapper {
+    animation: chart-reveal 900ms var(--ease-out-strong) 300ms backwards;
+  }
+}
+
+@keyframes chart-reveal {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}

@@ -21,6 +21,7 @@ import { opensStatement } from "@/features/reports/financial-pages";
 import { financialExportUrl, financialsQueryOptions } from "@/features/reports/reports.queries";
 import { errorMessage } from "@/lib/errors";
 import { prefetchOnServer } from "@/lib/prefetch";
+import { cn } from "@/lib/utils";
 import { useTabProfileLink } from "@/lib/tab-profile";
 
 /**
@@ -71,7 +72,7 @@ function StatementLink() {
         }}
       >
         Ver extrato
-        <Icon icon={ArrowRightIcon} aria-hidden="true" />
+        <Icon icon={ArrowRightIcon} aria-hidden="true" className="motion-nudge-x" />
       </Link>
     </Button>
   );
@@ -82,7 +83,7 @@ function ReportLink() {
     <Button asChild variant="ghost" size="sm">
       <Link to="/financeiro/relatorio">
         Ver relatório do mês
-        <Icon icon={ArrowRightIcon} aria-hidden="true" />
+        <Icon icon={ArrowRightIcon} aria-hidden="true" className="motion-nudge-x" />
       </Link>
     </Button>
   );
@@ -136,19 +137,23 @@ function FinancialSummaryContent() {
   const query = useQuery(financialsQueryOptions(search));
 
   if (query.isPending) {
-    return (
-      <output className="block" aria-busy="true" aria-label="Carregando financeiro">
-        <Skeleton className="h-[26rem] rounded-3xl" />
-      </output>
-    );
+    return <FinancialSummarySkeleton />;
   }
   if (query.isError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
 
   const { summary, periodSummary, previous, day, period } = query.data;
+  // A new period enters again; the old figures dim while it loads.
   return (
-    <div className="space-y-4">
+    <div
+      key={`${period.fromDate}|${period.toDate}`}
+      aria-busy={query.isPlaceholderData}
+      className={cn(
+        "finance-motion space-y-4 transition-opacity motion-reduce:transition-none",
+        query.isPlaceholderData && "opacity-60",
+      )}
+    >
       <PeriodRow period={period} onChange={updateSearch} />
       <MoneyOverview current={periodSummary} previous={previous} />
       <div className="grid gap-4 lg:grid-cols-2">
@@ -179,5 +184,41 @@ function FinancialSummaryContent() {
         }}
       />
     </div>
+  );
+}
+
+/** The page in its own shape while it loads: period, four figures, the split, two lists, chart. */
+function FinancialSummarySkeleton() {
+  return (
+    <output className="block space-y-4" aria-busy="true" aria-label="Carregando financeiro">
+      <div className="flex items-center justify-between gap-3">
+        <Skeleton className="h-4 w-72 max-w-full" />
+        <Skeleton className="h-10 w-40 rounded-xl" />
+      </div>
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="surface-card space-y-2 rounded-3xl bg-card p-5">
+            <Skeleton className="h-3.5 w-16" />
+            <Skeleton className="h-7 w-28" />
+            <Skeleton className="h-3.5 w-20" />
+          </div>
+        ))}
+      </div>
+      <div className="surface-card space-y-4 rounded-3xl bg-card p-5">
+        <Skeleton className="h-5 w-48" />
+        <Skeleton className="h-3 w-full rounded-full" />
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="flex items-center justify-between gap-4 py-1">
+            <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-4 w-20" />
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Skeleton className="h-56 rounded-3xl" />
+        <Skeleton className="h-56 rounded-3xl" />
+      </div>
+      <Skeleton className="h-80 rounded-3xl" />
+    </output>
   );
 }
