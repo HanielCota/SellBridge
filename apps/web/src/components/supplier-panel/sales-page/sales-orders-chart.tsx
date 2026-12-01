@@ -72,7 +72,14 @@ export function SalesOrdersChart({ data }: { data: SupplierSalesPageData }) {
               cursor={{ fill: "var(--foreground)", fillOpacity: 0.06 }}
               content={<OrdersTooltip bucket={data.bucket} />}
             />
-            <Bar dataKey="orders" fill={BAR_COLOR} radius={[4, 4, 0, 0]} maxBarSize={28} />
+            <Bar
+              dataKey="orders"
+              fill={BAR_COLOR}
+              radius={[4, 4, 0, 0]}
+              maxBarSize={28}
+              // The card draws the plot in once it scrolls into view (PlotRevealOnView).
+              isAnimationActive={false}
+            />
           </BarChart>
         </ChartContainer>
       </figure>

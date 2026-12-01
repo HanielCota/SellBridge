@@ -115,7 +115,8 @@
 
 /* The reputation level fills in from the left once its card has settled. */
 @media (prefers-reduced-motion: no-preference) {
-  .motion-grid .reputation-level-fill {
+  .motion-grid .reputation-level-fill,
+  .motion-grid .share-bar-fill {
     transform-origin: left center;
     animation: level-fill 480ms var(--ease-out-strong)
       calc(var(--enter-delay, 0ms) + var(--item-delay, 0ms) + 240ms) backwards;

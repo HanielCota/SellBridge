@@ -31,7 +31,7 @@ export function ChannelsCard({ data }: { data: SupplierSalesPageData }) {
         <EmptyRows>Nenhuma venda no período.</EmptyRows>
       ) : (
         <div className="flex flex-1 flex-col gap-4">
-          <ul className="space-y-3">
+          <ul className="motion-list space-y-3 [--enter-delay:200ms]">
             {data.marketplaces.map((share) => (
               <li key={share.marketplace} className="space-y-1.5">
                 <div className="flex items-center gap-2.5 text-sm">
@@ -44,7 +44,7 @@ export function ChannelsCard({ data }: { data: SupplierSalesPageData }) {
                 </div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
                   <div
-                    className="h-full rounded-full bg-foreground/70"
+                    className="share-bar-fill h-full rounded-full bg-foreground/70"
                     style={{ width: `${share.percent}%` }}
                   />
                 </div>
@@ -104,7 +104,10 @@ export function BestSellersCard({ data }: { data: SupplierSalesPageData }) {
       {products.length === 0 ? (
         <EmptyRows>Nenhuma venda no período.</EmptyRows>
       ) : (
-        <ol className="divide-y" aria-label="Produtos mais vendidos no período">
+        <ol
+          className="motion-list divide-y [--enter-delay:200ms]"
+          aria-label="Produtos mais vendidos no período"
+        >
           {products.map((product) => (
             <li key={product.productId} className="flex items-center gap-3 py-2.5">
               <HomePhoto imageUrl={product.imageUrl} title={product.title} />
@@ -143,7 +146,7 @@ export function SoldOutCard({ data }: { data: SupplierSalesPageData }) {
       {data.soldOut.length === 0 ? (
         <EmptyRows>Nada esgotado entre os que venderam nos últimos 30 dias.</EmptyRows>
       ) : (
-        <ul className="divide-y">
+        <ul className="motion-list divide-y [--enter-delay:200ms]">
           {data.soldOut.map((product) => (
             <li key={product.productId} className="flex items-center gap-3 py-2.5">
               <HomePhoto imageUrl={product.imageUrl} title={product.title} soldOut />
@@ -181,7 +184,7 @@ export function IdleCard({ data }: { data: SupplierSalesPageData }) {
       {data.idle.length === 0 ? (
         <EmptyRows>Todos os produtos com estoque venderam nos últimos 30 dias.</EmptyRows>
       ) : (
-        <ul className="divide-y">
+        <ul className="motion-list divide-y [--enter-delay:200ms]">
           {data.idle.map((product) => (
             <li key={product.productId}>
               <Link
