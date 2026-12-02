@@ -23,11 +23,11 @@ describe("customerTicketState", () => {
       tone: "waiting",
       headline: "Esperando o suporte",
       detail:
-        "Atendimento todos os dias, das 8h às 18h (horário de Brasília). A resposta chega aqui e por e-mail.",
+        "Atendimento todos os dias, das 8h às 18h (horário de Brasília). A resposta chega aqui e no sino.",
     });
   });
 
-  it("only promises the e-mail when the customer gets it", () => {
+  it("only promises the bell notice when the customer gets it", () => {
     const state = customerTicketState(facts({ emailsOn: false }), NOW);
     expect(state.detail).toBe("Atendimento todos os dias, das 8h às 18h (horário de Brasília).");
   });

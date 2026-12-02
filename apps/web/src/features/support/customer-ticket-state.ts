@@ -35,7 +35,7 @@ export interface CustomerTicketFacts {
   updatedAt: Date;
   /** The last close came from the idle job, not from a person. */
   closedAutomatically: boolean;
-  /** The viewer gets the answers by e-mail; otherwise the line never promises it. */
+  /** The viewer gets a bell notice for each answer; otherwise the line never promises it. */
   emailsOn: boolean;
 }
 
@@ -51,7 +51,7 @@ function waitingState(facts: CustomerTicketFacts, now: Date): CustomerTicketStat
       detail: "Está demorando mais que o normal. Seu chamado continua na fila.",
     };
   }
-  const byEmail = facts.emailsOn ? " A resposta chega aqui e por e-mail." : "";
+  const byEmail = facts.emailsOn ? " A resposta chega aqui e no sino." : "";
   return { tone: "waiting", headline, detail: `${supportHoursText(now)}${byEmail}` };
 }
 

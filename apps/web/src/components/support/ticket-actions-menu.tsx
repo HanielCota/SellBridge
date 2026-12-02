@@ -54,7 +54,7 @@ function useNotifications(ticketId: string) {
     mutationFn: (notify: boolean) => setMyTicketNotifications({ data: { ticketId, notify } }),
     onSuccess: async (_result, notify) => {
       toast.success(
-        notify ? "Você volta a receber os e-mails" : "E-mails deste chamado desligados",
+        notify ? "Você volta a receber os avisos deste chamado" : "Avisos deste chamado desligados",
       );
       await queryClient.invalidateQueries({ queryKey: ["tickets"] });
     },
@@ -167,7 +167,7 @@ function AddColleagueDialog({
         <DialogHeader>
           <DialogTitle>Adicionar colega da loja</DialogTitle>
           <DialogDescription>
-            Quem você escolher recebe um e-mail sempre que o suporte responder.
+            Quem você escolher recebe um aviso no sino sempre que o suporte responder.
           </DialogDescription>
         </DialogHeader>
         {open ? (
@@ -227,7 +227,7 @@ function MenuItems({
         onCheckedChange={(checked) => notifications.mutate(checked)}
       >
         <Icon icon={BellBingIcon} aria-hidden="true" />
-        Receber respostas por e-mail
+        Receber aviso das respostas
       </DropdownMenuCheckboxItem>
       <DropdownMenuItem onSelect={onAddColleague}>
         <Icon icon={UserPlusIcon} aria-hidden="true" />
@@ -247,7 +247,7 @@ function MenuItems({
   );
 }
 
-/** The "…" menu of the ticket: share, print, e-mails and related tickets. */
+/** The "…" menu of the ticket: share, print, reply notices and related tickets. */
 export function TicketActionsMenu({
   ticket,
   followers,
