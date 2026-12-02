@@ -8,6 +8,7 @@ import type {
   StoreCredentials,
 } from "../types.ts";
 import { requestShop, type ShopeeContext } from "./client.ts";
+import { uploadOptionImages } from "./images.ts";
 import {
   creationRefused,
   priceInReais,
@@ -20,8 +21,13 @@ const tierSchema = z.object({
   name: z.string(),
   option_list: z.array(z.object({ option: z.string() })),
 });
+const standardTierSchema = z.object({
+  variation_name: z.string(),
+  variation_option_list: z.array(z.object({ variation_option_name: z.string() })),
+});
 const modelListSchema = z.object({
   tier_variation: z.array(tierSchema).nullish(),
+  standardise_tier_variation: z.array(standardTierSchema).nullish(),
   model: z
     .array(
       z.object({
@@ -95,7 +101,64 @@ function variationGrid(models: readonly ShopeeListingModel[]) {
     );
   }
 
-  return { tiers: tiers.map(({ name, option_list }) => ({ name, option_list })), combinations };
+  return {
+    tiers: tiers.map(({ name, option_list }) => ({ name, option_list })),
+    colorImages: colorImages(models, tiers[0]?.field === "color" ? tiers[0].option_list : []),
+    combinations,
+  };
+}
+
+/**
+ * The photo of each colour option, in option order, or none at all: Shopee refuses a variation
+ * where only some options carry a photo (error_tier_img_partial).
+ */
+function colorImages(
+  models: readonly ShopeeListingModel[],
+  colors: readonly { option: string }[],
+): string[] {
+  const images = colors.map(
+    ({ option }) =>
+      models.find((model) => model.color === option && model.colorImageUrl != null)
+        ?.colorImageUrl ?? null,
+  );
+  return images.every((image) => image !== null) ? images : [];
+}
+
+/** The variations as get_model_list returns them, in either of Shopee's two formats. */
+function currentTiers(actual: z.output<typeof modelListSchema>) {
+  const legacy = actual.tier_variation ?? [];
+  if (legacy.length > 0) {
+    return legacy;
+  }
+  return (actual.standardise_tier_variation ?? []).map((tier) => ({
+    name: tier.variation_name,
+    option_list: tier.variation_option_list.map((option) => ({
+      option: option.variation_option_name,
+    })),
+  }));
+}
+
+/**
+ * The variations in the standardised format Shopee asks for since 12/09/2025 (the plain
+ * tier_variation is deprecated). Variation and option id 0 mark the seller's own names.
+ */
+function standardisedTiers(
+  tiers: ReturnType<typeof variationGrid>["tiers"],
+  colorImageIds: readonly string[],
+) {
+  return tiers.map(({ name, option_list }, tierIndex) => ({
+    variation_id: 0,
+    variation_group_id: 0,
+    variation_name: name,
+    variation_option_list: option_list.map(({ option }, optionIndex) => {
+      const imageId = tierIndex === 0 ? colorImageIds[optionIndex] : undefined;
+      return {
+        variation_option_id: 0,
+        variation_option_name: option,
+        ...(imageId === undefined ? {} : { image_id: imageId }),
+      };
+    }),
+  }));
 }
 
 async function readModels(context: ShopeeContext, store: StoreCredentials, itemId: string) {
@@ -115,7 +178,7 @@ function confirmedModels(
   expected: ReturnType<typeof variationGrid>,
   parent: { externalId: string; externalUrl: string | null },
 ): PublishedShopeeModel[] {
-  const tiers = actual.tier_variation ?? [];
+  const tiers = currentTiers(actual);
   const rows = actual.model ?? [];
   const bySku = new Map(rows.map((row) => [row.model_sku, row]));
   const ids = new Set(rows.map(({ model_id }) => model_id));
@@ -217,6 +280,7 @@ async function initializeModels(
   },
 ) {
   const { itemId, grid, options } = request;
+  const colorImageIds = await uploadOptionImages(context, grid.colorImages);
   await options.beforeInitVariations();
   try {
     await requestShop(context, {
@@ -228,7 +292,7 @@ async function initializeModels(
       schema: z.object({}).nullish(),
       json: {
         item_id: itemId,
-        tier_variation: grid.tiers,
+        standardise_tier_variation: standardisedTiers(grid.tiers, colorImageIds),
         model: grid.combinations.map(({ targetId: _targetId, ...model }) => model),
       },
     });
@@ -270,7 +334,7 @@ export async function publishShopeeModels(
   const itemId = Number(parent.externalId);
   let current = await readModels(context, store, parent.externalId);
 
-  if (!current.tier_variation?.length && !options.variationsStarted) {
+  if (currentTiers(current).length === 0 && !options.variationsStarted) {
     await initializeModels(context, store, { itemId, grid, options });
     current = await readModels(context, store, parent.externalId);
   }

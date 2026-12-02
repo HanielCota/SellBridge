@@ -88,6 +88,8 @@ export interface ShopeeListingModel {
   gtin?: string | null;
   priceCents: Cents;
   stock: number;
+  /** The photo of the model's colour, shown on the colour's option button. */
+  colorImageUrl?: string | null;
 }
 
 export interface PublishedShopeeModel extends PublishedListing {
