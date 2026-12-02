@@ -43,6 +43,7 @@
     "./environment": "./src/runtime/environment.ts",
     "./environment-file": "./src/runtime/environment-file.ts",
     "./logger": "./src/runtime/logger.ts",
+    "./log-trace": "./src/runtime/log-trace.ts",
     "./error-alerts": "./src/runtime/error-alerts.ts",
     "./process-safety-net": "./src/runtime/process-safety-net.ts",
     "./problem-capture": "./src/runtime/problem-capture.ts",

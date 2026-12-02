@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { addProblemLogListener, logger, type ProblemLogEntry } from "./logger.ts";
+import {
+  addProblemLogListener,
+  addStoredLogListener,
+  logger,
+  type ProblemLogEntry,
+  setLogTraceReader,
+  type StoredLogEntry,
+} from "./logger.ts";
 
 /** Same shape as drizzle-orm's DrizzleQueryError: the values are in the message and the stack. */
 class FailedQuery extends Error {
@@ -111,5 +118,57 @@ describe("logger", () => {
     stop();
 
     expect(heard).toEqual(["order.failed"]);
+  });
+
+  it("hands the log history every info, warning and error line exactly as written", () => {
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const stored: StoredLogEntry[] = [];
+    const stop = addStoredLogListener((entry) => stored.push(entry));
+
+    logger.debug("order.detail");
+    logger.info("order.saved", { email: "ana@example.com" });
+    logger.error("order.failed", { error: new FailedQuery(new Error("duplicate key")) });
+    stop();
+
+    expect(stored.map((entry) => `${entry.level}:${entry.event}`)).toEqual([
+      "info:order.saved",
+      "error:order.failed",
+    ]);
+    expect(`${stored[0]?.line}\n`).toBe(String(stdout.mock.calls.at(-1)?.[0]));
+    expect(`${stored[1]?.line}\n`).toBe(String(stderr.mock.calls.at(-1)?.[0]));
+    expect(stored[0]?.line).not.toContain("ana@example.com");
+    expect(stored[1]?.line).not.toContain("Maria Silva");
+  });
+
+  it("does not feed the log history the entries its listener logs itself", () => {
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const heard: string[] = [];
+    const stop = addStoredLogListener((entry) => {
+      heard.push(entry.event);
+      logger.info("listener.echo");
+    });
+
+    logger.info("order.saved");
+    stop();
+
+    expect(heard).toEqual(["order.saved"]);
+  });
+
+  it("stamps each entry with the trace number the reader gives", () => {
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const stored: StoredLogEntry[] = [];
+    const stop = addStoredLogListener((entry) => stored.push(entry));
+    setLogTraceReader(() => "0123456789abcdef");
+
+    logger.info("order.saved");
+    setLogTraceReader(() => undefined);
+    logger.info("order.shipped");
+    stop();
+
+    expect(stored[0]?.traceId).toBe("0123456789abcdef");
+    expect(JSON.parse(stored[0]?.line ?? "{}").traceId).toBe("0123456789abcdef");
+    expect(stored[1]?.traceId).toBeNull();
+    expect(stored[1]?.line).not.toContain("traceId");
   });
 });
