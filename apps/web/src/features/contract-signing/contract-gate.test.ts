@@ -14,7 +14,8 @@ const DEADLINE = new Date("2026-12-31T12:00:00Z");
 const customer = { impersonatedBy: null };
 const visit = { impersonatedBy: "admin-1" };
 
-// Contracts, section 1: with the switch off nobody is sent anywhere; an admin's visit never signs.
+// Contracts, section 1: with the switch off nobody is sent anywhere; an admin's visit is never
+// sent to sign, but may open the signing screen for the customer.
 describe("contract gate", () => {
   it("sends nobody to the signing screen while the switch is off", () => {
     const session = { ...customer, contract: CONTRACT_NOT_REQUIRED };
@@ -49,11 +50,17 @@ describe("contract gate", () => {
     expect(showsSigningReminder({ ...customer, contract: supplier }, false)).toBe(true);
   });
 
-  it("never sends or reminds an admin visiting the customer", () => {
+  it("never sends an admin visiting the customer, but lets them open the signing screen", () => {
     const contract = toSessionContract({ kind: "must_sign" }, "seller");
 
     expect(needsContractSigning({ ...visit, contract }, false)).toBe(false);
-    expect(sessionMaySign({ ...visit, contract })).toBe(false);
+    expect(sessionMaySign({ ...visit, contract })).toBe(true);
+  });
+
+  it("shows a visiting admin the same reminder the customer sees during the 30 days", () => {
+    const contract = toSessionContract({ kind: "grace", deadline: DEADLINE }, "seller");
+
+    expect(showsSigningReminder({ ...visit, contract }, false)).toBe(true);
   });
 
   it("never holds or reminds on the team pages, even a team member past the deadline", () => {

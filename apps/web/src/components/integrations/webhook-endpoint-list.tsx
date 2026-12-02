@@ -7,12 +7,7 @@ import { SmartDate } from "@/components/data/smart-date";
 import { ToneStatus } from "@/components/data/tone-status";
 import { WebhookDeliveries } from "@/components/integrations/webhook-deliveries";
 import { Badge } from "@/components/ui/badge";
-import {
-  INTEGRATIONS_LOCKED_REASON,
-  useIntegrationsLocked,
-} from "@/components/integrations/integrations-lock";
 import { Button } from "@/components/ui/button";
-import { DisabledHint } from "@/components/ui/hint";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -51,14 +46,13 @@ function EventBadges({ eventTypes }: { eventTypes: readonly string[] }) {
 
 function EnabledSwitch({ endpoint }: { endpoint: WebhookEndpointRow }) {
   const mutation = useSetWebhookEndpointEnabled();
-  const locked = useIntegrationsLocked();
   const id = `webhook-enabled-${endpoint.id}`;
   return (
     <div className="flex items-center gap-2">
       <Switch
         id={id}
         checked={endpoint.disabledAt === null}
-        disabled={locked || mutation.isPending}
+        disabled={mutation.isPending}
         onCheckedChange={(enabled) => mutation.mutate({ endpointId: endpoint.id, enabled })}
       />
       <Label htmlFor={id} className="font-normal">
@@ -75,20 +69,16 @@ function DeleteButton({
   endpoint: WebhookEndpointRow;
   onDelete: (endpoint: WebhookEndpointRow) => void;
 }) {
-  const locked = useIntegrationsLocked();
   return (
-    <DisabledHint reason={locked ? INTEGRATIONS_LOCKED_REASON : undefined}>
-      <Button
-        variant="ghost"
-        size="sm"
-        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-        disabled={locked}
-        aria-label={`Excluir o webhook ${endpoint.url}`}
-        onClick={() => onDelete(endpoint)}
-      >
-        Excluir
-      </Button>
-    </DisabledHint>
+    <Button
+      variant="ghost"
+      size="sm"
+      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+      aria-label={`Excluir o webhook ${endpoint.url}`}
+      onClick={() => onDelete(endpoint)}
+    >
+      Excluir
+    </Button>
   );
 }
 

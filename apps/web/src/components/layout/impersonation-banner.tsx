@@ -14,7 +14,7 @@ const endTime = new Intl.DateTimeFormat("pt-BR", {
 
 /**
  * Always visible while an admin is inside a customer's account: until when, what stays off
- * (the server refuses it, see `lib/server/impersonation.ts`) and the way back.
+ * (the server refuses it, see `lib/server/impersonation-rules.ts`) and the way back.
  */
 export function ImpersonationBanner({
   customerName,
@@ -49,8 +49,8 @@ export function ImpersonationBanner({
         {endsAt === null ? "" : ` até ${endTime.format(new Date(endsAt))}`}.
         <span className="hidden sm:inline"> Tudo o que fizer fica registrado com o seu nome.</span>
         <span className="hidden text-xs text-amber-900 sm:block">
-          Chaves de API, webhooks, lojas, assinatura, dados do titular e da empresa ficam
-          bloqueados.
+          Só fica bloqueado o que fala em nome do cliente: abrir ou avaliar chamados, conversar com
+          fornecedores e limpar os avisos.
         </span>
       </span>
       {/* The after layer stretches the 28px button to the bar's full height: a 44px target. */}

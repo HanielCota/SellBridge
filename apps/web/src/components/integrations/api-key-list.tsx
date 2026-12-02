@@ -2,12 +2,7 @@ import { API_SCOPE_LABELS } from "@sellbridge/shared/public-api";
 import { type StatusTone, ToneStatus } from "@/components/data/tone-status";
 import { SmartDate } from "@/components/data/smart-date";
 import { Badge } from "@/components/ui/badge";
-import {
-  INTEGRATIONS_LOCKED_REASON,
-  useIntegrationsLocked,
-} from "@/components/integrations/integrations-lock";
 import { Button } from "@/components/ui/button";
-import { DisabledHint } from "@/components/ui/hint";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   API_KEY_STATUS_LABELS,
@@ -71,20 +66,16 @@ function RevokeButton({
   apiKey: ApiKeyView;
   onRevoke: (apiKey: ApiKeyView) => void;
 }) {
-  const locked = useIntegrationsLocked();
   return (
-    <DisabledHint reason={locked ? INTEGRATIONS_LOCKED_REASON : undefined} className="self-start">
-      <Button
-        variant="ghost"
-        size="sm"
-        className="text-destructive hover:bg-destructive/10 hover:text-destructive"
-        disabled={locked}
-        aria-label={`Revogar a chave ${apiKey.name}`}
-        onClick={() => onRevoke(apiKey)}
-      >
-        Revogar
-      </Button>
-    </DisabledHint>
+    <Button
+      variant="ghost"
+      size="sm"
+      className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+      aria-label={`Revogar a chave ${apiKey.name}`}
+      onClick={() => onRevoke(apiKey)}
+    >
+      Revogar
+    </Button>
   );
 }
 

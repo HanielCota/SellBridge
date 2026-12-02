@@ -19,7 +19,6 @@ export const saveResellerBlingFn = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) =>
     saveResellerBling({
       tenantId: context.tenantId,
-      impersonatedBy: context.impersonatedBy,
       save: data,
     }),
   );
@@ -29,7 +28,6 @@ export const disconnectResellerBlingFn = createServerFn({ method: "POST" })
   .handler(async ({ context }) =>
     disconnectResellerBling({
       tenantId: context.tenantId,
-      impersonatedBy: context.impersonatedBy,
     }),
   );
 

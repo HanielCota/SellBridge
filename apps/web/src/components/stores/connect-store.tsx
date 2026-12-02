@@ -1,10 +1,9 @@
-import { ArrowRightUpIcon, Buildings2Icon, LockIcon } from "@/components/icons/solar";
+import { ArrowRightUpIcon, Buildings2Icon } from "@/components/icons/solar";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Icon } from "@/components/icons/icon";
 import { SupplierLogo } from "@/components/suppliers/supplier-logo";
 import { Button } from "@/components/ui/button";
-import { STORES_LOCKED_REASON, useStoresLocked } from "@/components/stores/stores-lock";
 import { newStoreBlockCopy, type NewStoreBlock } from "@/features/billing/new-store-block";
 import type { MarketplaceOption } from "@/features/stores/stores.functions";
 import { useTabProfileLink } from "@/lib/tab-profile";
@@ -160,25 +159,11 @@ function ConnectTile({
   );
 }
 
-/** The same tile without the link: waiting for a supplier, coming soon, or locked for an admin. */
-function QuietTile({
-  option,
-  note,
-  locked,
-}: {
-  option: MarketplaceOption;
-  note: string;
-  locked?: boolean;
-}) {
+/** The same tile without the link: waiting for a supplier or coming soon. */
+function QuietTile({ option, note }: { option: MarketplaceOption; note: string }) {
   return (
-    <li
-      title={locked === true ? STORES_LOCKED_REASON : undefined}
-      className={cn(TILE, "bg-muted/30 text-muted-foreground")}
-    >
+    <li className={cn(TILE, "bg-muted/30 text-muted-foreground")}>
       <TileIdentity option={option} note={note} dimmed />
-      {locked === true ? (
-        <Icon icon={LockIcon} className="mt-auto size-4" aria-hidden="true" />
-      ) : null}
     </li>
   );
 }
@@ -190,15 +175,11 @@ function MarketplaceTile({
   option: MarketplaceOption;
   supplier: NewStoreSupplier | null;
 }) {
-  const locked = useStoresLocked();
   if (!option.available) {
     return <QuietTile option={option} note="Em breve" />;
   }
   if (supplier === null) {
     return <QuietTile option={option} note="Escolha o fornecedor primeiro" />;
-  }
-  if (locked) {
-    return <QuietTile option={option} note={STORES_LOCKED_REASON} locked />;
   }
   return <ConnectTile option={option} supplier={supplier} />;
 }
