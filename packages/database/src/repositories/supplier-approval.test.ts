@@ -217,7 +217,7 @@ describe("a supplier who signs up alone", () => {
       now: () => new Date(NOW.getTime() + HOUR_IN_MS),
     });
 
-    expect(firstState).toMatchObject({ stage: "checking", receitaUnreachable: true });
+    expect(firstState.stage).toBe("checking");
     expect(down.asked).toHaveLength(1);
     expect(await getSupplierApprovalState(database, supplierId)).toMatchObject({
       stage: "needs_team",

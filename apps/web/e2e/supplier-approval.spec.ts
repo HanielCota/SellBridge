@@ -31,7 +31,7 @@ function uniqueCnpj(seed: number): string {
 
 async function answerCnpj(
   page: Page,
-  answer: { cnpj: string; situation: "active" | "closed" | "down"; legalName: string },
+  answer: { cnpj: string; situation: "active" | "closed"; legalName: string },
 ) {
   const response = await page.request.post(`${CNPJ_FIXTURE_PREFIX}/test/answer`, { data: answer });
   expect(response.ok()).toBe(true);
@@ -98,20 +98,6 @@ test("fornecedor novo fica em análise e é aprovado sozinho com o CNPJ ativo", 
     .from(suppliers)
     .where(eq(suppliers.id, await supplierIdOf(email)));
   expect(stored?.approvalStatus).toBe("approved");
-});
-
-test("consulta da Receita fora do ar avisa o fornecedor que está demorando", async ({ page }) => {
-  const name = `Olaria Sem Resposta ${stamp}`;
-  const cnpj = uniqueCnpj(4);
-  const email = await registerBrand(page, name);
-
-  await answerCnpj(page, { cnpj, situation: "down", legalName: TEST_SUPPLIER_FISCAL.legalName });
-  await saveCompanyData(page, email, cnpj);
-
-  await expect(page.getByText("Sua marca está em análise")).toBeVisible();
-  await expect(
-    page.getByText(/A consulta do seu CNPJ na Receita está demorando. Tentamos de novo sozinhos/),
-  ).toBeVisible();
 });
 
 test("CNPJ baixado vai para a fila da equipe, que recusa com o motivo", async ({

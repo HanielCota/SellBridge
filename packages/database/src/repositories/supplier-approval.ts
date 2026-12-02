@@ -35,8 +35,6 @@ export interface SupplierApprovalState {
   readonly refusalReason: string | null;
   readonly registrationStatus: string | null;
   readonly receitaLegalName: string | null;
-  /** True while the last CNPJ query got no answer from any source and the check retries. */
-  readonly receitaUnreachable: boolean;
   /** Who refused or approved; null while pending or for a supplier that never had a check. */
   readonly decidedBy: "automatic" | "team" | null;
 }
@@ -49,7 +47,6 @@ const APPROVED_STATE: SupplierApprovalState = {
   refusalReason: null,
   registrationStatus: null,
   receitaLegalName: null,
-  receitaUnreachable: false,
   decidedBy: null,
 };
 
@@ -67,7 +64,6 @@ export async function getSupplierApprovalState(
       refusalReason: supplierApprovals.refusalReason,
       registrationStatus: supplierApprovals.registrationStatus,
       receitaLegalName: supplierApprovals.receitaLegalName,
-      cnpjOutcome: supplierApprovals.cnpjOutcome,
       decidedBy: supplierApprovals.decidedBy,
     })
     .from(suppliers)
@@ -79,12 +75,7 @@ export async function getSupplierApprovalState(
   if (row.status === "approved") {
     return APPROVED_STATE;
   }
-  const { cnpjOutcome, ...state } = row;
-  return {
-    ...state,
-    missing: row.missing ?? [],
-    receitaUnreachable: cnpjOutcome === "unavailable",
-  };
+  return { ...row, missing: row.missing ?? [] };
 }
 
 interface StoredFacts {

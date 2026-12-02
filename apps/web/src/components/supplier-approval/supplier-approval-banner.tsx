@@ -57,14 +57,6 @@ function PendingDetail({ approval }: { approval: SupplierApprovalState }) {
       </p>
     );
   }
-  if (approval.receitaUnreachable) {
-    return (
-      <p>
-        A consulta do seu CNPJ na Receita está demorando. Tentamos de novo sozinhos e, se não der em
-        até 1 hora, a equipe SellBridge confere à mão. Você não precisa fazer nada.
-      </p>
-    );
-  }
   return <p>Estamos consultando seu CNPJ na Receita. Isso leva alguns minutos.</p>;
 }
 
