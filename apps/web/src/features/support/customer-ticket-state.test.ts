@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { customerTicketState, type CustomerTicketFacts } from "./customer-ticket-state";
+import {
+  customerTicketState,
+  showsNewReplyTag,
+  type CustomerTicketFacts,
+} from "./customer-ticket-state";
 
 const HOUR = 3_600_000;
 const NOW = new Date("2026-10-21T15:00:00Z");
@@ -83,5 +87,15 @@ describe("customerTicketState", () => {
       headline: "Encerrado",
       detail: "Precisa de mais alguma coisa? Escreva abaixo e o chamado reabre.",
     });
+  });
+});
+
+describe("showsNewReplyTag", () => {
+  it("flags an unread reply on an open ticket", () => {
+    expect(showsNewReplyTag({ hasUnread: true, status: "answered" })).toBe(true);
+  });
+
+  it("does not flag a new reply on a closed ticket", () => {
+    expect(showsNewReplyTag({ hasUnread: true, status: "closed" })).toBe(false);
   });
 });

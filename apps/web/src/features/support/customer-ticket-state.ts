@@ -20,6 +20,14 @@ export const CUSTOMER_TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
   closed: "Encerrado",
 };
 
+/**
+ * Whether a ticket row flags a new reply. A closed ticket only says it is closed: a green "new
+ * reply" next to "Encerrado" reads as if the conversation went on.
+ */
+export function showsNewReplyTag(ticket: { hasUnread: boolean; status: TicketStatus }): boolean {
+  return ticket.hasUnread && ticket.status !== "closed";
+}
+
 export type CustomerTicketTone = "waiting" | "late" | "answered" | "closed";
 
 export interface CustomerTicketState {
