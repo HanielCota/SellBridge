@@ -138,7 +138,7 @@ export function WebhookEndpointList({
   onDelete: (endpoint: WebhookEndpointRow) => void;
 }) {
   return (
-    <ul className="divide-y divide-border">
+    <ul className="motion-list divide-y divide-border">
       {endpoints.map((endpoint) => (
         <EndpointRow key={endpoint.id} endpoint={endpoint} onDelete={onDelete} />
       ))}

@@ -440,7 +440,7 @@ function StatementCard({
     ? foldRows(rows, sameSaleKey)
     : rows.map((row) => ({ key: row.id, rows: [row] }));
   return (
-    <ul className="surface-card overflow-hidden rounded-3xl bg-card">
+    <ul className="motion-list surface-card overflow-hidden rounded-3xl bg-card">
       {groups.map((group) => {
         const [only] = group.rows;
         if (only && group.rows.length === 1) {
@@ -592,7 +592,7 @@ export function OrderStatement({
   }
   const days = groupOrdersByDay(rows);
   return (
-    <section aria-label="Financeiro por pedido" className="space-y-6">
+    <section aria-label="Financeiro por pedido" className="motion-list space-y-6">
       {days.map((day, index) => (
         <StatementDay
           key={day.key}
