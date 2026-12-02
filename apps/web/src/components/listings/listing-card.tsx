@@ -4,13 +4,18 @@ import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
 import { canEditListingTitle } from "@sellbridge/shared/listing-rules";
 import { LISTING_STATUS_LABELS } from "@sellbridge/shared/schemas";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ProductStockLine } from "@/components/catalog/product-stock-line";
 import { ProductVisual } from "@/components/catalog/product-visual";
 import { SoldOutBadge, SoldOutFooter } from "@/components/catalog/sold-out";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { listingHealth, listingRunState } from "@/features/listings/listing-health";
+import {
+  hasDisconnectedStore,
+  listingHealth,
+  listingRunState,
+} from "@/features/listings/listing-health";
 import {
   estimateProfit,
   isThinMargin,
@@ -261,6 +266,20 @@ function StoppedFooter({
   onAdjustPrice: () => void;
 }) {
   const health = listingHealth(row);
+  if (row.unavailable === null && hasDisconnectedStore(row)) {
+    return (
+      <SoldOutFooter
+        label={health.label}
+        detail={health.reason}
+        action={
+          <Button asChild variant="outline" size="sm">
+            <Link to="/lojas">Reconectar loja</Link>
+          </Button>
+        }
+        tinted={false}
+      />
+    );
+  }
   const adjustPrice =
     row.unavailable === "cost_above_price" ? (
       <Button

@@ -1,4 +1,3 @@
-import { FEE_CHANNEL_NAMES } from "@sellbridge/shared/channel-fees";
 import { useQuery } from "@tanstack/react-query";
 import { AdminPanel } from "@/components/admin-console";
 import { Button } from "@/components/ui/button";
@@ -11,10 +10,10 @@ const usd = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 4,
 });
 const number = new Intl.NumberFormat("pt-BR");
-const title = "Custos de IA por loja";
+const title = "Custos de IA por revendedor";
 const rowHeaderClass = "sticky left-0 bg-card text-left font-medium";
 
-type StoreCost = Awaited<ReturnType<typeof getListingAiCosts>>[number];
+type ResellerCost = Awaited<ReturnType<typeof getListingAiCosts>>[number];
 
 function formatCost(nanos: number, hasMeasuredCost: boolean) {
   if (!hasMeasuredCost) {
@@ -25,7 +24,7 @@ function formatCost(nanos: number, hasMeasuredCost: boolean) {
   return dollars > 0 && dollars < 0.0001 ? `< ${usd.format(0.0001)}` : usd.format(dollars);
 }
 
-function StoreCostRow({ row }: { row: StoreCost }) {
+function ResellerCostRow({ row }: { row: ResellerCost }) {
   const total = row.descriptionCostUsdNanos + row.imageCostUsdNanos;
   const hasMeasuredCost = row.measuredRequests > 0;
   const complete = row.unmeasuredRequests === 0;
@@ -33,12 +32,9 @@ function StoreCostRow({ row }: { row: StoreCost }) {
   return (
     <TableRow>
       <th scope="row" className={`${rowHeaderClass} px-6 py-4`}>
-        <span className="block min-w-28 max-w-56 wrap-break-word">{row.storeName}</span>
-        <span className="block text-xs font-normal text-muted-foreground">
-          {row.marketplace === "mock" ? "Simulação" : FEE_CHANNEL_NAMES[row.marketplace]}
-        </span>
+        <span className="block min-w-28 max-w-56 wrap-break-word">{row.resellerName}</span>
       </th>
-      <TableCell>{number.format(row.publications)}</TableCell>
+      <TableCell>{number.format(row.products)}</TableCell>
       <TableCell>{formatCost(row.descriptionCostUsdNanos, hasMeasuredCost)}</TableCell>
       <TableCell>{formatCost(row.imageCostUsdNanos, hasMeasuredCost)}</TableCell>
       <TableCell>
@@ -49,7 +45,7 @@ function StoreCostRow({ row }: { row: StoreCost }) {
           </span>
         )}
       </TableCell>
-      <TableCell>{formatCost(total / row.publications, hasMeasuredCost)}</TableCell>
+      <TableCell>{formatCost(total / row.products, hasMeasuredCost)}</TableCell>
     </TableRow>
   );
 }
@@ -91,18 +87,18 @@ export function ListingAiCosts() {
             <TableHeader className="sticky top-0 z-10 bg-card">
               <TableRow>
                 <TableHead scope="col" className={rowHeaderClass}>
-                  Loja
+                  Revendedor
                 </TableHead>
-                <TableHead scope="col">Anúncios</TableHead>
+                <TableHead scope="col">Produtos</TableHead>
                 <TableHead scope="col">Descrições</TableHead>
-                <TableHead scope="col">Imagens</TableHead>
+                <TableHead scope="col">Fotos</TableHead>
                 <TableHead scope="col">Total medido</TableHead>
-                <TableHead scope="col">Média medida por anúncio</TableHead>
+                <TableHead scope="col">Média medida por produto</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {query.data.map((row) => (
-                <StoreCostRow key={row.storeId} row={row} />
+                <ResellerCostRow key={row.tenantId} row={row} />
               ))}
             </TableBody>
           </table>

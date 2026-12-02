@@ -45,13 +45,14 @@ export const BLOCKED_WHILE_IMPERSONATING: Readonly<Record<string, string>> = {
   "supplierSupport.createConversation": "abrir uma conversa com o fornecedor em nome do cliente",
   "supplierSupport.reply": "escrever numa conversa com o fornecedor em nome do cliente",
   closeMyConversation: "encerrar a conversa com o fornecedor em nome do cliente",
+  finishMyConversation: "finalizar a conversa com a loja em nome do fornecedor",
+  // The bell is the customer's own to-do list: the visit reads it but leaves what is new as new.
+  markNotificationsSeenFn: "marcar os avisos como vistos",
+  clearNotificationsFn: "limpar os avisos",
 };
 
 /** Writes too small to land in the customer's timeline (read markers). */
-export const QUIET_WHILE_IMPERSONATING: ReadonlySet<string> = new Set([
-  "markNotificationsSeenFn",
-  "markMyTicketRead",
-]);
+export const QUIET_WHILE_IMPERSONATING: ReadonlySet<string> = new Set(["markMyTicketRead"]);
 
 export interface ImpersonatedCall {
   /** The admin behind the session, or null for the customer's own session. */

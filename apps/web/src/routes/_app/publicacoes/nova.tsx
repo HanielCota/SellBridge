@@ -23,6 +23,7 @@ import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { ProductHeatTag } from "@/components/catalog/product-heat-tag";
 import { ListingPreview, ProfitCard } from "@/components/listings/new-listing-cards";
+import { aiPhotoPath, ListingAiCard } from "@/components/listing-ai/listing-ai-card";
 import { profitTone } from "@/components/listings/profit-split";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -202,6 +203,7 @@ const listingFormSchema = z.object({
       "Digite um preço entre R$ 0,01 e R$ 1.000.000,00",
     ),
   storeConnectionIds: z.array(z.string()).min(1, "Escolha pelo menos uma loja"),
+  aiPhotos: z.array(z.object({ position: z.number(), draftId: z.string() })),
 });
 
 /** The product as the form prices it: with the stores' own Mercado Livre numbers once read. */
@@ -225,14 +227,33 @@ function preselectedStores(stores: readonly ListingStore[]): string[] {
   return open.length === 1 ? open.map((store) => store.id) : [];
 }
 
+function defaultListingValues(
+  product: NewListingData["product"],
+  stores: readonly ListingStore[],
+): ListingFormValues {
+  return {
+    title: product.title,
+    description: product.description,
+    price: formatCentsForInput(product.suggestedPriceCents),
+    storeConnectionIds: preselectedStores(stores),
+    aiPhotos: [],
+  };
+}
+
 function useListingForm({ product, stores }: Pick<NewListingData, "product" | "stores">) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [aiRunning, setAiRunning] = useState(false);
   const schedule = useFeeSchedule();
 
   async function submit(value: ListingFormValues) {
     setSubmitError(null);
+    // Decision of 01/12: publish only once the AI photo is done, never halfway.
+    if (aiRunning) {
+      setSubmitError("A IA ainda está criando. Aguarde terminar para publicar.");
+      return;
+    }
     const priceCents = parseBrlToCents(value.price);
     if (priceCents === null) {
       setSubmitError("Digite o preço assim: 49,90");
@@ -262,6 +283,7 @@ function useListingForm({ product, stores }: Pick<NewListingData, "product" | "s
           description: value.description,
           priceCents,
           storeConnectionIds: value.storeConnectionIds,
+          aiPhotos: value.aiPhotos,
         },
       });
       toast.success(successMessage(created.targetIds.length));
@@ -274,22 +296,17 @@ function useListingForm({ product, stores }: Pick<NewListingData, "product" | "s
   }
 
   const form = useForm({
-    defaultValues: {
-      title: product.title,
-      description: product.description,
-      price: formatCentsForInput(product.suggestedPriceCents),
-      storeConnectionIds: preselectedStores(stores),
-    },
+    defaultValues: defaultListingValues(product, stores),
     validators: { onSubmit: listingFormSchema },
     onSubmit: ({ value }) => submit(value),
   });
-  return { form, submitError };
+  return { form, submitError, setAiRunning };
 }
 
 type ListingFormApi = ReturnType<typeof useListingForm>["form"];
 
 function ListingForm({ product, stores }: Pick<NewListingData, "product" | "stores">) {
-  const { form, submitError } = useListingForm({ product, stores });
+  const { form, submitError, setAiRunning } = useListingForm({ product, stores });
   const selectedIds = useStore(form.store, (state) => state.values.storeConnectionIds);
   const channels = saleChannelsOf(stores.filter((store) => selectedIds.includes(store.id)));
   const live = useProductMercadoLivreRates(product.id, selectedIds);
@@ -317,18 +334,66 @@ function ListingForm({ product, stores }: Pick<NewListingData, "product" | "stor
         <ProductHeatTag unitsSold={product.recentUnitsSold} detailed className="pt-1" />
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <ListingFieldsCard
-          form={form}
-          product={priced}
-          stores={stores}
-          channels={channels}
-          submitError={submitError}
-        />
+        <div className="grid gap-6">
+          <ListingFieldsCard
+            form={form}
+            product={priced}
+            stores={stores}
+            channels={channels}
+            submitError={submitError}
+          />
+          <ListingAiStep form={form} product={product} onRunningChange={setAiRunning} />
+        </div>
         <ListingSidebar form={form} product={priced} channels={channels} ratesSource={live} />
       </div>
       <PublishBar form={form} stores={stores} />
     </form>
   );
+}
+
+function ListingAiStep({
+  form,
+  product,
+  onRunningChange,
+}: {
+  readonly form: ListingFormApi;
+  readonly product: NewListingData["product"];
+  readonly onRunningChange: (running: boolean) => void;
+}) {
+  return (
+    <form.Subscribe
+      selector={(state) => ({
+        aiPhotos: state.values.aiPhotos,
+        description: state.values.description,
+      })}
+    >
+      {({ aiPhotos, description }) => (
+        <ListingAiCard
+          productId={product.id}
+          supplierImages={product.imageUrls}
+          chosen={aiPhotos}
+          currentDescription={description}
+          onChoose={(position, draftId) =>
+            form.setFieldValue("aiPhotos", [
+              ...aiPhotos.filter((photo) => photo.position !== position),
+              ...(draftId === null ? [] : [{ position, draftId }]),
+            ])
+          }
+          onUseDescription={(text) => form.setFieldValue("description", text)}
+          onRunningChange={onRunningChange}
+        />
+      )}
+    </form.Subscribe>
+  );
+}
+
+/** The supplier gallery with the AI photos the reseller picked, as the preview should show it. */
+function previewImages(product: ListingProduct, aiPhotos: ListingFormValues["aiPhotos"]) {
+  const chosen = new Map(aiPhotos.map(({ position, draftId }) => [position, draftId]));
+  return product.imageUrls.map((image, position) => {
+    const draftId = chosen.get(position);
+    return draftId === undefined ? image : aiPhotoPath(draftId);
+  });
 }
 
 function Strong({ className, children }: { className?: string; children: ReactNode }) {
@@ -820,11 +885,19 @@ function ListingSidebar({
   return (
     <div className="space-y-4 lg:sticky lg:top-24 lg:self-start">
       <form.Subscribe
-        selector={(state) => ({ title: state.values.title, price: state.values.price })}
+        selector={(state) => ({
+          title: state.values.title,
+          price: state.values.price,
+          aiPhotos: state.values.aiPhotos,
+        })}
       >
-        {({ title, price }) => (
+        {({ title, price, aiPhotos }) => (
           <>
-            <ListingPreview product={product} title={title} priceCents={parseBrlToCents(price)} />
+            <ListingPreview
+              product={{ ...product, imageUrls: previewImages(product, aiPhotos) }}
+              title={title}
+              priceCents={parseBrlToCents(price)}
+            />
             <ProfitCard
               priceCents={parseBrlToCents(price)}
               product={product}

@@ -66,6 +66,7 @@ const FAILURE_REASONS: Readonly<Record<QueueName, string>> = {
   [QUEUE_NAMES.serverLogRetention]: "A limpeza do histórico de registros do servidor falhou.",
   [QUEUE_NAMES.shipmentTracking]: "A leitura do rastreio dos pacotes falhou.",
   [QUEUE_NAMES.orderCheck]: "A conferência das vendas recentes no marketplace falhou.",
+  [QUEUE_NAMES.listingAiDraft]: "A criação de foto ou descrição com IA falhou.",
   [QUEUE_NAMES.orderAutoForward]:
     "O encaminhamento automático do pedido ao fornecedor falhou em todas as tentativas. Encaminhe o pedido à mão ou tente de novo.",
   [QUEUE_NAMES.notificationDelivery]: "O envio de e-mails e avisos aos clientes falhou.",

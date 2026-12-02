@@ -63,6 +63,27 @@ function refusal(call: ImpersonatedCall): unknown {
   }
 }
 
+describe("the bell and supplier conversations during a visit", () => {
+  it("keeps the customer's notifications unseen", () => {
+    expect(refusal(asAdmin("markNotificationsSeenFn"))).toMatchObject({ code: "FORBIDDEN" });
+    expect(refusal(asCustomer("markNotificationsSeenFn"))).toBeNull();
+  });
+
+  it("keeps the customer's notifications listed", () => {
+    expect(refusal(asAdmin("clearNotificationsFn"))).toMatchObject({ code: "FORBIDDEN" });
+    expect(refusal(asCustomer("clearNotificationsFn"))).toBeNull();
+  });
+
+  it("leaves finishing a conversation with a store to the supplier", () => {
+    expect(refusal(asAdmin("finishMyConversation"))).toMatchObject({ code: "FORBIDDEN" });
+    expect(refusal(asCustomer("finishMyConversation"))).toBeNull();
+  });
+
+  it("still lets the visit read the bell", () => {
+    expect(refusal(asAdmin("getNotifications", "GET"))).toBeNull();
+  });
+});
+
 describe("what an admin may do inside a customer's account", () => {
   const blocked = [
     "createApiKeyFn",
@@ -125,7 +146,6 @@ describe("what lands in the customer's timeline", () => {
 
   it("leaves out reads, read markers and the customer's own actions", () => {
     expect(isRecordedImpersonatedCall(asAdmin("getOrderPageFn", "GET"))).toBe(false);
-    expect(isRecordedImpersonatedCall(asAdmin("markNotificationsSeenFn"))).toBe(false);
     expect(isRecordedImpersonatedCall(asAdmin("markMyTicketRead"))).toBe(false);
     expect(isRecordedImpersonatedCall(asCustomer("forwardOrderFn"))).toBe(false);
   });
