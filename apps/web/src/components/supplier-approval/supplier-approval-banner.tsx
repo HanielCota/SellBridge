@@ -57,7 +57,7 @@ function PendingDetail({ approval }: { approval: SupplierApprovalState }) {
       </p>
     );
   }
-  return <p>Estamos consultando seu CNPJ na Receita. Isso leva alguns minutos.</p>;
+  return <p>Estamos consultando seu CNPJ na Receita. Isso pode levar um tempo.</p>;
 }
 
 /**
