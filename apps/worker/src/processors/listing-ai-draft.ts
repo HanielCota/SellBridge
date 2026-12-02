@@ -1,0 +1,168 @@
+import type { Database } from "@sellbridge/database";
+import {
+  completeListingAiDraft,
+  failListingAiDraft,
+  findListingAiDraftJob,
+  type ListingAiDraftFailure,
+  type ListingAiDraftUsage,
+} from "@sellbridge/database/repositories";
+import { downloadPublicImage, resolveHostWithDns } from "@sellbridge/marketplaces";
+import { logger } from "@sellbridge/shared/logger";
+import { hostnameWithoutBrackets, isNonPublicAddress } from "@sellbridge/shared/network-address";
+import { listingAiDraftJobSchema } from "@sellbridge/shared/queues";
+import type { JobContext } from "../lib/job-context.ts";
+import {
+  catalogPhoto,
+  createListingAiProvider,
+  type CameraAngle,
+  type ListingAiProviderKeys,
+  type PhotoRequest,
+} from "../lib/listing-ai-provider.ts";
+
+const DESCRIPTION_APPROACHES = [
+  "Start with the product's main function and organize the supporting details by topic.",
+  "Start with what the customer receives and explain the product's details in short paragraphs.",
+  "Lead with the most specific verified feature and group related specifications together.",
+] as const;
+/** Each new attempt on a gallery photo tries another angle; front view invents the least. */
+const GALLERY_ANGLES: readonly CameraAngle[] = ["front", "threeQuarter", "topDown"];
+
+export interface ListingAiDraftDependencies {
+  readonly database: Database;
+  /** Null when the provider keys are not configured: every attempt fails as `not_configured`. */
+  readonly keys: ListingAiProviderKeys | null;
+  readonly fetchImplementation?: typeof fetch;
+  readonly downloadImage?: DownloadImage;
+}
+
+type DownloadImage = ReturnType<typeof downloadPublicImage>;
+type DraftJob = NonNullable<Awaited<ReturnType<typeof findListingAiDraftJob>>>;
+type Provider = ReturnType<typeof createListingAiProvider>;
+type Outcome =
+  | { kind: "ready"; result: Parameters<typeof completeListingAiDraft>[2] }
+  | { kind: "failed"; reason: ListingAiDraftFailure; usage: ListingAiDraftUsage | null };
+
+/** The cover always goes on white from the front; other photos keep their scene. */
+export function photoRequestFor(position: number, attempt: number): PhotoRequest {
+  if (position === 0) {
+    return { angle: "front", whiteBackground: true };
+  }
+
+  return {
+    angle: GALLERY_ANGLES[(attempt - 1) % GALLERY_ANGLES.length] ?? "front",
+    whiteBackground: false,
+  };
+}
+
+async function loadSourcePhoto(download: DownloadImage, source: string | null) {
+  const url = source === null ? null : URL.parse(source);
+
+  if (
+    url === null ||
+    url.protocol !== "https:" ||
+    url.username !== "" ||
+    url.password !== "" ||
+    isNonPublicAddress(hostnameWithoutBrackets(url.hostname))
+  ) {
+    return null;
+  }
+
+  const response = await download(url);
+
+  if (response.status !== 200) {
+    logger.warn("listing_ai.source_photo_refused", { status: response.status, host: url.hostname });
+    return null;
+  }
+
+  return catalogPhoto(response.bytes);
+}
+
+async function describe(provider: Provider, draft: DraftJob): Promise<Outcome> {
+  const source = draft.productDescription.trim();
+  const approach = DESCRIPTION_APPROACHES[(draft.attempt - 1) % DESCRIPTION_APPROACHES.length];
+
+  if (source === "" || approach === undefined) {
+    return { kind: "failed", reason: "generation_failed", usage: null };
+  }
+
+  const { value, usage } = await provider.description(source, approach);
+
+  if (value === null) {
+    return { kind: "failed", reason: "unsupported_claims", usage };
+  }
+
+  return { kind: "ready", result: { ...usage, description: value } };
+}
+
+async function photograph(
+  provider: Provider,
+  download: DownloadImage,
+  draft: DraftJob,
+): Promise<Outcome> {
+  const reference = await loadSourcePhoto(download, draft.sourceImageUrl);
+
+  if (reference === null) {
+    return { kind: "failed", reason: "source_unavailable", usage: null };
+  }
+
+  const photo = photoRequestFor(draft.photoPosition, draft.attempt);
+  const { value, usage } = await provider.image(reference, photo);
+
+  if (value === null) {
+    return { kind: "failed", reason: "generation_failed", usage };
+  }
+
+  return { kind: "ready", result: { ...usage, ...value } };
+}
+
+async function generate(dependencies: ListingAiDraftDependencies, draft: DraftJob) {
+  if (dependencies.keys === null) {
+    return { kind: "failed", reason: "not_configured", usage: null } satisfies Outcome;
+  }
+
+  const provider = createListingAiProvider(dependencies.keys, dependencies.fetchImplementation);
+
+  if (draft.kind === "description") {
+    return describe(provider, draft);
+  }
+
+  const download = dependencies.downloadImage ?? downloadPublicImage(resolveHostWithDns);
+  return photograph(provider, download, draft);
+}
+
+/**
+ * Runs one attempt the web app already reserved. A failure frees the attempt and is shown to the
+ * reseller; nothing is retried here, since every retry is paid.
+ */
+export function createListingAiDraftProcessor(dependencies: ListingAiDraftDependencies) {
+  return async function processListingAiDraft(job: JobContext): Promise<Outcome["kind"] | "gone"> {
+    const { draftId } = listingAiDraftJobSchema.parse(job.data);
+    const draft = await findListingAiDraftJob(dependencies.database, draftId);
+
+    if (draft === undefined || draft.status !== "pending") {
+      return "gone";
+    }
+
+    let outcome: Outcome;
+
+    try {
+      outcome = await generate(dependencies, draft);
+    } catch (error) {
+      logger.warn("listing_ai.draft_failed", {
+        draftId,
+        kind: draft.kind,
+        reason: error instanceof Error ? error.message : "unknown",
+      });
+      outcome = { kind: "failed", reason: "generation_failed", usage: null };
+    }
+
+    if (outcome.kind === "ready") {
+      await completeListingAiDraft(dependencies.database, draftId, outcome.result);
+      return "ready";
+    }
+
+    logger.info("listing_ai.draft_refused", { draftId, kind: draft.kind, reason: outcome.reason });
+    await failListingAiDraft(dependencies.database, draftId, outcome);
+    return "failed";
+  };
+}
