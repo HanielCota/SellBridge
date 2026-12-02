@@ -60,6 +60,7 @@ const asaasChargebackSchema = z.object({ status: z.string().nullish() });
 const asaasSplitSchema = z.object({
   walletId: z.string(),
   fixedValue: z.number().nullish(),
+  percentualValue: z.number().nullish(),
   status: z.string().nullish(),
 });
 

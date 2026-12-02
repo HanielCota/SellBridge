@@ -6,8 +6,8 @@ import {
 } from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
 import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
-import { withAsaasAccount } from "./account-access.ts";
-import { chargeMatchesParcel, chargesWithMoneyTaken } from "./charge-state.ts";
+import { parcelSplitFor, withAsaasAccount } from "./account-access.ts";
+import { chargeMatchesParcel, chargesWithMoneyTaken, parcelSplitShares } from "./charge-state.ts";
 import { applyAsaasCharge } from "./charge-sync.ts";
 import type { AsaasAccountClient } from "./client.ts";
 import type { AsaasContext } from "./context.ts";
@@ -57,10 +57,10 @@ function hasPaymentPage(charge: AsaasPayment): boolean {
 
 async function saveCharge(
   context: AsaasContext,
-  payment: ShipmentPayment,
+  input: { account: SupplierPaymentAccount; payment: ShipmentPayment; now: Date },
   charge: AsaasPayment,
-  now: Date,
 ): Promise<string> {
+  const { payment, now } = input;
   const checkoutUrl = charge.invoiceUrl;
   if (checkoutUrl === null || checkoutUrl === undefined) {
     throw new AsaasError(`Asaas charge ${charge.id} came without a payment page`, {
@@ -74,13 +74,15 @@ async function saveCharge(
     checkoutExpiresAt: new Date(now.getTime() + CHARGE_DUE_IN_DAYS * DAY_IN_MS),
     amountCents: payment.amountCents,
     platformFeeCents: payment.platformFeeCents,
+    directToSupplier: input.account.ownAccount,
   });
   return checkoutUrl;
 }
 
 /**
- * Opens the Asaas charge for a parcel just reserved, in the supplier's account, with SellBridge's
- * fee in the split; the reseller pays on Asaas's page with the method picked on SellBridge. Asaas
+ * Opens the Asaas charge for a parcel just reserved, in the supplier's subaccount with SellBridge's
+ * fee in the split, or (for a supplier's own Asaas account) in SellBridge's account with the
+ * supplier's share in the split; the reseller pays on Asaas's page with the method picked on SellBridge. Asaas
  * has no idempotency key, so the parcel's charges are listed first: a paid one is recorded, an
  * open one asking the same is reused, and one for the other method is removed.
  */
@@ -112,7 +114,7 @@ export async function openAsaasCharge(
         charge.status === "PENDING" &&
         charge.billingType === input.payMethod &&
         hasPaymentPage(charge) &&
-        chargeMatchesParcel(charge, payment, context.settings.walletId),
+        chargeMatchesParcel(charge, payment, parcelSplitFor(context, account)),
     );
     // Any other open charge (overdue, for the other method, or not asking what the parcel asks)
     // could still be paid: it goes before the reseller pays, never beside the one that counts.
@@ -122,7 +124,7 @@ export async function openAsaasCharge(
       }
     }
     if (reusable !== undefined) {
-      return opened(reusable, await saveCharge(context, payment, reusable, input.now));
+      return opened(reusable, await saveCharge(context, input, reusable));
     }
     const charge = await createCharge(context, client, input);
     logger.info("asaas.charge_opened", {
@@ -131,7 +133,7 @@ export async function openAsaasCharge(
       amountCents: payment.amountCents,
       platformFeeCents: payment.platformFeeCents,
     });
-    return opened(charge, await saveCharge(context, payment, charge, input.now));
+    return opened(charge, await saveCharge(context, input, charge));
   });
 }
 
@@ -156,8 +158,7 @@ async function createCharge(
       dueDate: asaasDueDate(input.now, CHARGE_DUE_IN_DAYS),
       description: input.description,
       externalReference: input.payment.id,
-      platformWalletId: context.settings.walletId,
-      platformFeeCents: input.payment.platformFeeCents,
+      split: parcelSplitShares(input.payment, parcelSplitFor(context, input.account)),
       successUrl: input.successUrl,
     });
   } catch (error) {

@@ -93,11 +93,25 @@ export interface AsaasNewCharge {
   readonly description: string;
   /** SellBridge's id of the parcel payment: the only key for finding the charge again. */
   readonly externalReference: string;
-  /** SellBridge's wallet and share, paid out by the split. */
-  readonly platformWalletId: string;
-  readonly platformFeeCents: number;
+  /** Who the split pays out of the charge, besides the account that issues it. */
+  readonly split: readonly AsaasSplitShare[];
   /** Where Asaas sends the payer after paying. */
   readonly successUrl: string;
+}
+
+/**
+ * One wallet's part of a charge: a fixed amount, or a percentage of the value left after Asaas's
+ * fee (docs.asaas.com/docs/split-de-pagamentos, "calculado sobre o netValue").
+ */
+export type AsaasSplitShare =
+  | { readonly walletId: string; readonly fixedCents: number }
+  | { readonly walletId: string; readonly percentOfNet: number };
+
+function splitBody(share: AsaasSplitShare) {
+  if ("fixedCents" in share) {
+    return { walletId: share.walletId, fixedValue: asaasValueFromCents(share.fixedCents) };
+  }
+  return { walletId: share.walletId, percentualValue: share.percentOfNet };
 }
 
 function newAccountBody(account: AsaasNewAccount, webhook: AsaasWebhookTarget) {
@@ -134,15 +148,7 @@ function newAccountBody(account: AsaasNewAccount, webhook: AsaasWebhookTarget) {
 }
 
 function newChargeBody(charge: AsaasNewCharge) {
-  const split =
-    charge.platformFeeCents === 0
-      ? []
-      : [
-          {
-            walletId: charge.platformWalletId,
-            fixedValue: asaasValueFromCents(charge.platformFeeCents),
-          },
-        ];
+  const split = charge.split.map(splitBody);
   return {
     customer: charge.customerId,
     // Asaas's page then offers only this method; a card charge without installmentCount is paid

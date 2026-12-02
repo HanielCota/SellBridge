@@ -49,6 +49,7 @@ const account: SupplierPaymentAccount = {
   expiresAt: null,
   lastError: null,
   walletId: "wallet_supplier",
+  ownAccount: false,
   reviewStatus: "approved",
   connectedByUserId: null,
   connectedAt: new Date(),

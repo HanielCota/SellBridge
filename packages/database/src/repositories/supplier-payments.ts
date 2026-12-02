@@ -417,6 +417,8 @@ export async function savePaymentPreference(
     checkoutExpiresAt: Date;
     amountCents: number;
     platformFeeCents: number;
+    /** Asaas only: the charge splits straight to the supplier's own account, holding nothing. */
+    directToSupplier?: boolean;
   },
 ): Promise<void> {
   await database.transaction(async (transaction) => {
@@ -426,6 +428,9 @@ export async function savePaymentPreference(
         preferenceId: input.preferenceId,
         checkoutUrl: input.checkoutUrl,
         checkoutExpiresAt: input.checkoutExpiresAt,
+        ...(input.directToSupplier === undefined
+          ? {}
+          : { directToSupplier: input.directToSupplier }),
       })
       .where(eq(shipmentPayments.id, input.paymentId));
     await transaction

@@ -100,6 +100,7 @@ const account: SupplierPaymentAccount = {
   expiresAt: null,
   lastError: null,
   walletId: "wallet_supplier",
+  ownAccount: false,
   reviewStatus: "approved",
   connectedByUserId: null,
   connectedAt: new Date(),
@@ -134,6 +135,7 @@ function parcel(overrides: Partial<ShipmentPayment> = {}): ShipmentPayment {
     escrowExpiresAt: new Date(NOW.getTime() + 10 * DAY_IN_MS),
     releaseRequestedAt: null,
     releasedAt: null,
+    directToSupplier: false,
     teamDecision: null,
     teamDecisionAt: null,
     teamDecisionByUserId: null,
@@ -913,5 +915,166 @@ describe("openAsaasAccount", () => {
       AsaasAccountKeyMissingError,
     );
     expect(mocks.saveAccount).not.toHaveBeenCalled();
+  });
+});
+
+describe("a supplier's own Asaas account", () => {
+  const OWN_WALLET = "wallet_own";
+  const ownAccount: SupplierPaymentAccount = {
+    ...account,
+    ownAccount: true,
+    accessTokenEnc: null,
+    providerAccountId: null,
+    walletId: OWN_WALLET,
+  };
+  // R$ 100,00 with a R$ 1,00 fee: the supplier keeps 99% of what is left after Asaas's fee.
+  const ownSplit = [{ walletId: OWN_WALLET, percentualValue: 99 }];
+  const direct = {
+    directToSupplier: true,
+    escrowId: null,
+    escrowStatus: null,
+    escrowExpiresAt: null,
+  };
+
+  test("opens the charge in SellBridge's account with the supplier's share in the split", async () => {
+    replies = [
+      { status: 200, body: { hasMore: false, data: [] } },
+      { status: 200, body: { data: [{ id: "cus_1" }] } },
+      {
+        status: 200,
+        body: charge({ id: "pay_new", status: "PENDING", escrow: null, split: ownSplit }),
+      },
+    ];
+
+    await openAsaasCharge(context, {
+      account: ownAccount,
+      payment: parcel({ status: "pending", providerPaymentId: null, preferenceId: null }),
+      payer: { tenantId: "tenant-1", name: "Revenda Teste", cpfCnpj: "12345678901" },
+      payMethod: "PIX",
+      description: "Pedido 1",
+      successUrl: "https://sellbridge.test/pedidos/1",
+      now: NOW,
+    });
+
+    expect(requestKeys).toEqual(["platform-key", "platform-key", "platform-key"]);
+    expect(requests.at(-1)?.body).toMatchObject({ split: ownSplit });
+    expect(mocks.savePreference).toHaveBeenCalledWith(
+      context.database,
+      expect.objectContaining({ preferenceId: "pay_new", directToSupplier: true }),
+    );
+  });
+
+  test("records a paid charge that splits the supplier's share to its own wallet", async () => {
+    mocks.findPayment.mockResolvedValue(parcel(direct));
+    mocks.apply.mockResolvedValue({ kind: "applied", payment: parcel(direct) });
+
+    const result = await applyAsaasCharge(context, {
+      account: ownAccount,
+      charge: charge({ split: ownSplit, escrow: null }),
+    });
+
+    expect(result.kind).toBe("applied");
+    expect(mocks.saveEscrow).not.toHaveBeenCalled();
+  });
+
+  test("ignores a charge that also splits to a wallet other than the supplier's", async () => {
+    mocks.findPayment.mockResolvedValue(parcel(direct));
+
+    const result = await applyAsaasCharge(context, {
+      account: ownAccount,
+      charge: charge({
+        split: [...ownSplit, { walletId: "wallet_other", fixedValue: 1 }],
+        escrow: null,
+      }),
+    });
+
+    expect(result).toEqual({ kind: "ignored", reason: "fee_mismatch" });
+    expect(mocks.apply).not.toHaveBeenCalled();
+  });
+
+  test("stops watching a direct payment seven days after the delivery, without calling Asaas", async () => {
+    const outcome = await settleHeldPayment(context, {
+      account: ownAccount,
+      held: held({ payment: parcel(direct) }),
+      now: NOW,
+    });
+
+    expect(outcome).toEqual({ kind: "released" });
+    expect(requests).toHaveLength(0);
+    expect(mocks.markReleased).toHaveBeenCalledWith(context.database, {
+      paymentId: PAYMENT_ID,
+      now: NOW,
+    });
+  });
+
+  test("keeps watching a direct payment until seven days after the delivery", async () => {
+    const outcome = await settleHeldPayment(context, {
+      account: ownAccount,
+      held: held({ payment: parcel(direct), deliveredAt: new Date(NOW.getTime() - DAY_IN_MS) }),
+      now: NOW,
+    });
+
+    expect(outcome).toEqual({ kind: "kept", action: "wait" });
+    expect(mocks.markReleased).not.toHaveBeenCalled();
+  });
+
+  test("refunds a cancelled direct payment with SellBridge's key", async () => {
+    mocks.requestRefund.mockResolvedValue(
+      parcel({ ...direct, refundRequestedAt: NOW, refundReason: "cancelled" }),
+    );
+    replies = [
+      { status: 200, body: charge({ status: "REFUNDED", split: ownSplit, escrow: null }) },
+    ];
+
+    const outcome = await settleHeldPayment(context, {
+      account: ownAccount,
+      held: held({ payment: parcel(direct), shipmentStatus: "cancelled", deliveredAt: null }),
+      now: NOW,
+    });
+
+    expect(outcome).toEqual({ kind: "refund_requested", reason: "cancelled" });
+    expect(requestKeys).toEqual(["platform-key"]);
+  });
+
+  test("hands the team a refused refund of a direct payment, saying the money was never held", async () => {
+    const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    mocks.requestRefund.mockResolvedValue(
+      parcel({ ...direct, refundRequestedAt: NOW, refundReason: "cancelled" }),
+    );
+    mocks.markRefundFailed.mockResolvedValue(true);
+    replies = [
+      {
+        status: 400,
+        body: { errors: [{ code: "invalid_action", description: "Saldo insuficiente." }] },
+      },
+    ];
+
+    const outcome = await settleHeldPayment(context, {
+      account: ownAccount,
+      held: held({ payment: parcel(direct), shipmentStatus: "cancelled", deliveredAt: null }),
+      now: NOW,
+    });
+
+    expect(outcome).toEqual({ kind: "refund_refused" });
+    expect(error).toHaveBeenCalledWith(
+      "asaas.refund_refused",
+      expect.objectContaining({ reason: expect.stringContaining("não ficou guardado") }),
+    );
+  });
+
+  test("never marks the supplier's account in error when SellBridge's own key is refused", async () => {
+    vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    mocks.requestRefund.mockResolvedValue(
+      parcel({ ...direct, refundRequestedAt: NOW, refundReason: "cancelled" }),
+    );
+    replies = [{ status: 401, body: {} }];
+
+    await settleHeldPayment(context, {
+      account: ownAccount,
+      held: held({ payment: parcel(direct), shipmentStatus: "cancelled", deliveredAt: null }),
+      now: NOW,
+    }).catch(() => undefined);
+
+    expect(mocks.markError).not.toHaveBeenCalled();
   });
 });

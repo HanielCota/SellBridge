@@ -34,6 +34,7 @@ export async function saveAsaasAccount(
     expiresAt: null,
     providerAccountId: input.providerAccountId,
     walletId: input.walletId,
+    ownAccount: false,
     reviewStatus: "pending" as const,
     status: "connected" as const,
     lastError: null,
@@ -52,6 +53,67 @@ export async function saveAsaasAccount(
     throw new Error(`Asaas account not saved for supplier ${input.supplierId}`);
   }
   return row;
+}
+
+/**
+ * Saves the wallet of the supplier's own Asaas account (one its CNPJ already had). No key is kept:
+ * SellBridge's account issues the charges and splits to this wallet. The wallet waits for the
+ * team's approval, and changing it asks for the approval again.
+ */
+export async function saveOwnAsaasAccount(
+  database: Database,
+  input: { supplierId: string; userId: string | null; walletId: string },
+): Promise<SupplierPaymentAccount> {
+  const values = {
+    accessTokenEnc: null,
+    refreshTokenEnc: null,
+    expiresAt: null,
+    providerAccountId: null,
+    walletId: input.walletId,
+    ownAccount: true,
+    reviewStatus: "awaiting_approval" as const,
+    status: "connected" as const,
+    lastError: null,
+    connectedByUserId: input.userId,
+    connectedAt: new Date(),
+  };
+  const [row] = await database
+    .insert(supplierPaymentAccounts)
+    .values({ supplierId: input.supplierId, provider: "asaas", ...values })
+    .onConflictDoUpdate({
+      target: [supplierPaymentAccounts.supplierId, supplierPaymentAccounts.provider],
+      set: values,
+    })
+    .returning();
+  if (row === undefined) {
+    throw new Error(`Own Asaas wallet not saved for supplier ${input.supplierId}`);
+  }
+  return row;
+}
+
+/**
+ * The team's answer on a supplier's own Asaas wallet. It only applies to the wallet the team
+ * looked at: one the supplier changed meanwhile stays waiting.
+ *
+ * @returns Whether the answer was recorded.
+ */
+export async function decideOwnAsaasWallet(
+  database: Database,
+  input: { supplierId: string; walletId: string; approved: boolean },
+): Promise<boolean> {
+  const rows = await database
+    .update(supplierPaymentAccounts)
+    .set({ reviewStatus: input.approved ? "approved" : "rejected" })
+    .where(
+      and(
+        eq(supplierPaymentAccounts.supplierId, input.supplierId),
+        eq(supplierPaymentAccounts.provider, "asaas"),
+        eq(supplierPaymentAccounts.ownAccount, true),
+        eq(supplierPaymentAccounts.walletId, input.walletId),
+      ),
+    )
+    .returning({ id: supplierPaymentAccounts.id });
+  return rows.length > 0;
 }
 
 /** Records where Asaas's review of the account's documents stands. */

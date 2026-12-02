@@ -12,12 +12,12 @@ import { logger } from "@sellbridge/shared/logger";
 import { formatCents } from "@sellbridge/shared/money";
 import { endOfBrazilDay } from "@sellbridge/shared/period-range";
 import { z } from "zod";
-import { withAsaasAccount } from "./account-access.ts";
+import { parcelSplitFor, withAsaasAccount } from "./account-access.ts";
 import {
   asaasChargeState,
   asaasFeeCents,
   chargesWithMoneyTaken,
-  platformShareCents,
+  splitMatchesParcel,
   type AsaasChargeState,
 } from "./charge-state.ts";
 import type { AsaasContext } from "./context.ts";
@@ -53,13 +53,14 @@ function approvedAtOf(paidOn: string | null, chargeId: string, now: Date): Date 
 
 /**
  * Why the charge does not settle the parcel, or null when it does: it must be one SellBridge
- * opened for this parcel, for that amount, with SellBridge's fee in its split.
+ * opened for this parcel, for that amount, with the split it asks for.
  */
 async function chargeRefusal(
   context: AsaasContext,
-  local: ShipmentPayment,
+  input: { account: SupplierPaymentAccount; local: ShipmentPayment },
   charge: AsaasPayment,
 ): Promise<string | null> {
+  const { account, local } = input;
   const checkouts = await listShipmentPaymentCheckouts(context.database, local.id);
   const checkout = checkouts.find((candidate) => candidate.preferenceId === charge.id);
   if (checkout === undefined) {
@@ -68,7 +69,7 @@ async function chargeRefusal(
   if (centsFromAsaasValue(charge.value) !== checkout.amountCents) {
     return "amount_mismatch";
   }
-  if (platformShareCents(charge, context.settings.walletId) !== checkout.platformFeeCents) {
+  if (!splitMatchesParcel(charge, checkout, parcelSplitFor(context, account))) {
     return "fee_mismatch";
   }
   return null;
@@ -205,7 +206,11 @@ export async function applyAsaasCharge(
   if ("reason" in parcel) {
     return { kind: "ignored", reason: parcel.reason };
   }
-  const refusal = await chargeRefusal(context, parcel.local, input.charge);
+  const refusal = await chargeRefusal(
+    context,
+    { account: input.account, local: parcel.local },
+    input.charge,
+  );
   if (refusal !== null) {
     logRefusal(parcel.local, input.charge, refusal);
     return { kind: "ignored", reason: refusal };
@@ -232,7 +237,7 @@ export async function applyAsaasCharge(
   return { kind: "applied", payment: saved ?? outcome.payment, charge: state };
 }
 
-/** Reads one charge back from Asaas with the supplier's key and records it. */
+/** Reads one charge back from Asaas with the key the supplier's charges go through and records it. */
 export async function syncAsaasCharge(
   context: AsaasContext,
   input: { account: SupplierPaymentAccount; chargeId: string },
