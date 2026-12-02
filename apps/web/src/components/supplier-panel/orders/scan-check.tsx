@@ -199,11 +199,13 @@ function ScanField({
           Conferir
         </Button>
       </div>
-      {problem === null ? null : (
-        <p id="scan-code-problem" role="alert" className="text-sm text-destructive">
-          {problem}
-        </p>
-      )}
+      <div className="min-h-5">
+        {problem === null ? null : (
+          <p id="scan-code-problem" role="alert" className="text-sm text-destructive">
+            {problem}
+          </p>
+        )}
+      </div>
     </form>
   );
 }
