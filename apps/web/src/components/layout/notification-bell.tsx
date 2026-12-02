@@ -382,7 +382,9 @@ const NotificationsIcon = ACTION_ICONS.notifications.icon;
 
 const PANEL_TITLE = "Notificações";
 
-function BellTrigger({ unread }: { unread: number }) {
+/** `arrivals` counts new notifications since the page opened: each one swings the bell again. */
+function BellTrigger({ unread, arrivals }: { unread: number; arrivals: number }) {
+  const hasArrived = arrivals > 0;
   const unreadSuffix = unread === 1 ? "nova" : "novas";
   return (
     <Hint label={ACTION_ICONS.notifications.hint} openOnTap={false}>
@@ -392,9 +394,17 @@ function BellTrigger({ unread }: { unread: number }) {
         }
         className="notification-bell-trigger relative flex size-11 shrink-0 items-center justify-center rounded-xl bg-card text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring/30"
       >
-        <Icon icon={NotificationsIcon} className="size-[1.125rem]" aria-hidden="true" />
+        <span key={`bell-${arrivals}`} className={cn("flex", hasArrived && "bell-swing")}>
+          <Icon icon={NotificationsIcon} className="size-[1.125rem]" aria-hidden="true" />
+        </span>
         {unread > 0 ? (
-          <span className="absolute -end-1 -top-1 flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-brand px-1 text-[0.6875rem] leading-none font-semibold text-primary-foreground tabular-nums ring-2 ring-background">
+          <span
+            key={`count-${arrivals}`}
+            className={cn(
+              hasArrived && "bell-count-pop",
+              "absolute -end-1 -top-1 flex h-[1.125rem] min-w-[1.125rem] items-center justify-center rounded-full bg-brand px-1 text-[0.6875rem] leading-none font-semibold text-primary-foreground tabular-nums ring-2 ring-background",
+            )}
+          >
             {badgeCount(unread)}
           </span>
         ) : null}
@@ -407,7 +417,7 @@ function BellTrigger({ unread }: { unread: number }) {
 export function NotificationBell() {
   const query = useQuery(notificationsQueryOptions());
   const markSeen = useMarkSeen();
-  useNotificationChime(query.data?.items);
+  const arrivals = useNotificationChime(query.data?.items);
   const [open, setOpen] = useState(false);
   // The tab stays where the reseller left it the next time the panel opens.
   const [tab, setTab] = useState<NotificationTab>("all");
@@ -426,7 +436,7 @@ export function NotificationBell() {
   const items = query.data?.items ?? [];
   return (
     <Popover.Root open={open} onOpenChange={handleOpenChange}>
-      <BellTrigger unread={unread} />
+      <BellTrigger unread={unread} arrivals={arrivals} />
       <Popover.Portal>
         <Popover.Content
           data-dashboard-popup

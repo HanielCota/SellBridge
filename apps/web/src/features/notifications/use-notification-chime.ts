@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { playNotificationSound, unlockNotificationSound } from "@/lib/notification-sound";
+import { claimChime } from "./chime-gap";
 import type { AppNotification } from "./notification-presenter";
 import { isNotificationSoundOn } from "./notification-sound-preference";
 
@@ -12,12 +13,14 @@ function newestTime(items: AppNotification[]): number {
 }
 
 /**
- * Chimes when a poll brings a notification newer than any seen so far.
- * The first load only sets the baseline, so opening the app stays quiet;
- * a reseller who muted the bell hears nothing.
+ * Chimes when a poll brings a notification newer than any seen so far, and returns how many
+ * times that happened so the bell can swing each time. The first load only sets the baseline,
+ * so opening the app stays quiet. The sound plays once for all open tabs and then waits
+ * (chime-gap.ts); a reseller who muted it hears nothing, but the bell still swings.
  */
-export function useNotificationChime(items: AppNotification[] | undefined) {
+export function useNotificationChime(items: AppNotification[] | undefined): number {
   const baseline = useRef<number | null>(null);
+  const [arrivals, setArrivals] = useState(0);
 
   useEffect(() => {
     window.addEventListener("pointerdown", unlockNotificationSound);
@@ -29,15 +32,20 @@ export function useNotificationChime(items: AppNotification[] | undefined) {
   }, []);
 
   useEffect(() => {
-    if (!items) {
+    if (items === undefined) {
       return;
     }
     const newest = newestTime(items);
     const previous = baseline.current;
     baseline.current = Math.max(previous ?? 0, newest);
-    if (previous === null || newest <= previous || !isNotificationSoundOn()) {
+    if (previous === null || newest <= previous) {
       return;
     }
-    playNotificationSound();
+    setArrivals((count) => count + 1);
+    if (isNotificationSoundOn() && claimChime()) {
+      playNotificationSound();
+    }
   }, [items]);
+
+  return arrivals;
 }
