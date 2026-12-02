@@ -38,7 +38,8 @@ test("fornecedor com marca abre o próprio painel com os dados carregados", asyn
   await expect(
     page.getByRole("heading", { name: "Falta pouco para sua primeira venda" }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Precisa de você" })).toBeVisible();
+  // With nothing to accept or fix yet, the home's queue says so in place of the attention card.
+  await expect(page.getByRole("heading", { name: "Nada esperando por você" })).toBeVisible();
   // The supplier's own menu: "Marca" sits in the sidebar foot only for a supplier.
   await expect(
     page.getByRole("complementary", { name: "Menu lateral" }).getByRole("link", { name: "Marca" }),
