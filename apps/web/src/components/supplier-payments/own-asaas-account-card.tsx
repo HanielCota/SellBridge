@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { FloatingTextField } from "@/components/form/floating-field";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -19,12 +19,35 @@ import {
   walletIdFormatProblem,
 } from "@/features/supplier-payments/own-asaas-account";
 import { errorMessage } from "@/lib/errors";
-import { AsaasCardShell as Shell } from "./asaas-card-shell";
 import type { AsaasReceivingView } from "./asaas-receiving-card";
 import type { ButtonEmphasis } from "./receiving-emphasis";
 import { PaymentPill } from "./supplier-payment-badge";
 
-const OWN_ACCOUNT_TITLE = "Receber na sua conta do Asaas";
+/** The same frame as the subaccount card on Recebimentos, titled for the supplier's own account. */
+function Shell({ badge, children }: { badge: ReactNode; children: ReactNode }) {
+  return (
+    <section
+      aria-labelledby="own-asaas-card-title"
+      className="surface-card grid max-w-3xl gap-4 rounded-3xl bg-card p-5 sm:p-6"
+    >
+      <div className="flex items-start gap-3.5">
+        <span
+          aria-hidden="true"
+          className="grid size-11 flex-none place-items-center rounded-2xl bg-emerald-100 text-sm font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+        >
+          AS
+        </span>
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h2 id="own-asaas-card-title" className="section-title">
+            Receber na sua conta do Asaas
+          </h2>
+          {badge}
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
 
 function useSaveWallet(supplierId: string, onSaved: () => void) {
   const queryClient = useQueryClient();
@@ -103,14 +126,18 @@ function OwnWalletDialog(props: {
 /** Opens the wallet form; quiet next to the main way of receiving, unless told otherwise. */
 export function OwnWalletButton(props: {
   supplierId: string;
-  label: string;
-  emphasis: ButtonEmphasis;
+  label?: string;
+  emphasis?: ButtonEmphasis;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button className="sm:w-fit" variant={props.emphasis} onClick={() => setOpen(true)}>
-        {props.label}
+      <Button
+        className="sm:w-fit"
+        variant={props.emphasis ?? "outline"}
+        onClick={() => setOpen(true)}
+      >
+        {props.label ?? "Já tenho conta no Asaas"}
       </Button>
       <OwnWalletDialog supplierId={props.supplierId} open={open} onOpenChange={setOpen} />
     </>
@@ -147,10 +174,7 @@ function OwnAccountHowItWorks({ fee }: { fee: string }) {
 
 function ApprovedOwnAccount({ fee, walletId }: { fee: string; walletId: string | null }) {
   return (
-    <Shell
-      title={OWN_ACCOUNT_TITLE}
-      badge={<PaymentPill tone="success">✓ Aprovada · sua conta do Asaas</PaymentPill>}
-    >
+    <Shell badge={<PaymentPill tone="success">✓ Aprovada · sua conta do Asaas</PaymentPill>}>
       <OwnAccountHowItWorks fee={fee} />
       <WalletLine walletId={walletId} />
       <a
@@ -173,15 +197,11 @@ export function OwnAsaasAccountCard(props: {
   supplierId: string;
   view: NonNullable<AsaasReceivingView["asaas"]>;
   fee: string;
-  emphasis: ButtonEmphasis;
 }) {
   const { view } = props;
   if (view.reviewStatus === "rejected") {
     return (
-      <Shell
-        title={OWN_ACCOUNT_TITLE}
-        badge={<PaymentPill tone="danger">Wallet ID recusado</PaymentPill>}
-      >
+      <Shell badge={<PaymentPill tone="danger">Wallet ID recusado</PaymentPill>}>
         <p className="text-sm">
           Nossa equipe não conseguiu confirmar essa carteira no Asaas. {WALLET_ID_WHERE}
         </p>
@@ -189,7 +209,7 @@ export function OwnAsaasAccountCard(props: {
         <OwnWalletButton
           supplierId={props.supplierId}
           label="Informar outro Wallet ID"
-          emphasis={props.emphasis}
+          emphasis="default"
         />
       </Shell>
     );
@@ -197,7 +217,6 @@ export function OwnAsaasAccountCard(props: {
   if (view.reviewStatus !== "approved") {
     return (
       <Shell
-        title={OWN_ACCOUNT_TITLE}
         badge={<PaymentPill tone="warning">Em conferência · você ainda não recebe</PaymentPill>}
       >
         <p className="text-sm">

@@ -6,7 +6,7 @@ import {
   supplierNetForOrder,
 } from "@sellbridge/shared/supplier-net-amount";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { retryAsaasProtectionFn } from "@/features/supplier-payments/asaas.functions";
@@ -15,7 +15,6 @@ import { asaasReceivingQueryOptions } from "@/features/supplier-payments/asaas.q
 import { errorMessage } from "@/lib/errors";
 import { formatAbsoluteTime } from "@/lib/relative-time";
 import { AsaasAccountDialog } from "./asaas-account-dialog";
-import { AsaasCardShell as Shell } from "./asaas-card-shell";
 import { OwnAsaasAccountCard, OwnWalletButton } from "./own-asaas-account-card";
 import type { ContractAccountRule } from "./asaas-account-fields";
 import type { ButtonEmphasis } from "./receiving-emphasis";
@@ -24,6 +23,33 @@ import { PaymentPill } from "./supplier-payment-badge";
 export type AsaasReceivingView = Awaited<
   ReturnType<typeof import("@/features/supplier-payments/asaas.functions").getAsaasReceivingFn>
 >;
+
+function Shell({ badge, children }: { badge: ReactNode; children: ReactNode }) {
+  return (
+    <section
+      aria-labelledby="asaas-card-title"
+      className="surface-card grid max-w-3xl gap-4 rounded-3xl bg-card p-5 sm:p-6"
+    >
+      <div className="flex items-start gap-3.5">
+        <span
+          aria-hidden="true"
+          className="grid size-11 flex-none place-items-center rounded-2xl bg-emerald-100 text-sm font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+        >
+          AS
+        </span>
+        <div className="grid min-w-0 gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 id="asaas-card-title" className="section-title">
+              Receber com proteção (Asaas)
+            </h2>
+            {badge}
+          </div>
+        </div>
+      </div>
+      {children}
+    </section>
+  );
+}
 
 const EXAMPLE_ORDER_CENTS = 10_000;
 
@@ -52,7 +78,7 @@ function FeeExample({ fee }: { fee: string }) {
 function HowItWorks({ fee }: { fee: string }) {
   return (
     <>
-      <ol className="grid list-decimal gap-1 pl-5 text-sm text-muted-foreground">
+      <ol className="motion-list grid list-decimal gap-1 pl-5 text-sm text-muted-foreground [--enter-delay:160ms]">
         <li>O revendedor paga e o dinheiro fica guardado no Asaas.</li>
         <li>
           {ESCROW_RELEASE_DELAY_IN_DAYS} dias depois da entrega confirmada, o dinheiro é liberado
@@ -83,13 +109,7 @@ function OpenCard(props: {
           Abrir minha conta no Asaas
         </Button>
         <span className="text-sm text-muted-foreground">Leva uns 3 minutos.</span>
-        {props.ownAccountsEnabled ? (
-          <OwnWalletButton
-            supplierId={props.supplierId}
-            label="Já tenho conta no Asaas"
-            emphasis="outline"
-          />
-        ) : null}
+        {props.ownAccountsEnabled ? <OwnWalletButton supplierId={props.supplierId} /> : null}
       </div>
       <AsaasAccountDialog
         supplierId={props.supplierId}
@@ -266,14 +286,7 @@ export function AsaasReceivingCard(props: {
     );
   }
   if (asaas.ownAccount) {
-    return (
-      <OwnAsaasAccountCard
-        supplierId={props.supplierId}
-        view={asaas}
-        fee={props.fee}
-        emphasis={props.emphasis}
-      />
-    );
+    return <OwnAsaasAccountCard supplierId={props.supplierId} view={asaas} fee={props.fee} />;
   }
   if (asaas.protectionMissing) {
     return <RetryProtection supplierId={props.supplierId} emphasis={props.emphasis} />;
