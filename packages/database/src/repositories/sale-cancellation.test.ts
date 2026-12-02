@@ -144,7 +144,7 @@ async function cancellationNotices(shipmentId: string) {
     .where(
       and(
         eq(notificationDeliveries.dedupeKey, `shipment:${shipmentId}:sale_cancelled`),
-        eq(notificationDeliveries.channel, "email"),
+        eq(notificationDeliveries.channel, "push"),
       ),
     );
 }

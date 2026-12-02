@@ -38,6 +38,7 @@ import {
 } from "./notification-conversation-events.ts";
 import { invoiceStoppedEvents, type InvoiceStoppedEvent } from "./notification-invoice-events.ts";
 import { marketplaceClaimEvents, type MarketplaceClaimEvent } from "./notification-claim-events.ts";
+import { listingErrorEvents, type ListingErrorEvent } from "./notification-listing-errors.ts";
 import { buyerQuestionEvents, type BuyerQuestionEvent } from "./notification-question-events.ts";
 import { findHeldStoresForBell } from "./store-buyer-address.ts";
 import {
@@ -51,6 +52,7 @@ export type {
   BuyerQuestionEvent,
   InvoiceIssuedEvent,
   InvoiceStoppedEvent,
+  ListingErrorEvent,
   MarketplaceClaimEvent,
   OrderDeliveredEvent,
   OrderMessageEvent,
@@ -93,12 +95,6 @@ export interface SaleEvent extends EventBase {
   storeName: string;
   /** Null when the order has no items recorded. */
   product: SaleProduct | null;
-}
-
-export interface ListingErrorEvent extends EventBase {
-  kind: "listing_error";
-  listingTitle: string;
-  errorReason: string | null;
 }
 
 export interface StoreProblemEvent extends EventBase {
@@ -382,25 +378,6 @@ async function listingUnavailableEvents(
   );
 }
 
-async function listingErrorEvents(
-  database: Database,
-  tenantId: string,
-): Promise<ListingErrorEvent[]> {
-  const rows = await database
-    .select({
-      entityId: listingTargets.id,
-      at: listingTargets.updatedAt,
-      errorReason: listingTargets.errorReason,
-      listingTitle: listings.title,
-    })
-    .from(listingTargets)
-    .innerJoin(listings, eq(listings.id, listingTargets.listingId))
-    .where(and(eq(listingTargets.tenantId, tenantId), eq(listingTargets.status, "error")))
-    .orderBy(desc(listingTargets.updatedAt))
-    .limit(PER_KIND);
-  return rows.map((row) => ({ ...row, kind: "listing_error" as const }));
-}
-
 async function storeProblemEvents(
   database: Database,
   tenantId: string,
@@ -480,7 +457,7 @@ async function recentEvents(
     shipmentCancelledEvents(database, input.tenantId),
     shipmentLateEvents(database, { tenantId: input.tenantId, limit: PER_KIND, now: new Date() }),
     listingUnavailableEvents(database, input.tenantId),
-    listingErrorEvents(database, input.tenantId),
+    listingErrorEvents(database, input.tenantId, PER_KIND),
     storeProblemEvents(database, input.tenantId),
     supportReplyEvents(database, input, PER_KIND),
     orderMessageBellEvents(database, { tenantId: input.tenantId, since: since(), limit: PER_KIND }),

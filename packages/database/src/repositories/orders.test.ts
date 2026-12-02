@@ -214,6 +214,47 @@ describe("marketplace orders and sync", () => {
     expect(stored?.marketplacePackId).toBe("9001");
   });
 
+  // Regression (production audit, 01/12/2026): a failed Shopee escrow read replaced the sale's
+  // discounted total with the item prices' sum.
+  it("keeps the confirmed total when a later read only has an estimate", async () => {
+    const incoming = {
+      ...incomingOrder("paid", new Date("2026-02-03T10:00:00Z")),
+      totalCents: 9000,
+    };
+
+    const { orderId } = await upsertMarketplaceOrder(database, tenantA, storeA, incoming);
+    await upsertMarketplaceOrder(database, tenantA, storeA, {
+      ...incoming,
+      status: "shipped",
+      totalCents: 10_000,
+      totalIsEstimate: true,
+    });
+    const kept = await database.query.orders.findFirst({ where: eq(orders.id, orderId) });
+
+    expect(kept?.totalCents).toBe(9000);
+    expect(kept?.status).toBe("shipped");
+  });
+
+  it("corrects an estimated total once the channel confirms the discounted one", async () => {
+    const incoming = {
+      ...incomingOrder("paid", new Date("2026-02-04T10:00:00Z")),
+      totalCents: 10_000,
+      totalIsEstimate: true,
+    };
+
+    const { orderId } = await upsertMarketplaceOrder(database, tenantA, storeA, incoming);
+    const estimated = await database.query.orders.findFirst({ where: eq(orders.id, orderId) });
+    await upsertMarketplaceOrder(database, tenantA, storeA, {
+      ...incoming,
+      totalCents: 9000,
+      totalIsEstimate: false,
+    });
+    const corrected = await database.query.orders.findFirst({ where: eq(orders.id, orderId) });
+
+    expect(estimated?.totalCents).toBe(10_000);
+    expect(corrected?.totalCents).toBe(9000);
+  });
+
   it("keeps the seller's shipping cost until a later notification reports a new one", async () => {
     const incoming = {
       ...incomingOrder("paid", new Date("2026-02-02T10:00:00Z")),
