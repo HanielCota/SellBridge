@@ -27,11 +27,10 @@ const FAILURES: Record<NonNullable<ListingAiSlot["failure"]>, string> = {
   source_unavailable:
     "Não conseguimos baixar a foto do fornecedor. Sua tentativa não foi gasta; use a foto original.",
   generation_failed:
-    "A IA não conseguiu criar desta vez. Sua tentativa não foi gasta; tente de novo.",
+    "A IA não conseguiu refazer desta vez. Sua tentativa não foi gasta; tente de novo.",
   unsupported_claims:
     "A IA mudou informações do produto, então descartamos o texto. Sua tentativa não foi gasta; tente de novo.",
-  not_configured:
-    "A criação com IA está desligada no momento. Publique com as fotos e o texto do fornecedor.",
+  not_configured: "A IA está desligada no momento. Publique com as fotos e o texto do fornecedor.",
 };
 
 export function aiPhotoPath(draftId: string): string {
@@ -66,15 +65,17 @@ function CreateButton({
   slot,
   pending,
   idleLabel,
+  againLabel,
   onCreate,
 }: {
   slot: ListingAiSlot;
   pending: boolean;
   idleLabel: string;
+  againLabel: string;
   onCreate: () => void;
 }) {
   const busy = pending || slot.running;
-  const label = slot.versions.length === 0 ? idleLabel : "Criar outra";
+  const label = slot.versions.length === 0 ? idleLabel : againLabel;
 
   return (
     <Button
@@ -89,7 +90,7 @@ function CreateButton({
         className={cn(busy && "animate-spin")}
         aria-hidden="true"
       />
-      {busy ? "Criando… leva até 1 minuto" : label}
+      {busy ? "A IA está trabalhando… leva até 1 minuto" : label}
     </Button>
   );
 }
@@ -163,11 +164,11 @@ function PhotoRow({
     <li className="space-y-3 border-t pt-4 first:border-t-0 first:pt-0">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-medium">{name}</h3>
-        {slot.position === 0 ? (
-          <span className="text-xs text-muted-foreground">A IA põe em fundo branco, de frente</span>
-        ) : (
-          <span className="text-xs text-muted-foreground">A IA muda só o ângulo da foto</span>
-        )}
+        <span className="text-xs text-muted-foreground">
+          {slot.position === 0
+            ? "A IA refaz esta foto em fundo branco, de frente"
+            : "A IA refaz esta foto mudando só o ângulo"}
+        </span>
       </div>
       <fieldset className="flex flex-wrap gap-2">
         <legend className="sr-only">Escolha a {name.toLowerCase()}</legend>
@@ -188,7 +189,13 @@ function PhotoRow({
         ))}
       </fieldset>
       <div className="flex flex-col items-start gap-2">
-        <CreateButton slot={slot} pending={pending} idleLabel="Criar com IA" onCreate={onCreate} />
+        <CreateButton
+          slot={slot}
+          pending={pending}
+          idleLabel="Refazer com IA"
+          againLabel="Refazer de novo"
+          onCreate={onCreate}
+        />
         <SlotStatus slot={slot} />
       </div>
     </li>
@@ -240,6 +247,7 @@ function DescriptionRow({
           slot={slot}
           pending={pending}
           idleLabel="Reescrever com IA"
+          againLabel="Reescrever de novo"
           onCreate={onCreate}
         />
         <SlotStatus slot={slot} />
@@ -257,9 +265,9 @@ function ListingAiCardHeader() {
         <span className="text-sm font-normal text-muted-foreground">(opcional)</span>
       </CardTitle>
       <p className="text-sm text-muted-foreground">
-        Crie fotos e um texto só seus, para o anúncio não ficar igual ao de outros revendedores.
-        Cada foto e a descrição podem ser criadas até 3 vezes; quando dá erro, a tentativa não
-        conta.
+        A IA refaz as fotos do fornecedor a partir da própria foto do produto e reescreve a
+        descrição, para o seu anúncio não ficar igual ao de outros revendedores. Cada foto e a
+        descrição podem ser refeitas até 3 vezes; quando dá erro, a tentativa não conta.
       </p>
     </CardHeader>
   );
