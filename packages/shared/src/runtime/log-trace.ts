@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { setLogTraceReader } from "./logger.ts";
 
 /**
@@ -47,10 +47,32 @@ export function withTraceIdField<Data extends object>(data: Data): Data {
   return { ...data, traceId };
 }
 
-/** The trace number a job carries in its data, or a new one when it carries none. */
-export function traceIdOfJobData(data: unknown): string {
+/** The part of a queued job its trace number comes from. */
+export interface TracedJob {
+  readonly data: unknown;
+  readonly id?: string | undefined;
+  readonly timestamp: number;
+}
+
+function carriedTraceId(data: unknown): string | undefined {
   if (typeof data !== "object" || data === null || !("traceId" in data)) {
-    return newTraceId();
+    return undefined;
   }
-  return isTraceId(data.traceId) ? data.traceId : newTraceId();
+  return isTraceId(data.traceId) ? data.traceId : undefined;
+}
+
+/**
+ * The trace number of a job: the one the request that queued it put in its data, or else one
+ * derived from the queue, the job id and when it was queued, so every attempt of the job and
+ * the report of its failure share it.
+ */
+export function traceIdOfJob(queueName: string, job: TracedJob): string {
+  const carried = carriedTraceId(job.data);
+  if (carried !== undefined) {
+    return carried;
+  }
+  return createHash("sha256")
+    .update(`${queueName}:${job.id ?? ""}:${job.timestamp}`)
+    .digest("hex")
+    .slice(0, TRACE_ID_BYTES * 2);
 }

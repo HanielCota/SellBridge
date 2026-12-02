@@ -3,7 +3,7 @@ import {
   currentTraceId,
   isTraceId,
   newTraceId,
-  traceIdOfJobData,
+  traceIdOfJob,
   withTrace,
   withTraceIdField,
 } from "./log-trace.ts";
@@ -49,11 +49,21 @@ describe("log trace", () => {
     expect(currentTraceId()).toBeUndefined();
   });
 
-  it("reads the trace number a job carries, and makes a new one for anything else", () => {
-    expect(traceIdOfJobData({ traceId: TRACE })).toBe(TRACE);
-    expect(isTraceId(traceIdOfJobData({ traceId: "<script>" }))).toBe(true);
-    expect(traceIdOfJobData({ traceId: "<script>" })).not.toBe("<script>");
-    expect(isTraceId(traceIdOfJobData(null))).toBe(true);
-    expect(isTraceId(traceIdOfJobData({}))).toBe(true);
+  it("reads the trace number a job carries", () => {
+    const job = { data: { traceId: TRACE }, id: "1", timestamp: 1 };
+
+    expect(traceIdOfJob("publish-listing", job)).toBe(TRACE);
+  });
+
+  it("gives a job without a valid trace number the same derived one on every attempt", () => {
+    const job = { data: { traceId: "<script>" }, id: "7", timestamp: 1_700_000_000_000 };
+
+    const first = traceIdOfJob("publish-listing", job);
+    const again = traceIdOfJob("publish-listing", { ...job, data: null });
+    const otherJob = traceIdOfJob("publish-listing", { ...job, id: "8" });
+
+    expect(isTraceId(first)).toBe(true);
+    expect(again).toBe(first);
+    expect(otherJob).not.toBe(first);
   });
 });

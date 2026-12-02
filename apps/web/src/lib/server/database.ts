@@ -1,4 +1,5 @@
 import { createDatabase, type Database } from "@sellbridge/database/client";
+import { installLogStore } from "@sellbridge/database/log-store";
 import { installProblemRecorder } from "@sellbridge/database/problem-recorder";
 import { environment } from "./environment.ts";
 
@@ -7,6 +8,8 @@ declare global {
   var sellbridgeDatabase: Database | undefined;
   /** Stops the previous problem recorder, so a hot reload does not record each problem twice. */
   var sellbridgeStopProblemRecorder: (() => void) | undefined;
+  /** Stops the previous log store, so a hot reload does not keep each entry twice. */
+  var sellbridgeStopLogStore: (() => void) | undefined;
 }
 
 function sharedDatabase(): Database {
@@ -26,4 +29,10 @@ export const database = sharedDatabase();
 globalThis.sellbridgeStopProblemRecorder?.();
 globalThis.sellbridgeStopProblemRecorder = installProblemRecorder(database, {
   service: "web",
+}).stop;
+
+globalThis.sellbridgeStopLogStore?.();
+globalThis.sellbridgeStopLogStore = installLogStore(database, {
+  service: "web",
+  version: import.meta.env.VITE_BUILD_ID ?? "development",
 }).stop;
