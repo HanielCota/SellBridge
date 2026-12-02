@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { stateSchema } from "../domain/brazilian-states.ts";
+import { listingGroupSchema } from "../domain/listing-grouping.ts";
+import { MIN_GROUPING_PRODUCTS } from "../domain/product-grouping.ts";
 import { freeText, pageNumberSchema, searchQuery } from "./common.ts";
 import { withFallback, optionalParameter } from "./fallback.ts";
 import { LISTING_MAX_PRICE_CENTS, listingStoreIdsSchema, MAX_LISTING_STORES } from "./stores.ts";
@@ -157,6 +159,14 @@ export const bulkPublishSchema = z.object({
       (overrides) => Object.keys(overrides).length <= MAX_BULK_PUBLISH,
       `Ajuste o preço de no máximo ${MAX_BULK_PUBLISH} produtos`,
     )
+    .optional(),
+  /**
+   * Products the reseller confirmed as one listing with colour and size choices (decision of
+   * 01/12/2026); the rest of the selection is published one listing per product.
+   */
+  groups: z
+    .array(listingGroupSchema)
+    .max(Math.floor(MAX_BULK_PUBLISH / MIN_GROUPING_PRODUCTS))
     .optional(),
 });
 
