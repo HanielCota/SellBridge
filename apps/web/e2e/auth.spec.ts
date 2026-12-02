@@ -7,6 +7,18 @@ test("redireciona visitante sem sessão para o login", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Entrar" })).toBeVisible();
 });
 
+test("keeps the login button in place when error messages appear", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await gotoHydrated(page, "/login");
+  const submitButton = page.getByRole("button", { name: "Entrar" });
+  const boxBefore = await submitButton.boundingBox();
+
+  await submitButton.click();
+  await expect(page.getByText("Informe sua senha")).toBeVisible();
+
+  expect(await submitButton.boundingBox()).toEqual(boxBefore);
+});
+
 test("mostra erros de validação ao enviar cadastro vazio", async ({ page }) => {
   await gotoHydrated(page, "/cadastro");
   await page.getByRole("button", { name: "Criar conta" }).click();
