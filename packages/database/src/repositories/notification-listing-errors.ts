@@ -72,7 +72,10 @@ export function groupListingErrors(
   rows: readonly ListingErrorRow[],
   limit: number,
 ): ListingErrorEvent[] {
-  const byStore = Map.groupBy(rows, (row) => row.storeConnectionId);
+  const byStore = new Map<string, ListingErrorRow[]>();
+  for (const row of rows) {
+    byStore.set(row.storeConnectionId, [...(byStore.get(row.storeConnectionId) ?? []), row]);
+  }
   const events = [...byStore.values()].flatMap((storeRows) => {
     const [newest] = storeRows;
     if (newest === undefined) {
