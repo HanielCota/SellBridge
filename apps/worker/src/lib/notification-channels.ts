@@ -23,7 +23,7 @@ async function noAttachments(): Promise<EmailAttachment[]> {
   return [];
 }
 
-const BELL_ONLY_REASON = "Aviso só no sino: este tipo não vai mais por e-mail";
+const BELL_ONLY_REASON = "Aviso só nas notificações do site: este tipo não vai mais por e-mail";
 
 /** E-mail in the branded layout; the stored path becomes a link under APP_URL. */
 export function createEmailChannel(
