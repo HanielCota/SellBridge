@@ -1,3 +1,4 @@
+import { withTraceIdField } from "@sellbridge/shared/log-trace";
 import {
   DELETED_STORE_PAUSE_JOB_OPTIONS,
   type DeletedStorePauseJob,
@@ -54,7 +55,9 @@ export async function enqueuePublishJobs(jobs: readonly PublishListingJob[]): Pr
   if (jobs.length === 0) {
     return;
   }
-  await getPublishQueue().addBulk(jobs.map((data) => ({ name: "publish", data })));
+  await getPublishQueue().addBulk(
+    jobs.map((data) => ({ name: "publish", data: withTraceIdField(data) })),
+  );
 }
 
 /** Health probe (item 32.d): Redis answers through the queue connection the app already has. */
@@ -115,7 +118,7 @@ export async function enqueueStockPriceSync(): Promise<void> {
   stockPriceSyncQueue ??= new Queue(QUEUE_NAMES.stockPriceSync, {
     connection: { url: environment.REDIS_URL },
   });
-  await stockPriceSyncQueue.add(STOCK_SYNC_JOB_NAME, {}, STOCK_SYNC_JOB_OPTIONS);
+  await stockPriceSyncQueue.add(STOCK_SYNC_JOB_NAME, withTraceIdField({}), STOCK_SYNC_JOB_OPTIONS);
 }
 
 let erpStockQueue: Queue | null = null;
@@ -128,15 +131,11 @@ export async function enqueueErpStockRefresh(supplierId: string): Promise<void> 
   erpStockQueue ??= new Queue(QUEUE_NAMES.erpStockSync, {
     connection: { url: environment.REDIS_URL },
   });
-  await erpStockQueue.add(
-    ERP_STOCK_JOB_NAMES.refreshSupplier,
-    { supplierId },
-    {
-      ...ERP_STOCK_JOB_OPTIONS,
-      delay: ERP_STOCK_REFRESH_WINDOW_IN_MS,
-      jobId: erpStockRefreshJobId({ supplierId }, Date.now()),
-    },
-  );
+  await erpStockQueue.add(ERP_STOCK_JOB_NAMES.refreshSupplier, withTraceIdField({ supplierId }), {
+    ...ERP_STOCK_JOB_OPTIONS,
+    delay: ERP_STOCK_REFRESH_WINDOW_IN_MS,
+    jobId: erpStockRefreshJobId({ supplierId }, Date.now()),
+  });
 }
 
 /** Bling retries a notice for up to 3 days; a repeat inside that window is the same event. */
@@ -210,7 +209,7 @@ export async function enqueueOrderMessageFollowUp(
     connection: { url: environment.REDIS_URL },
   });
   const job = { shipmentId: input.shipmentId, author: input.author };
-  await orderMessageFollowUpQueue.add("order-message-follow-up", job, {
+  await orderMessageFollowUpQueue.add("order-message-follow-up", withTraceIdField(job), {
     ...ORDER_MESSAGE_FOLLOW_UP_JOB_OPTIONS,
     jobId: orderMessageFollowUpJobId(job, input.runAt),
     delay: Math.max(0, input.runAt.getTime() - Date.now()),
@@ -227,7 +226,7 @@ export async function enqueueErpCatalogExport(input: ErpCatalogExportJob): Promi
   const job = erpCatalogExportJobSchema.parse(input);
   const jobId = erpCatalogExportJobId(job);
   if (await releaseFinishedJob(erpCatalogExportQueue, jobId)) {
-    await erpCatalogExportQueue.add("erp-catalog-export", job, {
+    await erpCatalogExportQueue.add("erp-catalog-export", withTraceIdField(job), {
       jobId,
       attempts: 3,
       backoff: { type: "exponential", delay: 60_000 },
@@ -245,7 +244,7 @@ export async function enqueueErpCatalogRead(input: ErpCatalogReadJob): Promise<v
     connection: { url: environment.REDIS_URL },
   });
   const job = erpCatalogReadJobSchema.parse(input);
-  await erpCatalogReadQueue.add("erp-catalog-read", job, {
+  await erpCatalogReadQueue.add("erp-catalog-read", withTraceIdField(job), {
     jobId: erpCatalogReadJobId(job),
     attempts: 1,
     removeOnComplete: 50,
@@ -285,7 +284,7 @@ export async function enqueueDeletedStorePause(job: DeletedStorePauseJob): Promi
   deletedStorePauseQueue ??= new Queue(QUEUE_NAMES.deletedStorePause, {
     connection: { url: environment.REDIS_URL },
   });
-  await deletedStorePauseQueue.add("pause-deleted-store", job, {
+  await deletedStorePauseQueue.add("pause-deleted-store", withTraceIdField(job), {
     ...DELETED_STORE_PAUSE_JOB_OPTIONS,
     jobId: deletedStorePauseJobId(job),
   });
