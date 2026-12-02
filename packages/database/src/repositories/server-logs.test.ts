@@ -10,6 +10,7 @@ import {
   type NewServerLog,
   pruneServerLogs,
   rowsOverCap,
+  serverLogDiskBytes,
 } from "./server-logs.ts";
 
 /* Only this file writes `server_logs`, and the database package runs its test files one by one. */
@@ -152,5 +153,13 @@ describe("hasServerLogSince", () => {
 
     expect(await hasServerLogSince(database, event, minutesAgo(60))).toBe(true);
     expect(await hasServerLogSince(database, event, minutesAgo(10))).toBe(false);
+  });
+});
+
+describe("serverLogDiskBytes", () => {
+  it("reads the room the history takes on disk", async () => {
+    await insertServerLogs(database, [entry()]);
+
+    expect(await serverLogDiskBytes(database)).toBeGreaterThan(0);
   });
 });

@@ -208,3 +208,12 @@ export async function hasServerLogSince(
     .limit(1);
   return row !== undefined;
 }
+
+/** The history's room on disk (rows, indexes and the space Postgres keeps for reuse). */
+export async function serverLogDiskBytes(database: Database): Promise<number> {
+  const rows = await database.execute<{ bytes: string }>(
+    sql`select pg_total_relation_size('server_logs'::regclass)::bigint::text as bytes`,
+  );
+  const bytes = Number(rows[0]?.bytes ?? 0);
+  return Number.isFinite(bytes) ? bytes : 0;
+}
