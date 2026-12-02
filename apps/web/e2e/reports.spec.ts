@@ -289,7 +289,7 @@ test.describe("avisos", () => {
     await signIn(page, DEMO_USER);
     await gotoHydrated(page, "/dashboard");
     await page.getByRole("button", { name: /^Notificações/ }).click();
-    const soundToggle = page.getByRole("button", { name: "Som dos avisos" });
+    const soundToggle = page.getByRole("button", { name: "Som das notificações" });
     await expect(soundToggle).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(soundToggle).toBeHidden();
