@@ -121,7 +121,7 @@
   }
 }
 
-.rail-area[aria-current] {
+.rail-area[data-open] {
   border-color: var(--border);
   background: var(--sidebar-item-active);
   color: var(--foreground);

@@ -1,0 +1,48 @@
+/*
+ * A new notification: the bell swings briefly from its top and the count pops, once per arrival
+ * (the elements are remounted, so each arrival plays it again). Nothing moves for anyone who
+ * asked the system for less motion.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .bell-swing {
+    transform-origin: 50% 10%;
+    animation: bell-swing 700ms var(--ease-out-strong);
+  }
+
+  .bell-count-pop {
+    animation: bell-count-pop 360ms var(--ease-out-strong);
+  }
+}
+
+@keyframes bell-swing {
+  0% {
+    transform: rotate(0deg);
+  }
+  20% {
+    transform: rotate(14deg);
+  }
+  40% {
+    transform: rotate(-10deg);
+  }
+  60% {
+    transform: rotate(6deg);
+  }
+  80% {
+    transform: rotate(-3deg);
+  }
+  100% {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes bell-count-pop {
+  0% {
+    transform: scale(0.6);
+  }
+  60% {
+    transform: scale(1.15);
+  }
+  100% {
+    transform: scale(1);
+  }
+}

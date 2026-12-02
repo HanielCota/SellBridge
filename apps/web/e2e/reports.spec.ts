@@ -241,14 +241,14 @@ test.describe("avisos", () => {
     await simulateSale(page);
     await expect(async () => {
       await gotoHydrated(page, "/dashboard");
-      await page.getByRole("button", { name: /^Avisos/ }).click();
-      await expect(page.getByText("Avisos", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: /^Notificações/ }).click();
+      await expect(page.getByText("Notificações", { exact: true })).toBeVisible();
       await expect(page.getByRole("link", { name: /Nova venda de R\$/ }).first()).toBeVisible({
         timeout: 2000,
       });
     }).toPass({ timeout: 30_000 });
     await page.keyboard.press("Escape");
-    await expect(page.getByRole("button", { name: "Avisos", exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Notificações", exact: true })).toBeVisible();
   });
 
   test("keeps the sale badge clear of the product icon and its variant dot", async ({ page }) => {
@@ -257,7 +257,7 @@ test.describe("avisos", () => {
     const sale = page.getByRole("link", { name: /Nova venda de R\$/ }).first();
     await expect(async () => {
       await gotoHydrated(page, "/dashboard");
-      await page.getByRole("button", { name: /^Avisos/ }).click();
+      await page.getByRole("button", { name: /^Notificações/ }).click();
       await expect(sale).toBeVisible({ timeout: 2000 });
     }).toPass({ timeout: 30_000 });
 
@@ -288,12 +288,12 @@ test.describe("avisos", () => {
   test("one Escape closes the bell panel, even with the sound toggle's hint", async ({ page }) => {
     await signIn(page, DEMO_USER);
     await gotoHydrated(page, "/dashboard");
-    await page.getByRole("button", { name: /^Avisos/ }).click();
-    const soundToggle = page.getByRole("button", { name: "Som dos avisos" });
+    await page.getByRole("button", { name: /^Notificações/ }).click();
+    const soundToggle = page.getByRole("button", { name: "Som das notificações" });
     await expect(soundToggle).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(soundToggle).toBeHidden();
-    await expect(page.getByRole("button", { name: /^Avisos/ })).toHaveAttribute(
+    await expect(page.getByRole("button", { name: /^Notificações/ })).toHaveAttribute(
       "aria-expanded",
       "false",
     );
@@ -302,7 +302,7 @@ test.describe("avisos", () => {
   test("conta nova não tem avisos", async ({ page }) => {
     await signUp(page, "Revendedor Sem Avisos");
     await gotoHydrated(page, "/onboarding");
-    await page.getByRole("button", { name: "Avisos", exact: true }).click();
+    await page.getByRole("button", { name: "Notificações", exact: true }).click();
     await expect(page.getByText(/Nada novo por aqui/)).toBeVisible();
   });
 });

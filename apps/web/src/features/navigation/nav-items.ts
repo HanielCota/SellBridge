@@ -70,7 +70,14 @@ export const SUPPLIER_NAV_ITEMS: NavItem[] = [
     group: "Vendas",
   },
   { label: "Vendas", to: "/fornecedor/painel/vendas", group: "Vendas" },
-  { label: "Mensagens", to: "/suporte/revendedores", badge: "storeMessages", group: "Vendas" },
+  {
+    label: "Mensagens",
+    to: "/suporte/revendedores",
+    badge: "storeMessages",
+    group: "Vendas",
+    // Its page has a SellBridge tab (support): the tab stays lit on both.
+    also: ["/suporte"],
+  },
   { label: "Recebimentos", to: "/fornecedor/painel/recebimentos", group: "Vendas" },
   { label: "Extrato", to: "/fornecedor/painel/extrato", group: "Vendas" },
   { label: "Produtos", to: "/fornecedor/painel/produtos", group: "Catálogo" },

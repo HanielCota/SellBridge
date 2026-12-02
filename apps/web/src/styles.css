@@ -16,6 +16,7 @@
 @import "./styles/staff-sidebar.css";
 @import "./styles/admin-console.css";
 @import "./styles/dashboard-motion.css";
+@import "./styles/notification-motion.css";
 
 @custom-variant dark (&:is(.dark *));
 

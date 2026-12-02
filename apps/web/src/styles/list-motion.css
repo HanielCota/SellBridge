@@ -36,6 +36,16 @@
   }
 }
 
+/*
+ * A conversation's lines: the latest ones enter in order on opening, a reply just sent enters at
+ * once. The order comes from the thread itself (thread-entrance.ts), not from nth-child.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .motion-thread-line {
+    animation: list-rise-small 360ms var(--ease-out-strong) backwards;
+  }
+}
+
 @keyframes list-rise {
   from {
     opacity: 0;
