@@ -33,6 +33,17 @@ export function marketplaceError(
 export const LABEL_NOT_READY_CAUSE = "label_not_ready";
 
 /**
+ * The marketplace is still deciding a cancellation or return request: the order keeps its last
+ * confirmed state, and the marketplace notifies again once it decides.
+ */
+export const ORDER_UNDER_REVIEW_CAUSE = "order_under_review";
+
+/** Whether the failure is an order whose cancellation or return the marketplace is deciding. */
+export function isOrderUnderReview(value: unknown): boolean {
+  return hasMarketplaceCause(value, ORDER_UNDER_REVIEW_CAUSE);
+}
+
+/**
  * The item was closed or deleted on the marketplace: updating it can never succeed again, so the
  * publication ends and a new item has to be published.
  */

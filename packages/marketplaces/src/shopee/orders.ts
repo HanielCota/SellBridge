@@ -2,7 +2,7 @@ import { BRAZILIAN_STATE_NAMES } from "@sellbridge/shared/brazilian-states";
 import { logger } from "@sellbridge/shared/logger";
 import { MAX_STORED_CENTS } from "@sellbridge/shared/money";
 import { z } from "zod";
-import { isFinalMarketplaceAnswer, marketplaceError } from "../errors.ts";
+import { isFinalMarketplaceAnswer, marketplaceError, ORDER_UNDER_REVIEW_CAUSE } from "../errors.ts";
 import { readableOrders } from "../readable-orders.ts";
 import { shippingAddressReading } from "../shipping-address.ts";
 import type { MarketplaceOrder, MarketplaceOrderBatch, StoreCredentials } from "../types.ts";
@@ -248,7 +248,7 @@ function mapOrder(
     if (unresolvedOrderStatus.safeParse(raw.order_status).success) {
       throw marketplaceError(
         "A Shopee ainda está analisando o cancelamento ou a devolução deste pedido.",
-        { retryable: true },
+        { retryable: true, causes: [ORDER_UNDER_REVIEW_CAUSE] },
       );
     }
 
