@@ -22,8 +22,9 @@ export function BrandIdentityFields({
   onChange,
 }: BrandIdentityFieldsProps) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid items-start gap-x-4 gap-y-3 sm:grid-cols-2">
       <TextField
+        reserveMessageLine
         id="brand-name"
         label="Nome da marca"
         value={values.name}
@@ -38,6 +39,7 @@ export function BrandIdentityFields({
         onChange={(niche) => onChange({ niche })}
       />
       <TextField
+        reserveMessageLine
         id="brand-city"
         label="Cidade de onde você envia"
         value={values.city}

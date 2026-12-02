@@ -1,3 +1,4 @@
+import { FieldFooter } from "@/components/form/form-field";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -25,6 +26,8 @@ export function SelectField(props: {
   placeholder?: string;
   hint?: string;
   onValueChange: (value: string) => void;
+  /** Keeps the line under the field even when empty, so an error that shows pushes nothing down. */
+  reserveMessageLine?: boolean;
 }) {
   const errorId = `${props.id}-error`;
   return (
@@ -52,13 +55,19 @@ export function SelectField(props: {
           ))}
         </SelectContent>
       </Select>
-      {props.error === null ? null : (
-        <p id={errorId} className="text-sm text-destructive">
-          {props.error}
-        </p>
-      )}
-      {props.hint === undefined ? null : (
-        <p className="text-footnote text-muted-foreground">{props.hint}</p>
+      {props.reserveMessageLine === true ? (
+        <FieldFooter errorId={errorId} message={props.error} note={props.hint} reserve />
+      ) : (
+        <>
+          {props.error === null ? null : (
+            <p id={errorId} className="text-sm text-destructive">
+              {props.error}
+            </p>
+          )}
+          {props.hint === undefined ? null : (
+            <p className="text-footnote text-muted-foreground">{props.hint}</p>
+          )}
+        </>
       )}
     </div>
   );

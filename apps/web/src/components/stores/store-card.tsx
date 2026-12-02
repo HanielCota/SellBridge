@@ -182,7 +182,7 @@ export function StoreGrid({
   onManageSuppliers,
 }: StoreGridProps) {
   return (
-    <ul className="grid gap-4 lg:grid-cols-2">
+    <ul className="motion-grid grid gap-4 [--enter-delay:80ms] lg:grid-cols-2">
       {sortStoresByUrgency(stores).map((store) => (
         <StoreCard
           key={store.id}

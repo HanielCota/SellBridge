@@ -1,5 +1,5 @@
 import { DeliveryIcon } from "@/components/icons/solar";
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -20,11 +20,61 @@ import {
   trackingSearchQueryOptions,
 } from "@/features/tracking/order-tracking.queries";
 import type { TrackingSearchResult } from "@/features/tracking/tracking-views";
+import { showsOpenedOrder } from "@/features/tracking/opened-order";
 import { errorMessage } from "@/lib/errors";
 import { BuyerLinkButton } from "./buyer-link-button";
 import { ManualTracking, TrackingParcel } from "./tracking-parcel";
 
-const INVALID_CODE_MESSAGE = `Confira o que foi digitado. O código dos Correios tem 2 letras, 9 números e 2 letras, como ${CORREIOS_CODE_EXAMPLE}. O número do pedido tem só números.`;
+const INVALID_CODE_MESSAGE = `Confira: código como ${CORREIOS_CODE_EXAMPLE} ou pedido só com números.`;
+
+/**
+ * Runs a search from the box. A text that is neither a code nor an order number comes back as the
+ * field's own message (only the server knows the reseller's codes from other carriers), and any
+ * message in the field takes the old result off the screen, so two messages never show at once.
+ */
+function useTrackingSearch(onTrackOrder: (orderId: string | undefined) => void) {
+  const queryClient = useQueryClient();
+  const [searched, setSearched] = useState<string | null>(null);
+  const [looking, setLooking] = useState(false);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const showFieldError = (message: string) => {
+    onTrackOrder(undefined);
+    setSearched(null);
+    setFieldError(message);
+  };
+  const search = async (query: string) => {
+    onTrackOrder(undefined);
+    setSearched(null);
+    setFieldError(null);
+    setLooking(true);
+    try {
+      // Always fresh: the same text again is a "look again", the carrier may have scanned since.
+      const result = await queryClient.fetchQuery({
+        ...trackingSearchQueryOptions(query),
+        staleTime: 0,
+      });
+      if (result.kind === "invalid_code") {
+        setFieldError(INVALID_CODE_MESSAGE);
+        return;
+      }
+      setSearched(query);
+    } catch {
+      // The result block reads the same query and shows the error with "Tentar de novo".
+      setSearched(query);
+    } finally {
+      setLooking(false);
+    }
+  };
+  return {
+    searched,
+    looking,
+    fieldError,
+    search,
+    showFieldError,
+    clearSearch: () => setSearched(null),
+    clearFieldError: () => setFieldError(null),
+  };
+}
 
 /**
  * The Pedidos "Rastreio" tab: one box for a tracking code or an order number, the result with
@@ -33,26 +83,16 @@ const INVALID_CODE_MESSAGE = `Confira o que foi digitado. O código dos Correios
 export function OrderTracking({
   trackOrder,
   onTrackOrder,
-  action,
 }: {
   trackOrder: string | undefined;
   onTrackOrder: (orderId: string | undefined) => void;
-  /** The page's own action, at the end of the search row. */
-  action?: ReactNode;
 }) {
-  const [searched, setSearched] = useState<string | null>(null);
-  const queryClient = useQueryClient();
+  const tracking = useTrackingSearch(onTrackOrder);
+  const { searched } = tracking;
   const sectionRef = useRef<HTMLElement>(null);
-  const search = (query: string) => {
-    onTrackOrder(undefined);
-    setSearched(query);
-    // The same text again is a "look again": the carrier may have scanned the parcel since.
-    if (query === searched) {
-      void queryClient.invalidateQueries({ queryKey: trackingSearchQueryOptions(query).queryKey });
-    }
-  };
   const showOrder = (orderId: string) => {
-    setSearched(null);
+    tracking.clearSearch();
+    tracking.clearFieldError();
     onTrackOrder(orderId);
     // The result opens above the list: without this, a tap on a phone seems to do nothing.
     const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -63,31 +103,51 @@ export function OrderTracking({
   };
   return (
     <section ref={sectionRef} className="space-y-4" aria-label="Rastreio dos pedidos">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start">
-        <TrackingSearchForm onSearch={search} />
-        {action === undefined ? null : (
-          // Level with the input under its label, like "Rastrear".
-          <div className="sm:mt-5.5 sm:ms-auto">{action}</div>
-        )}
-      </div>
-      {searched === null ? null : <SearchResult query={searched} />}
-      {searched === null && trackOrder !== undefined ? <OrderResult orderId={trackOrder} /> : null}
+      <TrackingSearchForm
+        error={tracking.fieldError}
+        looking={tracking.looking}
+        onSearch={(query) => void tracking.search(query)}
+        onInvalid={tracking.showFieldError}
+        onEdit={tracking.clearFieldError}
+      />
+      {tracking.looking ? <ResultSkeleton /> : null}
+      {/* A new search or another order rises in again; the same one refreshed stays still. */}
+      {searched === null ? null : (
+        <div key={searched} className="motion-rise">
+          <SearchResult query={searched} />
+        </div>
+      )}
+      {trackOrder !== undefined && showsOpenedOrder({ trackOrder, ...tracking }) ? (
+        <div key={trackOrder} className="motion-rise">
+          <OrderResult orderId={trackOrder} />
+        </div>
+      ) : null}
       <InTransitList onOpen={showOrder} />
     </section>
   );
 }
 
-function TrackingSearchForm({ onSearch }: { onSearch: (query: string) => void }) {
+function TrackingSearchForm({
+  error,
+  looking,
+  onSearch,
+  onInvalid,
+  onEdit,
+}: {
+  error: string | null;
+  looking: boolean;
+  onSearch: (query: string) => void;
+  onInvalid: (message: string) => void;
+  onEdit: () => void;
+}) {
   const [term, setTerm] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const parsed = trackingQuerySchema.safeParse({ query: term });
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? "Confira o que foi digitado");
+      onInvalid(parsed.error.issues[0]?.message ?? "Confira o que foi digitado");
       return;
     }
-    setError(null);
     onSearch(parsed.data.query);
   };
   return (
@@ -108,24 +168,63 @@ function TrackingSearchForm({ onSearch }: { onSearch: (query: string) => void })
           autoComplete="off"
           spellCheck={false}
           enterKeyHint="search"
+          reserveNote
           onChange={(value) => {
             setTerm(value);
-            setError(null);
+            onEdit();
           }}
         />
       </div>
       {/* Level with the input below the label (14px line + 8px gap), even under an error. */}
-      <Button type="submit" className="sm:mt-5.5">
-        Rastrear
+      <Button type="submit" className="sm:mt-5.5" disabled={looking}>
+        {looking ? "Rastreando…" : "Rastrear"}
       </Button>
     </form>
   );
 }
 
+/** A parcel in its own shape while the carrier is read: header, explanation, steps, code. */
 function ResultSkeleton() {
   return (
-    <output aria-busy="true" aria-label="Consultando rastreio">
-      <Skeleton className="h-56 rounded-3xl" />
+    <output
+      aria-busy="true"
+      aria-label="Consultando rastreio"
+      className="surface-card block space-y-5 rounded-3xl bg-card p-5 sm:p-6"
+    >
+      <div className="space-y-2">
+        <Skeleton className="h-4 w-44" />
+        <Skeleton className="h-3.5 w-56 max-w-full" />
+      </div>
+      <Skeleton className="h-24 rounded-xl" />
+      <div className="grid grid-cols-4 gap-2">
+        {PROGRESS_SKELETON.map((key) => (
+          <Skeleton key={key} className="h-3 rounded-full" />
+        ))}
+      </div>
+      <Skeleton className="h-16 rounded-2xl" />
+    </output>
+  );
+}
+
+const PROGRESS_SKELETON = ["a", "b", "c", "d"];
+const ROW_SKELETON = ["a", "b", "c", "d"];
+
+/** The list of parcels on their way, in its own shape while it loads. */
+function InTransitSkeleton() {
+  return (
+    <output aria-label="Carregando pedidos a caminho" className="block space-y-2">
+      <Skeleton className="h-5 w-36" />
+      <div className="surface-card divide-y rounded-3xl bg-card px-5">
+        {ROW_SKELETON.map((key) => (
+          <div key={key} className="flex items-center gap-3 py-4 sm:min-h-[7.5625rem]">
+            <div className="flex-1 space-y-2">
+              <Skeleton className="h-4 w-40" />
+              <Skeleton className="h-3.5 w-64 max-w-full" />
+            </div>
+            <Skeleton className="h-11 w-32 rounded-xl" />
+          </div>
+        ))}
+      </div>
     </output>
   );
 }
@@ -162,8 +261,9 @@ function ResultMessage({ children }: { children: string }) {
 }
 
 function TrackingResult({ result, query }: { result: TrackingSearchResult; query: string | null }) {
+  // The box shows this as its own message instead; a result read from the cache may still say it.
   if (result.kind === "invalid_code") {
-    return <ResultMessage>{INVALID_CODE_MESSAGE}</ResultMessage>;
+    return null;
   }
   if (result.kind === "order_not_found") {
     return (
@@ -207,7 +307,10 @@ function InTransitRowView({
   onOpen: (orderId: string) => void;
 }) {
   return (
-    <li className="flex flex-wrap items-center gap-3 py-4 sm:min-h-[7.5625rem]">
+    <li
+      // The hover tint is an inset, rounded layer, as on the other Pedidos lists.
+      className="group/row relative isolate flex flex-wrap items-center gap-3 py-4 sm:min-h-[7.5625rem] before:pointer-events-none before:absolute before:-inset-x-2.5 before:inset-y-1 before:-z-10 before:rounded-2xl before:bg-foreground/[0.03] before:opacity-0 before:transition-opacity before:duration-150 hover:before:opacity-100"
+    >
       <div className="min-w-0 flex-[1_1_12rem] space-y-0.5">
         <p className="truncate font-medium">Pedido {row.externalOrderId}</p>
         <p className="truncate text-sm text-muted-foreground">
@@ -231,7 +334,7 @@ function InTransitRowView({
 function InTransitList({ onOpen }: { onOpen: (orderId: string) => void }) {
   const query = useQuery(parcelsInTransitQueryOptions());
   if (query.isPending) {
-    return <Skeleton className="h-40 rounded-3xl" />;
+    return <InTransitSkeleton />;
   }
   if (query.isError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
@@ -246,11 +349,11 @@ function InTransitList({ onOpen }: { onOpen: (orderId: string) => void }) {
     );
   }
   return (
-    <section aria-labelledby="in-transit-title" className="space-y-2">
+    <section aria-labelledby="in-transit-title" className="motion-rise space-y-2">
       <h2 id="in-transit-title" className="section-title">
         Pedidos a caminho
       </h2>
-      <ul className="surface-card divide-y rounded-3xl bg-card px-5">
+      <ul className="motion-list surface-card divide-y rounded-3xl bg-card px-5">
         {query.data.map((row) => (
           <InTransitRowView key={row.shipmentId} row={row} onOpen={onOpen} />
         ))}

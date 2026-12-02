@@ -21,7 +21,7 @@ export function UsageMeter({
         <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-foreground/8">
           <div
             className={cn(
-              "h-full rounded-full transition-[width] duration-300 ease-out-strong motion-reduce:transition-none",
+              "usage-fill h-full rounded-full transition-[width] duration-300 ease-out-strong motion-reduce:transition-none",
               full ? "bg-destructive" : "bg-brand-strong",
             )}
             style={{ width: `${Math.max(ratio * 100, 2)}%` }}

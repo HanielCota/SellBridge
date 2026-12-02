@@ -106,7 +106,7 @@ export function ReportPreview({
       {products.length === 0 ? (
         <EmptyLine>Nenhuma venda no período.</EmptyLine>
       ) : (
-        <ol className="divide-y divide-border">
+        <ol className="motion-list divide-y divide-border">
           {products.map((product, index) => (
             <li key={product.title} className="flex items-center gap-3 py-2.5">
               <span className="w-4 shrink-0 text-footnote font-semibold text-muted-foreground tabular-nums">
@@ -190,7 +190,7 @@ export function StatementPreview({
       {latest.length === 0 ? (
         <EmptyLine>Nenhum pedido no período.</EmptyLine>
       ) : (
-        <ul className="divide-y divide-border">
+        <ul className="motion-list divide-y divide-border">
           {latest.map((row) => (
             <OrderLine key={row.id} row={row} />
           ))}

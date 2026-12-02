@@ -37,7 +37,7 @@ export function MissingFiscalNotice({
   return (
     <section
       aria-label="Produtos sem dados fiscais"
-      className="flex flex-col gap-3 rounded-2xl border border-amber-600 bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+      className="motion-rise flex flex-col gap-3 rounded-2xl border border-amber-600 bg-card px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="space-y-1">
         <h2 className="section-title">{productsWord(count)}</h2>

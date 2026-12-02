@@ -1,4 +1,4 @@
-import { type QueueDeadline, shortCountdownLabel } from "@sellbridge/shared/supplier-panel-orders";
+import type { QueueDeadline } from "@sellbridge/shared/supplier-panel-orders";
 import { Button } from "@/components/ui/button";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
 import { isPreparationStopped } from "@/features/fulfillment/shipping-block";
@@ -8,6 +8,7 @@ import { DeadlineIcon, liveUrgency } from "../orders/countdown-badge";
 import { ProblemList, RowAction } from "../orders/order-row-parts";
 import { HomeListRow, HomePhoto } from "./home-list";
 import { TERM_HINTS } from "@/components/icons/action-icons";
+import { homeDeadlineLines } from "./home-deadline";
 import { HintedText } from "@/components/ui/hint";
 
 /** "Vaso cerâmica P", or "Vaso cerâmica P e mais 1 item": the name the photo stands for. */
@@ -28,31 +29,41 @@ export function unitsOf(items: SupplierHomeOrderRow["items"]): number {
 
 /**
  * The deadline as plain text: gray while there is time, amber within the working day, red with
- * the alarm when under two hours or late. Only the pressing ones carry an icon. The group title
- * already says which deadline it is, so the row says only the time ("Atrasado há 3 h").
+ * the alarm when under two hours or late. Only the pressing ones carry an icon. The row names the
+ * step and the clock ("Postar em 11 h", "até hoje, 21:30"): a bare countdown did not say what
+ * was due by when.
  */
 function DeadlineText({ deadline, now }: { deadline: QueueDeadline | null; now: Date }) {
   const { urgency } = liveUrgency(deadline, now);
-  const remainingMilliseconds = deadline === null ? null : deadline.at.getTime() - now.getTime();
-  const label = shortCountdownLabel({ deadline, remainingMilliseconds });
+  const { main, until } = homeDeadlineLines(deadline, now);
   const pressing = urgency === "overdue" || urgency === "danger";
   return (
     <HintedText
       label={urgency === "overdue" ? TERM_HINTS.overdueDeadline : TERM_HINTS.openDeadline}
       focusable={false}
     >
-      <span
-        className={cn(
-          "inline-flex items-center gap-1 text-footnote whitespace-nowrap tabular-nums",
-          pressing && "font-medium text-destructive",
-          urgency === "warning" && "font-medium text-amber-700 dark:text-amber-300",
-          urgency === "normal" && "text-muted-foreground",
+      <span className="inline-flex flex-col items-end">
+        <span
+          className={cn(
+            "inline-flex items-center gap-1 text-footnote whitespace-nowrap tabular-nums",
+            pressing && "font-medium text-destructive",
+            urgency === "warning" && "font-medium text-amber-700 dark:text-amber-300",
+            urgency === "normal" && "text-muted-foreground",
+          )}
+          // The label follows the clock: the server render and hydration may differ by a minute.
+          suppressHydrationWarning
+        >
+          {pressing ? <DeadlineIcon urgency={urgency} className="size-4" /> : null}
+          {main}
+        </span>
+        {until === null ? null : (
+          <span
+            className="block text-right text-xs whitespace-nowrap text-muted-foreground"
+            suppressHydrationWarning
+          >
+            {until}
+          </span>
         )}
-        // The label follows the clock: the server render and hydration may differ by a minute.
-        suppressHydrationWarning
-      >
-        {pressing ? <DeadlineIcon urgency={urgency} className="size-4" /> : null}
-        {label}
       </span>
     </HintedText>
   );

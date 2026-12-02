@@ -23,6 +23,8 @@ interface FiscalFieldsProps {
   reasons: ReasonsByField;
   onChange: (change: Partial<PanelFormValues>) => void;
   taxDefaults: SupplierTaxSetup | null;
+  /** The product's own weight is asked beside the package weight, in the shipping step. */
+  netWeightElsewhere?: boolean;
 }
 
 function errorsOf(errors: Readonly<Record<string, string>>, field: string): string[] {
@@ -30,7 +32,7 @@ function errorsOf(errors: Readonly<Record<string, string>>, field: string): stri
   return message === undefined ? [] : [message];
 }
 
-function useFiscalChange(props: FiscalFieldsProps) {
+function useFiscalChange(props: Pick<FiscalFieldsProps, "values" | "onChange">) {
   return (change: Partial<ProductFiscalFormValues>) =>
     props.onChange({ fiscal: { ...props.values.fiscal, ...change } });
 }
@@ -82,6 +84,21 @@ function unitPlaceholder(taxDefaults: SupplierTaxSetup | null): string {
   return `Padrão da Marca: ${PRODUCT_UNIT_LABELS[taxDefaults.defaults.unit]}`;
 }
 
+/** The product's weight without its package, which the invoice needs. */
+export function NetWeightField(props: Pick<FiscalFieldsProps, "values" | "errors" | "onChange">) {
+  const change = useFiscalChange(props);
+  return (
+    <FiscalTextField
+      field="fiscal.netWeightGrams"
+      label="Peso do produto sem embalagem (g)"
+      value={props.values.fiscal.netWeight}
+      placeholder="Ex.: 300"
+      errors={props.errors}
+      onValueChange={(netWeight) => change({ netWeight })}
+    />
+  );
+}
+
 function ProductFiscalCodes(props: FiscalFieldsProps) {
   const { values, errors, reasons } = props;
   const change = useFiscalChange(props);
@@ -127,14 +144,7 @@ function ProductFiscalCodes(props: FiscalFieldsProps) {
         errors={errors}
         onValueChange={(cest) => change({ cest })}
       />
-      <FiscalTextField
-        field="fiscal.netWeightGrams"
-        label="Peso do produto sem embalagem (g)"
-        value={values.fiscal.netWeight}
-        placeholder="Ex.: 300"
-        errors={errors}
-        onValueChange={(netWeight) => change({ netWeight })}
-      />
+      {props.netWeightElsewhere === true ? null : <NetWeightField {...props} />}
     </div>
   );
 }
@@ -160,8 +170,12 @@ function NoTaxDefaults() {
   return (
     <p className="text-sm text-muted-foreground">
       Impostos: preencha os padrões da sua empresa em{" "}
-      <Link to="/fornecedor/painel/marca" className="font-medium text-brand-text underline">
-        Marca → Dados fiscais da empresa
+      <Link
+        to="/fornecedor/painel/marca"
+        search={{ secao: "nota-fiscal" }}
+        className="font-medium text-brand-text underline"
+      >
+        Marca → Nota fiscal
       </Link>
       . Eles valem para todos os produtos.
     </p>
