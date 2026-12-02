@@ -28,7 +28,7 @@ async function refusalOf(response: Response): Promise<Error> {
 }
 
 /**
- * "Baixar produtos" and "Baixar planilha modelo": each click answers at once ("Preparando..."),
+ * "Baixar produtos" and "Baixar planilha modelo": each click answers at once ("Preparando…"),
  * then says the file arrived or why not. A second click while one runs does nothing.
  */
 export function useProductSpreadsheet(supplierId: string) {
@@ -56,7 +56,7 @@ export function useProductSpreadsheet(supplierId: string) {
   }
 
   function exportProducts(filters: ProductExportFilters) {
-    void runOnce("Preparando a planilha dos produtos...", async () => {
+    void runOnce("Preparando a planilha dos produtos…", async () => {
       const response = await fetch(withProfile(productExportHref(filters)), {
         signal: AbortSignal.timeout(EXPORT_TIMEOUT_MS),
       });
@@ -70,7 +70,7 @@ export function useProductSpreadsheet(supplierId: string) {
   }
 
   function downloadTemplate() {
-    void runOnce("Preparando a planilha modelo...", async () => {
+    void runOnce("Preparando a planilha modelo…", async () => {
       const files = await queryClient.fetchQuery(supplierImportFilesQueryOptions(supplierId));
       downloadCsv(TEMPLATE_FILE_NAME, files.templateCsv);
       return `Planilha modelo baixada: ${TEMPLATE_FILE_NAME}`;

@@ -59,7 +59,7 @@ function pickupWhen(choice: ShopeePickupChoice): string {
 }
 
 // One click only: the button says what is happening and a second click sends nothing.
-const SUBMIT_ONCE = `document.querySelector("form").addEventListener("submit",function(event){var button=event.target.querySelector("button");if(button.disabled){event.preventDefault();return;}button.disabled=true;button.textContent="Agendando a coleta...";});`;
+const SUBMIT_ONCE = `document.querySelector("form").addEventListener("submit",function(event){var button=event.target.querySelector("button");if(button.disabled){event.preventDefault();return;}button.disabled=true;button.textContent="Agendando a coleta…";});`;
 
 export interface PickupConfirmation {
   /** The marketplace's order number, as the person sees it on Shopee. */

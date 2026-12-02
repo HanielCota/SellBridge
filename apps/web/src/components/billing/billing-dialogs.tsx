@@ -91,7 +91,7 @@ export function PaymentMethodDialog({
           />
         </div>
         {pending ? (
-          <output className="block text-sm text-muted-foreground">Abrindo o pagamento...</output>
+          <output className="block text-sm text-muted-foreground">Abrindo o pagamento…</output>
         ) : null}
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -162,7 +162,7 @@ export function PlanChangeDialog({
   const current =
     planById(data.access.kind === "plan" ? data.access.planId : null) ?? billingPlan(target.id);
   const copy = quote.data === undefined ? null : changeCopy(quote.data, target, current);
-  const waiting = quote.isError ? errorMessage(quote.error) : "Calculando o valor...";
+  const waiting = quote.isError ? errorMessage(quote.error) : "Calculando o valor…";
   return (
     <ConfirmDialog
       open={open}
@@ -170,7 +170,7 @@ export function PlanChangeDialog({
       title={`Mudar para o ${target.name}`}
       description={copy?.description ?? waiting}
       confirmLabel={copy?.confirmLabel ?? "Confirmar"}
-      pendingLabel={change.isPending ? "Enviando..." : "Espere…"}
+      pendingLabel={change.isPending ? "Enviando…" : "Espere…"}
       isPending={change.isPending || copy === null}
       onConfirm={() => change.mutate(undefined, { onSuccess: () => onOpenChange(false) })}
     />
