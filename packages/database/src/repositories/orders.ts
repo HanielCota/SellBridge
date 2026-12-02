@@ -29,6 +29,8 @@ export interface IncomingOrder {
   externalOrderId: string;
   status: (typeof orders.$inferInsert)["status"];
   totalCents: number;
+  /** True when the channel did not confirm the total this time: a stored total is kept. */
+  totalIsEstimate?: boolean | undefined;
   /** Omitted when the channel has yet to report its fee. */
   marketplaceFeeCents?: number | undefined;
   /** Money given back to the buyer so far; omitted when the source does not report it. */
@@ -406,6 +408,9 @@ async function writeOrder(write: OrderWrite): Promise<UpsertOrderResult> {
     )
     .for("update");
   if (existing) {
+    // A total the channel did not confirm (no discount known) never replaces a stored one.
+    const totalCents =
+      write.order.totalIsEstimate === true ? existing.totalCents : write.order.totalCents;
     const status = keptProgress(
       existing.status,
       await reconciledOrderStatus(
@@ -415,7 +420,7 @@ async function writeOrder(write: OrderWrite): Promise<UpsertOrderResult> {
       ),
     );
     const updated = await updateExistingOrder(
-      { ...write, order: { ...write.order, status } },
+      { ...write, order: { ...write.order, status, totalCents } },
       existing,
     );
     if (status === "cancelled") {
@@ -426,7 +431,7 @@ async function writeOrder(write: OrderWrite): Promise<UpsertOrderResult> {
       tenantId: write.tenantId,
       orderId: existing.id,
       status,
-      totalCents: write.order.totalCents,
+      totalCents,
       refundedCents: write.order.refundedCents,
     });
     return { ...updated, stockMoves };

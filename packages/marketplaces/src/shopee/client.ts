@@ -280,6 +280,8 @@ interface ShopCall {
   readonly json?: unknown;
   /** A file upload (multipart): sent instead of `json`. */
   readonly form?: FormData;
+  /** A POST that only reads: a timeout or a Shopee-side failure is safe to ask again. */
+  readonly readOnly?: boolean;
 }
 
 export type ShopRequest<TResponse> = ShopCall & Omit<ReadOptions<TResponse>, "isIdempotent">;
@@ -322,7 +324,7 @@ async function callShop(
     context.fetchImplementation,
     `${shopeeHosts(context.config).api}${request.path}?${query.toString()}`,
     { method: request.method, headers, body },
-    retry,
+    { ...retry, readOnly: request.readOnly === true },
   );
 }
 
@@ -331,7 +333,10 @@ export async function requestShop<TResponse>(
   request: ShopRequest<TResponse>,
 ): Promise<TResponse> {
   const response = await callShop(context, request, "application/json");
-  return readPayload(response, { ...request, isIdempotent: request.method === "GET" });
+  return readPayload(response, {
+    ...request,
+    isIdempotent: request.method === "GET" || request.readOnly === true,
+  });
 }
 
 /** The shipping-document API returns the PDF directly, or an API error in JSON. */
