@@ -953,6 +953,36 @@ describe("User Products", () => {
     expect(calls.some((call) => call.url === `${API}/items`)).toBe(false);
     expect(guard.beforeCreate).not.toHaveBeenCalled();
   });
+
+  it("publishes a product the reseller grouped alone, under its title, without User Products", async () => {
+    const { ml, calls } = connector({ ...publishRoutes });
+
+    await ml.publishProduct(store, {
+      ...product,
+      familyName: "Botinha Infantil Feminina",
+      familyOptional: true,
+    });
+
+    const created = JSON.parse(calls.find((call) => call.url === `${API}/items`)?.body ?? "{}");
+    expect(created.title).toBe(product.title.slice(0, 60));
+    expect(created).not.toHaveProperty("family_name");
+  });
+
+  it("keeps a product the reseller grouped in the family with User Products", async () => {
+    const { ml, calls } = connector({
+      ...publishRoutes,
+      [`GET ${API}/users/999`]: () => json(200, { tags: ["user_product_seller"] }),
+    });
+
+    await ml.publishProduct(store, {
+      ...product,
+      familyName: "Botinha Infantil Feminina",
+      familyOptional: true,
+    });
+
+    const created = JSON.parse(calls.find((call) => call.url === `${API}/items`)?.body ?? "{}");
+    expect(created.family_name).toBe("Botinha Infantil Feminina");
+  });
 });
 
 const remoteItem = {
