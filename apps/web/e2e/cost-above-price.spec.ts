@@ -109,7 +109,7 @@ test("o fornecedor sobe o custo acima do preço e o revendedor vê o anúncio pa
     "Pausado",
   );
 
-  await page.getByRole("button", { name: /^Avisos/ }).click();
+  await page.getByRole("button", { name: /^Notificações/ }).click();
   await expect(page.getByText(`Anúncio pausado: ${productTitle}`)).toBeVisible();
   await expect(page.getByText("Custo subiu. Aumente o preço para vender.")).toBeVisible();
   await page.keyboard.press("Escape");

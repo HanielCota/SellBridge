@@ -15,7 +15,7 @@ import {
   pauseTransition,
   RETRYABLE_TARGET_STATUS,
 } from "@sellbridge/shared/listing-rules";
-import { and, count, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
+import { and, count, eq, inArray, isNotNull, or, type SQL, sql } from "drizzle-orm";
 import type { Database, DatabaseExecutor } from "../client.ts";
 import {
   listings,
@@ -30,6 +30,8 @@ import { availabilityColumns } from "./listing-overview.ts";
 import { productWeightGrams } from "./sql/product-weight.ts";
 import { targetMatchesStoreSupplier } from "./sql/store-supplier-match.ts";
 import { shareLockListingSources } from "./lock-product-source.ts";
+
+type TargetStatus = (typeof listingTargets.$inferSelect)["status"];
 
 const SELLER: ListingPauseReason = "seller";
 const DISCONNECTED: ListingPauseReason = "store_disconnected";
@@ -70,11 +72,44 @@ async function unavailableAmong(executor: DatabaseExecutor, ids: readonly string
   });
 }
 
+const DISCONNECTED_STORE_MESSAGE =
+  "A loja deste anúncio está desconectada. Reconecte a loja em Lojas para pausar ou reativar.";
+
+/** The target's store is still linked: a disconnected one has no access left to sync with. */
+function targetOnLinkedStore(): SQL {
+  return sql`exists (select 1 from ${storeConnections}
+    where ${storeConnections.id} = ${listingTargets.storeConnectionId}
+      and ${storeConnections.status} <> 'disconnected')`;
+}
+
+/** Whether any of the listings has a target in `status` on a disconnected store. */
+async function hasTargetOnDisconnectedStore(
+  executor: DatabaseExecutor,
+  tenantId: string,
+  listingIds: readonly string[],
+  status: TargetStatus,
+): Promise<boolean> {
+  const [row] = await executor
+    .select({ id: listingTargets.id })
+    .from(listingTargets)
+    .where(
+      and(
+        eq(listingTargets.tenantId, tenantId),
+        inArray(listingTargets.listingId, [...listingIds]),
+        eq(listingTargets.status, status),
+        sql`not ${targetOnLinkedStore()}`,
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
+}
+
 /**
  * Pauses or resumes the listings in every store where they are live. Paused listings
  * are kept at zero stock on the marketplace by the sync job. Resuming skips products the
- * supplier keeps off, and refuses when every listing asked is one of them. Returns the
- * targets changed.
+ * supplier keeps off, and refuses when every listing asked is one of them. Stores the reseller
+ * disconnected are skipped, and refused when nothing else would change. Returns the targets
+ * changed.
  */
 export async function setListingsPaused(
   database: DatabaseExecutor,
@@ -104,9 +139,16 @@ export async function setListingsPaused(
           eq(listingTargets.status, transition.from),
           // A shop moved to another supplier keeps those listings paused.
           paused ? undefined : targetMatchesStoreSupplier(),
+          targetOnLinkedStore(),
         ),
       )
       .returning({ id: listingTargets.id });
+    if (
+      changed.length === 0 &&
+      (await hasTargetOnDisconnectedStore(transaction, tenantId, listingIds, transition.from))
+    ) {
+      throw conflictError(DISCONNECTED_STORE_MESSAGE);
+    }
     return changed.length;
   });
 }
