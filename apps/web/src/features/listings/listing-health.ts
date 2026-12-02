@@ -42,9 +42,25 @@ function pauseReasonLabel(paused: readonly ListingStoreStatus[]): string | null 
   return reason === null ? null : LISTING_PAUSE_REASON_LABELS[reason];
 }
 
+const RECONNECT_REASON = "Reconecte a loja para voltar a vender este produto.";
+
+/** "Loja X desconectada" for a single store, "3 lojas desconectadas" otherwise. */
+function disconnectedLabel(stores: readonly ListingStoreStatus[]): string {
+  const [onlyStore] = stores;
+  if (stores.length === 1 && onlyStore) {
+    return `${onlyStore.storeName} desconectada`;
+  }
+  return `${stores.length} lojas desconectadas`;
+}
+
+/** Whether a store of the listing was disconnected, so reconnecting it is the way back. */
+export function hasDisconnectedStore(row: ListingOverviewRow): boolean {
+  return row.stores.some((store) => store.storeDisconnected);
+}
+
 /**
  * Problems first: a product the supplier no longer offers (whatever the stores say, it is the
- * cause), a failed store, a supplier out of stock, then work in progress and pauses. Only when
+ * cause), a disconnected store (nothing on it syncs until it is reconnected), a failed store, a supplier out of stock, then work in progress and pauses. Only when
  * nothing needs attention does the card say where the product is live.
  */
 export function listingHealth(row: ListingOverviewRow): ListingHealth {
@@ -53,6 +69,14 @@ export function listingHealth(row: ListingOverviewRow): ListingHealth {
       tone: "attention",
       label: unavailableListingLabel(row.unavailable),
       reason: unavailableListingMessage(row.unavailable),
+    };
+  }
+  const disconnected = row.stores.filter((store) => store.storeDisconnected);
+  if (disconnected.length > 0) {
+    return {
+      tone: "attention",
+      label: disconnectedLabel(disconnected),
+      reason: RECONNECT_REASON,
     };
   }
   const failed = storesWith(row.stores, ["error"]);

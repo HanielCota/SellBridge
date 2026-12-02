@@ -21,6 +21,7 @@ function store(
     publishedAt: null,
     storeName,
     marketplace: "mock",
+    storeDisconnected: false,
   };
 }
 
@@ -67,6 +68,26 @@ describe("listingHealth", () => {
       label: "No ar na Loja A",
       reason: null,
     });
+  });
+
+  it("says a disconnected store's listing is off, with the way back, instead of live", () => {
+    const row = listing([{ ...store("Loja A", "published"), storeDisconnected: true }]);
+
+    expect(listingHealth(row)).toEqual({
+      tone: "attention",
+      label: "Loja A desconectada",
+      reason: "Reconecte a loja para voltar a vender este produto.",
+    });
+  });
+
+  it("counts the disconnected stores when there are several", () => {
+    const row = listing([
+      { ...store("A", "published"), storeDisconnected: true },
+      { ...store("B", "paused"), storeDisconnected: true },
+      store("C", "published"),
+    ]);
+
+    expect(listingHealth(row).label).toBe("2 lojas desconectadas");
   });
 
   it("counts the stores when there are several", () => {

@@ -23,6 +23,7 @@ function store(
     publishedAt: null,
     storeName: "Loja",
     marketplace: "mercado_livre",
+    storeDisconnected: false,
     ...overrides,
   };
 }
