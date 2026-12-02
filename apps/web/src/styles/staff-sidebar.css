@@ -242,6 +242,27 @@
   background: oklch(0.53 0.22 27);
 }
 
+/* On a phone the bubble covers values and fields: it steps aside while the page is read down. */
+@media (max-width: 63.999rem) {
+  .staff-support-link {
+    transition:
+      opacity 180ms ease,
+      translate 180ms ease;
+  }
+
+  .staff-support-link[data-tucked-away] {
+    opacity: 0;
+    translate: 0 1.5rem;
+    pointer-events: none;
+  }
+}
+
+@media (max-width: 63.999rem) and (prefers-reduced-motion: reduce) {
+  .staff-support-link {
+    transition: none;
+  }
+}
+
 body:has(.app-sidebar-drawer[data-state="open"]) .staff-support-link {
   visibility: hidden;
 }
