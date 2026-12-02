@@ -39,6 +39,21 @@ const claimCheckResponseSchema = z.object({
   unsupportedClaims: z.array(z.string()).max(100),
 });
 
+/** Camera angles that worked in the 01/12 trial; "opposite side" only mirrored the product. */
+export const CAMERA_ANGLES = {
+  front: "a straight-on front view at the product's height",
+  threeQuarter: "a three-quarter view, turned about 30 degrees from the front",
+  topDown: "a top-down view from directly above",
+} as const;
+
+export type CameraAngle = keyof typeof CAMERA_ANGLES;
+
+export interface PhotoRequest {
+  angle: CameraAngle;
+  /** The cover always goes on plain white; other photos keep the supplier's scene. */
+  whiteBackground: boolean;
+}
+
 export interface ListingAiProviderKeys {
   deepSeekApiKey: string;
   openAiApiKey: string;
@@ -258,10 +273,28 @@ Return only the rewritten description, without Markdown or a preamble.`;
   return { value: supported ? rewrite : null, usage: sumUsage(usage, check.usage) };
 }
 
+/** The 4-block prompt from the 01/12 trial: product kept identical, one change, keep list, exclusions. */
+export function photoPrompt({ angle, whiteBackground }: PhotoRequest): string {
+  const keep = whiteBackground
+    ? "Lighting and the whole product in frame as in the reference, but the background must be plain pure white (#FFFFFF), seamless, with only a soft natural shadow under the product."
+    : "Background, lighting, the accessories and how they are arranged, and the whole product in frame, as in the reference.";
+
+  return `PRODUCT (must stay identical): The product is exactly the one in the reference image. Preserve its
+shape, proportions, colors, materials, texture, seams, buttons, logos and printed text exactly.
+
+CHANGE (only this): Change only the camera angle: ${CAMERA_ANGLES[angle]}.
+
+KEEP THE SAME: ${keep}
+
+DO NOT: Do not add text, badges, prices, other products or people. Do not mirror the product or any
+letters. If a part of the product is not visible in the reference, show as little of it as possible
+instead of inventing details. Square e-commerce gallery photo.`;
+}
+
 async function generateImage(
   { apiKey, fetchImplementation }: ProviderRequest,
   reference: Photo,
-  scene: string,
+  photo: PhotoRequest,
 ): Promise<{
   value: GeneratedPhoto | null;
   usage: ListingAiUsage | null;
@@ -276,14 +309,7 @@ async function generateImage(
     new Blob([new Uint8Array(reference.bytes)], { type: reference.mimeType }),
     `product.${reference.mimeType.slice("image/".length)}`,
   );
-  form.set(
-    "prompt",
-    `Edit the background and framing only. Keep the exact photographed product intact:
-preserve shape, color, material, texture, branding, visible markings, orientation and included
-parts. Do not fabricate new sides, obscure details, add props, text, badges or claims, or remove
-existing markings. Keep the whole item visible in an additional square product gallery photo.
-${scene}`,
-  );
+  form.set("prompt", photoPrompt(photo));
   const response = await fetchImplementation("https://api.openai.com/v1/images/edits", {
     method: "POST",
     headers: { authorization: `Bearer ${apiKey}` },
@@ -300,13 +326,13 @@ ${scene}`,
   }
 
   const image = Buffer.from(imageData, "base64");
-  const photo = catalogPhoto(image);
+  const generated = catalogPhoto(image);
 
-  if (photo?.mimeType !== "image/png" || image.equals(reference.bytes)) {
+  if (generated?.mimeType !== "image/png" || image.equals(reference.bytes)) {
     return { value: null, usage };
   }
 
-  return { value: { image, imageMimeType: photo.mimeType }, usage };
+  return { value: { image, imageMimeType: generated.mimeType }, usage };
 }
 
 export function createListingAiProvider(keys: ListingAiProviderKeys, fetchImplementation = fetch) {
@@ -315,6 +341,6 @@ export function createListingAiProvider(keys: ListingAiProviderKeys, fetchImplem
   return {
     description: (source: string, approach: string) =>
       generateDescription(deepSeek, source, approach),
-    image: (reference: Photo, scene: string) => generateImage(openAi, reference, scene),
+    image: (reference: Photo, photo: PhotoRequest) => generateImage(openAi, reference, photo),
   };
 }

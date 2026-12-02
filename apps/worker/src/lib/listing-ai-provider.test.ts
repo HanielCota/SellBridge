@@ -1,10 +1,14 @@
 import { describe, expect, it, vi } from "vitest";
-import { createListingAiProvider } from "./listing-ai-provider.ts";
+import { createListingAiProvider, photoPrompt } from "./listing-ai-provider.ts";
 
 const KEYS = { deepSeekApiKey: "deepseek-test-key", openAiApiKey: "openai-test-key" };
 const SOURCE = "Tênis de corrida com cabedal em tecido respirável. Tamanhos 34 a 44.";
 const REWRITE = "Com cabedal em tecido respirável, este tênis de corrida vem nos tamanhos 34 a 44.";
 const USAGE = { prompt_tokens: 100, completion_tokens: 50 };
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK2sAAAAASUVORK5CYII=",
+  "base64",
+);
 
 function deepSeekAnswer(content: string) {
   return Response.json({
@@ -70,5 +74,40 @@ describe("description", () => {
     const result = await provider.description(SOURCE, "Start with the main function.");
 
     expect(result.value).toBeNull();
+  });
+});
+
+describe("photoPrompt", () => {
+  it("puts the cover on plain white seen from the front", () => {
+    const prompt = photoPrompt({ angle: "front", whiteBackground: true });
+
+    expect(prompt).toContain("straight-on front view");
+    expect(prompt).toContain("plain pure white (#FFFFFF)");
+  });
+
+  it("keeps the supplier's scene and changes only the angle on the other photos", () => {
+    const prompt = photoPrompt({ angle: "threeQuarter", whiteBackground: false });
+
+    expect(prompt).toContain("Change only the camera angle: a three-quarter view");
+    expect(prompt).toContain("Background, lighting, the accessories");
+    expect(prompt).not.toContain("#FFFFFF");
+  });
+});
+
+describe("image", () => {
+  it("sends the angle prompt with the supplier photo", async () => {
+    const fetchImplementation = vi.fn<typeof fetch>(async () =>
+      Response.json({
+        data: [{ b64_json: Buffer.concat([PNG, Buffer.from([1])]).toString("base64") }],
+      }),
+    );
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const photo = { angle: "topDown", whiteBackground: false } as const;
+
+    const result = await provider.image({ bytes: PNG, mimeType: "image/png" }, photo);
+
+    const form = fetchImplementation.mock.calls[0]?.[1]?.body;
+    expect(form instanceof FormData ? form.get("prompt") : null).toBe(photoPrompt(photo));
+    expect(result.value?.imageMimeType).toBe("image/png");
   });
 });

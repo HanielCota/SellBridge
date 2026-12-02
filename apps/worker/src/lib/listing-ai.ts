@@ -21,6 +21,7 @@ import {
   IMAGE_MODEL,
   type ListingAiProviderKeys,
   type ListingAiUsage,
+  type PhotoRequest,
 } from "./listing-ai-provider.ts";
 
 const DESCRIPTION_APPROACHES = [
@@ -29,22 +30,11 @@ const DESCRIPTION_APPROACHES = [
   "Lead with the most specific verified feature and group related specifications together.",
   "Start with a concise product overview and put detailed specifications at the end.",
 ] as const;
-const BACKDROPS = [
-  "warm ivory",
-  "neutral pale gray",
-  "matte cream",
-  "desaturated sage",
-  "pale taupe",
-  "cool off-white",
-  "light stone",
-  "warm beige",
-  "very light blue-gray",
-] as const;
-const COMPOSITIONS = [
-  "Use a seamless studio sweep and even diffused lighting.",
-  "Use a matte studio surface and a soft shadow. Place the item slightly lower in the frame.",
-  "Use a minimalist solid studio background with extra negative space around the item.",
-] as const;
+const GALLERY_PHOTOS = [
+  { angle: "front", whiteBackground: true },
+  { angle: "threeQuarter", whiteBackground: false },
+  { angle: "topDown", whiteBackground: false },
+] as const satisfies readonly PhotoRequest[];
 const downloadReference = downloadPublicImage(resolveHostWithDns);
 
 type PublicationStore = Pick<TargetForPublishing["store"], "id" | "marketplace" | "shopName">;
@@ -144,18 +134,18 @@ async function personalizedGallery(
   original: readonly string[],
   appUrl: string,
 ) {
-  const { database, scope, provider, byStep, shopStyle } = generation;
+  const { database, scope, provider, byStep } = generation;
   const [cover, ...otherImages] = original;
 
   if (cover === undefined) {
     return original;
   }
 
-  const needsReference = COMPOSITIONS.some((_, index) => !byStep.has(index + 1));
+  const needsReference = GALLERY_PHOTOS.some((_, index) => !byStep.has(index + 1));
   const reference = needsReference ? await loadReference(cover, scope) : null;
   const images = new Map<string, string>();
 
-  for (const [index, composition] of COMPOSITIONS.entries()) {
+  for (const [index, photo] of GALLERY_PHOTOS.entries()) {
     const step = index + 1;
     const prior = byStep.get(step);
 
@@ -172,10 +162,8 @@ async function personalizedGallery(
       return original;
     }
 
-    const backdrop = BACKDROPS[(shopStyle + step) % BACKDROPS.length];
-    const scene = `Use a ${backdrop} backdrop. ${composition}`;
     const generated = await generateStep(database, { ...scope, step, model: IMAGE_MODEL }, () =>
-      provider.image(reference, scene),
+      provider.image(reference, photo),
     );
 
     if (generated === null) {
