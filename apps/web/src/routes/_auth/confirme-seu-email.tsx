@@ -72,7 +72,7 @@ function CheckEmailSteps() {
 function CheckEmailPage() {
   const email = usePendingEmail();
   return (
-    <div className="space-y-8">
+    <div className="motion-list space-y-8">
       <CheckEmailHeader email={email} />
       <div className="grid gap-5">
         <CheckEmailSteps />

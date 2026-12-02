@@ -2,6 +2,7 @@ import type { ComponentProps } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { HintedText } from "@/components/ui/hint";
+import { cn } from "@/lib/utils";
 
 /** Extracts a readable message from TanStack Form errors (Standard Schema issues or strings). */
 export function firstErrorMessage(errors: readonly unknown[]): string | null {
@@ -26,6 +27,48 @@ interface TextFieldProps extends Omit<ComponentProps<typeof Input>, "id" | "onCh
   value: string;
   errors: readonly unknown[];
   onValueChange: (value: string) => void;
+  /** A short line under the field (an example, a rule); an error takes its place while it shows. */
+  note?: string | undefined;
+  /** Keeps the line under the field even when empty, so an error that shows pushes nothing down. */
+  reserveMessageLine?: boolean | undefined;
+}
+
+/**
+ * The line under a field: its error, else its note. With room reserved, the error and the note
+ * share one spot sized to the taller, so the error showing or clearing moves nothing.
+ */
+export function FieldFooter({
+  errorId,
+  message,
+  note,
+  reserve,
+}: {
+  errorId: string;
+  message: string | null;
+  note: string | undefined;
+  reserve: boolean;
+}) {
+  const error =
+    message === null ? null : (
+      <p id={errorId} className="text-sm text-destructive">
+        {message}
+      </p>
+    );
+  if (!reserve && note === undefined) return error;
+  return (
+    <div className={cn("grid *:col-start-1 *:row-start-1", reserve && "min-h-5")}>
+      {note === undefined ? null : (
+        <p
+          aria-live="polite"
+          className={cn("text-xs text-muted-foreground", message !== null && "invisible")}
+          aria-hidden={message === null ? undefined : true}
+        >
+          {note}
+        </p>
+      )}
+      {error}
+    </div>
+  );
 }
 
 export function TextField({
@@ -35,6 +78,8 @@ export function TextField({
   value,
   errors,
   onValueChange,
+  note,
+  reserveMessageLine = false,
   ...inputProps
 }: TextFieldProps) {
   const message = firstErrorMessage(errors);
@@ -58,11 +103,7 @@ export function TextField({
         aria-describedby={message ? errorId : undefined}
         {...inputProps}
       />
-      {message ? (
-        <p id={errorId} className="text-sm text-destructive">
-          {message}
-        </p>
-      ) : null}
+      <FieldFooter errorId={errorId} message={message} note={note} reserve={reserveMessageLine} />
     </div>
   );
 }

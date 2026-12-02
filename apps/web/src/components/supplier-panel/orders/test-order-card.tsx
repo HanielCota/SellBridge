@@ -52,7 +52,7 @@ function NoTestOrder({ supplierId }: { supplierId: string }) {
   return (
     <section
       aria-label="Pedido de teste"
-      className="surface-card flex flex-col gap-3 rounded-3xl bg-card p-5 sm:flex-row sm:items-center sm:justify-between"
+      className="motion-rise surface-card flex flex-col gap-3 rounded-3xl bg-card p-5 sm:flex-row sm:items-center sm:justify-between"
     >
       <div className="space-y-1">
         <h2 className="section-title">Quer ver como um pedido anda?</h2>
@@ -289,7 +289,7 @@ function ActiveTestOrder({
   return (
     <section
       aria-label="Pedido de teste"
-      className="surface-card space-y-4 rounded-3xl bg-card p-5 ring-2 ring-sky-500/40"
+      className="motion-rise surface-card space-y-4 rounded-3xl bg-card p-5 ring-2 ring-sky-500/40"
     >
       <TestOrderHeader
         order={order}
@@ -315,10 +315,27 @@ function ActiveTestOrder({
  * The supplier's simulated order on top of Pedidos: an invitation to create one, or the test
  * order itself walking the same steps as a real one, clearly marked as a test.
  */
+/** The invitation card in its own shape while it loads: title, two lines and the button. */
+function TestOrderSkeleton() {
+  return (
+    <output
+      aria-label="Carregando pedido de teste"
+      className="surface-card flex flex-col gap-3 rounded-3xl bg-card p-5 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div className="flex-1 space-y-2">
+        <Skeleton className="h-5 w-64 max-w-full" />
+        <Skeleton className="h-4 w-full max-w-3xl" />
+        <Skeleton className="h-4 w-40" />
+      </div>
+      <Skeleton className="h-11 w-52 shrink-0 rounded-xl max-sm:w-full" />
+    </output>
+  );
+}
+
 export function TestOrderCard({ supplierId }: { supplierId: string }) {
   const query = useQuery(supplierTestOrderQueryOptions(supplierId));
   if (query.isPending) {
-    return <Skeleton className="h-28 rounded-3xl" aria-label="Carregando pedido de teste" />;
+    return <TestOrderSkeleton />;
   }
   if (query.isError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;

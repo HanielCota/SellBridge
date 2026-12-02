@@ -32,19 +32,21 @@ export function BillingPage({
       <div className="mx-auto w-full max-w-6xl space-y-8 pb-16">
         <PageHeader title="Assinatura" description="Seu plano, o uso e a mensalidade." />
         {returned === undefined ? null : (
-          <output className="block rounded-2xl bg-muted px-4 py-3">
+          <output className="motion-rise block rounded-2xl bg-muted px-4 py-3">
             {RETURN_MESSAGES[returned]}
           </output>
         )}
         {data.lojaProntaExpiresAt ? (
-          <p className="rounded-2xl bg-muted px-4 py-3">
+          <p className="motion-rise rounded-2xl bg-muted px-4 py-3">
             O plano Essencial está incluído na sua compra da Loja Pronta enquanto o acesso da compra
             estiver ativo.
           </p>
         ) : null}
         <SubscriptionHero data={data} askCancel={askCancel} onChoose={choose} />
         <PlanPicker data={data} quiet={heroLeads(data)} onChoose={choose} />
-        <BillingFaq />
+        <div className="motion-rise [--enter-delay:280ms]">
+          <BillingFaq />
+        </div>
         <PlanCheckout data={data} plan={checkoutPlan} onClose={closeCheckout} />
       </div>
     </BillingPixProvider>

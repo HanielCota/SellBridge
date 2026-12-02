@@ -3,6 +3,7 @@ import {
   addDraftItem,
   draftEstimatedFeeCents,
   draftFeeField,
+  draftItemTotalCents,
   draftTotalCents,
   EMPTY_MANUAL_SALE,
   maskFeeInput,
@@ -43,6 +44,18 @@ describe("manual sale draft", () => {
     });
 
     expect(draftTotalCents(draft)).toBe(3150);
+  });
+
+  it("totals one product line and keeps its photo", () => {
+    const draft = updateDraftItem(
+      addDraftItem(EMPTY_MANUAL_SALE, { ...PRODUCT, imageUrl: "https://example.com/serum.webp" }),
+      PRODUCT.id,
+      { quantity: "2", price: "10,50" },
+    );
+    const [item] = draft.items;
+
+    expect(item === undefined ? null : draftItemTotalCents(item)).toBe(2100);
+    expect(item?.imageUrl).toBe("https://example.com/serum.webp");
   });
 
   it("has no total while a quantity is not a number", () => {

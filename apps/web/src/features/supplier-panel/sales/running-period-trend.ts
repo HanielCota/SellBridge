@@ -1,8 +1,8 @@
 import type { TrendTagParts } from "@/features/reports/trend-tone";
 
-/** What the change is measured against, said next to it. */
-export function versusText(running: boolean): string {
-  return running ? "sobre os mesmos dias do anterior" : "sobre o anterior";
+/** The previous period's figure, said next to the change: "antes: R$ 3.096". */
+export function beforeText(before: string, running: boolean): string {
+  return running ? `antes, nos mesmos dias: ${before}` : `antes: ${before}`;
 }
 
 /**

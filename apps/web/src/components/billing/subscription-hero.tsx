@@ -58,7 +58,12 @@ function SeePlansLink({ label }: { label: string }) {
   return (
     <a href="#planos" className={buttonVariants({ variant: "secondary" })}>
       {label}
-      <Icon icon={ArrowDownIcon} data-icon="inline-end" aria-hidden="true" />
+      <Icon
+        icon={ArrowDownIcon}
+        data-icon="inline-end"
+        aria-hidden="true"
+        className="motion-nudge-y"
+      />
     </a>
   );
 }
@@ -162,7 +167,7 @@ export function SubscriptionHero({
   return (
     <section
       aria-labelledby="subscription-hero-title"
-      className="surface-card grid grid-cols-[minmax(0,1fr)] gap-6 rounded-3xl bg-card p-6 sm:p-7 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-10"
+      className="motion-rise surface-card grid grid-cols-[minmax(0,1fr)] gap-6 rounded-3xl bg-card p-6 sm:p-7 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] lg:gap-10"
     >
       <div className="flex flex-col gap-3">
         <HeroBadgeLine badge={copy.badge} />

@@ -8,6 +8,7 @@ import { CreateApiKeyDialog } from "@/components/integrations/create-api-key-dia
 import {
   DeveloperCard,
   DeveloperCardBody,
+  DeveloperRowsSkeleton,
   DeveloperCardEmpty,
 } from "@/components/integrations/integrations-layout";
 import {
@@ -20,7 +21,6 @@ import {
 } from "@/components/integrations/integrations-lock";
 import { Button } from "@/components/ui/button";
 import { DisabledHint } from "@/components/ui/hint";
-import { Skeleton } from "@/components/ui/skeleton";
 import { apiKeysQueryOptions } from "@/features/public-api/api-keys.queries";
 import { errorMessage } from "@/lib/errors";
 
@@ -34,11 +34,7 @@ function ApiKeysContent({
   const query = useQuery(apiKeysQueryOptions());
   const locked = useIntegrationsLocked();
   if (query.isPending) {
-    return (
-      <DeveloperCardBody>
-        <Skeleton className="h-24 rounded-2xl" aria-busy="true" aria-label="Carregando chaves" />
-      </DeveloperCardBody>
-    );
+    return <DeveloperRowsSkeleton label="Carregando chaves" />;
   }
   if (query.isError) {
     return (
