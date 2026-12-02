@@ -1,6 +1,6 @@
-import { and, eq, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
-import { listingAiDrafts as drafts, supplierProducts } from "../schema/index.ts";
+import { listingAiDrafts as drafts, organization, supplierProducts } from "../schema/index.ts";
 
 /** Attempts per photo (and for the description); a failed attempt does not count. */
 export const LISTING_AI_MAX_ATTEMPTS = 3;
@@ -186,20 +186,29 @@ export async function findListingAiDraftImage(database: Database, id: string) {
   return row;
 }
 
-/** AI spend per reseller since `since`, for the admin costs screen. */
+/** AI spend per reseller since `since`, split by text and photos, for the admin costs screen. */
 export function listingAiDraftCostsByReseller(database: Database, since: Date) {
+  const descriptionCost = sql`sum(${drafts.costUsdNanos}) filter (where ${drafts.kind} = 'description')`;
+  const imageCost = sql`sum(${drafts.costUsdNanos}) filter (where ${drafts.kind} = 'photo')`;
+  // A request still pending has no usage yet; only finished ones count as unmeasured.
+  const finished = sql`${drafts.status} <> 'pending'`;
+
   return database
     .select({
       tenantId: drafts.tenantId,
+      resellerName: organization.name,
       products: sql<number>`count(distinct ${drafts.supplierProductId})`.mapWith(Number),
-      photos:
-        sql<number>`count(*) filter (where ${drafts.kind} = 'photo' and ${drafts.status} = 'ready')`.mapWith(
+      descriptionCostUsdNanos: sql<number>`coalesce(${descriptionCost}, 0)`.mapWith(Number),
+      imageCostUsdNanos: sql<number>`coalesce(${imageCost}, 0)`.mapWith(Number),
+      unmeasuredRequests:
+        sql<number>`count(*) filter (where ${finished} and ${drafts.costUsdNanos} is null and ${drafts.failureReason} is distinct from 'source_unavailable' and ${drafts.failureReason} is distinct from 'not_configured')`.mapWith(
           Number,
         ),
-      costUsdNanos: sql<number>`coalesce(sum(${drafts.costUsdNanos}), 0)`.mapWith(Number),
+      measuredRequests: sql<number>`count(${drafts.costUsdNanos})`.mapWith(Number),
     })
     .from(drafts)
-    .where(sql`${drafts.createdAt} >= ${since}`)
-    .groupBy(drafts.tenantId)
+    .innerJoin(organization, eq(organization.id, drafts.tenantId))
+    .where(gte(drafts.createdAt, since))
+    .groupBy(drafts.tenantId, organization.name)
     .orderBy(sql`coalesce(sum(${drafts.costUsdNanos}), 0) desc`, drafts.tenantId);
 }
