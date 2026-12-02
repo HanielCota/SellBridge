@@ -143,6 +143,9 @@ test("keeps the brand fields in place when a field error appears", async ({ page
 
   await gotoHydrated(page, "/fornecedor/painel/marca");
   const city = page.getByLabel("Cidade de onde você envia");
+  // Under the tabs the city ends a hair past the panel's bottom edge, and focusing it would
+  // scroll the panel: bring it into view first so only a pushed field can move it.
+  await city.scrollIntoViewIfNeeded();
   const boxBefore = await city.boundingBox();
   await page.getByLabel("Nome da marca").fill("");
   await city.focus();
