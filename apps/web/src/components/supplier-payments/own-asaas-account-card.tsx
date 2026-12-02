@@ -109,7 +109,7 @@ export function OwnWalletButton(props: {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button variant={props.emphasis} onClick={() => setOpen(true)}>
+      <Button className="sm:w-fit" variant={props.emphasis} onClick={() => setOpen(true)}>
         {props.label}
       </Button>
       <OwnWalletDialog supplierId={props.supplierId} open={open} onOpenChange={setOpen} />
