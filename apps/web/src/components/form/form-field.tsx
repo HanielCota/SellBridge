@@ -58,8 +58,10 @@ export function FieldFooter({
       </p>
     );
   if (!reserve && note === undefined) return error;
+  // The reserved line sits close to its field and borrows part of the gap below, so a form
+  // grows little for a line that is usually empty.
   return (
-    <div className={cn("grid *:col-start-1 *:row-start-1", reserve && "min-h-5")}>
+    <div className={cn("-mt-1 grid *:col-start-1 *:row-start-1", reserve && "-mb-2 min-h-5")}>
       {note === undefined ? null : (
         <p
           aria-live="polite"
