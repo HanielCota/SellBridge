@@ -218,7 +218,7 @@ function DescriptionRow({
   return (
     <section aria-labelledby="listing-ai-description" className="space-y-3 border-t pt-4">
       <h3 id="listing-ai-description" className="font-medium">
-        Descrição
+        Descrição nova
       </h3>
       <p className="text-sm text-muted-foreground">
         A IA escreve com outras palavras, sem mudar as informações do fornecedor.
