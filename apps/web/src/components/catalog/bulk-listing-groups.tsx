@@ -87,7 +87,8 @@ function ProductHeader({
         className="size-12 shrink-0 rounded-lg"
       />
       <div className="min-w-0 flex-1 space-y-1">
-        <Label htmlFor={id} className="line-clamp-2 font-medium">
+        {/* The whole name: the colour and size at its end are what tell the products apart. */}
+        <Label htmlFor={id} className="text-sm leading-snug font-medium break-words">
           {product.title}
         </Label>
         <p className="text-footnote text-muted-foreground">
@@ -108,7 +109,7 @@ function OptionFields({
   onChange: (change: Partial<GroupDraftProduct>) => void;
 }) {
   return (
-    <div className="grid grid-cols-2 items-start gap-3">
+    <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] items-start gap-3">
       <TextField
         id={`${id}-color`}
         label="Cor"
