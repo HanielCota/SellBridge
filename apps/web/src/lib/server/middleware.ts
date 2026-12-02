@@ -36,8 +36,8 @@ const userFacingErrors = createMiddleware({ type: "function" }).server(async ({ 
   try {
     return await next();
   } catch (error) {
-    setRefusalStatus(error);
     const result = toUserFacingError(error);
+    setRefusalStatus(result.error);
     if (result.isUnexpected) {
       logger.error("server_fn.unexpected_error", { error });
     }

@@ -378,11 +378,30 @@ export interface OptionsOfProduct {
 }
 
 /**
+ * Who reads the repeated-combination message: the supplier knows each product by its code; the
+ * reseller confirming a grouped listing does not, so she is told it is in the same listing.
+ */
+export type OptionProblemsReader = "supplier" | "reseller";
+
+function repeatedMessage(
+  product: OptionsOfProduct,
+  repeated: OptionsOfProduct,
+  reader: OptionProblemsReader,
+): string {
+  const combination = combinationLabel(product.color, product.size);
+  if (reader === "reseller") {
+    return `${combination} já está em outro produto deste anúncio: corrija a cor ou o tamanho`;
+  }
+  return `${combination} já é o código ${repeated.sku}: corrija a cor ou o tamanho`;
+}
+
+/**
  * The colour and size problems of products that become one grid or one grouped listing, by
  * product id: a colour or size missing where the others have one, and a repeated combination.
  */
 export function optionProblems(
   products: readonly OptionsOfProduct[],
+  reader: OptionProblemsReader = "supplier",
 ): Readonly<Record<string, readonly string[]>> {
   const axes = {
     color: products.some((product) => product.color !== null),
@@ -396,9 +415,7 @@ export function optionProblems(
       ...axisProblems(product, axes),
       ...(repeated === undefined || (product.color === null && product.size === null)
         ? []
-        : [
-            `${combinationLabel(product.color, product.size)} já é o código ${repeated.sku}: corrija a cor ou o tamanho`,
-          ]),
+        : [repeatedMessage(product, repeated, reader)]),
     ];
     if (repeated === undefined) {
       firstOfPair.set(pairKey(product), product);
