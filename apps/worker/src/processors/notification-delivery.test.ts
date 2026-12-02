@@ -40,10 +40,13 @@ afterAll(async () => {
   await database.$client.end();
 });
 
-async function queue(dedupeKey: string, channel: "email" | "push") {
+/** Not in the notice catalog: the e-mail channel still carries it. */
+const EMAILED_EVENT = "worker_test_notice";
+
+async function queue(dedupeKey: string, channel: "email" | "push", event = EMAILED_EVENT) {
   await enqueueNotificationDeliveries(database, {
     tenantId,
-    event: "sale_paid",
+    event,
     dedupeKey,
     content,
     recipients: [{ userId: recipientId, channels: [channel] }],
@@ -155,6 +158,25 @@ describe("notification-delivery processor", () => {
       area: "email",
       message: expect.stringContaining("não foi entregue"),
     });
+  });
+
+  it("closes a queued e-mail of a bell-only notice without sending it", async () => {
+    const sent: OutgoingEmail[] = [];
+    await queue("processor:bell-only", "email", "store_expired");
+    const process = createNotificationDeliveryProcessor({
+      database,
+      appUrl: "https://app.sellbridge.test",
+      sendEmail: async (email) => {
+        sent.push(email);
+      },
+      tenantId,
+    });
+
+    const summary = await process();
+
+    expect(summary).toMatchObject({ sent: 0, skipped: 1 });
+    expect(sent).toEqual([]);
+    expect((await rowOf("processor:bell-only"))?.status).toBe("skipped");
   });
 
   it("skips push, which is not configured yet, without retrying", async () => {

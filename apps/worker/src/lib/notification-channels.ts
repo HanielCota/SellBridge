@@ -2,6 +2,7 @@ import type { DueNotificationDelivery } from "@sellbridge/database/repositories"
 import { renderActionEmail } from "@sellbridge/shared/email-layout";
 import type { EmailAttachment, SendEmail } from "@sellbridge/shared/mailer";
 import type { QueuedNotificationChannel } from "@sellbridge/shared/notification-content";
+import { eventMayEmail } from "@sellbridge/shared/notification-events";
 
 /** `skipped`: the channel cannot deliver at all; retrying would not help. */
 export type ChannelOutcome = { status: "sent" } | { status: "skipped"; reason: string };
@@ -22,6 +23,8 @@ async function noAttachments(): Promise<EmailAttachment[]> {
   return [];
 }
 
+const BELL_ONLY_REASON = "Aviso só no sino: este tipo não vai mais por e-mail";
+
 /** E-mail in the branded layout; the stored path becomes a link under APP_URL. */
 export function createEmailChannel(
   sendEmail: SendEmail,
@@ -31,6 +34,9 @@ export function createEmailChannel(
   return {
     name: "email",
     async deliver(delivery) {
+      if (!eventMayEmail(delivery.event)) {
+        return { status: "skipped", reason: BELL_ONLY_REASON };
+      }
       const { actionPath, invoiceShipmentId: _invoice, ...content } = delivery.content;
       const attachments = await attachmentsFor(delivery);
       const email = renderActionEmail(
