@@ -4,6 +4,18 @@ const WALLET_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9
 /** Where the supplier finds the wallet id in its own Asaas account. */
 export const WALLET_ID_WHERE = "No Asaas, abra Integrações › Início e copie o Wallet ID.";
 
+/** Why the typed text is not a wallet id, with what to do; null when it looks like one. */
+export function walletIdFormatProblem(typed: string): string | null {
+  const walletId = typed.trim();
+  if (walletId === "") {
+    return `Informe o Wallet ID da sua conta no Asaas. ${WALLET_ID_WHERE}`;
+  }
+  if (!WALLET_ID_PATTERN.test(walletId)) {
+    return `Esse Wallet ID não está no formato do Asaas (36 letras e números com hífens, como 0b0e5f0c-1a2b-4c3d-8e4f-5a6b7c8d9e0f). ${WALLET_ID_WHERE}`;
+  }
+  return null;
+}
+
 /**
  * The wallet id as SellBridge keeps it, or why it cannot be used.
  */
@@ -11,15 +23,11 @@ export function readOwnWalletId(
   typed: string,
   platformWalletId: string,
 ): { walletId: string } | { problem: string } {
+  const formatProblem = walletIdFormatProblem(typed);
+  if (formatProblem !== null) {
+    return { problem: formatProblem };
+  }
   const walletId = typed.trim().toLowerCase();
-  if (walletId === "") {
-    return { problem: `Informe o Wallet ID da sua conta no Asaas. ${WALLET_ID_WHERE}` };
-  }
-  if (!WALLET_ID_PATTERN.test(walletId)) {
-    return {
-      problem: `Esse Wallet ID não está no formato do Asaas (36 letras e números com hífens, como 0b0e5f0c-1a2b-4c3d-8e4f-5a6b7c8d9e0f). ${WALLET_ID_WHERE}`,
-    };
-  }
   if (walletId === platformWalletId.trim().toLowerCase()) {
     return { problem: `Esse é o Wallet ID do SellBridge, não o seu. ${WALLET_ID_WHERE}` };
   }
