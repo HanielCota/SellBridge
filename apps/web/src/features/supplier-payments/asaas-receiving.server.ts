@@ -33,10 +33,12 @@ import {
   asaasWebhookUrl,
   isAsaasUsable,
   isMercadoPagoUsable,
+  ownAsaasAccountsEnabled,
   receivingAccountsOf,
   type ReceivingAccounts,
 } from "./asaas.server";
 import { paymentAccountOwnerRefusal, type PaymentAccountActor } from "./mercado-pago-connection";
+import { documentTakenMessage, isDocumentTakenRefusal } from "./own-asaas-account";
 
 const UNAVAILABLE = "O recebimento com proteção pelo Asaas ainda não está disponível.";
 const ASAAS_DOWN = "Não conseguimos falar com o Asaas agora. Tente de novo em alguns minutos.";
@@ -66,7 +68,8 @@ async function currentReview(context: AsaasContext | null, accounts: ReceivingAc
   if (context === null || asaas?.status !== "connected") {
     return { reviewStatus: asaas?.reviewStatus ?? null, documentsUrl: null };
   }
-  if (asaas.reviewStatus === "approved") {
+  // A supplier's own account is reviewed by the team, not read from Asaas.
+  if (asaas.reviewStatus === "approved" || asaas.ownAccount) {
     return { reviewStatus: asaas.reviewStatus, documentsUrl: null };
   }
   try {
@@ -90,6 +93,8 @@ export async function loadAsaasReceiving(supplierId: string) {
   const { asaas, rule, confirmedDeliveries, receiving, choice } = accounts;
   return {
     available: context !== null,
+    /** A supplier whose CNPJ already has an Asaas account may give its wallet instead. */
+    ownAccountsEnabled: context !== null && ownAsaasAccountsEnabled(),
     /** The admin requires an approved account to sell: without it, the products are hidden. */
     accountRequired: rules.receivingAccountSince !== null,
     /** The contract sign-up rules are on: the account opens only for a company that is no MEI. */
@@ -103,6 +108,9 @@ export async function loadAsaasReceiving(supplierId: string) {
         ? null
         : {
             status: asaas.status,
+            /** The supplier's own Asaas account, paid by split with nothing held. */
+            ownAccount: asaas.ownAccount,
+            ownWalletId: asaas.ownAccount ? asaas.walletId : null,
             protectionMissing: asaas.lastError === PROTECTION_MISSING,
             reviewStatus: review.reviewStatus,
             documentsUrl: review.documentsUrl,
@@ -134,6 +142,23 @@ function newAccountFrom(form: AsaasAccountForm): AsaasNewAccount {
   };
 }
 
+/**
+ * The supplier's CNPJ already has its own Asaas account. While the own-account option is off,
+ * the team hears of it, so someone helps the supplier receive.
+ */
+function documentTakenRefusal(supplierId: string): Error {
+  const enabled = ownAsaasAccountsEnabled();
+  if (!enabled) {
+    logger.error("asaas.document_has_account", {
+      reason:
+        "Um fornecedor não conseguiu abrir a conta de recebimento porque o CNPJ dele já tem conta no Asaas. Ligue ASAAS_OWN_ACCOUNTS_ENABLED quando o Asaas aceitar split para carteiras de fora, ou fale com ele.",
+      problemKey: `asaas.document_has_account:${supplierId}`,
+      supplierId,
+    });
+  }
+  return validationError(documentTakenMessage(enabled));
+}
+
 /** Asaas's own words for a refused account (they name the field), or a generic message. */
 function asaasRefusal(error: unknown, supplierId: string): Error {
   if (isAsaasError(error) && error.codes.includes(ASAAS_SUBACCOUNT_LIMIT_CODE)) {
@@ -149,6 +174,9 @@ function asaasRefusal(error: unknown, supplierId: string): Error {
     return validationError(
       "O Asaas abriu a conta, mas o SellBridge ainda não consegue cobrar por ela. Nossa equipe já foi avisada.",
     );
+  }
+  if (isAsaasError(error) && isDocumentTakenRefusal(error.issues)) {
+    return documentTakenRefusal(supplierId);
   }
   // Only a 400 refuses the form's data; other refusals speak to SellBridge, not to the supplier.
   if (

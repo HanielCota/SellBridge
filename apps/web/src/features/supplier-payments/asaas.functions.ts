@@ -11,6 +11,11 @@ import {
 } from "@/lib/server/middleware";
 import { asaasAccountFormSchema } from "./asaas-account-form";
 import {
+  decideSupplierOwnAsaasWallet,
+  loadOwnAsaasWalletReview,
+  saveSupplierOwnAsaasWallet,
+} from "./asaas-own-account.server";
+import {
   chooseReceivingProvider,
   loadAsaasReceiving,
   openSupplierAsaasAccount,
@@ -123,5 +128,43 @@ export const saveNewSupplierRuleFn = createServerFn({ method: "POST" })
         enabled: data.enabled,
         deliveries: data.deliveries,
         userId: context.userId,
+      }),
+  );
+
+const OWN_WALLET_MAX_LENGTH = 100;
+
+export const saveOwnAsaasWalletFn = createServerFn({ method: "POST" })
+  .middleware([supplierPanelMiddleware])
+  .validator(supplierInput.extend({ walletId: z.string().max(OWN_WALLET_MAX_LENGTH) }))
+  .handler(
+    async ({ data, context }) =>
+      await saveSupplierOwnAsaasWallet({
+        supplierId: data.supplierId,
+        userId: context.userId,
+        actor: { viewerKind: context.viewer.kind, impersonatedBy: context.impersonatedBy },
+        walletId: data.walletId,
+      }),
+  );
+
+export const getOwnAsaasWalletReviewFn = createServerFn({ method: "GET" })
+  .middleware([staffMiddleware("settings.manage")])
+  .validator(supplierInput)
+  .handler(async ({ data }) => await loadOwnAsaasWalletReview(data.supplierId));
+
+export const decideOwnAsaasWalletFn = createServerFn({ method: "POST" })
+  .middleware([staffMiddleware("settings.manage")])
+  .validator(
+    supplierInput.extend({
+      walletId: z.string().max(OWN_WALLET_MAX_LENGTH),
+      approved: z.boolean(),
+    }),
+  )
+  .handler(
+    async ({ data, context }) =>
+      await decideSupplierOwnAsaasWallet({
+        supplierId: data.supplierId,
+        walletId: data.walletId,
+        approved: data.approved,
+        staffUserId: context.userId,
       }),
   );

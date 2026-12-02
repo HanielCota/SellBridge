@@ -125,6 +125,12 @@ const serverEnvironmentShape = z.object({
    * badge and bell entries. Off in production until Guilherme turns it on; the worker has its own.
    */
   BUYER_QUESTIONS_ENABLED: booleanFlagEnvironmentSchema,
+  /**
+   * Suppliers whose CNPJ already has its own Asaas account receive by split to its wallet, with no
+   * money held (decision of 02/12/2026). Off until Asaas accepts split to wallets outside
+   * SellBridge's subaccounts; off, the option is hidden and no such charge opens.
+   */
+  ASAAS_OWN_ACCOUNTS_ENABLED: booleanFlagEnvironmentSchema,
   /** TikTok Shop app (Partner Center); the connector stays off until all three are set. */
   TIKTOK_SHOP_APP_KEY: z.string().optional(),
   TIKTOK_SHOP_APP_SECRET: z.string().optional(),

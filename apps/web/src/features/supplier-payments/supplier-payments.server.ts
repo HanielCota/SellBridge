@@ -185,9 +185,15 @@ function inReviewMessage(provider: PaymentProviderName | undefined): string {
 const ALREADY_PAID_MESSAGE = "Este envio já foi pago. O valor está na conta do fornecedor.";
 const ALREADY_PAID_PROTECTED_MESSAGE = "Este envio já foi pago. O valor está protegido no Asaas.";
 
-/** Asaas holds the money until the delivery: it is not in the supplier's account yet. */
-function alreadyPaidMessage(provider: PaymentProviderName | undefined): string {
-  return provider === "asaas" ? ALREADY_PAID_PROTECTED_MESSAGE : ALREADY_PAID_MESSAGE;
+/**
+ * Asaas holds the money until the delivery: it is not in the supplier's account yet. A payment
+ * split straight to the supplier's own Asaas account is, like a Mercado Pago one.
+ */
+function alreadyPaidMessage(payment: ShipmentPayment | null | undefined): string {
+  if (payment?.provider === "asaas" && !payment.directToSupplier) {
+    return ALREADY_PAID_PROTECTED_MESSAGE;
+  }
+  return ALREADY_PAID_MESSAGE;
 }
 const UNCHECKED_MESSAGE =
   "Não conseguimos conferir com o Mercado Pago agora. Tente de novo em alguns minutos.";
@@ -317,8 +323,14 @@ export async function loadResellerSupplierPayment(input: { tenantId: string; shi
     paymentMethod: payable.payment?.paymentMethod ?? null,
     /** The money already went to the supplier: nothing is held for the reseller any more. */
     moneyReleased: fate.moneyReleased,
-    /** Held until delivery (Asaas): the reseller sees the protection seal. */
-    protectedPayment: provider === "asaas",
+    /**
+     * Held until delivery (Asaas): the reseller sees the protection seal. Never for a supplier's
+     * own Asaas account, paid straight by split.
+     */
+    protectedPayment:
+      provider === "asaas" &&
+      payable.payment?.directToSupplier !== true &&
+      accounts.asaas?.ownAccount !== true,
     provider,
     /** Why the cancelled parcel cannot go back to its supplier; null when it can, or is not cancelled. */
     reforwardBlock: payable.status === "cancelled" ? reforwardBlockFor(payable.payment) : null,
@@ -393,7 +405,7 @@ async function refusedCheckout(shipmentId: string): Promise<SupplierCheckout> {
   if (current?.status === "in_process") {
     throw validationError(inReviewMessage(current.provider));
   }
-  throw validationError(alreadyPaidMessage(current?.provider));
+  throw validationError(alreadyPaidMessage(current));
 }
 
 /**

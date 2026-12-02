@@ -42,13 +42,26 @@ export function isMercadoPagoUsable(account: SupplierPaymentAccount | null): boo
   return mercadoPagoSettings() !== null && account?.status === "connected";
 }
 
-/** An Asaas account SellBridge can charge through now: approved by Asaas and protected. */
+/**
+ * Suppliers whose CNPJ already has an Asaas account may receive by split to its wallet
+ * (ASAAS_OWN_ACCOUNTS_ENABLED, decision of 02/12/2026).
+ */
+export function ownAsaasAccountsEnabled(): boolean {
+  return environment.ASAAS_OWN_ACCOUNTS_ENABLED;
+}
+
+/**
+ * An Asaas account SellBridge can charge through now: a subaccount approved by Asaas and
+ * protected, or a supplier's own account whose wallet the team approved, while that option is on.
+ */
 export function isAsaasUsable(account: SupplierPaymentAccount | null): boolean {
-  return (
-    asaasContext() !== null &&
-    account?.status === "connected" &&
-    account.reviewStatus === "approved"
-  );
+  if (asaasContext() === null || account?.status !== "connected") {
+    return false;
+  }
+  if (account.ownAccount && !ownAsaasAccountsEnabled()) {
+    return false;
+  }
+  return account.reviewStatus === "approved";
 }
 
 export interface ReceivingAccounts {
