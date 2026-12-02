@@ -114,7 +114,10 @@ test("avisa a descrição que não chegou ao marketplace e reenvia", async ({ pa
   // The mock marketplace takes the listing but refuses the description of this title.
   await openPublishFormForFirstProduct(page);
   await page.getByLabel("Título").fill(title);
-  await page.getByLabel("Descrição", { exact: true }).fill("QA [descricao recusada]");
+  // The AI card beside the form is a region also named "Descrição"; fill the field itself.
+  await page
+    .getByRole("textbox", { name: "Descrição", exact: true })
+    .fill("QA [descricao recusada]");
   await page.getByRole("button", { name: "Publicar" }).click();
   await expect(cardStatus(page, "No ar na Loja Descrição")).toBeVisible({
     timeout: STATUS_TIMEOUT,

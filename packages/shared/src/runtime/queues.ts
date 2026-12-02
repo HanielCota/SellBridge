@@ -48,6 +48,8 @@ export const QUEUE_NAMES = {
   deletedStorePause: "deleted-store-pause",
   /** Asks each store's marketplace for its recent sales and brings in the ones whose notice was lost. */
   orderCheck: "order-check",
+  /** Creates one AI photo or description a reseller asked for on the publish screen. */
+  listingAiDraft: "listing-ai-draft",
 } as const;
 
 export const publishListingJobSchema = z.object({
@@ -55,6 +57,17 @@ export const publishListingJobSchema = z.object({
   listingTargetId: z.uuid(),
 });
 export type PublishListingJob = z.infer<typeof publishListingJobSchema>;
+
+/** One AI attempt already reserved by the web app; the worker only runs it. */
+export const listingAiDraftJobSchema = z.object({ draftId: z.uuid() });
+export type ListingAiDraftJob = z.infer<typeof listingAiDraftJobSchema>;
+
+/** No retries: a failed attempt frees its number and the reseller decides whether to try again. */
+export const LISTING_AI_DRAFT_JOB_OPTIONS = {
+  attempts: 1,
+  removeOnComplete: 100,
+  removeOnFail: 500,
+} as const;
 
 /** One supplier's catalog sent to its ERP; a second request while one waits adds nothing. */
 export const erpCatalogExportJobSchema = z.object({ supplierId: z.uuid() });

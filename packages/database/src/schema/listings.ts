@@ -70,6 +70,8 @@ export const listings = pgTable(
      */
     variantColor: text(),
     variantSize: text(),
+    /** The gallery the reseller chose with AI photos at publish time; null = the supplier's photos. */
+    imageUrls: text().array(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true })
       .defaultNow()

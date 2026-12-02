@@ -60,11 +60,6 @@ const workerEnvironmentSchema = z
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
     LISTING_AI_DEEPSEEK_API_KEY: z.string().trim().min(1).optional(),
     LISTING_AI_OPENAI_API_KEY: z.string().trim().min(1).optional(),
-    LISTING_AI_STORE_IDS: z
-      .string()
-      .transform((value) => value.split(",").map((id) => id.trim()))
-      .pipe(z.array(z.uuid()).min(1))
-      .optional(),
     /**
      * Sellable units kept off the marketplaces, per product, as a buffer against shelf counts
      * that lag behind reality. 0 (the default) offers everything that is sellable.

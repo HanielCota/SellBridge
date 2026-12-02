@@ -27,6 +27,8 @@ const EVENT_TITLES: Readonly<Record<string, string>> = {
   "store.token_save_failed": "A conexão de uma loja não foi salva",
   "store.order_check_without_access": "Loja sem permissão para ler pedidos",
   "listing.enqueue_failed": "Um anúncio não entrou na fila de publicação",
+  "listing_ai.provider_out_of_credit": "A IA dos anúncios ficou sem crédito",
+  "listing_ai.provider_key_refused": "A chave da IA dos anúncios foi recusada",
   "listing.persist_after_publish_failed": "Anúncio publicado, mas não salvo no SellBridge",
   "erp.stock_connection_lost": "A ligação com o estoque do Bling caiu",
   "erp.stock_check_failed": "O estoque do Bling não atualizou",
