@@ -99,6 +99,23 @@ function publishingCredentials(
 }
 
 /**
+ * The colour and size the reseller confirmed when she grouped separate products fill the sheet
+ * where the supplier left them empty, so a Mercado Livre family tells its items apart. They come
+ * before the colour guessed from the Bling name, so the item matches the option she confirmed.
+ */
+function attributesWithConfirmedOptions(row: TargetForPublishing): Record<string, string> {
+  const stored = row.product.mercadoLivreAttributes;
+  const confirmed = { COLOR: row.listing.variantColor, SIZE: row.listing.variantSize };
+  const missing = Object.entries(confirmed).flatMap(([key, value]) =>
+    value === null || (stored[key] ?? "").trim() !== "" ? [] : [[key, value] as const],
+  );
+  return attributesWithNamedColor({
+    ...row.product,
+    mercadoLivreAttributes: { ...stored, ...Object.fromEntries(missing) },
+  });
+}
+
+/**
  * The product's sheet, with the colour its Bling name gives when the sheet has none: a Bling
  * variation imported as a product of its own names its colour only there. The supplier's own
  * colour always wins.
@@ -130,7 +147,7 @@ function toPublishProductInput(
     sku: row.product.sku,
     // The gallery the reseller picked with AI photos wins over the supplier's.
     imageUrls: row.listing.imageUrls ?? row.product.imageUrls,
-    mercadoLivreAttributes: attributesWithNamedColor(row.product),
+    mercadoLivreAttributes: attributesWithConfirmedOptions(row),
     mercadoLivreCategoryId: row.product.mercadoLivreCategoryId,
     saleTerms: {
       warrantyType: row.product.warrantyType,
@@ -145,6 +162,7 @@ function toPublishProductInput(
     }),
     productFiscal: { ncm: fiscal.ncm, origin: fiscal.origin, unit: fiscal.unit, cest: fiscal.cest },
     familyName: row.familyName,
+    familyOptional: row.familyFromSelection,
   };
 }
 
@@ -347,8 +365,9 @@ function shopeeGroupModels(
 ): ShopeeListingModel[] {
   return rows.map((row) => ({
     targetId: row.target.id,
-    color: row.product.color,
-    size: row.product.size,
+    color: row.listing.variantColor ?? row.product.color,
+    size: row.listing.variantSize ?? row.product.size,
+    colorImageUrl: row.product.imageUrls[0] ?? null,
     gtin: row.product.mercadoLivreAttributes.GTIN ?? null,
     priceCents: row.listing.priceCents,
     stock: unitsToSend(row, dependencies),

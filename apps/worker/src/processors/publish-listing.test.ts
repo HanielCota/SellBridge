@@ -350,6 +350,43 @@ describe("publish-listing processor", () => {
     ).toEqual(["Azul-marinho"]);
   });
 
+  it("sends the colour and size the reseller confirmed over the colour in the name", async () => {
+    await database
+      .update(schema.supplierProducts)
+      .set({
+        title: "BABUCHE NUVEM Cor:MARINHO;Tamanho:33/34",
+        mercadoLivreAttributes: { BRAND: "Nuvem" },
+      })
+      .where(eq(schema.supplierProducts.id, catalog.productId));
+    const { tenantId, targetId } = await createTarget("Babuche Nuvem");
+    await database
+      .update(schema.supplierProducts)
+      .set({ title: "Produto worker", mercadoLivreAttributes: {} })
+      .where(eq(schema.supplierProducts.id, catalog.productId));
+    const [target] = await database
+      .select({ listingId: schema.listingTargets.listingId })
+      .from(schema.listingTargets)
+      .where(eq(schema.listingTargets.id, targetId));
+    await database
+      .update(schema.listings)
+      .set({ variantColor: "Azul-marinho", variantSize: "33/34" })
+      .where(eq(schema.listings.id, target?.listingId ?? ""));
+    publishProduct.mockClear();
+
+    await processPublish({
+      data: { tenantId, listingTargetId: targetId },
+      attemptsMade: 0,
+      maxAttempts: 5,
+    });
+
+    expect(
+      publishProduct.mock.calls.map(([, input]) => ({
+        color: input.mercadoLivreAttributes?.COLOR,
+        size: input.mercadoLivreAttributes?.SIZE,
+      })),
+    ).toEqual([{ color: "Azul-marinho", size: "33/34" }]);
+  });
+
   it("persists the remote creation guard and retains it across manual reprocessing", async () => {
     // Before the target: each target lists its own copy of the fixture product.
     await database

@@ -109,6 +109,7 @@ function SignUpFields({ form, hasSubmitted }: { form: SignUpFormApi; hasSubmitte
             id="name"
             label="Nome"
             autoComplete="name"
+            reserveFootnote
             {...liveFieldBindings(field, hasSubmitted)}
           />
         )}
@@ -120,6 +121,7 @@ function SignUpFields({ form, hasSubmitted }: { form: SignUpFormApi; hasSubmitte
             label="E-mail"
             type="email"
             autoComplete="email"
+            reserveFootnote
             {...liveFieldBindings(field, hasSubmitted)}
           />
         )}
@@ -133,6 +135,7 @@ function SignUpFields({ form, hasSubmitted }: { form: SignUpFormApi; hasSubmitte
             id="password"
             label="Senha"
             autoComplete="new-password"
+            reserveFootnote
             hint={passwordHint(field.state.value)}
             showStrength
             {...liveFieldBindings(field, hasSubmitted)}
@@ -149,6 +152,7 @@ function SignUpFields({ form, hasSubmitted }: { form: SignUpFormApi; hasSubmitte
             />
             <InlineFormError
               message={hasSubmitted ? termsErrorMessage(field.state.meta.errors) : null}
+              reserveSpace
             />
           </div>
         )}
@@ -212,25 +216,16 @@ export function SignUpPage({
   const signInOptions = authLayoutRoute.useLoaderData();
   const [profileKind, setProfileKind] = useState<ProfileKind>(initialKind);
   return (
-    <div className="space-y-8">
-      <AuthPageHeader title="Criar conta" description={PAGE_COPY[profileKind].description} />
-      <div className="grid gap-5">
-        <SignUpProfileChoice value={profileKind} onChange={setProfileKind} />
-        {profileKind === "seller" && hasLojaProntaBenefit ? (
-          <p className="rounded-2xl border border-border bg-muted px-4 py-3 text-subhead">
-            O plano Essencial está incluído na sua compra da Loja Pronta. Cadastre-se com o mesmo
-            e-mail para ativar.
-          </p>
-        ) : null}
-        {profileKind === "seller" && !hasLojaProntaBenefit ? (
-          <div className="space-y-1 rounded-2xl border border-border bg-muted px-4 py-3 text-subhead">
-            <p className="font-semibold">Primeiras {FREE_SALE_LIMIT} vendas sem mensalidade</p>
-            <p className="text-muted-foreground">
-              A partir da {FREE_SALE_LIMIT + 1}ª venda, assine o plano {ENTRY_BILLING_PLAN.name} por{" "}
-              {formatCents(ENTRY_BILLING_PLAN.priceCents)} por mês para continuar.
-            </p>
-          </div>
-        ) : null}
+    <div data-auth-wide className="motion-list grid gap-8 md:grid-cols-2 md:gap-0">
+      <div className="md:col-start-2 md:row-start-1 md:px-10 md:pt-10 md:pb-8">
+        <AuthPageHeader title="Criar conta" description={PAGE_COPY[profileKind].description} />
+      </div>
+      <ProfileColumn
+        profileKind={profileKind}
+        onProfileChange={setProfileKind}
+        hasLojaProntaBenefit={hasLojaProntaBenefit}
+      />
+      <div className="grid content-start gap-5 md:col-start-2 md:px-10">
         {signInOptions.google ? (
           <GoogleSignIn
             callbackURL={redirect ?? "/dashboard"}
@@ -241,7 +236,7 @@ export function SignUpPage({
         ) : null}
         <SignUpForm profileKind={profileKind} redirect={redirect} />
       </div>
-      <p className="text-center text-subhead text-muted-foreground">
+      <p className="text-center text-subhead text-muted-foreground md:col-start-2 md:px-10 md:pt-6 md:pb-10">
         Já tem conta?{" "}
         <Link
           to="/login"
@@ -251,6 +246,44 @@ export function SignUpPage({
           Entrar
         </Link>
       </p>
+    </div>
+  );
+}
+
+/**
+ * The account type and what it costs. On wide screens it is the card's tinted left side, running
+ * its whole height beside the form; on phones it sits above the form.
+ */
+function ProfileColumn({
+  profileKind,
+  onProfileChange,
+  hasLojaProntaBenefit,
+}: {
+  profileKind: ProfileKind;
+  onProfileChange: (kind: ProfileKind) => void;
+  hasLojaProntaBenefit: boolean;
+}) {
+  return (
+    <div className="grid content-start gap-5 md:col-start-1 md:row-span-3 md:row-start-1 md:border-r md:border-border md:bg-muted/60 md:p-8 md:pt-10">
+      <h2 className="hidden text-xl font-semibold tracking-tight text-balance md:block">
+        Como você vai usar o SellBridge?
+      </h2>
+      <SignUpProfileChoice value={profileKind} onChange={onProfileChange} />
+      {profileKind === "seller" && hasLojaProntaBenefit ? (
+        <p className="motion-swap-in rounded-2xl border border-border bg-muted px-4 py-3 text-subhead md:bg-card">
+          O plano Essencial está incluído na sua compra da Loja Pronta. Cadastre-se com o mesmo
+          e-mail para ativar.
+        </p>
+      ) : null}
+      {profileKind === "seller" && !hasLojaProntaBenefit ? (
+        <div className="motion-swap-in space-y-1 rounded-2xl border border-border bg-muted px-4 py-3 text-subhead md:bg-card">
+          <p className="font-semibold">Primeiras {FREE_SALE_LIMIT} vendas sem mensalidade</p>
+          <p className="text-muted-foreground">
+            A partir da {FREE_SALE_LIMIT + 1}ª venda, assine o plano {ENTRY_BILLING_PLAN.name} por{" "}
+            {formatCents(ENTRY_BILLING_PLAN.priceCents)} por mês para continuar.
+          </p>
+        </div>
+      ) : null}
     </div>
   );
 }

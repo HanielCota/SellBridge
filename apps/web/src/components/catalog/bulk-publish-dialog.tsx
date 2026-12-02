@@ -1,5 +1,6 @@
 import { Icon } from "@/components/icons/icon";
 import type { SellableCatalogProduct } from "@sellbridge/database/repositories";
+import type { ListingGroupInput } from "@sellbridge/shared/listing-grouping";
 import type { PriceRule } from "@sellbridge/shared/schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
@@ -16,10 +17,17 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  confirmedGroups,
+  type GroupDraft,
+  initialGroupDrafts,
+  plannedListings,
+} from "@/features/catalog/bulk-group-drafts";
 import { bulkPriceCents, unreachableMarginMessage } from "@/features/catalog/bulk-price";
 import { publishProductsInBulk } from "@/features/catalog/catalog.functions";
 import { usePriceOverrides, usePriceRuleDraft } from "@/features/catalog/use-price-rule-draft";
 import { errorMessage } from "@/lib/errors";
+import { ListingGroupsStep } from "./bulk-listing-groups";
 import { PriceRulePicker } from "./bulk-price-rule-picker";
 import { BulkPublishResult, type PublishedBatch } from "./bulk-publish-result";
 import { pluralize } from "./bulk-publish-parts";
@@ -38,6 +46,7 @@ function useBulkPublish(onPublished: (batch: PublishedBatch) => void) {
       storeConnectionIds: string[];
       priceRule: PriceRule;
       priceOverrides: Record<string, PriceRule>;
+      groups: ListingGroupInput[];
     }) => publishProductsInBulk({ data: input }),
     // The dialog stays open on the batch's progress and honest result (item 14.c).
     onSuccess: async ({ skipped, targetIds }) => {
@@ -112,9 +121,13 @@ function PublishFooter({
   floorProblem: string | null;
   canSubmit: boolean;
   isPending: boolean;
-  counts: { products: number; stores: number; adjusted: number };
+  counts: { products: number; stores: number; adjusted: number; listings: number; groups: number };
 }) {
-  const listings = counts.products * counts.stores;
+  const { listings } = counts;
+  const batch =
+    counts.groups === 0
+      ? `${pluralize(counts.products, "produto", "produtos")} × ${pluralize(counts.stores, "loja", "lojas")}`
+      : `${pluralize(counts.products, "produto", "produtos")} (${pluralize(counts.groups, "anúncio agrupado", "anúncios agrupados")}) em ${pluralize(counts.stores, "loja", "lojas")}`;
   return (
     <div className="space-y-2">
       <FloorProblem problem={floorProblem} />
@@ -123,8 +136,7 @@ function PublishFooter({
         {isPending ? "Publicando…" : `Publicar em ${pluralize(counts.stores, "loja", "lojas")}`}
       </Button>
       <p className="text-center text-xs text-muted-foreground tabular-nums">
-        {pluralize(counts.products, "produto", "produtos")} ×{" "}
-        {pluralize(counts.stores, "loja", "lojas")} = {pluralize(listings, "anúncio", "anúncios")}
+        {batch} = {pluralize(listings, "anúncio", "anúncios")}
         {counts.adjusted > 0 ? ` · ${counts.adjusted} com margem própria` : null}
       </p>
     </div>
@@ -146,7 +158,134 @@ function startingStoreIds(
   return new Set(ticked.map((store) => store.id));
 }
 
+/** Step 2 of a batch with grouped listings: where she is, and the way back to the groups. */
+function StoresStepHeader({ onBack }: { onBack: () => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <p className="text-footnote font-medium text-muted-foreground">
+        Etapa 2 de 2 · Lojas e preço
+      </p>
+      <Button type="button" variant="ghost" size="sm" onClick={onBack}>
+        Voltar aos anúncios
+      </Button>
+    </div>
+  );
+}
+
+/** How many products, stores, grouped listings and listings in all the footer names. */
+function batchCounts(
+  products: readonly SellableCatalogProduct[],
+  groups: readonly ListingGroupInput[],
+  chosenStores: readonly PublishStore[],
+) {
+  const productIds = products.map((product) => product.id);
+  return {
+    products: products.length,
+    stores: chosenStores.length,
+    groups: groups.length,
+    listings: plannedListings({ productIds, groups, stores: chosenStores }),
+  };
+}
+
+/** The stores, price rule and publishing of the batch, with the floor checked as she types. */
+function useBatchForm(
+  products: SellableCatalogProduct[],
+  stores: PublishStore[],
+  start: BulkPublishStart | undefined,
+  onPublished: (batch: PublishedBatch) => void,
+) {
+  const [storeIds, setStoreIds] = useState(() => startingStoreIds(stores, start));
+  const draft = usePriceRuleDraft(start?.priceKind);
+  const overrides = usePriceOverrides();
+  const mutation = useBulkPublish(onPublished);
+  const isMargin = draft.kind === "margin";
+  const channels = saleChannelsOf(stores.filter((store) => storeIds.has(store.id)));
+  const floorProblem = useBatchFloorProblem(products, draft, overrides, channels);
+  const canSubmit =
+    storeIds.size > 0 &&
+    draft.isValid &&
+    (!isMargin || overrides.isValid) &&
+    floorProblem === null &&
+    !mutation.isPending;
+  return {
+    storeIds,
+    setStoreIds,
+    draft,
+    overrides,
+    mutation,
+    isMargin,
+    channels,
+    floorProblem,
+    canSubmit,
+  };
+}
+
 function BulkPublishForm({
+  products,
+  stores,
+  start,
+  groups,
+  onBack,
+  onPublished,
+}: {
+  products: SellableCatalogProduct[];
+  stores: PublishStore[];
+  start: BulkPublishStart | undefined;
+  /** The listings she confirmed in step 1; empty when the selection has none to group. */
+  groups: ListingGroupInput[];
+  onBack: (() => void) | null;
+  onPublished: (batch: PublishedBatch) => void;
+}) {
+  const form = useBatchForm(products, stores, start, onPublished);
+  const { storeIds, draft, overrides, isMargin, canSubmit } = form;
+  return (
+    <form
+      noValidate
+      className="space-y-5"
+      onSubmit={(event) => {
+        event.preventDefault();
+        if (canSubmit) {
+          form.mutation.mutate({
+            productIds: products.map((product) => product.id),
+            storeConnectionIds: [...storeIds],
+            priceRule: draft.rule,
+            priceOverrides: isMargin ? overrides.rules : {},
+            groups,
+          });
+        }
+      }}
+    >
+      {onBack === null ? null : <StoresStepHeader onBack={onBack} />}
+      <StorePicker stores={stores} selected={storeIds} onChange={form.setStoreIds} />
+      <PriceRulePicker
+        products={products}
+        draft={draft}
+        overrides={overrides}
+        channels={form.channels}
+      />
+      <PublishFooter
+        floorProblem={form.floorProblem}
+        canSubmit={canSubmit}
+        isPending={form.mutation.isPending}
+        counts={{
+          ...batchCounts(
+            products,
+            groups,
+            stores.filter((store) => storeIds.has(store.id)),
+          ),
+          adjusted: isMargin ? overrides.count : 0,
+        }}
+      />
+    </form>
+  );
+}
+
+/**
+ * The batch in one or two steps: when the selection has sizes and colours of the same product,
+ * she first confirms the listings they become. Both steps stay mounted, so going back keeps the
+ * stores and price she chose.
+ */
+function BulkPublishSteps({
   products,
   stores,
   start,
@@ -157,50 +296,33 @@ function BulkPublishForm({
   start: BulkPublishStart | undefined;
   onPublished: (batch: PublishedBatch) => void;
 }) {
-  const [storeIds, setStoreIds] = useState(() => startingStoreIds(stores, start));
-  const draft = usePriceRuleDraft(start?.priceKind);
-  const overrides = usePriceOverrides();
-  const mutation = useBulkPublish(onPublished);
-  const isMargin = draft.kind === "margin";
-  const adjusted = isMargin ? overrides.count : 0;
-  const channels = saleChannelsOf(stores.filter((store) => storeIds.has(store.id)));
-  const floorProblem = useBatchFloorProblem(products, draft, overrides, channels);
-  const canSubmit =
-    storeIds.size > 0 &&
-    draft.isValid &&
-    (!isMargin || overrides.isValid) &&
-    floorProblem === null &&
-    !mutation.isPending;
+  const [drafts, setDrafts] = useState<GroupDraft[]>(() => initialGroupDrafts(products));
+  const [onGroups, setOnGroups] = useState(drafts.length > 0);
+  const hasGroups = drafts.length > 0;
   return (
-    <form
-      noValidate
-      className="space-y-5"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (canSubmit) {
-          mutation.mutate({
-            productIds: products.map((product) => product.id),
-            storeConnectionIds: [...storeIds],
-            priceRule: draft.rule,
-            priceOverrides: isMargin ? overrides.rules : {},
-          });
-        }
-      }}
-    >
-      <StorePicker stores={stores} selected={storeIds} onChange={setStoreIds} />
-      <PriceRulePicker
-        products={products}
-        draft={draft}
-        overrides={overrides}
-        channels={channels}
-      />
-      <PublishFooter
-        floorProblem={floorProblem}
-        canSubmit={canSubmit}
-        isPending={mutation.isPending}
-        counts={{ products: products.length, stores: storeIds.size, adjusted }}
-      />
-    </form>
+    <>
+      {hasGroups ? (
+        <div hidden={!onGroups}>
+          <ListingGroupsStep
+            products={products}
+            drafts={drafts}
+            onChange={setDrafts}
+            onContinue={() => setOnGroups(false)}
+            sellsOnMercadoLivre={stores.some((store) => store.marketplace === "mercado_livre")}
+          />
+        </div>
+      ) : null}
+      <div hidden={onGroups}>
+        <BulkPublishForm
+          products={products}
+          stores={stores}
+          start={start}
+          groups={confirmedGroups(drafts)}
+          onBack={hasGroups ? () => setOnGroups(true) : null}
+          onPublished={onPublished}
+        />
+      </div>
+    </>
   );
 }
 
@@ -245,7 +367,12 @@ export function BulkPublishDialog({
   };
   const body =
     batch === null ? (
-      <BulkPublishForm products={products} stores={eligible} start={start} onPublished={setBatch} />
+      <BulkPublishSteps
+        products={products}
+        stores={eligible}
+        start={start}
+        onPublished={setBatch}
+      />
     ) : (
       <BulkPublishResult batch={batch} onClose={() => changeOpen(false)} />
     );

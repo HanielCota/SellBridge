@@ -88,7 +88,7 @@ function ForgotPasswordForm() {
 
 function ForgotPasswordPage() {
   return (
-    <div className="space-y-8">
+    <div className="motion-list space-y-8">
       <AuthPageHeader
         title="Esqueceu a senha?"
         description="Digite o e-mail da conta. Enviamos um link para criar uma nova senha."

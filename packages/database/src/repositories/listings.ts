@@ -252,6 +252,11 @@ export interface TargetForPublishing {
   supplierReceivingRuleMet: boolean;
   /** The grid family name the item goes out under; null for a plain product's listing. */
   familyName: string | null;
+  /**
+   * The family is products the reseller grouped herself, not a supplier grid: a marketplace that
+   * cannot group them publishes each one alone, as before (decision of 02/12/2026).
+   */
+  familyFromSelection: boolean;
 }
 
 async function publicationRows(database: Database, tenantId: string, condition: SQL) {
@@ -267,6 +272,10 @@ async function publicationRows(database: Database, tenantId: string, condition: 
       source: { catalogKind: suppliers.catalogKind, ownerTenantId: suppliers.ownerTenantId },
       supplierReceivingRuleMet: sql<boolean>`${supplierReceivingRuleMet()}`.mapWith(Boolean),
       familyName: listingFamilies.name,
+      familyFromSelection:
+        sql<boolean>`(${listingFamilies.id} is not null and ${listingFamilies.modelId} is null)`.mapWith(
+          Boolean,
+        ),
     })
     .from(listingTargets)
     .innerJoin(listings, eq(listings.id, listingTargets.listingId))

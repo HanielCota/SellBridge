@@ -159,7 +159,7 @@ export function listingGroupProblems(input: {
   mainProductId: string;
   products: readonly ListingGroupProduct[];
 }): GroupingProblems {
-  return { general: generalProblems(input), byProduct: optionProblems(input.products) };
+  return { general: generalProblems(input), byProduct: optionProblems(input.products, "reseller") };
 }
 
 /** What the reseller confirms for one grouped listing. */
@@ -172,3 +172,42 @@ export const listingGroupSchema = z.object({
     .max(MAX_LISTING_GROUP_PRODUCTS, `Um anúncio junta até ${MAX_LISTING_GROUP_PRODUCTS} produtos`),
 });
 export type ListingGroupInput = z.infer<typeof listingGroupSchema>;
+
+/** A product of a bulk publication with the chosen stores it goes to. */
+export interface ProductDestinations {
+  readonly storeConnectionIds: readonly string[];
+}
+
+function groupSlots(
+  products: readonly ProductDestinations[],
+  isShopee: (storeConnectionId: string) => boolean,
+): number {
+  const perStore = new Map<string, number>();
+  for (const product of products) {
+    for (const storeId of product.storeConnectionIds) {
+      perStore.set(storeId, (perStore.get(storeId) ?? 0) + 1);
+    }
+  }
+  let slots = 0;
+  for (const [storeId, count] of perStore) {
+    slots += isShopee(storeId) ? 1 : count;
+  }
+  return slots;
+}
+
+/**
+ * Plan slots a bulk publication takes: one per product and store, except that a group takes one
+ * on each Shopee store (one item with colour and size choices). Mercado Livre counts each size
+ * (decision of 23/11/2026).
+ */
+export function bulkListingSlots(input: {
+  singles: readonly ProductDestinations[];
+  groups: readonly (readonly ProductDestinations[])[];
+  isShopee: (storeConnectionId: string) => boolean;
+}): number {
+  const singles = input.singles.reduce(
+    (total, product) => total + product.storeConnectionIds.length,
+    0,
+  );
+  return input.groups.reduce((total, group) => total + groupSlots(group, input.isShopee), singles);
+}
