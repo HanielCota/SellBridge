@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest";
-import { createCnpjLookup } from "./cnpj-lookup.ts";
+import { describe, expect, it, vi } from "vitest";
+import { createCnpjLookup, DEFAULT_CNPJ_LOOKUP_URL } from "./cnpj-lookup.ts";
+import { logger } from "./logger.ts";
 
 const CNPJ = "11222333000181";
 const BASE_URL = "https://cnpj.example.test/api/cnpj/v1/";
@@ -135,5 +136,124 @@ describe("createCnpjLookup", () => {
     });
 
     expect(await lookUp(CNPJ)).toEqual({ outcome: "unavailable" });
+  });
+});
+
+describe("createCnpjLookup with a fallback query", () => {
+  const FALLBACK_URL = "https://fallback.example.test/";
+  const ACTIVE_COMPANY = {
+    razao_social: "CASA DAS PANELAS LTDA",
+    situacao_cadastral: 2,
+    descricao_situacao_cadastral: "ATIVA",
+  };
+
+  function routing(answers: Record<string, () => Response>) {
+    const requested: string[] = [];
+    const fetchImplementation: typeof fetch = async (input) => {
+      const url = input instanceof Request ? input.url : input.toString();
+      requested.push(url);
+      const host = new URL(url).host;
+      const answer = answers[host];
+      if (answer === undefined) {
+        throw new TypeError(`unexpected host ${host}`);
+      }
+      return answer();
+    };
+    const lookUp = createCnpjLookup({
+      baseUrl: BASE_URL,
+      fallbackUrls: [FALLBACK_URL],
+      fetchImplementation,
+    });
+    return { requested, lookUp };
+  }
+
+  it("asks the fallback query when the main one answers 403", async () => {
+    const { requested, lookUp } = routing({
+      "cnpj.example.test": () => new Response("Forbidden", { status: 403 }),
+      "fallback.example.test": () => new Response(JSON.stringify(ACTIVE_COMPANY)),
+    });
+
+    const result = await lookUp(CNPJ);
+
+    expect(requested).toEqual([
+      `https://cnpj.example.test/api/cnpj/v1/${CNPJ}`,
+      `https://fallback.example.test/${CNPJ}`,
+    ]);
+    expect(result).toMatchObject({ outcome: "active", legalName: "CASA DAS PANELAS LTDA" });
+  });
+
+  it("keeps the main query's answer when it knows the company", async () => {
+    const { requested, lookUp } = routing({
+      "cnpj.example.test": () => new Response(JSON.stringify(ACTIVE_COMPANY)),
+    });
+
+    const result = await lookUp(CNPJ);
+
+    expect(requested).toHaveLength(1);
+    expect(result).toMatchObject({ outcome: "active" });
+  });
+
+  it("keeps a not-found answer from the main query without asking the fallback", async () => {
+    const { requested, lookUp } = routing({
+      "cnpj.example.test": () => new Response("{}", { status: 404 }),
+    });
+
+    expect(await lookUp(CNPJ)).toEqual({ outcome: "not_found" });
+    expect(requested).toHaveLength(1);
+  });
+
+  it("reads every query down as unavailable and logs it as an error for the team", async () => {
+    const errors = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    const { lookUp } = routing({
+      "cnpj.example.test": () => new Response("Forbidden", { status: 403 }),
+      "fallback.example.test": () => new Response("{}", { status: 503 }),
+    });
+
+    const result = await lookUp(CNPJ);
+
+    expect(result).toEqual({ outcome: "unavailable" });
+    expect(errors).toHaveBeenCalledWith("cnpj_lookup.all_sources_failed", {
+      reason: expect.stringContaining("CNPJ"),
+      failures: ["status_403", "status_503"],
+    });
+    errors.mockRestore();
+  });
+
+  it("rejects a malformed answer from the fallback query", async () => {
+    const { lookUp } = routing({
+      "cnpj.example.test": () => new Response("{}", { status: 503 }),
+      "fallback.example.test": () => new Response("<html>not json</html>"),
+    });
+
+    expect(await lookUp(CNPJ)).toEqual({ outcome: "unavailable" });
+  });
+
+  it("moves on to the fallback query when the main one times out", async () => {
+    const { lookUp } = routing({
+      "cnpj.example.test": () => {
+        throw new DOMException("The operation timed out.", "TimeoutError");
+      },
+      "fallback.example.test": () => new Response(JSON.stringify(ACTIVE_COMPANY)),
+    });
+
+    expect(await lookUp(CNPJ)).toMatchObject({ outcome: "active" });
+  });
+
+  it("falls back to Minha Receita by default when the main query is BrasilAPI", async () => {
+    const requested: string[] = [];
+    const lookUp = createCnpjLookup({
+      baseUrl: DEFAULT_CNPJ_LOOKUP_URL,
+      fetchImplementation: async (input) => {
+        requested.push(input instanceof Request ? input.url : input.toString());
+        return new Response("Forbidden", { status: 403 });
+      },
+    });
+
+    await lookUp(CNPJ);
+
+    expect(requested).toEqual([
+      `${DEFAULT_CNPJ_LOOKUP_URL}/${CNPJ}`,
+      `https://minhareceita.org/${CNPJ}`,
+    ]);
   });
 });
