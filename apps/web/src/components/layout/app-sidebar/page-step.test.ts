@@ -6,6 +6,7 @@ describe("pageStepOf", () => {
     expect(pageStepOf("/fornecedor/painel/conferir")).toBe("Conferir com leitor");
     expect(pageStepOf("/suporte/novo")).toBe("Novo chamado");
     expect(pageStepOf("/suporte/revendedores/relatorio")).toBe("Relatório");
+    expect(pageStepOf("/fornecedor/painel/relatorio")).toBe("Relatório");
     expect(pageStepOf("/suporte/conversas/abc123")).toBe("Conversa");
     expect(pageStepOf("/suporte/abc123")).toBe("Chamado");
   });

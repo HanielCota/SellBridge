@@ -7,6 +7,7 @@ const PAGE_STEPS: readonly { pattern: RegExp; label: string }[] = [
   { pattern: /^\/fornecedor\/painel\/conferir$/u, label: "Conferir com leitor" },
   { pattern: /^\/suporte\/novo$/u, label: "Novo chamado" },
   { pattern: /^\/suporte\/revendedores\/relatorio$/u, label: "Relatório" },
+  { pattern: /^\/fornecedor\/painel\/relatorio$/u, label: "Relatório" },
   { pattern: /^\/suporte\/conversas\/[^/]+$/u, label: "Conversa" },
   { pattern: /^\/suporte\/(?!revendedores$|fornecedores$)[^/]+$/u, label: "Chamado" },
 ];

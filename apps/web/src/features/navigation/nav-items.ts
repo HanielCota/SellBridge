@@ -84,7 +84,12 @@ export const SUPPLIER_NAV_ITEMS: NavItem[] = [
   { label: "Extrato", to: "/fornecedor/painel/extrato", group: "Vendas" },
   { label: "Produtos", to: "/fornecedor/painel/produtos", group: "Catálogo" },
   { label: "Importar planilha", to: "/fornecedor/painel/importar", group: "Catálogo" },
-  { label: "Desempenho", to: "/fornecedor/painel/desempenho", group: "Catálogo" },
+  {
+    label: "Desempenho",
+    to: "/fornecedor/painel/desempenho",
+    also: ["/fornecedor/painel/relatorio"],
+    group: "Catálogo",
+  },
   { label: "Regras de ouro", to: "/fornecedor/painel/regras", group: "Catálogo" },
 ];
 
