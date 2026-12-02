@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   currentTraceId,
+  installLogTraceStamping,
   isTraceId,
   newTraceId,
   traceIdOfJob,
@@ -10,6 +11,8 @@ import {
 import { addStoredLogListener, logger, type StoredLogEntry } from "./logger.ts";
 
 const TRACE = "0123456789abcdef";
+
+installLogTraceStamping();
 
 afterEach(() => {
   vi.restoreAllMocks();

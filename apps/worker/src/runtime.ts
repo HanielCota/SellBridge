@@ -38,6 +38,7 @@ import { installErrorAlerts } from "@sellbridge/shared/error-alerts";
 import { installProcessSafetyNet } from "@sellbridge/shared/process-safety-net";
 import { installProblemRecorder } from "@sellbridge/database/problem-recorder";
 import { installLogStore, type LogStore } from "@sellbridge/database/log-store";
+import { installLogTraceStamping } from "@sellbridge/shared/log-trace";
 import { installPortugueseZodMessages } from "@sellbridge/shared/zod-messages";
 import { conflictError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
@@ -880,6 +881,7 @@ export async function startWorker(
   installPortugueseZodMessages();
   const context = createContext(connectors, options);
   installProblemRecorder(context.database, { service: "worker" });
+  installLogTraceStamping();
   const logStore = installLogStore(context.database, {
     service: "worker",
     version: deployVersion(),

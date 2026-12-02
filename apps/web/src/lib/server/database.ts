@@ -1,6 +1,7 @@
 import { createDatabase, type Database } from "@sellbridge/database/client";
 import { installLogStore } from "@sellbridge/database/log-store";
 import { installProblemRecorder } from "@sellbridge/database/problem-recorder";
+import { installLogTraceStamping } from "@sellbridge/shared/log-trace";
 import { environment } from "./environment.ts";
 
 declare global {
@@ -31,6 +32,7 @@ globalThis.sellbridgeStopProblemRecorder = installProblemRecorder(database, {
   service: "web",
 }).stop;
 
+installLogTraceStamping();
 globalThis.sellbridgeStopLogStore?.();
 globalThis.sellbridgeStopLogStore = installLogStore(database, {
   service: "web",

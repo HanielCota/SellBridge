@@ -6,14 +6,17 @@ import { setLogTraceReader } from "./logger.ts";
  * Trace numbers: every log entry written while one request (web) or one job (worker) runs carries
  * the same `traceId`, so the admin "Registros" tab shows an action from start to end. A job the
  * web queues carries the request's number in its data, so the worker's entries join it.
- * Importing this module turns the stamping on; pages never load it (it needs Node).
+ * Pages never load this module (it needs Node).
  */
 const traceStorage = new AsyncLocalStorage<string>();
 
 const TRACE_ID_BYTES = 8;
 const TRACE_ID_PATTERN = /^[0-9a-f]{16}$/;
 
-setLogTraceReader(() => traceStorage.getStore());
+/** Makes the logger stamp each entry with the running trace number (web and worker, at start). */
+export function installLogTraceStamping(): void {
+  setLogTraceReader(() => traceStorage.getStore());
+}
 
 /** A new trace number: 16 hexadecimal characters, short enough to read and to search. */
 export function newTraceId(): string {
