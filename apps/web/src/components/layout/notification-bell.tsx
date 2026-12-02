@@ -216,7 +216,7 @@ function SoundToggle() {
         variant="ghost"
         size="icon-xs"
         aria-pressed={soundOn}
-        aria-label="Som dos avisos"
+        aria-label="Som das notificações"
         onClick={() => setSoundOn(!soundOn)}
       >
         <Icon icon={SpeakerIcon} className="size-4" aria-hidden="true" />
@@ -344,7 +344,7 @@ function NotificationTabs({
       }}
     >
       <Tabs.List
-        aria-label="Tipos de aviso"
+        aria-label="Tipos de notificação"
         className="relative mx-1 mb-1.5 grid grid-cols-4 border-b border-border"
       >
         {NOTIFICATION_TABS.map((candidate) => (
@@ -380,15 +380,16 @@ function NotificationTabs({
 
 const NotificationsIcon = ACTION_ICONS.notifications.icon;
 
-type NotificationTitle = "Avisos" | "Notificações";
+const PANEL_TITLE = "Notificações";
 
-function BellTrigger({ unread, title }: { unread: number; title: NotificationTitle }) {
-  const unreadLabel = title === "Notificações" ? "nova" : "novo";
-  const unreadSuffix = unread === 1 ? unreadLabel : `${unreadLabel}s`;
+function BellTrigger({ unread }: { unread: number }) {
+  const unreadSuffix = unread === 1 ? "nova" : "novas";
   return (
     <Hint label={ACTION_ICONS.notifications.hint} openOnTap={false}>
       <Popover.Trigger
-        aria-label={unread > 0 ? `${title}: ${badgeCount(unread)} ${unreadSuffix}` : title}
+        aria-label={
+          unread > 0 ? `${PANEL_TITLE}: ${badgeCount(unread)} ${unreadSuffix}` : PANEL_TITLE
+        }
         className="notification-bell-trigger relative flex size-11 shrink-0 items-center justify-center rounded-xl bg-card text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring/30"
       >
         <Icon icon={NotificationsIcon} className="size-[1.125rem]" aria-hidden="true" />
@@ -403,7 +404,7 @@ function BellTrigger({ unread, title }: { unread: number; title: NotificationTit
 }
 
 /** Bell with the unread count; opening it lists recent events and marks them as seen. */
-export function NotificationBell({ title = "Avisos" }: { title?: NotificationTitle }) {
+export function NotificationBell() {
   const query = useQuery(notificationsQueryOptions());
   const markSeen = useMarkSeen();
   useNotificationChime(query.data?.items);
@@ -425,12 +426,12 @@ export function NotificationBell({ title = "Avisos" }: { title?: NotificationTit
   const items = query.data?.items ?? [];
   return (
     <Popover.Root open={open} onOpenChange={handleOpenChange}>
-      <BellTrigger unread={unread} title={title} />
+      <BellTrigger unread={unread} />
       <Popover.Portal>
         <Popover.Content
           data-dashboard-popup
           align="end"
-          aria-label={title}
+          aria-label={PANEL_TITLE}
           sideOffset={10}
           tabIndex={-1}
           // Focus lands on the panel, not on its first button: the sound toggle's hint would
@@ -443,7 +444,7 @@ export function NotificationBell({ title = "Avisos" }: { title?: NotificationTit
           }}
           className="z-50 w-[min(24rem,calc(100vw-2rem))] origin-(--radix-popover-content-transform-origin) rounded-2xl bg-popover p-2 text-popover-foreground shadow-xl shadow-black/15 ring-1 ring-border outline-none data-[side=bottom]:data-[state=open]:slide-in-from-top-2 data-[side=bottom]:data-[state=closed]:slide-out-to-top-2 data-[side=top]:data-[state=open]:slide-in-from-bottom-2 data-[side=top]:data-[state=closed]:slide-out-to-bottom-2 motion-safe:data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:duration-[230ms] data-[state=closed]:pointer-events-none motion-safe:data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:duration-[160ms]"
         >
-          <PanelHeader canClear={items.length > 0} title={title} />
+          <PanelHeader canClear={items.length > 0} title={PANEL_TITLE} />
           <NotificationTabs
             tab={tab}
             onTabChange={setTab}

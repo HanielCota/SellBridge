@@ -96,7 +96,7 @@ function FirstTicket() {
     <EmptyState
       icon={HeadphonesRoundSoundIcon}
       title="Você ainda não abriu chamados"
-      description="Escolha um assunto ao lado ou abra um chamado. A resposta chega aqui e no sino."
+      description="Escolha um assunto ao lado ou abra um chamado. A resposta chega aqui e nas notificações."
       action={<NewTicketLink />}
     />
   );

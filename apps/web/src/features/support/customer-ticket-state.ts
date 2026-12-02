@@ -51,7 +51,7 @@ function waitingState(facts: CustomerTicketFacts, now: Date): CustomerTicketStat
       detail: "Está demorando mais que o normal. Seu chamado continua na fila.",
     };
   }
-  const byEmail = facts.emailsOn ? " A resposta chega aqui e no sino." : "";
+  const byEmail = facts.emailsOn ? " A resposta chega aqui e nas notificações." : "";
   return { tone: "waiting", headline, detail: `${supportHoursText(now)}${byEmail}` };
 }
 

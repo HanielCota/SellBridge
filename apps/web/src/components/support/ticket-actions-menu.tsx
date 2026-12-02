@@ -54,7 +54,9 @@ function useNotifications(ticketId: string) {
     mutationFn: (notify: boolean) => setMyTicketNotifications({ data: { ticketId, notify } }),
     onSuccess: async (_result, notify) => {
       toast.success(
-        notify ? "Você volta a receber os avisos deste chamado" : "Avisos deste chamado desligados",
+        notify
+          ? "Você volta a receber as notificações deste chamado"
+          : "Notificações deste chamado desligadas",
       );
       await queryClient.invalidateQueries({ queryKey: ["tickets"] });
     },
@@ -167,7 +169,7 @@ function AddColleagueDialog({
         <DialogHeader>
           <DialogTitle>Adicionar colega da loja</DialogTitle>
           <DialogDescription>
-            Quem você escolher recebe um aviso no sino sempre que o suporte responder.
+            Quem você escolher recebe uma notificação sempre que o suporte responder.
           </DialogDescription>
         </DialogHeader>
         {open ? (
@@ -227,7 +229,7 @@ function MenuItems({
         onCheckedChange={(checked) => notifications.mutate(checked)}
       >
         <Icon icon={BellBingIcon} aria-hidden="true" />
-        Receber aviso das respostas
+        Receber notificação das respostas
       </DropdownMenuCheckboxItem>
       <DropdownMenuItem onSelect={onAddColleague}>
         <Icon icon={UserPlusIcon} aria-hidden="true" />

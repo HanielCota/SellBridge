@@ -78,7 +78,10 @@ function GeneralSection({ context }: { context: SectionContext }) {
 /** A supplier only gets support notices here; new orders reach them by e-mail. */
 function NotificationsSection({ context }: { context: SectionContext }) {
   return (
-    <SectionCard title="Notificações" description="Escolha quais avisos receber no sino.">
+    <SectionCard
+      title="Notificações"
+      description="Escolha quais notificações receber. Elas aparecem no sino, no alto da tela."
+    >
       <NotificationPreferences />
       {context.isSupplier ? (
         <p className="mt-4 text-sm text-muted-foreground">

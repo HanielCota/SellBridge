@@ -199,7 +199,7 @@ test("botão de suporte avisa a resposta nova, e o revendedor encerra e avalia",
   });
   await expect(supportButton).toBeVisible();
   // One reply, one number: the bubble counts it, the bell lists it without counting it.
-  await expect(reseller.getByRole("button", { name: "Avisos", exact: true })).toBeVisible();
+  await expect(reseller.getByRole("button", { name: "Notificações", exact: true })).toBeVisible();
   await supportButton.click();
   await reseller.getByRole("link", { name: new RegExp(subject) }).click();
   await expect(reseller.getByText("O repasse cai toda sexta-feira.")).toBeVisible();

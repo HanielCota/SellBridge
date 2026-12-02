@@ -23,7 +23,7 @@ describe("customerTicketState", () => {
       tone: "waiting",
       headline: "Esperando o suporte",
       detail:
-        "Atendimento todos os dias, das 8h às 18h (horário de Brasília). A resposta chega aqui e no sino.",
+        "Atendimento todos os dias, das 8h às 18h (horário de Brasília). A resposta chega aqui e nas notificações.",
     });
   });
 
