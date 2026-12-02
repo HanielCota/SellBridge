@@ -1,9 +1,15 @@
 import { detectAttachmentType, hasAcceptableImageSize } from "@sellbridge/shared/file-signature";
 import { logger } from "@sellbridge/shared/logger";
+import {
+  LISTING_AI_DESCRIPTION_MODEL as DESCRIPTION_MODEL,
+  LISTING_AI_IMAGE_MODEL as IMAGE_MODEL,
+} from "@sellbridge/shared/listing-ai";
 import { z } from "zod";
 
-export const DESCRIPTION_MODEL = "deepseek-flash";
-export const IMAGE_MODEL = "gpt-image-2.6-flare";
+export {
+  LISTING_AI_DESCRIPTION_MODEL as DESCRIPTION_MODEL,
+  LISTING_AI_IMAGE_MODEL as IMAGE_MODEL,
+} from "@sellbridge/shared/listing-ai";
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_DESCRIPTION_LENGTH = 20_000;
 const tokenCount = z.number().int().nonnegative().max(2_147_483_647);

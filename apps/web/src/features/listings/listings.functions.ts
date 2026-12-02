@@ -62,6 +62,7 @@ export const createListing = createServerFn({ method: "POST" })
       description: data.description,
       priceCents: data.priceCents,
       storeConnectionIds: data.storeConnectionIds,
+      aiPhotos: data.aiPhotos,
     }),
   );
 

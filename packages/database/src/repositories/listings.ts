@@ -45,6 +45,8 @@ export interface NewListingInput {
   title: string;
   description: string;
   priceCents: number;
+  /** The gallery with the AI photos the reseller chose; absent = the supplier's photos. */
+  imageUrls?: string[] | null;
 }
 
 export interface CreatedListing {
