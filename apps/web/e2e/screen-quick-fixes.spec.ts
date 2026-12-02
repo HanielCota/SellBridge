@@ -319,7 +319,9 @@ test("the support performance page uses the usual title and fits its narrow bars
   await enableAdminMode(page);
   // At this width the target chart sits in a narrow band of the overview (about 440px).
   await page.setViewportSize({ width: 960, height: 900 });
-  await gotoHydrated(page, "/admin/chamados/metricas");
+  // A fixed 30-day window: the default "this month" has only two or three daily bars early in
+  // the month, which hides the narrow layout this test checks.
+  await gotoHydrated(page, "/admin/chamados/metricas?period=30d");
   const title = page.getByRole("heading", { name: "Desempenho do suporte", level: 1 });
   await expect(title).toBeVisible();
 
