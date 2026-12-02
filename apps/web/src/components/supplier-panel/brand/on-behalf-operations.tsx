@@ -135,8 +135,9 @@ function OperationChoices({
   }));
   return (
     <div className="grid gap-4">
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid items-start gap-x-4 gap-y-3 sm:grid-cols-2">
         <SelectField
+          reserveMessageLine
           id="on-behalf-shipment-operation"
           label="Natureza da remessa (a nota que vai na caixa)"
           value={shipment}
@@ -147,6 +148,7 @@ function OperationChoices({
           onValueChange={setShipment}
         />
         <SelectField
+          reserveMessageLine
           id="on-behalf-sale-operation"
           label="Natureza da venda para o revendedor"
           value={sale}
