@@ -101,23 +101,27 @@ function publishingCredentials(
 }
 
 /**
+ * The colour and size the reseller confirmed when she grouped separate products fill the sheet
+ * where the supplier left them empty, so a Mercado Livre family tells its items apart. They come
+ * before the colour guessed from the Bling name, so the item matches the option she confirmed.
+ */
+function attributesWithConfirmedOptions(row: TargetForPublishing): Record<string, string> {
+  const stored = row.product.mercadoLivreAttributes;
+  const confirmed = { COLOR: row.listing.variantColor, SIZE: row.listing.variantSize };
+  const missing = Object.entries(confirmed).flatMap(([key, value]) =>
+    value === null || (stored[key] ?? "").trim() !== "" ? [] : [[key, value] as const],
+  );
+  return attributesWithNamedColor({
+    ...row.product,
+    mercadoLivreAttributes: { ...stored, ...Object.fromEntries(missing) },
+  });
+}
+
+/**
  * The product's sheet, with the colour its Bling name gives when the sheet has none: a Bling
  * variation imported as a product of its own names its colour only there. The supplier's own
  * colour always wins.
  */
-/**
- * The colour and size the reseller confirmed when she grouped separate products fill the sheet
- * where the supplier left them empty, so a Mercado Livre family tells its items apart.
- */
-function attributesWithConfirmedOptions(row: TargetForPublishing): Record<string, string> {
-  const attributes = attributesWithNamedColor(row.product);
-  const confirmed = { COLOR: row.listing.variantColor, SIZE: row.listing.variantSize };
-  const missing = Object.entries(confirmed).flatMap(([key, value]) =>
-    value === null || (attributes[key] ?? "").trim() !== "" ? [] : [[key, value] as const],
-  );
-  return { ...attributes, ...Object.fromEntries(missing) };
-}
-
 function attributesWithNamedColor(product: TargetForPublishing["product"]): Record<string, string> {
   const stored = product.mercadoLivreAttributes;
   if ((stored.COLOR ?? "").trim() !== "") {
