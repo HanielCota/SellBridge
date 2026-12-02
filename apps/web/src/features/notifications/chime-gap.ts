@@ -32,6 +32,23 @@ function writeLastChimeAt(nowInMs: number): void {
   }
 }
 
+/**
+ * Plays the chime in this tab when it may: sound on, audio unlocked here, and no tab chimed
+ * within the gap. A tab that cannot sound never claims the chime, or it would silence the tab
+ * that can.
+ */
+export function chimeOnce(chime: {
+  soundOn: boolean;
+  audioReady: boolean;
+  claim: () => boolean;
+  play: () => void;
+}): boolean {
+  if (!chime.soundOn || !chime.audioReady) return false;
+  if (!chime.claim()) return false;
+  chime.play();
+  return true;
+}
+
 /** Claims the next chime for this tab: true (and the gap starts) when no tab chimed lately. */
 export function claimChime(nowInMs: number = Date.now()): boolean {
   if (!isChimeAllowed(nowInMs, readLastChimeAt())) return false;

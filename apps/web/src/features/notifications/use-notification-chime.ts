@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { playNotificationSound, unlockNotificationSound } from "@/lib/notification-sound";
-import { claimChime } from "./chime-gap";
+import {
+  isNotificationSoundReady,
+  playNotificationSound,
+  unlockNotificationSound,
+} from "@/lib/notification-sound";
+import { chimeOnce, claimChime } from "./chime-gap";
 import type { AppNotification } from "./notification-presenter";
 import { isNotificationSoundOn } from "./notification-sound-preference";
 
@@ -42,9 +46,12 @@ export function useNotificationChime(items: AppNotification[] | undefined): numb
       return;
     }
     setArrivals((count) => count + 1);
-    if (isNotificationSoundOn() && claimChime()) {
-      playNotificationSound();
-    }
+    chimeOnce({
+      soundOn: isNotificationSoundOn(),
+      audioReady: isNotificationSoundReady(),
+      claim: claimChime,
+      play: playNotificationSound,
+    });
   }, [items]);
 
   return arrivals;
