@@ -29,7 +29,8 @@ function useTuckedAwayOnScroll(): boolean {
   useEffect(() => {
     let state: LauncherScroll = { anchorInPx: window.scrollY, tuckedAway: false };
     const follow = () => {
-      state = nextLauncherScroll(state, window.scrollY);
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      state = nextLauncherScroll(state, window.scrollY, maxScroll);
       setTuckedAway(state.tuckedAway);
     };
     window.addEventListener("scroll", follow, { passive: true });
