@@ -90,7 +90,7 @@ function TagGroup({
       {tags.length === 0 ? (
         <p className="px-5 pt-1 pb-3 text-footnote text-muted-foreground">Nenhum motivo marcado.</p>
       ) : (
-        <ul className="pb-1.5 [&>li+li]:border-t [&>li+li]:border-foreground/[0.04]">
+        <ul className="motion-list pb-1.5 [--enter-delay:280ms] [&>li+li]:border-t [&>li+li]:border-foreground/[0.04]">
           {tags.map((entry) => (
             <li
               key={entry.tag}
@@ -120,7 +120,7 @@ export function PerformanceReviews({ reviews }: { reviews: ReviewSummary }) {
           {reviewsWord(total)} em {SCORE_WINDOW_DAYS} dias
         </span>
       </div>
-      <div className="grid gap-px border-y border-border bg-border sm:grid-cols-3">
+      <div className="motion-list grid gap-px border-y border-border bg-border [--enter-delay:200ms] sm:grid-cols-3">
         {KINDS.map((kind) => (
           <SplitCell key={kind.key} kind={kind} count={reviews[kind.key]} total={total} />
         ))}

@@ -77,7 +77,7 @@ function FeeExample({ fee }: { fee: string }) {
 function HowItWorks({ fee }: { fee: string }) {
   return (
     <>
-      <ol className="grid list-decimal gap-1 pl-5 text-sm text-muted-foreground">
+      <ol className="motion-list grid list-decimal gap-1 pl-5 text-sm text-muted-foreground [--enter-delay:160ms]">
         <li>O revendedor paga e o dinheiro fica guardado no Asaas.</li>
         <li>
           {ESCROW_RELEASE_DELAY_IN_DAYS} dias depois da entrega confirmada, o dinheiro é liberado

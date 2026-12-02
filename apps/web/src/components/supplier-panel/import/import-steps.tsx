@@ -69,7 +69,7 @@ function TemplateDownloads({ files }: { files: SupplierImportState["files"] }) {
 export function ImportSteps(props: { files: SupplierImportState["files"]; children: ReactNode }) {
   return (
     <ol
-      className="surface-card space-y-6 rounded-3xl bg-card p-5 sm:p-6"
+      className="motion-list surface-card space-y-6 rounded-3xl bg-card p-5 [--enter-delay:120ms] sm:p-6"
       aria-label="Como importar pela planilha"
     >
       <Step number={1} title="Baixe o modelo">

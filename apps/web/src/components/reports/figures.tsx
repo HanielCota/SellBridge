@@ -136,7 +136,7 @@ export function TrendTag({
   className,
 }: {
   parts: TrendTagParts | null;
-  suffix?: string;
+  suffix?: string | undefined;
   withWord?: boolean;
   /** Sizes the tag itself, e.g. to the sentence it sits in. */
   className?: string;

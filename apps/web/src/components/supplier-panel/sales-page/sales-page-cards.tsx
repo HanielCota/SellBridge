@@ -7,7 +7,8 @@ import { Button } from "@/components/ui/button";
 import { HintedText } from "@/components/ui/hint";
 import type { SupplierSalesPageData } from "@/features/supplier-panel/sales-page/sales-page.queries";
 import { cn } from "@/lib/utils";
-import { HomePhoto } from "../home/home-photo";
+import { HomePhoto } from "../home/home-list";
+import { ROW_LINK_CLASSES, RowArrow } from "../sales/supplier-sales-cards";
 
 const count = new Intl.NumberFormat("pt-BR");
 
@@ -31,7 +32,7 @@ export function ChannelsCard({ data }: { data: SupplierSalesPageData }) {
         <EmptyRows>Nenhuma venda no período.</EmptyRows>
       ) : (
         <div className="flex flex-1 flex-col gap-4">
-          <ul className="space-y-3">
+          <ul className="motion-list space-y-3 [--enter-delay:200ms]">
             {data.marketplaces.map((share) => (
               <li key={share.marketplace} className="space-y-1.5">
                 <div className="flex items-center gap-2.5 text-sm">
@@ -44,7 +45,7 @@ export function ChannelsCard({ data }: { data: SupplierSalesPageData }) {
                 </div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden="true">
                   <div
-                    className="h-full rounded-full bg-foreground/70"
+                    className="share-bar-fill h-full rounded-full bg-foreground/70"
                     style={{ width: `${share.percent}%` }}
                   />
                 </div>
@@ -71,6 +72,36 @@ export function ChannelsCard({ data }: { data: SupplierSalesPageData }) {
 }
 
 type BestSort = "units" | "value";
+
+type BestProduct = SupplierSalesPageData["bestByUnits"][number];
+
+/** One best seller: it opens the product; the sort decides which figure leads. */
+function BestSellerRow({ product, sort }: { product: BestProduct; sort: BestSort }) {
+  return (
+    <li>
+      <Link
+        to="/fornecedor/painel/produtos"
+        search={{ product: product.productId }}
+        className={cn(ROW_LINK_CLASSES, "justify-start py-2.5")}
+      >
+        <HomePhoto imageUrl={product.imageUrl} title={product.title} />
+        <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium wrap-anywhere">
+          {product.title}
+        </span>
+        <RowArrow>
+          <span className="text-right tabular-nums">
+            <span className="block text-sm font-medium">
+              {sort === "units" ? piecesLabel(product.units) : formatCents(product.receivableCents)}
+            </span>
+            <span className="block text-xs text-muted-foreground">
+              {sort === "units" ? formatCents(product.receivableCents) : piecesLabel(product.units)}
+            </span>
+          </span>
+        </RowArrow>
+      </Link>
+    </li>
+  );
+}
 
 /** The best sellers by pieces or by what the supplier receives, one tap apart. */
 export function BestSellersCard({ data }: { data: SupplierSalesPageData }) {
@@ -104,26 +135,12 @@ export function BestSellersCard({ data }: { data: SupplierSalesPageData }) {
       {products.length === 0 ? (
         <EmptyRows>Nenhuma venda no período.</EmptyRows>
       ) : (
-        <ol className="divide-y" aria-label="Produtos mais vendidos no período">
+        <ol
+          className="motion-list divide-y [--enter-delay:200ms]"
+          aria-label="Produtos mais vendidos no período"
+        >
           {products.map((product) => (
-            <li key={product.productId} className="flex items-center gap-3 py-2.5">
-              <HomePhoto imageUrl={product.imageUrl} title={product.title} />
-              <span className="line-clamp-2 min-w-0 flex-1 text-sm font-medium wrap-anywhere">
-                {product.title}
-              </span>
-              <span className="shrink-0 text-right tabular-nums">
-                <span className="block text-sm font-medium">
-                  {sort === "units"
-                    ? piecesLabel(product.units)
-                    : formatCents(product.receivableCents)}
-                </span>
-                <span className="block text-xs text-muted-foreground">
-                  {sort === "units"
-                    ? formatCents(product.receivableCents)
-                    : piecesLabel(product.units)}
-                </span>
-              </span>
-            </li>
+            <BestSellerRow key={product.productId} product={product} sort={sort} />
           ))}
         </ol>
       )}
@@ -143,7 +160,7 @@ export function SoldOutCard({ data }: { data: SupplierSalesPageData }) {
       {data.soldOut.length === 0 ? (
         <EmptyRows>Nada esgotado entre os que venderam nos últimos 30 dias.</EmptyRows>
       ) : (
-        <ul className="divide-y">
+        <ul className="motion-list divide-y [--enter-delay:200ms]">
           {data.soldOut.map((product) => (
             <li key={product.productId} className="flex items-center gap-3 py-2.5">
               <HomePhoto imageUrl={product.imageUrl} title={product.title} soldOut />
@@ -181,7 +198,7 @@ export function IdleCard({ data }: { data: SupplierSalesPageData }) {
       {data.idle.length === 0 ? (
         <EmptyRows>Todos os produtos com estoque venderam nos últimos 30 dias.</EmptyRows>
       ) : (
-        <ul className="divide-y">
+        <ul className="motion-list divide-y [--enter-delay:200ms]">
           {data.idle.map((product) => (
             <li key={product.productId}>
               <Link
@@ -191,9 +208,11 @@ export function IdleCard({ data }: { data: SupplierSalesPageData }) {
               >
                 <HomePhoto imageUrl={product.imageUrl} title={product.title} />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{product.title}</span>
-                <span className="shrink-0 text-footnote text-muted-foreground tabular-nums">
-                  {count.format(product.availableStock)} em estoque
-                </span>
+                <RowArrow>
+                  <span className="text-footnote text-muted-foreground tabular-nums">
+                    {count.format(product.availableStock)} em estoque
+                  </span>
+                </RowArrow>
               </Link>
             </li>
           ))}

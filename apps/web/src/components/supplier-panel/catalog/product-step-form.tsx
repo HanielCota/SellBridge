@@ -2,12 +2,14 @@ import { ArrowLeftIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { PanelNotice } from "../panel-notice";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { supplierPanelProductFormQueryOptions } from "@/features/supplier-panel/catalog/catalog.queries";
+import { isFormSwitchFresh } from "@/features/supplier-panel/catalog/form-switch";
 import {
   inputIdOf,
   FORM_STEPS,
@@ -168,9 +170,20 @@ function CategoryStep({
   );
 }
 
-function ReviewStep({ form }: { form: ProductForm }) {
+/** The open step; a newly chosen one slides in fresh (the caller keys it by step). */
+function StepContent(props: Parameters<typeof StepBody>[0]) {
+  const [quiet] = useState(() => isFormSwitchFresh());
+  return (
+    <div className={quiet ? undefined : "motion-rise"}>
+      <StepBody {...props} />
+    </div>
+  );
+}
+
+function ReviewStep({ form, onFix }: { form: ProductForm; onFix: (field: string) => void }) {
   return (
     <StepReview
+      onFix={onFix}
       values={form.values}
       categoryName={form.category?.name ?? null}
       status={form.status}
@@ -183,7 +196,7 @@ function ReviewStep({ form }: { form: ProductForm }) {
   );
 }
 
-function StepContent({
+function StepBody({
   step,
   form,
   categories,
@@ -191,8 +204,10 @@ function StepContent({
   supplierId,
   onChooseGrid,
   product,
+  onFix,
 }: {
   step: FormStepId;
+  onFix: (field: string) => void;
   form: ProductForm;
   categories: FormData["categories"];
   taxDefaults: FormData["taxDefaults"];
@@ -218,10 +233,12 @@ function StepContent({
         />
       );
     }
-    case "details": {
+    case "details":
+    case "shipping": {
       return (
         <StepDetails
           {...stepProps}
+          part={step === "details" ? "product" : "shipping"}
           required={form.required}
           taxDefaults={taxDefaults}
           mercadoLivre={{ supplierId, ficha: form.ficha }}
@@ -233,7 +250,7 @@ function StepContent({
       return <StepImages {...stepProps} supplierId={supplierId} />;
     }
     default: {
-      return <ReviewStep form={form} />;
+      return <ReviewStep form={form} onFix={onFix} />;
     }
   }
 }
@@ -288,8 +305,8 @@ function LoadedForm({
     <div className="space-y-8">
       <ProductFormHeader form={form} onBack={onBack} />
       <PanelNotice />
-      {/* The form keeps a readable width (~42rem of fields) with the checklist beside it. */}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,46rem)_20rem]">
+      {/* The same width as the colour and size form, so switching between them never jumps. */}
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section className="surface-card min-w-0 space-y-6 rounded-3xl bg-card p-5 sm:p-6">
           <FormStepper
             current={step}
@@ -299,6 +316,8 @@ function LoadedForm({
             stepOf={stepOfField}
           />
           <StepContent
+            key={step}
+            onFix={focusOn}
             step={step}
             form={form}
             categories={data.categories}
@@ -314,11 +333,24 @@ function LoadedForm({
           />
           <StepNavigation step={step} onChange={setStep} />
         </section>
-        <aside className="surface-card rounded-3xl bg-card p-5 lg:sticky lg:top-24">
-          <CompletenessMeter report={form.report} onFix={focusOn} />
-        </aside>
+        <ChecklistAside report={form.report} onFix={focusOn} />
       </div>
     </div>
+  );
+}
+
+/** What is left to publish, beside the form; it settles in just after the step. */
+export function ChecklistAside(props: Parameters<typeof CompletenessMeter>[0]) {
+  const [quiet] = useState(() => isFormSwitchFresh());
+  return (
+    <aside
+      className={cn(
+        "surface-card rounded-3xl bg-card p-5 [--enter-delay:120ms] lg:sticky lg:top-24",
+        !quiet && "motion-rise",
+      )}
+    >
+      <CompletenessMeter {...props} />
+    </aside>
   );
 }
 
