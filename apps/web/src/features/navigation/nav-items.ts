@@ -68,6 +68,8 @@ export const SUPPLIER_NAV_ITEMS: NavItem[] = [
     to: "/fornecedor/painel/pedidos",
     badge: "supplierOrders",
     group: "Vendas",
+    // The barcode check opens from its page: the tab stays lit there.
+    also: ["/fornecedor/painel/conferir"],
   },
   { label: "Vendas", to: "/fornecedor/painel/vendas", group: "Vendas" },
   {
