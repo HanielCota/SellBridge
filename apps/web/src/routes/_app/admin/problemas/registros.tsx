@@ -133,7 +133,7 @@ function ActiveFilters({
     });
   }
   if (search.trace !== undefined) {
-    chips.push({ key: "trace", label: `Rastreio ${search.trace}`, clear: { trace: undefined } });
+    chips.push({ key: "trace", label: `Caminho ${search.trace}`, clear: { trace: undefined } });
   }
   if (search.event !== undefined) {
     chips.push({ key: "event", label: `Evento ${search.event}`, clear: { event: undefined } });

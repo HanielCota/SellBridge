@@ -128,7 +128,7 @@ function ServerLogEntry({ item, actions }: { item: ServerLogItem; actions: Serve
             Versão do site: <span className="font-mono">{item.version.slice(0, 12)}</span>
             {item.traceId === null ? null : (
               <>
-                {" · "}Rastreio: <span className="font-mono">{item.traceId}</span>
+                {" · "}Código do caminho: <span className="font-mono">{item.traceId}</span>
               </>
             )}
           </p>
