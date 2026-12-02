@@ -53,14 +53,14 @@ function storeSummary(
   const top = mostCommonReason(rows);
   const reasonLine =
     top === null
-      ? "O marketplace não disse o motivo."
-      : `Motivo mais comum: ${clip(top.reason, REASON_LENGTH)} (${top.count}).`;
+      ? "O marketplace não disse o motivo. Abra as publicações com erro para ver cada uma."
+      : `${top.count} de ${newest.storeErrorCount}: ${clip(top.reason, REASON_LENGTH)}`;
   return {
     kind: "listing_error",
     entityId: newest.storeConnectionId,
     at: newest.at,
     listingTitle: `${newest.storeErrorCount} produtos em ${newest.shopName}`,
-    errorReason: `${reasonLine} Abra as publicações com erro para ver cada uma.`,
+    errorReason: reasonLine,
   };
 }
 

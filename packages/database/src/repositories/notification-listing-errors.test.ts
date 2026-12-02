@@ -77,7 +77,7 @@ describe("refused publications in the bell", () => {
       expect.objectContaining({
         entityId: batchStore.id,
         listingTitle: `${BATCH_SIZE} produtos em ${batchStore.shopName}`,
-        errorReason: expect.stringContaining("Foto menor que 500 px (8)"),
+        errorReason: `8 de ${BATCH_SIZE}: Foto menor que 500 px`,
       }),
     );
     expect(refusals).toContainEqual(
