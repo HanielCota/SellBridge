@@ -166,7 +166,6 @@ interface FloatingPasswordFieldProps extends Omit<FloatingFieldProps, "type"> {
   showStrength?: boolean | undefined;
 }
 
-/** Floating-label password field with a show/hide toggle and a Caps Lock warning. */
 /** Both eyes stay mounted and cross-fade, so the toggle morphs instead of blinking. */
 function SwapIcon({ icon, shown }: { icon: IconData; shown: boolean }) {
   return (
@@ -181,6 +180,7 @@ function SwapIcon({ icon, shown }: { icon: IconData; shown: boolean }) {
   );
 }
 
+/** Floating-label password field with a show/hide toggle and a Caps Lock warning. */
 export function FloatingPasswordField({
   onBlur,
   showStrength = false,

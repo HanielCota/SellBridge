@@ -25,6 +25,12 @@ import {
   publishListings,
 } from "@/features/listings/publish-listing.server";
 import { bulkPriceCents, unreachableMarginMessage } from "@/features/catalog/bulk-price";
+import {
+  assertListingGroups,
+  sellableGroups,
+  splitGroupedDrafts,
+} from "@/features/catalog/bulk-listing-groups";
+import { publishGroupedBatch } from "@/features/catalog/bulk-listing-groups.server";
 import { BULK_SKIP_REASONS } from "@/features/catalog/bulk-skip-reasons";
 import type { SaleChannels } from "@/features/listings/profit";
 import { feeScheduleFrom } from "@/features/reports/fee-schedule";
@@ -147,6 +153,9 @@ export const publishProductsInBulk = createServerFn({ method: "POST" })
       storeIds,
       products.map((product) => product.supplierId),
     );
+    const productsById = new Map(products.map((product) => [product.id, product]));
+    const groups = sellableGroups(data.groups ?? [], new Set(data.productIds), productsById);
+    assertListingGroups(groups, productsById);
     const plan = planBulkPublish({
       requestedIds: data.productIds,
       products,
@@ -157,7 +166,6 @@ export const publishProductsInBulk = createServerFn({ method: "POST" })
     if (plan.drafts.length === 0) {
       nothingToPublish(plan.skipped);
     }
-    const productsById = new Map(products.map((product) => [product.id, product]));
     const schedule = feeScheduleFrom(environment);
     const drafts = priceDrafts(
       plan.drafts,
@@ -186,7 +194,10 @@ export const publishProductsInBulk = createServerFn({ method: "POST" })
       schedule,
       channels,
     );
-    const targetIds = await publishListings(context.tenantId, drafts);
+    const targetIds =
+      groups.length === 0
+        ? await publishListings(context.tenantId, drafts)
+        : await publishGroupedBatch(context.tenantId, splitGroupedDrafts(drafts, groups));
     return { published: drafts.length, skipped: plan.skipped, targetIds };
   });
 
