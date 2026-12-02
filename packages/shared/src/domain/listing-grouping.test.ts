@@ -145,7 +145,9 @@ describe("listingGroupProblems", () => {
     const problems = listingGroupProblems({ ...valid, products });
 
     expect(problems.byProduct).toEqual({
-      second: ["Rosa Bebê 30/31 já é o código BOT-01: corrija a cor ou o tamanho"],
+      second: [
+        "Rosa Bebê 30/31 já está em outro produto deste anúncio: corrija a cor ou o tamanho",
+      ],
     });
   });
 

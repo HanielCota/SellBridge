@@ -159,7 +159,7 @@ export function listingGroupProblems(input: {
   mainProductId: string;
   products: readonly ListingGroupProduct[];
 }): GroupingProblems {
-  return { general: generalProblems(input), byProduct: optionProblems(input.products) };
+  return { general: generalProblems(input), byProduct: optionProblems(input.products, "reseller") };
 }
 
 /** What the reseller confirms for one grouped listing. */
