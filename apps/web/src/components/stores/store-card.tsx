@@ -86,7 +86,7 @@ function LastSync({ date }: { date: Date | null }) {
   return (
     <p className="flex min-w-0 items-center gap-1.5 text-footnote text-muted-foreground">
       <Icon icon={RefreshIcon} className="size-3.5 shrink-0" aria-hidden="true" />
-      <span className="truncate">
+      <span className="sm:truncate">
         {date === null ? (
           "Estoque e preço ainda não atualizados"
         ) : (
