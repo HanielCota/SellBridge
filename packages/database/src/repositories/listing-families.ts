@@ -1,7 +1,7 @@
 import type { BillingRules } from "@sellbridge/shared/billing";
 import { conflictError, notFoundError, validationError } from "@sellbridge/shared/errors";
 import { randomUUID } from "node:crypto";
-import { and, asc, eq, inArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { Database, DatabaseExecutor, Transaction } from "../client.ts";
 import {
   listingFamilies,
@@ -141,10 +141,17 @@ export interface FamilyListingDraft {
   priceCents: number;
   /** Out-of-stock or unselected combinations kept in the complete Shopee model. */
   shopeeOnly?: boolean;
+  /** The colour and size the reseller confirmed, for a product she grouped herself. */
+  color?: string | null;
+  size?: string | null;
 }
 
 export interface NewListingFamilyInput {
-  modelId: string;
+  /**
+   * The supplier grid; null for separate products the reseller grouped herself when publishing
+   * (decision of 01/12/2026), each with the colour and size she confirmed.
+   */
+  modelId: string | null;
   /** Used only when the family is new: an existing family keeps the name its items carry. */
   familyName: string;
   listings: readonly FamilyListingDraft[];
@@ -249,12 +256,31 @@ async function assertCombinationsOfModel(
   }
 }
 
+/** A family for the products the reseller grouped herself: each publication starts its own. */
+async function selectionFamily(
+  transaction: Transaction,
+  tenantId: string,
+  familyName: string,
+): Promise<string> {
+  const [created] = await transaction
+    .insert(listingFamilies)
+    .values({ tenantId, modelId: null, name: familyName })
+    .returning({ id: listingFamilies.id });
+  if (created === undefined) {
+    throw new Error("Listing family insert returned no row");
+  }
+  return created.id;
+}
+
 /** The tenant's family for the model, created on its first publication. */
 async function familyFor(
   transaction: Transaction,
   tenantId: string,
   input: Pick<NewListingFamilyInput, "modelId" | "familyName">,
 ): Promise<string> {
+  if (input.modelId === null) {
+    return selectionFamily(transaction, tenantId, input.familyName);
+  }
   const [created] = await transaction
     .insert(listingFamilies)
     .values({ tenantId, modelId: input.modelId, name: input.familyName })
@@ -272,6 +298,9 @@ async function familyFor(
   }
   return existing.id;
 }
+
+/** A Shopee item with variations needs two models at least; one product goes out plain. */
+const MIN_SHOPEE_GROUP_MODELS = 2;
 
 interface PlannedListing {
   draft: FamilyListingDraft;
@@ -325,6 +354,8 @@ async function insertFamilyListing(
       priceCents: planned.draft.priceCents,
       tenantId,
       familyId,
+      variantColor: planned.draft.color ?? null,
+      variantSize: planned.draft.size ?? null,
     })
     .returning({ id: listings.id });
   if (listing === undefined) {
@@ -377,18 +408,143 @@ async function assertNoShopeeListing(
   }
 }
 
+interface StoreGridPlan {
+  planned: PlannedListing[];
+  skipped: SkippedCombination[];
+  /** Plan slots the publication uses. */
+  requested: number;
+  /** The shared Shopee parent of each Shopee store that gets one grouped item. */
+  shopeeGroups: Map<string, string>;
+}
+
+type LockedStore = Awaited<ReturnType<typeof lockStores>>[number];
+
+async function lockChosenStores(
+  transaction: Transaction,
+  tenantId: string,
+  storeConnectionIds: readonly string[],
+): Promise<LockedStore[]> {
+  const stores = await lockStores(transaction, tenantId, storeConnectionIds);
+  if (stores.length !== new Set(storeConnectionIds).size) {
+    throw notFoundError("Uma ou mais lojas escolhidas não estão mais disponíveis.");
+  }
+  return stores;
+}
+
+/**
+ * The reseller's own selection must still be separate sellable products of one supplier: a grid
+ * combination is published through its grid, and one listing never mixes suppliers.
+ */
+async function assertSelectionProducts(
+  transaction: Transaction,
+  productIds: readonly string[],
+): Promise<void> {
+  const rows = await transaction
+    .select({ id: supplierProducts.id, supplierId: supplierProducts.supplierId })
+    .from(supplierProducts)
+    .where(
+      and(
+        inArray(supplierProducts.id, [...productIds]),
+        isNull(supplierProducts.modelId),
+        productListable(),
+      ),
+    )
+    .for("key share");
+  if (rows.length !== new Set(productIds).size) {
+    throw validationError(
+      "Um dos produtos escolhidos não está mais à venda. Atualize a página e confira a seleção.",
+    );
+  }
+  if (new Set(rows.map((row) => row.supplierId)).size > 1) {
+    throw validationError(
+      "Junte só produtos do mesmo fornecedor: cada fornecedor envia os próprios produtos.",
+    );
+  }
+}
+
+function mergeSkipped(skipped: readonly SkippedCombination[]): SkippedCombination[] {
+  const byProduct = new Map<string, string[]>();
+  for (const entry of skipped) {
+    byProduct.set(entry.supplierProductId, [
+      ...(byProduct.get(entry.supplierProductId) ?? []),
+      ...entry.storeNames,
+    ]);
+  }
+  return [...byProduct].map(([supplierProductId, storeNames]) => ({
+    supplierProductId,
+    storeNames,
+  }));
+}
+
+/**
+ * Products the reseller grouped herself. In each store a product that already has a listing
+ * there stays out (decision of 18/11/2026) and the listings already published are not touched.
+ * A Shopee store gets one grouped item, one plan slot, when two or more products are left for
+ * it; a lone product left goes out as a plain listing.
+ */
+async function planSelectionGrid(
+  transaction: Transaction,
+  tenantId: string,
+  input: NewListingFamilyInput,
+  storeConnectionIds: readonly string[],
+): Promise<StoreGridPlan> {
+  const stores = await lockChosenStores(transaction, tenantId, storeConnectionIds);
+  const productIds = input.listings.map(({ supplierProductId }) => supplierProductId);
+  await assertSelectionProducts(transaction, productIds);
+  const { planned: byStore, skipped } = planFamilyListings(
+    input.listings,
+    stores,
+    await storesAlreadyListing(transaction, tenantId, productIds),
+  );
+  const shopeeStoreIds = new Set(
+    stores.filter(({ marketplace }) => marketplace === "shopee").map(({ id }) => id),
+  );
+  const freeProductsByShopeeStore = new Map<string, number>();
+  for (const item of byStore) {
+    for (const storeId of item.storeConnectionIds.filter((id) => shopeeStoreIds.has(id))) {
+      freeProductsByShopeeStore.set(storeId, (freeProductsByShopeeStore.get(storeId) ?? 0) + 1);
+    }
+  }
+  const groupedShopeeStores = [...freeProductsByShopeeStore]
+    .filter(([, count]) => count >= MIN_SHOPEE_GROUP_MODELS)
+    .map(([storeId]) => storeId);
+  const targets = byStore.reduce((total, item) => total + item.storeConnectionIds.length, 0);
+  const groupedTargets = groupedShopeeStores.reduce(
+    (total, storeId) => total + (freeProductsByShopeeStore.get(storeId) ?? 0),
+    0,
+  );
+  return {
+    planned: byStore,
+    skipped: mergeSkipped(skipped),
+    requested: targets - groupedTargets + groupedShopeeStores.length,
+    shopeeGroups: new Map(groupedShopeeStores.map((id) => [id, randomUUID()])),
+  };
+}
+
 async function planStoreGrid(
   transaction: Transaction,
   tenantId: string,
   input: NewListingFamilyInput,
   storeConnectionIds: readonly string[],
-) {
-  const stores = await lockStores(transaction, tenantId, storeConnectionIds);
-
-  if (stores.length !== new Set(storeConnectionIds).size) {
-    throw notFoundError("Uma ou mais lojas escolhidas não estão mais disponíveis.");
+): Promise<StoreGridPlan> {
+  if (input.modelId === null) {
+    return planSelectionGrid(transaction, tenantId, input, storeConnectionIds);
   }
+  return planModelGrid(
+    transaction,
+    tenantId,
+    { ...input, modelId: input.modelId },
+    storeConnectionIds,
+  );
+}
 
+async function planModelGrid(
+  transaction: Transaction,
+  tenantId: string,
+  input: NewListingFamilyInput & { modelId: string },
+  storeConnectionIds: readonly string[],
+): Promise<StoreGridPlan> {
+  const stores = await lockChosenStores(transaction, tenantId, storeConnectionIds);
   const shopeeIds = stores
     .filter(({ marketplace }) => marketplace === "shopee")
     .map(({ id }) => id);

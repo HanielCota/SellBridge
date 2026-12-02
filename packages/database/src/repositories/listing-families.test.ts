@@ -2,8 +2,19 @@ import { randomUUID } from "node:crypto";
 import type { ProductGrid, ProductModelShared } from "@sellbridge/shared/product-grid";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { listingFamilies, listings, supplierProducts, suppliers } from "../schema/index.ts";
-import { createTestDatabase, createTestTenants, testStoreInput } from "../testing/fixtures.ts";
+import {
+  listingFamilies,
+  listings,
+  listingTargets,
+  supplierProducts,
+  suppliers,
+} from "../schema/index.ts";
+import {
+  createTestDatabase,
+  createTestSupplierProduct,
+  createTestTenants,
+  testStoreInput,
+} from "../testing/fixtures.ts";
 import { createListingFamilyWithListings, getSellableProductModel } from "./listing-families.ts";
 import { createListingWithTargets, getTargetForPublishing } from "./listings.ts";
 import { groupProducts, separateGroupedModel } from "./product-groupings.ts";
@@ -297,5 +308,225 @@ describe("separating a grid sold as a family", () => {
     });
 
     await expect(attempt).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+});
+
+async function separateProduct(title: string) {
+  const [product] = await database
+    .insert(supplierProducts)
+    .values({
+      supplierId,
+      sku: `SEL-${randomUUID().slice(0, 8)}`,
+      title,
+      costCents: 3000,
+      suggestedPriceCents: 7990,
+      stock: 5,
+      reviewStatus: "approved",
+    })
+    .returning({ id: supplierProducts.id });
+  if (product === undefined) {
+    throw new Error("product not created");
+  }
+  return product.id;
+}
+
+async function shopeeStore(name: string) {
+  const store = await upsertStoreConnection(database, {
+    ...testStoreInput(tenantId, randomUUID()),
+    marketplace: "shopee",
+    shopName: name,
+    supplierId,
+  });
+  return store.id;
+}
+
+function selectionDrafts(products: readonly { id: string; size: string }[]) {
+  return products.map(({ id, size }) => ({
+    supplierProductId: id,
+    title: "Botinha Infantil Feminina",
+    description: values.description,
+    priceCents: 7990,
+    color: "Rosa Bebê",
+    size,
+  }));
+}
+
+async function listAlone(productId: string, storeId: string) {
+  await createListingWithTargets(
+    database,
+    tenantId,
+    {
+      supplierProductId: productId,
+      title: "Botinha avulsa",
+      description: values.description,
+      priceCents: 7990,
+    },
+    [storeId],
+  );
+}
+
+async function targetsOf(listingIds: readonly string[]) {
+  return database
+    .select({ shopeeGroupId: listingTargets.shopeeGroupId })
+    .from(listingTargets)
+    .where(inArray(listingTargets.listingId, [...listingIds]));
+}
+
+describe("createListingFamilyWithListings for the reseller's own selection", () => {
+  it("puts the selected sizes in one Shopee item with the colour and size she confirmed", async () => {
+    const store = await shopeeStore("Shopee Modamix");
+    const first = await separateProduct("BOTINHA INFANTIL - ROSA BEBÊ 30/31");
+    const second = await separateProduct("BOTINHA INFANTIL - ROSA BEBÊ 32/33");
+
+    const created = await createListingFamilyWithListings(
+      database,
+      tenantId,
+      {
+        modelId: null,
+        familyName: "Botinha Infantil Feminina",
+        listings: selectionDrafts([
+          { id: first, size: "30/31" },
+          { id: second, size: "32/33" },
+        ]),
+        billing: null,
+      },
+      [store],
+    );
+
+    const listingIds = created.listed.map(({ listingId }) => listingId);
+    const groups = (await targetsOf(listingIds)).map(({ shopeeGroupId }) => shopeeGroupId);
+    expect(groups).toHaveLength(2);
+    expect(new Set(groups).size).toBe(1);
+    expect(groups[0]).not.toBeNull();
+    const saved = await database
+      .select({ color: listings.variantColor, size: listings.variantSize })
+      .from(listings)
+      .where(inArray(listings.id, listingIds));
+    expect(saved).toEqual(
+      expect.arrayContaining([
+        { color: "Rosa Bebê", size: "30/31" },
+        { color: "Rosa Bebê", size: "32/33" },
+      ]),
+    );
+    const [family] = await database
+      .select({ modelId: listingFamilies.modelId, name: listingFamilies.name })
+      .from(listingFamilies)
+      .where(eq(listingFamilies.id, created.familyId));
+    expect(family).toEqual({ modelId: null, name: "Botinha Infantil Feminina" });
+  });
+
+  it("keeps a size already listed alone in the store out of the item, untouched", async () => {
+    const store = await shopeeStore("Shopee Antiga");
+    const listedBefore = await separateProduct("BOTINHA INFANTIL - PINK 26/27");
+    const second = await separateProduct("BOTINHA INFANTIL - PINK 28/29");
+    const third = await separateProduct("BOTINHA INFANTIL - PINK 30/31");
+    await listAlone(listedBefore, store);
+
+    const created = await createListingFamilyWithListings(
+      database,
+      tenantId,
+      {
+        modelId: null,
+        familyName: "Botinha Infantil Feminina",
+        listings: selectionDrafts([
+          { id: listedBefore, size: "26/27" },
+          { id: second, size: "28/29" },
+          { id: third, size: "30/31" },
+        ]),
+        billing: null,
+      },
+      [store],
+    );
+
+    expect(created.skipped).toEqual([
+      { supplierProductId: listedBefore, storeNames: ["Shopee Antiga"] },
+    ]);
+    expect(created.listed.map(({ supplierProductId }) => supplierProductId).toSorted()).toEqual(
+      [second, third].toSorted(),
+    );
+  });
+
+  it("publishes a lone product left for a Shopee store as a plain listing", async () => {
+    const store = await shopeeStore("Shopee Quase Cheia");
+    const listedBefore = await separateProduct("BOTINHA INFANTIL - BLACK 26/27");
+    const second = await separateProduct("BOTINHA INFANTIL - BLACK 28/29");
+    await listAlone(listedBefore, store);
+
+    const created = await createListingFamilyWithListings(
+      database,
+      tenantId,
+      {
+        modelId: null,
+        familyName: "Botinha Infantil Feminina",
+        listings: selectionDrafts([
+          { id: listedBefore, size: "26/27" },
+          { id: second, size: "28/29" },
+        ]),
+        billing: null,
+      },
+      [store],
+    );
+
+    const targets = await targetsOf(created.listed.map(({ listingId }) => listingId));
+    expect(targets).toEqual([{ shopeeGroupId: null }]);
+  });
+
+  it("refuses products of two suppliers in one listing", async () => {
+    const store = await shopeeStore("Shopee Mista");
+    const other = await createTestSupplierProduct(database, {
+      sku: `OUT-${randomUUID().slice(0, 8)}`,
+      title: "BOTINHA INFANTIL - ROSA BEBÊ 34/35",
+      costCents: 3000,
+      suggestedPriceCents: 7990,
+    });
+    await database
+      .update(supplierProducts)
+      .set({ reviewStatus: "approved" })
+      .where(eq(supplierProducts.id, other.productId));
+    const own = await separateProduct("BOTINHA INFANTIL - ROSA BEBÊ 30/31");
+
+    try {
+      const attempt = createListingFamilyWithListings(
+        database,
+        tenantId,
+        {
+          modelId: null,
+          familyName: "Botinha Infantil Feminina",
+          listings: selectionDrafts([
+            { id: own, size: "30/31" },
+            { id: other.productId, size: "34/35" },
+          ]),
+          billing: null,
+        },
+        [store],
+      );
+
+      await expect(attempt).rejects.toMatchObject({ code: "VALIDATION" });
+    } finally {
+      await other.cleanup();
+    }
+  });
+
+  it("refuses a combination of a supplier grid, which is published through its grid", async () => {
+    const store = await shopeeStore("Shopee Grade");
+    const { combinationIds } = await grid();
+    const own = await separateProduct("BOTINHA INFANTIL - ROSA BEBÊ 30/31");
+
+    const attempt = createListingFamilyWithListings(
+      database,
+      tenantId,
+      {
+        modelId: null,
+        familyName: "Botinha Infantil Feminina",
+        listings: selectionDrafts([
+          { id: own, size: "30/31" },
+          { id: combinationIds[0] ?? "", size: "38" },
+        ]),
+        billing: null,
+      },
+      [store],
+    );
+
+    await expect(attempt).rejects.toMatchObject({ code: "VALIDATION" });
   });
 });
