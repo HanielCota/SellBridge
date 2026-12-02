@@ -2,6 +2,7 @@ import {
   getPublishBatchStatus,
   getSellableProducts,
   listStoreCatalog,
+  listStoresListingProducts,
   type SellableCatalogProduct,
 } from "@sellbridge/database/repositories";
 import type { FeeChannel } from "@sellbridge/shared/channel-fees";
@@ -136,8 +137,10 @@ export const publishProductsInBulk = createServerFn({ method: "POST" })
       context.tenantId,
       data.storeConnectionIds,
     );
-    const products = await getSellableProducts(database, context.tenantId, [
-      ...new Set(data.productIds),
+    const requestedIds = [...new Set(data.productIds)];
+    const [products, listedStores] = await Promise.all([
+      getSellableProducts(database, context.tenantId, requestedIds),
+      listStoresListingProducts(database, context.tenantId, requestedIds),
     ]);
     await assertStoresSellSuppliers(
       context.tenantId,
@@ -147,6 +150,8 @@ export const publishProductsInBulk = createServerFn({ method: "POST" })
     const plan = planBulkPublish({
       requestedIds: data.productIds,
       products,
+      storeIds,
+      listedStores,
       safetyUnits: environment.STOCK_SAFETY_UNITS,
     });
     if (plan.drafts.length === 0) {
@@ -181,7 +186,7 @@ export const publishProductsInBulk = createServerFn({ method: "POST" })
       schedule,
       channels,
     );
-    const targetIds = await publishListings(context.tenantId, drafts, storeIds);
+    const targetIds = await publishListings(context.tenantId, drafts);
     return { published: drafts.length, skipped: plan.skipped, targetIds };
   });
 
