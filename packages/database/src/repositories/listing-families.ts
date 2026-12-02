@@ -439,6 +439,11 @@ async function assertSelectionProducts(
   transaction: Transaction,
   productIds: readonly string[],
 ): Promise<void> {
+  if (new Set(productIds).size !== productIds.length) {
+    throw validationError(
+      "Um produto aparece duas vezes na seleção. Deixe cada produto uma vez só e tente de novo.",
+    );
+  }
   const rows = await transaction
     .select({ id: supplierProducts.id, supplierId: supplierProducts.supplierId })
     .from(supplierProducts)

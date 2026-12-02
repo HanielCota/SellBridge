@@ -3,6 +3,7 @@ import { formatCents } from "./money.ts";
 import { notificationContentSchema } from "./notification-content.ts";
 import {
   channelEnabled,
+  NOTIFICATION_EVENTS,
   invoiceAttentionContent,
   invoiceAuthorizedContent,
   listingFailedContent,
@@ -23,39 +24,16 @@ const sale = {
   itemCount: 3,
 };
 
-const EMAIL_KEPT = [
-  "store_expired",
-  "marketplace_claim",
-  "shipment_problem",
-  "receiving_account_needed",
-] as const;
-
-const EMAIL_REMOVED = [
-  "sale_paid",
-  "shipment_late",
-  "order_delivered",
-  "listing_failed",
-  "support_reply",
-  "order_message",
-  "supplier_conversation",
-  "invoice_authorized",
-  "invoice_attention",
-  "store_buyer_address",
-  "store_order_message",
-  "ticket_created",
-  "receiving_account_waiting",
-] as const;
-
 const BELL_ONLY_FOR_TEAM = new Set(["ticket_created", "receiving_account_waiting"]);
 
 describe("channelEnabled", () => {
   it("uses the event default when the person never chose", () => {
-    expect(channelEnabled("store_expired", "email", undefined)).toBe(true);
+    expect(channelEnabled("store_expired", "push", undefined)).toBe(true);
     expect(channelEnabled("order_delivered", "push", undefined)).toBe(false);
   });
 
   it("follows the saved choice", () => {
-    expect(channelEnabled("store_expired", "email", false)).toBe(false);
+    expect(channelEnabled("store_expired", "push", false)).toBe(false);
     expect(channelEnabled("order_delivered", "push", true)).toBe(true);
   });
 
@@ -63,16 +41,12 @@ describe("channelEnabled", () => {
     expect(channelEnabled("invoice_authorized", "push", true)).toBe(false);
   });
 
-  it.each(EMAIL_KEPT)("still e-mails %s", (event) => {
-    expect(channelEnabled(event, "email", undefined)).toBe(true);
-  });
-
-  it.each(EMAIL_REMOVED)("no longer e-mails %s, even to who had switched it on", (event) => {
+  it.each(NOTIFICATION_EVENTS)("never e-mails %s, even to who had switched it on", (event) => {
     expect(channelEnabled(event, "email", undefined)).toBe(false);
     expect(channelEnabled(event, "email", true)).toBe(false);
   });
 
-  it.each(EMAIL_REMOVED.filter((event) => !BELL_ONLY_FOR_TEAM.has(event)))(
+  it.each(NOTIFICATION_EVENTS.filter((event) => !BELL_ONLY_FOR_TEAM.has(event)))(
     "keeps %s in the bell",
     (event) => {
       expect(channelEnabled(event, "in_app", undefined)).toBe(true);

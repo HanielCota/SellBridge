@@ -507,6 +507,30 @@ describe("createListingFamilyWithListings for the reseller's own selection", () 
     }
   });
 
+  it("refuses the same product twice in one selection", async () => {
+    const store = await shopeeStore("Shopee Repetida");
+    const own = await separateProduct("BOTINHA INFANTIL - ROSA BEBÊ 30/31");
+    const other = await separateProduct("BOTINHA INFANTIL - ROSA BEBÊ 32/33");
+
+    const attempt = createListingFamilyWithListings(
+      database,
+      tenantId,
+      {
+        modelId: null,
+        familyName: "Botinha Infantil Feminina",
+        listings: selectionDrafts([
+          { id: own, size: "30/31" },
+          { id: own, size: "31/32" },
+          { id: other, size: "32/33" },
+        ]),
+        billing: null,
+      },
+      [store],
+    );
+
+    await expect(attempt).rejects.toMatchObject({ code: "VALIDATION" });
+  });
+
   it("refuses a combination of a supplier grid, which is published through its grid", async () => {
     const store = await shopeeStore("Shopee Grade");
     const { combinationIds } = await grid();

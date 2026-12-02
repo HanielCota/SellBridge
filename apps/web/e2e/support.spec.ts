@@ -213,8 +213,13 @@ test("botão de suporte avisa a resposta nova, e o revendedor encerra e avalia",
   await reseller.getByRole("button", { name: "Sim, resolveu" }).click();
   // Closes once the undo window is over.
   await expect(reseller.getByText("Como foi o atendimento?")).toBeVisible({ timeout: 15_000 });
-  // The radio is visually hidden behind its star, so it is checked without the visibility wait.
-  await reseller.getByRole("radio", { name: "5 estrelas: Excelente" }).check({ force: true });
+  // The card can re-render while the closed ticket reloads, dropping a choice made just before;
+  // check again until it holds. The radio is transparent over its star, so it is clickable.
+  const excellent = reseller.getByRole("radio", { name: "5 estrelas: Excelente" });
+  await expect(async () => {
+    await excellent.check();
+    await expect(excellent).toBeChecked({ timeout: 1000 });
+  }).toPass({ timeout: 15_000 });
   await reseller.getByLabel("Comentário (opcional)").fill("Resposta rápida.");
   await reseller.getByRole("button", { name: "Enviar avaliação" }).click();
   await expect(reseller.getByText("Você avaliou este atendimento:")).toBeVisible();
