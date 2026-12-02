@@ -23,7 +23,7 @@ import {
 import { getListingOverview, listListingOverview } from "./listing-overview.ts";
 import { findTargetsNeedingSync } from "./listing-sync.ts";
 import { createListingWithTargets, markTargetFailed } from "./listings.ts";
-import { upsertStoreConnection } from "./stores.ts";
+import { disconnectStore, upsertStoreConnection } from "./stores.ts";
 
 const database = createTestDatabase();
 /** 14% marketplace, no minimum margin: a price must at least break even. */
@@ -34,6 +34,7 @@ let tenantA = "";
 let tenantB = "";
 let storeIds: string[] = [];
 let supplierId = "";
+let sharedProductId = "";
 let listingId = "";
 let targetIds: string[] = [];
 
@@ -108,11 +109,16 @@ beforeAll(async () => {
   const first = await upsertStoreConnection(database, storeInput(tenantA, `ov-a1-${tenantA}`));
   const second = await upsertStoreConnection(database, storeInput(tenantA, `ov-a2-${tenantA}`));
   storeIds = [first.id, second.id];
-  const productId = await createProduct();
+  sharedProductId = await createProduct();
   const created = await createListingWithTargets(
     database,
     tenantA,
-    { supplierProductId: productId, title: "Produto visão", description: "", priceCents: 2500 },
+    {
+      supplierProductId: sharedProductId,
+      title: "Produto visão",
+      description: "",
+      priceCents: 2500,
+    },
     storeIds,
   );
   listingId = created.listingId;
@@ -353,5 +359,61 @@ describe("pricing with the store's own Mercado Livre rates", () => {
 
     expect(storeMinimum).toBeGreaterThan(tableMinimum);
     expect(after?.priceCents).toBe(storeMinimum);
+  });
+});
+
+/** A listing live on a store of tenant A that was then disconnected. */
+async function listingLiveOnDisconnectedStore(shopKey: string): Promise<string> {
+  const store = await upsertStoreConnection(
+    database,
+    storeInput(tenantA, `ov-${shopKey}-${tenantA}`),
+  );
+  const created = await createListingWithTargets(
+    database,
+    tenantA,
+    {
+      supplierProductId: sharedProductId,
+      title: "Produto loja off",
+      description: "",
+      priceCents: 2500,
+    },
+    [store.id],
+  );
+  await database
+    .update(listingTargets)
+    .set({ status: "published", externalId: `EXT-OFF-${created.listingId}` })
+    .where(eq(listingTargets.listingId, created.listingId));
+  await disconnectStore(database, tenantA, store.id);
+  return created.listingId;
+}
+
+describe("a store the reseller disconnected", () => {
+  it("flags the store and keeps its listing out of the live tab", async () => {
+    const offListingId = await listingLiveOnDisconnectedStore("off-tab");
+
+    const row = await getListingOverview(database, tenantA, offListingId);
+    const live = await listListingOverview(database, tenantA, { status: "published" }, page);
+    const paused = await listListingOverview(database, tenantA, { status: "paused" }, page);
+
+    expect(row.stores.map((store) => store.storeDisconnected)).toEqual([true]);
+    expect(live.items.map((item) => item.listingId)).not.toContain(offListingId);
+    expect(paused.items.map((item) => item.listingId)).toContain(offListingId);
+  });
+
+  it("refuses to pause or resume its listing instead of reporting success", async () => {
+    const offListingId = await listingLiveOnDisconnectedStore("off-pause");
+
+    const pausing = setListingsPaused(database, tenantA, [offListingId], true);
+    await expect(pausing).rejects.toMatchObject({ code: "CONFLICT" });
+    await database
+      .update(listingTargets)
+      .set({ status: "paused" })
+      .where(eq(listingTargets.listingId, offListingId));
+    const resuming = setListingsPaused(database, tenantA, [offListingId], false);
+
+    await expect(resuming).rejects.toMatchObject({
+      code: "CONFLICT",
+      message: expect.stringContaining("Reconecte a loja"),
+    });
   });
 });
