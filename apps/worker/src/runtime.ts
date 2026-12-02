@@ -76,7 +76,7 @@ import { createRateLimiter } from "./lib/rate-limiter.ts";
 import { recurringJobTemplate } from "./lib/recurring-job.ts";
 import { environment } from "./environment.ts";
 import { createPublishListingProcessor } from "./processors/publish-listing.ts";
-import { createListingAiPersonalizer } from "./lib/listing-ai.ts";
+import { createListingAiDraftProcessor } from "./processors/listing-ai-draft.ts";
 import { createPublishRecoveryProcessor, type RecoveryJob } from "./processors/publish-recovery.ts";
 import { createAutoForwardProcessor } from "./processors/order-auto-forward.ts";
 import { createStockPriceSyncProcessor } from "./processors/stock-price-sync.ts";
@@ -253,16 +253,14 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
   };
   const deepSeekApiKey = environment.LISTING_AI_DEEPSEEK_API_KEY;
   const openAiApiKey = environment.LISTING_AI_OPENAI_API_KEY;
-  const personalize =
-    deepSeekApiKey === undefined || openAiApiKey === undefined
-      ? undefined
-      : createListingAiPersonalizer({
-          database,
-          appUrl: environment.APP_URL,
-          keys: { deepSeekApiKey, openAiApiKey },
-          storeIds: environment.LISTING_AI_STORE_IDS,
-        });
-  const processPublish = createPublishListingProcessor({ ...options, personalize });
+  const processListingAiDraft = createListingAiDraftProcessor({
+    database,
+    keys:
+      deepSeekApiKey === undefined || openAiApiKey === undefined
+        ? null
+        : { deepSeekApiKey, openAiApiKey },
+  });
+  const processPublish = createPublishListingProcessor(options);
   const processStock = createStockPriceSyncProcessor(options);
   const processRefresh = createTokenRefreshProcessor({ database, connectors, cipher });
   const processDeletedStorePause = createDeletedStorePauseProcessor({ connectors, cipher });
@@ -273,6 +271,11 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
     fetchImplementation: fetch,
   });
   return [
+    tracedWorker(
+      QUEUE_NAMES.listingAiDraft,
+      async (job) => processListingAiDraft(toJobContext(job)),
+      { connection, concurrency: environment.WORKER_CONCURRENCY },
+    ),
     tracedWorker(QUEUE_NAMES.publishListing, async (job) => processPublish(toJobContext(job)), {
       connection,
       concurrency: environment.WORKER_CONCURRENCY,

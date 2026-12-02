@@ -1,7 +1,6 @@
 import { UnrecoverableError } from "bullmq";
 import { eq } from "drizzle-orm";
 import { schema } from "@sellbridge/database";
-import { findTargetsWithPendingDescription } from "@sellbridge/database/repositories";
 import { marketplaceError, type MarketplaceConnector } from "@sellbridge/marketplaces";
 import { unavailableMessage } from "@sellbridge/shared/catalog-availability";
 import { STORE_SUPPLIER_CHANGED_MESSAGE } from "@sellbridge/shared/store-supplier";
@@ -110,34 +109,25 @@ afterAll(async () => {
 });
 
 describe("publish-listing processor", () => {
-  it("sends the personalized content and uses it for a later description resend", async () => {
-    const { tenantId, targetId } = await createTarget("Personalized product");
-    const personalized = {
-      description: "Uma nova apresentação para esta loja.",
-      imageUrls: ["https://example.com/cover.png", "https://example.com/generated.png"],
-    };
-    const personalize = vi.fn<NonNullable<PublishDependencies["personalize"]>>(
-      async () => personalized,
-    );
-    const publish = createPublishListingProcessor({ ...publishDependencies, personalize });
-    publishProduct.mockImplementationOnce(async (credentials, input) => ({
-      ...(await mockConnector.publishProduct(credentials, input)),
-      descriptionError: "Description rejected",
-    }));
+  it("sends the gallery the reseller picked with AI photos", async () => {
+    const { tenantId, targetId } = await createTarget("Produto com foto da IA");
+    const gallery = [
+      "https://app.example.com/api/publicacao/fotos-ia/capa",
+      "https://example.com/2.png",
+    ];
+    const [target] = await database
+      .select({ listingId: schema.listingTargets.listingId })
+      .from(schema.listingTargets)
+      .where(eq(schema.listingTargets.id, targetId));
+    await database
+      .update(schema.listings)
+      .set({ imageUrls: gallery })
+      .where(eq(schema.listings.id, target?.listingId ?? ""));
 
     const job = { data: { tenantId, listingTargetId: targetId }, attemptsMade: 0, maxAttempts: 5 };
-    await expect(publish(job)).resolves.toBe("published");
-    expect(personalize).toHaveBeenCalledWith(
-      expect.objectContaining({ id: connectedStoreId }),
-      targetId,
-      expect.anything(),
-    );
-    expect(publishProduct.mock.lastCall?.[1]).toMatchObject(personalized);
-    expect(
-      (await findTargetsWithPendingDescription(database)).find(
-        ({ targetId: id }) => id === targetId,
-      ),
-    ).toMatchObject({ plainText: personalized.description });
+    await expect(processPublish(job)).resolves.toBe("published");
+
+    expect(publishProduct.mock.lastCall?.[1].imageUrls).toEqual(gallery);
   });
 
   it("publishes and is idempotent on re-run", async () => {
