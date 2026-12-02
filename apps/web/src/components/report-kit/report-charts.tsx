@@ -2,6 +2,7 @@ import type { ReportChart } from "@/features/report-kit/report-model";
 import { GroupedBarsChart, HistogramChart, SplitChart } from "./bar-charts";
 import { CalendarChart } from "./calendar-chart";
 import { HeatmapChart, RatingChart } from "./rating-heatmap-charts";
+import { RevealOnView } from "@/components/motion/reveal-on-view";
 import { ReportCard } from "./report-card";
 import { TrendChart } from "./trend-chart";
 
@@ -49,7 +50,9 @@ function ChartBody({ chart, showValues }: { chart: ReportChart; showValues: bool
 export function ChartCard({ chart, showValues }: { chart: ReportChart; showValues: boolean }) {
   return (
     <ReportCard title={chartTitle(chart)} note={chart.note}>
-      <ChartBody chart={chart} showValues={showValues} />
+      <RevealOnView>
+        <ChartBody chart={chart} showValues={showValues} />
+      </RevealOnView>
     </ReportCard>
   );
 }

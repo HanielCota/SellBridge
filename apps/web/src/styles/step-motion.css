@@ -1,0 +1,43 @@
+/*
+ * Forms in steps (the manual sale): the next step comes in from the side it lies on, so going on
+ * and going back feel different; the progress bar fills; small icons pop when their state flips.
+ * Same timing as the lists (list-motion.css). Off for anyone who asked for less motion.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .motion-step[data-direction="forward"] {
+    animation: step-in-forward 360ms var(--ease-out-strong);
+  }
+
+  .motion-step[data-direction="back"] {
+    animation: step-in-back 360ms var(--ease-out-strong);
+  }
+
+  .motion-step-fill {
+    transition: transform 420ms var(--ease-out-strong);
+  }
+
+  .motion-icon-pop {
+    animation: icon-pop 240ms var(--ease-out-strong);
+  }
+}
+
+@keyframes step-in-forward {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+@keyframes step-in-back {
+  from {
+    opacity: 0;
+    transform: translateX(-16px);
+  }
+}
+
+@keyframes icon-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+}

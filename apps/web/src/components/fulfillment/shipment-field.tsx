@@ -9,6 +9,7 @@ export function Field({
   onChange,
   error = null,
   hint = null,
+  reserveNote = false,
   id,
   ...inputProps
 }: {
@@ -19,6 +20,8 @@ export function Field({
   error?: string | null;
   /** A line of help under the field (what to type, what a lookup found), announced politely. */
   hint?: string | null;
+  /** Keeps an empty line under the field, so a message that shows up pushes nothing below it. */
+  reserveNote?: boolean;
 } & Omit<ComponentProps<typeof Input>, "value" | "onChange">) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
@@ -36,13 +39,18 @@ export function Field({
         onChange={(event) => onChange(event.target.value)}
       />
       {error ? (
-        <span id={noteId} role="alert" className="text-sm text-destructive">
+        <span id={noteId} role="alert" className="motion-field-error text-sm text-destructive">
           {error}
         </span>
       ) : null}
       {hint !== null && error === null ? (
         <span id={noteId} aria-live="polite" className="text-footnote text-muted-foreground">
           {hint}
+        </span>
+      ) : null}
+      {reserveNote && note === null ? (
+        <span aria-hidden="true" className="text-sm">
+          {" "}
         </span>
       ) : null}
     </div>

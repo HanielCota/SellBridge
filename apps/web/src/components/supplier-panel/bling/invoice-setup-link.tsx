@@ -12,7 +12,11 @@ export function InvoiceSetupLink() {
     <p className="border-t pt-4 text-sm text-muted-foreground">
       A nota fiscal pelo Bling se liga em{" "}
       <Button asChild variant="link" className="h-auto px-0">
-        <a href={withProfile(`${SUPPLIER_PANEL_BASE_PATH}/marca#${INVOICE_SETUP_ANCHOR}`)}>
+        <a
+          href={withProfile(
+            `${SUPPLIER_PANEL_BASE_PATH}/marca?secao=nota-fiscal#${INVOICE_SETUP_ANCHOR}`,
+          )}
+        >
           Marca, em “Como sai a nota”
         </a>
       </Button>

@@ -36,3 +36,20 @@ export function hasBrandChanges(values: BrandValues, saved: BrandValues): boolea
   const savedByField = new Map(Object.entries(saved));
   return Object.entries(values).some(([field, value]) => savedByField.get(field) !== value);
 }
+
+/**
+ * The errors to show: after "Salvar", all of them; before it, only those of the fields the
+ * supplier already left, so a field not reached yet stays calm and a fixed one clears at once.
+ */
+export function visibleBrandErrors(
+  errors: BrandErrors,
+  leftFields: ReadonlySet<string>,
+  triedToSave: boolean,
+): BrandErrors {
+  if (triedToSave) return errors;
+  const visible: BrandErrors = {};
+  for (const [field, messages] of Object.entries(errors)) {
+    if (leftFields.has(field)) visible[field] = messages;
+  }
+  return visible;
+}

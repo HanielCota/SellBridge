@@ -32,6 +32,7 @@ import { listingsQueryOptions } from "@/features/listings/listings.queries";
 import { useSelection } from "@/hooks/use-selection";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
+import { cn } from "@/lib/utils";
 import { feeScheduleQueryOptions } from "@/features/reports/fee-schedule.queries";
 import { prefetchOnServer } from "@/lib/prefetch";
 import { ACTION_ICONS, CONTROL_HINTS } from "@/components/icons/action-icons";
@@ -167,18 +168,40 @@ function ListingsToolbar() {
   );
 }
 
+/** A card in its own shape while the page loads: photo, store and title, price, sales line. */
+function ListingsSkeleton() {
+  return (
+    <output className={GRID} aria-label="Carregando publicações">
+      {Array.from({ length: SKELETON_CARDS }, (_, index) => (
+        <div key={index} className="surface-card overflow-hidden rounded-3xl bg-card">
+          <Skeleton className="aspect-[16/10] rounded-none" />
+          <div className="space-y-3 p-4">
+            <div className="space-y-1.5">
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-4 w-full" />
+            </div>
+            <div className="space-y-1.5">
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-3.5 w-40 max-w-full" />
+            </div>
+            <div className="flex items-center justify-between gap-3">
+              <Skeleton className="h-3.5 w-28" />
+              <Skeleton className="h-7 w-24" />
+            </div>
+            <Skeleton className="h-9 w-32 rounded-xl" />
+          </div>
+        </div>
+      ))}
+    </output>
+  );
+}
+
 function ListingsGrid() {
   const search = Route.useSearch();
   const query = useListingsQuery();
 
   if (query.isPending) {
-    return (
-      <output className={GRID} aria-label="Carregando publicações">
-        {Array.from({ length: SKELETON_CARDS }, (_, index) => (
-          <Skeleton key={index} className="h-80 rounded-3xl" />
-        ))}
-      </output>
-    );
+    return <ListingsSkeleton />;
   }
   if (query.isError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
@@ -204,10 +227,10 @@ function ListingsGrid() {
       />
     );
   }
-  return <ListingsCards data={query.data} />;
+  return <ListingsCards data={query.data} loadingNext={query.isPlaceholderData} />;
 }
 
-function ListingsCards({ data }: { data: ListingsPageData }) {
+function ListingsCards({ data, loadingNext }: { data: ListingsPageData; loadingNext: boolean }) {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const selection = useSelection(listingId, { limit: MAX_LISTING_BATCH });
@@ -218,7 +241,18 @@ function ListingsCards({ data }: { data: ListingsPageData }) {
   );
   return (
     <>
-      <ul className={GRID} aria-label="Publicações">
+      {/* A new set of cards (filter, page) enters again; the same cards refreshed stay still, and
+          the old ones dim while the next set loads. */}
+      <ul
+        key={data.items.map((row) => row.listingId).join()}
+        className={cn(
+          GRID,
+          "motion-grid transition-opacity motion-reduce:transition-none",
+          loadingNext && "opacity-60",
+        )}
+        aria-label="Publicações"
+        aria-busy={loadingNext}
+      >
         {data.items.map((row) => (
           <li key={row.listingId} className="flex min-w-0">
             <ListingCard

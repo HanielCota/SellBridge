@@ -1,4 +1,3 @@
-import { countdownLabel } from "@sellbridge/shared/supplier-panel-orders";
 import type { SupplierAttentionTarget } from "@sellbridge/shared/supplier-panel-attention";
 import { useQuery } from "@tanstack/react-query";
 import { AttentionList } from "@/components/reports/attention-panel";
@@ -7,18 +6,6 @@ import type { SupplierHomeData } from "@/features/supplier-panel/home/home-types
 import type { SupplierSalesData } from "@/features/supplier-panel/sales/sales.queries";
 import { buildSupplierAttention } from "@/features/supplier-panel/sales/supplier-attention";
 import { useTabProfileLink } from "@/lib/tab-profile";
-
-/** The first parcel waiting for the accept, as its countdown; the list is most urgent first. */
-function firstAcceptOf(home: SupplierHomeData | undefined) {
-  const first = home?.orders.accept[0];
-  if (first === undefined) {
-    return null;
-  }
-  return {
-    label: countdownLabel(first),
-    overdue: first.remainingMilliseconds !== null && first.remainingMilliseconds <= 0,
-  };
-}
 
 /**
  * The reseller's "Precisa de você" with what only the supplier can fix (item 38): the accepts,
@@ -36,19 +23,25 @@ export function SupplierAttentionPanel({
 }) {
   const counts = useQuery(attentionCountsQueryOptions());
   const profileLink = useTabProfileLink();
+  // The accepts and the catalog fixes already sit in the home list right above; listing them
+  // again here said the same thing twice.
   const items = buildSupplierAttention(
     {
-      ordersToAccept: home?.orderTotals.accept ?? 0,
-      firstAccept: firstAcceptOf(home),
+      ordersToAccept: 0,
+      firstAccept: null,
       stoppedInvoices: home?.stoppedInvoices ?? 0,
       onBehalfInvoiceOff: home?.onBehalfInvoiceOff ?? false,
       runningOut,
-      catalog: home?.catalog ?? [],
+      catalog: [],
       unreadSupportReplies: counts.data?.unreadSupportReplies ?? 0,
     },
     hrefFor,
     profileLink("/suporte"),
   );
+  // With nothing left beyond the list above, the card goes away instead of saying "all clear".
+  if (items.length === 0) {
+    return null;
+  }
   return (
     <AttentionList
       items={items}

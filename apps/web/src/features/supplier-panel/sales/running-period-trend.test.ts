@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TrendTagParts } from "@/features/reports/trend-tone";
-import { runningPeriodTrend, versusText } from "./running-period-trend";
+import { beforeText, runningPeriodTrend } from "./running-period-trend";
 
 const DROP: TrendTagParts = { direction: "down", tone: "bad", word: "Caiu", amount: "3%" };
 
@@ -20,9 +20,12 @@ describe("runningPeriodTrend", () => {
   });
 });
 
-describe("versusText", () => {
-  it("says the change is against the same days while the period runs", () => {
-    expect(versusText(true)).toBe("sobre os mesmos dias do anterior");
-    expect(versusText(false)).toBe("sobre o anterior");
+describe("beforeText", () => {
+  it("names the same days while the period runs", () => {
+    expect(beforeText("R$ 3.096", true)).toBe("antes, nos mesmos dias: R$ 3.096");
+  });
+
+  it("gives the previous figure alone once the period is over", () => {
+    expect(beforeText("43", false)).toBe("antes: 43");
   });
 });

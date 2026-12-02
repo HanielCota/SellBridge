@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brandFormValues, hasBrandChanges } from "./brand-form-values";
+import { brandFormValues, hasBrandChanges, visibleBrandErrors } from "./brand-form-values";
 
 describe("brandFormValues", () => {
   const account = { email: "loja@exemplo.com", name: "Distribuidora Passeio" };
@@ -32,5 +32,23 @@ describe("hasBrandChanges", () => {
 
   it("is true as soon as one field differs", () => {
     expect(hasBrandChanges({ ...saved, acceptWithinHours: "48" }, saved)).toBe(true);
+  });
+});
+
+describe("visibleBrandErrors", () => {
+  const errors = { name: ["Informe o nome da marca."], fiscalCfopInState: ["Use 4 números."] };
+
+  it("shows only the errors of the fields already left", () => {
+    expect(visibleBrandErrors(errors, new Set(["name"]), false)).toEqual({
+      name: ["Informe o nome da marca."],
+    });
+  });
+
+  it("shows nothing before any field was left", () => {
+    expect(visibleBrandErrors(errors, new Set(), false)).toEqual({});
+  });
+
+  it("shows every error after trying to save", () => {
+    expect(visibleBrandErrors(errors, new Set(), true)).toEqual(errors);
   });
 });

@@ -25,8 +25,9 @@ import {
 /** The form's steps, in order; a field key decides which step shows it. */
 export const FORM_STEPS = [
   { id: "category", label: "Categoria" },
-  { id: "details", label: "Dados obrigatórios" },
+  { id: "details", label: "Dados do produto" },
   { id: "images", label: "Imagens" },
+  { id: "shipping", label: "Envio e nota fiscal" },
   { id: "review", label: "Revisão" },
 ] as const;
 
@@ -38,7 +39,7 @@ export interface FormStep<TStep extends string = string> {
   readonly label: string;
 }
 
-/** "Etapa 2 de 4 · Dados obrigatórios": on a phone the tabs show only their numbers. */
+/** "Etapa 2 de 5 · Dados do produto": on a phone the tabs show only their numbers. */
 export function phoneStepLine<TStep extends string>(
   current: TStep,
   steps: readonly FormStep<TStep>[],
@@ -51,7 +52,7 @@ export function phoneStepLine<TStep extends string>(
   return `Etapa ${index + 1} de ${steps.length} · ${step.label}`;
 }
 
-/** The attributes the "Dados obrigatórios" step always offers, besides the category's own. */
+/** The attributes the product form always offers, besides the category's own. */
 export const COMMON_ATTRIBUTES = [
   "BRAND",
   "MODEL",
@@ -204,6 +205,11 @@ export function fiscalForCompleteness(values: ProductFiscalFormValues): ProductF
   return readProductFiscal(fiscalCandidate(values));
 }
 
+/** The package measures go with shipping, not with the product's own sheet. */
+export function isPackageAttribute(id: string): boolean {
+  return id.startsWith("SELLER_PACKAGE_");
+}
+
 export function stepOfField(field: string): FormStepId {
   if (field === "categoryId") {
     return "category";
@@ -211,7 +217,11 @@ export function stepOfField(field: string): FormStepId {
   if (field === "imageUrls") {
     return "images";
   }
-  return "details";
+  const isShipping =
+    field.startsWith("fiscal.") ||
+    field.startsWith("saleTerms.") ||
+    (field.startsWith("attributes.") && isPackageAttribute(field.slice("attributes.".length)));
+  return isShipping ? "shipping" : "details";
 }
 
 /** The DOM id of a field's input, so "Corrigir" and rejection reasons can focus it. */

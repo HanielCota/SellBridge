@@ -3,7 +3,7 @@ import type { CompletenessReport } from "@sellbridge/shared/supplier-panel-catal
 import { Money } from "@/components/data/money";
 import type { PanelFormValues } from "@/features/supplier-panel/catalog/draft-form";
 import type { GridFormState } from "@/features/supplier-panel/catalog/grid/grid-form-state";
-import { StatusNote, SubmitForReview, SummaryRow, type SubmitProps } from "../step-review";
+import { Missing, StatusNote, SubmitForReview, SummaryRow, type SubmitProps } from "../step-review";
 
 const LIST_FORMAT = new Intl.ListFormat("pt-BR", { type: "conjunction" });
 
@@ -19,13 +19,13 @@ function totalStock(grid: GridFormState): number {
 }
 
 /** "R$ 99,90" when every combination asks the same, "R$ 99,90 a R$ 119,90" otherwise. */
-function PriceRange({ grid }: { grid: GridFormState }) {
+function PriceRange({ grid, onFix }: { grid: GridFormState; onFix: (field: string) => void }) {
   const prices = grid.combinations
     .map((combination) => parseCsvMoney(combination.suggestedPrice))
     .filter((cents) => cents !== null && cents > 0)
     .map((cents) => cents ?? 0);
   if (prices.length === 0) {
-    return <>Não informado</>;
+    return <Missing field="grid.combinations" onFix={onFix} />;
   }
   const lowest = Math.min(...prices);
   const highest = Math.max(...prices);
@@ -43,6 +43,36 @@ function PriceRange({ grid }: { grid: GridFormState }) {
  * The grid at a glance before publishing: "Publicar" puts every combination on sale at once,
  * and stays while a combination added later is still a draft.
  */
+/** The grid's colours and sizes, each pointing to the options step while it is empty. */
+function OptionRows({
+  colors,
+  sizes,
+  onFix,
+}: {
+  colors: readonly string[];
+  sizes: readonly string[];
+  onFix: (field: string) => void;
+}) {
+  return (
+    <>
+      <SummaryRow label="Cores">
+        {colors.length === 0 ? (
+          <Missing field="grid.colors" onFix={onFix} />
+        ) : (
+          LIST_FORMAT.format(colors)
+        )}
+      </SummaryRow>
+      <SummaryRow label="Tamanhos">
+        {sizes.length === 0 ? (
+          <Missing field="grid.sizes" onFix={onFix} />
+        ) : (
+          LIST_FORMAT.format(sizes)
+        )}
+      </SummaryRow>
+    </>
+  );
+}
+
 export function GridReviewStep({
   values,
   grid,
@@ -51,6 +81,7 @@ export function GridReviewStep({
   status,
   hasDraftCombination,
   report,
+  onFix,
   ...submit
 }: Omit<SubmitProps, "blockingCount"> & {
   values: PanelFormValues;
@@ -61,31 +92,38 @@ export function GridReviewStep({
   status: "approved" | "draft";
   hasDraftCombination: boolean;
   report: CompletenessReport;
+  /** Opens the step of a missing value. */
+  onFix: (field: string) => void;
 }) {
   const colors = grid.colors.map((color) => color.name);
   const sizes = grid.sizes.map((size) => size.name);
   return (
     <div className="grid gap-6">
-      <dl className="divide-y divide-border">
-        <SummaryRow label="Categoria">{categoryName ?? "Não informado"}</SummaryRow>
-        <SummaryRow label="Título">{values.title || "Não informado"}</SummaryRow>
+      <dl className="motion-list divide-y divide-border">
+        <SummaryRow label="Categoria">
+          {categoryName ?? <Missing field="categoryId" onFix={onFix} />}
+        </SummaryRow>
+        <SummaryRow label="Título">
+          {values.title === "" ? <Missing field="title" onFix={onFix} /> : values.title}
+        </SummaryRow>
         <SummaryRow label="Código do modelo (na planilha)">
           {modelCode ?? "Criado ao salvar"}
         </SummaryRow>
-        <SummaryRow label="Cores">
-          {colors.length === 0 ? "Sem cores" : LIST_FORMAT.format(colors)}
-        </SummaryRow>
-        <SummaryRow label="Tamanhos">
-          {sizes.length === 0 ? "Sem tamanhos" : LIST_FORMAT.format(sizes)}
-        </SummaryRow>
+        <OptionRows colors={colors} sizes={sizes} onFix={onFix} />
         <SummaryRow label="Combinações">
           {countOf(grid.combinations.length, "combinação", "combinações")}
         </SummaryRow>
         <SummaryRow label="Estoque">{countOf(totalStock(grid), "unidade", "unidades")}</SummaryRow>
         <SummaryRow label="Preço sugerido">
-          <PriceRange grid={grid} />
+          <PriceRange grid={grid} onFix={onFix} />
         </SummaryRow>
-        <SummaryRow label="Fotos">{values.imageUrls.length}</SummaryRow>
+        <SummaryRow label="Fotos">
+          {values.imageUrls.length === 0 ? (
+            <Missing field="imageUrls" onFix={onFix} />
+          ) : (
+            values.imageUrls.length
+          )}
+        </SummaryRow>
       </dl>
       <StatusNote status={status} />
       {hasDraftCombination ? (
