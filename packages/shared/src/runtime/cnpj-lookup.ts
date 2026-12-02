@@ -20,7 +20,7 @@ const LOOKUP_TIMEOUT_IN_MS = 6000;
 const ACTIVE_REGISTRATION = 2;
 /** Shown to the team in Problemas; the supplier stays pending and the check runs again. */
 const ALL_SOURCES_FAILED_REASON =
-  "A consulta do CNPJ na Receita não respondeu (BrasilAPI e Minha Receita). O fornecedor segue em análise e o sistema tenta de novo sozinho.";
+  "A consulta do CNPJ na Receita não respondeu (BrasilAPI e Minha Receita). O fornecedor segue em análise.";
 const MAX_RESPONSE_TEXT_LENGTH = 300;
 /**
  * BrasilAPI sits behind Vercel's bot filter, which denies Node's default "node" User-Agent with
