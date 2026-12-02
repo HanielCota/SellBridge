@@ -50,6 +50,7 @@
     "./job-failures": "./src/runtime/job-failures.ts",
     "./problem-capture-testing": "./src/runtime/problem-capture-testing.ts",
     "./problem-areas": "./src/domain/problem-areas.ts",
+    "./server-logs": "./src/domain/server-logs.ts",
     "./erp-catalog-export": "./src/domain/erp-catalog-export.ts",
     "./queues": "./src/runtime/queues.ts",
     "./redis-slots": "./src/runtime/redis-slots.ts",

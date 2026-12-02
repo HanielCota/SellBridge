@@ -8,6 +8,7 @@
     "./schema": "./src/schema/index.ts",
     "./client": "./src/client.ts",
     "./problem-recorder": "./src/problem-recorder.ts",
+    "./log-store": "./src/log-store.ts",
     "./repositories": "./src/repositories/index.ts",
     "./testing/shipment-invoice": "./src/testing/shipment-invoice-fixtures.ts"
   },
