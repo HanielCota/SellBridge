@@ -111,6 +111,21 @@ describe("createCnpjLookup", () => {
     expect(await lookUp(CNPJ)).toEqual({ outcome: "unavailable" });
   });
 
+  it("names itself in the User-Agent so the query's bot filter lets it through", async () => {
+    const userAgents: Array<string | null> = [];
+    const lookUp = createCnpjLookup({
+      baseUrl: BASE_URL,
+      fetchImplementation: async (_input, init) => {
+        userAgents.push(new Headers(init?.headers).get("user-agent"));
+        return new Response(JSON.stringify({ razao_social: "CASA", situacao_cadastral: 2 }));
+      },
+    });
+
+    await lookUp(CNPJ);
+
+    expect(userAgents).toEqual([expect.stringMatching(/^SellBridge\//)]);
+  });
+
   it("reads a network failure as the query being down", async () => {
     const lookUp = createCnpjLookup({
       baseUrl: BASE_URL,

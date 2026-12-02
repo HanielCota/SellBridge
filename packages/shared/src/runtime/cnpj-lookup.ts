@@ -13,6 +13,11 @@ const LOOKUP_TIMEOUT_IN_MS = 6000;
 /** 2 = ATIVA; 1 nula, 3 suspensa, 4 inapta, 8 baixada. */
 const ACTIVE_REGISTRATION = 2;
 const MAX_RESPONSE_TEXT_LENGTH = 300;
+/**
+ * BrasilAPI sits behind Vercel's bot filter, which denies Node's default "node" User-Agent with
+ * a 403 before the API runs (BrasilAPI issue 826, confirmed by a maintainer on 09/08/2026).
+ */
+const LOOKUP_USER_AGENT = "SellBridge/1.0 (supplier CNPJ check)";
 
 /**
  * "Porte da empresa" in the Receita's open CNPJ data layout (cnpj-metadados.pdf, read
@@ -92,7 +97,7 @@ export function createCnpjLookup(options: CnpjLookupOptions): CnpjLookup {
   return async function lookUpCnpj(cnpj) {
     try {
       const response = await fetchImplementation(`${baseUrl}/${encodeURIComponent(cnpj)}`, {
-        headers: { accept: "application/json" },
+        headers: { accept: "application/json", "user-agent": LOOKUP_USER_AGENT },
         signal: AbortSignal.timeout(LOOKUP_TIMEOUT_IN_MS),
       });
       if (response.status === 404) {
