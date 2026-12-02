@@ -21,8 +21,8 @@ import {
 } from "@/components/supplier-support/support-area-tabs";
 import { ReplyForm } from "@/components/support/reply-form";
 import { TicketThread } from "@/components/support/ticket-thread";
+import { ThreadSkeleton } from "@/components/support/thread-skeleton";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { canWrite } from "@/features/supplier-support/conversation-state";
 import {
   closeMyConversation,
@@ -57,11 +57,7 @@ function ConversationPage() {
     markMyConversationRead,
   );
   if (query.isPending) {
-    return (
-      <div className="w-full">
-        <Skeleton className="h-96 rounded-3xl" aria-label="Carregando conversa" />
-      </div>
-    );
+    return <ThreadSkeleton label="Carregando conversa" />;
   }
   if (query.isError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
@@ -154,7 +150,7 @@ function ConversationView({ detail }: { detail: ConversationDetail }) {
   const { conversation, side } = detail;
   return (
     <div className="w-full space-y-6">
-      <div className="space-y-3">
+      <div className="motion-rise space-y-3">
         <BackLink
           to={conversationsPath(session.profileKind)}
           label={conversationsLabel(session.profileKind)}
@@ -171,7 +167,9 @@ function ConversationView({ detail }: { detail: ConversationDetail }) {
         events={detail.events}
         perspective={side === "reseller" ? RESELLER_CONVERSATION : SUPPLIER_CONVERSATION}
       />
-      <Composer detail={detail} />
+      <div className="motion-rise [--enter-delay:320ms]">
+        <Composer detail={detail} />
+      </div>
     </div>
   );
 }

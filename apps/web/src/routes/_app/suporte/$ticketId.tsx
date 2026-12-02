@@ -13,8 +13,8 @@ import { ResolvedPrompt } from "@/components/support/resolved-prompt";
 import { ReturnClaimCard } from "@/components/support/return-claim-card";
 import { RatingStars, TicketRatingForm } from "@/components/support/ticket-rating";
 import { TicketThread } from "@/components/support/ticket-thread";
+import { ThreadSkeleton } from "@/components/support/thread-skeleton";
 import { IconAction } from "@/components/support/composer-parts";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { CustomerTicketFacts } from "@/features/support/customer-ticket-state";
 import { type getMyTicket, markMyTicketRead } from "@/features/support/support.functions";
 import { myTicketQueryOptions } from "@/features/support/support.queries";
@@ -44,11 +44,7 @@ function TicketPage() {
   );
 
   if (query.isPending) {
-    return (
-      <div className="w-full">
-        <Skeleton className="h-96 rounded-3xl" aria-label="Carregando chamado" />
-      </div>
-    );
+    return <ThreadSkeleton label="Carregando chamado" />;
   }
   if (query.isError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
@@ -171,7 +167,7 @@ function TicketView({ detail }: { detail: TicketDetail }) {
 
   return (
     <div className="w-full space-y-6">
-      <div className="space-y-3">
+      <div className="motion-rise space-y-3">
         <BackLink to="/suporte" label="SellBridge" />
         <CustomerTicketHeader
           linksOrders={linksOrders}
@@ -192,13 +188,15 @@ function TicketView({ detail }: { detail: TicketDetail }) {
         seenAt={detail.seenByOtherSideAt}
         messageFooter={footerFor}
       />
-      <TicketRating ticket={ticket} />
-      <TicketComposer
-        ticket={ticket}
-        composerRef={composer}
-        placeholder={placeholder}
-        linksOrders={linksOrders}
-      />
+      <div className="motion-rise space-y-6 [--enter-delay:320ms]">
+        <TicketRating ticket={ticket} />
+        <TicketComposer
+          ticket={ticket}
+          composerRef={composer}
+          placeholder={placeholder}
+          linksOrders={linksOrders}
+        />
+      </div>
     </div>
   );
 }
