@@ -71,7 +71,7 @@ test("um produto novo só é publicado depois de NCM, origem e unidade", async (
   await page.getByRole("option", { name: "UN – unidade" }).click();
   await expect(page.getByText("Salvo", { exact: false }).first()).toBeVisible();
 
-  await page.getByRole("button", { name: /Revisão/ }).click();
+  await page.getByRole("button", { name: /^\d+\. Revisão$/ }).click();
   await page.getByRole("button", { name: "Publicar", exact: true }).click();
   await expect(page.getByText("Produto publicado: já aparece para os revendedores")).toBeVisible();
   const [stored] = await database

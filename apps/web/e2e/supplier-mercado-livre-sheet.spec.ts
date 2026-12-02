@@ -75,6 +75,8 @@ test("the product form saves warranty, video, made-to-order time and carrier-onl
   await expect(page).toHaveURL(/\/fornecedor\/painel\/produtos/);
   const sku = `GARANTIA-${Date.now()}`;
   await openNewProduct(page, sku);
+  // Warranty, video and the delivery switches live in the shipping step.
+  await page.getByRole("button", { name: /4..*Envio e nota fiscal/ }).click();
 
   await page.getByRole("combobox", { name: "Garantia" }).click();
   await page.getByRole("option", { name: "Garantia do vendedor" }).click();
@@ -148,6 +150,8 @@ test("the product form asks the Mercado Livre category and its own fields", asyn
 // grid row, so the input beside each of them sat lower than its neighbor on a computer screen.
 test("keeps side by side sheet inputs on the same line on a computer screen", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
+  // A step rises in when it opens: measured mid-rise, two inputs read one after the other differ.
+  await page.emulateMedia({ reducedMotion: "reduce" });
   const email = await signUpAsSupplier(page, "Ateliê Bolsas Alinhadas");
   emails.push(email);
   await page.getByLabel("Nome da marca").fill("Ateliê Bolsas Alinhadas");
