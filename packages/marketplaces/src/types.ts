@@ -124,6 +124,11 @@ export interface MarketplaceOrder {
   externalOrderId: string;
   status: "pending" | "paid" | "shipped" | "delivered" | "cancelled" | "returned";
   totalCents: Cents;
+  /**
+   * True when the marketplace did not confirm what the buyer paid this time (Shopee's escrow went
+   * unread) and the total is the item prices' sum: a total already stored is kept.
+   */
+  totalIsEstimate?: boolean | undefined;
   /** Omitted when the marketplace has yet to report its fee. */
   marketplaceFeeCents?: Cents | undefined;
   /**

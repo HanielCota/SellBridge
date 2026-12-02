@@ -7,12 +7,14 @@ import {
   jsonResponse,
   PARTNER_ID,
   PARTNER_KEY,
+  refusal,
   type Responder,
 } from "./testing/fake-shopee.ts";
 
 const NOW = new Date("2026-12-02T13:00:00Z");
 const STORE = { accessToken: "test-token", externalShopId: "727720655" };
 const SERIAL = "261202E81SYYKE";
+const ESCROW = "POST /api/v2/payment/get_escrow_detail_batch";
 
 /** Two units of a bundle deal: R$ 100,98 at item prices, R$ 95,00 paid by the buyer. */
 const DISCOUNTED_ORDER = {
@@ -36,6 +38,20 @@ function success(response: unknown) {
   return jsonResponse({ request_id: "req-1", error: "", response });
 }
 
+const paidEscrow = () =>
+  success([
+    {
+      escrow_detail: {
+        order_sn: SERIAL,
+        order_income: { commission_fee: 5, cost_of_goods_sold: 95 },
+      },
+    },
+  ]);
+
+function networkFailure(): never {
+  throw new TypeError("fetch failed");
+}
+
 function setup(routes: Record<string, Responder>, retries = 0) {
   const api = fakeShopee({
     "GET /api/v2/order/get_order_detail": () => success({ order_list: [DISCOUNTED_ORDER] }),
@@ -52,6 +68,52 @@ function setup(routes: Record<string, Responder>, retries = 0) {
   });
   return { ...api, connector };
 }
+
+describe("Shopee order value", () => {
+  it("takes the escrow's discounted amount as a confirmed total", async () => {
+    const { connector } = setup({ [ESCROW]: paidEscrow });
+
+    const order = await connector.fetchOrder(STORE, SERIAL);
+
+    expect(order.totalCents).toBe(9_500);
+    expect(order.totalIsEstimate).toBe(false);
+  });
+
+  // Regression (production audit, 01/12/2026): a timed-out escrow read counted as Shopee's final
+  // answer, so the sale was saved at the item prices' sum, without the bundle deal's discount.
+  it("asks again instead of valuing a discounted order at full price when the escrow read fails", async () => {
+    const { connector } = setup({ [ESCROW]: networkFailure });
+
+    const reading = connector.fetchOrder(STORE, SERIAL);
+
+    await expect(reading).rejects.toMatchObject({
+      details: expect.objectContaining({ retryable: true }),
+    });
+  });
+
+  it("reads the discounted total when the escrow answers after a failed attempt", async () => {
+    const escrow = vi.fn<Responder>().mockImplementationOnce(networkFailure);
+    escrow.mockImplementation(paidEscrow);
+    const { connector } = setup({ [ESCROW]: escrow }, 1);
+
+    const order = await connector.fetchOrder(STORE, SERIAL);
+
+    expect(escrow).toHaveBeenCalledTimes(2);
+    expect(order.totalCents).toBe(9_500);
+    expect(order.totalIsEstimate).toBe(false);
+  });
+
+  it("marks the item prices' sum as an estimate when Shopee refuses the escrow for good", async () => {
+    const { connector } = setup({
+      [ESCROW]: () => refusal("error_param", "Escrow detail is not available."),
+    });
+
+    const order = await connector.fetchOrder(STORE, SERIAL);
+
+    expect(order.totalCents).toBe(10_098);
+    expect(order.totalIsEstimate).toBe(true);
+  });
+});
 
 describe("Shopee order under a cancellation or return review", () => {
   it.each(["IN_CANCEL", "TO_RETURN"])(

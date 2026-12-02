@@ -261,6 +261,8 @@ function mapOrder(
     externalOrderId: raw.order_sn,
     status,
     totalCents: itemsTotalCents(raw, income),
+    // Without the escrow amount the total misses a bundle deal's discount: never stored over a known one.
+    totalIsEstimate: income?.itemsTotalCents === undefined,
     // Checked here, not in the escrow read: one order's odd fee must not drop the whole page.
     marketplaceFeeCents:
       income?.feeCents === undefined ? undefined : withinStoredLimit(income.feeCents, "tarifa"),
@@ -308,6 +310,7 @@ async function readEscrow(context: ShopeeContext, store: StoreCredentials, seria
       payload: "response",
       schema: escrowSchema,
       json: { order_sn_list: serials },
+      readOnly: true,
     });
   } catch (error) {
     if (!isFinalMarketplaceAnswer(error)) {

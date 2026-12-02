@@ -16,6 +16,8 @@ export interface RetryOptions {
    * still fill the worker's memory within it. JSON answers are far smaller; a label passes more.
    */
   maxBodyBytes: number;
+  /** The call only reads, so repeating it is safe whatever its method (a POST used as a query). */
+  readOnly?: boolean;
   /** Injected for tests; defaults to setTimeout. */
   sleep?: (milliseconds: number) => Promise<void>;
   /** Injected for tests; defaults to Math.random. */
@@ -194,7 +196,7 @@ export async function fetchWithRetry(
 ): Promise<Response> {
   const options = resolveRetryOptions(partialOptions);
   const sleep = options.sleep ?? defaultSleep;
-  const isIdempotent = isIdempotentMethod(init.method);
+  const isIdempotent = options.readOnly === true || isIdempotentMethod(init.method);
 
   for (let attempt = 0; ; attempt += 1) {
     const isLastAttempt = attempt >= options.retries;
