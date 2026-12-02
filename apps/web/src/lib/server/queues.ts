@@ -1,6 +1,8 @@
 import { withTraceIdField } from "@sellbridge/shared/log-trace";
 import {
   DELETED_STORE_PAUSE_JOB_OPTIONS,
+  LISTING_AI_DRAFT_JOB_OPTIONS,
+  type ListingAiDraftJob,
   type DeletedStorePauseJob,
   deletedStorePauseJobId,
   enqueueStoreOrderCatchUpJob,
@@ -287,5 +289,18 @@ export async function enqueueDeletedStorePause(job: DeletedStorePauseJob): Promi
   await deletedStorePauseQueue.add("pause-deleted-store", withTraceIdField(job), {
     ...DELETED_STORE_PAUSE_JOB_OPTIONS,
     jobId: deletedStorePauseJobId(job),
+  });
+}
+
+let listingAiDraftQueue: Queue | null = null;
+
+/** Hands one reserved AI attempt to the worker; the job id keeps a retried request from paying twice. */
+export async function enqueueListingAiDraft(job: ListingAiDraftJob): Promise<void> {
+  listingAiDraftQueue ??= new Queue(QUEUE_NAMES.listingAiDraft, {
+    connection: { url: environment.REDIS_URL },
+  });
+  await listingAiDraftQueue.add("create-draft", withTraceIdField(job), {
+    ...LISTING_AI_DRAFT_JOB_OPTIONS,
+    jobId: `listing-ai-draft-${job.draftId}`,
   });
 }
