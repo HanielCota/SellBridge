@@ -76,6 +76,8 @@ const workerEnvironmentSchema = z
     /** The public CNPJ query behind the approval of suppliers who sign up alone. */
     CNPJ_LOOKUP_URL: cnpjLookupUrlEnvironmentSchema,
     WORKER_HEALTH_PORT: z.coerce.number().int().min(1).max(65_535).optional(),
+    /** The commit this deploy was built from (the Dockerfile bakes in Coolify's build argument). */
+    SOURCE_COMMIT: z.string().trim().max(100).optional(),
     /**
      * Lets webhook endpoints point to localhost and private networks (local development only).
      * Off in production: otherwise a customer could make the server call internal services.

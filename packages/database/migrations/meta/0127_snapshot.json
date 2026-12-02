@@ -1,5 +1,5 @@
 {
-  "id": "1c16c42d-cd1a-433b-9927-225bbd62ebcf",
+  "id": "8cf55745-9260-42e8-96ff-aa0e5436da9e",
   "prevId": "08de4f52-977b-461c-9cf6-d4b295570f72",
   "version": "7",
   "dialect": "postgresql",
@@ -2837,7 +2837,7 @@
           "name": "model_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": false
+          "notNull": true
         },
         "name": {
           "name": "name",
@@ -3308,18 +3308,6 @@
         "family_id": {
           "name": "family_id",
           "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "variant_color": {
-          "name": "variant_color",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "variant_size": {
-          "name": "variant_size",
-          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -12465,6 +12453,139 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.server_logs": {
+      "name": "server_logs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": true,
+          "notNull": true,
+          "identity": {
+            "type": "always",
+            "name": "server_logs_id_seq",
+            "schema": "public",
+            "increment": "1",
+            "startWith": "1",
+            "minValue": "1",
+            "maxValue": "9223372036854775807",
+            "cache": "1",
+            "cycle": false
+          }
+        },
+        "logged_at": {
+          "name": "logged_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "service": {
+          "name": "service",
+          "type": "problem_service",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "level": {
+          "name": "level",
+          "type": "stored_log_level",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "event": {
+          "name": "event",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "trace_id": {
+          "name": "trace_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "line": {
+          "name": "line",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "server_logs_logged_at_idx": {
+          "name": "server_logs_logged_at_idx",
+          "columns": [
+            {
+              "expression": "logged_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            },
+            {
+              "expression": "id",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "server_logs_trace_idx": {
+          "name": "server_logs_trace_idx",
+          "columns": [
+            {
+              "expression": "trace_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"server_logs\".\"trace_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "server_logs_event_idx": {
+          "name": "server_logs_event_idx",
+          "columns": [
+            {
+              "expression": "event",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "logged_at",
+              "isExpression": false,
+              "asc": false,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.marketplace_fee_quotes": {
       "name": "marketplace_fee_quotes",
       "schema": "",
@@ -13169,6 +13290,15 @@
         "expired",
         "error",
         "disconnected"
+      ]
+    },
+    "public.stored_log_level": {
+      "name": "stored_log_level",
+      "schema": "public",
+      "values": [
+        "info",
+        "warn",
+        "error"
       ]
     },
     "public.supplier_conversation_topic": {
