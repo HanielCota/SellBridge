@@ -73,7 +73,13 @@ export const listingAiDrafts = pgTable(
       .notNull()
       .default("pending"),
     failureReason: text({
-      enum: ["source_unavailable", "generation_failed", "unsupported_claims", "not_configured"],
+      enum: [
+        "source_unavailable",
+        "generation_failed",
+        "unsupported_claims",
+        "not_configured",
+        "out_of_credit",
+      ],
     }),
     sourceImageUrl: text(),
     description: text(),

@@ -90,7 +90,7 @@ export async function requestListingAiDraftForTenant(
     await failListingAiDraft(database, reservation.id, { reason: "generation_failed" });
     throw new AppError(
       "EXTERNAL_PROVIDER",
-      "Não deu para começar agora. Sua tentativa não foi gasta; tente de novo em instantes.",
+      "Não deu para começar agora. Sua tentativa não foi gasta, tente de novo em instantes.",
       { cause: error },
     );
   }

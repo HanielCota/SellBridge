@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
-import { createListingAiProvider, photoPrompt } from "./listing-ai-provider.ts";
+import {
+  createListingAiProvider,
+  ListingAiProviderError,
+  photoPrompt,
+  providerRefusal,
+} from "./listing-ai-provider.ts";
 
 const KEYS = { deepSeekApiKey: "deepseek-test-key", openAiApiKey: "openai-test-key" };
 const SOURCE = "Tênis de corrida com cabedal em tecido respirável. Tamanhos 34 a 44.";
@@ -109,5 +114,36 @@ describe("image", () => {
     const form = fetchImplementation.mock.calls[0]?.[1]?.body;
     expect(form instanceof FormData ? form.get("prompt") : null).toBe(photoPrompt(photo));
     expect(result.value?.imageMimeType).toBe("image/png");
+  });
+});
+
+describe("providerRefusal", () => {
+  it("tells a credit that ran out from a passing rate limit", () => {
+    expect(providerRefusal(429, "insufficient_quota")).toBe("out_of_credit");
+    expect(providerRefusal(402, null)).toBe("out_of_credit");
+    expect(providerRefusal(429, "rate_limit_exceeded")).toBe("unavailable");
+  });
+
+  it("treats 401 and 403 as a refused key", () => {
+    expect(providerRefusal(401, "invalid_api_key")).toBe("key_refused");
+    expect(providerRefusal(403, null)).toBe("key_refused");
+  });
+});
+
+describe("a refused image request", () => {
+  it("says the OpenAI credit ran out when the answer is insufficient_quota", async () => {
+    const fetchImplementation = vi.fn<typeof fetch>(async () =>
+      Response.json(
+        { error: { code: "insufficient_quota", type: "insufficient_quota" } },
+        { status: 429 },
+      ),
+    );
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const photo = { angle: "front", whiteBackground: true } as const;
+
+    const request = provider.image({ bytes: PNG, mimeType: "image/png" }, photo);
+
+    await expect(request).rejects.toBeInstanceOf(ListingAiProviderError);
+    await expect(request).rejects.toMatchObject({ provider: "OpenAI", refusal: "out_of_credit" });
   });
 });

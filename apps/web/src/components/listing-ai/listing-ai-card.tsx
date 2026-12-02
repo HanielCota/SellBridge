@@ -25,12 +25,14 @@ export interface ChosenAiPhoto {
 
 const FAILURES: Record<NonNullable<ListingAiSlot["failure"]>, string> = {
   source_unavailable:
-    "Não conseguimos baixar a foto do fornecedor. Sua tentativa não foi gasta; use a foto original.",
+    "Não conseguimos baixar a foto do fornecedor. Sua tentativa não foi gasta. Use a foto original.",
   generation_failed:
-    "A IA não conseguiu refazer desta vez. Sua tentativa não foi gasta; tente de novo.",
+    "A IA não conseguiu refazer desta vez. Sua tentativa não foi gasta, pode tentar de novo.",
   unsupported_claims:
-    "A IA mudou informações do produto, então descartamos o texto. Sua tentativa não foi gasta; tente de novo.",
+    "A IA mudou informações do produto, então o texto foi descartado. Sua tentativa não foi gasta, pode tentar de novo.",
   not_configured: "A IA está desligada no momento. Publique com as fotos e o texto do fornecedor.",
+  out_of_credit:
+    "A IA está sem crédito no momento. Publique com as fotos e o texto do fornecedor. A equipe já foi avisada.",
 };
 
 export function aiPhotoPath(draftId: string): string {
@@ -267,7 +269,7 @@ function ListingAiCardHeader() {
       <p className="text-sm text-muted-foreground">
         A IA refaz as fotos do fornecedor a partir da própria foto do produto e reescreve a
         descrição, para o seu anúncio não ficar igual ao de outros revendedores. Cada foto e a
-        descrição podem ser refeitas até 3 vezes; quando dá erro, a tentativa não conta.
+        descrição podem ser refeitas até 3 vezes. Quando dá erro, a tentativa não conta.
       </p>
     </CardHeader>
   );

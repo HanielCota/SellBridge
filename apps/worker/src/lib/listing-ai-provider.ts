@@ -172,12 +172,59 @@ function rewrittenDescription(text: string, source: string) {
   return description;
 }
 
-async function providerResponse(
-  response: Response,
-  provider: "DeepSeek" | "OpenAI",
-): Promise<unknown> {
+type ProviderName = "DeepSeek" | "OpenAI";
+
+/** Why a provider refused: no credit and refused key need the team, anything else is transient. */
+export type ProviderRefusal = "out_of_credit" | "key_refused" | "unavailable";
+
+const providerErrorBodySchema = z.object({
+  error: z.object({ code: z.string().nullish(), type: z.string().nullish() }).nullish(),
+});
+
+/** A refused provider request, with what the team must do about it. */
+export class ListingAiProviderError extends Error {
+  readonly provider: ProviderName;
+  readonly status: number;
+  readonly refusal: ProviderRefusal;
+
+  constructor(provider: ProviderName, status: number, refusal: ProviderRefusal) {
+    super(`${provider} generation returned HTTP ${status} (${refusal})`);
+    this.name = "ListingAiProviderError";
+    this.provider = provider;
+    this.status = status;
+    this.refusal = refusal;
+  }
+}
+
+async function errorCode(response: Response): Promise<string | null> {
+  try {
+    const body = providerErrorBodySchema.safeParse(await response.json());
+    return body.success ? (body.data.error?.code ?? body.data.error?.type ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * OpenAI answers 429 "insufficient_quota" when the credit ran out (a plain 429 is a rate limit);
+ * DeepSeek answers 402 "Insufficient Balance". 401 and 403 mean the key itself was refused.
+ */
+export function providerRefusal(status: number, code: string | null): ProviderRefusal {
+  if (status === 402 || code === "insufficient_quota" || code === "billing_hard_limit_reached") {
+    return "out_of_credit";
+  }
+
+  if (status === 401 || status === 403) {
+    return "key_refused";
+  }
+
+  return "unavailable";
+}
+
+async function providerResponse(response: Response, provider: ProviderName): Promise<unknown> {
   if (!response.ok) {
-    throw new Error(`${provider} generation returned HTTP ${response.status}`);
+    const refusal = providerRefusal(response.status, await errorCode(response));
+    throw new ListingAiProviderError(provider, response.status, refusal);
   }
 
   return response.json();

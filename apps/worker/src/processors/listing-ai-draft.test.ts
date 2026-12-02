@@ -3,6 +3,7 @@ import { schema } from "@sellbridge/database";
 import { reserveListingAiDraft } from "@sellbridge/database/repositories";
 import type { downloadPublicImage } from "@sellbridge/marketplaces";
 import { eq } from "drizzle-orm";
+import { logger } from "@sellbridge/shared/logger";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   createTestProduct,
@@ -194,6 +195,40 @@ describe("createListingAiDraftProcessor", () => {
       description: null,
       costUsdNanos: 180_000,
     });
+  });
+
+  it("tells the team in Problemas and the reseller when the AI credit ran out", async () => {
+    const id = await reserve("photo", 3);
+    const fetchImplementation = vi.fn<typeof fetch>(async () =>
+      Response.json({ error: { code: "insufficient_quota" } }, { status: 429 }),
+    );
+    const downloadImage = vi.fn<PhotoDownload>(async () => ({
+      status: 200,
+      contentType: "image/png",
+      bytes: new Uint8Array(PNG),
+    }));
+    const errorLog = vi.spyOn(logger, "error");
+    const process = createListingAiDraftProcessor({
+      database,
+      keys: KEYS,
+      fetchImplementation,
+      downloadImage,
+    });
+
+    try {
+      await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+      expect(await draftRow(id)).toMatchObject({
+        status: "failed",
+        failureReason: "out_of_credit",
+      });
+      expect(errorLog).toHaveBeenCalledWith(
+        "listing_ai.provider_out_of_credit",
+        expect.objectContaining({ draftId: id, provider: "OpenAI" }),
+      );
+    } finally {
+      errorLog.mockRestore();
+    }
   });
 
   it("does nothing for an attempt that is no longer pending", async () => {

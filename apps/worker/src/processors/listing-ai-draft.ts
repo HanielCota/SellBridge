@@ -14,6 +14,7 @@ import type { JobContext } from "../lib/job-context.ts";
 import {
   catalogPhoto,
   createListingAiProvider,
+  ListingAiProviderError,
   type CameraAngle,
   type ListingAiProviderKeys,
   type PhotoRequest,
@@ -131,6 +132,39 @@ async function generate(dependencies: ListingAiDraftDependencies, draft: DraftJo
 }
 
 /**
+ * No credit or a refused key stop every reseller until the team acts, so they are logged as
+ * errors and land in the admin "Problemas" tab; anything else is a warning.
+ */
+function failureOf(error: unknown, draft: DraftJob): ListingAiDraftFailure {
+  const context = { draftId: draft.id, tenantId: draft.tenantId, kind: draft.kind };
+
+  if (error instanceof ListingAiProviderError && error.refusal === "out_of_credit") {
+    logger.error("listing_ai.provider_out_of_credit", {
+      ...context,
+      provider: error.provider,
+      reason: `A ${error.provider} recusou por falta de crédito. Recarregue a conta da IA.`,
+    });
+    return "out_of_credit";
+  }
+
+  if (error instanceof ListingAiProviderError && error.refusal === "key_refused") {
+    logger.error("listing_ai.provider_key_refused", {
+      ...context,
+      provider: error.provider,
+      status: error.status,
+      reason: `A ${error.provider} recusou a chave da IA. Confira a chave no robô.`,
+    });
+    return "not_configured";
+  }
+
+  logger.warn("listing_ai.draft_failed", {
+    ...context,
+    reason: error instanceof Error ? error.message : "unknown",
+  });
+  return "generation_failed";
+}
+
+/**
  * Runs one attempt the web app already reserved. A failure frees the attempt and is shown to the
  * reseller; nothing is retried here, since every retry is paid.
  */
@@ -148,12 +182,7 @@ export function createListingAiDraftProcessor(dependencies: ListingAiDraftDepend
     try {
       outcome = await generate(dependencies, draft);
     } catch (error) {
-      logger.warn("listing_ai.draft_failed", {
-        draftId,
-        kind: draft.kind,
-        reason: error instanceof Error ? error.message : "unknown",
-      });
-      outcome = { kind: "failed", reason: "generation_failed", usage: null };
+      outcome = { kind: "failed", reason: failureOf(error, draft), usage: null };
     }
 
     if (outcome.kind === "ready") {
