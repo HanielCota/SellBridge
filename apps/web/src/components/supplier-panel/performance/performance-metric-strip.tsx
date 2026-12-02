@@ -80,7 +80,7 @@ export function PerformanceMetricStrip({
   return (
     <section
       aria-label="Métricas"
-      className="grid grid-cols-2 gap-px border-y border-border bg-border sm:grid-cols-3 lg:grid-cols-5"
+      className="motion-list grid grid-cols-2 gap-px border-y border-border bg-border [--enter-delay:160ms] sm:grid-cols-3 lg:grid-cols-5"
     >
       {metrics.map((metric) => (
         <MetricCell

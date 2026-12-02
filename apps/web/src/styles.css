@@ -9,6 +9,9 @@
 @import "./styles/app-sidebar.css";
 @import "./styles/list-toolbar.css";
 @import "./styles/list-motion.css";
+@import "./styles/step-motion.css";
+@import "./styles/field-motion.css";
+@import "./styles/auth-motion.css";
 @import "./styles/settings.css";
 @import "./styles/staff-sidebar.css";
 @import "./styles/admin-console.css";

@@ -5,7 +5,9 @@ export function AuthPageHeader({ title, description }: { title: string; descript
   return (
     <div className="space-y-2 text-center">
       <h1 className="page-title text-balance">{title}</h1>
-      <p className="page-description text-balance">{description}</p>
+      <p key={description} className="motion-swap-in page-description text-balance">
+        {description}
+      </p>
     </div>
   );
 }

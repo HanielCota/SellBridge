@@ -59,8 +59,9 @@ function CompanyFields({ values, errors, onChange }: BrandFiscalCardProps) {
     });
   };
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid items-start gap-x-4 gap-y-3 sm:grid-cols-2">
       <TextField
+        reserveMessageLine
         id="brand-fiscal-cnpj"
         label="CNPJ"
         value={values.fiscalCnpj}
@@ -70,23 +71,24 @@ function CompanyFields({ values, errors, onChange }: BrandFiscalCardProps) {
         onValueChange={(next) => onChange({ fiscalCnpj: formatCnpj(next) })}
       />
       <TextField
+        reserveMessageLine
         id="brand-fiscal-legal-name"
         label="Razão social"
         value={values.fiscalLegalName}
         errors={errorsOf(errors, "fiscalLegalName")}
         onValueChange={(fiscalLegalName) => onChange({ fiscalLegalName })}
       />
-      <div className="grid gap-2">
-        <TextField
-          id="brand-fiscal-state-registration"
-          label="Inscrição estadual"
-          value={values.fiscalStateRegistration}
-          errors={errorsOf(errors, "fiscalStateRegistration")}
-          onValueChange={(fiscalStateRegistration) => onChange({ fiscalStateRegistration })}
-        />
-        <p className="text-footnote text-muted-foreground">Não tem? Escreva ISENTO.</p>
-      </div>
+      <TextField
+        reserveMessageLine
+        id="brand-fiscal-state-registration"
+        label="Inscrição estadual"
+        value={values.fiscalStateRegistration}
+        errors={errorsOf(errors, "fiscalStateRegistration")}
+        onValueChange={(fiscalStateRegistration) => onChange({ fiscalStateRegistration })}
+        note="Não tem? Escreva ISENTO."
+      />
       <SelectField
+        reserveMessageLine
         id="brand-fiscal-regime"
         label="Regime tributário"
         value={values.fiscalRegime}
@@ -135,8 +137,9 @@ const ADDRESS_LINES = [
 function CepField({ values, errors, onChange }: BrandFiscalCardProps) {
   const cep = useAddressFromCep(onChange);
   return (
-    <div className="grid gap-1 sm:col-span-2">
+    <div className="sm:col-span-2">
       <TextField
+        reserveMessageLine
         id="brand-fiscal-cep"
         label="CEP"
         value={values.fiscalCep}
@@ -149,10 +152,8 @@ function CepField({ values, errors, onChange }: BrandFiscalCardProps) {
           onChange({ fiscalCep: masked, fiscalIbgeCode: "" });
           void cep.lookUp(masked);
         }}
+        note={cep.message ?? "Digite o CEP: rua, bairro e cidade vêm sozinhos."}
       />
-      <p aria-live="polite" className="text-footnote text-muted-foreground">
-        {cep.message ?? "Digite o CEP: rua, bairro e cidade vêm sozinhos."}
-      </p>
     </div>
   );
 }
@@ -163,12 +164,13 @@ function AddressFields(props: BrandFiscalCardProps) {
   const changeLine = (key: (typeof ADDRESS_LINES)[number]["key"], next: string) =>
     onChange(key === "fiscalCity" ? { fiscalCity: next, fiscalIbgeCode: "" } : { [key]: next });
   return (
-    <fieldset className="grid gap-4 sm:grid-cols-6">
+    <fieldset className="grid items-start gap-x-4 gap-y-3 sm:grid-cols-6">
       <legend className="mb-2 text-sm font-semibold">Endereço fiscal</legend>
       <CepField {...props} />
       {ADDRESS_LINES.map((line) => (
         <div key={line.key} className={line.span}>
           <TextField
+            reserveMessageLine
             id={line.id}
             label={line.label}
             value={values[line.key]}
@@ -179,6 +181,7 @@ function AddressFields(props: BrandFiscalCardProps) {
       ))}
       <div className="sm:col-span-1">
         <SelectField
+          reserveMessageLine
           id="brand-fiscal-state"
           label="UF"
           value={values.fiscalState}
@@ -197,39 +200,35 @@ function CfopFields({ values, errors, onChange }: BrandFiscalCardProps) {
   return (
     <>
       <TextField
+        reserveMessageLine
         id="brand-fiscal-cfop-in-state"
         label="CFOP dentro do estado"
         value={values.fiscalCfopInState}
         inputMode="numeric"
         errors={errorsOf(errors, "fiscalCfopInState")}
         onValueChange={(fiscalCfopInState) => onChange({ fiscalCfopInState })}
+        note="O código da venda na nota. Ex.: 5101 para produção própria, 5102 para revenda"
       />
-      <div className="grid gap-1">
-        <TextField
-          id="brand-fiscal-cfop-out-of-state-consumer"
-          label="CFOP outro estado · consumidor final"
-          value={values.fiscalCfopOutOfStateConsumer}
-          inputMode="numeric"
-          errors={errorsOf(errors, "fiscalCfopOutOfStateConsumer")}
-          onValueChange={(fiscalCfopOutOfStateConsumer) =>
-            onChange({ fiscalCfopOutOfStateConsumer })
-          }
-        />
-        <p className="text-xs text-muted-foreground">
-          Pessoa física ou empresa sem inscrição estadual
-        </p>
-      </div>
-      <div className="grid gap-1">
-        <TextField
-          id="brand-fiscal-cfop-out-of-state"
-          label="CFOP outro estado · empresa"
-          value={values.fiscalCfopOutOfState}
-          inputMode="numeric"
-          errors={errorsOf(errors, "fiscalCfopOutOfState")}
-          onValueChange={(fiscalCfopOutOfState) => onChange({ fiscalCfopOutOfState })}
-        />
-        <p className="text-xs text-muted-foreground">Empresa com inscrição estadual</p>
-      </div>
+      <TextField
+        reserveMessageLine
+        id="brand-fiscal-cfop-out-of-state-consumer"
+        label="CFOP outro estado · consumidor final"
+        value={values.fiscalCfopOutOfStateConsumer}
+        inputMode="numeric"
+        errors={errorsOf(errors, "fiscalCfopOutOfStateConsumer")}
+        onValueChange={(fiscalCfopOutOfStateConsumer) => onChange({ fiscalCfopOutOfStateConsumer })}
+        note="Pessoa física ou empresa sem inscrição estadual. Ex.: 6107 para produção própria, 6108 para revenda"
+      />
+      <TextField
+        reserveMessageLine
+        id="brand-fiscal-cfop-out-of-state"
+        label="CFOP outro estado · empresa"
+        value={values.fiscalCfopOutOfState}
+        inputMode="numeric"
+        errors={errorsOf(errors, "fiscalCfopOutOfState")}
+        onValueChange={(fiscalCfopOutOfState) => onChange({ fiscalCfopOutOfState })}
+        note="Empresa com inscrição estadual. Ex.: 6101 para produção própria, 6102 para revenda"
+      />
     </>
   );
 }
@@ -237,7 +236,7 @@ function CfopFields({ values, errors, onChange }: BrandFiscalCardProps) {
 function DefaultsFields({ values, errors, onChange }: BrandFiscalCardProps) {
   const regime: TaxRegime = values.fiscalRegime;
   return (
-    <fieldset className="grid items-start gap-4 sm:grid-cols-2">
+    <fieldset className="grid items-start gap-x-4 gap-y-3 sm:grid-cols-2">
       <legend className="mb-1 text-sm font-semibold">Padrões dos produtos</legend>
       <p className="text-sm text-muted-foreground sm:col-span-2">
         Valem para todos os produtos. Um produto pode mudar só para ele. Na dúvida, confirme com o
@@ -245,22 +244,27 @@ function DefaultsFields({ values, errors, onChange }: BrandFiscalCardProps) {
       </p>
       <CfopFields values={values} errors={errors} onChange={onChange} />
       <TextField
+        reserveMessageLine
         id="brand-fiscal-icms-code"
         label={icmsCodeLabel(regime)}
         value={values.fiscalIcmsCode}
         inputMode="numeric"
         errors={errorsOf(errors, "fiscalIcmsCode")}
         onValueChange={(fiscalIcmsCode) => onChange({ fiscalIcmsCode })}
+        note="Como o ICMS entra na nota. O seu contador informa este número"
       />
       <TextField
+        reserveMessageLine
         id="brand-fiscal-pis-cofins"
         label="CST PIS/COFINS"
         value={values.fiscalPisCofinsCst}
         inputMode="numeric"
         errors={errorsOf(errors, "fiscalPisCofinsCst")}
         onValueChange={(fiscalPisCofinsCst) => onChange({ fiscalPisCofinsCst })}
+        note="Como o PIS e a COFINS entram na nota. O seu contador informa este número"
       />
       <SelectField
+        reserveMessageLine
         id="brand-fiscal-origin"
         label="Origem"
         value={values.fiscalOrigin}
@@ -269,6 +273,7 @@ function DefaultsFields({ values, errors, onChange }: BrandFiscalCardProps) {
         onValueChange={(fiscalOrigin) => onChange({ fiscalOrigin })}
       />
       <SelectField
+        reserveMessageLine
         id="brand-fiscal-unit"
         label="Unidade"
         value={values.fiscalUnit}
@@ -301,9 +306,10 @@ function OnBehalfCfopFields({ values, errors, onChange }: BrandFiscalCardProps) 
         Já vêm com os códigos de costume (5923/6923 e 5119/6119). Se você fabrica os produtos, a
         venda ao revendedor costuma ser 5118/6118: confira com o seu contador.
       </p>
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid items-start gap-x-4 gap-y-3 sm:grid-cols-2">
         {fields.map(({ field, label }) => (
           <TextField
+            reserveMessageLine
             key={field}
             id={`brand-fiscal-${field}`}
             label={label}
@@ -342,7 +348,7 @@ function InvoiceModelChoice({ values, onChange }: BrandFiscalCardProps) {
           <label
             key={model}
             className={cn(
-              "grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-2xl border p-4 has-checked:border-2 has-checked:border-brand has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+              "grid grid-cols-[auto_1fr] content-start gap-x-3 gap-y-1 rounded-2xl border p-4 has-checked:border-brand has-checked:ring-1 has-checked:ring-brand has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
               available ? "cursor-pointer" : "cursor-not-allowed text-muted-foreground",
             )}
           >

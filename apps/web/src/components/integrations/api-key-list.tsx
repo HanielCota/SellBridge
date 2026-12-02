@@ -136,7 +136,7 @@ export function ApiKeyList({
   onRevoke: (apiKey: ApiKeyView) => void;
 }) {
   return (
-    <ul className="divide-y divide-border">
+    <ul className="motion-list divide-y divide-border">
       {apiKeys.map((apiKey) => (
         <ApiKeyRow key={apiKey.id} apiKey={apiKey} onRevoke={onRevoke} />
       ))}

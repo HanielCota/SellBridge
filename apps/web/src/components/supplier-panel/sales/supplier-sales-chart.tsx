@@ -237,7 +237,7 @@ function ChartBody({
 
 /** Kind and layers on screen, and the gear menu that changes them (the reseller's, three kinds). */
 function useSupplierChartMenu(canAverage: boolean, boundary: HTMLElement | null) {
-  const [pickedLayers, setLayers] = useState<ChartLayers>({ compare: false, average: false });
+  const [pickedLayers, setLayers] = useState<ChartLayers>({ compare: true, average: true });
   const { defaultKind, setDefaultKind } = useSupplierChartKind();
   const [pickedKind, setPickedKind] = useState<SupplierChartKind | null>(null);
   const kind = pickedKind ?? defaultKind;

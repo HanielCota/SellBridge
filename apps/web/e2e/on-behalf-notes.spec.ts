@@ -140,7 +140,7 @@ test("o fornecedor liga a venda à ordem em Marca e salva as naturezas do Bling"
   const supplierId = await giveTestBrand(database, email, `Ateliê Ordem ${RUN}`);
   await connectBling(supplierId);
 
-  await gotoHydrated(page, "/fornecedor/painel/marca");
+  await gotoHydrated(page, "/fornecedor/painel/marca?secao=nota-fiscal");
   await page.getByRole("radio", { name: /Venda à ordem/ }).check();
   const bling = page.getByRole("region", { name: "Naturezas de operação no Bling" });
   await expect(bling.getByLabel("Natureza da remessa (a nota que vai na caixa)")).toHaveText(
