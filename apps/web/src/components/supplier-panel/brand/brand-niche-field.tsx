@@ -55,7 +55,6 @@ export function BrandNicheField({ niche, categoryNames, errors, onChange }: Bran
       </div>
       {isOther ? (
         <TextField
-          reserveMessageLine
           id="brand-niche-other"
           label="Qual categoria?"
           placeholder="Ex.: Semijoias"

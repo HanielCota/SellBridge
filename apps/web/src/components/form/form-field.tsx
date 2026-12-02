@@ -29,7 +29,10 @@ interface TextFieldProps extends Omit<ComponentProps<typeof Input>, "id" | "onCh
   onValueChange: (value: string) => void;
   /** A short line under the field (an example, a rule); an error takes its place while it shows. */
   note?: string | undefined;
-  /** Keeps the line under the field even when empty, so an error that shows pushes nothing down. */
+  /**
+   * Keeps the line under the field even when empty, so an error that shows pushes nothing down
+   * (on by default; off for a field that never shows an error).
+   */
   reserveMessageLine?: boolean | undefined;
 }
 
@@ -79,7 +82,7 @@ export function TextField({
   errors,
   onValueChange,
   note,
-  reserveMessageLine = false,
+  reserveMessageLine = true,
   ...inputProps
 }: TextFieldProps) {
   const message = firstErrorMessage(errors);

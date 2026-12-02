@@ -61,7 +61,6 @@ function CompanyFields({ values, errors, onChange }: BrandFiscalCardProps) {
   return (
     <div className="grid items-start gap-x-4 gap-y-3 sm:grid-cols-2">
       <TextField
-        reserveMessageLine
         id="brand-fiscal-cnpj"
         label="CNPJ"
         value={values.fiscalCnpj}
@@ -71,7 +70,6 @@ function CompanyFields({ values, errors, onChange }: BrandFiscalCardProps) {
         onValueChange={(next) => onChange({ fiscalCnpj: formatCnpj(next) })}
       />
       <TextField
-        reserveMessageLine
         id="brand-fiscal-legal-name"
         label="Razão social"
         value={values.fiscalLegalName}
@@ -79,7 +77,6 @@ function CompanyFields({ values, errors, onChange }: BrandFiscalCardProps) {
         onValueChange={(fiscalLegalName) => onChange({ fiscalLegalName })}
       />
       <TextField
-        reserveMessageLine
         id="brand-fiscal-state-registration"
         label="Inscrição estadual"
         value={values.fiscalStateRegistration}
@@ -88,7 +85,6 @@ function CompanyFields({ values, errors, onChange }: BrandFiscalCardProps) {
         note="Não tem? Escreva ISENTO."
       />
       <SelectField
-        reserveMessageLine
         id="brand-fiscal-regime"
         label="Regime tributário"
         value={values.fiscalRegime}
@@ -139,7 +135,6 @@ function CepField({ values, errors, onChange }: BrandFiscalCardProps) {
   return (
     <div className="sm:col-span-2">
       <TextField
-        reserveMessageLine
         id="brand-fiscal-cep"
         label="CEP"
         value={values.fiscalCep}
@@ -170,7 +165,6 @@ function AddressFields(props: BrandFiscalCardProps) {
       {ADDRESS_LINES.map((line) => (
         <div key={line.key} className={line.span}>
           <TextField
-            reserveMessageLine
             id={line.id}
             label={line.label}
             value={values[line.key]}
@@ -181,7 +175,6 @@ function AddressFields(props: BrandFiscalCardProps) {
       ))}
       <div className="sm:col-span-1">
         <SelectField
-          reserveMessageLine
           id="brand-fiscal-state"
           label="UF"
           value={values.fiscalState}
@@ -200,7 +193,6 @@ function CfopFields({ values, errors, onChange }: BrandFiscalCardProps) {
   return (
     <>
       <TextField
-        reserveMessageLine
         id="brand-fiscal-cfop-in-state"
         label="CFOP dentro do estado"
         value={values.fiscalCfopInState}
@@ -210,7 +202,6 @@ function CfopFields({ values, errors, onChange }: BrandFiscalCardProps) {
         note="O código da venda na nota. Ex.: 5101 para produção própria, 5102 para revenda"
       />
       <TextField
-        reserveMessageLine
         id="brand-fiscal-cfop-out-of-state-consumer"
         label="CFOP outro estado · consumidor final"
         value={values.fiscalCfopOutOfStateConsumer}
@@ -220,7 +211,6 @@ function CfopFields({ values, errors, onChange }: BrandFiscalCardProps) {
         note="Pessoa física ou empresa sem inscrição estadual. Ex.: 6107 para produção própria, 6108 para revenda"
       />
       <TextField
-        reserveMessageLine
         id="brand-fiscal-cfop-out-of-state"
         label="CFOP outro estado · empresa"
         value={values.fiscalCfopOutOfState}
@@ -244,7 +234,6 @@ function DefaultsFields({ values, errors, onChange }: BrandFiscalCardProps) {
       </p>
       <CfopFields values={values} errors={errors} onChange={onChange} />
       <TextField
-        reserveMessageLine
         id="brand-fiscal-icms-code"
         label={icmsCodeLabel(regime)}
         value={values.fiscalIcmsCode}
@@ -254,7 +243,6 @@ function DefaultsFields({ values, errors, onChange }: BrandFiscalCardProps) {
         note="Como o ICMS entra na nota. O seu contador informa este número"
       />
       <TextField
-        reserveMessageLine
         id="brand-fiscal-pis-cofins"
         label="CST PIS/COFINS"
         value={values.fiscalPisCofinsCst}
@@ -264,7 +252,6 @@ function DefaultsFields({ values, errors, onChange }: BrandFiscalCardProps) {
         note="Como o PIS e a COFINS entram na nota. O seu contador informa este número"
       />
       <SelectField
-        reserveMessageLine
         id="brand-fiscal-origin"
         label="Origem"
         value={values.fiscalOrigin}
@@ -273,7 +260,6 @@ function DefaultsFields({ values, errors, onChange }: BrandFiscalCardProps) {
         onValueChange={(fiscalOrigin) => onChange({ fiscalOrigin })}
       />
       <SelectField
-        reserveMessageLine
         id="brand-fiscal-unit"
         label="Unidade"
         value={values.fiscalUnit}
@@ -309,7 +295,6 @@ function OnBehalfCfopFields({ values, errors, onChange }: BrandFiscalCardProps) 
       <div className="grid items-start gap-x-4 gap-y-3 sm:grid-cols-2">
         {fields.map(({ field, label }) => (
           <TextField
-            reserveMessageLine
             key={field}
             id={`brand-fiscal-${field}`}
             label={label}

@@ -76,7 +76,6 @@ export function BrandOrdersCard({ values, errors, onChange }: BrandOrdersCardPro
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:items-start">
           <div className="sm:col-span-2 lg:col-span-1">
             <TextField
-              reserveMessageLine
               id="supplier-contactEmail"
               label="E-mail para pedidos (opcional)"
               type="email"
