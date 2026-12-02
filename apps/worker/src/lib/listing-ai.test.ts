@@ -60,6 +60,10 @@ async function expectImageRequest(call: Parameters<typeof fetch> | undefined) {
   expect(Buffer.from(await reference.arrayBuffer())).toEqual(png);
 }
 
+function isClaimCheck(init: RequestInit | undefined) {
+  return typeof init?.body === "string" && init.body.includes('"response_format"');
+}
+
 it("routes text and images to their providers and reuses the measured results on replay", async () => {
   const store = { id: randomUUID(), marketplace: "shopee", shopName: "Pilot shop" } as const;
   const otherStore = { ...store, id: randomUUID(), shopName: "Second shop" };
@@ -67,7 +71,14 @@ it("routes text and images to their providers and reuses the measured results on
   const cover = "https://media.example.com/cover.png";
   const original = { description: "Camiseta de algodão com 2 bolsos.", imageUrls: [cover] };
   let imageNumber = 0;
-  const provider = vi.fn<typeof fetch>(async (url) => {
+  const provider = vi.fn<typeof fetch>(async (url, init) => {
+    if (url === "https://api.deepseek.com/chat/completions" && isClaimCheck(init)) {
+      return Response.json({
+        choices: [{ finish_reason: "stop", message: { content: '{"unsupportedClaims":[]}' } }],
+        usage: { prompt_tokens: 200, completion_tokens: 110, prompt_cache_hit_tokens: 50 },
+      });
+    }
+
     if (url === "https://api.deepseek.com/chat/completions") {
       const pockets = imageNumber === 0 ? 2 : 3;
       return Response.json({
@@ -107,10 +118,10 @@ it("routes text and images to their providers and reuses the measured results on
     expect(first.imageUrls).toHaveLength(4);
     expect(first.imageUrls[0]).toBe(cover);
     expect(await personalize(store, publicationId, original)).toEqual(first);
-    expect(provider).toHaveBeenCalledTimes(4);
+    expect(provider).toHaveBeenCalledTimes(5);
     expectDescriptionRequest(provider.mock.calls[0], original.description);
 
-    for (const call of provider.mock.calls.slice(1)) {
+    for (const call of provider.mock.calls.slice(2)) {
       await expectImageRequest(call);
     }
 
@@ -118,7 +129,7 @@ it("routes text and images to their providers and reuses the measured results on
     expect(second.description).toBe(original.description);
     expect(second.imageUrls).toHaveLength(4);
     expect(second.imageUrls[1]).not.toBe(first.imageUrls[1]);
-    expect(provider).toHaveBeenCalledTimes(8);
+    expect(provider).toHaveBeenCalledTimes(9);
 
     const imageId = first.imageUrls[1]?.split("/").at(-1) ?? "";
     const saved = await findListingAiImage(database, imageId);
@@ -127,7 +138,7 @@ it("routes text and images to their providers and reuses the measured results on
     const report = await listingAiCostsByStore(database, new Date(0));
     expect(report.find(({ storeId }) => storeId === store.id)).toMatchObject({
       publications: 1,
-      descriptionCostUsdNanos: 177_300,
+      descriptionCostUsdNanos: 354_600,
       imageCostUsdNanos: 80_460_000,
       measuredRequests: 4,
       unmeasuredRequests: 0,
