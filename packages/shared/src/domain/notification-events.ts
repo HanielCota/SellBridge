@@ -38,9 +38,8 @@ interface EventDefinition {
 }
 
 /**
- * Wording on the preferences screen and default channels. The bell shows every reseller event;
- * e-mail is kept only for what must reach someone outside the app (a store disconnected, a
- * claim, a delivery problem, a supplier's receiving account).
+ * Wording on the preferences screen and default channels. Every notice goes to the bell only:
+ * e-mail is kept for account access and for suppliers without a panel, who have no bell.
  * Push is listed so the choice is saved, though no push provider is wired yet.
  */
 export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, EventDefinition> = {
@@ -66,7 +65,7 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
     audience: "reseller",
     label: "Loja desconectada",
     description: "O acesso a uma loja expirou e pedidos e estoque pararam.",
-    defaults: { in_app: true, email: true, push: true },
+    defaults: { in_app: true, push: true },
   },
   listing_failed: {
     audience: "reseller",
@@ -99,7 +98,7 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
     label: "Problema na entrega",
     description:
       "A transportadora não conseguiu entregar um pacote ou ele voltou. Para o fornecedor, também a venda cancelada antes do envio.",
-    defaults: { in_app: true, email: true, push: true },
+    defaults: { in_app: true, push: true },
   },
   // The XML and DANFE stay on the order's page; the bell points there.
   invoice_authorized: {
@@ -120,7 +119,7 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
     audience: "reseller",
     label: "Reclamação no marketplace",
     description: "Um comprador abriu uma reclamação ou devolução, ou ela mudou de etapa.",
-    defaults: { in_app: true, email: true, push: true },
+    defaults: { in_app: true, push: true },
   },
   store_buyer_address: {
     audience: "reseller",
@@ -133,7 +132,7 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
     audience: "reseller",
     label: "Pedido esperando sua conta de recebimento",
     description: "Chegou um pedido que só segue depois que você ligar a conta de recebimento.",
-    defaults: { in_app: true, email: true, push: true },
+    defaults: { in_app: true, push: true },
   },
   // The team sees it in Problemas; nothing goes out.
   receiving_account_waiting: {
@@ -169,6 +168,17 @@ export function channelEnabled(
     return false;
   }
   return saved ?? fallback;
+}
+
+/**
+ * Whether a queued delivery of `event` may still go out by e-mail. A notice queued before its
+ * e-mail was turned off stays in the bell only; names outside the catalog are left to the caller.
+ */
+export function eventMayEmail(event: string): boolean {
+  if (!isNotificationEvent(event)) {
+    return true;
+  }
+  return NOTIFICATION_EVENT_DEFINITIONS[event].defaults.email !== undefined;
 }
 
 const FOOTNOTE = "Você recebe este aviso pelas suas preferências de notificação no Perfil.";

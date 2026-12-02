@@ -15,7 +15,7 @@ describe("buildPreferenceRows", () => {
     const delivered = rows.find((row) => row.event === "order_delivered");
     expect(delivered?.channels.in_app).toEqual({ available: true, enabled: true });
     const expired = rows.find((row) => row.event === "store_expired");
-    expect(expired?.channels.email).toEqual({ available: true, enabled: true });
+    expect(expired?.channels.email).toEqual({ available: false, enabled: false });
   });
 
   it("offers no e-mail switch for a notice that left e-mail, whatever was saved", () => {
@@ -58,10 +58,10 @@ describe("buildPreferenceRows", () => {
 
   it("shows the saved choice over the default", () => {
     const rows = buildPreferenceRows(
-      [{ event: "store_expired", channel: "email", enabled: false }],
+      [{ event: "store_expired", channel: "in_app", enabled: false }],
       "seller",
     );
-    expect(rows.find((row) => row.event === "store_expired")?.channels.email.enabled).toBe(false);
+    expect(rows.find((row) => row.event === "store_expired")?.channels.in_app.enabled).toBe(false);
   });
 });
 
