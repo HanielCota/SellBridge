@@ -17,6 +17,9 @@ function pendingExplanation(state: SupplierApprovalState): string {
     const missing = state.missing.map((item) => APPROVAL_MISSING_LABELS[item]).join("; ");
     return `Esperando o fornecedor: ${missing}. Assim que ele completar, a aprovação é automática.`;
   }
+  if (state.receitaUnreachable) {
+    return "A consulta do CNPJ na Receita não respondeu. O sistema tenta de novo sozinho; se não der em 1 hora, o cadastro vai para Fornecedores em análise.";
+  }
   return "Consultando o CNPJ na Receita. A aprovação é automática se estiver tudo certo.";
 }
 
