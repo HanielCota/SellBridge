@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  bulkListingSlots,
   listingGroupProblems,
   listingGroupSchema,
   MAX_SHOPEE_OPTIONS_PER_VARIATION,
@@ -217,5 +218,33 @@ describe("listingGroupSchema", () => {
     });
 
     expect(parsed.products[0]?.color).toBeNull();
+  });
+});
+
+function isShopee(storeId: string): boolean {
+  return storeId.startsWith("shopee");
+}
+
+describe("bulkListingSlots", () => {
+  it("counts a group once on each Shopee store and once per product elsewhere", () => {
+    const both = { storeConnectionIds: ["shopee-1", "mercado-livre-1"] };
+
+    const slots = bulkListingSlots({
+      singles: [{ storeConnectionIds: ["shopee-1"] }],
+      groups: [[both, both, both]],
+      isShopee,
+    });
+
+    expect(slots).toBe(1 + 1 + 3);
+  });
+
+  it("counts a Shopee store where only one product of the group is left as one listing", () => {
+    const slots = bulkListingSlots({
+      singles: [],
+      groups: [[{ storeConnectionIds: ["shopee-1"] }, { storeConnectionIds: [] }]],
+      isShopee,
+    });
+
+    expect(slots).toBe(1);
   });
 });
