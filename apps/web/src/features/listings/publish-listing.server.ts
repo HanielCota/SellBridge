@@ -107,11 +107,13 @@ export async function publishListing(
   return created;
 }
 
-/** Creates many listings for the same (already checked) stores and queues them in one batch. */
+/**
+ * Creates many listings, each for its own (already checked) stores, and queues them in one batch.
+ * A product goes only to the chosen stores that do not list it yet (decision of 02/12/2026).
+ */
 export async function publishListings(
   tenantId: string,
-  drafts: readonly NewListingInput[],
-  storeIds: readonly string[],
+  drafts: readonly (NewListingInput & { storeConnectionIds: readonly string[] })[],
 ): Promise<string[]> {
   // Each listing is its own transaction; checking the whole batch first keeps a batch that does
   // not fit the plan from publishing its first few and failing on the rest.
@@ -122,17 +124,17 @@ export async function publishListings(
       tenantId,
       rules,
       resource: "listings",
-      requested: drafts.length * storeIds.length,
+      requested: drafts.reduce((total, draft) => total + draft.storeConnectionIds.length, 0),
     });
   }
   const targetIds: string[] = [];
   try {
-    for (const draft of drafts) {
+    for (const { storeConnectionIds, ...draft } of drafts) {
       const created = await createListingWithTargets(
         database,
         tenantId,
         { ...draft, billing: billingRules() },
-        storeIds,
+        storeConnectionIds,
       );
       targetIds.push(...created.targetIds);
     }

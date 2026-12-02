@@ -24,7 +24,13 @@ import {
 import type { PgSelect } from "drizzle-orm/pg-core";
 import type { Database } from "../client.ts";
 import { containsPattern, matchesEveryWord } from "./sql/search-pattern.ts";
-import { categories, listings, supplierProducts, suppliers } from "../schema/index.ts";
+import {
+  categories,
+  listings,
+  listingTargets,
+  supplierProducts,
+  suppliers,
+} from "../schema/index.ts";
 import { heatWindowStart, recentUnitsSoldByProduct } from "./product-heat.ts";
 import { availableStock } from "./sql/available-stock.ts";
 import { productWeightGrams } from "./sql/product-weight.ts";
@@ -425,6 +431,11 @@ export interface SellableCatalogFilters {
   supplierIds?: readonly string[] | undefined;
   inStockOnly?: boolean | undefined;
   unpublishedOnly?: boolean | undefined;
+  /**
+   * The store whose listings make a product "published" for the flag and the unpublished filter;
+   * absent, a listing in any of the tenant's stores counts (the public API has no store).
+   */
+  publishedInStoreId?: string | undefined;
   sort: SellableProductSort;
   /** End of the "Mais vendidos" sales window; defaults to the current time. */
   now?: Date | undefined;
@@ -437,14 +448,17 @@ export interface SellableCatalogProduct extends CatalogProduct {
   supplierName: string;
   /** Every picture of the product, the first one being `imageUrl`. */
   imageUrls: string[];
-  /** The tenant already has a listing for this product. */
+  /** The tenant already lists this product (in the chosen store, when one was given). */
   published: boolean;
   /** Net weight from the NF-e data, in grams; null when the supplier gave none. */
   weightGrams: number | null;
 }
 
-function isPublishedBy(tenantId: string): SQL {
-  return sql`exists (select 1 from ${listings} where ${listings.tenantId} = ${tenantId} and ${listings.supplierProductId} = ${supplierProducts.id})`;
+function isPublishedBy(tenantId: string, storeId: string | undefined): SQL {
+  if (storeId === undefined) {
+    return sql`exists (select 1 from ${listings} where ${listings.tenantId} = ${tenantId} and ${listings.supplierProductId} = ${supplierProducts.id})`;
+  }
+  return sql`exists (select 1 from ${listingTargets} inner join ${listings} on ${listings.id} = ${listingTargets.listingId} where ${listingTargets.tenantId} = ${tenantId} and ${listingTargets.storeConnectionId} = ${storeId} and ${listings.supplierProductId} = ${supplierProducts.id})`;
 }
 
 function sellableCatalogConditions(tenantId: string, filters: SellableCatalogFilters): SQL[] {
@@ -481,12 +495,16 @@ function sellableCatalogConditions(tenantId: string, filters: SellableCatalogFil
     conditions.push(gte(availableStock, 1));
   }
   if (filters.unpublishedOnly) {
-    conditions.push(sql`not ${isPublishedBy(tenantId)}`);
+    conditions.push(sql`not ${isPublishedBy(tenantId, filters.publishedInStoreId)}`);
   }
   return conditions;
 }
 
-function selectSellableCatalog(database: Database, tenantId: string) {
+function selectSellableCatalog(
+  database: Database,
+  tenantId: string,
+  publishedInStoreId: string | undefined,
+) {
   return database
     .select({
       id: supplierProducts.id,
@@ -504,7 +522,7 @@ function selectSellableCatalog(database: Database, tenantId: string) {
       supplierName: suppliers.name,
       catalogKind: suppliers.catalogKind,
       weightGrams: productWeightGrams,
-      published: sql<boolean>`${isPublishedBy(tenantId)}`,
+      published: sql<boolean>`${isPublishedBy(tenantId, publishedInStoreId)}`,
     })
     .from(supplierProducts)
     .innerJoin(suppliers, eq(suppliers.id, supplierProducts.supplierId))
@@ -531,8 +549,12 @@ function sortByBestSellers(
     );
 }
 
-function selectSellableCatalogPage(database: Database, tenantId: string) {
-  return selectSellableCatalog(database, tenantId).$dynamic();
+function selectSellableCatalogPage(
+  database: Database,
+  tenantId: string,
+  publishedInStoreId: string | undefined,
+) {
+  return selectSellableCatalog(database, tenantId, publishedInStoreId).$dynamic();
 }
 
 function onePage<TQuery extends PgSelect>(
@@ -549,10 +571,15 @@ function onePage<TQuery extends PgSelect>(
 function listSellablePage(
   database: Database,
   tenantId: string,
-  query: { where: SQL | undefined; sort: SellableProductSort; now: Date },
+  query: {
+    where: SQL | undefined;
+    sort: SellableProductSort;
+    now: Date;
+    publishedInStoreId: string | undefined;
+  },
   pagination: Pagination,
 ) {
-  const page = selectSellableCatalogPage(database, tenantId);
+  const page = selectSellableCatalogPage(database, tenantId, query.publishedInStoreId);
   if (query.sort === "best_sellers") {
     return onePage(sortByBestSellers(page, database, query.now), query.where, pagination);
   }
@@ -578,7 +605,12 @@ export async function listSellableCatalog(
     listSellablePage(
       database,
       tenantId,
-      { where, sort: filters.sort, now: filters.now ?? new Date() },
+      {
+        where,
+        sort: filters.sort,
+        now: filters.now ?? new Date(),
+        publishedInStoreId: filters.publishedInStoreId,
+      },
       pagination,
     ),
   ]);
@@ -616,11 +648,46 @@ export async function getSellableProducts(
   if (productIds.length === 0) {
     return [];
   }
-  const rows = await selectSellableCatalog(database, tenantId).where(
+  const rows = await selectSellableCatalog(database, tenantId, undefined).where(
     and(
       ...sellableCatalogConditions(tenantId, { sort: "title" }),
       inArray(supplierProducts.id, [...productIds]),
     ),
   );
   return rows.map((row) => ({ ...row, imageUrl: row.imageUrls.at(0) ?? null }));
+}
+
+/**
+ * The stores of the tenant that already carry a listing of each product, by product: the batch
+ * leaves a product out only where it is already listed (decision of 02/12/2026), like publishing
+ * one at a time and the grid do.
+ */
+export async function listStoresListingProducts(
+  database: Database,
+  tenantId: string,
+  productIds: readonly string[],
+): Promise<Map<string, Set<string>>> {
+  if (productIds.length === 0) {
+    return new Map();
+  }
+  const rows = await database
+    .selectDistinct({
+      productId: listings.supplierProductId,
+      storeId: listingTargets.storeConnectionId,
+    })
+    .from(listingTargets)
+    .innerJoin(listings, eq(listings.id, listingTargets.listingId))
+    .where(
+      and(
+        eq(listingTargets.tenantId, tenantId),
+        inArray(listings.supplierProductId, [...productIds]),
+      ),
+    );
+  const byProduct = new Map<string, Set<string>>();
+  for (const row of rows) {
+    const stores = byProduct.get(row.productId) ?? new Set<string>();
+    stores.add(row.storeId);
+    byProduct.set(row.productId, stores);
+  }
+  return byProduct;
 }

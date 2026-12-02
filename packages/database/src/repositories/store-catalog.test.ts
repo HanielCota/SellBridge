@@ -7,9 +7,11 @@ import {
   createTestTenants,
   testStoreInput,
 } from "../testing/fixtures.ts";
+import { createListingWithTargets } from "./listings.ts";
 import { listStoreCatalog } from "./store-catalog.ts";
 import { addStoreSupplier, assignStoreSupplier } from "./store-suppliers.ts";
 import { upsertStoreConnection } from "./stores.ts";
+import { listStoresListingProducts } from "./suppliers.ts";
 
 const database = createTestDatabase();
 const PAGE = { page: 1, pageSize: 24 };
@@ -243,5 +245,62 @@ describe("store catalog", () => {
     expect(catalog.supplierFilter).toBeNull();
     expect(productIds(catalog)).not.toContain(starter.productId);
     expect(catalog.products.total).toBe(2);
+  });
+});
+
+// Decision of 02/12/2026: "published" is per store, so a product listed in store A still shows
+// as unpublished, and selectable, while the reseller looks at store B.
+describe("published products per store", () => {
+  it("marks a product listed only in another store as unpublished in the store on screen", async () => {
+    const own = await createTestTenants(database, 1);
+    const [tenantId] = own.ids;
+    if (tenantId === undefined) throw new Error("tenant não criado");
+    try {
+      const storeA = await addStore(tenantId, `sc-a-${tenantId}`, supplierX.supplierId);
+      const storeB = await addStore(tenantId, `sc-b-${tenantId}`, supplierX.supplierId);
+      await createListingWithTargets(
+        database,
+        tenantId,
+        {
+          supplierProductId: supplierX.productId,
+          title: "Produto do fornecedor X",
+          description: "Descrição do produto do fornecedor X para o anúncio.",
+          priceCents: 2990,
+        },
+        [storeA],
+      );
+      const unpublishedOnly = { ...FILTERS, unpublishedOnly: true };
+
+      const inStoreB = await listStoreCatalog(
+        database,
+        tenantId,
+        { storeId: storeB, filters: unpublishedOnly },
+        PAGE,
+      );
+      const inStoreA = await listStoreCatalog(
+        database,
+        tenantId,
+        { storeId: storeA, filters: FILTERS },
+        PAGE,
+      );
+      const hiddenInStoreA = await listStoreCatalog(
+        database,
+        tenantId,
+        { storeId: storeA, filters: unpublishedOnly },
+        PAGE,
+      );
+      const listedStores = await listStoresListingProducts(database, tenantId, [
+        supplierX.productId,
+      ]);
+
+      expect(inStoreB.products.items.map((product) => [product.id, product.published])).toEqual([
+        [supplierX.productId, false],
+      ]);
+      expect(inStoreA.products.items.map((product) => product.published)).toEqual([true]);
+      expect(productIds(hiddenInStoreA)).toEqual([]);
+      expect([...(listedStores.get(supplierX.productId) ?? [])]).toEqual([storeA]);
+    } finally {
+      await own.cleanup();
+    }
   });
 });
