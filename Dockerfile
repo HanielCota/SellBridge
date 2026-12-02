@@ -47,6 +47,9 @@ ENV WORKER_HEALTH_PORT=8080
 COPY --from=worker-dependencies --chown=node:node /out/worker/node_modules ./node_modules
 COPY --from=source --chown=node:node /app/apps/worker/package.json /app/apps/worker/tsconfig.json ./
 COPY --from=source --chown=node:node /app/apps/worker/src ./src
+# The deploy's commit stamps each entry of the server log history (admin "Registros").
+ARG SOURCE_COMMIT
+ENV SOURCE_COMMIT=${SOURCE_COMMIT}
 USER node
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s \
   CMD wget -q -O /dev/null "http://127.0.0.1:${WORKER_HEALTH_PORT:-8080}/health" || exit 1

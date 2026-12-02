@@ -27,6 +27,7 @@ export * from "./report-goals.ts";
 export * from "./erp.ts";
 export * from "./payments.ts";
 export * from "./problems.ts";
+export * from "./server-logs.ts";
 export * from "./fee-quotes.ts";
 export * from "./marketplace-claims.ts";
 export * from "./buyer-questions.ts";

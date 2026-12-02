@@ -128,37 +128,76 @@ export interface ProblemLogEntry {
   readonly line: string;
 }
 
+/** Any info, warning or error entry as written, for the log history (admin "Registros"). */
+export interface StoredLogEntry {
+  readonly level: "info" | "warn" | "error";
+  readonly event: string;
+  /** When the entry was written (ISO 8601, UTC). */
+  readonly time: string;
+  /** The request's or job's trace number, when the entry was written inside one. */
+  readonly traceId: string | null;
+  /** The JSON line exactly as written to stdout or stderr, already redacted. */
+  readonly line: string;
+}
+
+/** A group of listeners that never hears the entries its own listeners log while they run. */
+class LogListeners<Entry> {
+  readonly #listeners = new Set<(entry: Entry) => void>();
+  #notifying = false;
+
+  add(listener: (entry: Entry) => void): () => void {
+    this.#listeners.add(listener);
+    return () => {
+      this.#listeners.delete(listener);
+    };
+  }
+
+  /** A failing listener must never break the caller that was only logging. */
+  notify(entry: Entry): void {
+    if (this.#notifying || this.#listeners.size === 0) {
+      return;
+    }
+    this.#notifying = true;
+    try {
+      for (const listener of this.#listeners) {
+        notifyOne(listener, entry);
+      }
+    } finally {
+      this.#notifying = false;
+    }
+  }
+}
+
 /** The error alerts and the problem recorder (admin "Problemas") listen side by side. */
-const problemLogListeners = new Set<(entry: ProblemLogEntry) => void>();
-let notifying = false;
+const problemLogListeners = new LogListeners<ProblemLogEntry>();
+/** The log history (admin "Registros"). */
+const storedLogListeners = new LogListeners<StoredLogEntry>();
 
 /** Hears every warning and error entry; returns the function that stops listening. */
 export function addProblemLogListener(listener: (entry: ProblemLogEntry) => void): () => void {
-  problemLogListeners.add(listener);
-  return () => {
-    problemLogListeners.delete(listener);
-  };
+  return problemLogListeners.add(listener);
 }
 
 /**
- * A failing listener must never break the caller that was only logging. A listener that logs
- * while it runs is not heard again, so a listener can never feed itself.
+ * Hears every info, warning and error entry the logger writes (never debug); returns the function
+ * that stops listening. A listener that logs while it runs is not heard again.
  */
-function notifyProblemListeners(entry: ProblemLogEntry): void {
-  if (notifying || problemLogListeners.size === 0) {
-    return;
-  }
-  notifying = true;
-  try {
-    for (const listener of problemLogListeners) {
-      notifyOne(listener, entry);
-    }
-  } finally {
-    notifying = false;
-  }
+export function addStoredLogListener(listener: (entry: StoredLogEntry) => void): () => void {
+  return storedLogListeners.add(listener);
 }
 
-function notifyOne(listener: (entry: ProblemLogEntry) => void, entry: ProblemLogEntry): void {
+/** Reads the trace number of the request or job running now; none until one is installed. */
+let readTraceId: () => string | undefined = () => undefined;
+
+/**
+ * Lets the logger stamp each entry with the running request's or job's trace number. The reader
+ * lives apart (`log-trace.ts`) because it needs Node's async context, which pages never load.
+ */
+export function setLogTraceReader(reader: () => string | undefined): void {
+  readTraceId = reader;
+}
+
+function notifyOne<Entry>(listener: (entry: Entry) => void, entry: Entry): void {
   try {
     listener(entry);
   } catch (error) {
@@ -172,14 +211,18 @@ function notifyOne(listener: (entry: ProblemLogEntry) => void, entry: ProblemLog
  * A field JSON cannot hold (a BigInt, a circular object such as a queue job) must not turn the
  * log call into a second error that hides the first: the entry is written without its fields.
  */
-function serializedEntry(
-  entry: LogFields & { readonly level: LogLevel; readonly event: string; readonly time: string },
-): string {
+interface LogEnvelope {
+  readonly level: LogLevel;
+  readonly event: string;
+  readonly time: string;
+  readonly traceId?: string;
+}
+
+function serializedEntry(envelope: LogEnvelope, fields: LogFields): string {
   try {
-    return JSON.stringify(entry, serializeValue);
+    return JSON.stringify({ ...envelope, ...fields }, serializeValue);
   } catch (error) {
-    const { level, event, time } = entry;
-    return JSON.stringify({ level, event, time, unserializableFields: String(error) });
+    return JSON.stringify({ ...envelope, unserializableFields: String(error) });
   }
 }
 
@@ -188,13 +231,20 @@ function write(level: LogLevel, event: string, fields: LogFields): void {
     return;
   }
   const time = new Date().toISOString();
-  const line = `${serializedEntry({ level, event, time, ...fields })}\n`;
-  if (level === "error" || level === "warn") {
-    process.stderr.write(line);
-    notifyProblemListeners({ level, event, line: line.trimEnd() });
+  const traceId = readTraceId();
+  const envelope = traceId === undefined ? { level, event, time } : { level, event, time, traceId };
+  const line = serializedEntry(envelope, fields);
+  if (level === "debug") {
+    process.stdout.write(`${line}\n`);
     return;
   }
-  process.stdout.write(line);
+  storedLogListeners.notify({ level, event, time, traceId: traceId ?? null, line });
+  if (level === "error" || level === "warn") {
+    process.stderr.write(`${line}\n`);
+    problemLogListeners.notify({ level, event, line });
+    return;
+  }
+  process.stdout.write(`${line}\n`);
 }
 
 export const logger = {
