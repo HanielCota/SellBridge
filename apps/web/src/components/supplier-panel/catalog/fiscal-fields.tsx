@@ -170,8 +170,12 @@ function NoTaxDefaults() {
   return (
     <p className="text-sm text-muted-foreground">
       Impostos: preencha os padrões da sua empresa em{" "}
-      <Link to="/fornecedor/painel/marca" className="font-medium text-brand-text underline">
-        Marca → Dados fiscais da empresa
+      <Link
+        to="/fornecedor/painel/marca"
+        search={{ secao: "nota-fiscal" }}
+        className="font-medium text-brand-text underline"
+      >
+        Marca → Nota fiscal
       </Link>
       . Eles valem para todos os produtos.
     </p>

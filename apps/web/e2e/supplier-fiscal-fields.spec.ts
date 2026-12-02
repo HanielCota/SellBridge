@@ -174,7 +174,7 @@ test("a marca guarda os dados fiscais da empresa com o endereço pelo CEP", asyn
     });
   });
 
-  await gotoHydrated(page, "/fornecedor/painel/marca");
+  await gotoHydrated(page, "/fornecedor/painel/marca?secao=nota-fiscal");
   const card = page.locator("section", {
     has: page.getByRole("heading", { name: "Dados fiscais da empresa" }),
   });
