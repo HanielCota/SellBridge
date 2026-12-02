@@ -63,6 +63,7 @@ const FAILURE_REASONS: Readonly<Record<QueueName, string>> = {
   [QUEUE_NAMES.publishRecovery]: "A recuperação de publicações presas falhou.",
   [QUEUE_NAMES.webhookEventSweep]: "A conferência dos avisos de venda não processados falhou.",
   [QUEUE_NAMES.ticketAutoClose]: "O fechamento automático de chamados parados falhou.",
+  [QUEUE_NAMES.serverLogRetention]: "A limpeza do histórico de registros do servidor falhou.",
   [QUEUE_NAMES.shipmentTracking]: "A leitura do rastreio dos pacotes falhou.",
   [QUEUE_NAMES.orderCheck]: "A conferência das vendas recentes no marketplace falhou.",
   [QUEUE_NAMES.orderAutoForward]:

@@ -45,6 +45,19 @@ having count(*) > 1;
 - O corpo tem `text` (Slack, Google Chat) e `content` (Discord). Timeout de 3 s, sem nova
   tentativa; falha no envio vira um log `warn` `alerts.delivery_failed`, nunca outro alerta.
 
+## Histórico de registros (Admin → Problemas → Registros)
+
+- O site e o robô guardam todo log de informação, aviso e erro na tabela `server_logs`
+  (migração 0127), por 7 dias e até 300 MB. Decisão em
+  `docs/decisions/2026-12-01-registros-do-servidor.md`.
+- Nenhuma variável nova. A versão de cada registro vem do argumento de build `SOURCE_COMMIT`
+  que o Coolify já passa: o site já o usava (`VITE_BUILD_ID`), e o Dockerfile agora o grava
+  também no robô. Sem ele, a versão aparece como "development".
+- A limpeza roda no robô de hora em hora (fila `server-log-retention`). Perto do teto (80%), sai
+  um erro `server_logs.near_cap` pelo alerta acima, no máximo um por dia.
+- Se o banco não aceitar a gravação, o site e o robô seguem normais: o lote se perde e sai uma
+  linha `server_logs.write_failed` no stderr, no máximo uma por minuto.
+
 ## Health checks (item 32.d)
 
 | Processo | Rota                                       | 503 quando                                     | Corpo                                                                    |

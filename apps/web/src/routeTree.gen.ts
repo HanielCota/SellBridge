@@ -98,6 +98,7 @@ import { Route as AppAdminFornecedoresIndexRouteImport } from './routes/_app/adm
 import { Route as AppAdminFornecedoresSupplierIdRouteImport } from './routes/_app/admin/fornecedores/$supplierId'
 import { Route as AppAdminProblemasIndexRouteImport } from './routes/_app/admin/problemas/index'
 import { Route as AppAdminProblemasProblemIdRouteImport } from './routes/_app/admin/problemas/$problemId'
+import { Route as AppAdminProblemasRegistrosRouteImport } from './routes/_app/admin/problemas/registros'
 import { Route as AppFornecedorPainelIndexRouteImport } from './routes/_app/fornecedor/painel/index'
 import { Route as AppFornecedorPainelConferirRouteImport } from './routes/_app/fornecedor/painel/conferir'
 import { Route as AppFornecedorPainelDesempenhoRouteImport } from './routes/_app/fornecedor/painel/desempenho'
@@ -629,6 +630,12 @@ const AppAdminProblemasProblemIdRoute =
   AppAdminProblemasProblemIdRouteImport.update({
     id: '/$problemId',
     path: '/$problemId',
+    getParentRoute: () => AppAdminProblemasRouteRoute,
+  } as any)
+const AppAdminProblemasRegistrosRoute =
+  AppAdminProblemasRegistrosRouteImport.update({
+    id: '/registros',
+    path: '/registros',
     getParentRoute: () => AppAdminProblemasRouteRoute,
   } as any)
 const AppFornecedorPainelIndexRoute =
@@ -1192,6 +1199,7 @@ export interface FileRoutesByFullPath {
   '/admin/clientes/$userId': typeof AppAdminClientesUserIdRoute
   '/admin/fornecedores/$supplierId': typeof AppAdminFornecedoresSupplierIdRoute
   '/admin/problemas/$problemId': typeof AppAdminProblemasProblemIdRoute
+  '/admin/problemas/registros': typeof AppAdminProblemasRegistrosRoute
   '/fornecedor/painel/conferir': typeof AppFornecedorPainelConferirRoute
   '/fornecedor/painel/desempenho': typeof AppFornecedorPainelDesempenhoRoute
   '/fornecedor/painel/extrato': typeof AppFornecedorPainelExtratoRoute
@@ -1358,6 +1366,7 @@ export interface FileRoutesByTo {
   '/admin/clientes/$userId': typeof AppAdminClientesUserIdRoute
   '/admin/fornecedores/$supplierId': typeof AppAdminFornecedoresSupplierIdRoute
   '/admin/problemas/$problemId': typeof AppAdminProblemasProblemIdRoute
+  '/admin/problemas/registros': typeof AppAdminProblemasRegistrosRoute
   '/fornecedor/painel/conferir': typeof AppFornecedorPainelConferirRoute
   '/fornecedor/painel/desempenho': typeof AppFornecedorPainelDesempenhoRoute
   '/fornecedor/painel/extrato': typeof AppFornecedorPainelExtratoRoute
@@ -1531,6 +1540,7 @@ export interface FileRoutesById {
   '/_app/admin/clientes/$userId': typeof AppAdminClientesUserIdRoute
   '/_app/admin/fornecedores/$supplierId': typeof AppAdminFornecedoresSupplierIdRoute
   '/_app/admin/problemas/$problemId': typeof AppAdminProblemasProblemIdRoute
+  '/_app/admin/problemas/registros': typeof AppAdminProblemasRegistrosRoute
   '/_app/fornecedor/painel/conferir': typeof AppFornecedorPainelConferirRoute
   '/_app/fornecedor/painel/desempenho': typeof AppFornecedorPainelDesempenhoRoute
   '/_app/fornecedor/painel/extrato': typeof AppFornecedorPainelExtratoRoute
@@ -1703,6 +1713,7 @@ export interface FileRouteTypes {
     | '/admin/clientes/$userId'
     | '/admin/fornecedores/$supplierId'
     | '/admin/problemas/$problemId'
+    | '/admin/problemas/registros'
     | '/fornecedor/painel/conferir'
     | '/fornecedor/painel/desempenho'
     | '/fornecedor/painel/extrato'
@@ -1869,6 +1880,7 @@ export interface FileRouteTypes {
     | '/admin/clientes/$userId'
     | '/admin/fornecedores/$supplierId'
     | '/admin/problemas/$problemId'
+    | '/admin/problemas/registros'
     | '/fornecedor/painel/conferir'
     | '/fornecedor/painel/desempenho'
     | '/fornecedor/painel/extrato'
@@ -2041,6 +2053,7 @@ export interface FileRouteTypes {
     | '/_app/admin/clientes/$userId'
     | '/_app/admin/fornecedores/$supplierId'
     | '/_app/admin/problemas/$problemId'
+    | '/_app/admin/problemas/registros'
     | '/_app/fornecedor/painel/conferir'
     | '/_app/fornecedor/painel/desempenho'
     | '/_app/fornecedor/painel/extrato'
@@ -2851,6 +2864,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminProblemasProblemIdRouteImport
       parentRoute: typeof AppAdminProblemasRouteRoute
     }
+    '/_app/admin/problemas/registros': {
+      id: '/_app/admin/problemas/registros'
+      path: '/registros'
+      fullPath: '/admin/problemas/registros'
+      preLoaderRoute: typeof AppAdminProblemasRegistrosRouteImport
+      parentRoute: typeof AppAdminProblemasRouteRoute
+    }
     '/_app/fornecedor/painel/': {
       id: '/_app/fornecedor/painel/'
       path: '/'
@@ -3438,12 +3458,14 @@ const AppAdminClientesRouteRouteWithChildren =
 
 interface AppAdminProblemasRouteRouteChildren {
   AppAdminProblemasProblemIdRoute: typeof AppAdminProblemasProblemIdRoute
+  AppAdminProblemasRegistrosRoute: typeof AppAdminProblemasRegistrosRoute
   AppAdminProblemasIndexRoute: typeof AppAdminProblemasIndexRoute
 }
 
 const AppAdminProblemasRouteRouteChildren: AppAdminProblemasRouteRouteChildren =
   {
     AppAdminProblemasProblemIdRoute: AppAdminProblemasProblemIdRoute,
+    AppAdminProblemasRegistrosRoute: AppAdminProblemasRegistrosRoute,
     AppAdminProblemasIndexRoute: AppAdminProblemasIndexRoute,
   }
 
