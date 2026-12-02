@@ -192,18 +192,27 @@ function AddressFields(props: BrandFiscalCardProps) {
   );
 }
 
+function FieldNote({ children }: { children: ReactNode }) {
+  return <p className="text-xs text-muted-foreground">{children}</p>;
+}
+
 /** The sale CFOPs: in the state, and out of it for a final consumer or a company with IE. */
 function CfopFields({ values, errors, onChange }: BrandFiscalCardProps) {
   return (
     <>
-      <TextField
-        id="brand-fiscal-cfop-in-state"
-        label="CFOP dentro do estado"
-        value={values.fiscalCfopInState}
-        inputMode="numeric"
-        errors={errorsOf(errors, "fiscalCfopInState")}
-        onValueChange={(fiscalCfopInState) => onChange({ fiscalCfopInState })}
-      />
+      <div className="grid gap-1">
+        <TextField
+          id="brand-fiscal-cfop-in-state"
+          label="CFOP dentro do estado"
+          value={values.fiscalCfopInState}
+          inputMode="numeric"
+          errors={errorsOf(errors, "fiscalCfopInState")}
+          onValueChange={(fiscalCfopInState) => onChange({ fiscalCfopInState })}
+        />
+        <FieldNote>
+          O código da venda na nota. Ex.: 5101 para produção própria, 5102 para revenda
+        </FieldNote>
+      </div>
       <div className="grid gap-1">
         <TextField
           id="brand-fiscal-cfop-out-of-state-consumer"
@@ -215,9 +224,10 @@ function CfopFields({ values, errors, onChange }: BrandFiscalCardProps) {
             onChange({ fiscalCfopOutOfStateConsumer })
           }
         />
-        <p className="text-xs text-muted-foreground">
-          Pessoa física ou empresa sem inscrição estadual
-        </p>
+        <FieldNote>
+          Pessoa física ou empresa sem inscrição estadual. Ex.: 6107 para produção própria, 6108
+          para revenda
+        </FieldNote>
       </div>
       <div className="grid gap-1">
         <TextField
@@ -228,7 +238,9 @@ function CfopFields({ values, errors, onChange }: BrandFiscalCardProps) {
           errors={errorsOf(errors, "fiscalCfopOutOfState")}
           onValueChange={(fiscalCfopOutOfState) => onChange({ fiscalCfopOutOfState })}
         />
-        <p className="text-xs text-muted-foreground">Empresa com inscrição estadual</p>
+        <FieldNote>
+          Empresa com inscrição estadual. Ex.: 6101 para produção própria, 6102 para revenda
+        </FieldNote>
       </div>
     </>
   );
@@ -244,22 +256,30 @@ function DefaultsFields({ values, errors, onChange }: BrandFiscalCardProps) {
         seu contador.
       </p>
       <CfopFields values={values} errors={errors} onChange={onChange} />
-      <TextField
-        id="brand-fiscal-icms-code"
-        label={icmsCodeLabel(regime)}
-        value={values.fiscalIcmsCode}
-        inputMode="numeric"
-        errors={errorsOf(errors, "fiscalIcmsCode")}
-        onValueChange={(fiscalIcmsCode) => onChange({ fiscalIcmsCode })}
-      />
-      <TextField
-        id="brand-fiscal-pis-cofins"
-        label="CST PIS/COFINS"
-        value={values.fiscalPisCofinsCst}
-        inputMode="numeric"
-        errors={errorsOf(errors, "fiscalPisCofinsCst")}
-        onValueChange={(fiscalPisCofinsCst) => onChange({ fiscalPisCofinsCst })}
-      />
+      <div className="grid gap-1">
+        <TextField
+          id="brand-fiscal-icms-code"
+          label={icmsCodeLabel(regime)}
+          value={values.fiscalIcmsCode}
+          inputMode="numeric"
+          errors={errorsOf(errors, "fiscalIcmsCode")}
+          onValueChange={(fiscalIcmsCode) => onChange({ fiscalIcmsCode })}
+        />
+        <FieldNote>Como o ICMS entra na nota. O seu contador informa este número</FieldNote>
+      </div>
+      <div className="grid gap-1">
+        <TextField
+          id="brand-fiscal-pis-cofins"
+          label="CST PIS/COFINS"
+          value={values.fiscalPisCofinsCst}
+          inputMode="numeric"
+          errors={errorsOf(errors, "fiscalPisCofinsCst")}
+          onValueChange={(fiscalPisCofinsCst) => onChange({ fiscalPisCofinsCst })}
+        />
+        <FieldNote>
+          Como o PIS e a COFINS entram na nota. O seu contador informa este número
+        </FieldNote>
+      </div>
       <SelectField
         id="brand-fiscal-origin"
         label="Origem"

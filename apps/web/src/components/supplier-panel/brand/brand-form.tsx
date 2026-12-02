@@ -31,7 +31,7 @@ function NewBrandForm({
         title="Cadastre sua marca"
         description="É assim que os revendedores conhecem você. Depois, você cadastra os produtos."
       >
-        <form noValidate onSubmit={form.submit}>
+        <form noValidate onSubmit={form.submit} ref={form.watchForm}>
           <fieldset disabled={form.isPending} className="grid gap-4">
             <BrandIdentityFields
               values={form.values}
@@ -65,7 +65,7 @@ export function BrandForm({ brand, account, categoryNames, onSaved }: BrandFormP
   }
   return (
     // One column of cards; the public card is wider only for its catalog preview beside the fields.
-    <form noValidate onSubmit={form.submit} className="grid gap-8">
+    <form noValidate onSubmit={form.submit} ref={form.watchForm} className="grid gap-8">
       {/* The cards settle in one after another (again after "Descartar", which rebuilds them). */}
       <fieldset
         key={form.resetCount}
