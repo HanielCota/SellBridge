@@ -235,6 +235,28 @@ async function readPayload<TResponse>(
   return parsed.data;
 }
 
+/**
+ * A request that never got an answer (network failure, timeout, body too large). The URL carries
+ * the signature and the access token, so only the path is logged.
+ */
+async function fetchShopee(
+  context: ShopeeContext,
+  request: { readonly method: string; readonly path: string; readonly url: string },
+  init: RequestInit,
+  retry: Partial<RetryOptions>,
+): Promise<Response> {
+  try {
+    return await fetchWithRetry(context.fetchImplementation, request.url, init, retry);
+  } catch (error) {
+    logger.warn("shopee.request_failed", {
+      method: request.method,
+      path: request.path,
+      reason: error instanceof Error ? forLog(error.message) : "unknown",
+    });
+    throw error;
+  }
+}
+
 export type PublicRequest<TResponse> = Omit<ReadOptions<TResponse>, "isIdempotent"> & {
   /** API path, e.g. `/api/v2/auth/token/get`. */
   readonly path: string;
@@ -260,9 +282,13 @@ export async function requestPublic<TResponse>(
     headers.set("content-type", "application/json");
   }
 
-  const response = await fetchWithRetry(
-    context.fetchImplementation,
-    `${shopeeHosts(context.config).api}${request.path}?${query.toString()}`,
+  const response = await fetchShopee(
+    context,
+    {
+      method: "POST",
+      path: request.path,
+      url: `${shopeeHosts(context.config).api}${request.path}?${query.toString()}`,
+    },
     {
       method: "POST",
       headers,
@@ -324,9 +350,13 @@ async function callShop(
     headers.set("content-type", "application/json");
   }
   const body = request.form ?? json;
-  return fetchWithRetry(
-    context.fetchImplementation,
-    `${shopeeHosts(context.config).api}${request.path}?${query.toString()}`,
+  return fetchShopee(
+    context,
+    {
+      method: request.method,
+      path: request.path,
+      url: `${shopeeHosts(context.config).api}${request.path}?${query.toString()}`,
+    },
     { method: request.method, headers, body },
     { ...retry, readOnly: request.readOnly === true },
   );
