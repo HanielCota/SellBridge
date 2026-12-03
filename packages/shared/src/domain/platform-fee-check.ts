@@ -37,7 +37,11 @@ export const PLATFORM_FEE_PROBLEM_VERDICTS = [
 
 const PROBLEM_VERDICT_SET: ReadonlySet<PlatformFeeVerdict> = new Set(PLATFORM_FEE_PROBLEM_VERDICTS);
 
-export function isPlatformFeeProblem(verdict: PlatformFeeVerdict): boolean {
+export type PlatformFeeProblemVerdict = (typeof PLATFORM_FEE_PROBLEM_VERDICTS)[number];
+
+export function isPlatformFeeProblem(
+  verdict: PlatformFeeVerdict,
+): verdict is PlatformFeeProblemVerdict {
   return PROBLEM_VERDICT_SET.has(verdict);
 }
 
@@ -201,3 +205,35 @@ export function feeCheckTotalsOf(groups: readonly FeeCheckGroup[]): FeeCheckTota
   }
   return totals;
 }
+
+/** The verdict's name on the admin page, one or two words. */
+export const PLATFORM_FEE_VERDICT_LABELS: Readonly<Record<PlatformFeeVerdict, string>> = {
+  received: "Recebida",
+  awaiting: "A receber",
+  no_fee: "Sem taxa",
+  returned: "Devolvida",
+  missing: "Não chegou",
+  lower: "Chegou menos",
+  cash: "Recebida em dinheiro",
+  cancelled: "Repasse cancelado",
+  blocked: "Repasse travado",
+  refunded_unrecorded: "Devolvida só no Asaas",
+  unknown: "Situação desconhecida",
+};
+
+/** What happened and what to do, for each verdict the team must look at. */
+export const PLATFORM_FEE_PROBLEM_TEXTS: Readonly<Record<PlatformFeeProblemVerdict, string>> = {
+  missing:
+    "O pagamento foi confirmado, mas o Asaas não mostra os 4% indo para o SellBridge. Abra a cobrança no Asaas do fornecedor e confira a divisão.",
+  lower:
+    "Chegou menos que os 4% combinados. Abra a cobrança no Asaas e confira o valor da divisão.",
+  cash: "O fornecedor marcou a cobrança como recebida em dinheiro no Asaas, e isso cancelou os 4%. Fale com o fornecedor e cobre a taxa.",
+  cancelled:
+    "O Asaas cancelou os 4% com a venda ainda paga. Abra a cobrança no Asaas e veja o motivo.",
+  blocked:
+    "O Asaas travou os 4% por diferença de valor. Corrija em até 2 dias úteis, senão o Asaas cancela o repasse.",
+  refunded_unrecorded:
+    "O Asaas devolveu o pagamento, mas o SellBridge ainda trata a venda como paga. Confira a devolução no Asaas.",
+  unknown:
+    "O Asaas mostra uma situação dos 4% que o SellBridge não conhece. Abra a cobrança no Asaas e confira.",
+};

@@ -46,6 +46,7 @@ export interface FeeCheckCandidate {
   status: ShipmentPaymentStatus;
   platformFeeCents: number;
   providerPaymentId: string;
+  paidAt: Date;
   /** The last check's row; null before the first one. */
   current: FeeCheckState | null;
 }
@@ -77,6 +78,7 @@ export async function listFeeCheckCandidates(
       status: shipmentPayments.status,
       platformFeeCents: shipmentPayments.platformFeeCents,
       providerPaymentId: sql<string>`${shipmentPayments.providerPaymentId}`,
+      paidAt: sql<Date>`${shipmentPayments.paidAt}`.mapWith(shipmentPayments.paidAt),
       verdict: platformFeeChecks.verdict,
       asaasSplitId: platformFeeChecks.asaasSplitId,
       splitStatus: platformFeeChecks.splitStatus,
@@ -101,6 +103,7 @@ export async function listFeeCheckCandidates(
     status: row.status,
     platformFeeCents: row.platformFeeCents,
     providerPaymentId: row.providerPaymentId,
+    paidAt: row.paidAt,
     current:
       verdict === null
         ? null
