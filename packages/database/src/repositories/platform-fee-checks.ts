@@ -166,6 +166,8 @@ export interface SupplierFeeCheckGroup extends FeeCheckGroup {
   supplierName: string;
 }
 
+const creditedSplit = sql<boolean>`coalesce(${platformFeeChecks.splitStatus} = 'DONE', false)`;
+
 const centsSum = (column: SQL | typeof shipmentPayments.amountCents) =>
   sql`coalesce(${sum(column)}, 0)`.mapWith(Number);
 
@@ -187,6 +189,7 @@ export async function listFeeCheckGroups(
       amountCents: centsSum(shipmentPayments.amountCents),
       platformFeeCents: centsSum(sql`${shipmentPayments.platformFeeCents}`),
       receivedFeeCents: centsSum(sql`${platformFeeChecks.receivedFeeCents}`),
+      credited: creditedSplit,
     })
     .from(shipmentPayments)
     .innerJoin(suppliers, eq(suppliers.id, shipmentPayments.supplierId))
@@ -197,6 +200,7 @@ export async function listFeeCheckGroups(
       suppliers.name,
       shipmentPayments.status,
       platformFeeChecks.verdict,
+      creditedSplit,
     );
 }
 

@@ -139,6 +139,8 @@ export interface FeeCheckGroup {
   readonly platformFeeCents: number;
   /** The splits' values, in cents; 0 when Asaas lists none. */
   readonly receivedFeeCents: number;
+  /** Asaas already credited these splits (DONE): a lower share not credited yet is on its way. */
+  readonly credited: boolean;
 }
 
 /** One supplier's month, in cents. */
@@ -170,8 +172,9 @@ function addGroup(totals: FeeCheckTotals, group: FeeCheckGroup): FeeCheckTotals 
   const arrived = arrivedCents(group);
   const expected = counted ? group.platformFeeCents : 0;
   const isProblem = verdict !== null && isPlatformFeeProblem(verdict);
-  const received = verdict === "received" || verdict === "lower" ? arrived : 0;
-  const awaiting = verdict === "awaiting" ? arrived : 0;
+  const lower = verdict === "lower";
+  const received = verdict === "received" || (lower && group.credited) ? arrived : 0;
+  const awaiting = verdict === "awaiting" || (lower && !group.credited) ? arrived : 0;
   const missing = counted && verdict !== null ? Math.max(0, expected - arrived) : 0;
   return {
     soldCents: totals.soldCents + (counted ? group.amountCents : 0),

@@ -100,6 +100,7 @@ function group(overrides: Partial<FeeCheckGroup> = {}): FeeCheckGroup {
   return {
     status: "approved",
     parcelCount: 1,
+    credited: true,
     amountCents: 10_000,
     platformFeeCents: 400,
     verdict: "received",
@@ -176,5 +177,17 @@ describe("feeCheckTotalsOf with summed groups", () => {
 
     expect(totals.missingFeeCents).toBe(300);
     expect(totals.problemCount).toBe(3);
+  });
+});
+
+describe("feeCheckTotalsOf with shares not credited yet", () => {
+  it("counts a lower share Asaas has not credited as on its way, not received", () => {
+    const totals = feeCheckTotalsOf([
+      group({ verdict: "lower", credited: false, receivedFeeCents: 300 }),
+    ]);
+
+    expect(totals.receivedFeeCents).toBe(0);
+    expect(totals.awaitingFeeCents).toBe(300);
+    expect(totals.missingFeeCents).toBe(100);
   });
 });

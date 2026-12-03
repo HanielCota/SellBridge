@@ -224,6 +224,7 @@ describe("platform fee checks", () => {
         amountCents: 6000,
         platformFeeCents: 240,
         receivedFeeCents: 0,
+        credited: false,
       },
       {
         supplierId: own.supplierId,
@@ -234,6 +235,7 @@ describe("platform fee checks", () => {
         amountCents: 12_000,
         platformFeeCents: 480,
         receivedFeeCents: 480,
+        credited: true,
       },
     ]);
   });
