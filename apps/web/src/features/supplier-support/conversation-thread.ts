@@ -25,13 +25,18 @@ export interface ConversationHeader {
   updatedAt: Date;
 }
 
+/** The header with what the thread tells: whether the store wrote yet (the supplier may start). */
+export interface ConversationSummaryHeader extends ConversationHeader {
+  storeHasWritten: boolean;
+}
+
 export interface ConversationOrderLink {
   orderId: string;
   externalOrderId: string;
 }
 
 export interface ConversationView {
-  conversation: ConversationHeader;
+  conversation: ConversationSummaryHeader;
   messages: ThreadMessage[];
   events: ThreadEvent[];
   orders: ConversationOrderLink[];
@@ -82,11 +87,10 @@ export function presentConversation(
   reader: ConversationReader,
 ): ConversationView {
   const header = headerOf(thread.ticket);
+  const shown = thread.messages.filter((message) => !message.isInternal);
   return {
-    conversation: header,
-    messages: thread.messages
-      .filter((message) => !message.isInternal)
-      .map((message) => ({ ...message, ...authorFor(message, header, reader) })),
+    conversation: { ...header, storeHasWritten: shown.some((message) => !message.isAdmin) },
+    messages: shown.map((message) => ({ ...message, ...authorFor(message, header, reader) })),
     events: thread.events
       .filter((event) => event.type === "status_changed")
       .map((event) => ({ ...event, actorName: null, isSelfAssignment: false })),

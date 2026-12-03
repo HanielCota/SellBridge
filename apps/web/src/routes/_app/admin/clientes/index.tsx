@@ -41,6 +41,7 @@ import { SearchInput } from "@/components/data/search-input";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Button } from "@/components/ui/button";
+import { GroupNoticeButton } from "@/components/admin/group-notice-dialog";
 import { Hint, HintedText } from "@/components/ui/hint";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { RankedCustomer } from "@/features/admin/customer-ranking";
@@ -228,7 +229,12 @@ function CustomersPage() {
     <AdminPage title="Clientes" description="Quem precisa de ajuda aparece primeiro.">
       {search.view === "list" ? <ListStats search={search} /> : null}
       <ListToolbar
-        action={<AdminDownloadMenu role={session.user.role} kinds={["clientes"]} />}
+        action={
+          <div className="flex flex-wrap gap-2">
+            {search.view === "list" ? <GroupNoticeAction search={search} /> : null}
+            <AdminDownloadMenu role={session.user.role} kinds={["clientes"]} />
+          </div>
+        }
         search={
           <SearchInput
             label="Buscar clientes"
@@ -246,6 +252,17 @@ function CustomersPage() {
       {search.view === "issues" ? <IssuesView search={search} /> : null}
       {search.view === "journey" ? <JourneyView query={search.query} /> : null}
     </AdminPage>
+  );
+}
+
+/** Opens the group message on the supplier the list is filtered by, if any. */
+function GroupNoticeAction({ search }: { search: CustomersSearch }) {
+  const query = useQuery(customersQueryOptions(search));
+  return (
+    <GroupNoticeButton
+      initialSupplier={search.supplier}
+      suppliers={query.data?.supplierOptions ?? []}
+    />
   );
 }
 

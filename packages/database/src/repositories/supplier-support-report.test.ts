@@ -12,6 +12,7 @@ import { createTestDatabase, createTestTenants, createTestUsers } from "../testi
 import { addTicketMessage, closeTicketForCustomer } from "./support.ts";
 import { createTicket } from "./support-create.ts";
 import { closeConversationForSupplier } from "./supplier-conversation-queue.ts";
+import { createSupplierOpenedConversation } from "./supplier-conversation-resellers.ts";
 import { listSupplierSupportRows } from "./supplier-support-report.ts";
 
 const database = createTestDatabase();
@@ -118,6 +119,30 @@ afterAll(async () => {
 });
 
 describe("listSupplierSupportRows", () => {
+  it("marks the conversations the supplier opened, even after it answers again", async () => {
+    const fromStore = await openConversation("order", supplierId);
+    await supplierReplies(fromStore);
+    const { ticketId: fromSupplier } = await createSupplierOpenedConversation(database, {
+      store: { tenantId: resellerTenant, storeConnectionId: storeId },
+      supplierId,
+      authorId: supplierUser,
+      message: {
+        topic: "other",
+        category: "other",
+        subject: "Mensagem do fornecedor",
+        body: "Não vamos enviar pedidos na sexta, por causa do feriado.",
+        attachments: [],
+      },
+    });
+
+    const rows = await rowsSinceAnHourAgo();
+    const openedBy = (id: string) =>
+      rows.conversations.find((row) => row.id === id)?.openedBySupplier;
+
+    expect(openedBy(fromStore)).toBe(false);
+    expect(openedBy(fromSupplier)).toBe(true);
+  });
+
   it("reads the supplier's conversations with the first answer, and no one else's", async () => {
     const answered = await openConversation("order", supplierId);
     const waiting = await openConversation("return", supplierId);

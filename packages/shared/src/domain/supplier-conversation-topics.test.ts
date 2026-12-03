@@ -3,7 +3,9 @@ import { OTHER_SITUATION_ID } from "./support-topics.ts";
 import {
   CONVERSATION_STATUS_LABELS,
   findSupplierConversationTopic,
+  planResellerConversation,
   planSupplierConversation,
+  RESELLER_CONVERSATION_TOPICS,
   SUPPLIER_CONVERSATION_TOPIC_IDS,
   SUPPLIER_CONVERSATION_TOPIC_LABELS,
   SUPPLIER_CONVERSATION_TOPICS,
@@ -123,5 +125,29 @@ describe("conversation status labels", () => {
       "Finalizado",
     ]);
     expect(CONVERSATION_STATUS_LABELS.reseller.closed).toBe("Resolvido");
+  });
+});
+
+describe("topics a supplier writes about", () => {
+  it("offers every topic id once, in the order of the enum", () => {
+    expect(RESELLER_CONVERSATION_TOPICS.map((topic) => topic.id)).toEqual([
+      ...SUPPLIER_CONVERSATION_TOPIC_IDS,
+    ]);
+  });
+
+  it("titles the conversation in the supplier's words for the store to read", () => {
+    const plan = planResellerConversation({ topicId: "cancellation", description: LONG_ENOUGH });
+
+    expect(plan).toEqual({
+      category: "order",
+      priority: "normal",
+      subject: "Pedido que precisa ser cancelado",
+    });
+  });
+
+  it("asks for more when the description is too short", () => {
+    expect(() => planResellerConversation({ topicId: "product", description: "Oi" })).toThrow(
+      /revendedor entender/,
+    );
   });
 });
