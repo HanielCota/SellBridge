@@ -49,7 +49,15 @@ function SecondLine({ row }: { row: ReportMetricRow }) {
   );
 }
 
-function HeadlineCard({ row, lead }: { row: ReportMetricRow; lead: boolean }) {
+function HeadlineCard({
+  row,
+  lead,
+  running,
+}: {
+  row: ReportMetricRow;
+  lead: boolean;
+  running: string | null;
+}) {
   return (
     <Hint label={headlineHint(row)}>
       <div
@@ -71,7 +79,7 @@ function HeadlineCard({ row, lead }: { row: ReportMetricRow; lead: boolean }) {
         </dd>
         <SecondLine row={row} />
         <dd className="mt-auto text-footnote">
-          <ChangeCell row={row} align="start" />
+          <ChangeCell row={row} align="start" running={running} />
         </dd>
       </div>
     </Hint>
@@ -82,9 +90,12 @@ function HeadlineCard({ row, lead }: { row: ReportMetricRow; lead: boolean }) {
 export function ReportHeadlines({
   rows,
   columns = rows.length >= 5 ? 5 : 4,
+  running = null,
 }: {
   rows: readonly ReportMetricRow[];
   columns?: 4 | 5;
+  /** "mês em andamento" while the period runs: said instead of a change that is not final. */
+  running?: string | null;
 }) {
   if (rows.length === 0) {
     return null;
@@ -97,7 +108,7 @@ export function ReportHeadlines({
       )}
     >
       {rows.map((row, index) => (
-        <HeadlineCard key={row.label} row={row} lead={index === 0} />
+        <HeadlineCard key={row.label} row={row} lead={index === 0} running={running} />
       ))}
     </dl>
   );

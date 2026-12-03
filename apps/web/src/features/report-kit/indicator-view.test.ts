@@ -38,6 +38,18 @@ describe("indicator tone", () => {
   it("is neutral with nothing to compare", () => {
     expect(indicatorTone(row({ count: 4 }))).toBe("neutral");
   });
+
+  it("is neutral for a drop while the period still runs", () => {
+    const resolved = row({ count: 0, previous: 5, sense: "higher_is_better" });
+
+    expect(indicatorTone(resolved, true)).toBe("neutral");
+  });
+
+  it("still follows the goal while the period runs", () => {
+    const onTime = row({ rate: 0.333, previous: 1, target: { value: 0.9, kind: "min" } });
+
+    expect(indicatorTone(onTime, true)).toBe("bad");
+  });
 });
 
 describe("rate meter", () => {

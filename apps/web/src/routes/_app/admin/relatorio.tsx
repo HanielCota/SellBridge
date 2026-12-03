@@ -98,7 +98,7 @@ function AdminReportPage() {
   const chamadosHref = withProfile(adminExportHref("chamados", periodSearch, showNames));
   const body =
     query.data === undefined ? null : (
-      <AdminReportBody served={query.data} casesHref={chamadosHref} />
+      <AdminReportBody served={query.data} period={period} casesHref={chamadosHref} />
     );
   return (
     <AdminPage
