@@ -1,7 +1,16 @@
-import { notFoundError } from "@sellbridge/shared/errors";
+import { conflictError, notFoundError } from "@sellbridge/shared/errors";
+import type { SupplierConversationTopicId } from "@sellbridge/shared/supplier-conversation-topics";
+import type { TicketCategory } from "@sellbridge/shared/ticket-rules";
 import { and, eq, ne, type SQL } from "drizzle-orm";
 import type { Database } from "../client.ts";
-import { organization, storeConnections, storeSuppliers } from "../schema/index.ts";
+import {
+  organization,
+  storeConnections,
+  storeSuppliers,
+  ticketMessages,
+  tickets,
+} from "../schema/index.ts";
+import { insertAttachments, type NewAttachment } from "./support.ts";
 
 /*
  * The supplier's side of starting a conversation: the stores that sell its products. A supplier
@@ -72,4 +81,68 @@ export async function requireSupplierConversationStore(
     );
   }
   return store;
+}
+
+/**
+ * Opens a conversation the supplier writes first, in the reseller's account: its first message
+ * is the supplier's side (`isAdmin`, as a supplier reply), so the conversation waits for the
+ * store ("Respondido" for it, "Em andamento" for the supplier) and the supplier's queue keeps "A
+ * fazer" for what waits on it.
+ */
+export async function createSupplierOpenedConversation(
+  database: Database,
+  input: {
+    store: { tenantId: string; storeConnectionId: string };
+    supplierId: string;
+    authorId: string;
+    message: {
+      topic: SupplierConversationTopicId;
+      category: TicketCategory;
+      subject: string;
+      body: string;
+      attachments: readonly NewAttachment[];
+    };
+    now?: Date;
+  },
+): Promise<{ ticketId: string }> {
+  const now = input.now ?? new Date();
+  const { message } = input;
+  return database.transaction(async (transaction) => {
+    const [ticket] = await transaction
+      .insert(tickets)
+      .values({
+        tenantId: input.store.tenantId,
+        createdById: input.authorId,
+        category: message.category,
+        priority: "normal",
+        subject: message.subject,
+        audience: "supplier",
+        supplierId: input.supplierId,
+        storeConnectionId: input.store.storeConnectionId,
+        supplierTopic: message.topic,
+        status: "answered",
+        awaitingSince: null,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning({ id: tickets.id });
+    if (ticket === undefined) {
+      throw conflictError("Não foi possível abrir a conversa. Tente enviar de novo.");
+    }
+    const [opening] = await transaction
+      .insert(ticketMessages)
+      .values({
+        ticketId: ticket.id,
+        authorId: input.authorId,
+        isAdmin: true,
+        body: message.body,
+        createdAt: now,
+      })
+      .returning({ id: ticketMessages.id });
+    if (opening === undefined) {
+      throw conflictError("Não foi possível registrar a mensagem. Tente enviar de novo.");
+    }
+    await insertAttachments(transaction, ticket.id, opening.id, message.attachments);
+    return { ticketId: ticket.id };
+  });
 }

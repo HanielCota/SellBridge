@@ -20,6 +20,7 @@ import {
 } from "./support.ts";
 import { createTicket } from "./support-create.ts";
 import {
+  createSupplierOpenedConversation,
   listSupplierConversationStores,
   requireSupplierConversationStore,
 } from "./supplier-conversation-resellers.ts";
@@ -492,5 +493,61 @@ describe("answering a conversation", () => {
         attachments: [],
       }),
     ).rejects.toThrow(/Só o fornecedor responde/);
+  });
+});
+
+describe("a conversation the supplier opened", () => {
+  it("reaches the store as the supplier's message and waits on the store's reply", async () => {
+    const { ticketId } = await createSupplierOpenedConversation(database, {
+      store: { tenantId: resellerTenant, storeConnectionId: storeWithSupplier },
+      supplierId,
+      authorId: supplierUser,
+      message: {
+        topic: "stock_price",
+        category: "listing",
+        subject: "Estoque ou preço",
+        body: "A bota de couro preta volta ao estoque na sexta-feira.",
+        attachments: [],
+      },
+    });
+
+    const resellerList = await listConversations(
+      database,
+      { viewer: resellerSide(), readerId: resellerUser },
+      PAGE,
+    );
+    const opened = resellerList.items.find((item) => item.id === ticketId);
+    const thread = await getTicketThread(database, ticketId, null);
+    const otherSupplier = await findConversationForViewer(database, {
+      ticketId,
+      viewer: { side: "supplier", supplierId: otherSupplierId },
+    });
+    const otherReseller = await findConversationForViewer(database, {
+      ticketId,
+      viewer: { side: "reseller", tenantId: otherResellerTenant },
+    });
+
+    expect(opened).toMatchObject({ status: "answered", hasUnread: true, topic: "stock_price" });
+    expect(thread.messages.map((message) => message.isAdmin)).toEqual([true]);
+    expect(otherSupplier).toBeNull();
+    expect(otherReseller).toBeNull();
+
+    const { status } = await addTicketMessage(database, {
+      ticketId,
+      tenantId: resellerTenant,
+      authorId: resellerUser,
+      kind: "reseller",
+      answeredBy: "platform",
+      body: "Ótimo, aviso os compradores que estão esperando.",
+      attachments: [],
+    });
+    const supplierQueue = await listConversations(
+      database,
+      { viewer: supplierSide(), readerId: supplierUser, status: "open" },
+      PAGE,
+    );
+
+    expect(status).toBe("open");
+    expect(supplierQueue.items.map((item) => item.id)).toContain(ticketId);
   });
 });
