@@ -1,6 +1,7 @@
 import { formatCents } from "@sellbridge/shared/money";
 import type { PreparationHold } from "@sellbridge/shared/receiving-rules";
 import type { FulfillmentStatus, OrderStatus } from "@sellbridge/shared/schemas";
+import { linksProductsOnOrder } from "@/features/fulfillment/forward-blockers";
 import { formatDeadline, formatSmartDate } from "@/lib/relative-time";
 
 /** What the reseller can do from the next-step card: jump to the forward form or to a payment. */
@@ -40,6 +41,7 @@ export interface NextStepShipment {
 
 export interface NextStepInput {
   orderStatus: OrderStatus;
+  marketplace: string | null;
   items: readonly NextStepItem[];
   shipments: readonly NextStepShipment[];
   now: Date;
@@ -82,14 +84,31 @@ function isUnlinked(item: NextStepItem): boolean {
   return item.catalogKind !== "seller" && item.supplierId === null;
 }
 
-function beforeForwarding(input: NextStepInput): OrderNextStep {
-  if (input.items.some(isUnlinked)) {
+/**
+ * Only Shopee and Mercado Livre items can be tied to a product on the order; any other unlinked
+ * item (a TikTok ad, a product the supplier deleted) waits for the team.
+ */
+function unlinkedItemStep(canLink: boolean): OrderNextStep {
+  if (canLink) {
     return {
       tone: "action",
       title: "Falta ligar o produto ao fornecedor",
       detail: "Escolha no catálogo o produto vendido. Depois é só mandar o pedido ao fornecedor.",
       action: { kind: "forward", label: "Ligar o produto" },
     };
+  }
+  return {
+    tone: "problem",
+    title: "Produto sem fornecedor",
+    detail:
+      "Um produto deste pedido não está ligado a um fornecedor do SellBridge. Veja o motivo no envio e fale com o suporte.",
+    action: { kind: "forward", label: "Ver o motivo" },
+  };
+}
+
+function beforeForwarding(input: NextStepInput): OrderNextStep {
+  if (input.items.some(isUnlinked)) {
+    return unlinkedItemStep(linksProductsOnOrder(input.marketplace));
   }
   const hasSupplierItems = input.items.some((item) => item.catalogKind === "supplier");
   if (!hasSupplierItems) {

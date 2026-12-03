@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { contactWarning } from "@/features/fulfillment/contact-warning";
 import {
   forwardBlockers,
+  linksProductsOnOrder,
   onlyLinkableBlockers,
   type ForwardItem,
 } from "@/features/fulfillment/forward-blockers";
@@ -34,9 +35,7 @@ type ForwardState = ReturnType<typeof useForwardSteps>;
 
 /** An item with no product, sold on Shopee or Mercado Livre: the reseller ties it to the catalog. */
 function isLinkable(detail: Detail, item: Detail["items"][number]): boolean {
-  const linkableMarketplace =
-    detail.order.marketplace === "shopee" || detail.order.marketplace === "mercado_livre";
-  return linkableMarketplace && item.supplierId === null;
+  return linksProductsOnOrder(detail.order.marketplace) && item.supplierId === null;
 }
 
 const STEP_QUESTIONS: Record<ForwardStepId, string> = {

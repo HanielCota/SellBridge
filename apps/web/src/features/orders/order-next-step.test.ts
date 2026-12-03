@@ -32,6 +32,7 @@ const parcel: NextStepShipment = {
 function input(patch: Partial<NextStepInput>): NextStepInput {
   return {
     orderStatus: "paid",
+    marketplace: "mercado_livre",
     items: [supplierItem],
     shipments: [],
     now: NOW,
@@ -98,6 +99,21 @@ describe("order next step", () => {
 
     expect(step.title).toBe("Falta ligar o produto ao fornecedor");
     expect(step.action).toEqual({ kind: "forward", label: "Ligar o produto" });
+  });
+
+  it("does not ask to link an item from a marketplace whose products cannot be linked on the order", () => {
+    const unlinked: NextStepItem = {
+      ...supplierItem,
+      catalogKind: null,
+      supplierId: null,
+      supplierName: null,
+    };
+
+    const step = orderNextStep(input({ marketplace: "tiktok_shop", items: [unlinked] }));
+
+    expect(step.tone).toBe("problem");
+    expect(step.title).toBe("Produto sem fornecedor");
+    expect(step.action).toEqual({ kind: "forward", label: "Ver o motivo" });
   });
 
   it("tells the reseller to wait while the buyer has not paid", () => {
