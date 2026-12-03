@@ -24,7 +24,7 @@ import {
   signUpAsSupplier,
   stubCepNotFound,
   OPEN_ORDER_BUTTON,
-  fillAddressField,
+  fillForwardAddress,
 } from "./helpers";
 import { e2eDatabase } from "./database";
 
@@ -163,7 +163,7 @@ async function openForwardDialog(page: Page) {
   await expect(page.getByRole("button", { name: OPEN_ORDER_BUTTON })).toHaveCount(1);
   await page.getByRole("button", { name: OPEN_ORDER_BUTTON }).click();
   const dialog = page.getByRole("dialog", { name: "Pedido" });
-  for (const [label, value] of Object.entries({
+  await fillForwardAddress(dialog, {
     Destinatário: "Maria Teste",
     Rua: "Rua das Flores",
     Número: "10",
@@ -171,8 +171,7 @@ async function openForwardDialog(page: Page) {
     Cidade: "São Paulo",
     Estado: "SP",
     CEP: "01001-000",
-  }))
-    await fillAddressField(dialog, label, value);
+  });
   return dialog;
 }
 
