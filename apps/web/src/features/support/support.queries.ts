@@ -3,7 +3,8 @@ import type {
   SupportPerformanceInput,
   TicketsSearch,
 } from "@sellbridge/shared/schemas";
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { nextPage } from "@/lib/next-page";
 import {
   getMySupportOverview,
   getMyTicket,
@@ -82,9 +83,12 @@ export const supportPerformanceQueryOptions = (input: SupportPerformanceInput) =
   });
 
 export const myLinkableOrdersQueryOptions = (ticketId: string | undefined, query: string) =>
-  queryOptions({
+  infiniteQueryOptions({
     queryKey: ["tickets", "mine", "linkable-orders", ticketId ?? "new", query],
-    queryFn: () => listMyLinkableOrders({ data: { ticketId, query: query || undefined } }),
+    queryFn: ({ pageParam }) =>
+      listMyLinkableOrders({ data: { ticketId, query: query || undefined, page: pageParam } }),
+    initialPageParam: 1,
+    getNextPageParam: nextPage,
     placeholderData: keepPreviousData,
   });
 
