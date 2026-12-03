@@ -86,6 +86,20 @@ describe("order next step", () => {
     expect(step.action).toEqual({ kind: "forward", label: "Preparar o envio" });
   });
 
+  it("asks to link the product to a supplier when a marketplace item has none", () => {
+    const unlinked: NextStepItem = {
+      ...supplierItem,
+      catalogKind: null,
+      supplierId: null,
+      supplierName: null,
+    };
+
+    const step = orderNextStep(input({ items: [unlinked] }));
+
+    expect(step.title).toBe("Falta ligar o produto ao fornecedor");
+    expect(step.action).toEqual({ kind: "forward", label: "Ligar o produto" });
+  });
+
   it("tells the reseller to wait while the buyer has not paid", () => {
     const step = orderNextStep(input({ orderStatus: "pending" }));
 

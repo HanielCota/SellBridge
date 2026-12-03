@@ -77,7 +77,20 @@ export function payLaterSentence(items: readonly NextStepItem[]): string | null 
   return `Depois você paga ${formatCents(cents)} ${whom}, por Pix ou cartão, aqui no pedido.`;
 }
 
+/** A marketplace item no one tied to a catalog product yet: no supplier sends it. */
+function isUnlinked(item: NextStepItem): boolean {
+  return item.catalogKind !== "seller" && item.supplierId === null;
+}
+
 function beforeForwarding(input: NextStepInput): OrderNextStep {
+  if (input.items.some(isUnlinked)) {
+    return {
+      tone: "action",
+      title: "Falta ligar o produto ao fornecedor",
+      detail: "Escolha no catálogo o produto vendido. Depois é só mandar o pedido ao fornecedor.",
+      action: { kind: "forward", label: "Ligar o produto" },
+    };
+  }
   const hasSupplierItems = input.items.some((item) => item.catalogKind === "supplier");
   if (!hasSupplierItems) {
     return {
