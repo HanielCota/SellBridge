@@ -74,7 +74,9 @@ test("o admin dentro da conta do cliente: o que pode fazer e o que fica registra
   await sections.getByRole("link", { name: "Conta", exact: true }).click();
   await page.getByLabel("E-mail", { exact: true }).fill(uniqueEmail("trocado"));
   await page.getByRole("button", { name: "Salvar perfil" }).click();
-  await expect(page.getByText("E-mail não confirmado")).toBeVisible();
+  await expect(
+    page.getByRole("list", { name: "Controles de acesso" }).getByText("E-mail não confirmado"),
+  ).toBeVisible();
   await sections.getByRole("link", { name: "Histórico", exact: true }).click();
   await expect(page.getByText("Trocou o e-mail")).toBeVisible();
   const [row] = await database
