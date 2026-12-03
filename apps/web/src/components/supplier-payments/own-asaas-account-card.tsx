@@ -167,8 +167,8 @@ function PathTile(props: { title: string; text: string; children: ReactNode }) {
 }
 
 /**
- * The two ways to start receiving, side by side: a new account opened by SellBridge (the main
- * one, money held until the delivery) or the Asaas account the supplier already has.
+ * The two ways to start receiving, side by side and equally prominent: a new account opened by
+ * SellBridge (money held until the delivery) or the Asaas account the supplier already has.
  */
 export function ReceivingPaths(props: {
   supplierId: string;
@@ -191,7 +191,11 @@ export function ReceivingPaths(props: {
           title="Já tenho conta no Asaas"
           text="Conecte a conta que você já usa, em uns 5 minutos. O dinheiro cai na hora, sem ficar guardado."
         >
-          <OwnAccountButton supplierId={props.supplierId} className="w-full" />
+          <OwnAccountButton
+            supplierId={props.supplierId}
+            emphasis={props.emphasis}
+            className="w-full"
+          />
         </PathTile>
       </div>
     </div>
