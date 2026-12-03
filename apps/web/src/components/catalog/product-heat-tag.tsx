@@ -29,7 +29,7 @@ const HEAT_STYLES: Record<ProductHeatLevel, { icon: IconData; classes: string }>
 };
 
 /**
- * How hot a product is, with the sales behind it ("Quente · 32 vendas em 30 dias"). Its legend
+ * How hot a product is, with the sales behind it ("Quente · 32 peças vendidas em 30 dias"). Its legend
  * says where the number comes from. `detailed` adds "no SellBridge" where there is room.
  */
 export function ProductHeatTag({
