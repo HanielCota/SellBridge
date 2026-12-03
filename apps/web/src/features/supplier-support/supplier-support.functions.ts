@@ -32,8 +32,8 @@ import { accountMiddleware, staffMiddleware, tenantMiddleware } from "@/lib/serv
 import { presentConversation } from "./conversation-thread";
 import { conversationViewerOf, findConversationViewer } from "./conversation-viewer.server";
 
-/** Orders offered at once in the new-conversation order picker. */
-const CONVERSATION_ORDERS_LIMIT = 8;
+/** Orders per page of the new-conversation order picker; "Mostrar mais" asks for the next. */
+const CONVERSATION_ORDERS_PAGE_SIZE = 8;
 
 const ticketIdInput = z.object({ ticketId: z.uuid() });
 const readInput = z.object({ ticketId: z.uuid(), lastMessageId: z.uuid() });
@@ -51,7 +51,7 @@ export const listMyConversationOrders = createServerFn({ method: "GET" })
       tenantId: context.tenantId,
       storeConnectionId: data.storeConnectionId,
       search: data.query,
-      limit: CONVERSATION_ORDERS_LIMIT,
+      pagination: { page: data.page, pageSize: CONVERSATION_ORDERS_PAGE_SIZE },
     }),
   );
 

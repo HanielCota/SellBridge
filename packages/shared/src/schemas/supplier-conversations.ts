@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SUPPLIER_CONVERSATION_TOPIC_IDS } from "../domain/supplier-conversation-topics.ts";
 import type { SupplierReportDays } from "../domain/supplier-support-report/index.ts";
-import { freeText } from "./common.ts";
+import { freeText, pageNumberSchema } from "./common.ts";
 import { refuseConversationContact } from "./contact-guard.ts";
 import { optionalParameter, withFallback } from "./fallback.ts";
 import {
@@ -62,4 +62,5 @@ export type NewSupplierConversationSearch = z.infer<typeof newSupplierConversati
 export const conversationOrdersSchema = z.object({
   storeConnectionId: z.uuid(),
   query: freeText().trim().max(100).optional(),
+  page: pageNumberSchema.default(1),
 });
