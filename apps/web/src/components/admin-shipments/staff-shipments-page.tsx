@@ -262,8 +262,8 @@ function ShipmentsTableBody({
   onSelect: (shipmentId: string) => void;
 }) {
   return (
-    <div className="overflow-x-auto">
-      <ul aria-label="Envios" className="divide-y divide-border md:hidden">
+    <div className="motion-table-rows overflow-x-auto">
+      <ul aria-label="Envios" className="motion-list divide-y divide-border md:hidden">
         {rows.map((row) => (
           <MobileShipmentRow
             key={row.shipmentId}

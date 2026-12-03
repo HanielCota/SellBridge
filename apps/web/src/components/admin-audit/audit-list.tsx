@@ -152,7 +152,7 @@ function DaySection({ day, children }: { day: AuditDay; children: ReactNode }) {
         <span>{day.label}</span>
         <span className="font-normal">{actionsLabel(day.rows.length)}</span>
       </h3>
-      <ul className="divide-y">{children}</ul>
+      <ul className="motion-list divide-y">{children}</ul>
     </section>
   );
 }

@@ -202,7 +202,7 @@ export function ServerLogList({ query, filtered, actions, onClearFilters }: Serv
   const footer = problemListFooter(query);
   return (
     <>
-      <ul aria-label="Registros do servidor">
+      <ul aria-label="Registros do servidor" className="motion-list">
         {items.map((item) => (
           <ServerLogEntry key={item.id} item={item} actions={actions} />
         ))}
