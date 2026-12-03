@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
-import { eq, sql } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabase, type Database, type Transaction } from "../client.ts";
-import { storeConnections, supplierProducts } from "../schema/index.ts";
+import { orderItems, storeConnections, supplierProducts } from "../schema/index.ts";
 import {
   createTestDatabase,
   createTestSupplierProduct,
@@ -14,6 +14,7 @@ import {
 import { lockBillingTenant } from "./billing.ts";
 import { createListingWithTargets, markTargetPublished } from "./listings.ts";
 import { type IncomingOrder, upsertMarketplaceOrder } from "./orders.ts";
+import { reserveShortItems } from "./stock-reservations.ts";
 import { upsertStoreConnection } from "./stores.ts";
 
 const database = createTestDatabase();
@@ -242,6 +243,59 @@ describe("lock order between writes", () => {
       });
 
       await expect(publication).resolves.toMatchObject({ targetIds: [expect.any(String)] });
+    },
+    LOCK_TEST_TIMEOUT_IN_MS,
+  );
+
+  // Regression (production audit 01/12, item 14): restocking took products in shortage order
+  // while sales take them in product order, so the two could each hold the product the other
+  // needed next.
+  it(
+    "restocks short items without deadlocking a sale that takes products in id order",
+    async () => {
+      const products = [await publishedProduct(0), await publishedProduct(0)].toSorted(
+        (left, right) => left.productId.localeCompare(right.productId),
+      );
+      const [lowProduct, highProduct] = products;
+      if (lowProduct === undefined || highProduct === undefined) {
+        throw new Error("products not created");
+      }
+      // The higher id runs short first, so shortage order is the reverse of product order.
+      await upsertMarketplaceOrder(database, tenantId, storeId, paidOrder(highProduct));
+      await sleep(LOCK_WAIT_POLL_IN_MS);
+      await upsertMarketplaceOrder(database, tenantId, storeId, paidOrder(lowProduct));
+      const productIds = [lowProduct.productId, highProduct.productId];
+      await database
+        .update(supplierProducts)
+        .set({ stock: 5 })
+        .where(inArray(supplierProducts.id, productIds));
+      const { connection: saleConnection } = sideConnection();
+      const { connection: restocker, name: restockerName } = sideConnection();
+      const saleLike = openTransaction(saleConnection, async (transaction) => {
+        await transaction
+          .select({ id: supplierProducts.id })
+          .from(supplierProducts)
+          .where(eq(supplierProducts.id, lowProduct.productId))
+          .for("no key update");
+      });
+      await saleLike.ready;
+
+      const restock = reserveShortItems(restocker, productIds);
+      await waitUntilBlockedOnLock(restockerName);
+      await saleLike.finish(async (transaction) => {
+        await transaction
+          .select({ id: supplierProducts.id })
+          .from(supplierProducts)
+          .where(eq(supplierProducts.id, highProduct.productId))
+          .for("no key update");
+      });
+
+      await expect(restock).resolves.toBe(2);
+      const states = await database
+        .select({ state: orderItems.stockState })
+        .from(orderItems)
+        .where(inArray(orderItems.supplierProductId, productIds));
+      expect(states.map(({ state }) => state)).toEqual(["reserved", "reserved"]);
     },
     LOCK_TEST_TIMEOUT_IN_MS,
   );

@@ -198,7 +198,9 @@ export async function reserveShortItems(
           eq(orders.status, "paid"),
         ),
       )
-      .orderBy(asc(orderItems.shortSince), asc(orderItems.id))
+      // Product order, as sales take products (applyStockMoves), so the two never hold each
+      // other's next product; within a product the oldest shortage still comes first.
+      .orderBy(asc(orderItems.supplierProductId), asc(orderItems.shortSince), asc(orderItems.id))
       .for("update", { of: orderItems, skipLocked: true });
     let reserved = 0;
     for (const item of items) {
