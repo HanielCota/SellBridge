@@ -58,8 +58,8 @@ import { staffMiddleware, accountMiddleware } from "@/lib/server/middleware";
 const RELATED_TICKETS_LIMIT = 5;
 /** Tickets listed in the support button's menu. */
 const RECENT_TICKETS_LIMIT = 3;
-/** Orders offered at once in the "link an order" picker. */
-const LINKABLE_ORDERS_LIMIT = 8;
+/** Orders per page of the "link an order" picker; "Mostrar mais" asks for the next. */
+const LINKABLE_ORDERS_PAGE_SIZE = 8;
 
 const ticketIdInput = z.object({ ticketId: z.uuid() });
 /** The last message on screen when the thread was marked read. */
@@ -143,7 +143,7 @@ export const listMyLinkableOrders = createServerFn({ method: "GET" })
       tenantId: context.tenantId,
       ticketId: data.ticketId,
       search: data.query,
-      limit: LINKABLE_ORDERS_LIMIT,
+      pagination: { page: data.page, pageSize: LINKABLE_ORDERS_PAGE_SIZE },
     }),
   );
 

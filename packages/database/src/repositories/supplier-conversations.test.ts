@@ -23,6 +23,7 @@ import {
   countUnreadConversations,
   findConversationForViewer,
   findConversationOrder,
+  listConversationOrders,
   listConversations,
   listConversationStores,
   requireConversationOrder,
@@ -246,6 +247,48 @@ describe("conversation order", () => {
         supplierId,
       }),
     ).rejects.toMatchObject({ code: "VALIDATION" });
+  });
+});
+
+describe("conversation order picker", () => {
+  it("reaches every order of a busy store, page by page, and finds one by buyer", async () => {
+    const store = await insertStore(resellerTenant, "Loja Movimentada", supplierId);
+    const buyers = ["Bruna Lima", "Carlos Souza", "Joana Prado"];
+    await database.insert(orders).values(
+      Array.from({ length: 10 }, (_, index) => ({
+        tenantId: resellerTenant,
+        storeConnectionId: store,
+        externalOrderId: `BUSY-${String(index + 1).padStart(2, "0")}`,
+        status: "paid" as const,
+        totalCents: 9900,
+        buyerName: buyers[index % buyers.length] ?? null,
+        orderedAt: new Date(Date.UTC(2026, 10, index + 1, 12)),
+      })),
+    );
+    const input = { tenantId: resellerTenant, storeConnectionId: store };
+
+    const first = await listConversationOrders(database, {
+      ...input,
+      pagination: { page: 1, pageSize: 8 },
+    });
+    const second = await listConversationOrders(database, {
+      ...input,
+      pagination: { page: 2, pageSize: 8 },
+    });
+    const byBuyer = await listConversationOrders(database, {
+      ...input,
+      search: "joana",
+      pagination: { page: 1, pageSize: 8 },
+    });
+
+    expect(first.items).toHaveLength(8);
+    expect(first).toMatchObject({ total: 10, totalPages: 2 });
+    expect(second.items.map((order) => order.externalOrderId)).toEqual(["BUSY-02", "BUSY-01"]);
+    expect(byBuyer.items.map((order) => order.externalOrderId)).toEqual([
+      "BUSY-09",
+      "BUSY-06",
+      "BUSY-03",
+    ]);
   });
 });
 

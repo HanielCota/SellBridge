@@ -4,6 +4,7 @@ const TOKEN = "e2e-asaas-webhook-token-0123456789abcdef";
 
 const mocks = vi.hoisted(() => ({
   findAccounts: vi.fn<(...input: unknown[]) => Promise<unknown[]>>(),
+  findAccount: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   sync: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   review: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   environment: {
@@ -17,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
   findPaymentAccountsByProviderAccount: mocks.findAccounts,
+  findSupplierPaymentAccount: mocks.findAccount,
 }));
 vi.mock("@sellbridge/payments/asaas", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@sellbridge/payments/asaas")>()),
@@ -29,12 +31,13 @@ vi.mock("@/lib/server/marketplaces", () => ({
 }));
 vi.mock("@/lib/server/environment", () => ({ environment: mocks.environment }));
 
+import { createHmac } from "node:crypto";
 import { handleAsaasWebhook } from "./asaas-webhook.server";
 
 const account = { id: "account-1", supplierId: "supplier-1", provider: "asaas" };
 
-function notice(body: unknown, token: string | null = TOKEN): Request {
-  return new Request("http://localhost:3520/api/webhooks/asaas", {
+function notice(body: unknown, token: string | null = TOKEN, query = ""): Request {
+  return new Request(`http://localhost:3520/api/webhooks/asaas${query}`, {
     method: "POST",
     headers: token === null ? {} : { "asaas-access-token": token },
     body: JSON.stringify(body),
@@ -114,5 +117,58 @@ describe("handleAsaasWebhook", () => {
     const response = await handleAsaasWebhook(notice(paymentNotice));
 
     expect(response.status).toBe(404);
+  });
+});
+
+describe("handleAsaasWebhook, a supplier's own Asaas account", () => {
+  const SUPPLIER_ID = "5f0c9a3e-6a1f-4d7e-9a43-8b2d1c3e4f50";
+  const ownAccount = { ...account, supplierId: SUPPLIER_ID, ownAccount: true };
+  // Each supplier's token is SellBridge's token signing that supplier's id.
+  const ownToken = createHmac("sha256", TOKEN).update(`own-account:${SUPPLIER_ID}`).digest("hex");
+  const ownNotice = { id: "evt_2", event: "PAYMENT_RECEIVED", payment: { id: "pay_own" } };
+
+  beforeEach(() => {
+    mocks.findAccount.mockReset().mockResolvedValue(ownAccount);
+  });
+
+  it("reads back the charge with the supplier's own account", async () => {
+    const response = await handleAsaasWebhook(
+      notice(ownNotice, ownToken, `?fornecedor=${SUPPLIER_ID}`),
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.sync).toHaveBeenCalledWith(expect.anything(), {
+      account: ownAccount,
+      chargeId: "pay_own",
+    });
+    expect(mocks.findAccounts).not.toHaveBeenCalled();
+  });
+
+  it("refuses SellBridge's token on a supplier's address", async () => {
+    const response = await handleAsaasWebhook(
+      notice(ownNotice, TOKEN, `?fornecedor=${SUPPLIER_ID}`),
+    );
+
+    expect(response.status).toBe(401);
+    expect(mocks.sync).not.toHaveBeenCalled();
+  });
+
+  it("refuses one supplier's token on another supplier's address", async () => {
+    const response = await handleAsaasWebhook(
+      notice(ownNotice, ownToken, "?fornecedor=0b8f7a6e-1c2d-4e3f-8a9b-7c6d5e4f3a21"),
+    );
+
+    expect(response.status).toBe(401);
+  });
+
+  it("ignores a notice for a supplier that receives otherwise", async () => {
+    mocks.findAccount.mockResolvedValue({ ...ownAccount, ownAccount: false });
+
+    const response = await handleAsaasWebhook(
+      notice(ownNotice, ownToken, `?fornecedor=${SUPPLIER_ID}`),
+    );
+
+    expect(response.status).toBe(200);
+    expect(mocks.sync).not.toHaveBeenCalled();
   });
 });

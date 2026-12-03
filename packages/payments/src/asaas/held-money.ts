@@ -67,6 +67,12 @@ async function release(
   input: { account: SupplierPaymentAccount; payment: ShipmentPayment; now: Date },
 ): Promise<HeldMoneyOutcome> {
   const { payment } = input;
+  if (payment.directToSupplier) {
+    // The split already paid the supplier: nothing to free at Asaas, only stop watching it.
+    await markEscrowReleased(context.database, { paymentId: payment.id, now: input.now });
+    logger.info("asaas.direct_payment_settled", { shipmentPaymentId: payment.id });
+    return { kind: "released" };
+  }
   const claimed = await claimEscrowRelease(context.database, {
     paymentId: payment.id,
     now: input.now,
@@ -168,6 +174,9 @@ export function manualRefundLastMoment(payment: ShipmentPayment): Date | null {
 function manualRefundReason(payment: ShipmentPayment): string {
   const paidBy = PAID_BY[payment.paymentMethod ?? ""] ?? "";
   const lead = `Devolução manual: o Asaas não devolveu sozinho ${formatCents(payment.amountCents)} pagos${paidBy}.`;
+  if (payment.directToSupplier) {
+    return `${lead} A cobrança é da conta própria do fornecedor no Asaas e o valor não ficou guardado: combine com ele a devolução ao revendedor.`;
+  }
   const lastMoment = manualRefundLastMoment(payment);
   if (lastMoment === null) {
     return `${lead} Alguém da equipe devolve ao revendedor pelo Asaas; o Asaas ainda não informou até quando guarda o valor.`;
@@ -215,6 +224,22 @@ export function reportHeldWithoutAccount(held: HeldPayment, now: Date): void {
 }
 
 /**
+ * A payment split straight to the supplier's own account never gets a guarantee: where the rule
+ * would wait for one, it is done instead. Until then a cancelled or returned parcel is still
+ * refunded, which takes the supplier's share back through the split.
+ */
+function directPaymentAction(action: EscrowAction, payment: ShipmentPayment): EscrowAction {
+  if (
+    payment.directToSupplier &&
+    action.kind === "wait" &&
+    action.reason === "escrow_not_started"
+  ) {
+    return { kind: "release" };
+  }
+  return action;
+}
+
+/**
  * Applies the release rule to one held payment: frees the money to the supplier seven days after
  * the confirmed delivery, gives it back to the reseller when the parcel was cancelled, returned or
  * never delivered, and reports to the team what no rule decides or what is close to Asaas's
@@ -225,7 +250,7 @@ export async function settleHeldPayment(
   input: { account: SupplierPaymentAccount; held: HeldPayment; now: Date },
 ): Promise<HeldMoneyOutcome> {
   const state = holdState(input.held, input.now);
-  const action = escrowActionFor(state);
+  const action = directPaymentAction(escrowActionFor(state), input.held.payment);
   if (action.kind === "release") {
     return release(context, {
       account: input.account,

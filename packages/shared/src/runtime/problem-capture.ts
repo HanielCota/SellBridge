@@ -47,6 +47,8 @@ const RECORDED_WARNINGS: Readonly<Record<string, (fields: Record<string, unknown
   "order.auto_forward_gave_up": () => true,
   "order.auto_forward_deferred": () => true,
   "store.held_event_check_failed": () => true,
+  // Warned once, in the order check round right after the store lost its access.
+  "store.order_check_without_access": () => true,
   "erp.catalog_read_unconfigured": () => true,
   "erp.catalog_export_unconfigured": () => true,
 };

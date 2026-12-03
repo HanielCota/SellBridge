@@ -53,6 +53,7 @@ vi.mock("@/lib/server/environment", () => ({
   },
 }));
 
+import { logger } from "@sellbridge/shared/logger";
 import { ASAAS_SUBACCOUNT_LIMIT_CODE, AsaasError } from "@sellbridge/payments/asaas";
 import type { AsaasAccountForm } from "./asaas-account-form";
 import { chooseReceivingProvider, openSupplierAsaasAccount } from "./asaas-receiving.server";
@@ -220,6 +221,23 @@ describe("openSupplierAsaasAccount under the contract sign-up rules", () => {
     await expect(opening).rejects.toThrow(
       "Não conseguimos falar com o Asaas agora. Tente de novo em alguns minutos.",
     );
+  });
+
+  it("tells the supplier its CNPJ already has an Asaas account, and alerts the team", async () => {
+    const alert = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    mocks.signupRulesSince.mockResolvedValue(null);
+    mocks.openAsaasAccount.mockRejectedValue(
+      new AsaasError("Asaas answered 400 on /v3/accounts", {
+        status: 400,
+        codes: ["invalid_cpfCnpj"],
+        issues: ["O CPF/CNPJ informado já está em uso."],
+      }),
+    );
+
+    const opening = openAccount(companyForm);
+
+    await expect(opening).rejects.toThrow("Este CNPJ já tem uma conta no Asaas");
+    expect(alert).toHaveBeenCalledWith("asaas.document_has_account", expect.anything());
   });
 
   it("opens any CNPJ as before while the rules are off", async () => {

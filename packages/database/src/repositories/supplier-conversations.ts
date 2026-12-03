@@ -23,7 +23,7 @@ import {
 } from "./supplier-conversation-queue.ts";
 import { supplierConversationSql } from "./support-audience.ts";
 import { hasUnreadSql } from "./support-unread.ts";
-import { containsPattern } from "./sql/search-pattern.ts";
+import { containsPattern, matchesEveryWord } from "./sql/search-pattern.ts";
 
 /*
  * The support conversations between a reseller and the supplier of one of their stores. They
@@ -117,6 +117,7 @@ export async function requireConversationStore(
 export interface ConversationOrder {
   orderId: string;
   externalOrderId: string;
+  buyerName: string | null;
   orderedAt: Date;
   totalCents: number;
 }
@@ -124,33 +125,42 @@ export interface ConversationOrder {
 const orderColumns = {
   orderId: orders.id,
   externalOrderId: orders.externalOrderId,
+  buyerName: orders.buyerName,
   orderedAt: orders.orderedAt,
   totalCents: orders.totalCents,
 };
 
-/** Recent orders of one store of the reseller, searched by order number. */
+/** One page of a store's orders of the reseller, newest first, searched by order number or buyer. */
 export async function listConversationOrders(
   database: Database,
   input: {
     tenantId: string;
     storeConnectionId: string;
     search?: string | undefined;
-    limit: number;
+    pagination: Pagination;
   },
-): Promise<ConversationOrder[]> {
-  const term = input.search === undefined || input.search === "" ? undefined : input.search;
-  return database
-    .select(orderColumns)
-    .from(orders)
-    .where(
-      and(
-        eq(orders.tenantId, input.tenantId),
-        eq(orders.storeConnectionId, input.storeConnectionId),
-        term === undefined ? undefined : ilike(orders.externalOrderId, containsPattern(term)),
-      ),
-    )
-    .orderBy(desc(orders.orderedAt))
-    .limit(input.limit);
+): Promise<Paginated<ConversationOrder>> {
+  const term = input.search === undefined || input.search.trim() === "" ? undefined : input.search;
+  const where = and(
+    eq(orders.tenantId, input.tenantId),
+    eq(orders.storeConnectionId, input.storeConnectionId),
+    term === undefined
+      ? undefined
+      : matchesEveryWord(term, [orders.externalOrderId, orders.buyerName]),
+  );
+  const { page, pageSize } = input.pagination;
+  // The count and the page are independent reads: run them together.
+  const [[totalRow], items] = await Promise.all([
+    database.select({ total: count() }).from(orders).where(where),
+    database
+      .select(orderColumns)
+      .from(orders)
+      .where(where)
+      .orderBy(desc(orders.orderedAt), desc(orders.id))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize),
+  ]);
+  return toPaginated(items, totalRow?.total ?? 0, input.pagination);
 }
 
 /** The suppliers whose products the order has, oldest item first; empty when none is known. */

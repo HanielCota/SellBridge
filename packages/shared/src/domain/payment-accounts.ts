@@ -40,7 +40,11 @@ export interface NewSupplierRule {
 
 export interface ReceivingSituation {
   readonly mercadoPagoUsable: boolean;
-  /** An Asaas account approved by Asaas, with its protection on. */
+  /**
+   * An Asaas account SellBridge can charge through: a subaccount approved by Asaas with its
+   * protection on, or the supplier's own Asaas account, which holds nothing. The owner allowed own
+   * accounts even while the new-supplier rule applies (03/12/2026).
+   */
   readonly asaasUsable: boolean;
   /** What the supplier chose on Recebimentos, or null if it never chose. */
   readonly choice: PaymentProviderName | null;

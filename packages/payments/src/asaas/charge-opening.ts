@@ -57,10 +57,10 @@ function hasPaymentPage(charge: AsaasPayment): boolean {
 
 async function saveCharge(
   context: AsaasContext,
-  payment: ShipmentPayment,
+  input: { account: SupplierPaymentAccount; payment: ShipmentPayment; now: Date },
   charge: AsaasPayment,
-  now: Date,
 ): Promise<string> {
+  const { payment, now } = input;
   const checkoutUrl = charge.invoiceUrl;
   if (checkoutUrl === null || checkoutUrl === undefined) {
     throw new AsaasError(`Asaas charge ${charge.id} came without a payment page`, {
@@ -74,15 +74,17 @@ async function saveCharge(
     checkoutExpiresAt: new Date(now.getTime() + CHARGE_DUE_IN_DAYS * DAY_IN_MS),
     amountCents: payment.amountCents,
     platformFeeCents: payment.platformFeeCents,
+    // A supplier's own Asaas account gets the money at once: no guarantee holds it.
+    directToSupplier: input.account.ownAccount,
   });
   return checkoutUrl;
 }
 
 /**
- * Opens the Asaas charge for a parcel just reserved, in the supplier's account, with SellBridge's
- * fee in the split; the reseller pays on Asaas's page with the method picked on SellBridge. Asaas
- * has no idempotency key, so the parcel's charges are listed first: a paid one is recorded, an
- * open one asking the same is reused, and one for the other method is removed.
+ * Opens the Asaas charge for a parcel just reserved, in the supplier's account (a subaccount or its
+ * own Asaas account), with SellBridge's fee in the split; the reseller pays with the method picked
+ * on SellBridge. Asaas has no idempotency key, so the parcel's charges are listed first: a paid one
+ * is recorded, an open one asking the same is reused, and one for the other method is removed.
  */
 export async function openAsaasCharge(
   context: AsaasContext,
@@ -122,7 +124,7 @@ export async function openAsaasCharge(
       }
     }
     if (reusable !== undefined) {
-      return opened(reusable, await saveCharge(context, payment, reusable, input.now));
+      return opened(reusable, await saveCharge(context, input, reusable));
     }
     const charge = await createCharge(context, client, input);
     logger.info("asaas.charge_opened", {
@@ -131,7 +133,7 @@ export async function openAsaasCharge(
       amountCents: payment.amountCents,
       platformFeeCents: payment.platformFeeCents,
     });
-    return opened(charge, await saveCharge(context, payment, charge, input.now));
+    return opened(charge, await saveCharge(context, input, charge));
   });
 }
 
@@ -158,7 +160,8 @@ async function createCharge(
       externalReference: input.payment.id,
       platformWalletId: context.settings.walletId,
       platformFeeCents: input.payment.platformFeeCents,
-      successUrl: input.successUrl,
+      // The reseller pays inside SellBridge; only a subaccount has SellBridge's site to return to.
+      successUrl: input.account.ownAccount ? null : input.successUrl,
     });
   } catch (error) {
     if (isAsaasError(error) && !error.outcomeUnknown) {

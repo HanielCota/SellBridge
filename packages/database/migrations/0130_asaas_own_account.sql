@@ -1,0 +1,2 @@
+ALTER TABLE "shipment_payments" ADD COLUMN "direct_to_supplier" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "supplier_payment_accounts" ADD COLUMN "own_account" boolean DEFAULT false NOT NULL;
