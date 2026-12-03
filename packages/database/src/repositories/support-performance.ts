@@ -9,6 +9,7 @@ import {
   type SupportPerformanceRows,
   type TeamReplyRow,
 } from "@sellbridge/shared/support-performance";
+import { TEAM_NOTICE_SITUATION_ID } from "@sellbridge/shared/ticket-rules";
 import { and, eq, gte, inArray, ne, sql, type SQL } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import {
@@ -108,6 +109,9 @@ const subjectColumns = {
   situationId: tickets.situationId,
 };
 
+/** A notice the team opened is not a complaint: it never counts as an opened ticket. */
+const customerOpenedSql = sql`${tickets.situationId} is distinct from ${TEAM_NOTICE_SITUATION_ID}`;
+
 async function openedRows(database: Database, since: Date): Promise<OpenedTicketRow[]> {
   return database
     .select({
@@ -120,7 +124,7 @@ async function openedRows(database: Database, since: Date): Promise<OpenedTicket
     })
     .from(tickets)
     .innerJoin(organization, eq(organization.id, tickets.tenantId))
-    .where(and(platformTicketSql, gte(tickets.createdAt, since)));
+    .where(and(platformTicketSql, customerOpenedSql, gte(tickets.createdAt, since)));
 }
 
 async function resolutionRows(database: Database, since: Date): Promise<ResolutionRow[]> {

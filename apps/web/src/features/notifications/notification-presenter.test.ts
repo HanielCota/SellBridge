@@ -273,6 +273,22 @@ describe("presentNotification", () => {
       href: "/suporte/ticket-1",
     });
   });
+
+  it("names a message the team sent first as coming from the team", () => {
+    const notification = presentNotification({
+      kind: "support_reply",
+      entityId: "ticket-2",
+      at,
+      subject: "A Shopee já está liberada",
+      fromTeam: true,
+    });
+
+    expect(notification).toMatchObject({
+      title: "Mensagem da equipe SellBridge",
+      detail: "A Shopee já está liberada",
+      href: "/suporte/ticket-2",
+    });
+  });
 });
 
 describe("orders waiting for a review", () => {
