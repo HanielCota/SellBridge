@@ -17,6 +17,7 @@ import {
   asaasChargeState,
   asaasFeeCents,
   chargesWithMoneyTaken,
+  directChargeRefusal,
   platformShareCents,
   type AsaasChargeState,
 } from "./charge-state.ts";
@@ -53,7 +54,8 @@ function approvedAtOf(paidOn: string | null, chargeId: string, now: Date): Date 
 
 /**
  * Why the charge does not settle the parcel, or null when it does: it must be one SellBridge
- * opened for this parcel, for that amount, with SellBridge's fee in its split.
+ * opened for this parcel, for that amount, with SellBridge's fee in its split; in a supplier's own
+ * account it must also have been paid through Asaas with that share still standing.
  */
 async function chargeRefusal(
   context: AsaasContext,
@@ -70,6 +72,9 @@ async function chargeRefusal(
   }
   if (platformShareCents(charge, context.settings.walletId) !== checkout.platformFeeCents) {
     return "fee_mismatch";
+  }
+  if (local.directToSupplier) {
+    return directChargeRefusal(charge, context.settings.walletId);
   }
   return null;
 }
@@ -163,13 +168,25 @@ async function saveEscrow(
 }
 
 /** A refused charge that took the reseller's money goes to the team; an unpaid one only to the log. */
+/** What the team reads for a paid charge SellBridge does not take as the parcel paid. */
+function paidRefusalText(charge: AsaasPayment, refusal: string): string {
+  const amount = formatCents(centsFromAsaasValue(charge.value));
+  if (refusal === "settled_outside_asaas") {
+    return `O fornecedor marcou no Asaas dele a cobrança de ${amount} como recebida fora do Asaas (em dinheiro ou por cobrança de dívida), sem passar pela divisão dos 4% do SellBridge. O pedido segue sem pagamento: confira com o fornecedor e o revendedor.`;
+  }
+  if (refusal === "fee_split_undone") {
+    return `A cobrança de ${amount} foi paga no Asaas do fornecedor, mas a parte do SellBridge na divisão foi cancelada ou recusada. Confira no Asaas e acerte os 4% com o fornecedor.`;
+  }
+  return `Um pagamento de ${amount} entrou no Asaas do fornecedor fora da cobrança aberta pelo SellBridge. Confira no Asaas e devolva ao revendedor ou acerte com o fornecedor.`;
+}
+
 function logRefusal(payment: ShipmentPayment, charge: AsaasPayment, refusal: string): void {
   if (chargesWithMoneyTaken([charge]).length === 0) {
     logger.warn("asaas.payment_refused", { shipmentPaymentId: payment.id, reason: refusal });
     return;
   }
   logger.error("asaas.paid_charge_refused", {
-    reason: `Um pagamento de ${formatCents(centsFromAsaasValue(charge.value))} entrou no Asaas do fornecedor fora da cobrança aberta pelo SellBridge. Confira no Asaas e devolva ao revendedor ou acerte com o fornecedor.`,
+    reason: paidRefusalText(charge, refusal),
     problemKey: charge.id,
     refusal,
     shipmentPaymentId: payment.id,

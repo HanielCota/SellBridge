@@ -125,6 +125,30 @@ export function asaasChargeState(payment: AsaasPayment): AsaasChargeState {
   };
 }
 
+/** Statuses the account owner sets itself: the payer did not pay through Asaas. */
+const SETTLED_OUTSIDE_ASAAS = new Set(["RECEIVED_IN_CASH", "DUNNING_RECEIVED"]);
+/** A paid charge whose split must still pay SellBridge. */
+const PAID_STATUSES = new Set(["CONFIRMED", "RECEIVED"]);
+/** Split entries Asaas will not pay out. */
+const SPLIT_UNDONE_STATUSES = new Set(["CANCELLED", "REFUSED"]);
+
+/**
+ * Why a charge in a supplier's own Asaas account does not count as the reseller paying through
+ * SellBridge, or null when it does. The supplier controls that account: it can mark the charge as
+ * received in cash (with no split paid) or have SellBridge's share cancelled, so only a payment
+ * through Asaas with SellBridge's split still standing settles the parcel.
+ */
+export function directChargeRefusal(charge: AsaasPayment, walletId: string): string | null {
+  if (SETTLED_OUTSIDE_ASAAS.has(charge.status)) {
+    return "settled_outside_asaas";
+  }
+  const share = (charge.split ?? []).find((entry) => entry.walletId === walletId);
+  if (PAID_STATUSES.has(charge.status) && SPLIT_UNDONE_STATUSES.has(share?.status ?? "")) {
+    return "fee_split_undone";
+  }
+  return null;
+}
+
 /** SellBridge's share in the charge's split, in cents (zero when it has none). */
 export function platformShareCents(charge: AsaasPayment, walletId: string): number {
   const share = (charge.split ?? []).find((entry) => entry.walletId === walletId);

@@ -1000,6 +1000,50 @@ describe("a supplier's own Asaas account", () => {
     expect(mocks.saveEscrow).not.toHaveBeenCalled();
   });
 
+  test("does not take a charge the supplier marked as received in cash as the parcel paid", async () => {
+    vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    mocks.findPayment.mockResolvedValue(parcel(direct));
+
+    const result = await applyAsaasCharge(context, {
+      account: ownAccount,
+      charge: charge({ status: "RECEIVED_IN_CASH", escrow: null }),
+    });
+
+    expect(result).toEqual({ kind: "ignored", reason: "settled_outside_asaas" });
+    expect(mocks.apply).not.toHaveBeenCalled();
+  });
+
+  test("does not take a paid charge whose SellBridge share was cancelled as the parcel paid", async () => {
+    vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    mocks.findPayment.mockResolvedValue(parcel(direct));
+
+    const result = await applyAsaasCharge(context, {
+      account: ownAccount,
+      charge: charge({
+        escrow: null,
+        split: [{ walletId: PLATFORM_WALLET, fixedValue: 1, status: "CANCELLED" }],
+      }),
+    });
+
+    expect(result).toEqual({ kind: "ignored", reason: "fee_split_undone" });
+    expect(mocks.apply).not.toHaveBeenCalled();
+  });
+
+  test("takes a paid charge whose SellBridge share is still awaiting credit", async () => {
+    mocks.findPayment.mockResolvedValue(parcel(direct));
+    mocks.apply.mockResolvedValue({ kind: "applied", payment: parcel(direct) });
+
+    const result = await applyAsaasCharge(context, {
+      account: ownAccount,
+      charge: charge({
+        escrow: null,
+        split: [{ walletId: PLATFORM_WALLET, fixedValue: 1, status: "AWAITING_CREDIT" }],
+      }),
+    });
+
+    expect(result.kind).toBe("applied");
+  });
+
   test("stops watching a direct payment seven days after the delivery, without calling Asaas", async () => {
     const outcome = await settleHeldPayment(context, {
       account: ownAccount,
