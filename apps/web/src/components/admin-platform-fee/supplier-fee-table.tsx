@@ -27,7 +27,7 @@ function SupplierRow({
   const situation = supplierFeeSituation(totals);
   return (
     <TableRow>
-      <th scope="row" className="px-2 py-3 text-left font-medium">
+      <th scope="row" className="px-4 py-4 text-left font-medium first:pl-6">
         <Link
           to="/admin/conferencia-taxa"
           search={{ ...period, fornecedor: supplier.supplierId }}

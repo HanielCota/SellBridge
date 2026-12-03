@@ -26,8 +26,11 @@ function ParcelRow({ parcel }: { parcel: FeeCheckParcel }) {
   const situation = parcelFeeSituation(parcel);
   const arrived = arrivedFeeCents(parcel);
   return (
-    <TableRow className="align-top">
-      <th scope="row" className="px-2 py-3 text-left font-medium whitespace-nowrap tabular-nums">
+    <TableRow className="[&>*]:align-top">
+      <th
+        scope="row"
+        className="px-4 py-4 text-left font-medium whitespace-nowrap tabular-nums first:pl-6"
+      >
         Pedido {parcel.externalOrderId}
       </th>
       <TableCell className="tabular-nums">{formatShortDate(parcel.paidAt)}</TableCell>
