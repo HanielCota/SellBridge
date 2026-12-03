@@ -621,7 +621,7 @@ async function seedOwnAccount(request: IncomingMessage, response: ServerResponse
     webhookUrl: "",
     webhookToken: "",
     approval: "APPROVED",
-    document: textOf(body.cpfCnpj).replaceAll(/D/g, ""),
+    document: textOf(body.cpfCnpj).replaceAll(/\D/g, ""),
     companyName: textOf(body.companyName),
   };
   accounts.set(account.id, account);

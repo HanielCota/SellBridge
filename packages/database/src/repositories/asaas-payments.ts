@@ -110,7 +110,7 @@ export async function findSupplierKnownDocuments(
     return [];
   }
   const documents = [row.fiscalProfile?.cnpj, row.approvalCnpj]
-    .map((value) => (value ?? "").replaceAll(/D/g, ""))
+    .map((value) => (value ?? "").replaceAll(/\D/g, ""))
     .filter((digits) => digits !== "");
   return [...new Set(documents)];
 }
