@@ -49,6 +49,9 @@ export const ORDER_CHECK_MARKETPLACES: readonly MarketplaceId[] = ["mercado_livr
 /** Job name of the run that spreads the stores' checks. */
 export const ORDER_CHECK_DISPATCH_JOB = "check-store-orders";
 
+/** How often the run that spreads the stores' checks repeats. */
+export const ORDER_CHECK_DISPATCH_INTERVAL_IN_MS = 15 * 60 * 1000;
+
 export interface OrderCheckDispatchDependencies {
   database: OrderIntakeDependencies["database"];
   connectors: ConnectorRegistry;
@@ -81,13 +84,21 @@ function reportStoreWithoutAccess(
   connector: MarketplaceConnector,
   store: Pick<OrderCheckStore, "id" | "tenantId" | "shopName">,
 ): void {
-  logger.error("store.order_check_without_access", {
+  logger.warn("store.order_check_without_access", {
     reason: `A loja ${store.shopName} (${connector.displayName}) está sem acesso: as vendas dela não são conferidas até a revendedora reconectar a loja.`,
     tenantId: store.tenantId,
     storeConnectionId: store.id,
     queue: QUEUE_NAMES.orderCheck,
     problemKey: `order-check-access:${store.id}`,
   });
+}
+
+/**
+ * A store row changes when it loses its access, so a change since the previous run means the loss
+ * is new: the warning goes out once instead of every run while the store stays without access.
+ */
+function lostAccessSincePreviousRun(store: Pick<OrderCheckStore, "updatedAt">, now: Date): boolean {
+  return store.updatedAt.getTime() > now.getTime() - ORDER_CHECK_DISPATCH_INTERVAL_IN_MS;
 }
 
 /** Two days back, or the store's connection when newer: older sales never had a notification. */
@@ -111,7 +122,9 @@ export function createOrderCheckDispatcher(dependencies: OrderCheckDispatchDepen
     let withoutAccess = 0;
     for (const store of stores) {
       if (store.status !== "connected" || store.accessTokenEnc === null) {
-        reportStoreWithoutAccess(dependencies.connectors[store.marketplace], store);
+        if (lostAccessSincePreviousRun(store, now)) {
+          reportStoreWithoutAccess(dependencies.connectors[store.marketplace], store);
+        }
         withoutAccess += 1;
         continue;
       }
@@ -400,10 +413,7 @@ export async function checkStoreOrders(
     if (access === "none") {
       throw error;
     }
-    // A renewal is under way: the next check, after the token refresh run, reads these sales.
-    if (access === "expired") {
-      reportStoreWithoutAccess(connector, store);
-    }
+    // A renewed store is checked again on the next run; an expired one is warned about there, once.
     return "access_lost";
   }
 }

@@ -122,6 +122,7 @@ import { createQuestionSweepProcessor } from "./processors/buyer-question-sweep.
 import {
   checkStoreOrders,
   createOrderCheckDispatcher,
+  ORDER_CHECK_DISPATCH_INTERVAL_IN_MS,
   ORDER_CHECK_DISPATCH_JOB,
   ORDER_CHECK_MARKETPLACES,
   ORDER_CHECK_WINDOW_IN_MS,
@@ -826,7 +827,11 @@ async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {
     },
   );
   await scheduleRecurring(queues.shipmentTracking, "track-shipments", 30 * 60 * 1000);
-  await scheduleRecurring(queues.orderCheck, ORDER_CHECK_DISPATCH_JOB, 15 * 60 * 1000);
+  await scheduleRecurring(
+    queues.orderCheck,
+    ORDER_CHECK_DISPATCH_JOB,
+    ORDER_CHECK_DISPATCH_INTERVAL_IN_MS,
+  );
   await scheduleRecurring(queues.claimSweep, "sweep-marketplace-claims", 24 * 60 * 60 * 1000);
   await scheduleRecurring(queues.questionSweep, "sweep-buyer-questions", 30 * 60 * 1000);
   await scheduleRecurring(queues.erpInvoices, "issue-erp-invoices", 2 * 60 * 1000);
