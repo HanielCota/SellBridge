@@ -90,7 +90,31 @@ async function loadHomeOrders(supplierId: string, now: Date) {
 }
 
 /** The "Início" page: one list of what needs the supplier, and the health in one line. */
-export async function loadSupplierHome(supplierId: string): Promise<SupplierHome> {
+interface HomeLoadedSummary {
+  readonly supplierId: string;
+  readonly acceptTotal: number;
+  readonly progressTotal: number;
+  readonly catalogFixes: number;
+  readonly stoppedInvoices: number;
+  readonly draftProducts: number;
+}
+
+/**
+ * Ids and counts only: what the list showed, for support to compare with a complaint. The page
+ * refreshes every minute while open; those refreshes go at debug so they don't flood the logs.
+ */
+export function logSupplierHomeLoaded(summary: HomeLoadedSummary, refresh: boolean): void {
+  if (refresh) {
+    logger.debug("supplier_panel.home_refreshed", { ...summary });
+    return;
+  }
+  logger.info("supplier_panel.home_loaded", { ...summary });
+}
+
+export async function loadSupplierHome(
+  supplierId: string,
+  options: { readonly refresh: boolean } = { refresh: false },
+): Promise<SupplierHome> {
   const now = new Date();
   const [
     profile,
@@ -114,15 +138,17 @@ export async function loadSupplierHome(supplierId: string): Promise<SupplierHome
     countSupplierPanelDrafts(database, supplierId),
   ]);
   const catalog = catalogFixes(stock, rejectedProducts);
-  // Ids and counts only: what the list showed, for support to compare with a complaint.
-  logger.info("supplier_panel.home_loaded", {
-    supplierId,
-    acceptTotal: orders.orderTotals.accept,
-    progressTotal: orders.orderTotals.progress,
-    catalogFixes: catalog.length,
-    stoppedInvoices,
-    draftProducts,
-  });
+  logSupplierHomeLoaded(
+    {
+      supplierId,
+      acceptTotal: orders.orderTotals.accept,
+      progressTotal: orders.orderTotals.progress,
+      catalogFixes: catalog.length,
+      stoppedInvoices,
+      draftProducts,
+    },
+    options.refresh,
+  );
   return {
     supplierName: profile.name,
     ...orders,
