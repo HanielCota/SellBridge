@@ -48,7 +48,13 @@ const account = { id: "account-1", supplierId: "supplier-1", status: "connected"
 
 function heldPayment(id: string, status = "approved") {
   return {
-    payment: { id, supplierId: "supplier-1", providerPaymentId: `pay_${id}`, status },
+    payment: {
+      id,
+      supplierId: "supplier-1",
+      providerPaymentId: `pay_${id}`,
+      status,
+      amountCents: 10_000,
+    },
     tenantId: "tenant-1",
     orderId: "order-1",
     shipmentStatus: "delivered",
@@ -156,6 +162,39 @@ describe("createAsaasPaymentProcessor", () => {
 
     expect(mocks.settle).toHaveBeenCalledOnce();
     expect(round).toMatchObject({ held: 2, refundsRequested: 1 });
+  });
+
+  // Regression: one payment SellBridge could not read stopped the whole round, so no other
+  // payment was checked, released or refunded until someone fixed it.
+  it("goes on with the other open payments when one cannot be read, and tells the team", async () => {
+    mocks.listOpen.mockResolvedValue([
+      { id: "payment-1", supplierId: "supplier-1", amountCents: 10_000 },
+      { id: "payment-2", supplierId: "supplier-1", amountCents: 10_000 },
+    ]);
+    mocks.reconcile.mockRejectedValueOnce(new RangeError("not a date")).mockResolvedValueOnce();
+
+    const problems = await problemsLoggedBy(processor());
+
+    expect(mocks.reconcile).toHaveBeenCalledTimes(2);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({ event: "asaas.payment_check_failed", area: "payments" });
+  });
+
+  it("goes on with the other held payments when one cannot be read, and tells the team", async () => {
+    const second = heldPayment("payment-2");
+    mocks.listHeld.mockResolvedValue([heldPayment("payment-1"), second]);
+    mocks.sync.mockRejectedValueOnce(new RangeError("not a date")).mockResolvedValueOnce({
+      kind: "applied",
+      payment: second.payment,
+      charge: { refundInProgress: false },
+    });
+    mocks.settle.mockResolvedValue({ kind: "released" });
+
+    const problems = await problemsLoggedBy(processor());
+
+    expect(mocks.settle).toHaveBeenCalledOnce();
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({ event: "asaas.payment_check_failed", area: "payments" });
   });
 
   it("hands the team the held money of a supplier whose Asaas account is out of service", async () => {

@@ -69,8 +69,14 @@ function escrowExpiry(expirationDate: string | null | undefined): Date {
   throw new RangeError(`Asaas escrow expiration date is not a date: ${expirationDate}`);
 }
 
-/** An unknown guarantee status counts as ended: SellBridge never acts twice on the money. */
-function escrowGuarantee(escrow: NonNullable<AsaasPayment["escrow"]>): EscrowGuarantee {
+/**
+ * An unknown guarantee status counts as ended: SellBridge never acts twice on the money. A
+ * guarantee Asaas lists before giving it a deadline is read as none yet; the next reading has it.
+ */
+function escrowGuarantee(escrow: NonNullable<AsaasPayment["escrow"]>): EscrowGuarantee | null {
+  if (escrow.expirationDate === null || escrow.expirationDate === undefined) {
+    return null;
+  }
   return {
     status: escrow.status === "ACTIVE" ? "active" : "done",
     expiresAt: escrowExpiry(escrow.expirationDate),
