@@ -85,8 +85,9 @@ function NoConversations({ kind, isFiltered }: { kind: ProfileKind; isFiltered: 
     return (
       <EmptyState
         icon={ChatLineIcon}
-        title="Nenhuma mensagem de revendedor ainda"
-        description="Quando uma loja que vende seus produtos escrever, a conversa aparece aqui e você recebe um aviso. Para começar uma, toque em Falar com um revendedor."
+        title="Nenhuma conversa com revendedores ainda"
+        description="Quando uma loja que vende seus produtos escrever, a conversa aparece aqui e você recebe um aviso. Você também pode escrever primeiro."
+        action={<NewResellerConversationButton />}
       />
     );
   }
@@ -95,6 +96,7 @@ function NoConversations({ kind, isFiltered }: { kind: ProfileKind; isFiltered: 
       icon={ChatLineIcon}
       title="Você ainda não falou com fornecedores"
       description="Escolha a loja, o assunto e escreva. O fornecedor responde por aqui."
+      action={<NewConversationButton />}
     />
   );
 }
