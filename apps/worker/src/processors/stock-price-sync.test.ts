@@ -166,6 +166,29 @@ describe("stock-price-sync processor", () => {
     expect(row?.syncAttemptedAt ?? null).toBeNull();
   });
 
+  // Regression: a deploy's stop signal did not end the run, so Docker cut it mid-listing.
+  it("starts no listing once the worker is shutting down", async () => {
+    const stopping = new AbortController();
+    stopping.abort();
+    const shuttingDown = createStockPriceSyncProcessor({
+      database,
+      connectors: connectorsWithDeletedItem,
+      cipher,
+      acquireRateLimit: async () => {},
+      safetyUnits: 0,
+      showcaseUnits: 0,
+      stopSignal: stopping.signal,
+    });
+
+    const summary = await shuttingDown();
+
+    expect(summary).toEqual({ synced: 0, failed: 0 });
+    const row = await database.query.listingTargets.findFirst({
+      where: eq(schema.listingTargets.id, targetId),
+    });
+    expect(row?.syncAttemptedAt ?? null).toBeNull();
+  });
+
   it("pushes changed stock and price and marks the target as synced", async () => {
     const summary = await sync();
     expect(summary.synced).toBeGreaterThanOrEqual(1);
