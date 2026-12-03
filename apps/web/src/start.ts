@@ -3,6 +3,7 @@ import { createCsrfMiddleware, createMiddleware, createStart } from "@tanstack/r
 import { requestVersionCheck } from "@/features/app-version/app-version";
 import { appErrorTransport } from "@/lib/app-error-transport";
 import { serverErrorLogging } from "@/lib/server/error-logging";
+import { requestTraceMiddleware } from "@/lib/server/request-trace";
 import { tabProfileHeaders } from "@/lib/tab-profile";
 import { bodyLimitFor, declaresMoreThan, payloadTooLarge } from "@/lib/server/request-body-limit";
 
@@ -93,6 +94,7 @@ export const startInstance = createStart(() => ({
   serializationAdapters: [appErrorTransport],
   functionMiddleware: [tabProfileMiddleware, versionCheckOnFailureMiddleware, serverErrorLogging],
   requestMiddleware: [
+    requestTraceMiddleware,
     bodyLimitMiddleware,
     createCsrfMiddleware({ filter: (context) => context.handlerType === "serverFn" }),
     securityHeadersMiddleware,

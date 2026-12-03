@@ -243,6 +243,12 @@ describe("field navigation", () => {
     expect(stepOfField("attributes.BRAND")).toBe("details");
     expect(inputIdOf("attributes.BRAND")).toBe("panel-product-attributes-BRAND");
   });
+
+  it("sends the package measures, the sale terms and the fiscal data to the shipping step", () => {
+    expect(stepOfField("attributes.SELLER_PACKAGE_WEIGHT")).toBe("shipping");
+    expect(stepOfField("saleTerms.warranty")).toBe("shipping");
+    expect(stepOfField("fiscal.ncm")).toBe("shipping");
+  });
 });
 
 describe("descriptionLengthHint", () => {
@@ -316,7 +322,7 @@ describe("fiscal fields", () => {
 });
 
 describe("phoneStepLine", () => {
-  it("names the step and where it sits among the four", () => {
-    expect(phoneStepLine("details", FORM_STEPS)).toBe("Etapa 2 de 4 · Dados obrigatórios");
+  it("names the step and where it sits among the five", () => {
+    expect(phoneStepLine("details", FORM_STEPS)).toBe("Etapa 2 de 5 · Dados do produto");
   });
 });

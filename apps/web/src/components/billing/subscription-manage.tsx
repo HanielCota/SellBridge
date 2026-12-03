@@ -31,7 +31,7 @@ export function PayNowButton({ data }: { data: BillingData }) {
         disabled={!data.canManage || pay.isPending}
         onClick={() => pay.mutate(undefined)}
       >
-        {pay.isPending ? "Abrindo..." : "Pagar agora"}
+        {pay.isPending ? "Abrindo…" : "Pagar agora"}
       </Button>
     </OwnerButton>
   );

@@ -3,13 +3,13 @@ import {
   ArrowRightUpIcon,
   Book2Icon,
   CodeSquareIcon,
-  LockIcon,
 } from "@/components/icons/solar";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { Icon, type IconData } from "@/components/icons/icon";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { apiKeysSummary, webhooksSummary } from "@/features/integrations/integration-summary";
 import { apiKeysQueryOptions } from "@/features/public-api/api-keys.queries";
 import { webhookEndpointsQueryOptions } from "@/features/public-api/webhooks.queries";
@@ -34,19 +34,6 @@ export function IntegrationsLayout({ children }: { children: ReactNode }) {
   );
 }
 
-/** Shown while an admin uses the app as this customer: keys and webhooks stay read-only. */
-export function IntegrationsLockNotice() {
-  return (
-    <div
-      role="note"
-      className="flex items-start gap-3 rounded-2xl bg-muted/70 px-4 py-3 text-sm text-muted-foreground"
-    >
-      <Icon icon={LockIcon} aria-hidden="true" className="mt-0.5 size-4 flex-none" />
-      <p>Chaves de API e webhooks ficam travados enquanto você usa o app como este cliente.</p>
-    </div>
-  );
-}
-
 function DocumentationLinks() {
   return (
     <div className="flex flex-wrap items-center gap-2">
@@ -60,7 +47,7 @@ function DocumentationLinks() {
       <Button asChild variant="ghost" size="sm">
         <a href={OPENAPI_URL} target="_blank" rel="noreferrer">
           Arquivo OpenAPI
-          <Icon icon={ArrowRightUpIcon} aria-hidden="true" />
+          <Icon icon={ArrowRightUpIcon} aria-hidden="true" className="motion-nudge" />
           <span className="sr-only">(abre em nova aba)</span>
         </a>
       </Button>
@@ -114,7 +101,7 @@ export function DeveloperArea({ children }: { children: ReactNode }) {
   return (
     <section
       aria-labelledby="programadores-titulo"
-      className="surface-card grid scroll-mt-28 gap-5 rounded-3xl bg-card p-5 sm:p-7"
+      className="motion-rise surface-card grid [--enter-delay:80ms] scroll-mt-28 gap-5 rounded-3xl bg-card p-5 sm:p-7"
     >
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <DeveloperAreaHeading summary={line} />
@@ -136,7 +123,7 @@ export function DeveloperArea({ children }: { children: ReactNode }) {
         </Button>
       </div>
       {open ? (
-        <div id="programadores-conteudo" className="grid gap-4">
+        <div id="programadores-conteudo" className="motion-rise grid gap-4">
           <DocumentationLinks />
           {children}
         </div>
@@ -199,6 +186,30 @@ export function DeveloperCardEmpty({ text, action }: { text: string; action: Rea
       <p className="text-sm text-muted-foreground">{text}</p>
       {action}
     </div>
+  );
+}
+
+/** A developer list while it loads: rows in their own shape (name, details, chips, action). */
+export function DeveloperRowsSkeleton({ label }: { label: string }) {
+  return (
+    <output className="block divide-y divide-border" aria-busy="true" aria-label={label}>
+      {Array.from({ length: 2 }, (_, index) => (
+        <div
+          key={index}
+          className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-start sm:justify-between sm:px-6"
+        >
+          <div className="grid w-full gap-2.5">
+            <Skeleton className="h-4 w-40" />
+            <Skeleton className="h-3.5 w-64 max-w-full" />
+            <div className="flex gap-1.5">
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-5 w-24 rounded-full" />
+            </div>
+          </div>
+          <Skeleton className="h-8 w-24 shrink-0 rounded-xl" />
+        </div>
+      ))}
+    </output>
   );
 }
 

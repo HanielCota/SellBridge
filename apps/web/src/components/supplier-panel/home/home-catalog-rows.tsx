@@ -59,7 +59,8 @@ export function HomeCatalogRow({
         </>
       }
       action={
-        <Button size="sm" asChild>
+        // Outlined: the one filled green on the page is "Cadastrar produto".
+        <Button size="sm" variant="outline" asChild>
           <a href={hrefFor(targetOf(fix))}>{soldOut ? "Atualizar estoque" : "Corrigir produto"}</a>
         </Button>
       }

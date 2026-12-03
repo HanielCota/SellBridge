@@ -1,6 +1,7 @@
 import type { SupplierAttentionTarget } from "@sellbridge/shared/supplier-panel-attention";
 import { useQuery } from "@tanstack/react-query";
 import { ErrorState } from "@/components/feedback/error-state";
+import { PlotRevealOnView } from "@/components/motion/reveal-on-view";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatPeriodCaption } from "@/features/reports/dashboard-metrics";
 import type { SupplierHomeData } from "@/features/supplier-panel/home/home-types";
@@ -93,6 +94,8 @@ function SalesOverview({ data, home, supplierId, search, onSearchChange, hrefFor
       </div>
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[300px_minmax(0,1fr)]">
         <SupplierKpiTiles
+          compact
+          className="motion-grid motion-tile-lines grid gap-4 [--enter-delay:120ms] sm:grid-cols-2 xl:grid-cols-1"
           summary={data.summary}
           previous={data.previous}
           points={data.timeseries}
@@ -102,19 +105,24 @@ function SalesOverview({ data, home, supplierId, search, onSearchChange, hrefFor
           situation={search.situation}
           running={data.period.running}
         />
-        <SupplierSalesChart
-          data={data}
-          situation={search.situation}
-          exportUrl={profileLink(`/api/fornecedor/vendas/exportar?${exportSearch.toString()}`)}
-          filters={<SupplierSalesFilters data={data} search={search} onChange={onSearchChange} />}
-        />
+        <PlotRevealOnView>
+          <SupplierSalesChart
+            data={data}
+            situation={search.situation}
+            exportUrl={profileLink(`/api/fornecedor/vendas/exportar?${exportSearch.toString()}`)}
+            filters={<SupplierSalesFilters data={data} search={search} onChange={onSearchChange} />}
+          />
+        </PlotRevealOnView>
       </div>
       <SupplierOperation
         supplierId={supplierId}
         search={{ period: search.period, from: search.from, to: search.to }}
       />
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <ParcelStagesCard stages={data.parcelStages} />
+        {/* Ends at its last step instead of stretching to the longer best-sellers card. */}
+        <div className="lg:self-start">
+          <ParcelStagesCard stages={data.parcelStages} />
+        </div>
         <SupplierTopProducts products={data.topProducts} />
       </div>
     </>
@@ -152,9 +160,14 @@ export function SupplierSalesOverview(props: SupplierHomeProps) {
   }
   const content = { ...props, data: sales.data, home: home.data };
   return (
+    // A new period or filter enters again; the old numbers dim while it loads.
     <div
+      key={`${sales.data.period.fromDate}|${sales.data.period.days}|${props.search.situation}`}
       aria-busy={sales.isPlaceholderData}
-      className={cn("space-y-6 transition-opacity", sales.isPlaceholderData && "opacity-60")}
+      className={cn(
+        "motion-stack space-y-6 transition-opacity motion-reduce:transition-none",
+        sales.isPlaceholderData && "opacity-60",
+      )}
     >
       {sales.data.setup.hasSales ? <SalesOverview {...content} /> : <FirstSteps {...content} />}
     </div>

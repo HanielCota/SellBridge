@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   findNewStoreBlock: vi.fn<(tenantId: string) => Promise<unknown>>(),
   findOnboardingProfile: vi.fn<() => Promise<unknown>>(),
   checkBuyerAddressAfterConnect: vi.fn<(store: unknown, credentials: unknown) => Promise<void>>(),
+  recordAdminEvent: vi.fn<(database: unknown, input: unknown) => Promise<void>>(),
 }));
 
 vi.mock("@/lib/server/tenant-session", () => ({
@@ -62,6 +63,7 @@ vi.mock("@sellbridge/database/repositories", () => ({
   isUserEmailVerified: mocks.isUserEmailVerified,
   hasLiveStoreConnection: mocks.hasLiveStoreConnection,
   findStoreAwaitingReconnection: mocks.findStoreAwaitingReconnection,
+  recordAdminEvent: mocks.recordAdminEvent,
 }));
 vi.mock("./buyer-address.server", () => ({
   checkBuyerAddressAfterConnect: mocks.checkBuyerAddressAfterConnect,
@@ -100,6 +102,7 @@ beforeEach(() => {
   mocks.findStoreAwaitingReconnection.mockResolvedValue(null);
   mocks.enqueueStoreOrderCatchUp.mockResolvedValue(undefined);
   mocks.findNewStoreBlock.mockResolvedValue(null);
+  mocks.recordAdminEvent.mockResolvedValue(undefined);
   mocks.findOnboardingProfile.mockResolvedValue({
     productSourceMode: "own",
     starterSupplier: null,
@@ -208,6 +211,8 @@ describe("OAuth callback", () => {
   });
 });
 
+// During a support visit the team connects or reconnects the customer's store (an expired
+// Shopee one, say), and the timeline keeps the admin's name on it.
 describe("connecting a store while an admin uses the customer's account", () => {
   beforeEach(() => {
     mocks.requireSellerRequest.mockResolvedValue({
@@ -217,20 +222,38 @@ describe("connecting a store while an admin uses the customer's account", () => 
     });
   });
 
-  it("sends the admin back before asking the marketplace for consent", async () => {
-    const response = await handleOAuthStart(
-      new Request("https://sellbridge.test/api/oauth/mercado_livre/start"),
-      "mercado_livre",
+  it("sends the admin on to the marketplace consent page", async () => {
+    const location = await startedAt(
+      "https://sellbridge.test/api/oauth/mercado_livre/start?reconectar=1",
     );
-    const location = new URL(response.headers.get("location") ?? "");
-    expect(location.pathname).toBe("/lojas");
-    expect(location.searchParams.get("erro")).toBe("impersonating");
-    expect(mocks.createOAuthState).not.toHaveBeenCalled();
+
+    expect(location.origin).toBe("https://auth.mercadolivre.com.br");
+    expect(mocks.createOAuthState).toHaveBeenCalledOnce();
   });
 
-  it("refuses a consent that comes back during the visit, without saving the shop", async () => {
+  it("saves the store that comes back and records it under the admin's name", async () => {
+    mocks.upsertStoreConnection.mockResolvedValue({ id: "store-1", marketplace: "mercado_livre" });
+
     const location = await redirectedTo();
-    expect(location.searchParams.get("erro")).toBe("impersonating");
+
+    expect(location.searchParams.get("conectada")).toBe("store-1");
+    expect(mocks.recordAdminEvent).toHaveBeenCalledWith(
+      {},
+      {
+        adminId: "admin-1",
+        userId: "user-b",
+        action: "acted_as_customer",
+        details: { action: "stores.connect" },
+      },
+    );
+  });
+
+  it("saves nothing when the admin's name cannot be recorded", async () => {
+    mocks.recordAdminEvent.mockRejectedValue(new Error("timeline unavailable"));
+
+    const location = await redirectedTo();
+
+    expect(location.searchParams.get("erro")).toBe("failed");
     expect(mocks.exchangeCode).not.toHaveBeenCalled();
     expect(mocks.upsertStoreConnection).not.toHaveBeenCalled();
   });
@@ -277,11 +300,7 @@ describe("plan before a new store", () => {
 
 describe("redirects on a trusted host other than APP_URL", () => {
   it("keeps the person on the host their session cookie belongs to", async () => {
-    mocks.requireSellerRequest.mockResolvedValue({
-      tenantId: "tenant-b",
-      userId: "user-b",
-      impersonatedBy: "admin-1",
-    });
+    mocks.findNewStoreBlock.mockResolvedValue({ kind: "choose_plan" });
     const response = await handleOAuthStart(
       new Request("http://127.0.0.1:4850/api/oauth/mercado_livre/start"),
       "mercado_livre",

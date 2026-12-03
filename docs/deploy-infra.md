@@ -36,10 +36,27 @@ having count(*) > 1;
   desligados.
 - Cada log de nível `error` vira uma mensagem `[SellBridge web|worker] erro: <evento>` com a
   linha do log, já sem dados pessoais (mesma redação do `logger`), cortada em 1900 caracteres.
-- O mesmo evento manda no máximo um alerta a cada 5 minutos por processo; o seguinte diz quantas
-  repetições houve no intervalo.
+- A mesma falha (mesmo evento, mesma coisa pelo `problemKey` e mesmo motivo, como na página
+  Problemas) alerta uma vez quando começa, manda no máximo um lembrete por dia ("ainda com erro",
+  desde quando e quantas vezes) e um "voltou a funcionar" depois de 2 horas sem repetir (só se
+  repetiu ao menos uma vez). Outro motivo na mesma loja alerta na hora. Um mesmo evento e fila
+  abre no máximo 5 alertas novos a cada 5 minutos. A memória fica no processo: depois de um
+  deploy, uma falha que continua alerta uma vez de novo (decisão `docs/decisions/2026-12-02-alerta-repetido.md`).
 - O corpo tem `text` (Slack, Google Chat) e `content` (Discord). Timeout de 3 s, sem nova
   tentativa; falha no envio vira um log `warn` `alerts.delivery_failed`, nunca outro alerta.
+
+## Histórico de registros (Admin → Problemas → Registros)
+
+- O site e o robô guardam todo log de informação, aviso e erro na tabela `server_logs`
+  (migração 0127), por 7 dias e até 300 MB. Decisão em
+  `docs/decisions/2026-12-01-registros-do-servidor.md`.
+- Nenhuma variável nova. A versão de cada registro vem do argumento de build `SOURCE_COMMIT`
+  que o Coolify já passa: o site já o usava (`VITE_BUILD_ID`), e o Dockerfile agora o grava
+  também no robô. Sem ele, a versão aparece como "development".
+- A limpeza roda no robô de hora em hora (fila `server-log-retention`). Perto do teto (80%), sai
+  um erro `server_logs.near_cap` pelo alerta acima, no máximo um por dia.
+- Se o banco não aceitar a gravação, o site e o robô seguem normais: o lote se perde e sai uma
+  linha `server_logs.write_failed` no stderr, no máximo uma por minuto.
 
 ## Health checks (item 32.d)
 

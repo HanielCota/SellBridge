@@ -63,6 +63,10 @@ export interface FilterGroupSpec {
   value: string;
   /** What "Limpar" goes back to; also what does not count as an active filter. */
   defaultValue: string;
+  /** Shown in place of the choices while another filter must come first ("Escolha um estado primeiro"). */
+  lockedHint?: string;
+  /** Always a dropdown, even with few choices, to match a related field shown as one. */
+  asDropdown?: boolean;
 }
 
 /** An on/off filter of the panel ("Só com estoque"). */
@@ -145,7 +149,7 @@ function FilterGroupField({
   value: string;
   onChange: (value: string) => void;
 }) {
-  const asButtons = group.options.length <= MAX_OPTION_BUTTONS;
+  const asButtons = group.asDropdown !== true && group.options.length <= MAX_OPTION_BUTTONS;
   return (
     <fieldset className="grid gap-2">
       <legend className="mb-2 text-sm font-medium text-muted-foreground">{group.label}</legend>
@@ -157,6 +161,7 @@ function FilterGroupField({
           options={group.options}
           value={value}
           onChange={onChange}
+          lockedHint={group.lockedHint}
         />
       )}
     </fieldset>
@@ -210,13 +215,23 @@ export function FilterPanel({
   groups,
   toggles = [],
   onApply,
+  groupsForDraft,
+  onDraftChange,
 }: {
   groups: readonly FilterGroupSpec[];
   toggles?: readonly FilterToggleSpec[];
   onApply: (selection: FilterSelection) => void;
+  /** Groups that change with the choices still in the panel (a city list that follows the state). */
+  groupsForDraft?: (draftGroups: FilterSelection["groups"]) => readonly FilterGroupSpec[];
+  /** Hears each choice still in the panel, so the page can load what a draft choice needs. */
+  onDraftChange?: (draftGroups: FilterSelection["groups"]) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const [draft, setDraft] = useState<FilterSelection>(() => selectionOf(groups, toggles));
+  const [draft, setDraftState] = useState<FilterSelection>(() => selectionOf(groups, toggles));
+  const setDraft = (next: FilterSelection) => {
+    setDraftState(next);
+    onDraftChange?.(next.groups);
+  };
   const trigger = useRef<HTMLButtonElement>(null);
   const applied = useRef(false);
   const onOpenChange = (next: boolean) => {
@@ -244,13 +259,27 @@ export function FilterPanel({
           trigger.current?.focus({ preventScroll: true });
         }}
       >
-        <FilterPanelBody groups={groups} toggles={toggles} draft={draft} setDraft={setDraft} />
+        <FilterPanelBody
+          groups={groupsForDraft?.(draft.groups) ?? groups}
+          toggles={toggles}
+          draft={draft}
+          setDraft={setDraft}
+        />
         <Button className="w-full" onClick={apply}>
           Ver resultados
         </Button>
       </PopoverContent>
     </Popover>
   );
+}
+
+/** A draft value the group no longer offers (a city of another state) shows as the default. */
+function draftValueOf(group: FilterGroupSpec, draft: FilterSelection): string {
+  const value = draft.groups[group.key];
+  if (value === undefined || !group.options.some((option) => option.value === value)) {
+    return group.defaultValue;
+  }
+  return value;
 }
 
 function FilterPanelBody({
@@ -280,7 +309,7 @@ function FilterPanelBody({
         <FilterGroupField
           key={group.key}
           group={group}
-          value={draft.groups[group.key] ?? group.defaultValue}
+          value={draftValueOf(group, draft)}
           onChange={(value) => setGroup(group.key, value)}
         />
       ))}

@@ -67,11 +67,13 @@ export function DeactivationConfirm({
             Confirmo: aplicar a advertência e desligar o fornecedor
           </label>
         </div>
-        {error === undefined ? null : (
-          <p id={CONFIRM_ERROR_ID} className="text-sm font-medium text-destructive">
-            {error}
-          </p>
-        )}
+        <div className="min-h-5">
+          {error === undefined ? null : (
+            <p id={CONFIRM_ERROR_ID} className="text-sm font-medium text-destructive">
+              {error}
+            </p>
+          )}
+        </div>
       </AlertDescription>
     </Alert>
   );

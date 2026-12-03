@@ -38,6 +38,7 @@ import {
   heldPaymentDecisionQueryOptions,
   manualRefundQueryOptions,
 } from "@/features/supplier-payments/asaas.queries";
+import { serverLogMomentWindow } from "@/features/admin-problems/server-log-window";
 import { errorMessage } from "@/lib/errors";
 import { formatAbsoluteTime } from "@/lib/relative-time";
 import { prefetchOnServer } from "@/lib/prefetch";
@@ -111,7 +112,7 @@ function RetryButton({ problem }: { problem: ProblemDetail }) {
   return (
     <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
       <Icon icon={RestartIcon} aria-hidden="true" />
-      {mutation.isPending ? "Tentando de novo..." : "Tentar de novo"}
+      {mutation.isPending ? "Tentando de novo…" : "Tentar de novo"}
     </Button>
   );
 }
@@ -135,7 +136,7 @@ function ResolveButton({
         disabled={mutation.isPending}
         onClick={() => mutation.mutate(false)}
       >
-        {mutation.isPending ? "Reabrindo..." : "Reabrir problema"}
+        {mutation.isPending ? "Reabrindo…" : "Reabrir problema"}
       </Button>
     );
   }
@@ -146,7 +147,7 @@ function ResolveButton({
       onClick={() => mutation.mutate(true)}
     >
       <Icon icon={CheckIcon} aria-hidden="true" />
-      {mutation.isPending ? "Salvando..." : "Marcar como resolvido"}
+      {mutation.isPending ? "Salvando…" : "Marcar como resolvido"}
     </Button>
   );
 }
@@ -212,7 +213,7 @@ function MoneyResolve({ problem }: { problem: ProblemDetail }) {
         onClick={() => (confirmation === null ? mutation.mutate(true) : setAsking(true))}
       >
         <Icon icon={CheckIcon} aria-hidden="true" />
-        {mutation.isPending ? "Salvando..." : "Marcar como resolvido"}
+        {mutation.isPending ? "Salvando…" : "Marcar como resolvido"}
       </Button>
       {hint === null ? null : (
         <p id="money-resolve-hint" className="text-sm text-muted-foreground">
@@ -226,7 +227,7 @@ function MoneyResolve({ problem }: { problem: ProblemDetail }) {
           title={confirmation.title}
           description={confirmation.description}
           confirmLabel={confirmation.confirmLabel}
-          pendingLabel="Salvando..."
+          pendingLabel="Salvando…"
           cancelLabel="Voltar"
           isPending={mutation.isPending}
           onConfirm={() => mutation.mutate(true, { onSuccess: () => setAsking(false) })}
@@ -320,6 +321,33 @@ function TechnicalDetails({ problem }: { problem: ProblemDetail }) {
   );
 }
 
+/** The server's log entries around the problem, and the whole path of its latest occurrence. */
+function ServerLogLinks({ problem }: { problem: ProblemDetail }) {
+  const moment = serverLogMomentWindow(new Date(problem.lastSeenAt));
+  return (
+    <AdminPanel
+      title="Registros do servidor"
+      label="Registros do servidor"
+      description="O que o site e o robô registraram em volta da última vez que isso aconteceu."
+    >
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" asChild>
+          <Link to="/admin/problemas/registros" search={moment}>
+            Ver registros desse momento
+          </Link>
+        </Button>
+        {problem.traceId === null ? null : (
+          <Button variant="outline" asChild>
+            <Link to="/admin/problemas/registros" search={{ trace: problem.traceId, period: "7d" }}>
+              Ver o caminho completo
+            </Link>
+          </Button>
+        )}
+      </div>
+    </AdminPanel>
+  );
+}
+
 /** The money decision comes first: it is the part of the problem that waits on the team. */
 function ProblemMain({ problem }: { problem: ProblemDetail }) {
   const resolvesHere = problem.resolvedAt === null && isMoneyProblemDetail(problem);
@@ -336,6 +364,7 @@ function ProblemMain({ problem }: { problem: ProblemDetail }) {
           <MoneyResolve problem={problem} />
         </AdminPanel>
       ) : null}
+      <ServerLogLinks problem={problem} />
       <TechnicalDetails problem={problem} />
     </>
   );

@@ -73,19 +73,22 @@ test("o cartão da conta abre o menu da conta", async ({ page }) => {
   await expect(page).toHaveURL(/\/perfil/);
 });
 
-test("guarda a escolha de notificação por e-mail entre visitas", async ({ page }) => {
+test("guarda a escolha de aviso no sino entre visitas, sem e-mail para o revendedor", async ({
+  page,
+}) => {
   await signUp(page, "Revendedor Avisos");
   await expect(page).toHaveURL(/\/onboarding/);
   await gotoHydrated(page, "/configuracoes?secao=notificacoes");
-  const storeEmail = page.getByRole("switch", { name: "E-mail: Loja desconectada" });
-  await expect(storeEmail).toBeChecked();
-  // Day-to-day notices live in the bell only, so their e-mail column has no switch.
+  // Every reseller notice lives in the bell only, so the e-mail column has no switch.
+  await expect(page.getByRole("switch", { name: "E-mail: Loja desconectada" })).toHaveCount(0);
   await expect(page.getByRole("switch", { name: "E-mail: Venda paga" })).toHaveCount(0);
   await expect(page.getByRole("switch", { name: "No app: Pedido entregue" })).toBeChecked();
+  const storeInApp = page.getByRole("switch", { name: "No app: Loja desconectada" });
+  await expect(storeInApp).toBeChecked();
 
-  await storeEmail.click();
-  await expect(storeEmail).not.toBeChecked();
+  await storeInApp.click();
+  await expect(storeInApp).not.toBeChecked();
   await page.waitForLoadState("networkidle");
   await gotoHydrated(page, "/configuracoes?secao=notificacoes");
-  await expect(page.getByRole("switch", { name: "E-mail: Loja desconectada" })).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "No app: Loja desconectada" })).not.toBeChecked();
 });

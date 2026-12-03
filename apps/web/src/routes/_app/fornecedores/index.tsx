@@ -1,12 +1,13 @@
 import { LayersIcon, ShopIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
-import { stateSchema } from "@sellbridge/shared/brazilian-states";
 import {
   SUPPLIER_SORT_LABELS,
   SUPPLIER_SORTS,
   supplierListSearchSchema,
 } from "@sellbridge/shared/schemas";
+import { stateSchema } from "@sellbridge/shared/brazilian-states";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   FilterPanel,
@@ -21,15 +22,17 @@ import { PageHeader } from "@/components/layout/page-header";
 import { ReputationSummary } from "@/components/suppliers/reputation";
 import { SupplierLogo } from "@/components/suppliers/supplier-logo";
 import {
-  ALL_STATES,
-  STATE_OPTIONS,
-  stateLabel,
-} from "@/components/suppliers/supplier-state-select";
+  ALL_CITIES,
+  locationGroups,
+  locationOf,
+} from "@/components/suppliers/supplier-location-filters";
+import { ALL_STATES } from "@/components/suppliers/supplier-state-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { listSuppliers } from "@/features/suppliers/suppliers.functions";
+import { stateCitiesQueryOptions } from "@/features/cities/cities.queries";
 import { suppliersQueryOptions } from "@/features/suppliers/suppliers.queries";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
@@ -62,17 +65,10 @@ function SuppliersPage() {
 }
 
 type SupplierSearch = ReturnType<typeof Route.useSearch>;
-type SupplierLocation = { state: string; cities: readonly string[] };
-
 const SORT_OPTIONS = SUPPLIER_SORTS.map((value) => ({
   value,
   label: SUPPLIER_SORT_LABELS[value],
 }));
-
-/** A city option carries its state, so a city picked across all states also narrows the state. */
-function cityValue(state: string, city: string): string {
-  return `${state}/${city}`;
-}
 
 function nicheGroup(search: SupplierSearch, niches: readonly string[]): FilterGroupSpec {
   return {
@@ -87,63 +83,14 @@ function nicheGroup(search: SupplierSearch, niches: readonly string[]): FilterGr
   };
 }
 
-/** Every state, even the ones without suppliers yet: a reseller looks for their own. */
-function stateGroup(search: SupplierSearch): FilterGroupSpec {
-  return {
-    key: "state",
-    label: "Estado",
-    options: [
-      { value: ALL_STATES, label: stateLabel(ALL_STATES) },
-      ...STATE_OPTIONS.map((state) => ({ value: state, label: stateLabel(state) })),
-    ],
-    value: search.state ?? ALL_STATES,
-    defaultValue: ALL_STATES,
-  };
-}
-
-/** The cities with active suppliers: of the state applied, or of every state with its code. */
-function cityGroup(
-  search: SupplierSearch,
-  locations: readonly SupplierLocation[],
-): FilterGroupSpec {
-  const shown =
-    search.state === undefined
-      ? locations
-      : locations.filter((location) => location.state === search.state);
-  const options = shown.flatMap((location) =>
-    location.cities.map((city) => ({
-      value: cityValue(location.state, city),
-      label: search.state === undefined ? `${city} (${location.state})` : city,
-    })),
+/** Every city of the state picked in the panel, loaded as soon as it is picked. */
+function useCitiesOfDraftState(appliedState: string) {
+  const [draftState, setDraftState] = useState<string>(appliedState);
+  const parsed = stateSchema.safeParse(draftState);
+  const cities = useQuery(stateCitiesQueryOptions(parsed.success ? parsed.data : null)).data?.map(
+    (city) => city.name,
   );
-  const current =
-    search.state === undefined || search.city === undefined
-      ? ALL_OPTION
-      : cityValue(search.state, search.city);
-  return {
-    key: "city",
-    label: "Cidade",
-    options: [{ value: ALL_OPTION, label: "Todas as cidades" }, ...options],
-    value: current,
-    defaultValue: ALL_OPTION,
-  };
-}
-
-/**
- * The state and city to apply: a city keeps only if it is in the state chosen; a city picked with
- * every state chosen brings its own state along.
- */
-function locationOf(stateChoice: string | undefined, cityChoice: string | undefined) {
-  const state = stateSchema.safeParse(stateChoice);
-  const [cityState, city] = (cityChoice ?? "").split("/");
-  const cityStateParsed = stateSchema.safeParse(cityState);
-  if (city === undefined || city === "" || !cityStateParsed.success) {
-    return { state: state.success ? state.data : undefined, city: undefined };
-  }
-  if (!state.success) {
-    return { state: cityStateParsed.data, city };
-  }
-  return { state: state.data, city: state.data === cityStateParsed.data ? city : undefined };
+  return { cities, setDraftState };
 }
 
 /** Search on the left; niche and place inside "Filtros"; the order inside "Ordenar". */
@@ -154,6 +101,9 @@ function SupplierFilters() {
     ...suppliersQueryOptions(search),
     placeholderData: keepPreviousData,
   });
+  const appliedLocation = { state: search.state ?? ALL_STATES, city: search.city ?? ALL_CITIES };
+  const { cities, setDraftState } = useCitiesOfDraftState(appliedLocation.state);
+  const niche = nicheGroup(search, data?.niches ?? []);
   const update = (patch: Partial<SupplierSearch>) =>
     void navigate({ search: (previous) => ({ ...previous, ...patch }), replace: true });
   const { term, setTerm } = useUrlSearchQuery({
@@ -173,15 +123,19 @@ function SupplierFilters() {
       }
     >
       <FilterPanel
-        groups={[
-          nicheGroup(search, data?.niches ?? []),
-          stateGroup(search),
-          cityGroup(search, data?.locations ?? []),
+        groups={[niche, ...locationGroups(appliedLocation, cities)]}
+        groupsForDraft={(draft) => [
+          niche,
+          ...locationGroups(
+            { state: draft.state ?? ALL_STATES, city: draft.city ?? ALL_CITIES },
+            cities,
+          ),
         ]}
+        onDraftChange={(draft) => setDraftState(draft.state ?? ALL_STATES)}
         onApply={({ groups }) =>
           update({
             niche: groups.niche === ALL_OPTION ? undefined : groups.niche,
-            ...locationOf(groups.state, groups.city),
+            ...locationOf({ state: groups.state, city: groups.city }, cities ?? []),
           })
         }
       />
@@ -207,7 +161,7 @@ function hasFilters(search: SupplierSearch): boolean {
 }
 
 function SupplierList({ search }: { search: SupplierSearch }) {
-  const query = useQuery(suppliersQueryOptions(search));
+  const query = useQuery({ ...suppliersQueryOptions(search), placeholderData: keepPreviousData });
   const navigate = useNavigate({ from: Route.fullPath });
 
   if (query.isPending) {
@@ -242,11 +196,14 @@ function SupplierList({ search }: { search: SupplierSearch }) {
     );
   }
 
+  // A new set of cards (filter, order) settles in again; the same cards refreshed stay still,
+  // and the old ones dim while the next set loads.
   return (
     <ul
+      key={query.data.suppliers.map((supplier) => supplier.id).join()}
       aria-busy={query.isPlaceholderData}
       className={cn(
-        "grid gap-4 transition-opacity sm:grid-cols-2 xl:grid-cols-3",
+        "motion-grid grid gap-4 transition-opacity motion-reduce:transition-none sm:grid-cols-2 xl:grid-cols-3",
         query.isPlaceholderData && "opacity-60",
       )}
     >
@@ -299,6 +256,7 @@ function SupplierCard({ supplier }: { supplier: SupplierWithReputation }) {
   );
 }
 
+/** The cards in their own shape while the list loads: logo and name, text, level, niche. */
 function SupplierListSkeleton() {
   return (
     <output
@@ -307,7 +265,30 @@ function SupplierListSkeleton() {
       aria-label="Carregando fornecedores"
     >
       {Array.from({ length: 6 }, (_, index) => (
-        <Skeleton key={index} className="h-56 rounded-3xl" />
+        <div key={index} className="surface-card flex flex-col gap-6 rounded-3xl bg-card p-6">
+          <div className="flex items-start gap-3">
+            <Skeleton className="size-11 shrink-0 rounded-lg" />
+            <div className="w-full space-y-2 pt-0.5">
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-3.5 w-1/3" />
+            </div>
+          </div>
+          <div className="space-y-3">
+            <div className="space-y-1.5">
+              <Skeleton className="h-3.5 w-full" />
+              <Skeleton className="h-3.5 w-4/5" />
+            </div>
+            <div className="space-y-2">
+              <Skeleton className="h-1.5 w-full rounded-full" />
+              <Skeleton className="h-3.5 w-24" />
+              <Skeleton className="h-3.5 w-20" />
+            </div>
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-5 w-20 rounded-full" />
+              <Skeleton className="h-3.5 w-16" />
+            </div>
+          </div>
+        </div>
       ))}
     </output>
   );

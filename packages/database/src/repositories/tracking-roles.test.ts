@@ -220,7 +220,7 @@ describe("delivery problems", () => {
             notificationDeliveries.dedupeKey,
             `shipment:${parcel.shipmentId}:problem:not_delivered`,
           ),
-          eq(notificationDeliveries.channel, "email"),
+          eq(notificationDeliveries.channel, "push"),
         ),
       );
     const staffList = await listStaffShipments(database, {

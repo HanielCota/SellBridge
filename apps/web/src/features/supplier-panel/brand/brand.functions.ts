@@ -9,7 +9,6 @@ import { blockedContactLogging } from "@/lib/server/blocked-contact-logging";
 import { database } from "@/lib/server/database";
 import { loadProductCategories } from "@/lib/server/reference-data";
 import { accountMiddleware } from "@/lib/server/middleware";
-import { assertVisitKeepsOrdersEmail } from "@/lib/server/impersonation-rules";
 import { assertSupplierProfile } from "@/lib/server/supplier-panel-access";
 import { checkSupplierApprovalAfterSave } from "@/features/supplier-approval/approval-check.server";
 
@@ -46,13 +45,6 @@ export const createOwnBrandFn = createServerFn({ method: "POST" })
   .validator(adminSupplierValuesSchema)
   .handler(async ({ context, data }) => {
     assertSupplierProfile(context.profileKind);
-    if (context.impersonatedBy !== null) {
-      assertVisitKeepsOrdersEmail({
-        impersonatedBy: context.impersonatedBy,
-        loginEmail: (await accountOf(context.userId)).email,
-        ordersEmail: data.contactEmail,
-      });
-    }
     const brand = await createSupplierBrand(database, {
       organizationId: context.tenantId,
       values: data,

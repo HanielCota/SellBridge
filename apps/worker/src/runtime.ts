@@ -37,6 +37,8 @@ import { createCnpjLookup } from "@sellbridge/shared/cnpj-lookup";
 import { installErrorAlerts } from "@sellbridge/shared/error-alerts";
 import { installProcessSafetyNet } from "@sellbridge/shared/process-safety-net";
 import { installProblemRecorder } from "@sellbridge/database/problem-recorder";
+import { installLogStore, type LogStore } from "@sellbridge/database/log-store";
+import { installLogTraceStamping } from "@sellbridge/shared/log-trace";
 import { installPortugueseZodMessages } from "@sellbridge/shared/zod-messages";
 import { conflictError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
@@ -68,11 +70,13 @@ import { withDeadline } from "@sellbridge/shared/deadline";
 import { Queue, UnrecoverableError, Worker } from "bullmq";
 import { startHealthServer } from "./health.ts";
 import { isLastAttempt, toJobContext } from "./lib/job-context.ts";
+import { inJobTrace, tracedWorker } from "./lib/traced-worker.ts";
 import { reportJobFailure } from "./lib/job-failure-report.ts";
 import { createRateLimiter } from "./lib/rate-limiter.ts";
+import { recurringJobTemplate } from "./lib/recurring-job.ts";
 import { environment } from "./environment.ts";
 import { createPublishListingProcessor } from "./processors/publish-listing.ts";
-import { createListingAiPersonalizer } from "./lib/listing-ai.ts";
+import { createListingAiDraftProcessor } from "./processors/listing-ai-draft.ts";
 import { createPublishRecoveryProcessor, type RecoveryJob } from "./processors/publish-recovery.ts";
 import { createAutoForwardProcessor } from "./processors/order-auto-forward.ts";
 import { createStockPriceSyncProcessor } from "./processors/stock-price-sync.ts";
@@ -81,6 +85,7 @@ import { runPaymentRounds } from "./processors/payment-rounds.ts";
 import { createSupplierPaymentProcessor } from "./processors/supplier-payments.ts";
 import { createReturnDeadlinesProcessor } from "./processors/return-deadlines.ts";
 import { createTicketAutoCloseProcessor } from "./processors/ticket-auto-close.ts";
+import { createServerLogRetentionProcessor } from "./processors/server-log-retention.ts";
 import { createSupplierApprovalProcessor } from "./processors/supplier-approval.ts";
 import { createBuyerAddressCheckProcessor } from "./processors/buyer-address-check.ts";
 import { createTokenRefreshProcessor } from "./processors/token-refresh.ts";
@@ -136,6 +141,7 @@ function createQueues(connection: { url: string; maxRetriesPerRequest: null }) {
     publishRecovery: new Queue(QUEUE_NAMES.publishRecovery, { connection }),
     webhookSweep: new Queue(QUEUE_NAMES.webhookEventSweep, { connection }),
     ticketClose: new Queue(QUEUE_NAMES.ticketAutoClose, { connection }),
+    serverLogRetention: new Queue(QUEUE_NAMES.serverLogRetention, { connection }),
     shipmentTracking: new Queue(QUEUE_NAMES.shipmentTracking, { connection }),
     claimSweep: new Queue(QUEUE_NAMES.marketplaceClaimSweep, { connection }),
     questionSweep: new Queue(QUEUE_NAMES.buyerQuestionSweep, { connection }),
@@ -247,16 +253,14 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
   };
   const deepSeekApiKey = environment.LISTING_AI_DEEPSEEK_API_KEY;
   const openAiApiKey = environment.LISTING_AI_OPENAI_API_KEY;
-  const personalize =
-    deepSeekApiKey === undefined || openAiApiKey === undefined
-      ? undefined
-      : createListingAiPersonalizer({
-          database,
-          appUrl: environment.APP_URL,
-          keys: { deepSeekApiKey, openAiApiKey },
-          storeIds: environment.LISTING_AI_STORE_IDS,
-        });
-  const processPublish = createPublishListingProcessor({ ...options, personalize });
+  const processListingAiDraft = createListingAiDraftProcessor({
+    database,
+    keys:
+      deepSeekApiKey === undefined || openAiApiKey === undefined
+        ? null
+        : { deepSeekApiKey, openAiApiKey },
+  });
+  const processPublish = createPublishListingProcessor(options);
   const processStock = createStockPriceSyncProcessor(options);
   const processRefresh = createTokenRefreshProcessor({ database, connectors, cipher });
   const processDeletedStorePause = createDeletedStorePauseProcessor({ connectors, cipher });
@@ -267,21 +271,26 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
     fetchImplementation: fetch,
   });
   return [
-    new Worker(QUEUE_NAMES.publishListing, async (job) => processPublish(toJobContext(job)), {
+    tracedWorker(
+      QUEUE_NAMES.listingAiDraft,
+      async (job) => processListingAiDraft(toJobContext(job)),
+      { connection, concurrency: environment.WORKER_CONCURRENCY },
+    ),
+    tracedWorker(QUEUE_NAMES.publishListing, async (job) => processPublish(toJobContext(job)), {
       connection,
       concurrency: environment.WORKER_CONCURRENCY,
       limiter: { max: 20, duration: 1000 },
     }),
-    new Worker(QUEUE_NAMES.stockPriceSync, async () => processStock(), {
+    tracedWorker(QUEUE_NAMES.stockPriceSync, async () => processStock(), {
       connection,
       concurrency: 1,
     }),
-    new Worker(
+    tracedWorker(
       QUEUE_NAMES.deletedStorePause,
       async (job) => processDeletedStorePause(toJobContext(job)),
       { connection, concurrency: 1 },
     ),
-    new Worker(
+    tracedWorker(
       QUEUE_NAMES.tokenRefresh,
       async () => runTokenRefreshes({ stores: processRefresh, erp: processErpRefresh }),
       { connection, concurrency: 1 },
@@ -330,7 +339,7 @@ function erpStockWorker(
       );
     },
   };
-  return new Worker(QUEUE_NAMES.erpStockSync, async (job) => runErpStockJob(dependencies, job), {
+  return tracedWorker(QUEUE_NAMES.erpStockSync, async (job) => runErpStockJob(dependencies, job), {
     connection: context.connection,
     concurrency: 3,
   });
@@ -441,7 +450,7 @@ function erpWorkers(context: WorkerContext): Worker[] {
   const readResellerInvoices = createResellerInvoiceReader(context);
   return [
     erpStockWorker(context, dependencies),
-    new Worker(
+    tracedWorker(
       QUEUE_NAMES.erpCatalogExport,
       async (job) => processExport(job.data, { isLast: isLastAttempt(job) }),
       {
@@ -449,12 +458,12 @@ function erpWorkers(context: WorkerContext): Worker[] {
         concurrency: 1,
       },
     ),
-    new Worker(QUEUE_NAMES.erpCatalogRead, async (job) => processRead(job.data), {
+    tracedWorker(QUEUE_NAMES.erpCatalogRead, async (job) => processRead(job.data), {
       connection: context.connection,
       concurrency: 2,
     }),
     // The reseller's note comes first: in venda à ordem the supplier's notes reference it.
-    new Worker(
+    tracedWorker(
       QUEUE_NAMES.erpInvoiceIssue,
       async () => ({
         resellerNotes: await readResellerInvoices(),
@@ -528,19 +537,23 @@ function orderWorkers(context: WorkerContext): Worker[] {
     requestStockSync: async () => requestStockSync(context),
   });
   return [
-    new Worker(QUEUE_NAMES.webhookEvents, async (job) => processWebhook(toJobContext(job)), {
+    tracedWorker(QUEUE_NAMES.webhookEvents, async (job) => processWebhook(toJobContext(job)), {
       connection,
       concurrency: environment.WORKER_CONCURRENCY,
     }),
-    new Worker(QUEUE_NAMES.orderAutoForward, async (job) => processAutoForward(toJobContext(job)), {
-      connection,
-      concurrency: environment.WORKER_CONCURRENCY,
-    }),
-    new Worker(QUEUE_NAMES.shipmentTracking, async () => processTracking(), {
+    tracedWorker(
+      QUEUE_NAMES.orderAutoForward,
+      async (job) => processAutoForward(toJobContext(job)),
+      {
+        connection,
+        concurrency: environment.WORKER_CONCURRENCY,
+      },
+    ),
+    tracedWorker(QUEUE_NAMES.shipmentTracking, async () => processTracking(), {
       connection,
       concurrency: 1,
     }),
-    new Worker(QUEUE_NAMES.marketplaceClaimSweep, async () => processClaimSweep(), {
+    tracedWorker(QUEUE_NAMES.marketplaceClaimSweep, async () => processClaimSweep(), {
       connection,
       concurrency: 1,
     }),
@@ -561,7 +574,7 @@ function buyerQuestionWorkers(context: WorkerContext): Worker[] {
   });
   // The schedule outlives a switch-off in Redis, so the run itself checks the switch.
   const run = async () => (environment.BUYER_QUESTIONS_ENABLED ? processQuestionSweep() : null);
-  return [new Worker(QUEUE_NAMES.buyerQuestionSweep, run, { connection, concurrency: 1 })];
+  return [tracedWorker(QUEUE_NAMES.buyerQuestionSweep, run, { connection, concurrency: 1 })];
 }
 
 /** A store whose last check still waits or runs is left to it: runs never stack up. */
@@ -605,7 +618,7 @@ function orderCheckWorkers(context: WorkerContext): Worker[] {
     requestAutoForward: async (orderId: string) => requestAutoForward(context, orderId),
   };
   return [
-    new Worker(
+    tracedWorker(
       QUEUE_NAMES.orderCheck,
       async (job) =>
         job.name === ORDER_CHECK_DISPATCH_JOB
@@ -645,11 +658,11 @@ function recoveryWorkers(context: WorkerContext): Worker[] {
   });
   const processPrune = createWebhookEventPruneProcessor({ database });
   return [
-    new Worker(QUEUE_NAMES.publishRecovery, async () => processRecovery(), {
+    tracedWorker(QUEUE_NAMES.publishRecovery, async () => processRecovery(), {
       connection,
       concurrency: 1,
     }),
-    new Worker(
+    tracedWorker(
       QUEUE_NAMES.webhookEventSweep,
       async (job) => (job.name === WEBHOOK_EVENT_PRUNE_JOB ? processPrune() : processSweep()),
       { connection, concurrency: 1 },
@@ -672,7 +685,7 @@ function paymentWorkers(context: WorkerContext): Worker[] {
   });
   const processBoth = async () => runPaymentRounds([processPayments, processAsaasPayments]);
   return [
-    new Worker(QUEUE_NAMES.supplierPayments, processBoth, {
+    tracedWorker(QUEUE_NAMES.supplierPayments, processBoth, {
       connection,
       concurrency: 1,
     }),
@@ -697,7 +710,7 @@ function storeAccountWorkers(context: WorkerContext): Worker[] {
       readMercadoLivreAccountAddresses(accountAddressConfig(context), store),
   });
   return [
-    new Worker(QUEUE_NAMES.buyerAddressCheck, async () => processChecks(), {
+    tracedWorker(QUEUE_NAMES.buyerAddressCheck, async () => processChecks(), {
       connection: context.connection,
       concurrency: 1,
     }),
@@ -739,24 +752,24 @@ function deliveryWorkers(context: WorkerContext): Worker[] {
       deliverOrderMessageNotice({ database, sendEmail, appUrl: environment.APP_URL }, notice),
   });
   return [
-    new Worker(
+    tracedWorker(
       QUEUE_NAMES.ticketAutoClose,
       async (job) => (job.name === RETURN_DEADLINES_JOB_NAME ? processReturns() : processTickets()),
       { connection, concurrency: 1 },
     ),
-    new Worker(QUEUE_NAMES.supplierApproval, async () => processApprovals(), {
+    tracedWorker(QUEUE_NAMES.supplierApproval, async () => processApprovals(), {
       connection,
       concurrency: 1,
     }),
-    new Worker(QUEUE_NAMES.webhookDelivery, async () => processWebhooks(), {
+    tracedWorker(QUEUE_NAMES.webhookDelivery, async () => processWebhooks(), {
       connection,
       concurrency: 1,
     }),
-    new Worker(QUEUE_NAMES.notificationDelivery, async () => processNotifications(), {
+    tracedWorker(QUEUE_NAMES.notificationDelivery, async () => processNotifications(), {
       connection,
       concurrency: 1,
     }),
-    new Worker(
+    tracedWorker(
       QUEUE_NAMES.orderMessageFollowUp,
       async (job) => processMessages(toJobContext(job)),
       { connection, concurrency: environment.WORKER_CONCURRENCY },
@@ -765,11 +778,7 @@ function deliveryWorkers(context: WorkerContext): Worker[] {
 }
 
 async function scheduleRecurring(queue: Queue, id: string, every: number): Promise<void> {
-  await queue.upsertJobScheduler(
-    id,
-    { every },
-    { name: id, data: {}, opts: { removeOnComplete: 10, removeOnFail: 50 } },
-  );
+  await queue.upsertJobScheduler(id, { every }, recurringJobTemplate(id));
 }
 
 async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {
@@ -780,6 +789,7 @@ async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {
   await scheduleRecurring(queues.webhookSweep, "sweep-unprocessed-webhook-events", 5 * 60 * 1000);
   await scheduleRecurring(queues.webhookSweep, WEBHOOK_EVENT_PRUNE_JOB, 60 * 60 * 1000);
   await scheduleRecurring(queues.ticketClose, "close-idle-tickets", 60 * 60 * 1000);
+  await scheduleRecurring(queues.serverLogRetention, "prune-server-logs", 60 * 60 * 1000);
   await scheduleRecurring(queues.ticketClose, RETURN_DEADLINES_JOB_NAME, 15 * 60 * 1000);
   await scheduleRecurring(queues.supplierApproval, "check-pending-suppliers", 15 * 60 * 1000);
   await scheduleRecurring(queues.tokenRefresh, "refresh-expiring-tokens", 10 * 60 * 1000);
@@ -797,9 +807,25 @@ async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {
   await scheduleRecurring(queues.buyerAddressCheck, "check-buyer-addresses", 60 * 60 * 1000);
 }
 
+/** The deploy this worker runs: the commit Coolify builds from, baked in by the Dockerfile. */
+function deployVersion(): string {
+  const commit = environment.SOURCE_COMMIT;
+  return commit === undefined || commit === "" ? "development" : commit;
+}
+
+function serverLogRetentionWorker(context: WorkerContext): Worker {
+  const processRetention = createServerLogRetentionProcessor({ database: context.database });
+  return tracedWorker(QUEUE_NAMES.serverLogRetention, async () => processRetention(), {
+    connection: context.connection,
+    concurrency: 1,
+  });
+}
+
 function observeWorkers(workers: readonly Worker[]): void {
   for (const worker of workers) {
-    worker.on("failed", (job, error) => reportJobFailure(worker.name, job, error));
+    worker.on("failed", (job, error) =>
+      inJobTrace(worker.name, job, () => reportJobFailure(worker.name, job, error)),
+    );
     worker.on("error", (error) => logger.error("worker.error", { queue: worker.name, error }));
   }
 }
@@ -821,6 +847,7 @@ function registerShutdown(
   context: WorkerContext,
   workers: readonly Worker[],
   healthServer: ReturnType<typeof serveHealth>,
+  logStore: LogStore,
 ): void {
   async function shutdown(signal: string): Promise<void> {
     logger.info("worker.stopping", { signal });
@@ -838,6 +865,8 @@ function registerShutdown(
       if (closing.status === "rejected")
         logger.error("worker.close_failed", { error: closing.reason });
     }
+    // The last entries, the shutdown included, reach the history before the pool closes.
+    await logStore.flush();
     await context.database.$client.end({ timeout: 5 });
     process.exit(0);
   }
@@ -855,6 +884,11 @@ export async function startWorker(
   installPortugueseZodMessages();
   const context = createContext(connectors, options);
   installProblemRecorder(context.database, { service: "worker" });
+  installLogTraceStamping();
+  const logStore = installLogStore(context.database, {
+    service: "worker",
+    version: deployVersion(),
+  });
   const workers = [
     ...marketplaceWorkers(context),
     ...orderWorkers(context),
@@ -865,11 +899,12 @@ export async function startWorker(
     ...erpWorkers(context),
     ...paymentWorkers(context),
     ...storeAccountWorkers(context),
+    serverLogRetentionWorker(context),
   ];
   observeWorkers(workers);
   // Expose health before scheduling: a Redis outage must not leave probes waiting for startup.
   const healthServer = serveHealth(context, workers);
-  registerShutdown(context, workers, healthServer);
+  registerShutdown(context, workers, healthServer, logStore);
   await scheduleQueues(context.queues);
   logger.info("worker.started", { queues: workers.map((worker) => worker.name) });
 }

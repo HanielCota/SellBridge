@@ -6,6 +6,7 @@ import {
   type MarketplaceOrderBatch,
   marketplaceAuthError,
   marketplaceError,
+  ORDER_UNDER_REVIEW_CAUSE,
   type StoreCredentials,
 } from "@sellbridge/marketplaces";
 import { encodeMockOrderResource } from "@sellbridge/marketplaces/testing";
@@ -19,7 +20,7 @@ import {
   createWorkerTestEnvironment,
 } from "../testing/fixtures.ts";
 import type { StoreOrderCatchUpJob } from "@sellbridge/shared/queues";
-import { heldEventNote } from "./store-order-catch-up.ts";
+import { heldEventNote, ORDER_UNDER_REVIEW_NOTE } from "./store-order-catch-up.ts";
 import { createWebhookEventProcessor } from "./webhook-event.ts";
 
 const environment = createWorkerTestEnvironment();
@@ -250,6 +251,62 @@ describe("store order catch-up after a reconnection", () => {
     expect(await noteOf(failing.id)).toBe("Pedido não encontrado no Mercado Livre");
     expect(await ordersOf([savedOrderId])).toHaveLength(1);
     expect(await noteOf(saved.id)).toBeNull();
+  });
+
+  // Regression (production audit, 01/12/2026): a Shopee order in TO_RETURN or IN_CANCEL failed
+  // the whole catch-up, so the other held sales were never checked.
+  it("closes a held sale under a return review with a note and checks the others", async () => {
+    const reviewedOrderId = `CU-HELD-REVIEW-${randomUUID()}`;
+    const savedOrderId = `CU-HELD-AFTER-REVIEW-${randomUUID()}`;
+    // Held events are checked newest first: the reviewed one comes before the saved one.
+    const saved = await holdSaleEvent(savedOrderId);
+    const reviewed = await holdSaleEvent(reviewedOrderId);
+    listOrders.mockResolvedValue({ orders: [], resumeFrom: null });
+    fetchOrder.mockImplementation(async (credentials, resource) => {
+      if (resource === reviewed.resource) {
+        throw marketplaceError("A Shopee ainda está analisando a devolução deste pedido.", {
+          retryable: true,
+          causes: [ORDER_UNDER_REVIEW_CAUSE],
+        });
+      }
+      return fetchFromMockMarketplace(credentials, resource);
+    });
+
+    await expect(processWebhook(catchUpJob(minutesBefore(saved.receivedAt, 1)))).resolves.toBe(
+      "orders_caught_up",
+    );
+
+    expect(await ordersOf([reviewedOrderId])).toHaveLength(0);
+    expect(await noteOf(reviewed.id)).toBe(ORDER_UNDER_REVIEW_NOTE);
+    expect(await ordersOf([savedOrderId])).toHaveLength(1);
+    expect(await noteOf(saved.id)).toBeNull();
+  });
+
+  // Regression (production audit, 01/12/2026): one held sale failing for a reason worth retrying
+  // stopped the check, so the held sales after it were never checked.
+  it("checks the other held sales when one fails for a reason worth retrying, then fails the job", async () => {
+    const failingOrderId = `CU-HELD-BLIP-${randomUUID()}`;
+    const savedOrderId = `CU-HELD-AFTER-BLIP-${randomUUID()}`;
+    // Held events are checked newest first: the failing one comes before the saved one.
+    const saved = await holdSaleEvent(savedOrderId);
+    const failing = await holdSaleEvent(failingOrderId);
+    const outage = marketplaceError("Shopee fora do ar", { retryable: true, status: 503 });
+    listOrders.mockResolvedValue({ orders: [], resumeFrom: null });
+    fetchOrder.mockImplementation(async (credentials, resource) => {
+      if (resource === failing.resource) {
+        throw outage;
+      }
+      return fetchFromMockMarketplace(credentials, resource);
+    });
+
+    const catchUp = processWebhook(catchUpJob(minutesBefore(saved.receivedAt, 1)));
+
+    await expect(catchUp).rejects.toBe(outage);
+    expect(await noteOf(failing.id)).toBe(heldEventNote(storeId));
+    expect(await ordersOf([savedOrderId])).toHaveLength(1);
+    expect(await noteOf(saved.id)).toBeNull();
+    // Closed here so a later test's catch-up does not pick this event up again.
+    await markWebhookProcessed(database, failing.id);
   });
 
   // Regression (review, 29/10/2026): a rate limit or outage while re-checking closed the held

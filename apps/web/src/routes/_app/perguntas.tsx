@@ -40,7 +40,7 @@ const EMPTY_TEXT: Record<BuyerQuestionView, { title: string; description: string
   waiting: {
     title: "Nenhuma pergunta esperando resposta",
     description:
-      "Quando um comprador perguntar algo num anúncio seu do Mercado Livre, a pergunta aparece aqui e no sino.",
+      "Quando um comprador perguntar algo num anúncio seu do Mercado Livre, a pergunta aparece aqui e nas notificações.",
   },
   settled: {
     title: "Nenhuma pergunta respondida ainda",
@@ -78,7 +78,7 @@ function QuestionsList({ view }: { view: BuyerQuestionView }) {
           disabled={query.isFetchingNextPage}
           onClick={() => void query.fetchNextPage()}
         >
-          {query.isFetchingNextPage ? "Carregando..." : "Ver mais perguntas"}
+          {query.isFetchingNextPage ? "Carregando…" : "Ver mais perguntas"}
         </Button>
       ) : null}
     </div>

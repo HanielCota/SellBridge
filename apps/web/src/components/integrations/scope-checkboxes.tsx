@@ -76,11 +76,13 @@ export function ScopeCheckboxes({ value, errors, onChange }: ScopeCheckboxesProp
           ))}
         </div>
       ))}
-      {message ? (
-        <p id="api-key-scopes-error" className="text-footnote text-destructive">
-          {message}
-        </p>
-      ) : null}
+      <div className="min-h-5">
+        {message ? (
+          <p id="api-key-scopes-error" className="text-footnote text-destructive">
+            {message}
+          </p>
+        ) : null}
+      </div>
     </fieldset>
   );
 }

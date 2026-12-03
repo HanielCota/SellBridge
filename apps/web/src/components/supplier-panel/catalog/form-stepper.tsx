@@ -20,7 +20,7 @@ function StepMark({ step, pending }: { step: string; pending: number }) {
     return (
       // Inside the step button: the legend opens on hover or tap, not as a stop of its own.
       <HintedText label={TERM_HINTS.stepPending} focusable={false} className="ml-auto">
-        <span className="rounded-full bg-destructive/10 px-1.5 text-caption text-destructive tabular-nums">
+        <span className="rounded-full bg-muted px-1.5 text-caption text-muted-foreground tabular-nums">
           <span className="sr-only">pendências:</span>
           {pending}
         </span>
@@ -74,13 +74,15 @@ export function FormStepper<TStep extends string>({
                 <span
                   className={cn(
                     "h-1 w-full rounded-full",
-                    active ? "bg-primary" : pending > 0 ? "bg-destructive/40" : "bg-muted",
+                    // What is missing is not an error yet: it stays quiet until the supplier publishes.
+                    active ? "bg-primary" : "bg-muted",
                   )}
                   aria-hidden="true"
                 />
-                <span className="flex items-center gap-1 text-footnote font-medium">
-                  <span className="tabular-nums">{index + 1}.</span>
-                  <span className="max-sm:sr-only">{step.label}</span>
+                <span className="flex items-start gap-1 text-footnote font-medium">
+                  <span className="tabular-nums sm:hidden">{index + 1}.</span>
+                  {/* The number stays glued to the label's first word when it wraps. */}
+                  <span className="max-sm:sr-only">{`${index + 1}. ${step.label}`}</span>
                   <StepMark step={step.id} pending={pending} />
                 </span>
               </button>

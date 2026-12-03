@@ -7,7 +7,7 @@ import { reportRouteError } from "@/lib/report-route-error";
 
 /**
  * What a broken section says: a message we wrote on purpose (an `AppError`), or the section's
- * default ("Esta parte não abriu...") for anything else. A render error is a bug, and even a plain
+ * default ("Esta parte não abriu…") for anything else. A render error is a bug, and even a plain
  * `Error` there carries an internal English message.
  */
 export function sectionErrorMessage(error: unknown): string | undefined {

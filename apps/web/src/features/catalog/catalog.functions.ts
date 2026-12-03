@@ -2,6 +2,7 @@ import {
   getPublishBatchStatus,
   getSellableProducts,
   listStoreCatalog,
+  listStoresListingProducts,
   type SellableCatalogProduct,
 } from "@sellbridge/database/repositories";
 import type { FeeChannel } from "@sellbridge/shared/channel-fees";
@@ -24,6 +25,12 @@ import {
   publishListings,
 } from "@/features/listings/publish-listing.server";
 import { bulkPriceCents, unreachableMarginMessage } from "@/features/catalog/bulk-price";
+import {
+  assertListingGroups,
+  sellableGroups,
+  splitGroupedDrafts,
+} from "@/features/catalog/bulk-listing-groups";
+import { publishGroupedBatch } from "@/features/catalog/bulk-listing-groups.server";
 import { BULK_SKIP_REASONS } from "@/features/catalog/bulk-skip-reasons";
 import type { SaleChannels } from "@/features/listings/profit";
 import { feeScheduleFrom } from "@/features/reports/fee-schedule";
@@ -136,23 +143,29 @@ export const publishProductsInBulk = createServerFn({ method: "POST" })
       context.tenantId,
       data.storeConnectionIds,
     );
-    const products = await getSellableProducts(database, context.tenantId, [
-      ...new Set(data.productIds),
+    const requestedIds = [...new Set(data.productIds)];
+    const [products, listedStores] = await Promise.all([
+      getSellableProducts(database, context.tenantId, requestedIds),
+      listStoresListingProducts(database, context.tenantId, requestedIds),
     ]);
     await assertStoresSellSuppliers(
       context.tenantId,
       storeIds,
       products.map((product) => product.supplierId),
     );
+    const productsById = new Map(products.map((product) => [product.id, product]));
+    const groups = sellableGroups(data.groups ?? [], new Set(data.productIds), productsById);
+    assertListingGroups(groups, productsById);
     const plan = planBulkPublish({
       requestedIds: data.productIds,
       products,
+      storeIds,
+      listedStores,
       safetyUnits: environment.STOCK_SAFETY_UNITS,
     });
     if (plan.drafts.length === 0) {
       nothingToPublish(plan.skipped);
     }
-    const productsById = new Map(products.map((product) => [product.id, product]));
     const schedule = feeScheduleFrom(environment);
     const drafts = priceDrafts(
       plan.drafts,
@@ -181,7 +194,10 @@ export const publishProductsInBulk = createServerFn({ method: "POST" })
       schedule,
       channels,
     );
-    const targetIds = await publishListings(context.tenantId, drafts, storeIds);
+    const targetIds =
+      groups.length === 0
+        ? await publishListings(context.tenantId, drafts)
+        : await publishGroupedBatch(context.tenantId, splitGroupedDrafts(drafts, groups));
     return { published: drafts.length, skipped: plan.skipped, targetIds };
   });
 

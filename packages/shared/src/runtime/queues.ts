@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { MARKETPLACES } from "../schemas/stores.ts";
+import { withTraceIdField } from "./log-trace.ts";
 
 /** Queue names shared by the web app (producer) and the worker (consumer). */
 export const QUEUE_NAMES = {
@@ -15,6 +16,8 @@ export const QUEUE_NAMES = {
   webhookEventSweep: "webhook-event-sweep",
   /** Closes support tickets the reseller left unanswered after support replied. */
   ticketAutoClose: "ticket-auto-close",
+  /** Deletes the server log history past 7 days or over its 300 MB cap (admin "Registros"). */
+  serverLogRetention: "server-log-retention",
   /** Reads the marketplace's tracking of parcels still on their way. */
   shipmentTracking: "shipment-tracking",
   /** Reads each Mercado Livre store's open and recent claims again (safety net for notifications). */
@@ -45,6 +48,8 @@ export const QUEUE_NAMES = {
   deletedStorePause: "deleted-store-pause",
   /** Asks each store's marketplace for its recent sales and brings in the ones whose notice was lost. */
   orderCheck: "order-check",
+  /** Creates one AI photo or description a reseller asked for on the publish screen. */
+  listingAiDraft: "listing-ai-draft",
 } as const;
 
 export const publishListingJobSchema = z.object({
@@ -52,6 +57,17 @@ export const publishListingJobSchema = z.object({
   listingTargetId: z.uuid(),
 });
 export type PublishListingJob = z.infer<typeof publishListingJobSchema>;
+
+/** One AI attempt already reserved by the web app; the worker only runs it. */
+export const listingAiDraftJobSchema = z.object({ draftId: z.uuid() });
+export type ListingAiDraftJob = z.infer<typeof listingAiDraftJobSchema>;
+
+/** No retries: a failed attempt frees its number and the reseller decides whether to try again. */
+export const LISTING_AI_DRAFT_JOB_OPTIONS = {
+  attempts: 1,
+  removeOnComplete: 100,
+  removeOnFail: 500,
+} as const;
 
 /** One supplier's catalog sent to its ERP; a second request while one waits adds nothing. */
 export const erpCatalogExportJobSchema = z.object({ supplierId: z.uuid() });
@@ -278,11 +294,10 @@ export async function enqueueWebhookEventJob(
   if (!released) {
     return;
   }
-  await queue.add(
-    WEBHOOK_EVENT_JOB_NAME,
-    { webhookEventId },
-    { ...WEBHOOK_JOB_OPTIONS, jobId: webhookEventId },
-  );
+  await queue.add(WEBHOOK_EVENT_JOB_NAME, withTraceIdField({ webhookEventId }), {
+    ...WEBHOOK_JOB_OPTIONS,
+    jobId: webhookEventId,
+  });
 }
 
 /** The subset of a BullMQ queue used to enqueue a reconnected store's catch-up. */
@@ -310,7 +325,10 @@ export async function enqueueStoreOrderCatchUpJob(
   const jobId = storeOrderCatchUpJobId(catchUp);
   const released = await releaseFinishedJob(queue, jobId);
   if (released) {
-    await queue.add(STORE_ORDER_CATCH_UP_JOB_NAME, catchUp, { ...WEBHOOK_JOB_OPTIONS, jobId });
+    await queue.add(STORE_ORDER_CATCH_UP_JOB_NAME, withTraceIdField(catchUp), {
+      ...WEBHOOK_JOB_OPTIONS,
+      jobId,
+    });
   }
 }
 

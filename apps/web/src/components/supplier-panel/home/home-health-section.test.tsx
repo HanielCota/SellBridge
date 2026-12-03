@@ -65,7 +65,7 @@ describe("HomeHealthSection", () => {
       ],
     });
 
-    expect(valueClassOf(markup, "0 pedidos")).toContain("text-muted-foreground");
+    expect(valueClassOf(markup, "Sem pedidos")).toContain("text-muted-foreground");
     expect(valueClassOf(markup, "4,5")).not.toContain("text-muted-foreground");
   });
 });

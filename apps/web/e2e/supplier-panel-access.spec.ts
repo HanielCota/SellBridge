@@ -38,7 +38,8 @@ test("fornecedor com marca abre o próprio painel com os dados carregados", asyn
   await expect(
     page.getByRole("heading", { name: "Falta pouco para sua primeira venda" }),
   ).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Precisa de você" })).toBeVisible();
+  // With nothing to accept or fix yet, the home's queue says so in place of the attention card.
+  await expect(page.getByRole("heading", { name: "Nada esperando por você" })).toBeVisible();
   // The supplier's own menu: "Marca" sits in the sidebar foot only for a supplier.
   await expect(
     page.getByRole("complementary", { name: "Menu lateral" }).getByRole("link", { name: "Marca" }),
@@ -91,7 +92,7 @@ test("supplier draft keeps its saved address and fields after a reload", async (
   const email = await accounts.signUp(page, "Supplier saved draft fixture");
   await giveBrand(email, "Supplier saved draft fixture");
   await gotoHydrated(page, "/fornecedor/painel/produtos?product=novo");
-  await page.getByRole("button", { name: /2\..*Dados obrigatórios/ }).click();
+  await page.getByRole("button", { name: /2\..*Dados do produto/ }).click();
   const sku = `RESUME-${Date.now()}`;
   await page.getByLabel("Código", { exact: true }).fill(sku);
   await page.getByLabel("Título", { exact: true }).fill("Supplier draft kept after reload");
@@ -102,7 +103,7 @@ test("supplier draft keeps its saved address and fields after a reload", async (
     .poll(() => new URL(page.url()).searchParams.get("product"))
     .toMatch(/^[a-f0-9-]{36}$/);
   await gotoHydrated(page, page.url());
-  await page.getByRole("button", { name: /2\..*Dados obrigatórios/ }).click();
+  await page.getByRole("button", { name: /2\..*Dados do produto/ }).click();
   await expect(page.getByLabel("Código", { exact: true })).toHaveValue(sku);
   await expect(page.getByLabel("Título", { exact: true })).toHaveValue(
     "Supplier draft kept after reload",
@@ -119,7 +120,7 @@ test("supplier keeps unsaved input when leaving the draft is cancelled", async (
   const email = await accounts.signUp(page, "Supplier unsaved draft fixture");
   await giveBrand(email, "Supplier unsaved draft fixture");
   await gotoHydrated(page, "/fornecedor/painel/produtos?product=novo");
-  await page.getByRole("button", { name: /2\..*Dados obrigatórios/ }).click();
+  await page.getByRole("button", { name: /2\..*Dados do produto/ }).click();
   await page.getByLabel("Título", { exact: true }).fill("Unfinished supplier product");
   let confirmationShown = false;
   page.once("dialog", async (dialog) => {

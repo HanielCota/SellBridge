@@ -368,8 +368,8 @@ test("the header holds search and the bell, the sidebar the account; help opens 
   const header = page.getByRole("banner");
   const aside = page.getByRole("complementary", { name: "Menu lateral" });
   await expect(header.getByRole("button", { name: /^Buscar/ })).toBeVisible();
-  // The demo account may have unread notices, which turn the name into "Avisos: N novos".
-  await expect(header.getByRole("button", { name: /^Avisos/ })).toBeVisible();
+  // The demo account may have unread notices, which turn the name into "Notificações: N novas".
+  await expect(header.getByRole("button", { name: /^Notificações/ })).toBeVisible();
   await expect(aside.getByRole("button", { name: /Menu do usuário/ })).toContainText(
     "demo@sellbridge.local",
   );

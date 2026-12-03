@@ -33,13 +33,14 @@ export function homeMetricValue(metric: HealthMetric): string {
   if (metric.value !== null) {
     return formatHealthValue(metric.definition, metric.value);
   }
+  // Words, not a zero: a share with nothing to measure must not read as nothing done on time.
   if (metric.definition.unit === "stars") {
-    return "0 avaliações";
+    return "Sem avaliações";
   }
   if (metric.definition.direction === "lower_is_better") {
     return percent.format(0);
   }
-  return "0 pedidos";
+  return "Sem pedidos";
 }
 
 /** What the metric measures and its goal, so the number reads without opening Desempenho. */
@@ -60,6 +61,12 @@ export function metricHint(metric: HealthMetric): string {
 export function formatHealthTarget(definition: HealthMetricDefinition): string {
   const sign = definition.direction === "higher_is_better" ? "≥" : "≤";
   return `meta ${sign} ${formatHealthValue(definition, definition.target)}`;
+}
+
+/** The goal under each value on the home, in words: "meta 90% ou mais", "meta até 2%". */
+export function metricGoalLabel(definition: HealthMetricDefinition): string {
+  const goal = formatHealthValue(definition, definition.target);
+  return definition.direction === "higher_is_better" ? `meta ${goal} ou mais` : `meta até ${goal}`;
 }
 
 export const HEALTH_LEVEL_TONES: Record<HealthLevel, StatusTone> = {

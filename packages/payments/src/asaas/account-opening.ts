@@ -15,6 +15,12 @@ import { platformClient, withAsaasAccount } from "./account-access.ts";
 import type { AsaasNewAccount } from "./client.ts";
 import type { AsaasContext } from "./context.ts";
 
+/**
+ * Asaas refuses new subaccounts once the BaaS evaluation period ends or its limit is reached,
+ * until SellBridge's account completes Asaas's regulatory approval.
+ */
+export const ASAAS_SUBACCOUNT_LIMIT_CODE = "baas_trial_limit_child_account_creation_reached";
+
 /** Asaas answered without the new account's key: SellBridge cannot charge in its name. */
 export class AsaasAccountKeyMissingError extends Error {
   constructor(supplierId: string) {

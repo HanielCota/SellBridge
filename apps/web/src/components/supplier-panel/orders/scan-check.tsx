@@ -13,7 +13,14 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { scanSupplierShipmentFn } from "@/features/supplier-panel/orders/orders.functions";
 import { supplierOrdersKey } from "@/features/supplier-panel/orders/orders.queries";
+import {
+  scanCodeProblem,
+  scanSummary,
+  withRead,
+  type ScanLogEntry,
+} from "@/features/supplier-panel/orders/scan-log";
 import { errorMessage } from "@/lib/errors";
+import { cn } from "@/lib/utils";
 
 const MODE_LABELS: Record<SupplierScanMode, string> = {
   picking: "Separação",
@@ -25,12 +32,7 @@ const MODE_HINTS: Record<SupplierScanMode, string> = {
   dispatch: 'Despacho: cada pacote lido fica "Enviado", com o rastreio que já tem.',
 };
 
-/** Reads kept on screen: a busy afternoon of packing, without the page growing forever. */
-const MAX_LOG_ENTRIES = 50;
-
-type LogEntry =
-  | { id: string; code: string; state: "pending" }
-  | { id: string; code: string; state: "done" | "failed"; message: string };
+type LogEntry = ScanLogEntry;
 
 function LogIcon({ entry }: { entry: LogEntry }) {
   if (entry.state === "pending") {
@@ -58,7 +60,8 @@ function entryText(entry: LogEntry): string {
   if (entry.state === "pending") {
     return "Conferindo…";
   }
-  return entry.message;
+  const reads = entry.reads > 1 ? ` Lido ${entry.reads} vezes.` : "";
+  return `${entry.message}${reads}`;
 }
 
 /** Every read of this visit, newest first, said aloud as it lands. */
@@ -70,28 +73,53 @@ function ScanLog({ entries }: { entries: readonly LogEntry[] }) {
       </p>
     );
   }
+  const summary = scanSummary(entries);
   return (
-    <ol
-      aria-label="Pacotes lidos"
-      aria-live="polite"
-      className="divide-y rounded-2xl ring-1 ring-border"
-    >
-      {entries.map((entry) => (
-        <li key={entry.id} className="flex items-start gap-3 p-3">
-          <LogIcon entry={entry} />
-          <div className="min-w-0">
-            <p className="font-medium break-all">{entry.code}</p>
-            <p className="text-footnote text-muted-foreground">{entryText(entry)}</p>
-          </div>
-        </li>
-      ))}
-    </ol>
+    <div className="space-y-2">
+      <p className="text-sm font-medium tabular-nums">
+        {summary.done === 1 ? "1 conferido" : `${summary.done} conferidos`}
+        {summary.failed > 0 ? (
+          <span className="text-destructive">
+            {" "}
+            · {summary.failed === 1 ? "1 com problema" : `${summary.failed} com problema`}
+          </span>
+        ) : null}
+      </p>
+      <ol
+        aria-label="Pacotes lidos"
+        aria-live="polite"
+        className="divide-y overflow-hidden rounded-2xl ring-1 ring-border"
+      >
+        {entries.map((entry) => (
+          <li
+            // A new id per read: the line re-enters and flashes green or red as its answer lands.
+            key={`${entry.id}-${entry.state}`}
+            className={cn(
+              "motion-rise flex items-start gap-3 p-3",
+              entry.state === "done" && "scan-flash-done",
+              entry.state === "failed" && "scan-flash-failed",
+            )}
+          >
+            <LogIcon entry={entry} />
+            <div className="min-w-0">
+              <p className="font-medium break-all">{entry.code}</p>
+              <p className="text-footnote text-muted-foreground">{entryText(entry)}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
-/** Replaces one entry of the log by id; a new array, the old one is left as it was. */
-function withEntry(entries: readonly LogEntry[], next: LogEntry): LogEntry[] {
-  return entries.map((entry) => (entry.id === next.id ? next : entry));
+/** Gives one read of the log its answer; a new array, the old one is left as it was. */
+function withEntry(
+  entries: readonly LogEntry[],
+  answer: { id: string; state: "done" | "failed"; message: string },
+): LogEntry[] {
+  return entries.map((entry) =>
+    entry.id === answer.id ? { ...answer, code: entry.code, reads: entry.reads } : entry,
+  );
 }
 
 /** What a successful read says: where the parcel is now. */
@@ -109,17 +137,15 @@ function useScanLog(supplierId: string) {
   const [entries, setEntries] = useState<readonly LogEntry[]>([]);
   const read = async (typed: string, mode: SupplierScanMode) => {
     const id = crypto.randomUUID();
-    setEntries((previous) =>
-      [{ id, code: typed, state: "pending" as const }, ...previous].slice(0, MAX_LOG_ENTRIES),
-    );
+    setEntries((previous) => withRead(previous, { id, code: typed }));
     try {
       const result = await scanSupplierShipmentFn({ data: { supplierId, code: typed, mode } });
       setEntries((previous) =>
-        withEntry(previous, { id, code: typed, state: "done", message: doneMessage(result) }),
+        withEntry(previous, { id, state: "done", message: doneMessage(result) }),
       );
     } catch (error) {
       setEntries((previous) =>
-        withEntry(previous, { id, code: typed, state: "failed", message: errorMessage(error) }),
+        withEntry(previous, { id, state: "failed", message: errorMessage(error) }),
       );
     }
     await client.invalidateQueries({ queryKey: supplierOrdersKey(supplierId) });
@@ -136,13 +162,20 @@ function ScanField({
   onRead: (code: string) => void;
 }) {
   const [code, setCode] = useState("");
+  const [problem, setProblem] = useState<string | null>(null);
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const typed = code.trim();
     if (typed === "") {
       return;
     }
+    const found = scanCodeProblem(typed);
+    setProblem(found);
     setCode("");
+    if (found !== null) {
+      input.current?.focus();
+      return;
+    }
     input.current?.focus();
     onRead(typed);
   };
@@ -158,11 +191,20 @@ function ScanField({
           placeholder="Leia a etiqueta ou digite e tecle Enter"
           value={code}
           onChange={(event) => setCode(event.target.value)}
+          aria-invalid={problem !== null}
+          aria-describedby={problem === null ? undefined : "scan-code-problem"}
           className="h-14 text-lg"
         />
         <Button type="submit" size="lg" className="h-14">
           Conferir
         </Button>
+      </div>
+      <div className="min-h-5">
+        {problem === null ? null : (
+          <p id="scan-code-problem" role="alert" className="text-sm text-destructive">
+            {problem}
+          </p>
+        )}
       </div>
     </form>
   );

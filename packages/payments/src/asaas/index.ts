@@ -37,6 +37,7 @@ export {
   withAsaasAccount,
 } from "./account-access.ts";
 export {
+  ASAAS_SUBACCOUNT_LIMIT_CODE,
   AsaasAccountKeyMissingError,
   openAsaasAccount,
   PROTECTION_MISSING,

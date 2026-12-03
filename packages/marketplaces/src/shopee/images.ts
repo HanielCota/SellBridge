@@ -187,6 +187,18 @@ async function uploadImage(context: ShopeeContext, source: string, position: num
   return uploaded.image_info.image_id;
 }
 
+/** Uploads one photo per variation option, in order: Shopee shows each on its option button. */
+export async function uploadOptionImages(
+  context: ShopeeContext,
+  sources: readonly string[],
+): Promise<string[]> {
+  const images: string[] = [];
+  for (const [index, source] of sources.entries()) {
+    images.push(await uploadImage(context, source, index + 1));
+  }
+  return images;
+}
+
 export async function uploadImages(context: ShopeeContext, sources: readonly string[]) {
   if (sources.length === 0) {
     throw marketplaceError("A Shopee exige pelo menos uma foto do produto.", { retryable: false });

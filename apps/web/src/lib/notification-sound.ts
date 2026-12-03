@@ -46,6 +46,11 @@ function playNote(audio: AudioContext, frequency: number, start: number) {
   oscillator.stop(start + ATTACK + DECAY + 0.05);
 }
 
+/** Whether this tab can make sound now: someone clicked or typed in it since it opened. */
+export function isNotificationSoundReady(): boolean {
+  return context !== null && context.state === "running";
+}
+
 /** Plays the chime; silently does nothing while audio is still locked. */
 export function playNotificationSound() {
   const audio = getContext();

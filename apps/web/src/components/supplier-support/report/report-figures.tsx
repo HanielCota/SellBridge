@@ -1,5 +1,6 @@
 import type { SupplierSupportReport } from "@sellbridge/shared/supplier-support-report";
 import { HintedText } from "@/components/ui/hint";
+import { useCountingNumber } from "@/hooks/use-counting-number";
 import {
   cameBackCopy,
   finishedCopy,
@@ -50,6 +51,17 @@ function FigureLabel({ figure }: { figure: Figure }) {
   );
 }
 
+const WHOLE_FIGURE = /^(d+)(%?)$/u;
+
+/** A whole number (or percent) counts to its new value when the period changes; "—" stays. */
+function CountingFigure({ text }: { text: string }) {
+  const match = WHOLE_FIGURE.exec(text);
+  const target = match === null ? 0 : Number(match[1]);
+  const shown = useCountingNumber(target);
+  if (match === null) return text;
+  return `${Math.round(shown)}${match[2] ?? ""}`;
+}
+
 /** The period's figures in one card, each with the sentence that says what it counts. */
 export function ReportFigures({ report }: { report: SupplierSupportReport }) {
   return (
@@ -57,11 +69,17 @@ export function ReportFigures({ report }: { report: SupplierSupportReport }) {
       aria-label={`Números dos últimos ${report.days} dias`}
       className="surface-card rounded-3xl bg-card p-5"
     >
-      <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-5">
+      {/* On wide screens the five share rows, so a label on two lines keeps the numbers level. */}
+      <dl className="motion-list grid gap-x-6 gap-y-5 [--enter-delay:120ms] sm:grid-cols-2 lg:grid-cols-5 lg:grid-rows-[auto_auto_auto]">
         {figuresOf(report).map((figure) => (
-          <div key={figure.label} className="space-y-1">
+          <div
+            key={figure.label}
+            className="space-y-1 lg:row-span-3 lg:grid lg:grid-rows-subgrid lg:gap-y-1 lg:space-y-0"
+          >
             <FigureLabel figure={figure} />
-            <dd className="text-2xl font-semibold tracking-tight tabular-nums">{figure.figure}</dd>
+            <dd className="text-2xl font-semibold tracking-tight tabular-nums">
+              <CountingFigure text={figure.figure} />
+            </dd>
             <dd className="text-xs text-muted-foreground">{figure.detail}</dd>
           </div>
         ))}

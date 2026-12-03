@@ -56,6 +56,8 @@ export interface ListingStoreStatus {
   publishedAt: Date | null;
   storeName: string;
   marketplace: (typeof storeConnections.$inferSelect)["marketplace"];
+  /** The reseller disconnected this store: nothing on it can be paused, resumed or synced. */
+  storeDisconnected: boolean;
 }
 
 /** One product listing with its status in every store it was sent to. */
@@ -104,17 +106,22 @@ function hasTargetWith(status: ListingTargetStatus | undefined): SQL {
   return sql`exists (select 1 from ${listingTargets} where ${listingTargets.listingId} = ${listings.id}${targetFilter})`;
 }
 
+/** Whether the listing is live on a store the reseller has not disconnected. */
+function hasLiveTargetOnLinkedStore(): SQL {
+  return sql`exists (select 1 from ${listingTargets} inner join ${storeConnections} on ${storeConnections.id} = ${listingTargets.storeConnectionId} where ${listingTargets.listingId} = ${listings.id} and ${listingTargets.status} = 'published' and ${storeConnections.status} <> 'disconnected')`;
+}
+
 /**
  * The status tab a listing belongs to. A live listing the supplier's catalog stops (inactive
- * product or supplier, cost above the price) sells nothing: it counts as paused, the word its
- * card shows, and leaves the live tab.
+ * product or supplier, cost above the price) or whose store was disconnected sells nothing
+ * through SellBridge: it counts as paused and leaves the live tab.
  */
 function inStatusTab(status: ListingTargetStatus | undefined): SQL {
   if (status === "published") {
-    return sql`(${hasTargetWith("published")} and ${listingSellableByProduct()})`;
+    return sql`(${hasLiveTargetOnLinkedStore()} and ${listingSellableByProduct()})`;
   }
   if (status === "paused") {
-    return sql`(${hasTargetWith("paused")} or (${hasTargetWith("published")} and not ${listingSellableByProduct()}))`;
+    return sql`(${hasTargetWith("paused")} or (${hasTargetWith("published")} and not (${hasLiveTargetOnLinkedStore()} and ${listingSellableByProduct()})))`;
   }
   return hasTargetWith(status);
 }
@@ -240,6 +247,7 @@ async function selectStoreStatuses(database: Database, ids: string[]) {
       updatedAt: listingTargets.updatedAt,
       storeName: storeConnections.shopName,
       marketplace: storeConnections.marketplace,
+      storeDisconnected: sql<boolean>`${storeConnections.status} = 'disconnected'`,
     })
     .from(listingTargets)
     .innerJoin(storeConnections, eq(storeConnections.id, listingTargets.storeConnectionId))

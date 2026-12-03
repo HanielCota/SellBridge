@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { schema } from "@sellbridge/database";
 import { recordWebhookEvent } from "@sellbridge/database/repositories";
-import { openShippingAddress } from "@sellbridge/marketplaces";
+import {
+  marketplaceError,
+  openShippingAddress,
+  ORDER_UNDER_REVIEW_CAUSE,
+} from "@sellbridge/marketplaces";
 import { encodeMockOrderResource } from "@sellbridge/marketplaces/testing";
 import { UnrecoverableError } from "bullmq";
 import { eq, inArray } from "drizzle-orm";
@@ -13,6 +17,7 @@ import {
   createTestTenants,
   createWorkerTestEnvironment,
 } from "../testing/fixtures.ts";
+import { ORDER_UNDER_REVIEW_NOTE } from "./store-order-catch-up.ts";
 import { createWebhookEventProcessor } from "./webhook-event.ts";
 
 const environment = createWorkerTestEnvironment();
@@ -343,5 +348,54 @@ describe("webhook-event processor: stock and held sales", () => {
     });
     expect(row?.processedAt).toBeInstanceOf(Date);
     expect(row?.error).toBe("Pedido simulado em formato inválido");
+  });
+});
+
+// Regression (production audit, 01/12/2026): a Shopee order in IN_CANCEL or TO_RETURN failed as a
+// temporary error, so its event was retried for 24 hours and then abandoned.
+describe("webhook-event processor: order under a cancellation or return review", () => {
+  const underReview = marketplaceError(
+    "A Shopee ainda está analisando o cancelamento ou a devolução deste pedido.",
+    { retryable: true, causes: [ORDER_UNDER_REVIEW_CAUSE] },
+  );
+  const processUnderReview = createWebhookEventProcessor({
+    ...environment,
+    acquireRateLimit,
+    requestStockSync,
+    requestAutoForward,
+    requestCatchUp: async () => {},
+    connectors: {
+      ...environment.connectors,
+      mock: {
+        ...environment.connectors.mock,
+        fetchOrder: async () => {
+          throw underReview;
+        },
+      },
+    },
+  });
+
+  it("closes the event with a note and keeps the stored sale as it was", async () => {
+    const externalOrderId = `SIM-REVIEW-${randomUUID()}`;
+    const stored = await recordEvent({
+      shopId,
+      resource: orderResource("MOCK-ITEM-WH", "paid", externalOrderId),
+    });
+    await processWebhook(job(stored));
+    const reviewed = await recordEvent({ shopId, resource: `review-${externalOrderId}` });
+
+    const outcome = await processUnderReview(job(reviewed));
+
+    expect(outcome).toBe("order_under_review");
+    const row = await database.query.webhookEvents.findFirst({
+      where: eq(schema.webhookEvents.id, reviewed),
+    });
+    expect(row?.processedAt).toBeInstanceOf(Date);
+    expect(row?.error).toBe(ORDER_UNDER_REVIEW_NOTE);
+    const order = await database.query.orders.findFirst({
+      where: eq(schema.orders.externalOrderId, externalOrderId),
+      columns: { status: true },
+    });
+    expect(order?.status).toBe("paid");
   });
 });

@@ -33,7 +33,10 @@ export function SupportLayout({
       {area === "platform" ? (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
           <div className="min-w-0 space-y-4">{children}</div>
-          <aside aria-label="Sobre o atendimento" className="space-y-4">
+          <aside
+            aria-label="Sobre o atendimento"
+            className="motion-grid grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4 [--enter-delay:120ms]"
+          >
             <ServiceCard />
             <TopicsCard kind={kind} />
           </aside>

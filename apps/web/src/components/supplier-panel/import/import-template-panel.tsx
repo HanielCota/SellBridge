@@ -67,9 +67,8 @@ function CategoryList({ files }: { files: Files }) {
     <Disclosure title="Categorias aceitas" amount={count.format(categories.length)}>
       <ul className="space-y-1 text-sm text-muted-foreground">
         {categories.map((category) => (
-          <li key={category.slug}>
-            {category.name}: <code className="font-mono text-footnote">{category.slug}</code>
-          </li>
+          // The sheet takes the name as it reads here; the internal code stays out of sight.
+          <li key={category.slug}>{category.name}</li>
         ))}
         {categories.length === 0 ? (
           <li>Nenhuma categoria cadastrada; deixe a coluna vazia.</li>

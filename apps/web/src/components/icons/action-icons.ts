@@ -54,7 +54,6 @@ import {
   ShieldUserIcon,
   ShopIcon,
   SpeedometerMiddleIcon,
-  StarHalfIcon,
   StarIcon,
   TagIcon,
   TagPriceIcon,
@@ -228,7 +227,7 @@ export const ACTION_ICONS = {
   },
   /** Moderating reviews; the half star never reads as `setCover`'s full star. */
   reviewModeration: {
-    icon: StarHalfIcon,
+    icon: StarIcon,
     hint: "O que os revendedores escreveram sobre os fornecedores",
   },
   /** Menu items that only had a place in the account menu or inside another page. */

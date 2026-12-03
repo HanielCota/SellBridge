@@ -31,6 +31,7 @@ import {
   oauthCallbackUrl,
   tokenCipher,
 } from "@/lib/server/marketplaces";
+import { recordImpersonatedCall } from "@/lib/server/impersonation";
 import { enqueueStoreOrderCatchUp } from "@/lib/server/queues";
 import { requireSellerRequest, type TenantSession } from "@/lib/server/tenant-session";
 import { checkBuyerAddressAfterConnect } from "./buyer-address.server";
@@ -166,10 +167,6 @@ export async function handleOAuthStart(request: Request, marketplaceParam: strin
   const session = await tenantOrLogin(request);
   if (!session) {
     return redirectTo(request, "/login", { redirect: "/lojas" });
-  }
-  // A shop connected during an admin's visit would stay tied to the customer after it.
-  if (session.impersonatedBy !== null) {
-    return storesPageWithError(request, "impersonating");
   }
   const marketplace = parseMarketplace(marketplaceParam);
   if (!marketplace) {
@@ -331,10 +328,6 @@ export async function handleOAuthCallback(
   if (!session) {
     return redirectTo(request, "/login", { redirect: "/lojas" });
   }
-  // A shop connected during an admin's visit would stay tied to the customer after it.
-  if (session.impersonatedBy !== null) {
-    return storesPageWithError(request, "impersonating");
-  }
   const marketplace = parseMarketplace(marketplaceParam);
   if (!marketplace) {
     return storesPageWithError(request, "unknown_marketplace");
@@ -375,6 +368,19 @@ async function completeOAuthConnection(
     supplierId: string | null;
   },
 ) {
+  // A visit may connect or reconnect it, under the admin's name; nothing is saved when that
+  // trail fails (its refusal is not a plan limit, so it is answered here).
+  try {
+    await recordImpersonatedCall({
+      impersonatedBy: session.impersonatedBy,
+      customerId: session.userId,
+      functionName: "stores.connect",
+      method: "POST",
+    });
+  } catch (error) {
+    logger.warn("store.connect_not_recorded", { tenantId: session.tenantId, marketplace, error });
+    return storesPageWithError(request, "failed");
+  }
   try {
     const store = await connectStore({
       tenantId: session.tenantId,

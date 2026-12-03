@@ -33,7 +33,7 @@ async function verifiedCustomer(browser: import("@playwright/test").Browser, nam
   return { id: row.id, email };
 }
 
-test("o admin dentro da conta do cliente: o que fica travado e o que fica registrado", async ({
+test("o admin dentro da conta do cliente: o que pode fazer e o que fica registrado", async ({
   browser,
 }) => {
   test.setTimeout(120_000);
@@ -46,20 +46,28 @@ test("o admin dentro da conta do cliente: o que fica travado e o que fica regist
   await page.getByRole("button", { name: "Entrar como cliente" }).click();
   const banner = page.getByRole("complementary", { name: "Acesso como cliente" });
   await expect(banner).toContainText("até");
-  await expect(banner).toContainText("ficam bloqueados");
+  await expect(banner).toContainText("Só fica bloqueado o que fala em nome do cliente");
   await waitForHydration(page);
 
   await gotoHydrated(page, "/integracoes");
   await openDeveloperArea(page);
-  await expect(page.getByRole("button", { name: "Nova chave" }).first()).toBeDisabled();
+  // Keys, stores and the rest of the account are the visit's to fix; tickets stay the customer's.
+  await page.getByRole("button", { name: "Nova chave" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Nova chave de API" });
+  await dialog.getByLabel("Nome da chave").fill("Chave da visita");
+  await dialog.getByRole("button", { name: "Criar chave" }).click();
+  const created = page.getByRole("dialog", { name: "Chave criada" });
+  await created.getByRole("button", { name: "Já guardei a chave" }).click();
+  await expect(page.getByRole("listitem", { name: "Chave da visita" })).toBeVisible();
 
   await gotoHydrated(page, "/lojas");
-  await expect(page.getByText("Conectar e desconectar lojas ficam travados")).toBeVisible();
+  await expect(page.getByText("Indisponível durante o acesso como cliente")).toHaveCount(0);
 
   await banner.getByRole("button", { name: "Voltar à equipe" }).click();
   await expect(page).toHaveURL(/\/admin\/clientes/);
   await gotoHydrated(page, `/admin/clientes/${customer.id}?secao=historico`);
   await expect(page.getByText("Saiu da conta do cliente")).toBeVisible();
+  await expect(page.getByText("Criou uma chave de API")).toBeVisible();
 
   // A new address loses the confirmed mark until its owner opens the link.
   const sections = page.getByRole("navigation", { name: "Seções da ficha" });

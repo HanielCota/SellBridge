@@ -72,6 +72,14 @@ function manualRefundIdOf(event: string, context: Record<string, unknown>): stri
   return event === "asaas.refund_refused" && typeof id === "string" ? id : null;
 }
 
+const TRACE_ID_PATTERN = /^[0-9a-f]{16}$/;
+
+/** The trace number of the latest occurrence, to open its whole path in "Registros". */
+function traceIdOf(context: Record<string, unknown>): string | null {
+  const traceId = context.traceId;
+  return typeof traceId === "string" && TRACE_ID_PATTERN.test(traceId) ? traceId : null;
+}
+
 export const adminGetProblem = createServerFn({ method: "GET" })
   .middleware([staffMiddleware("audit.view")])
   .validator(problemIdSchema)
@@ -87,6 +95,7 @@ export const adminGetProblem = createServerFn({ method: "GET" })
       heldPaymentId: heldPaymentIdOf(problem.event, context),
       manualRefundId: manualRefundIdOf(problem.event, context),
       canRetry: problemRetryOf(problem.event, context) !== null,
+      traceId: traceIdOf(context),
     };
   });
 

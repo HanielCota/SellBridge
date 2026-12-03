@@ -107,7 +107,8 @@ export function SupplierProductImport({ supplierId }: { supplierId: string }) {
   const state = useSupplierImport(supplierId);
   const busy = state.preview.isPending || state.apply.isPending;
   return (
-    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
+    // The steps rise with their three rows in order; the columns panel settles in beside them.
+    <div className="motion-grid grid items-start gap-6 [--enter-delay:80ms] lg:grid-cols-[minmax(0,1fr)_minmax(0,360px)]">
       <div className="min-w-0 space-y-4">
         {state.apply.isSuccess ? (
           <ImportDone
