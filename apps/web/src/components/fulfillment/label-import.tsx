@@ -6,38 +6,33 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { LABEL_FILE_ACCEPT, readLabelAddress } from "@/features/fulfillment/label-file";
 import type { LabelAddress } from "@/features/fulfillment/shipping-label";
+import { labelAddressOutcome } from "@/features/fulfillment/label-address-outcome";
 import { errorMessage } from "@/lib/errors";
-
-/** Fields the forward form needs before it can send: a label missing any of them is flagged. */
-const REQUIRED_FIELDS = [
-  "street",
-  "number",
-  "neighborhood",
-  "city",
-  "state",
-  "postalCode",
-] as const;
 
 /**
  * Reads the buyer's address from the shipping label the marketplace issued (PDF, photo, ZPL, TXT) and
  * fills the forward form with it. The file is read in the browser and never uploaded.
  */
-function LabelImportButton({ onAddress }: { onAddress: (address: LabelAddress) => void }) {
+export function LabelImportButton({
+  onAddress,
+  label = "Preencher com a etiqueta",
+}: {
+  onAddress: (address: LabelAddress) => void;
+  label?: string;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const read = useMutation({
     mutationFn: readLabelAddress,
     onSuccess: (address) => {
-      if (Object.keys(address).length === 0) {
-        toast.error("Não encontramos o endereço nesta etiqueta. Preencha os campos abaixo.");
+      const outcome = labelAddressOutcome(address);
+      if (outcome.filled) {
+        onAddress(address);
+      }
+      if (outcome.complete) {
+        toast.success(outcome.message);
         return;
       }
-      onAddress(address);
-      const missing = REQUIRED_FIELDS.filter((key) => address[key] === undefined);
-      if (missing.length > 0) {
-        toast.warning("Parte do endereço não estava na etiqueta. Complete os campos vazios.");
-        return;
-      }
-      toast.success("Endereço lido da etiqueta. Confira os campos antes de encaminhar.");
+      toast.warning(outcome.message);
     },
     onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
@@ -46,11 +41,12 @@ function LabelImportButton({ onAddress }: { onAddress: (address: LabelAddress) =
       <Button
         variant="outline"
         type="button"
+        className="h-auto min-h-11 w-full py-2 text-balance whitespace-normal sm:w-auto"
         disabled={read.isPending}
         onClick={() => input.current?.click()}
       >
         <Icon icon={FileSendIcon} aria-hidden="true" />
-        {read.isPending ? "Lendo etiqueta…" : "Preencher com a etiqueta"}
+        {read.isPending ? "Lendo etiqueta…" : label}
       </Button>
       <input
         ref={input}
