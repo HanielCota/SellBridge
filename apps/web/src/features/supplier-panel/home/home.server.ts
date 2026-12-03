@@ -89,7 +89,6 @@ async function loadHomeOrders(supplierId: string, now: Date) {
   };
 }
 
-/** The "Início" page: one list of what needs the supplier, and the health in one line. */
 interface HomeLoadedSummary {
   readonly supplierId: string;
   readonly acceptTotal: number;
@@ -111,6 +110,7 @@ export function logSupplierHomeLoaded(summary: HomeLoadedSummary, refresh: boole
   logger.info("supplier_panel.home_loaded", { ...summary });
 }
 
+/** The "Início" page: one list of what needs the supplier, and the health in one line. */
 export async function loadSupplierHome(
   supplierId: string,
   options: { readonly refresh: boolean } = { refresh: false },
