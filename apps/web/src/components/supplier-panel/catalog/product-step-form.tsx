@@ -1,6 +1,6 @@
 import { ArrowLeftIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -8,7 +8,10 @@ import { PageHeader } from "@/components/layout/page-header";
 import { PanelNotice } from "../panel-notice";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { supplierPanelProductFormQueryOptions } from "@/features/supplier-panel/catalog/catalog.queries";
+import {
+  dropClosedProductForm,
+  supplierPanelProductFormQueryOptions,
+} from "@/features/supplier-panel/catalog/catalog.queries";
 import { isFormSwitchFresh } from "@/features/supplier-panel/catalog/form-switch";
 import {
   inputIdOf,
@@ -363,7 +366,15 @@ export function ProductStepForm({
   onChooseGrid,
 }: ProductStepFormProps) {
   const [draftId] = useState(() => productId ?? crypto.randomUUID());
+  const queryClient = useQueryClient();
   const query = useQuery(supplierPanelProductFormQueryOptions(supplierId, productId));
+  useEffect(() => {
+    if (productId === undefined) {
+      return undefined;
+    }
+    // After the commit, so the query's own observer has already let go of it.
+    return () => queueMicrotask(() => dropClosedProductForm(queryClient, supplierId, productId));
+  }, [queryClient, supplierId, productId]);
   if (query.isPending) {
     return <Skeleton className="h-[32rem] rounded-3xl" aria-label="Carregando produto" />;
   }
