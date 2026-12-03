@@ -78,4 +78,20 @@ describe("Mercado Livre order bounds", () => {
     const blank = orderSchema.parse({ ...base, buyer: { id: 1, nickname: " " } });
     expect(mapMercadoLivreOrder(blank).buyerName).toBeNull();
   });
+
+  it("tells apart the sizes of one classic ad, and keeps a plain ad's id as it is", () => {
+    const sized = (variation_id: number | null) =>
+      orderSchema.parse({
+        ...base,
+        order_items: [{ ...line, item: { ...line.item, variation_id } }],
+      });
+
+    const small = mapMercadoLivreOrder(sized(174_000_001)).items[0]?.externalListingId;
+    const large = mapMercadoLivreOrder(sized(174_000_002)).items[0]?.externalListingId;
+    const plain = mapMercadoLivreOrder(sized(null)).items[0]?.externalListingId;
+
+    expect(small).toBe(`${line.item.id}:174000001`);
+    expect(large).toBe(`${line.item.id}:174000002`);
+    expect(plain).toBe(line.item.id);
+  });
 });

@@ -21,7 +21,7 @@ export interface LinkableItem {
   id: string;
   title: string;
   quantity: number;
-  /** Shopee sent the ad id, so the ad's next sales arrive tied too. */
+  /** The marketplace sent the ad id, so the ad's next sales of this size arrive tied too. */
   adKnown: boolean;
 }
 
@@ -67,7 +67,7 @@ function linkedToast(result: { linkedItems: number; remembered: boolean }): stri
 }
 
 /**
- * Ties an item sold from an ad made directly on Shopee to the catalog product it is, so the
+ * Ties an item sold from an ad made directly on Shopee or Mercado Livre to the catalog product it is, so the
  * order can go to the supplier. Inline, not a dialog: the form may already sit in one.
  */
 export function ItemProductLink({
@@ -233,7 +233,10 @@ function LinkConfirmation({
           {item.quantity > 1 ? ` (${item.quantity} unidades: ${formatCents(totalCents)})` : ""}.
         </li>
         {item.adKnown ? (
-          <li>As próximas vendas deste anúncio da Shopee já chegam ligadas a este produto.</li>
+          <li>
+            As próximas vendas deste anúncio, no mesmo tamanho e cor, já chegam ligadas a este
+            produto.
+          </li>
         ) : null}
         <li>Depois de enviar ao fornecedor, só a equipe consegue trocar o produto.</li>
       </ul>

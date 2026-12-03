@@ -81,7 +81,9 @@ const ADDRESS_INPUTS: Partial<
 const FIELD_ID_PREFIX = "forward-";
 /** An item with no product, sold on Shopee: the reseller ties it to the catalog product. */
 function isLinkable(detail: Detail, item: Detail["items"][number]): boolean {
-  return detail.order.marketplace === "shopee" && item.supplierId === null;
+  const linkableMarketplace =
+    detail.order.marketplace === "shopee" || detail.order.marketplace === "mercado_livre";
+  return linkableMarketplace && item.supplierId === null;
 }
 
 export function ForwardForm({
