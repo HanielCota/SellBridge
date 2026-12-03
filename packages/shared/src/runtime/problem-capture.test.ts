@@ -112,6 +112,7 @@ describe("captureProblem", () => {
     ["order.auto_forward_gave_up", "orders"],
     ["order.auto_forward_deferred", "orders"],
     ["store.held_event_check_failed", "orders"],
+    ["store.order_check_without_access", "orders"],
     ["erp.catalog_read_unconfigured", "invoices"],
     ["erp.catalog_export_unconfigured", "invoices"],
   ] as const)("records %s, a failure its worker ends without throwing, under %s", (event, area) => {
