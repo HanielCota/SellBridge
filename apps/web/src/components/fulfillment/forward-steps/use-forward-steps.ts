@@ -53,24 +53,23 @@ export function useForwardSteps(detail: Detail, onForwarded: (links: Forwarded) 
   const [step, setStep] = useState<ForwardStepId>(() => initialForwardStep(steps, address));
   const editing = useAddressEditing(setAddress);
   const lookupNote = useAutomaticAddressLookup(detail, editing.importAddress);
-  const send = useSend(detail.order.id, address, editing, onForwarded);
-  function showProblems(fields: readonly ForwardField[]) {
-    const problems = addressProblems(address);
-    const found: ForwardErrors = {};
-    for (const field of fields) {
-      const problem = problems[field];
-      if (problem !== undefined) {
-        found[field] = problem;
-      }
+  const send = useSend({
+    orderId: detail.order.id,
+    address,
+    editing,
+    onForwarded,
+    onProblem: showStepOf,
+  });
+  /** A problem found on sending takes the reseller back to the step where it is. */
+  function showStepOf(field: ForwardField) {
+    if (field === "notes") {
+      focusField(field);
+      return;
     }
-    editing.setErrors((previous) => ({ ...previous, ...found }));
-    const first = firstForwardErrorField(found);
-    if (first === null) {
-      return false;
-    }
-    document.getElementById(`${FORWARD_FIELD_ID_PREFIX}${first}`)?.focus();
-    return true;
+    setStep(field === "recipient" ? "recipient" : "address");
+    focusField(field);
   }
+  const showProblems = problemsShower(address, editing.setErrors);
   function goTo(target: ForwardStepId | null) {
     if (target !== null) {
       setStep(target);
@@ -99,13 +98,44 @@ export function useForwardSteps(detail: Detail, onForwarded: (links: Forwarded) 
   };
 }
 
-/** The notes and the click that creates the supplier orders, checked by the server's own schema. */
-function useSend(
-  orderId: string,
+/** Shows the address problems of `fields` under them; whether there was any. */
+function problemsShower(
   address: DeliveryAddress,
-  editing: ReturnType<typeof useAddressEditing>,
-  onForwarded: (links: Forwarded) => Promise<void>,
+  setErrors: (update: (previous: ForwardErrors) => ForwardErrors) => void,
 ) {
+  return (fields: readonly ForwardField[]): boolean => {
+    const problems = addressProblems(address);
+    const found: ForwardErrors = {};
+    for (const field of fields) {
+      const problem = problems[field];
+      if (problem !== undefined) {
+        found[field] = problem;
+      }
+    }
+    setErrors((previous) => ({ ...previous, ...found }));
+    const first = firstForwardErrorField(found);
+    if (first === null) {
+      return false;
+    }
+    focusField(first);
+    return true;
+  };
+}
+
+/** The notes and the click that creates the supplier orders, checked by the server's own schema. */
+function useSend({
+  orderId,
+  address,
+  editing,
+  onForwarded,
+  onProblem,
+}: {
+  orderId: string;
+  address: DeliveryAddress;
+  editing: ReturnType<typeof useAddressEditing>;
+  onForwarded: (links: Forwarded) => Promise<void>;
+  onProblem: (field: ForwardField) => void;
+}) {
   const [notesChecked, setNotesChecked] = useState(false);
   const forward = useMutation({
     mutationFn: async () => {
@@ -124,8 +154,9 @@ function useSend(
     const parsed = forwardOrderSchema.safeParse({ orderId, address, notes: editing.notes });
     const found = parsed.success ? {} : forwardErrorsByField(parsed.error.issues);
     editing.setErrors(found);
-    if (firstForwardErrorField(found) !== null) {
-      toast.error("Confira os dados destacados antes de enviar.", { id: "action-error" });
+    const first = firstForwardErrorField(found);
+    if (first !== null) {
+      onProblem(first);
       return;
     }
     forward.mutate();
@@ -197,6 +228,13 @@ function useAutomaticAddressLookup(
     lookUp.mutate();
   }, [needed, lookUp]);
   return lookUp.isPending ? "Buscando o endereço no Mercado Livre…" : lookupNote;
+}
+
+/** After the step or the fields render: the field with the problem may not be on screen yet. */
+function focusField(field: ForwardField) {
+  requestAnimationFrame(() => {
+    document.getElementById(`${FORWARD_FIELD_ID_PREFIX}${field}`)?.focus();
+  });
 }
 
 function emptyAddress(buyerName: string | null): DeliveryAddress {

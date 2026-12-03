@@ -65,30 +65,3 @@ export function LabelImportButton({
     </>
   );
 }
-
-/** The ways to fill the buyer's address: the label file, and the marketplace's own API. */
-export function AddressImportBar({
-  onAddress,
-  marketplaceImport,
-}: {
-  onAddress: (address: LabelAddress) => void;
-  marketplaceImport: { isPending: boolean; mutate: () => void } | null;
-}) {
-  return (
-    <div className="flex flex-wrap gap-2">
-      <LabelImportButton onAddress={onAddress} />
-      {marketplaceImport === null ? null : (
-        <Button
-          variant="outline"
-          type="button"
-          disabled={marketplaceImport.isPending}
-          onClick={() => marketplaceImport.mutate()}
-        >
-          {marketplaceImport.isPending
-            ? "Buscando o endereço…"
-            : "Buscar o endereço no Mercado Livre"}
-        </Button>
-      )}
-    </div>
-  );
-}

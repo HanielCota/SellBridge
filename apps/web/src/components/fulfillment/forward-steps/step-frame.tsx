@@ -100,11 +100,27 @@ export function StepFooter({
   );
 }
 
-/** The step's "Continuar": checks the step first, so a problem shows before moving on. */
-export function ContinueButton({ onContinue }: { onContinue: () => void }) {
+/**
+ * The step's "Continuar": checks the step first, so a problem shows before moving on. Discreet
+ * when the step has another main button (the label import before the label is read).
+ */
+export function ContinueButton({
+  onContinue,
+  secondary = false,
+  label = "Continuar",
+}: {
+  onContinue: () => void;
+  secondary?: boolean;
+  label?: string;
+}) {
   return (
-    <Button type="button" className="w-full sm:w-auto" onClick={onContinue}>
-      Continuar
+    <Button
+      type="button"
+      variant={secondary ? "outline" : "default"}
+      className="w-full sm:w-auto"
+      onClick={onContinue}
+    >
+      {label}
     </Button>
   );
 }
