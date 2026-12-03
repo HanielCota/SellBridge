@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { AdminRowsSkeleton } from "@/components/admin-console/admin-rows-skeleton";
 import { AdminPanel } from "@/components/admin-console";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -64,7 +65,7 @@ export function ListingAiCosts() {
       description="Estimativa em dólar dos últimos 30 dias, com base no consumo informado pelos provedores."
       flush={Boolean(query.data?.length)}
     >
-      {query.isPending ? <output className="block">Carregando custos…</output> : null}
+      {query.isPending ? <AdminRowsSkeleton label="Carregando custos" rows={3} /> : null}
       {query.isError ? (
         <div className="flex flex-wrap items-center gap-3">
           <output>Não foi possível atualizar os custos de IA.</output>

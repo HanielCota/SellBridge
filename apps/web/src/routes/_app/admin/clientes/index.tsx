@@ -43,6 +43,7 @@ import { ErrorState } from "@/components/feedback/error-state";
 import { Button } from "@/components/ui/button";
 import { Hint, HintedText } from "@/components/ui/hint";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AdminRowsSkeleton } from "@/components/admin-console/admin-rows-skeleton";
 import type { RankedCustomer } from "@/features/admin/customer-ranking";
 import type { adminListCustomers } from "@/features/admin/customers.functions";
 import {
@@ -468,11 +469,7 @@ function IssuesBody({ search }: { search: CustomersSearch }) {
     customerIssuesQueryOptions({ query: search.query, issue: search.issue, queue: search.queue }),
   );
   if (query.isPending) {
-    return (
-      <div className="p-5">
-        <Skeleton className="h-72 rounded-xl" aria-label="Carregando pendências" />
-      </div>
-    );
+    return <AdminRowsSkeleton label="Carregando pendências" />;
   }
   if (query.isError) {
     return <PanelError error={query.error} onRetry={() => void query.refetch()} />;
