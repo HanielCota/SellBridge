@@ -17,7 +17,7 @@ import { logger } from "@sellbridge/shared/logger";
 import { type OrderCheckJob, QUEUE_NAMES } from "@sellbridge/shared/queues";
 import {
   decryptStoreCredentials,
-  expireStoreOnAuthError,
+  handleStoreAuthError,
   storeRateKey,
 } from "../lib/store-access.ts";
 import type { UnchangedReads } from "../lib/unchanged-reads.ts";
@@ -396,11 +396,14 @@ export async function checkStoreOrders(
     logger.info("order.check_store_done", { storeConnectionId: store.id, ...summary });
     return "checked";
   } catch (error) {
-    const expired = await expireStoreOnAuthError(dependencies.database, store, error);
-    if (!expired) {
+    const access = await handleStoreAuthError(dependencies.database, store, error);
+    if (access === "none") {
       throw error;
     }
-    reportStoreWithoutAccess(connector, store);
+    // A renewal is under way: the next check, after the token refresh run, reads these sales.
+    if (access === "expired") {
+      reportStoreWithoutAccess(connector, store);
+    }
     return "access_lost";
   }
 }

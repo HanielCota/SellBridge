@@ -12,7 +12,7 @@ import {
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
 import { userMessageOr } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
-import { expireStoreOnAuthError, resolveStoreCredentials } from "../lib/store-access.ts";
+import { handleStoreAuthError, resolveStoreCredentials } from "../lib/store-access.ts";
 import {
   DESCRIPTION_RUN_BUDGET_MILLISECONDS,
   resendPendingDescriptions,
@@ -75,9 +75,10 @@ async function syncOne(
       return "failed";
     }
     logger.warn("listing.sync_failed", { listingTargetId: target.targetId, error });
-    const expired = await expireStoreOnAuthError(dependencies.database, target.store, error);
+    const access = await handleStoreAuthError(dependencies.database, target.store, error);
     await recordSyncFailure(dependencies, target, userMessageOr(error, SYNC_FAILURE_REASON));
-    return expired ? "store_lost" : "failed";
+    // Renewing or expired, the store's other listings would be refused the same way this run.
+    return access === "none" ? "failed" : "store_lost";
   }
 }
 

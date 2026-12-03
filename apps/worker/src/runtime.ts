@@ -90,6 +90,10 @@ import { createSupplierApprovalProcessor } from "./processors/supplier-approval.
 import { createBuyerAddressCheckProcessor } from "./processors/buyer-address-check.ts";
 import { createTokenRefreshProcessor } from "./processors/token-refresh.ts";
 import {
+  EXPIRED_STORE_RECOVERY_JOB,
+  recoverExpiredStores,
+} from "./processors/expired-store-recovery.ts";
+import {
   createErpTokenRefreshProcessor,
   runTokenRefreshes,
 } from "./processors/erp-token-refresh.ts";
@@ -267,15 +271,7 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
   });
   const processPublish = createPublishListingProcessor(options);
   const processStock = createStockPriceSyncProcessor(options);
-  const processRefresh = createTokenRefreshProcessor({ database, connectors, cipher });
   const processDeletedStorePause = createDeletedStorePauseProcessor({ connectors, cipher });
-  const processErpRefresh = createErpTokenRefreshProcessor({
-    database,
-    refreshLockDatabase: context.refreshLockDatabase,
-    cipher,
-    blingCredentials: blingCredentials(),
-    fetchImplementation: fetch,
-  });
   return [
     tracedWorker(
       QUEUE_NAMES.listingAiDraft,
@@ -296,12 +292,36 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
       async (job) => processDeletedStorePause(toJobContext(job)),
       { connection, concurrency: 1 },
     ),
-    tracedWorker(
-      QUEUE_NAMES.tokenRefresh,
-      async () => runTokenRefreshes({ stores: processRefresh, erp: processErpRefresh }),
-      { connection, concurrency: 1 },
-    ),
+    tracedWorker(QUEUE_NAMES.tokenRefresh, createTokenRefreshJob(context), {
+      connection,
+      concurrency: 1,
+    }),
   ];
+}
+
+/** The token queue: the periodic store and ERP renewals, and the one-time expired store recovery. */
+function createTokenRefreshJob(context: WorkerContext) {
+  const { database, connectors, cipher } = context;
+  const processRefresh = createTokenRefreshProcessor({ database, connectors, cipher });
+  const processErpRefresh = createErpTokenRefreshProcessor({
+    database,
+    refreshLockDatabase: context.refreshLockDatabase,
+    cipher,
+    blingCredentials: blingCredentials(),
+    fetchImplementation: fetch,
+  });
+  return async (job: { name: string }) => {
+    if (job.name === EXPIRED_STORE_RECOVERY_JOB) {
+      return recoverExpiredStores({
+        database,
+        connectors,
+        cipher,
+        requestCatchUp: async (catchUp) =>
+          enqueueStoreOrderCatchUpJob(context.queues.webhookEvents, catchUp),
+      });
+    }
+    return runTokenRefreshes({ stores: processRefresh, erp: processErpRefresh });
+  };
 }
 
 /** Runs one ERP stock job by name: the periodic round, a full check or a notice's read. */
@@ -802,6 +822,18 @@ async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {
   await scheduleRecurring(queues.ticketClose, RETURN_DEADLINES_JOB_NAME, 15 * 60 * 1000);
   await scheduleRecurring(queues.supplierApproval, "check-pending-suppliers", 15 * 60 * 1000);
   await scheduleRecurring(queues.tokenRefresh, "refresh-expiring-tokens", 10 * 60 * 1000);
+  // Once: the fixed job id stays in the queue after it runs, so later boots do not add it again.
+  await queues.tokenRefresh.add(
+    EXPIRED_STORE_RECOVERY_JOB,
+    {},
+    {
+      jobId: EXPIRED_STORE_RECOVERY_JOB,
+      attempts: 3,
+      backoff: { type: "exponential", delay: 60_000 },
+      removeOnComplete: false,
+      removeOnFail: false,
+    },
+  );
   await scheduleRecurring(queues.shipmentTracking, "track-shipments", 30 * 60 * 1000);
   await scheduleRecurring(queues.orderCheck, ORDER_CHECK_DISPATCH_JOB, 15 * 60 * 1000);
   await scheduleRecurring(queues.claimSweep, "sweep-marketplace-claims", 24 * 60 * 60 * 1000);
