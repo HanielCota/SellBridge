@@ -143,7 +143,7 @@ function PanelInviteNotice({ token }: { token: string }) {
           pedido continua aqui até lá.
         </p>
         <Button variant="outline" disabled={isOpening} onClick={() => void openInvite()}>
-          {isOpening ? "Abrindo..." : "Criar meu acesso ao painel"}
+          {isOpening ? "Abrindo…" : "Criar meu acesso ao painel"}
         </Button>
         <InlineFormError message={failure} />
       </AlertDescription>

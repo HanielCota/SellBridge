@@ -179,7 +179,7 @@ function ProblemDetails({
           onClick={() => retry.mutate(shipmentId)}
         >
           <Icon icon={RestartIcon} aria-hidden="true" />
-          {retry.isPending ? "Enviando..." : "Tentar de novo"}
+          {retry.isPending ? "Enviando…" : "Tentar de novo"}
         </Button>
         <Button asChild variant="link">
           <a href={withProfile(`${SUPPLIER_PANEL_BASE_PATH}${fix.path}`)}>{fix.label}</a>

@@ -79,7 +79,7 @@ function NoticeActions({
         onClick={() => recheck.mutate(store.id)}
       >
         <Icon icon={RestartIcon} weight="bold" aria-hidden="true" />
-        {recheck.isPending ? "Conferindo..." : copy.actionLabel}
+        {recheck.isPending ? "Conferindo…" : copy.actionLabel}
       </Button>
       {copy.offersFalseAlarm ? (
         <Link

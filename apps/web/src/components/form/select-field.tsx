@@ -26,7 +26,7 @@ export function SelectField(props: {
   placeholder?: string;
   hint?: string;
   onValueChange: (value: string) => void;
-  /** Keeps the line under the field even when empty, so an error that shows pushes nothing down. */
+  /** Keeps the line under the field even when empty (on by default), like the text field. */
   reserveMessageLine?: boolean;
 }) {
   const errorId = `${props.id}-error`;
@@ -55,20 +55,12 @@ export function SelectField(props: {
           ))}
         </SelectContent>
       </Select>
-      {props.reserveMessageLine === true ? (
-        <FieldFooter errorId={errorId} message={props.error} note={props.hint} reserve />
-      ) : (
-        <>
-          {props.error === null ? null : (
-            <p id={errorId} className="text-sm text-destructive">
-              {props.error}
-            </p>
-          )}
-          {props.hint === undefined ? null : (
-            <p className="text-footnote text-muted-foreground">{props.hint}</p>
-          )}
-        </>
-      )}
+      <FieldFooter
+        errorId={errorId}
+        message={props.error}
+        note={props.hint}
+        reserve={props.reserveMessageLine ?? true}
+      />
     </div>
   );
 }

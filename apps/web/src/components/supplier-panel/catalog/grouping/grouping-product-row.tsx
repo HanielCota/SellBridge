@@ -46,6 +46,7 @@ function OptionField({
         label={label}
         value={value}
         errors={[]}
+        reserveMessageLine={false}
         maxLength={MAX_GRID_OPTION_LENGTH}
         disabled={disabled}
         onValueChange={onChange}

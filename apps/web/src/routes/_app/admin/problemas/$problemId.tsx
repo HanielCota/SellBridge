@@ -112,7 +112,7 @@ function RetryButton({ problem }: { problem: ProblemDetail }) {
   return (
     <Button disabled={mutation.isPending} onClick={() => mutation.mutate()}>
       <Icon icon={RestartIcon} aria-hidden="true" />
-      {mutation.isPending ? "Tentando de novo..." : "Tentar de novo"}
+      {mutation.isPending ? "Tentando de novo…" : "Tentar de novo"}
     </Button>
   );
 }
@@ -136,7 +136,7 @@ function ResolveButton({
         disabled={mutation.isPending}
         onClick={() => mutation.mutate(false)}
       >
-        {mutation.isPending ? "Reabrindo..." : "Reabrir problema"}
+        {mutation.isPending ? "Reabrindo…" : "Reabrir problema"}
       </Button>
     );
   }
@@ -147,7 +147,7 @@ function ResolveButton({
       onClick={() => mutation.mutate(true)}
     >
       <Icon icon={CheckIcon} aria-hidden="true" />
-      {mutation.isPending ? "Salvando..." : "Marcar como resolvido"}
+      {mutation.isPending ? "Salvando…" : "Marcar como resolvido"}
     </Button>
   );
 }
@@ -213,7 +213,7 @@ function MoneyResolve({ problem }: { problem: ProblemDetail }) {
         onClick={() => (confirmation === null ? mutation.mutate(true) : setAsking(true))}
       >
         <Icon icon={CheckIcon} aria-hidden="true" />
-        {mutation.isPending ? "Salvando..." : "Marcar como resolvido"}
+        {mutation.isPending ? "Salvando…" : "Marcar como resolvido"}
       </Button>
       {hint === null ? null : (
         <p id="money-resolve-hint" className="text-sm text-muted-foreground">
@@ -227,7 +227,7 @@ function MoneyResolve({ problem }: { problem: ProblemDetail }) {
           title={confirmation.title}
           description={confirmation.description}
           confirmLabel={confirmation.confirmLabel}
-          pendingLabel="Salvando..."
+          pendingLabel="Salvando…"
           cancelLabel="Voltar"
           isPending={mutation.isPending}
           onConfirm={() => mutation.mutate(true, { onSuccess: () => setAsking(false) })}

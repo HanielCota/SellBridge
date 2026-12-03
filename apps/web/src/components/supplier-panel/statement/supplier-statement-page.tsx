@@ -146,7 +146,7 @@ function LinesSection(props: SupplierStatementPageProps) {
           disabled={query.isFetchingNextPage}
           onClick={() => void query.fetchNextPage()}
         >
-          {query.isFetchingNextPage ? "Carregando..." : "Mostrar mais pedidos"}
+          {query.isFetchingNextPage ? "Carregando…" : "Mostrar mais pedidos"}
         </Button>
       ) : null}
     </div>

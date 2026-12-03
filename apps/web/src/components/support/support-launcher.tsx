@@ -1,9 +1,10 @@
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import { useRouterState } from "@tanstack/react-router";
 import { Popover } from "radix-ui";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavGlyph } from "@/components/layout/nav-glyph";
 import { SupportHelpPanel } from "@/components/layout/support-button";
+import { nextLauncherScroll, type LauncherScroll } from "@/features/support/launcher-scroll";
 import { isLauncherHidden, launcherTopic } from "@/features/support/launcher-topic";
 import { supportButtonLabel } from "@/features/support/response-time";
 import { badgeCount } from "@/lib/badge-count";
@@ -22,6 +23,22 @@ export function SupportLauncher({ unread, kind }: { unread: number; kind: Profil
   return <MovableSupportLauncher unread={unread} kind={kind} pathname={pathname} />;
 }
 
+/** Follows the page scroll; the CSS only acts on it on phone widths, where the button covers text. */
+function useTuckedAwayOnScroll(): boolean {
+  const [tuckedAway, setTuckedAway] = useState(false);
+  useEffect(() => {
+    let state: LauncherScroll = { anchorInPx: window.scrollY, tuckedAway: false };
+    const follow = () => {
+      const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
+      state = nextLauncherScroll(state, window.scrollY, maxScroll);
+      setTuckedAway(state.tuckedAway);
+    };
+    window.addEventListener("scroll", follow, { passive: true });
+    return () => window.removeEventListener("scroll", follow);
+  }, []);
+  return tuckedAway;
+}
+
 function MovableSupportLauncher({
   unread,
   kind,
@@ -33,6 +50,7 @@ function MovableSupportLauncher({
 }) {
   const { instructions, buttonProps } = useSupportPosition();
   const [open, setOpen] = useState(false);
+  const tuckedAway = useTuckedAwayOnScroll() && !open;
   const close = () => setOpen(false);
   // Outside <main>, so it needs a landmark of its own (axe "region").
   return (
@@ -43,6 +61,7 @@ function MovableSupportLauncher({
           aria-describedby={instructions}
           title="Falar com o suporte"
           className="staff-support-link"
+          data-tucked-away={tuckedAway ? "" : undefined}
           {...buttonProps}
         >
           <NavGlyph name="support" className="size-6" />

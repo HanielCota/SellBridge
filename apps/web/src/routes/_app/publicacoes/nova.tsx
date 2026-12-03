@@ -675,7 +675,7 @@ function PricePresets({
 }
 
 /**
- * Under the price: what is wrong with it, then how to fill it in. The unit cost stays on screen
+ * Under the price: how to fill it in, then what is wrong with it (on a line kept for it). The unit cost stays on screen
  * while the price is wrong, since it is what the reseller needs to fix it.
  */
 function PriceFieldNote({
@@ -687,14 +687,16 @@ function PriceFieldNote({
 }) {
   return (
     <>
-      {message ? (
-        <p id="price-error" className="text-sm text-destructive">
-          {message}
-        </p>
-      ) : null}
       <p id="price-hint" className="text-xs text-muted-foreground">
         Digite o preço ou toque numa sugestão. Seu custo: {formatCents(costCents)} por unidade.
       </p>
+      <div className="min-h-5">
+        {message ? (
+          <p id="price-error" className="text-sm text-destructive">
+            {message}
+          </p>
+        ) : null}
+      </div>
     </>
   );
 }
@@ -858,11 +860,13 @@ function StoreSelection({
           anúncio em Publicações.
         </p>
       ) : null}
-      {message ? (
-        <p role="alert" className="mt-2 text-sm text-destructive">
-          {message}
-        </p>
-      ) : null}
+      <div className="mt-2 min-h-5">
+        {message ? (
+          <p role="alert" className="text-sm text-destructive">
+            {message}
+          </p>
+        ) : null}
+      </div>
     </fieldset>
   );
 }

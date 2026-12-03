@@ -7,7 +7,10 @@ import { SmartDate } from "@/components/data/smart-date";
 import { Icon } from "@/components/icons/icon";
 import { TicketCategoryLabel } from "@/components/support/ticket-badges";
 import { TicketStatusBadge } from "@/components/support/ticket-status-badge";
-import { CUSTOMER_TICKET_STATUS_LABELS } from "@/features/support/customer-ticket-state";
+import {
+  CUSTOMER_TICKET_STATUS_LABELS,
+  showsNewReplyTag,
+} from "@/features/support/customer-ticket-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -50,10 +53,13 @@ function TicketRow({ ticket, kind }: { ticket: TicketSummary; kind: ProfileKind 
             {ticket.subject}
           </span>
           <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-muted-foreground">
+            <span className="w-full sm:hidden">
+              <TicketStatusBadge status={ticket.status} labels={CUSTOMER_TICKET_STATUS_LABELS} />
+            </span>
             <TicketCategoryLabel category={ticket.category} kind={kind} />
             <span aria-hidden="true">·</span>
             <SmartDate date={ticket.updatedAt} />
-            {ticket.hasUnread ? <UnreadTag>Resposta nova</UnreadTag> : null}
+            {showsNewReplyTag(ticket) ? <UnreadTag>Resposta nova</UnreadTag> : null}
           </span>
         </span>
         <span className="shrink-0 max-sm:hidden">

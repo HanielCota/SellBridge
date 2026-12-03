@@ -142,7 +142,7 @@ function ReadyInvite({ token, supplierName }: { token: string; supplierName: str
       title={`Ative o painel da ${supplierName}`}
       actions={
         <Button disabled={isActivating} onClick={() => void activate()}>
-          {isActivating ? "Ativando..." : "Ativar meu painel"}
+          {isActivating ? "Ativando…" : "Ativar meu painel"}
         </Button>
       }
     >
@@ -171,7 +171,7 @@ function WrongEmailInvite({ token, maskedEmail }: { token: string; maskedEmail: 
       title={`Este convite é para ${maskedEmail}`}
       actions={
         <Button disabled={isLeaving} onClick={() => void switchAccount()}>
-          {isLeaving ? "Saindo..." : "Sair e entrar com o e-mail certo"}
+          {isLeaving ? "Saindo…" : "Sair e entrar com o e-mail certo"}
         </Button>
       }
     >

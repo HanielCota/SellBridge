@@ -121,18 +121,25 @@ const MAIN_FIELDS = [
 ] as const;
 
 /** Where the suggested price came from, while it is still the one the cost gives. */
-function SuggestedPriceNote({ values }: { values: PanelFormValues }) {
+function suggestedPriceNote(values: PanelFormValues): string | undefined {
   const automatic = suggestedPriceFor(values.cost);
   if (values.suggestedPrice.trim() !== "" && values.suggestedPrice !== automatic) {
-    return null;
+    return undefined;
   }
-  return (
-    <p className="text-footnote text-muted-foreground">
-      {automatic === ""
-        ? "Preencha o custo e o preço sugerido vem calculado: custo + 50%."
-        : "Calculado pelo custo + 50%. Você pode mudar."}
-    </p>
-  );
+  return automatic === ""
+    ? "Preencha o custo e o preço sugerido vem calculado: custo + 50%."
+    : "Calculado pelo custo + 50%. Você pode mudar.";
+}
+
+/** The line under a field of this step: how the price is worked out, or the model title rule. */
+function fieldNote(
+  entry: { key: string; field: string },
+  values: PanelFormValues,
+  variant: string,
+): string | undefined {
+  if (entry.key === "suggestedPrice") return suggestedPriceNote(values);
+  if (variant === "model" && entry.field === "title") return MODEL_TITLE_HINT;
+  return undefined;
 }
 
 function errorsOf(errors: Readonly<Record<string, string>>, field: string): string[] {
@@ -384,6 +391,7 @@ function MainFields({
             inputMode={entry.inputMode}
             placeholder={entry.placeholder}
             maxLength={titleLimit(entry.field, variant)}
+            note={fieldNote(entry, values, variant)}
             {...(entry.code ? CODE_INPUT : {})}
             {...(entry.key === "stock" && stockFromBling
               ? {
@@ -393,10 +401,6 @@ function MainFields({
                 }
               : {})}
           />
-          {entry.key === "suggestedPrice" ? <SuggestedPriceNote values={values} /> : null}
-          {variant === "model" && entry.field === "title" ? (
-            <p className="text-footnote text-muted-foreground">{MODEL_TITLE_HINT}</p>
-          ) : null}
           {entry.key === "stock" && stockFromBling ? <StockFromBlingNote /> : null}
           <FieldReason field={entry.field} reasons={reasons} />
         </div>

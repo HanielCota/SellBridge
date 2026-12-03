@@ -36,7 +36,7 @@ function SuggestionList({
   onChoose: (category: MercadoLivreCategory) => void;
 }) {
   if (loading) {
-    return <p className="text-footnote text-muted-foreground">Buscando no Mercado Livre...</p>;
+    return <p className="text-footnote text-muted-foreground">Buscando no Mercado Livre…</p>;
   }
   if (categories === null) {
     return (
@@ -121,7 +121,7 @@ function categoryStatus(ficha: MercadoLivreFicha, title: string): string | null 
   if (title.trim().length < MIN_TITLE_FOR_CATEGORY) {
     return "Escreva o título do produto: o Mercado Livre sugere a categoria a partir dele.";
   }
-  return "Procurando a categoria no Mercado Livre...";
+  return "Procurando a categoria no Mercado Livre…";
 }
 
 /** Mercado Livre's guess for a saved grid: nothing changes until the supplier confirms it. */

@@ -58,10 +58,8 @@ function FiscalTextField(props: {
         autoComplete="off"
         errors={errorsOf(props.errors, props.field)}
         onValueChange={props.onValueChange}
+        note={props.hint}
       />
-      {props.hint === undefined ? null : (
-        <p className="text-footnote text-muted-foreground">{props.hint}</p>
-      )}
     </div>
   );
 }
