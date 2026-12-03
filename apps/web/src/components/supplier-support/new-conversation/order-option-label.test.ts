@@ -10,6 +10,11 @@ describe("orderOptionLabel", () => {
   });
 
   afterAll(() => {
+    // Assigning undefined to process.env stores the string "undefined", an invalid zone.
+    if (originalTimeZone === undefined) {
+      delete process.env.TZ;
+      return;
+    }
     process.env.TZ = originalTimeZone;
   });
 

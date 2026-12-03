@@ -390,9 +390,29 @@ describe("periodic order check of one store", () => {
     });
   });
 
-  it("expires a store whose token is refused, reports it, and the next store is still checked", async () => {
+  it("leaves a refused store with a refresh token to the renewal, without a problem report", async () => {
     const error = vi.spyOn(logger, "error");
     const refusedStore = await createTestStore(environment, tenants.first);
+    listOrders.mockRejectedValueOnce(marketplaceAuthError());
+
+    const refusedOutcome = await checkStoreOrders(dependencies, job(refusedStore.id));
+
+    expect(refusedOutcome).toBe("access_lost");
+    const [row] = await database
+      .select({ status: schema.storeConnections.status })
+      .from(schema.storeConnections)
+      .where(eq(schema.storeConnections.id, refusedStore.id));
+    expect(row?.status).toBe("connected");
+    expect(problemsReported(error, "store.order_check_without_access")).toEqual([]);
+  });
+
+  it("expires a refused store without a refresh token, reports it, and the next store is still checked", async () => {
+    const error = vi.spyOn(logger, "error");
+    const refusedStore = await createTestStore(environment, tenants.first);
+    await database
+      .update(schema.storeConnections)
+      .set({ refreshTokenEnc: null })
+      .where(eq(schema.storeConnections.id, refusedStore.id));
     listOrders.mockRejectedValueOnce(marketplaceAuthError());
 
     const refusedOutcome = await checkStoreOrders(dependencies, job(refusedStore.id));

@@ -1,5 +1,7 @@
+import { redirect } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { isAppError } from "@sellbridge/shared/errors";
+import { logger } from "@sellbridge/shared/logger";
 import { getCookie, getRequest, getRequestHeaders, setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { hasAcceptedTerms } from "@sellbridge/database/repositories";
@@ -11,7 +13,10 @@ import { auth, isGoogleSignInEnabled } from "@/lib/server/auth";
 import { buyerQuestionsEnabled } from "@/lib/server/buyer-questions-switch";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
+import { hasVisitEnded } from "@/lib/server/impersonation-window";
 import { listMemberships } from "@/lib/server/membership";
+import { findVisitingStaff } from "@/lib/server/visiting-staff";
+import { DEFAULT_RETURN_PATH } from "@/features/admin/impersonation-return";
 import { staffMiddleware } from "@/lib/server/middleware";
 import { resolveProfileId } from "@/lib/server/tenant-session";
 import { requestedProfileOf } from "@/lib/profile-param";
@@ -90,6 +95,9 @@ export const getAppSession = createServerFn({ method: "GET" }).handler(
     if (!session) {
       return null;
     }
+    if (await hasVisitEnded(session.session, findVisitingStaff)) {
+      return leaveEndedVisit();
+    }
     const role = session.user.role ?? "user";
     // Runs before every navigation and hover preload, so the two lookups go out together.
     const [profile, termsAccepted, contractSigningSince] = await Promise.all([
@@ -133,6 +141,31 @@ export const getAppSession = createServerFn({ method: "GET" }).handler(
     };
   },
 );
+
+/**
+ * An ended visit used to open the customer's pages with every call inside them refused. The tab
+ * goes back to the team account; when that is gone too, it is signed out and the login opens.
+ */
+async function leaveEndedVisit(): Promise<null> {
+  const headers = getRequestHeaders();
+  try {
+    await auth.api.stopImpersonating({ headers });
+  } catch (error) {
+    logger.warn("session.visit_stop_failed", { error });
+    await signOutEndedVisit(headers);
+    return null;
+  }
+  throw redirect({ href: DEFAULT_RETURN_PATH });
+}
+
+async function signOutEndedVisit(headers: Headers): Promise<void> {
+  try {
+    await auth.api.signOut({ headers });
+  } catch (error) {
+    // The visit stays refused by every server call; the login form replaces it on sign-in.
+    logger.warn("session.visit_sign_out_failed", { error });
+  }
+}
 
 /**
  * Only a profile signs; an account with none (the team) has nothing to sign, and with the switch

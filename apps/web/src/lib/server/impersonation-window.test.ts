@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { assertVisitNotOver, isImpersonationOver, mayKeepVisiting } from "./impersonation-window";
+import {
+  assertVisitNotOver,
+  hasVisitEnded,
+  isImpersonationOver,
+  mayKeepVisiting,
+} from "./impersonation-window";
 
 const NOW = new Date("2026-10-15T12:00:00Z");
 const minutesBefore = (minutes: number) => new Date(NOW.getTime() - minutes * 60_000);
@@ -50,5 +55,45 @@ describe("mayKeepVisiting", () => {
     const allowed = mayKeepVisiting(visitor);
 
     expect(allowed).toBe(false);
+  });
+});
+
+const allowedVisitor = async () => ({ role: "admin", banned: false });
+
+describe("hasVisitEnded", () => {
+  it("never ends the customer's own session", async () => {
+    const ended = await hasVisitEnded(
+      { impersonatedBy: null, createdAt: minutesBefore(600) },
+      allowedVisitor,
+    );
+
+    expect(ended).toBe(false);
+  });
+
+  it("keeps a visit inside the hour while its team member may visit", async () => {
+    const ended = await hasVisitEnded(
+      { impersonatedBy: "admin-1", createdAt: new Date() },
+      allowedVisitor,
+    );
+
+    expect(ended).toBe(false);
+  });
+
+  it("ends a visit past the hour, as every call of the visit refuses it", async () => {
+    const ended = await hasVisitEnded(
+      { impersonatedBy: "admin-1", createdAt: "2020-01-01T00:00:00Z" },
+      allowedVisitor,
+    );
+
+    expect(ended).toBe(true);
+  });
+
+  it("ends a visit whose team member was banned meanwhile", async () => {
+    const ended = await hasVisitEnded(
+      { impersonatedBy: "admin-1", createdAt: new Date() },
+      async () => ({ role: "admin", banned: true }),
+    );
+
+    expect(ended).toBe(true);
   });
 });

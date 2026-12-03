@@ -1,4 +1,5 @@
 import { schema } from "@sellbridge/database";
+import { findConnectionsExpiringBefore } from "@sellbridge/database/repositories";
 import { marketplaceAuthError } from "@sellbridge/marketplaces";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -7,7 +8,7 @@ import {
   createTestTenants,
   createWorkerTestEnvironment,
 } from "../testing/fixtures.ts";
-import { expireStoreOnAuthError } from "./store-access.ts";
+import { handleStoreAuthError } from "./store-access.ts";
 
 const environment = createWorkerTestEnvironment();
 const { database } = environment;
@@ -22,21 +23,53 @@ afterAll(async () => {
   await database.$client.end();
 });
 
-async function statusOf(storeId: string) {
-  const row = await database.query.storeConnections.findFirst({
+async function rowOf(storeId: string) {
+  return database.query.storeConnections.findFirst({
     where: eq(schema.storeConnections.id, storeId),
   });
-  return row?.status;
 }
 
-describe("expireStoreOnAuthError", () => {
+describe("handleStoreAuthError", () => {
   it("ignores errors that are not about credentials", async () => {
     const store = await createTestStore(environment, tenants.first);
-    expect(await expireStoreOnAuthError(database, store, new Error("timeout"))).toBe(false);
-    expect(await statusOf(store.id)).toBe("connected");
+
+    const outcome = await handleStoreAuthError(database, store, new Error("timeout"));
+
+    expect(outcome).toBe("none");
+    expect((await rowOf(store.id))?.status).toBe("connected");
   });
 
-  it("never expires a store reconnected after the refused call started", async () => {
+  it("hands a refused store with a refresh token to the next renewal instead of expiring it", async () => {
+    const store = await createTestStore(environment, tenants.first);
+    const refusedAt = new Date();
+
+    const outcome = await handleStoreAuthError(database, store, marketplaceAuthError(), refusedAt);
+
+    expect(outcome).toBe("renewing");
+    const row = await rowOf(store.id);
+    expect(row?.status).toBe("connected");
+    expect(row?.expiresAt?.getTime()).toBe(refusedAt.getTime());
+    const dueForRenewal = await findConnectionsExpiringBefore(
+      database,
+      new Date(refusedAt.getTime() + 60_000),
+    );
+    expect(dueForRenewal.map((connection) => connection.id)).toContain(store.id);
+  });
+
+  it("expires a refused store that has no refresh token", async () => {
+    const store = await createTestStore(environment, tenants.first);
+    await database
+      .update(schema.storeConnections)
+      .set({ refreshTokenEnc: null })
+      .where(eq(schema.storeConnections.id, store.id));
+
+    const outcome = await handleStoreAuthError(database, store, marketplaceAuthError());
+
+    expect(outcome).toBe("expired");
+    expect((await rowOf(store.id))?.status).toBe("expired");
+  });
+
+  it("never touches a store reconnected after the refused call started", async () => {
     const store = await createTestStore(environment, tenants.first);
     const staleCall = { id: store.id, accessTokenEnc: store.accessTokenEnc };
     // The seller reconnects: a new token is saved while a long sync still holds the old one.
@@ -44,11 +77,12 @@ describe("expireStoreOnAuthError", () => {
       .update(schema.storeConnections)
       .set({ accessTokenEnc: "enc-token-novo" })
       .where(eq(schema.storeConnections.id, store.id));
-    expect(await expireStoreOnAuthError(database, staleCall, marketplaceAuthError())).toBe(false);
-    expect(await statusOf(store.id)).toBe("connected");
 
-    const currentCall = { id: store.id, accessTokenEnc: "enc-token-novo" };
-    expect(await expireStoreOnAuthError(database, currentCall, marketplaceAuthError())).toBe(true);
-    expect(await statusOf(store.id)).toBe("expired");
+    const outcome = await handleStoreAuthError(database, staleCall, marketplaceAuthError());
+
+    expect(outcome).toBe("none");
+    const row = await rowOf(store.id);
+    expect(row?.status).toBe("connected");
+    expect(row?.expiresAt?.getTime()).toBe(store.expiresAt?.getTime());
   });
 });
