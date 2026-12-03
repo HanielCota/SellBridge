@@ -1001,7 +1001,7 @@ describe("a supplier's own Asaas account", () => {
   });
 
   test("does not take a charge the supplier marked as received in cash as the parcel paid", async () => {
-    vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
     mocks.findPayment.mockResolvedValue(parcel(direct));
 
     const result = await applyAsaasCharge(context, {
@@ -1011,6 +1011,10 @@ describe("a supplier's own Asaas account", () => {
 
     expect(result).toEqual({ kind: "ignored", reason: "settled_outside_asaas" });
     expect(mocks.apply).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(
+      "asaas.paid_charge_refused",
+      expect.objectContaining({ problemKey: "pay_1", refusal: "settled_outside_asaas" }),
+    );
   });
 
   test("does not take a paid charge whose SellBridge share was cancelled as the parcel paid", async () => {
@@ -1126,5 +1130,17 @@ describe("a supplier's own Asaas account", () => {
     }).catch(() => undefined);
 
     expect(mocks.markError).toHaveBeenCalled();
+  });
+
+  test("still records a charge received in cash on a subaccount SellBridge holds", async () => {
+    mocks.findPayment.mockResolvedValue(parcel({ status: "pending", providerPaymentId: null }));
+    mocks.apply.mockResolvedValue({ kind: "applied", payment: parcel() });
+
+    const result = await applyAsaasCharge(context, {
+      account,
+      charge: charge({ status: "RECEIVED_IN_CASH" }),
+    });
+
+    expect(result.kind).toBe("applied");
   });
 });
