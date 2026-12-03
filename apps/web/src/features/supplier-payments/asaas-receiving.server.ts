@@ -68,7 +68,7 @@ async function currentReview(context: AsaasContext | null, accounts: ReceivingAc
   if (context === null || asaas?.status !== "connected") {
     return { reviewStatus: asaas?.reviewStatus ?? null, documentsUrl: null };
   }
-  // A supplier's own account is reviewed by the team, not read from Asaas.
+  // A supplier's own account was checked when it connected: Asaas reviews only subaccounts.
   if (asaas.reviewStatus === "approved" || asaas.ownAccount) {
     return { reviewStatus: asaas.reviewStatus, documentsUrl: null };
   }
@@ -93,7 +93,7 @@ export async function loadAsaasReceiving(supplierId: string) {
   const { asaas, rule, confirmedDeliveries, receiving, choice } = accounts;
   return {
     available: context !== null,
-    /** A supplier whose CNPJ already has an Asaas account may give its wallet instead. */
+    /** A supplier whose CNPJ already has an Asaas account may connect it instead. */
     ownAccountsEnabled: context !== null && ownAsaasAccountsEnabled(),
     /** The admin requires an approved account to sell: without it, the products are hidden. */
     accountRequired: rules.receivingAccountSince !== null,
@@ -108,9 +108,8 @@ export async function loadAsaasReceiving(supplierId: string) {
         ? null
         : {
             status: asaas.status,
-            /** The supplier's own Asaas account, paid by split with nothing held. */
+            /** The supplier's own Asaas account: charged there, with nothing held. */
             ownAccount: asaas.ownAccount,
-            ownWalletId: asaas.ownAccount ? asaas.walletId : null,
             protectionMissing: asaas.lastError === PROTECTION_MISSING,
             reviewStatus: review.reviewStatus,
             documentsUrl: review.documentsUrl,
@@ -151,7 +150,7 @@ function documentTakenRefusal(supplierId: string): Error {
   if (!enabled) {
     logger.error("asaas.document_has_account", {
       reason:
-        "Um fornecedor não conseguiu abrir a conta de recebimento porque o CNPJ dele já tem conta no Asaas. Ligue ASAAS_OWN_ACCOUNTS_ENABLED quando o Asaas aceitar split para carteiras de fora, ou fale com ele.",
+        "Um fornecedor não conseguiu abrir a conta de recebimento porque o CNPJ dele já tem conta no Asaas. Ligue ASAAS_OWN_ACCOUNTS_ENABLED para ele conectar a conta própria, ou fale com ele.",
       problemKey: `asaas.document_has_account:${supplierId}`,
       supplierId,
     });

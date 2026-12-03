@@ -15,7 +15,7 @@ import { asaasReceivingQueryOptions } from "@/features/supplier-payments/asaas.q
 import { errorMessage } from "@/lib/errors";
 import { formatAbsoluteTime } from "@/lib/relative-time";
 import { AsaasAccountDialog } from "./asaas-account-dialog";
-import { OwnAsaasAccountCard, OwnWalletButton } from "./own-asaas-account-card";
+import { OwnAccountButton, OwnAsaasAccountCard } from "./own-asaas-account-card";
 import type { ContractAccountRule } from "./asaas-account-fields";
 import type { ButtonEmphasis } from "./receiving-emphasis";
 import { PaymentPill } from "./supplier-payment-badge";
@@ -109,7 +109,7 @@ function OpenCard(props: {
           Abrir minha conta no Asaas
         </Button>
         <span className="text-sm text-muted-foreground">Leva uns 3 minutos.</span>
-        {props.ownAccountsEnabled ? <OwnWalletButton supplierId={props.supplierId} /> : null}
+        {props.ownAccountsEnabled ? <OwnAccountButton supplierId={props.supplierId} /> : null}
       </div>
       <AsaasAccountDialog
         supplierId={props.supplierId}

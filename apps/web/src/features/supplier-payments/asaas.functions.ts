@@ -11,10 +11,10 @@ import {
 } from "@/lib/server/middleware";
 import { asaasAccountFormSchema } from "./asaas-account-form";
 import {
-  decideSupplierOwnAsaasWallet,
-  loadOwnAsaasWalletReview,
-  saveSupplierOwnAsaasWallet,
+  connectSupplierOwnAsaasAccount,
+  loadOwnAsaasAccountView,
 } from "./asaas-own-account.server";
+import { API_KEY_MAX_LENGTH } from "./own-asaas-account";
 import {
   chooseReceivingProvider,
   loadAsaasReceiving,
@@ -131,40 +131,21 @@ export const saveNewSupplierRuleFn = createServerFn({ method: "POST" })
       }),
   );
 
-const OWN_WALLET_MAX_LENGTH = 100;
-
-export const saveOwnAsaasWalletFn = createServerFn({ method: "POST" })
+export const connectOwnAsaasAccountFn = createServerFn({ method: "POST" })
   .middleware([supplierPanelMiddleware])
-  .validator(supplierInput.extend({ walletId: z.string().max(OWN_WALLET_MAX_LENGTH) }))
+  // A little over the key's limit, so a key pasted with stray text gets the readable refusal.
+  .validator(supplierInput.extend({ apiKey: z.string().max(API_KEY_MAX_LENGTH * 2) }))
   .handler(
     async ({ data, context }) =>
-      await saveSupplierOwnAsaasWallet({
+      await connectSupplierOwnAsaasAccount({
         supplierId: data.supplierId,
         userId: context.userId,
         actor: { viewerKind: context.viewer.kind, impersonatedBy: context.impersonatedBy },
-        walletId: data.walletId,
+        apiKey: data.apiKey,
       }),
   );
 
-export const getOwnAsaasWalletReviewFn = createServerFn({ method: "GET" })
+export const getOwnAsaasAccountViewFn = createServerFn({ method: "GET" })
   .middleware([staffMiddleware("settings.manage")])
   .validator(supplierInput)
-  .handler(async ({ data }) => await loadOwnAsaasWalletReview(data.supplierId));
-
-export const decideOwnAsaasWalletFn = createServerFn({ method: "POST" })
-  .middleware([staffMiddleware("settings.manage")])
-  .validator(
-    supplierInput.extend({
-      walletId: z.string().max(OWN_WALLET_MAX_LENGTH),
-      approved: z.boolean(),
-    }),
-  )
-  .handler(
-    async ({ data, context }) =>
-      await decideSupplierOwnAsaasWallet({
-        supplierId: data.supplierId,
-        walletId: data.walletId,
-        approved: data.approved,
-        staffUserId: context.userId,
-      }),
-  );
+  .handler(async ({ data }) => await loadOwnAsaasAccountView(data.supplierId));

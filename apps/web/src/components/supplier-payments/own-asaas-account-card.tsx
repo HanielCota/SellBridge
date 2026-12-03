@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { FloatingTextField } from "@/components/form/floating-field";
-import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,12 +11,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { saveOwnAsaasWalletFn } from "@/features/supplier-payments/asaas.functions";
+import { connectOwnAsaasAccountFn } from "@/features/supplier-payments/asaas.functions";
 import { asaasReceivingQueryOptions } from "@/features/supplier-payments/asaas.queries";
-import {
-  WALLET_ID_WHERE,
-  walletIdFormatProblem,
-} from "@/features/supplier-payments/own-asaas-account";
+import { CONNECT_OWN_ACCOUNT_LABEL } from "@/features/supplier-payments/own-asaas-account";
 import { errorMessage } from "@/lib/errors";
 import type { AsaasReceivingView } from "./asaas-receiving-card";
 import type { ButtonEmphasis } from "./receiving-emphasis";
@@ -49,73 +45,86 @@ function Shell({ badge, children }: { badge: ReactNode; children: ReactNode }) {
   );
 }
 
-function useSaveWallet(supplierId: string, onSaved: () => void) {
+function useConnect(supplierId: string, onConnected: () => void) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (walletId: string) =>
-      saveOwnAsaasWalletFn({ data: { supplierId, walletId } }),
-    onSuccess: async () => {
-      toast.success("Wallet ID salvo. Nossa equipe confere com o Asaas e libera.");
+    mutationFn: async (apiKey: string) =>
+      connectOwnAsaasAccountFn({ data: { supplierId, apiKey } }),
+    onSuccess: async ({ holderName }) => {
+      toast.success(
+        holderName === null
+          ? "Conta do Asaas conectada."
+          : `Conta do Asaas de ${holderName} conectada.`,
+      );
       await queryClient.invalidateQueries({
         queryKey: asaasReceivingQueryOptions(supplierId).queryKey,
       });
-      onSaved();
+      onConnected();
     },
   });
 }
 
-/** One field: the wallet id of the account the supplier already has at Asaas. */
-function OwnWalletDialog(props: {
+/** What the supplier does in its Asaas account before pasting the key, once. */
+function ConnectSteps() {
+  return (
+    <ol className="grid list-decimal gap-2 pl-5 text-sm">
+      <li>Entre no site do Asaas pelo computador. Pelo aplicativo do celular não dá.</li>
+      <li>
+        Abra <strong>Integrações › Segurança</strong> e toque em <strong>Habilitar Split</strong>.
+        Confirme com o código que chega por SMS.
+      </li>
+      <li>
+        Abra <strong>Integrações › Chaves de API</strong>, toque em <strong>Gerar chave</strong>, dê
+        o nome SellBridge e deixe <strong>desmarcada</strong> a opção de saque.
+      </li>
+      <li>Copie a chave e cole abaixo. O Asaas mostra a chave uma vez só.</li>
+    </ol>
+  );
+}
+
+function ConnectDialog(props: {
   supplierId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const [typed, setTyped] = useState("");
-  const [problem, setProblem] = useState<string | null>(null);
-  const save = useSaveWallet(props.supplierId, () => props.onOpenChange(false));
-  const submit = () => {
-    const found = walletIdFormatProblem(typed);
-    setProblem(found);
-    if (found === null) {
-      save.mutate(typed);
-    }
-  };
+  const connect = useConnect(props.supplierId, () => {
+    setTyped("");
+    props.onOpenChange(false);
+  });
   return (
     <Dialog open={props.open} onOpenChange={props.onOpenChange}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Receber na conta que você já tem no Asaas</DialogTitle>
-          <DialogDescription>{WALLET_ID_WHERE}</DialogDescription>
+          <DialogTitle>Conectar a conta que você já tem no Asaas</DialogTitle>
+          <DialogDescription>
+            Leva uns 5 minutos, uma vez só. Depois, os revendedores pagam direto nessa conta.
+          </DialogDescription>
         </DialogHeader>
+        <ConnectSteps />
         <FloatingTextField
-          id="own-asaas-wallet"
-          label="Wallet ID"
-          hint="Exemplo: 0b0e5f0c-1a2b-4c3d-8e4f-5a6b7c8d9e0f"
+          id="own-asaas-key"
+          label="Chave de API do Asaas"
+          hint="Começa com $aact_"
           autoComplete="off"
           spellCheck={false}
           value={typed}
-          errors={problem === null ? [] : [problem]}
+          errors={connect.isError ? [errorMessage(connect.error)] : []}
           onValueChange={(value) => {
             setTyped(value);
-            setProblem(null);
+            connect.reset();
           }}
-          onBlur={() => setProblem(typed.trim() === "" ? null : walletIdFormatProblem(typed))}
         />
         <p className="text-sm text-muted-foreground">
-          O dinheiro cai direto nessa conta quando o revendedor paga, sem ficar guardado até a
-          entrega. Nossa equipe confere a carteira com o Asaas antes do primeiro pedido.
+          Sem a opção de saque, o SellBridge não consegue tirar dinheiro da sua conta: só cria as
+          cobranças dos seus pedidos.
         </p>
-        {save.isError ? (
-          <Alert variant="destructive">
-            <AlertDescription>{errorMessage(save.error)}</AlertDescription>
-          </Alert>
-        ) : null}
         <DialogFooter className="gap-2">
           <Button variant="outline" onClick={() => props.onOpenChange(false)}>
             Voltar
           </Button>
-          <Button disabled={save.isPending} onClick={submit}>
-            {save.isPending ? "Salvando…" : "Salvar Wallet ID"}
+          <Button disabled={connect.isPending} onClick={() => connect.mutate(typed)}>
+            {connect.isPending ? "Conferindo com o Asaas…" : "Conectar conta"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -123,8 +132,8 @@ function OwnWalletDialog(props: {
   );
 }
 
-/** Opens the wallet form; quiet next to the main way of receiving, unless told otherwise. */
-export function OwnWalletButton(props: {
+/** Opens the connection; quiet next to the main way of receiving, unless told otherwise. */
+export function OwnAccountButton(props: {
   supplierId: string;
   label?: string;
   emphasis?: ButtonEmphasis;
@@ -137,22 +146,10 @@ export function OwnWalletButton(props: {
         variant={props.emphasis ?? "outline"}
         onClick={() => setOpen(true)}
       >
-        {props.label ?? "Já tenho conta no Asaas"}
+        {props.label ?? CONNECT_OWN_ACCOUNT_LABEL}
       </Button>
-      <OwnWalletDialog supplierId={props.supplierId} open={open} onOpenChange={setOpen} />
+      <ConnectDialog supplierId={props.supplierId} open={open} onOpenChange={setOpen} />
     </>
-  );
-}
-
-function WalletLine({ walletId }: { walletId: string | null }) {
-  if (walletId === null) {
-    return null;
-  }
-  return (
-    <p className="grid gap-0.5 text-sm">
-      <span className="text-muted-foreground">Wallet ID informado</span>
-      <span className="font-mono break-all">{walletId}</span>
-    </p>
   );
 }
 
@@ -172,65 +169,49 @@ function OwnAccountHowItWorks({ fee }: { fee: string }) {
   );
 }
 
-function ApprovedOwnAccount({ fee, walletId }: { fee: string; walletId: string | null }) {
+function ConnectedOwnAccount({ supplierId, fee }: { supplierId: string; fee: string }) {
   return (
-    <Shell badge={<PaymentPill tone="success">✓ Aprovada · sua conta do Asaas</PaymentPill>}>
+    <Shell badge={<PaymentPill tone="success">✓ Conectada · sua conta do Asaas</PaymentPill>}>
       <OwnAccountHowItWorks fee={fee} />
-      <WalletLine walletId={walletId} />
-      <a
-        href="https://www.asaas.com/login"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="inline-flex h-11 w-fit items-center text-sm text-foreground underline underline-offset-4"
-      >
-        Ver meu saldo no Asaas
-      </a>
+      <div className="flex flex-wrap items-center gap-3">
+        <a
+          href="https://www.asaas.com/login"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex h-11 w-fit items-center text-sm text-foreground underline underline-offset-4"
+        >
+          Ver meu saldo no Asaas
+        </a>
+        <OwnAccountButton supplierId={supplierId} label="Trocar a chave" emphasis="outline" />
+      </div>
     </Shell>
   );
 }
 
 /**
- * Recebimentos for a supplier receiving in the Asaas account its CNPJ already had: the wallet
- * waiting for the team, refused, or approved.
+ * Recebimentos for a supplier receiving in the Asaas account its CNPJ already had: connected, or
+ * waiting for a new key after Asaas stopped taking the one it gave.
  */
 export function OwnAsaasAccountCard(props: {
   supplierId: string;
   view: NonNullable<AsaasReceivingView["asaas"]>;
   fee: string;
 }) {
-  const { view } = props;
-  if (view.reviewStatus === "rejected") {
-    return (
-      <Shell badge={<PaymentPill tone="danger">Wallet ID recusado</PaymentPill>}>
-        <p className="text-sm">
-          Nossa equipe não conseguiu confirmar essa carteira no Asaas. {WALLET_ID_WHERE}
-        </p>
-        <WalletLine walletId={view.ownWalletId} />
-        <OwnWalletButton
-          supplierId={props.supplierId}
-          label="Informar outro Wallet ID"
-          emphasis="default"
-        />
-      </Shell>
-    );
+  if (props.view.status === "connected") {
+    return <ConnectedOwnAccount supplierId={props.supplierId} fee={props.fee} />;
   }
-  if (view.reviewStatus !== "approved") {
-    return (
-      <Shell
-        badge={<PaymentPill tone="warning">Em conferência · você ainda não recebe</PaymentPill>}
-      >
-        <p className="text-sm">
-          Nossa equipe está conferindo com o Asaas a carteira que você informou. Quando ela for
-          aprovada, esta tela mostra "Aprovada" e os pedidos novos já pagam nela.
-        </p>
-        <WalletLine walletId={view.ownWalletId} />
-        <OwnWalletButton
-          supplierId={props.supplierId}
-          label="Corrigir o Wallet ID"
-          emphasis="outline"
-        />
-      </Shell>
-    );
-  }
-  return <ApprovedOwnAccount fee={props.fee} walletId={view.ownWalletId} />;
+  return (
+    <Shell badge={<PaymentPill tone="danger">Reconecte sua conta do Asaas</PaymentPill>}>
+      <p className="text-sm">
+        O Asaas parou de aceitar a chave que você colou: ela pode ter sido apagada, ou desativada
+        depois de 3 meses sem uso. Enquanto isso, os revendedores não conseguem pagar os seus
+        pedidos. Gere uma chave nova no Asaas e cole aqui.
+      </p>
+      <OwnAccountButton
+        supplierId={props.supplierId}
+        label="Colar uma chave nova"
+        emphasis="default"
+      />
+    </Shell>
+  );
 }

@@ -1,33 +1,124 @@
 import {
-  decideOwnAsaasWallet,
-  findShipmentPaymentById,
+  findSupplierKnownDocuments,
   findSupplierPaymentAccount,
   saveOwnAsaasAccount,
 } from "@sellbridge/database/repositories";
-import { syncAsaasCharge } from "@sellbridge/payments/asaas";
+import {
+  ASAAS_SANDBOX_API_URL,
+  connectOwnAsaasAccount,
+  isAsaasError,
+  ownAccountWebhookToken,
+  OwnAsaasAccountRefusedError,
+  type AsaasContext,
+  type OwnAccountRefusal,
+} from "@sellbridge/payments/asaas";
 import { conflictError, validationError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
-import { z } from "zod";
-import { asaasContext, ownAsaasAccountsEnabled } from "./asaas.server";
+import {
+  asaasContext,
+  asaasNoticeEmail,
+  asaasWebhookUrl,
+  ownAsaasAccountsEnabled,
+} from "./asaas.server";
 import { paymentAccountOwnerRefusal, type PaymentAccountActor } from "./mercado-pago-connection";
-import { readOwnWalletId } from "./own-asaas-account";
+import { API_KEY_WHERE, apiKeyFormatProblem, shownDocument } from "./own-asaas-account";
 
 const OPTION_OFF =
-  "Receber por uma conta própria no Asaas ainda não está disponível. Fale com a nossa equipe.";
+  "Receber pela sua própria conta do Asaas ainda não está disponível. Fale com a nossa equipe.";
 const SUBACCOUNT_OPEN =
   "Sua conta no Asaas já foi aberta pelo SellBridge e recebe por ela. Não dá para trocar por outra conta.";
+const ASAAS_DOWN = "Não conseguimos falar com o Asaas agora. Tente de novo em alguns minutos.";
+const NO_NOTICE_EMAIL =
+  "O SellBridge ainda não está pronto para conectar contas do Asaas. Nossa equipe já foi avisada.";
+
+/** The query parameter naming the supplier on the notices of its own Asaas account. */
+export const OWN_ACCOUNT_NOTICE_PARAMETER = "fornecedor";
+
+/** Where the supplier's own Asaas account sends its payment notices. */
+export function ownAccountWebhookUrl(supplierId: string): string {
+  const url = new URL(asaasWebhookUrl());
+  url.searchParams.set(OWN_ACCOUNT_NOTICE_PARAMETER, supplierId);
+  return url.toString();
+}
+
+function isSandbox(context: AsaasContext): boolean {
+  return context.settings.apiUrl.startsWith(ASAAS_SANDBOX_API_URL);
+}
+
+function refusalMessage(error: OwnAsaasAccountRefusedError): string {
+  const messages: Record<OwnAccountRefusal, string> = {
+    key_refused: `O Asaas não aceitou essa chave. Confira se copiou a chave inteira, ou gere outra. ${API_KEY_WHERE}`,
+    key_lacks_permission: `Essa chave não tem as permissões que o SellBridge precisa. Gere uma chave nova sem mudar as permissões. ${API_KEY_WHERE}`,
+    other_document: `Essa chave é da conta do Asaas de outro CNPJ${
+      error.accountDocument === null ? "" : ` (${shownDocument(error.accountDocument)})`
+    }, diferente do seu cadastro no SellBridge. Use a chave da conta do seu CNPJ.`,
+    platform_account: `Essa chave é da conta do SellBridge, não da sua. ${API_KEY_WHERE}`,
+    no_wallet:
+      "O Asaas não informou a carteira dessa conta. Tente de novo em alguns minutos; se continuar, fale com a nossa equipe.",
+  };
+  return messages[error.reason];
+}
+
+async function refuseOverSubaccount(context: AsaasContext, supplierId: string): Promise<void> {
+  const current = await findSupplierPaymentAccount(context.database, {
+    supplierId,
+    provider: "asaas",
+  });
+  if (current !== null && !current.ownAccount && current.accessTokenEnc !== null) {
+    throw conflictError(SUBACCOUNT_OPEN);
+  }
+}
+
+async function checkWithAsaas(
+  context: AsaasContext,
+  input: { supplierId: string; apiKey: string },
+) {
+  const email = asaasNoticeEmail();
+  if (email === null) {
+    logger.error("asaas.own_account_without_notice_email", {
+      reason: "Conectar a conta própria do Asaas precisa de ADMIN_EMAILS para os avisos do Asaas.",
+      problemKey: "asaas.own_account_without_notice_email",
+    });
+    throw validationError(NO_NOTICE_EMAIL);
+  }
+  try {
+    return await connectOwnAsaasAccount(context, {
+      apiKey: input.apiKey,
+      knownDocuments: await findSupplierKnownDocuments(context.database, input.supplierId),
+      webhook: {
+        url: ownAccountWebhookUrl(input.supplierId),
+        email,
+        authToken: ownAccountWebhookToken(context, input.supplierId),
+      },
+    });
+  } catch (error) {
+    if (error instanceof OwnAsaasAccountRefusedError) {
+      logger.info("asaas.own_account_refused", {
+        supplierId: input.supplierId,
+        reason: error.reason,
+      });
+      throw validationError(refusalMessage(error));
+    }
+    if (isAsaasError(error)) {
+      logger.warn("asaas.own_account_unchecked", { supplierId: input.supplierId, error });
+      throw validationError(ASAAS_DOWN);
+    }
+    throw error;
+  }
+}
 
 /**
- * Saves the wallet of the supplier's own Asaas account, for a CNPJ that already had one. The
- * wallet waits for the team, which checks with Asaas that it is the supplier's before approving.
- * Only the supplier itself, and never over a subaccount SellBridge opened.
+ * Connects the Asaas account the supplier's CNPJ already had, with a key the supplier created
+ * there. The key is checked with Asaas first (it works, the account is the supplier's, and the
+ * payment notices are set up), and only then kept, encrypted. Only the supplier itself, and never
+ * over a subaccount SellBridge opened.
  */
-export async function saveSupplierOwnAsaasWallet(input: {
+export async function connectSupplierOwnAsaasAccount(input: {
   supplierId: string;
   userId: string;
   actor: PaymentAccountActor;
-  walletId: string;
-}): Promise<{ walletId: string }> {
+  apiKey: string;
+}): Promise<{ holderName: string | null; document: string | null }> {
   const refusal = paymentAccountOwnerRefusal(input.actor);
   if (refusal !== null) {
     throw validationError(refusal.replaceAll("conta Mercado Pago", "conta de recebimento"));
@@ -36,69 +127,35 @@ export async function saveSupplierOwnAsaasWallet(input: {
   if (context === null || !ownAsaasAccountsEnabled()) {
     throw validationError(OPTION_OFF);
   }
-  const read = readOwnWalletId(input.walletId, context.settings.walletId);
-  if ("problem" in read) {
-    throw validationError(read.problem);
+  const formatProblem = apiKeyFormatProblem(input.apiKey, isSandbox(context));
+  if (formatProblem !== null) {
+    throw validationError(formatProblem);
   }
-  const current = await findSupplierPaymentAccount(context.database, {
-    supplierId: input.supplierId,
-    provider: "asaas",
-  });
-  if (current !== null && !current.ownAccount && current.accessTokenEnc !== null) {
-    throw conflictError(SUBACCOUNT_OPEN);
-  }
+  await refuseOverSubaccount(context, input.supplierId);
+  const apiKey = input.apiKey.trim();
+  const connected = await checkWithAsaas(context, { supplierId: input.supplierId, apiKey });
   await saveOwnAsaasAccount(context.database, {
     supplierId: input.supplierId,
     userId: input.userId,
-    walletId: read.walletId,
+    accessTokenEnc: context.cipher.encrypt(apiKey),
+    walletId: connected.walletId,
   });
-  logger.error("asaas.own_wallet_to_check", {
-    reason:
-      "Um fornecedor informou o Wallet ID da conta própria dele no Asaas. Confirme com o Asaas que a carteira é desse CNPJ e está na lista de carteiras autorizadas, e aprove em Fornecedores.",
-    problemKey: `asaas.own_wallet:${input.supplierId}`,
-    supplierId: input.supplierId,
-  });
-  return { walletId: read.walletId };
+  logger.info("asaas.own_account_connected", { supplierId: input.supplierId });
+  return { holderName: connected.holderName, document: connected.document };
 }
 
-/**
- * The team's answer on a supplier's own Asaas wallet, for the wallet it looked at.
- *
- * @throws When the supplier changed the wallet meanwhile: the new one needs its own check.
- */
-export async function decideSupplierOwnAsaasWallet(input: {
-  supplierId: string;
-  walletId: string;
-  approved: boolean;
-  staffUserId: string;
-}): Promise<{ approved: boolean }> {
-  const context = asaasContext();
-  if (context === null) {
-    throw validationError("O Asaas não está configurado neste servidor.");
-  }
-  const decided = await decideOwnAsaasWallet(context.database, input);
-  if (!decided) {
-    throw conflictError(
-      "O fornecedor trocou o Wallet ID enquanto você conferia. Recarregue a página e confira o novo.",
-    );
-  }
-  logger.info("asaas.own_wallet_decided", {
-    supplierId: input.supplierId,
-    approved: input.approved,
-    staffUserId: input.staffUserId,
-  });
-  return { approved: input.approved };
+export interface OwnAsaasAccountView {
+  readonly connected: boolean;
+  readonly walletId: string | null;
+  readonly connectedAt: Date | null;
+  /** Why SellBridge stopped charging through it, in the team's words; null while it works. */
+  readonly problem: string | null;
 }
 
-export interface OwnAsaasWalletReview {
-  readonly walletId: string;
-  readonly reviewStatus: string | null;
-}
-
-/** The supplier's own Asaas wallet for the team's check, or null when it receives otherwise. */
-export async function loadOwnAsaasWalletReview(
+/** The supplier's own Asaas account for the team, or null when it receives otherwise. */
+export async function loadOwnAsaasAccountView(
   supplierId: string,
-): Promise<OwnAsaasWalletReview | null> {
+): Promise<OwnAsaasAccountView | null> {
   const context = asaasContext();
   if (context === null) {
     return null;
@@ -107,40 +164,13 @@ export async function loadOwnAsaasWalletReview(
     supplierId,
     provider: "asaas",
   });
-  if (account === null || !account.ownAccount || account.walletId === null) {
+  if (account === null || !account.ownAccount) {
     return null;
   }
-  return { walletId: account.walletId, reviewStatus: account.reviewStatus };
-}
-
-const shipmentPaymentReference = z.uuid();
-
-/**
- * A notice from SellBridge's own Asaas account about a parcel charge it issued for a supplier's
- * own account: the charge is read back and recorded.
- *
- * @returns Whether the notice was about such a charge.
- */
-export async function syncOwnAccountCharge(input: {
-  chargeId: string;
-  externalReference: string;
-}): Promise<boolean> {
-  const context = asaasContext();
-  const reference = shipmentPaymentReference.safeParse(input.externalReference);
-  if (context === null || !reference.success) {
-    return false;
-  }
-  const payment = await findShipmentPaymentById(context.database, reference.data);
-  if (payment?.provider !== "asaas") {
-    return false;
-  }
-  const account = await findSupplierPaymentAccount(context.database, {
-    supplierId: payment.supplierId,
-    provider: "asaas",
-  });
-  if (account?.ownAccount !== true) {
-    return false;
-  }
-  await syncAsaasCharge(context, { account, chargeId: input.chargeId });
-  return true;
+  return {
+    connected: account.status === "connected",
+    walletId: account.walletId,
+    connectedAt: account.connectedAt,
+    problem: account.lastError,
+  };
 }

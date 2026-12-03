@@ -1,31 +1,45 @@
 import { describe, expect, test } from "vitest";
-import { documentTakenMessage, isDocumentTakenRefusal, readOwnWalletId } from "./own-asaas-account";
+import {
+  apiKeyFormatProblem,
+  documentTakenMessage,
+  isDocumentTakenRefusal,
+  shownDocument,
+} from "./own-asaas-account";
 
-const PLATFORM_WALLET = "11111111-2222-4333-8444-555555555555";
+const SANDBOX_KEY = "$aact_hmlg_000MzkwODA2MWY2OGM3MWRlMDU2NWM3MzJlNzZmNGZhZGY6OjA";
+const PRODUCTION_KEY = "$aact_prod_000MzkwODA2MWY2OGM3MWRlMDU2NWM3MzJlNzZmNGZhZGY6OjA";
 
-describe("readOwnWalletId", () => {
-  test("keeps a pasted wallet id trimmed and in lower case", () => {
-    expect(readOwnWalletId("  0B0E5F0C-1A2B-4C3D-8E4F-5A6B7C8D9E0F ", PLATFORM_WALLET)).toEqual({
-      walletId: "0b0e5f0c-1a2b-4c3d-8e4f-5a6b7c8d9e0f",
-    });
+describe("apiKeyFormatProblem", () => {
+  test("takes a pasted production key, spaces around it included", () => {
+    expect(apiKeyFormatProblem(`  ${PRODUCTION_KEY} `, false)).toBeNull();
   });
 
-  test("asks for the wallet id when nothing was typed", () => {
-    expect(readOwnWalletId("   ", PLATFORM_WALLET)).toEqual({
-      problem: expect.stringContaining("Informe o Wallet ID"),
-    });
+  test("asks for the key when nothing was pasted", () => {
+    expect(apiKeyFormatProblem("   ", false)).toContain("Cole a chave de API");
   });
 
-  test("explains the format when the text is not a wallet id", () => {
-    expect(readOwnWalletId("minha-carteira", PLATFORM_WALLET)).toEqual({
-      problem: expect.stringContaining("36 letras e números"),
-    });
+  test("explains what an Asaas key looks like when the text is something else", () => {
+    expect(apiKeyFormatProblem("0b0e5f0c-1a2b-4c3d-8e4f-5a6b7c8d9e0f", false)).toContain(
+      "começa com $aact_",
+    );
   });
 
-  test("refuses SellBridge's own wallet", () => {
-    expect(readOwnWalletId(PLATFORM_WALLET.toUpperCase(), PLATFORM_WALLET)).toEqual({
-      problem: expect.stringContaining("do SellBridge"),
-    });
+  test("refuses a sandbox key on the real site", () => {
+    expect(apiKeyFormatProblem(SANDBOX_KEY, false)).toContain("ambiente de testes do Asaas");
+  });
+
+  test("refuses a real key on the test site", () => {
+    expect(apiKeyFormatProblem(PRODUCTION_KEY, true)).toContain("site de testes");
+  });
+
+  test("takes a sandbox key on the test site", () => {
+    expect(apiKeyFormatProblem(SANDBOX_KEY, true)).toBeNull();
+  });
+});
+
+describe("shownDocument", () => {
+  test("shows a CNPJ with its dots and dashes", () => {
+    expect(shownDocument("12345678000190")).toBe("12.345.678/0001-90");
   });
 });
 
@@ -48,11 +62,11 @@ describe("isDocumentTakenRefusal", () => {
 });
 
 describe("documentTakenMessage", () => {
-  test("points to the own-account option once it is on", () => {
-    expect(documentTakenMessage(true)).toContain("Já tenho conta no Asaas");
+  test("points to connecting the own account once that option is on", () => {
+    expect(documentTakenMessage(true)).toContain("Conectar minha conta do Asaas");
   });
 
-  test("says the team will help while the own-account option is off", () => {
+  test("says the team will help while the option is off", () => {
     expect(documentTakenMessage(false)).toContain("Nossa equipe já foi avisada");
   });
 });

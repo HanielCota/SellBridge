@@ -4,169 +4,123 @@ const mocks = vi.hoisted(() => ({
   environment: {
     APP_URL: "https://app.sellbridge.test",
     ADMIN_EMAILS: ["time@sellbridge.test"],
-    ASAAS_API_URL: "https://asaas.test/v3",
+    ASAAS_API_URL: "https://api.asaas.com/v3",
     ASAAS_API_KEY: "platform-key",
     ASAAS_WALLET_ID: "11111111-2222-4333-8444-555555555555",
     ASAAS_WEBHOOK_TOKEN: "t".repeat(40),
     ASAAS_OWN_ACCOUNTS_ENABLED: true,
   },
   findAccount: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
-  findPayment: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  knownDocuments: vi.fn<(...input: unknown[]) => Promise<string[]>>(),
   saveOwn: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
-  decide: vi.fn<(...input: unknown[]) => Promise<boolean>>(),
-  syncCharge: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  connect: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
   findSupplierPaymentAccount: mocks.findAccount,
-  findShipmentPaymentById: mocks.findPayment,
+  findSupplierKnownDocuments: mocks.knownDocuments,
   saveOwnAsaasAccount: mocks.saveOwn,
-  decideOwnAsaasWallet: mocks.decide,
 }));
 vi.mock("@sellbridge/payments/asaas", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@sellbridge/payments/asaas")>()),
-  syncAsaasCharge: mocks.syncCharge,
+  connectOwnAsaasAccount: mocks.connect,
 }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
 vi.mock("@/lib/server/marketplaces", () => ({
-  tokenCipher: { encrypt: (value: string) => value, decrypt: (value: string) => value },
+  tokenCipher: { encrypt: (value: string) => `enc:${value}`, decrypt: (value: string) => value },
 }));
 vi.mock("@/lib/server/environment", () => ({ environment: mocks.environment }));
 
-import { logger } from "@sellbridge/shared/logger";
-import {
-  decideSupplierOwnAsaasWallet,
-  saveSupplierOwnAsaasWallet,
-  syncOwnAccountCharge,
-} from "./asaas-own-account.server";
+import { OwnAsaasAccountRefusedError } from "@sellbridge/payments/asaas";
+import { connectSupplierOwnAsaasAccount } from "./asaas-own-account.server";
 
 const SUPPLIER_ID = "5f0c9a3e-6a1f-4d7e-9a43-8b2d1c3e4f50";
-const WALLET = "0b0e5f0c-1a2b-4c3d-8e4f-5a6b7c8d9e0f";
+const KEY = "$aact_prod_000MzkwODA2MWY2OGM3MWRlMDU2NWM3MzJlNzZmNGZhZGY6OjA";
 const supplier = {
   supplierId: SUPPLIER_ID,
   userId: "user-1",
   actor: { viewerKind: "supplier", impersonatedBy: null },
-  walletId: WALLET,
+  apiKey: ` ${KEY} `,
 } as const;
 
 beforeEach(() => {
   mocks.environment.ASAAS_OWN_ACCOUNTS_ENABLED = true;
   mocks.findAccount.mockResolvedValue(null);
-  vi.spyOn(logger, "error").mockImplementation(() => undefined);
+  mocks.knownDocuments.mockResolvedValue(["12345678000190"]);
+  mocks.connect.mockResolvedValue({
+    walletId: "wallet_own",
+    document: "12345678000190",
+    holderName: "Cestaria Própria Ltda",
+  });
 });
 
 afterEach(() => {
-  vi.restoreAllMocks();
-  for (const mock of [
-    mocks.findAccount,
-    mocks.findPayment,
-    mocks.saveOwn,
-    mocks.decide,
-    mocks.syncCharge,
-  ]) {
+  for (const mock of [mocks.findAccount, mocks.knownDocuments, mocks.saveOwn, mocks.connect]) {
     mock.mockReset();
   }
 });
 
-describe("saveSupplierOwnAsaasWallet", () => {
-  test("saves the wallet for the team to check and puts it on Problemas", async () => {
-    const result = await saveSupplierOwnAsaasWallet(supplier);
+describe("connectSupplierOwnAsaasAccount", () => {
+  test("keeps the key, encrypted, only after Asaas checked it", async () => {
+    const result = await connectSupplierOwnAsaasAccount(supplier);
 
-    expect(result).toEqual({ walletId: WALLET });
+    expect(result).toEqual({ holderName: "Cestaria Própria Ltda", document: "12345678000190" });
+    expect(mocks.connect).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        apiKey: KEY,
+        knownDocuments: ["12345678000190"],
+        webhook: expect.objectContaining({
+          url: `https://app.sellbridge.test/api/webhooks/asaas?fornecedor=${SUPPLIER_ID}`,
+          authToken: expect.stringMatching(/^[0-9a-f]{64}$/),
+        }),
+      }),
+    );
     expect(mocks.saveOwn).toHaveBeenCalledWith(
       {},
-      { supplierId: SUPPLIER_ID, userId: "user-1", walletId: WALLET },
-    );
-    expect(logger.error).toHaveBeenCalledWith(
-      "asaas.own_wallet_to_check",
-      expect.objectContaining({ problemKey: `asaas.own_wallet:${SUPPLIER_ID}` }),
+      expect.objectContaining({ accessTokenEnc: `enc:${KEY}`, walletId: "wallet_own" }),
     );
   });
 
-  test("refuses while the own-account option is off", async () => {
+  test("asks nothing of Asaas while the option is off", async () => {
     mocks.environment.ASAAS_OWN_ACCOUNTS_ENABLED = false;
 
-    await expect(saveSupplierOwnAsaasWallet(supplier)).rejects.toThrow("ainda não está disponível");
+    await expect(connectSupplierOwnAsaasAccount(supplier)).rejects.toThrow(
+      "ainda não está disponível",
+    );
+    expect(mocks.connect).not.toHaveBeenCalled();
+  });
+
+  test("explains a text that is not an Asaas key without asking Asaas", async () => {
+    await expect(
+      connectSupplierOwnAsaasAccount({ ...supplier, apiKey: "minha-chave" }),
+    ).rejects.toThrow("começa com $aact_");
+    expect(mocks.connect).not.toHaveBeenCalled();
+  });
+
+  test("tells the supplier Asaas refused the key, and keeps nothing", async () => {
+    mocks.connect.mockRejectedValue(new OwnAsaasAccountRefusedError("key_refused"));
+
+    await expect(connectSupplierOwnAsaasAccount(supplier)).rejects.toThrow(
+      "O Asaas não aceitou essa chave",
+    );
+    expect(mocks.saveOwn).not.toHaveBeenCalled();
+  });
+
+  test("names the CNPJ of an account that is not the supplier's", async () => {
+    mocks.connect.mockRejectedValue(
+      new OwnAsaasAccountRefusedError("other_document", "98765432000110"),
+    );
+
+    await expect(connectSupplierOwnAsaasAccount(supplier)).rejects.toThrow("98.765.432/0001-10");
     expect(mocks.saveOwn).not.toHaveBeenCalled();
   });
 
   test("never replaces a subaccount SellBridge opened", async () => {
-    mocks.findAccount.mockResolvedValue({ ownAccount: false, accessTokenEnc: "enc:key" });
+    mocks.findAccount.mockResolvedValue({ ownAccount: false, accessTokenEnc: "subaccount-key" });
 
-    await expect(saveSupplierOwnAsaasWallet(supplier)).rejects.toThrow(
+    await expect(connectSupplierOwnAsaasAccount(supplier)).rejects.toThrow(
       "já foi aberta pelo SellBridge",
     );
-    expect(mocks.saveOwn).not.toHaveBeenCalled();
-  });
-
-  test("refuses SellBridge's own wallet", async () => {
-    await expect(
-      saveSupplierOwnAsaasWallet({ ...supplier, walletId: mocks.environment.ASAAS_WALLET_ID }),
-    ).rejects.toThrow("do SellBridge");
-  });
-
-  test("refuses a team member visiting the supplier's panel", async () => {
-    await expect(
-      saveSupplierOwnAsaasWallet({
-        ...supplier,
-        actor: { viewerKind: "supplier", impersonatedBy: "staff-1" },
-      }),
-    ).rejects.toThrow("Durante a visita da equipe");
-    expect(mocks.saveOwn).not.toHaveBeenCalled();
-  });
-});
-
-describe("decideSupplierOwnAsaasWallet", () => {
-  test("tells the team to reload when the supplier changed the wallet meanwhile", async () => {
-    mocks.decide.mockResolvedValue(false);
-
-    await expect(
-      decideSupplierOwnAsaasWallet({
-        supplierId: SUPPLIER_ID,
-        walletId: WALLET,
-        approved: true,
-        staffUserId: "staff-1",
-      }),
-    ).rejects.toThrow("trocou o Wallet ID");
-  });
-});
-
-describe("syncOwnAccountCharge", () => {
-  test("records a charge SellBridge's account issued for a supplier's own account", async () => {
-    mocks.findPayment.mockResolvedValue({ provider: "asaas", supplierId: SUPPLIER_ID });
-    mocks.findAccount.mockResolvedValue({ ownAccount: true, supplierId: SUPPLIER_ID });
-
-    const handled = await syncOwnAccountCharge({
-      chargeId: "pay_1",
-      externalReference: "0b8f7a6e-1c2d-4e3f-8a9b-7c6d5e4f3a21",
-    });
-
-    expect(handled).toBe(true);
-    expect(mocks.syncCharge).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ chargeId: "pay_1" }),
-    );
-  });
-
-  test("leaves a notice about a subaccount's parcel to the subaccount's own notices", async () => {
-    mocks.findPayment.mockResolvedValue({ provider: "asaas", supplierId: SUPPLIER_ID });
-    mocks.findAccount.mockResolvedValue({ ownAccount: false, supplierId: SUPPLIER_ID });
-
-    const handled = await syncOwnAccountCharge({
-      chargeId: "pay_1",
-      externalReference: "0b8f7a6e-1c2d-4e3f-8a9b-7c6d5e4f3a21",
-    });
-
-    expect(handled).toBe(false);
-    expect(mocks.syncCharge).not.toHaveBeenCalled();
-  });
-
-  test("ignores a reference that is not a parcel payment", async () => {
-    const handled = await syncOwnAccountCharge({
-      chargeId: "pay_1",
-      externalReference: "plan:pro",
-    });
-
-    expect(handled).toBe(false);
-    expect(mocks.findPayment).not.toHaveBeenCalled();
+    expect(mocks.connect).not.toHaveBeenCalled();
   });
 });

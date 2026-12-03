@@ -1,37 +1,45 @@
-/** Asaas wallet ids are UUIDs (Integrações › Início on the supplier's Asaas account). */
-const WALLET_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { formatCnpj } from "@sellbridge/shared/account-documents";
 
-/** Where the supplier finds the wallet id in its own Asaas account. */
-export const WALLET_ID_WHERE = "No Asaas, abra Integrações › Início e copie o Wallet ID.";
+/** Where the supplier creates the key in its own Asaas account. */
+export const API_KEY_WHERE =
+  "No site do Asaas, abra Integrações › Chaves de API, toque em Gerar chave e deixe desmarcada a opção de saque.";
 
-/** Why the typed text is not a wallet id, with what to do; null when it looks like one. */
-export function walletIdFormatProblem(typed: string): string | null {
-  const walletId = typed.trim();
-  if (walletId === "") {
-    return `Informe o Wallet ID da sua conta no Asaas. ${WALLET_ID_WHERE}`;
+/** Where the supplier turns on the split its charges need. */
+export const SPLIT_WHERE =
+  "No site do Asaas, abra Integrações › Segurança e toque em Habilitar Split.";
+
+export const API_KEY_MAX_LENGTH = 300;
+const ASAAS_KEY_PREFIX = "$aact_";
+const SANDBOX_KEY_PREFIX = "$aact_hmlg_";
+
+/**
+ * Why the pasted text is not a key SellBridge can use here, with what to do; null when it looks
+ * like one. Asaas keys start with `$aact_`, and sandbox ones with `$aact_hmlg_`.
+ */
+export function apiKeyFormatProblem(typed: string, sandbox: boolean): string | null {
+  const key = typed.trim();
+  if (key === "") {
+    return `Cole a chave de API da sua conta do Asaas. ${API_KEY_WHERE}`;
   }
-  if (!WALLET_ID_PATTERN.test(walletId)) {
-    return `Esse Wallet ID não está no formato do Asaas (36 letras e números com hífens, como 0b0e5f0c-1a2b-4c3d-8e4f-5a6b7c8d9e0f). ${WALLET_ID_WHERE}`;
+  if (key.length > API_KEY_MAX_LENGTH) {
+    return "Isso é longo demais para ser uma chave do Asaas. Copie de novo só a chave, sem outros textos.";
+  }
+  if (!key.startsWith(ASAAS_KEY_PREFIX)) {
+    return `Isso não é uma chave de API do Asaas: ela começa com ${ASAAS_KEY_PREFIX}. ${API_KEY_WHERE}`;
+  }
+  const sandboxKey = key.startsWith(SANDBOX_KEY_PREFIX);
+  if (sandbox && !sandboxKey) {
+    return "Este é o site de testes do SellBridge: use uma chave do sandbox do Asaas, nunca a da sua conta real.";
+  }
+  if (!sandbox && sandboxKey) {
+    return "Essa chave é do ambiente de testes do Asaas (sandbox). Gere a chave na sua conta de verdade, em asaas.com.";
   }
   return null;
 }
 
-/**
- * The wallet id as SellBridge keeps it, or why it cannot be used.
- */
-export function readOwnWalletId(
-  typed: string,
-  platformWalletId: string,
-): { walletId: string } | { problem: string } {
-  const formatProblem = walletIdFormatProblem(typed);
-  if (formatProblem !== null) {
-    return { problem: formatProblem };
-  }
-  const walletId = typed.trim().toLowerCase();
-  if (walletId === platformWalletId.trim().toLowerCase()) {
-    return { problem: `Esse é o Wallet ID do SellBridge, não o seu. ${WALLET_ID_WHERE}` };
-  }
-  return { walletId };
+/** Shows a CNPJ with its dots and dashes, or a CPF as it came. */
+export function shownDocument(digits: string): string {
+  return digits.length === 14 ? formatCnpj(digits) : digits;
 }
 
 const DOCUMENT_WORDS = /\b(cpf|cnpj)/i;
@@ -46,10 +54,13 @@ export function isDocumentTakenRefusal(issues: readonly string[]): boolean {
   return issues.some((issue) => DOCUMENT_WORDS.test(issue) && ALREADY_TAKEN_WORDS.test(issue));
 }
 
+/** The button that connects the Asaas account a supplier already has. */
+export const CONNECT_OWN_ACCOUNT_LABEL = "Conectar minha conta do Asaas";
+
 /** What the supplier reads when its CNPJ already has an Asaas account. */
 export function documentTakenMessage(ownAccountsEnabled: boolean): string {
   if (ownAccountsEnabled) {
-    return `Este CNPJ já tem uma conta no Asaas, então não dá para abrir outra. Toque em "Já tenho conta no Asaas" e informe o Wallet ID dela. ${WALLET_ID_WHERE}`;
+    return `Este CNPJ já tem uma conta no Asaas, então não dá para abrir outra. Toque em "${CONNECT_OWN_ACCOUNT_LABEL}" para receber nela.`;
   }
   return "Este CNPJ já tem uma conta no Asaas, então não dá para abrir outra por aqui. Nossa equipe já foi avisada e vai falar com você para receber pela conta que você já tem.";
 }
