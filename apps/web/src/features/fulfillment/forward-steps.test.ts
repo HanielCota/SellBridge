@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import type { DeliveryAddress } from "@sellbridge/shared/schemas";
+import {
+  addressLines,
+  addressReady,
+  forwardSteps,
+  initialForwardStep,
+  nextForwardStep,
+  previousForwardStep,
+  recipientReady,
+} from "./forward-steps";
+
+const COMPLETE: DeliveryAddress = {
+  recipient: "Maria Souza",
+  postalCode: "01310100",
+  street: "Avenida Paulista",
+  number: "1000",
+  complement: "Apto 12",
+  neighborhood: "Bela Vista",
+  city: "São Paulo",
+  state: "SP",
+};
+
+describe("forwardSteps", () => {
+  it("starts with the label for marketplaces whose label the site fetches", () => {
+    expect(forwardSteps("shopee")).toEqual(["label", "recipient", "address", "items", "send"]);
+    expect(forwardSteps("mercado_livre")[0]).toBe("label");
+    expect(forwardSteps("tiktok_shop")[0]).toBe("label");
+  });
+
+  it("skips the label for an order without a marketplace", () => {
+    expect(forwardSteps(null)).toEqual(["recipient", "address", "items", "send"]);
+  });
+});
+
+describe("initialForwardStep", () => {
+  it("opens on the label when the address still has to come from it", () => {
+    const empty = { ...COMPLETE, street: "", postalCode: "" };
+
+    expect(initialForwardStep(forwardSteps("shopee"), empty)).toBe("label");
+  });
+
+  it("opens on checking the recipient when the marketplace sent a complete address", () => {
+    expect(initialForwardStep(forwardSteps("mercado_livre"), COMPLETE)).toBe("recipient");
+  });
+
+  it("opens on the recipient when there is no label step", () => {
+    expect(initialForwardStep(forwardSteps(null), { ...COMPLETE, street: "" })).toBe("recipient");
+  });
+});
+
+describe("step readiness", () => {
+  it("keeps the recipient apart from the address", () => {
+    const noName = { ...COMPLETE, recipient: "" };
+
+    expect(recipientReady(noName)).toBe(false);
+    expect(addressReady(noName)).toBe(true);
+  });
+
+  it("asks for the address when the CEP is incomplete", () => {
+    expect(addressReady({ ...COMPLETE, postalCode: "0131" })).toBe(false);
+  });
+});
+
+describe("moving between steps", () => {
+  it("goes forward and back in order and stops at the ends", () => {
+    const steps = forwardSteps("shopee");
+
+    expect(nextForwardStep(steps, "label")).toBe("recipient");
+    expect(nextForwardStep(steps, "send")).toBeNull();
+    expect(previousForwardStep(steps, "address")).toBe("recipient");
+    expect(previousForwardStep(steps, "label")).toBeNull();
+  });
+});
+
+describe("addressLines", () => {
+  it("reads like the address on a parcel", () => {
+    expect(addressLines(COMPLETE)).toEqual([
+      "Avenida Paulista, 1000 · Apto 12",
+      "Bela Vista",
+      "São Paulo/SP",
+      "CEP 01310-100",
+    ]);
+  });
+
+  it("leaves out the parts that are still empty", () => {
+    const partial = { ...COMPLETE, complement: "", neighborhood: "", postalCode: "" };
+
+    expect(addressLines(partial)).toEqual(["Avenida Paulista, 1000", "São Paulo/SP"]);
+  });
+});
