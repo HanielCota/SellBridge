@@ -94,11 +94,20 @@ function reportStoreWithoutAccess(
 }
 
 /**
+ * The first run after the worker starts does not know when the previous one ran: it looks back
+ * two intervals, so a run missed during a deploy is covered. A repeat only lands on the same
+ * Problemas row (the warning has a `problemKey`).
+ */
+const FIRST_RUN_LOOKBACK_IN_MS = 2 * ORDER_CHECK_DISPATCH_INTERVAL_IN_MS;
+
+/**
  * A store row changes when it loses its access, so a change since the previous run means the loss
  * is new: the warning goes out once instead of every run while the store stays without access.
+ * Counting from the previous run itself, not one interval back, keeps a late run from skipping a
+ * store that lost its access just after the run before.
  */
-function lostAccessSincePreviousRun(store: Pick<OrderCheckStore, "updatedAt">, now: Date): boolean {
-  return store.updatedAt.getTime() > now.getTime() - ORDER_CHECK_DISPATCH_INTERVAL_IN_MS;
+function lostAccessSince(store: Pick<OrderCheckStore, "updatedAt">, since: Date): boolean {
+  return store.updatedAt.getTime() > since.getTime();
 }
 
 /** Two days back, or the store's connection when newer: older sales never had a notification. */
@@ -112,8 +121,10 @@ function readStart(store: Pick<OrderCheckStore, "connectedAt">, now: Date): Date
  * their access (expired or refused token) on the admin Problemas page, without calling them.
  */
 export function createOrderCheckDispatcher(dependencies: OrderCheckDispatchDependencies) {
+  let previousRunAt: Date | null = null;
   return async function dispatchOrderChecks(): Promise<{ queued: number; withoutAccess: number }> {
     const now = (dependencies.now ?? (() => new Date()))();
+    const changedSince = previousRunAt ?? new Date(now.getTime() - FIRST_RUN_LOOKBACK_IN_MS);
     const stores = await listOrderCheckStores(
       dependencies.database,
       checkableMarketplaces(dependencies),
@@ -122,7 +133,7 @@ export function createOrderCheckDispatcher(dependencies: OrderCheckDispatchDepen
     let withoutAccess = 0;
     for (const store of stores) {
       if (store.status !== "connected" || store.accessTokenEnc === null) {
-        if (lostAccessSincePreviousRun(store, now)) {
+        if (lostAccessSince(store, changedSince)) {
           reportStoreWithoutAccess(dependencies.connectors[store.marketplace], store);
         }
         withoutAccess += 1;
@@ -132,6 +143,8 @@ export function createOrderCheckDispatcher(dependencies: OrderCheckDispatchDepen
       await dependencies.enqueue(job, queued * STORE_SPACING_IN_MS);
       queued += 1;
     }
+    // Only a finished run moves the mark, so stores a failed run skipped are warned about next time.
+    previousRunAt = now;
     logger.info("order.check_dispatched", { queued, withoutAccess });
     return { queued, withoutAccess };
   };

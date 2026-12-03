@@ -524,6 +524,33 @@ describe("periodic order check run", () => {
     );
   });
 
+  it("warns about a store that lost its access just after a run, when the next run starts late", async () => {
+    const warn = vi.spyOn(logger, "warn");
+    const enqueue = vi.fn<(job: OrderCheckJob, delayInMs: number) => Promise<void>>();
+    enqueue.mockResolvedValue(undefined);
+    let runAt = NOW;
+    const dispatch = createOrderCheckDispatcher({
+      database,
+      connectors,
+      marketplaces: ["mock"],
+      enqueue,
+      now: () => runAt,
+    });
+    await dispatch();
+    const expiredStore = await createTestStore(environment, tenants.first);
+    await database
+      .update(schema.storeConnections)
+      .set({ status: "expired", updatedAt: new Date(NOW.getTime() + 1000) })
+      .where(eq(schema.storeConnections.id, expiredStore.id));
+    runAt = new Date(NOW.getTime() + ORDER_CHECK_DISPATCH_INTERVAL_IN_MS + 5000);
+
+    await dispatch();
+
+    expect(problemsReported(warn, "store.order_check_without_access")).toContainEqual(
+      expect.objectContaining({ storeConnectionId: expiredStore.id }),
+    );
+  });
+
   it("starts the read two days back for a store connected long ago", async () => {
     const oldStore = await createTestStore(environment, tenants.first);
     await database
