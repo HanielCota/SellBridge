@@ -6,9 +6,9 @@ import type {
   SupplierSupportRows,
 } from "@sellbridge/shared/supplier-support-report";
 import type { SupplierConversationTopicId } from "@sellbridge/shared/supplier-conversation-topics";
-import { and, eq, exists, gte, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, exists, gte, lte, or, sql, type SQL } from "drizzle-orm";
 import type { Database } from "../client.ts";
-import { member, ticketEvents, tickets } from "../schema/index.ts";
+import { member, ticketEvents, ticketMessages, tickets } from "../schema/index.ts";
 import { supplierConversationSql } from "./support-audience.ts";
 
 /*
@@ -29,6 +29,22 @@ function topicOf(topic: SupplierConversationTopicId | null): SupplierConversatio
   return topic;
 }
 
+/** The first message is the supplier's: it opened the conversation itself. */
+function openedBySupplierSql(database: Database): SQL {
+  return exists(
+    database
+      .select({ id: ticketMessages.id })
+      .from(ticketMessages)
+      .where(
+        and(
+          eq(ticketMessages.ticketId, tickets.id),
+          eq(ticketMessages.isAdmin, true),
+          lte(ticketMessages.createdAt, tickets.createdAt),
+        ),
+      ),
+  );
+}
+
 async function listReportConversations(
   database: Database,
   input: { supplierId: string; since: Date },
@@ -42,6 +58,7 @@ async function listReportConversations(
       status: tickets.status,
       awaitingSince: tickets.awaitingSince,
       closedAt: tickets.closedAt,
+      openedBySupplier: openedBySupplierSql(database).mapWith(Boolean),
     })
     .from(tickets)
     .where(

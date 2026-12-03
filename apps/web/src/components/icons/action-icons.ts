@@ -20,6 +20,7 @@ import {
   ChatRoundDotsIcon,
   ChatSquareQuestionMarkIcon,
   CheckIcon,
+  ChecklistIcon,
   ClipboardListIcon,
   ClockCircleIcon,
   CloseCircleIcon,
@@ -252,6 +253,10 @@ export const ACTION_ICONS = {
     icon: SettingsIcon,
     hint: "A taxa do SellBridge nos pagamentos aos fornecedores",
   },
+  platformFeeCheck: {
+    icon: ChecklistIcon,
+    hint: "O que entrou dos planos e dos 4%, os assinantes e quem está perto de assinar",
+  },
   /** The folded profile tabs in admin mode; the label already names the profile. */
   resellerTabs: { icon: CaseIcon },
   supplierTabs: { icon: GarageIcon },
@@ -443,5 +448,6 @@ export const NAV_TAB_ICONS: Readonly<Record<string, ActionIconName>> = {
   "/admin/auditoria": "audit",
   "/admin/problemas": "problems",
   "/admin/configuracoes": "platformSettings",
+  "/admin/conferencia-taxa": "platformFeeCheck",
   "/desenvolvedor": "developerKeys",
 };

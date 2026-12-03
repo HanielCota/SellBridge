@@ -16,6 +16,8 @@ export interface ReportConversationRow {
   awaitingSince: Date | null;
   /** The latest time the conversation was finished; null while it never was. */
   closedAt: Date | null;
+  /** The supplier wrote first: nothing was received, so it counts only while the store waits. */
+  openedBySupplier: boolean;
 }
 
 /** Who finished a conversation: the supplier, the store, or nobody (7 days without the store). */

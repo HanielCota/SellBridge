@@ -1,22 +1,28 @@
 import {
   addTicketMessage,
+  createSupplierOpenedConversation,
   createTicket,
   findConversationForViewer,
   linkTicketOrder,
   queueSupplierConversationNotice,
   requireConversationOrder,
   requireConversationStore,
+  requireSupplierConversationStore,
   type ConversationViewer,
 } from "@sellbridge/database/repositories";
-import { notFoundError } from "@sellbridge/shared/errors";
+import { forbiddenError, notFoundError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { assertSellerProfile } from "@/lib/server/supplier-panel-access";
 import {
+  createResellerConversationSchema,
   createSupplierConversationSchema,
   replySupplierConversationSchema,
   type CreateSupplierConversationInput,
 } from "@sellbridge/shared/schemas";
-import { planSupplierConversation } from "@sellbridge/shared/supplier-conversation-topics";
+import {
+  planResellerConversation,
+  planSupplierConversation,
+} from "@sellbridge/shared/supplier-conversation-topics";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { assertSameOrigin, handleApi, jsonResponse } from "@/lib/server/http";
@@ -92,50 +98,137 @@ async function readNewConversation(request: Request, session: TenantSession) {
   return { input, files: await validateAttachments(formData) };
 }
 
+type Created = { ticketId: string; recipient: "reseller" | "supplier" };
+
+/** A reseller writes to the supplier of one of their stores. */
+async function createAsReseller(request: Request, session: TenantSession): Promise<Created> {
+  assertSellerProfile(session.profileKind);
+  const { input, files } = await readNewConversation(request, session);
+  const { plan, store } = await planConversation(session, input);
+  const attachments = await storeAttachments(fileStorage, session.tenantId, files);
+  const { ticketId } = await saveWithAttachments(fileStorage, attachments, () =>
+    createTicket(database, {
+      tenantId: session.tenantId,
+      userId: session.userId,
+      category: plan.category,
+      priority: plan.priority,
+      subject: plan.subject,
+      body: input.body,
+      attachments,
+      conversation: {
+        supplierId: store.supplierId,
+        storeConnectionId: input.storeConnectionId,
+        topic: input.topic,
+      },
+    }),
+  );
+  await linkOpeningOrder({ ticketId, tenantId: session.tenantId, orderId: input.orderId, session });
+  return { ticketId, recipient: "supplier" };
+}
+
+async function linkOpeningOrder(input: {
+  ticketId: string;
+  tenantId: string;
+  orderId: string | undefined;
+  session: TenantSession;
+}) {
+  if (input.orderId === undefined) {
+    return;
+  }
+  await linkTicketOrder(database, {
+    ticketId: input.ticketId,
+    tenantId: input.tenantId,
+    orderId: input.orderId,
+    actorId: input.session.userId,
+  });
+}
+
+/** The supplier's form, checked against the stores that sell its products before any file is saved. */
+async function planResellerConversationOf(request: Request, session: TenantSession) {
+  const viewer = await conversationViewerOf(session);
+  if (viewer.side !== "supplier") {
+    throw forbiddenError("Só o fornecedor escreve para um revendedor por aqui.");
+  }
+  const formData = await readUploadForm(request, session.userId);
+  const input = await parseConversationForm(
+    createResellerConversationSchema,
+    {
+      storeConnectionId: textField(formData, "storeConnectionId"),
+      topic: textField(formData, "topic"),
+      body: textField(formData, "body"),
+      orderId: textField(formData, "orderId"),
+    },
+    authorOf(session, "supplier"),
+  );
+  const plan = planResellerConversation({ topicId: input.topic, description: input.body });
+  const store = await requireSupplierConversationStore(database, {
+    supplierId: viewer.supplierId,
+    storeConnectionId: input.storeConnectionId,
+  });
+  if (input.orderId !== undefined) {
+    await requireConversationOrder(database, {
+      tenantId: store.tenantId,
+      storeConnectionId: input.storeConnectionId,
+      orderId: input.orderId,
+      supplierId: viewer.supplierId,
+      writtenBySupplier: true,
+    });
+  }
+  return {
+    input,
+    plan,
+    store,
+    supplierId: viewer.supplierId,
+    files: await validateAttachments(formData),
+  };
+}
+
+/** A supplier writes first to a store that sells its products: the conversation waits on the store. */
+async function createAsSupplier(request: Request, session: TenantSession): Promise<Created> {
+  const { input, plan, store, supplierId, files } = await planResellerConversationOf(
+    request,
+    session,
+  );
+  const attachments = await storeAttachments(fileStorage, session.tenantId, files);
+  const { ticketId } = await saveWithAttachments(fileStorage, attachments, () =>
+    createSupplierOpenedConversation(database, {
+      store: { tenantId: store.tenantId, storeConnectionId: store.storeConnectionId },
+      supplierId,
+      authorId: session.userId,
+      message: {
+        topic: input.topic,
+        category: plan.category,
+        subject: plan.subject,
+        body: input.body,
+        attachments,
+      },
+    }),
+  );
+  await linkOpeningOrder({ ticketId, tenantId: store.tenantId, orderId: input.orderId, session });
+  return { ticketId, recipient: "reseller" };
+}
+
 /**
- * POST /api/suporte/conversas: a reseller writes to the supplier of one of their stores
- * (multipart: storeConnectionId, supplierId, topic, situation, body, orderId, files).
+ * POST /api/suporte/conversas: either side writes first. A reseller to the supplier of one of
+ * their stores (multipart: storeConnectionId, supplierId, topic, situation, body, orderId, files);
+ * a supplier to a store that sells its products (storeConnectionId, topic, body, orderId, files).
  */
 export function handleCreateConversation(request: Request) {
   return handleApi("supplier_support.create", async () => {
     assertSameOrigin(request, environment.APP_URL);
     const session = await requireTenantRequest(request);
-    assertSellerProfile(session.profileKind);
     assertAllowedWhileImpersonating({
       impersonatedBy: session.impersonatedBy,
       customerId: session.userId,
       functionName: "supplierSupport.createConversation",
       method: "POST",
     });
-    const { input, files } = await readNewConversation(request, session);
-    const { plan, store } = await planConversation(session, input);
-    const attachments = await storeAttachments(fileStorage, session.tenantId, files);
-    const { ticketId } = await saveWithAttachments(fileStorage, attachments, () =>
-      createTicket(database, {
-        tenantId: session.tenantId,
-        userId: session.userId,
-        category: plan.category,
-        priority: plan.priority,
-        subject: plan.subject,
-        body: input.body,
-        attachments,
-        conversation: {
-          supplierId: store.supplierId,
-          storeConnectionId: input.storeConnectionId,
-          topic: input.topic,
-        },
-      }),
-    );
-    if (input.orderId !== undefined) {
-      await linkTicketOrder(database, {
-        ticketId,
-        tenantId: session.tenantId,
-        orderId: input.orderId,
-        actorId: session.userId,
-      });
-    }
-    logger.info("supplier_support.created", { tenantId: session.tenantId, ticketId });
-    void notifyOtherSide(ticketId, "supplier");
+    const { ticketId, recipient } =
+      session.profileKind === "supplier"
+        ? await createAsSupplier(request, session)
+        : await createAsReseller(request, session);
+    logger.info("supplier_support.created", { tenantId: session.tenantId, ticketId, recipient });
+    void notifyOtherSide(ticketId, recipient);
     return jsonResponse(201, { ticketId });
   });
 }

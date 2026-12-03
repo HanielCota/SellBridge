@@ -57,6 +57,7 @@ export * from "./support-reassign.ts";
 export type { StaffTicketFilters } from "./support-staff-filters.ts";
 export * from "./supplier-conversation-queue.ts";
 export * from "./supplier-conversations.ts";
+export * from "./supplier-conversation-resellers.ts";
 export * from "./supplier-conversation-notices.ts";
 export * from "./supplier-support-report.ts";
 export * from "./order-message-notices.ts";
@@ -170,6 +171,8 @@ export {
   type GroupingSuggestionView,
   type GroupProductsResult,
 } from "./product-groupings.ts";
+export * from "./platform-fee-checks.ts";
+export * from "./platform-revenue.ts";
 export * from "./supplier-statement.ts";
 export { listOrderStatusChanges } from "./order-status-changes.ts";
 export * from "./listing-links.ts";

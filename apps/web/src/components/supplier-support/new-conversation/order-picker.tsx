@@ -152,11 +152,14 @@ export function OrderPicker({
   value,
   suggested,
   prefilled,
+  reader = "o fornecedor",
   onChange,
 }: {
   storeConnectionId: string;
   value: string | undefined;
   suggested: boolean;
+  /** Who finds the case by the order: "o fornecedor", or "o revendedor" when a supplier writes. */
+  reader?: string;
   /** The order the form was opened from: listed even when older than the latest ones. */
   prefilled: ConversationOrder | null;
   onChange: (orderId: string | undefined) => void;
@@ -192,7 +195,7 @@ export function OrderPicker({
       />
       {suggested ? (
         <p className="text-sm text-muted-foreground">
-          Com o pedido, o fornecedor encontra o caso mais rápido.
+          Com o pedido, {reader} encontra o caso mais rápido.
         </p>
       ) : null}
     </fieldset>
