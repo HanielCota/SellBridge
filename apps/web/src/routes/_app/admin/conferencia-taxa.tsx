@@ -7,36 +7,58 @@ import {
 import { hasStaffPermission } from "@sellbridge/shared/staff-access";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { z } from "zod";
-import { AdminPage, type AdminBack } from "@/components/admin-console";
+import { AdminPage, AdminTabs, type AdminBack, type AdminTab } from "@/components/admin-console";
 import {
   FeeCheckStats,
   ParcelsPanel,
   SuppliersPanel,
 } from "@/components/admin-platform-fee/fee-check-panels";
+import {
+  FreeLimitPanel,
+  RevenueStats,
+  SubscribersPanel,
+} from "@/components/admin-platform-fee/revenue-panels";
 import { FilterPanel, ListToolbar, type FilterSelection } from "@/components/data/list-toolbar";
 import { PeriodControls } from "@/components/report-kit/period-controls";
 import { Button } from "@/components/ui/button";
-import { feeCheckSummaryQueryOptions } from "@/features/admin-platform-fee/fee-check.queries";
+import {
+  feeCheckSummaryQueryOptions,
+  platformRevenueQueryOptions,
+} from "@/features/admin-platform-fee/fee-check.queries";
 import type { FeeCheckSummary } from "@/features/admin-platform-fee/fee-check-view";
 import { errorMessage } from "@/lib/errors";
 import { prefetchOnServer } from "@/lib/prefetch";
 
 const ALL_SUPPLIERS = "todos";
+const PAGE_TITLE = "Receita do SellBridge";
 
 const feeCheckSearchSchema = reportPeriodSearchSchema.extend({
+  vista: optionalParameter(z.enum(["taxa"])),
   fornecedor: optionalParameter(z.uuid()),
   problemas: optionalParameter(z.boolean()),
 });
 type FeeCheckSearch = z.infer<typeof feeCheckSearchSchema>;
+type RevenueView = "receita" | "taxa";
+
+const VIEW_DESCRIPTIONS: Readonly<Record<RevenueView, string>> = {
+  receita:
+    "O que entrou na conta do SellBridge no Asaas (os planos dos revendedores e os 4% dos pagamentos a fornecedores), quem assina e quem está perto de precisar de um plano.",
+  taxa: "Os 4% de cada pagamento a fornecedor, conferidos de hora em hora com o que chegou na conta do SellBridge no Asaas.",
+};
 
 /** Only the period's params: another month keeps the supplier but reloads the totals. */
 function periodSearchOf(search: ReportPeriodSearch): ReportPeriodSearch {
   return { mes: search.mes, de: search.de, ate: search.ate };
 }
 
-/** Whether SellBridge's 4% reached its Asaas wallet: money, so admins only. */
+/** A chosen supplier always opens the 4% view, where its parcels live. */
+function viewOf(search: FeeCheckSearch): RevenueView {
+  return search.vista === "taxa" || search.fornecedor !== undefined ? "taxa" : "receita";
+}
+
+/** What SellBridge earned (the 4% and the plans) and who subscribes: money, so admins only. */
 export const Route = createFileRoute("/_app/admin/conferencia-taxa")({
   validateSearch: feeCheckSearchSchema,
   beforeLoad: ({ context }) => {
@@ -45,9 +67,13 @@ export const Route = createFileRoute("/_app/admin/conferencia-taxa")({
     }
   },
   loaderDeps: ({ search }) => periodSearchOf(search),
-  loader: ({ context, deps }) =>
-    prefetchOnServer(context.queryClient, feeCheckSummaryQueryOptions(deps)),
-  head: () => ({ meta: [{ title: "Conferência da taxa (equipe) | SellBridge" }] }),
+  loader: async ({ context, deps }) => {
+    await Promise.all([
+      prefetchOnServer(context.queryClient, feeCheckSummaryQueryOptions(deps)),
+      prefetchOnServer(context.queryClient, platformRevenueQueryOptions(deps)),
+    ]);
+  },
+  head: () => ({ meta: [{ title: `${PAGE_TITLE} (equipe) | SellBridge` }] }),
   component: FeeCheckPage,
 });
 
@@ -113,6 +139,40 @@ function FeeCheckBody({
   );
 }
 
+function RevenueBody({
+  summary,
+  period,
+}: {
+  summary: FeeCheckSummary;
+  period: ReportPeriodSearch;
+}) {
+  const query = useQuery(platformRevenueQueryOptions(period));
+  if (query.isPending) {
+    return <output className="block">Carregando a receita…</output>;
+  }
+  if (query.isError) {
+    return <LoadError error={query.error} onRetry={() => void query.refetch()} />;
+  }
+  return (
+    <>
+      <RevenueStats revenue={query.data} feeTotals={summary.totals} />
+      <SubscribersPanel subscribers={query.data.subscribers} />
+      <FreeLimitPanel nearFreeLimit={query.data.nearFreeLimit} />
+    </>
+  );
+}
+
+function LoadError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <output>{errorMessage(error)}</output>
+      <Button variant="outline" size="sm" onClick={onRetry}>
+        Tentar de novo
+      </Button>
+    </div>
+  );
+}
+
 function backOf(
   summary: FeeCheckSummary | undefined,
   search: FeeCheckSearch,
@@ -124,25 +184,45 @@ function backOf(
   return {
     to: "/admin/conferencia-taxa",
     label: "Todos os fornecedores",
-    search: periodSearchOf(search),
+    search: { ...periodSearchOf(search), vista: "taxa" },
   };
 }
 
-/** `back` is left out, not undefined, when the page lists every supplier. */
-function backPropOf(back: AdminBack | undefined): { back?: AdminBack } {
-  return back === undefined ? {} : { back };
+function viewTabs(summary: FeeCheckSummary | undefined, period: ReportPeriodSearch): AdminTab[] {
+  return [
+    {
+      key: "receita",
+      label: "Receita e assinantes",
+      link: { to: "/admin/conferencia-taxa", search: period },
+    },
+    {
+      key: "taxa",
+      label: "Taxa de 4%",
+      link: { to: "/admin/conferencia-taxa", search: { ...period, vista: "taxa" } },
+      ...(summary === undefined ? {} : { count: summary.totals.problemCount }),
+    },
+  ];
+}
+
+/** `back` and `tabs` are left out, not undefined, when the page does not show them. */
+function headPropsOf(
+  back: AdminBack | undefined,
+  tabs: ReactNode,
+): { back?: AdminBack; tabs?: ReactNode } {
+  if (back !== undefined) {
+    return { back };
+  }
+  return { tabs };
 }
 
 function pageTitle(summary: FeeCheckSummary | undefined, search: FeeCheckSearch): string {
   const supplier = summary?.suppliers.find((item) => item.supplierId === search.fornecedor);
-  return supplier === undefined
-    ? "Conferência da taxa"
-    : `Conferência da taxa · ${supplier.supplierName}`;
+  return supplier === undefined ? PAGE_TITLE : `Taxa de 4% · ${supplier.supplierName}`;
 }
 
 /**
- * For each supplier and each paid parcel: what the reseller paid, the 4% SellBridge expected and
- * what reached its Asaas wallet, read by the hourly check.
+ * SellBridge's own money in the period: what the plans and the 4% brought in, who subscribes and
+ * who is about to need a plan; and, per supplier and per paid parcel, whether the 4% arrived.
  */
 function FeeCheckPage() {
   const search = Route.useSearch();
@@ -152,6 +232,7 @@ function FeeCheckPage() {
   const periodSearch = periodSearchOf(search);
   const period = resolveReportPeriod(periodSearch, now);
   const query = useQuery(feeCheckSummaryQueryOptions(periodSearch));
+  const view = viewOf(search);
   const onPeriodChange = (next: ReportPeriodSearch) =>
     void navigate({
       search: (previous) => ({ ...previous, ...periodSearchOf(next) }),
@@ -167,28 +248,31 @@ function FeeCheckPage() {
       }),
     });
   };
+  const tabs = (
+    <AdminTabs label="Partes da receita" tabs={viewTabs(query.data, periodSearch)} current={view} />
+  );
   return (
     <AdminPage
       title={pageTitle(query.data, search)}
-      description="Os 4% de cada pagamento a fornecedor, conferidos de hora em hora com o que chegou na conta do SellBridge no Asaas."
-      {...backPropOf(backOf(query.data, search))}
+      description={VIEW_DESCRIPTIONS[view]}
+      {...headPropsOf(backOf(query.data, search), tabs)}
     >
       <ListToolbar>
         <PeriodControls period={period} onChange={onPeriodChange} />
-        <FeeCheckFilters summary={query.data} search={search} onApply={onFilters} />
+        {view === "taxa" ? (
+          <FeeCheckFilters summary={query.data} search={search} onApply={onFilters} />
+        ) : null}
       </ListToolbar>
-      {query.isPending ? <output className="block">Carregando a conferência…</output> : null}
+      {query.isPending ? <output className="block">Carregando…</output> : null}
       {query.isError ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <output>{errorMessage(query.error)}</output>
-          <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
-            Tentar de novo
-          </Button>
-        </div>
+        <LoadError error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
-      {query.data === undefined ? null : (
+      {query.data !== undefined && view === "receita" ? (
+        <RevenueBody summary={query.data} period={periodSearch} />
+      ) : null}
+      {query.data !== undefined && view === "taxa" ? (
         <FeeCheckBody summary={query.data} search={search} period={periodSearch} />
-      )}
+      ) : null}
     </AdminPage>
   );
 }
