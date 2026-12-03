@@ -10,13 +10,12 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { DraftErrors, DraftItem } from "@/features/manual-sales/manual-sale-draft";
 import { draftItemTotalCents } from "@/features/manual-sales/manual-sale-draft";
+import { nextProductPage } from "@/features/manual-sales/manual-sale-product-pages";
 import { searchManualSaleProductsFn } from "@/features/manual-sales/manual-sale.functions";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { maskCurrencyInput } from "@/lib/currency-mask";
 
 const SEARCH_DELAY_MILLISECONDS = 250;
-// The server takes at most this many pages; past it, typing narrows the search instead.
-const MAX_RESULT_PAGES = 50;
 export const PRODUCT_SEARCH_ID = "manual-sale-product-search";
 
 type ProductPage = Awaited<ReturnType<typeof searchManualSaleProductsFn>>;
@@ -51,8 +50,7 @@ function useProductPages(query: string) {
     queryKey: ["manual-sale-products", query],
     queryFn: ({ pageParam }) => searchManualSaleProductsFn({ data: { query, page: pageParam } }),
     initialPageParam: 1,
-    getNextPageParam: (last: ProductPage) =>
-      last.page < Math.min(last.totalPages, MAX_RESULT_PAGES) ? last.page + 1 : undefined,
+    getNextPageParam: (last: ProductPage) => nextProductPage(last),
   });
 }
 
