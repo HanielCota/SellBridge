@@ -9,12 +9,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { myConversationOrdersQueryOptions } from "@/features/supplier-support/supplier-support.queries";
+import { orderOptionLabel } from "./order-option-label";
 
 /** Radix Select has no empty value: this stands for "no order". */
 const NO_ORDER = "none";
 const PICKER_ID = "conversation-order";
-
-const dateFormatter = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit" });
 
 /**
  * The order the conversation is about, from the store's latest orders. Optional: a question
@@ -53,7 +52,7 @@ export function OrderPicker({
           <SelectItem value={NO_ORDER}>Nenhum pedido</SelectItem>
           {orders.map((order) => (
             <SelectItem key={order.orderId} value={order.orderId}>
-              Pedido #{order.externalOrderId} · {dateFormatter.format(order.orderedAt)}
+              {orderOptionLabel(order)}
             </SelectItem>
           ))}
         </SelectContent>
