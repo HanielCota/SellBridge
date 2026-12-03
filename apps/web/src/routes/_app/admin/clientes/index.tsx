@@ -18,7 +18,10 @@ import {
   issueKindGroup,
   QueueTabs,
 } from "@/components/admin/customer-issues-inbox";
-import { CustomerJourneyBoard } from "@/components/admin/customer-journey-board";
+import {
+  CustomerJourneyBoard,
+  CustomerJourneySkeleton,
+} from "@/components/admin/customer-journey-board";
 import { CustomerQuickView } from "@/components/admin/customer-quick-view";
 import { CustomerRowActions } from "@/components/admin/customer-row-actions";
 import {
@@ -513,7 +516,7 @@ function IssuesView({ search }: { search: CustomersSearch }) {
 function JourneyView({ query: searchQuery }: { query: string | undefined }) {
   const query = useQuery(customerJourneyQueryOptions(searchQuery));
   if (query.isPending) {
-    return <Skeleton className="h-96 rounded-2xl" aria-label="Carregando jornada" />;
+    return <CustomerJourneySkeleton />;
   }
   if (query.isError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
