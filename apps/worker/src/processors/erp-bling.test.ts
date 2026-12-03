@@ -1,9 +1,11 @@
-import { schema } from "@sellbridge/database";
+import { createDatabase, schema } from "@sellbridge/database";
 import {
   findErpConnection,
   findResellerErpConnection,
+  rotateErpTokens,
   upsertErpConnection,
   upsertResellerErpConnection,
+  withErpRefreshLock,
 } from "@sellbridge/database/repositories";
 import { createBlingRateLimiter } from "@sellbridge/marketplaces/bling";
 import { parseErpCatalogExportResult } from "@sellbridge/shared/erp-catalog-export";
@@ -297,6 +299,54 @@ describe("erp token refresh", () => {
     });
     expect(saved?.status).toBe("connected");
     expect(cipher.decrypt(saved?.refreshTokenEnc ?? "")).toBe("r2");
+  });
+
+  it("leaves a token another renewal spent while it waited for the account's lock", async () => {
+    // Production holds the renewal lock on a pool of its own; the test pool has two connections.
+    const lockDatabase = createDatabase(globalThis.process.env.DATABASE_URL ?? "", {
+      maxConnections: 2,
+    });
+    const connection = await connect(new Date(Date.now() + 60_000));
+    const fetchImplementation = vi.fn<typeof fetch>(async () =>
+      json(400, { error: { type: "invalid_grant", message: "x" } }),
+    );
+    const process = createErpTokenRefreshProcessor({
+      database,
+      refreshLockDatabase: lockDatabase,
+      cipher,
+      blingCredentials: credentials,
+      fetchImplementation,
+    });
+    let waiting: ReturnType<typeof process> | undefined;
+
+    await withErpRefreshLock(
+      lockDatabase,
+      { kind: "supplier", connectionId: connection.id },
+      async () => {
+        waiting = process();
+        await new Promise((settle) => setTimeout(settle, 200));
+        await rotateErpTokens(database, {
+          connectionId: connection.id,
+          previousRefreshTokenEnc: connection.refreshTokenEnc ?? "",
+          tokens: {
+            accessTokenEnc: cipher.encrypt("a-other"),
+            refreshTokenEnc: cipher.encrypt("r-other"),
+            expiresAt: new Date(Date.now() + 21_600_000),
+          },
+        });
+      },
+    );
+    const summary = await waiting;
+    await lockDatabase.$client.end();
+
+    const saved = await findErpConnection(database, {
+      supplierId: supplier.supplierId,
+      provider: "bling",
+    });
+    expect(fetchImplementation).not.toHaveBeenCalled();
+    expect(summary?.superseded).toBe(1);
+    expect(saved?.status).toBe("connected");
+    expect(cipher.decrypt(saved?.refreshTokenEnc ?? "")).toBe("r-other");
   });
 
   it("renews a reseller's own expiring Bling connection too", async () => {

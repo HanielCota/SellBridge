@@ -1,6 +1,8 @@
 import type { Database } from "@sellbridge/database";
 import {
+  findErpConnection,
   findErpConnectionsExpiringBefore,
+  findResellerErpConnection,
   findResellerErpConnectionsExpiringBefore,
   recordErpRefreshFailure,
   recordResellerErpRefreshFailure,
@@ -46,6 +48,8 @@ interface RefreshTarget {
   readonly id: string;
   readonly kind: ErpConnectionKind;
   readonly refreshTokenEnc: string | null;
+  /** The refresh token saved now, read again once this renewal holds the account's lock. */
+  readonly savedRefreshTokenEnc: (database: Database) => Promise<string | null>;
   /** Who owns it, for the logs: `{ supplierId }` or `{ tenantId }`. */
   readonly owner: Readonly<Record<string, string>>;
   readonly rotate: typeof rotateErpTokens;
@@ -71,7 +75,14 @@ async function refreshOne(
   return withErpRefreshLock(
     dependencies.refreshLockDatabase,
     { kind: connection.kind, connectionId: connection.id },
-    async () => renewHeld(dependencies, connection, refreshTokenEnc),
+    async () => {
+      const saved = await connection.savedRefreshTokenEnc(dependencies.database);
+      // Another renewal finished while this one waited: Bling already spent this refresh token.
+      if (saved !== refreshTokenEnc) {
+        return "superseded";
+      }
+      return renewHeld(dependencies, connection, refreshTokenEnc);
+    },
   );
 }
 
@@ -132,6 +143,13 @@ async function expiringConnections(database: Database): Promise<RefreshTarget[]>
       id: connection.id,
       kind: "supplier" as const,
       refreshTokenEnc: connection.refreshTokenEnc,
+      savedRefreshTokenEnc: async (reader: Database) =>
+        (
+          await findErpConnection(reader, {
+            supplierId: connection.supplierId,
+            provider: connection.provider,
+          })
+        )?.refreshTokenEnc ?? null,
       owner: { supplierId: connection.supplierId },
       rotate: rotateErpTokens,
       recordFailure: recordErpRefreshFailure,
@@ -140,6 +158,13 @@ async function expiringConnections(database: Database): Promise<RefreshTarget[]>
       id: connection.id,
       kind: "reseller" as const,
       refreshTokenEnc: connection.refreshTokenEnc,
+      savedRefreshTokenEnc: async (reader: Database) =>
+        (
+          await findResellerErpConnection(reader, {
+            tenantId: connection.tenantId,
+            provider: connection.provider,
+          })
+        )?.refreshTokenEnc ?? null,
       owner: { tenantId: connection.tenantId },
       rotate: rotateResellerErpTokens,
       recordFailure: recordResellerErpRefreshFailure,
