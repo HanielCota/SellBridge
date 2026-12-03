@@ -27,6 +27,8 @@ const DECIMAL_NUMBER = /^\d[\d.]*[,.]\d+$/;
 const NUMBER_CHARACTERS = /^[\d.,]+$/;
 
 const MONEY_EXAMPLE = "como 12,90";
+/** The highest price the import takes, written as the CSV asks for it ("1000000,00"). */
+const MAX_MONEY_TEXT = `${Math.floor(LISTING_MAX_PRICE_CENTS / 100)},${String(LISTING_MAX_PRICE_CENTS % 100).padStart(2, "0")}`;
 
 /** Decimal separator is unambiguous; grouping separators and rounding are rejected. */
 export function parseCsvMoney(input: string): number | null {
@@ -63,7 +65,7 @@ function moneyProblem(text: string): CellProblem {
   if (CSV_MONEY.test(text)) {
     return {
       problem: ABOVE_LIMIT_PROBLEM,
-      howToFix: "Confira o valor; o máximo é 1000000,00",
+      howToFix: `Confira o valor; o máximo é ${MAX_MONEY_TEXT}`,
     };
   }
   if (!NUMBER_CHARACTERS.test(text)) {
