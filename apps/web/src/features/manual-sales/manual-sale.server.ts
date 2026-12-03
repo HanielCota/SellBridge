@@ -1,6 +1,7 @@
 import {
   ensureManualStore,
   getSellableProducts,
+  listRecentManualSaleProductIds,
   listSellableCatalog,
   recordManualOrder,
   type ManualOrderItem,
@@ -11,8 +12,25 @@ import type { ManualSale } from "@sellbridge/shared/schemas";
 import { billingRules } from "@/features/billing/billing-config.server";
 import { database } from "@/lib/server/database";
 import { requestStockSync } from "@/lib/server/stock-sync";
+import { inSaleOrder } from "./sold-before";
 
 const PRODUCT_RESULTS = 6;
+const SOLD_BEFORE_PRODUCTS = 4;
+
+type SellableProduct = Awaited<ReturnType<typeof getSellableProducts>>[number];
+
+function foundProduct(product: SellableProduct) {
+  return {
+    id: product.id,
+    title: product.title,
+    sku: product.sku,
+    supplierName: product.supplierName,
+    imageUrl: product.imageUrl,
+    stock: product.stock,
+    costCents: product.costCents,
+    suggestedPriceCents: product.suggestedPriceCents,
+  };
+}
 
 /**
  * One page of the products a reseller may add to a manual sale, matching what was typed, with how
@@ -29,17 +47,18 @@ export async function searchManualSaleProducts(
     { search: query.trim() === "" ? undefined : query, sort: "title" },
     { page: pageNumber, pageSize: PRODUCT_RESULTS },
   );
-  const items = page.items.map((product) => ({
-    id: product.id,
-    title: product.title,
-    sku: product.sku,
-    supplierName: product.supplierName,
-    imageUrl: product.imageUrl,
-    stock: product.stock,
-    costCents: product.costCents,
-    suggestedPriceCents: product.suggestedPriceCents,
-  }));
+  const items = page.items.map(foundProduct);
   return { items, total: page.total, page: page.page, totalPages: page.totalPages };
+}
+
+/** The products this reseller already sold by hand and can still sell, the one sold last first. */
+export async function soldBeforeProducts(tenantId: string) {
+  const productIds = await listRecentManualSaleProductIds(database, tenantId, SOLD_BEFORE_PRODUCTS);
+  if (productIds.length === 0) {
+    return [];
+  }
+  const products = await getSellableProducts(database, tenantId, productIds);
+  return inSaleOrder(productIds, products).map(foundProduct);
 }
 
 /** Prices and costs come from the catalog, never from the browser; a product no longer sold stops the sale. */

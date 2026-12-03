@@ -2,7 +2,11 @@ import { manualSaleSchema } from "@sellbridge/shared/schemas";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { tenantMiddleware } from "@/lib/server/middleware";
-import { recordManualSale, searchManualSaleProducts } from "./manual-sale.server";
+import {
+  recordManualSale,
+  searchManualSaleProducts,
+  soldBeforeProducts,
+} from "./manual-sale.server";
 
 const MAX_SEARCH_LENGTH = 100;
 const MAX_SEARCH_PAGE = 50;
@@ -18,6 +22,10 @@ export const searchManualSaleProductsFn = createServerFn({ method: "GET" })
   .handler(({ context, data }) =>
     searchManualSaleProducts(context.tenantId, data.query, data.page),
   );
+
+export const soldBeforeProductsFn = createServerFn({ method: "GET" })
+  .middleware([tenantMiddleware])
+  .handler(({ context }) => soldBeforeProducts(context.tenantId));
 
 export const recordManualSaleFn = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware])

@@ -89,6 +89,19 @@ function refundedCents(raw: MercadoLivreOrder): number | undefined {
   return storedCents(total, "refund");
 }
 
+type SoldItem = MercadoLivreOrder["order_items"][number]["item"];
+
+/**
+ * The ad and, on a classic ad with several sizes, the size sold, as Shopee's `item:model`: a
+ * reseller's link to a catalog product is per size. Our own publications carry no variation.
+ */
+function soldAdId(item: SoldItem): string {
+  if (item.variation_id === null || item.variation_id === undefined) {
+    return item.id;
+  }
+  return `${item.id}:${item.variation_id}`;
+}
+
 export function mapMercadoLivreOrder(raw: MercadoLivreOrder): MarketplaceOrder {
   return {
     externalOrderId: String(raw.id),
@@ -100,7 +113,7 @@ export function mapMercadoLivreOrder(raw: MercadoLivreOrder): MarketplaceOrder {
     packId: raw.pack_id === null || raw.pack_id === undefined ? null : String(raw.pack_id),
     orderedAt: new Date(raw.date_created),
     items: raw.order_items.map((line) => ({
-      externalListingId: line.item.id,
+      externalListingId: soldAdId(line.item),
       title: line.item.title,
       quantity: line.quantity,
       unitPriceCents: toCents(line.unit_price),
