@@ -129,6 +129,7 @@ import { Route as ApiDevolucoesFotosPhotoIdRouteImport } from './routes/api/devo
 import { Route as ApiFornecedorExportarCatalogoRouteImport } from './routes/api/fornecedor/exportar/catalogo'
 import { Route as ApiFornecedorExportarPedidosRouteImport } from './routes/api/fornecedor/exportar/pedidos'
 import { Route as ApiFornecedorExportarProdutosRouteImport } from './routes/api/fornecedor/exportar/produtos'
+import { Route as ApiFornecedorMarcaLogoRouteImport } from './routes/api/fornecedor/marca/logo'
 import { Route as ApiFornecedorProdutosImagensRouteImport } from './routes/api/fornecedor/produtos/imagens'
 import { Route as ApiFornecedorVendasExportarRouteImport } from './routes/api/fornecedor/vendas/exportar'
 import { Route as ApiIntegracoesBlingConectarRouteImport } from './routes/api/integracoes/bling/conectar'
@@ -158,6 +159,7 @@ import { Route as AppAdminFornecedoresAprovacaoIndexRouteImport } from './routes
 import { Route as ApiAdminChamadosTicketIdMensagensRouteImport } from './routes/api/admin/chamados/$ticketId/mensagens'
 import { Route as ApiDevV1OrganizationsIndexRouteImport } from './routes/api/dev/v1/organizations/index'
 import { Route as ApiDevV1SuppliersIndexRouteImport } from './routes/api/dev/v1/suppliers/index'
+import { Route as ApiMarcasLogosSupplierIdFileNameRouteImport } from './routes/api/marcas/logos/$supplierId/$fileName'
 import { Route as ApiPerfilFotoUserIdFileNameRouteImport } from './routes/api/perfil/foto/$userId/$fileName'
 import { Route as ApiProdutosImagensSupplierIdFileNameRouteImport } from './routes/api/produtos/imagens/$supplierId/$fileName'
 import { Route as ApiSuporteChamadosTicketIdMensagensRouteImport } from './routes/api/suporte/chamados/$ticketId/mensagens'
@@ -814,6 +816,11 @@ const ApiFornecedorExportarProdutosRoute =
     path: '/api/fornecedor/exportar/produtos',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiFornecedorMarcaLogoRoute = ApiFornecedorMarcaLogoRouteImport.update({
+  id: '/api/fornecedor/marca/logo',
+  path: '/api/fornecedor/marca/logo',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiFornecedorProdutosImagensRoute =
   ApiFornecedorProdutosImagensRouteImport.update({
     id: '/api/fornecedor/produtos/imagens',
@@ -981,6 +988,12 @@ const ApiDevV1SuppliersIndexRoute = ApiDevV1SuppliersIndexRouteImport.update({
   path: '/api/dev/v1/suppliers/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiMarcasLogosSupplierIdFileNameRoute =
+  ApiMarcasLogosSupplierIdFileNameRouteImport.update({
+    id: '/api/marcas/logos/$supplierId/$fileName',
+    path: '/api/marcas/logos/$supplierId/$fileName',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPerfilFotoUserIdFileNameRoute =
   ApiPerfilFotoUserIdFileNameRouteImport.update({
     id: '/$userId/$fileName',
@@ -1235,6 +1248,7 @@ export interface FileRoutesByFullPath {
   '/api/fornecedor/exportar/catalogo': typeof ApiFornecedorExportarCatalogoRoute
   '/api/fornecedor/exportar/pedidos': typeof ApiFornecedorExportarPedidosRoute
   '/api/fornecedor/exportar/produtos': typeof ApiFornecedorExportarProdutosRoute
+  '/api/fornecedor/marca/logo': typeof ApiFornecedorMarcaLogoRoute
   '/api/fornecedor/produtos/imagens': typeof ApiFornecedorProdutosImagensRoute
   '/api/fornecedor/vendas/exportar': typeof ApiFornecedorVendasExportarRoute
   '/api/integracoes/bling/conectar': typeof ApiIntegracoesBlingConectarRoute
@@ -1266,6 +1280,7 @@ export interface FileRoutesByFullPath {
   '/admin/fornecedores/$supplierId/flags': typeof AppAdminFornecedoresSupplierIdFlagsRoute
   '/admin/fornecedores/analise/$productId': typeof AppAdminFornecedoresAnaliseProductIdRoute
   '/api/admin/chamados/$ticketId/mensagens': typeof ApiAdminChamadosTicketIdMensagensRoute
+  '/api/marcas/logos/$supplierId/$fileName': typeof ApiMarcasLogosSupplierIdFileNameRoute
   '/api/perfil/foto/$userId/$fileName': typeof ApiPerfilFotoUserIdFileNameRoute
   '/api/produtos/imagens/$supplierId/$fileName': typeof ApiProdutosImagensSupplierIdFileNameRoute
   '/api/suporte/chamados/$ticketId/mensagens': typeof ApiSuporteChamadosTicketIdMensagensRoute
@@ -1403,6 +1418,7 @@ export interface FileRoutesByTo {
   '/api/fornecedor/exportar/catalogo': typeof ApiFornecedorExportarCatalogoRoute
   '/api/fornecedor/exportar/pedidos': typeof ApiFornecedorExportarPedidosRoute
   '/api/fornecedor/exportar/produtos': typeof ApiFornecedorExportarProdutosRoute
+  '/api/fornecedor/marca/logo': typeof ApiFornecedorMarcaLogoRoute
   '/api/fornecedor/produtos/imagens': typeof ApiFornecedorProdutosImagensRoute
   '/api/fornecedor/vendas/exportar': typeof ApiFornecedorVendasExportarRoute
   '/api/integracoes/bling/conectar': typeof ApiIntegracoesBlingConectarRoute
@@ -1434,6 +1450,7 @@ export interface FileRoutesByTo {
   '/admin/fornecedores/$supplierId/flags': typeof AppAdminFornecedoresSupplierIdFlagsRoute
   '/admin/fornecedores/analise/$productId': typeof AppAdminFornecedoresAnaliseProductIdRoute
   '/api/admin/chamados/$ticketId/mensagens': typeof ApiAdminChamadosTicketIdMensagensRoute
+  '/api/marcas/logos/$supplierId/$fileName': typeof ApiMarcasLogosSupplierIdFileNameRoute
   '/api/perfil/foto/$userId/$fileName': typeof ApiPerfilFotoUserIdFileNameRoute
   '/api/produtos/imagens/$supplierId/$fileName': typeof ApiProdutosImagensSupplierIdFileNameRoute
   '/api/suporte/chamados/$ticketId/mensagens': typeof ApiSuporteChamadosTicketIdMensagensRoute
@@ -1578,6 +1595,7 @@ export interface FileRoutesById {
   '/api/fornecedor/exportar/catalogo': typeof ApiFornecedorExportarCatalogoRoute
   '/api/fornecedor/exportar/pedidos': typeof ApiFornecedorExportarPedidosRoute
   '/api/fornecedor/exportar/produtos': typeof ApiFornecedorExportarProdutosRoute
+  '/api/fornecedor/marca/logo': typeof ApiFornecedorMarcaLogoRoute
   '/api/fornecedor/produtos/imagens': typeof ApiFornecedorProdutosImagensRoute
   '/api/fornecedor/vendas/exportar': typeof ApiFornecedorVendasExportarRoute
   '/api/integracoes/bling/conectar': typeof ApiIntegracoesBlingConectarRoute
@@ -1609,6 +1627,7 @@ export interface FileRoutesById {
   '/_app/admin/fornecedores/$supplierId_/flags': typeof AppAdminFornecedoresSupplierIdFlagsRoute
   '/_app/admin/fornecedores/analise/$productId': typeof AppAdminFornecedoresAnaliseProductIdRoute
   '/api/admin/chamados/$ticketId/mensagens': typeof ApiAdminChamadosTicketIdMensagensRoute
+  '/api/marcas/logos/$supplierId/$fileName': typeof ApiMarcasLogosSupplierIdFileNameRoute
   '/api/perfil/foto/$userId/$fileName': typeof ApiPerfilFotoUserIdFileNameRoute
   '/api/produtos/imagens/$supplierId/$fileName': typeof ApiProdutosImagensSupplierIdFileNameRoute
   '/api/suporte/chamados/$ticketId/mensagens': typeof ApiSuporteChamadosTicketIdMensagensRoute
@@ -1752,6 +1771,7 @@ export interface FileRouteTypes {
     | '/api/fornecedor/exportar/catalogo'
     | '/api/fornecedor/exportar/pedidos'
     | '/api/fornecedor/exportar/produtos'
+    | '/api/fornecedor/marca/logo'
     | '/api/fornecedor/produtos/imagens'
     | '/api/fornecedor/vendas/exportar'
     | '/api/integracoes/bling/conectar'
@@ -1783,6 +1803,7 @@ export interface FileRouteTypes {
     | '/admin/fornecedores/$supplierId/flags'
     | '/admin/fornecedores/analise/$productId'
     | '/api/admin/chamados/$ticketId/mensagens'
+    | '/api/marcas/logos/$supplierId/$fileName'
     | '/api/perfil/foto/$userId/$fileName'
     | '/api/produtos/imagens/$supplierId/$fileName'
     | '/api/suporte/chamados/$ticketId/mensagens'
@@ -1920,6 +1941,7 @@ export interface FileRouteTypes {
     | '/api/fornecedor/exportar/catalogo'
     | '/api/fornecedor/exportar/pedidos'
     | '/api/fornecedor/exportar/produtos'
+    | '/api/fornecedor/marca/logo'
     | '/api/fornecedor/produtos/imagens'
     | '/api/fornecedor/vendas/exportar'
     | '/api/integracoes/bling/conectar'
@@ -1951,6 +1973,7 @@ export interface FileRouteTypes {
     | '/admin/fornecedores/$supplierId/flags'
     | '/admin/fornecedores/analise/$productId'
     | '/api/admin/chamados/$ticketId/mensagens'
+    | '/api/marcas/logos/$supplierId/$fileName'
     | '/api/perfil/foto/$userId/$fileName'
     | '/api/produtos/imagens/$supplierId/$fileName'
     | '/api/suporte/chamados/$ticketId/mensagens'
@@ -2094,6 +2117,7 @@ export interface FileRouteTypes {
     | '/api/fornecedor/exportar/catalogo'
     | '/api/fornecedor/exportar/pedidos'
     | '/api/fornecedor/exportar/produtos'
+    | '/api/fornecedor/marca/logo'
     | '/api/fornecedor/produtos/imagens'
     | '/api/fornecedor/vendas/exportar'
     | '/api/integracoes/bling/conectar'
@@ -2125,6 +2149,7 @@ export interface FileRouteTypes {
     | '/_app/admin/fornecedores/$supplierId_/flags'
     | '/_app/admin/fornecedores/analise/$productId'
     | '/api/admin/chamados/$ticketId/mensagens'
+    | '/api/marcas/logos/$supplierId/$fileName'
     | '/api/perfil/foto/$userId/$fileName'
     | '/api/produtos/imagens/$supplierId/$fileName'
     | '/api/suporte/chamados/$ticketId/mensagens'
@@ -2204,6 +2229,7 @@ export interface RootRouteChildren {
   ApiFornecedorExportarCatalogoRoute: typeof ApiFornecedorExportarCatalogoRoute
   ApiFornecedorExportarPedidosRoute: typeof ApiFornecedorExportarPedidosRoute
   ApiFornecedorExportarProdutosRoute: typeof ApiFornecedorExportarProdutosRoute
+  ApiFornecedorMarcaLogoRoute: typeof ApiFornecedorMarcaLogoRoute
   ApiFornecedorProdutosImagensRoute: typeof ApiFornecedorProdutosImagensRoute
   ApiFornecedorVendasExportarRoute: typeof ApiFornecedorVendasExportarRoute
   ApiIntegracoesBlingConectarRoute: typeof ApiIntegracoesBlingConectarRoute
@@ -2227,6 +2253,7 @@ export interface RootRouteChildren {
   ApiV1OrdersIndexRoute: typeof ApiV1OrdersIndexRoute
   ApiV1WebhookEndpointsIndexRoute: typeof ApiV1WebhookEndpointsIndexRoute
   ApiAdminChamadosTicketIdMensagensRoute: typeof ApiAdminChamadosTicketIdMensagensRoute
+  ApiMarcasLogosSupplierIdFileNameRoute: typeof ApiMarcasLogosSupplierIdFileNameRoute
   ApiProdutosImagensSupplierIdFileNameRoute: typeof ApiProdutosImagensSupplierIdFileNameRoute
   ApiSuporteChamadosTicketIdMensagensRoute: typeof ApiSuporteChamadosTicketIdMensagensRoute
   ApiSuporteConversasTicketIdMensagensRoute: typeof ApiSuporteConversasTicketIdMensagensRoute
@@ -3095,6 +3122,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiFornecedorExportarProdutosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/fornecedor/marca/logo': {
+      id: '/api/fornecedor/marca/logo'
+      path: '/api/fornecedor/marca/logo'
+      fullPath: '/api/fornecedor/marca/logo'
+      preLoaderRoute: typeof ApiFornecedorMarcaLogoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/fornecedor/produtos/imagens': {
       id: '/api/fornecedor/produtos/imagens'
       path: '/api/fornecedor/produtos/imagens'
@@ -3296,6 +3330,13 @@ declare module '@tanstack/react-router' {
       path: '/api/dev/v1/suppliers'
       fullPath: '/api/dev/v1/suppliers/'
       preLoaderRoute: typeof ApiDevV1SuppliersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/marcas/logos/$supplierId/$fileName': {
+      id: '/api/marcas/logos/$supplierId/$fileName'
+      path: '/api/marcas/logos/$supplierId/$fileName'
+      fullPath: '/api/marcas/logos/$supplierId/$fileName'
+      preLoaderRoute: typeof ApiMarcasLogosSupplierIdFileNameRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/perfil/foto/$userId/$fileName': {
@@ -3751,6 +3792,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiFornecedorExportarCatalogoRoute: ApiFornecedorExportarCatalogoRoute,
   ApiFornecedorExportarPedidosRoute: ApiFornecedorExportarPedidosRoute,
   ApiFornecedorExportarProdutosRoute: ApiFornecedorExportarProdutosRoute,
+  ApiFornecedorMarcaLogoRoute: ApiFornecedorMarcaLogoRoute,
   ApiFornecedorProdutosImagensRoute: ApiFornecedorProdutosImagensRoute,
   ApiFornecedorVendasExportarRoute: ApiFornecedorVendasExportarRoute,
   ApiIntegracoesBlingConectarRoute: ApiIntegracoesBlingConectarRoute,
@@ -3776,6 +3818,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1WebhookEndpointsIndexRoute: ApiV1WebhookEndpointsIndexRoute,
   ApiAdminChamadosTicketIdMensagensRoute:
     ApiAdminChamadosTicketIdMensagensRoute,
+  ApiMarcasLogosSupplierIdFileNameRoute: ApiMarcasLogosSupplierIdFileNameRoute,
   ApiProdutosImagensSupplierIdFileNameRoute:
     ApiProdutosImagensSupplierIdFileNameRoute,
   ApiSuporteChamadosTicketIdMensagensRoute:
