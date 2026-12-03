@@ -168,3 +168,37 @@ test("a supplier opening the reseller's new-conversation page lands on its own i
   await gotoHydrated(page, "/suporte/fornecedores/novo");
   await expect(page).toHaveURL(/\/suporte\/revendedores/);
 });
+
+test("a supplier with no conversations yet writes first to a store that sells its brand", async ({
+  browser,
+}) => {
+  test.slow();
+  const suffix = randomUUID().slice(0, 6);
+  const brandName = `Bolsas Couro ${suffix}`;
+  const storeName = `Loja Primeira ${suffix}`;
+  const message = "A bolsa caramelo volta ao estoque na sexta-feira, pode reativar o anúncio.";
+  const supplierPage = await newPage(browser);
+  const supplierEmail = await accounts.signUp(supplierPage, brandName);
+  const supplierId = await brandOf(supplierEmail, brandName);
+  const resellerPage = await newPage(browser);
+  const reseller = await profileOf(await signUp(resellerPage, "Revendedora Recebe"));
+  await storeSelling(reseller.tenantId, supplierId, storeName);
+
+  // The empty inbox still offers the way to write first.
+  await gotoHydrated(supplierPage, "/suporte/revendedores");
+  await supplierPage.getByRole("link", { name: "Falar com um revendedor" }).click();
+  await supplierPage.getByRole("button", { name: new RegExp(storeName) }).click();
+  await supplierPage.getByRole("button", { name: /Estoque ou preço/ }).click();
+  await supplierPage
+    .getByRole("textbox", { name: "O que mudou no estoque ou no preço?" })
+    .fill(message);
+  await supplierPage.getByRole("button", { name: "Enviar mensagem" }).click();
+  await expect(supplierPage).toHaveURL(/\/suporte\/conversas\//);
+
+  await gotoHydrated(resellerPage, "/suporte/fornecedores");
+  await resellerPage
+    .getByRole("link", { name: /Estoque ou preço/ })
+    .first()
+    .click();
+  await expect(resellerPage.getByText(message)).toBeVisible();
+});
