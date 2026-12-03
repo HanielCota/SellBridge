@@ -151,6 +151,13 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     permission: "settings.manage",
     group: "Equipe",
   },
+  // SellBridge's own money (plans and the 4%) and its subscribers: admins only.
+  {
+    label: "Receita do SellBridge",
+    to: "/admin/conferencia-taxa",
+    permission: "settings.manage",
+    group: "Equipe",
+  },
   {
     label: "Acessos da equipe",
     to: "/admin/equipe",

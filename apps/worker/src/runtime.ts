@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { createDatabase } from "@sellbridge/database/client";
 import {
   deliverOrderMessageNotice,
@@ -72,6 +73,7 @@ import { startHealthServer } from "./health.ts";
 import { isLastAttempt, toJobContext } from "./lib/job-context.ts";
 import { inJobTrace, tracedWorker } from "./lib/traced-worker.ts";
 import { reportJobFailure } from "./lib/job-failure-report.ts";
+import { createRunningJobs } from "./lib/running-jobs.ts";
 import { createRateLimiter } from "./lib/rate-limiter.ts";
 import { recurringJobTemplate } from "./lib/recurring-job.ts";
 import { environment } from "./environment.ts";
@@ -81,6 +83,16 @@ import { createPublishRecoveryProcessor, type RecoveryJob } from "./processors/p
 import { createAutoForwardProcessor } from "./processors/order-auto-forward.ts";
 import { createStockPriceSyncProcessor } from "./processors/stock-price-sync.ts";
 import { createAsaasPaymentProcessor } from "./processors/asaas-payments.ts";
+import {
+  createPlatformFeeCheckProcessor,
+  PLATFORM_FEE_CHECK_EVERY_IN_MS,
+  PLATFORM_FEE_CHECK_JOB,
+} from "./processors/platform-fee-check.ts";
+import {
+  createPlanChargesProcessor,
+  PLAN_CHARGES_EVERY_IN_MS,
+  PLAN_CHARGES_JOB,
+} from "./processors/plan-charges.ts";
 import { runPaymentRounds } from "./processors/payment-rounds.ts";
 import { createSupplierPaymentProcessor } from "./processors/supplier-payments.ts";
 import { createReturnDeadlinesProcessor } from "./processors/return-deadlines.ts";
@@ -183,6 +195,8 @@ function createContext(connectors: ConnectorRegistry, options: WorkerOptions) {
   const queues = createQueues(connection);
   return {
     connection,
+    /** Aborted on SIGTERM: long sweeps start no new item, so the deploy cuts nothing mid-call. */
+    stopping: new AbortController(),
     connectors,
     queues,
     /** The Bling quota is per account and shared with the web app: its slots live in Redis. */
@@ -260,6 +274,7 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
     acquireRateLimit,
     safetyUnits: environment.STOCK_SAFETY_UNITS,
     showcaseUnits: environment.SHOPEE_SHOWCASE_UNITS,
+    stopSignal: context.stopping.signal,
   };
   const deepSeekApiKey = environment.LISTING_AI_DEEPSEEK_API_KEY;
   const openAiApiKey = environment.LISTING_AI_OPENAI_API_KEY;
@@ -460,6 +475,7 @@ function erpWorkers(context: WorkerContext): Worker[] {
     blingCredentials: blingCredentials(),
     limiter: context.blingLimiter,
     fetchImplementation: fetch,
+    stopSignal: context.stopping.signal,
   };
   const processExport = createErpCatalogExportProcessor(dependencies);
   const processRead = createErpCatalogReadProcessor(dependencies);
@@ -713,11 +729,26 @@ function paymentWorkers(context: WorkerContext): Worker[] {
     settings: asaasSettingsFrom(environment),
   });
   const processBoth = async () => runPaymentRounds([processPayments, processAsaasPayments]);
-  return [
-    tracedWorker(QUEUE_NAMES.supplierPayments, processBoth, {
-      connection,
-      concurrency: 1,
+  // SellBridge's own money jobs share the queue; any other name is a supplier payment round.
+  const platformMoneyJobs: Readonly<Record<string, () => Promise<unknown>>> = {
+    [PLATFORM_FEE_CHECK_JOB]: createPlatformFeeCheckProcessor({
+      database,
+      settings: asaasSettingsFrom(environment),
     }),
+    [PLAN_CHARGES_JOB]: createPlanChargesProcessor({
+      database,
+      settings: asaasSettingsFrom(environment),
+    }),
+  };
+  return [
+    tracedWorker(
+      QUEUE_NAMES.supplierPayments,
+      async (job) => (platformMoneyJobs[job.name] ?? processBoth)(),
+      {
+        connection,
+        concurrency: 1,
+      },
+    ),
   ];
 }
 
@@ -849,6 +880,12 @@ async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {
   // A sale's exit reaches Bling within a minute, before a check could read the old balance.
   await scheduleRecurring(queues.erpStock, ERP_STOCK_JOB_NAMES.postExits, 60 * 1000);
   await scheduleRecurring(queues.supplierPayments, "reconcile-supplier-payments", 5 * 60 * 1000);
+  await scheduleRecurring(
+    queues.supplierPayments,
+    PLATFORM_FEE_CHECK_JOB,
+    PLATFORM_FEE_CHECK_EVERY_IN_MS,
+  );
+  await scheduleRecurring(queues.supplierPayments, PLAN_CHARGES_JOB, PLAN_CHARGES_EVERY_IN_MS);
   // Hourly, so a day's checks are spread out; each store is due once a day.
   await scheduleRecurring(queues.buyerAddressCheck, "check-buyer-addresses", 60 * 60 * 1000);
 }
@@ -867,8 +904,9 @@ function serverLogRetentionWorker(context: WorkerContext): Worker {
   });
 }
 
-function observeWorkers(workers: readonly Worker[]): void {
+function observeWorkers(workers: readonly Worker[], runningJobs: RunningJobs): void {
   for (const worker of workers) {
+    runningJobs.track(worker);
     worker.on("failed", (job, error) =>
       inJobTrace(worker.name, job, () => reportJobFailure(worker.name, job, error)),
     );
@@ -888,19 +926,44 @@ function serveHealth(context: WorkerContext, workers: readonly Worker[]) {
   ]);
 }
 
+type RunningJobs = ReturnType<typeof createRunningJobs>;
+
+/** Below Docker's kill (Coolify's default stop grace period is 30 s). */
+const SHUTDOWN_GRACE_IN_MS = 25_000;
+/** What is left of that margin for the cut jobs' entries to reach the stored history. */
+const FORCED_EXIT_FLUSH_IN_MS = 3_000;
+
+/** Names each job the forced exit cuts, so a deploy that interrupted work shows on Problemas. */
+async function exitCuttingJobs(signal: string, runningJobs: RunningJobs, logStore: LogStore) {
+  logger.error("worker.shutdown_timed_out", { signal, graceMilliseconds: SHUTDOWN_GRACE_IN_MS });
+  for (const job of runningJobs.list()) {
+    logger.error("worker.job_cut_at_shutdown", { signal, ...job });
+  }
+  await Promise.race([logStore.flush(), sleep(FORCED_EXIT_FLUSH_IN_MS)]);
+  process.exit(1);
+}
+
 /** Bound shutdown so BullMQ can return unfinished work before the container's forced exit. */
 function registerShutdown(
   context: WorkerContext,
   workers: readonly Worker[],
-  healthServer: ReturnType<typeof serveHealth>,
-  logStore: LogStore,
+  {
+    healthServer,
+    logStore,
+    runningJobs,
+  }: {
+    healthServer: ReturnType<typeof serveHealth>;
+    logStore: LogStore;
+    runningJobs: RunningJobs;
+  },
 ): void {
   async function shutdown(signal: string): Promise<void> {
     logger.info("worker.stopping", { signal });
-    const forcedExit = setTimeout(() => {
-      logger.error("worker.shutdown_timed_out", { signal, graceMilliseconds: 25_000 });
-      process.exit(1);
-    }, 25_000);
+    context.stopping.abort();
+    const forcedExit = setTimeout(
+      () => void exitCuttingJobs(signal, runningJobs, logStore),
+      SHUTDOWN_GRACE_IN_MS,
+    );
     forcedExit.unref();
     healthServer?.close();
     const closings = await Promise.allSettled([
@@ -948,10 +1011,11 @@ export async function startWorker(
     ...storeAccountWorkers(context),
     serverLogRetentionWorker(context),
   ];
-  observeWorkers(workers);
+  const runningJobs = createRunningJobs();
+  observeWorkers(workers, runningJobs);
   // Expose health before scheduling: a Redis outage must not leave probes waiting for startup.
   const healthServer = serveHealth(context, workers);
-  registerShutdown(context, workers, healthServer, logStore);
+  registerShutdown(context, workers, { healthServer, logStore, runningJobs });
   await scheduleQueues(context.queues);
   logger.info("worker.started", { queues: workers.map((worker) => worker.name) });
 }

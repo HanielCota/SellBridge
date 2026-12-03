@@ -140,7 +140,8 @@ export function buildSupplierSupportReport(
 ): SupplierSupportReport {
   const { days, now } = options;
   const { since, previousSince } = supplierReportBounds(days, now);
-  const received = rows.conversations.filter((row) => isBetween(row.createdAt, since, now));
+  const fromStores = rows.conversations.filter((row) => !row.openedBySupplier);
+  const received = fromStores.filter((row) => isBetween(row.createdAt, since, now));
   const closes = rows.closes.filter((row) => isBetween(row.closedAt, since, now));
   const reopensByTicket = groupBy(rows.reopens, (row) => row.ticketId);
   return {
@@ -148,8 +149,7 @@ export function buildSupplierSupportReport(
     waiting: waitingNow(rows.conversations, now),
     received: {
       current: received.length,
-      previous: rows.conversations.filter((row) => isBetween(row.createdAt, previousSince, since))
-        .length,
+      previous: fromStores.filter((row) => isBetween(row.createdAt, previousSince, since)).length,
     },
     firstResponseMinutes: firstResponseMinutes(received),
     answeredOnTime: answeredOnTime(received, now),
