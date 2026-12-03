@@ -9,8 +9,10 @@ import {
   orderShipments,
   platformSettings,
   shipmentPayments,
+  supplierApprovals,
   supplierPaymentAccounts,
   supplierPaymentChoices,
+  suppliers,
 } from "../schema/index.ts";
 import type { SupplierPaymentAccount } from "./supplier-payments.ts";
 
@@ -56,22 +58,22 @@ export async function saveAsaasAccount(
 }
 
 /**
- * Saves the wallet of the supplier's own Asaas account (one its CNPJ already had). No key is kept:
- * SellBridge's account issues the charges and splits to this wallet. The wallet waits for the
- * team's approval, and changing it asks for the approval again.
+ * Connects the supplier's own Asaas account (one its CNPJ already had) with the key it gave,
+ * already checked with Asaas: its charges are issued there, with SellBridge's fee in the split.
+ * Connecting again replaces the key and clears an earlier error.
  */
 export async function saveOwnAsaasAccount(
   database: Database,
-  input: { supplierId: string; userId: string | null; walletId: string },
+  input: { supplierId: string; userId: string | null; accessTokenEnc: string; walletId: string },
 ): Promise<SupplierPaymentAccount> {
   const values = {
-    accessTokenEnc: null,
+    accessTokenEnc: input.accessTokenEnc,
     refreshTokenEnc: null,
     expiresAt: null,
     providerAccountId: null,
     walletId: input.walletId,
     ownAccount: true,
-    reviewStatus: "awaiting_approval" as const,
+    reviewStatus: "approved" as const,
     status: "connected" as const,
     lastError: null,
     connectedByUserId: input.userId,
@@ -86,34 +88,31 @@ export async function saveOwnAsaasAccount(
     })
     .returning();
   if (row === undefined) {
-    throw new Error(`Own Asaas wallet not saved for supplier ${input.supplierId}`);
+    throw new Error(`Own Asaas account not saved for supplier ${input.supplierId}`);
   }
   return row;
 }
 
 /**
- * The team's answer on a supplier's own Asaas wallet. It only applies to the wallet the team
- * looked at: one the supplier changed meanwhile stays waiting.
- *
- * @returns Whether the answer was recorded.
+ * The CNPJs SellBridge has for the supplier (its invoice data and the automatic sign-up check),
+ * digits only and without repeats; empty when it has none.
  */
-export async function decideOwnAsaasWallet(
+export async function findSupplierKnownDocuments(
   database: Database,
-  input: { supplierId: string; walletId: string; approved: boolean },
-): Promise<boolean> {
-  const rows = await database
-    .update(supplierPaymentAccounts)
-    .set({ reviewStatus: input.approved ? "approved" : "rejected" })
-    .where(
-      and(
-        eq(supplierPaymentAccounts.supplierId, input.supplierId),
-        eq(supplierPaymentAccounts.provider, "asaas"),
-        eq(supplierPaymentAccounts.ownAccount, true),
-        eq(supplierPaymentAccounts.walletId, input.walletId),
-      ),
-    )
-    .returning({ id: supplierPaymentAccounts.id });
-  return rows.length > 0;
+  supplierId: string,
+): Promise<string[]> {
+  const [row] = await database
+    .select({ fiscalProfile: suppliers.fiscalProfile, approvalCnpj: supplierApprovals.cnpj })
+    .from(suppliers)
+    .leftJoin(supplierApprovals, eq(supplierApprovals.supplierId, suppliers.id))
+    .where(eq(suppliers.id, supplierId));
+  if (row === undefined) {
+    return [];
+  }
+  const documents = [row.fiscalProfile?.cnpj, row.approvalCnpj]
+    .map((value) => (value ?? "").replaceAll(/D/g, ""))
+    .filter((digits) => digits !== "");
+  return [...new Set(documents)];
 }
 
 /** Records where Asaas's review of the account's documents stands. */

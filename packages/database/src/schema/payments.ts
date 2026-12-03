@@ -48,8 +48,8 @@ export const supplierPaymentAccounts = pgTable(
     walletId: text(),
     /**
      * Asaas only: the supplier's own Asaas account, outside SellBridge's subaccounts (its CNPJ
-     * already had one). SellBridge holds no key for it: charges are issued by SellBridge's account
-     * and split straight to `walletId`, so nothing is held until the delivery.
+     * already had one), reached with a key the supplier gave. Its charges are issued there with
+     * SellBridge's fee in the split, and nothing is held until the delivery.
      */
     ownAccount: boolean().notNull().default(false),
     /** Asaas only: where Asaas's review of the account documents stands. */
@@ -175,8 +175,8 @@ export const shipmentPayments = pgTable(
     /** When Asaas confirmed the money went to the supplier. */
     releasedAt: timestamp({ withTimezone: true }),
     /**
-     * Asaas only: the charge was issued by SellBridge's account and split straight to the
-     * supplier's own account, so the money was never held (no protection seal, nothing to release).
+     * Asaas only: the charge was issued in the supplier's own Asaas account, so the money went
+     * straight to the supplier and was never held (no protection seal, nothing to release).
      */
     directToSupplier: boolean().notNull().default(false),
     /** The team's choice on the Problemas page for a held payment no rule decides. */

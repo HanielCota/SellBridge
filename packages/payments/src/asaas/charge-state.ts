@@ -1,6 +1,5 @@
 import type { EscrowGuarantee } from "@sellbridge/shared/escrow-release";
 import type { ShipmentPaymentStatus } from "@sellbridge/shared/shipment-payments";
-import type { AsaasSplitShare } from "./client.ts";
 import { centsFromAsaasValue } from "./money.ts";
 import type { AsaasPayment } from "./schemas.ts";
 
@@ -149,82 +148,15 @@ export function asaasFeeCents(charge: AsaasPayment): number | null {
   return fee;
 }
 
-/**
- * Who the split of a parcel's charge pays. A SellBridge subaccount issues the charge and sends
- * SellBridge's fee to SellBridge's wallet; for a supplier's own Asaas account SellBridge's account
- * issues it and sends the supplier's share to the supplier's wallet.
- */
-export type ParcelSplit =
-  | { readonly kind: "platform_fee"; readonly walletId: string }
-  | { readonly kind: "supplier_share"; readonly walletId: string };
-
-interface ParcelAmounts {
-  readonly amountCents: number;
-  readonly platformFeeCents: number;
-}
-
-/** Asaas takes percentages with up to 4 decimals. */
-const PERCENT_SCALE = 10_000;
-
-/**
- * The supplier's percentage of what is left after Asaas's fee: all but SellBridge's fee rate, so
- * both pay Asaas's fee in the same proportion. Rounded down to Asaas's 4 decimals.
- *
- * @throws {RangeError} When the amount is not positive or the fee is outside it.
- */
-export function supplierSharePercent(parcel: ParcelAmounts): number {
-  const { amountCents, platformFeeCents } = parcel;
-  if (amountCents <= 0 || platformFeeCents < 0 || platformFeeCents > amountCents) {
-    throw new RangeError(
-      `Parcel of ${amountCents} cents cannot carry a fee of ${platformFeeCents}`,
-    );
-  }
-  const scaled = Math.floor(((amountCents - platformFeeCents) * 100 * PERCENT_SCALE) / amountCents);
-  return scaled / PERCENT_SCALE;
-}
-
-/** The split a new charge for the parcel carries. */
-export function parcelSplitShares(parcel: ParcelAmounts, split: ParcelSplit): AsaasSplitShare[] {
-  if (split.kind === "supplier_share") {
-    return [{ walletId: split.walletId, percentOfNet: supplierSharePercent(parcel) }];
-  }
-  if (parcel.platformFeeCents === 0) {
-    return [];
-  }
-  return [{ walletId: split.walletId, fixedCents: parcel.platformFeeCents }];
-}
-
-/** The supplier's wallet is the only one paid, with exactly the supplier's share. */
-function supplierShareMatches(charge: AsaasPayment, parcel: ParcelAmounts, walletId: string) {
-  const shares = charge.split ?? [];
-  const percent = shares[0]?.percentualValue;
-  if (shares.length !== 1 || shares[0]?.walletId !== walletId || percent == null) {
-    return false;
-  }
-  return Math.abs(percent - supplierSharePercent(parcel)) < 1 / (2 * PERCENT_SCALE);
-}
-
-/** The charge's split pays what the parcel asks, to the wallet it asks. */
-export function splitMatchesParcel(
-  charge: AsaasPayment,
-  parcel: ParcelAmounts,
-  split: ParcelSplit,
-): boolean {
-  if (split.kind === "supplier_share") {
-    return supplierShareMatches(charge, parcel, split.walletId);
-  }
-  return platformShareCents(charge, split.walletId) === parcel.platformFeeCents;
-}
-
-/** The charge asks for exactly the parcel's amount, with the parcel's split. */
+/** The charge asks for exactly the parcel's amount, with SellBridge's fee in its split. */
 export function chargeMatchesParcel(
   charge: AsaasPayment,
-  parcel: ParcelAmounts,
-  split: ParcelSplit,
+  parcel: { amountCents: number; platformFeeCents: number },
+  walletId: string,
 ): boolean {
   return (
     centsFromAsaasValue(charge.value) === parcel.amountCents &&
-    splitMatchesParcel(charge, parcel, split)
+    platformShareCents(charge, walletId) === parcel.platformFeeCents
   );
 }
 

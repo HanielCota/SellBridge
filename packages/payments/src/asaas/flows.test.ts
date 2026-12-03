@@ -919,16 +919,13 @@ describe("openAsaasAccount", () => {
 });
 
 describe("a supplier's own Asaas account", () => {
-  const OWN_WALLET = "wallet_own";
   const ownAccount: SupplierPaymentAccount = {
     ...account,
     ownAccount: true,
-    accessTokenEnc: null,
+    accessTokenEnc: "own-key",
     providerAccountId: null,
-    walletId: OWN_WALLET,
+    walletId: "wallet_own",
   };
-  // R$ 100,00 with a R$ 1,00 fee: the supplier keeps 99% of what is left after Asaas's fee.
-  const ownSplit = [{ walletId: OWN_WALLET, percentualValue: 99 }];
   const direct = {
     directToSupplier: true,
     escrowId: null,
@@ -936,14 +933,11 @@ describe("a supplier's own Asaas account", () => {
     escrowExpiresAt: null,
   };
 
-  test("opens the charge in SellBridge's account with the supplier's share in the split", async () => {
+  test("opens the charge in the supplier's own account, with SellBridge's fee and no return link", async () => {
     replies = [
       { status: 200, body: { hasMore: false, data: [] } },
       { status: 200, body: { data: [{ id: "cus_1" }] } },
-      {
-        status: 200,
-        body: charge({ id: "pay_new", status: "PENDING", escrow: null, split: ownSplit }),
-      },
+      { status: 200, body: charge({ id: "pay_new", status: "PENDING", escrow: null }) },
     ];
 
     await openAsaasCharge(context, {
@@ -956,40 +950,54 @@ describe("a supplier's own Asaas account", () => {
       now: NOW,
     });
 
-    expect(requestKeys).toEqual(["platform-key", "platform-key", "platform-key"]);
-    expect(requests.at(-1)?.body).toMatchObject({ split: ownSplit });
+    expect(requestKeys).toEqual(["own-key", "own-key", "own-key"]);
+    expect(requests.at(-1)?.body).toMatchObject({
+      split: [{ walletId: PLATFORM_WALLET, fixedValue: 1 }],
+    });
+    expect(requests.at(-1)?.body).not.toHaveProperty("callback");
     expect(mocks.savePreference).toHaveBeenCalledWith(
       context.database,
       expect.objectContaining({ preferenceId: "pay_new", directToSupplier: true }),
     );
   });
 
-  test("records a paid charge that splits the supplier's share to its own wallet", async () => {
+  test("keeps the return link for a subaccount's charge", async () => {
+    replies = [
+      { status: 200, body: { hasMore: false, data: [] } },
+      { status: 200, body: { data: [{ id: "cus_1" }] } },
+      { status: 200, body: charge({ id: "pay_new", status: "PENDING" }) },
+    ];
+
+    await openAsaasCharge(context, {
+      account,
+      payment: parcel({ status: "pending", providerPaymentId: null, preferenceId: null }),
+      payer: { tenantId: "tenant-1", name: "Revenda Teste", cpfCnpj: "12345678901" },
+      payMethod: "PIX",
+      description: "Pedido 1",
+      successUrl: "https://sellbridge.test/pedidos/1",
+      now: NOW,
+    });
+
+    expect(requests.at(-1)?.body).toMatchObject({
+      callback: { successUrl: "https://sellbridge.test/pedidos/1" },
+    });
+    expect(mocks.savePreference).toHaveBeenCalledWith(
+      context.database,
+      expect.objectContaining({ directToSupplier: false }),
+    );
+  });
+
+  test("records a paid charge of the own account without waiting for a guarantee", async () => {
     mocks.findPayment.mockResolvedValue(parcel(direct));
     mocks.apply.mockResolvedValue({ kind: "applied", payment: parcel(direct) });
 
     const result = await applyAsaasCharge(context, {
       account: ownAccount,
-      charge: charge({ split: ownSplit, escrow: null }),
+      charge: charge({ escrow: null }),
     });
 
     expect(result.kind).toBe("applied");
     expect(mocks.saveEscrow).not.toHaveBeenCalled();
-  });
-
-  test("ignores a charge that also splits to a wallet other than the supplier's", async () => {
-    mocks.findPayment.mockResolvedValue(parcel(direct));
-
-    const result = await applyAsaasCharge(context, {
-      account: ownAccount,
-      charge: charge({
-        split: [...ownSplit, { walletId: "wallet_other", fixedValue: 1 }],
-        escrow: null,
-      }),
-    });
-
-    expect(result).toEqual({ kind: "ignored", reason: "fee_mismatch" });
-    expect(mocks.apply).not.toHaveBeenCalled();
   });
 
   test("stops watching a direct payment seven days after the delivery, without calling Asaas", async () => {
@@ -1018,13 +1026,11 @@ describe("a supplier's own Asaas account", () => {
     expect(mocks.markReleased).not.toHaveBeenCalled();
   });
 
-  test("refunds a cancelled direct payment with SellBridge's key", async () => {
+  test("refunds a cancelled direct payment with the supplier's own key", async () => {
     mocks.requestRefund.mockResolvedValue(
       parcel({ ...direct, refundRequestedAt: NOW, refundReason: "cancelled" }),
     );
-    replies = [
-      { status: 200, body: charge({ status: "REFUNDED", split: ownSplit, escrow: null }) },
-    ];
+    replies = [{ status: 200, body: charge({ status: "REFUNDED", escrow: null }) }];
 
     const outcome = await settleHeldPayment(context, {
       account: ownAccount,
@@ -1033,7 +1039,7 @@ describe("a supplier's own Asaas account", () => {
     });
 
     expect(outcome).toEqual({ kind: "refund_requested", reason: "cancelled" });
-    expect(requestKeys).toEqual(["platform-key"]);
+    expect(requestKeys).toEqual(["own-key"]);
   });
 
   test("hands the team a refused refund of a direct payment, saying the money was never held", async () => {
@@ -1062,7 +1068,7 @@ describe("a supplier's own Asaas account", () => {
     );
   });
 
-  test("never marks the supplier's account in error when SellBridge's own key is refused", async () => {
+  test("marks the own account in error when Asaas refuses the supplier's key", async () => {
     vi.spyOn(logger, "error").mockImplementation(() => undefined);
     mocks.requestRefund.mockResolvedValue(
       parcel({ ...direct, refundRequestedAt: NOW, refundReason: "cancelled" }),
@@ -1075,6 +1081,6 @@ describe("a supplier's own Asaas account", () => {
       now: NOW,
     }).catch(() => undefined);
 
-    expect(mocks.markError).not.toHaveBeenCalled();
+    expect(mocks.markError).toHaveBeenCalled();
   });
 });

@@ -7,7 +7,6 @@ import { parseJsonText, readTextWithin } from "@sellbridge/shared/http-body";
 import { logger } from "@sellbridge/shared/logger";
 import { z } from "zod";
 import { environment } from "@/lib/server/environment";
-import { syncOwnAccountCharge } from "@/features/supplier-payments/asaas-own-account.server";
 import { billingEnabled } from "./billing-config.server";
 import { syncBillingSubscription, syncUpgradeCharge } from "./billing-sync.server";
 import { UPGRADE_REFERENCE } from "./upgrade-reference";
@@ -38,17 +37,6 @@ async function handleNotice(notice: BillingNotice): Promise<void> {
   const { payment } = notice;
   if (payment != null && payment.externalReference?.startsWith(UPGRADE_REFERENCE) === true) {
     await syncUpgradeCharge({ chargeId: payment.id, eventId: notice.id });
-    return;
-  }
-  // SellBridge's account also issues the parcel charges of suppliers with their own Asaas account.
-  if (
-    payment?.externalReference != null &&
-    payment.subscription == null &&
-    (await syncOwnAccountCharge({
-      chargeId: payment.id,
-      externalReference: payment.externalReference,
-    }))
-  ) {
     return;
   }
   const subscriptionId = payment?.subscription ?? notice.subscription?.id ?? null;

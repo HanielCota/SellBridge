@@ -1,12 +1,6 @@
 import { describe, expect, test, vi } from "vitest";
 import { AsaasError, isAsaasError } from "./http.ts";
-import {
-  asaasChargeState,
-  chargesWithMoneyTaken,
-  parcelSplitShares,
-  splitMatchesParcel,
-  supplierSharePercent,
-} from "./charge-state.ts";
+import { asaasChargeState, chargesWithMoneyTaken } from "./charge-state.ts";
 import { createAsaasAccountClient, createAsaasPlatformClient } from "./client.ts";
 import { asaasDueDate, asaasValueFromCents, centsFromAsaasValue } from "./money.ts";
 import { asaasPaymentSchema, type AsaasPayment } from "./schemas.ts";
@@ -207,7 +201,8 @@ describe("createAsaasAccountClient", () => {
     dueDate: "2026-11-17",
     description: "Pedido 123 · Fornecedor Teste",
     externalReference: "shipment-payment-1",
-    split: [{ walletId: "wallet_platform", fixedCents: 752 }],
+    platformWalletId: "wallet_platform",
+    platformFeeCents: 752,
     successUrl: "https://sellbridge.test/pedidos/1",
   };
 
@@ -241,17 +236,15 @@ describe("createAsaasAccountClient", () => {
     expect(sentBody(calls[0])).not.toHaveProperty("installmentCount");
   });
 
-  test("sends the supplier's share as a percentage of the value left after Asaas's fee", async () => {
+  test("sends no split when SellBridge's fee is zero", async () => {
     const { calls, http } = recordingFetch(json(200, payment()));
 
-    await createAsaasAccountClient(http, "platform-key").createCharge({
+    await createAsaasAccountClient(http, "supplier-key").createCharge({
       ...charge,
-      split: [{ walletId: "wallet_supplier", percentOfNet: 95.0033 }],
+      platformFeeCents: 0,
     });
 
-    expect(sentBody(calls[0])).toMatchObject({
-      split: [{ walletId: "wallet_supplier", percentualValue: 95.0033 }],
-    });
+    expect(sentBody(calls[0])).toMatchObject({ split: [] });
   });
 
   test("never repeats a charge creation that failed on Asaas's side", async () => {
@@ -471,62 +464,6 @@ describe("asaasChargeState", () => {
 
     expect(refunded.escrowEndedWithoutRelease).toBe(true);
     expect(released.escrowEndedWithoutRelease).toBe(false);
-  });
-});
-
-describe("parcel split", () => {
-  const parcel = { amountCents: 10_000, platformFeeCents: 400 };
-  const supplierShare = { kind: "supplier_share" as const, walletId: "wallet_supplier" };
-
-  test("gives the supplier all but SellBridge's fee rate of what is left after Asaas's fee", () => {
-    expect(supplierSharePercent(parcel)).toBe(96);
-  });
-
-  test("rounds the supplier's share down to Asaas's four decimals", () => {
-    expect(supplierSharePercent({ amountCents: 15_050, platformFeeCents: 752 })).toBe(95.0033);
-  });
-
-  test("throws RangeError when the fee is larger than the amount", () => {
-    expect(() => supplierSharePercent({ amountCents: 100, platformFeeCents: 101 })).toThrow(
-      RangeError,
-    );
-  });
-
-  test("throws RangeError when the amount is zero", () => {
-    expect(() => supplierSharePercent({ amountCents: 0, platformFeeCents: 0 })).toThrow(RangeError);
-  });
-
-  test("sends SellBridge's fee as a fixed amount from a subaccount, and nothing when it is zero", () => {
-    const platformFee = { kind: "platform_fee" as const, walletId: "wallet_platform" };
-
-    expect(parcelSplitShares(parcel, platformFee)).toEqual([
-      { walletId: "wallet_platform", fixedCents: 400 },
-    ]);
-    expect(parcelSplitShares({ ...parcel, platformFeeCents: 0 }, platformFee)).toEqual([]);
-  });
-
-  test("sends only the supplier's share from SellBridge's account", () => {
-    expect(parcelSplitShares(parcel, supplierShare)).toEqual([
-      { walletId: "wallet_supplier", percentOfNet: 96 },
-    ]);
-  });
-
-  test("accepts a charge paying exactly the supplier's share to the supplier's wallet", () => {
-    const charge = payment({ split: [{ walletId: "wallet_supplier", percentualValue: 96 }] });
-
-    expect(splitMatchesParcel(charge, parcel, supplierShare)).toBe(true);
-  });
-
-  test("refuses a charge paying the supplier's share to another wallet", () => {
-    const charge = payment({ split: [{ walletId: "wallet_other", percentualValue: 96 }] });
-
-    expect(splitMatchesParcel(charge, parcel, supplierShare)).toBe(false);
-  });
-
-  test("refuses a charge paying the supplier more than its share", () => {
-    const charge = payment({ split: [{ walletId: "wallet_supplier", percentualValue: 100 }] });
-
-    expect(splitMatchesParcel(charge, parcel, supplierShare)).toBe(false);
   });
 });
 

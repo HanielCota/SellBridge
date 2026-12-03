@@ -175,7 +175,7 @@ function manualRefundReason(payment: ShipmentPayment): string {
   const paidBy = PAID_BY[payment.paymentMethod ?? ""] ?? "";
   const lead = `Devolução manual: o Asaas não devolveu sozinho ${formatCents(payment.amountCents)} pagos${paidBy}.`;
   if (payment.directToSupplier) {
-    return `${lead} O fornecedor recebe direto na conta própria do Asaas e o valor não ficou guardado: combine com ele a devolução ao revendedor ou devolva pela conta do SellBridge no Asaas.`;
+    return `${lead} A cobrança é da conta própria do fornecedor no Asaas e o valor não ficou guardado: combine com ele a devolução ao revendedor.`;
   }
   const lastMoment = manualRefundLastMoment(payment);
   if (lastMoment === null) {

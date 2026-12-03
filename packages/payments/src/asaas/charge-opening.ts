@@ -6,8 +6,8 @@ import {
 } from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
 import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
-import { parcelSplitFor, withAsaasAccount } from "./account-access.ts";
-import { chargeMatchesParcel, chargesWithMoneyTaken, parcelSplitShares } from "./charge-state.ts";
+import { withAsaasAccount } from "./account-access.ts";
+import { chargeMatchesParcel, chargesWithMoneyTaken } from "./charge-state.ts";
 import { applyAsaasCharge } from "./charge-sync.ts";
 import type { AsaasAccountClient } from "./client.ts";
 import type { AsaasContext } from "./context.ts";
@@ -74,17 +74,17 @@ async function saveCharge(
     checkoutExpiresAt: new Date(now.getTime() + CHARGE_DUE_IN_DAYS * DAY_IN_MS),
     amountCents: payment.amountCents,
     platformFeeCents: payment.platformFeeCents,
+    // A supplier's own Asaas account gets the money at once: no guarantee holds it.
     directToSupplier: input.account.ownAccount,
   });
   return checkoutUrl;
 }
 
 /**
- * Opens the Asaas charge for a parcel just reserved, in the supplier's subaccount with SellBridge's
- * fee in the split, or (for a supplier's own Asaas account) in SellBridge's account with the
- * supplier's share in the split; the reseller pays on Asaas's page with the method picked on SellBridge. Asaas
- * has no idempotency key, so the parcel's charges are listed first: a paid one is recorded, an
- * open one asking the same is reused, and one for the other method is removed.
+ * Opens the Asaas charge for a parcel just reserved, in the supplier's account (a subaccount or its
+ * own Asaas account), with SellBridge's fee in the split; the reseller pays with the method picked
+ * on SellBridge. Asaas has no idempotency key, so the parcel's charges are listed first: a paid one
+ * is recorded, an open one asking the same is reused, and one for the other method is removed.
  */
 export async function openAsaasCharge(
   context: AsaasContext,
@@ -114,7 +114,7 @@ export async function openAsaasCharge(
         charge.status === "PENDING" &&
         charge.billingType === input.payMethod &&
         hasPaymentPage(charge) &&
-        chargeMatchesParcel(charge, payment, parcelSplitFor(context, account)),
+        chargeMatchesParcel(charge, payment, context.settings.walletId),
     );
     // Any other open charge (overdue, for the other method, or not asking what the parcel asks)
     // could still be paid: it goes before the reseller pays, never beside the one that counts.
@@ -158,8 +158,10 @@ async function createCharge(
       dueDate: asaasDueDate(input.now, CHARGE_DUE_IN_DAYS),
       description: input.description,
       externalReference: input.payment.id,
-      split: parcelSplitShares(input.payment, parcelSplitFor(context, input.account)),
-      successUrl: input.successUrl,
+      platformWalletId: context.settings.walletId,
+      platformFeeCents: input.payment.platformFeeCents,
+      // The reseller pays inside SellBridge; only a subaccount has SellBridge's site to return to.
+      successUrl: input.account.ownAccount ? null : input.successUrl,
     });
   } catch (error) {
     if (isAsaasError(error) && !error.outcomeUnknown) {

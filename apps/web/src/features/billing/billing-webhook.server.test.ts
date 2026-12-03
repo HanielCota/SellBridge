@@ -5,7 +5,6 @@ const mocks = vi.hoisted(() => ({
   enabled: { value: true },
   subscription: vi.fn<(...input: unknown[]) => Promise<void>>(),
   upgrade: vi.fn<(...input: unknown[]) => Promise<void>>(),
-  ownAccountCharge: vi.fn<(...input: unknown[]) => Promise<boolean>>(),
 }));
 vi.mock("@/lib/server/environment", () => ({
   environment: {
@@ -19,10 +18,6 @@ vi.mock("./billing-config.server", () => ({ billingEnabled: () => mocks.enabled.
 vi.mock("./billing-sync.server", () => ({
   syncBillingSubscription: mocks.subscription,
   syncUpgradeCharge: mocks.upgrade,
-}));
-
-vi.mock("@/features/supplier-payments/asaas-own-account.server", () => ({
-  syncOwnAccountCharge: mocks.ownAccountCharge,
 }));
 
 import { handleBillingWebhook } from "./billing-webhook.server";
@@ -40,30 +35,9 @@ beforeEach(() => {
   mocks.enabled.value = true;
   mocks.subscription.mockResolvedValue();
   mocks.upgrade.mockResolvedValue();
-  mocks.ownAccountCharge.mockResolvedValue(false);
 });
 
 describe("plans billing webhook", () => {
-  it("hands a parcel charge issued for a supplier's own Asaas account to the parcel's sync", async () => {
-    mocks.ownAccountCharge.mockResolvedValue(true);
-    const reference = "0b8f7a6e-1c2d-4e3f-8a9b-7c6d5e4f3a21";
-
-    const response = await handleBillingWebhook(
-      notice({
-        id: "evt_parcel",
-        event: "PAYMENT_RECEIVED",
-        payment: { id: "pay_parcel", externalReference: reference },
-      }),
-    );
-
-    expect(response.status).toBe(200);
-    expect(mocks.ownAccountCharge).toHaveBeenCalledWith({
-      chargeId: "pay_parcel",
-      externalReference: reference,
-    });
-    expect(mocks.subscription).not.toHaveBeenCalled();
-  });
-
   it("refuses a notice without SellBridge's token", async () => {
     const response = await handleBillingWebhook(
       notice({ id: "evt_1", event: "PAYMENT_RECEIVED" }, "x"),

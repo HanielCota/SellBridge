@@ -60,7 +60,6 @@ const asaasChargebackSchema = z.object({ status: z.string().nullish() });
 const asaasSplitSchema = z.object({
   walletId: z.string(),
   fixedValue: z.number().nullish(),
-  percentualValue: z.number().nullish(),
   status: z.string().nullish(),
 });
 
@@ -110,6 +109,22 @@ export const asaasCustomerSchema = z.object({ id: z.string().min(1) });
 export const asaasCustomerListSchema = z.object({ data: z.array(asaasCustomerSchema) });
 
 export const asaasDeletedSchema = z.object({ deleted: z.boolean(), id: z.string() });
+
+/** Who an Asaas account belongs to, as its own key reads it (`GET /v3/myAccount/commercialInfo`). */
+export const asaasCommercialInfoSchema = z.object({
+  cpfCnpj: z.string().nullish(),
+  name: z.string().nullish(),
+  companyName: z.string().nullish(),
+});
+
+export const asaasWalletListSchema = z.object({
+  data: z.array(z.object({ id: z.string().min(1) })),
+});
+
+export const asaasWebhookListSchema = z.object({
+  data: z.array(z.object({ id: z.string().min(1), url: z.string().nullish() })),
+});
+export const asaasWebhookSchema = z.object({ id: z.string().min(1) });
 
 export const asaasPendingDocumentListSchema = z.object({
   data: z.array(

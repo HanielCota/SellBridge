@@ -3,6 +3,7 @@ import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
 import { asaasValueFromCents } from "./money.ts";
 import {
   asaasAccountStatusSchema,
+  asaasCommercialInfoSchema,
   asaasCreatedAccountSchema,
   asaasCustomerListSchema,
   asaasCustomerSchema,
@@ -14,6 +15,9 @@ import {
   asaasPendingDocumentListSchema,
   asaasPixKeySchema,
   asaasPixQrCodeSchema,
+  asaasWalletListSchema,
+  asaasWebhookListSchema,
+  asaasWebhookSchema,
   type AsaasPayment,
   type AsaasPixQrCode,
 } from "./schemas.ts";
@@ -93,25 +97,29 @@ export interface AsaasNewCharge {
   readonly description: string;
   /** SellBridge's id of the parcel payment: the only key for finding the charge again. */
   readonly externalReference: string;
-  /** Who the split pays out of the charge, besides the account that issues it. */
-  readonly split: readonly AsaasSplitShare[];
-  /** Where Asaas sends the payer after paying. */
-  readonly successUrl: string;
+  /** SellBridge's wallet and share, paid out by the split. */
+  readonly platformWalletId: string;
+  readonly platformFeeCents: number;
+  /**
+   * Where Asaas sends the payer after paying; null sends nowhere. Asaas refuses it unless the
+   * issuing account has that site registered ("Não há nenhum domínio configurado em sua conta"),
+   * which a supplier's own account does not.
+   */
+  readonly successUrl: string | null;
 }
 
-/**
- * One wallet's part of a charge: a fixed amount, or a percentage of the value left after Asaas's
- * fee (docs.asaas.com/docs/split-de-pagamentos, "calculado sobre o netValue").
- */
-export type AsaasSplitShare =
-  | { readonly walletId: string; readonly fixedCents: number }
-  | { readonly walletId: string; readonly percentOfNet: number };
-
-function splitBody(share: AsaasSplitShare) {
-  if ("fixedCents" in share) {
-    return { walletId: share.walletId, fixedValue: asaasValueFromCents(share.fixedCents) };
-  }
-  return { walletId: share.walletId, percentualValue: share.percentOfNet };
+function webhookBody(webhook: AsaasWebhookTarget) {
+  return {
+    name: "SellBridge",
+    url: webhook.url,
+    email: webhook.email,
+    enabled: true,
+    interrupted: false,
+    apiVersion: 3,
+    authToken: webhook.authToken,
+    sendType: "SEQUENTIALLY",
+    events: [...ASAAS_WEBHOOK_EVENTS],
+  };
 }
 
 function newAccountBody(account: AsaasNewAccount, webhook: AsaasWebhookTarget) {
@@ -131,24 +139,20 @@ function newAccountBody(account: AsaasNewAccount, webhook: AsaasWebhookTarget) {
     // Asaas returns the payer only to the site registered on the account that issues the charge
     // (sandbox, 18/11/2026: "Não há nenhum domínio configurado em sua conta"): SellBridge's.
     site: new URL(webhook.url).origin,
-    webhooks: [
-      {
-        name: "SellBridge",
-        url: webhook.url,
-        email: webhook.email,
-        enabled: true,
-        interrupted: false,
-        apiVersion: 3,
-        authToken: webhook.authToken,
-        sendType: "SEQUENTIALLY",
-        events: [...ASAAS_WEBHOOK_EVENTS],
-      },
-    ],
+    webhooks: [webhookBody(webhook)],
   };
 }
 
 function newChargeBody(charge: AsaasNewCharge) {
-  const split = charge.split.map(splitBody);
+  const split =
+    charge.platformFeeCents === 0
+      ? []
+      : [
+          {
+            walletId: charge.platformWalletId,
+            fixedValue: asaasValueFromCents(charge.platformFeeCents),
+          },
+        ];
   return {
     customer: charge.customerId,
     // Asaas's page then offers only this method; a card charge without installmentCount is paid
@@ -159,7 +163,9 @@ function newChargeBody(charge: AsaasNewCharge) {
     description: charge.description,
     externalReference: charge.externalReference,
     split,
-    callback: { successUrl: charge.successUrl, autoRedirect: true },
+    ...(charge.successUrl === null
+      ? {}
+      : { callback: { successUrl: charge.successUrl, autoRedirect: true } }),
   };
 }
 
@@ -394,6 +400,35 @@ function accountReviewCalls(call: AccountCall) {
   };
 }
 
+/** What connecting a supplier's own Asaas account reads and sets up with the key it gave. */
+function ownAccountSetupCalls(call: AccountCall) {
+  return {
+    async commercialInfo() {
+      return call({ path: "/myAccount/commercialInfo", schema: asaasCommercialInfoSchema });
+    },
+
+    /** The account's own wallet; an account has exactly one. */
+    async walletId(): Promise<string | null> {
+      const list = await call({ path: "/wallets", schema: asaasWalletListSchema });
+      return list.data[0]?.id ?? null;
+    },
+
+    async webhookUrls(): Promise<string[]> {
+      const list = await call({ path: "/webhooks", schema: asaasWebhookListSchema });
+      return list.data.flatMap((webhook) => (webhook.url == null ? [] : [webhook.url]));
+    },
+
+    async createWebhook(webhook: AsaasWebhookTarget): Promise<void> {
+      await call({
+        path: "/webhooks",
+        method: "POST",
+        body: webhookBody(webhook),
+        schema: asaasWebhookSchema,
+      });
+    },
+  };
+}
+
 /** Calls made with a supplier account's own key: its customers, charges and held money. */
 export function createAsaasAccountClient(http: AsaasHttpOptions, apiKey: string) {
   const call: AccountCall = async (request) => asaasRequest(http, { ...request, apiKey });
@@ -404,6 +439,7 @@ export function createAsaasAccountClient(http: AsaasHttpOptions, apiKey: string)
     ...cardCalls(call),
     ...heldMoneyCalls(call),
     ...accountReviewCalls(call),
+    ...ownAccountSetupCalls(call),
   };
 }
 
