@@ -163,4 +163,12 @@ describe("ownAccountWebhookToken", () => {
     expect(ownAccountWebhookToken(context, "supplier-2")).not.toBe(first);
     expect(first).toMatch(/^[0-9a-f]{64}$/);
   });
+
+  test("never gives a token with five equal characters in a row, which Asaas refuses", () => {
+    // With this context, this supplier's first signature has "ccccc" in it.
+    const token = ownAccountWebhookToken(context, "609290c9-a928-4407-8619-f05a8cee4907");
+
+    expect(token).not.toMatch(/(.)\1{4}/);
+    expect(ownAccountWebhookToken(context, "609290c9-a928-4407-8619-f05a8cee4907")).toBe(token);
+  });
 });

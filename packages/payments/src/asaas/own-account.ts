@@ -38,16 +38,33 @@ export interface ConnectedOwnAccount {
 }
 
 const OWN_ACCOUNT_TOKEN_PREFIX = "own-account:";
+/** Asaas refuses a webhook token with this (sandbox, 03/12/2026: "mais de 4 caracteres iguais"). */
+const TOO_MANY_SAME_IN_A_ROW = /(.)\1{4}/;
+/** A run of five equal hex digits is 1 in about a thousand tokens: ten tries never all fail. */
+const MAX_TOKEN_TRIES = 10;
+
+function signedSupplier(context: AsaasContext, supplierId: string, attempt: number): string {
+  const suffix = attempt === 0 ? "" : `:${attempt}`;
+  return createHmac("sha256", context.settings.webhookToken)
+    .update(`${OWN_ACCOUNT_TOKEN_PREFIX}${supplierId}${suffix}`)
+    .digest("hex");
+}
 
 /**
  * The token a supplier's own account sends with its notices. Each supplier gets its own, derived
  * from SellBridge's webhook token, so the token a supplier can read in its Asaas panel opens no
- * other supplier's notices.
+ * other supplier's notices. Always the same for a supplier, and always one Asaas accepts.
+ *
+ * @throws {Error} When no try gives a token Asaas accepts, which never happens in practice.
  */
 export function ownAccountWebhookToken(context: AsaasContext, supplierId: string): string {
-  return createHmac("sha256", context.settings.webhookToken)
-    .update(`${OWN_ACCOUNT_TOKEN_PREFIX}${supplierId}`)
-    .digest("hex");
+  for (let attempt = 0; attempt < MAX_TOKEN_TRIES; attempt += 1) {
+    const token = signedSupplier(context, supplierId, attempt);
+    if (!TOO_MANY_SAME_IN_A_ROW.test(token)) {
+      return token;
+    }
+  }
+  throw new Error(`No webhook token Asaas accepts for supplier ${supplierId}`);
 }
 
 function digitsOf(value: string | null | undefined): string | null {
