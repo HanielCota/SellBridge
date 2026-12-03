@@ -93,10 +93,28 @@ function labelOf(labels: Readonly<Record<string, string>>, value: string | null)
   return labels[value] ?? value;
 }
 
+/**
+ * "Mudou a situação de Aberto para Encerrado"; older entries that did not keep the previous value
+ * still read "Mudou a situação para Encerrado".
+ */
+function changeSentence(
+  subject: string,
+  labels: Readonly<Record<string, string>>,
+  to: string | null,
+  from: string | null,
+): string {
+  const after = labelOf(labels, to);
+  if (from === null) {
+    return `Mudou ${subject} para ${after}`;
+  }
+  return `Mudou ${subject} de ${labelOf(labels, from)} para ${after}`;
+}
+
 const SUPPORT_COPY: Readonly<Record<string, (to: string | null, from: string | null) => string>> = {
-  "ticket.status_changed": (to) => `Mudou a situação para ${labelOf(STATUS_LABELS, to)}`,
-  "ticket.priority_changed": (to) => `Mudou a prioridade para ${labelOf(PRIORITY_LABELS, to)}`,
-  "ticket.category_changed": (to) => `Mudou o tema para ${labelOf(CATEGORY_LABELS, to)}`,
+  "ticket.status_changed": (to, from) => changeSentence("a situação", STATUS_LABELS, to, from),
+  "ticket.priority_changed": (to, from) =>
+    changeSentence("a prioridade", PRIORITY_LABELS, to, from),
+  "ticket.category_changed": (to, from) => changeSentence("o tema", CATEGORY_LABELS, to, from),
   "ticket.assigned": (to) => (to === null ? "Tirou o responsável" : "Definiu o responsável"),
   "ticket.order_linked": (to) => `Vinculou o pedido #${to ?? ""}`,
   "ticket.order_unlinked": (_to, from) => `Desvinculou o pedido #${from ?? ""}`,
