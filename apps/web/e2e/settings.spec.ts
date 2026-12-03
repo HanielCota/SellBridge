@@ -17,16 +17,16 @@ test("the rail's gear opens the settings, which keep the chosen theme between vi
   // One section at a time: the general one opens first, the menu reaches the others.
   await expect(page.getByRole("heading", { name: "Aparência" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Senha" })).toHaveCount(0);
-  const sections = page.getByRole("navigation", { name: "Seções das configurações" });
-  await sections.getByRole("link", { name: /^Segurança/ }).click();
+  const sections = page.getByRole("group", { name: "Seções das configurações" });
+  await sections.getByRole("button", { name: /^Segurança/ }).click();
   await expect(page).toHaveURL(/secao=seguranca/);
   await expect(page.getByRole("heading", { name: "Senha" })).toBeVisible();
-  await expect(sections.getByRole("link", { name: /^Segurança/ })).toHaveAttribute(
-    "aria-current",
-    "page",
+  await expect(sections.getByRole("button", { name: /^Segurança/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
   );
 
-  await sections.getByRole("link", { name: /^Geral/ }).click();
+  await sections.getByRole("button", { name: /^Geral/ }).click();
 
   await page.getByText("Escuro", { exact: true }).click();
   await expect(page.getByRole("radio", { name: "Escuro" })).toBeChecked();

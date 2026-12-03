@@ -123,7 +123,7 @@ export function HomeListGroup({
         </div>
         {main ? <p className="px-5 text-footnote text-muted-foreground">{hint}</p> : null}
       </div>
-      <ul className="[&>li+li]:border-t [&>li+li]:border-border/60">{children}</ul>
+      <ul className="motion-list [&>li+li]:border-t [&>li+li]:border-border/60">{children}</ul>
       {footer}
     </section>
   );

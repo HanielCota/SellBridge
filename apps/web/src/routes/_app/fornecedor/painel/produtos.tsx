@@ -1,6 +1,8 @@
 import { optionalParameter } from "@sellbridge/shared/schemas";
 import { catalogListSearchSchema } from "@sellbridge/shared/supplier-panel-catalog-schemas";
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { z } from "zod";
 import { CatalogProductList } from "@/components/supplier-panel/catalog/catalog-product-list";
 import { ProductStepForm } from "@/components/supplier-panel/catalog/product-step-form";
@@ -8,6 +10,9 @@ import { ProductGridForm } from "@/components/supplier-panel/catalog/grid/produc
 import { GroupingSuggestions } from "@/components/supplier-panel/catalog/grouping/grouping-suggestions";
 import { SupplierDownloadMenu } from "@/components/supplier-panel/report/supplier-download-menu";
 import { usePanelSupplierId } from "@/features/supplier-panel/use-panel-supplier";
+import { supplierPanelProductFormQueryOptions } from "@/features/supplier-panel/catalog/catalog.queries";
+import { markFormSwitch } from "@/features/supplier-panel/catalog/form-switch";
+import { supplierPanelModelFormQueryOptions } from "@/features/supplier-panel/catalog/grid/grid.queries";
 
 /** "novo" opens an empty form; a product id opens that product, `field` focuses one field. */
 const NEW_PRODUCT = "novo";
@@ -66,6 +71,18 @@ function useProductsNavigation() {
       void navigate({
         search: (previous) => ({ ...previous, product: undefined, grade: next, field: undefined }),
       }),
+    /** Swaps a new product between the single and the colour and size form. */
+    switchNewForm: (toGrid: boolean) => {
+      markFormSwitch();
+      void navigate({
+        search: (previous) => ({
+          ...previous,
+          product: toGrid ? undefined : NEW_PRODUCT,
+          grade: toGrid ? NEW_PRODUCT : undefined,
+          field: undefined,
+        }),
+      });
+    },
     openGrouping: (open: boolean) =>
       void navigate({
         search: (previous) => ({ ...previous, sugestoes: open ? ("grade" as const) : undefined }),
@@ -73,10 +90,31 @@ function useProductsNavigation() {
   };
 }
 
+/**
+ * While a new product is open, the other kind's empty form loads behind it, so answering "tem
+ * cores ou tamanhos?" swaps the fields at once instead of loading a new page.
+ */
+function usePrefetchOtherNewForm(
+  supplierId: string,
+  product: string | undefined,
+  grade: string | undefined,
+) {
+  const client = useQueryClient();
+  useEffect(() => {
+    if (product === NEW_PRODUCT) {
+      void client.prefetchQuery(supplierPanelModelFormQueryOptions(supplierId, undefined));
+    }
+    if (grade === NEW_PRODUCT) {
+      void client.prefetchQuery(supplierPanelProductFormQueryOptions(supplierId, undefined));
+    }
+  }, [client, supplierId, product, grade]);
+}
+
 function SupplierProductsPage() {
   const supplierId = usePanelSupplierId();
   const { product, grade, field, sugestoes, ...listSearch } = Route.useSearch();
-  const { navigate, openProduct, openGrid, openGrouping } = useProductsNavigation();
+  const { navigate, openProduct, openGrid, openGrouping, switchNewForm } = useProductsNavigation();
+  usePrefetchOtherNewForm(supplierId, product, grade);
   if (sugestoes !== undefined) {
     return <GroupingSuggestions supplierId={supplierId} onBack={() => openGrouping(false)} />;
   }
@@ -86,7 +124,7 @@ function SupplierProductsPage() {
         supplierId={supplierId}
         grade={grade}
         onBack={() => openGrid(undefined)}
-        onChooseSingle={() => openProduct(NEW_PRODUCT)}
+        onChooseSingle={() => switchNewForm(false)}
         onCreated={(modelId) => {
           void navigate({ search: (previous) => ({ ...previous, grade: modelId }), replace: true });
         }}
@@ -100,7 +138,7 @@ function SupplierProductsPage() {
         productId={product === NEW_PRODUCT ? undefined : product}
         focusField={field}
         onBack={() => openProduct(undefined)}
-        onChooseGrid={() => openGrid(NEW_PRODUCT)}
+        onChooseGrid={() => switchNewForm(true)}
         onCreated={
           product === NEW_PRODUCT
             ? (productId) => {

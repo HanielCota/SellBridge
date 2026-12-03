@@ -9,6 +9,9 @@ export const notificationsQueryOptions = () =>
     queryKey: ["notifications"],
     queryFn: () => getNotifications(),
     refetchInterval: ONE_MINUTE,
+    // A sale arriving while the seller is on another tab still chimes; the shared gap in
+    // chime-gap.ts keeps several open tabs to one sound.
+    refetchIntervalInBackground: true,
   });
 
 export const notificationPreferencesQueryOptions = () =>

@@ -90,7 +90,7 @@ test("a supplier cannot put a phone in the brand, a product or a spreadsheet row
 
   // A product description.
   await gotoHydrated(page, "/fornecedor/painel/produtos?product=novo");
-  await page.getByRole("button", { name: /2\..*Dados obrigatórios/ }).click();
+  await page.getByRole("button", { name: /2\..*Dados do produto/ }).click();
   await page.getByLabel("Código", { exact: true }).fill(`VASO-${Date.now()}`);
   await page.getByLabel("Título", { exact: true }).fill("Vaso de cerâmica");
   await page

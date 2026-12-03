@@ -170,7 +170,7 @@ function OrderRows({ supplierId, metric }: { supplierId: string; metric: HealthM
   const hidden = query.data.length - rows.length;
   return (
     <>
-      <ul className="[&>li+li]:border-t [&>li+li]:border-border/60">
+      <ul className="motion-list [--enter-delay:120ms] [&>li+li]:border-t [&>li+li]:border-border/60">
         {rows.map((row) => (
           <OrderRow key={`${row.orderId}-${row.at.toISOString()}`} metric={metric} row={row} />
         ))}
@@ -205,7 +205,7 @@ export function PerformanceOrders({
   const offTarget = metric.level === "red" || metric.level === "yellow";
   const figures = performanceFacts({ metric, facts, deadlines });
   return (
-    <section aria-labelledby="performance-orders-title">
+    <section aria-labelledby="performance-orders-title" className="motion-rise">
       <div className="border-b border-border bg-foreground/[0.035] pb-3">
         <div className="flex min-h-8 items-center gap-2 px-5 pt-4 pb-1">
           <h2 id="performance-orders-title" className="section-title">

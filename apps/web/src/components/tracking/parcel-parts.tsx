@@ -38,7 +38,10 @@ export function ParcelProgress({ steps }: { steps: readonly ProgressStep[] }) {
     <div className="@container">
       <ol
         aria-label="Etapas do envio"
-        className={cn("grid gap-2 @lg:gap-1", COLUMN_CLASSES[steps.length] ?? "@lg:grid-flow-col")}
+        className={cn(
+          "motion-list grid gap-2 @lg:gap-1",
+          COLUMN_CLASSES[steps.length] ?? "@lg:grid-flow-col",
+        )}
       >
         {steps.map((step, index) => (
           <li

@@ -32,7 +32,7 @@ export function SubscriptionCancel({ data, askNow }: { data: BillingData; askNow
     },
     onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
-  const waiting = terms.isError ? errorMessage(terms.error) : "Conferindo a sua assinatura...";
+  const waiting = terms.isError ? errorMessage(terms.error) : "Conferindo a sua assinatura…";
   const button = (
     <Button
       variant="ghost"
@@ -52,7 +52,7 @@ export function SubscriptionCancel({ data, askNow }: { data: BillingData; askNow
         title="Cancelar a assinatura"
         description={terms.data === undefined ? waiting : cancelCopy(terms.data)}
         confirmLabel="Cancelar assinatura"
-        pendingLabel={cancel.isPending ? "Cancelando..." : "Espere…"}
+        pendingLabel={cancel.isPending ? "Cancelando…" : "Espere…"}
         cancelLabel="Manter assinatura"
         destructive
         isPending={cancel.isPending || terms.data === undefined}

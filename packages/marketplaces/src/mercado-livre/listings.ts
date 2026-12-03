@@ -128,6 +128,20 @@ async function predictCategories(
   return predictions.map((guess) => guess.category_id);
 }
 
+/** The family the item joins; a reseller's own grouping goes out alone where it cannot join one. */
+function sentFamilyName(input: PublishProductInput, userProducts: boolean): string | null {
+  if (input.familyName === undefined || input.familyName === null) {
+    return null;
+  }
+  if (!userProducts && input.familyOptional === true) {
+    logger.info("mercado_livre.family_dropped_without_user_products", {
+      idempotencyKey: input.idempotencyKey,
+    });
+    return null;
+  }
+  return input.familyName.slice(0, MAX_TITLE_LENGTH);
+}
+
 function itemBody(
   input: PublishProductInput,
   listing: {
@@ -598,10 +612,7 @@ async function checkedItemBody(
     init: { accessToken: store.accessToken },
   });
   const userProducts = seller.tags.includes("user_product_seller");
-  const familyName =
-    input.familyName === undefined || input.familyName === null
-      ? null
-      : input.familyName.slice(0, MAX_TITLE_LENGTH);
+  const familyName = sentFamilyName(input, userProducts);
   if (familyName !== null && !userProducts) {
     throw marketplaceError(GRID_NEEDS_USER_PRODUCTS, { retryable: false });
   }

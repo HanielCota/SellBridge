@@ -47,7 +47,8 @@ function ProfilePage() {
   const { session } = Route.useRouteContext();
   const { user } = session;
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-8">
+    // Starts at the page edge like every other page, instead of a column centered on its own.
+    <div className="w-full max-w-2xl space-y-8">
       <section className="surface-card rounded-3xl bg-card p-5 sm:p-6">
         <AvatarEditor name={user.name} image={user.image}>
           <ProfileHeader

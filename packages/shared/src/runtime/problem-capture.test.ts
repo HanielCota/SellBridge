@@ -36,6 +36,14 @@ function foundByCheck(storeConnectionId: string, externalOrderId: string) {
   );
 }
 
+describe("problemAreaOf", () => {
+  it("files the listing AI under publishing", () => {
+    expect(problemAreaOf("listing_ai.provider_out_of_credit", "listing-ai-draft")).toBe(
+      "publishing",
+    );
+  });
+});
+
 describe("captureProblem", () => {
   it("keeps the ids of the tenant, store and listing and the error's message", () => {
     const captured = captureProblem(

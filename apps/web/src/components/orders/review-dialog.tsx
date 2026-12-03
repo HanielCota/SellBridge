@@ -256,9 +256,11 @@ function ReviewForm({ target, onDone }: { target: ReviewTarget; onDone: () => vo
     >
       <div>
         <StarInput legend="Nota do fornecedor" value={rating} onChange={changeRating} />
-        {showRatingError ? (
-          <p className="text-xs text-destructive">Escolha de 1 a 5 estrelas.</p>
-        ) : null}
+        <div className="min-h-4">
+          {showRatingError ? (
+            <p className="text-xs text-destructive">Escolha de 1 a 5 estrelas.</p>
+          ) : null}
+        </div>
       </div>
       <TagPicker rating={rating} selected={tags} onToggle={toggleTag} />
       <CommentField value={comment} onChange={setComment} />

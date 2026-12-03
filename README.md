@@ -136,19 +136,19 @@ The existing schema already contains `active` columns and the unique supplier/SK
 
 ### AI-assisted listing content
 
-Set both `LISTING_AI_DEEPSEEK_API_KEY` and `LISTING_AI_OPENAI_API_KEY` on the worker to enable
-personalization for new publication jobs. Set `LISTING_AI_STORE_IDS` to a comma-separated list
-of store connection UUIDs for a pilot. The worker and web app must use the same database, and
-`APP_URL` must be public HTTPS so marketplaces can retrieve generated photos.
+Set both `LISTING_AI_DEEPSEEK_API_KEY` and `LISTING_AI_OPENAI_API_KEY` on the worker to let
+resellers create AI photos and descriptions on the publish screen. Nothing runs on its own: the
+reseller asks, sees the result and chooses it before publishing. The worker and web app must use
+the same database, and `APP_URL` must be public HTTPS so marketplaces can retrieve the photos.
+Without the keys, each request fails as "not configured" and the screen says so.
 
-DeepSeek Flash rewrites each description in Brazilian Portuguese. OpenAI GPT-Image-2.6 Flare
-edits the catalog cover to produce three additional 1024 × 1024 photos at medium quality.
-The original cover stays first, followed by the generated set and any
-remaining original photos that fit the marketplace's gallery limit. A grouped Shopee listing
-uses one description and one gallery for the item. If a rewrite is unusable or a full set of
-three images is unavailable, the original description or gallery is used. Successful generations
-are reused for retries with the same source. An attempt without a confirmed response is recorded
-without repeating the billable request.
+Each supplier photo can be recreated up to three times per reseller and product, and so can the
+description; a failed attempt does not count. OpenAI GPT-Image-2.6 Flare changes only the camera
+angle of the supplier photo (1024 × 1024, medium quality): the cover goes on a plain white
+background from the front, and the other photos keep their scene. DeepSeek Flash rewrites the
+description in Brazilian Portuguese with the same facts; a second DeepSeek pass refuses a rewrite
+that adds claims the supplier text does not make. The chosen AI photos replace the supplier photos
+in their places in the listing's gallery (`listings.image_urls`).
 
 In the admin console, **Configurações → Custos de IA por loja** shows the last 30 days of measured
 usage, split by text and images, with totals and an average per listing processed. It estimates

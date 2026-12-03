@@ -1,0 +1,16 @@
+/*
+ * A red message under a field slides in instead of popping, so the eye catches where it appeared.
+ * It plays once when the message shows up, not on every keystroke that keeps it.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .motion-field-error {
+    animation: field-error-in 360ms var(--ease-out-strong);
+  }
+}
+
+@keyframes field-error-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}

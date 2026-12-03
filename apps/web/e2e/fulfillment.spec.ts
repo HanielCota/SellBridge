@@ -302,7 +302,7 @@ test("the reseller learns a supplier cancelled and re-forwards the parcel", asyn
     // The reseller sees it in the bell, under problems, with the reason.
     await signIn(page, DEMO_USER);
     await gotoHydrated(page, "/pedidos");
-    await page.getByRole("button", { name: /^Avisos/ }).click();
+    await page.getByRole("button", { name: /^Notificações/ }).click();
     await page.getByRole("tab", { name: /Problemas/ }).click();
     const notice = page.getByText(`cancelou o envio do pedido #${cancelledId}`);
     await expect(notice).toBeVisible();
@@ -472,7 +472,7 @@ test("a parcel past its delivery estimate shows as late in operations, the order
     await expect(page.getByText("Entrega prevista").first()).toBeVisible();
     await expect(page.getByText("Entrega atrasada").first()).toBeVisible();
 
-    await page.getByRole("button", { name: /^Avisos/ }).click();
+    await page.getByRole("button", { name: /^Notificações/ }).click();
     await page.getByRole("tab", { name: /Problemas/ }).click();
     await expect(page.getByText(`Entrega atrasada no pedido #${externalOrderId}`)).toBeVisible();
   } finally {

@@ -1,5 +1,5 @@
 {
-  "id": "ffcf7a1a-517f-4464-9c27-90313023c015",
+  "id": "6b0015bb-99ec-4c74-ba82-39cb5b47844d",
   "prevId": "0840e3c6-1ad8-4a33-bf62-238c7ef632bd",
   "version": "7",
   "dialect": "postgresql",
@@ -3323,6 +3323,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "image_urls": {
+          "name": "image_urls",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3451,6 +3457,258 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.listing_ai_drafts": {
+      "name": "listing_ai_drafts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supplier_product_id": {
+          "name": "supplier_product_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "photo_position": {
+          "name": "photo_position",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "attempt": {
+          "name": "attempt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'pending'"
+        },
+        "failure_reason": {
+          "name": "failure_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "source_image_url": {
+          "name": "source_image_url",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "image": {
+          "name": "image",
+          "type": "bytea",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "image_mime_type": {
+          "name": "image_mime_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "model": {
+          "name": "model",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "input_tokens": {
+          "name": "input_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "text_output_tokens": {
+          "name": "text_output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "image_output_tokens": {
+          "name": "image_output_tokens",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "cost_usd_nanos": {
+          "name": "cost_usd_nanos",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "listing_ai_draft_attempt_idx": {
+          "name": "listing_ai_draft_attempt_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "supplier_product_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "kind",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "photo_position",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "attempt",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"listing_ai_drafts\".\"status\" <> 'failed'",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "listing_ai_draft_product_idx": {
+          "name": "listing_ai_draft_product_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "supplier_product_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "listing_ai_draft_created_idx": {
+          "name": "listing_ai_draft_created_idx",
+          "columns": [
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "listing_ai_drafts_tenant_id_organization_id_fk": {
+          "name": "listing_ai_drafts_tenant_id_organization_id_fk",
+          "tableFrom": "listing_ai_drafts",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "listing_ai_drafts_supplier_product_id_supplier_products_id_fk": {
+          "name": "listing_ai_drafts_supplier_product_id_supplier_products_id_fk",
+          "tableFrom": "listing_ai_drafts",
+          "tableTo": "supplier_products",
+          "columnsFrom": [
+            "supplier_product_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "listing_ai_draft_attempt_check": {
+          "name": "listing_ai_draft_attempt_check",
+          "value": "\"listing_ai_drafts\".\"attempt\" between 1 and 3"
+        },
+        "listing_ai_draft_kind_check": {
+          "name": "listing_ai_draft_kind_check",
+          "value": "\"listing_ai_drafts\".\"kind\" in ('photo', 'description')"
+        },
+        "listing_ai_draft_status_check": {
+          "name": "listing_ai_draft_status_check",
+          "value": "\"listing_ai_drafts\".\"status\" in ('pending', 'ready', 'failed')"
+        },
+        "listing_ai_draft_position_check": {
+          "name": "listing_ai_draft_position_check",
+          "value": "\"listing_ai_drafts\".\"photo_position\" between 0 and 19"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.listing_ai_generations": {
@@ -11831,13 +12089,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "direct_to_supplier": {
-          "name": "direct_to_supplier",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "team_decision": {
           "name": "team_decision",
           "type": "text",
@@ -12124,13 +12375,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "own_account": {
-          "name": "own_account",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "review_status": {
           "name": "review_status",

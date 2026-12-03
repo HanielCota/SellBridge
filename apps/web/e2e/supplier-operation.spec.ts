@@ -165,10 +165,9 @@ test("o Início do fornecedor mostra os números da operação e muda com o per�
   await expect(rates).toContainText("Revendedores ativos1");
 
   const now = card(page, "Para fazer agora");
-  await expect(now.getByRole("link", { name: /Pedidos esperando você\s*1/ })).toHaveAttribute(
-    "href",
-    /tab=todo/,
-  );
+  await expect(
+    now.getByRole("link", { name: /Pedidos para aceitar ou separar\s*1/ }),
+  ).toHaveAttribute("href", /tab=todo/);
   await expect(now.getByRole("link", { name: /Pedidos atrasados\s*0/ })).toBeVisible();
 
   const months = page.getByRole("list", { name: "Vendido em cada mês" });
@@ -179,7 +178,8 @@ test("o Início do fornecedor mostra os números da operação e muda com o per�
   await expect(months).toContainText(/Você recebe cerca de R\$\s109,23/);
 
   const best = page.getByRole("list", { name: "Produtos mais vendidos no período" });
-  await expect(best.getByText(/\d+ unidades? em estoque/)).toBeVisible();
+  // The stock follows the forecast on one line: "Acaba em ~13 dias · 6 unidades".
+  await expect(best.getByText(/·\s*\d+ unidades?$/)).toBeVisible();
 
   // The year reads the same parcels; a period before them has nothing to measure.
   await setPeriod(page, "12 meses");

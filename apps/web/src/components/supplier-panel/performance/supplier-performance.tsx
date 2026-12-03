@@ -23,13 +23,37 @@ interface SupplierPerformanceProps {
 function PerformanceSkeleton() {
   return (
     <output
-      className="block space-y-px overflow-hidden rounded-2xl"
+      className="surface-card block space-y-px overflow-hidden rounded-2xl bg-border"
       aria-busy="true"
       aria-label="Carregando desempenho"
     >
-      <Skeleton className="h-24 rounded-none" />
-      <Skeleton className="h-28 rounded-none" />
-      <Skeleton className="h-72 rounded-none" />
+      <div className="flex flex-col gap-4 bg-card px-5 py-4.5 sm:flex-row">
+        <div className="flex-[2] space-y-2">
+          <Skeleton className="h-5 w-56" />
+          <Skeleton className="h-4 w-80 max-w-full" />
+        </div>
+        <div className="flex-1 space-y-2.5">
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="h-1.5 w-full rounded-full" />
+          <Skeleton className="h-4 w-64 max-w-full" />
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-px sm:grid-cols-3 lg:grid-cols-5">
+        {Array.from({ length: 5 }, (_, index) => (
+          <div key={index} className="space-y-2.5 bg-card px-5 py-4">
+            <Skeleton className="h-3.5 w-28" />
+            <Skeleton className="h-7 w-14" />
+            <Skeleton className="h-3.5 w-36 max-w-full" />
+          </div>
+        ))}
+      </div>
+      <div className="space-y-3 bg-card px-5 py-4">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-4 w-72 max-w-full" />
+        {Array.from({ length: 3 }, (_, index) => (
+          <Skeleton key={index} className="h-11 rounded-xl" />
+        ))}
+      </div>
     </output>
   );
 }
@@ -58,6 +82,8 @@ function PerformanceCard({
       />
       {metric === undefined ? null : (
         <PerformanceOrders
+          // A new metric enters again: its figures and orders slide in fresh.
+          key={metric.key}
           supplierId={supplierId}
           metric={metric}
           facts={data.facts[metric.key]}
@@ -104,11 +130,14 @@ export function SupplierPerformance({
       {query.data === undefined ? (
         <PerformanceSkeleton />
       ) : (
-        <PerformanceCard
-          supplierId={supplierId}
-          data={query.data}
-          initialMetric={initialMetric ?? "dispatch_on_time"}
-        />
+        // motion-grid: the card settles in and the public score's segment fills once it has.
+        <div className="motion-grid">
+          <PerformanceCard
+            supplierId={supplierId}
+            data={query.data}
+            initialMetric={initialMetric ?? "dispatch_on_time"}
+          />
+        </div>
       )}
     </div>
   );

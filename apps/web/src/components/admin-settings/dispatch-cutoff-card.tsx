@@ -100,11 +100,13 @@ function TimeInput(props: {
         aria-describedby={props.error === undefined ? undefined : errorId}
         onChange={(event) => props.onChange(event.target.value)}
       />
-      {props.error === undefined ? null : (
-        <p id={errorId} role="alert" className="text-footnote text-destructive">
-          {props.error}
-        </p>
-      )}
+      <div className="min-h-5">
+        {props.error === undefined ? null : (
+          <p id={errorId} role="alert" className="text-footnote text-destructive">
+            {props.error}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

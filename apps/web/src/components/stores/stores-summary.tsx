@@ -101,7 +101,10 @@ function RevenueTile({ revenueCents }: { revenueCents: number }) {
 /** The account's stores at a glance: revenue first, then how many sync, list and sell. */
 export function StoresSummary({ totals }: { totals: StoresTotals }) {
   return (
-    <section aria-label="Resumo das lojas" className="surface-card rounded-3xl bg-card p-2">
+    <section
+      aria-label="Resumo das lojas"
+      className="motion-rise surface-card rounded-3xl bg-card p-2"
+    >
       <dl className="grid gap-x-6 gap-y-5 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_repeat(3,minmax(0,1fr))] lg:items-center">
         <RevenueTile revenueCents={totals.revenueCents} />
         {summaryFigures(totals).map((figure) => (

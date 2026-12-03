@@ -9,6 +9,7 @@ import {
   COMMON_ATTRIBUTES,
   descriptionLengthHint,
   inputIdOf,
+  isPackageAttribute,
   type PanelFormValues,
   suggestedPriceFor,
   withSuggestedPriceFollowingCost,
@@ -21,7 +22,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { FieldReason, type ReasonsByField } from "./field-reason";
-import { FiscalFields } from "./fiscal-fields";
+import { FiscalFields, NetWeightField } from "./fiscal-fields";
 import { MercadoLivreCategoryLine, MercadoLivreFichaFields } from "./mercado-livre-ficha-fields";
 import { SaleTermsFields } from "./sale-terms-fields";
 import type { MercadoLivreFicha } from "@/features/supplier-panel/catalog/use-mercado-livre-ficha";
@@ -77,32 +78,68 @@ const MODEL_TITLE_HINT =
   "Sem a cor e o tamanho: eles entram sozinhos no nome de cada combinação. Exemplo: Tênis Casual Couro";
 
 const MAIN_FIELDS = [
-  { field: "sku", key: "sku", label: "Código", inputMode: "text", code: true },
-  { field: "title", key: "title", label: "Título", inputMode: "text", code: false },
-  { field: "costCents", key: "cost", label: "Custo (R$)", inputMode: "decimal", code: false },
+  {
+    field: "sku",
+    key: "sku",
+    label: "Código",
+    inputMode: "text",
+    code: true,
+    placeholder: "Ex.: VEST-AZUL-M",
+  },
+  {
+    field: "title",
+    key: "title",
+    label: "Título",
+    inputMode: "text",
+    code: false,
+    placeholder: "Ex.: Vestido midi viscose estampado - Azul",
+  },
+  {
+    field: "costCents",
+    key: "cost",
+    label: "Custo (R$)",
+    inputMode: "decimal",
+    code: false,
+    placeholder: "Ex.: 49,90",
+  },
   {
     field: "suggestedPriceCents",
     key: "suggestedPrice",
     label: "Preço sugerido (R$)",
     inputMode: "decimal",
     code: false,
+    placeholder: "Ex.: 79,90",
   },
-  { field: "stock", key: "stock", label: "Estoque (un.)", inputMode: "numeric", code: false },
+  {
+    field: "stock",
+    key: "stock",
+    label: "Estoque (un.)",
+    inputMode: "numeric",
+    code: false,
+    placeholder: "Ex.: 25",
+  },
 ] as const;
 
 /** Where the suggested price came from, while it is still the one the cost gives. */
-function SuggestedPriceNote({ values }: { values: PanelFormValues }) {
+function suggestedPriceNote(values: PanelFormValues): string | undefined {
   const automatic = suggestedPriceFor(values.cost);
   if (values.suggestedPrice.trim() !== "" && values.suggestedPrice !== automatic) {
-    return null;
+    return undefined;
   }
-  return (
-    <p className="text-footnote text-muted-foreground">
-      {automatic === ""
-        ? "Preencha o custo e o preço sugerido vem calculado: custo + 50%."
-        : "Calculado pelo custo + 50%. Você pode mudar."}
-    </p>
-  );
+  return automatic === ""
+    ? "Preencha o custo e o preço sugerido vem calculado: custo + 50%."
+    : "Calculado pelo custo + 50%. Você pode mudar.";
+}
+
+/** The line under a field of this step: how the price is worked out, or the model title rule. */
+function fieldNote(
+  entry: { key: string; field: string },
+  values: PanelFormValues,
+  variant: string,
+): string | undefined {
+  if (entry.key === "suggestedPrice") return suggestedPriceNote(values);
+  if (variant === "model" && entry.field === "title") return MODEL_TITLE_HINT;
+  return undefined;
 }
 
 function errorsOf(errors: Readonly<Record<string, string>>, field: string): string[] {
@@ -215,14 +252,20 @@ function AttributeFields({
   showFiscal,
   sheet,
   variant,
+  withPackage,
 }: StepProps & {
   required: readonly RequiredAttribute[];
   showFiscal: boolean;
   sheet: MercadoLivreSheet | undefined;
   variant: DetailsVariant;
+  /** False when the package measures are asked in their own step. */
+  withPackage: boolean;
 }) {
   const requiredIds = new Set(required.filter(blocksPublishing).map((attribute) => attribute.id));
-  const asText = textAttributes(values, required, { sheet, variant });
+  const asText = textAttributes(values, required, { sheet, variant }).filter(
+    (attribute) => withPackage || !isPackageAttribute(attribute.id),
+  );
+  const asked = new Set([...asText, ...COMMON_ATTRIBUTES].map((attribute) => attribute.id));
   return (
     <fieldset className="grid gap-4 sm:grid-cols-2">
       <legend className="section-title mb-3">Ficha técnica</legend>
@@ -254,9 +297,47 @@ function AttributeFields({
           errors={errors}
           reasons={reasons}
           onChange={onChange}
-          askedElsewhere={new Set(asText.map((attribute) => attribute.id))}
+          askedElsewhere={asked}
         />
       )}
+    </fieldset>
+  );
+}
+
+/**
+ * "Embalagem e peso": the package measures and, beside its weight, the product's own weight, so
+ * the two weights are read together.
+ */
+function PackageFields(
+  props: StepProps & { required: readonly RequiredAttribute[]; showFiscal: boolean },
+) {
+  const requiredIds = new Set(
+    props.required.filter(blocksPublishing).map((attribute) => attribute.id),
+  );
+  const measures = attributeList(props.values, props.required).filter((attribute) =>
+    isPackageAttribute(attribute.id),
+  );
+  const [weight, ...sizes] = measures;
+  const field = (attribute: { id: string; label: string }) => (
+    <TextAttributeField
+      key={attribute.id}
+      attribute={attribute}
+      required={requiredIds.has(attribute.id)}
+      values={props.values}
+      errors={props.errors}
+      reasons={props.reasons}
+      onChange={props.onChange}
+      showFiscal={props.showFiscal}
+    />
+  );
+  return (
+    <fieldset className="grid items-start gap-4 sm:grid-cols-2">
+      <legend className="section-title mb-3">Embalagem e peso</legend>
+      {weight === undefined ? null : field(weight)}
+      {props.showFiscal ? (
+        <NetWeightField values={props.values} errors={props.errors} onChange={props.onChange} />
+      ) : null}
+      {sizes.map(field)}
     </fieldset>
   );
 }
@@ -308,7 +389,9 @@ function MainFields({
               onChange(withSuggestedPriceFollowingCost(values, { [entry.key]: next }))
             }
             inputMode={entry.inputMode}
+            placeholder={entry.placeholder}
             maxLength={titleLimit(entry.field, variant)}
+            note={fieldNote(entry, values, variant)}
             {...(entry.code ? CODE_INPUT : {})}
             {...(entry.key === "stock" && stockFromBling
               ? {
@@ -318,10 +401,6 @@ function MainFields({
                 }
               : {})}
           />
-          {entry.key === "suggestedPrice" ? <SuggestedPriceNote values={values} /> : null}
-          {variant === "model" && entry.field === "title" ? (
-            <p className="text-footnote text-muted-foreground">{MODEL_TITLE_HINT}</p>
-          ) : null}
           {entry.key === "stock" && stockFromBling ? <StockFromBlingNote /> : null}
           <FieldReason field={entry.field} reasons={reasons} />
         </div>
@@ -360,36 +439,47 @@ export function StepDetails(
     variant?: DetailsVariant | undefined;
     /** The stock follows the supplier's Bling right now: shown read-only. */
     stockFromBling?: boolean | undefined;
+    /** Which half of the form: the product, or its shipping and invoice; both when left out. */
+    part?: "product" | "shipping" | undefined;
   },
 ) {
   const { values, errors, reasons, onChange, taxDefaults } = props;
   const variant = props.variant ?? "product";
+  const part = props.part ?? "all";
+  const showFiscal = taxDefaults !== undefined;
   return (
     <div className="grid gap-8">
-      <MainFields
-        values={values}
-        errors={errors}
-        reasons={reasons}
-        onChange={onChange}
-        variant={variant}
-        stockFromBling={props.stockFromBling === true}
-      />
-      <AttributeFields
-        {...props}
-        showFiscal={taxDefaults !== undefined}
-        sheet={props.mercadoLivre}
-        variant={variant}
-      />
-      {props.mercadoLivre === undefined ? null : (
+      {part === "shipping" ? null : (
+        <>
+          <MainFields
+            values={values}
+            errors={errors}
+            reasons={reasons}
+            onChange={onChange}
+            variant={variant}
+            stockFromBling={props.stockFromBling === true}
+          />
+          <AttributeFields
+            {...props}
+            showFiscal={showFiscal}
+            sheet={props.mercadoLivre}
+            variant={variant}
+            withPackage={part === "all"}
+          />
+        </>
+      )}
+      {part === "shipping" ? <PackageFields {...props} showFiscal={showFiscal} /> : null}
+      {part === "product" || props.mercadoLivre === undefined ? null : (
         <SaleTermsFields values={values} errors={errors} onChange={onChange} />
       )}
-      {taxDefaults === undefined ? null : (
+      {part === "product" || taxDefaults === undefined ? null : (
         <FiscalFields
           values={values}
           errors={errors}
           reasons={reasons}
           onChange={onChange}
           taxDefaults={taxDefaults}
+          netWeightElsewhere={part === "shipping"}
         />
       )}
     </div>

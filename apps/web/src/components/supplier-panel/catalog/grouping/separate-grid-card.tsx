@@ -55,7 +55,7 @@ function SeparateDialog({
             Manter juntos
           </Button>
           <Button disabled={isPending} onClick={onConfirm}>
-            {isPending ? "Separando..." : `Separar ${products} produtos`}
+            {isPending ? "Separando…" : `Separar ${products} produtos`}
           </Button>
         </DialogFooter>
       </DialogContent>

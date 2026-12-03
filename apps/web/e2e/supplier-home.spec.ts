@@ -123,7 +123,11 @@ test("o Início do fornecedor mostra vendas, mais vendidos e o que precisa dele"
   const best = page.getByRole("list", { name: "Produtos mais vendidos no período" });
   await expect(best.getByText(PRODUCT)).toBeVisible();
   await expect(best.getByText("2 unidades")).toBeVisible();
-  await expect(sales.getByRole("link", { name: /1 pedido para aceitar/ })).toBeVisible();
+  // The order to accept is counted once, in the queue summary above the sales.
+  const acceptCount = page
+    .getByRole("navigation", { name: "Resumo da fila" })
+    .getByRole("link", { name: /^1 Para aceitar/ });
+  await expect(acceptCount).toBeVisible();
 
   // The reseller's store, buyer and sale price never reach the supplier's spreadsheet.
   await sales.getByRole("button", { name: "Baixar planilha ou relatório" }).click();
@@ -141,7 +145,7 @@ test("o Início do fornecedor mostra vendas, mais vendidos e o que precisa dele"
   await queue.getByRole("button", { name: new RegExp(PRODUCT) }).click();
   await queue.getByRole("button", { name: "Aceitar", exact: true }).click();
   await expect(page.getByRole("region", { name: "Separar e despachar" })).toContainText(PRODUCT);
-  await expect(sales.getByRole("link", { name: /1 pedido para aceitar/ })).toHaveCount(0);
+  await expect(acceptCount).toHaveCount(0);
   await expect(
     page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: /^Pedidos/ }),
   ).toHaveAccessibleName("Pedidos");

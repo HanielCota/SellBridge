@@ -1,0 +1,214 @@
+import { and, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import type { Database } from "../client.ts";
+import { listingAiDrafts as drafts, organization, supplierProducts } from "../schema/index.ts";
+
+/** Attempts per photo (and for the description); a failed attempt does not count. */
+export const LISTING_AI_MAX_ATTEMPTS = 3;
+/** A generation still pending after this long died with its worker; it frees its attempt. */
+const STALE_PENDING_IN_MS = 10 * 60 * 1000;
+
+type Draft = typeof drafts.$inferInsert;
+export type ListingAiDraftKind = NonNullable<Draft["kind"]>;
+export type ListingAiDraftFailure = NonNullable<Draft["failureReason"]>;
+export type ListingAiDraftKey = Pick<
+  Draft,
+  "tenantId" | "supplierProductId" | "kind" | "photoPosition"
+>;
+export type ListingAiDraftResult = Pick<
+  Draft,
+  | "description"
+  | "image"
+  | "imageMimeType"
+  | "inputTokens"
+  | "textOutputTokens"
+  | "imageOutputTokens"
+  | "costUsdNanos"
+>;
+export type ListingAiDraftUsage = Pick<
+  Draft,
+  "inputTokens" | "textOutputTokens" | "imageOutputTokens" | "costUsdNanos"
+>;
+
+export type ListingAiDraftReservation =
+  | { outcome: "reserved"; id: string; attempt: number }
+  | { outcome: "limit_reached" }
+  | { outcome: "already_running" };
+
+function sameKey(key: ListingAiDraftKey) {
+  return and(
+    eq(drafts.tenantId, key.tenantId),
+    eq(drafts.supplierProductId, key.supplierProductId),
+    eq(drafts.kind, key.kind),
+    eq(drafts.photoPosition, key.photoPosition),
+  );
+}
+
+async function expireStalePending(database: Database, tenantId: string, productId: string) {
+  await database
+    .update(drafts)
+    .set({ status: "failed", failureReason: "generation_failed" })
+    .where(
+      and(
+        eq(drafts.tenantId, tenantId),
+        eq(drafts.supplierProductId, productId),
+        eq(drafts.status, "pending"),
+        lt(drafts.createdAt, new Date(Date.now() - STALE_PENDING_IN_MS)),
+      ),
+    );
+}
+
+/**
+ * Takes the next attempt for one photo (or the description) before any paid request. A failed
+ * attempt frees its number, so the count only covers pending and ready rows; the partial unique
+ * index turns a double click into `already_running`.
+ */
+export async function reserveListingAiDraft(
+  database: Database,
+  request: ListingAiDraftKey & Pick<Draft, "model" | "sourceImageUrl">,
+): Promise<ListingAiDraftReservation> {
+  await expireStalePending(database, request.tenantId, request.supplierProductId);
+  const taken = await database
+    .select({ status: drafts.status })
+    .from(drafts)
+    .where(and(sameKey(request), ne(drafts.status, "failed")));
+
+  if (taken.some(({ status }) => status === "pending")) {
+    return { outcome: "already_running" };
+  }
+
+  if (taken.length >= LISTING_AI_MAX_ATTEMPTS) {
+    return { outcome: "limit_reached" };
+  }
+
+  const attempt = taken.length + 1;
+  const [reserved] = await database
+    .insert(drafts)
+    .values({ ...request, attempt })
+    .onConflictDoNothing()
+    .returning({ id: drafts.id });
+
+  if (reserved === undefined) {
+    return { outcome: "already_running" };
+  }
+
+  return { outcome: "reserved", id: reserved.id, attempt };
+}
+
+/** What the worker needs to run one reserved attempt. */
+export async function findListingAiDraftJob(database: Database, id: string) {
+  const [row] = await database
+    .select({
+      id: drafts.id,
+      tenantId: drafts.tenantId,
+      kind: drafts.kind,
+      photoPosition: drafts.photoPosition,
+      attempt: drafts.attempt,
+      status: drafts.status,
+      sourceImageUrl: drafts.sourceImageUrl,
+      productDescription: supplierProducts.description,
+    })
+    .from(drafts)
+    .innerJoin(supplierProducts, eq(supplierProducts.id, drafts.supplierProductId))
+    .where(eq(drafts.id, id));
+  return row;
+}
+
+export async function completeListingAiDraft(
+  database: Database,
+  id: string,
+  result: ListingAiDraftResult,
+): Promise<void> {
+  await database
+    .update(drafts)
+    .set({ ...result, status: "ready" })
+    .where(and(eq(drafts.id, id), eq(drafts.status, "pending")));
+}
+
+/** Frees the attempt; the usage is still kept, since a refused text was paid for. */
+export async function failListingAiDraft(
+  database: Database,
+  id: string,
+  failure: { reason: ListingAiDraftFailure; usage?: ListingAiDraftUsage | null },
+): Promise<void> {
+  await database
+    .update(drafts)
+    .set({ ...failure.usage, status: "failed", failureReason: failure.reason })
+    .where(and(eq(drafts.id, id), eq(drafts.status, "pending")));
+}
+
+/** Every attempt of a reseller on one product, oldest first, without the image bytes. */
+export async function listListingAiDrafts(database: Database, tenantId: string, productId: string) {
+  await expireStalePending(database, tenantId, productId);
+  return database
+    .select({
+      id: drafts.id,
+      kind: drafts.kind,
+      photoPosition: drafts.photoPosition,
+      attempt: drafts.attempt,
+      status: drafts.status,
+      failureReason: drafts.failureReason,
+      description: drafts.description,
+      createdAt: drafts.createdAt,
+    })
+    .from(drafts)
+    .where(and(eq(drafts.tenantId, tenantId), eq(drafts.supplierProductId, productId)))
+    .orderBy(drafts.createdAt, drafts.id);
+}
+
+/** The reseller's ready AI photos among `ids`, to build the gallery she chose. */
+export function findReadyListingAiPhotos(
+  database: Database,
+  scope: { tenantId: string; productId: string; ids: readonly string[] },
+) {
+  if (scope.ids.length === 0) {
+    return Promise.resolve([]);
+  }
+
+  return database
+    .select({ id: drafts.id, photoPosition: drafts.photoPosition })
+    .from(drafts)
+    .where(
+      and(
+        eq(drafts.tenantId, scope.tenantId),
+        eq(drafts.supplierProductId, scope.productId),
+        eq(drafts.kind, "photo"),
+        eq(drafts.status, "ready"),
+        inArray(drafts.id, [...scope.ids]),
+      ),
+    );
+}
+
+export async function findListingAiDraftImage(database: Database, id: string) {
+  const [row] = await database
+    .select({ image: drafts.image, mimeType: drafts.imageMimeType })
+    .from(drafts)
+    .where(and(eq(drafts.id, id), eq(drafts.kind, "photo"), eq(drafts.status, "ready")));
+  return row;
+}
+
+/** AI spend per reseller since `since`, split by text and photos, for the admin costs screen. */
+export function listingAiDraftCostsByReseller(database: Database, since: Date) {
+  const descriptionCost = sql`sum(${drafts.costUsdNanos}) filter (where ${drafts.kind} = 'description')`;
+  const imageCost = sql`sum(${drafts.costUsdNanos}) filter (where ${drafts.kind} = 'photo')`;
+  // A request still pending has no usage yet; only finished ones count as unmeasured.
+  const finished = sql`${drafts.status} <> 'pending'`;
+
+  return database
+    .select({
+      tenantId: drafts.tenantId,
+      resellerName: organization.name,
+      products: sql<number>`count(distinct ${drafts.supplierProductId})`.mapWith(Number),
+      descriptionCostUsdNanos: sql<number>`coalesce(${descriptionCost}, 0)`.mapWith(Number),
+      imageCostUsdNanos: sql<number>`coalesce(${imageCost}, 0)`.mapWith(Number),
+      unmeasuredRequests:
+        sql<number>`count(*) filter (where ${finished} and ${drafts.costUsdNanos} is null and ${drafts.failureReason} is distinct from 'source_unavailable' and ${drafts.failureReason} is distinct from 'not_configured')`.mapWith(
+          Number,
+        ),
+      measuredRequests: sql<number>`count(${drafts.costUsdNanos})`.mapWith(Number),
+    })
+    .from(drafts)
+    .innerJoin(organization, eq(organization.id, drafts.tenantId))
+    .where(gte(drafts.createdAt, since))
+    .groupBy(drafts.tenantId, organization.name)
+    .orderBy(sql`coalesce(sum(${drafts.costUsdNanos}), 0) desc`, drafts.tenantId);
+}

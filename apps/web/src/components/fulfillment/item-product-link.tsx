@@ -15,7 +15,7 @@ import { errorMessage } from "@/lib/errors";
 
 const SEARCH_DELAY_MILLISECONDS = 250;
 
-type FoundProduct = Awaited<ReturnType<typeof searchManualSaleProductsFn>>[number];
+type FoundProduct = Awaited<ReturnType<typeof searchManualSaleProductsFn>>["items"][number];
 
 export interface LinkableItem {
   id: string;
@@ -122,7 +122,7 @@ function ProductPicker({
   const query = useDebouncedValue(search.trim(), SEARCH_DELAY_MILLISECONDS);
   const results = useQuery({
     queryKey: ["manual-sale-products", query],
-    queryFn: () => searchManualSaleProductsFn({ data: { query } }),
+    queryFn: async () => (await searchManualSaleProductsFn({ data: { query, page: 1 } })).items,
   });
   return (
     <>

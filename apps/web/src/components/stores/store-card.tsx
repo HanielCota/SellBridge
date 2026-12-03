@@ -86,7 +86,7 @@ function LastSync({ date }: { date: Date | null }) {
   return (
     <p className="flex min-w-0 items-center gap-1.5 text-footnote text-muted-foreground">
       <Icon icon={RefreshIcon} className="size-3.5 shrink-0" aria-hidden="true" />
-      <span className="truncate">
+      <span className="sm:truncate">
         {date === null ? (
           "Estoque e preço ainda não atualizados"
         ) : (
@@ -182,7 +182,7 @@ export function StoreGrid({
   onManageSuppliers,
 }: StoreGridProps) {
   return (
-    <ul className="grid gap-4 lg:grid-cols-2">
+    <ul className="motion-grid grid gap-4 [--enter-delay:80ms] lg:grid-cols-2">
       {sortStoresByUrgency(stores).map((store) => (
         <StoreCard
           key={store.id}

@@ -14,7 +14,7 @@ export function BrandSaveBar({ isPending, onDiscard }: BrandSaveBarProps) {
   return (
     <section
       aria-label="Alterações não salvas"
-      className="sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 mx-auto flex w-fit max-w-full items-center gap-3 rounded-full bg-popover py-2 pr-2 pl-5 shadow-lg ring-1 ring-border lg:bottom-[calc(1rem+env(safe-area-inset-bottom))]"
+      className="motion-rise sticky bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-20 mx-auto flex w-fit max-w-full items-center gap-3 rounded-full bg-popover py-2 pr-2 pl-5 shadow-lg ring-1 ring-border lg:bottom-[calc(1rem+env(safe-area-inset-bottom))]"
     >
       <p className="text-sm font-medium">
         <span className="max-sm:hidden">Você tem alterações não salvas</span>

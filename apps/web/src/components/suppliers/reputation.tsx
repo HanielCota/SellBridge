@@ -51,7 +51,9 @@ export function ReputationThermometer({
           aria-hidden="true"
           className={cn(
             "h-1.5 flex-1 rounded-full",
-            segment === level ? LEVEL_COLORS[segment].segment : "bg-muted",
+            segment === level
+              ? cn("reputation-level-fill", LEVEL_COLORS[segment].segment)
+              : "bg-muted",
           )}
         />
       ))}
