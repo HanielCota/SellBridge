@@ -18,6 +18,8 @@ export const E2E_ASAAS_ENV = {
 };
 
 const ACCOUNT_KEY_PREFIX = "e2e-asaas-key-";
+/** Keys of accounts a supplier already had (not opened by SellBridge): shaped like real ones. */
+const OWN_ACCOUNT_KEY_PREFIX = "$aact_prod_e2e_";
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
 interface Account {
@@ -27,6 +29,9 @@ interface Account {
   webhookUrl: string;
   webhookToken: string;
   approval: "PENDING" | "AWAITING_APPROVAL" | "APPROVED";
+  /** Digits of the CPF or CNPJ, for an account the supplier already had. */
+  document?: string;
+  companyName?: string;
 }
 
 interface Escrow {
@@ -138,13 +143,19 @@ function keyOf(request: IncomingMessage): string {
   return textOf(request.headers.access_token);
 }
 
-/** The supplier account behind a stand-in key ("e2e-asaas-key-<account id>"). */
+/**
+ * The supplier account behind a stand-in key: "e2e-asaas-key-<account id>" for one SellBridge
+ * opened, "$aact_prod_e2e_<account id>" for one the supplier already had.
+ */
 function accountOf(request: IncomingMessage): Account | null {
   const key = keyOf(request);
-  if (!key.startsWith(ACCOUNT_KEY_PREFIX)) {
+  const prefix = [ACCOUNT_KEY_PREFIX, OWN_ACCOUNT_KEY_PREFIX].find((candidate) =>
+    key.startsWith(candidate),
+  );
+  if (prefix === undefined) {
     return null;
   }
-  return accounts.get(key.slice(ACCOUNT_KEY_PREFIX.length)) ?? null;
+  return accounts.get(key.slice(prefix.length)) ?? null;
 }
 
 function isPlatform(request: IncomingMessage): boolean {
@@ -566,6 +577,57 @@ function statusEndpoint(request: IncomingMessage, response: ServerResponse): voi
   json(response, 200, { general: account.approval, documentation: account.approval });
 }
 
+/** Who the account belongs to, its wallet and its webhook, as its own key reads them. */
+async function ownAccountEndpoint(
+  request: IncomingMessage,
+  resource: string,
+  response: ServerResponse,
+): Promise<void> {
+  const account = accountOf(request);
+  if (account === null) {
+    json(response, 401, {});
+    return;
+  }
+  if (resource === "commercialInfo") {
+    json(response, 200, {
+      cpfCnpj: account.document ?? null,
+      companyName: account.companyName ?? null,
+    });
+    return;
+  }
+  if (resource === "wallets") {
+    json(response, 200, { data: [{ id: account.walletId }] });
+    return;
+  }
+  if (request.method !== "POST") {
+    const data =
+      account.webhookUrl === "" ? [] : [{ id: "wh_sellbridge", url: account.webhookUrl }];
+    json(response, 200, { data });
+    return;
+  }
+  const body = await readJson(request);
+  account.webhookUrl = textOf(body.url);
+  account.webhookToken = textOf(body.authToken);
+  json(response, 200, { id: "wh_sellbridge" });
+}
+
+/** Test helper: an Asaas account the supplier already had, with its key to paste. */
+async function seedOwnAccount(request: IncomingMessage, response: ServerResponse): Promise<void> {
+  const body = await readJson(request);
+  const account: Account = {
+    id: `own_${randomUUID()}`,
+    walletId: `wallet_${randomUUID()}`,
+    escrowDays: null,
+    webhookUrl: "",
+    webhookToken: "",
+    approval: "APPROVED",
+    document: textOf(body.cpfCnpj).replaceAll(/\D/g, ""),
+    companyName: textOf(body.companyName),
+  };
+  accounts.set(account.id, account);
+  json(response, 200, { apiKey: `${OWN_ACCOUNT_KEY_PREFIX}${account.id}` });
+}
+
 /** Asaas's document page: sending them gets the account approved at once in the stand-in. */
 function documentsPage(url: URL, response: ServerResponse): void {
   const account = accounts.get(url.searchParams.get("conta") ?? "");
@@ -736,6 +798,10 @@ async function handleApi(
     return finishEscrow(request, id, response);
   if (path === "/myAccount/documents") return documentsEndpoint(request, response);
   if (path === "/myAccount/status") return statusEndpoint(request, response);
+  if (path === "/myAccount/commercialInfo")
+    return ownAccountEndpoint(request, "commercialInfo", response);
+  if (path === "/wallets" || path === "/webhooks")
+    return ownAccountEndpoint(request, resource ?? "", response);
   json(response, 404, {});
 }
 
@@ -752,6 +818,10 @@ async function handle(request: IncomingMessage, response: ServerResponse): Promi
   }
   if (path === "/documentos") {
     documentsPage(url, response);
+    return;
+  }
+  if (path === "/test/conta-propria" && request.method === "POST") {
+    await seedOwnAccount(request, response);
     return;
   }
   if (path === "/test/assinaturas" && request.method === "POST") {
