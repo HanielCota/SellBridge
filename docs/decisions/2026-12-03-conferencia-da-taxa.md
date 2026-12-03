@@ -13,6 +13,8 @@
 - Devolução: o repasse fica `CANCELLED`, com o motivo `PAYMENT_REFUNDED`.
 - Cartão pago: o repasse fica `AWAITING_CREDIT` até o Asaas creditar.
 
+**Conta própria do fornecedor:** desde o PR #476, uma cobrança da conta própria recebida em dinheiro, ou paga com os 4% cancelados ou recusados, não é aceita como paga. A parcela fica sem pagamento e vai para Problemas como "O Asaas recusou uma cobrança já paga". Por isso, "recebida em dinheiro" só aparece nesta conferência para as subcontas do SellBridge, onde o dinheiro em espécie ainda é aceito.
+
 **Descartado:**
 
 - Consultar o Asaas só quando alguém abre a tela (caminho B): mais lento, e a página Problemas só seria avisada se alguém abrisse a conferência.
