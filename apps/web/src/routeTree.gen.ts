@@ -113,6 +113,7 @@ import { Route as AppFornecedorPainelVendasRouteImport } from './routes/_app/for
 import { Route as AppSuporteConversasTicketIdRouteImport } from './routes/_app/suporte/conversas/$ticketId'
 import { Route as AppSuporteFornecedoresIndexRouteImport } from './routes/_app/suporte/fornecedores/index'
 import { Route as AppSuporteFornecedoresNovoRouteImport } from './routes/_app/suporte/fornecedores/novo'
+import { Route as AppSuporteRevendedoresNovoRouteImport } from './routes/_app/suporte/revendedores_.novo'
 import { Route as AppSuporteRevendedoresRelatorioRouteImport } from './routes/_app/suporte/revendedores_.relatorio'
 import { Route as ApiAdminExportarAuditoriaRouteImport } from './routes/api/admin/exportar/auditoria'
 import { Route as ApiAdminExportarChamadosRouteImport } from './routes/api/admin/exportar/chamados'
@@ -723,6 +724,12 @@ const AppSuporteFornecedoresNovoRoute =
     path: '/suporte/fornecedores/novo',
     getParentRoute: () => AppRouteRoute,
   } as any)
+const AppSuporteRevendedoresNovoRoute =
+  AppSuporteRevendedoresNovoRouteImport.update({
+    id: '/suporte/revendedores_/novo',
+    path: '/suporte/revendedores/novo',
+    getParentRoute: () => AppRouteRoute,
+  } as any)
 const AppSuporteRevendedoresRelatorioRoute =
   AppSuporteRevendedoresRelatorioRouteImport.update({
     id: '/suporte/revendedores_/relatorio',
@@ -1213,6 +1220,7 @@ export interface FileRoutesByFullPath {
   '/fornecedor/painel/vendas': typeof AppFornecedorPainelVendasRoute
   '/suporte/conversas/$ticketId': typeof AppSuporteConversasTicketIdRoute
   '/suporte/fornecedores/novo': typeof AppSuporteFornecedoresNovoRoute
+  '/suporte/revendedores/novo': typeof AppSuporteRevendedoresNovoRoute
   '/suporte/revendedores/relatorio': typeof AppSuporteRevendedoresRelatorioRoute
   '/api/admin/exportar/auditoria': typeof ApiAdminExportarAuditoriaRoute
   '/api/admin/exportar/chamados': typeof ApiAdminExportarChamadosRoute
@@ -1380,6 +1388,7 @@ export interface FileRoutesByTo {
   '/fornecedor/painel/vendas': typeof AppFornecedorPainelVendasRoute
   '/suporte/conversas/$ticketId': typeof AppSuporteConversasTicketIdRoute
   '/suporte/fornecedores/novo': typeof AppSuporteFornecedoresNovoRoute
+  '/suporte/revendedores/novo': typeof AppSuporteRevendedoresNovoRoute
   '/suporte/revendedores/relatorio': typeof AppSuporteRevendedoresRelatorioRoute
   '/api/admin/exportar/auditoria': typeof ApiAdminExportarAuditoriaRoute
   '/api/admin/exportar/chamados': typeof ApiAdminExportarChamadosRoute
@@ -1554,6 +1563,7 @@ export interface FileRoutesById {
   '/_app/fornecedor/painel/vendas': typeof AppFornecedorPainelVendasRoute
   '/_app/suporte/conversas/$ticketId': typeof AppSuporteConversasTicketIdRoute
   '/_app/suporte/fornecedores/novo': typeof AppSuporteFornecedoresNovoRoute
+  '/_app/suporte/revendedores_/novo': typeof AppSuporteRevendedoresNovoRoute
   '/_app/suporte/revendedores_/relatorio': typeof AppSuporteRevendedoresRelatorioRoute
   '/api/admin/exportar/auditoria': typeof ApiAdminExportarAuditoriaRoute
   '/api/admin/exportar/chamados': typeof ApiAdminExportarChamadosRoute
@@ -1727,6 +1737,7 @@ export interface FileRouteTypes {
     | '/fornecedor/painel/vendas'
     | '/suporte/conversas/$ticketId'
     | '/suporte/fornecedores/novo'
+    | '/suporte/revendedores/novo'
     | '/suporte/revendedores/relatorio'
     | '/api/admin/exportar/auditoria'
     | '/api/admin/exportar/chamados'
@@ -1894,6 +1905,7 @@ export interface FileRouteTypes {
     | '/fornecedor/painel/vendas'
     | '/suporte/conversas/$ticketId'
     | '/suporte/fornecedores/novo'
+    | '/suporte/revendedores/novo'
     | '/suporte/revendedores/relatorio'
     | '/api/admin/exportar/auditoria'
     | '/api/admin/exportar/chamados'
@@ -2067,6 +2079,7 @@ export interface FileRouteTypes {
     | '/_app/fornecedor/painel/vendas'
     | '/_app/suporte/conversas/$ticketId'
     | '/_app/suporte/fornecedores/novo'
+    | '/_app/suporte/revendedores_/novo'
     | '/_app/suporte/revendedores_/relatorio'
     | '/api/admin/exportar/auditoria'
     | '/api/admin/exportar/chamados'
@@ -2971,6 +2984,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSuporteFornecedoresNovoRouteImport
       parentRoute: typeof AppRouteRoute
     }
+    '/_app/suporte/revendedores_/novo': {
+      id: '/_app/suporte/revendedores_/novo'
+      path: '/suporte/revendedores/novo'
+      fullPath: '/suporte/revendedores/novo'
+      preLoaderRoute: typeof AppSuporteRevendedoresNovoRouteImport
+      parentRoute: typeof AppRouteRoute
+    }
     '/_app/suporte/revendedores_/relatorio': {
       id: '/_app/suporte/revendedores_/relatorio'
       path: '/suporte/revendedores/relatorio'
@@ -3604,6 +3624,7 @@ interface AppRouteRouteChildren {
   AppSuporteIndexRoute: typeof AppSuporteIndexRoute
   AppSuporteConversasTicketIdRoute: typeof AppSuporteConversasTicketIdRoute
   AppSuporteFornecedoresNovoRoute: typeof AppSuporteFornecedoresNovoRoute
+  AppSuporteRevendedoresNovoRoute: typeof AppSuporteRevendedoresNovoRoute
   AppSuporteRevendedoresRelatorioRoute: typeof AppSuporteRevendedoresRelatorioRoute
   AppSuporteFornecedoresIndexRoute: typeof AppSuporteFornecedoresIndexRoute
 }
@@ -3638,6 +3659,7 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppSuporteIndexRoute: AppSuporteIndexRoute,
   AppSuporteConversasTicketIdRoute: AppSuporteConversasTicketIdRoute,
   AppSuporteFornecedoresNovoRoute: AppSuporteFornecedoresNovoRoute,
+  AppSuporteRevendedoresNovoRoute: AppSuporteRevendedoresNovoRoute,
   AppSuporteRevendedoresRelatorioRoute: AppSuporteRevendedoresRelatorioRoute,
   AppSuporteFornecedoresIndexRoute: AppSuporteFornecedoresIndexRoute,
 }

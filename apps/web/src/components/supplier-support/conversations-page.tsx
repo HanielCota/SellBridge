@@ -31,7 +31,7 @@ import { errorMessage } from "@/lib/errors";
 const DESCRIPTIONS: Record<ProfileKind, string> = {
   seller: "Fale com o fornecedor de cada loja sobre pedidos, trocas e estoque.",
   supplier:
-    "Mensagens das lojas que vendem seus produtos. Responda por aqui: telefone, e-mail e redes sociais não podem ser enviados.",
+    "Conversas com as lojas que vendem seus produtos: responda ou comece uma. Telefone, e-mail e redes sociais não podem ser enviados.",
 };
 
 function NewConversationButton() {
@@ -45,7 +45,19 @@ function NewConversationButton() {
   );
 }
 
-/** The supplier's way to its answering report; answering stays the page's main action. */
+/** A supplier writes first to a store that sells its products. */
+function NewResellerConversationButton() {
+  return (
+    <Button asChild>
+      <Link to="/suporte/revendedores/novo">
+        <Icon icon={AddIcon} aria-hidden="true" />
+        Falar com um revendedor
+      </Link>
+    </Button>
+  );
+}
+
+/** The supplier's way to its answering report, beside its new-conversation button. */
 function ReportButton() {
   return (
     <Button asChild variant="outline">
@@ -74,7 +86,7 @@ function NoConversations({ kind, isFiltered }: { kind: ProfileKind; isFiltered: 
       <EmptyState
         icon={ChatLineIcon}
         title="Nenhuma mensagem de revendedor ainda"
-        description="Quando uma loja que vende seus produtos escrever, a conversa aparece aqui e você recebe um aviso."
+        description="Quando uma loja que vende seus produtos escrever, a conversa aparece aqui e você recebe um aviso. Para começar uma, toque em Falar com um revendedor."
       />
     );
   }
@@ -362,9 +374,17 @@ function ConversationResults({
   );
 }
 
-/** A store starts a conversation; a supplier opens its report. */
+/** Both sides start a conversation; a supplier also opens its report. */
 function ConversationsAction({ kind }: { kind: ProfileKind }) {
-  return kind === "seller" ? <NewConversationButton /> : <ReportButton />;
+  if (kind === "seller") {
+    return <NewConversationButton />;
+  }
+  return (
+    <div className="flex flex-wrap gap-2">
+      <NewResellerConversationButton />
+      <ReportButton />
+    </div>
+  );
 }
 
 /** "Fornecedores" for a store, "Revendedores" for a supplier: the same inbox, per side. */

@@ -28,12 +28,23 @@ const TOPIC_ICONS: Record<SupplierConversationTopicId, IconData> = {
   other: ChatRoundDotsIcon,
 };
 
-/** Step two, the same choice cards as "Abrir chamado": what the reseller wants to talk about. */
+interface TopicChoice {
+  id: SupplierConversationTopicId;
+  label: string;
+  legend: string;
+}
+
+/**
+ * Step two, the same choice cards as "Abrir chamado": what the writer wants to talk about. The
+ * reseller's topics by default; a supplier passes the same ids in its own words.
+ */
 export function ConversationTopicStep({
   total,
+  topics = SUPPLIER_CONVERSATION_TOPICS,
   onPick,
 }: {
   total: number;
+  topics?: readonly TopicChoice[];
   onPick: (topic: SupplierConversationTopicId) => void;
 }) {
   return (
@@ -49,7 +60,7 @@ export function ConversationTopicStep({
         aria-labelledby={STEP_HEADING_IDS.topic}
         className="m-0 grid min-w-0 grid-cols-1 gap-2 border-0 p-0 sm:grid-cols-2"
       >
-        {SUPPLIER_CONVERSATION_TOPICS.map((topic) => {
+        {topics.map((topic) => {
           const TopicIcon = TOPIC_ICONS[topic.id];
           return (
             <button
