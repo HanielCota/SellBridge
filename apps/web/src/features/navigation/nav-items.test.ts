@@ -43,6 +43,7 @@ describe("team navigation", () => {
     expect(labels.slice(labels.indexOf("Envios") + 1)).toEqual([
       "Problemas",
       "Configurações",
+      "Conferência da taxa",
       "Acessos da equipe",
       "Auditoria",
       "Avaliações",

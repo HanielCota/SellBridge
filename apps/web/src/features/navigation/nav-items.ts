@@ -151,6 +151,13 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     permission: "settings.manage",
     group: "Equipe",
   },
+  // Whether SellBridge's 4% reached its Asaas wallet: money, so admins only.
+  {
+    label: "Conferência da taxa",
+    to: "/admin/conferencia-taxa",
+    permission: "settings.manage",
+    group: "Equipe",
+  },
   {
     label: "Acessos da equipe",
     to: "/admin/equipe",
