@@ -157,6 +157,7 @@ function processor(
 ) {
   return createErpInvoiceProcessor({
     database,
+    refreshLockDatabase: database,
     cipher,
     blingCredentials: credentials,
     limiter: createBlingRateLimiter({ sleep: async () => {} }),
@@ -225,6 +226,7 @@ describe("erp invoice issue", () => {
     let otherRunDone = false;
     const first = createErpInvoiceProcessor({
       database,
+      refreshLockDatabase: database,
       cipher,
       blingCredentials: credentials,
       limiter: createBlingRateLimiter({ sleep: async () => {} }),

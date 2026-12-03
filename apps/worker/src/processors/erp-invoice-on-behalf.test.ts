@@ -201,6 +201,7 @@ async function scenario(options: { operations?: boolean } = {}) {
 function processor(fetchImplementation: typeof fetch, options: { now?: () => Date } = {}) {
   return createErpInvoiceProcessor({
     database,
+    refreshLockDatabase: database,
     cipher,
     blingCredentials: credentials,
     limiter: createBlingRateLimiter({ sleep: async () => {} }),

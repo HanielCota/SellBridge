@@ -230,6 +230,7 @@ export const linkableOrdersSchema = z.object({
   /** Left out by the new-ticket form, which picks the order before the ticket exists. */
   ticketId: ticketIdSchema.optional(),
   query: freeText().trim().max(100).optional(),
+  page: pageNumberSchema.default(1),
 });
 
 export const ticketOrderLinkSchema = z.object({

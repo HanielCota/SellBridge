@@ -61,6 +61,13 @@ export {
 } from "./charge-sync.ts";
 export type { AsaasContext } from "./context.ts";
 export {
+  connectOwnAsaasAccount,
+  ownAccountWebhookToken,
+  OwnAsaasAccountRefusedError,
+  type ConnectedOwnAccount,
+  type OwnAccountRefusal,
+} from "./own-account.ts";
+export {
   RETRY_UNCONFIRMED_AFTER_IN_MS,
   reportHeldWithoutAccount,
   manualRefundLastMoment,

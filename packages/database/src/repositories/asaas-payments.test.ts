@@ -9,6 +9,7 @@ import {
   returnClaims,
   shipmentEvents,
   shipmentPayments,
+  supplierApprovals,
 } from "../schema/index.ts";
 import {
   createTestDatabase,
@@ -20,9 +21,11 @@ import {
 } from "../testing/fixtures.ts";
 import {
   countConfirmedDeliveries,
+  findSupplierKnownDocuments,
   findSupplierPaymentChoice,
   getNewSupplierRule,
   saveAsaasAccount,
+  saveOwnAsaasAccount,
   saveShipmentPaymentEscrow,
   saveSupplierPaymentChoice,
   setNewSupplierRule,
@@ -212,6 +215,41 @@ describe("Asaas account", () => {
       provider: "asaas",
     });
     expect(read?.reviewStatus).toBe("approved");
+  });
+
+  it("connects the supplier's own account with its key, ready to charge", async () => {
+    const saved = await saveOwnAsaasAccount(database, {
+      supplierId: supplier.supplierId,
+      userId: ownerId,
+      accessTokenEnc: "own-key",
+      walletId: "wallet_own",
+    });
+
+    expect(saved).toMatchObject({
+      ownAccount: true,
+      accessTokenEnc: "own-key",
+      walletId: "wallet_own",
+      providerAccountId: null,
+      reviewStatus: "approved",
+      status: "connected",
+      lastError: null,
+    });
+  });
+});
+
+describe("findSupplierKnownDocuments", () => {
+  it("knows no CNPJ of a supplier without invoice data or sign-up check", async () => {
+    expect(await findSupplierKnownDocuments(database, supplier.supplierId)).toEqual([]);
+  });
+
+  it("reads the CNPJ of the sign-up check, digits only", async () => {
+    await database
+      .insert(supplierApprovals)
+      .values({ supplierId: supplier.supplierId, cnpj: "12.345.678/0001-90" });
+
+    expect(await findSupplierKnownDocuments(database, supplier.supplierId)).toEqual([
+      "12345678000190",
+    ]);
   });
 });
 

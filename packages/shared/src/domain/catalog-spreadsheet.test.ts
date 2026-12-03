@@ -386,3 +386,63 @@ describe("buildCatalogImport", () => {
     );
   });
 });
+
+/** The CSV problems of one bag row, located back on the spreadsheet row they came from. */
+function rowProblems(row: string[]) {
+  const result = buildCatalogImport({ sheets: [supplierSheet([row])], categories });
+  return parseProductCsv(result.csv).errors.map((error) => ({
+    row: findSourceLine(result.lines, error.line)?.rowNumber,
+    reason: error.reason,
+  }));
+}
+
+describe("números em formato brasileiro na planilha do fornecedor", () => {
+  it.each(["1e3", "0x10", "Infinity"])(
+    "não deve adivinhar o custo %j escrito como texto",
+    (typed) => {
+      expect(rowProblems(bag.with(4, typed))).toEqual([
+        {
+          row: 2,
+          reason: `Custo: Não é um número (recebido: "${typed}"). Escreva o valor em reais, como 12,90`,
+        },
+      ]);
+    },
+  );
+
+  it("deve recusar custo negativo dizendo a linha e o valor", () => {
+    expect(rowProblems(bag.with(4, "-10,00"))).toEqual([
+      {
+        row: 2,
+        reason: 'Custo: Número negativo (recebido: "-10,00"). Tire o sinal de menos',
+      },
+    ]);
+  });
+
+  it("deve recusar custo vazio dizendo a linha", () => {
+    expect(rowProblems(bag.with(4, ""))).toEqual([
+      { row: 2, reason: 'Custo: Célula vazia (recebido: ""). Preencha o valor, como 12,90' },
+    ]);
+  });
+
+  it("deve recusar estoque com fração em vez de arredondar", () => {
+    expect(rowProblems(bag.with(5, "1.000,5"))).toEqual([
+      {
+        row: 2,
+        reason:
+          'Estoque: Estoque com casas decimais (recebido: "1.000,5"). Use um número inteiro de unidades, como 25',
+      },
+    ]);
+  });
+
+  it("deve ler R$ com milhar e centavos no preço de venda", () => {
+    const result = buildCatalogImport({
+      sheets: [supplierSheet([bag.with(4, "R$ 1.234,56").with(5, "1.000")])],
+      categories,
+    });
+
+    expect(parseProductCsv(result.csv).rows[0]?.product).toMatchObject({
+      costCents: 123_456,
+      stock: 1000,
+    });
+  });
+});

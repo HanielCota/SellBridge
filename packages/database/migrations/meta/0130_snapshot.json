@@ -1,5 +1,5 @@
 {
-  "id": "6aa9cbba-6bcf-45c6-bce5-bbc86c30bf06",
+  "id": "8db29f00-9732-4db2-9823-d024efa62552",
   "prevId": "6b0015bb-99ec-4c74-ba82-39cb5b47844d",
   "version": "7",
   "dialect": "postgresql",
@@ -12089,6 +12089,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "direct_to_supplier": {
+          "name": "direct_to_supplier",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "team_decision": {
           "name": "team_decision",
           "type": "text",
@@ -12376,6 +12383,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "own_account": {
+          "name": "own_account",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "review_status": {
           "name": "review_status",
           "type": "text",
@@ -12556,96 +12570,6 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.platform_fee_checks": {
-      "name": "platform_fee_checks",
-      "schema": "",
-      "columns": {
-        "shipment_payment_id": {
-          "name": "shipment_payment_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "verdict": {
-          "name": "verdict",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "asaas_split_id": {
-          "name": "asaas_split_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "split_status": {
-          "name": "split_status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "split_cancellation_reason": {
-          "name": "split_cancellation_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "received_fee_cents": {
-          "name": "received_fee_cents",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "split_credit_date": {
-          "name": "split_credit_date",
-          "type": "date",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "found_at": {
-          "name": "found_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "flagged_at": {
-          "name": "flagged_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "platform_fee_checks_shipment_payment_id_shipment_payments_id_fk": {
-          "name": "platform_fee_checks_shipment_payment_id_shipment_payments_id_fk",
-          "tableFrom": "platform_fee_checks",
-          "tableTo": "shipment_payments",
-          "columnsFrom": [
-            "shipment_payment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "platform_fee_checks_verdict_check": {
-          "name": "platform_fee_checks_verdict_check",
-          "value": "\"platform_fee_checks\".\"verdict\" in ('received','awaiting','no_fee','returned','missing','lower','cash','cancelled','blocked','refunded_unrecorded','unknown')"
-        },
-        "platform_fee_checks_received_check": {
-          "name": "platform_fee_checks_received_check",
-          "value": "\"platform_fee_checks\".\"received_fee_cents\" is null or \"platform_fee_checks\".\"received_fee_cents\" >= 0"
-        }
-      },
       "isRLSEnabled": false
     },
     "public.problem_events": {

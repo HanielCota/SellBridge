@@ -1,4 +1,5 @@
 import { notFoundError, validationError } from "@sellbridge/shared/errors";
+import { toPaginated, type Paginated, type Pagination } from "@sellbridge/shared/schemas";
 import { and, asc, count, desc, eq, ne, notExists, sql } from "drizzle-orm";
 import type { Database, Transaction } from "../client.ts";
 import { matchesEveryWord } from "./sql/search-pattern.ts";
@@ -117,7 +118,7 @@ export async function findOpenSupportTicketForOrder(
   return row?.id ?? null;
 }
 
-/** The tenant's latest orders not linked to this ticket yet, optionally searched. */
+/** One page of the tenant's orders not linked to this ticket yet, newest first, optionally searched. */
 export async function listLinkableOrders(
   database: Database,
   input: {
@@ -125,9 +126,9 @@ export async function listLinkableOrders(
     /** Leaves out the orders this ticket already has; absent before the ticket exists. */
     ticketId?: string | undefined;
     search?: string | undefined;
-    limit: number;
+    pagination: Pagination;
   },
-): Promise<LinkedOrder[]> {
+): Promise<Paginated<LinkedOrder>> {
   const alreadyLinked =
     input.ticketId === undefined
       ? undefined
@@ -139,21 +140,27 @@ export async function listLinkableOrders(
               and(eq(ticketOrders.ticketId, input.ticketId), eq(ticketOrders.orderId, orders.id)),
             ),
         );
-  return database
-    .select(orderColumns)
-    .from(orders)
-    .innerJoin(storeConnections, eq(storeConnections.id, orders.storeConnectionId))
-    .where(
-      and(
-        eq(orders.tenantId, input.tenantId),
-        alreadyLinked,
-        input.search
-          ? matchesEveryWord(input.search, [orders.externalOrderId, orders.buyerName])
-          : undefined,
-      ),
-    )
-    .orderBy(desc(orders.orderedAt))
-    .limit(input.limit);
+  const where = and(
+    eq(orders.tenantId, input.tenantId),
+    alreadyLinked,
+    input.search
+      ? matchesEveryWord(input.search, [orders.externalOrderId, orders.buyerName])
+      : undefined,
+  );
+  const { page, pageSize } = input.pagination;
+  // The count and the page are independent reads: run them together.
+  const [[totalRow], items] = await Promise.all([
+    database.select({ total: count() }).from(orders).where(where),
+    database
+      .select(orderColumns)
+      .from(orders)
+      .innerJoin(storeConnections, eq(storeConnections.id, orders.storeConnectionId))
+      .where(where)
+      .orderBy(desc(orders.orderedAt), desc(orders.id))
+      .limit(pageSize)
+      .offset((page - 1) * pageSize),
+  ]);
+  return toPaginated(items, totalRow?.total ?? 0, input.pagination);
 }
 
 /**

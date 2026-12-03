@@ -11,8 +11,9 @@ const migrationsFolder = fileURLToPath(new URL("../migrations", import.meta.url)
  * find nothing left to apply instead of racing the first.
  */
 export async function applyMigrations(databaseUrl: string): Promise<void> {
-  // One connection, so the session lock, the migrations and the unlock share it.
-  const database = createDatabase(databaseUrl, { maxConnections: 1 });
+  // One connection, so the session lock, the migrations and the unlock share it. No statement
+  // limit: waiting for the other process's migrations and a long migration are both expected.
+  const database = createDatabase(databaseUrl, { maxConnections: 1, statementTimeoutInMs: 0 });
   try {
     await database.execute(sql`select pg_advisory_lock(hashtext('sellbridge-migrations'))`);
     await migrate(database, { migrationsFolder });

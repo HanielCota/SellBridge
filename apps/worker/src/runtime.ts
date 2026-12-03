@@ -95,6 +95,10 @@ import { createSupplierApprovalProcessor } from "./processors/supplier-approval.
 import { createBuyerAddressCheckProcessor } from "./processors/buyer-address-check.ts";
 import { createTokenRefreshProcessor } from "./processors/token-refresh.ts";
 import {
+  EXPIRED_STORE_RECOVERY_JOB,
+  recoverExpiredStores,
+} from "./processors/expired-store-recovery.ts";
+import {
   createErpTokenRefreshProcessor,
   runTokenRefreshes,
 } from "./processors/erp-token-refresh.ts";
@@ -123,6 +127,7 @@ import { createQuestionSweepProcessor } from "./processors/buyer-question-sweep.
 import {
   checkStoreOrders,
   createOrderCheckDispatcher,
+  ORDER_CHECK_DISPATCH_INTERVAL_IN_MS,
   ORDER_CHECK_DISPATCH_JOB,
   ORDER_CHECK_MARKETPLACES,
   ORDER_CHECK_WINDOW_IN_MS,
@@ -190,6 +195,11 @@ function createContext(connectors: ConnectorRegistry, options: WorkerOptions) {
       sharedSlots: createRedisSlotStore(queues.erpInvoices, "bling"),
     }),
     database: createDatabase(environment.DATABASE_URL),
+    /** Bling renewal locks wait on Bling: they must not take connections from the main pool. */
+    refreshLockDatabase: createDatabase(environment.DATABASE_URL, {
+      maxConnections: 2,
+      applicationName: "sellbridge-erp-refresh-lock",
+    }),
     cipher: createTokenCipher(environment.TOKEN_ENCRYPTION_KEY),
     acquireRateLimit: createRateLimiter({ tokensPerInterval: 5, intervalMilliseconds: 1000 })
       .acquire,
@@ -267,14 +277,7 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
   });
   const processPublish = createPublishListingProcessor(options);
   const processStock = createStockPriceSyncProcessor(options);
-  const processRefresh = createTokenRefreshProcessor({ database, connectors, cipher });
   const processDeletedStorePause = createDeletedStorePauseProcessor({ connectors, cipher });
-  const processErpRefresh = createErpTokenRefreshProcessor({
-    database,
-    cipher,
-    blingCredentials: blingCredentials(),
-    fetchImplementation: fetch,
-  });
   return [
     tracedWorker(
       QUEUE_NAMES.listingAiDraft,
@@ -295,12 +298,36 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
       async (job) => processDeletedStorePause(toJobContext(job)),
       { connection, concurrency: 1 },
     ),
-    tracedWorker(
-      QUEUE_NAMES.tokenRefresh,
-      async () => runTokenRefreshes({ stores: processRefresh, erp: processErpRefresh }),
-      { connection, concurrency: 1 },
-    ),
+    tracedWorker(QUEUE_NAMES.tokenRefresh, createTokenRefreshJob(context), {
+      connection,
+      concurrency: 1,
+    }),
   ];
+}
+
+/** The token queue: the periodic store and ERP renewals, and the one-time expired store recovery. */
+function createTokenRefreshJob(context: WorkerContext) {
+  const { database, connectors, cipher } = context;
+  const processRefresh = createTokenRefreshProcessor({ database, connectors, cipher });
+  const processErpRefresh = createErpTokenRefreshProcessor({
+    database,
+    refreshLockDatabase: context.refreshLockDatabase,
+    cipher,
+    blingCredentials: blingCredentials(),
+    fetchImplementation: fetch,
+  });
+  return async (job: { name: string }) => {
+    if (job.name === EXPIRED_STORE_RECOVERY_JOB) {
+      return recoverExpiredStores({
+        database,
+        connectors,
+        cipher,
+        requestCatchUp: async (catchUp) =>
+          enqueueStoreOrderCatchUpJob(context.queues.webhookEvents, catchUp),
+      });
+    }
+    return runTokenRefreshes({ stores: processRefresh, erp: processErpRefresh });
+  };
 }
 
 /** Runs one ERP stock job by name: the periodic round, a full check or a notice's read. */
@@ -371,6 +398,7 @@ function resellerSaleIssueDependencies(context: WorkerContext): ResellerSaleIssu
         : resellerBlingClient(
             {
               database,
+              refreshLockDatabase: context.refreshLockDatabase,
               cipher,
               blingCredentials: credentials,
               limiter: context.blingLimiter,
@@ -432,6 +460,7 @@ function createResellerInvoiceReader(context: WorkerContext) {
 function erpWorkers(context: WorkerContext): Worker[] {
   const dependencies = {
     database: context.database,
+    refreshLockDatabase: context.refreshLockDatabase,
     cipher: context.cipher,
     blingCredentials: blingCredentials(),
     limiter: context.blingLimiter,
@@ -752,6 +781,7 @@ function deliveryWorkers(context: WorkerContext): Worker[] {
       database,
       readFile: blingInvoiceFileReader({
         database,
+        refreshLockDatabase: context.refreshLockDatabase,
         cipher,
         blingCredentials: blingCredentials(),
         limiter: context.blingLimiter,
@@ -806,8 +836,24 @@ async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {
   await scheduleRecurring(queues.ticketClose, RETURN_DEADLINES_JOB_NAME, 15 * 60 * 1000);
   await scheduleRecurring(queues.supplierApproval, "check-pending-suppliers", 15 * 60 * 1000);
   await scheduleRecurring(queues.tokenRefresh, "refresh-expiring-tokens", 10 * 60 * 1000);
+  // Once: the fixed job id stays in the queue after it runs, so later boots do not add it again.
+  await queues.tokenRefresh.add(
+    EXPIRED_STORE_RECOVERY_JOB,
+    {},
+    {
+      jobId: EXPIRED_STORE_RECOVERY_JOB,
+      attempts: 3,
+      backoff: { type: "exponential", delay: 60_000 },
+      removeOnComplete: false,
+      removeOnFail: false,
+    },
+  );
   await scheduleRecurring(queues.shipmentTracking, "track-shipments", 30 * 60 * 1000);
-  await scheduleRecurring(queues.orderCheck, ORDER_CHECK_DISPATCH_JOB, 15 * 60 * 1000);
+  await scheduleRecurring(
+    queues.orderCheck,
+    ORDER_CHECK_DISPATCH_JOB,
+    ORDER_CHECK_DISPATCH_INTERVAL_IN_MS,
+  );
   await scheduleRecurring(queues.claimSweep, "sweep-marketplace-claims", 24 * 60 * 60 * 1000);
   await scheduleRecurring(queues.questionSweep, "sweep-buyer-questions", 30 * 60 * 1000);
   await scheduleRecurring(queues.erpInvoices, "issue-erp-invoices", 2 * 60 * 1000);
@@ -886,6 +932,7 @@ function registerShutdown(
     // The last entries, the shutdown included, reach the history before the pool closes.
     await logStore.flush();
     await context.database.$client.end({ timeout: 5 });
+    await context.refreshLockDatabase.$client.end({ timeout: 5 });
     process.exit(0);
   }
   process.once("SIGINT", () => void shutdown("SIGINT"));

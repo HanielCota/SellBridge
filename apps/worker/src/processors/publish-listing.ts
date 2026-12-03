@@ -40,7 +40,7 @@ import { publishListingJobSchema } from "@sellbridge/shared/queues";
 import { SUPPLIER_WITHOUT_RECEIVING_MESSAGE } from "@sellbridge/shared/receiving-rules";
 import { UnrecoverableError } from "bullmq";
 import {
-  expireStoreOnAuthError,
+  handleStoreAuthError,
   resolveStoreCredentials,
   storeRateKey,
 } from "../lib/store-access.ts";
@@ -251,7 +251,7 @@ async function publishClaimedTarget(attempt: PublishAttempt): Promise<PublishOut
 async function handlePublishFailure(attempt: PublishAttempt, error: unknown): Promise<never> {
   const { dependencies, job, tenantId, listingTargetId } = attempt;
   const reason = userMessageOr(error, UNEXPECTED_FAILURE_REASON);
-  await expireStoreOnAuthError(dependencies.database, attempt.row.store, error);
+  await handleStoreAuthError(dependencies.database, attempt.row.store, error);
   const isFinal = !isRetryableError(error) || job.attemptsMade + 1 >= job.maxAttempts;
   await markTargetFailed(dependencies.database, listingTargetId, reason, { final: isFinal });
   logger.warn("listing.publish_failed", { tenantId, listingTargetId, reason, isFinal, error });
@@ -455,7 +455,7 @@ async function publishClaimedShopeeGroup(
     await markShopeeGroupPublished(database, claim, mapped);
   } catch (error) {
     const reason = userMessageOr(error, UNEXPECTED_FAILURE_REASON);
-    await expireStoreOnAuthError(database, first.store, error);
+    await handleStoreAuthError(database, first.store, error);
     const final = !isRetryableError(error) || job.attemptsMade + 1 >= job.maxAttempts;
     await markShopeeGroupFailed(database, claim, reason, final);
     logger.warn("listing.shopee_group_failed", { tenantId, groupId, error, final });

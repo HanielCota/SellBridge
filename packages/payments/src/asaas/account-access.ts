@@ -18,7 +18,7 @@ export class AsaasAccountUnavailableError extends Error {
   }
 }
 
-function httpOptions(context: AsaasContext): AsaasHttpOptions {
+export function httpOptions(context: AsaasContext): AsaasHttpOptions {
   return {
     baseUrl: context.settings.apiUrl,
     fetchImplementation: context.fetchImplementation ?? fetch,

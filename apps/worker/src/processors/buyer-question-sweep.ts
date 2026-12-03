@@ -8,7 +8,7 @@ import { logger } from "@sellbridge/shared/logger";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
 import {
   decryptStoreCredentials,
-  expireStoreOnAuthError,
+  handleStoreAuthError,
   storeRateKey,
 } from "../lib/store-access.ts";
 import {
@@ -95,7 +95,7 @@ async function sweepStore(
     return outcomes;
   } catch (error) {
     logger.warn("buyer_question.sweep_store_failed", { storeConnectionId: row.id, error });
-    await expireStoreOnAuthError(
+    await handleStoreAuthError(
       dependencies.database,
       { id: row.id, accessTokenEnc: row.accessTokenEnc },
       error,

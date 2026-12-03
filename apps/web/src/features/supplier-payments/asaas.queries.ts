@@ -4,6 +4,7 @@ import {
   getHeldPaymentDecisionFn,
   getManualRefundFn,
   getNewSupplierRuleFn,
+  getOwnAsaasAccountViewFn,
 } from "./asaas.functions";
 
 export const asaasReceivingQueryOptions = (supplierId: string) =>
@@ -26,3 +27,11 @@ export const manualRefundQueryOptions = (shipmentPaymentId: string) =>
 
 export const newSupplierRuleQueryOptions = () =>
   queryOptions({ queryKey: ["new-supplier-rule"], queryFn: () => getNewSupplierRuleFn() });
+
+export const ownAsaasAccountViewKey = ["own-asaas-account-view"] as const;
+
+export const ownAsaasAccountViewQueryOptions = (supplierId: string) =>
+  queryOptions({
+    queryKey: [...ownAsaasAccountViewKey, supplierId],
+    queryFn: () => getOwnAsaasAccountViewFn({ data: { supplierId } }),
+  });
