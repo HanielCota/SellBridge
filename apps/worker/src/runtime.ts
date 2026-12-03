@@ -182,6 +182,8 @@ function createContext(connectors: ConnectorRegistry, options: WorkerOptions) {
   const queues = createQueues(connection);
   return {
     connection,
+    /** Aborted on SIGTERM: long sweeps start no new item, so the deploy cuts nothing mid-call. */
+    stopping: new AbortController(),
     connectors,
     queues,
     /** The Bling quota is per account and shared with the web app: its slots live in Redis. */
@@ -254,6 +256,7 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
     acquireRateLimit,
     safetyUnits: environment.STOCK_SAFETY_UNITS,
     showcaseUnits: environment.SHOPEE_SHOWCASE_UNITS,
+    stopSignal: context.stopping.signal,
   };
   const deepSeekApiKey = environment.LISTING_AI_DEEPSEEK_API_KEY;
   const openAiApiKey = environment.LISTING_AI_OPENAI_API_KEY;
@@ -451,6 +454,7 @@ function erpWorkers(context: WorkerContext): Worker[] {
     blingCredentials: blingCredentials(),
     limiter: context.blingLimiter,
     fetchImplementation: fetch,
+    stopSignal: context.stopping.signal,
   };
   const processExport = createErpCatalogExportProcessor(dependencies);
   const processRead = createErpCatalogReadProcessor(dependencies);
@@ -883,6 +887,7 @@ function registerShutdown(
 ): void {
   async function shutdown(signal: string): Promise<void> {
     logger.info("worker.stopping", { signal });
+    context.stopping.abort();
     const forcedExit = setTimeout(() => {
       logger.error("worker.shutdown_timed_out", { signal, graceMilliseconds: 25_000 });
       process.exit(1);

@@ -25,6 +25,8 @@ export interface ErpBlingDependencies {
   readonly blingCredentials: BlingAppCredentials | null;
   readonly limiter: BlingRateLimiter;
   readonly fetchImplementation: FetchLike;
+  /** Aborted when the worker starts shutting down: sweeps start no new Bling movement. */
+  readonly stopSignal?: AbortSignal;
 }
 
 /** A Bling client on the supplier's saved connection, renewing and saving its tokens. */

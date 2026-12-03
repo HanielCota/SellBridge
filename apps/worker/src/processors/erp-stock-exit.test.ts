@@ -239,6 +239,45 @@ describe("postDueErpStockExits", () => {
     expect(new Set(bling.exits.map((exit) => JSON.stringify(exit))).size).toBe(1);
   });
 
+  // Regression: a deploy's stop signal did not end the sweep, so Docker could cut an exit mid-post.
+  it("finishes the exit in flight and leaves the rest due once the worker is shutting down", async () => {
+    const sale = await shippedSale();
+    const [other] = await database
+      .insert(schema.orderItems)
+      .values({
+        tenantId: sale.tenantId,
+        orderId: sale.orderId,
+        supplierProductId: sale.productId,
+        title: "Chinelo",
+        quantity: 1,
+        unitPriceCents: 4990,
+        unitCostCents: 2000,
+        stockState: "consumed",
+      })
+      .returning({ id: schema.orderItems.id });
+    if (other === undefined) throw new Error("second item not created");
+    const bling = fakeBling({ exitStatuses: [], deposits: ONE_DEFAULT_DEPOSIT });
+    const stopping = new AbortController();
+    const stopAfterFirstExit = vi.fn<typeof fetch>(async (input, init) => {
+      const answer = await bling.fetchImplementation(input, init);
+      if (init?.method === "POST") stopping.abort();
+      return answer;
+    });
+    vi.spyOn(logger, "info").mockImplementation(() => undefined);
+
+    const shuttingDown = await postDueErpStockExits({
+      ...dependenciesFor(stopAfterFirstExit),
+      stopSignal: stopping.signal,
+    });
+    const nextWorker = await postDueErpStockExits(dependenciesFor(bling.fetchImplementation));
+
+    expect(shuttingDown).toEqual({ posted: 1, forTeam: 0, retryLater: 0 });
+    expect(nextWorker).toEqual({ posted: 1, forTeam: 0, retryLater: 0 });
+    expect((await exitRow(sale.orderItemId))?.status).toBe("posted");
+    expect((await exitRow(other.id))?.status).toBe("posted");
+    expect(bling.exits).toHaveLength(2);
+  });
+
   it("waits for the reconnection when Bling refuses the access, leaving the exit due", async () => {
     const sale = await shippedSale();
     const bling = fakeBling({
