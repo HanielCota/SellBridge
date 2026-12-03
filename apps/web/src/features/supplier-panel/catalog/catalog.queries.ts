@@ -1,5 +1,5 @@
 import type { CatalogListSearch } from "@sellbridge/shared/supplier-panel-catalog-schemas";
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { keepPreviousData, type QueryClient, queryOptions } from "@tanstack/react-query";
 import { supplierPanelGetProductForm, supplierPanelListProducts } from "./catalog.functions";
 
 export const supplierPanelCatalogKey = (supplierId: string) =>
@@ -28,3 +28,20 @@ export const supplierPanelProductFormQueryOptions = (supplierId: string, product
     gcTime:
       productId === undefined ? NEW_FORM_KEPT_AFTER_CLOSE_IN_MS : SAVED_FORM_KEPT_AFTER_CLOSE_IN_MS,
   });
+
+/**
+ * Drops a saved product's form copy once no form shows it. `gcTime` alone misses the copy
+ * autosave writes when a new product is first saved: that write creates the entry with the
+ * cache's default time, and TanStack Query never shortens a query's `gcTime` afterwards.
+ */
+export function dropClosedProductForm(
+  queryClient: QueryClient,
+  supplierId: string,
+  productId: string,
+): void {
+  queryClient.removeQueries({
+    queryKey: supplierPanelProductFormQueryOptions(supplierId, productId).queryKey,
+    exact: true,
+    predicate: (query) => query.getObserversCount() === 0,
+  });
+}
