@@ -50,6 +50,26 @@ describe("route error delivery", () => {
     expect(await reportRouteError(new Error("Another failure"), "/_app")).toBeNull();
     expect(transport).toHaveBeenCalledTimes(10);
   });
+
+  it("does not report a refused access, which is a sign-in or permission state and not a broken page", async () => {
+    transport.mockResolvedValue(new Response(null, { status: 204 }));
+    const { reportRouteError } = await import("./report-route-error");
+    // Same module instance as the code under test, which vi.resetModules reloads per test.
+    const { AppError } = await import("@sellbridge/shared/errors");
+
+    const unauthorized = await reportRouteError(
+      new AppError("UNAUTHORIZED", "Session expired"),
+      "/_app/publicacoes/",
+    );
+    const forbidden = await reportRouteError(
+      new AppError("FORBIDDEN", "Not your store"),
+      "/_app/lojas",
+    );
+
+    expect(unauthorized).toBeNull();
+    expect(forbidden).toBeNull();
+    expect(transport).not.toHaveBeenCalled();
+  });
 });
 
 describe("succeedsOrReports", () => {
