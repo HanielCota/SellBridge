@@ -1,7 +1,7 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import type { LabelMarketplace } from "@/features/fulfillment/forward-steps";
+import { fetchesLabelOnOpen, type LabelMarketplace } from "@/features/fulfillment/forward-steps";
 import { readLabelAddress } from "@/features/fulfillment/label-file";
 import { fetchMarketplaceLabel } from "@/features/fulfillment/label-reader";
 import type { LabelAddress } from "@/features/fulfillment/shipping-label";
@@ -41,6 +41,7 @@ export function LabelStep({
   const withProfile = useTabProfileLink();
   const labelUrl = withProfile(`/api/pedidos/${orderId}/etiqueta`);
   const { fetchLabel, outcome } = useLabelFetch(labelUrl, marketplace, onAddress);
+  useFetchOnOpen(fetchLabel.mutate, fetchesLabelOnOpen(marketplace, addressFilled));
   const hintId = useId();
   return (
     <div className="space-y-3">
@@ -99,6 +100,18 @@ function useLabelFetch(
     onError: (error) => setOutcome({ kind: "failed", message: errorMessage(error) }),
   });
   return { fetchLabel, outcome };
+}
+
+/** Reads the label once when the step opens, without waiting for a click (never for Shopee). */
+function useFetchOnOpen(fetchLabel: () => void, wanted: boolean) {
+  const fetched = useRef(false);
+  useEffect(() => {
+    if (fetched.current || !wanted) {
+      return;
+    }
+    fetched.current = true;
+    fetchLabel();
+  }, [fetchLabel, wanted]);
 }
 
 /** The label's object URL lives while it is shown: a new outcome lets the old file go. */

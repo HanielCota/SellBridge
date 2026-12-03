@@ -3,6 +3,7 @@ import type { DeliveryAddress } from "@sellbridge/shared/schemas";
 import {
   addressLines,
   addressReady,
+  fetchesLabelOnOpen,
   forwardSteps,
   initialForwardStep,
   nextForwardStep,
@@ -30,6 +31,21 @@ describe("forwardSteps", () => {
 
   it("skips the label for an order without a marketplace", () => {
     expect(forwardSteps(null)).toEqual(["recipient", "address", "items", "send"]);
+  });
+});
+
+describe("fetchesLabelOnOpen", () => {
+  it("reads Mercado Livre and TikTok labels by itself while the address is missing", () => {
+    expect(fetchesLabelOnOpen("mercado_livre", false)).toBe(true);
+    expect(fetchesLabelOnOpen("tiktok_shop", false)).toBe(true);
+  });
+
+  it("waits for the click on Shopee, whose label can schedule the pickup", () => {
+    expect(fetchesLabelOnOpen("shopee", false)).toBe(false);
+  });
+
+  it("does not fetch when the address is already filled", () => {
+    expect(fetchesLabelOnOpen("mercado_livre", true)).toBe(false);
   });
 });
 

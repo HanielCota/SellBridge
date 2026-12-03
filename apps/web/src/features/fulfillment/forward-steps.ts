@@ -20,6 +20,14 @@ export function hasMarketplaceLabel(marketplace: string | null): marketplace is 
   return LABEL_MARKETPLACES.some((candidate) => candidate === marketplace);
 }
 
+/**
+ * Whether the label step reads the label by itself on opening. Shopee's waits for the click:
+ * generating it can schedule the pickup, which must not happen just because the window opened.
+ */
+export function fetchesLabelOnOpen(marketplace: LabelMarketplace, addressFilled: boolean): boolean {
+  return marketplace !== "shopee" && !addressFilled;
+}
+
 /** An order with no marketplace label skips the label step: its address is typed. */
 export function forwardSteps(marketplace: string | null): readonly ForwardStepId[] {
   if (hasMarketplaceLabel(marketplace)) {
