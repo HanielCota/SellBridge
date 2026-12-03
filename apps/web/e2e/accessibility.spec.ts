@@ -27,13 +27,30 @@ const APP_PAGES = [
 /** Team pages, opened as the admin in admin mode. */
 const TEAM_PAGES = ["/admin/auditoria", "/admin/problemas"];
 
-/** Lets the entrance motion settle: a row still fading in reads as low contrast. */
+/**
+ * Lets the page settle before axe reads colors: a row still fading in reads as low contrast. A
+ * card with its own query (like "Para hoje") shows a skeleton first and animates its rows in once
+ * the data arrives, after the first entrance animations are done. So loading placeholders must be
+ * gone, and two passes in a row must find no running animation.
+ */
 async function waitForEntranceMotion(page: Page): Promise<void> {
+  await expect(page.locator('[data-slot="skeleton"]')).toHaveCount(0);
   await page.evaluate(async () => {
-    const finite = document
-      .getAnimations()
-      .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
-    await Promise.allSettled(finite.map((animation) => animation.finished));
+    let quietPasses = 0;
+    while (quietPasses < 2) {
+      // Only running ones: a finished animation that keeps its end state (fill "forwards" or
+      // "both") stays listed, and a paused one never finishes, so either would loop forever.
+      const running = document
+        .getAnimations()
+        .filter(
+          (animation) =>
+            animation.playState === "running" &&
+            animation.effect?.getComputedTiming().endTime !== Infinity,
+        );
+      quietPasses = running.length === 0 ? quietPasses + 1 : 0;
+      await Promise.allSettled(running.map((animation) => animation.finished));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    }
   });
 }
 

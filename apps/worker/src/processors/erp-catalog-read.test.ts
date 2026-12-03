@@ -83,6 +83,7 @@ describe("erp catalog read", () => {
     });
     const process = createErpCatalogReadProcessor({
       database,
+      refreshLockDatabase: database,
       cipher,
       blingCredentials: credentials,
       limiter,
@@ -105,6 +106,7 @@ describe("erp catalog read", () => {
     const fetchImplementation = vi.fn<typeof fetch>(async () => json(500, { error: {} }));
     const process = createErpCatalogReadProcessor({
       database,
+      refreshLockDatabase: database,
       cipher,
       blingCredentials: credentials,
       limiter,
@@ -125,6 +127,7 @@ describe("erp catalog read", () => {
     const fetchImplementation = vi.fn<typeof fetch>();
     const process = createErpCatalogReadProcessor({
       database,
+      refreshLockDatabase: database,
       cipher,
       blingCredentials: null,
       limiter,
@@ -143,6 +146,7 @@ describe("erp catalog read", () => {
     const fetchImplementation = vi.fn<typeof fetch>(async () => json(200, { data: [] }));
     const process = createErpCatalogReadProcessor({
       database,
+      refreshLockDatabase: database,
       cipher,
       blingCredentials: credentials,
       limiter,
@@ -177,6 +181,7 @@ describe("erp catalog read", () => {
     });
     const process = createErpCatalogReadProcessor({
       database,
+      refreshLockDatabase: database,
       cipher,
       blingCredentials: credentials,
       limiter,
