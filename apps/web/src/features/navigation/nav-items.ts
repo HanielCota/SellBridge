@@ -144,6 +144,8 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     permission: "audit.view",
     group: "Equipe",
   },
+  // SellBridge's link with Shopee and Mercado Livre and every customer's store, next to the errors.
+  { label: "Conexões", to: "/admin/conexoes", permission: "audit.view", group: "Equipe" },
   // SellBridge's fee on supplier payments is money: admins only.
   {
     label: "Configurações",
