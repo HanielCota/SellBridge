@@ -13,6 +13,8 @@ const EVENT_TITLES: Readonly<Record<string, string>> = {
   "asaas.escrow_ended_unexpectedly": "Um pagamento guardado foi liberado sem ninguém pedir",
   "asaas.account_key_missing": "Conta do Asaas de um cliente sem chave",
   "asaas.account_key_refused": "O Asaas recusou a chave da conta de um cliente",
+  "asaas.payment_fee_mismatch": "A taxa de 4% não chegou inteira ao SellBridge",
+  "asaas.payment_fee_check_incomplete": "A conferência dos 4% não leu todos os repasses",
   "mercado_pago.refund_refused": "O Mercado Pago recusou uma devolução",
   "mercado_pago.refund_held": "Devolução parada no Mercado Pago",
   "mercado_pago.duplicate_payment": "Pagamento em dobro no Mercado Pago",

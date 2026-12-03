@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { logger } from "@sellbridge/shared/logger";
 import { LABEL_NOT_READY_CAUSE, hasMarketplaceCause, marketplaceError } from "../errors.ts";
 import type { StoreCredentials } from "../types.ts";
 import { requestShop, requestShopPdf, type ShopeeContext, type ShopRequest } from "./client.ts";
@@ -313,6 +314,11 @@ function documentError(error: string) {
     return waitForLabel();
   }
 
+  if (INVOICE_ERRORS.includes(error)) {
+    return invoiceRequired();
+  }
+
+  logger.warn("shopee.label_document_failed", { failError: error });
   return marketplaceError("A Shopee recusou a etiqueta. Confira o envio na Central do Vendedor.", {
     retryable: false,
     causes: [error],
@@ -340,6 +346,25 @@ function documentParcel(request: LabelRequest) {
   return { ...request.parcel, shipping_document_type: PDF_DOCUMENT_TYPE };
 }
 
+/** A batch call Shopee failed as a whole keeps each order's reason in its row of `result_list`. */
+function batchRowRefusal(request: LabelRequest) {
+  return (envelope: ShopeeEnvelope, body: unknown) => {
+    if (
+      envelope.error !== "common.batch_api_all_failed" ||
+      typeof body !== "object" ||
+      body === null
+    ) {
+      return allocationPending(envelope);
+    }
+
+    const parsed = documentResultSchema.safeParse(Reflect.get(body, "response"));
+    const row = parsed.success
+      ? parsed.data.result_list.find((result) => result.order_sn === request.parcel.order_sn)
+      : undefined;
+    return row?.fail_error ? documentError(row.fail_error) : null;
+  };
+}
+
 async function documentStatus(request: LabelRequest) {
   const response = await callLogistics(request, {
     method: "POST",
@@ -347,21 +372,7 @@ async function documentStatus(request: LabelRequest) {
     payload: "response",
     schema: documentResultSchema,
     json: { order_list: [documentParcel(request)] },
-    explainRefusal: (envelope, body) => {
-      if (
-        envelope.error !== "common.batch_api_all_failed" ||
-        typeof body !== "object" ||
-        body === null
-      ) {
-        return null;
-      }
-
-      const parsed = documentResultSchema.safeParse(Reflect.get(body, "response"));
-      const row = parsed.success
-        ? parsed.data.result_list.find((result) => result.order_sn === request.parcel.order_sn)
-        : undefined;
-      return row?.fail_error ? documentError(row.fail_error) : null;
-    },
+    explainRefusal: batchRowRefusal(request),
   });
   const result = resultForParcel(response, request);
   if (result.fail_error) {
@@ -410,6 +421,7 @@ async function requestDocument(request: LabelRequest) {
     payload: "response",
     schema: documentResultSchema,
     json: { order_list: [request.parcel] },
+    explainRefusal: batchRowRefusal(request),
   });
   const options = resultForParcel(parameters, request);
   if (options.fail_error) {
@@ -436,6 +448,7 @@ async function requestDocument(request: LabelRequest) {
     json: {
       order_list: [{ ...documentParcel(request), tracking_number: tracking.tracking_number }],
     },
+    explainRefusal: batchRowRefusal(request),
   });
   const result = resultForParcel(created, request);
   if (result.fail_error) {
