@@ -1,4 +1,4 @@
-import { mkdtemp, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -69,5 +69,75 @@ describe("production assets across rolling deploys", () => {
     expect(next).not.toHaveBeenCalled();
     const unrelated = await middleware(new Request("https://app.example/private.txt"), next);
     expect(await unrelated.text()).toBe("SSR HTML");
+  });
+});
+
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
+
+async function deploy(archive: string, files: string[], at: Date): Promise<void> {
+  const build = await release(Object.fromEntries(files.map((name) => [name, name])));
+  await retainAssets(build, archive, at);
+}
+
+async function archived(archive: string): Promise<string[]> {
+  return (await readdir(join(archive, "assets"))).toSorted();
+}
+
+// Real disk I/O across several deploys is slow on a busy Windows machine.
+describe("cleanup of old archived assets", { timeout: 30_000 }, () => {
+  const start = Date.now();
+  const day = (offset: number) => new Date(start + offset * DAY_IN_MS);
+
+  it("never deletes the current and previous release, and drops releases retired over a week ago", async () => {
+    const archive = await release({});
+    await deploy(archive, ["shared-1.js", "first-1.js"], day(0));
+    await deploy(archive, ["shared-1.js", "second-2.js"], day(10));
+    await deploy(archive, ["shared-1.js", "third-3.js"], day(40));
+
+    expect(await archived(archive)).toEqual(["second-2.js", "shared-1.js", "third-3.js"]);
+  });
+
+  it("keeps every release that was still live during the last seven days", async () => {
+    const archive = await release({});
+    await deploy(archive, ["a-1.js"], day(0));
+    await deploy(archive, ["b-2.js"], day(20));
+    await deploy(archive, ["c-3.js"], day(25));
+    await deploy(archive, ["d-4.js"], day(28));
+
+    expect(await archived(archive)).toEqual(["b-2.js", "c-3.js", "d-4.js"]);
+  });
+
+  it("deletes nothing until a full week of releases has been recorded", async () => {
+    const archive = await release({ "legacy-0.js": "from before the cleanup existed" });
+    await utimes(join(archive, "assets", "legacy-0.js"), day(-30), day(-30));
+    await deploy(archive, ["a-1.js"], day(0));
+    await deploy(archive, ["b-2.js"], day(3));
+
+    expect(await archived(archive)).toEqual(["a-1.js", "b-2.js", "legacy-0.js"]);
+
+    await deploy(archive, ["c-3.js"], day(8));
+
+    expect(await archived(archive)).toEqual(["a-1.js", "b-2.js", "c-3.js"]);
+  });
+
+  it("keeps an archived file written within the last week even if no release lists it", async () => {
+    const archive = await release({});
+    await deploy(archive, ["a-1.js"], day(0));
+    await deploy(archive, ["b-2.js"], day(9));
+    await writeFile(join(archive, "assets", "fresh-9.js"), "written moments ago");
+    await utimes(join(archive, "assets", "fresh-9.js"), day(20), day(20));
+    await deploy(archive, ["c-3.js"], day(20));
+
+    expect(await archived(archive)).toEqual(["b-2.js", "c-3.js", "fresh-9.js"]);
+  });
+
+  it("deletes nothing and still starts when a release record is unreadable", async () => {
+    const archive = await release({});
+    await deploy(archive, ["a-1.js"], day(0));
+    await deploy(archive, ["b-2.js"], day(10));
+    await writeFile(join(archive, "releases", "broken.json"), "{ not json");
+    await deploy(archive, ["c-3.js"], day(40));
+
+    expect(await archived(archive)).toEqual(["a-1.js", "b-2.js", "c-3.js"]);
   });
 });

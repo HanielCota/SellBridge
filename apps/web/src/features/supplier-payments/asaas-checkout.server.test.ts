@@ -110,6 +110,7 @@ const payable: PayableShipment = {
   shipmentId: payment.shipmentId,
   orderId: "order-1",
   externalOrderId: "2000123",
+  orderStatus: "paid",
   supplierId: SUPPLIER_ID,
   supplierName: "Cestaria",
   catalogKind: "supplier",

@@ -8,7 +8,7 @@ import type { StoreCredentials } from "@sellbridge/marketplaces";
 import { logger } from "@sellbridge/shared/logger";
 import type { MarketplaceTrackingStatus } from "@sellbridge/shared/schemas";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
-import { decryptStoreCredentials, expireStoreOnAuthError } from "../lib/store-access.ts";
+import { decryptStoreCredentials, handleStoreAuthError } from "../lib/store-access.ts";
 
 /** What the marketplace says about an order's parcel (`getMercadoLivreShipping`). */
 export interface TrackedShipping {
@@ -78,7 +78,7 @@ export async function trackOrderShipment(
   } catch (error) {
     logger.warn("shipment.tracking_failed", { orderId: row.orderId, error });
     await moveToBackOfLine(dependencies, row);
-    await expireStoreOnAuthError(
+    await handleStoreAuthError(
       dependencies.database,
       { id: row.storeConnectionId, accessTokenEnc: row.accessTokenEnc },
       error,

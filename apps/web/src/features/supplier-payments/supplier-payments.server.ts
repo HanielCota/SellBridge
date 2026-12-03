@@ -201,6 +201,17 @@ const UNCHECKED_MESSAGE =
 const NO_ACCOUNT_MESSAGE =
   "Você ainda não precisa pagar: o fornecedor ainda não cadastrou onde recebe. Ele já pode preparar o pedido, e o botão para pagar aparece aqui quando a conta dele for aprovada.";
 
+/**
+ * Orders whose supplier may not be paid yet, or any more. An order can also go back to pending
+ * after it was paid: Mercado Livre flags it for fraud review (`fraud_risk_detected`).
+ */
+const UNPAID_ORDER_MESSAGES: Readonly<Partial<Record<PayableShipment["orderStatus"], string>>> = {
+  pending:
+    "O pagamento do comprador neste pedido não está confirmado: ele ainda não pagou ou a loja está analisando a compra. Pague o fornecedor depois que a venda estiver paga.",
+  cancelled: "Esta venda foi cancelada: não há o que pagar ao fornecedor por aqui.",
+  returned: "Esta venda foi devolvida: não há o que pagar ao fornecedor por aqui.",
+};
+
 /** Why the reseller cannot pay this parcel here, or null when it can. */
 export function checkoutRefusal(payable: PayableShipment, linked: boolean): string | null {
   if (payable.catalogKind === "seller") {
@@ -208,6 +219,10 @@ export function checkoutRefusal(payable: PayableShipment, linked: boolean): stri
   }
   if (SETTLED_FULFILLMENT_STATUSES.includes(payable.status)) {
     return "Este envio já foi encerrado: não dá mais para pagar por aqui.";
+  }
+  const unpaidOrder = UNPAID_ORDER_MESSAGES[payable.orderStatus];
+  if (unpaidOrder !== undefined) {
+    return unpaidOrder;
   }
   if (payable.payment?.status === "in_process") {
     return inReviewMessage(payable.payment.provider);

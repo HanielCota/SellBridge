@@ -10,7 +10,6 @@ import {
 } from "../schemas/admin-suppliers.ts";
 import { freeText } from "../schemas/common.ts";
 import { hasEmoji, removeEmojis } from "./emoji.ts";
-import { LISTING_MAX_PRICE_CENTS } from "../schemas/stores.ts";
 import { PRODUCT_CSV_ATTRIBUTE_COLUMNS, parseCsvAttributes } from "./product-csv-attributes.ts";
 import { PRODUCT_CSV_FISCAL_COLUMNS, parseCsvFiscal } from "./product-csv-fiscal.ts";
 import { productFiscalPatchSchema, type ProductFiscalPatch } from "./product-fiscal.ts";
@@ -19,9 +18,12 @@ import {
   EXCEL_ERROR_PROBLEM,
   EXCEL_SCIENTIFIC_PROBLEM,
 } from "./product-csv-problems.ts";
+import { parseCsvMoney, readCsvMoneyCell, readCsvStockCell } from "./product-csv-numbers.ts";
 import { pageLinkReasons } from "./product-csv-image-links.ts";
 import { columnGuide } from "./supplier-panel-import-columns.ts";
 import { MAX_GRID_OPTION_LENGTH, MAX_MODEL_CODE_LENGTH, modelCodeKey } from "./product-grid.ts";
+
+export { parseCsvMoney };
 
 export const PRODUCT_CSV_TEMPLATE =
   "\uFEFFsku;titulo;descricao;custo;estoque;categoria;imagens;ativo;preco_sugerido;marca;modelo;gtin;peso_g;altura_cm;largura_cm;comprimento_cm;ncm;origem;unidade;cest;peso_liquido_g;cfop_estado;cfop_fora;csosn_cst;cst_pis_cofins\r\nEXEMPLO-001;Produto de exemplo;Descrição do produto;12,90;10;;https://example.com/produto.jpg;sim;19,90;Marca Exemplo;MOD-01;7891234567895;350;10;15;20;6402.99.90;0;PAR;;300;;;;\r\n";
@@ -148,19 +150,6 @@ function cappedStockRecord(record: CsvRecord, stockColumn: number): CsvRecord | 
 
 function isGridColumn(column: string): boolean {
   return PRODUCT_CSV_GRID_COLUMNS.some((gridColumn) => gridColumn === column);
-}
-
-/** Decimal separator is unambiguous; grouping separators and rounding are rejected. */
-export function parseCsvMoney(input: string): number | null {
-  if (!/^\d+(?:[,.]\d{1,2})?$/.test(input.trim())) {
-    return null;
-  }
-  const [integer = "0", fraction = ""] = input.trim().split(/[,.]/);
-  const cents = Number(integer) * 100 + Number(fraction.padEnd(2, "0"));
-  if (!Number.isSafeInteger(cents) || cents > LISTING_MAX_PRICE_CENTS) {
-    return null;
-  }
-  return cents;
 }
 
 /**
@@ -339,9 +328,58 @@ const fieldLabels: Record<string, string> = {
   fiscal: "Dados fiscais",
 };
 
+/** Money and stock rules write their own message, with the value received and what to do. */
+const SPECIFIC_MESSAGE_FIELDS: ReadonlySet<string> = new Set([
+  "costCents",
+  "suggestedPriceCents",
+  "stock",
+]);
+
 /** A contact refusal says what is not allowed; any other bad cell keeps the short wording. */
-function issueReason(message: string): string {
-  return CONTACT_REFUSAL_MESSAGES.includes(message) ? message : "valor inválido";
+function issueReason(field: string, message: string): string {
+  if (CONTACT_REFUSAL_MESSAGES.includes(message) || SPECIFIC_MESSAGE_FIELDS.has(field)) {
+    return message;
+  }
+  return "valor inválido";
+}
+
+type NumberReading = ReturnType<typeof readCsvMoneyCell>;
+
+interface NumberCells {
+  readonly costCents: number | null;
+  readonly stock: number | null;
+  readonly suggestedPriceCents: number | null | undefined;
+  readonly reasons: readonly string[];
+  /** Fields already explained in `reasons`, so the schema does not report them again. */
+  readonly failedFields: ReadonlySet<string>;
+}
+
+function readingValue(reading: NumberReading): number | null {
+  return "value" in reading ? reading.value : null;
+}
+
+function readNumberCells(values: Readonly<Record<string, string>>): NumberCells {
+  const suggestedPrice = values.preco_sugerido ?? "";
+  const cost = readCsvMoneyCell("Custo", values.custo ?? "");
+  const stock = readCsvStockCell("Estoque", values.estoque ?? "");
+  // An empty suggested price keeps the current one.
+  const suggested =
+    suggestedPrice === "" ? undefined : readCsvMoneyCell("Preço sugerido", suggestedPrice);
+  const readings: readonly (readonly [string, NumberReading | undefined])[] = [
+    ["costCents", cost],
+    ["stock", stock],
+    ["suggestedPriceCents", suggested],
+  ];
+  const failed = readings.flatMap(([field, reading]) =>
+    reading !== undefined && "reason" in reading ? [{ field, reason: reading.reason }] : [],
+  );
+  return {
+    costCents: readingValue(cost),
+    stock: readingValue(stock),
+    suggestedPriceCents: suggested === undefined ? undefined : readingValue(suggested),
+    reasons: failed.map((entry) => entry.reason),
+    failedFields: new Set(failed.map((entry) => entry.field)),
+  };
 }
 
 /**
@@ -361,23 +399,21 @@ function splitImageUrls(cell: string): string[] {
 function rowCandidate(
   values: Readonly<Record<string, string>>,
   sku: string,
-  mercadoLivreAttributes: Record<string, string>,
-  fiscal: ProductFiscalPatch,
+  numbers: NumberCells,
+  extras: { mercadoLivreAttributes: Record<string, string>; fiscal: ProductFiscalPatch },
 ) {
-  const stock = values.estoque ?? "";
-  const suggestedPrice = values.preco_sugerido ?? "";
   return {
     sku,
     title: values.titulo,
     description: removeEmojis(values.descricao ?? ""),
-    costCents: parseCsvMoney(values.custo ?? ""),
-    stock: /^\d+$/.test(stock) ? Number(stock) : null,
+    costCents: numbers.costCents,
+    stock: numbers.stock,
     categorySlug: values.categoria || null,
     imageUrls: splitImageUrls(values.imagens ?? ""),
     active: parseActive(values.ativo ?? ""),
-    suggestedPriceCents: suggestedPrice ? parseCsvMoney(suggestedPrice) : undefined,
-    mercadoLivreAttributes,
-    fiscal,
+    suggestedPriceCents: numbers.suggestedPriceCents,
+    mercadoLivreAttributes: extras.mercadoLivreAttributes,
+    fiscal: extras.fiscal,
   };
 }
 
@@ -490,23 +526,25 @@ function validateRecord(
   const attributes = parseCsvAttributes(values);
   const fiscal = parseCsvFiscal(values);
   const grid = gridCells(values);
+  const numbers = readNumberCells(values);
   const parsed = csvRowSchema.safeParse(
-    rowCandidate(
-      values,
-      sku,
-      "attributes" in attributes ? attributes.attributes : {},
-      "fiscal" in fiscal ? fiscal.fiscal : {},
-    ),
+    rowCandidate(values, sku, numbers, {
+      mercadoLivreAttributes: "attributes" in attributes ? attributes.attributes : {},
+      fiscal: "fiscal" in fiscal ? fiscal.fiscal : {},
+    }),
   );
   // Every bad cell at once (schema fields, then Mercado Livre attributes), so one round of
   // fixes clears the line instead of a new error showing up after each one.
   const reasons = [
+    ...numbers.reasons,
     ...(parsed.success
       ? []
-      : parsed.error.issues.map(
-          (issue) =>
-            `${fieldLabels[String(issue.path[0])] ?? "Linha"}: ${issueReason(issue.message)}`,
-        )),
+      : parsed.error.issues
+          .filter((issue) => !numbers.failedFields.has(String(issue.path[0])))
+          .map((issue) => {
+            const field = String(issue.path[0]);
+            return `${fieldLabels[field] ?? "Linha"}: ${issueReason(field, issue.message)}`;
+          })),
     ...("reason" in attributes ? [attributes.reason] : []),
     ...("reason" in fiscal ? [fiscal.reason] : []),
     ...("reason" in grid ? [grid.reason] : []),

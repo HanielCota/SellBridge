@@ -47,7 +47,8 @@ describe("groupIssuesByRow", () => {
         column: "custo",
         columnLetter: "D",
         received: "R$ 12,90",
-        expected: expect.stringContaining("sem R$"),
+        problem: "Tem R$ ou espaço junto do número",
+        expected: "Deixe só o número, como 12,90",
         message: expect.stringContaining('coluna D, custo (recebido: "R$ 12,90")'),
       }),
     ]);
@@ -106,7 +107,7 @@ describe("failed rows export", () => {
       .split("\r\n");
     expect(lines[0]).toBe(`erro;${TEMPLATE_HEADER}`);
     expect(lines).toHaveLength(1 + rows.length);
-    expect(lines[1]).toMatch(/^"?Valor inválido na coluna D, custo/);
+    expect(lines[1]).toMatch(/^"?Tem R\$ ou espaço junto do número na coluna D, custo/);
   });
 
   it("imports again once fixed, ignoring the erro column", () => {
