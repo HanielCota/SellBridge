@@ -14,6 +14,7 @@ export const ADMIN_ACTIONS = [
   "impersonation_ended",
   "acted_as_customer",
   "email_changed",
+  "email_confirmed_by_team",
   "profile_updated",
   "role_changed",
   "ban_changed",
@@ -173,6 +174,7 @@ const ACTION_COPY: Record<AdminAction, (details: AdminEventDetails | null) => st
   impersonation_ended: () => "Saiu da conta do cliente",
   acted_as_customer: (details) => `Como o cliente: ${impersonatedActionLabel(details)}`,
   email_changed: () => "Trocou o e-mail (aguarda confirmação)",
+  email_confirmed_by_team: () => "Confirmou o e-mail no lugar do cliente",
   profile_updated: () => "Editou nome ou e-mail",
   role_changed: (details) => {
     const role = CUSTOMER_ROLES.find((known) => known === details?.role);
