@@ -74,6 +74,7 @@ import {
   rankCustomers,
 } from "./customer-ranking";
 import { customerContactForStaff, NO_CUSTOMER_CONTACT } from "./customer-contact";
+import { emailConfirmationRefusal } from "./email-confirmation-release";
 import { presentCustomerStores } from "./customer-stores.server";
 import { type ProfileSaveSteps, saveCustomerProfile } from "./email-change.server";
 
@@ -396,6 +397,39 @@ export const adminSendCustomerPasswordReset = createServerFn({ method: "POST" })
       body: { email: customer.email, redirectTo: "/redefinir-senha" },
     });
     await recordAdminAction(context.userId, data.userId, "password_reset_sent");
+    return { ok: true };
+  });
+
+/**
+ * Marks the e-mail as confirmed for someone the confirmation e-mail never reached (quota,
+ * spam filter). The admin plugin itself refuses a visit session, but the refusal below words it.
+ */
+export const adminConfirmCustomerEmail = createServerFn({ method: "POST" })
+  .middleware([adminMiddleware])
+  .validator(customerIdSchema)
+  .handler(async ({ context, data }) => {
+    if (!hasStaffPermission(context.actor.role, "customers.manage")) {
+      throw forbiddenError("Só um administrador confirma o e-mail de um cliente.");
+    }
+    const headers = getRequestHeaders();
+    const [customer, session] = await Promise.all([
+      requireManageableCustomer(context.actor, data.userId),
+      auth.api.getSession({ headers }),
+    ]);
+    const refusal = emailConfirmationRefusal({
+      adminId: context.userId,
+      userId: data.userId,
+      alreadyVerified: customer.emailVerified,
+      visiting: session?.session.impersonatedBy != null,
+    });
+    if (refusal !== null) {
+      throw conflictError(refusal);
+    }
+    await auth.api.adminUpdateUser({
+      body: { userId: data.userId, data: { emailVerified: true } },
+      headers,
+    });
+    await recordAdminAction(context.userId, data.userId, "email_confirmed_by_team");
     return { ok: true };
   });
 

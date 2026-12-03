@@ -130,12 +130,27 @@ const orderColumns = {
   totalCents: orders.totalCents,
 };
 
-/** One page of a store's orders of the reseller, newest first, searched by order number or buyer. */
+/** The order has at least one product of the supplier. */
+function hasProductOfSupplier(database: Database, supplierId: string): SQL {
+  return exists(
+    database
+      .select({ orderItemId: orderItems.id })
+      .from(orderItems)
+      .innerJoin(supplierProducts, eq(supplierProducts.id, orderItems.supplierProductId))
+      .where(and(eq(orderItems.orderId, orders.id), eq(supplierProducts.supplierId, supplierId))),
+  );
+}
+
+/**
+ * One page of a store's orders of the reseller, newest first, searched by order number or buyer.
+ * With `supplierId` (a supplier writing), only the orders that have its products.
+ */
 export async function listConversationOrders(
   database: Database,
   input: {
     tenantId: string;
     storeConnectionId: string;
+    supplierId?: string | undefined;
     search?: string | undefined;
     pagination: Pagination;
   },
@@ -144,6 +159,7 @@ export async function listConversationOrders(
   const where = and(
     eq(orders.tenantId, input.tenantId),
     eq(orders.storeConnectionId, input.storeConnectionId),
+    input.supplierId === undefined ? undefined : hasProductOfSupplier(database, input.supplierId),
     term === undefined
       ? undefined
       : matchesEveryWord(term, [orders.externalOrderId, orders.buyerName]),
@@ -175,11 +191,19 @@ async function listOrderSupplierIds(database: Database, orderId: string): Promis
 
 /**
  * An order the form linked: it must be of the reseller and of the store picked, and have
- * products of the supplier the conversation goes to (a mixed order has several).
+ * products of the supplier the conversation goes to (a mixed order has several). An order whose
+ * products are not matched yet passes for a reseller, but never for the supplier writing
+ * (`writtenBySupplier`): it only reaches the orders it can see.
  */
 export async function requireConversationOrder(
   database: Database,
-  input: { tenantId: string; storeConnectionId: string; orderId: string; supplierId: string },
+  input: {
+    tenantId: string;
+    storeConnectionId: string;
+    orderId: string;
+    supplierId: string;
+    writtenBySupplier?: boolean;
+  },
 ): Promise<ConversationOrder> {
   const [order] = await database
     .select(orderColumns)
@@ -196,12 +220,16 @@ export async function requireConversationOrder(
     throw validationError("Este pedido não é da loja escolhida; escolha um pedido da lista");
   }
   const supplierIds = await listOrderSupplierIds(database, input.orderId);
-  if (supplierIds.length > 0 && !supplierIds.includes(input.supplierId)) {
-    throw validationError(
-      "Este pedido não tem produtos deste fornecedor. Escolha o fornecedor dos produtos do pedido.",
-    );
+  const unknownSuppliersAllowed = input.writtenBySupplier !== true && supplierIds.length === 0;
+  if (unknownSuppliersAllowed || supplierIds.includes(input.supplierId)) {
+    return order;
   }
-  return order;
+  if (input.writtenBySupplier === true) {
+    throw validationError("Este pedido não tem produtos seus. Escolha um pedido da lista.");
+  }
+  throw validationError(
+    "Este pedido não tem produtos deste fornecedor. Escolha o fornecedor dos produtos do pedido.",
+  );
 }
 
 /** An order the form opened from: its store, and the suppliers whose products it has. */

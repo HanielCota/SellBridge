@@ -90,7 +90,12 @@ export const orderSchema = z.object({
     .optional(),
   order_items: z.array(
     z.object({
-      item: z.object({ id: z.string().max(64), title: z.string().max(255) }),
+      item: z.object({
+        id: z.string().max(64),
+        title: z.string().max(255),
+        // The size or colour sold, on a classic ad that holds several in one item.
+        variation_id: externalIdSchema.nullable().optional(),
+      }),
       quantity: z.number().int().positive().max(MAX_ORDER_LINE_QUANTITY),
       unit_price: reaisSchema,
       sale_fee: reaisSchema.nullable().optional(),

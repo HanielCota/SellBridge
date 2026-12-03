@@ -1,7 +1,7 @@
 import { AddIcon, CheckIcon, TrashBinTrashIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { ProductVisual } from "@/components/catalog/product-visual";
 import { SearchInput } from "@/components/data/search-input";
@@ -11,7 +11,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { DraftErrors, DraftItem } from "@/features/manual-sales/manual-sale-draft";
 import { draftItemTotalCents } from "@/features/manual-sales/manual-sale-draft";
 import { nextProductPage } from "@/features/manual-sales/manual-sale-product-pages";
-import { searchManualSaleProductsFn } from "@/features/manual-sales/manual-sale.functions";
+import {
+  searchManualSaleProductsFn,
+  soldBeforeProductsFn,
+} from "@/features/manual-sales/manual-sale.functions";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { maskCurrencyInput } from "@/lib/currency-mask";
 
@@ -88,6 +91,7 @@ export function ProductSearch({
           {error}
         </p>
       )}
+      {query === "" ? <SoldBefore chosenIds={chosenIds} onAdd={onAdd} /> : null}
       {products === undefined ? (
         <ResultsSkeleton />
       ) : (
@@ -106,6 +110,44 @@ export function ProductSearch({
         />
       )}
     </div>
+  );
+}
+
+/**
+ * The products this reseller already sold by hand, on top while nothing is typed: the next sale of
+ * the same product is one tap, with no search.
+ */
+function SoldBefore({
+  chosenIds,
+  onAdd,
+}: {
+  chosenIds: ReadonlySet<string>;
+  onAdd: (product: FoundProduct) => void;
+}) {
+  const soldBefore = useQuery({
+    queryKey: ["manual-sale-sold-before"],
+    queryFn: () => soldBeforeProductsFn(),
+  });
+  const products = soldBefore.data ?? [];
+  if (products.length === 0) {
+    return null;
+  }
+  return (
+    <section aria-labelledby="manual-sale-sold-before" className="space-y-2">
+      <h3 id="manual-sale-sold-before" className="text-sm font-medium">
+        Vendidos antes
+      </h3>
+      <ul className="motion-list divide-y rounded-xl border border-border">
+        {products.map((product) => (
+          <FoundRow
+            key={product.id}
+            product={product}
+            chosen={chosenIds.has(product.id)}
+            onAdd={onAdd}
+          />
+        ))}
+      </ul>
+    </section>
   );
 }
 

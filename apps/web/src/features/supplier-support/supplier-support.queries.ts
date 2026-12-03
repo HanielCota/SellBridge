@@ -10,6 +10,7 @@ import {
   listMyConversationOrders,
   listMyConversations,
   listMyConversationStores,
+  listMyResellerStores,
   staffGetConversation,
 } from "./supplier-support.functions";
 
@@ -52,6 +53,12 @@ export const myConversationStoresQueryOptions = () =>
   queryOptions({
     queryKey: ["conversation-stores"],
     queryFn: () => listMyConversationStores(),
+  });
+
+export const myResellerStoresQueryOptions = () =>
+  queryOptions({
+    queryKey: ["conversation-reseller-stores"],
+    queryFn: () => listMyResellerStores(),
   });
 
 export const myConversationOrderQueryOptions = (orderId: string | undefined) =>

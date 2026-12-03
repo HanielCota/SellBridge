@@ -14,12 +14,15 @@ export const ADMIN_ACTIONS = [
   "impersonation_ended",
   "acted_as_customer",
   "email_changed",
+  "email_confirmed_by_team",
   "profile_updated",
   "role_changed",
   "ban_changed",
   "sessions_revoked",
   "password_reset_sent",
   "onboarding_reminder_sent",
+  "team_ticket_opened",
+  "group_notice_sent",
   "region_updated",
   "store_supplier_changed",
   "store_supplier_added",
@@ -173,6 +176,7 @@ const ACTION_COPY: Record<AdminAction, (details: AdminEventDetails | null) => st
   impersonation_ended: () => "Saiu da conta do cliente",
   acted_as_customer: (details) => `Como o cliente: ${impersonatedActionLabel(details)}`,
   email_changed: () => "Trocou o e-mail (aguarda confirmação)",
+  email_confirmed_by_team: () => "Confirmou o e-mail no lugar do cliente",
   profile_updated: () => "Editou nome ou e-mail",
   role_changed: (details) => {
     const role = CUSTOMER_ROLES.find((known) => known === details?.role);
@@ -184,6 +188,8 @@ const ACTION_COPY: Record<AdminAction, (details: AdminEventDetails | null) => st
   sessions_revoked: () => "Desconectou o cliente de todos os aparelhos",
   password_reset_sent: () => "Enviou redefinição de senha",
   onboarding_reminder_sent: () => "Enviou lembrete dos primeiros passos",
+  team_ticket_opened: () => "Abriu um chamado com uma mensagem da equipe",
+  group_notice_sent: () => "Mandou uma mensagem da equipe para um grupo de revendedores",
   // Kept for the history of accounts changed before the address stopped being asked for.
   region_updated: (details) => `Mudou a região${details?.state ? ` para ${details.state}` : ""}`,
   // Kept for the history of shops changed while each one sold a single supplier.

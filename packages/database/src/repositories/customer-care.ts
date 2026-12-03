@@ -1,5 +1,5 @@
 import type { CustomerIssueKind } from "@sellbridge/shared/schemas";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Database } from "../client.ts";
 import { adminAuditEvents, customerIssueTriage, user, userActivity } from "../schema/index.ts";
@@ -33,6 +33,26 @@ export async function recordAdminEvent(
     action: event.action,
     details: event.details ?? null,
   });
+}
+
+/** When this admin last did `action` (to anyone) since `since`, or null; drives rate limits. */
+export async function lastAdminActionAt(
+  database: Database,
+  input: { adminId: string; action: string; since: Date },
+): Promise<Date | null> {
+  const [row] = await database
+    .select({ createdAt: adminAuditEvents.createdAt })
+    .from(adminAuditEvents)
+    .where(
+      and(
+        eq(adminAuditEvents.adminId, input.adminId),
+        eq(adminAuditEvents.action, input.action),
+        gte(adminAuditEvents.createdAt, input.since),
+      ),
+    )
+    .orderBy(desc(adminAuditEvents.createdAt))
+    .limit(1);
+  return row?.createdAt ?? null;
 }
 
 export async function listAdminEvents(

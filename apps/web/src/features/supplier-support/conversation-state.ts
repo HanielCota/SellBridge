@@ -45,8 +45,32 @@ const SUPPLIER_STATES: Record<TicketStatus, ConversationState> = {
   },
 };
 
-/** Where the conversation is and what happens next, in the reader's words. */
-export function conversationState(side: ConversationSide, status: TicketStatus): ConversationState {
+/** The supplier wrote first and the store has not answered yet: nothing was "answered". */
+const WRITTEN_FIRST_STATES: Record<ConversationSide, ConversationState> = {
+  reseller: {
+    tone: "answered",
+    headline: "O fornecedor escreveu para você",
+    detail: `Responda abaixo. Sem retorno em ${AUTO_CLOSE_AFTER_DAYS} dias, a conversa encerra sozinha.`,
+  },
+  supplier: {
+    tone: "answered",
+    headline: "Mensagem enviada",
+    detail: `Avisamos a loja. Sem retorno dela em ${AUTO_CLOSE_AFTER_DAYS} dias, a conversa encerra sozinha.`,
+  },
+};
+
+/**
+ * Where the conversation is and what happens next, in the reader's words. `storeHasWritten`
+ * false means the supplier opened it and the store has not answered yet.
+ */
+export function conversationState(
+  side: ConversationSide,
+  status: TicketStatus,
+  storeHasWritten = true,
+): ConversationState {
+  if (status === "answered" && !storeHasWritten) {
+    return WRITTEN_FIRST_STATES[side];
+  }
   return side === "reseller" ? RESELLER_STATES[status] : SUPPLIER_STATES[status];
 }
 

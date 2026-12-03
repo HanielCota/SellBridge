@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  adminConfirmCustomerEmail,
   adminRevokeCustomerSessions,
   adminSendCustomerPasswordReset,
   adminSetCustomerBan,
@@ -38,6 +39,9 @@ interface AccessProps {
   role: string;
   banned: boolean;
   banReason: string | null;
+  /** Named in the confirmation question, so the team checks the address before confirming it. */
+  email: string;
+  emailVerified: boolean;
   isSelf: boolean;
   /** False for an owner or team account seen by an ordinary admin: every control locks. */
   canManage: boolean;
@@ -274,6 +278,37 @@ function PasswordResetButton({ userId, locked }: { userId: string } & Locked) {
   );
 }
 
+function ConfirmEmailControl({
+  userId,
+  email,
+  locked,
+}: { userId: string; email: string } & Locked) {
+  const [isOpen, setIsOpen] = useState(false);
+  const confirm = useAdminAction(
+    () => adminConfirmCustomerEmail({ data: { userId } }),
+    "E-mail confirmado. O cliente já pode usar a conta.",
+    () => setIsOpen(false),
+  );
+  return (
+    <>
+      <Button variant="outline" disabled={locked} onClick={() => setIsOpen(true)}>
+        Confirmar e-mail
+      </Button>
+      <ConfirmDialog
+        open={isOpen}
+        onOpenChange={setIsOpen}
+        title="Confirmar o e-mail no lugar do cliente?"
+        description={`A conta passa a funcionar como se o cliente tivesse clicado no link enviado para ${email}. Faça isso só depois de conferir com ele (por telefone ou WhatsApp) que o endereço está certo. Fica registrado no histórico da conta com o seu nome.`}
+        confirmLabel="Confirmar e-mail"
+        pendingLabel="Confirmando…"
+        cancelLabel="Voltar"
+        isPending={confirm.isPending}
+        onConfirm={() => confirm.mutate(undefined)}
+      />
+    </>
+  );
+}
+
 /** Why some controls are locked, or undefined when every control works. */
 function accessDescription({ isSelf, canManage }: Pick<AccessProps, "isSelf" | "canManage">) {
   if (isSelf && !canManage) {
@@ -298,6 +333,8 @@ export function CustomerAccess({
   role,
   banned,
   banReason,
+  email,
+  emailVerified,
   isSelf,
   canManage,
   canGrantTeamRoles,
@@ -330,6 +367,13 @@ export function CustomerAccess({
           description="O cliente precisa entrar de novo em cada aparelho."
           action={<SessionsControl userId={userId} locked={locked} />}
         />
+        {emailVerified ? null : (
+          <AccessRow
+            title="E-mail não confirmado"
+            description="O cliente não clicou no link de confirmação. Se o e-mail não chegou, confirme por aqui."
+            action={<ConfirmEmailControl userId={userId} email={email} locked={locked || isSelf} />}
+          />
+        )}
         <AccessRow
           title="Senha"
           description="Envia ao cliente um link para criar uma nova senha (vale 1 hora)."

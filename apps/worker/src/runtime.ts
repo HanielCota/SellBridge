@@ -83,6 +83,16 @@ import { createPublishRecoveryProcessor, type RecoveryJob } from "./processors/p
 import { createAutoForwardProcessor } from "./processors/order-auto-forward.ts";
 import { createStockPriceSyncProcessor } from "./processors/stock-price-sync.ts";
 import { createAsaasPaymentProcessor } from "./processors/asaas-payments.ts";
+import {
+  createPlatformFeeCheckProcessor,
+  PLATFORM_FEE_CHECK_EVERY_IN_MS,
+  PLATFORM_FEE_CHECK_JOB,
+} from "./processors/platform-fee-check.ts";
+import {
+  createPlanChargesProcessor,
+  PLAN_CHARGES_EVERY_IN_MS,
+  PLAN_CHARGES_JOB,
+} from "./processors/plan-charges.ts";
 import { runPaymentRounds } from "./processors/payment-rounds.ts";
 import { createSupplierPaymentProcessor } from "./processors/supplier-payments.ts";
 import { createReturnDeadlinesProcessor } from "./processors/return-deadlines.ts";
@@ -719,11 +729,26 @@ function paymentWorkers(context: WorkerContext): Worker[] {
     settings: asaasSettingsFrom(environment),
   });
   const processBoth = async () => runPaymentRounds([processPayments, processAsaasPayments]);
-  return [
-    tracedWorker(QUEUE_NAMES.supplierPayments, processBoth, {
-      connection,
-      concurrency: 1,
+  // SellBridge's own money jobs share the queue; any other name is a supplier payment round.
+  const platformMoneyJobs: Readonly<Record<string, () => Promise<unknown>>> = {
+    [PLATFORM_FEE_CHECK_JOB]: createPlatformFeeCheckProcessor({
+      database,
+      settings: asaasSettingsFrom(environment),
     }),
+    [PLAN_CHARGES_JOB]: createPlanChargesProcessor({
+      database,
+      settings: asaasSettingsFrom(environment),
+    }),
+  };
+  return [
+    tracedWorker(
+      QUEUE_NAMES.supplierPayments,
+      async (job) => (platformMoneyJobs[job.name] ?? processBoth)(),
+      {
+        connection,
+        concurrency: 1,
+      },
+    ),
   ];
 }
 
@@ -855,6 +880,12 @@ async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {
   // A sale's exit reaches Bling within a minute, before a check could read the old balance.
   await scheduleRecurring(queues.erpStock, ERP_STOCK_JOB_NAMES.postExits, 60 * 1000);
   await scheduleRecurring(queues.supplierPayments, "reconcile-supplier-payments", 5 * 60 * 1000);
+  await scheduleRecurring(
+    queues.supplierPayments,
+    PLATFORM_FEE_CHECK_JOB,
+    PLATFORM_FEE_CHECK_EVERY_IN_MS,
+  );
+  await scheduleRecurring(queues.supplierPayments, PLAN_CHARGES_JOB, PLAN_CHARGES_EVERY_IN_MS);
   // Hourly, so a day's checks are spread out; each store is due once a day.
   await scheduleRecurring(queues.buyerAddressCheck, "check-buyer-addresses", 60 * 60 * 1000);
 }
