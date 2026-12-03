@@ -174,5 +174,6 @@ export {
 export * from "./supplier-statement.ts";
 export { listOrderStatusChanges } from "./order-status-changes.ts";
 export * from "./listing-links.ts";
+export * from "./manual-sale-history.ts";
 export * from "./listing-ai.ts";
 export * from "./listing-ai-drafts.ts";
