@@ -11,7 +11,7 @@ import {
   type ConversationTone,
 } from "@/features/supplier-support/conversation-state";
 import type {
-  ConversationHeader as Conversation,
+  ConversationSummaryHeader as Conversation,
   ConversationOrderLink,
 } from "@/features/supplier-support/conversation-thread";
 import { cn } from "@/lib/utils";
@@ -70,7 +70,7 @@ export function ConversationHeader({
   side: ConversationSide;
   actions?: ReactNode;
 }) {
-  const state = conversationState(side, conversation.status);
+  const state = conversationState(side, conversation.status, conversation.storeHasWritten);
   return (
     <header className="space-y-3">
       <div className="flex items-start justify-between gap-3">
