@@ -7,7 +7,6 @@ import { Hint } from "@/components/ui/hint";
 import { storeHealth } from "@sellbridge/shared/store-attention";
 import { StoreHealthSection, storeHealthSummary } from "@/components/stores/store-health";
 import { StoreStatusChip } from "@/components/stores/store-status-badge";
-import { STORES_LOCKED_REASON, useStoresLocked } from "@/components/stores/stores-lock";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -98,7 +97,6 @@ function StoreMenuEntries({
   marketplaceLabel: string;
   actions: StoreRowActions;
 }) {
-  const locked = useStoresLocked();
   return (
     <>
       <StoreMenuHeader store={store} storeName={storeName} marketplaceLabel={marketplaceLabel} />
@@ -122,12 +120,7 @@ function StoreMenuEntries({
       <TalkToSupportItem storeId={store.id} storeName={storeName} />
       <TalkToSupplierItem store={store} />
       <DropdownMenuSeparator />
-      <DropdownMenuItem
-        variant="destructive"
-        disabled={locked}
-        title={locked ? STORES_LOCKED_REASON : undefined}
-        onSelect={actions.onDisconnect}
-      >
+      <DropdownMenuItem variant="destructive" onSelect={actions.onDisconnect}>
         <Icon icon={DisconnectIcon} aria-hidden="true" />
         Desconectar
       </DropdownMenuItem>
