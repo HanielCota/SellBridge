@@ -5,6 +5,7 @@ import { DefaultCatchBoundary } from "@/components/feedback/default-catch-bounda
 import { NotFound } from "@/components/feedback/not-found";
 import { shouldRetryQuery } from "@/features/auth/signed-out-error";
 import { createSignedOutRecheck } from "@/features/auth/signed-out-recheck";
+import { leftForLogin } from "@/features/auth/left-for-login";
 import { invalidateWithFreshSession } from "@/features/auth/session.queries";
 import { keepScrollOnSamePage } from "@/lib/keep-scroll-on-same-page";
 import { routeTree } from "./routeTree.gen";
@@ -42,6 +43,11 @@ export function getRouter() {
   router.commitLocation = (next) =>
     commitLocation(keepScrollOnSamePage(next, router.latestLocation.pathname));
   router.invalidate = invalidateWithFreshSession(router.invalidate, queryClient);
+  router.subscribe("onResolved", ({ fromLocation, toLocation }) => {
+    if (leftForLogin(fromLocation?.pathname, toLocation.pathname)) {
+      queryClient.clear();
+    }
+  });
   return router;
 }
 
