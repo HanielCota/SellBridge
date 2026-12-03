@@ -11,9 +11,9 @@ import { labelAddressOutcome } from "@/features/fulfillment/label-address-outcom
 import { LabelImportButton } from "../label-import";
 
 const FETCH_LABELS: Record<LabelMarketplace, string> = {
-  shopee: "Gerar etiqueta da Shopee",
-  mercado_livre: "Buscar etiqueta do Mercado Livre",
-  tiktok_shop: "Buscar etiqueta do TikTok Shop",
+  shopee: "Importar etiqueta da Shopee",
+  mercado_livre: "Importar etiqueta do Mercado Livre",
+  tiktok_shop: "Importar etiqueta do TikTok Shop",
 };
 
 type LabelOutcome =
@@ -47,11 +47,12 @@ export function LabelStep({
     <div className="space-y-3">
       {addressFilled ? (
         <p className="rounded-2xl bg-muted p-3 text-sm">
-          O endereço já está preenchido. Confira nas próximas etapas ou gere a etiqueta para
+          O endereço já está preenchido. Confira nas próximas etapas ou importe a etiqueta para
           imprimir.
         </p>
       ) : null}
       {lookupNote === null ? null : <p className="text-sm text-muted-foreground">{lookupNote}</p>}
+      {marketplace === "shopee" ? <ShopeeLabelWarning id={hintId} /> : null}
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
         <Button
           type="button"
@@ -61,16 +62,30 @@ export function LabelStep({
           aria-describedby={marketplace === "shopee" ? hintId : undefined}
           onClick={() => fetchLabel.mutate()}
         >
-          {fetchLabel.isPending ? "Buscando e lendo a etiqueta…" : FETCH_LABELS[marketplace]}
+          {fetchLabel.isPending ? "Importando a etiqueta…" : FETCH_LABELS[marketplace]}
         </Button>
         <LabelImportButton label="Já tenho a etiqueta: enviar arquivo" onAddress={onAddress} />
       </div>
-      {marketplace === "shopee" ? (
-        <p id={hintId} className="text-xs text-muted-foreground">
-          A Shopee pode agendar a coleta do pacote ao gerar a etiqueta.
-        </p>
-      ) : null}
       <LabelOutcomeNote outcome={outcome} labelUrl={labelUrl} />
+    </div>
+  );
+}
+
+/**
+ * Written before the click: importing Shopee's label arranges the shipment there, which starts
+ * its shipping deadline and can ask to schedule the pickup.
+ */
+function ShopeeLabelWarning({ id }: { id: string }) {
+  return (
+    <div
+      id={id}
+      className="space-y-1 rounded-2xl bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200"
+    >
+      <p className="font-medium">Importe a etiqueta só quando for mandar este pedido.</p>
+      <p>
+        Ao importar, a Shopee marca o pedido como pronto para envio e começa a contar o prazo de
+        postagem. Ela também pode pedir para agendar a coleta.
+      </p>
     </div>
   );
 }
@@ -181,7 +196,7 @@ function PickupConfirmation({ message, labelUrl }: { message: string; labelUrl: 
         Abrir a coleta da Shopee
       </Button>
       <p className="text-xs text-muted-foreground">
-        Depois de confirmar na outra aba, volte aqui e toque em Gerar etiqueta da Shopee de novo.
+        Depois de confirmar na outra aba, volte aqui e toque em Importar etiqueta da Shopee de novo.
       </p>
     </form>
   );
