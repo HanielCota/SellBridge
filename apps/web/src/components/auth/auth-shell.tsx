@@ -14,11 +14,14 @@ export function AuthShell({ children }: { children: ReactNode }) {
       <main
         id="main-content"
         tabIndex={-1}
-        className="flex flex-1 flex-col items-center justify-center px-4 pb-16"
+        className="flex flex-1 flex-col items-center px-4 pt-[6svh] pb-16 sm:pt-[10svh]"
       >
-        <div className="flex w-full max-w-md flex-col items-center">
-          <BrandLogo className="mb-8 text-2xl" iconClassName="size-10" />
-          <div className="surface-card w-full rounded-3xl bg-card px-5 py-8 sm:px-8">
+        <div className="flex w-full max-w-md flex-col items-center md:has-[[data-auth-wide]]:max-w-4xl">
+          <BrandLogo
+            className="motion-rise mb-8 text-2xl"
+            iconClassName="motion-logo-pop size-10"
+          />
+          <div className="motion-rise surface-card w-full overflow-hidden rounded-3xl bg-card px-5 py-8 [--enter-delay:60ms] sm:px-8 md:has-[[data-auth-wide]]:p-0">
             {children}
           </div>
         </div>

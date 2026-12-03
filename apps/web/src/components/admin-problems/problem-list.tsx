@@ -252,7 +252,7 @@ function LoadMore({ older }: { older: OlderProblems }) {
         disabled={older.isFetchingNextPage}
         onClick={() => void older.fetchNextPage()}
       >
-        {older.isFetchingNextPage ? "Carregando..." : "Mostrar mais antigos"}
+        {older.isFetchingNextPage ? "Carregando…" : "Mostrar mais antigos"}
       </Button>
     </div>
   );

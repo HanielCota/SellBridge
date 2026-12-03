@@ -13,6 +13,8 @@ import { feeScheduleFrom } from "@/features/reports/fee-schedule";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { requestStockSync } from "@/lib/server/stock-sync";
+import { galleryForChosenAiPhotos } from "@/features/listing-ai/listing-ai.server";
+import type { ChosenAiPhoto } from "@/features/listing-ai/listing-ai-gallery";
 import { type DraftOverrides, resolveListingDraft } from "./listing-draft";
 import { readMercadoLivreRates } from "./mercado-livre-rates.server";
 import { type ResumeOutcome, resumeListingsForTenant } from "./listing-resume.server";
@@ -30,6 +32,7 @@ import {
 export interface CreateListingCommand extends DraftOverrides {
   productId: string;
   storeConnectionIds: readonly string[];
+  aiPhotos?: readonly ChosenAiPhoto[] | undefined;
 }
 
 /**
@@ -57,7 +60,8 @@ export async function createListingForTenant(
     feeScheduleFrom(environment),
     channels,
   );
-  return publishListing(tenantId, draft, storeIds);
+  const imageUrls = await galleryForChosenAiPhotos(tenantId, product, command.aiPhotos ?? []);
+  return publishListing(tenantId, { ...draft, imageUrls }, storeIds);
 }
 
 /** The repository rejects a price under the fee floor, the same rule creation applies. */

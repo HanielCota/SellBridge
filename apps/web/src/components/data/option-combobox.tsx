@@ -55,6 +55,23 @@ function OptionList({
   );
 }
 
+const TRIGGER_CLASS =
+  "flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-field-border bg-field px-3.5 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+
+function LockedTrigger({ label, hint }: { label: string; hint: string }) {
+  return (
+    <button
+      type="button"
+      disabled
+      aria-label={`${label}: ${hint}`}
+      className={cn(TRIGGER_CLASS, "cursor-not-allowed text-muted-foreground opacity-60")}
+    >
+      <span className="truncate">{hint}</span>
+      <Icon icon={AltArrowDownIcon} className="size-4 shrink-0" aria-hidden="true" />
+    </button>
+  );
+}
+
 /**
  * A long list of choices (suppliers, aspects) that can be typed into: the field opens, right
  * under it, a list that narrows as the name is written. It opens inline rather than in a second
@@ -65,13 +82,19 @@ export function OptionCombobox({
   options,
   value,
   onChange,
+  lockedHint,
 }: {
   label: string;
   options: readonly ComboboxOption[];
   value: string;
   onChange: (value: string) => void;
+  /** Locks the field and says what has to come first. */
+  lockedHint?: string | undefined;
 }) {
   const [open, setOpen] = useState(false);
+  if (lockedHint !== undefined) {
+    return <LockedTrigger label={label} hint={lockedHint} />;
+  }
   const selected = options.find((option) => option.value === value);
   return (
     <div className="grid gap-1.5">
@@ -80,7 +103,7 @@ export function OptionCombobox({
         aria-expanded={open}
         aria-label={`${label}: ${selected?.label ?? "escolher"}`}
         onClick={() => setOpen(!open)}
-        className="flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-field-border bg-field px-3.5 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className={TRIGGER_CLASS}
       >
         <span className="truncate">{selected?.label ?? label}</span>
         <Icon

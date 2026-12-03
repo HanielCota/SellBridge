@@ -61,7 +61,11 @@ interface AreaRule {
 const AREA_RULES: readonly AreaRule[] = [
   { area: "claims", events: /^claim\./, queues: /^marketplace-claim-sweep$/ },
   { area: "sync", events: /^listing\.sync|stock|price_sync/, queues: /stock-price-sync/ },
-  { area: "publishing", events: /^listing\.|publish|description/, queues: /^publish-/ },
+  {
+    area: "publishing",
+    events: /^listing\.|^listing_ai\.|publish|description/,
+    queues: /^publish-|^listing-ai-/,
+  },
   { area: "invoices", events: /^erp\.|^bling\.|invoice|nfe|fiscal/, queues: /^erp-/ },
   {
     area: "payments",

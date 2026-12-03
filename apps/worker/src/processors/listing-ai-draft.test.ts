@@ -1,0 +1,243 @@
+import { randomUUID } from "node:crypto";
+import { schema } from "@sellbridge/database";
+import { reserveListingAiDraft } from "@sellbridge/database/repositories";
+import type { downloadPublicImage } from "@sellbridge/marketplaces";
+import { eq } from "drizzle-orm";
+import { logger } from "@sellbridge/shared/logger";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  createTestProduct,
+  createTestTenants,
+  createWorkerTestEnvironment,
+} from "../testing/fixtures.ts";
+import { createListingAiDraftProcessor, photoRequestFor } from "./listing-ai-draft.ts";
+
+const { database } = createWorkerTestEnvironment();
+type PhotoDownload = ReturnType<typeof downloadPublicImage>;
+const KEYS = { deepSeekApiKey: "deepseek-test-key", openAiApiKey: "openai-test-key" };
+const COVER = "https://media.example.com/cover.png";
+const SOURCE_DESCRIPTION = "Tênis de corrida com cabedal em tecido respirável. Tamanhos 34 a 44.";
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK2sAAAAASUVORK5CYII=",
+  "base64",
+);
+const cleanups: (() => Promise<void>)[] = [];
+let tenantId = "";
+let productId = "";
+
+beforeAll(async () => {
+  const tenants = await createTestTenants(database, 1);
+  const product = await createTestProduct(database, {
+    sku: `AI-${randomUUID().slice(0, 8)}`,
+    title: "Tênis de corrida",
+    stock: 5,
+  });
+  await database
+    .update(schema.supplierProducts)
+    .set({ description: SOURCE_DESCRIPTION })
+    .where(eq(schema.supplierProducts.id, product.productId));
+  tenantId = tenants.first;
+  productId = product.productId;
+  cleanups.push(product.cleanup, tenants.cleanup);
+});
+
+afterAll(async () => {
+  for (const cleanup of cleanups) {
+    await cleanup();
+  }
+
+  await database.$client.end();
+});
+
+async function reserve(kind: "photo" | "description", photoPosition: number) {
+  const reservation = await reserveListingAiDraft(database, {
+    tenantId,
+    supplierProductId: productId,
+    kind,
+    photoPosition,
+    model: "test-model",
+    sourceImageUrl: kind === "photo" ? COVER : null,
+  });
+
+  if (reservation.outcome !== "reserved") {
+    throw new Error(`Expected a reserved attempt, got ${reservation.outcome}`);
+  }
+
+  return reservation.id;
+}
+
+async function draftRow(id: string) {
+  const [row] = await database
+    .select({
+      status: schema.listingAiDrafts.status,
+      failureReason: schema.listingAiDrafts.failureReason,
+      description: schema.listingAiDrafts.description,
+      image: schema.listingAiDrafts.image,
+      costUsdNanos: schema.listingAiDrafts.costUsdNanos,
+    })
+    .from(schema.listingAiDrafts)
+    .where(eq(schema.listingAiDrafts.id, id));
+  return row;
+}
+
+function deepSeekAnswer(content: string) {
+  return Response.json({
+    choices: [{ finish_reason: "stop", message: { content } }],
+    usage: { prompt_tokens: 100, completion_tokens: 50 },
+  });
+}
+
+const generatedPhoto = Buffer.concat([PNG, Buffer.from([7])]);
+const openAiPhoto = () =>
+  Response.json({
+    data: [{ b64_json: generatedPhoto.toString("base64") }],
+    usage: {
+      input_tokens: 300,
+      input_tokens_details: { text_tokens: 100, image_tokens: 200 },
+      output_tokens: 824,
+    },
+  });
+
+describe("photoRequestFor", () => {
+  it("always puts the cover on white seen from the front", () => {
+    expect(photoRequestFor(0, 1)).toEqual({ angle: "front", whiteBackground: true });
+    expect(photoRequestFor(0, 3)).toEqual({ angle: "front", whiteBackground: true });
+  });
+
+  it("tries another angle on each new attempt of a gallery photo, keeping its scene", () => {
+    expect([1, 2, 3].map((attempt) => photoRequestFor(2, attempt))).toEqual([
+      { angle: "front", whiteBackground: false },
+      { angle: "threeQuarter", whiteBackground: false },
+      { angle: "topDown", whiteBackground: false },
+    ]);
+  });
+});
+
+describe("createListingAiDraftProcessor", () => {
+  it("saves the new cover made from the supplier photo", async () => {
+    const id = await reserve("photo", 0);
+    const fetchImplementation = vi.fn<typeof fetch>(async () => openAiPhoto());
+    const downloadImage = vi.fn<PhotoDownload>(async () => ({
+      status: 200,
+      contentType: "image/png",
+      bytes: new Uint8Array(PNG),
+    }));
+    const process = createListingAiDraftProcessor({
+      database,
+      keys: KEYS,
+      fetchImplementation,
+      downloadImage,
+    });
+
+    const outcome = await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+    expect(outcome).toBe("ready");
+    expect(downloadImage).toHaveBeenCalledWith(new URL(COVER));
+    expect(await draftRow(id)).toMatchObject({
+      status: "ready",
+      image: generatedPhoto,
+      costUsdNanos: 26_820_000,
+    });
+  });
+
+  it("tells the reseller when the supplier photo cannot be downloaded, without paying the AI", async () => {
+    const id = await reserve("photo", 1);
+    const fetchImplementation = vi.fn<typeof fetch>(async () => openAiPhoto());
+    const downloadImage = vi.fn<PhotoDownload>(async () => ({
+      status: 403,
+      contentType: "text/html",
+      bytes: new Uint8Array(),
+    }));
+    const process = createListingAiDraftProcessor({
+      database,
+      keys: KEYS,
+      fetchImplementation,
+      downloadImage,
+    });
+
+    const outcome = await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+    expect(outcome).toBe("failed");
+    expect(fetchImplementation).not.toHaveBeenCalled();
+    expect(await draftRow(id)).toMatchObject({
+      status: "failed",
+      failureReason: "source_unavailable",
+    });
+  });
+
+  it("fails as not configured when the provider keys are missing", async () => {
+    const id = await reserve("photo", 2);
+    const process = createListingAiDraftProcessor({ database, keys: null });
+
+    await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+    expect(await draftRow(id)).toMatchObject({ status: "failed", failureReason: "not_configured" });
+  });
+
+  it("refuses a description with claims the supplier did not make and keeps what it cost", async () => {
+    const id = await reserve("description", 0);
+    const answers = [
+      deepSeekAnswer(
+        `Tênis de corrida nos tamanhos 34 a 44, em tecido respirável. Indicado para uso esportivo.`,
+      ),
+      deepSeekAnswer(JSON.stringify({ unsupportedClaims: ["Indicado para uso esportivo"] })),
+    ];
+    const fetchImplementation = vi.fn<typeof fetch>(
+      async () => answers.shift() ?? Response.error(),
+    );
+    const process = createListingAiDraftProcessor({ database, keys: KEYS, fetchImplementation });
+
+    await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+    expect(await draftRow(id)).toMatchObject({
+      status: "failed",
+      failureReason: "unsupported_claims",
+      description: null,
+      costUsdNanos: 180_000,
+    });
+  });
+
+  it("tells the team in Problemas and the reseller when the AI credit ran out", async () => {
+    const id = await reserve("photo", 3);
+    const fetchImplementation = vi.fn<typeof fetch>(async () =>
+      Response.json({ error: { code: "insufficient_quota" } }, { status: 429 }),
+    );
+    const downloadImage = vi.fn<PhotoDownload>(async () => ({
+      status: 200,
+      contentType: "image/png",
+      bytes: new Uint8Array(PNG),
+    }));
+    const errorLog = vi.spyOn(logger, "error");
+    const process = createListingAiDraftProcessor({
+      database,
+      keys: KEYS,
+      fetchImplementation,
+      downloadImage,
+    });
+
+    try {
+      await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+      expect(await draftRow(id)).toMatchObject({
+        status: "failed",
+        failureReason: "out_of_credit",
+      });
+      expect(errorLog).toHaveBeenCalledWith(
+        "listing_ai.provider_out_of_credit",
+        expect.objectContaining({ draftId: id, provider: "OpenAI" }),
+      );
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
+  it("does nothing for an attempt that is no longer pending", async () => {
+    const id = await reserve("description", 1);
+    const process = createListingAiDraftProcessor({ database, keys: null });
+    await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+    const again = await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+    expect(again).toBe("gone");
+  });
+});

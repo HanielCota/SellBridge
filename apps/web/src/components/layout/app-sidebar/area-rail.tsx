@@ -39,6 +39,7 @@ function AreaLink({
           aria-label={area.label}
           // On the area's home the router marks the link "page"; elsewhere in it, "true".
           aria-current={open ? "true" : undefined}
+          data-open={open ? "" : undefined}
           className="rail-area"
           onClick={closeOnPlainClick(onNavigate)}
         >
@@ -74,6 +75,9 @@ function RailFootLink({
           to={to}
           // The router lights the link on what it matches; this keeps that to `open`.
           activeOptions={{ exact: !open, includeSearch: false }}
+          // The router still marks its own address "page"; only `open` lights it, so a menu
+          // item that owns the address (the supplier's Mensagens on /suporte) stays the lit one.
+          data-open={open ? "" : undefined}
           aria-label={label}
           className="rail-area rail-settings"
           onClick={closeOnPlainClick(onNavigate)}

@@ -10,7 +10,6 @@ vi.mock("@sellbridge/database/repositories", () => ({
 
 const {
   assertAllowedWhileImpersonating,
-  assertVisitKeepsOrdersEmail,
   BLOCKED_WHILE_IMPERSONATING,
   isRecordedImpersonatedCall,
   QUIET_WHILE_IMPERSONATING,
@@ -34,15 +33,6 @@ function exportedServerFunctions(directory: string): string[] {
   });
 }
 
-// Item 26.a (L4): accepting the terms is the customer's own act.
-describe("terms acceptance during a visit", () => {
-  it("refuses accepting the terms in the customer's name", () => {
-    expect(() => assertAllowedWhileImpersonating(asAdmin("acceptTermsFn"))).toThrow(
-      "aceitar os termos de uso",
-    );
-  });
-});
-
 const asAdmin = (functionName: string, method = "POST"): ImpersonatedCall => ({
   impersonatedBy: "admin-1",
   customerId: "customer-1",
@@ -63,8 +53,31 @@ function refusal(call: ImpersonatedCall): unknown {
   }
 }
 
+describe("the bell and supplier conversations during a visit", () => {
+  it("keeps the customer's notifications unseen", () => {
+    expect(refusal(asAdmin("markNotificationsSeenFn"))).toMatchObject({ code: "FORBIDDEN" });
+    expect(refusal(asCustomer("markNotificationsSeenFn"))).toBeNull();
+  });
+
+  it("keeps the customer's notifications listed", () => {
+    expect(refusal(asAdmin("clearNotificationsFn"))).toMatchObject({ code: "FORBIDDEN" });
+    expect(refusal(asCustomer("clearNotificationsFn"))).toBeNull();
+  });
+
+  it("leaves finishing a conversation with a store to the supplier", () => {
+    expect(refusal(asAdmin("finishMyConversation"))).toMatchObject({ code: "FORBIDDEN" });
+    expect(refusal(asCustomer("finishMyConversation"))).toBeNull();
+  });
+
+  it("still lets the visit read the bell", () => {
+    expect(refusal(asAdmin("getNotifications", "GET"))).toBeNull();
+  });
+});
+
 describe("what an admin may do inside a customer's account", () => {
-  const blocked = [
+  // Open so a support visit can fix the account (an expired store, a plan, the
+  // holder's data) instead of asking the customer to do it.
+  const allowedDuringVisit = [
     "createApiKeyFn",
     "revokeApiKeyFn",
     "createWebhookEndpointFn",
@@ -77,22 +90,54 @@ describe("what an admin may do inside a customer's account", () => {
     "changeBillingPaymentMethod",
     "cancelBilling",
     "saveOnboardingHolder",
-    // The supplier's company data and the e-mail that receives its orders.
+    "createOwnBrandFn",
     "updateOwnBrandFn",
-    // The customer's rating of the support the visiting agent gave.
+    "acceptSupplierInviteFn",
+    "acceptTermsFn",
+    "requestContractCodeFn",
+    "signContractFn",
+  ];
+  // What would speak in the customer's name to support or to a supplier, or clear their bell.
+  const stillBlocked = [
+    "support.createTicket",
     "rateMyTicket",
-    // "Sim, resolveu" in the customer's name would record a confirmation they never gave.
     "closeMyTicket",
+    "supplierSupport.createConversation",
+    "supplierSupport.reply",
+    "closeMyConversation",
+    "finishMyConversation",
+    "markNotificationsSeenFn",
+    "clearNotificationsFn",
   ];
 
-  it.each(blocked)("refuses %s with a sentence that says why", (name) => {
+  it.each(allowedDuringVisit)("lets the admin run %s", (name) => {
+    expect(refusal(asAdmin(name))).toBeNull();
+  });
+
+  it.each(allowedDuringVisit)("records %s in the timeline with its own words", (name) => {
+    expect(isRecordedImpersonatedCall(asAdmin(name))).toBe(true);
+    expect(IMPERSONATED_ACTION_COPY[name]).toEqual(expect.any(String));
+  });
+
+  it("still refuses opening a ticket in the customer's name", () => {
+    expect(refusal(asAdmin("support.createTicket"))).toMatchObject({
+      code: "FORBIDDEN",
+      message: "Não é possível abrir um chamado em nome do cliente durante o acesso como cliente",
+    });
+  });
+
+  it("blocks exactly what speaks in the customer's name", () => {
+    expect(Object.keys(BLOCKED_WHILE_IMPERSONATING).toSorted()).toEqual(stillBlocked.toSorted());
+  });
+
+  it.each(stillBlocked)("refuses %s with a sentence that says why", (name) => {
     expect(refusal(asAdmin(name))).toMatchObject({
       code: "FORBIDDEN",
       message: expect.stringContaining("durante o acesso como cliente"),
     });
   });
 
-  it.each(blocked)("lets the customer run %s in their own session", (name) => {
+  it.each(stillBlocked)("lets the customer run %s in their own session", (name) => {
     expect(refusal(asCustomer(name))).toBeNull();
   });
 
@@ -125,35 +170,7 @@ describe("what lands in the customer's timeline", () => {
 
   it("leaves out reads, read markers and the customer's own actions", () => {
     expect(isRecordedImpersonatedCall(asAdmin("getOrderPageFn", "GET"))).toBe(false);
-    expect(isRecordedImpersonatedCall(asAdmin("markNotificationsSeenFn"))).toBe(false);
     expect(isRecordedImpersonatedCall(asAdmin("markMyTicketRead"))).toBe(false);
     expect(isRecordedImpersonatedCall(asCustomer("forwardOrderFn"))).toBe(false);
-  });
-});
-
-describe("a supplier's first brand registered during a visit", () => {
-  const visit = { impersonatedBy: "agent-1", loginEmail: "Marca@Exemplo.com" };
-
-  it("lets the team register it with the orders going to the account's own e-mail", () => {
-    expect(() =>
-      assertVisitKeepsOrdersEmail({ ...visit, ordersEmail: "marca@exemplo.com" }),
-    ).not.toThrow();
-    expect(() => assertVisitKeepsOrdersEmail({ ...visit, ordersEmail: null })).not.toThrow();
-  });
-
-  it("refuses sending the supplier's orders to another address", () => {
-    expect(() =>
-      assertVisitKeepsOrdersEmail({ ...visit, ordersEmail: "outro@exemplo.com" }),
-    ).toThrow("e-mail da conta do fornecedor");
-  });
-
-  it("leaves the supplier free to choose in their own session", () => {
-    expect(() =>
-      assertVisitKeepsOrdersEmail({
-        impersonatedBy: null,
-        loginEmail: "marca@exemplo.com",
-        ordersEmail: "pedidos@exemplo.com",
-      }),
-    ).not.toThrow();
   });
 });

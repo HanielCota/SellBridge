@@ -12,17 +12,24 @@ import { billingRules } from "@/features/billing/billing-config.server";
 import { database } from "@/lib/server/database";
 import { requestStockSync } from "@/lib/server/stock-sync";
 
-const PRODUCT_RESULTS = 8;
+const PRODUCT_RESULTS = 6;
 
-/** The products a reseller may add to a manual sale, matching what was typed. */
-export async function searchManualSaleProducts(tenantId: string, query: string) {
+/**
+ * One page of the products a reseller may add to a manual sale, matching what was typed, with how
+ * many match in all so the dialog can offer the next page.
+ */
+export async function searchManualSaleProducts(
+  tenantId: string,
+  query: string,
+  pageNumber: number,
+) {
   const page = await listSellableCatalog(
     database,
     tenantId,
     { search: query.trim() === "" ? undefined : query, sort: "title" },
-    { page: 1, pageSize: PRODUCT_RESULTS },
+    { page: pageNumber, pageSize: PRODUCT_RESULTS },
   );
-  return page.items.map((product) => ({
+  const items = page.items.map((product) => ({
     id: product.id,
     title: product.title,
     sku: product.sku,
@@ -32,6 +39,7 @@ export async function searchManualSaleProducts(tenantId: string, query: string) 
     costCents: product.costCents,
     suggestedPriceCents: product.suggestedPriceCents,
   }));
+  return { items, total: page.total, page: page.page, totalPages: page.totalPages };
 }
 
 /** Prices and costs come from the catalog, never from the browser; a product no longer sold stops the sale. */

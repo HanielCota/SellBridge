@@ -20,6 +20,14 @@ export const CUSTOMER_TICKET_STATUS_LABELS: Record<TicketStatus, string> = {
   closed: "Encerrado",
 };
 
+/**
+ * Whether a ticket row flags a new reply. A closed ticket only says it is closed: a green "new
+ * reply" next to "Encerrado" reads as if the conversation went on.
+ */
+export function showsNewReplyTag(ticket: { hasUnread: boolean; status: TicketStatus }): boolean {
+  return ticket.hasUnread && ticket.status !== "closed";
+}
+
 export type CustomerTicketTone = "waiting" | "late" | "answered" | "closed";
 
 export interface CustomerTicketState {
@@ -35,7 +43,7 @@ export interface CustomerTicketFacts {
   updatedAt: Date;
   /** The last close came from the idle job, not from a person. */
   closedAutomatically: boolean;
-  /** The viewer gets the answers by e-mail; otherwise the line never promises it. */
+  /** The viewer gets a bell notice for each answer; otherwise the line never promises it. */
   emailsOn: boolean;
 }
 
@@ -51,7 +59,7 @@ function waitingState(facts: CustomerTicketFacts, now: Date): CustomerTicketStat
       detail: "Está demorando mais que o normal. Seu chamado continua na fila.",
     };
   }
-  const byEmail = facts.emailsOn ? " A resposta chega aqui e por e-mail." : "";
+  const byEmail = facts.emailsOn ? " A resposta chega aqui e nas notificações." : "";
   return { tone: "waiting", headline, detail: `${supportHoursText(now)}${byEmail}` };
 }
 

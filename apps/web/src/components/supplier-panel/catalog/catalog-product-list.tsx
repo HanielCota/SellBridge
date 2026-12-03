@@ -5,7 +5,7 @@ import type {
   CatalogListSearch,
   CatalogStatusFilter,
 } from "@sellbridge/shared/supplier-panel-catalog-schemas";
-import { useQuery, type UseQueryResult } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, type UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import {
   FilterPanel,
@@ -24,6 +24,7 @@ import { supplierPanelProductsQueryOptions } from "@/features/supplier-panel/cat
 import { usePanelSupplierCanAddProducts } from "@/features/supplier-panel/use-panel-supplier";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
+import { cn } from "@/lib/utils";
 import { CatalogProductTable, type OpenGrid, type OpenProduct } from "./catalog-product-table";
 import { PanelNotice } from "../panel-notice";
 import { ProductSpreadsheetMenu } from "./product-spreadsheet-menu";
@@ -54,6 +55,47 @@ function sortKey(option: Pick<CatalogListSearch, "sort" | "direction">): string 
 
 type CatalogListQuery = UseQueryResult<Awaited<ReturnType<typeof supplierPanelListProducts>>>;
 
+/** The products page; the old rows stay, dimmed, while a new filter, search, sort or page loads. */
+function useCatalogProducts(supplierId: string, search: CatalogListSearch) {
+  return useQuery({
+    ...supplierPanelProductsQueryOptions(supplierId, search),
+    placeholderData: keepPreviousData,
+  });
+}
+
+const SKELETON_ROWS = ["a", "b", "c", "d", "e"];
+
+/** The product table in its own shape while it loads: photo and name, code, situation, figures. */
+function ProductsSkeleton() {
+  return (
+    <output
+      aria-label="Carregando produtos"
+      className="surface-card block divide-y overflow-hidden rounded-3xl bg-card"
+    >
+      <div className="flex gap-6 px-6 py-4">
+        <Skeleton className="h-3.5 w-16" />
+        <Skeleton className="ml-auto h-3.5 w-40" />
+      </div>
+      {SKELETON_ROWS.map((key) => (
+        <div key={key} className="flex items-center gap-5 px-6 py-5">
+          <Skeleton className="size-9 shrink-0 rounded-xl" />
+          <div className="w-56 space-y-2">
+            <Skeleton className="h-4 w-44" />
+            <Skeleton className="h-3.5 w-28" />
+          </div>
+          <Skeleton className="hidden h-4 w-14 md:block" />
+          <div className="hidden w-60 space-y-1.5 md:block">
+            <Skeleton className="h-5 w-24 rounded-full" />
+            <Skeleton className="h-5 w-56 rounded-full" />
+          </div>
+          <Skeleton className="ml-auto hidden h-4 w-40 lg:block" />
+          <Skeleton className="h-9 w-40 rounded-xl" />
+        </div>
+      ))}
+    </output>
+  );
+}
+
 function CatalogListBody({
   query,
   search,
@@ -64,7 +106,7 @@ function CatalogListBody({
 }: Omit<CatalogProductListProps, "supplierId" | "onOpenGrouping"> & { query: CatalogListQuery }) {
   const canAddProducts = usePanelSupplierCanAddProducts();
   if (query.isPending) {
-    return <Skeleton className="h-96 rounded-3xl" aria-label="Carregando produtos" />;
+    return <ProductsSkeleton />;
   }
   if (query.isError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
@@ -72,36 +114,47 @@ function CatalogListBody({
   if (query.data.items.length === 0) {
     const filtered = search.query !== undefined || search.status !== "all";
     return (
-      <EmptyState
-        icon={LayersIcon}
-        title={filtered ? "Nenhum produto com essa busca" : "Nenhum produto ainda"}
-        description={
-          filtered ? "Mude a busca ou o status." : "Os produtos que você cadastrar aparecem aqui."
-        }
-        action={
-          filtered ? (
-            <Button
-              variant="outline"
-              onClick={() => onSearchChange({ query: undefined, status: "all", page: 1 })}
-            >
-              Limpar filtros
-            </Button>
-          ) : canAddProducts ? (
-            <Button onClick={onCreateProduct}>Cadastrar produto</Button>
-          ) : undefined
-        }
-      />
+      <div className="motion-rise">
+        <EmptyState
+          icon={LayersIcon}
+          title={filtered ? "Nenhum produto com essa busca" : "Nenhum produto ainda"}
+          description={
+            filtered ? "Mude a busca ou o status." : "Os produtos que você cadastrar aparecem aqui."
+          }
+          action={
+            filtered ? (
+              <Button
+                variant="outline"
+                onClick={() => onSearchChange({ query: undefined, status: "all", page: 1 })}
+              >
+                Limpar filtros
+              </Button>
+            ) : canAddProducts ? (
+              <Button onClick={onCreateProduct}>Cadastrar produto</Button>
+            ) : undefined
+          }
+        />
+      </div>
     );
   }
   return (
-    <CatalogProductTable
-      data={query.data}
-      sort={{ sort: search.sort, direction: search.direction }}
-      onSort={(sort) => onSearchChange({ ...sort, page: 1 })}
-      onOpen={onOpenProduct}
-      onOpenGrid={onOpenGrid}
-      onPageChange={(page) => onSearchChange({ page })}
-    />
+    // A new set of rows (filter, search, sort, page) enters again; the old one dims meanwhile.
+    <div
+      key={query.data.items.map((item) => item.id).join()}
+      className={cn(
+        "motion-rise motion-table-rows transition-opacity motion-reduce:transition-none",
+        query.isPlaceholderData && "opacity-60",
+      )}
+    >
+      <CatalogProductTable
+        data={query.data}
+        sort={{ sort: search.sort, direction: search.direction }}
+        onSort={(sort) => onSearchChange({ ...sort, page: 1 })}
+        onOpen={onOpenProduct}
+        onOpenGrid={onOpenGrid}
+        onPageChange={(page) => onSearchChange({ page })}
+      />
+    </div>
   );
 }
 
@@ -262,7 +315,7 @@ export function CatalogProductList({
   onOpenGrouping,
   headerActions,
 }: CatalogProductListProps) {
-  const query = useQuery(supplierPanelProductsQueryOptions(supplierId, search));
+  const query = useCatalogProducts(supplierId, search);
   const productActions = useProductListActions({
     supplierId,
     search,

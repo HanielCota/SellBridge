@@ -49,7 +49,7 @@ export function TopicStep({
   onPick: (category: TicketCategory) => void;
 }) {
   return (
-    <div className="grid gap-3">
+    <div className="motion-rise grid gap-3">
       <StepHeading
         id={STEP_HEADING_IDS.topic}
         number={1}
@@ -59,7 +59,7 @@ export function TopicStep({
       />
       <fieldset
         aria-labelledby={STEP_HEADING_IDS.topic}
-        className="m-0 grid min-w-0 grid-cols-1 gap-2 border-0 p-0 sm:grid-cols-2 lg:grid-cols-3"
+        className="motion-list m-0 grid min-w-0 grid-cols-1 gap-2 border-0 p-0 [--enter-delay:80ms] sm:grid-cols-2 lg:grid-cols-3"
       >
         {topics.map((topic) => {
           const TopicIcon = topicIcon(kind, topic.category);
@@ -102,7 +102,7 @@ export function SituationStep({
   help?: string;
 }) {
   return (
-    <div className="grid gap-3">
+    <div className="motion-rise grid gap-3">
       <StepHeading
         id={STEP_HEADING_IDS.situation}
         number={step.number}
@@ -112,7 +112,7 @@ export function SituationStep({
       />
       <fieldset
         aria-labelledby={STEP_HEADING_IDS.situation}
-        className="m-0 min-w-0 divide-y divide-border overflow-hidden rounded-2xl bg-muted/60 p-0"
+        className="motion-list m-0 min-w-0 divide-y divide-border overflow-hidden rounded-2xl bg-muted/60 p-0 [--enter-delay:80ms]"
       >
         {situations.map((situation) => (
           <button

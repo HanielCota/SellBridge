@@ -3,15 +3,17 @@ import { AppError } from "../runtime/errors.ts";
 
 const logs = vi.hoisted(() => ({
   info: vi.fn<(event: string, fields: Record<string, unknown>) => void>(),
+  warn: vi.fn<(event: string, fields: Record<string, unknown>) => void>(),
   error: vi.fn<(event: string, fields: Record<string, unknown>) => void>(),
 }));
 vi.mock("../runtime/logger.ts", () => ({ logger: logs }));
 import { unlimitedEmailQuota } from "./email-quota-testing.ts";
-import { createMailer } from "./mailer.ts";
+import { createMailer, rateLimitWaitMilliseconds } from "./mailer.ts";
 
 const email = { to: "fornecedor@exemplo.com.br", subject: "Novo pedido", text: "Olá" };
 const from = "SellBridge <no-reply@sellbridge.local>";
 const quota = unlimitedEmailQuota;
+const noWait = async () => {};
 
 beforeEach(() => {
   logs.info.mockReset();
@@ -81,10 +83,55 @@ describe("createMailer", () => {
   ])("tells whether a %s answer is worth retrying", async (status, retryable) => {
     const fetcher = vi.fn<typeof fetch>(async () => new Response("{}", { status }));
     const error = await failure(
-      createMailer({ apiKey: "re_test", from, production: true, quota, fetch: fetcher })(email),
+      createMailer({
+        apiKey: "re_test",
+        from,
+        production: true,
+        quota,
+        fetch: fetcher,
+        wait: noWait,
+      })(email),
     );
     expect(error.code).toBe("EXTERNAL_PROVIDER");
     expect(error.details).toMatchObject({ retryable, status });
+  });
+
+  it("sends the e-mail after a short wait when the provider asks to slow down", async () => {
+    const answers = [new Response("{}", { status: 429 }), new Response("{}", { status: 200 })];
+    const fetcher = vi.fn<typeof fetch>(async () => answers.shift() ?? new Response("{}"));
+    const waits: number[] = [];
+
+    await createMailer({
+      apiKey: "re_test",
+      from,
+      production: true,
+      quota,
+      fetch: fetcher,
+      wait: async (milliseconds) => {
+        waits.push(milliseconds);
+      },
+    })(email);
+
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(waits).toHaveLength(1);
+  });
+
+  it("gives up after a few tries while the provider keeps asking to slow down", async () => {
+    const fetcher = vi.fn<typeof fetch>(async () => new Response("{}", { status: 429 }));
+
+    const error = await failure(
+      createMailer({
+        apiKey: "re_test",
+        from,
+        production: true,
+        quota,
+        fetch: fetcher,
+        wait: noWait,
+      })(email),
+    );
+
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(error.details).toMatchObject({ retryable: true, status: 429 });
   });
 
   it("treats an unreachable provider as worth retrying", async () => {
@@ -95,5 +142,22 @@ describe("createMailer", () => {
       createMailer({ apiKey: "re_test", from, production: true, quota, fetch: fetcher })(email),
     );
     expect(error.details).toMatchObject({ retryable: true, status: null });
+  });
+});
+
+describe("rateLimitWaitMilliseconds", () => {
+  it("follows the provider's retry-after, plus jitter", () => {
+    expect(rateLimitWaitMilliseconds("2", 0)).toBe(2000);
+    expect(rateLimitWaitMilliseconds("2", 1)).toBe(2500);
+  });
+
+  it("waits a second when the provider gives no usable retry-after", () => {
+    expect(rateLimitWaitMilliseconds(null, 0)).toBe(1000);
+    expect(rateLimitWaitMilliseconds("soon", 0)).toBe(1000);
+    expect(rateLimitWaitMilliseconds("-3", 0)).toBe(1000);
+  });
+
+  it("never waits more than five seconds", () => {
+    expect(rateLimitWaitMilliseconds("60", 0)).toBe(5000);
   });
 });

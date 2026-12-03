@@ -6,6 +6,8 @@ import {
 import {
   type ConnectorRegistry,
   isFinalMarketplaceAnswer,
+  isMarketplaceAuthError,
+  isOrderUnderReview,
   type StoreCredentials,
 } from "@sellbridge/marketplaces";
 import { userMessageOr } from "@sellbridge/shared/errors";
@@ -30,6 +32,19 @@ type ConnectedStore = NonNullable<Awaited<ReturnType<typeof findConnectedStoreBy
  * Mercado Livre notification, so a reconnection never turns a pile of them into unbounded calls.
  */
 export const MAX_HELD_EVENTS_CHECKED = 500;
+
+/**
+ * The note of an order event closed while the marketplace decides a cancellation or a return: the
+ * stored sale keeps its last confirmed state, and the marketplace notifies again once it decides.
+ */
+export const ORDER_UNDER_REVIEW_NOTE =
+  "O marketplace está analisando o cancelamento ou a devolução: a venda fica como estava até ele decidir";
+
+/**
+ * Held events in a row that fail for a reason worth retrying before the check stops: past this,
+ * the marketplace is likely down and asking about the rest only spends the store's quota.
+ */
+const MAX_DEFERRED_HELD_EVENTS_IN_A_ROW = 3;
 
 /** The note of an event closed while its store had no access; it names the store to find it again. */
 export function heldEventNote(storeConnectionId: string): string {
@@ -132,11 +147,17 @@ interface HeldEventCheck {
   readonly since: Date;
 }
 
+/** A held event closed with its note (null when its order was saved), or left held to retry. */
+type HeldEventResult =
+  | { readonly kind: "closed"; readonly note: string | null }
+  | { readonly kind: "deferred"; readonly error: unknown };
+
 /**
  * Each held event gets one more try with the new token and a new note, so a later reconnection
  * never checks it again. One the marketplace refuses for good keeps the reason and does not stop
- * the others; a failure worth retrying (rate limit, outage, token) stops here and fails the job,
- * leaving that event and the rest held for BullMQ's next attempt.
+ * the others. One that fails for a reason worth retrying stays held and the others go on; the job
+ * then fails so BullMQ tries the held ones again. A refused token, or a few such failures in a
+ * row (the marketplace is likely down), stops the check at once.
  */
 async function recheckHeldEvents(
   dependencies: CatchUpDependencies,
@@ -148,34 +169,55 @@ async function recheckHeldEvents(
     receivedAfter: check.since,
     limit: MAX_HELD_EVENTS_CHECKED,
   });
+  let deferred: { readonly error: unknown } | null = null;
+  let deferredInARow = 0;
   // Sequential on purpose: every check calls the marketplace with the same store token.
   for (const event of events) {
-    const note = await recheckHeldEvent(dependencies, check, event);
-    await markWebhookProcessed(dependencies.database, event.id, note);
+    const result = await recheckHeldEvent(dependencies, check, event);
+    if (result.kind === "closed") {
+      await markWebhookProcessed(dependencies.database, event.id, result.note);
+      deferredInARow = 0;
+      continue;
+    }
+    deferred = { error: result.error };
+    deferredInARow += 1;
+    if (
+      isMarketplaceAuthError(result.error) ||
+      deferredInARow >= MAX_DEFERRED_HELD_EVENTS_IN_A_ROW
+    ) {
+      throw result.error;
+    }
+  }
+  if (deferred !== null) {
+    throw deferred.error;
   }
   return events.length;
 }
 
-/**
- * The event's order saved for the store; the note to keep on the event, or null when it worked.
- * Rethrows a failure that is not the marketplace's final answer, leaving the event untouched.
- */
+/** The event's order saved for the store, or why the event closes or stays held. */
 async function recheckHeldEvent(
   dependencies: CatchUpDependencies,
   check: HeldEventCheck,
   event: { id: string; topic: string; rawPayload: unknown },
-): Promise<string | null> {
+): Promise<HeldEventResult> {
   const connector = dependencies.connectors[check.store.marketplace];
   const reference = connector.parseStoredOrderEvent(event.topic, event.rawPayload);
   if (reference === null || reference.kind === "incomplete") {
-    return "Evento sem loja ou recurso";
+    return { kind: "closed", note: "Evento sem loja ou recurso" };
   }
 
   try {
     const order = await connector.fetchOrder(check.credentials, reference.resource);
     await saveMarketplaceOrder(dependencies, check.store, order, { webhookEventId: event.id });
-    return null;
+    return { kind: "closed", note: null };
   } catch (error) {
+    if (isOrderUnderReview(error)) {
+      logger.info("store.held_event_order_under_review", {
+        webhookEventId: event.id,
+        orderResource: reference.resource,
+      });
+      return { kind: "closed", note: ORDER_UNDER_REVIEW_NOTE };
+    }
     if (isFinalMarketplaceAnswer(error)) {
       logger.warn("store.held_event_check_failed", {
         webhookEventId: event.id,
@@ -185,10 +227,17 @@ async function recheckHeldEvent(
         problemKey: `held-event:${event.id}`,
         error,
       });
-      return userMessageOr(error, "Falha ao conferir o evento na reconexão");
+      return {
+        kind: "closed",
+        note: userMessageOr(error, "Falha ao conferir o evento na reconexão"),
+      };
     }
 
-    logger.warn("store.held_event_check_deferred", { webhookEventId: event.id, error });
-    throw error;
+    logger.warn("store.held_event_check_deferred", {
+      webhookEventId: event.id,
+      orderResource: reference.resource,
+      error,
+    });
+    return { kind: "deferred", error };
   }
 }

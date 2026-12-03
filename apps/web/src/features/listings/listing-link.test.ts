@@ -18,6 +18,7 @@ function store(storeName: string, overrides: Partial<ListingStoreStatus> = {}): 
     publishedAt: null,
     storeName,
     marketplace: "mercado_livre",
+    storeDisconnected: false,
     ...overrides,
   };
 }

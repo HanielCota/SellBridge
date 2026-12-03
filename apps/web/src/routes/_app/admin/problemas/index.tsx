@@ -2,12 +2,12 @@ import { PROBLEM_AREA_LABELS, PROBLEM_AREAS } from "@sellbridge/shared/problem-a
 import {
   type ProblemPeriod,
   type ProblemSearchParams,
-  type ProblemStatusFilter,
   problemSearchSchema,
 } from "@sellbridge/shared/schemas";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { AdminPage, AdminPanel, AdminTabs, type AdminTab } from "@/components/admin-console";
+import { AdminPage, AdminPanel, AdminTabs } from "@/components/admin-console";
+import { problemPageTabs } from "@/components/admin-problems/problem-tabs";
 import { ProblemList } from "@/components/admin-problems/problem-list";
 import { FilterPanel, ListToolbar, type FilterGroupSpec } from "@/components/data/list-toolbar";
 import { PeriodMenu, type PeriodOption } from "@/components/reports/period-filters";
@@ -46,12 +46,6 @@ export const Route = createFileRoute("/_app/admin/problemas/")({
   component: ProblemsPage,
 });
 
-/** The queue's two states as tabs: the team works "Em aberto"; "Resolvidos" is the record. */
-const STATUS_TABS: readonly { key: ProblemStatusFilter; label: string }[] = [
-  { key: "open", label: "Em aberto" },
-  { key: "resolved", label: "Resolvidos" },
-];
-
 const PERIOD_OPTIONS: readonly PeriodOption<ProblemPeriod>[] = [
   { value: "24h", label: "24 horas" },
   { value: "7d", label: "7 dias" },
@@ -74,14 +68,6 @@ function useUpdateSearch() {
       replace: true,
       resetScroll: false,
     });
-}
-
-function statusTabs(search: ProblemSearchParams): AdminTab[] {
-  return STATUS_TABS.map((tab) => ({
-    key: tab.key,
-    label: tab.label,
-    link: { to: "/admin/problemas", search: { ...search, status: tab.key } },
-  }));
 }
 
 /** "Filtros": the area the problem comes from; the state lives in the tabs. */
@@ -109,8 +95,8 @@ function ProblemsPage() {
       description="O que falhou no site e nas tarefas automáticas. Primeiro o que mexe com dinheiro."
       tabs={
         <AdminTabs
-          label="Situação dos problemas"
-          tabs={statusTabs(search)}
+          label="Problemas e registros"
+          tabs={problemPageTabs(search)}
           current={search.status}
         />
       }

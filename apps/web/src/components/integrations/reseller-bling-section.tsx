@@ -61,7 +61,7 @@ function SetupSteps({ steps }: { steps: readonly SetupStep[] }) {
   return (
     <ol
       aria-label="Como funciona"
-      className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]"
+      className="motion-list grid gap-3 [--enter-delay:120ms] sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]"
     >
       {steps.map((step, index) => (
         <li key={step.title} className="flex items-start gap-3 rounded-2xl bg-muted/60 p-4">
@@ -171,7 +171,21 @@ function ResellerBlingContent() {
   const query = useQuery(resellerBlingQueryOptions());
   if (query.isPending) {
     return (
-      <Skeleton className="h-28 rounded-2xl" aria-busy="true" aria-label="Carregando o Bling" />
+      <output
+        className="grid gap-3 sm:grid-cols-[repeat(auto-fit,minmax(12rem,1fr))]"
+        aria-busy="true"
+        aria-label="Carregando o Bling"
+      >
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index} className="flex items-start gap-3 rounded-2xl bg-muted/60 p-4">
+            <Skeleton className="size-6 shrink-0 rounded-full" />
+            <div className="grid w-full gap-1.5">
+              <Skeleton className="h-4 w-28" />
+              <Skeleton className="h-3.5 w-full" />
+            </div>
+          </div>
+        ))}
+      </output>
     );
   }
   if (query.isError) {
@@ -239,7 +253,7 @@ export function ResellerBlingSection({ outcome }: { outcome: ResellerBlingOutcom
     <section
       id="bling"
       aria-labelledby="bling-titulo"
-      className="surface-card grid scroll-mt-28 gap-6 rounded-3xl bg-card p-5 sm:p-7"
+      className="motion-rise surface-card grid scroll-mt-28 gap-6 rounded-3xl bg-card p-5 sm:p-7"
     >
       <BlingHeading status={status} />
       {outcome === undefined ? null : <OutcomeNotice outcome={outcome} />}

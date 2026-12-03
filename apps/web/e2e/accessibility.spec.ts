@@ -27,7 +27,18 @@ const APP_PAGES = [
 /** Team pages, opened as the admin in admin mode. */
 const TEAM_PAGES = ["/admin/auditoria", "/admin/problemas"];
 
+/** Lets the entrance motion settle: a row still fading in reads as low contrast. */
+async function waitForEntranceMotion(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const finite = document
+      .getAnimations()
+      .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.allSettled(finite.map((animation) => animation.finished));
+  });
+}
+
 async function violations(page: Page): Promise<string[]> {
+  await waitForEntranceMotion(page);
   const results = await new AxeBuilder({ page }).analyze();
   return results.violations.map(
     (violation) =>
@@ -50,7 +61,7 @@ for (const theme of ["dark", "light"] as const) {
     }
     // An order page, reached the way the reseller reaches it: from the operations list.
     await gotoHydrated(page, "/pedidos");
-    await page.locator('a[href^="/pedidos/"]:not([href^="/pedidos/venda-manual"])').first().click();
+    await page.locator('a[href^="/pedidos/"]').first().click();
     await expect(page.getByRole("heading", { level: 1, name: /^Pedido / })).toBeVisible();
     expect(await violations(page), "/pedidos/$orderId").toEqual([]);
   });

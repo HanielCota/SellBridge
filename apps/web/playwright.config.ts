@@ -19,7 +19,6 @@ for (const key of [
   "TIKTOK_SHOP_SERVICE_ID",
   "LISTING_AI_DEEPSEEK_API_KEY",
   "LISTING_AI_OPENAI_API_KEY",
-  "LISTING_AI_STORE_IDS",
 ]) {
   process.env[key] = "";
 }

@@ -197,7 +197,15 @@ describe("Shopee listing and stock", () => {
     ]);
     expect(calls.find(({ path }) => path.endsWith("/init_tier_variation"))?.json).toMatchObject({
       item_id: ITEM_ID,
-      tier_variation: tiers,
+      standardise_tier_variation: tiers.map(({ name, option_list }) => ({
+        variation_id: 0,
+        variation_group_id: 0,
+        variation_name: name,
+        variation_option_list: option_list.map(({ option }) => ({
+          variation_option_id: 0,
+          variation_option_name: option,
+        })),
+      })),
       model: [
         { tier_index: [0, 0], seller_stock: [{ stock: 3 }], original_price: 109.9 },
         { tier_index: [0, 1], seller_stock: [{ stock: 0 }], original_price: 119.9 },
@@ -215,6 +223,115 @@ describe("Shopee listing and stock", () => {
       { item_id: ITEM_ID, stock_list: [{ model_id: 66, seller_stock: [{ stock: 4 }] }] },
       { item_id: ITEM_ID, price_list: [{ model_id: 66, original_price: 99.9 }] },
     ]);
+  });
+
+  it("shows each colour's photo on its option and reads the standardised variations back", async () => {
+    const colorPhoto = PRODUCT.imageUrls[0];
+    const models = [
+      { targetId: "first", color: "Pink", size: "26/27", priceCents: 7990, stock: 3 },
+      { targetId: "second", color: "Rosa Bebê", size: "26/27", priceCents: 7990, stock: 2 },
+    ].map((model) => ({ ...model, colorImageUrl: colorPhoto }));
+    let initialized = false;
+    const { connector, calls } = setup({
+      ...catalogRoutes,
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+      "GET /api/v2/product/get_model_list": () =>
+        success(
+          initialized
+            ? {
+                standardise_tier_variation: [
+                  {
+                    variation_name: "Cor",
+                    variation_option_list: [
+                      { variation_option_name: "Pink" },
+                      { variation_option_name: "Rosa Bebê" },
+                    ],
+                  },
+                  {
+                    variation_name: "Tamanho",
+                    variation_option_list: [{ variation_option_name: "26/27" }],
+                  },
+                ],
+                model: models.map((model, index) => ({
+                  model_id: 80 + index,
+                  model_sku: `SB-${model.targetId}`,
+                  tier_index: [index, 0],
+                })),
+              }
+            : { model: [{ model_id: 0 }] },
+        ),
+      "POST /api/v2/product/init_tier_variation": () => {
+        initialized = true;
+        return success({});
+      },
+      "POST /api/v2/product/unlist_item": () =>
+        success({ success_list: [{ item_id: ITEM_ID, unlist: false }] }),
+    });
+
+    const result = await publishModels(connector, models, {
+      ...publishHooks(),
+      variationsStarted: false,
+      beforeInitVariations: vi.fn<() => Promise<void>>(async () => {}),
+      variationsRejected: vi.fn<() => Promise<void>>(async () => {}),
+      recordModels: vi.fn<ShopeeModelPublishOptions["recordModels"]>(async () => {}),
+    });
+
+    expect(result.map(({ externalId }) => externalId)).toEqual([`${ITEM_ID}:80`, `${ITEM_ID}:81`]);
+    const sent = calls.find(({ path }) => path.endsWith("/init_tier_variation"))?.json;
+    expect(sent).toMatchObject({
+      standardise_tier_variation: [
+        {
+          variation_name: "Cor",
+          variation_option_list: [
+            { variation_option_name: "Pink", image_id: "cover-1" },
+            { variation_option_name: "Rosa Bebê", image_id: "cover-1" },
+          ],
+        },
+        { variation_name: "Tamanho", variation_option_list: [{ variation_option_name: "26/27" }] },
+      ],
+    });
+  });
+
+  it("sends no colour photo when one colour has none, since Shopee refuses a partial set", async () => {
+    let initialized = false;
+    const { connector, calls } = setup({
+      ...catalogRoutes,
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+      "GET /api/v2/product/get_model_list": () =>
+        success(initialized ? { tier_variation: [], model: [] } : { model: [{ model_id: 0 }] }),
+      "POST /api/v2/product/init_tier_variation": () => {
+        initialized = true;
+        return success({});
+      },
+    });
+
+    await expect(
+      publishModels(
+        connector,
+        [
+          { targetId: "first", color: "Pink", size: null, priceCents: 7990, stock: 3 },
+          {
+            targetId: "second",
+            color: "Black",
+            size: null,
+            priceCents: 7990,
+            stock: 3,
+            colorImageUrl: PRODUCT.imageUrls[0],
+          },
+        ],
+        {
+          ...publishHooks(),
+          variationsStarted: false,
+          beforeInitVariations: vi.fn<() => Promise<void>>(async () => {}),
+          variationsRejected: vi.fn<() => Promise<void>>(async () => {}),
+          recordModels: vi.fn<ShopeeModelPublishOptions["recordModels"]>(async () => {}),
+        },
+      ),
+    ).rejects.toThrow(/ainda não confirmou/);
+
+    const sent = calls.find(({ path }) => path.endsWith("/init_tier_variation"))?.json;
+    expect(JSON.stringify(sent)).not.toContain("image_id");
+    expect(calls.filter(({ path }) => path.endsWith("/upload_image"))).toHaveLength(1);
   });
 
   it("does not initialize or show an unconfirmed variation grid after an uncertain write", async () => {

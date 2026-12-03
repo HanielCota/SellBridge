@@ -1,6 +1,7 @@
 import { AltArrowRightIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { isSubItemActive, SUBMENUS } from "../sidebar-items";
+import { footPageTrailOf, pageStepOf } from "./page-step";
 import { sidebarMenu, type SidebarAccount } from "./sidebar-areas";
 import { useMenuLocation } from "./sidebar-menu";
 
@@ -9,11 +10,12 @@ function useTrail(account: SidebarAccount): string[] {
   const menu = sidebarMenu(account);
   const location = useMenuLocation();
   const item = menu.items.find((candidate) => candidate.to === menu.activeTo);
-  if (item === undefined) return [];
+  if (item === undefined) return footPageTrailOf(location.pathname);
   const entries = SUBMENUS[item.to] ?? [];
   const entry = entries.find((candidate) => isSubItemActive(candidate, entries, location));
   const section = item.group ?? menu.current?.label;
-  return [section, item.label, entry?.label].filter((step): step is string => step !== undefined);
+  const pageStep = entry?.label ?? pageStepOf(location.pathname);
+  return [section, item.label, pageStep].filter((step): step is string => step !== undefined);
 }
 
 /**

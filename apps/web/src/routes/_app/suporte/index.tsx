@@ -12,9 +12,8 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Icon } from "@/components/icons/icon";
 import { SupportLayout } from "@/components/support/support-layout";
-import { TicketList, type TicketPage } from "@/components/support/ticket-list";
+import { SupportListSkeleton, TicketList, type TicketPage } from "@/components/support/ticket-list";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
 import { CUSTOMER_TICKET_STATUS_LABELS } from "@/features/support/customer-ticket-state";
 import { myTicketsQueryOptions } from "@/features/support/support.queries";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
@@ -97,7 +96,7 @@ function FirstTicket() {
     <EmptyState
       icon={HeadphonesRoundSoundIcon}
       title="Você ainda não abriu chamados"
-      description="Escolha um assunto ao lado ou abra um chamado. A resposta chega aqui e por e-mail."
+      description="Escolha um assunto ao lado ou abra um chamado. A resposta chega aqui e nas notificações."
       action={<NewTicketLink />}
     />
   );
@@ -142,7 +141,7 @@ function TicketsSection({
     return (
       <>
         <ListToolbar action={<NewTicketLink />} />
-        <Skeleton className="h-64 rounded-3xl" aria-label="Carregando chamados" />
+        <SupportListSkeleton label="Carregando chamados" />
       </>
     );
   }
@@ -160,14 +159,21 @@ function TicketsSection({
   }
   return (
     <section aria-labelledby="my-tickets-title" className="space-y-4">
-      <h2 id="my-tickets-title" className="section-title">
+      {/* Named for screen readers only: the side cards start level with the search, as on the
+          Revendedores tab, which has no title either. */}
+      <h2 id="my-tickets-title" className="sr-only">
         Seus chamados
       </h2>
       <TicketFilters {...filters} />
       {isEmpty ? (
         <NoMatch onClearFilter={onClearFilter} />
       ) : (
-        <TicketList tickets={query.data} kind={session.profileKind} onPageChange={onPageChange} />
+        <TicketList
+          tickets={query.data}
+          kind={session.profileKind}
+          stale={query.isPlaceholderData}
+          onPageChange={onPageChange}
+        />
       )}
     </section>
   );

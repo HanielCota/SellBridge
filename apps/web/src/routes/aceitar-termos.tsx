@@ -10,7 +10,6 @@ import { submitHandler } from "@/components/form/form-bindings";
 import { InlineFormError } from "@/components/form/inline-form-error";
 import { getAppSession } from "@/features/auth/session.functions";
 import { acceptTermsFn } from "@/features/onboarding/terms.functions";
-import { needsTermsAcceptance } from "@/features/onboarding/terms-gate";
 import { errorMessage } from "@/lib/errors";
 
 const acceptTermsSearchSchema = z.object({ redirect: internalPathSchema });
@@ -24,7 +23,7 @@ export const Route = createFileRoute("/aceitar-termos")({
     if (!session) {
       throw redirect({ to: "/login", search: { redirect: location.href } });
     }
-    if (!needsTermsAcceptance(session)) {
+    if (session.termsAccepted) {
       throw redirect({ to: search.redirect ?? "/dashboard" });
     }
   },

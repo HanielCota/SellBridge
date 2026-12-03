@@ -101,6 +101,29 @@ function ConnectionArea(props: {
  * The Bling part of the import page: hidden while the feature is off, then connect, import with
  * a preview, or the outcome of the last import.
  */
+/** The Bling card in its own shape while it loads: the logo, title, two lines and the button. */
+function BlingSkeleton() {
+  return (
+    <output
+      aria-label="Carregando o Bling"
+      className="surface-card grid gap-4 rounded-3xl bg-card p-5 sm:p-6"
+    >
+      <div className="flex items-start gap-3.5">
+        <Skeleton className="size-11 flex-none rounded-2xl" />
+        <div className="flex-1 space-y-2">
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="h-4 w-full max-w-2xl" />
+          <Skeleton className="h-4 w-48" />
+        </div>
+      </div>
+      <div className="flex items-center gap-3">
+        <Skeleton className="h-11 w-36 rounded-xl" />
+        <Skeleton className="h-4 w-64" />
+      </div>
+    </output>
+  );
+}
+
 export function BlingSection(props: {
   supplierId: string;
   overview: {
@@ -115,7 +138,7 @@ export function BlingSection(props: {
   onDismissImport: () => void;
 }) {
   if (props.overview.isPending) {
-    return <Skeleton className="h-40 w-full rounded-3xl" aria-label="Carregando o Bling" />;
+    return <BlingSkeleton />;
   }
   if (props.overview.isError) {
     return <ErrorState message={errorMessage(props.overview.error)} />;
@@ -125,7 +148,7 @@ export function BlingSection(props: {
     return null;
   }
   return (
-    <div className="grid gap-4">
+    <div className="motion-rise grid gap-4">
       {props.outcome === undefined ? null : <OutcomeNotice outcome={props.outcome} />}
       {props.lastImport === null ? (
         <ConnectionArea

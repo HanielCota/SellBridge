@@ -12,6 +12,7 @@ import { blingCredentials } from "@/features/supplier-panel/bling/bling-access.s
 import { appOriginFor } from "@/lib/server/app-origin";
 import { database } from "@/lib/server/database";
 import { tokenCipher } from "@/lib/server/marketplaces";
+import { recordImpersonatedCall } from "@/lib/server/impersonation";
 import { listMemberships } from "@/lib/server/membership";
 import { requireSellerRequest } from "@/lib/server/tenant-session";
 import type { ResellerBlingOutcome } from "./reseller-bling-connection";
@@ -61,9 +62,6 @@ export async function handleResellerBlingConnectStart(request: Request): Promise
   if (seller === null) {
     return loginPage(request);
   }
-  if (seller.impersonatedBy !== null) {
-    return integrationsPage(request, "visita");
-  }
   const credentials = blingCredentials();
   if (credentials === null) {
     return integrationsPage(request, "indisponivel");
@@ -112,22 +110,31 @@ async function saveConnection(input: { tenantId: string; userId: string; code: s
 }
 
 /**
- * The reseller's return from Bling: the user must still be a member of that seller profile, and
- * no team visit may connect it, before the code is traded for tokens.
+ * The reseller's return from Bling: the user must still be a member of that seller profile
+ * before the code is traded for tokens.
  */
 export async function finishResellerBlingConnect(
   request: Request,
   input: { tenantId: string; userId: string; impersonatedBy: string | null; code: string },
 ): Promise<Response> {
-  if (input.impersonatedBy !== null) {
-    return integrationsPage(request, "visita");
-  }
   const memberships = await listMemberships(input.userId);
   const profile = memberships.find(
     (membership) => membership.organizationId === input.tenantId && membership.kind === "seller",
   );
   if (profile === undefined) {
     return integrationsPage(request, "sem_permissao");
+  }
+  // A visit may connect it, under the admin's name; nothing is saved when that trail fails.
+  try {
+    await recordImpersonatedCall({
+      impersonatedBy: input.impersonatedBy,
+      customerId: input.userId,
+      functionName: "resellerBling.connect",
+      method: "POST",
+    });
+  } catch (error) {
+    logger.warn("reseller_bling.connect_not_recorded", { tenantId: input.tenantId, error });
+    return integrationsPage(request, "falhou");
   }
   const outcome = await saveConnection(input);
   return integrationsPage(request, outcome, profile.slug);

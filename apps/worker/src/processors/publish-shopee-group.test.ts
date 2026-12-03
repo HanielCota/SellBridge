@@ -17,7 +17,7 @@ import {
   createTestTenants,
   createWorkerTestEnvironment,
 } from "../testing/fixtures.ts";
-import { createPublishListingProcessor, type PublishDependencies } from "./publish-listing.ts";
+import { createPublishListingProcessor } from "./publish-listing.ts";
 
 const environment = createWorkerTestEnvironment();
 const { database } = environment;
@@ -108,13 +108,6 @@ it("publishes one item for all variants, retries the group, and maps a sale to t
     }
     expect(new Set((await readTargets()).map(({ shopeeGroupId }) => shopeeGroupId)).size).toBe(1);
 
-    const personalized = {
-      description: "Tênis casual para atividades cotidianas.",
-      imageUrls: ["https://example.com/cover.png", "https://example.com/generated.png"],
-    };
-    const personalize = vi.fn<NonNullable<PublishDependencies["personalize"]>>(
-      async () => personalized,
-    );
     const publishShopeeModels = vi
       .fn<NonNullable<MarketplaceConnector["publishShopeeModels"]>>()
       .mockImplementationOnce(async (_store, _input, _models, options) => {
@@ -126,7 +119,6 @@ it("publishes one item for all variants, retries the group, and maps a sale to t
         expect(options.creationStartedAt).toBeInstanceOf(Date);
         expect(options.variationsStarted).toBe(true);
         expect(input.title).toBe("Tênis Casual");
-        expect(input).toMatchObject(personalized);
         const stockBySize = new Map(models.map(({ size, stock }) => [size, stock]));
         expect(stockBySize.get("38")).toBe(0);
         expect(stockBySize.get("39")).toBe(4);
@@ -149,7 +141,6 @@ it("publishes one item for all variants, retries the group, and maps a sale to t
       safetyUnits: 0,
       showcaseUnits: 0,
       acquireRateLimit: async () => {},
-      personalize,
       connectors: {
         ...environment.connectors,
         shopee: {
@@ -171,12 +162,6 @@ it("publishes one item for all variants, retries the group, and maps a sale to t
     const outcomes = await Promise.all(created.targetIds.map((id) => publish(job(id, 1))));
     expect(outcomes.filter((outcome) => outcome === "published")).toHaveLength(1);
     expect(publishShopeeModels).toHaveBeenCalledTimes(2);
-    expect(personalize).toHaveBeenCalledTimes(2);
-    expect(personalize).toHaveBeenLastCalledWith(
-      expect.objectContaining({ id: store.id }),
-      (await readTargets())[0]?.shopeeGroupId,
-      expect.anything(),
-    );
     expect(plainPublication).not.toHaveBeenCalled();
     expect(sync).toHaveBeenCalledWith(
       expect.anything(),
@@ -213,6 +198,114 @@ it("publishes one item for all variants, retries the group, and maps a sale to t
       }),
     ).toHaveLength(2);
     expect(await billingUsage(database, tenantId)).toMatchObject({ listings: 1 });
+  } finally {
+    await tenants.cleanup();
+    await supplier.cleanup();
+  }
+});
+
+it("publishes separate products the reseller grouped as one item with the options she confirmed", async () => {
+  const tenants = await createTestTenants(database, 1);
+  const supplier = await createTestProduct(database, {
+    sku: randomUUID(),
+    title: "BOTINHA INFANTIL - ROSA BEBÊ 30/31",
+    stock: 3,
+  });
+  const tenantId = tenants.first;
+
+  try {
+    const [second] = await database
+      .insert(schema.supplierProducts)
+      .values({
+        supplierId: supplier.supplierId,
+        sku: randomUUID(),
+        title: "BOTINHA INFANTIL - ROSA BEBÊ 32/33",
+        costCents: 2000,
+        suggestedPriceCents: 4990,
+        stock: 2,
+        imageUrls: ["https://example.com/rosa-bebe.png"],
+      })
+      .returning({ id: schema.supplierProducts.id });
+    if (second === undefined) {
+      throw new Error("second product not created");
+    }
+    await database
+      .update(schema.supplierProducts)
+      .set({ imageUrls: ["https://example.com/rosa-bebe.png"] })
+      .where(eq(schema.supplierProducts.id, supplier.productId));
+    const store = await createTestStore(environment, tenantId);
+    await database
+      .update(schema.storeConnections)
+      .set({ marketplace: "shopee" })
+      .where(eq(schema.storeConnections.id, store.id));
+    await database
+      .insert(schema.storeSuppliers)
+      .values({ storeConnectionId: store.id, supplierId: supplier.supplierId });
+    const options = [
+      { supplierProductId: supplier.productId, size: "30/31" },
+      { supplierProductId: second.id, size: "32/33" },
+    ];
+    const created = await createListingFamilyWithListings(
+      database,
+      tenantId,
+      {
+        modelId: null,
+        familyName: "Botinha Infantil Feminina",
+        billing: null,
+        listings: options.map(({ supplierProductId, size }) => ({
+          supplierProductId,
+          title: "Botinha Infantil Feminina",
+          description: "Botinha infantil com forro de veludo.",
+          priceCents: 7990,
+          color: "Rosa Bebê",
+          size,
+        })),
+      },
+      [store.id],
+    );
+    expect(await billingUsage(database, tenantId)).toMatchObject({ listings: 1 });
+    const publishShopeeModels = vi
+      .fn<NonNullable<MarketplaceConnector["publishShopeeModels"]>>()
+      .mockImplementation(async (_store, input, models, hooks) => {
+        await hooks.beforeCreate();
+        await hooks.beforeInitVariations();
+        const mapped = models.map(({ targetId }, index) => ({
+          targetId,
+          externalId: `456:${index + 1}`,
+          externalUrl: "https://shopee.com.br/product/42/456",
+        }));
+        await hooks.recordModels(mapped);
+        return mapped;
+      });
+    const publish = createPublishListingProcessor({
+      ...environment,
+      safetyUnits: 0,
+      showcaseUnits: 0,
+      acquireRateLimit: async () => {},
+      connectors: {
+        ...environment.connectors,
+        shopee: { ...environment.connectors.shopee, publishShopeeModels },
+      },
+    });
+    const [firstTargetId = ""] = created.targetIds;
+
+    const outcome = await publish({
+      data: { tenantId, listingTargetId: firstTargetId },
+      attemptsMade: 0,
+      maxAttempts: 3,
+    });
+
+    expect(outcome).toBe("published");
+    const [, input, models] = publishShopeeModels.mock.calls[0] ?? [];
+    expect(input?.title).toBe("Botinha Infantil Feminina");
+    expect(
+      models?.map(({ color, size, colorImageUrl }) => ({ color, size, colorImageUrl })),
+    ).toEqual(
+      expect.arrayContaining([
+        { color: "Rosa Bebê", size: "30/31", colorImageUrl: "https://example.com/rosa-bebe.png" },
+        { color: "Rosa Bebê", size: "32/33", colorImageUrl: "https://example.com/rosa-bebe.png" },
+      ]),
+    );
   } finally {
     await tenants.cleanup();
     await supplier.cleanup();

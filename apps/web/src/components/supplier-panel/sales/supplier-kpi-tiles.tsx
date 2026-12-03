@@ -14,7 +14,7 @@ import { buildKpiStory, type KpiMeasure } from "@/features/reports/kpi-story";
 import { trendTagParts, type TrendTagParts } from "@/features/reports/trend-tone";
 import {
   runningPeriodTrend,
-  versusText,
+  beforeText,
 } from "@/features/supplier-panel/sales/running-period-trend";
 import {
   supplierAmountLabels,
@@ -39,6 +39,8 @@ interface SupplierKpiTilesProps extends SupplierKpiSeries {
   running?: boolean;
   /** The grid; the home stacks the tiles beside its chart, the Vendas page lays them in a row. */
   className?: string;
+  /** Name, number and change with a small line beside them, for the home column. */
+  compact?: boolean;
 }
 
 /** A supplier tile: every one leads to the orders, the supplier's detail page. */
@@ -70,7 +72,7 @@ const AVERAGE_ORDER: KpiMeasure<SupplierSalesPoint> = {
 };
 
 function tileChart(
-  series: SupplierKpiSeries,
+  series: SupplierKpiSeries & { compact: boolean },
   measure: KpiMeasure<SupplierSalesPoint>,
   parts: TrendTagParts | null,
   format: KpiValueFormat,
@@ -82,8 +84,13 @@ function tileChart(
       bucket={series.bucket}
       tone={parts?.tone ?? "neutral"}
       format={format}
+      legend={!series.compact}
     />
   );
+}
+
+function averageBefore(cents: number | null): string {
+  return cents === null ? "sem pedidos" : MONEY_VALUE.bare(cents);
 }
 
 function AverageFigure({ cents }: { cents: number | null }) {
@@ -115,6 +122,7 @@ export function SupplierKpiTiles({
   situation,
   running = false,
   className = "grid gap-4 sm:grid-cols-2 xl:grid-cols-1",
+  compact = false,
   ...series
 }: SupplierKpiTilesProps) {
   const labels = supplierAmountLabels(situation);
@@ -125,31 +133,35 @@ export function SupplierKpiTiles({
   const orders = tag(summary.orders, previous.orders);
   const units = tag(summary.units, previous.units);
   const average = tag(summary.averageOrderCents, previous.averageOrderCents);
-  const versus = versusText(running);
+  // The compact home column keeps it short; the sales page names the same days while running.
+  const versus = (before: string) => beforeText(before, !compact && running);
+  const shapeSeries = { ...series, compact };
   return (
     <div className={className}>
       <KpiTile
         {...amountTileName(situation)}
         icon="wallet"
         figure={<MoneyFigure cents={summary.receivableCents} />}
-        change={<TrendTag parts={amount} suffix={versus} />}
-        chart={tileChart(series, RECEIVABLE, amount, MONEY_VALUE)}
+        change={
+          <TrendTag parts={amount} suffix={versus(MONEY_VALUE.bare(previous.receivableCents))} />
+        }
+        chart={tileChart(shapeSeries, RECEIVABLE, amount, MONEY_VALUE)}
       />
       <KpiTile
         label="Pedidos"
         icon="bag"
         hint="Ver os pedidos dos revendedores"
         figure={<Count value={summary.orders} />}
-        change={<TrendTag parts={orders} suffix={versus} />}
-        chart={tileChart(series, ORDERS, orders, ORDERS_VALUE)}
+        change={<TrendTag parts={orders} suffix={versus(count.format(previous.orders))} />}
+        chart={tileChart(shapeSeries, ORDERS, orders, ORDERS_VALUE)}
       />
       <KpiTile
         label={labels.units}
         icon="box"
         hint="Unidades dos seus produtos nos pedidos do período"
         figure={<Count value={summary.units} />}
-        change={<TrendTag parts={units} suffix={versus} />}
-        chart={tileChart(series, UNITS, units, UNITS_VALUE)}
+        change={<TrendTag parts={units} suffix={versus(count.format(previous.units))} />}
+        chart={tileChart(shapeSeries, UNITS, units, UNITS_VALUE)}
       />
       <KpiTile
         label="Ticket médio"
@@ -157,8 +169,10 @@ export function SupplierKpiTiles({
         hint={`${TERM_HINTS.supplierAverageOrder}; veja os pedidos`}
         isTerm
         figure={<AverageFigure cents={summary.averageOrderCents} />}
-        change={<TrendTag parts={average} suffix={versus} />}
-        chart={tileChart(series, AVERAGE_ORDER, average, MONEY_VALUE)}
+        change={
+          <TrendTag parts={average} suffix={versus(averageBefore(previous.averageOrderCents))} />
+        }
+        chart={tileChart(shapeSeries, AVERAGE_ORDER, average, MONEY_VALUE)}
       />
     </div>
   );

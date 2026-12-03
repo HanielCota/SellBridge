@@ -25,7 +25,12 @@ function MissingItem({ item }: { item: ApprovalMissingItem }) {
   }
   return (
     <li>
-      <Link to="/fornecedor/painel/marca" hash="brand-fiscal-cnpj" className={LINK_CLASS}>
+      <Link
+        to="/fornecedor/painel/marca"
+        search={{ secao: "nota-fiscal" }}
+        hash="brand-fiscal-cnpj"
+        className={LINK_CLASS}
+      >
         {APPROVAL_MISSING_LABELS[item]}
       </Link>
     </li>
@@ -50,14 +55,19 @@ function PendingDetail({ approval }: { approval: SupplierApprovalState }) {
       <p>
         {APPROVAL_TEAM_REASON_SUPPLIER_TEXT[approval.teamReason]}. A equipe SellBridge vai conferir
         seu cadastro. Se o CNPJ ou a razão social estiverem errados, corrija em{" "}
-        <Link to="/fornecedor/painel/marca" hash="brand-fiscal-cnpj" className={INLINE_LINK_CLASS}>
+        <Link
+          to="/fornecedor/painel/marca"
+          search={{ secao: "nota-fiscal" }}
+          hash="brand-fiscal-cnpj"
+          className={INLINE_LINK_CLASS}
+        >
           Dados fiscais da empresa
         </Link>
         .
       </p>
     );
   }
-  return <p>Estamos consultando seu CNPJ na Receita. Isso leva alguns minutos.</p>;
+  return <p>Estamos consultando seu CNPJ na Receita. Isso pode levar um tempo.</p>;
 }
 
 /**

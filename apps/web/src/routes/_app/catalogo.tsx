@@ -39,6 +39,7 @@ import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { cn } from "@/lib/utils";
 import { sellableCatalogQueryOptions } from "@/features/catalog/catalog.queries";
 import { saleChannelsOf, type SaleChannels } from "@/features/listings/profit";
 import { useSelection, type Selection } from "@/hooks/use-selection";
@@ -194,9 +195,11 @@ function catalogChannels(data: CatalogData): SaleChannels {
 function ProductGrid({
   data,
   selection,
+  loadingNext,
 }: {
   data: CatalogData;
   selection: Selection<StoreCatalogProduct>;
+  loadingNext: boolean;
 }) {
   const channels = catalogChannels(data);
   const search = Route.useSearch();
@@ -210,7 +213,16 @@ function ProductGrid({
   }
   return (
     <>
-      <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
+      {/* A new set of cards (filter, page) settles in again; the same cards refreshed stay still,
+          and the old ones dim while the next set loads. */}
+      <ul
+        key={data.products.items.map((product) => product.id).join()}
+        className={cn(
+          "motion-grid grid grid-cols-2 gap-3 transition-opacity motion-reduce:transition-none sm:gap-4 lg:grid-cols-3 xl:grid-cols-4",
+          loadingNext && "opacity-60",
+        )}
+        aria-busy={loadingNext}
+      >
         {data.products.items.map((product) => (
           <li key={product.id} className="row-span-2 grid grid-cols-1 grid-rows-subgrid gap-y-0">
             <CatalogProductCard
@@ -283,7 +295,7 @@ function NoProducts() {
  * The selection lives above the grid, so it survives a search with no results and the
  * products picked on other pages can still be published.
  */
-function CatalogResults({ data }: { data: CatalogData }) {
+function CatalogResults({ data, loadingNext }: { data: CatalogData; loadingNext: boolean }) {
   const search = Route.useSearch();
   const selection = useSelection(productId, { limit: MAX_BULK_PUBLISH });
   const [isPublishing, setIsPublishing] = useState(false);
@@ -302,7 +314,11 @@ function CatalogResults({ data }: { data: CatalogData }) {
   }
   return (
     <>
-      {items.length === 0 ? <NoProducts /> : <ProductGrid data={data} selection={selection} />}
+      {items.length === 0 ? (
+        <NoProducts />
+      ) : (
+        <ProductGrid data={data} selection={selection} loadingNext={loadingNext} />
+      )}
       <SelectionBar
         label="Produtos selecionados"
         count={selection.selected.size}
@@ -327,6 +343,7 @@ function CatalogResults({ data }: { data: CatalogData }) {
   );
 }
 
+/** The cards in their own shape while the catalog loads: photo, supplier and title, price, button. */
 function CatalogSkeleton() {
   return (
     <output
@@ -335,7 +352,20 @@ function CatalogSkeleton() {
       aria-label="Carregando produtos"
     >
       {Array.from({ length: 8 }, (_, index) => (
-        <Skeleton key={index} className="aspect-[3/4] rounded-3xl" />
+        <div key={index} className="surface-card overflow-hidden rounded-3xl bg-card">
+          <Skeleton className="aspect-[16/10] rounded-none" />
+          <div className="space-y-3 p-4">
+            <div className="space-y-1.5">
+              <Skeleton className="h-3 w-28" />
+              <Skeleton className="h-4 w-full" />
+            </div>
+            <div className="space-y-1.5">
+              <Skeleton className="h-5 w-24" />
+              <Skeleton className="h-3.5 w-40 max-w-full" />
+            </div>
+            <Skeleton className="h-10 w-full rounded-xl" />
+          </div>
+        </div>
       ))}
     </output>
   );
@@ -398,7 +428,11 @@ function CatalogPage() {
         <>
           <CatalogFilters data={query.data} />
           {/* Keyed by store: a selection made for another store's supplier never carries over. */}
-          <CatalogResults key={query.data.scope.storeId ?? "starter"} data={query.data} />
+          <CatalogResults
+            key={query.data.scope.storeId ?? "starter"}
+            data={query.data}
+            loadingNext={query.isPlaceholderData}
+          />
         </>
       ) : null}
     </>

@@ -112,9 +112,9 @@ export function StoreIssue({ store }: { store: StoreWithActivity }) {
 
 function Figure({ label, children }: { label: ReactNode; children: ReactNode }) {
   return (
-    <div className="min-w-0 px-3 py-3 first:pl-4 last:pr-4">
+    <div className="min-w-0 px-2.5 py-3 first:pl-3.5 last:pr-3.5 sm:px-3 sm:first:pl-4 sm:last:pr-4">
       <dt className="truncate text-footnote text-muted-foreground">{label}</dt>
-      <dd className="font-heading text-xl leading-tight font-semibold tracking-tight tabular-nums">
+      <dd className="font-heading text-lg leading-tight font-semibold tracking-tight whitespace-nowrap tabular-nums sm:text-xl">
         {children}
       </dd>
     </div>

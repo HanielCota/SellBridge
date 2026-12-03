@@ -61,7 +61,6 @@ import { Route as AppFornecedoresIndexRouteImport } from './routes/_app/forneced
 import { Route as AppFornecedoresSupplierIdRouteImport } from './routes/_app/fornecedores/$supplierId'
 import { Route as AppPedidosIndexRouteImport } from './routes/_app/pedidos/index'
 import { Route as AppPedidosOrderIdRouteImport } from './routes/_app/pedidos/$orderId'
-import { Route as AppPedidosVendaManualRouteImport } from './routes/_app/pedidos/venda-manual'
 import { Route as AppPublicacoesIndexRouteImport } from './routes/_app/publicacoes/index'
 import { Route as AppPublicacoesNovaRouteImport } from './routes/_app/publicacoes/nova'
 import { Route as AppSuporteIndexRouteImport } from './routes/_app/suporte/index'
@@ -98,6 +97,7 @@ import { Route as AppAdminFornecedoresIndexRouteImport } from './routes/_app/adm
 import { Route as AppAdminFornecedoresSupplierIdRouteImport } from './routes/_app/admin/fornecedores/$supplierId'
 import { Route as AppAdminProblemasIndexRouteImport } from './routes/_app/admin/problemas/index'
 import { Route as AppAdminProblemasProblemIdRouteImport } from './routes/_app/admin/problemas/$problemId'
+import { Route as AppAdminProblemasRegistrosRouteImport } from './routes/_app/admin/problemas/registros'
 import { Route as AppFornecedorPainelIndexRouteImport } from './routes/_app/fornecedor/painel/index'
 import { Route as AppFornecedorPainelConferirRouteImport } from './routes/_app/fornecedor/painel/conferir'
 import { Route as AppFornecedorPainelDesempenhoRouteImport } from './routes/_app/fornecedor/painel/desempenho'
@@ -139,6 +139,7 @@ import { Route as ApiOauthMarketplaceCallbackRouteImport } from './routes/api/oa
 import { Route as ApiOauthMarketplaceStartRouteImport } from './routes/api/oauth/$marketplace/start'
 import { Route as ApiPedidosOrderIdEtiquetaRouteImport } from './routes/api/pedidos/$orderId/etiqueta'
 import { Route as ApiPedidosOrderIdNotaFiscalRouteImport } from './routes/api/pedidos/$orderId/nota-fiscal'
+import { Route as ApiPublicacaoFotosIaDraftIdRouteImport } from './routes/api/publicacao/fotos-ia/$draftId'
 import { Route as ApiPublicacaoImagensImageIdRouteImport } from './routes/api/publicacao/imagens/$imageId'
 import { Route as ApiSuporteAnexosAttachmentIdRouteImport } from './routes/api/suporte/anexos/$attachmentId'
 import { Route as ApiSuporteChamadosIndexRouteImport } from './routes/api/suporte/chamados/index'
@@ -440,11 +441,6 @@ const AppPedidosOrderIdRoute = AppPedidosOrderIdRouteImport.update({
   path: '/pedidos/$orderId',
   getParentRoute: () => AppRouteRoute,
 } as any)
-const AppPedidosVendaManualRoute = AppPedidosVendaManualRouteImport.update({
-  id: '/pedidos/venda-manual',
-  path: '/pedidos/venda-manual',
-  getParentRoute: () => AppRouteRoute,
-} as any)
 const AppPublicacoesIndexRoute = AppPublicacoesIndexRouteImport.update({
   id: '/publicacoes/',
   path: '/publicacoes/',
@@ -629,6 +625,12 @@ const AppAdminProblemasProblemIdRoute =
   AppAdminProblemasProblemIdRouteImport.update({
     id: '/$problemId',
     path: '/$problemId',
+    getParentRoute: () => AppAdminProblemasRouteRoute,
+  } as any)
+const AppAdminProblemasRegistrosRoute =
+  AppAdminProblemasRegistrosRouteImport.update({
+    id: '/registros',
+    path: '/registros',
     getParentRoute: () => AppAdminProblemasRouteRoute,
   } as any)
 const AppFornecedorPainelIndexRoute =
@@ -870,6 +872,12 @@ const ApiPedidosOrderIdNotaFiscalRoute =
   ApiPedidosOrderIdNotaFiscalRouteImport.update({
     id: '/api/pedidos/$orderId/nota-fiscal',
     path: '/api/pedidos/$orderId/nota-fiscal',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicacaoFotosIaDraftIdRoute =
+  ApiPublicacaoFotosIaDraftIdRouteImport.update({
+    id: '/api/publicacao/fotos-ia/$draftId',
+    path: '/api/publicacao/fotos-ia/$draftId',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPublicacaoImagensImageIdRoute =
@@ -1157,7 +1165,6 @@ export interface FileRoutesByFullPath {
   '/financeiro/relatorio': typeof AppFinanceiroRelatorioRoute
   '/fornecedores/$supplierId': typeof AppFornecedoresSupplierIdRoute
   '/pedidos/$orderId': typeof AppPedidosOrderIdRoute
-  '/pedidos/venda-manual': typeof AppPedidosVendaManualRoute
   '/publicacoes/nova': typeof AppPublicacoesNovaRoute
   '/suporte/$ticketId': typeof AppSuporteTicketIdRoute
   '/suporte/novo': typeof AppSuporteNovoRoute
@@ -1192,6 +1199,7 @@ export interface FileRoutesByFullPath {
   '/admin/clientes/$userId': typeof AppAdminClientesUserIdRoute
   '/admin/fornecedores/$supplierId': typeof AppAdminFornecedoresSupplierIdRoute
   '/admin/problemas/$problemId': typeof AppAdminProblemasProblemIdRoute
+  '/admin/problemas/registros': typeof AppAdminProblemasRegistrosRoute
   '/fornecedor/painel/conferir': typeof AppFornecedorPainelConferirRoute
   '/fornecedor/painel/desempenho': typeof AppFornecedorPainelDesempenhoRoute
   '/fornecedor/painel/extrato': typeof AppFornecedorPainelExtratoRoute
@@ -1231,6 +1239,7 @@ export interface FileRoutesByFullPath {
   '/api/oauth/$marketplace/start': typeof ApiOauthMarketplaceStartRoute
   '/api/pedidos/$orderId/etiqueta': typeof ApiPedidosOrderIdEtiquetaRoute
   '/api/pedidos/$orderId/nota-fiscal': typeof ApiPedidosOrderIdNotaFiscalRoute
+  '/api/publicacao/fotos-ia/$draftId': typeof ApiPublicacaoFotosIaDraftIdRoute
   '/api/publicacao/imagens/$imageId': typeof ApiPublicacaoImagensImageIdRoute
   '/api/suporte/anexos/$attachmentId': typeof ApiSuporteAnexosAttachmentIdRoute
   '/api/v1/financials/summary': typeof ApiV1FinancialsSummaryRoute
@@ -1323,7 +1332,6 @@ export interface FileRoutesByTo {
   '/financeiro/relatorio': typeof AppFinanceiroRelatorioRoute
   '/fornecedores/$supplierId': typeof AppFornecedoresSupplierIdRoute
   '/pedidos/$orderId': typeof AppPedidosOrderIdRoute
-  '/pedidos/venda-manual': typeof AppPedidosVendaManualRoute
   '/publicacoes/nova': typeof AppPublicacoesNovaRoute
   '/suporte/$ticketId': typeof AppSuporteTicketIdRoute
   '/suporte/novo': typeof AppSuporteNovoRoute
@@ -1358,6 +1366,7 @@ export interface FileRoutesByTo {
   '/admin/clientes/$userId': typeof AppAdminClientesUserIdRoute
   '/admin/fornecedores/$supplierId': typeof AppAdminFornecedoresSupplierIdRoute
   '/admin/problemas/$problemId': typeof AppAdminProblemasProblemIdRoute
+  '/admin/problemas/registros': typeof AppAdminProblemasRegistrosRoute
   '/fornecedor/painel/conferir': typeof AppFornecedorPainelConferirRoute
   '/fornecedor/painel/desempenho': typeof AppFornecedorPainelDesempenhoRoute
   '/fornecedor/painel/extrato': typeof AppFornecedorPainelExtratoRoute
@@ -1397,6 +1406,7 @@ export interface FileRoutesByTo {
   '/api/oauth/$marketplace/start': typeof ApiOauthMarketplaceStartRoute
   '/api/pedidos/$orderId/etiqueta': typeof ApiPedidosOrderIdEtiquetaRoute
   '/api/pedidos/$orderId/nota-fiscal': typeof ApiPedidosOrderIdNotaFiscalRoute
+  '/api/publicacao/fotos-ia/$draftId': typeof ApiPublicacaoFotosIaDraftIdRoute
   '/api/publicacao/imagens/$imageId': typeof ApiPublicacaoImagensImageIdRoute
   '/api/suporte/anexos/$attachmentId': typeof ApiSuporteAnexosAttachmentIdRoute
   '/api/v1/financials/summary': typeof ApiV1FinancialsSummaryRoute
@@ -1496,7 +1506,6 @@ export interface FileRoutesById {
   '/_app/financeiro_/relatorio': typeof AppFinanceiroRelatorioRoute
   '/_app/fornecedores/$supplierId': typeof AppFornecedoresSupplierIdRoute
   '/_app/pedidos/$orderId': typeof AppPedidosOrderIdRoute
-  '/_app/pedidos/venda-manual': typeof AppPedidosVendaManualRoute
   '/_app/publicacoes/nova': typeof AppPublicacoesNovaRoute
   '/_app/suporte/$ticketId': typeof AppSuporteTicketIdRoute
   '/_app/suporte/novo': typeof AppSuporteNovoRoute
@@ -1531,6 +1540,7 @@ export interface FileRoutesById {
   '/_app/admin/clientes/$userId': typeof AppAdminClientesUserIdRoute
   '/_app/admin/fornecedores/$supplierId': typeof AppAdminFornecedoresSupplierIdRoute
   '/_app/admin/problemas/$problemId': typeof AppAdminProblemasProblemIdRoute
+  '/_app/admin/problemas/registros': typeof AppAdminProblemasRegistrosRoute
   '/_app/fornecedor/painel/conferir': typeof AppFornecedorPainelConferirRoute
   '/_app/fornecedor/painel/desempenho': typeof AppFornecedorPainelDesempenhoRoute
   '/_app/fornecedor/painel/extrato': typeof AppFornecedorPainelExtratoRoute
@@ -1570,6 +1580,7 @@ export interface FileRoutesById {
   '/api/oauth/$marketplace/start': typeof ApiOauthMarketplaceStartRoute
   '/api/pedidos/$orderId/etiqueta': typeof ApiPedidosOrderIdEtiquetaRoute
   '/api/pedidos/$orderId/nota-fiscal': typeof ApiPedidosOrderIdNotaFiscalRoute
+  '/api/publicacao/fotos-ia/$draftId': typeof ApiPublicacaoFotosIaDraftIdRoute
   '/api/publicacao/imagens/$imageId': typeof ApiPublicacaoImagensImageIdRoute
   '/api/suporte/anexos/$attachmentId': typeof ApiSuporteAnexosAttachmentIdRoute
   '/api/v1/financials/summary': typeof ApiV1FinancialsSummaryRoute
@@ -1668,7 +1679,6 @@ export interface FileRouteTypes {
     | '/financeiro/relatorio'
     | '/fornecedores/$supplierId'
     | '/pedidos/$orderId'
-    | '/pedidos/venda-manual'
     | '/publicacoes/nova'
     | '/suporte/$ticketId'
     | '/suporte/novo'
@@ -1703,6 +1713,7 @@ export interface FileRouteTypes {
     | '/admin/clientes/$userId'
     | '/admin/fornecedores/$supplierId'
     | '/admin/problemas/$problemId'
+    | '/admin/problemas/registros'
     | '/fornecedor/painel/conferir'
     | '/fornecedor/painel/desempenho'
     | '/fornecedor/painel/extrato'
@@ -1742,6 +1753,7 @@ export interface FileRouteTypes {
     | '/api/oauth/$marketplace/start'
     | '/api/pedidos/$orderId/etiqueta'
     | '/api/pedidos/$orderId/nota-fiscal'
+    | '/api/publicacao/fotos-ia/$draftId'
     | '/api/publicacao/imagens/$imageId'
     | '/api/suporte/anexos/$attachmentId'
     | '/api/v1/financials/summary'
@@ -1834,7 +1846,6 @@ export interface FileRouteTypes {
     | '/financeiro/relatorio'
     | '/fornecedores/$supplierId'
     | '/pedidos/$orderId'
-    | '/pedidos/venda-manual'
     | '/publicacoes/nova'
     | '/suporte/$ticketId'
     | '/suporte/novo'
@@ -1869,6 +1880,7 @@ export interface FileRouteTypes {
     | '/admin/clientes/$userId'
     | '/admin/fornecedores/$supplierId'
     | '/admin/problemas/$problemId'
+    | '/admin/problemas/registros'
     | '/fornecedor/painel/conferir'
     | '/fornecedor/painel/desempenho'
     | '/fornecedor/painel/extrato'
@@ -1908,6 +1920,7 @@ export interface FileRouteTypes {
     | '/api/oauth/$marketplace/start'
     | '/api/pedidos/$orderId/etiqueta'
     | '/api/pedidos/$orderId/nota-fiscal'
+    | '/api/publicacao/fotos-ia/$draftId'
     | '/api/publicacao/imagens/$imageId'
     | '/api/suporte/anexos/$attachmentId'
     | '/api/v1/financials/summary'
@@ -2006,7 +2019,6 @@ export interface FileRouteTypes {
     | '/_app/financeiro_/relatorio'
     | '/_app/fornecedores/$supplierId'
     | '/_app/pedidos/$orderId'
-    | '/_app/pedidos/venda-manual'
     | '/_app/publicacoes/nova'
     | '/_app/suporte/$ticketId'
     | '/_app/suporte/novo'
@@ -2041,6 +2053,7 @@ export interface FileRouteTypes {
     | '/_app/admin/clientes/$userId'
     | '/_app/admin/fornecedores/$supplierId'
     | '/_app/admin/problemas/$problemId'
+    | '/_app/admin/problemas/registros'
     | '/_app/fornecedor/painel/conferir'
     | '/_app/fornecedor/painel/desempenho'
     | '/_app/fornecedor/painel/extrato'
@@ -2080,6 +2093,7 @@ export interface FileRouteTypes {
     | '/api/oauth/$marketplace/start'
     | '/api/pedidos/$orderId/etiqueta'
     | '/api/pedidos/$orderId/nota-fiscal'
+    | '/api/publicacao/fotos-ia/$draftId'
     | '/api/publicacao/imagens/$imageId'
     | '/api/suporte/anexos/$attachmentId'
     | '/api/v1/financials/summary'
@@ -2189,6 +2203,7 @@ export interface RootRouteChildren {
   ApiOauthMarketplaceStartRoute: typeof ApiOauthMarketplaceStartRoute
   ApiPedidosOrderIdEtiquetaRoute: typeof ApiPedidosOrderIdEtiquetaRoute
   ApiPedidosOrderIdNotaFiscalRoute: typeof ApiPedidosOrderIdNotaFiscalRoute
+  ApiPublicacaoFotosIaDraftIdRoute: typeof ApiPublicacaoFotosIaDraftIdRoute
   ApiPublicacaoImagensImageIdRoute: typeof ApiPublicacaoImagensImageIdRoute
   ApiSuporteAnexosAttachmentIdRoute: typeof ApiSuporteAnexosAttachmentIdRoute
   ApiV1FinancialsSummaryRoute: typeof ApiV1FinancialsSummaryRoute
@@ -2592,13 +2607,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPedidosOrderIdRouteImport
       parentRoute: typeof AppRouteRoute
     }
-    '/_app/pedidos/venda-manual': {
-      id: '/_app/pedidos/venda-manual'
-      path: '/pedidos/venda-manual'
-      fullPath: '/pedidos/venda-manual'
-      preLoaderRoute: typeof AppPedidosVendaManualRouteImport
-      parentRoute: typeof AppRouteRoute
-    }
     '/_app/publicacoes/': {
       id: '/_app/publicacoes/'
       path: '/publicacoes'
@@ -2849,6 +2857,13 @@ declare module '@tanstack/react-router' {
       path: '/$problemId'
       fullPath: '/admin/problemas/$problemId'
       preLoaderRoute: typeof AppAdminProblemasProblemIdRouteImport
+      parentRoute: typeof AppAdminProblemasRouteRoute
+    }
+    '/_app/admin/problemas/registros': {
+      id: '/_app/admin/problemas/registros'
+      path: '/registros'
+      fullPath: '/admin/problemas/registros'
+      preLoaderRoute: typeof AppAdminProblemasRegistrosRouteImport
       parentRoute: typeof AppAdminProblemasRouteRoute
     }
     '/_app/fornecedor/painel/': {
@@ -3136,6 +3151,13 @@ declare module '@tanstack/react-router' {
       path: '/api/pedidos/$orderId/nota-fiscal'
       fullPath: '/api/pedidos/$orderId/nota-fiscal'
       preLoaderRoute: typeof ApiPedidosOrderIdNotaFiscalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/publicacao/fotos-ia/$draftId': {
+      id: '/api/publicacao/fotos-ia/$draftId'
+      path: '/api/publicacao/fotos-ia/$draftId'
+      fullPath: '/api/publicacao/fotos-ia/$draftId'
+      preLoaderRoute: typeof ApiPublicacaoFotosIaDraftIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/publicacao/imagens/$imageId': {
@@ -3438,12 +3460,14 @@ const AppAdminClientesRouteRouteWithChildren =
 
 interface AppAdminProblemasRouteRouteChildren {
   AppAdminProblemasProblemIdRoute: typeof AppAdminProblemasProblemIdRoute
+  AppAdminProblemasRegistrosRoute: typeof AppAdminProblemasRegistrosRoute
   AppAdminProblemasIndexRoute: typeof AppAdminProblemasIndexRoute
 }
 
 const AppAdminProblemasRouteRouteChildren: AppAdminProblemasRouteRouteChildren =
   {
     AppAdminProblemasProblemIdRoute: AppAdminProblemasProblemIdRoute,
+    AppAdminProblemasRegistrosRoute: AppAdminProblemasRegistrosRoute,
     AppAdminProblemasIndexRoute: AppAdminProblemasIndexRoute,
   }
 
@@ -3571,7 +3595,6 @@ interface AppRouteRouteChildren {
   AppFinanceiroExtratoRoute: typeof AppFinanceiroExtratoRoute
   AppFinanceiroRelatorioRoute: typeof AppFinanceiroRelatorioRoute
   AppPedidosOrderIdRoute: typeof AppPedidosOrderIdRoute
-  AppPedidosVendaManualRoute: typeof AppPedidosVendaManualRoute
   AppPublicacoesNovaRoute: typeof AppPublicacoesNovaRoute
   AppSuporteTicketIdRoute: typeof AppSuporteTicketIdRoute
   AppSuporteNovoRoute: typeof AppSuporteNovoRoute
@@ -3606,7 +3629,6 @@ const AppRouteRouteChildren: AppRouteRouteChildren = {
   AppFinanceiroExtratoRoute: AppFinanceiroExtratoRoute,
   AppFinanceiroRelatorioRoute: AppFinanceiroRelatorioRoute,
   AppPedidosOrderIdRoute: AppPedidosOrderIdRoute,
-  AppPedidosVendaManualRoute: AppPedidosVendaManualRoute,
   AppPublicacoesNovaRoute: AppPublicacoesNovaRoute,
   AppSuporteTicketIdRoute: AppSuporteTicketIdRoute,
   AppSuporteNovoRoute: AppSuporteNovoRoute,
@@ -3720,6 +3742,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiOauthMarketplaceStartRoute: ApiOauthMarketplaceStartRoute,
   ApiPedidosOrderIdEtiquetaRoute: ApiPedidosOrderIdEtiquetaRoute,
   ApiPedidosOrderIdNotaFiscalRoute: ApiPedidosOrderIdNotaFiscalRoute,
+  ApiPublicacaoFotosIaDraftIdRoute: ApiPublicacaoFotosIaDraftIdRoute,
   ApiPublicacaoImagensImageIdRoute: ApiPublicacaoImagensImageIdRoute,
   ApiSuporteAnexosAttachmentIdRoute: ApiSuporteAnexosAttachmentIdRoute,
   ApiV1FinancialsSummaryRoute: ApiV1FinancialsSummaryRoute,

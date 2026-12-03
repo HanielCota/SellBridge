@@ -21,6 +21,8 @@ export type DownloadImage = DownloadFile;
 export const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
 /** The whole exchange (DNS, connect, headers and body), so a host trickling bytes cannot hold it. */
 const DOWNLOAD_DEADLINE_MILLISECONDS = 30_000;
+/** Some hosts (Wikimedia, for one) answer 403 to a request without a User-Agent. */
+const DOWNLOAD_USER_AGENT = "SellBridge/1.0 (product photo download)";
 
 /** The photo's host resolved to a private, loopback or otherwise non-public address. */
 export class NonPublicImageAddressError extends Error {
@@ -91,6 +93,7 @@ export function downloadPublicFile(
         {
           lookup: publicOnlyLookup(resolveHost),
           agent: false,
+          headers: { "user-agent": DOWNLOAD_USER_AGENT },
           signal: AbortSignal.timeout(DOWNLOAD_DEADLINE_MILLISECONDS),
         },
         (response) => {

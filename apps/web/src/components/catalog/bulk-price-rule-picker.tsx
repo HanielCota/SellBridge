@@ -149,7 +149,9 @@ function MarginStepper({
           onPercentChange={onPercentChange}
         />
       </div>
-      {percentValid ? null : <p className="text-xs text-destructive">{MARGIN_RANGE_MESSAGE}</p>}
+      <div className="min-h-4">
+        {percentValid ? null : <p className="text-xs text-destructive">{MARGIN_RANGE_MESSAGE}</p>}
+      </div>
     </div>
   );
 }
@@ -205,7 +207,9 @@ function ProductMarginAdjust({
           onPercentChange={onPercentChange}
         />
       </div>
-      {valid ? null : <p className="text-xs text-destructive">{MARGIN_RANGE_MESSAGE}</p>}
+      <div className="min-h-4">
+        {valid ? null : <p className="text-xs text-destructive">{MARGIN_RANGE_MESSAGE}</p>}
+      </div>
     </div>
   );
 }

@@ -44,7 +44,7 @@ function deactivationImpact(sellers: readonly SupplierSellerStore[]): string {
   const reach =
     sellers.length === 0
       ? "Nenhuma loja vende este fornecedor agora."
-      : `${sellersSummary(sellers)} vendem este fornecedor: os anúncios dele nessas lojas ficam pausados, e os revendedores veem o aviso no sino.`;
+      : `${sellersSummary(sellers)} vendem este fornecedor: os anúncios dele nessas lojas ficam pausados, e os revendedores recebem uma notificação.`;
   return `${reach} Os produtos saem do catálogo e os pedidos existentes continuam.`;
 }
 
