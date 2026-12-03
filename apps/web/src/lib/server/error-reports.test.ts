@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { log, alert } = vi.hoisted(() => ({
+const { log, info, alert } = vi.hoisted(() => ({
   log: vi.fn<(event: string, fields: Record<string, unknown>) => void>(),
+  info: vi.fn<(event: string, fields: Record<string, unknown>) => void>(),
   alert: vi.fn<(event: string, fields: Record<string, unknown>) => void>(),
 }));
-vi.mock("@sellbridge/shared/logger", () => ({ logger: { warn: log, error: alert } }));
+vi.mock("@sellbridge/shared/logger", () => ({ logger: { warn: log, info, error: alert } }));
 const report = {
   id: "7a43cf86-6686-4b2b-a681-a51993ced5c0",
   occurredAt: "2026-10-12T22:00:00.000Z",
@@ -26,6 +27,7 @@ beforeEach(() => {
   vi.resetModules();
   vi.stubEnv("APP_URL", "https://app.example");
   log.mockClear();
+  info.mockClear();
   alert.mockClear();
 });
 afterEach(() => {
@@ -78,6 +80,22 @@ describe("diagnostic receiver", () => {
       reports: 20,
       windowMinutes: 5,
     });
+  });
+
+  it("logs a page that loaded late as information, outside the error count", async () => {
+    const { handleErrorReport } = await import("./error-reports");
+    const late = { ...report, name: "HydrationLateError", message: "Page became interactive" };
+
+    for (let index = 0; index < 25; index += 1) {
+      await handleErrorReport(request(late, "https://app.example", `198.51.100.${index}`));
+    }
+
+    expect(info).toHaveBeenCalledWith(
+      "web.hydration_late",
+      expect.objectContaining({ id: report.id }),
+    );
+    expect(log).not.toHaveBeenCalled();
+    expect(alert).not.toHaveBeenCalled();
   });
 
   it("rejects cross-origin, non-JSON, invalid and oversized reports without logging", async () => {
