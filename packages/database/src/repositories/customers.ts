@@ -1,24 +1,13 @@
 import type { CustomerSignals, CustomerStoreSignal } from "@sellbridge/shared/customer-health";
 import { STAFF_ROLES } from "@sellbridge/shared/staff-access";
 import { daysBefore } from "@sellbridge/shared/time";
-import {
-  and,
-  desc,
-  eq,
-  ilike,
-  ne,
-  notInArray,
-  or,
-  type SQL,
-  type SQLWrapper,
-  sql,
-} from "drizzle-orm";
+import { and, desc, eq, ne, notInArray, or, type SQL, type SQLWrapper, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../client.ts";
 import { member, tenantProfile, tickets, user } from "../schema/index.ts";
 import { isCountedOrder } from "./sql/counted-orders.ts";
 import { sqlIntegerSchema, timestampOf } from "./sql/raw-values.ts";
-import { containsPattern } from "./sql/search-pattern.ts";
+import { containsPattern, foldAccents } from "./sql/search-pattern.ts";
 import { responseDueAtSql } from "./support-deadline.ts";
 
 /** How far back the "recent activity" numbers look. */
@@ -190,12 +179,38 @@ function customerSupplier(supplierId: string | undefined): SQL | undefined {
   )`;
 }
 
+/**
+ * One search word, ignoring case and accents, against the person's name and e-mail, the name of
+ * any seller profile they own and the name of any shop still connected to one of those profiles.
+ */
+function customerMatchesWord(word: string): SQL {
+  const pattern = containsPattern(foldAccents(word));
+  return sql`(
+    sellbridge_fold(${user.name}) like ${pattern}
+    or sellbridge_fold(${user.email}) like ${pattern}
+    or exists (
+      select 1 from member m
+      join organization o on o.id = m.organization_id
+      where m.user_id = ${user.id} and m.role = 'owner' and o.kind = 'seller'
+        and (
+          sellbridge_fold(o.name) like ${pattern}
+          or exists (
+            select 1 from store_connections s
+            where s.tenant_id = o.id and s.status <> 'disconnected'
+              and sellbridge_fold(s.shop_name) like ${pattern}
+          )
+        )
+    )
+  )`;
+}
+
+/** Every word must match somewhere, in any order: "modamix carlos" finds Carlos of SHOPP MODAMIX. */
 function customerSearch(search: string | undefined): SQL | undefined {
-  if (!search) {
+  if (search === undefined) {
     return undefined;
   }
-  const pattern = containsPattern(search);
-  return or(ilike(user.name, pattern), ilike(user.email, pattern));
+  const words = search.split(/\s+/).filter((word) => word.length > 0);
+  return and(...words.map(customerMatchesWord));
 }
 
 /**

@@ -3,6 +3,7 @@ import { CHART_MARGIN, formatMoney, renderFrame } from "@/components/reports/cha
 import { TooltipCard, TooltipRow, type TooltipProps } from "@/components/reports/chart-tooltip";
 import { ChartContainer, ChartTooltip, type ChartConfig } from "@/components/ui/chart";
 import { niceScale } from "@/features/reports/chart-view";
+import { buildKpiStory } from "@/features/reports/kpi-story";
 import { formatAxisDate, formatTooltipDate } from "@/features/reports/dashboard-metrics";
 import type { SupplierSalesPageData } from "@/features/supplier-panel/sales-page/sales-page.queries";
 
@@ -12,12 +13,27 @@ const count = new Intl.NumberFormat("pt-BR");
 
 type Point = SupplierSalesPageData["series"][number];
 
-/** The hover card: the day, its orders, pieces and what the supplier receives. */
+/** Orders of the same bucket in the period before, by this period's date. */
+function previousOrdersByDate(data: SupplierSalesPageData): Map<string, number | null> {
+  const story = buildKpiStory(
+    data.series,
+    data.previousSeries,
+    { amount: (point) => point.orders },
+    data.previousOffsetDays,
+  );
+  return new Map(story.map((point) => [point.date, point.previous]));
+}
+
+/** The hover card: the day, its orders against the period before, pieces and what it receives. */
 function OrdersTooltip({
   active,
   payload,
   bucket,
-}: TooltipProps<Point> & { bucket: SupplierSalesPageData["bucket"] }) {
+  previousOrders,
+}: TooltipProps<Point> & {
+  bucket: SupplierSalesPageData["bucket"];
+  previousOrders: Map<string, number | null>;
+}) {
   const point = payload?.[0]?.payload;
   if (active !== true || point === undefined) {
     return null;
@@ -25,6 +41,11 @@ function OrdersTooltip({
   return (
     <TooltipCard title={formatTooltipDate(point.date, bucket)}>
       <TooltipRow color={BAR_COLOR} label="Pedidos" value={count.format(point.orders)} strong />
+      <TooltipRow
+        color="var(--muted-foreground)"
+        label="Antes"
+        value={count.format(previousOrders.get(point.date) ?? 0)}
+      />
       <TooltipRow
         color="var(--muted-foreground)"
         label="Unidades"
@@ -44,6 +65,7 @@ export function SalesOrdersChart({ data }: { data: SupplierSalesPageData }) {
   const scale = niceScale(data.series.map((point) => point.orders));
   const total = data.series.reduce((sum, point) => sum + point.orders, 0);
   const title = data.bucket === "week" ? "Pedidos por semana" : "Pedidos por dia";
+  const previousOrders = previousOrdersByDate(data);
   return (
     <section
       aria-labelledby="sales-orders-chart-title"
@@ -70,9 +92,16 @@ export function SalesOrdersChart({ data }: { data: SupplierSalesPageData }) {
             })}
             <ChartTooltip
               cursor={{ fill: "var(--foreground)", fillOpacity: 0.06 }}
-              content={<OrdersTooltip bucket={data.bucket} />}
+              content={<OrdersTooltip bucket={data.bucket} previousOrders={previousOrders} />}
             />
-            <Bar dataKey="orders" fill={BAR_COLOR} radius={[4, 4, 0, 0]} maxBarSize={28} />
+            <Bar
+              dataKey="orders"
+              fill={BAR_COLOR}
+              radius={[4, 4, 0, 0]}
+              maxBarSize={28}
+              // The card draws the plot in once it scrolls into view (PlotRevealOnView).
+              isAnimationActive={false}
+            />
           </BarChart>
         </ChartContainer>
       </figure>

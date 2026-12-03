@@ -59,7 +59,12 @@ describe("product CSV", () => {
     );
     expect(parsed.rows.map((row) => row.line)).toEqual([3, 6]);
     expect(parsed.errors).toEqual([
-      { line: 4, reason: "Custo: valor inválido; Estoque: valor inválido" },
+      {
+        line: 4,
+        reason:
+          'Custo: Não é um número (recebido: "xyz"). Escreva o valor em reais, como 12,90; ' +
+          'Estoque: Número negativo (recebido: "-1"). Use 0 quando não houver unidades',
+      },
       { line: 5, reason: "Quantidade de colunas diferente do cabeçalho" },
     ]);
   });
@@ -69,8 +74,8 @@ describe("product CSV", () => {
     expect(parsed.errors).toHaveLength(1);
     const reasons = parsed.errors[0]?.reason.split("; ") ?? [];
     expect(reasons).toEqual([
-      "Custo: valor inválido",
-      "Estoque: valor inválido",
+      'Custo: Não é um número (recebido: "xyz"). Escreva o valor em reais, como 12,90',
+      'Estoque: Número negativo (recebido: "-1"). Use 0 quando não houver unidades',
       expect.stringMatching(/^GTIN: "123" não é um código de barras válido/),
       expect.stringMatching(/^Peso: "0" deve ser um número em gramas/),
     ]);
@@ -80,7 +85,9 @@ describe("product CSV", () => {
     const parsed = parseProductCsv(`${header}\nA;Primeiro;0;1\nB;Segundo;0,01;1`);
     expect(parsed.errors).toHaveLength(1);
     expect(parsed.errors[0]?.line).toBe(2);
-    expect(parsed.errors[0]?.reason).toBe("Custo: valor inválido");
+    expect(parsed.errors[0]?.reason).toBe(
+      "Custo: Informe o custo do produto (recebido: R$ 0,00; esperado: acima de zero)",
+    );
   });
 
   it("rejects duplicated trimmed SKUs in the file", () => {
@@ -274,7 +281,9 @@ describe("stock above the limit in the team import", () => {
   it("still refuses a stock above the limit where the cap is off", () => {
     const parsed = parseProductCsv(`${header}\nA;Primeiro;1;99999999`);
 
-    expect(parsed.errors[0]?.reason).toBe("Estoque: valor inválido");
+    expect(parsed.errors[0]?.reason).toBe(
+      'Estoque: Acima do máximo aceito (recebido: "99999999"). Use no máximo 10000000',
+    );
     expect(parsed.stockCapped).toEqual([]);
   });
 
@@ -307,5 +316,84 @@ C;Outro;1;5;85176200;;`,
       "A planilha apagou o zero da frente de alguns códigos e nós completamos: NCM de 12 produtos e GTIN de 1 produto. Confira se estão certos antes de importar.",
     );
     expect(zerosRestoredNotice({ ncm: 0, cest: 0, gtin: 0 })).toBeNull();
+  });
+});
+
+const costReason = (cost: string) =>
+  parseProductCsv(`${header}\nA;Produto;${cost};1`).errors[0]?.reason;
+const stockReason = (stock: string) =>
+  parseProductCsv(`${header}\nA;Produto;10,00;${stock}`).errors[0]?.reason;
+
+describe("Brazilian number formats in the product CSV", () => {
+  it.each([
+    [
+      "R$ 10,90",
+      'Custo: Tem R$ ou espaço junto do número (recebido: "R$ 10,90"). Deixe só o número, como 12,90',
+    ],
+    ["1.234,56", 'Custo: Tem ponto de milhar (recebido: "1.234,56"). Escreva sem o ponto: 1234,56'],
+    ["1.000", 'Custo: Tem ponto de milhar (recebido: "1.000"). Escreva sem o ponto: 1000'],
+    [
+      "1,234",
+      'Custo: Não dá para saber onde começam os centavos (recebido: "1,234"). Use a vírgula só antes dos centavos, com até 2 números depois dela, como 12,90',
+    ],
+    [
+      "1.234.56",
+      'Custo: Não dá para saber onde começam os centavos (recebido: "1.234.56"). Use a vírgula só antes dos centavos, com até 2 números depois dela, como 12,90',
+    ],
+    ["-5,00", 'Custo: Número negativo (recebido: "-5,00"). Tire o sinal de menos'],
+    ["abc", 'Custo: Não é um número (recebido: "abc"). Escreva o valor em reais, como 12,90'],
+    ["", 'Custo: Célula vazia (recebido: ""). Preencha o valor, como 12,90'],
+    ["NaN", 'Custo: Célula vazia (recebido: ""). Preencha o valor, como 12,90'],
+    [
+      "1000000,01",
+      'Custo: Acima do máximo aceito (recebido: "1000000,01"). Confira o valor; o máximo é 1000000,00',
+    ],
+  ])("refuses the cost %j with the value and how to write it", (cost, reason) => {
+    expect(costReason(cost)).toBe(reason);
+  });
+
+  it.each([
+    ["1.000", 'Estoque: Tem ponto de milhar (recebido: "1.000"). Escreva sem o ponto: 1000'],
+    [
+      "2,5",
+      'Estoque: Estoque com casas decimais (recebido: "2,5"). Use um número inteiro de unidades, como 25',
+    ],
+    ["-3", 'Estoque: Número negativo (recebido: "-3"). Use 0 quando não houver unidades'],
+    [
+      "dez",
+      'Estoque: Não é um número (recebido: "dez"). Escreva a quantidade só com números, como 25',
+    ],
+    [
+      "",
+      'Estoque: Célula vazia (recebido: ""). Preencha a quantidade; use 0 quando não houver unidades',
+    ],
+  ])("refuses the stock %j with the value and how to write it", (stock, reason) => {
+    expect(stockReason(stock)).toBe(reason);
+  });
+
+  it("reads plain amounts with either decimal separator into integer cents", () => {
+    const parsed = parseProductCsv(`${header}\nA;Um;12;0\nB;Dois;12,9;10000000\nC;Tres;12.90;7`);
+
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.rows.map((row) => [row.product.costCents, row.product.stock])).toEqual([
+      [1200, 0],
+      [1290, 10_000_000],
+      [1290, 7],
+    ]);
+  });
+
+  it("names the suggested price and keeps an empty one optional", () => {
+    const parsed = parseProductCsv(
+      `${header};preco_sugerido\nA;Um;10,00;1;1.999,90\nB;Dois;10,00;1;`,
+    );
+
+    expect(parsed.errors).toEqual([
+      {
+        line: 2,
+        reason:
+          'Preço sugerido: Tem ponto de milhar (recebido: "1.999,90"). Escreva sem o ponto: 1999,90',
+      },
+    ]);
+    expect(parsed.rows[0]?.product.suggestedPriceCents).toBeUndefined();
   });
 });

@@ -4,7 +4,7 @@ import { responsePromise } from "./support-copy";
 describe("responsePromise", () => {
   it("states the support hours, never a business-day promise", () => {
     expect(responsePromise("normal")).toBe(
-      "Atendimento todos os dias, das 8h às 18h (horário de Brasília). A resposta chega por e-mail e no sino.",
+      "Atendimento todos os dias, das 8h às 18h (horário de Brasília). A resposta chega aqui e nas notificações.",
     );
   });
 

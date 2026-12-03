@@ -65,7 +65,10 @@ function SplitBar({ parts }: { parts: readonly MoneyPart[] }) {
     return null;
   }
   return (
-    <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full" aria-hidden="true">
+    <div
+      className="money-split flex h-3 w-full gap-0.5 overflow-hidden rounded-full"
+      aria-hidden="true"
+    >
       {shown.map((part) => (
         <div
           key={part.key}
@@ -128,7 +131,7 @@ function WhereMoneyWent({ current, previous }: { current: SalesSummary; previous
       note="Valor, parte das vendas e mudança em relação ao período anterior."
     >
       <SplitBar parts={parts} />
-      <ul className="mt-2 divide-y divide-border">
+      <ul className="motion-list mt-2 divide-y divide-border">
         {parts.map((part) => (
           <PartRow key={part.key} part={part} />
         ))}

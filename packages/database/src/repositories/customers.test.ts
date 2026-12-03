@@ -315,3 +315,81 @@ describe("who the customer list holds", () => {
     }
   });
 });
+
+async function searchIds(search: string): Promise<string[]> {
+  const customers = await listCustomerSignals(database, { search });
+  return customers.map((customer) => customer.id);
+}
+
+describe("customer search", () => {
+  const personMarker = randomUUID().slice(0, 8);
+  const storeMarker = randomUUID().slice(0, 8);
+  const accountMarker = randomUUID().slice(0, 8);
+  const carlosId = randomUUID();
+  let profiles: Awaited<ReturnType<typeof createTestTenants>>;
+
+  beforeAll(async () => {
+    profiles = await createTestTenants(database, 1);
+    const [profile] = profiles.ids;
+    if (profile == null) {
+      throw new Error(`expected 1 test profile, got ${profiles.ids.length}`);
+    }
+    await database
+      .update(organization)
+      .set({ name: `Ateliê ${accountMarker}` })
+      .where(eq(organization.id, profile));
+    const now = new Date();
+    await database.insert(user).values({
+      id: carlosId,
+      name: `Carlos Henrique Conceição ${personMarker}`,
+      email: `carlos-${personMarker}@sellbridge.test`,
+      emailVerified: true,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await database.insert(member).values({
+      id: randomUUID(),
+      organizationId: profile,
+      userId: carlosId,
+      role: "owner",
+      createdAt: now,
+    });
+    await upsertStoreConnection(database, {
+      tenantId: profile,
+      marketplace: "mock",
+      externalShopId: `modamix-${storeMarker}`,
+      shopName: `SHOPP MODAMIX ${storeMarker}`,
+      accessTokenEnc: "enc",
+      refreshTokenEnc: "enc",
+      expiresAt: new Date(now.getTime() + DAY),
+    });
+  });
+
+  afterAll(async () => {
+    await database.delete(user).where(eq(user.id, carlosId));
+    await profiles.cleanup();
+  });
+
+  it("finds a customer by person name and store name together", async () => {
+    expect(await searchIds("carlos henrique modamix")).toContain(carlosId);
+    expect(await searchIds(`carlos henrique modamix ${storeMarker}`)).toEqual([carlosId]);
+  });
+
+  it("finds a customer with the words in any order", async () => {
+    expect(await searchIds(`${storeMarker} modamix henrique carlos`)).toEqual([carlosId]);
+  });
+
+  it("ignores accents and case on both sides", async () => {
+    expect(await searchIds(`CONCEICAO ${personMarker}`)).toEqual([carlosId]);
+    expect(await searchIds(`atelie ${accountMarker}`)).toEqual([carlosId]);
+    expect(await searchIds(`Ateliê ${accountMarker}`)).toEqual([carlosId]);
+  });
+
+  it("finds a customer by the store name alone", async () => {
+    expect(await searchIds(`shopp modamix ${storeMarker}`)).toEqual([carlosId]);
+  });
+
+  it("returns nobody when one word matches nothing", async () => {
+    expect(await searchIds(`carlos ${personMarker} ${randomUUID()}`)).toEqual([]);
+  });
+});

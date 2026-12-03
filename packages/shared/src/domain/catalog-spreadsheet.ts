@@ -204,9 +204,12 @@ export function tooManyProductsError() {
   );
 }
 
+/** Digits with one optional decimal point: `Number` alone also reads "0x10" and "1e3". */
+const PLAIN_DECIMAL = /^-?\d+(?:\.\d+)?$/;
+
 function parseDecimal(text: string): number | null {
   const normalized = text.replace(/[R$\s]/g, "").replace(",", ".");
-  if (normalized.length === 0) {
+  if (!PLAIN_DECIMAL.test(normalized)) {
     return null;
   }
 

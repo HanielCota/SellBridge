@@ -147,9 +147,21 @@ test("reseller tracks an order by code, by order number, by hand and from the or
   await lookAgain;
   await expect(manual).toBeVisible();
 
+  // A text that is neither a code nor an order number is the field's own message, and it takes
+  // the previous result off the screen: never a second message beside the field's.
   await searchBox.fill("AB12");
   await page.getByRole("button", { name: "Rastrear" }).click();
-  await expect(page.getByText(/Confira o que foi digitado/)).toBeVisible();
+  await expect(searchBox).toHaveAccessibleDescription(/Confira: código como/);
+  await expect(manual).toBeHidden();
+  await searchBox.fill(manualCode);
+  await page.getByRole("button", { name: "Rastrear" }).click();
+  await expect(manual).toBeVisible();
+  await searchBox.fill("");
+  await page.getByRole("button", { name: "Rastrear" }).click();
+  await expect(searchBox).toHaveAccessibleDescription(
+    "Digite o código de rastreio ou o número do pedido",
+  );
+  await expect(manual).toBeHidden();
 
   // The orders on their way can be opened with a tap, and on a phone the result comes into view.
   await page.setViewportSize({ width: 390, height: 420 });

@@ -70,6 +70,8 @@ async function catalogWrite<TResult>(write: () => Promise<TResult>): Promise<TRe
     if (isAppError(error)) {
       throw error;
     }
+    // The admin only reads "avise o time técnico": the team needs the real reason in the logs.
+    logger.error("admin_catalog.write_failed", { error });
     throw new AppError(
       "CONFLICT",
       "O catálogo não foi salvo. Tente de novo em alguns segundos; se repetir, avise o time técnico.",

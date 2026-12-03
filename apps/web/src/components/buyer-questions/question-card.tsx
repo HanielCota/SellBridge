@@ -125,7 +125,7 @@ function AnswerForm({ question }: { question: BuyerQuestionRow }) {
         {shownProblem}
       </p>
       <Button type="submit" size="lg" className="w-full sm:w-auto" disabled={sending}>
-        {sending ? "Enviando..." : "Responder"}
+        {sending ? "Enviando…" : "Responder"}
       </Button>
     </form>
   );

@@ -37,6 +37,7 @@ import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
 import { prefetchOnServer } from "@/lib/prefetch";
 import { useTabProfileLink } from "@/lib/tab-profile";
+import { cn } from "@/lib/utils";
 
 /**
  * The statement: every sale, cancellation and refund of the period, order by order. The totals
@@ -79,13 +80,33 @@ function StatementPage() {
   );
 }
 
+/** The statement in its own shape while it loads: title, tools, a day heading and its rows. */
 function StatementSkeleton() {
   return (
     <output className="block space-y-4" aria-busy="true" aria-label="Carregando extrato">
-      <Skeleton className="h-10 w-72 max-w-full rounded-xl" />
-      <div className="space-y-px overflow-hidden rounded-3xl">
+      <Skeleton className="h-6 w-72 max-w-full" />
+      <div className="flex gap-2">
+        <Skeleton className="h-11 flex-1 rounded-xl" />
+        <Skeleton className="h-11 w-24 rounded-xl" />
+        <Skeleton className="h-11 w-24 rounded-xl" />
+      </div>
+      <div className="flex items-baseline justify-between px-1 pt-2">
+        <Skeleton className="h-4 w-24" />
+        <Skeleton className="h-3.5 w-28" />
+      </div>
+      <div className="surface-card overflow-hidden rounded-3xl bg-card">
         {SKELETON_ROWS.map((key) => (
-          <Skeleton key={key} className="h-[68px] rounded-none" />
+          <div key={key} className="flex items-center gap-3.5 px-5 py-3">
+            <Skeleton className="size-11 shrink-0 rounded-xl" />
+            <div className="w-full space-y-1.5">
+              <Skeleton className="h-4 w-48 max-w-full" />
+              <Skeleton className="h-3.5 w-32" />
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1.5">
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-3.5 w-14" />
+            </div>
+          </div>
         ))}
       </div>
     </output>
@@ -118,6 +139,7 @@ function StatementContent() {
           dayTotals={hasFilters ? null : new Map(days.map((total) => [total.date, total]))}
           byDay={search.sort === "orderedAt"}
           showStore={stores.length > 1}
+          loadingNext={query.isPlaceholderData}
           onPageChange={(page) => updateSearch({ page })}
         />
       </SupplierCreditsProvider>
@@ -132,6 +154,7 @@ function FinancialOrders({
   dayTotals,
   byDay,
   showStore,
+  loadingNext,
   onPageChange,
 }: {
   readonly orders: Paginated<OrderFinancialRow>;
@@ -140,13 +163,23 @@ function FinancialOrders({
   readonly dayTotals: ReadonlyMap<string, DayTotal> | null;
   readonly byDay: boolean;
   readonly showStore: boolean;
+  readonly loadingNext: boolean;
   readonly onPageChange: (page: number) => void;
 }) {
   if (orders.items.length === 0) {
     return <FinancialEmptyState hasFilters={hasFilters} day={day} />;
   }
+  // A new set of orders (page, filter, order) enters again; the same rows refreshed stay still,
+  // and the old ones dim while the next set loads.
   return (
-    <div className="space-y-4">
+    <div
+      key={`${orders.page}|${orders.items.map((row) => row.id).join()}`}
+      aria-busy={loadingNext}
+      className={cn(
+        "space-y-4 transition-opacity motion-reduce:transition-none",
+        loadingNext && "opacity-60",
+      )}
+    >
       <OrderStatement
         rows={orders.items}
         dayTotals={dayTotals}

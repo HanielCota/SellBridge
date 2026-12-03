@@ -7,7 +7,6 @@ export const RESELLER_BLING_OUTCOMES = [
   "indisponivel",
   "sem_empresa",
   "sem_permissao",
-  "visita",
   "cancelado",
   "expirado",
   "falhou",
@@ -41,7 +40,6 @@ export const RESELLER_BLING_OUTCOME_MESSAGES: Readonly<
     text: "Cadastre o CNPJ da sua empresa em Meu cadastro para emitir a nota de venda pelo Bling.",
   },
   sem_permissao: { ok: false, text: "Só quem faz parte desta conta pode conectar o Bling dela." },
-  visita: { ok: false, text: "Durante a visita da equipe não dá para conectar o Bling da conta." },
   cancelado: {
     ok: false,
     text: "A conexão foi cancelada no Bling. Clique em Conectar meu Bling quando quiser tentar de novo.",

@@ -47,6 +47,8 @@ const RECORDED_WARNINGS: Readonly<Record<string, (fields: Record<string, unknown
   "order.auto_forward_gave_up": () => true,
   "order.auto_forward_deferred": () => true,
   "store.held_event_check_failed": () => true,
+  // Warned once, in the order check round right after the store lost its access.
+  "store.order_check_without_access": () => true,
   "erp.catalog_read_unconfigured": () => true,
   "erp.catalog_export_unconfigured": () => true,
 };
@@ -61,7 +63,11 @@ interface AreaRule {
 const AREA_RULES: readonly AreaRule[] = [
   { area: "claims", events: /^claim\./, queues: /^marketplace-claim-sweep$/ },
   { area: "sync", events: /^listing\.sync|stock|price_sync/, queues: /stock-price-sync/ },
-  { area: "publishing", events: /^listing\.|publish|description/, queues: /^publish-/ },
+  {
+    area: "publishing",
+    events: /^listing\.|^listing_ai\.|publish|description/,
+    queues: /^publish-|^listing-ai-/,
+  },
   { area: "invoices", events: /^erp\.|^bling\.|invoice|nfe|fiscal/, queues: /^erp-/ },
   {
     area: "payments",

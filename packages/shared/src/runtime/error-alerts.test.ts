@@ -97,28 +97,21 @@ describe("error alerts", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("sends the same event once per cooldown and counts the repeats", async () => {
+  it("alerts a failure from each queue, though the queues log under the same event", async () => {
     const fetchMock = okFetch();
-    let now = 1_000_000;
     uninstall = installErrorAlerts({
       webhookUrl: WEBHOOK_URL,
-      service: "web",
+      service: "worker",
       fetch: fetchMock,
-      now: () => now,
-      cooldownMilliseconds: 60_000,
     });
-    logger.error("health.database_unreachable", {});
-    logger.error("health.database_unreachable", {});
-    logger.error("health.database_unreachable", {});
-    logger.error("other.failure", {});
-    await flush();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
 
-    now += 60_000;
-    logger.error("health.database_unreachable", {});
+    logger.error("worker.error", { queue: "stock-sync" });
+    logger.error("worker.error", { queue: "erp-invoices" });
+    logger.error("worker.error", { queue: "stock-sync" });
     await flush();
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-    expect(sentBody(fetchMock, 2).text).toContain("2 repetições");
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(sentBody(fetchMock, 1).text).toContain("erp-invoices");
   });
 
   it("keeps a long error short enough for chat webhooks", async () => {
@@ -151,5 +144,144 @@ describe("error alerts", () => {
       "alerts.delivery_failed",
       expect.objectContaining({ status: 500 }),
     );
+  });
+});
+
+function storeWithoutAccess(storeId: string, reason = "sem acesso"): void {
+  logger.error("store.order_check_without_access", {
+    reason,
+    storeConnectionId: storeId,
+    queue: "order-check",
+    problemKey: `order-check-access:${storeId}`,
+  });
+}
+
+describe("error alerts for a failure that keeps happening", () => {
+  const HOUR = 60 * 60 * 1000;
+  let now = 0;
+
+  function install(fetchMock: FetchMock): void {
+    uninstall = installErrorAlerts({
+      webhookUrl: WEBHOOK_URL,
+      service: "worker",
+      fetch: fetchMock,
+      now: () => now,
+    });
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    now = Date.parse("2026-11-21T21:56:00Z");
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("alerts the first failure and stays quiet on repeats within the day", async () => {
+    const fetchMock = okFetch();
+    install(fetchMock);
+
+    storeWithoutAccess("store-a");
+    for (let check = 1; check <= 20; check += 1) {
+      now += 15 * 60 * 1000;
+      storeWithoutAccess("store-a");
+    }
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(sentBody(fetchMock).text).toContain("erro: store.order_check_without_access");
+  });
+
+  it("sends one reminder a day with since when and how many times", async () => {
+    const fetchMock = okFetch();
+    install(fetchMock);
+
+    storeWithoutAccess("store-a");
+    for (let check = 1; check <= 96; check += 1) {
+      now += 15 * 60 * 1000;
+      storeWithoutAccess("store-a");
+    }
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const reminder = sentBody(fetchMock, 1).text;
+    expect(reminder).toContain("ainda com erro: store.order_check_without_access");
+    expect(reminder).toContain("desde 21/11, 18:56");
+    expect(reminder).toContain("97 vezes");
+  });
+
+  it("reports the recovery once after two quiet hours", async () => {
+    const fetchMock = okFetch();
+    install(fetchMock);
+    storeWithoutAccess("store-a");
+    now += 15 * 60 * 1000;
+    storeWithoutAccess("store-a");
+
+    now += 2 * HOUR;
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    now += 5 * HOUR;
+    await vi.advanceTimersByTimeAsync(30 * 60 * 1000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const recovery = sentBody(fetchMock, 1).text;
+    expect(recovery).toContain("voltou a funcionar: store.order_check_without_access");
+    expect(recovery).toContain("2 vezes");
+  });
+
+  it("does not report a recovery for a failure that happened only once", async () => {
+    const fetchMock = okFetch();
+    install(fetchMock);
+    storeWithoutAccess("store-a");
+
+    now += 3 * HOUR;
+    await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("alerts again when the failure comes back after recovering", async () => {
+    const fetchMock = okFetch();
+    install(fetchMock);
+    storeWithoutAccess("store-a");
+    now += 15 * 60 * 1000;
+    storeWithoutAccess("store-a");
+
+    now += 3 * HOUR;
+    storeWithoutAccess("store-a");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(sentBody(fetchMock, 1).text).toContain("voltou a funcionar");
+    expect(sentBody(fetchMock, 2).text).toContain("erro: store.order_check_without_access");
+  });
+
+  it("alerts at once a different cause or a different store", async () => {
+    const fetchMock = okFetch();
+    install(fetchMock);
+
+    storeWithoutAccess("store-a");
+    storeWithoutAccess("store-a", "token recusado pelo canal");
+    storeWithoutAccess("store-b");
+    storeWithoutAccess("store-a");
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("holds a flood of new causes under one event to five alerts per five minutes", async () => {
+    const fetchMock = okFetch();
+    install(fetchMock);
+
+    for (let store = 0; store < 8; store += 1) {
+      storeWithoutAccess(`store-${"abcdefgh"[store]}`, `motivo ${"abcdefgh"[store]}`);
+    }
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(5);
+
+    now += 5 * 60 * 1000;
+    storeWithoutAccess("store-h", "motivo h");
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(6);
   });
 });

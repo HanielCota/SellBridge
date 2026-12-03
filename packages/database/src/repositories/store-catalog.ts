@@ -51,7 +51,7 @@ export interface StoreCatalogRequest {
   storeId?: string | undefined;
   /** The supplier picked in the URL; ignored unless the chosen store sells it. */
   supplierId?: string | undefined;
-  filters: Omit<SellableCatalogFilters, "supplierId" | "supplierIds">;
+  filters: Omit<SellableCatalogFilters, "supplierId" | "supplierIds" | "publishedInStoreId">;
 }
 
 /** The supplier chosen in the onboarding; only an active public supplier counts. */
@@ -135,7 +135,11 @@ function splitByActive(found: readonly { id: string; name: string; active: boole
 async function listScopeProducts(
   database: Database,
   tenantId: string,
-  query: { supplierIds: readonly string[]; filters: StoreCatalogRequest["filters"] },
+  query: {
+    supplierIds: readonly string[];
+    storeId: string | null;
+    filters: StoreCatalogRequest["filters"];
+  },
   pagination: Pagination,
 ): Promise<Paginated<StoreCatalogProduct>> {
   // One clock for the sort and the badges, so "Mais vendidos" ranks by the numbers shown.
@@ -143,7 +147,13 @@ async function listScopeProducts(
   const products = await listSellableCatalog(
     database,
     tenantId,
-    { ...query.filters, supplierIds: query.supplierIds, now },
+    {
+      ...query.filters,
+      supplierIds: query.supplierIds,
+      // "Published" means listed in the store on screen, not in any other (decision of 02/12/2026).
+      publishedInStoreId: query.storeId ?? undefined,
+      now,
+    },
     pagination,
   );
   const unitsByProduct = await countRecentUnitsSold(
@@ -191,7 +201,7 @@ export async function listStoreCatalog(
     listScopeProducts(
       database,
       tenantId,
-      { supplierIds: shownIds, filters: request.filters },
+      { supplierIds: shownIds, storeId: scope.storeId, filters: request.filters },
       pagination,
     ),
     listSupplierCategories(database, shownIds),

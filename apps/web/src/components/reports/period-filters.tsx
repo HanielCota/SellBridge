@@ -47,7 +47,8 @@ const SEGMENT_LABELS: Record<PeriodChoice, string> = {
   "180d": "6 meses",
   "365d": "12 meses",
   month: "Este mês",
-  custom: "Personalizado",
+  // Same name as the overview's period switcher.
+  custom: "Escolher datas",
 };
 
 interface PeriodFiltersProps<Period extends PeriodChoice> {
@@ -74,7 +75,7 @@ export function PeriodFilters<Period extends PeriodChoice>({
   resolvedTo,
   onChange,
 }: PeriodFiltersProps<Period>) {
-  // Opens the calendar right away when the user picks "Personalizado", not on page load.
+  // Opens the calendar right away when the user picks "Escolher datas", not on page load.
   const [openCalendar, setOpenCalendar] = useState(false);
   const offered: readonly PeriodChoice[] = presets ?? PERIOD_PRESETS;
   const isOffered = (value: PeriodChoice): value is Period => offered.includes(value);
@@ -148,7 +149,10 @@ export function PeriodMenu<Value extends string>({
           aria-label={`Período: ${chosenLabel}`}
         >
           <Icon icon={CustomPeriodIcon} aria-hidden="true" />
-          {chosenLabel}
+          {/* "Tudo" alone does not say it is the period. */}
+          <span>
+            <span className="text-muted-foreground">Período:</span> {chosenLabel}
+          </span>
           <Icon icon={AltArrowDownIcon} aria-hidden="true" className="text-muted-foreground" />
         </Button>
       </DropdownMenuTrigger>

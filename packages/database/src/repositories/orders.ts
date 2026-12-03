@@ -29,6 +29,8 @@ export interface IncomingOrder {
   externalOrderId: string;
   status: (typeof orders.$inferInsert)["status"];
   totalCents: number;
+  /** True when the channel did not confirm the total this time: a stored total is kept. */
+  totalIsEstimate?: boolean | undefined;
   /** Omitted when the channel has yet to report its fee. */
   marketplaceFeeCents?: number | undefined;
   /** Money given back to the buyer so far; omitted when the source does not report it. */
@@ -238,21 +240,11 @@ async function updateExistingOrder(
       marketplacePackId: write.order.packId ?? existing.marketplacePackId,
     })
     .where(eq(orders.id, existing.id));
-  // Re-deliveries of the same status (retries, total changes) are not news to integrators.
   if (existing.status !== write.order.status) {
     await recordOrderStatusChange(write.transaction, {
       tenantId: write.tenantId,
       orderId: existing.id,
       status: write.order.status,
-    });
-    await recordApiEvent(write.transaction, {
-      tenantId: write.tenantId,
-      type: "order.status_changed",
-      data: orderEventData(write, {
-        orderId: existing.id,
-        orderedAt: existing.orderedAt,
-        previousStatus: existing.status,
-      }),
     });
   }
   return {
@@ -331,15 +323,6 @@ async function createOrder(write: OrderWrite): Promise<OrderWriteResult | null> 
     status: order.status,
     at: order.orderedAt,
   });
-  await recordApiEvent(write.transaction, {
-    tenantId: write.tenantId,
-    type: "order.created",
-    data: orderEventData(write, {
-      orderId: created.id,
-      orderedAt: order.orderedAt,
-      previousStatus: null,
-    }),
-  });
   return {
     status: "created",
     orderId: created.id,
@@ -406,6 +389,9 @@ async function writeOrder(write: OrderWrite): Promise<UpsertOrderResult> {
     )
     .for("update");
   if (existing) {
+    // A total the channel did not confirm (no discount known) never replaces a stored one.
+    const totalCents =
+      write.order.totalIsEstimate === true ? existing.totalCents : write.order.totalCents;
     const status = keptProgress(
       existing.status,
       await reconciledOrderStatus(
@@ -414,10 +400,8 @@ async function writeOrder(write: OrderWrite): Promise<UpsertOrderResult> {
         keptFinalStatus(existing.status, write.order.status),
       ),
     );
-    const updated = await updateExistingOrder(
-      { ...write, order: { ...write.order, status } },
-      existing,
-    );
+    const settled = { ...write, order: { ...write.order, status, totalCents } };
+    const updated = await updateExistingOrder(settled, existing);
     if (status === "cancelled") {
       await cancelQueuedParcelsOfCancelledSale(write.transaction, existing);
     }
@@ -426,9 +410,10 @@ async function writeOrder(write: OrderWrite): Promise<UpsertOrderResult> {
       tenantId: write.tenantId,
       orderId: existing.id,
       status,
-      totalCents: write.order.totalCents,
+      totalCents,
       refundedCents: write.order.refundedCents,
     });
+    await announceOrderChange(settled, updated, existing.orderedAt);
     return { ...updated, stockMoves };
   }
   const created = await createOrder(write);
@@ -445,7 +430,33 @@ async function writeOrder(write: OrderWrite): Promise<UpsertOrderResult> {
     totalCents: write.order.totalCents,
     refundedCents: write.order.refundedCents,
   });
+  await announceOrderChange(write, created, write.order.orderedAt);
   return { ...created, stockMoves };
+}
+
+/**
+ * The API event of an order write. Runs last in the transaction: recording it caps every later
+ * lock wait at a few seconds (see recordApiEvent), and the stock moves before it may wait longer
+ * on a supplier import.
+ */
+async function announceOrderChange(
+  write: OrderWrite,
+  result: OrderWriteResult,
+  orderedAt: Date,
+): Promise<void> {
+  // Re-deliveries of the same status (retries, total changes) are not news to integrators.
+  if (result.previousStatus === result.orderStatus) {
+    return;
+  }
+  await recordApiEvent(write.transaction, {
+    tenantId: write.tenantId,
+    type: result.status === "created" ? "order.created" : "order.status_changed",
+    data: orderEventData(write, {
+      orderId: result.orderId,
+      orderedAt,
+      previousStatus: result.previousStatus,
+    }),
+  });
 }
 
 /**
@@ -570,19 +581,21 @@ export async function recordManualOrder(
       await assertBillingSaleAccess(transaction, tenantId, order.billing, tenantCreatedAt);
     }
 
-    const created = await createOrder({
+    const write = {
       transaction,
       tenantId,
       storeConnectionId,
       order: incoming,
       listingsByExternalId,
-    });
+    };
+    const created = await createOrder(write);
     if (created === null) {
       throw conflictError(
         `Já existe uma venda com o número ${order.externalOrderId} neste canal. Confira o número do pedido.`,
       );
     }
     const stockMoves = await applyStockMoves(transaction, created.orderId, "paid");
+    await announceOrderChange(write, created, incoming.orderedAt);
     return { ...created, stockMoves };
   });
   const reserved = await reserveOrderShortages(database, result.orderId);

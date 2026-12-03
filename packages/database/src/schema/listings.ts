@@ -27,9 +27,8 @@ export const listingFamilies = pgTable(
     tenantId: text()
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),
-    modelId: uuid()
-      .notNull()
-      .references(() => productModels.id, { onDelete: "restrict" }),
+    /** The supplier grid; null for products the reseller grouped herself when publishing. */
+    modelId: uuid().references(() => productModels.id, { onDelete: "restrict" }),
     /** The family name the marketplace groups the items by (Mercado Livre's family_name). */
     name: text().notNull(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
@@ -65,6 +64,14 @@ export const listings = pgTable(
      * cascades to its families and listings together, whatever order Postgres removes them in.
      */
     familyId: uuid().references(() => listingFamilies.id, { onDelete: "no action" }),
+    /**
+     * The colour and size the reseller confirmed for a product she grouped herself; null when the
+     * product is a grid combination with its own colour and size, or a plain listing.
+     */
+    variantColor: text(),
+    variantSize: text(),
+    /** The gallery the reseller chose with AI photos at publish time; null = the supplier's photos. */
+    imageUrls: text().array(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true })
       .defaultNow()

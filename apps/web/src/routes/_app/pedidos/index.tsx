@@ -8,8 +8,8 @@ import {
   type OrderReviewSearch,
 } from "@sellbridge/shared/schemas";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
-import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
-import { useCallback, useState, type ReactNode } from "react";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
+import { useCallback, useState } from "react";
 import type { z } from "zod";
 import { FilterPanel, ListToolbar } from "@/components/data/list-toolbar";
 import { PaginationBar } from "@/components/data/pagination-bar";
@@ -20,6 +20,7 @@ import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { Operations, operationsQuery } from "@/components/fulfillment/operations";
 import { OrderTracking } from "@/components/tracking/order-tracking";
+import { ManualSaleDialog } from "@/components/manual-sales/manual-sale-dialog";
 import { ReviewAction } from "@/components/orders/review-action";
 import { ReviewDialog, type ReviewTarget } from "@/components/orders/review-dialog";
 import { OrderStatusBadge } from "@/components/reports/order-status-badge";
@@ -104,19 +105,19 @@ const VIEW_DESCRIPTIONS: Readonly<Record<OrdersSearch["view"], string>> = {
 };
 
 /** Sales from Shopee and TikTok Shop, which have no integration yet, are registered by hand. */
-function ManualSaleLink() {
+function ManualSaleButton({ onOpen }: { onOpen: () => void }) {
   return (
-    <Button asChild>
-      <Link to="/pedidos/venda-manual">
-        <Icon icon={AddIcon} aria-hidden="true" />
-        Registrar venda manual
-      </Link>
+    <Button type="button" onClick={onOpen}>
+      <Icon icon={AddIcon} aria-hidden="true" />
+      Registrar venda manual
     </Button>
   );
 }
 
 function OrdersPage() {
   const [target, setTarget] = useState<ReviewTarget | null>(null);
+  const [manualSaleOpen, setManualSaleOpen] = useState(false);
+  const manualSaleButton = <ManualSaleButton onOpen={() => setManualSaleOpen(true)} />;
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const router = useRouter();
@@ -136,21 +137,21 @@ function OrdersPage() {
     <>
       <PageHeader title="Pedidos" description={VIEW_DESCRIPTIONS[search.view]} />
       {search.view === "operations" ? (
-        <Operations search={search} onChange={updateOperations} action={<ManualSaleLink />} />
+        <Operations search={search} onChange={updateOperations} action={manualSaleButton} />
       ) : null}
       {search.view === "reviews" ? (
         <>
-          <OrderFilters action={<ManualSaleLink />} />
+          <OrderFilters />
           <OrderList onReview={setTarget} />
         </>
       ) : null}
       {search.view === "tracking" ? (
         <OrderTracking
-          action={<ManualSaleLink />}
           trackOrder={search.trackOrder}
           onTrackOrder={(trackOrder) => updateOperations({ trackOrder })}
         />
       ) : null}
+      <ManualSaleDialog open={manualSaleOpen} onOpenChange={setManualSaleOpen} />
       <ReviewDialog
         target={target}
         onOpenChange={(open) => {
@@ -169,10 +170,10 @@ const REVIEW_GROUP_OPTIONS = REVIEW_FILTERS.map((value) => ({
 }));
 
 /**
- * Search on the left; which orders to show (to review, reviewed, all) inside "Filtros"; the page's
- * action last, as on every Pedidos view.
+ * Search on the left; which orders to show (to review, reviewed, all) inside "Filtros". No page
+ * action here: the "Avaliar" on each row is what this view is for.
  */
-function OrderFilters({ action }: { action: ReactNode }) {
+function OrderFilters() {
   const search = Route.useSearch();
   const updateSearch = useOrdersNavigation();
   const { term, setTerm } = useUrlSearchQuery({
@@ -181,7 +182,6 @@ function OrderFilters({ action }: { action: ReactNode }) {
   });
   return (
     <ListToolbar
-      action={action}
       search={
         <SearchInput
           label="Buscar pedido"
@@ -279,17 +279,38 @@ const EMPTY_MESSAGES: Record<OrderReviewSearch["review"], { title: string; descr
     },
   };
 
+const SKELETON_ROWS = ["a", "b", "c", "d", "e"];
+
+/** The list in its own shape while it loads: logo, three lines, the status and the button. */
+function OrderListSkeleton() {
+  return (
+    <output
+      aria-label="Carregando pedidos"
+      className="surface-card block divide-y rounded-3xl bg-card px-5"
+    >
+      {SKELETON_ROWS.map((key) => (
+        <div key={key} className="flex items-center gap-3 py-4 sm:min-h-[7.5625rem] sm:gap-4">
+          <Skeleton className="size-11 shrink-0 rounded-lg" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-44" />
+            <Skeleton className="h-4 w-72 max-w-full" />
+            <Skeleton className="h-3.5 w-56 max-w-full" />
+          </div>
+          <Skeleton className="hidden h-6 w-20 rounded-full sm:block" />
+          <Skeleton className="h-9 w-24 rounded-xl" />
+        </div>
+      ))}
+    </output>
+  );
+}
+
 function OrderList({ onReview }: { onReview: (target: ReviewTarget) => void }) {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const query = useQuery(orderReviewsQueryOptions(reviewsSearch(search)));
 
   if (query.isPending) {
-    return (
-      <output aria-busy="true" aria-label="Carregando pedidos">
-        <Skeleton className="h-96 rounded-3xl" />
-      </output>
-    );
+    return <OrderListSkeleton />;
   }
   if (query.isError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
@@ -302,10 +323,12 @@ function OrderList({ onReview }: { onReview: (target: ReviewTarget) => void }) {
   }
   return (
     <div className="space-y-4" aria-busy={query.isFetching}>
-      {/* Old rows dim while the next filter loads. */}
+      {/* A new set of rows (filter, page) enters again; the same rows refreshed stay still, and
+          old rows dim while the next set loads. */}
       <ul
+        key={query.data.items.map((row) => `${row.orderId}:${row.supplierId}`).join()}
         className={cn(
-          "surface-card divide-y rounded-3xl bg-card px-5 transition-opacity",
+          "motion-rise motion-list surface-card divide-y rounded-3xl bg-card px-5 transition-opacity motion-reduce:transition-none",
           query.isPlaceholderData && "opacity-60",
         )}
       >

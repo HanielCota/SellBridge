@@ -60,11 +60,6 @@ const workerEnvironmentSchema = z
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
     LISTING_AI_DEEPSEEK_API_KEY: z.string().trim().min(1).optional(),
     LISTING_AI_OPENAI_API_KEY: z.string().trim().min(1).optional(),
-    LISTING_AI_STORE_IDS: z
-      .string()
-      .transform((value) => value.split(",").map((id) => id.trim()))
-      .pipe(z.array(z.uuid()).min(1))
-      .optional(),
     /**
      * Sellable units kept off the marketplaces, per product, as a buffer against shelf counts
      * that lag behind reality. 0 (the default) offers everything that is sellable.
@@ -76,6 +71,8 @@ const workerEnvironmentSchema = z
     /** The public CNPJ query behind the approval of suppliers who sign up alone. */
     CNPJ_LOOKUP_URL: cnpjLookupUrlEnvironmentSchema,
     WORKER_HEALTH_PORT: z.coerce.number().int().min(1).max(65_535).optional(),
+    /** The commit this deploy was built from (the Dockerfile bakes in Coolify's build argument). */
+    SOURCE_COMMIT: z.string().trim().max(100).optional(),
     /**
      * Lets webhook endpoints point to localhost and private networks (local development only).
      * Off in production: otherwise a customer could make the server call internal services.

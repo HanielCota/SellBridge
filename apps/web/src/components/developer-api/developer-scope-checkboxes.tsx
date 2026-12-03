@@ -134,11 +134,19 @@ export function DeveloperScopeCheckboxes({
           }
         />
       </div>
+      <ScopesError message={message} />
+    </fieldset>
+  );
+}
+
+function ScopesError({ message }: { message: string | null | undefined }) {
+  return (
+    <div className="min-h-5">
       {message ? (
         <p id="developer-scopes-error" className="text-footnote text-destructive">
           {message}
         </p>
       ) : null}
-    </fieldset>
+    </div>
   );
 }

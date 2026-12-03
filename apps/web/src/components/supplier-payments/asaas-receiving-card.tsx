@@ -15,6 +15,7 @@ import { asaasReceivingQueryOptions } from "@/features/supplier-payments/asaas.q
 import { errorMessage } from "@/lib/errors";
 import { formatAbsoluteTime } from "@/lib/relative-time";
 import { AsaasAccountDialog } from "./asaas-account-dialog";
+import { OwnAsaasAccountCard, ReceivingPaths } from "./own-asaas-account-card";
 import type { ContractAccountRule } from "./asaas-account-fields";
 import type { ButtonEmphasis } from "./receiving-emphasis";
 import { PaymentPill } from "./supplier-payment-badge";
@@ -77,7 +78,7 @@ function FeeExample({ fee }: { fee: string }) {
 function HowItWorks({ fee }: { fee: string }) {
   return (
     <>
-      <ol className="grid list-decimal gap-1 pl-5 text-sm text-muted-foreground">
+      <ol className="motion-list grid list-decimal gap-1 pl-5 text-sm text-muted-foreground [--enter-delay:160ms]">
         <li>O revendedor paga e o dinheiro fica guardado no Asaas.</li>
         <li>
           {ESCROW_RELEASE_DELAY_IN_DAYS} dias depois da entrega confirmada, o dinheiro é liberado
@@ -97,17 +98,26 @@ function OpenCard(props: {
   fee: string;
   emphasis: ButtonEmphasis;
   contractRule: ContractAccountRule | null;
+  ownAccountsEnabled: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <Shell badge={<PaymentPill tone="warning">Falta abrir · você ainda não recebe</PaymentPill>}>
       <HowItWorks fee={props.fee} />
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Button variant={props.emphasis} onClick={() => setOpen(true)}>
-          Abrir minha conta no Asaas
-        </Button>
-        <span className="text-sm text-muted-foreground">Leva uns 3 minutos.</span>
-      </div>
+      {props.ownAccountsEnabled ? (
+        <ReceivingPaths
+          supplierId={props.supplierId}
+          emphasis={props.emphasis}
+          onOpenNewAccount={() => setOpen(true)}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Button variant={props.emphasis} onClick={() => setOpen(true)}>
+            Abrir minha conta no Asaas
+          </Button>
+          <span className="text-sm text-muted-foreground">Leva uns 3 minutos.</span>
+        </div>
+      )}
       <AsaasAccountDialog
         supplierId={props.supplierId}
         contractRule={props.contractRule}
@@ -273,6 +283,7 @@ export function AsaasReceivingCard(props: {
         supplierId={props.supplierId}
         fee={props.fee}
         emphasis={props.emphasis}
+        ownAccountsEnabled={props.view.ownAccountsEnabled}
         contractRule={
           props.view.companyOnly
             ? { companyCnpj: props.view.companyCnpj, companyName: props.view.companyName }
@@ -280,6 +291,9 @@ export function AsaasReceivingCard(props: {
         }
       />
     );
+  }
+  if (asaas.ownAccount) {
+    return <OwnAsaasAccountCard supplierId={props.supplierId} view={asaas} fee={props.fee} />;
   }
   if (asaas.protectionMissing) {
     return <RetryProtection supplierId={props.supplierId} emphasis={props.emphasis} />;

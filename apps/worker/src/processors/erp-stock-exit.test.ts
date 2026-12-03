@@ -75,6 +75,7 @@ function fakeBling(state: FakeBling) {
 function dependenciesFor(fetchImplementation: typeof fetch): ErpBlingDependencies {
   return {
     database,
+    refreshLockDatabase: database,
     cipher,
     blingCredentials: { clientId: "id", clientSecret: "secret" },
     limiter: createBlingRateLimiter({ sleep: async () => {} }),

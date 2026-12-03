@@ -94,12 +94,25 @@ export const listingStoreIdsSchema = z
   .min(1, "Escolha ao menos uma loja de destino")
   .max(MAX_LISTING_STORES, `Escolha no máximo ${MAX_LISTING_STORES} lojas`);
 
+/** A supplier product holds at most 20 photos, so AI photos replace positions 0 to 19. */
+export const LISTING_AI_MAX_PHOTOS = 20;
+export const listingAiPhotoPositionSchema = z
+  .number()
+  .int()
+  .min(0)
+  .max(LISTING_AI_MAX_PHOTOS - 1);
+
 export const createListingSchema = z.object({
   supplierProductId: z.uuid(),
   title: listingTitleSchema,
   description: listingDescriptionSchema,
   priceCents: listingPriceCentsSchema,
   storeConnectionIds: listingStoreIdsSchema,
+  /** AI photos the reseller chose, each replacing the supplier photo at its position. */
+  aiPhotos: z
+    .array(z.object({ position: listingAiPhotoPositionSchema, draftId: z.uuid() }))
+    .max(LISTING_AI_MAX_PHOTOS)
+    .optional(),
 });
 export type CreateListingInput = z.infer<typeof createListingSchema>;
 

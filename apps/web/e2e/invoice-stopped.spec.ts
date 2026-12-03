@@ -132,7 +132,7 @@ test("a nota parada aparece para o fornecedor em Com problema e para o revendedo
   const sale = await packedSaleWithStoppedNote(supplierId, product.id);
 
   await gotoHydrated(page, "/fornecedor/painel");
-  await page.getByRole("button", { name: /^Avisos/ }).click();
+  await page.getByRole("button", { name: /^Notificações/ }).click();
   await expect(
     page.getByText(`Nota fiscal com problema no pedido #${sale.externalOrderId}`),
   ).toBeVisible();

@@ -2,10 +2,11 @@ import { LayersIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { LinkedOrder } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { SearchInput } from "@/components/data/search-input";
+import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { linkMyTicketOrder } from "@/features/support/support.functions";
@@ -54,7 +55,7 @@ function OrderOptions({
   query: string;
   onPick: (order: LinkedOrder) => void;
 }) {
-  const orders = useQuery(myLinkableOrdersQueryOptions(ticketId, query));
+  const orders = useInfiniteQuery(myLinkableOrdersQueryOptions(ticketId, query));
   if (orders.isPending) {
     return (
       <output className="block space-y-1.5 p-1" aria-label="Carregando pedidos">
@@ -66,7 +67,9 @@ function OrderOptions({
   if (orders.isError) {
     return <p className="p-2 text-sm text-destructive">{errorMessage(orders.error)}</p>;
   }
-  if (orders.data.length === 0) {
+  const shown = orders.data.pages.flatMap((page) => page.items);
+  const total = orders.data.pages[0]?.total ?? 0;
+  if (shown.length === 0) {
     return (
       <p className="p-2 text-sm text-muted-foreground">
         {query ? "Nenhum pedido com esse número ou comprador." : "Sua loja ainda não tem pedidos."}
@@ -74,11 +77,47 @@ function OrderOptions({
     );
   }
   return (
-    <ul className="max-h-72 space-y-0.5 overflow-y-auto" aria-label="Seus pedidos recentes">
-      {orders.data.map((order) => (
-        <OrderOption key={order.orderId} order={order} onPick={() => onPick(order)} />
-      ))}
-    </ul>
+    <div className="flex min-h-0 flex-col gap-1">
+      <ul
+        className="max-h-80 min-h-0 space-y-0.5 overflow-y-auto overscroll-contain"
+        aria-label="Seus pedidos"
+      >
+        {shown.map((order) => (
+          <OrderOption key={order.orderId} order={order} onPick={() => onPick(order)} />
+        ))}
+      </ul>
+      <MoreOrdersButton
+        left={orders.hasNextPage ? total - shown.length : 0}
+        loading={orders.isFetchingNextPage}
+        onLoad={() => void orders.fetchNextPage()}
+      />
+    </div>
+  );
+}
+
+/** Loads the next page of older orders; hidden once every order is on screen. */
+export function MoreOrdersButton({
+  left,
+  loading,
+  onLoad,
+}: {
+  left: number;
+  loading: boolean;
+  onLoad: () => void;
+}) {
+  if (left <= 0) {
+    return null;
+  }
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      className="h-11 w-full"
+      disabled={loading}
+      onClick={onLoad}
+    >
+      {loading ? "Carregando…" : `Mostrar mais pedidos (faltam ${left})`}
+    </Button>
   );
 }
 
@@ -125,7 +164,10 @@ export function OrderPickerPopover({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent className="w-80 max-w-[calc(100vw-2rem)] space-y-2 p-2" align={align}>
+      <PopoverContent
+        className="flex max-h-(--radix-popover-content-available-height) w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 p-2"
+        align={align}
+      >
         <p className="flex items-center gap-1.5 px-1 pt-1 text-xs text-muted-foreground">
           <Icon icon={LayersIcon} aria-hidden="true" />
           Escolha o pedido de que você está falando

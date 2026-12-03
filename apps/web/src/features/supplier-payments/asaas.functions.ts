@@ -11,6 +11,11 @@ import {
 } from "@/lib/server/middleware";
 import { asaasAccountFormSchema } from "./asaas-account-form";
 import {
+  connectSupplierOwnAsaasAccount,
+  loadOwnAsaasAccountView,
+} from "./asaas-own-account.server";
+import { API_KEY_MAX_LENGTH } from "./own-asaas-account";
+import {
   chooseReceivingProvider,
   loadAsaasReceiving,
   openSupplierAsaasAccount,
@@ -125,3 +130,22 @@ export const saveNewSupplierRuleFn = createServerFn({ method: "POST" })
         userId: context.userId,
       }),
   );
+
+export const connectOwnAsaasAccountFn = createServerFn({ method: "POST" })
+  .middleware([supplierPanelMiddleware])
+  // A little over the key's limit, so a key pasted with stray text gets the readable refusal.
+  .validator(supplierInput.extend({ apiKey: z.string().max(API_KEY_MAX_LENGTH * 2) }))
+  .handler(
+    async ({ data, context }) =>
+      await connectSupplierOwnAsaasAccount({
+        supplierId: data.supplierId,
+        userId: context.userId,
+        actor: { viewerKind: context.viewer.kind, impersonatedBy: context.impersonatedBy },
+        apiKey: data.apiKey,
+      }),
+  );
+
+export const getOwnAsaasAccountViewFn = createServerFn({ method: "GET" })
+  .middleware([staffMiddleware("settings.manage")])
+  .validator(supplierInput)
+  .handler(async ({ data }) => await loadOwnAsaasAccountView(data.supplierId));

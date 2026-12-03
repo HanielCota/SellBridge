@@ -132,11 +132,15 @@ function nameKey(name: string): string {
   return stripAccents(name).trim().replaceAll(/\s+/g, " ").toLowerCase();
 }
 
-function groupKey(candidate: GroupingCandidate, title: GroupedTitle): string {
+function groupKey(
+  candidate: GroupingCandidate,
+  title: GroupedTitle,
+  options: SuggestionOptions,
+): string {
   return [
     nameKey(title.baseName),
     candidate.categoryId ?? "",
-    candidate.sku.slice(0, SHARED_SKU_PREFIX_LENGTH).toUpperCase(),
+    options.sameSkuStart ? candidate.sku.slice(0, SHARED_SKU_PREFIX_LENGTH).toUpperCase() : "",
   ].join("\u0000");
 }
 
@@ -175,14 +179,23 @@ function mostComplete<Candidate extends GroupingCandidate>(
   );
 }
 
+export interface SuggestionOptions {
+  /**
+   * Also require the same start of SKU. The supplier's screen asks for it; a reseller's own
+   * selection does not, since she already picked the products of one item.
+   */
+  readonly sameSkuStart: boolean;
+}
+
 /**
  * Groups of products that look like one model in colours and sizes: the same name before the
- * colour and size, the same category and the same start of SKU. Read-only: nothing is grouped
- * until the supplier confirms. Groups of one product or of more than a grid holds are left out.
- * The caller passes only products outside any grid.
+ * colour and size, the same category and, by default, the same start of SKU. Read-only: nothing
+ * is grouped until someone confirms. Groups of one product or of more than a grid holds are left
+ * out. The caller passes only products outside any grid.
  */
 export function suggestGroupings<Candidate extends GroupingCandidate>(
   candidates: readonly Candidate[],
+  options: SuggestionOptions = { sameSkuStart: true },
 ): GroupingSuggestion<Candidate>[] {
   const groups = new Map<string, { baseName: string; products: SuggestedProduct<Candidate>[] }>();
   for (const candidate of candidates) {
@@ -190,7 +203,7 @@ export function suggestGroupings<Candidate extends GroupingCandidate>(
     if (title === null) {
       continue;
     }
-    const key = groupKey(candidate, title);
+    const key = groupKey(candidate, title, options);
     const entry = { product: candidate, color: title.color, size: title.size };
     const group = groups.get(key);
     if (group === undefined) {
@@ -221,7 +234,8 @@ export function suggestGroupings<Candidate extends GroupingCandidate>(
     );
 }
 
-const optionNameSchema = freeText()
+/** A colour or size name typed on a grouping screen: empty means none. */
+export const optionNameSchema = freeText()
   .trim()
   .max(MAX_GRID_OPTION_LENGTH, `Use até ${MAX_GRID_OPTION_LENGTH} letras`)
   .transform((value) => (value === "" ? null : value))
@@ -285,11 +299,14 @@ function fiscalProblems(product: GroupingProduct, main: GroupingProduct): string
     );
 }
 
-function pairKey(product: GroupingProduct): string {
+function pairKey(product: OptionsOfProduct): string {
   return `${nameKey(product.color ?? "")}\u0000${nameKey(product.size ?? "")}`;
 }
 
-function axisProblems(product: GroupingProduct, axes: { color: boolean; size: boolean }): string[] {
+function axisProblems(
+  product: OptionsOfProduct,
+  axes: { color: boolean; size: boolean },
+): string[] {
   if (product.color === null && product.size === null) {
     return ["Informe a cor, o tamanho ou os dois"];
   }
@@ -338,22 +355,67 @@ export function groupingProblems(input: {
 }): GroupingProblems {
   const { products } = input;
   const main = products.find((product) => product.productId === input.mainProductId);
+  const options = optionProblems(products);
+  const byProduct: Record<string, readonly string[]> = {};
+  for (const product of products) {
+    const problems = [
+      ...(options[product.productId] ?? []),
+      ...(main === undefined ? [] : fiscalProblems(product, main)),
+    ];
+    if (problems.length > 0) {
+      byProduct[product.productId] = problems;
+    }
+  }
+  return { general: generalProblems(input), byProduct };
+}
+
+/** A product's colour and size, as the checks of one grid or one grouped listing read them. */
+export interface OptionsOfProduct {
+  readonly productId: string;
+  readonly sku: string;
+  readonly color: string | null;
+  readonly size: string | null;
+}
+
+/**
+ * Who reads the repeated-combination message: the supplier knows each product by its code; the
+ * reseller confirming a grouped listing does not, so she is told it is in the same listing.
+ */
+export type OptionProblemsReader = "supplier" | "reseller";
+
+function repeatedMessage(
+  product: OptionsOfProduct,
+  repeated: OptionsOfProduct,
+  reader: OptionProblemsReader,
+): string {
+  const combination = combinationLabel(product.color, product.size);
+  if (reader === "reseller") {
+    return `${combination} já está em outro produto deste anúncio: corrija a cor ou o tamanho`;
+  }
+  return `${combination} já é o código ${repeated.sku}: corrija a cor ou o tamanho`;
+}
+
+/**
+ * The colour and size problems of products that become one grid or one grouped listing, by
+ * product id: a colour or size missing where the others have one, and a repeated combination.
+ */
+export function optionProblems(
+  products: readonly OptionsOfProduct[],
+  reader: OptionProblemsReader = "supplier",
+): Readonly<Record<string, readonly string[]>> {
   const axes = {
     color: products.some((product) => product.color !== null),
     size: products.some((product) => product.size !== null),
   };
-  const firstOfPair = new Map<string, GroupingProduct>();
-  const byProduct: Record<string, string[]> = {};
+  const firstOfPair = new Map<string, OptionsOfProduct>();
+  const byProduct: Record<string, readonly string[]> = {};
   for (const product of products) {
     const repeated = firstOfPair.get(pairKey(product));
     const problems = [
       ...axisProblems(product, axes),
       ...(repeated === undefined || (product.color === null && product.size === null)
         ? []
-        : [
-            `${combinationLabel(product.color, product.size)} já é o código ${repeated.sku}: corrija a cor ou o tamanho`,
-          ]),
-      ...(main === undefined ? [] : fiscalProblems(product, main)),
+        : [repeatedMessage(product, repeated, reader)]),
     ];
     if (repeated === undefined) {
       firstOfPair.set(pairKey(product), product);
@@ -362,7 +424,7 @@ export function groupingProblems(input: {
       byProduct[product.productId] = problems;
     }
   }
-  return { general: generalProblems(input), byProduct };
+  return byProduct;
 }
 
 /** True when nothing stops the grouping. */

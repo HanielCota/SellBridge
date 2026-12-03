@@ -104,9 +104,7 @@ export function TopNav({
           )}
           <div className="staff-header-controls">
             {isSupplier || teamOnly ? null : <CommandPalette />}
-            {teamOnly ? null : (
-              <NotificationBell title={isStaffRole(user.role) ? "Notificações" : "Avisos"} />
-            )}
+            {teamOnly ? null : <NotificationBell />}
             {/* From `lg` the account sits at the foot of the sidebar. */}
             <div className="flex lg:hidden">
               <ProfileCard user={user} adminMode={adminMode} profileKind={profileKind} />

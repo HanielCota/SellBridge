@@ -1,5 +1,6 @@
 import type { Database } from "@sellbridge/database";
-import { markStoreStatus } from "@sellbridge/database/repositories";
+import { markStoreAccessRefused, markStoreStatus } from "@sellbridge/database/repositories";
+import { logger } from "@sellbridge/shared/logger";
 import { isMarketplaceAuthError, type StoreCredentials } from "@sellbridge/marketplaces";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
 
@@ -37,23 +38,48 @@ export function storeRateKey(store: { readonly marketplace: string; readonly id:
 }
 
 /**
- * Expires the store when the marketplace rejected its credentials (the seller has to reconnect
- * it); returns whether it did. Only while the token that was refused is still the saved one: a
- * long sync run still holding the old token must not expire a store the seller reconnected
- * meanwhile.
+ * What a refused call did to the store: nothing (not a credentials refusal, or another token was
+ * saved since), a renewal on the next token refresh run, or the store expired.
  */
-export async function expireStoreOnAuthError(
+export type StoreAuthOutcome = "none" | "renewing" | "expired";
+
+const RENEWING_MESSAGE =
+  "O canal recusou a chave de acesso da loja. O SellBridge está renovando a conexão sozinho.";
+
+/**
+ * Handles a call the marketplace refused for its credentials. An access token is short-lived
+ * (Shopee 4 h, Mercado Livre 6 h) and a late renewal makes it refused, so a store with a refresh
+ * token is handed to the token refresh run, which expires it only if the renewal is refused too.
+ * A store without one expires at once (the seller reconnects it). Only while the refused token
+ * is still the saved one: a long run holding an old token must not touch a store reconnected or
+ * renewed meanwhile.
+ */
+export async function handleStoreAuthError(
   database: Database,
   store: { id: string; accessTokenEnc: string | null },
   error: unknown,
-): Promise<boolean> {
+  now: Date = new Date(),
+): Promise<StoreAuthOutcome> {
   if (!isMarketplaceAuthError(error)) {
-    return false;
+    return "none";
   }
-  return markStoreStatus(database, {
+  if (store.accessTokenEnc !== null) {
+    const renewing = await markStoreAccessRefused(database, {
+      storeConnectionId: store.id,
+      accessTokenEnc: store.accessTokenEnc,
+      lastError: RENEWING_MESSAGE,
+      now,
+    });
+    if (renewing) {
+      logger.warn("store.access_refused_renewing", { storeConnectionId: store.id });
+      return "renewing";
+    }
+  }
+  const expired = await markStoreStatus(database, {
     storeConnectionId: store.id,
     status: "expired",
     lastError: error.userMessage,
     ...(store.accessTokenEnc === null ? {} : { accessTokenEnc: store.accessTokenEnc }),
   });
+  return expired ? "expired" : "none";
 }

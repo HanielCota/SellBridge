@@ -72,19 +72,22 @@ export function BrandOrdersCard({ values, errors, onChange }: BrandOrdersCardPro
       description="Por onde os pedidos chegam até você. Só você e a equipe SellBridge veem."
     >
       <div className="grid gap-5">
-        <TextField
-          id="supplier-contactEmail"
-          label="E-mail para pedidos (opcional)"
-          type="email"
-          inputMode="email"
-          autoComplete="off"
-          spellCheck={false}
-          value={values.contactEmail}
-          maxLength={254}
-          errors={errors.contactEmail ?? []}
-          onValueChange={(contactEmail) => onChange({ contactEmail })}
-        />
-        <div className="grid gap-5 sm:grid-cols-2">
+        {/* On a wide screen the e-mail and both deadlines share one row. */}
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 lg:items-start">
+          <div className="sm:col-span-2 lg:col-span-1">
+            <TextField
+              id="supplier-contactEmail"
+              label="E-mail para pedidos (opcional)"
+              type="email"
+              inputMode="email"
+              autoComplete="off"
+              spellCheck={false}
+              value={values.contactEmail}
+              maxLength={254}
+              errors={errors.contactEmail ?? []}
+              onValueChange={(contactEmail) => onChange({ contactEmail })}
+            />
+          </div>
           <DeadlineChoice
             legend="Para aceitar o pedido"
             hint={TERM_HINTS.acceptDeadline}

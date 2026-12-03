@@ -7,31 +7,12 @@ import { forbiddenError } from "@sellbridge/shared/errors";
 
 /**
  * Server functions the team must not run inside a customer's account, with what the refusal
- * says: they outlive the session (keys, webhooks), cut the shop off (stores), move money,
- * change who is billed or where a supplier's orders go. Matched by the function's name: a test checks every name still exists.
+ * says: they speak in the customer's name to support or to a supplier, or clear what is new for
+ * them. Everything else a visit may do, recorded under the admin's name (stores, keys, webhooks,
+ * billing, holder and company data, terms and contract included).
+ * Matched by the function's name: a test checks every name still exists.
  */
 export const BLOCKED_WHILE_IMPERSONATING: Readonly<Record<string, string>> = {
-  createApiKeyFn: "criar chaves de API",
-  revokeApiKeyFn: "revogar chaves de API",
-  createWebhookEndpointFn: "criar webhooks",
-  deleteWebhookEndpointFn: "excluir webhooks",
-  setWebhookEndpointEnabledFn: "ligar ou desligar webhooks",
-  disconnectStoreFn: "desconectar lojas",
-  subscribeBilling: "assinar um plano",
-  changeBillingPlan: "mudar de plano",
-  openBillingPayment: "pagar a mensalidade",
-  changeBillingPaymentMethod: "mudar a forma de pagamento",
-  cancelBilling: "cancelar a assinatura",
-  saveOnboardingHolder: "mudar os dados do titular",
-  // The supplier's company data and orders e-mail travel together in the brand form. A first
-  // brand may be registered during a visit, see `assertVisitKeepsOrdersEmail`.
-  updateOwnBrandFn: "mudar os dados da empresa ou o e-mail de pedidos",
-  // Who runs a supplier from the panel is the supplier's own decision, never the team's visit.
-  acceptSupplierInviteFn: "aceitar o convite de um fornecedor",
-  acceptTermsFn: "aceitar os termos de uso",
-  // A signature is the customer's own act: the team may not sign or ask the code in its name.
-  requestContractCodeFn: "pedir o código para assinar o contrato",
-  signContractFn: "assinar o contrato",
   // A ticket opened in the customer's name would keep the account open to the team after the
   // ticket that justified the visit is closed. Named "area.action": it is an HTTP route.
   "support.createTicket": "abrir um chamado em nome do cliente",
@@ -45,13 +26,14 @@ export const BLOCKED_WHILE_IMPERSONATING: Readonly<Record<string, string>> = {
   "supplierSupport.createConversation": "abrir uma conversa com o fornecedor em nome do cliente",
   "supplierSupport.reply": "escrever numa conversa com o fornecedor em nome do cliente",
   closeMyConversation: "encerrar a conversa com o fornecedor em nome do cliente",
+  finishMyConversation: "finalizar a conversa com a loja em nome do fornecedor",
+  // The bell is the customer's own to-do list: the visit reads it but leaves what is new as new.
+  markNotificationsSeenFn: "marcar os avisos como vistos",
+  clearNotificationsFn: "limpar os avisos",
 };
 
 /** Writes too small to land in the customer's timeline (read markers). */
-export const QUIET_WHILE_IMPERSONATING: ReadonlySet<string> = new Set([
-  "markNotificationsSeenFn",
-  "markMyTicketRead",
-]);
+export const QUIET_WHILE_IMPERSONATING: ReadonlySet<string> = new Set(["markMyTicketRead"]);
 
 export interface ImpersonatedCall {
   /** The admin behind the session, or null for the customer's own session. */
@@ -79,27 +61,6 @@ export function isRecordedImpersonatedCall(call: ImpersonatedCall): boolean {
     typeof call.impersonatedBy === "string" &&
     call.method === "POST" &&
     !QUIET_WHILE_IMPERSONATING.has(call.functionName)
-  );
-}
-
-/**
- * A supplier without a brand cannot receive products or orders, and registering it is often what
- * the supplier needs help with. During a visit the team may register it, but the orders e-mail
- * stays the account's own: the team never decides where a supplier's orders go.
- */
-export function assertVisitKeepsOrdersEmail(input: {
-  impersonatedBy: string | null;
-  loginEmail: string;
-  ordersEmail: string | null;
-}): void {
-  if (input.impersonatedBy === null || input.ordersEmail === null) {
-    return;
-  }
-  if (input.ordersEmail.trim().toLowerCase() === input.loginEmail.trim().toLowerCase()) {
-    return;
-  }
-  throw forbiddenError(
-    "Durante o acesso como cliente, o e-mail de pedidos fica com o e-mail da conta do fornecedor",
   );
 }
 
