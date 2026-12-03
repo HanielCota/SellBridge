@@ -38,9 +38,15 @@ async function waitForEntranceMotion(page: Page): Promise<void> {
   await page.evaluate(async () => {
     let quietPasses = 0;
     while (quietPasses < 2) {
+      // Only running ones: a finished animation that keeps its end state (fill "forwards" or
+      // "both") stays listed, and a paused one never finishes, so either would loop forever.
       const running = document
         .getAnimations()
-        .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
+        .filter(
+          (animation) =>
+            animation.playState === "running" &&
+            animation.effect?.getComputedTiming().endTime !== Infinity,
+        );
       quietPasses = running.length === 0 ? quietPasses + 1 : 0;
       await Promise.allSettled(running.map((animation) => animation.finished));
       await new Promise((resolve) => requestAnimationFrame(resolve));
