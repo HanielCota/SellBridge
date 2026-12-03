@@ -16,6 +16,7 @@ import {
 } from "@/features/admin-suppliers/supplier-sections";
 import { errorMessage } from "@/lib/errors";
 import type { SupplierFlagsData } from "./supplier-flags-section";
+import { OwnAsaasAccountPanel } from "./own-asaas-account-panel";
 import { SupplierPanelInvite } from "./supplier-panel-invite";
 
 /** The active warnings in one short panel; the full list and its actions live in their section. */
@@ -89,13 +90,17 @@ export function SupplierOverview({ supplier }: { supplier: AdminSupplier }) {
   };
   if (nothingPending(pending)) {
     return (
-      <AdminPanel label="Pendências">
-        <p className="text-sm text-muted-foreground">Nada pendente com este fornecedor.</p>
-      </AdminPanel>
+      <>
+        <OwnAsaasAccountPanel supplierId={supplier.id} />
+        <AdminPanel label="Pendências">
+          <p className="text-sm text-muted-foreground">Nada pendente com este fornecedor.</p>
+        </AdminPanel>
+      </>
     );
   }
   return (
     <>
+      <OwnAsaasAccountPanel supplierId={supplier.id} />
       <SupplierApprovalCard supplierId={supplier.id} supplierName={supplier.name} />
       <SupplierPanelInvite supplier={supplier} />
       <FlagsOverview supplierId={supplier.id} />

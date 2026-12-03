@@ -10,9 +10,9 @@ import type { PublishListingJob } from "@sellbridge/shared/queues";
 /** Longer than every retry backoff of a publish job (5 + 10 + 20 + 40 s), with room to spare. */
 const STALE_PENDING_MILLISECONDS = 10 * 60 * 1000;
 /**
- * The rate limit wait happens before the claim. AI preparation can take about 7.25 minutes
- * (text, reference download, and three image edits). Three marketplace calls can add about
- * 4.5 minutes (packages/marketplaces/src/http.ts).
+ * Longer than the slowest live publication: the rate limit wait happens before the claim, and
+ * each of the three marketplace calls is bounded by 4 attempts of 15 s plus 3 waits of up to
+ * 10 s (packages/marketplaces/src/http.ts), about 4.5 minutes in all.
  */
 const STALLED_PUBLISHING_MILLISECONDS = 15 * 60 * 1000;
 

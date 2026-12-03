@@ -12,7 +12,7 @@ import type {
   TicketThread as TicketThreadData,
 } from "@sellbridge/database/repositories";
 import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
 import { formatFileSize } from "@/lib/file-size";
 import {
   CUSTOMER_PERSPECTIVE,
@@ -26,6 +26,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { brazilDayKey, nearDayName } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 import { useTabProfileLink } from "@/lib/tab-profile";
+import { threadLineDelayInMs } from "./thread-entrance";
 
 type ThreadMessage = TicketThreadData["messages"][number];
 type Attachment = ThreadMessage["attachments"][number];
@@ -33,13 +34,6 @@ type Attachment = ThreadMessage["attachments"][number];
 const fullFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "short",
-  timeZone: REPORT_TIME_ZONE,
-});
-const sameYearFormatter = new Intl.DateTimeFormat("pt-BR", {
-  day: "2-digit",
-  month: "2-digit",
-  hour: "2-digit",
-  minute: "2-digit",
   timeZone: REPORT_TIME_ZONE,
 });
 const timeFormatter = new Intl.DateTimeFormat("pt-BR", {
@@ -62,14 +56,6 @@ const dayLabelWithYearFormatter = new Intl.DateTimeFormat("pt-BR", {
   year: "numeric",
   timeZone: REPORT_TIME_ZONE,
 });
-
-/** Drops the year for messages of the current year, so the header stays short. */
-function formatMessageDate(date: Date): string {
-  if (yearFormatter.format(date) !== yearFormatter.format(new Date())) {
-    return fullFormatter.format(date);
-  }
-  return sameYearFormatter.format(date);
-}
 
 /** "Hoje", "Ontem", "10 de outubro" — the day separators between messages, in Brasília time. */
 function formatDayLabel(date: Date, now: Date = new Date()): string {
@@ -284,10 +270,25 @@ function kindOrder(entry: ThreadEntry): number {
   return entry.kind === "event" ? 0 : 1;
 }
 
-function DaySeparator({ date }: { date: Date }) {
+/** How a thread line enters: in order on the first paint, at once when it arrives later. */
+interface LineEntrance {
+  className?: string;
+  style?: CSSProperties;
+}
+
+function lineEntrance(delayInMs: number | null): LineEntrance {
+  if (delayInMs === null) return {};
+  return { className: "motion-thread-line", style: { animationDelay: `${delayInMs}ms` } };
+}
+
+function DaySeparator({ date, entrance }: { date: Date; entrance: LineEntrance }) {
   return (
     <li
-      className="flex items-center gap-3 py-1 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border"
+      className={cn(
+        "flex items-center gap-3 py-1 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border",
+        entrance.className,
+      )}
+      style={entrance.style}
       suppressHydrationWarning
     >
       {formatDayLabel(date)}
@@ -295,9 +296,15 @@ function DaySeparator({ date }: { date: Date }) {
   );
 }
 
-function EventLine({ entry }: { entry: Extract<ThreadEntry, { kind: "event" }> }) {
+function EventLine({
+  entry,
+  entrance,
+}: {
+  entry: Extract<ThreadEntry, { kind: "event" }>;
+  entrance: LineEntrance;
+}) {
   return (
-    <li className="flex justify-center">
+    <li className={cn("flex justify-center", entrance.className)} style={entrance.style}>
       <p className="max-w-[90%] text-center text-xs text-muted-foreground">
         {entry.text}
         <span className="mx-1.5" aria-hidden="true">
@@ -350,15 +357,20 @@ function MessageItem({
   perspective,
   onQuote,
   footer,
+  entrance,
 }: {
   message: ThreadMessage;
   perspective: ThreadPerspective;
   onQuote?: ((message: ThreadMessage) => void) | undefined;
   footer: ReactNode;
+  entrance: LineEntrance;
 }) {
   const isMine = isReadersOwn(message, perspective.readerSide);
   return (
-    <li className={cn("flex gap-3", isMine && "flex-row-reverse")}>
+    <li
+      className={cn("flex gap-3", isMine && "flex-row-reverse", entrance.className)}
+      style={entrance.style}
+    >
       <AuthorAvatar message={message} responderAvatar={perspective.responderAvatar} />
       <article
         className={cn(
@@ -375,7 +387,7 @@ function MessageItem({
             title={fullFormatter.format(message.createdAt)}
             suppressHydrationWarning
           >
-            {formatMessageDate(message.createdAt)}
+            {timeFormatter.format(message.createdAt)}
           </time>
           {onQuote && !message.isInternal ? (
             <Button
@@ -397,6 +409,61 @@ function MessageItem({
       </article>
     </li>
   );
+}
+
+interface ThreadLine {
+  key: string;
+  render: (entrance: LineEntrance) => ReactNode;
+}
+
+/** The thread's lines in order: a day separator before each new day, then events and messages. */
+function threadLines(
+  timeline: readonly ThreadEntry[],
+  {
+    perspective,
+    onQuote,
+    messageFooter,
+  }: {
+    perspective: ThreadPerspective;
+    onQuote: ((message: ThreadMessage) => void) | undefined;
+    messageFooter: ((message: ThreadMessage) => ReactNode) | undefined;
+  },
+): ThreadLine[] {
+  let previousDay = "";
+  const lines: ThreadLine[] = [];
+  for (const entry of timeline) {
+    const day = brazilDayKey(entry.at);
+    if (day !== previousDay) {
+      const key = `day-${day}`;
+      lines.push({
+        key,
+        render: (entrance) => <DaySeparator key={key} date={entry.at} entrance={entrance} />,
+      });
+      previousDay = day;
+    }
+    if (entry.kind === "event") {
+      const key = `event-${entry.event.id}`;
+      lines.push({
+        key,
+        render: (entrance) => <EventLine key={key} entry={entry} entrance={entrance} />,
+      });
+      continue;
+    }
+    lines.push({
+      key: entry.message.id,
+      render: (entrance) => (
+        <MessageItem
+          key={entry.message.id}
+          message={entry.message}
+          perspective={perspective}
+          onQuote={onQuote}
+          footer={messageFooter?.(entry.message)}
+          entrance={entrance}
+        />
+      ),
+    });
+  }
+  return lines;
 }
 
 /**
@@ -424,28 +491,13 @@ export function TicketThread({
   const timeline = buildTimeline(messages, events, perspective.describeEvent);
   const lastMessage = messages.at(-1);
   const showReceipt = seenAt !== undefined && lastMessage !== undefined && !lastMessage.isAdmin;
-  let previousDay = "";
-  const items: ReactNode[] = [];
-  for (const entry of timeline) {
-    const day = brazilDayKey(entry.at);
-    if (day !== previousDay) {
-      items.push(<DaySeparator key={`day-${day}`} date={entry.at} />);
-      previousDay = day;
-    }
-    if (entry.kind === "event") {
-      items.push(<EventLine key={`event-${entry.event.id}`} entry={entry} />);
-      continue;
-    }
-    items.push(
-      <MessageItem
-        key={entry.message.id}
-        message={entry.message}
-        perspective={perspective}
-        onQuote={onQuote}
-        footer={messageFooter?.(entry.message)}
-      />,
-    );
-  }
+  const lines = threadLines(timeline, { perspective, onQuote, messageFooter });
+  const [firstPaintKeys] = useState(() => new Set(lines.map((line) => line.key)));
+  const items = lines.map((line, index) =>
+    line.render(
+      lineEntrance(threadLineDelayInMs(index, lines.length, !firstPaintKeys.has(line.key))),
+    ),
+  );
   return (
     <div className="space-y-2">
       <ol className="space-y-4" aria-label="Mensagens do chamado">

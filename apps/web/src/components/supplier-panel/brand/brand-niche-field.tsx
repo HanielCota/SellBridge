@@ -49,9 +49,11 @@ export function BrandNicheField({ niche, categoryNames, errors, onChange }: Bran
             ))}
           </SelectContent>
         </Select>
-        {message !== null && !isOther ? (
-          <p className="text-sm text-destructive">{message}</p>
-        ) : null}
+        {isOther ? null : (
+          <div className="-mt-1 min-h-5">
+            {message === null ? null : <p className="text-sm text-destructive">{message}</p>}
+          </div>
+        )}
       </div>
       {isOther ? (
         <TextField

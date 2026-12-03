@@ -43,6 +43,7 @@ describe("team navigation", () => {
     expect(labels.slice(labels.indexOf("Envios") + 1)).toEqual([
       "Problemas",
       "Configurações",
+      "Conferência da taxa",
       "Acessos da equipe",
       "Auditoria",
       "Avaliações",
@@ -158,16 +159,23 @@ describe("supplier messages tab", () => {
       to: "/suporte/revendedores",
       badge: "storeMessages",
       group: "Vendas",
+      also: ["/suporte"],
     });
   });
 
-  it("lights only the messages tab on a store conversation, not support", () => {
+  it("lights the messages tab on a store conversation", () => {
     const sheetItems = [...SUPPLIER_NAV_ITEMS, SUPPORT_NAV_ITEM];
     expect(activeNavItemTo(sheetItems, "/suporte/revendedores")).toBe("/suporte/revendedores");
     expect(activeNavItemTo(sheetItems, "/suporte/revendedores/ticket-1")).toBe(
       "/suporte/revendedores",
     );
-    expect(activeNavItemTo(sheetItems, "/suporte/novo")).toBe("/suporte");
+  });
+
+  it("keeps the messages tab lit on the SellBridge tab of the same page", () => {
+    const sheetItems = [...SUPPLIER_NAV_ITEMS, SUPPORT_NAV_ITEM];
+
+    expect(activeNavItemTo(sheetItems, "/suporte")).toBe("/suporte/revendedores");
+    expect(activeNavItemTo(sheetItems, "/suporte/novo")).toBe("/suporte/revendedores");
   });
 });
 

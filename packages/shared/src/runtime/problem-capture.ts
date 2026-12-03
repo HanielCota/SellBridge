@@ -41,12 +41,17 @@ const RECORDED_WARNINGS: Readonly<Record<string, (fields: Record<string, unknown
   "claim.mediation": () => true,
   // A parcel stuck because its supplier has no approved receiving account (rule of 18/11/2026).
   "supplier_payments.receiving_account_missing": () => true,
+  // SellBridge's 4% did not reach its Asaas wallet whole, or the hourly check could not read it all.
+  "asaas.payment_fee_mismatch": () => true,
+  "asaas.payment_fee_check_incomplete": () => true,
   // A sale the periodic order check brought in: its notice was lost, which the team must know.
   "order.found_by_check": () => true,
   // Failures a worker ends on its own without throwing, so no job failure reports them (29/11/2026).
   "order.auto_forward_gave_up": () => true,
   "order.auto_forward_deferred": () => true,
   "store.held_event_check_failed": () => true,
+  // Warned once, in the order check round right after the store lost its access.
+  "store.order_check_without_access": () => true,
   "erp.catalog_read_unconfigured": () => true,
   "erp.catalog_export_unconfigured": () => true,
 };
@@ -61,7 +66,11 @@ interface AreaRule {
 const AREA_RULES: readonly AreaRule[] = [
   { area: "claims", events: /^claim\./, queues: /^marketplace-claim-sweep$/ },
   { area: "sync", events: /^listing\.sync|stock|price_sync/, queues: /stock-price-sync/ },
-  { area: "publishing", events: /^listing\.|publish|description/, queues: /^publish-/ },
+  {
+    area: "publishing",
+    events: /^listing\.|^listing_ai\.|publish|description/,
+    queues: /^publish-|^listing-ai-/,
+  },
   { area: "invoices", events: /^erp\.|^bling\.|invoice|nfe|fiscal/, queues: /^erp-/ },
   {
     area: "payments",

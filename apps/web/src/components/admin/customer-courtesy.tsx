@@ -189,11 +189,13 @@ function GrantFields({
     <div className="grid gap-5">
       <PlanField value={form.plan} onChange={(plan) => onChange({ plan })} />
       <EndField form={form} today={today} onChange={onChange} />
-      {error?.field === "lastDay" ? (
-        <p role="alert" className="-mt-3 text-sm text-destructive">
-          {error.message}
-        </p>
-      ) : null}
+      <div className="-mt-3 min-h-5">
+        {error?.field === "lastDay" ? (
+          <p role="alert" className="text-sm text-destructive">
+            {error.message}
+          </p>
+        ) : null}
+      </div>
       <ReasonField
         id="courtesy-reason"
         value={form.reason}

@@ -97,6 +97,7 @@ const payable = {
   shipmentId: SHIPMENT_ID,
   orderId: "order-1",
   externalOrderId: "2000001",
+  orderStatus: "paid",
   supplierId: "supplier-1",
   supplierName: "Fornecedor",
   catalogKind: "supplier",
@@ -149,6 +150,36 @@ afterEach(() => {
 });
 
 describe("startSupplierCheckout", () => {
+  it("charges the supplier only after the buyer paid the order", async () => {
+    mocks.findPayable.mockResolvedValue({ ...payable, orderStatus: "pending", payment: null });
+
+    await expect(startSupplierCheckout(request)).rejects.toThrow(
+      "O pagamento do comprador neste pedido não está confirmado",
+    );
+    expect(mocks.start).not.toHaveBeenCalled();
+    expect(mocks.openAsaasCheckout).not.toHaveBeenCalled();
+  });
+
+  it("stops charging the supplier when a paid order goes back to pending for a fraud review", async () => {
+    mocks.findPayable.mockResolvedValue({
+      ...payable,
+      status: "accepted",
+      orderStatus: "pending",
+      payment: null,
+    });
+
+    await expect(startSupplierCheckout(request)).rejects.toThrow("a loja está analisando a compra");
+    expect(mocks.start).not.toHaveBeenCalled();
+    expect(mocks.openAsaasCheckout).not.toHaveBeenCalled();
+  });
+
+  it("does not charge the supplier for a cancelled sale", async () => {
+    mocks.findPayable.mockResolvedValue({ ...payable, orderStatus: "cancelled", payment: null });
+
+    await expect(startSupplierCheckout(request)).rejects.toThrow("Esta venda foi cancelada");
+    expect(mocks.start).not.toHaveBeenCalled();
+  });
+
   it("does not open a new checkout while a payment of the earlier one is under review", async () => {
     mocks.reconcile.mockResolvedValue({ ...earlierPayment, status: "in_process" });
 

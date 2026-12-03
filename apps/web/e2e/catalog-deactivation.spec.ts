@@ -134,7 +134,7 @@ test("admin desativa um produto e o revendedor vê o anúncio pausado e o aviso"
     .first();
   await expect(card.getByText("Produto indisponível")).toBeVisible();
 
-  await reseller.getByRole("button", { name: /^Avisos/ }).click();
+  await reseller.getByRole("button", { name: /^Notificações/ }).click();
   await expect(reseller.getByText(`Anúncio pausado: ${productTitle}`)).toBeVisible();
   await reseller.keyboard.press("Escape");
 

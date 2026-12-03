@@ -57,6 +57,11 @@ export interface PublishProductInput {
    * Mercado Livre groups them on one page (User Products family_name). Null for a plain product.
    */
   familyName?: string | null;
+  /**
+   * The family may be dropped where the marketplace cannot group items (a Mercado Livre account
+   * without User Products): the item then goes out alone under its own title.
+   */
+  familyOptional?: boolean;
 }
 
 export interface PublishOptions {
@@ -88,6 +93,8 @@ export interface ShopeeListingModel {
   gtin?: string | null;
   priceCents: Cents;
   stock: number;
+  /** The photo of the model's colour, shown on the colour's option button. */
+  colorImageUrl?: string | null;
 }
 
 export interface PublishedShopeeModel extends PublishedListing {
@@ -124,6 +131,11 @@ export interface MarketplaceOrder {
   externalOrderId: string;
   status: "pending" | "paid" | "shipped" | "delivered" | "cancelled" | "returned";
   totalCents: Cents;
+  /**
+   * True when the marketplace did not confirm what the buyer paid this time (Shopee's escrow went
+   * unread) and the total is the item prices' sum: a total already stored is kept.
+   */
+  totalIsEstimate?: boolean | undefined;
   /** Omitted when the marketplace has yet to report its fee. */
   marketplaceFeeCents?: Cents | undefined;
   /**

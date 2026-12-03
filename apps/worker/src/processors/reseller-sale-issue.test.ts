@@ -141,6 +141,7 @@ function processor(input: {
         resellerBlingClient(
           {
             database,
+            refreshLockDatabase: database,
             cipher,
             blingCredentials: credentials,
             limiter: createBlingRateLimiter({ sleep: async () => {} }),

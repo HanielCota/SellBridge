@@ -5,7 +5,7 @@ import { SUPPORT_HOURS_TEXT } from "@/features/support/response-time";
  * out-of-hours notice goes on a line of its own (`outOfHoursNotice`).
  */
 export function responsePromise(priority: "normal" | "high"): string {
-  const when = `${SUPPORT_HOURS_TEXT} A resposta chega por e-mail e no sino.`;
+  const when = `${SUPPORT_HOURS_TEXT} A resposta chega aqui e nas notificações.`;
   if (priority === "high") {
     return `Casos como o seu são respondidos primeiro. ${when}`;
   }

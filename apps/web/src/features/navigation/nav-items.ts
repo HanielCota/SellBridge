@@ -68,14 +68,28 @@ export const SUPPLIER_NAV_ITEMS: NavItem[] = [
     to: "/fornecedor/painel/pedidos",
     badge: "supplierOrders",
     group: "Vendas",
+    // The barcode check opens from its page: the tab stays lit there.
+    also: ["/fornecedor/painel/conferir"],
   },
   { label: "Vendas", to: "/fornecedor/painel/vendas", group: "Vendas" },
-  { label: "Mensagens", to: "/suporte/revendedores", badge: "storeMessages", group: "Vendas" },
+  {
+    label: "Mensagens",
+    to: "/suporte/revendedores",
+    badge: "storeMessages",
+    group: "Vendas",
+    // Its page has a SellBridge tab (support): the tab stays lit on both.
+    also: ["/suporte"],
+  },
   { label: "Recebimentos", to: "/fornecedor/painel/recebimentos", group: "Vendas" },
   { label: "Extrato", to: "/fornecedor/painel/extrato", group: "Vendas" },
   { label: "Produtos", to: "/fornecedor/painel/produtos", group: "Catálogo" },
   { label: "Importar planilha", to: "/fornecedor/painel/importar", group: "Catálogo" },
-  { label: "Desempenho", to: "/fornecedor/painel/desempenho", group: "Catálogo" },
+  {
+    label: "Desempenho",
+    to: "/fornecedor/painel/desempenho",
+    also: ["/fornecedor/painel/relatorio"],
+    group: "Catálogo",
+  },
   { label: "Regras de ouro", to: "/fornecedor/painel/regras", group: "Catálogo" },
 ];
 
@@ -134,6 +148,13 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   {
     label: "Configurações",
     to: "/admin/configuracoes",
+    permission: "settings.manage",
+    group: "Equipe",
+  },
+  // Whether SellBridge's 4% reached its Asaas wallet: money, so admins only.
+  {
+    label: "Conferência da taxa",
+    to: "/admin/conferencia-taxa",
     permission: "settings.manage",
     group: "Equipe",
   },

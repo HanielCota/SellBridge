@@ -207,7 +207,7 @@ describe("order delivered in the bell", () => {
 });
 
 describe("store expired", () => {
-  it("e-mails the workspace when a connected store expires", async () => {
+  it("tells the workspace in the bell, not by e-mail, when a connected store expires", async () => {
     const shopId = `expire-${randomUUID()}`;
     const store = await upsertStoreConnection(database, testStoreInput(tenants.tenantA, shopId));
     await markStoreStatus(database, {
@@ -215,10 +215,11 @@ describe("store expired", () => {
       status: "expired",
       lastError: "token",
     });
-    const emails = await emailsOf(ownerA, "store_expired");
-    expect(emails.map((row) => row.content)).toContainEqual(
+    const pushes = await deliveriesOf(ownerA, "store_expired", "push");
+    expect(pushes.map((row) => row.content)).toContainEqual(
       expect.objectContaining({ subject: `Loja ${shopId} precisa ser reconectada` }),
     );
+    expect(await emailsOf(ownerA, "store_expired")).toEqual([]);
   });
 });
 

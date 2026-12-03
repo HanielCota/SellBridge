@@ -5,11 +5,19 @@ import { tenantMiddleware } from "@/lib/server/middleware";
 import { recordManualSale, searchManualSaleProducts } from "./manual-sale.server";
 
 const MAX_SEARCH_LENGTH = 100;
+const MAX_SEARCH_PAGE = 50;
 
 export const searchManualSaleProductsFn = createServerFn({ method: "GET" })
   .middleware([tenantMiddleware])
-  .validator(z.object({ query: z.string().trim().max(MAX_SEARCH_LENGTH) }))
-  .handler(({ context, data }) => searchManualSaleProducts(context.tenantId, data.query));
+  .validator(
+    z.object({
+      query: z.string().trim().max(MAX_SEARCH_LENGTH),
+      page: z.number().int().min(1).max(MAX_SEARCH_PAGE).default(1),
+    }),
+  )
+  .handler(({ context, data }) =>
+    searchManualSaleProducts(context.tenantId, data.query, data.page),
+  );
 
 export const recordManualSaleFn = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware])

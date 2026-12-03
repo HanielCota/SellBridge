@@ -43,6 +43,14 @@ export interface BlingConnectionStore {
    * it leave it out.
    */
   readonly markPermissionMissing?: (connectionId: string, accessTokenEnc: string) => Promise<void>;
+  /**
+   * Runs one renewal of this connection at a time, across the web app and the worker: Bling
+   * invalidates a refresh token as soon as it issues the next pair.
+   */
+  readonly withRefreshLock: <Result>(
+    connectionId: string,
+    refresh: () => Promise<Result>,
+  ) => Promise<Result>;
 }
 
 interface UsableConnection {
@@ -101,17 +109,53 @@ function encrypt(cipher: TokenCipher, tokens: BlingTokens): EncryptedTokens {
   };
 }
 
-/**
- * Tokens of a supplier's saved Bling connection: decrypted on read, refreshed and saved on demand.
- * A refused refresh token marks the connection expired; the supplier connects again.
- */
-export function storedBlingAccess(input: {
+interface StoredBlingAccessInput {
   accountKey: string;
   credentials: BlingAppCredentials;
   cipher: TokenCipher;
   store: BlingConnectionStore;
   fetchImplementation: FetchLike;
-}): BlingAccountAccess {
+}
+
+interface Renewal {
+  readonly tokens: BlingTokens;
+  /** The access token this renewal saved, or null when it uses the pair another one saved. */
+  readonly savedAccessTokenEnc: string | null;
+}
+
+/** Renews with the connection's refresh token; a refused one expires the connection. */
+async function renewWith(
+  input: StoredBlingAccessInput,
+  connection: UsableConnection,
+): Promise<Renewal> {
+  const { cipher, store } = input;
+  try {
+    const tokens = await refreshBlingTokens(
+      { fetchImplementation: input.fetchImplementation, credentials: input.credentials },
+      cipher.decrypt(connection.refreshTokenEnc),
+    );
+    const encrypted = encrypt(cipher, tokens);
+    await store.rotate(connection.id, connection.refreshTokenEnc, encrypted);
+    return { tokens, savedAccessTokenEnc: encrypted.accessTokenEnc };
+  } catch (error) {
+    if (!isMarketplaceAuthError(error)) {
+      throw error;
+    }
+    const renewed = await tokensRenewedSince(store, cipher, connection);
+    if (renewed !== null) {
+      return { tokens: renewed, savedAccessTokenEnc: null };
+    }
+    await store.markExpired(connection.id, connection.refreshTokenEnc, BLING_RECONNECT_MESSAGE);
+    logger.warn("bling.connection_expired", { accountKey: input.accountKey });
+    throw conflictError(BLING_RECONNECT_MESSAGE);
+  }
+}
+
+/**
+ * Tokens of a supplier's saved Bling connection: decrypted on read, refreshed and saved on demand.
+ * A refused refresh token marks the connection expired; the supplier connects again.
+ */
+export function storedBlingAccess(input: StoredBlingAccessInput): BlingAccountAccess {
   const { cipher, store } = input;
   // The saved access token behind the tokens last handed out, so a refusal flags that grant only.
   let lastHandedOut: { connectionId: string; accessTokenEnc: string } | null = null;
@@ -135,28 +179,19 @@ export function storedBlingAccess(input: {
           },
         }),
     async refresh() {
-      const connection = await usableConnection(store);
-      try {
-        const tokens = await refreshBlingTokens(
-          { fetchImplementation: input.fetchImplementation, credentials: input.credentials },
-          cipher.decrypt(connection.refreshTokenEnc),
-        );
-        const encrypted = encrypt(cipher, tokens);
-        await store.rotate(connection.id, connection.refreshTokenEnc, encrypted);
-        lastHandedOut = { connectionId: connection.id, accessTokenEnc: encrypted.accessTokenEnc };
-        return tokens;
-      } catch (error) {
-        if (!isMarketplaceAuthError(error)) {
-          throw error;
-        }
-        const renewed = await tokensRenewedSince(store, cipher, connection);
+      const used = await usableConnection(store);
+      return store.withRefreshLock(used.id, async () => {
+        // Another renewal finished while this one waited: its pair is the one to use.
+        const renewed = await tokensRenewedSince(store, cipher, used);
         if (renewed !== null) {
           return renewed;
         }
-        await store.markExpired(connection.id, connection.refreshTokenEnc, BLING_RECONNECT_MESSAGE);
-        logger.warn("bling.connection_expired", { accountKey: input.accountKey });
-        throw conflictError(BLING_RECONNECT_MESSAGE);
-      }
+        const renewal = await renewWith(input, used);
+        if (renewal.savedAccessTokenEnc !== null) {
+          lastHandedOut = { connectionId: used.id, accessTokenEnc: renewal.savedAccessTokenEnc };
+        }
+        return renewal.tokens;
+      });
     },
   };
 }

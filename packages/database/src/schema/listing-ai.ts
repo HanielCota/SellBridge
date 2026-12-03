@@ -11,7 +11,9 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import { organization } from "./auth.ts";
 import { marketplaceEnum } from "./enums.ts";
+import { supplierProducts } from "./suppliers.ts";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
 
@@ -46,5 +48,63 @@ export const listingAiGenerations = pgTable(
     ),
     index("listing_ai_generation_created_idx").on(table.createdAt),
     check("listing_ai_generation_step_check", sql`${table.step} between 0 and 3`),
+  ],
+);
+
+/**
+ * Photos and descriptions a reseller asked the AI for on the publish screen, before publishing.
+ * One row per paid attempt; a failed row frees its attempt number.
+ */
+export const listingAiDrafts = pgTable(
+  "listing_ai_drafts",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    tenantId: text()
+      .notNull()
+      .references(() => organization.id, { onDelete: "cascade" }),
+    supplierProductId: uuid()
+      .notNull()
+      .references(() => supplierProducts.id, { onDelete: "cascade" }),
+    kind: text({ enum: ["photo", "description"] }).notNull(),
+    /** Position of the supplier photo this one recreates (0 = cover); 0 for the description. */
+    photoPosition: integer().notNull(),
+    attempt: integer().notNull(),
+    status: text({ enum: ["pending", "ready", "failed"] })
+      .notNull()
+      .default("pending"),
+    failureReason: text({
+      enum: [
+        "source_unavailable",
+        "generation_failed",
+        "unsupported_claims",
+        "not_configured",
+        "out_of_credit",
+      ],
+    }),
+    sourceImageUrl: text(),
+    description: text(),
+    image: bytea(),
+    imageMimeType: text(),
+    model: text().notNull(),
+    inputTokens: integer(),
+    textOutputTokens: integer(),
+    imageOutputTokens: integer(),
+    costUsdNanos: bigint({ mode: "number" }),
+    createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+    updatedAt: timestamp({ withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("listing_ai_draft_attempt_idx")
+      .on(table.tenantId, table.supplierProductId, table.kind, table.photoPosition, table.attempt)
+      .where(sql`${table.status} <> 'failed'`),
+    index("listing_ai_draft_product_idx").on(table.tenantId, table.supplierProductId),
+    index("listing_ai_draft_created_idx").on(table.createdAt),
+    check("listing_ai_draft_attempt_check", sql`${table.attempt} between 1 and 3`),
+    check("listing_ai_draft_kind_check", sql`${table.kind} in ('photo', 'description')`),
+    check("listing_ai_draft_status_check", sql`${table.status} in ('pending', 'ready', 'failed')`),
+    check("listing_ai_draft_position_check", sql`${table.photoPosition} between 0 and 19`),
   ],
 );

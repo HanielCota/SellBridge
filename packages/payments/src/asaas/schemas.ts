@@ -18,6 +18,15 @@ export const asaasErrorResponseSchema = z.object({
   errors: z.array(z.object({ code: z.string().optional(), description: z.string().optional() })),
 });
 
+/**
+ * Some refusals come as one top-level message instead of `errors` (sandbox, 01/12/2026: the
+ * subaccount trial limit answered `{ message, code }`).
+ */
+export const asaasSingleErrorResponseSchema = z.object({
+  code: z.string().min(1),
+  message: z.string().optional(),
+});
+
 export const asaasCreatedAccountSchema = z.object({
   id: z.string().min(1),
   walletId: z.string().min(1),
@@ -100,6 +109,22 @@ export const asaasCustomerSchema = z.object({ id: z.string().min(1) });
 export const asaasCustomerListSchema = z.object({ data: z.array(asaasCustomerSchema) });
 
 export const asaasDeletedSchema = z.object({ deleted: z.boolean(), id: z.string() });
+
+/** Who an Asaas account belongs to, as its own key reads it (`GET /v3/myAccount/commercialInfo`). */
+export const asaasCommercialInfoSchema = z.object({
+  cpfCnpj: z.string().nullish(),
+  name: z.string().nullish(),
+  companyName: z.string().nullish(),
+});
+
+export const asaasWalletListSchema = z.object({
+  data: z.array(z.object({ id: z.string().min(1) })),
+});
+
+export const asaasWebhookListSchema = z.object({
+  data: z.array(z.object({ id: z.string().min(1), url: z.string().nullish() })),
+});
+export const asaasWebhookSchema = z.object({ id: z.string().min(1) });
 
 export const asaasPendingDocumentListSchema = z.object({
   data: z.array(

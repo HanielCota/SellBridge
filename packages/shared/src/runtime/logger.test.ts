@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { addProblemLogListener, logger, type ProblemLogEntry } from "./logger.ts";
+import {
+  addProblemLogListener,
+  addStoredLogListener,
+  logger,
+  type ProblemLogEntry,
+  setLogTraceReader,
+  type StoredLogEntry,
+} from "./logger.ts";
 
 /** Same shape as drizzle-orm's DrizzleQueryError: the values are in the message and the stack. */
 class FailedQuery extends Error {
@@ -30,6 +37,44 @@ describe("logger", () => {
     expect(line).not.toContain("Maria Silva");
     expect(line).toContain("23505");
     expect(line).toContain("parâmetros omitidos");
+  });
+
+  it("writes the provider status, its refusal codes and the wrapped network error", () => {
+    const socket = Object.assign(new Error("read ECONNRESET"), { code: "ECONNRESET" });
+    const fetchFailed = new TypeError("fetch failed", { cause: socket });
+    const refused = Object.assign(new Error("Não foi possível publicar"), {
+      name: "AppError",
+      code: "EXTERNAL_PROVIDER",
+      details: { status: 503, retryable: true, causes: ["item.price.invalid"] },
+      cause: fetchFailed,
+    });
+
+    const line = stderrLine(() => logger.error("worker.error", { error: refused }));
+
+    expect(JSON.parse(line).error).toMatchObject({
+      code: "EXTERNAL_PROVIDER",
+      details: { status: 503, retryable: true, causes: ["item.price.invalid"] },
+      cause: { name: "TypeError", message: "fetch failed", cause: { code: "ECONNRESET" } },
+    });
+  });
+
+  it("keeps the provider's free-text issues and a wrapped query's values out of the logs", () => {
+    const refused = Object.assign(new Error("Nota recusada"), {
+      details: { status: 400, issues: ["CPF 123.456.789-00 inválido"] },
+      cause: new FailedQuery(Object.assign(new Error("duplicate key"), { code: "23505" })),
+    });
+
+    const line = stderrLine(() => logger.error("erp.invoice_failed", { error: refused }));
+
+    expect(line).not.toContain("123.456.789-00");
+    expect(line).not.toContain("Maria Silva");
+    expect(line).toContain("23505");
+  });
+
+  it("still writes the entry when a field cannot become JSON", () => {
+    const line = stderrLine(() => logger.error("job.failed", { size: 10n }));
+
+    expect(JSON.parse(line)).toMatchObject({ level: "error", event: "job.failed" });
   });
 
   it("redacts personal fields by name", () => {
@@ -73,5 +118,57 @@ describe("logger", () => {
     stop();
 
     expect(heard).toEqual(["order.failed"]);
+  });
+
+  it("hands the log history every info, warning and error line exactly as written", () => {
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const stored: StoredLogEntry[] = [];
+    const stop = addStoredLogListener((entry) => stored.push(entry));
+
+    logger.debug("order.detail");
+    logger.info("order.saved", { email: "ana@example.com" });
+    logger.error("order.failed", { error: new FailedQuery(new Error("duplicate key")) });
+    stop();
+
+    expect(stored.map((entry) => `${entry.level}:${entry.event}`)).toEqual([
+      "info:order.saved",
+      "error:order.failed",
+    ]);
+    expect(`${stored[0]?.line}\n`).toBe(String(stdout.mock.calls.at(-1)?.[0]));
+    expect(`${stored[1]?.line}\n`).toBe(String(stderr.mock.calls.at(-1)?.[0]));
+    expect(stored[0]?.line).not.toContain("ana@example.com");
+    expect(stored[1]?.line).not.toContain("Maria Silva");
+  });
+
+  it("does not feed the log history the entries its listener logs itself", () => {
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const heard: string[] = [];
+    const stop = addStoredLogListener((entry) => {
+      heard.push(entry.event);
+      logger.info("listener.echo");
+    });
+
+    logger.info("order.saved");
+    stop();
+
+    expect(heard).toEqual(["order.saved"]);
+  });
+
+  it("stamps each entry with the trace number the reader gives", () => {
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const stored: StoredLogEntry[] = [];
+    const stop = addStoredLogListener((entry) => stored.push(entry));
+    setLogTraceReader(() => "0123456789abcdef");
+
+    logger.info("order.saved");
+    setLogTraceReader(() => undefined);
+    logger.info("order.shipped");
+    stop();
+
+    expect(stored[0]?.traceId).toBe("0123456789abcdef");
+    expect(JSON.parse(stored[0]?.line ?? "{}").traceId).toBe("0123456789abcdef");
+    expect(stored[1]?.traceId).toBeNull();
+    expect(stored[1]?.line).not.toContain("traceId");
   });
 });

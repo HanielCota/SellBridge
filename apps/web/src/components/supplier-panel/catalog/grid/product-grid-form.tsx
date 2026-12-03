@@ -13,16 +13,17 @@ import {
   type GridFormStepId,
 } from "@/features/supplier-panel/catalog/grid/grid-form-steps";
 import { supplierPanelModelFormQueryOptions } from "@/features/supplier-panel/catalog/grid/grid.queries";
+import { isFormSwitchFresh } from "@/features/supplier-panel/catalog/form-switch";
 import { useGridForm } from "@/features/supplier-panel/catalog/grid/use-grid-form";
 import { isReadyToPublish } from "@/features/supplier-panel/catalog/publish-readiness";
 import { errorMessage } from "@/lib/errors";
 import { AutosaveIndicator } from "../autosave-indicator";
-import { CompletenessMeter } from "../completeness-meter";
 import { FormStepper } from "../form-stepper";
 import type { ReasonsByField } from "../field-reason";
 import { ReviewStatus } from "../review-status";
 import { StepCategory } from "../step-category";
 import { StepDetails } from "../step-details";
+import { ChecklistAside } from "../product-step-form";
 import { GridOptionsStep } from "./grid-options-step";
 import { GridPhotosStep } from "./grid-photos-step";
 import { GridReviewStep } from "./grid-review-step";
@@ -117,14 +118,26 @@ function PhotosStep({
   );
 }
 
-function StepContent({
+/** The open step; a newly chosen one slides in fresh (the caller keys it by step). */
+function StepContent(props: Parameters<typeof StepBody>[0]) {
+  const [quiet] = useState(() => isFormSwitchFresh());
+  return (
+    <div className={quiet ? undefined : "motion-rise"}>
+      <StepBody {...props} />
+    </div>
+  );
+}
+
+function StepBody({
   step,
   form,
   data,
   supplierId,
   onChooseSingle,
+  onFix,
 }: {
   step: GridFormStepId;
+  onFix: (field: string) => void;
   form: GridForm;
   data: FormData;
   supplierId: string;
@@ -165,14 +178,15 @@ function StepContent({
       return <PhotosStep form={form} errors={errors} supplierId={supplierId} />;
     }
     default: {
-      return <ReviewStep form={form} />;
+      return <ReviewStep form={form} onFix={onFix} />;
     }
   }
 }
 
-function ReviewStep({ form }: { form: GridForm }) {
+function ReviewStep({ form, onFix }: { form: GridForm; onFix: (field: string) => void }) {
   return (
     <GridReviewStep
+      onFix={onFix}
       values={form.values}
       grid={form.grid}
       modelCode={form.saved?.code ?? null}
@@ -319,6 +333,8 @@ function LoadedForm({
             stepOf={gridStepOfField}
           />
           <StepContent
+            key={step}
+            onFix={(field) => setStep(gridStepOfField(field))}
             step={step}
             form={form}
             data={data}
@@ -332,12 +348,7 @@ function LoadedForm({
           />
           <StepNavigation step={step} onChange={setStep} />
         </section>
-        <aside className="surface-card rounded-3xl bg-card p-5 lg:sticky lg:top-24">
-          <CompletenessMeter
-            report={form.report}
-            onFix={(field) => setStep(gridStepOfField(field))}
-          />
-        </aside>
+        <ChecklistAside report={form.report} onFix={(field) => setStep(gridStepOfField(field))} />
       </div>
       <GroupedGridSection supplierId={supplierId} modelId={modelId} data={data} onBack={onBack} />
     </div>

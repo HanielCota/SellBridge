@@ -7,6 +7,7 @@ import {
   recordResellerErpRefreshFailure,
   rotateErpTokens,
   rotateResellerErpTokens,
+  withErpRefreshLock,
 } from "@sellbridge/database/repositories";
 import type { FetchLike } from "@sellbridge/marketplaces";
 import {
@@ -21,10 +22,14 @@ import type { TokenCipher } from "@sellbridge/shared/token-cipher";
 /** What the worker's Bling jobs need; the credentials are null while the app keys are unset. */
 export interface ErpBlingDependencies {
   readonly database: Database;
+  /** A small pool of its own for the Bling renewal lock (`withErpRefreshLock`). */
+  readonly refreshLockDatabase: Database;
   readonly cipher: TokenCipher;
   readonly blingCredentials: BlingAppCredentials | null;
   readonly limiter: BlingRateLimiter;
   readonly fetchImplementation: FetchLike;
+  /** Aborted when the worker starts shutting down: sweeps start no new Bling movement. */
+  readonly stopSignal?: AbortSignal;
 }
 
 /** A Bling client on the supplier's saved connection, renewing and saving its tokens. */
@@ -65,6 +70,12 @@ export function supplierBlingClient(
             expired: true,
           });
         },
+        withRefreshLock: async (connectionId, refresh) =>
+          withErpRefreshLock(
+            dependencies.refreshLockDatabase,
+            { kind: "supplier", connectionId },
+            refresh,
+          ),
         markPermissionMissing: async (connectionId, accessTokenEnc) => {
           await markErpPermissionMissing(database, {
             connectionId,
@@ -95,6 +106,12 @@ export function resellerBlingClient(
         load: async () => findResellerErpConnection(database, { tenantId, provider: "bling" }),
         rotate: async (connectionId, previousRefreshTokenEnc, tokens) =>
           rotateResellerErpTokens(database, { connectionId, previousRefreshTokenEnc, tokens }),
+        withRefreshLock: async (connectionId, refresh) =>
+          withErpRefreshLock(
+            dependencies.refreshLockDatabase,
+            { kind: "reseller", connectionId },
+            refresh,
+          ),
         markExpired: async (connectionId, refreshTokenEnc, lastError) => {
           await recordResellerErpRefreshFailure(database, {
             connectionId,

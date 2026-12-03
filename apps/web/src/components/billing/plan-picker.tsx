@@ -247,7 +247,11 @@ export function PlanPicker({
 }) {
   const highlighted = highlightedPlanId(data);
   return (
-    <section id="planos" aria-labelledby="plan-picker-title" className="scroll-mt-24 space-y-5">
+    <section
+      id="planos"
+      aria-labelledby="plan-picker-title"
+      className="motion-rise scroll-mt-24 space-y-5 [--enter-delay:100ms]"
+    >
       <div className="space-y-3">
         <div className="space-y-1">
           <h2 id="plan-picker-title" className="section-title text-xl">
@@ -260,7 +264,10 @@ export function PlanPicker({
         <EveryPlanLine />
         <PlansNote data={data} />
       </div>
-      <ul aria-label="Planos" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+      <ul
+        aria-label="Planos"
+        className="motion-grid grid gap-4 [--enter-delay:180ms] sm:grid-cols-2 xl:grid-cols-3"
+      >
         {data.plans.map((plan) => (
           <PlanCard
             key={plan.id}

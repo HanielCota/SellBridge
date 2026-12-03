@@ -4,16 +4,18 @@ import type {
   CompletenessIssue,
   CompletenessReport,
 } from "@sellbridge/shared/supplier-panel-catalog-completeness";
+import { useState } from "react";
+import { withoutBlocking } from "@/features/supplier-panel/catalog/completeness-issues";
 import { cn } from "@/lib/utils";
 import { TERM_HINTS } from "@/components/icons/action-icons";
 import { HintedText } from "@/components/ui/hint";
 
 function barTone(report: CompletenessReport): string {
-  if (report.blocking.length > 0) {
-    return "bg-destructive";
-  }
+  // Missing items are amber, not red: nothing is wrong yet, the product just is not ready.
   return report.score === 100 ? "bg-emerald-600 dark:bg-emerald-500" : "bg-amber-500";
 }
+
+const VISIBLE_ISSUES = 4;
 
 function IssueList({
   title,
@@ -28,9 +30,12 @@ function IssueList({
   tone: "danger" | "warning";
   onFix: (field: string) => void;
 }) {
+  const [expanded, setExpanded] = useState(false);
   if (issues.length === 0) {
     return null;
   }
+  const shown = expanded ? issues : issues.slice(0, VISIBLE_ISSUES);
+  const hidden = issues.length - shown.length;
   return (
     <div className="space-y-2">
       <h3
@@ -43,8 +48,8 @@ function IssueList({
           {title} · {issues.length}
         </HintedText>
       </h3>
-      <ul className="space-y-1">
-        {issues.map((issue) => (
+      <ul className="motion-list space-y-1 [--enter-delay:120ms]">
+        {shown.map((issue) => (
           <li key={`${issue.field}-${issue.rule}`}>
             <button
               type="button"
@@ -56,6 +61,15 @@ function IssueList({
           </li>
         ))}
       </ul>
+      {hidden > 0 ? (
+        <button
+          type="button"
+          onClick={() => setExpanded(true)}
+          className="px-2 text-footnote font-medium text-brand-text outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+        >
+          Mostrar mais {hidden}
+        </button>
+      ) : null}
     </div>
   );
 }
@@ -76,7 +90,7 @@ export function CompletenessMeter({
       <div className="space-y-2">
         <div className="flex items-baseline justify-between gap-2">
           <h2 id="completeness-title" className="section-title">
-            Completude
+            Pronto para publicar
           </h2>
           <span className="text-2xl font-semibold tracking-tight tabular-nums">
             {report.score}%
@@ -109,7 +123,7 @@ export function CompletenessMeter({
       <IssueList
         title="Melhora o anúncio"
         hint={TERM_HINTS.improvementIssues}
-        issues={report.improvements}
+        issues={withoutBlocking(report.improvements, report.blocking)}
         tone="warning"
         onFix={onFix}
       />

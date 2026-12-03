@@ -54,3 +54,20 @@ export function mayKeepVisiting(visitor: VisitingStaff | null): boolean {
 
   return hasStaffPermission(visitor.role, "customers.impersonate");
 }
+
+/**
+ * Whether a session is an admin's visit that must end: past the hour, or its team member may no
+ * longer visit. The same two rules every server call of the visit applies (`requireLiveSession`).
+ */
+export async function hasVisitEnded(
+  session: { impersonatedBy?: string | null | undefined; createdAt: Date | string },
+  findVisitor: (userId: string) => Promise<VisitingStaff | null>,
+): Promise<boolean> {
+  if (session.impersonatedBy === null || session.impersonatedBy === undefined) {
+    return false;
+  }
+  if (isImpersonationOver(new Date(session.createdAt))) {
+    return true;
+  }
+  return !mayKeepVisiting(await findVisitor(session.impersonatedBy));
+}

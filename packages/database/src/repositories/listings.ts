@@ -45,6 +45,8 @@ export interface NewListingInput {
   title: string;
   description: string;
   priceCents: number;
+  /** The gallery with the AI photos the reseller chose; absent = the supplier's photos. */
+  imageUrls?: string[] | null;
 }
 
 export interface CreatedListing {
@@ -93,7 +95,10 @@ async function assertNotListedYet(
       ),
     )
     .orderBy(asc(storeConnections.id))
-    .for("update");
+    // "No key update" still serializes publications, but not the key-share lock a new order
+    // takes on its store, which a manual sale does while holding the billing tenant this
+    // publication locks next.
+    .for("no key update");
   const listed = (await storesListingProduct(transaction, tenantId, supplierProductId)).find(
     (store) => storeConnectionIds.includes(store.storeId),
   );
@@ -250,6 +255,11 @@ export interface TargetForPublishing {
   supplierReceivingRuleMet: boolean;
   /** The grid family name the item goes out under; null for a plain product's listing. */
   familyName: string | null;
+  /**
+   * The family is products the reseller grouped herself, not a supplier grid: a marketplace that
+   * cannot group them publishes each one alone, as before (decision of 02/12/2026).
+   */
+  familyFromSelection: boolean;
 }
 
 async function publicationRows(database: Database, tenantId: string, condition: SQL) {
@@ -265,6 +275,10 @@ async function publicationRows(database: Database, tenantId: string, condition: 
       source: { catalogKind: suppliers.catalogKind, ownerTenantId: suppliers.ownerTenantId },
       supplierReceivingRuleMet: sql<boolean>`${supplierReceivingRuleMet()}`.mapWith(Boolean),
       familyName: listingFamilies.name,
+      familyFromSelection:
+        sql<boolean>`(${listingFamilies.id} is not null and ${listingFamilies.modelId} is null)`.mapWith(
+          Boolean,
+        ),
     })
     .from(listingTargets)
     .innerJoin(listings, eq(listings.id, listingTargets.listingId))

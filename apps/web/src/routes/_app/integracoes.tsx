@@ -1,11 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ApiKeysSection } from "@/components/integrations/api-keys-section";
-import {
-  DeveloperArea,
-  IntegrationsLayout,
-  IntegrationsLockNotice,
-} from "@/components/integrations/integrations-layout";
-import { IntegrationsLockContext } from "@/components/integrations/integrations-lock";
+import { DeveloperArea, IntegrationsLayout } from "@/components/integrations/integrations-layout";
 import { ResellerBlingSection } from "@/components/integrations/reseller-bling-section";
 import { WebhooksSection } from "@/components/integrations/webhooks-section";
 import { apiKeysQueryOptions } from "@/features/public-api/api-keys.queries";
@@ -28,25 +23,20 @@ export const Route = createFileRoute("/_app/integracoes")({
 });
 
 function IntegrationsPage() {
-  const { session } = Route.useRouteContext();
   const { bling } = Route.useSearch();
-  const isImpersonating = session.impersonatedBy !== null;
   return (
-    <IntegrationsLockContext value={isImpersonating}>
-      <IntegrationsLayout>
-        {isImpersonating ? <IntegrationsLockNotice /> : null}
-        <SectionBoundary section="bling">
-          <ResellerBlingSection outcome={bling} />
+    <IntegrationsLayout>
+      <SectionBoundary section="bling">
+        <ResellerBlingSection outcome={bling} />
+      </SectionBoundary>
+      <DeveloperArea>
+        <SectionBoundary section="api-keys">
+          <ApiKeysSection />
         </SectionBoundary>
-        <DeveloperArea>
-          <SectionBoundary section="api-keys">
-            <ApiKeysSection />
-          </SectionBoundary>
-          <SectionBoundary section="webhooks">
-            <WebhooksSection />
-          </SectionBoundary>
-        </DeveloperArea>
-      </IntegrationsLayout>
-    </IntegrationsLockContext>
+        <SectionBoundary section="webhooks">
+          <WebhooksSection />
+        </SectionBoundary>
+      </DeveloperArea>
+    </IntegrationsLayout>
   );
 }

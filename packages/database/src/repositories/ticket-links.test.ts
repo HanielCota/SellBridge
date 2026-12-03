@@ -19,6 +19,7 @@ import {
 } from "./ticket-links.ts";
 
 const database = createTestDatabase();
+const FIRST_PAGE = { page: 1, pageSize: 10 };
 let tenants: Awaited<ReturnType<typeof createTestTenantPair>>;
 let users: Awaited<ReturnType<typeof createTestUsers>>;
 let tenantA = "";
@@ -127,8 +128,12 @@ describe("ticket orders", () => {
 
   it("offers only the store's orders that are not linked yet, newest first", async () => {
     const ticketId = await openTicket();
-    const before = await listLinkableOrders(database, { tenantId: tenantA, ticketId, limit: 10 });
-    expect(before.map((order) => order.orderId)).toEqual([orderA, olderOrderA]);
+    const before = await listLinkableOrders(database, {
+      tenantId: tenantA,
+      ticketId,
+      pagination: FIRST_PAGE,
+    });
+    expect(before.items.map((order) => order.orderId)).toEqual([orderA, olderOrderA]);
 
     await linkTicketOrder(database, {
       ticketId,
@@ -136,30 +141,62 @@ describe("ticket orders", () => {
       orderId: orderA,
       actorId: reseller,
     });
-    const after = await listLinkableOrders(database, { tenantId: tenantA, ticketId, limit: 10 });
-    expect(after.map((order) => order.orderId)).toEqual([olderOrderA]);
+    const after = await listLinkableOrders(database, {
+      tenantId: tenantA,
+      ticketId,
+      pagination: FIRST_PAGE,
+    });
+    expect(after.items.map((order) => order.orderId)).toEqual([olderOrderA]);
 
     const searched = await listLinkableOrders(database, {
       tenantId: tenantA,
       ticketId,
       search: "7001",
-      limit: 10,
+      pagination: FIRST_PAGE,
     });
-    expect(searched.map((order) => order.externalOrderId)).toEqual(["ML-7001"]);
+    expect(searched.items.map((order) => order.externalOrderId)).toEqual(["ML-7001"]);
 
     const byBuyer = await listLinkableOrders(database, {
       tenantId: tenantA,
       ticketId,
       search: "comprádora ÂNA",
-      limit: 10,
+      pagination: FIRST_PAGE,
     });
-    expect(byBuyer.map((order) => order.externalOrderId)).toEqual(["ML-7001"]);
+    expect(byBuyer.items.map((order) => order.externalOrderId)).toEqual(["ML-7001"]);
   });
 
   it("offers the store's orders before the ticket exists, so the form can ask which one", async () => {
-    const offered = await listLinkableOrders(database, { tenantId: tenantA, limit: 10 });
+    const offered = await listLinkableOrders(database, {
+      tenantId: tenantA,
+      pagination: FIRST_PAGE,
+    });
 
-    expect(offered.map((order) => order.orderId)).toEqual([orderA, olderOrderA]);
+    expect(offered.items.map((order) => order.orderId)).toEqual([orderA, olderOrderA]);
+  });
+
+  it("reaches the older orders on the next page instead of stopping at the first eight", async () => {
+    const pair = await createTestTenantPair(database);
+    try {
+      for (let day = 1; day <= 10; day += 1) {
+        const dayText = String(day).padStart(2, "0");
+        await insertOrder(pair.tenantA, `ML-61${dayText}`, `2026-11-${dayText}T12:00:00Z`);
+      }
+
+      const first = await listLinkableOrders(database, {
+        tenantId: pair.tenantA,
+        pagination: { page: 1, pageSize: 8 },
+      });
+      const second = await listLinkableOrders(database, {
+        tenantId: pair.tenantA,
+        pagination: { page: 2, pageSize: 8 },
+      });
+
+      expect(first.items).toHaveLength(8);
+      expect(first).toMatchObject({ total: 10, totalPages: 2 });
+      expect(second.items.map((order) => order.externalOrderId)).toEqual(["ML-6102", "ML-6101"]);
+    } finally {
+      await pair.cleanup();
+    }
   });
 
   it("refuses another store's order or ticket", async () => {

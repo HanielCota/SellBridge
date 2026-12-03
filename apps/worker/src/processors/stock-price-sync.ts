@@ -12,7 +12,7 @@ import {
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
 import { userMessageOr } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
-import { expireStoreOnAuthError, resolveStoreCredentials } from "../lib/store-access.ts";
+import { handleStoreAuthError, resolveStoreCredentials } from "../lib/store-access.ts";
 import {
   DESCRIPTION_RUN_BUDGET_MILLISECONDS,
   resendPendingDescriptions,
@@ -32,6 +32,8 @@ export interface StockPriceSyncDependencies {
   runBudgetMilliseconds?: number;
   /** Targets fetched per batch; defaults to `SYNC_BATCH_SIZE` (tests shrink it). */
   batchSize?: number;
+  /** Aborted when the worker starts shutting down: the run ends before its next listing. */
+  stopSignal?: AbortSignal;
 }
 
 export interface StockPriceSyncSummary {
@@ -75,9 +77,10 @@ async function syncOne(
       return "failed";
     }
     logger.warn("listing.sync_failed", { listingTargetId: target.targetId, error });
-    const expired = await expireStoreOnAuthError(dependencies.database, target.store, error);
+    const access = await handleStoreAuthError(dependencies.database, target.store, error);
     await recordSyncFailure(dependencies, target, userMessageOr(error, SYNC_FAILURE_REASON));
-    return expired ? "store_lost" : "failed";
+    // Renewing or expired, the store's other listings would be refused the same way this run.
+    return access === "none" ? "failed" : "store_lost";
   }
 }
 
@@ -105,6 +108,10 @@ const BLOCKED_ITEM_REASONS = [SHOPEE_ITEM_BLOCKED_MESSAGE];
 
 type BatchSummary = StockPriceSyncSummary & { size: number };
 
+function mustStop(dependencies: StockPriceSyncDependencies, deadline: number): boolean {
+  return Date.now() >= deadline || dependencies.stopSignal?.aborted === true;
+}
+
 /**
  * One store's listings in order, so its rate limit paces them. The deadline is checked per
  * listing, not per batch: in a marketplace outage one listing takes ~90 s of retries. The rest
@@ -117,7 +124,7 @@ async function syncStoreTargets(
 ): Promise<StockPriceSyncSummary> {
   const summary = { synced: 0, failed: 0 };
   for (const target of targets) {
-    if (Date.now() >= deadline) {
+    if (mustStop(dependencies, deadline)) {
       return summary;
     }
     const outcome = await syncOne(dependencies, target);
@@ -207,7 +214,10 @@ export function createStockPriceSyncProcessor(dependencies: StockPriceSyncDepend
     let batch = await syncBatch(dependencies, run);
     summary.synced += batch.synced;
     summary.failed += batch.failed;
-    while (batch.size === run.batchSize && Date.now() < deadline) {
+    while (batch.size === run.batchSize) {
+      if (mustStop(dependencies, deadline)) {
+        break;
+      }
       batch = await syncBatch(dependencies, run);
       summary.synced += batch.synced;
       summary.failed += batch.failed;

@@ -93,11 +93,13 @@ function ImageLink({
           Adicionar imagem
         </Button>
       </div>
-      {error ? (
-        <p role="alert" className="text-destructive">
-          {error}
-        </p>
-      ) : null}
+      <div className="min-h-6">
+        {error ? (
+          <p role="alert" className="text-destructive">
+            {error}
+          </p>
+        ) : null}
+      </div>
     </>
   );
 }

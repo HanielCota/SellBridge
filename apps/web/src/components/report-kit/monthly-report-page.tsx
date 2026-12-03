@@ -96,14 +96,35 @@ interface MonthlyReportPageProps {
   indicatorActions?: ReactNode;
 }
 
+/** A chart card in its shape: title, note and the plot area. */
+function ChartCardSkeleton({ plotClassName }: { plotClassName: string }) {
+  return (
+    <div className="surface-card space-y-4 rounded-3xl bg-card p-5">
+      <div className="space-y-1.5">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-3.5 w-64 max-w-full" />
+      </div>
+      <Skeleton className={plotClassName} />
+    </div>
+  );
+}
+
+/** The report in its own shape while it loads: the figures, then the lead chart pair. */
 function ReportSkeleton() {
   return (
-    <output className="block space-y-4" aria-busy="true" aria-label="Carregando o relatório">
-      <Skeleton className="h-72 rounded-3xl" />
-      <div className="grid gap-4 [grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr))]">
+    <output className="block space-y-8" aria-busy="true" aria-label="Carregando o relatório">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {[0, 1, 2, 3].map((index) => (
-          <Skeleton key={index} className="h-64 rounded-3xl" />
+          <div key={index} className="surface-card space-y-2 rounded-3xl bg-card p-5">
+            <Skeleton className="h-3.5 w-20" />
+            <Skeleton className="h-7 w-28" />
+            <Skeleton className="h-3.5 w-24" />
+          </div>
         ))}
+      </div>
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+        <ChartCardSkeleton plotClassName="h-56 rounded-2xl" />
+        <ChartCardSkeleton plotClassName="h-56 rounded-2xl" />
       </div>
     </output>
   );
@@ -307,9 +328,14 @@ export function MonthlyReportContent(props: ReportContentProps) {
         <ErrorState message={query.errorMessage} onRetry={() => void query.refetch()} />
       ) : null}
       {query.data ? (
+        // A new period enters again and its charts draw again; the old one dims while it loads.
         <div
+          key={periodLabel}
           aria-busy={query.isPlaceholderData}
-          className={cn("space-y-8 transition-opacity", query.isPlaceholderData && "opacity-60")}
+          className={cn(
+            "report-motion space-y-8 transition-opacity motion-reduce:transition-none",
+            query.isPlaceholderData && "opacity-60",
+          )}
         >
           {query.data.report.empty ? (
             <EmptyReport noun={query.data.report.itemNoun} periodLabel={periodLabel} />

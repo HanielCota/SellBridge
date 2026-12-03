@@ -15,7 +15,6 @@ import {
   ReconnectResumeDialog,
   type ReconnectedStore,
 } from "@/components/stores/reconnect-resume-dialog";
-import { StoresLockContext } from "@/components/stores/stores-lock";
 import {
   DisconnectStoreDialog,
   type StoreToDisconnect,
@@ -158,13 +157,11 @@ function useReconnectQuestion() {
 function StoresPage() {
   useOAuthResultToast();
   const { reconnected, close: closeReconnected } = useReconnectQuestion();
-  const { session } = Route.useRouteContext();
-  const isImpersonating = session.impersonatedBy !== null;
   return (
-    <StoresLockContext value={isImpersonating}>
-      <StoresContent isImpersonating={isImpersonating} />
+    <>
+      <StoresContent />
       <ReconnectResumeDialog store={reconnected} onClose={closeReconnected} />
-    </StoresLockContext>
+    </>
   );
 }
 
@@ -186,17 +183,6 @@ function StoresHeader({ hasStores }: { hasStores: boolean }) {
         ) : undefined
       }
     />
-  );
-}
-
-function ImpersonationNotice({ isImpersonating }: { isImpersonating: boolean }) {
-  if (!isImpersonating) {
-    return null;
-  }
-  return (
-    <p className="rounded-2xl bg-muted/60 p-4 text-sm text-muted-foreground">
-      Conectar e desconectar lojas ficam travados enquanto você usa o app como este cliente.
-    </p>
   );
 }
 
@@ -258,7 +244,7 @@ function FirstStoreOnboarding({
   return (
     <section
       aria-labelledby="first-store"
-      className="surface-card grid gap-8 rounded-3xl bg-card p-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12 lg:p-8"
+      className="motion-rise surface-card grid gap-8 rounded-3xl bg-card p-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12 lg:p-8"
     >
       <FirstStoreIntro />
       <ConnectStore
@@ -304,7 +290,7 @@ function AddStoreSection({
       ref={ref}
       id={ADD_STORE_ANCHOR}
       aria-labelledby="add-store"
-      className="surface-card scroll-mt-28 space-y-6 rounded-3xl bg-card p-5 sm:p-6"
+      className="motion-rise surface-card scroll-mt-28 space-y-6 rounded-3xl bg-card p-5 [--enter-delay:240ms] sm:p-6"
     >
       <div className="space-y-1">
         <h2 id="add-store" className="section-title">
@@ -384,7 +370,7 @@ function PendingSupplierNotice({ stores }: { stores: readonly StoreWithActivity[
     return null;
   }
   return (
-    <Alert className="rounded-2xl border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200">
+    <Alert className="motion-rise rounded-2xl border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200">
       <Icon icon={DangerCircleIcon} aria-hidden="true" />
       <AlertDescription className="text-current">
         {pending === 1
@@ -453,15 +439,63 @@ function useSellInExisting(
   return <SellSupplierInStores supplier={{ id: picked.id, name: picked.name }} stores={choices} />;
 }
 
+/** The summary strip and the store cards in their own shape while the list loads. */
 function StoresLoading() {
   return (
     <output className="block space-y-6" aria-busy="true" aria-label="Carregando lojas">
-      <Skeleton className="h-28 rounded-3xl" />
-      <div className="grid gap-4 lg:grid-cols-2">
-        <Skeleton className="h-64 rounded-3xl" />
-        <Skeleton className="h-64 rounded-3xl" />
+      <SummarySkeleton />
+      <div className="space-y-4">
+        <Skeleton className="h-5 w-28" />
+        <div className="grid gap-4 lg:grid-cols-2">
+          <StoreCardSkeleton />
+          <StoreCardSkeleton />
+        </div>
       </div>
     </output>
+  );
+}
+
+function SummarySkeleton() {
+  return (
+    <div className="surface-card grid gap-x-6 gap-y-5 rounded-3xl bg-card p-2 sm:grid-cols-2 lg:grid-cols-[minmax(0,1.2fr)_repeat(3,minmax(0,1fr))] lg:items-center">
+      <div className="space-y-2 rounded-2xl bg-muted/60 p-4 sm:col-span-2 lg:col-span-1">
+        <Skeleton className="h-3.5 w-28" />
+        <Skeleton className="h-8 w-32" />
+        <Skeleton className="h-3.5 w-24" />
+      </div>
+      {Array.from({ length: 3 }, (_, index) => (
+        <div key={index} className="flex gap-3 ps-3 pe-3 pb-3 lg:py-3">
+          <Skeleton className="size-9 shrink-0 rounded-xl" />
+          <div className="w-full space-y-2">
+            <Skeleton className="h-3.5 w-24" />
+            <Skeleton className="h-6 w-10" />
+            <Skeleton className="h-3.5 w-28" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function StoreCardSkeleton() {
+  return (
+    <div className="surface-card flex flex-col rounded-3xl bg-card">
+      <div className="flex flex-col gap-4 p-5">
+        <div className="flex items-start gap-3.5">
+          <Skeleton className="size-12 shrink-0 rounded-2xl" />
+          <div className="w-full space-y-2 pt-0.5">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-5 w-32 rounded-full" />
+          </div>
+        </div>
+        <Skeleton className="h-[4.5rem] w-full rounded-2xl" />
+        <Skeleton className="h-4 w-48" />
+      </div>
+      <div className="flex min-h-14 items-center justify-between gap-3 border-t border-border px-5 py-2.5">
+        <Skeleton className="h-3.5 w-52" />
+        <Skeleton className="h-8 w-24 rounded-xl" />
+      </div>
+    </div>
   );
 }
 
@@ -534,13 +568,12 @@ function StoresBody({ data }: { data: StoresData }) {
   );
 }
 
-function StoresContent({ isImpersonating }: { isImpersonating: boolean }) {
+function StoresContent() {
   const query = useQuery(storesQueryOptions());
   const hasStores = (query.data?.stores.length ?? 0) > 0;
   return (
     <>
       <StoresHeader hasStores={hasStores} />
-      <ImpersonationNotice isImpersonating={isImpersonating} />
       {query.isPending ? <StoresLoading /> : null}
       {query.isError ? (
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />

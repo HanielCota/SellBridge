@@ -187,9 +187,11 @@ interface CompareSparklineProps {
   bucket: Bucket;
   tone: TrendTone;
   format: KpiValueFormat;
+  /** False where the lines are named once nearby, as beside a big chart with its own legend. */
+  legend?: boolean;
 }
 
-function ChartWithRows({ story, bucket, tone, format }: CompareSparklineProps) {
+function ChartWithRows({ story, bucket, tone, format, legend = true }: CompareSparklineProps) {
   const tap = useTapShowsValue();
   const [activeDate, setActiveDate] = useState<string | null>(null);
   const point = story.find((storyPoint) => storyPoint.date === activeDate);
@@ -202,7 +204,7 @@ function ChartWithRows({ story, bucket, tone, format }: CompareSparklineProps) {
       ) : (
         <HoveredValue point={point} bucket={bucket} format={format} />
       )}
-      <Legend tone={tone} />
+      {legend ? <Legend tone={tone} /> : null}
     </div>
   );
 }

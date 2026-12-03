@@ -1,4 +1,4 @@
-import { PlugIcon, RefreshIcon } from "@/components/icons/solar";
+import { RefreshIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -42,9 +42,15 @@ function CardHeading({
 }) {
   return (
     <div className="flex items-start gap-3.5">
-      <span className="grid size-11 flex-none place-items-center rounded-2xl bg-brand/15 text-brand-text">
-        <Icon icon={PlugIcon} aria-hidden="true" className="size-5" />
-      </span>
+      {/* Bling's own mark, the same file the reseller's Integrações page shows. */}
+      <img
+        src="/integrations/bling.png"
+        alt=""
+        width={192}
+        height={192}
+        draggable={false}
+        className="size-11 flex-none rounded-2xl"
+      />
       <div className="grid min-w-0 gap-1">
         <div className="flex flex-wrap items-center gap-2">
           <h2 id="bling-card-title" className="section-title">

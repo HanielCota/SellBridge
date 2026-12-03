@@ -1,7 +1,7 @@
 import { logger } from "@sellbridge/shared/logger";
 import { parseJsonText, readBodyWithin } from "@sellbridge/shared/http-body";
 import type { z } from "zod";
-import { asaasErrorResponseSchema } from "./schemas.ts";
+import { asaasErrorResponseSchema, asaasSingleErrorResponseSchema } from "./schemas.ts";
 
 /**
  * Asaas's API, from its official docs (docs.asaas.com, read 15/11/2026):
@@ -72,9 +72,22 @@ export interface AsaasRequest<Result> {
   readonly schema: z.ZodType<Result>;
 }
 
+function refusalEntries(
+  body: unknown,
+): { code?: string | undefined; description?: string | undefined }[] {
+  const listed = asaasErrorResponseSchema.safeParse(body);
+  if (listed.success) {
+    return listed.data.errors;
+  }
+  const single = asaasSingleErrorResponseSchema.safeParse(body);
+  if (single.success) {
+    return [{ code: single.data.code, description: single.data.message }];
+  }
+  return [];
+}
+
 function refusal(path: string, status: number, body: unknown): AsaasError {
-  const parsed = asaasErrorResponseSchema.safeParse(body);
-  const errors = parsed.success ? parsed.data.errors : [];
+  const errors = refusalEntries(body);
   return new AsaasError(`Asaas answered ${status} on ${path}`, {
     status,
     codes: errors.flatMap((entry) => (entry.code === undefined ? [] : [entry.code])),

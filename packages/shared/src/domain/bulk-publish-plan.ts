@@ -20,13 +20,14 @@ export interface BulkPublishProduct {
   description: string;
   /** Units the reseller can sell: the shelf count minus what paid orders hold. */
   stock: number;
-  published: boolean;
 }
 
 export interface BulkPublishDraft {
   supplierProductId: string;
   title: string;
   description: string;
+  /** The chosen stores that do not list the product yet: the only ones it goes to. */
+  storeConnectionIds: string[];
 }
 
 export interface BulkPublishSkip {
@@ -51,11 +52,24 @@ export function isOutOfStock(stock: number, safetyUnits: number): boolean {
 type PlanVerdict =
   { kind: "draft"; draft: BulkPublishDraft } | { kind: "skip"; reason: BulkPublishSkipReason };
 
-function verdictFor(product: BulkPublishProduct, safetyUnits: number): PlanVerdict {
-  if (product.published) {
+interface PlanTargets {
+  storeIds: readonly string[];
+  listedStores: ReadonlySet<string> | undefined;
+  safetyUnits: number;
+}
+
+/**
+ * "Already published" is decided per store (decision of 02/12/2026): a product listed in one
+ * store still goes to the others, and stays out only when every chosen store already lists it.
+ */
+function verdictFor(product: BulkPublishProduct, targets: PlanTargets): PlanVerdict {
+  const freeStoreIds = targets.storeIds.filter(
+    (storeId) => targets.listedStores?.has(storeId) !== true,
+  );
+  if (freeStoreIds.length === 0) {
     return { kind: "skip", reason: "already_published" };
   }
-  if (isOutOfStock(product.stock, safetyUnits)) {
+  if (isOutOfStock(product.stock, targets.safetyUnits)) {
     return { kind: "skip", reason: "out_of_stock" };
   }
   const title = listingTitleSchema.safeParse(fitListingTitle(product.title));
@@ -68,14 +82,25 @@ function verdictFor(product: BulkPublishProduct, safetyUnits: number): PlanVerdi
   }
   return {
     kind: "draft",
-    draft: { supplierProductId: product.id, title: title.data, description: description.data },
+    draft: {
+      supplierProductId: product.id,
+      title: title.data,
+      description: description.data,
+      storeConnectionIds: freeStoreIds,
+    },
   };
 }
 
-/** Each picked product once, in the order picked: a draft, or the reason it stays out. */
+/**
+ * Each picked product once, in the order picked: a draft for the chosen stores that do not list
+ * it yet, or the reason it stays out. `listedStores` holds, by product, the stores that already
+ * carry a listing of it.
+ */
 export function planBulkPublish(input: {
   requestedIds: readonly string[];
   products: readonly BulkPublishProduct[];
+  storeIds: readonly string[];
+  listedStores: ReadonlyMap<string, ReadonlySet<string>>;
   safetyUnits: number;
 }): BulkPublishPlan {
   const byId = new Map(input.products.map((product) => [product.id, product]));
@@ -88,7 +113,11 @@ export function planBulkPublish(input: {
           skipped: [...plan.skipped, { productId, title: null, reason: "unavailable" }],
         };
       }
-      const verdict = verdictFor(product, input.safetyUnits);
+      const verdict = verdictFor(product, {
+        storeIds: input.storeIds,
+        listedStores: input.listedStores.get(productId),
+        safetyUnits: input.safetyUnits,
+      });
       if (verdict.kind === "draft") {
         return { ...plan, drafts: [...plan.drafts, verdict.draft] };
       }

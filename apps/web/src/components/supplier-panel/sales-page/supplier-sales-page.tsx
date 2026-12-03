@@ -13,6 +13,7 @@ import {
 } from "@/features/supplier-panel/sales-page/sales-page.queries";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
+import { PlotRevealOnView } from "@/components/motion/reveal-on-view";
 import { PanelNotice } from "../panel-notice";
 import { SupplierDownloadMenu } from "../report/supplier-download-menu";
 import { SupplierKpiTiles } from "../sales/supplier-kpi-tiles";
@@ -25,22 +26,77 @@ interface SupplierSalesPageProps {
   onPeriodChange: (search: ReportPeriodSearch) => void;
 }
 
+const SKELETON_BARS = [40, 65, 30, 80, 55, 20, 70, 45, 90, 35, 60, 50];
+
+/** One number tile in its own shape: the name, the figure, the change and its line. */
+function TileSkeleton() {
+  return (
+    <div className="surface-card space-y-4 rounded-3xl bg-card p-5">
+      <div className="flex items-center gap-2.5">
+        <Skeleton className="size-9 rounded-full" />
+        <Skeleton className="h-4 w-24" />
+      </div>
+      <Skeleton className="h-8 w-28" />
+      <Skeleton className="h-5 w-40 rounded-md" />
+      <Skeleton className="h-12 w-full" />
+    </div>
+  );
+}
+
+/** A list card in its own shape: the title and rows with a photo, two lines and a figure. */
+function ListCardSkeleton() {
+  return (
+    <div className="surface-card space-y-4 rounded-3xl bg-card p-5">
+      <Skeleton className="h-5 w-36" />
+      {Array.from({ length: 4 }, (_, index) => (
+        <div key={index} className="flex items-center gap-3">
+          <Skeleton className="size-13 shrink-0 rounded-xl" />
+          <div className="flex-1 space-y-2">
+            <Skeleton className="h-4 w-48 max-w-full" />
+            <Skeleton className="h-3.5 w-32" />
+          </div>
+          <Skeleton className="h-4 w-16" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function SalesSkeleton() {
-  // Same blocks as the loaded page, so nothing jumps when the data arrives.
+  // Same shapes as the loaded page, so nothing jumps when the data arrives.
   return (
     <output className="block space-y-8" aria-busy="true" aria-label="Carregando vendas">
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {Array.from({ length: 4 }, (_, index) => (
-          <Skeleton key={index} className="h-36 rounded-3xl" />
+          <TileSkeleton key={index} />
         ))}
       </div>
-      <Skeleton className="h-80 rounded-3xl" />
+      <div className="surface-card space-y-4 rounded-3xl bg-card p-5">
+        <div className="flex justify-between">
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="h-4 w-36" />
+        </div>
+        <div className="flex h-64 items-end gap-2">
+          {SKELETON_BARS.map((height, index) => (
+            <Skeleton
+              key={index}
+              className="flex-1 rounded-t-md"
+              style={{ height: `${height}%` }}
+            />
+          ))}
+        </div>
+      </div>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Skeleton className="h-72 rounded-3xl" />
-        <Skeleton className="h-72 rounded-3xl" />
+        <ListCardSkeleton />
+        <ListCardSkeleton />
       </div>
     </output>
   );
+}
+
+/** The loaded period, so the page enters again only when another one arrives. */
+function periodKey(data: SupplierSalesPageData): string {
+  return `${data.series.at(0)?.date ?? ""}-${data.series.length}`;
 }
 
 /** `running`: the month is still going, compared with the same days of the previous one. */
@@ -56,13 +112,16 @@ function SalesContent({ data, running }: { data: SupplierSalesPageData; running:
         offsetDays={data.previousOffsetDays}
         situation="sold"
         running={running}
-        className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        className="motion-grid motion-tile-lines grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
       />
-      <SalesOrdersChart data={data} />
-      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2">
+      <PlotRevealOnView>
+        <SalesOrdersChart data={data} />
+      </PlotRevealOnView>
+      {/* Paired by size: the two short cards side by side, then the two long lists. */}
+      <div className="motion-grid grid grid-cols-1 gap-4 [--enter-delay:120ms] lg:grid-cols-2">
         <ChannelsCard data={data} />
-        <BestSellersCard data={data} />
         <SoldOutCard data={data} />
+        <BestSellersCard data={data} />
         <IdleCard data={data} />
       </div>
     </>
@@ -109,7 +168,10 @@ export function SupplierSalesPage({ supplierId, search, onPeriodChange }: Suppli
           aria-busy={query.isPlaceholderData}
           className={cn("space-y-8 transition-opacity", query.isPlaceholderData && "opacity-60")}
         >
-          <SalesContent data={query.data} running={period.status === "partial"} />
+          {/* A new period enters again once its numbers arrive; the dimmed old ones stay still. */}
+          <div key={periodKey(query.data)} className="space-y-8">
+            <SalesContent data={query.data} running={period.status === "partial"} />
+          </div>
         </div>
       )}
     </div>

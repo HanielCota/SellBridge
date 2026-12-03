@@ -12,7 +12,7 @@ import {
 
 export const VERSION_QUERY_KEY = ["app-version"] as const;
 
-async function fetchServedBuild(): Promise<BuildStamp | null> {
+export async function fetchServedBuild(): Promise<BuildStamp | null> {
   const response = await fetch("/api/version", {
     cache: "no-store",
     signal: AbortSignal.timeout(VERSION_CHECK_TIMEOUT_IN_MS),

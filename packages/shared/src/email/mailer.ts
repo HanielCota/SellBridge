@@ -36,6 +36,48 @@ export interface MailerOptions {
   quota: EmailQuota;
   /** Injected for tests; defaults to the global fetch. */
   fetch?: typeof fetch;
+  /** Injected for tests; defaults to a real timer. */
+  wait?: (milliseconds: number) => Promise<void>;
+}
+
+/**
+ * Resend answers 429 when more than a few e-mails a second go out (a burst of notices, or the
+ * site and the worker at once). A short wait and a new try get the e-mail out; a sign-up
+ * confirmation must not be lost to a busy second. Bounded, so it never turns into a storm.
+ */
+const RATE_LIMIT_RETRIES = 2;
+const RATE_LIMIT_DEFAULT_WAIT_MILLISECONDS = 1000;
+const RATE_LIMIT_MAX_WAIT_MILLISECONDS = 5000;
+const RATE_LIMIT_JITTER_MILLISECONDS = 500;
+
+function waitFor(milliseconds: number): Promise<void> {
+  return new Promise((resolve) => {
+    setTimeout(resolve, milliseconds);
+  });
+}
+
+/** Honours the provider's retry-after (seconds), clamped, with jitter so senders spread out. */
+export function rateLimitWaitMilliseconds(retryAfter: string | null, jitter: number): number {
+  const seconds = retryAfter === null ? Number.NaN : Number(retryAfter);
+  const base =
+    Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : RATE_LIMIT_DEFAULT_WAIT_MILLISECONDS;
+  const capped = Math.min(base, RATE_LIMIT_MAX_WAIT_MILLISECONDS);
+  return Math.round(capped + jitter * RATE_LIMIT_JITTER_MILLISECONDS);
+}
+
+async function postWithRateLimitRetries(
+  options: MailerOptions & { apiKey: string },
+  email: OutgoingEmail,
+): Promise<Response> {
+  const wait = options.wait ?? waitFor;
+  let response = await postToResend(options, email);
+  for (let retry = 1; retry <= RATE_LIMIT_RETRIES && response.status === 429; retry++) {
+    const delay = rateLimitWaitMilliseconds(response.headers.get("retry-after"), Math.random());
+    logger.warn("email.rate_limited", { retry, delayMilliseconds: delay, subject: email.subject });
+    await wait(delay);
+    response = await postToResend(options, email);
+  }
+  return response;
 }
 
 /**
@@ -183,7 +225,7 @@ export function createMailer(options: MailerOptions): SendEmail {
       return;
     }
     await reserveDailyAllowance(options.quota, email);
-    const response = await postToResend({ ...options, apiKey }, email);
+    const response = await postWithRateLimitRetries({ ...options, apiKey }, email);
     if (!response.ok) {
       logger.error("email.send_failed", { status: response.status, subject: email.subject });
       throw emailProviderError(response.status);

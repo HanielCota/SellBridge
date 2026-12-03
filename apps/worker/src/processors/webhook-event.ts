@@ -16,6 +16,7 @@ import {
 import {
   type ConnectorRegistry,
   isFinalMarketplaceAnswer,
+  isOrderUnderReview,
   type MarketplaceId,
 } from "@sellbridge/marketplaces";
 import { UnrecoverableError } from "bullmq";
@@ -27,7 +28,11 @@ import {
   type NoticeReaders,
   processMarketplaceNotice,
 } from "./marketplace-notice.ts";
-import { catchUpStoreOrders, heldEventNote } from "./store-order-catch-up.ts";
+import {
+  catchUpStoreOrders,
+  heldEventNote,
+  ORDER_UNDER_REVIEW_NOTE,
+} from "./store-order-catch-up.ts";
 
 export interface WebhookDependencies extends OrderIntakeDependencies {
   connectors: ConnectorRegistry;
@@ -47,6 +52,7 @@ export type WebhookOutcome =
   | "unknown_store"
   | "awaiting_reconnection"
   | "orders_caught_up"
+  | "order_under_review"
   | NoticeOutcome;
 
 type WebhookEvent = NonNullable<Awaited<ReturnType<typeof getWebhookEvent>>>;
@@ -271,6 +277,23 @@ async function syncOrder(sync: OrderSync): Promise<WebhookOutcome> {
   return status === "created" ? "order_created" : "order_updated";
 }
 
+/**
+ * The marketplace is deciding a cancellation or a return: retrying only asks the same question
+ * for a day. The stored sale keeps its last confirmed state and the decision comes in its own event.
+ */
+async function closeOrderUnderReview(sync: OrderSync): Promise<WebhookOutcome> {
+  await markWebhookProcessed(
+    sync.dependencies.database,
+    sync.webhookEventId,
+    ORDER_UNDER_REVIEW_NOTE,
+  );
+  logger.info("webhook.order_under_review", {
+    webhookEventId: sync.webhookEventId,
+    orderResource: sync.resource,
+  });
+  return "order_under_review";
+}
+
 async function handleSyncFailure(sync: OrderSync, job: JobContext, error: unknown): Promise<never> {
   const message = userMessageOr(error, "Falha ao processar o evento");
   if (isFinalMarketplaceAnswer(error)) {
@@ -312,6 +335,9 @@ export function createWebhookEventProcessor(dependencies: WebhookDependencies) {
     try {
       return await syncOrder(preparation.sync);
     } catch (error) {
+      if (isOrderUnderReview(error)) {
+        return closeOrderUnderReview(preparation.sync);
+      }
       return handleSyncFailure(preparation.sync, job, error);
     }
   };

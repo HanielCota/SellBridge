@@ -22,6 +22,7 @@ export {
 export { asaasDueDate, asaasValueFromCents, centsFromAsaasValue } from "./money.ts";
 export type { AsaasPayment } from "./schemas.ts";
 export { pixValidUntil, readAsaasPixCode, type AsaasPixCode } from "./pix-code.ts";
+export { readReceivedSplits, type AsaasReceivedSplit } from "./received-splits.ts";
 export { payAsaasChargeByCard, type CardPaymentOutcome } from "./card-payment.ts";
 export {
   ASAAS_WEBHOOK_TOKEN_HEADER,
@@ -37,6 +38,7 @@ export {
   withAsaasAccount,
 } from "./account-access.ts";
 export {
+  ASAAS_SUBACCOUNT_LIMIT_CODE,
   AsaasAccountKeyMissingError,
   openAsaasAccount,
   PROTECTION_MISSING,
@@ -58,6 +60,13 @@ export {
   type AsaasSyncResult,
 } from "./charge-sync.ts";
 export type { AsaasContext } from "./context.ts";
+export {
+  connectOwnAsaasAccount,
+  ownAccountWebhookToken,
+  OwnAsaasAccountRefusedError,
+  type ConnectedOwnAccount,
+  type OwnAccountRefusal,
+} from "./own-account.ts";
 export {
   RETRY_UNCONFIRMED_AFTER_IN_MS,
   reportHeldWithoutAccount,

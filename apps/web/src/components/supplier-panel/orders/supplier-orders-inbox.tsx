@@ -1,7 +1,7 @@
 import { CheckCircleIcon, LayersIcon, MagniferIcon } from "@/components/icons/solar";
 import type { SupplierOrdersUrlSearch } from "@sellbridge/shared/supplier-panel-orders-schema";
 import type { SupplierOrderTab } from "@sellbridge/shared/supplier-panel-orders-tabs";
-import { type UseQueryResult, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, type UseQueryResult, useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -22,6 +22,7 @@ import {
 import { toggled, withAll } from "@/features/supplier-panel/orders/selection";
 import { useNow } from "@/hooks/use-now";
 import { errorMessage } from "@/lib/errors";
+import { cn } from "@/lib/utils";
 import { BatchAcceptBar, BatchAcceptResult } from "./batch-accept-bar";
 import { BatchLabelsResult } from "./batch-labels-result";
 import { OrderFilters } from "./order-filters";
@@ -168,13 +169,15 @@ export function SupplierOrdersInbox({
   const [opened, setOpened] = useState<SupplierOrderRow | null>(null);
   const [outcome, setOutcome] = useState<BatchOutcome | null>(null);
   const context = useQueueContext({ supplierId, tab: search.tab, selection, onOpen: setOpened });
-  const query = useQuery(
-    supplierShipmentsQueryOptions({
+  // The old rows stay, dimmed, while a new tab, filter or page loads.
+  const query = useQuery({
+    ...supplierShipmentsQueryOptions({
       ...shipmentFiltersOf(supplierId, search),
       tab: search.tab,
       page: search.page,
     }),
-  );
+    placeholderData: keepPreviousData,
+  });
   const changeSearch = (patch: Partial<SupplierOrdersUrlSearch>) => {
     selection.clear();
     onSearchChange(patch);
@@ -217,6 +220,41 @@ export function SupplierOrdersInbox({
   );
 }
 
+const SKELETON_ROWS = ["a", "b", "c", "d"];
+
+/** The table in its own shape while it loads: the header, the order lines, the step and the button. */
+function OrdersSkeleton() {
+  return (
+    <output
+      aria-label="Carregando pedidos"
+      className="surface-card block divide-y overflow-hidden rounded-3xl bg-card"
+    >
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-6 px-6 py-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+        <Skeleton className="h-3.5 w-14" />
+        <Skeleton className="hidden h-3.5 w-24 md:block" />
+      </div>
+      {SKELETON_ROWS.map((key) => (
+        <div
+          key={key}
+          className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-6 px-6 py-5 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
+        >
+          <div className="space-y-2">
+            <Skeleton className="h-4 w-56 max-w-full" />
+            <Skeleton className="h-5 w-40 rounded-full" />
+            <Skeleton className="h-3.5 w-36" />
+            <Skeleton className="h-3.5 w-64 max-w-full" />
+          </div>
+          <div className="hidden space-y-2 md:block">
+            <Skeleton className="h-6 w-24 rounded-full" />
+            <Skeleton className="h-3.5 w-48 max-w-full" />
+          </div>
+          <Skeleton className="h-11 w-28 rounded-xl" />
+        </div>
+      ))}
+    </output>
+  );
+}
+
 function OrdersBody({
   query,
   tab,
@@ -231,17 +269,30 @@ function OrdersBody({
   onPageChange: (page: number) => void;
 }) {
   if (query.isPending) {
-    return <Skeleton className="h-72 rounded-3xl" />;
+    return <OrdersSkeleton />;
   }
   if (query.isError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
   if (query.data.items.length === 0) {
-    return <EmptyOrders tab={tab} searching={searching} />;
+    return (
+      <div className="motion-rise">
+        <EmptyOrders tab={tab} searching={searching} />
+      </div>
+    );
   }
   return (
     <div aria-busy={query.isFetching} className="space-y-4">
-      <OrderQueueTable rows={query.data.items} context={context} />
+      {/* A new set of rows (tab, filter, page) enters again; the same rows refreshed stay still. */}
+      <div
+        key={query.data.items.map((row) => row.id).join()}
+        className={cn(
+          "motion-rise motion-table-rows transition-opacity motion-reduce:transition-none",
+          query.isPlaceholderData && "opacity-60",
+        )}
+      >
+        <OrderQueueTable rows={query.data.items} context={context} />
+      </div>
       <PaginationBar
         page={query.data.page}
         totalPages={query.data.totalPages}

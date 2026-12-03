@@ -1,5 +1,5 @@
 import { DoubleAltArrowUpIcon, EyeClosedIcon, EyeIcon } from "@/components/icons/solar";
-import { Icon } from "@/components/icons/icon";
+import { Icon, type IconData } from "@/components/icons/icon";
 import { cn } from "@/lib/utils";
 import { type ComponentProps, type KeyboardEvent, type ReactNode, useState } from "react";
 import { keyboardDefaultsForType } from "@/lib/input-keyboard";
@@ -18,6 +18,8 @@ interface FloatingFieldProps extends NativeInputProps {
   hint?: string | undefined;
   /** Marks the field invalid without a message of its own (the message lives elsewhere). */
   invalid?: boolean | undefined;
+  /** Keeps one empty line under the field, so a message that shows up later pushes nothing down. */
+  reserveFootnote?: boolean | undefined;
 }
 
 interface FloatingInputProps extends FloatingFieldProps {
@@ -31,14 +33,16 @@ function FieldFootnote({
   id,
   message,
   hint,
+  reserve,
 }: {
   id: string;
   message: string | null;
   hint?: string | undefined;
+  reserve: boolean;
 }) {
   if (message) {
     return (
-      <p id={id} className="px-1 text-footnote text-destructive">
+      <p id={id} className="motion-field-error px-1 text-footnote text-destructive">
         {message}
       </p>
     );
@@ -48,6 +52,13 @@ function FieldFootnote({
       <p id={id} className="px-1 text-footnote text-muted-foreground">
         {hint}
       </p>
+    );
+  }
+  if (reserve) {
+    return (
+      <span aria-hidden="true" className="px-1 text-footnote">
+        {"\u00a0"}
+      </span>
     );
   }
   return null;
@@ -68,6 +79,7 @@ function FloatingInput({
   leading,
   trailing,
   notice,
+  reserveFootnote = false,
   className,
   ...inputProps
 }: FloatingInputProps) {
@@ -114,7 +126,7 @@ function FloatingInput({
         {trailing}
       </div>
       {notice}
-      <FieldFootnote id={footnoteId} message={message} hint={hint} />
+      <FieldFootnote id={footnoteId} message={message} hint={hint} reserve={reserveFootnote} />
     </div>
   );
 }
@@ -154,6 +166,20 @@ interface FloatingPasswordFieldProps extends Omit<FloatingFieldProps, "type"> {
   showStrength?: boolean | undefined;
 }
 
+/** Both eyes stay mounted and cross-fade, so the toggle morphs instead of blinking. */
+function SwapIcon({ icon, shown }: { icon: IconData; shown: boolean }) {
+  return (
+    <Icon
+      icon={icon}
+      aria-hidden="true"
+      className={cn(
+        "absolute inset-0 size-[18px] transition-[opacity,scale,filter] duration-200 ease-out-strong motion-reduce:transition-none",
+        shown ? "blur-none scale-100 opacity-100" : "blur-[4px] scale-25 opacity-0",
+      )}
+    />
+  );
+}
+
 /** Floating-label password field with a show/hide toggle and a Caps Lock warning. */
 export function FloatingPasswordField({
   onBlur,
@@ -161,7 +187,6 @@ export function FloatingPasswordField({
   ...props
 }: FloatingPasswordFieldProps) {
   const state = usePasswordFieldState();
-  const ToggleIcon = state.isVisible ? EyeClosedIcon : EyeIcon;
   const toggle = (
     <button
       type="button"
@@ -170,7 +195,10 @@ export function FloatingPasswordField({
       aria-pressed={state.isVisible}
       className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
     >
-      <Icon icon={ToggleIcon} className="size-[18px]" aria-hidden="true" />
+      <span className="relative size-[18px]">
+        <SwapIcon icon={EyeIcon} shown={!state.isVisible} />
+        <SwapIcon icon={EyeClosedIcon} shown={state.isVisible} />
+      </span>
     </button>
   );
   return (

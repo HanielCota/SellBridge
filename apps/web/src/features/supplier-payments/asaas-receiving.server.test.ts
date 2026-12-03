@@ -53,6 +53,8 @@ vi.mock("@/lib/server/environment", () => ({
   },
 }));
 
+import { logger } from "@sellbridge/shared/logger";
+import { ASAAS_SUBACCOUNT_LIMIT_CODE, AsaasError } from "@sellbridge/payments/asaas";
 import type { AsaasAccountForm } from "./asaas-account-form";
 import { chooseReceivingProvider, openSupplierAsaasAccount } from "./asaas-receiving.server";
 
@@ -185,6 +187,57 @@ describe("openSupplierAsaasAccount under the contract sign-up rules", () => {
     mocks.signupRulesSince.mockResolvedValue(new Date("2026-11-21T12:00:00Z"));
 
     await expect(openAccount(companyForm)).resolves.toEqual({ protectedNow: true });
+  });
+
+  it("shows a generic message and alerts the team when Asaas stops new subaccounts", async () => {
+    mocks.signupRulesSince.mockResolvedValue(null);
+    mocks.openAsaasAccount.mockRejectedValue(
+      new AsaasError("Asaas answered 403 on /v3/accounts", {
+        status: 403,
+        codes: [ASAAS_SUBACCOUNT_LIMIT_CODE],
+        issues: ["O limite de uso do teste controlado para criação de subcontas foi atingido."],
+      }),
+    );
+
+    const opening = openAccount(companyForm);
+
+    await expect(opening).rejects.toThrow(
+      "Não conseguimos abrir sua conta agora. Nossa equipe já foi avisada e vai te ajudar. Tente de novo mais tarde.",
+    );
+  });
+
+  it("keeps Asaas's words about SellBridge's own key away from the supplier", async () => {
+    mocks.signupRulesSince.mockResolvedValue(null);
+    mocks.openAsaasAccount.mockRejectedValue(
+      new AsaasError("Asaas answered 401 on /v3/accounts", {
+        status: 401,
+        codes: ["invalid_access_token"],
+        issues: ["A chave de API fornecida é inválida"],
+      }),
+    );
+
+    const opening = openAccount(companyForm);
+
+    await expect(opening).rejects.toThrow(
+      "Não conseguimos falar com o Asaas agora. Tente de novo em alguns minutos.",
+    );
+  });
+
+  it("tells the supplier its CNPJ already has an Asaas account, and alerts the team", async () => {
+    const alert = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    mocks.signupRulesSince.mockResolvedValue(null);
+    mocks.openAsaasAccount.mockRejectedValue(
+      new AsaasError("Asaas answered 400 on /v3/accounts", {
+        status: 400,
+        codes: ["invalid_cpfCnpj"],
+        issues: ["O CPF/CNPJ informado já está em uso."],
+      }),
+    );
+
+    const opening = openAccount(companyForm);
+
+    await expect(opening).rejects.toThrow("Este CNPJ já tem uma conta no Asaas");
+    expect(alert).toHaveBeenCalledWith("asaas.document_has_account", expect.anything());
   });
 
   it("opens any CNPJ as before while the rules are off", async () => {

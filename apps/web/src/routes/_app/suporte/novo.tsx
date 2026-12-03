@@ -17,7 +17,7 @@ import { useNewTicket } from "@/components/support/new-ticket/use-new-ticket";
 import { TicketSubjectList, hasTicketSubject } from "@/components/support/ticket-subject";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { newTicketOrigin } from "@/features/support/new-ticket-origin";
+import { newTicketBackLabel, newTicketOrigin } from "@/features/support/new-ticket-origin";
 import { responsePromise } from "@/features/support/support-copy";
 import { getTicketAboutPreview } from "@/features/support/support.functions";
 
@@ -60,8 +60,9 @@ function WritingSteps({ flow }: { flow: ReturnType<typeof useNewTicket> }) {
   if (topic === undefined || !flow.isReadyToWrite) {
     return null;
   }
+  // The writing part enters as one, the moment the choices above are made.
   return (
-    <>
+    <div className="motion-rise grid gap-6">
       {flow.asksForOrder ? (
         <OrderStep order={flow.pickedOrder} onPick={flow.pickOrder} onClear={flow.clearOrder} />
       ) : null}
@@ -89,7 +90,7 @@ function WritingSteps({ flow }: { flow: ReturnType<typeof useNewTicket> }) {
         }
       />
       <WritingFooter flow={flow} />
-    </>
+    </div>
   );
 }
 
@@ -129,7 +130,7 @@ function NewTicketForm({ kind, search }: { kind: ProfileKind; search: NewTicketS
  * Back to where the form was opened: stepping back in history keeps that page's filters (a
  * listing opened from "No ar" returns to "No ar"); opened from a shared link, it goes to the page.
  */
-function BackToOrigin({ search }: { search: NewTicketSearch }) {
+function BackToOrigin({ search, kind }: { search: NewTicketSearch; kind: ProfileKind }) {
   const origin = newTicketOrigin(search);
   const canGoBack = useCanGoBack();
   const router = useRouter();
@@ -146,7 +147,7 @@ function BackToOrigin({ search }: { search: NewTicketSearch }) {
         }}
       >
         <Icon icon={ArrowLeftIcon} aria-hidden="true" />
-        {origin.label}
+        {newTicketBackLabel(origin, kind)}
       </Link>
     </Button>
   );
@@ -158,8 +159,11 @@ function NewTicketPage() {
   // As wide as the navigation bar above it, like every other page of the app.
   return (
     <div className="w-full space-y-6">
-      <PageHeader back={<BackToOrigin search={search} />} title="Novo chamado" />
-      <Card>
+      <PageHeader
+        back={<BackToOrigin search={search} kind={session.profileKind} />}
+        title="Novo chamado"
+      />
+      <Card className="motion-rise">
         <CardContent className="space-y-6">
           <TicketAboutPreview />
           <NewTicketForm kind={session.profileKind} search={search} />

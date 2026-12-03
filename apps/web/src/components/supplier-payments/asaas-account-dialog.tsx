@@ -156,11 +156,13 @@ function CompanyTypeField(props: StepProps) {
           </ChoiceButton>
         ))}
       </div>
-      {props.errors.companyType === undefined ? null : (
-        <p id={COMPANY_TYPE_ERROR_ID} role="alert" className="text-footnote text-destructive">
-          {props.errors.companyType}
-        </p>
-      )}
+      <div className="min-h-5">
+        {props.errors.companyType === undefined ? null : (
+          <p id={COMPANY_TYPE_ERROR_ID} role="alert" className="text-footnote text-destructive">
+            {props.errors.companyType}
+          </p>
+        )}
+      </div>
     </fieldset>
   );
 }

@@ -14,15 +14,18 @@ export function TermsConsentCheckbox({
   onCheckedChange: (checked: boolean) => void;
 }) {
   return (
-    <div className="flex items-start gap-3">
+    <div className="flex min-h-11 items-center gap-3">
       <Checkbox
         id="accept-terms"
         checked={checked}
         aria-invalid={invalid}
         onCheckedChange={(state) => onCheckedChange(state === true)}
-        className="mt-0.5"
+        className="size-5"
       />
-      <label htmlFor="accept-terms" className="text-footnote leading-relaxed text-muted-foreground">
+      <label
+        htmlFor="accept-terms"
+        className="py-2 text-subhead leading-snug text-muted-foreground"
+      >
         Li e aceito os{" "}
         <Link to="/termos" target="_blank" className={LINK_CLASS_NAME}>
           termos de uso

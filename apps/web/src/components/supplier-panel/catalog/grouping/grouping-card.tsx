@@ -140,7 +140,7 @@ function ConfirmFooter({
       )}
       <div className="grid gap-2 sm:flex sm:items-center sm:gap-4">
         <Button className="w-full sm:w-auto" disabled={!ready || isPending} onClick={onConfirm}>
-          {isPending ? "Juntando..." : `Juntar ${count} produtos`}
+          {isPending ? "Juntando…" : `Juntar ${count} produtos`}
         </Button>
         {ready ? null : (
           <p className="text-footnote text-muted-foreground">

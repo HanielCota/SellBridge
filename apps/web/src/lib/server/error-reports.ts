@@ -1,6 +1,7 @@
 import { logger } from "@sellbridge/shared/logger";
 import { z } from "zod";
 import { errorReportSchema, redactDiagnostic } from "../error-diagnostics";
+import { HYDRATION_LATE_ERROR_NAME } from "../hydration-watchdog";
 import { clientAddress } from "./client-address";
 
 const MAX_BODY_BYTES = 8192;
@@ -117,12 +118,19 @@ export async function handleErrorReport(request: Request): Promise<Response> {
     const body = Buffer.concat(chunks).toString("utf8");
     const parsed = errorReportSchema.safeParse(JSON.parse(body));
     if (!parsed.success) return response(400);
-    logger.warn("web.route_error", {
+    const entry = {
       ...parsed.data,
       message: redactDiagnostic(parsed.data.message),
       source: "browser",
       serverBuildId: import.meta.env.VITE_BUILD_ID ?? "development",
-    });
+    };
+    // A page that was reported stuck and then started is how a slow load is told from a broken
+    // one: worth reading next to the first report, never an alarm of its own.
+    if (parsed.data.name === HYDRATION_LATE_ERROR_NAME) {
+      logger.info("web.hydration_late", entry);
+      return response(204);
+    }
+    logger.warn("web.route_error", entry);
     countBrowserError(Date.now());
     return response(204);
   } catch {

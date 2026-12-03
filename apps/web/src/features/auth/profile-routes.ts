@@ -6,7 +6,7 @@ export const SUPPLIER_BRAND_PATH = "/fornecedor/painel/marca";
 export const SELLER_HOME_PATH = "/dashboard";
 
 /** Pages about the account, not a profile: every profile reaches them. */
-const ACCOUNT_PATHS = ["/perfil", "/suporte", "/admin"];
+const ACCOUNT_PATHS = ["/perfil", "/configuracoes", "/suporte", "/admin"];
 
 /**
  * Where a profile is sent when it opens a page of the other profile, or null to stay. A supplier

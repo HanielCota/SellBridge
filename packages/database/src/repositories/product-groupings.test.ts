@@ -53,6 +53,14 @@ afterAll(async () => {
   await database.$client.end();
 });
 
+/**
+ * A random model code for the titles. The trailing "x" keeps a hex code that ends in "fb" from
+ * reading as Facebook to the contact guard, which refused the product about once in 400 runs.
+ */
+function modelCode(): string {
+  return `${randomUUID().slice(0, 6)}x`;
+}
+
 async function product(
   prefix: string,
   variant: { color: string; size: string },
@@ -125,7 +133,7 @@ function groupInput(rows: readonly { id: string; title: string }[], main?: strin
   return {
     supplierId,
     groupedBy: "user-test",
-    modelTitle: `Tênis ${randomUUID().slice(0, 6)}`,
+    modelTitle: `Tênis ${modelCode()}`,
     mainProductId: main ?? rows[0]?.id ?? "",
     products: rows.map((row) => {
       const words = row.title.split(" - ")[1]?.split(" ") ?? [];
@@ -146,7 +154,7 @@ async function grouped(rows: readonly { id: string; title: string }[], main?: st
 
 describe("groupProducts", () => {
   it("keeps each product's id, status, stock and reservation, and rewrites only the shared data", async () => {
-    const prefix = randomUUID().slice(0, 6);
+    const prefix = modelCode();
     const rows = await shoes(prefix);
     const before = await Promise.all(rows.map(async (row) => await rowOf(row.id)));
 
@@ -182,7 +190,7 @@ describe("groupProducts", () => {
   });
 
   it("keeps barcode, colour and size out of the model's shared sheet", async () => {
-    const prefix = randomUUID().slice(0, 6);
+    const prefix = modelCode();
     const rows = await shoes(prefix);
     await database
       .update(supplierProducts)
@@ -206,7 +214,7 @@ describe("groupProducts", () => {
   });
 
   it("keeps the model's colour in every combination of a grid grouped by size only", async () => {
-    const prefix = randomUUID().slice(0, 6);
+    const prefix = modelCode();
     const rows = [
       await product(prefix, { color: "Marinho", size: "33" }),
       await product(prefix, { color: "Marinho", size: "34" }),
@@ -233,7 +241,7 @@ describe("groupProducts", () => {
   });
 
   it("refuses a product whose NCM differs from the main product's, writing nothing", async () => {
-    const prefix = randomUUID().slice(0, 6);
+    const prefix = modelCode();
     const first = await product(prefix, { color: "Preto", size: "38" });
     const other = await product(
       prefix,
@@ -251,7 +259,7 @@ describe("groupProducts", () => {
   });
 
   it("keeps an approved product approved when it lacks NCM like the rest of the group", async () => {
-    const prefix = randomUUID().slice(0, 6);
+    const prefix = modelCode();
     const main = await product(prefix, { color: "Preto", size: "38" }, { fiscal: {} });
     const legacy = await product(prefix, { color: "Preto", size: "39" }, { fiscal: {} });
 
@@ -261,7 +269,7 @@ describe("groupProducts", () => {
   });
 
   it("refuses a group that would take an approved product off sale, naming it", async () => {
-    const prefix = randomUUID().slice(0, 6);
+    const prefix = modelCode();
     const bare = await product(
       prefix,
       { color: "Preto", size: "38" },
@@ -284,7 +292,7 @@ describe("groupProducts", () => {
   });
 
   it("refuses a product already in a grid", async () => {
-    const prefix = randomUUID().slice(0, 6);
+    const prefix = modelCode();
     const rows = await shoes(prefix);
     await grouped(rows.slice(0, 2));
 
@@ -297,7 +305,7 @@ describe("groupProducts", () => {
   });
 
   it("refuses a product of another supplier", async () => {
-    const prefix = randomUUID().slice(0, 6);
+    const prefix = modelCode();
     const [mine] = await shoes(prefix);
     const [other] = await database
       .insert(suppliers)
@@ -326,7 +334,7 @@ describe("groupProducts", () => {
 
 describe("old listings and orders after grouping", () => {
   it("keeps the old listing's own title and syncs the combination's stock", async () => {
-    const prefix = randomUUID().slice(0, 6);
+    const prefix = modelCode();
     const rows = await shoes(prefix);
     const black39 = rows[1];
     if (black39 === undefined) throw new Error("missing product");
@@ -350,7 +358,7 @@ describe("old listings and orders after grouping", () => {
   });
 
   it("reserves the right combination for a new order from an old listing", async () => {
-    const prefix = randomUUID().slice(0, 6);
+    const prefix = modelCode();
     const rows = await shoes(prefix);
     const black38 = rows[0];
     if (black38 === undefined) throw new Error("missing product");
@@ -376,7 +384,7 @@ describe("old listings and orders after grouping", () => {
 
 describe("separateGroupedModel", () => {
   it("restores each product's exact before and keeps stock and prices changed since", async () => {
-    const prefix = randomUUID().slice(0, 6);
+    const prefix = modelCode();
     const rows = await shoes(prefix);
     const before = await Promise.all(rows.map(async (row) => await rowOf(row.id)));
     const { modelId, groupingId } = await grouped(rows);
@@ -409,7 +417,7 @@ describe("separateGroupedModel", () => {
   });
 
   it("turns a combination added after grouping into a plain product named by the grid", async () => {
-    const prefix = randomUUID().slice(0, 6);
+    const prefix = modelCode();
     const rows = await shoes(prefix);
     const input = groupInput(rows);
     const result = await groupProducts(database, input);
@@ -470,7 +478,7 @@ describe("separateGroupedModel", () => {
 
 describe("listGroupingSuggestions", () => {
   it("suggests as main the approved product with the most photos", async () => {
-    const prefix = randomUUID().slice(0, 6);
+    const prefix = modelCode();
     const rows = await shoes(prefix);
     await database
       .update(supplierProducts)
@@ -487,7 +495,7 @@ describe("listGroupingSuggestions", () => {
   });
 
   it("suggests the products outside a grid with their live listings", async () => {
-    const prefix = randomUUID().slice(0, 6);
+    const prefix = modelCode();
     const rows = await shoes(prefix);
     await liveListing(rows[0]?.id ?? "");
 

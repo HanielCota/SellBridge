@@ -36,6 +36,14 @@ function foundByCheck(storeConnectionId: string, externalOrderId: string) {
   );
 }
 
+describe("problemAreaOf", () => {
+  it("files the listing AI under publishing", () => {
+    expect(problemAreaOf("listing_ai.provider_out_of_credit", "listing-ai-draft")).toBe(
+      "publishing",
+    );
+  });
+});
+
 describe("captureProblem", () => {
   it("keeps the ids of the tenant, store and listing and the error's message", () => {
     const captured = captureProblem(
@@ -104,6 +112,7 @@ describe("captureProblem", () => {
     ["order.auto_forward_gave_up", "orders"],
     ["order.auto_forward_deferred", "orders"],
     ["store.held_event_check_failed", "orders"],
+    ["store.order_check_without_access", "orders"],
     ["erp.catalog_read_unconfigured", "invoices"],
     ["erp.catalog_export_unconfigured", "invoices"],
   ] as const)("records %s, a failure its worker ends without throwing, under %s", (event, area) => {

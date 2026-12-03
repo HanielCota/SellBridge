@@ -9,8 +9,10 @@ import {
   orderShipments,
   platformSettings,
   shipmentPayments,
+  supplierApprovals,
   supplierPaymentAccounts,
   supplierPaymentChoices,
+  suppliers,
 } from "../schema/index.ts";
 import type { SupplierPaymentAccount } from "./supplier-payments.ts";
 
@@ -34,6 +36,7 @@ export async function saveAsaasAccount(
     expiresAt: null,
     providerAccountId: input.providerAccountId,
     walletId: input.walletId,
+    ownAccount: false,
     reviewStatus: "pending" as const,
     status: "connected" as const,
     lastError: null,
@@ -52,6 +55,64 @@ export async function saveAsaasAccount(
     throw new Error(`Asaas account not saved for supplier ${input.supplierId}`);
   }
   return row;
+}
+
+/**
+ * Connects the supplier's own Asaas account (one its CNPJ already had) with the key it gave,
+ * already checked with Asaas: its charges are issued there, with SellBridge's fee in the split.
+ * Connecting again replaces the key and clears an earlier error.
+ */
+export async function saveOwnAsaasAccount(
+  database: Database,
+  input: { supplierId: string; userId: string | null; accessTokenEnc: string; walletId: string },
+): Promise<SupplierPaymentAccount> {
+  const values = {
+    accessTokenEnc: input.accessTokenEnc,
+    refreshTokenEnc: null,
+    expiresAt: null,
+    providerAccountId: null,
+    walletId: input.walletId,
+    ownAccount: true,
+    reviewStatus: "approved" as const,
+    status: "connected" as const,
+    lastError: null,
+    connectedByUserId: input.userId,
+    connectedAt: new Date(),
+  };
+  const [row] = await database
+    .insert(supplierPaymentAccounts)
+    .values({ supplierId: input.supplierId, provider: "asaas", ...values })
+    .onConflictDoUpdate({
+      target: [supplierPaymentAccounts.supplierId, supplierPaymentAccounts.provider],
+      set: values,
+    })
+    .returning();
+  if (row === undefined) {
+    throw new Error(`Own Asaas account not saved for supplier ${input.supplierId}`);
+  }
+  return row;
+}
+
+/**
+ * The CNPJs SellBridge has for the supplier (its invoice data and the automatic sign-up check),
+ * digits only and without repeats; empty when it has none.
+ */
+export async function findSupplierKnownDocuments(
+  database: Database,
+  supplierId: string,
+): Promise<string[]> {
+  const [row] = await database
+    .select({ fiscalProfile: suppliers.fiscalProfile, approvalCnpj: supplierApprovals.cnpj })
+    .from(suppliers)
+    .leftJoin(supplierApprovals, eq(supplierApprovals.supplierId, suppliers.id))
+    .where(eq(suppliers.id, supplierId));
+  if (row === undefined) {
+    return [];
+  }
+  const documents = [row.fiscalProfile?.cnpj, row.approvalCnpj]
+    .map((value) => (value ?? "").replaceAll(/\D/g, ""))
+    .filter((digits) => digits !== "");
+  return [...new Set(documents)];
 }
 
 /** Records where Asaas's review of the account's documents stands. */

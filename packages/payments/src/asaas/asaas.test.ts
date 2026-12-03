@@ -335,6 +335,26 @@ describe("createAsaasAccountClient", () => {
     await expect(refund).rejects.toBeInstanceOf(AsaasError);
   });
 
+  test("keeps Asaas's code and words when the refusal comes as a single message", async () => {
+    const { http } = recordingFetch(
+      json(403, {
+        message: "O limite de uso do teste controlado para criação de subcontas foi atingido.",
+        code: "baas_trial_limit_child_account_creation_reached",
+      }),
+    );
+
+    const refund = createAsaasAccountClient(http, "supplier-key").refundCharge(
+      "pay_1",
+      "Cancelado",
+    );
+
+    await expect(refund).rejects.toMatchObject({
+      status: 403,
+      codes: ["baas_trial_limit_child_account_creation_reached"],
+      issues: ["O limite de uso do teste controlado para criação de subcontas foi atingido."],
+    });
+  });
+
   test("refuses an answer in an unexpected shape", async () => {
     const { http } = recordingFetch(json(200, { unexpected: true }));
 

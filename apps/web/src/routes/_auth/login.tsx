@@ -119,6 +119,7 @@ function LoginFields({ form, hasSubmitted, submitError, clearSubmitError }: Logi
               label="E-mail"
               type="email"
               autoComplete="email"
+              reserveFootnote
               invalid={submitError !== null}
               {...bindings}
               onValueChange={(value) => {
@@ -140,6 +141,7 @@ function LoginFields({ form, hasSubmitted, submitError, clearSubmitError }: Logi
               id="password"
               label="Senha"
               autoComplete="current-password"
+              reserveFootnote
               {...bindings}
               errors={submitError ? [submitError] : bindings.errors}
               onValueChange={(value) => {
@@ -168,7 +170,7 @@ function LoginForm() {
       />
       <Link
         to="/esqueci-senha"
-        className="justify-self-end px-1 text-footnote font-medium text-brand-text underline-offset-4 hover:underline"
+        className="-mt-4 -mb-2 inline-flex min-h-11 items-center justify-self-end px-1 text-subhead font-medium text-brand-text underline-offset-4 hover:underline"
       >
         Esqueceu a senha?
       </Link>
@@ -221,7 +223,7 @@ function LoginPage() {
   const signInOptions = authLayoutRoute.useLoaderData();
   const search = Route.useSearch();
   return (
-    <div className="space-y-8">
+    <div className="motion-list space-y-8">
       <AuthPageHeader title="Entrar" description={LOGIN_DESCRIPTION} />
       <LoginNotices />
       <div className="grid gap-5">
@@ -238,15 +240,6 @@ function LoginPage() {
           className="font-medium text-brand-text underline-offset-4 hover:underline"
         >
           Criar conta
-        </Link>
-      </p>
-      <p className="text-center text-sm text-muted-foreground">
-        Tem produtos para fornecer?{" "}
-        <Link
-          to="/cadastro/fornecedor"
-          className="font-medium text-brand-text underline-offset-4 hover:underline"
-        >
-          Cadastrar como fornecedor
         </Link>
       </p>
     </div>
