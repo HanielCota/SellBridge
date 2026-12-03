@@ -3,7 +3,7 @@ import {
   feeCheckTotalsOf,
   isPlatformFeeProblem,
   platformFeeVerdictOf,
-  type FeeCheckLine,
+  type FeeCheckGroup,
   type ReceivedFeeSplit,
 } from "./platform-fee-check.ts";
 
@@ -96,9 +96,10 @@ describe("isPlatformFeeProblem", () => {
   });
 });
 
-function line(overrides: Partial<FeeCheckLine> = {}): FeeCheckLine {
+function group(overrides: Partial<FeeCheckGroup> = {}): FeeCheckGroup {
   return {
     status: "approved",
+    parcelCount: 1,
     amountCents: 10_000,
     platformFeeCents: 400,
     verdict: "received",
@@ -110,8 +111,8 @@ function line(overrides: Partial<FeeCheckLine> = {}): FeeCheckLine {
 describe("feeCheckTotalsOf", () => {
   it("adds sold, expected, received and on-the-way shares of a month", () => {
     const totals = feeCheckTotalsOf([
-      line(),
-      line({
+      group(),
+      group({
         verdict: "awaiting",
         amountCents: 5_000,
         platformFeeCents: 200,
@@ -132,8 +133,8 @@ describe("feeCheckTotalsOf", () => {
 
   it("counts a missing share and only the difference of a lower one", () => {
     const totals = feeCheckTotalsOf([
-      line({ verdict: "missing", receivedFeeCents: null }),
-      line({ verdict: "lower", receivedFeeCents: 300 }),
+      group({ verdict: "missing", receivedFeeCents: 0 }),
+      group({ verdict: "lower", receivedFeeCents: 300 }),
     ]);
 
     expect(totals.missingFeeCents).toBe(500);
@@ -142,7 +143,7 @@ describe("feeCheckTotalsOf", () => {
   });
 
   it("counts a cash charge's whole fee as missing", () => {
-    const totals = feeCheckTotalsOf([line({ verdict: "cash", receivedFeeCents: 400 })]);
+    const totals = feeCheckTotalsOf([group({ verdict: "cash", receivedFeeCents: 400 })]);
 
     expect(totals.missingFeeCents).toBe(400);
     expect(totals.receivedFeeCents).toBe(0);
@@ -150,7 +151,7 @@ describe("feeCheckTotalsOf", () => {
 
   it("leaves parcels given back out of what was sold and expected", () => {
     const totals = feeCheckTotalsOf([
-      line({ status: "refunded", verdict: "returned", receivedFeeCents: 400 }),
+      group({ status: "refunded", verdict: "returned", receivedFeeCents: 400 }),
     ]);
 
     expect(totals.soldCents).toBe(0);
@@ -159,10 +160,21 @@ describe("feeCheckTotalsOf", () => {
   });
 
   it("counts parcels not checked yet apart, neither received nor missing", () => {
-    const totals = feeCheckTotalsOf([line({ verdict: null, receivedFeeCents: null })]);
+    const totals = feeCheckTotalsOf([group({ verdict: null, receivedFeeCents: 0 })]);
 
     expect(totals.uncheckedCount).toBe(1);
     expect(totals.expectedFeeCents).toBe(400);
     expect(totals.missingFeeCents).toBe(0);
+  });
+});
+
+describe("feeCheckTotalsOf with summed groups", () => {
+  it("adds a lower group's shortfall and counts each of its parcels as a problem", () => {
+    const totals = feeCheckTotalsOf([
+      group({ verdict: "lower", parcelCount: 3, platformFeeCents: 1_200, receivedFeeCents: 900 }),
+    ]);
+
+    expect(totals.missingFeeCents).toBe(300);
+    expect(totals.problemCount).toBe(3);
   });
 });

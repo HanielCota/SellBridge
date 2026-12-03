@@ -119,15 +119,20 @@ export function platformFeeVerdictOf(
   return "unknown";
 }
 
-/** One parcel line of the check, as the admin page and the monthly totals read it. */
-export interface FeeCheckLine {
+/**
+ * Parcels of one supplier's month that share a payment status and a verdict, added up. The
+ * totals only need these sums: within a verdict every parcel's share is on the same side of its
+ * fee (at or above it for received and awaiting, below it for lower).
+ */
+export interface FeeCheckGroup {
   readonly status: ShipmentPaymentStatus;
+  /** Null for parcels the check has not reached yet. */
+  readonly verdict: PlatformFeeVerdict | null;
+  readonly parcelCount: number;
   readonly amountCents: number;
   readonly platformFeeCents: number;
-  /** Null until the check ran for this parcel. */
-  readonly verdict: PlatformFeeVerdict | null;
-  /** The split's value in cents, null when Asaas lists none. */
-  readonly receivedFeeCents: number | null;
+  /** The splits' values, in cents; 0 when Asaas lists none. */
+  readonly receivedFeeCents: number;
 }
 
 /** One supplier's month, in cents. */
@@ -146,34 +151,30 @@ export interface FeeCheckTotals {
   readonly uncheckedCount: number;
 }
 
-function arrivedCents(line: FeeCheckLine, verdict: PlatformFeeVerdict): number {
-  if (line.receivedFeeCents === null) {
-    return 0;
-  }
-  if (verdict === "received" || verdict === "awaiting") {
-    return line.receivedFeeCents;
-  }
-  // A lower share still arrives: only the difference is missing.
-  return verdict === "lower" ? line.receivedFeeCents : 0;
+/** What reached or is reaching the wallet: a lower share still arrives, only the rest is missing. */
+function arrivedCents(group: FeeCheckGroup): number {
+  const arrives =
+    group.verdict === "received" || group.verdict === "awaiting" || group.verdict === "lower";
+  return arrives ? group.receivedFeeCents : 0;
 }
 
-function addLine(totals: FeeCheckTotals, line: FeeCheckLine): FeeCheckTotals {
-  const counted = !wasGivenBack(line);
-  const verdict = line.verdict;
-  const arrived = verdict === null ? 0 : arrivedCents(line, verdict);
-  const expected = counted ? line.platformFeeCents : 0;
+function addGroup(totals: FeeCheckTotals, group: FeeCheckGroup): FeeCheckTotals {
+  const counted = !wasGivenBack(group);
+  const { verdict } = group;
+  const arrived = arrivedCents(group);
+  const expected = counted ? group.platformFeeCents : 0;
   const isProblem = verdict !== null && isPlatformFeeProblem(verdict);
   const received = verdict === "received" || verdict === "lower" ? arrived : 0;
   const awaiting = verdict === "awaiting" ? arrived : 0;
   const missing = counted && verdict !== null ? Math.max(0, expected - arrived) : 0;
   return {
-    soldCents: totals.soldCents + (counted ? line.amountCents : 0),
+    soldCents: totals.soldCents + (counted ? group.amountCents : 0),
     expectedFeeCents: totals.expectedFeeCents + expected,
     receivedFeeCents: totals.receivedFeeCents + received,
     awaitingFeeCents: totals.awaitingFeeCents + awaiting,
     missingFeeCents: totals.missingFeeCents + missing,
-    problemCount: totals.problemCount + (isProblem ? 1 : 0),
-    uncheckedCount: totals.uncheckedCount + (verdict === null ? 1 : 0),
+    problemCount: totals.problemCount + (isProblem ? group.parcelCount : 0),
+    uncheckedCount: totals.uncheckedCount + (verdict === null ? group.parcelCount : 0),
   };
 }
 
@@ -191,10 +192,10 @@ const EMPTY_TOTALS: FeeCheckTotals = {
  * A supplier's month: the parcels given back stay out of what was sold and expected, as in the
  * supplier's statement; parcels not checked yet count as neither received nor missing.
  */
-export function feeCheckTotalsOf(lines: readonly FeeCheckLine[]): FeeCheckTotals {
+export function feeCheckTotalsOf(groups: readonly FeeCheckGroup[]): FeeCheckTotals {
   let totals = EMPTY_TOTALS;
-  for (const line of lines) {
-    totals = addLine(totals, line);
+  for (const group of groups) {
+    totals = addGroup(totals, group);
   }
   return totals;
 }
