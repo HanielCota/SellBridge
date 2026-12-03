@@ -255,7 +255,7 @@ export const ACTION_ICONS = {
   },
   platformFeeCheck: {
     icon: ChecklistIcon,
-    hint: "Se os 4% de cada pagamento a fornecedor chegaram na conta do SellBridge",
+    hint: "O que entrou dos planos e dos 4%, os assinantes e quem está perto de assinar",
   },
   /** The folded profile tabs in admin mode; the label already names the profile. */
   resellerTabs: { icon: CaseIcon },

@@ -30,7 +30,7 @@ function SupplierRow({
       <th scope="row" className="px-4 py-4 text-left font-medium first:pl-6">
         <Link
           to="/admin/conferencia-taxa"
-          search={{ ...period, fornecedor: supplier.supplierId }}
+          search={{ ...period, vista: "taxa", fornecedor: supplier.supplierId }}
           className="underline-offset-4 hover:underline focus-visible:underline"
         >
           {supplier.supplierName}
@@ -65,7 +65,7 @@ function MobileSupplierRow({
     <li className="space-y-1.5 px-4 py-3">
       <Link
         to="/admin/conferencia-taxa"
-        search={{ ...period, fornecedor: supplier.supplierId }}
+        search={{ ...period, vista: "taxa", fornecedor: supplier.supplierId }}
         className="font-medium underline underline-offset-4"
       >
         {supplier.supplierName}
