@@ -2,12 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { AdminPanel, AdminStatus } from "@/components/admin-console";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { saveReceivingRulesFn } from "@/features/supplier-payments/receiving-rules.functions";
 import { receivingRulesQueryOptions } from "@/features/supplier-payments/receiving-rules.queries";
 import { errorMessage } from "@/lib/errors";
-import { SaveConsequence, SettingQueryState, SinceLine } from "./setting-parts";
+import { SaveConsequence, SaveSettingButton, SettingQueryState, SinceLine } from "./setting-parts";
 
 type ReceivingRulesView = Awaited<
   ReturnType<
@@ -139,13 +138,12 @@ function RulesForm({ view }: { view: ReceivingRulesView }) {
       />
       {changed ? <SaveConsequence lines={consequenceLines(view, choice)} /> : null}
       <div>
-        <Button
-          variant="secondary"
-          disabled={!changed || save.isPending}
-          onClick={() => save.mutate(choice)}
-        >
-          {save.isPending ? "Salvando…" : "Salvar regras"}
-        </Button>
+        <SaveSettingButton
+          label="Salvar regras"
+          changed={changed}
+          pending={save.isPending}
+          onSave={() => save.mutate(choice)}
+        />
       </div>
     </div>
   );
@@ -188,17 +186,11 @@ export function ReceivingRulesCard() {
       actions={query.data === undefined ? undefined : <RulesStatus view={query.data} />}
     >
       <div className="grid gap-4">
-        <div className="grid gap-2 text-sm text-muted-foreground">
-          <p>
-            O fornecedor recebe pelo Asaas, com o dinheiro guardado até a entrega. Ligue as regras
-            quando o Asaas estiver funcionando; pedidos encaminhados antes de ligar seguem como
-            estavam.
-          </p>
-          <p>
-            Não é a mesma chave de “Exigir conta de recebimento para aprovar”: aquela só vale para
-            quem se cadastra sozinho.
-          </p>
-        </div>
+        <p className="text-sm text-muted-foreground">
+          O fornecedor recebe pelo Asaas, com o dinheiro guardado até a entrega. Ligue as regras
+          quando o Asaas estiver funcionando; pedidos encaminhados antes de ligar seguem como
+          estavam.
+        </p>
         {query.data === undefined ? null : <RulesSince view={query.data} />}
         <SettingQueryState query={query} skeletonClassName="h-40 rounded-xl" />
         {query.data === undefined ? null : (

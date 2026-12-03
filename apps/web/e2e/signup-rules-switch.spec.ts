@@ -27,5 +27,5 @@ test("a chave das regras de cadastro explica o que muda e só vale ao salvar", a
   await card.getByLabel("Aplicar as regras de cadastro dos contratos").click();
 
   await expect(card.getByText("Ao salvar:")).toHaveCount(0);
-  await expect(card.getByRole("button", { name: "Salvar" })).toBeDisabled();
+  await expect(card.getByRole("button", { name: "Sem alterações" })).toBeDisabled();
 });
