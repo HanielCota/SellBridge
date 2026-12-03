@@ -20,6 +20,7 @@ let tenants: Awaited<ReturnType<typeof createTestTenantPair>>;
 let catalog: Awaited<ReturnType<typeof createTestSupplierProduct>>;
 let shopeeStore = "";
 let mercadoLivreStore = "";
+let tiktokStore = "";
 
 beforeAll(async () => {
   tenants = await createTestTenantPair(database);
@@ -38,8 +39,13 @@ beforeAll(async () => {
     ...testStoreInput(tenants.tenantA, `ml-${tenants.tenantA}`),
     marketplace: "mercado_livre",
   });
+  const tiktok = await upsertStoreConnection(database, {
+    ...testStoreInput(tenants.tenantA, `tiktok-${tenants.tenantA}`),
+    marketplace: "tiktok_shop",
+  });
   shopeeStore = shopee.id;
   mercadoLivreStore = mercadoLivre.id;
+  tiktokStore = tiktok.id;
 });
 
 afterAll(async () => {
@@ -100,7 +106,7 @@ function linkInput(orderItemId: string) {
   };
 }
 
-describe("linking an outside Shopee ad to a catalog product", () => {
+describe("linking an outside marketplace ad to a catalog product", () => {
   it("lets an order from an ad made outside SellBridge reach the supplier", async () => {
     const adId = `${Date.now()}:1`;
     const order = await upsertMarketplaceOrder(
@@ -231,16 +237,51 @@ describe("linking an outside Shopee ad to a catalog product", () => {
     ).rejects.toThrow("não encontrado");
   });
 
-  it("keeps Mercado Livre items out of linking", async () => {
-    const order = await upsertMarketplaceOrder(
+  it("remembers a Mercado Livre ad per size: the same size arrives tied, another size waits", async () => {
+    const adId = `MLB${Date.now()}`;
+    const first = await upsertMarketplaceOrder(
       database,
       tenants.tenantA,
       mercadoLivreStore,
-      paidSale(`MLB${Date.now()}`),
+      paidSale(`${adId}:1`),
+    );
+
+    const result = await linkOrderItemToProduct(
+      database,
+      linkInput((await firstItemOf(first.orderId)).id),
+    );
+    const sameSize = await upsertMarketplaceOrder(
+      database,
+      tenants.tenantA,
+      mercadoLivreStore,
+      paidSale(`${adId}:1`),
+    );
+    const otherSize = await upsertMarketplaceOrder(
+      database,
+      tenants.tenantA,
+      mercadoLivreStore,
+      paidSale(`${adId}:2`),
+    );
+
+    expect(result).toMatchObject({ linkedItems: 1, remembered: true });
+    expect(await firstItemOf(sameSize.orderId)).toMatchObject({
+      supplierProductId: catalog.productId,
+      unitCostCents: PRODUCT_COST_CENTS,
+      stockState: "reserved",
+    });
+    expect((await firstItemOf(otherSize.orderId)).supplierProductId).toBeNull();
+  });
+
+  it("keeps TikTok Shop items out of linking", async () => {
+    const order = await upsertMarketplaceOrder(
+      database,
+      tenants.tenantA,
+      tiktokStore,
+      paidSale(`TT${Date.now()}`),
     );
 
     await expect(
       linkOrderItemToProduct(database, linkInput((await firstItemOf(order.orderId)).id)),
-    ).rejects.toThrow("Shopee");
+    ).rejects.toThrow("Mercado Livre");
   });
 });

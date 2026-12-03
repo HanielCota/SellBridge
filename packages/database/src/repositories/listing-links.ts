@@ -29,8 +29,8 @@ export interface OrderItemLinkResult {
   readonly stockMoves: number;
 }
 
-/** Only marketplaces that send the ad id of each sold item can have an outside ad linked. */
-const LINKABLE_MARKETPLACES: ReadonlySet<string> = new Set(["shopee"]);
+/** Only marketplaces that send the ad (and size) of each sold item can have an outside ad linked. */
+const LINKABLE_MARKETPLACES: ReadonlySet<string> = new Set(["shopee", "mercado_livre"]);
 
 interface LockedItem {
   readonly orderId: string;
@@ -72,7 +72,9 @@ async function lockUnlinkedItem(
     throw notFoundError("Item do pedido não encontrado.");
   }
   if (!LINKABLE_MARKETPLACES.has(item.marketplace)) {
-    throw validationError("Só itens de pedidos da Shopee podem ser ligados a um produto por aqui.");
+    throw validationError(
+      "Só itens de pedidos da Shopee e do Mercado Livre podem ser ligados a um produto por aqui. Abra um chamado para a equipe ligar este item.",
+    );
   }
   if (item.supplierProductId !== null) {
     throw conflictError("Este item já está ligado a um produto. Atualize a página para ver.");
@@ -162,12 +164,14 @@ async function rememberAd(
 }
 
 /**
- * Ties an order item sold from an ad the reseller made directly on Shopee to a catalog product:
- * the item takes the product's current cost and holds its stock, the other waiting sales of the
- * same ad go with it, and the ad is remembered so its next orders arrive tied.
+ * Ties an order item sold from an ad the reseller made directly on Shopee or Mercado Livre to a
+ * catalog product, per size when the ad has several: the item takes the product's current cost
+ * and holds its stock, the other waiting sales of the same ad and size go with it, and the ad is
+ * remembered so its next orders arrive tied.
  *
  * @throws {AppError} Not found when the item is not the tenant's; validation when its store is
- *   not Shopee; conflict when it is already tied or its order was already forwarded.
+ *   neither Shopee nor Mercado Livre; conflict when it is already tied or its order was already
+ *   forwarded.
  */
 export async function linkOrderItemToProduct(
   database: Database,
