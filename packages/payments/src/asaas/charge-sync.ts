@@ -243,8 +243,12 @@ export async function applyAsaasCharge(
     logDuplicate(outcome.payment, input.charge.id);
     return { kind: "ignored", reason: "duplicate" };
   }
-  await saveEscrow(context, outcome.payment, state);
-  await saveProviderFee(context, outcome.payment, input.charge);
+  // Another charge of the parcel (a refunded second one, an old attempt) never speaks for the
+  // guarantee or the fee of the charge the parcel holds.
+  if (outcome.payment.providerPaymentId === input.charge.id) {
+    await saveEscrow(context, outcome.payment, state);
+    await saveProviderFee(context, outcome.payment, input.charge);
+  }
   const saved = await findShipmentPaymentById(context.database, outcome.payment.id);
   return { kind: "applied", payment: saved ?? outcome.payment, charge: state };
 }
