@@ -110,6 +110,8 @@ function AccountSection({ detail, isSelf }: SectionProps) {
         role={customer.role}
         banned={customer.banned}
         banReason={customer.banReason}
+        email={customer.email}
+        emailVerified={customer.emailVerified}
         isSelf={isSelf}
         canManage={access.canManage}
         canGrantTeamRoles={access.canGrantTeamRoles}
