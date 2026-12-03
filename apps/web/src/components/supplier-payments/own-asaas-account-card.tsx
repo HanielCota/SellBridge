@@ -137,12 +137,13 @@ export function OwnAccountButton(props: {
   supplierId: string;
   label?: string;
   emphasis?: ButtonEmphasis;
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
     <>
       <Button
-        className="sm:w-fit"
+        className={props.className ?? "sm:w-fit"}
         variant={props.emphasis ?? "outline"}
         onClick={() => setOpen(true)}
       >
@@ -150,6 +151,50 @@ export function OwnAccountButton(props: {
       </Button>
       <ConnectDialog supplierId={props.supplierId} open={open} onOpenChange={setOpen} />
     </>
+  );
+}
+
+function PathTile(props: { title: string; text: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl border border-border p-4">
+      <div className="grid gap-1">
+        <p className="text-sm font-semibold">{props.title}</p>
+        <p className="text-sm text-muted-foreground">{props.text}</p>
+      </div>
+      <div className="mt-auto">{props.children}</div>
+    </div>
+  );
+}
+
+/**
+ * The two ways to start receiving, side by side: a new account opened by SellBridge (the main
+ * one, money held until the delivery) or the Asaas account the supplier already has.
+ */
+export function ReceivingPaths(props: {
+  supplierId: string;
+  emphasis: ButtonEmphasis;
+  onOpenNewAccount: () => void;
+}) {
+  return (
+    <div className="grid gap-3">
+      <h3 className="text-sm font-medium">Como você quer receber?</h3>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <PathTile
+          title="Ainda não tenho conta no Asaas"
+          text="Abra uma conta nova pelo SellBridge, em uns 3 minutos. O dinheiro fica guardado até a entrega."
+        >
+          <Button className="w-full" variant={props.emphasis} onClick={props.onOpenNewAccount}>
+            Abrir minha conta no Asaas
+          </Button>
+        </PathTile>
+        <PathTile
+          title="Já tenho conta no Asaas"
+          text="Conecte a conta que você já usa, em uns 5 minutos. O dinheiro cai na hora, sem ficar guardado."
+        >
+          <OwnAccountButton supplierId={props.supplierId} className="w-full" />
+        </PathTile>
+      </div>
+    </div>
   );
 }
 

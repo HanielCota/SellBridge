@@ -15,7 +15,7 @@ import { asaasReceivingQueryOptions } from "@/features/supplier-payments/asaas.q
 import { errorMessage } from "@/lib/errors";
 import { formatAbsoluteTime } from "@/lib/relative-time";
 import { AsaasAccountDialog } from "./asaas-account-dialog";
-import { OwnAccountButton, OwnAsaasAccountCard } from "./own-asaas-account-card";
+import { OwnAsaasAccountCard, ReceivingPaths } from "./own-asaas-account-card";
 import type { ContractAccountRule } from "./asaas-account-fields";
 import type { ButtonEmphasis } from "./receiving-emphasis";
 import { PaymentPill } from "./supplier-payment-badge";
@@ -104,13 +104,20 @@ function OpenCard(props: {
   return (
     <Shell badge={<PaymentPill tone="warning">Falta abrir · você ainda não recebe</PaymentPill>}>
       <HowItWorks fee={props.fee} />
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <Button variant={props.emphasis} onClick={() => setOpen(true)}>
-          Abrir minha conta no Asaas
-        </Button>
-        <span className="text-sm text-muted-foreground">Leva uns 3 minutos.</span>
-        {props.ownAccountsEnabled ? <OwnAccountButton supplierId={props.supplierId} /> : null}
-      </div>
+      {props.ownAccountsEnabled ? (
+        <ReceivingPaths
+          supplierId={props.supplierId}
+          emphasis={props.emphasis}
+          onOpenNewAccount={() => setOpen(true)}
+        />
+      ) : (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+          <Button variant={props.emphasis} onClick={() => setOpen(true)}>
+            Abrir minha conta no Asaas
+          </Button>
+          <span className="text-sm text-muted-foreground">Leva uns 3 minutos.</span>
+        </div>
+      )}
       <AsaasAccountDialog
         supplierId={props.supplierId}
         contractRule={props.contractRule}
