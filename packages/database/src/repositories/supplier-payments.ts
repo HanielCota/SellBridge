@@ -237,6 +237,8 @@ export interface PayableShipment {
   shipmentId: string;
   orderId: string;
   externalOrderId: string;
+  /** The buyer's order: its supplier is paid only once the buyer paid it. */
+  orderStatus: (typeof orders.$inferSelect)["status"];
   supplierId: string;
   supplierName: string;
   catalogKind: "supplier" | "seller";
@@ -257,6 +259,7 @@ export async function findPayableShipment(
     .select({
       shipment: orderShipments,
       externalOrderId: orders.externalOrderId,
+      orderStatus: orders.status,
       supplierName: suppliers.name,
       catalogKind: suppliers.catalogKind,
       cancelledByResellerAfterAccept: cancelledByResellerAfterAccept(),
@@ -278,6 +281,7 @@ export async function findPayableShipment(
     shipmentId: row.shipment.id,
     orderId: row.shipment.orderId,
     externalOrderId: row.externalOrderId,
+    orderStatus: row.orderStatus,
     supplierId: row.shipment.supplierId,
     supplierName: row.supplierName,
     catalogKind: row.catalogKind,
