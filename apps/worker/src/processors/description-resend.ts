@@ -8,7 +8,7 @@ import { isMarketplaceListingEndedError, isRetryableError } from "@sellbridge/ma
 import { userMessageOr } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import {
-  expireStoreOnAuthError,
+  handleStoreAuthError,
   resolveStoreCredentials,
   storeRateKey,
 } from "../lib/store-access.ts";
@@ -56,7 +56,7 @@ async function resendOne(
       return false;
     }
     logger.warn("listing.description_resend_failed", { listingTargetId: target.targetId, error });
-    await expireStoreOnAuthError(dependencies.database, target.store, error);
+    await handleStoreAuthError(dependencies.database, target.store, error);
     await markDescriptionFailed(dependencies.database, target.targetId, {
       reason: userMessageOr(error, DESCRIPTION_FAILURE_REASON),
       retryable: isRetryableError(error),

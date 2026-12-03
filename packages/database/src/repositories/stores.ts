@@ -374,6 +374,92 @@ export async function markStoreStatus(
   });
 }
 
+export interface StoreAccessRefusal {
+  storeConnectionId: string;
+  /** The access token the marketplace refused: nothing changes if another one was saved since. */
+  accessTokenEnc: string;
+  lastError: string;
+  now: Date;
+}
+
+/**
+ * Hands a refused access token to the token refresh run instead of expiring the store: it is
+ * marked as expiring now, so the next run renews it with the refresh token, and only a refused
+ * renewal expires the store. Applies only to a connected store that has a refresh token and still
+ * holds the refused access token; returns whether it applied.
+ */
+export async function markStoreAccessRefused(
+  database: Database,
+  refusal: StoreAccessRefusal,
+): Promise<boolean> {
+  const updated = await database
+    .update(storeConnections)
+    .set({ expiresAt: refusal.now, lastError: refusal.lastError })
+    .where(
+      and(
+        eq(storeConnections.id, refusal.storeConnectionId),
+        eq(storeConnections.status, "connected"),
+        eq(storeConnections.accessTokenEnc, refusal.accessTokenEnc),
+        isNotNull(storeConnections.refreshTokenEnc),
+      ),
+    )
+    .returning({ id: storeConnections.id });
+  return updated.length > 0;
+}
+
+/** An expired store that still holds a refresh token: a renewal may bring it back. */
+export interface RenewableExpiredStore {
+  id: string;
+  marketplace: StoreConnectionRow["marketplace"];
+  externalShopId: string;
+  refreshTokenEnc: string;
+  connectedAt: Date;
+}
+
+/** Expired stores with a refresh token, oldest connection first. */
+export async function findRenewableExpiredStores(
+  database: Database,
+  limit = 500,
+): Promise<RenewableExpiredStore[]> {
+  const rows = await database
+    .select({
+      id: storeConnections.id,
+      marketplace: storeConnections.marketplace,
+      externalShopId: storeConnections.externalShopId,
+      refreshTokenEnc: storeConnections.refreshTokenEnc,
+      connectedAt: storeConnections.connectedAt,
+    })
+    .from(storeConnections)
+    .where(and(eq(storeConnections.status, "expired"), isNotNull(storeConnections.refreshTokenEnc)))
+    .orderBy(asc(storeConnections.connectedAt))
+    .limit(limit);
+  return rows.flatMap(({ refreshTokenEnc, ...row }) =>
+    refreshTokenEnc === null ? [] : [{ ...row, refreshTokenEnc }],
+  );
+}
+
+/**
+ * Connects an expired store again with a renewed token pair. Only while it is still expired with
+ * the refresh token the renewal used: a seller who reconnected or disconnected meanwhile wins.
+ */
+export async function reviveExpiredStore(
+  database: Database,
+  rotation: StoreTokenRotation,
+): Promise<boolean> {
+  const updated = await database
+    .update(storeConnections)
+    .set({ ...rotation.tokens, status: "connected", lastError: null })
+    .where(
+      and(
+        eq(storeConnections.id, rotation.storeConnectionId),
+        eq(storeConnections.status, "expired"),
+        eq(storeConnections.refreshTokenEnc, rotation.previousRefreshTokenEnc),
+      ),
+    )
+    .returning({ id: storeConnections.id });
+  return updated.length > 0;
+}
+
 /** A burst of events writes the store row once a minute, not once per event. */
 const WEBHOOK_STAMP_STEP = sql`interval '1 minute'`;
 
