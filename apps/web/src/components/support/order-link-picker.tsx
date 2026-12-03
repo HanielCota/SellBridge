@@ -77,8 +77,8 @@ function OrderOptions({
     );
   }
   return (
-    <div className="max-h-80 space-y-1 overflow-y-auto">
-      <ul className="space-y-0.5" aria-label="Seus pedidos">
+    <div className="space-y-1">
+      <ul className="max-h-80 space-y-0.5 overflow-y-auto" aria-label="Seus pedidos">
         {shown.map((order) => (
           <OrderOption key={order.orderId} order={order} onPick={() => onPick(order)} />
         ))}

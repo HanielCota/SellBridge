@@ -73,6 +73,20 @@ function emptyMessage(query: string): string {
   return "Nenhum pedido com esse número ou comprador. Confira o número ou busque pelo nome.";
 }
 
+function OrderListNotes({ error, note }: { error: Error | null; note: string | null }) {
+  if (error !== null) {
+    return (
+      <p role="alert" className="text-sm text-destructive">
+        {errorMessage(error)}
+      </p>
+    );
+  }
+  if (note === null) {
+    return null;
+  }
+  return <output className="block text-sm text-muted-foreground">{note}</output>;
+}
+
 function OrderOptions({
   storeConnectionId,
   query,
@@ -100,8 +114,11 @@ function OrderOptions({
   const total = pages[0]?.total ?? 0;
   const note = result.isError || found.length > 0 ? null : emptyMessage(query);
   return (
-    <div className="max-h-96 overflow-y-auto rounded-xl border p-1">
-      <ul aria-label="Pedidos da loja" className="grid gap-0.5">
+    <div className="grid gap-2">
+      <ul
+        aria-label="Pedidos da loja"
+        className="grid max-h-96 gap-0.5 overflow-y-auto rounded-xl border p-1"
+      >
         <OrderRow checked={value === undefined} onSelect={() => onSelect(null)}>
           <span className="font-medium">Nenhum pedido</span>
         </OrderRow>
@@ -115,16 +132,9 @@ function OrderOptions({
           </OrderRow>
         ))}
       </ul>
-      {result.isError ? (
-        <p role="alert" className="px-3 py-2 text-sm text-destructive">
-          {errorMessage(result.error)}
-        </p>
-      ) : null}
-      {note === null ? null : (
-        <output className="block px-3 py-2 text-sm text-muted-foreground">{note}</output>
-      )}
+      <OrderListNotes error={result.isError ? result.error : null} note={note} />
       <MoreOrdersButton
-        left={total - found.length}
+        left={result.hasNextPage ? total - found.length : 0}
         loading={result.isFetchingNextPage}
         onLoad={() => void result.fetchNextPage()}
       />
