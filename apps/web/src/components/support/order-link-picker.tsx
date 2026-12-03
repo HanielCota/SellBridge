@@ -77,8 +77,11 @@ function OrderOptions({
     );
   }
   return (
-    <div className="space-y-1">
-      <ul className="max-h-80 space-y-0.5 overflow-y-auto" aria-label="Seus pedidos">
+    <div className="flex min-h-0 flex-col gap-1">
+      <ul
+        className="max-h-80 min-h-0 space-y-0.5 overflow-y-auto overscroll-contain"
+        aria-label="Seus pedidos"
+      >
         {shown.map((order) => (
           <OrderOption key={order.orderId} order={order} onPick={() => onPick(order)} />
         ))}
@@ -161,7 +164,10 @@ export function OrderPickerPopover({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent className="w-80 max-w-[calc(100vw-2rem)] space-y-2 p-2" align={align}>
+      <PopoverContent
+        className="flex max-h-(--radix-popover-content-available-height) w-80 max-w-[calc(100vw-2rem)] flex-col gap-2 p-2"
+        align={align}
+      >
         <p className="flex items-center gap-1.5 px-1 pt-1 text-xs text-muted-foreground">
           <Icon icon={LayersIcon} aria-hidden="true" />
           Escolha o pedido de que você está falando
