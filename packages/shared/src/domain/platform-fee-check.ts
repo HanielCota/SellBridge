@@ -25,7 +25,7 @@ export const PLATFORM_FEE_VERDICTS = [
 export type PlatformFeeVerdict = (typeof PLATFORM_FEE_VERDICTS)[number];
 
 /** Verdicts the team must look at: each one goes to the Problemas page once. */
-export const PLATFORM_FEE_PROBLEMS: ReadonlySet<PlatformFeeVerdict> = new Set([
+export const PLATFORM_FEE_PROBLEM_VERDICTS = [
   "missing",
   "lower",
   "cash",
@@ -33,10 +33,12 @@ export const PLATFORM_FEE_PROBLEMS: ReadonlySet<PlatformFeeVerdict> = new Set([
   "blocked",
   "refunded_unrecorded",
   "unknown",
-]);
+] as const satisfies readonly PlatformFeeVerdict[];
+
+const PROBLEM_VERDICT_SET: ReadonlySet<PlatformFeeVerdict> = new Set(PLATFORM_FEE_PROBLEM_VERDICTS);
 
 export function isPlatformFeeProblem(verdict: PlatformFeeVerdict): boolean {
-  return PLATFORM_FEE_PROBLEMS.has(verdict);
+  return PROBLEM_VERDICT_SET.has(verdict);
 }
 
 /** SellBridge's split on one Asaas charge, as Asaas lists it for SellBridge's wallet. */
