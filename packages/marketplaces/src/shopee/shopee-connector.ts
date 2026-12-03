@@ -1,3 +1,4 @@
+import { defaultSleep } from "@sellbridge/shared/sleep";
 import type { MarketplaceConnector, StoreCredentials } from "../types.ts";
 import { isShopeeConfigured, type ShopeeConfig, type ShopeeContext } from "./client.ts";
 import { publishProduct, updateDescription, updateStockPrice } from "./listings.ts";
@@ -24,6 +25,7 @@ function createContext(config: ShopeeConfig): ShopeeContext {
     config,
     fetchImplementation: config.fetchImplementation ?? fetch,
     now: config.now ?? (() => new Date()),
+    sleep: config.sleep ?? defaultSleep,
   };
 }
 
