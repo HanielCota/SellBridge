@@ -167,7 +167,6 @@ async function saveEscrow(
   await markEscrowReleased(context.database, { paymentId: payment.id, now });
 }
 
-/** A refused charge that took the reseller's money goes to the team; an unpaid one only to the log. */
 /** What the team reads for a paid charge SellBridge does not take as the parcel paid. */
 function paidRefusalText(charge: AsaasPayment, refusal: string): string {
   const amount = formatCents(centsFromAsaasValue(charge.value));
@@ -180,6 +179,7 @@ function paidRefusalText(charge: AsaasPayment, refusal: string): string {
   return `Um pagamento de ${amount} entrou no Asaas do fornecedor fora da cobrança aberta pelo SellBridge. Confira no Asaas e devolva ao revendedor ou acerte com o fornecedor.`;
 }
 
+/** A refused charge that took the reseller's money goes to the team; an unpaid one only to the log. */
 function logRefusal(payment: ShipmentPayment, charge: AsaasPayment, refusal: string): void {
   if (chargesWithMoneyTaken([charge]).length === 0) {
     logger.warn("asaas.payment_refused", { shipmentPaymentId: payment.id, reason: refusal });
