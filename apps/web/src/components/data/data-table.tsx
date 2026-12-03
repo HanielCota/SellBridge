@@ -87,7 +87,7 @@ function MobileRows<TData extends RowData>({
   renderMobileRow: (row: TData) => ReactNode;
 }) {
   return (
-    <ul aria-label={caption} className="divide-y divide-border md:hidden">
+    <ul aria-label={caption} className="motion-list divide-y divide-border md:hidden">
       {data.map((row) => (
         <li key={getRowId(row)} className="p-4">
           {renderMobileRow(row)}
@@ -141,7 +141,13 @@ export function DataTable<TData extends RowData>({
 }: DataTableProps<TData>) {
   const table = useTable({ features: serverTableFeatures, columns, data, getRowId });
   return (
-    <div className={bare ? undefined : "surface-card overflow-hidden rounded-3xl bg-card"}>
+    // The first rows enter one after another, on the computer and on the phone.
+    <div
+      className={cn(
+        "motion-table-rows",
+        bare ? undefined : "surface-card overflow-hidden rounded-3xl bg-card",
+      )}
+    >
       {renderMobileRow ? (
         <MobileRows
           data={data}

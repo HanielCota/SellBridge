@@ -2,6 +2,7 @@ import { Link, type LinkProps } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { AltArrowRightIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
+import { useCountingNumber } from "@/hooks/use-counting-number";
 import { cn } from "@/lib/utils";
 import { ADMIN_TONE_DOT, ADMIN_TONE_TEXT, type AdminTone } from "./admin-tone";
 
@@ -18,6 +19,18 @@ export interface AdminStat {
   search?: LinkProps["search"];
 }
 
+/** A whole number shown as one ("12", 12): it counts to its new value when it changes. */
+function CountingValue({ value }: { value: number }) {
+  return Math.round(useCountingNumber(value));
+}
+
+function StatValue({ value }: { value: ReactNode }) {
+  if (typeof value === "number" && Number.isInteger(value)) return <CountingValue value={value} />;
+  if (typeof value === "string" && /^d+$/u.test(value))
+    return <CountingValue value={Number(value)} />;
+  return value;
+}
+
 function StatBody({ stat, linked }: { stat: AdminStat; linked: boolean }) {
   const tone = stat.tone;
   return (
@@ -32,7 +45,7 @@ function StatBody({ stat, linked }: { stat: AdminStat; linked: boolean }) {
         ) : null}
       </span>
       <span className={cn("admin-stat-value", tone === undefined ? null : ADMIN_TONE_TEXT[tone])}>
-        {stat.value}
+        <StatValue value={stat.value} />
       </span>
       {stat.hint === undefined ? null : <span className="admin-stat-hint">{stat.hint}</span>}
     </>
@@ -64,7 +77,7 @@ function StatCell({ stat }: { stat: AdminStat }) {
  */
 export function AdminStats({ stats, label }: { stats: readonly AdminStat[]; label: string }) {
   return (
-    <section aria-label={label} className="admin-stats">
+    <section aria-label={label} className="admin-stats motion-grid">
       {stats.map((stat) => (
         <StatCell key={stat.key} stat={stat} />
       ))}
