@@ -1,9 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createDatabase, type Database, type Transaction } from "../client.ts";
-import { supplierProducts } from "../schema/index.ts";
+import { storeConnections, supplierProducts } from "../schema/index.ts";
 import {
   createTestDatabase,
   createTestSupplierProduct,
@@ -11,6 +11,7 @@ import {
   grantTestPlan,
   testStoreInput,
 } from "../testing/fixtures.ts";
+import { lockBillingTenant } from "./billing.ts";
 import { createListingWithTargets, markTargetPublished } from "./listings.ts";
 import { type IncomingOrder, upsertMarketplaceOrder } from "./orders.ts";
 import { upsertStoreConnection } from "./stores.ts";
@@ -21,6 +22,8 @@ const cleanups: (() => Promise<void>)[] = [];
 let tenantId: string;
 let storeId: string;
 
+const LOCK_WAIT_POLL_IN_MS = 50;
+const LOCK_WAIT_LIMIT_IN_MS = 5000;
 /** Longer than the lock limit set after an API event is written (3 s). */
 const LONG_STOCK_HOLD_IN_MS = 3500;
 const LOCK_TEST_TIMEOUT_IN_MS = 20_000;
@@ -35,6 +38,21 @@ function sideConnection(): { connection: Database; name: string } {
   const connection = createDatabase(databaseUrl, { maxConnections: 1, applicationName: name });
   sideConnections.push(connection);
   return { connection, name };
+}
+
+async function waitUntilBlockedOnLock(applicationName: string): Promise<void> {
+  const deadline = Date.now() + LOCK_WAIT_LIMIT_IN_MS;
+  while (Date.now() < deadline) {
+    const rows = await database.execute(sql`
+      select 1 from pg_stat_activity
+      where application_name = ${applicationName} and wait_event_type = 'Lock'
+    `);
+    if (rows.length > 0) {
+      return;
+    }
+    await sleep(LOCK_WAIT_POLL_IN_MS);
+  }
+  throw new Error(`${applicationName} never waited on a lock`);
 }
 
 type TransactionStep = (transaction: Transaction) => Promise<void>;
@@ -175,6 +193,55 @@ describe("lock waits while recording a sale", () => {
       const result = await sale;
 
       expect(result.stockMoves).toBe(1);
+    },
+    LOCK_TEST_TIMEOUT_IN_MS,
+  );
+});
+
+describe("lock order between writes", () => {
+  // Regression (production audit 01/12, item 14): a publication locked the store for update and
+  // then the billing tenant, while a sale holds the billing tenant and then references the
+  // store; each waited on the other and the database aborted one of them.
+  it(
+    "lets a sale reference a store while a publication on it waits for the billing tenant",
+    async () => {
+      const catalog = await createTestSupplierProduct(database, {
+        sku: `LOCK-PUB-${randomUUID().slice(0, 8)}`,
+        title: "Publicação",
+        costCents: 1000,
+        suggestedPriceCents: 2500,
+      });
+      cleanups.push(catalog.cleanup);
+      const { connection: saleConnection } = sideConnection();
+      const { connection: publisher, name: publisherName } = sideConnection();
+      const saleLike = openTransaction(saleConnection, async (transaction) => {
+        await lockBillingTenant(transaction, tenantId);
+      });
+      await saleLike.ready;
+
+      const publication = createListingWithTargets(
+        publisher,
+        tenantId,
+        {
+          supplierProductId: catalog.productId,
+          title: "Publicação",
+          description: "",
+          priceCents: 2500,
+          billing: { transition: null },
+        },
+        [storeId],
+      );
+      await waitUntilBlockedOnLock(publisherName);
+      // The key-share lock a new order row takes on its store through the foreign key.
+      await saleLike.finish(async (transaction) => {
+        await transaction
+          .select({ id: storeConnections.id })
+          .from(storeConnections)
+          .where(eq(storeConnections.id, storeId))
+          .for("key share");
+      });
+
+      await expect(publication).resolves.toMatchObject({ targetIds: [expect.any(String)] });
     },
     LOCK_TEST_TIMEOUT_IN_MS,
   );

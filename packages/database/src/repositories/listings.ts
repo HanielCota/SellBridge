@@ -95,7 +95,10 @@ async function assertNotListedYet(
       ),
     )
     .orderBy(asc(storeConnections.id))
-    .for("update");
+    // "No key update" still serializes publications, but not the key-share lock a new order
+    // takes on its store, which a manual sale does while holding the billing tenant this
+    // publication locks next.
+    .for("no key update");
   const listed = (await storesListingProduct(transaction, tenantId, supplierProductId)).find(
     (store) => storeConnectionIds.includes(store.storeId),
   );
