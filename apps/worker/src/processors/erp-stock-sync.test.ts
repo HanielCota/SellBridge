@@ -111,6 +111,7 @@ function dependenciesFor(fetchImplementation: typeof fetch) {
   const enqueueSupplierCheck = vi.fn<(supplierId: string) => Promise<void>>(async () => {});
   const dependencies: ErpStockSyncDependencies = {
     database,
+    refreshLockDatabase: database,
     cipher,
     blingCredentials: credentials,
     limiter: createBlingRateLimiter({ sleep: async () => {} }),
