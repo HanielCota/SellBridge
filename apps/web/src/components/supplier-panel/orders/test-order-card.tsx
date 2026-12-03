@@ -69,7 +69,7 @@ function NoTestOrder({ supplierId }: { supplierId: string }) {
         onClick={() => create.mutate()}
       >
         <Icon icon={TestTubeIcon} aria-hidden="true" />
-        {create.isPending ? "Criando..." : "Criar pedido de teste"}
+        {create.isPending ? "Criando…" : "Criar pedido de teste"}
       </Button>
     </section>
   );
@@ -249,7 +249,7 @@ function TestOrderNextStep({
       ) : (
         <Button type="button" className="max-sm:w-full" disabled={disabled} onClick={onAdvance}>
           {order.step === "accepted" ? <Icon icon={PrinterIcon} aria-hidden="true" /> : null}
-          {saving ? "Salvando..." : nextAction}
+          {saving ? "Salvando…" : nextAction}
         </Button>
       )}
       {order.labelPrintedAt === null ? null : (

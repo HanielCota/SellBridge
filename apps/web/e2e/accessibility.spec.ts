@@ -27,7 +27,18 @@ const APP_PAGES = [
 /** Team pages, opened as the admin in admin mode. */
 const TEAM_PAGES = ["/admin/auditoria", "/admin/problemas"];
 
+/** Lets the entrance motion settle: a row still fading in reads as low contrast. */
+async function waitForEntranceMotion(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    const finite = document
+      .getAnimations()
+      .filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity);
+    await Promise.allSettled(finite.map((animation) => animation.finished));
+  });
+}
+
 async function violations(page: Page): Promise<string[]> {
+  await waitForEntranceMotion(page);
   const results = await new AxeBuilder({ page }).analyze();
   return results.violations.map(
     (violation) =>

@@ -63,11 +63,13 @@ export function DescriptionStep({
         onChange={(event) => onChange(event.target.value)}
         onPaste={onPaste}
       />
-      {isTooShort ? (
-        <p id={SHORT_MESSAGE_ID} role="alert" className="text-sm text-destructive">
-          {tooShortMessage}
-        </p>
-      ) : null}
+      <div className="min-h-5">
+        {isTooShort ? (
+          <p id={SHORT_MESSAGE_ID} role="alert" className="text-sm text-destructive">
+            {tooShortMessage}
+          </p>
+        ) : null}
+      </div>
       <ContactWarningText id={CONTACT_WARNING_ID} message={contactWarning} />
       {/* Plain text, not a box: a boxed sample reads as an answer already filled in. */}
       <p className="text-sm text-muted-foreground">{example}</p>

@@ -59,11 +59,18 @@ function CodeField(
         aria-describedby={props.error === null ? hintId : `${hintId} ${errorId}`}
         className="h-13 text-center text-2xl tracking-[0.4em] tabular-nums"
       />
-      {props.error === null ? null : (
-        <p id={errorId} role="alert" aria-live="polite" className="text-footnote text-destructive">
-          {props.error}
-        </p>
-      )}
+      <div className="min-h-5">
+        {props.error === null ? null : (
+          <p
+            id={errorId}
+            role="alert"
+            aria-live="polite"
+            className="text-footnote text-destructive"
+          >
+            {props.error}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

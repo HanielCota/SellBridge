@@ -7,9 +7,10 @@ export function Field({
   label,
   value,
   onChange,
-  error = null,
+  error,
   hint = null,
-  reserveNote = false,
+  // A field that can show an error keeps its line, so the error pushes nothing below it.
+  reserveNote = error !== undefined,
   id,
   ...inputProps
 }: {
@@ -20,13 +21,14 @@ export function Field({
   error?: string | null;
   /** A line of help under the field (what to type, what a lookup found), announced politely. */
   hint?: string | null;
-  /** Keeps an empty line under the field, so a message that shows up pushes nothing below it. */
+  /** Keeps an empty line under the field, so a message that shows up pushes nothing below it (on by default for a field given an error prop). */
   reserveNote?: boolean;
 } & Omit<ComponentProps<typeof Input>, "value" | "onChange">) {
   const generatedId = useId();
   const inputId = id ?? generatedId;
   const noteId = `${inputId}-note`;
-  const note = error ?? hint;
+  const message = error ?? null;
+  const note = message ?? hint;
   return (
     <div className="grid gap-2">
       <Label htmlFor={inputId}>{label}</Label>
@@ -34,16 +36,16 @@ export function Field({
         {...inputProps}
         id={inputId}
         value={value}
-        aria-invalid={error ? true : undefined}
+        aria-invalid={message === null ? undefined : true}
         aria-describedby={note === null ? undefined : noteId}
         onChange={(event) => onChange(event.target.value)}
       />
-      {error ? (
+      {message === null ? null : (
         <span id={noteId} role="alert" className="motion-field-error text-sm text-destructive">
-          {error}
+          {message}
         </span>
-      ) : null}
-      {hint !== null && error === null ? (
+      )}
+      {hint !== null && message === null ? (
         <span id={noteId} aria-live="polite" className="text-footnote text-muted-foreground">
           {hint}
         </span>

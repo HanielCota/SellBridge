@@ -44,7 +44,7 @@ function SummaryCellBody({ item }: { item: HomeSummaryItem }) {
 }
 
 const CELL_CLASS_NAME =
-  "block min-w-0 px-4 py-4 not-first:border-l not-first:border-border sm:px-5";
+  "block min-w-0 px-3 py-4 not-first:border-l not-first:border-border sm:px-5";
 
 /**
  * The three counts on top of the list, each a jump to its group: the supplier sees how much
@@ -67,7 +67,7 @@ export function HomeSummary({ items }: { items: readonly HomeSummaryItem[] }) {
               "outline-none transition-colors duration-100 hover:bg-foreground/[0.03] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
             )}
           >
-            <span className="flex items-center gap-2">
+            <span className="flex items-center gap-1 sm:gap-2">
               <span className="min-w-0 flex-1">
                 <SummaryCellBody item={item} />
               </span>

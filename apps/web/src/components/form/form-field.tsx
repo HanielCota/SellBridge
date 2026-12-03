@@ -29,7 +29,10 @@ interface TextFieldProps extends Omit<ComponentProps<typeof Input>, "id" | "onCh
   onValueChange: (value: string) => void;
   /** A short line under the field (an example, a rule); an error takes its place while it shows. */
   note?: string | undefined;
-  /** Keeps the line under the field even when empty, so an error that shows pushes nothing down. */
+  /**
+   * Keeps the line under the field even when empty, so an error that shows pushes nothing down
+   * (on by default; off for a field that never shows an error).
+   */
   reserveMessageLine?: boolean | undefined;
 }
 
@@ -55,8 +58,10 @@ export function FieldFooter({
       </p>
     );
   if (!reserve && note === undefined) return error;
+  // The reserved line sits close to its field and borrows part of the gap below, so a form
+  // grows little for a line that is usually empty.
   return (
-    <div className={cn("grid *:col-start-1 *:row-start-1", reserve && "min-h-5")}>
+    <div className={cn("-mt-1 grid *:col-start-1 *:row-start-1", reserve && "-mb-2 min-h-5")}>
       {note === undefined ? null : (
         <p
           aria-live="polite"
@@ -79,7 +84,7 @@ export function TextField({
   errors,
   onValueChange,
   note,
-  reserveMessageLine = false,
+  reserveMessageLine = true,
   ...inputProps
 }: TextFieldProps) {
   const message = firstErrorMessage(errors);

@@ -170,7 +170,7 @@ function LoginForm() {
       />
       <Link
         to="/esqueci-senha"
-        className="-my-2 inline-flex min-h-11 items-center justify-self-end px-1 text-subhead font-medium text-brand-text underline-offset-4 hover:underline"
+        className="-mt-4 -mb-2 inline-flex min-h-11 items-center justify-self-end px-1 text-subhead font-medium text-brand-text underline-offset-4 hover:underline"
       >
         Esqueceu a senha?
       </Link>

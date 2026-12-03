@@ -78,7 +78,7 @@ function QuestionsList({ view }: { view: BuyerQuestionView }) {
           disabled={query.isFetchingNextPage}
           onClick={() => void query.fetchNextPage()}
         >
-          {query.isFetchingNextPage ? "Carregando..." : "Ver mais perguntas"}
+          {query.isFetchingNextPage ? "Carregando…" : "Ver mais perguntas"}
         </Button>
       ) : null}
     </div>
