@@ -35,7 +35,8 @@ vi.mock("@/lib/server/storage", () => ({
 }));
 vi.mock("@/lib/server/tenant-session", () => ({ requireTenantRequest: mocks.session }));
 
-const { handleDeleteBrandLogo, handleUploadBrandLogo } = await import("./brand-logo.server");
+const { handleDeleteBrandLogo, handleGetBrandLogo, handleUploadBrandLogo } =
+  await import("./brand-logo.server");
 
 /** A 1×1 PNG: the smallest file the image checks accept. */
 const PNG = Uint8Array.from(
@@ -142,5 +143,39 @@ describe("brand logo upload", () => {
     );
 
     expect(mocks.remove).not.toHaveBeenCalled();
+  });
+});
+
+describe("brand logo link", () => {
+  const FILE = "1f0e2d3c-4b5a-4968-8776-655443322110.png";
+
+  it.each([
+    { supplierId: "..", fileName: FILE },
+    { supplierId: OWN_SUPPLIER, fileName: "../../avatars/user-1/photo.png" },
+    { supplierId: OWN_SUPPLIER, fileName: "..%2F..%2Fsecret.png" },
+    { supplierId: OWN_SUPPLIER, fileName: `${FILE}/../other.png` },
+    { supplierId: `${OWN_SUPPLIER}/..`, fileName: FILE },
+    { supplierId: OWN_SUPPLIER, fileName: "1f0e2d3c-4b5a-4968-8776-655443322110.svg" },
+  ])("answers 404 without reading storage for $supplierId / $fileName", async (params) => {
+    const read = vi.fn<(key: string) => Promise<Uint8Array | null>>();
+    const { fileStorage } = await import("@/lib/server/storage");
+    vi.spyOn(fileStorage, "get").mockImplementation(read);
+
+    const response = await handleGetBrandLogo(params);
+
+    expect(response.status).toBe(404);
+    expect(read).not.toHaveBeenCalled();
+  });
+
+  it("serves a stored logo from the supplier's logo folder as an image", async () => {
+    const read = vi.fn<(key: string) => Promise<Uint8Array | null>>().mockResolvedValue(PNG);
+    const { fileStorage } = await import("@/lib/server/storage");
+    vi.spyOn(fileStorage, "get").mockImplementation(read);
+
+    const response = await handleGetBrandLogo({ supplierId: OWN_SUPPLIER, fileName: FILE });
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-type")).toBe("image/png");
+    expect(read).toHaveBeenCalledWith(`supplier-logos/${OWN_SUPPLIER}/${FILE}`);
   });
 });
