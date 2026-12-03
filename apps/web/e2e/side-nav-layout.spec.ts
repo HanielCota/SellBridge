@@ -98,7 +98,7 @@ test("the sidebar shows one area at a time and the picker goes to the other's ho
   await gotoHydrated(page, "/admin/clientes");
   await expectPageFits(page);
   const nav = sidebar(page);
-  for (const label of ["Clientes", "Desempenho do suporte", "Auditoria"]) {
+  for (const label of ["Clientes", /^Desempenho/, "Auditoria"]) {
     await expect(administration(page).getByRole("link", { name: label })).toBeVisible();
   }
   await expect(nav.getByRole("link", { name: "Visão geral", exact: true })).toHaveCount(0);
@@ -169,7 +169,7 @@ test("a team page under another one lights only its own item", async ({ page }) 
   await gotoHydrated(page, "/admin/chamados/metricas");
   const nav = administration(page);
   // The item is the open section ("true"); its first entry, Visão geral, is the page itself.
-  await expect(nav.getByRole("link", { name: "Desempenho do suporte" })).toHaveAttribute(
+  await expect(nav.getByRole("link", { name: /^Desempenho/ })).toHaveAttribute(
     "aria-current",
     "true",
   );

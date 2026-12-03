@@ -119,7 +119,8 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     group: "Atendimento",
   },
   {
-    label: "Desempenho do suporte",
+    // Short: "Desempenho do suporte" (the page title) is cut in the sidebar.
+    label: "Desempenho",
     to: "/admin/chamados/metricas",
     // The support report is the fourth entry of this item's submenu.
     also: ["/admin/relatorio"],
