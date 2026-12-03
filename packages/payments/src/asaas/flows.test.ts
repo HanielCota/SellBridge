@@ -1083,4 +1083,33 @@ describe("a supplier's own Asaas account", () => {
 
     expect(mocks.markError).toHaveBeenCalled();
   });
+
+  test("keeps a charge the supplier marked as received in cash unpaid, and tells the team", async () => {
+    const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    mocks.findPayment.mockResolvedValue(parcel({ status: "pending", providerPaymentId: null }));
+
+    const result = await applyAsaasCharge(context, {
+      account: ownAccount,
+      charge: charge({ status: "RECEIVED_IN_CASH", escrow: null }),
+    });
+
+    expect(result).toEqual({ kind: "ignored", reason: "received_in_cash" });
+    expect(mocks.apply).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(
+      "asaas.charge_received_in_cash",
+      expect.objectContaining({ problemKey: "pay_1" }),
+    );
+  });
+
+  test("still records a charge received in cash on a subaccount SellBridge holds", async () => {
+    mocks.findPayment.mockResolvedValue(parcel({ status: "pending", providerPaymentId: null }));
+    mocks.apply.mockResolvedValue({ kind: "applied", payment: parcel() });
+
+    const result = await applyAsaasCharge(context, {
+      account,
+      charge: charge({ status: "RECEIVED_IN_CASH" }),
+    });
+
+    expect(result.kind).toBe("applied");
+  });
 });

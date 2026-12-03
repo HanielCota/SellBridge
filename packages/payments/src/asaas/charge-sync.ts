@@ -52,18 +52,29 @@ function approvedAtOf(paidOn: string | null, chargeId: string, now: Date): Date 
 }
 
 /**
+ * The reseller only pays by card or Pix inside SellBridge. A supplier holding its own Asaas
+ * account can still mark SellBridge's charge as received in cash there: no money passed through
+ * Asaas, so the split never paid SellBridge's fee and nothing shows the reseller paid.
+ */
+const RECEIVED_IN_CASH = "RECEIVED_IN_CASH";
+
+/**
  * Why the charge does not settle the parcel, or null when it does: it must be one SellBridge
- * opened for this parcel, for that amount, with SellBridge's fee in its split.
+ * opened for this parcel, for that amount, with SellBridge's fee in its split, and paid through
+ * Asaas.
  */
 async function chargeRefusal(
   context: AsaasContext,
-  local: ShipmentPayment,
-  charge: AsaasPayment,
+  input: { account: SupplierPaymentAccount; local: ShipmentPayment; charge: AsaasPayment },
 ): Promise<string | null> {
+  const { local, charge } = input;
   const checkouts = await listShipmentPaymentCheckouts(context.database, local.id);
   const checkout = checkouts.find((candidate) => candidate.preferenceId === charge.id);
   if (checkout === undefined) {
     return "outside_checkout";
+  }
+  if (input.account.ownAccount && charge.status === RECEIVED_IN_CASH) {
+    return "received_in_cash";
   }
   if (centsFromAsaasValue(charge.value) !== checkout.amountCents) {
     return "amount_mismatch";
@@ -162,10 +173,25 @@ async function saveEscrow(
   await markEscrowReleased(context.database, { paymentId: payment.id, now });
 }
 
+function logReceivedInCash(payment: ShipmentPayment, charge: AsaasPayment): void {
+  logger.error("asaas.charge_received_in_cash", {
+    reason: `O fornecedor marcou no Asaas dele a cobrança de ${formatCents(centsFromAsaasValue(charge.value))} como recebida em dinheiro. O valor não passou pelo Asaas e a taxa do SellBridge não entrou no split: o envio segue como não pago. Confira com o fornecedor.`,
+    problemKey: charge.id,
+    shipmentPaymentId: payment.id,
+    shipmentId: payment.shipmentId,
+    supplierId: payment.supplierId,
+    chargeId: charge.id,
+  });
+}
+
 /** A refused charge that took the reseller's money goes to the team; an unpaid one only to the log. */
 function logRefusal(payment: ShipmentPayment, charge: AsaasPayment, refusal: string): void {
   if (chargesWithMoneyTaken([charge]).length === 0) {
     logger.warn("asaas.payment_refused", { shipmentPaymentId: payment.id, reason: refusal });
+    return;
+  }
+  if (refusal === "received_in_cash") {
+    logReceivedInCash(payment, charge);
     return;
   }
   logger.error("asaas.paid_charge_refused", {
@@ -205,7 +231,11 @@ export async function applyAsaasCharge(
   if ("reason" in parcel) {
     return { kind: "ignored", reason: parcel.reason };
   }
-  const refusal = await chargeRefusal(context, parcel.local, input.charge);
+  const refusal = await chargeRefusal(context, {
+    account: input.account,
+    local: parcel.local,
+    charge: input.charge,
+  });
   if (refusal !== null) {
     logRefusal(parcel.local, input.charge, refusal);
     return { kind: "ignored", reason: refusal };
