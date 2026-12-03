@@ -57,6 +57,7 @@ export * from "./support-reassign.ts";
 export type { StaffTicketFilters } from "./support-staff-filters.ts";
 export * from "./supplier-conversation-queue.ts";
 export * from "./supplier-conversations.ts";
+export * from "./supplier-conversation-resellers.ts";
 export * from "./supplier-conversation-notices.ts";
 export * from "./supplier-support-report.ts";
 export * from "./order-message-notices.ts";

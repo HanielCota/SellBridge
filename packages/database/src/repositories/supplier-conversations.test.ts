@@ -20,6 +20,10 @@ import {
 } from "./support.ts";
 import { createTicket } from "./support-create.ts";
 import {
+  listSupplierConversationStores,
+  requireSupplierConversationStore,
+} from "./supplier-conversation-resellers.ts";
+import {
   countUnreadConversations,
   findConversationForViewer,
   findConversationOrder,
@@ -289,6 +293,89 @@ describe("conversation order picker", () => {
       "BUSY-06",
       "BUSY-03",
     ]);
+  });
+});
+
+describe("a supplier starting a conversation", () => {
+  it("offers only the live stores that sell its products, with their reseller", async () => {
+    const disconnected = await insertStore(resellerTenant, "Loja Fechada", supplierId);
+    await database
+      .update(storeConnections)
+      .set({ status: "disconnected" })
+      .where(inArray(storeConnections.id, [disconnected]));
+
+    const stores = await listSupplierConversationStores(database, supplierId);
+
+    const names = stores.map((store) => store.storeName);
+    expect(names).toContain("Loja Centro");
+    expect(names).not.toContain("Loja Fechada");
+    expect(names).not.toContain("Loja Antiga");
+    expect(names).not.toContain("Loja Vizinha");
+    expect(stores.find((store) => store.storeName === "Loja Centro")).toMatchObject({
+      storeConnectionId: storeWithSupplier,
+      resellerName: expect.any(String),
+    });
+  });
+
+  it("refuses a store that does not sell its products", async () => {
+    const requiring = requireSupplierConversationStore(database, {
+      supplierId: otherSupplierId,
+      storeConnectionId: storeWithSupplier,
+    });
+
+    await expect(requiring).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("writes to the reseller that owns the store", async () => {
+    const store = await requireSupplierConversationStore(database, {
+      supplierId,
+      storeConnectionId: storeWithSupplier,
+    });
+
+    expect(store).toMatchObject({ tenantId: resellerTenant, storeName: "Loja Centro" });
+  });
+
+  it("lists only the store's orders that have its products", async () => {
+    const mine = await insertOrderOf(supplierId);
+    const others = await insertOrderOf(otherSupplierId);
+
+    const page = await listConversationOrders(database, {
+      tenantId: resellerTenant,
+      storeConnectionId: storeWithSupplier,
+      supplierId,
+      pagination: { page: 1, pageSize: 50 },
+    });
+
+    const ids = page.items.map((order) => order.orderId);
+    expect(ids).toContain(mine);
+    expect(ids).not.toContain(others);
+  });
+
+  it("refuses an order whose products are not matched to it yet", async () => {
+    const [order] = await database
+      .insert(orders)
+      .values({
+        tenantId: resellerTenant,
+        storeConnectionId: storeWithSupplier,
+        externalOrderId: `CONV-UNMATCHED-${randomUUID().slice(0, 8)}`,
+        status: "paid",
+        totalCents: 9900,
+        orderedAt: new Date(),
+      })
+      .returning({ id: orders.id });
+    const orderId = order?.id ?? "";
+    const input = {
+      tenantId: resellerTenant,
+      storeConnectionId: storeWithSupplier,
+      orderId,
+      supplierId,
+    };
+
+    const forReseller = await requireConversationOrder(database, input);
+    const forSupplier = requireConversationOrder(database, { ...input, writtenBySupplier: true });
+
+    expect(forReseller.orderId).toBe(orderId);
+    await expect(forSupplier).rejects.toThrow(/não tem produtos seus/);
   });
 });
 
