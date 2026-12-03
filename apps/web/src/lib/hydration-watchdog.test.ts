@@ -56,17 +56,20 @@ interface BrowserOptions {
   pendingScripts?: string[];
 }
 
+type PageEventListener = (event: {
+  error?: unknown;
+  message?: string;
+  target?: unknown;
+  reason?: unknown;
+}) => void;
+
 function browser({
   pathname = "/onboarding",
   visibility = "visible",
   pendingScripts = [],
 }: BrowserOptions = {}) {
-  const errorListeners: ((event: {
-    error?: unknown;
-    message?: string;
-    target?: unknown;
-  }) => void)[] = [];
-  const rejectionListeners: ((event: { reason: unknown }) => void)[] = [];
+  const errorListeners: PageEventListener[] = [];
+  const rejectionListeners: PageEventListener[] = [];
   const visibilityListeners: (() => void)[] = [];
   const timers: { run: () => void; delay: number }[] = [];
   const observers: (() => void)[] = [];
@@ -91,7 +94,7 @@ function browser({
       })),
   };
   const window = {
-    addEventListener: (name: string, listener: (event: never) => void) => {
+    addEventListener: (name: string, listener: PageEventListener) => {
       if (name === "error") errorListeners.push(listener);
       if (name === "unhandledrejection") rejectionListeners.push(listener);
     },
