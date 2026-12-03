@@ -42,6 +42,12 @@ const feeCheckSearchSchema = reportPeriodSearchSchema.extend({
 type FeeCheckSearch = z.infer<typeof feeCheckSearchSchema>;
 type RevenueView = "receita" | "taxa";
 
+const VIEW_DESCRIPTIONS: Readonly<Record<RevenueView, string>> = {
+  receita:
+    "O que entrou na conta do SellBridge no Asaas (os planos dos revendedores e os 4% dos pagamentos a fornecedores), quem assina e quem está perto de precisar de um plano.",
+  taxa: "Os 4% de cada pagamento a fornecedor, conferidos de hora em hora com o que chegou na conta do SellBridge no Asaas.",
+};
+
 /** Only the period's params: another month keeps the supplier but reloads the totals. */
 function periodSearchOf(search: ReportPeriodSearch): ReportPeriodSearch {
   return { mes: search.mes, de: search.de, ate: search.ate };
@@ -248,7 +254,7 @@ function FeeCheckPage() {
   return (
     <AdminPage
       title={pageTitle(query.data, search)}
-      description="O que entrou na conta do SellBridge no Asaas: os planos dos revendedores e os 4% de cada pagamento a fornecedor, conferidos de hora em hora."
+      description={VIEW_DESCRIPTIONS[view]}
       {...headPropsOf(backOf(query.data, search), tabs)}
     >
       <ListToolbar>
