@@ -4,6 +4,9 @@ const mocks = vi.hoisted(() => ({
   findAccount: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   listHeld: vi.fn<(...input: unknown[]) => Promise<unknown[]>>(),
   listOpen: vi.fn<(...input: unknown[]) => Promise<unknown[]>>(),
+  listUnpayable: vi.fn<(...input: unknown[]) => Promise<unknown[]>>(),
+  closeCharges: vi.fn<(...input: unknown[]) => Promise<"paid" | "closed">>(),
+  closeCheckout: vi.fn<(...input: unknown[]) => Promise<void>>(),
   markChecked: vi.fn<(...input: unknown[]) => Promise<void>>(),
   reconcile: vi.fn<(...input: unknown[]) => Promise<void>>(),
   settle: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
@@ -16,6 +19,8 @@ vi.mock("@sellbridge/database/repositories", () => ({
   findSupplierPaymentAccount: mocks.findAccount,
   listHeldPayments: mocks.listHeld,
   listShipmentPaymentsToReconcile: mocks.listOpen,
+  listOpenCheckoutsOnUnpayableOrders: mocks.listUnpayable,
+  closeShipmentCheckout: mocks.closeCheckout,
   markShipmentPaymentChecked: mocks.markChecked,
   markShipmentPaymentDeferred: mocks.markDeferred,
   clearShipmentPaymentDeferral: mocks.clearDeferral,
@@ -24,6 +29,7 @@ vi.mock("@sellbridge/database/repositories", () => ({
 vi.mock("@sellbridge/payments/asaas", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@sellbridge/payments/asaas")>()),
   reconcileAsaasParcel: mocks.reconcile,
+  closeAsaasChargesBeforeSwitch: mocks.closeCharges,
   settleHeldPayment: mocks.settle,
   syncAsaasCharge: mocks.sync,
   reportHeldWithoutAccount: mocks.reportWithoutAccount,
@@ -79,6 +85,7 @@ beforeEach(() => {
   }
   mocks.findAccount.mockResolvedValue(account);
   mocks.listOpen.mockResolvedValue([]);
+  mocks.listUnpayable.mockResolvedValue([]);
   mocks.listHeld.mockResolvedValue([]);
   mocks.markDeferred.mockResolvedValue(NOW);
 });
@@ -87,8 +94,15 @@ describe("createAsaasPaymentProcessor", () => {
   it("does nothing while protected payments are off", async () => {
     const round = await processor(false)();
 
-    expect(round).toEqual({ checked: 0, held: 0, released: 0, refundsRequested: 0 });
+    expect(round).toEqual({
+      checked: 0,
+      checkoutsClosed: 0,
+      held: 0,
+      released: 0,
+      refundsRequested: 0,
+    });
     expect(mocks.listOpen).not.toHaveBeenCalled();
+    expect(mocks.listUnpayable).not.toHaveBeenCalled();
   });
 
   it("reads back the open Asaas payments only", async () => {
@@ -254,5 +268,68 @@ describe("createAsaasPaymentProcessor", () => {
 
     expect(outage).toEqual([]);
     expect(mocks.clearDeferral).toHaveBeenCalledWith(database, "payment-1");
+  });
+});
+
+function unpaidParcel(id: string) {
+  return {
+    id,
+    supplierId: "supplier-1",
+    shipmentId: `shipment-${id}`,
+    preferenceId: `pay_${id}`,
+    status: "pending",
+    amountCents: 10_000,
+  };
+}
+
+describe("open charges of orders that may no longer be paid", () => {
+  it("closes the open charges and takes the checkout back", async () => {
+    mocks.listUnpayable.mockResolvedValue([unpaidParcel("payment-1")]);
+    mocks.closeCharges.mockResolvedValue("closed");
+
+    const round = await processor()();
+
+    expect(mocks.closeCharges).toHaveBeenCalledWith(expect.anything(), {
+      account,
+      payment: expect.objectContaining({ id: "payment-1" }),
+    });
+    expect(mocks.closeCheckout).toHaveBeenCalledWith(database, {
+      paymentId: "payment-1",
+      preferenceId: "pay_payment-1",
+    });
+    expect(round.checkoutsClosed).toBe(1);
+  });
+
+  it("keeps the checkout of a charge found paid, which was recorded instead", async () => {
+    mocks.listUnpayable.mockResolvedValue([unpaidParcel("payment-1")]);
+    mocks.closeCharges.mockResolvedValue("paid");
+
+    await processor()();
+
+    expect(mocks.closeCheckout).not.toHaveBeenCalled();
+  });
+
+  it("leaves the parcel for the next round when its account is not connected", async () => {
+    mocks.listUnpayable.mockResolvedValue([unpaidParcel("payment-1")]);
+    mocks.findAccount.mockResolvedValue({ ...account, status: "error" });
+
+    const round = await processor()();
+
+    expect(mocks.closeCharges).not.toHaveBeenCalled();
+    expect(mocks.markChecked).toHaveBeenCalledWith(database, { paymentId: "payment-1", now: NOW });
+    expect(round.checkoutsClosed).toBe(0);
+  });
+
+  it("goes on with the other parcels when Asaas cannot be reached about one", async () => {
+    mocks.listUnpayable.mockResolvedValue([unpaidParcel("payment-1"), unpaidParcel("payment-2")]);
+    mocks.closeCharges
+      .mockRejectedValueOnce(new AsaasError("down", { status: 503 }))
+      .mockResolvedValueOnce("closed");
+
+    const round = await processor()();
+
+    expect(mocks.closeCheckout).toHaveBeenCalledTimes(1);
+    expect(mocks.markDeferred).toHaveBeenCalledWith(database, { paymentId: "payment-1", now: NOW });
+    expect(round.checkoutsClosed).toBe(1);
   });
 });

@@ -41,7 +41,9 @@ import {
 import { upsertStoreConnection } from "./stores.ts";
 import {
   applyProviderPayment,
+  closeShipmentCheckout,
   findSupplierPaymentAccount,
+  listOpenCheckoutsOnUnpayableOrders,
   listShipmentPaymentRefundCandidates,
   listShipmentPaymentsToReconcile,
   savePaymentPreference,
@@ -499,5 +501,89 @@ describe("an Asaas card dispute", () => {
     });
 
     expect(outcome?.payment.status).toBe("charged_back");
+  });
+});
+
+async function openCheckout(orderStatus: (typeof orders.$inferSelect)["status"]) {
+  const shipmentId = await forwardedShipmentId();
+  const payment = await startShipmentPayment(database, {
+    shipmentId,
+    supplierId: supplier.supplierId,
+    provider: "asaas",
+    amountCents: 3000,
+    platformFeeCents: 30,
+    platformFeeBasisPoints: 100,
+    now: new Date(),
+    reservedUntil: new Date(Date.now() + 60_000),
+  });
+  if (payment === null) throw new Error("Payment not started");
+  const chargeId = `pay_${randomUUID()}`;
+  await savePaymentPreference(database, {
+    paymentId: payment.id,
+    preferenceId: chargeId,
+    checkoutUrl: "https://asaas.test/i/1",
+    checkoutExpiresAt: new Date(Date.now() + 24 * HOUR_IN_MS),
+    amountCents: 3000,
+    platformFeeCents: 30,
+  });
+  const [shipment] = await database
+    .select({ orderId: orderShipments.orderId })
+    .from(orderShipments)
+    .where(eq(orderShipments.id, shipmentId));
+  if (shipment === undefined) throw new Error("No shipment");
+  await database.update(orders).set({ status: orderStatus }).where(eq(orders.id, shipment.orderId));
+  return { paymentId: payment.id, chargeId };
+}
+
+async function listedIds(): Promise<string[]> {
+  const rows = await listOpenCheckoutsOnUnpayableOrders(database, {
+    provider: "asaas",
+    limit: 1000,
+  });
+  return rows.map((row) => row.id);
+}
+
+describe("open checkouts on orders that may no longer be paid", () => {
+  it("lists the open checkout of an order sent back to pending, cancelled or returned", async () => {
+    const pending = await openCheckout("pending");
+    const cancelled = await openCheckout("cancelled");
+    const returned = await openCheckout("returned");
+
+    const ids = await listedIds();
+
+    expect(ids).toEqual(
+      expect.arrayContaining([pending.paymentId, cancelled.paymentId, returned.paymentId]),
+    );
+  });
+
+  it("leaves the open checkout of a paid order alone", async () => {
+    const paid = await openCheckout("paid");
+
+    expect(await listedIds()).not.toContain(paid.paymentId);
+  });
+
+  it("stops listing the checkout once it is taken back, and lets a new one start", async () => {
+    const { paymentId, chargeId } = await openCheckout("cancelled");
+
+    await closeShipmentCheckout(database, { paymentId, preferenceId: chargeId });
+
+    expect(await listedIds()).not.toContain(paymentId);
+    const [row] = await database
+      .select({
+        checkoutUrl: shipmentPayments.checkoutUrl,
+        checkoutExpiresAt: shipmentPayments.checkoutExpiresAt,
+        status: shipmentPayments.status,
+      })
+      .from(shipmentPayments)
+      .where(eq(shipmentPayments.id, paymentId));
+    expect(row).toEqual({ checkoutUrl: null, checkoutExpiresAt: null, status: "pending" });
+  });
+
+  it("never takes back a checkout another request opened since", async () => {
+    const { paymentId } = await openCheckout("cancelled");
+
+    await closeShipmentCheckout(database, { paymentId, preferenceId: "pay_older" });
+
+    expect(await listedIds()).toContain(paymentId);
   });
 });
