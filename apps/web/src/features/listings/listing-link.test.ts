@@ -14,6 +14,7 @@ function store(storeName: string, overrides: Partial<ListingStoreStatus> = {}): 
     descriptionError: null,
     attempts: 1,
     onMarketplace: true,
+    creationInDoubt: false,
     externalUrl: PERMALINK,
     publishedAt: null,
     storeName,
