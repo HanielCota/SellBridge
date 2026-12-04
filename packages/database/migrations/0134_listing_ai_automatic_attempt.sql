@@ -1,0 +1,2 @@
+ALTER TABLE "listing_ai_drafts" DROP CONSTRAINT "listing_ai_draft_attempt_check";--> statement-breakpoint
+ALTER TABLE "listing_ai_drafts" ADD CONSTRAINT "listing_ai_draft_attempt_check" CHECK ("listing_ai_drafts"."attempt" between 0 and 3);
