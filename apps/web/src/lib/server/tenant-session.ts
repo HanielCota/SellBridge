@@ -9,7 +9,12 @@ import {
   type StaffRole,
 } from "@sellbridge/shared/staff-access";
 import { auth } from "./auth.ts";
-import { assertVisitNotOver, mayKeepVisiting, VISIT_OVER_MESSAGE } from "./impersonation-window.ts";
+import {
+  assertVisitNotOver,
+  hasVisitEnded,
+  mayKeepVisiting,
+  VISIT_OVER_MESSAGE,
+} from "./impersonation-window.ts";
 import { listMemberships, type Membership } from "./membership.ts";
 import { findVisitingStaff } from "./visiting-staff.ts";
 import { assertSellerProfile } from "./supplier-panel-access.ts";
@@ -98,8 +103,16 @@ export async function requireTenantSession(
   };
 }
 
-/** The signed-in session, refused once an admin's visit is over or no longer allowed. */
-async function requireLiveSession(headers: Headers) {
+/** The session Better Auth returns for a signed-in request. */
+export type SignedInSession = NonNullable<Awaited<ReturnType<typeof auth.api.getSession>>>;
+
+/**
+ * The signed-in session, refused once an admin's visit is over or no longer allowed. Every server
+ * read of the session goes through this file, so no route has to remember the visit checks.
+ *
+ * @throws {AppError} With code `UNAUTHORIZED` when no one is signed in or the visit is over.
+ */
+export async function requireLiveSession(headers: Headers): Promise<SignedInSession> {
   const session = await auth.api.getSession({ headers });
   if (!session) {
     throw unauthorizedError();
@@ -107,6 +120,39 @@ async function requireLiveSession(headers: Headers) {
   assertVisitNotOver(session.session);
   await assertVisitorStillAllowed(session.session.impersonatedBy);
   return session;
+}
+
+export type SessionReading =
+  | { status: "signed_out" }
+  | { status: "visit_ended" }
+  | { status: "live"; session: SignedInSession };
+
+/**
+ * The request's session, telling an admin's visit that must end apart from a live one, for the
+ * app shell, which sends that team member back to the admin. Other callers use the guards.
+ */
+export async function readSession(headers: Headers): Promise<SessionReading> {
+  const session = await auth.api.getSession({ headers });
+  if (session === null) {
+    return { status: "signed_out" };
+  }
+  if (await hasVisitEnded(session.session, findVisitingStaff)) {
+    return { status: "visit_ended" };
+  }
+  return { status: "live", session };
+}
+
+/**
+ * The signed-in session, or null when no one is signed in: for routes that also serve signed-out
+ * people (an invite, an OAuth return, a download that answers 401 itself). An admin's visit that
+ * is over counts as signed out, so it gets nothing a signed-out person would not.
+ */
+export async function findLiveSession(headers: Headers): Promise<SignedInSession | null> {
+  const reading = await readSession(headers);
+  if (reading.status !== "live") {
+    return null;
+  }
+  return reading.session;
 }
 
 export interface AccountSession {
@@ -124,16 +170,8 @@ export async function requireAccountSession(headers: Headers): Promise<AccountSe
   return { userId: session.user.id, impersonatedBy: session.session.impersonatedBy ?? null };
 }
 
-/**
- * Ends a visit whose team member was banned, demoted or removed since it started. Every route
- * that reads the session on its own calls this next to `assertVisitNotOver`.
- *
- * @param impersonatedBy - The session's `impersonatedBy`: the team member behind a visit, if any.
- * @throws {AppError} With code `UNAUTHORIZED` when that team member may no longer visit.
- */
-export async function assertVisitorStillAllowed(
-  impersonatedBy: string | null | undefined,
-): Promise<void> {
+/** Ends a visit whose team member was banned, demoted or removed since it started. */
+async function assertVisitorStillAllowed(impersonatedBy: string | null | undefined): Promise<void> {
   if (impersonatedBy == null) {
     return;
   }

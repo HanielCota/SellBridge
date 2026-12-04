@@ -1,4 +1,4 @@
-import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import type { SupplierFlagStatus } from "@sellbridge/shared/supplier-flags";
 
 // Brazil time: a flag applied at 23:30 must not show the next day's date.
@@ -6,7 +6,7 @@ const flagDate = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /** "12/10/2026". */

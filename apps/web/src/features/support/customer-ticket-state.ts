@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import type { TicketPriority, TicketStatus } from "@sellbridge/shared/schemas";
 import {
   AUTO_CLOSE_AFTER_DAYS,
@@ -6,11 +7,10 @@ import {
 } from "@sellbridge/shared/ticket-rules";
 import { supportHoursText } from "@/features/support/response-time";
 
-const TIME_ZONE = "America/Sao_Paulo";
 const dayAndMonth = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",
-  timeZone: TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /** One word per status, the same on every customer screen (list, ticket, badges). */

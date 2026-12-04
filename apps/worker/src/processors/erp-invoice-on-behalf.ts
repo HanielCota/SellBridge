@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE, brazilDay } from "@sellbridge/shared/brazil-time";
 import {
   claimOnBehalfRemessaDraft,
   recordShipmentInvoiceProgress,
@@ -17,7 +18,6 @@ import { parseAccessKey } from "@sellbridge/shared/nfe-access-key";
 import type { SupplierFiscalProfile } from "@sellbridge/shared/supplier-fiscal";
 import { onBehalfCfop, resolveInvoiceItemTax } from "@sellbridge/shared/supplier-invoice";
 import {
-  brazilDay,
   buyerBilling,
   ensureContact,
   fiscalProfile,
@@ -54,7 +54,7 @@ const RESELLER_NOTE_CHANGED =
 const DEFINITIVE_DRAFT_REFUSALS = new Set([400, 401, 403, 404, 422, 429]);
 
 const BRAZIL_TIME = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
   hour: "2-digit",
   minute: "2-digit",
   second: "2-digit",

@@ -29,8 +29,13 @@ vi.mock("./visiting-staff.ts", () => ({
   findVisitingStaff: mocks.findVisitingStaff,
 }));
 
-const { requireAccountSession, requireSellerSession, requireTenantSession } =
-  await import("./tenant-session");
+const {
+  findLiveSession,
+  readSession,
+  requireAccountSession,
+  requireSellerSession,
+  requireTenantSession,
+} = await import("./tenant-session");
 
 const membership = (organizationId: string, kind: Membership["kind"] = "seller"): Membership => ({
   organizationId,
@@ -246,5 +251,80 @@ describe("requireSellerSession", () => {
       tenantId: "org-a",
       profileKind: "seller",
     });
+  });
+});
+
+const visit = (minutesAgo: number): SessionShape => ({
+  user: { id: "customer-1", role: "user" },
+  session: {
+    activeOrganizationId: "org-a",
+    impersonatedBy: "admin-1",
+    createdAt: startedAt(minutesAgo),
+  },
+});
+
+describe("readSession", () => {
+  it("tells a request without a session apart", async () => {
+    mocks.getSession.mockResolvedValue(null);
+
+    const reading = await readSession(new Headers());
+
+    expect(reading).toEqual({ status: "signed_out" });
+  });
+
+  it("tells a visit past its hour apart from a live one", async () => {
+    mocks.findVisitingStaff.mockResolvedValue({ role: "admin", banned: false });
+    mocks.getSession.mockResolvedValue(visit(61));
+
+    const reading = await readSession(new Headers());
+
+    expect(reading).toEqual({ status: "visit_ended" });
+  });
+
+  it("ends a visit whose team member was banned since it started", async () => {
+    mocks.findVisitingStaff.mockResolvedValue({ role: "admin", banned: true });
+    mocks.getSession.mockResolvedValue(visit(5));
+
+    const reading = await readSession(new Headers());
+
+    expect(reading).toEqual({ status: "visit_ended" });
+  });
+
+  it("serves a visit that is still on", async () => {
+    mocks.findVisitingStaff.mockResolvedValue({ role: "admin", banned: false });
+    mocks.getSession.mockResolvedValue(visit(5));
+
+    const reading = await readSession(new Headers());
+
+    expect(reading).toMatchObject({ status: "live", session: { user: { id: "customer-1" } } });
+  });
+});
+
+describe("findLiveSession", () => {
+  it("serves the customer's own session without looking up a visitor", async () => {
+    mocks.getSession.mockResolvedValue(session("org-a"));
+
+    const found = await findLiveSession(new Headers());
+
+    expect(found).toMatchObject({ user: { id: "user-1" } });
+    expect(mocks.findVisitingStaff).not.toHaveBeenCalled();
+  });
+
+  it("treats a visit past its hour as signed out", async () => {
+    mocks.findVisitingStaff.mockResolvedValue({ role: "admin", banned: false });
+    mocks.getSession.mockResolvedValue(visit(61));
+
+    const found = await findLiveSession(new Headers());
+
+    expect(found).toBeNull();
+  });
+
+  it("serves a visit that is still on", async () => {
+    mocks.findVisitingStaff.mockResolvedValue({ role: "admin", banned: false });
+    mocks.getSession.mockResolvedValue(visit(5));
+
+    const found = await findLiveSession(new Headers());
+
+    expect(found).toMatchObject({ session: { impersonatedBy: "admin-1" } });
   });
 });

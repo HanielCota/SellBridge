@@ -1,11 +1,11 @@
-import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
+import { BRAZIL_TIME_ZONE, brazilDay } from "@sellbridge/shared/brazil-time";
 
 const relative = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
 // Brazil time everywhere: the server renders in UTC, and a 23:30 event must not say tomorrow.
 const absolute = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "short",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /** Largest unit first, with its size in seconds. */
@@ -41,7 +41,7 @@ export function formatAbsoluteTime(date: Date): string {
 
 const shortDate = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /** A day as "21/12/2026", in Brazil time: for deadlines written inside a sentence. */
@@ -52,7 +52,7 @@ export function formatShortDate(date: Date): string {
 const clock = new Intl.DateTimeFormat("pt-BR", {
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 /** The time of day, in Brazil time: "14:30". */
 export function formatClock(date: Date): string {
@@ -80,13 +80,13 @@ const RECENT_DAYS = 7;
 const dayMonth = new Intl.DateTimeFormat("pt-BR", {
   day: "numeric",
   month: "short",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 const dayMonthYear = new Intl.DateTimeFormat("pt-BR", {
   day: "numeric",
   month: "short",
   year: "numeric",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /**
@@ -103,7 +103,6 @@ export function formatSmartDate(date: Date, now: Date = new Date()): string {
     : dayMonthYear.format(date);
 }
 
-const brazilDayKeyFormat = new Intl.DateTimeFormat("en-CA", { timeZone: REPORT_TIME_ZONE });
 const DAY_MILLISECONDS = 86_400_000;
 
 /** A "YYYY-MM-DD" key as a UTC midnight, so day arithmetic never meets a clock change. */
@@ -121,7 +120,7 @@ function calendarDaysBetween(from: Date, to: Date): number {
 
 /** The calendar day of an instant in Brazil time, as "YYYY-MM-DD". */
 export function brazilDayKey(date: Date): string {
-  return brazilDayKeyFormat.format(date);
+  return brazilDay(date);
 }
 
 /**

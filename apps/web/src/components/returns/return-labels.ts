@@ -1,5 +1,5 @@
 import type { ReturnPolicyDetails } from "@sellbridge/database/repositories";
-import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import type { CloseReason } from "@sellbridge/shared/return-policy";
 import type { StatusTone } from "@/components/data/tone-status";
 import { formatDeadline, formatDeadlineDay, formatSmartDate } from "@/lib/relative-time";
@@ -8,7 +8,7 @@ const brazilClock = new Intl.DateTimeFormat("en-GB", {
   hour: "2-digit",
   minute: "2-digit",
   hourCycle: "h23",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /**

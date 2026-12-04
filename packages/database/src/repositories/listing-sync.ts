@@ -1,6 +1,6 @@
 import { MAX_SENT_UNITS, showcaseMargin } from "@sellbridge/shared/marketplace-units";
 import { safetyMargin } from "@sellbridge/shared/stock-reservation";
-import { and, asc, eq, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, isNull, lt, lte, or, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import { availableStock } from "./sql/available-stock.ts";
 import { listingSellable } from "./sql/sellable.ts";
@@ -21,6 +21,8 @@ export interface TargetNeedingSync {
   externalId: string;
   stock: number;
   priceCents: number;
+  /** Sync failures in a row that trying again cannot fix (sets the next rest). */
+  permanentFailures: number;
   store: typeof storeConnections.$inferSelect;
 }
 
@@ -53,7 +55,10 @@ const REAL_UNITS_ONLY: SentStockUnits = { safetyUnits: 0, showcaseUnits: 0 };
 
 /** Which targets one sync run leaves out. */
 export interface SyncWindow {
-  /** Leaves out targets already tried since this instant, so one run never sends one twice. */
+  /**
+   * Leaves out targets already tried since this instant, so one run never sends one twice, and
+   * targets still resting after it (`syncRetryAfter`, the backoff after permanent failures).
+   */
   attemptedBefore: Date;
   /**
    * Targets whose last failure has one of these reasons rest until `restingSince`: the
@@ -98,6 +103,7 @@ export async function findTargetsNeedingSync(
       externalId: listingTargets.externalId,
       stock: live,
       priceCents: listings.priceCents,
+      permanentFailures: listingTargets.syncPermanentFailures,
       store: storeConnections,
     })
     .from(listingTargets)
@@ -119,6 +125,12 @@ export async function findTargetsNeedingSync(
               lt(listingTargets.syncAttemptedAt, window.attemptedBefore),
             ),
         window === undefined ? undefined : outsideRest(window),
+        window === undefined
+          ? undefined
+          : or(
+              isNull(listingTargets.syncRetryAfter),
+              lte(listingTargets.syncRetryAfter, window.attemptedBefore),
+            ),
       ),
     )
     .orderBy(sql`${listingTargets.syncAttemptedAt} asc nulls first`, asc(listingTargets.id))
@@ -140,18 +152,35 @@ export async function markTargetSynced(
       syncedAt: now,
       syncAttemptedAt: now,
       syncError: null,
+      syncPermanentFailures: 0,
+      syncRetryAfter: null,
     })
     .where(eq(listingTargets.id, listingTargetId));
 }
 
-/** Records a failed sync attempt so the target moves to the back of the sync queue. */
+/** How long a failed target rests before the sync job tries it again. */
+export interface SyncFailureRest {
+  permanentFailures: number;
+  /** Null: the next run may try it again. */
+  retryAfter: Date | null;
+}
+
+/**
+ * Records a failed sync attempt so the target moves to the back of the sync queue. Without
+ * `rest` the backoff is left as it was.
+ */
 export async function markTargetSyncFailed(
   database: Database,
   listingTargetId: string,
   reason: string,
+  rest?: SyncFailureRest,
 ): Promise<void> {
+  const backoff =
+    rest === undefined
+      ? {}
+      : { syncPermanentFailures: rest.permanentFailures, syncRetryAfter: rest.retryAfter };
   await database
     .update(listingTargets)
-    .set({ syncAttemptedAt: new Date(), syncError: reason })
+    .set({ syncAttemptedAt: new Date(), syncError: reason, ...backoff })
     .where(eq(listingTargets.id, listingTargetId));
 }

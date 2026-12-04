@@ -198,8 +198,11 @@ test("botão de suporte avisa a resposta nova, e o revendedor encerra e avalia",
     exact: true,
   });
   await expect(supportButton).toBeVisible();
-  // One reply, one number: the bubble counts it, the bell lists it without counting it.
-  await expect(reseller.getByRole("button", { name: "Notificações", exact: true })).toBeVisible();
+  // One reply, one number: the bubble counts it, the bell lists it without counting it. The
+  // bell's one unread item is the new account's setup reminder.
+  await expect(
+    reseller.getByRole("button", { name: "Notificações: 1 nova", exact: true }),
+  ).toBeVisible();
   await supportButton.click();
   await reseller.getByRole("link", { name: new RegExp(subject) }).click();
   await expect(reseller.getByText("O repasse cai toda sexta-feira.")).toBeVisible();

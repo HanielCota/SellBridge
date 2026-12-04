@@ -1,6 +1,6 @@
 import { CopyIcon, DocumentTextIcon } from "@/components/icons/solar";
 import type { ServerLogRow } from "@sellbridge/database/repositories";
-import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { STORED_LOG_LEVEL_LABELS, type StoredLogLevel } from "@sellbridge/shared/server-logs";
 import type { InfiniteData, UseInfiniteQueryResult } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -39,7 +39,7 @@ const exactTime = new Intl.DateTimeFormat("pt-BR", {
   hour: "2-digit",
   minute: "2-digit",
   second: "2-digit",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 function LoggedAt({ value }: { value: string }) {

@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "../domain/brazil-time.ts";
 import type { ProblemService } from "../domain/problem-areas.ts";
 import { addProblemLogListener, logger, type ProblemLogEntry } from "./logger.ts";
 import { captureProblem } from "./problem-capture.ts";
@@ -35,7 +36,7 @@ const DELIVERY_TIMEOUT_MILLISECONDS = 3000;
 const MAXIMUM_MESSAGE_LENGTH = 1900;
 
 const BRAZIL_DATE_TIME = new Intl.DateTimeFormat("pt-BR", {
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
   day: "2-digit",
   month: "2-digit",
   hour: "2-digit",

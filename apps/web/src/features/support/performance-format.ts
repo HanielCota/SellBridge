@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import { NO_SITUATION_FILTER, TICKET_CATEGORY_LABELS } from "@sellbridge/shared/schemas";
 import type {
@@ -196,7 +197,7 @@ export function previousBucketText(bucket: SupportBucket): string {
 const longDate = new Intl.DateTimeFormat("pt-BR", {
   day: "numeric",
   month: "long",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /** "25 de setembro a 24 de outubro". */
@@ -216,14 +217,14 @@ export function tenureText(agent: Pick<AgentPerformance, "joinedAt" | "onProbati
     const day = new Intl.DateTimeFormat("pt-BR", {
       day: "2-digit",
       month: "2-digit",
-      timeZone: "America/Sao_Paulo",
+      timeZone: BRAZIL_TIME_ZONE,
     }).format(joined);
     return `entrou em ${day} · em experiência`;
   }
   const month = new Intl.DateTimeFormat("pt-BR", {
     month: "short",
     year: "numeric",
-    timeZone: "America/Sao_Paulo",
+    timeZone: BRAZIL_TIME_ZONE,
   })
     .format(joined)
     .replace(". de ", "/")
