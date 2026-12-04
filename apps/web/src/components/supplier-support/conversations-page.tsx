@@ -15,6 +15,7 @@ import {
 } from "@sellbridge/shared/supplier-conversation-topics";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { SupplierNoticeButton } from "./supplier-notice-dialog";
 import { FilterPanel, ListToolbar, type FilterGroupSpec } from "@/components/data/list-toolbar";
 import { SearchInput } from "@/components/data/search-input";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -376,7 +377,7 @@ function ConversationResults({
   );
 }
 
-/** Both sides start a conversation; a supplier also opens its report. */
+/** Both sides start a conversation; a supplier also warns every store at once and opens its report. */
 function ConversationsAction({ kind }: { kind: ProfileKind }) {
   if (kind === "seller") {
     return <NewConversationButton />;
@@ -384,6 +385,7 @@ function ConversationsAction({ kind }: { kind: ProfileKind }) {
   return (
     <div className="flex flex-wrap gap-2">
       <NewResellerConversationButton />
+      <SupplierNoticeButton />
       <ReportButton />
     </div>
   );

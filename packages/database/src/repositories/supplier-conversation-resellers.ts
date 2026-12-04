@@ -1,7 +1,7 @@
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
 import type { SupplierConversationTopicId } from "@sellbridge/shared/supplier-conversation-topics";
 import type { TicketCategory } from "@sellbridge/shared/ticket-rules";
-import { and, eq, ne, type SQL } from "drizzle-orm";
+import { and, eq, max, ne, type SQL } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import {
   organization,
@@ -25,7 +25,7 @@ export interface ResellerConversationStore {
   resellerName: string;
 }
 
-interface StoreOfSupplier extends ResellerConversationStore {
+export interface StoreOfSupplier extends ResellerConversationStore {
   tenantId: string;
 }
 
@@ -59,6 +59,35 @@ export async function listSupplierConversationStores(
     storeConnections.id,
   );
   return rows.map(({ tenantId: _tenantId, ...store }) => store);
+}
+
+/** The live stores that sell the supplier's products, with the reseller account of each. */
+export async function listSupplierStoresWithResellers(
+  database: Database,
+  supplierId: string,
+): Promise<StoreOfSupplier[]> {
+  return storesOfSupplier(database, supplierId).orderBy(
+    storeConnections.shopName,
+    storeConnections.id,
+  );
+}
+
+/** When this person last opened a conversation for the supplier, or null when never. */
+export async function findLastSupplierOpenedAt(
+  database: Database,
+  input: { supplierId: string; authorId: string },
+): Promise<Date | null> {
+  const [row] = await database
+    .select({ at: max(tickets.createdAt) })
+    .from(tickets)
+    .where(
+      and(
+        eq(tickets.audience, "supplier"),
+        eq(tickets.supplierId, input.supplierId),
+        eq(tickets.createdById, input.authorId),
+      ),
+    );
+  return row?.at ?? null;
 }
 
 /**
