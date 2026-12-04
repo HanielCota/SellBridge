@@ -734,6 +734,61 @@ export async function listShipmentPaymentsToReconcile(
     .limit(input.limit);
 }
 
+/** Buyer orders whose supplier may not be paid: unconfirmed (or back under review), or undone. */
+const UNPAYABLE_ORDER_STATUSES: (typeof orders.$inferSelect)["status"][] = [
+  "pending",
+  "cancelled",
+  "returned",
+];
+
+/**
+ * Unpaid parcels with a checkout still handed out while their order may no longer be paid: the
+ * order went back to pending (a marketplace review) or was cancelled or returned after the
+ * reseller opened the checkout.
+ */
+export async function listOpenCheckoutsOnUnpayableOrders(
+  database: Database,
+  input: { provider: PaymentProvider; limit: number },
+): Promise<ShipmentPayment[]> {
+  const rows = await database
+    .select({ payment: shipmentPayments })
+    .from(shipmentPayments)
+    .innerJoin(orderShipments, eq(orderShipments.id, shipmentPayments.shipmentId))
+    .innerJoin(orders, eq(orders.id, orderShipments.orderId))
+    .where(
+      and(
+        eq(shipmentPayments.provider, input.provider),
+        eq(shipmentPayments.status, "pending"),
+        isNotNull(shipmentPayments.checkoutUrl),
+        inArray(orders.status, UNPAYABLE_ORDER_STATUSES),
+      ),
+    )
+    // The least recently checked first: one that keeps failing gives way to the others.
+    .orderBy(sql`${shipmentPayments.checkedAt} asc nulls first`, asc(shipmentPayments.id))
+    .limit(input.limit);
+  return rows.map((row) => row.payment);
+}
+
+/**
+ * Takes back the checkout handed out for a parcel once its charges were closed: the parcel is
+ * unpaid with nothing open, and a later checkout starts anew. Only that checkout is taken back.
+ */
+export async function closeShipmentCheckout(
+  database: Database,
+  input: { paymentId: string; preferenceId: string },
+): Promise<void> {
+  await database
+    .update(shipmentPayments)
+    .set({ checkoutUrl: null, checkoutExpiresAt: null })
+    .where(
+      and(
+        eq(shipmentPayments.id, input.paymentId),
+        eq(shipmentPayments.status, "pending"),
+        eq(shipmentPayments.preferenceId, input.preferenceId),
+      ),
+    );
+}
+
 export async function markShipmentPaymentChecked(
   database: Database,
   input: { paymentId: string; now: Date },

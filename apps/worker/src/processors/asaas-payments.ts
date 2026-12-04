@@ -1,7 +1,9 @@
 import type { Database } from "@sellbridge/database";
 import {
+  closeShipmentCheckout,
   findSupplierPaymentAccount,
   listHeldPayments,
+  listOpenCheckoutsOnUnpayableOrders,
   listShipmentPaymentsToReconcile,
   markShipmentPaymentChecked,
   type HeldPayment,
@@ -10,6 +12,7 @@ import {
 } from "@sellbridge/database/repositories";
 import {
   AsaasAccountUnavailableError,
+  closeAsaasChargesBeforeSwitch,
   isAsaasError,
   reconcileAsaasParcel,
   reportHeldWithoutAccount,
@@ -35,6 +38,8 @@ export interface AsaasPaymentDependencies {
 
 export interface AsaasPaymentRound {
   checked: number;
+  /** Unpaid parcels whose order may no longer be paid, their open charges closed. */
+  checkoutsClosed: number;
   held: number;
   released: number;
   refundsRequested: number;
@@ -108,6 +113,46 @@ async function reconcileOne(
 }
 
 /**
+ * The order behind an unpaid parcel may no longer be paid (back to pending, cancelled or
+ * returned): its open charges go, so the reseller cannot pay them; one already paid is recorded
+ * and follows the rules for held money.
+ */
+async function closeOne(
+  context: AsaasContext,
+  input: {
+    payment: ShipmentPayment;
+    loadAccount: LoadAccount;
+    now: Date;
+    deferrals: PaymentDeferrals;
+  },
+): Promise<boolean> {
+  const { payment } = input;
+  await markShipmentPaymentChecked(context.database, { paymentId: payment.id, now: input.now });
+  const account = await input.loadAccount(payment.supplierId);
+  if (account?.status !== "connected" || payment.preferenceId === null) {
+    return false;
+  }
+  try {
+    const outcome = await closeAsaasChargesBeforeSwitch(context, { account, payment });
+    if (outcome === "closed") {
+      await closeShipmentCheckout(context.database, {
+        paymentId: payment.id,
+        preferenceId: payment.preferenceId,
+      });
+    }
+  } catch (error) {
+    if (!isDeferrable(error)) {
+      reportCheckFailed(payment, error);
+      return false;
+    }
+    await input.deferrals.deferred("asaas.close_deferred", payment.id, error);
+    return false;
+  }
+  await input.deferrals.reached(payment.id);
+  return true;
+}
+
+/**
  * The held payment as Asaas reports it now: status, guarantee and refunds read back first, and
  * whether Asaas is already giving the money back.
  */
@@ -164,7 +209,8 @@ async function settleOne(
 }
 
 /**
- * Every few minutes: reads back the open Asaas charges a notice may have missed, then applies the
+ * Every few minutes: closes the open Asaas charges of orders that may no longer be paid, reads
+ * back the open charges a notice may have missed, then applies the
  * release rule to the money still held: release seven days after delivery, refund when the parcel
  * was cancelled or came back, and the team warned of what no rule decides.
  */
@@ -172,12 +218,22 @@ export function createAsaasPaymentProcessor(dependencies: AsaasPaymentDependenci
   return async function processAsaasPayments(): Promise<AsaasPaymentRound> {
     const { settings } = dependencies;
     if (settings === null) {
-      return { checked: 0, held: 0, released: 0, refundsRequested: 0 };
+      return { checked: 0, checkoutsClosed: 0, held: 0, released: 0, refundsRequested: 0 };
     }
     const context = { database: dependencies.database, cipher: dependencies.cipher, settings };
     const now = dependencies.now?.() ?? new Date();
     const loadAccount = accountLoader(dependencies.database);
     const deferrals = trackPaymentDeferrals(context.database, { provider: "asaas", now });
+    const unpayable = await listOpenCheckoutsOnUnpayableOrders(context.database, {
+      provider: "asaas",
+      limit: SUPPLIER_PAYMENT_BATCH,
+    });
+    let checkoutsClosed = 0;
+    for (const payment of unpayable) {
+      if (await closeOne(context, { payment, loadAccount, now, deferrals })) {
+        checkoutsClosed += 1;
+      }
+    }
     const open = await listShipmentPaymentsToReconcile(context.database, {
       provider: "asaas",
       now,
@@ -196,11 +252,12 @@ export function createAsaasPaymentProcessor(dependencies: AsaasPaymentDependenci
     deferrals.report();
     const round: AsaasPaymentRound = {
       checked: open.length,
+      checkoutsClosed,
       held: held.length,
       released: outcomes.filter((kind) => kind === "released").length,
       refundsRequested: outcomes.filter((kind) => kind === "refund_requested").length,
     };
-    if (round.checked + round.held > 0) {
+    if (round.checked + round.checkoutsClosed + round.held > 0) {
       logger.info("asaas.supplier_payments_round", { ...round });
     }
     return round;
