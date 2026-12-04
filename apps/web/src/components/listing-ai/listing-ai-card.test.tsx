@@ -49,7 +49,8 @@ describe("ListingAiCard", () => {
     const html = render(summary, [{ position: 0, draftId: automaticId }]);
 
     expect(html).toContain(`src="/api/publicacao/fotos-ia/${automaticId}"`);
-    expect(html).toMatch(/aria-pressed="true"[^>]*>(?:(?!<\/button>).)*IA<\/span>/s);
+    expect(html).toContain(`aria-label="Ver IA em tela cheia"`);
+    expect(html).toMatch(/aria-pressed="true"[^>]*>(?:(?!<\/button>).)*Em uso<\/button>/s);
     expect(html).toContain("Restam 3 tentativas");
     expect(html).toContain("Refazer de novo");
     expect(html).not.toContain("Original");

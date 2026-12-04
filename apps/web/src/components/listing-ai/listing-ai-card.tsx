@@ -3,9 +3,10 @@ import { LISTING_AI_AUTOMATIC_ATTEMPT } from "@sellbridge/shared/listing-ai";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Icon } from "@/components/icons/icon";
-import { CheckCircleIcon, RefreshCircleIcon, StarsIcon } from "@/components/icons/solar";
+import { RefreshCircleIcon, StarsIcon } from "@/components/icons/solar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { type PhotoChoice, PhotoChoices } from "./photo-choices";
 import {
   automaticPhotosToChoose,
   offersOriginalPhoto,
@@ -113,80 +114,18 @@ function SlotStatus({ slot }: { slot: ListingAiSlot }) {
   );
 }
 
-function PhotoOption({
-  src,
-  label,
-  selected,
-  onSelect,
-}: {
-  src: string;
-  label: string;
-  selected: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-pressed={selected}
-      onClick={onSelect}
-      className={cn(
-        "group relative flex min-h-11 w-24 flex-col items-center gap-1 rounded-xl border-2 p-1 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-        selected ? "border-primary" : "border-transparent hover:border-border",
-      )}
-    >
-      <img
-        src={src}
-        alt={label}
-        width={88}
-        height={88}
-        loading="lazy"
-        className="size-22 rounded-lg bg-muted object-cover"
-      />
-      <span className="flex items-center gap-1">
-        {selected ? (
-          <Icon icon={CheckCircleIcon} className="size-3.5 text-primary" aria-hidden="true" />
-        ) : null}
-        {label}
-      </span>
-    </button>
-  );
-}
-
-function PhotoChoices({
-  name,
-  source,
-  slot,
-  chosenDraftId,
-  onChoose,
-}: {
-  name: string;
-  source: string;
-  slot: ListingAiSlot;
-  chosenDraftId: string | null;
-  onChoose: (draftId: string | null) => void;
-}) {
-  return (
-    <fieldset className="flex flex-wrap gap-2">
-      <legend className="sr-only">Escolha a {name.toLowerCase()}</legend>
-      {offersOriginalPhoto(slot) ? (
-        <PhotoOption
-          src={source}
-          label="Original"
-          selected={chosenDraftId === null}
-          onSelect={() => onChoose(null)}
-        />
-      ) : null}
-      {slot.versions.map((version) => (
-        <PhotoOption
-          key={version.draftId}
-          src={aiPhotoPath(version.draftId)}
-          label={version.attempt === LISTING_AI_AUTOMATIC_ATTEMPT ? "IA" : `IA ${version.attempt}`}
-          selected={chosenDraftId === version.draftId}
-          onSelect={() => onChoose(version.draftId)}
-        />
-      ))}
-    </fieldset>
-  );
+function photoChoices(source: string, slot: ListingAiSlot): PhotoChoice[] {
+  const original = offersOriginalPhoto(slot)
+    ? [{ src: source, label: "Original", draftId: null }]
+    : [];
+  return [
+    ...original,
+    ...slot.versions.map((version) => ({
+      src: aiPhotoPath(version.draftId),
+      label: version.attempt === LISTING_AI_AUTOMATIC_ATTEMPT ? "IA" : `IA ${version.attempt}`,
+      draftId: version.draftId,
+    })),
+  ];
 }
 
 function PhotoRow({
@@ -218,8 +157,7 @@ function PhotoRow({
       </div>
       <PhotoChoices
         name={name}
-        source={source}
-        slot={slot}
+        choices={photoChoices(source, slot)}
         chosenDraftId={chosenDraftId}
         onChoose={onChoose}
       />
