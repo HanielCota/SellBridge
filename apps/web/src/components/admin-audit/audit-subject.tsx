@@ -56,7 +56,7 @@ function SubjectName({ entry }: { entry: AuditEntry }) {
 export function AuditSubject({ entry }: { entry: AuditEntry }) {
   return (
     <span className="block min-w-0 text-sm">
-      <span className="block truncate">
+      <span className="block truncate" title={entry.subjectLabel ?? undefined}>
         <SubjectName entry={entry} />
       </span>
       <span className="block text-footnote text-muted-foreground">{auditSubjectKind(entry)}</span>

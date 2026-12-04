@@ -2,13 +2,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { AdminPanel, AdminStatus } from "@/components/admin-console";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { requireReceivingAccountConsequence } from "@/features/supplier-approval/require-receiving-account-copy";
 import { saveRequireReceivingAccountFn } from "@/features/supplier-approval/approval.functions";
 import { requireReceivingAccountQueryOptions } from "@/features/supplier-approval/approval.queries";
 import { errorMessage } from "@/lib/errors";
-import { SaveConsequence, SettingQueryState } from "./setting-parts";
+import { SaveConsequence, SaveSettingButton, SettingQueryState } from "./setting-parts";
 
 interface RequirementView {
   required: boolean;
@@ -56,18 +55,17 @@ function RequirementForm({ view }: { view: RequirementView }) {
           onCheckedChange={setChosen}
         />
         <label htmlFor={switchId} className="text-sm font-medium">
-          Exigir conta de recebimento para aprovar
+          Aprovar fornecedor novo só com conta de recebimento
         </label>
       </div>
       <SaveConsequence lines={consequence === null ? [] : [consequence]} />
       <div>
-        <Button
-          variant="secondary"
-          disabled={consequence === null || save.isPending}
-          onClick={() => save.mutate(chosen)}
-        >
-          {save.isPending ? "Salvando…" : "Salvar regra"}
-        </Button>
+        <SaveSettingButton
+          label="Salvar regra"
+          changed={consequence !== null}
+          pending={save.isPending}
+          onSave={() => save.mutate(chosen)}
+        />
       </div>
     </div>
   );

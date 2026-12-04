@@ -198,8 +198,11 @@ test("botão de suporte avisa a resposta nova, e o revendedor encerra e avalia",
     exact: true,
   });
   await expect(supportButton).toBeVisible();
-  // One reply, one number: the bubble counts it, the bell lists it without counting it.
-  await expect(reseller.getByRole("button", { name: "Notificações", exact: true })).toBeVisible();
+  // One reply, one number: the bubble counts it, the bell lists it without counting it. The
+  // bell's one unread item is the new account's setup reminder.
+  await expect(
+    reseller.getByRole("button", { name: "Notificações: 1 nova", exact: true }),
+  ).toBeVisible();
   await supportButton.click();
   await reseller.getByRole("link", { name: new RegExp(subject) }).click();
   await expect(reseller.getByText("O repasse cai toda sexta-feira.")).toBeVisible();
@@ -423,9 +426,7 @@ test("atendente vê só o suporte e assume um chamado da fila", async ({ browser
 
   // Metrics are for supervisors and admins: not in an agent's menu, and no way in by URL.
   await expect(
-    agent
-      .getByRole("navigation", { name: "Principal" })
-      .getByRole("link", { name: "Desempenho do suporte" }),
+    agent.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: /^Desempenho/ }),
   ).toHaveCount(0);
   await agent.goto("/admin/chamados/metricas");
   await expect(agent).toHaveURL(/\/admin\/chamados(\?|$)/);

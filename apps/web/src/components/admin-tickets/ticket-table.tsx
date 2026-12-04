@@ -83,6 +83,24 @@ function TicketSituationCell({ ticket }: { ticket: StaffTicketSummary }) {
   );
 }
 
+/**
+ * Who opened it: the name, then the kind and e-mail, one line each. A long name or e-mail ends in
+ * "…" instead of breaking mid-word, so every row keeps one height; the full text shows on hover.
+ */
+function TicketClientCell({ ticket }: { ticket: StaffTicketSummary }) {
+  const detail = `${REQUESTER_KIND_LABELS[ticket.tenantKind]} · ${ticket.createdByEmail}`;
+  return (
+    <div className="w-32 space-y-0.5 2xl:w-64">
+      <p className="truncate" title={ticket.tenantName}>
+        {ticket.tenantName}
+      </p>
+      <p className="truncate text-footnote text-muted-foreground" title={detail}>
+        {detail}
+      </p>
+    </div>
+  );
+}
+
 const columnHelper = createServerColumnHelper<StaffTicketSummary>();
 const columns = columnHelper.columns([
   columnHelper.accessor("subject", {
@@ -91,14 +109,7 @@ const columns = columnHelper.columns([
   }),
   columnHelper.accessor("tenantName", {
     header: "Cliente",
-    cell: (info) => (
-      <div className="space-y-0.5 wrap-anywhere whitespace-normal">
-        <p>{info.getValue()}</p>
-        <p className="text-footnote text-muted-foreground">
-          {REQUESTER_KIND_LABELS[info.row.original.tenantKind]} · {info.row.original.createdByEmail}
-        </p>
-      </div>
-    ),
+    cell: (info) => <TicketClientCell ticket={info.row.original} />,
   }),
   columnHelper.display({
     id: "situation",

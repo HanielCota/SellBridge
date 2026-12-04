@@ -9,7 +9,7 @@ export const Route = createFileRoute("/_app/admin/fornecedores/aprovacao/")({
   loaderDeps: ({ search }) => search,
   loader: ({ context, deps }) =>
     prefetchOnServer(context.queryClient, supplierApprovalQueueQueryOptions(deps)),
-  head: () => ({ meta: [{ title: "Fornecedores em análise (equipe) | SellBridge" }] }),
+  head: () => ({ meta: [{ title: "Cadastros em análise (equipe) | SellBridge" }] }),
   component: ApprovalQueuePage,
 });
 

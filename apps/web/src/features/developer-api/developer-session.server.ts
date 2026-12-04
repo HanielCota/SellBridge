@@ -1,5 +1,5 @@
 import { notFoundError } from "@sellbridge/shared/errors";
-import { auth } from "@/lib/server/auth";
+import { findLiveSession } from "@/lib/server/tenant-session";
 import { environment } from "@/lib/server/environment";
 import { isDeveloperSession } from "./developer-access";
 
@@ -13,7 +13,7 @@ function impersonatorOf(session: object): string | null {
 
 /** The signed-in developer's user id, or null for anyone else (signed out included). */
 export async function findDeveloperUserId(headers: Headers): Promise<string | null> {
-  const session = await auth.api.getSession({ headers });
+  const session = await findLiveSession(headers);
   if (session === null) {
     return null;
   }

@@ -5,9 +5,9 @@ import {
   CloseIcon,
 } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
+import { brazilDay } from "@sellbridge/shared/brazil-time";
 import { MAX_CUSTOM_DAYS } from "@sellbridge/shared/period-range";
 import {
-  brazilDateOf,
   monthLabel,
   reportPeriodLabel,
   shiftMonth,
@@ -27,7 +27,7 @@ import {
 
 /** Read at the time of the click or render, in Brazil time; a function keeps the render pure. */
 function todayInBrazil(): string {
-  return brazilDateOf(new Date());
+  return brazilDay(new Date());
 }
 
 interface PeriodControlsProps {

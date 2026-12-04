@@ -62,8 +62,13 @@ function SettingsPage() {
           <DispatchCutoffCard />
           <ReturnAnswerDaysCard />
         </AdminSection>
+        <AdminSection
+          title="Custos de IA"
+          description="Quanto as descrições e fotos feitas com IA custaram, por revendedor."
+        >
+          <ListingAiCosts />
+        </AdminSection>
       </AdminSections>
-      <ListingAiCosts />
     </AdminPage>
   );
 }

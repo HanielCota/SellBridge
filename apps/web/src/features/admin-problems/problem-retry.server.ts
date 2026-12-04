@@ -1,4 +1,4 @@
-import { reopenAbandonedWebhookEvent } from "@sellbridge/database/repositories";
+import { reopenAbandonedWebhookEvent } from "@sellbridge/database/repositories/webhooks";
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
 import { database } from "@/lib/server/database";
 import { enqueueWebhookEvent, retryFailedJob } from "@/lib/server/queues";

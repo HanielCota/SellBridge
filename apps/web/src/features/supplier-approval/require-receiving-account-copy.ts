@@ -1,5 +1,5 @@
 /**
- * What saving "Exigir conta de recebimento para aprovar" changes, written before the click; null
+ * What saving "Aprovar fornecedor novo só com conta de recebimento" changes, written before the click; null
  * when the switch is as saved, so there is nothing to save.
  */
 export function requireReceivingAccountConsequence(input: {

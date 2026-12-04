@@ -38,6 +38,7 @@ Regras de dependência:
 - `packages/shared` não depende de nenhum outro pacote do monorepo.
 - Arquivos `*.functions.ts` são importados pelo cliente: helpers que tocam banco, segredos ou `node:*` ficam em `src/lib/server/` (infraestrutura) ou `features/<domínio>/*.server.ts` (domínio) e nunca são exportados de um `*.functions.ts`.
 - Acesso a dados passa por repositórios (`packages/database/src/repositories`), que recebem o `tenantId` explicitamente. Rotas e processadores não montam SQL.
+- Código novo importa o repositório pelo arquivo (`@sellbridge/database/repositories/<arquivo>`), não pelo `index.ts`; repositório novo não entra no `index.ts`, que fica só para o código antigo.
 
 ## Responsabilidade única (SRP)
 

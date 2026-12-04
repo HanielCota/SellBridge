@@ -1,14 +1,13 @@
+import { BRAZIL_TIME_ZONE, brazilDay } from "@sellbridge/shared/brazil-time";
 import { shortCountdownLabel, type QueueDeadline } from "@sellbridge/shared/supplier-panel-orders";
 
-const TIME_ZONE = "America/Sao_Paulo";
 const CLOCK = new Intl.DateTimeFormat("pt-BR", {
-  timeZone: TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
   hour: "2-digit",
   minute: "2-digit",
 });
-const DAY_KEY = new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE });
 const SHORT_DATE = new Intl.DateTimeFormat("pt-BR", {
-  timeZone: TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
   day: "2-digit",
   month: "2-digit",
 });
@@ -17,11 +16,11 @@ const DAY_IN_MILLISECONDS = 24 * 60 * 60 * 1000;
 const VERBS: Record<QueueDeadline["kind"], string> = { accept: "Aceitar", dispatch: "Postar" };
 
 function dayWord(at: Date, now: Date): string {
-  const day = DAY_KEY.format(at);
-  if (day === DAY_KEY.format(now)) {
+  const day = brazilDay(at);
+  if (day === brazilDay(now)) {
     return "hoje";
   }
-  if (day === DAY_KEY.format(new Date(now.getTime() + DAY_IN_MILLISECONDS))) {
+  if (day === brazilDay(new Date(now.getTime() + DAY_IN_MILLISECONDS))) {
     return "amanhã";
   }
   return SHORT_DATE.format(at);

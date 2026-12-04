@@ -38,7 +38,7 @@ export const contractSignatures = pgTable(
     userAgent: text(),
     deviceType: text().notNull(),
     browser: text().notNull(),
-    /** The browser's IANA time zone, e.g. "America/Sao_Paulo". */
+    /** The browser's IANA time zone, e.g. America/Sao_Paulo. */
     timeZone: text().notNull(),
     /** How the signer proved control of the account; selfie and SMS plug in here later. */
     verificationMethod: text({ enum: ["email_code"] })

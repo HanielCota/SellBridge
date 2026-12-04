@@ -2,12 +2,14 @@ import type {
   NotificationEvent,
   NotificationKind,
   SaleProduct,
+  SetupReminderEvent,
   StoreProblemEvent,
 } from "@sellbridge/database/repositories";
 import { unavailableBellLine } from "@sellbridge/shared/catalog-availability";
 import { formatCents } from "@sellbridge/shared/money";
 import { formatClaimDate } from "@/features/marketplace-claims/claim-view";
 import type { NotificationFeed } from "./notification-feed";
+import { SETUP_REMINDER_PATHS } from "./setup-reminders";
 
 export type { NotificationKind };
 
@@ -244,6 +246,16 @@ function storeProblem(event: StoreProblemEvent) {
   };
 }
 
+/** Worded where it is computed; the id changes with each reminder moment, so it counts as new. */
+function setupReminder(event: SetupReminderEvent) {
+  return {
+    id: `setup:${event.topic}:${event.at.getTime()}`,
+    title: event.title,
+    detail: event.detail,
+    href: SETUP_REMINDER_PATHS[event.topic],
+  };
+}
+
 /** Wording and destination of each kind of event, in the reseller's language. */
 export function presentNotification(event: NotificationEvent): AppNotification {
   const base = { kind: event.kind, at: event.at };
@@ -294,6 +306,8 @@ export function presentNotification(event: NotificationEvent): AppNotification {
       return { ...base, ...invoiceIssued(event) };
     case "order_delivered":
       return { ...base, ...orderDelivered(event) };
+    case "setup_reminder":
+      return { ...base, ...setupReminder(event) };
   }
   return {
     ...base,
