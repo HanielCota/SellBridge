@@ -1,15 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { LISTING_AI_AUTOMATIC_ATTEMPT } from "@sellbridge/shared/listing-ai";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Icon } from "@/components/icons/icon";
 import { CheckCircleIcon, RefreshCircleIcon, StarsIcon } from "@/components/icons/solar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  automaticPhotosToChoose,
-  type ListingAiSlot,
-  type ListingAiSummary,
-} from "@/features/listing-ai/draft-summary";
+import { automaticPhotosToChoose } from "@/features/listing-ai/automatic-photos";
+import type { ListingAiSlot, ListingAiSummary } from "@/features/listing-ai/draft-summary";
 import {
   getListingAiDrafts,
   requestListingAiDescription,
@@ -190,7 +188,9 @@ function PhotoRow({
           <PhotoOption
             key={version.draftId}
             src={aiPhotoPath(version.draftId)}
-            label={version.attempt === 0 ? "IA" : `IA ${version.attempt}`}
+            label={
+              version.attempt === LISTING_AI_AUTOMATIC_ATTEMPT ? "IA" : `IA ${version.attempt}`
+            }
             selected={chosenDraftId === version.draftId}
             onSelect={() => onChoose(version.draftId)}
           />

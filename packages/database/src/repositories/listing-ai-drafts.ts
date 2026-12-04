@@ -1,11 +1,10 @@
+import { LISTING_AI_AUTOMATIC_ATTEMPT } from "@sellbridge/shared/listing-ai";
 import { and, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import { listingAiDrafts as drafts, organization, supplierProducts } from "../schema/index.ts";
 
 /** Attempts per photo (and for the description); a failed attempt does not count. */
 export const LISTING_AI_MAX_ATTEMPTS = 3;
-/** The run the publish screen starts by itself; it never counts as one of the three attempts. */
-export const LISTING_AI_AUTOMATIC_ATTEMPT = 0;
 /** A generation still pending after this long died with its worker; it frees its attempt. */
 const STALE_PENDING_IN_MS = 10 * 60 * 1000;
 
