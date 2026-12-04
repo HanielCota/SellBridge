@@ -88,12 +88,7 @@ function NoConversations({ kind, isFiltered }: { kind: ProfileKind; isFiltered: 
         icon={ChatLineIcon}
         title="Nenhuma conversa com revendedores ainda"
         description="Quando uma loja que vende seus produtos escrever, a conversa aparece aqui e você recebe um aviso. Você também pode escrever primeiro."
-        action={
-          <div className="flex flex-wrap justify-center gap-2">
-            <NewResellerConversationButton />
-            <SupplierNoticeButton />
-          </div>
-        }
+        action={<NewResellerConversationButton />}
       />
     );
   }
@@ -382,16 +377,30 @@ function ConversationResults({
   );
 }
 
-/** Both sides start a conversation; a supplier also warns every store at once and opens its report. */
+/** Both sides start a conversation from the list toolbar. */
 function ConversationsAction({ kind }: { kind: ProfileKind }) {
   if (kind === "seller") {
     return <NewConversationButton />;
   }
+  return <NewResellerConversationButton />;
+}
+
+/**
+ * The page intro; a supplier also gets its whole-inbox actions (the notice to every store and the
+ * report) beside it, so the toolbar keeps the search on one row with a single main action.
+ */
+function ConversationsIntro({ kind }: { kind: ProfileKind }) {
+  const description = <p className="text-sm text-muted-foreground">{DESCRIPTIONS[kind]}</p>;
+  if (kind === "seller") {
+    return description;
+  }
   return (
-    <div className="flex flex-wrap gap-2">
-      <NewResellerConversationButton />
-      <SupplierNoticeButton />
-      <ReportButton />
+    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0 flex-1">{description}</div>
+      <div className="flex shrink-0 flex-wrap gap-2">
+        <SupplierNoticeButton />
+        <ReportButton />
+      </div>
     </div>
   );
 }
@@ -409,7 +418,7 @@ export function ConversationsPage({
   return (
     <SupportLayout area="conversations" kind={kind}>
       <h2 className="sr-only">{conversationsLabel(kind)}</h2>
-      <p className="text-sm text-muted-foreground">{DESCRIPTIONS[kind]}</p>
+      <ConversationsIntro kind={kind} />
       <ConversationResults kind={kind} search={search} onChange={onSearchChange} />
     </SupportLayout>
   );

@@ -2,6 +2,8 @@ import { supplierNoticeSchema } from "@sellbridge/shared/schemas";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
+import { PlainIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
 import { FormErrorAlert } from "@/components/form/form-feedback";
 import { Button } from "@/components/ui/button";
 import {
@@ -149,6 +151,7 @@ export function SupplierNoticeButton() {
   return (
     <>
       <Button variant="outline" onClick={() => setOpen(true)}>
+        <Icon icon={PlainIcon} aria-hidden="true" />
         Aviso para todas as lojas
       </Button>
       <Dialog open={open} onOpenChange={setOpen}>
