@@ -61,6 +61,7 @@ export const createListing = createServerFn({ method: "POST" })
       priceCents: data.priceCents,
       storeConnectionIds: data.storeConnectionIds,
       aiPhotos: data.aiPhotos,
+      shopeeAttributeAnswers: data.shopeeAttributeAnswers,
     }),
   );
 

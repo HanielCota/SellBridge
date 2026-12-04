@@ -387,6 +387,30 @@ describe("publish-listing processor", () => {
     ).toEqual([{ color: "Azul-marinho", size: "33/34" }]);
   });
 
+  it("sends the reseller's Shopee answers with the publication", async () => {
+    const { tenantId, targetId } = await createTarget("Luminária de mesa");
+    const [target] = await database
+      .select({ listingId: schema.listingTargets.listingId })
+      .from(schema.listingTargets)
+      .where(eq(schema.listingTargets.id, targetId));
+    const answers = [{ attributeId: 41, valueId: 501, text: null }];
+    await database
+      .update(schema.listings)
+      .set({ shopeeAttributeAnswers: answers })
+      .where(eq(schema.listings.id, target?.listingId ?? ""));
+    publishProduct.mockClear();
+
+    await processPublish({
+      data: { tenantId, listingTargetId: targetId },
+      attemptsMade: 0,
+      maxAttempts: 5,
+    });
+
+    expect(publishProduct.mock.calls.map(([, input]) => input.shopeeAttributeAnswers)).toEqual([
+      answers,
+    ]);
+  });
+
   it("persists the remote creation guard and retains it across manual reprocessing", async () => {
     // Before the target: each target lists its own copy of the fixture product.
     await database

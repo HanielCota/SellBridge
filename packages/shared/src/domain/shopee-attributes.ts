@@ -49,3 +49,15 @@ export function shopeeAttributeRefusal(attributeName: string): string {
 export function isShopeeAttributeRefusal(reason: string | null): boolean {
   return reason !== null && reason.startsWith(SHOPEE_ATTRIBUTE_REFUSAL_START);
 }
+
+/**
+ * The answers a listing stored, read back from the database: none when nothing was stored, null
+ * when the stored value does not hold valid answers (the caller logs it and asks again).
+ */
+export function readShopeeAttributeAnswers(stored: unknown): ShopeeAttributeAnswer[] | null {
+  if (stored === null || stored === undefined) {
+    return [];
+  }
+  const parsed = shopeeAttributeAnswersSchema.safeParse(stored);
+  return parsed.success ? parsed.data : null;
+}

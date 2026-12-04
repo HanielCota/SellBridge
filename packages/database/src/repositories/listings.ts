@@ -32,6 +32,7 @@ import {
   supplierProducts,
   suppliers,
 } from "../schema/index.ts";
+import type { ShopeeAttributeAnswer } from "@sellbridge/shared/shopee-attributes";
 import { notifyListingFailed } from "./notification-producers.ts";
 import { assertPrivateProductPublication } from "./private-product-publication.ts";
 import { publicationBlockedReason } from "./publication-completion.ts";
@@ -47,6 +48,8 @@ export interface NewListingInput {
   priceCents: number;
   /** The gallery with the AI photos the reseller chose; absent = the supplier's photos. */
   imageUrls?: string[] | null;
+  /** Answers to mandatory Shopee attributes the product sheet leaves unanswered. */
+  shopeeAttributeAnswers?: ShopeeAttributeAnswer[] | null;
 }
 
 export interface CreatedListing {

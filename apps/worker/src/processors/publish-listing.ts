@@ -35,6 +35,10 @@ import { hasErrorCode, userMessageOr } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { readProductFiscal } from "@sellbridge/shared/product-fiscal";
 import { shippingWeightGrams } from "@sellbridge/shared/shipping-weight";
+import {
+  readShopeeAttributeAnswers,
+  type ShopeeAttributeAnswer,
+} from "@sellbridge/shared/shopee-attributes";
 import { youtubeVideoId } from "@sellbridge/shared/product-sale-terms";
 import { publishListingJobSchema } from "@sellbridge/shared/queues";
 import { SUPPLIER_WITHOUT_RECEIVING_MESSAGE } from "@sellbridge/shared/receiving-rules";
@@ -171,6 +175,16 @@ function attributesWithNamedColor(product: TargetForPublishing["product"]): Reco
   return { ...stored, COLOR: color };
 }
 
+/** What the reseller answered for Shopee; unreadable stored answers are logged and dropped. */
+function shopeeAnswers(row: TargetForPublishing): ShopeeAttributeAnswer[] {
+  const answers = readShopeeAttributeAnswers(row.listing.shopeeAttributeAnswers);
+  if (answers === null) {
+    logger.warn("publish_listing.shopee_answers_unreadable", { listingId: row.listing.id });
+    return [];
+  }
+  return answers;
+}
+
 function toPublishProductInput(
   row: TargetForPublishing,
   dependencies: PublishDependencies,
@@ -186,6 +200,7 @@ function toPublishProductInput(
     // The gallery the reseller picked with AI photos wins over the supplier's.
     imageUrls: row.listing.imageUrls ?? row.product.imageUrls,
     mercadoLivreAttributes: attributesWithConfirmedOptions(row),
+    shopeeAttributeAnswers: shopeeAnswers(row),
     mercadoLivreCategoryId: row.product.mercadoLivreCategoryId,
     saleTerms: {
       warrantyType: row.product.warrantyType,
