@@ -22,6 +22,7 @@ import {
   checkStoreOrders,
   createOrderCheckDispatcher,
   MAX_UNCHANGED_READS,
+  ORDER_CHECK_DISPATCH_INTERVAL_IN_MS,
   ORDER_CHECK_WINDOW_IN_MS,
   STORE_SPACING_IN_MS,
 } from "./order-check.ts";
@@ -390,9 +391,29 @@ describe("periodic order check of one store", () => {
     });
   });
 
-  it("expires a store whose token is refused, reports it, and the next store is still checked", async () => {
-    const error = vi.spyOn(logger, "error");
+  it("leaves a refused store with a refresh token to the renewal, without a problem report", async () => {
+    const warn = vi.spyOn(logger, "warn");
     const refusedStore = await createTestStore(environment, tenants.first);
+    listOrders.mockRejectedValueOnce(marketplaceAuthError());
+
+    const refusedOutcome = await checkStoreOrders(dependencies, job(refusedStore.id));
+
+    expect(refusedOutcome).toBe("access_lost");
+    const [row] = await database
+      .select({ status: schema.storeConnections.status })
+      .from(schema.storeConnections)
+      .where(eq(schema.storeConnections.id, refusedStore.id));
+    expect(row?.status).toBe("connected");
+    expect(problemsReported(warn, "store.order_check_without_access")).toEqual([]);
+  });
+
+  it("expires a refused store without a refresh token, and the next store is still checked", async () => {
+    const warn = vi.spyOn(logger, "warn");
+    const refusedStore = await createTestStore(environment, tenants.first);
+    await database
+      .update(schema.storeConnections)
+      .set({ refreshTokenEnc: null })
+      .where(eq(schema.storeConnections.id, refusedStore.id));
     listOrders.mockRejectedValueOnce(marketplaceAuthError());
 
     const refusedOutcome = await checkStoreOrders(dependencies, job(refusedStore.id));
@@ -406,9 +427,41 @@ describe("periodic order check of one store", () => {
       .from(schema.storeConnections)
       .where(eq(schema.storeConnections.id, refusedStore.id));
     expect(row?.status).toBe("expired");
-    expect(problemsReported(error, "store.order_check_without_access")).toEqual([
-      expect.objectContaining({ storeConnectionId: refusedStore.id }),
-    ]);
+    expect(problemsReported(warn, "store.order_check_without_access")).toEqual([]);
+  });
+
+  it("warns once about a store that lost its access, in the next run only", async () => {
+    const warn = vi.spyOn(logger, "warn");
+    const refusedStore = await createTestStore(environment, tenants.first);
+    await database
+      .update(schema.storeConnections)
+      .set({ refreshTokenEnc: null })
+      .where(eq(schema.storeConnections.id, refusedStore.id));
+    listOrders.mockRejectedValueOnce(marketplaceAuthError());
+    const enqueue = vi.fn<(job: OrderCheckJob, delayInMs: number) => Promise<void>>();
+    enqueue.mockResolvedValue(undefined);
+    const dispatch = createOrderCheckDispatcher({
+      database,
+      connectors,
+      marketplaces: ["mock"],
+      enqueue,
+    });
+
+    await checkStoreOrders(dependencies, job(refusedStore.id));
+    vi.setSystemTime(new Date(NOW.getTime() + ORDER_CHECK_DISPATCH_INTERVAL_IN_MS - 1));
+    await dispatch();
+    vi.setSystemTime(new Date(NOW.getTime() + 2 * ORDER_CHECK_DISPATCH_INTERVAL_IN_MS - 1));
+    await dispatch();
+
+    expect(
+      problemsReported(warn, "store.order_check_without_access").filter(
+        (fields) =>
+          typeof fields === "object" &&
+          fields !== null &&
+          "storeConnectionId" in fields &&
+          fields.storeConnectionId === refusedStore.id,
+      ),
+    ).toHaveLength(1);
   });
 
   it("skips a store that lost its access after the run queued it", async () => {
@@ -421,7 +474,7 @@ describe("periodic order check of one store", () => {
 
 describe("periodic order check run", () => {
   it("spreads the connected stores, reads two days back and reports the ones without access", async () => {
-    const error = vi.spyOn(logger, "error");
+    const warn = vi.spyOn(logger, "warn");
     const newStore = await createTestStore(environment, tenants.first);
     const connectedAt = new Date(NOW.getTime() - 60 * ONE_MINUTE_IN_MS);
     await database
@@ -443,7 +496,57 @@ describe("periodic order check run", () => {
     const jobs = new Map(enqueue.mock.calls.map(([queued]) => [queued.storeConnectionId, queued]));
     expect(jobs.get(newStore.id)?.from).toBe(connectedAt.toISOString());
     expect(jobs.has(expiredStore.id)).toBe(false);
-    expect(problemsReported(error, "store.order_check_without_access")).toContainEqual(
+    expect(problemsReported(warn, "store.order_check_without_access")).toContainEqual(
+      expect.objectContaining({ storeConnectionId: expiredStore.id }),
+    );
+  });
+
+  it("counts a store that lost its access before the previous run without warning again", async () => {
+    const warn = vi.spyOn(logger, "warn");
+    const expiredStore = await createTestStore(environment, tenants.first);
+    await database
+      .update(schema.storeConnections)
+      .set({ status: "expired", updatedAt: new Date(NOW.getTime() - 60 * ONE_MINUTE_IN_MS) })
+      .where(eq(schema.storeConnections.id, expiredStore.id));
+    const enqueue = vi.fn<(job: OrderCheckJob, delayInMs: number) => Promise<void>>();
+    enqueue.mockResolvedValue(undefined);
+
+    const result = await createOrderCheckDispatcher({
+      database,
+      connectors,
+      marketplaces: ["mock"],
+      enqueue,
+    })();
+
+    expect(result.withoutAccess).toBeGreaterThanOrEqual(1);
+    expect(problemsReported(warn, "store.order_check_without_access")).not.toContainEqual(
+      expect.objectContaining({ storeConnectionId: expiredStore.id }),
+    );
+  });
+
+  it("warns about a store that lost its access just after a run, when the next run starts late", async () => {
+    const warn = vi.spyOn(logger, "warn");
+    const enqueue = vi.fn<(job: OrderCheckJob, delayInMs: number) => Promise<void>>();
+    enqueue.mockResolvedValue(undefined);
+    let runAt = NOW;
+    const dispatch = createOrderCheckDispatcher({
+      database,
+      connectors,
+      marketplaces: ["mock"],
+      enqueue,
+      now: () => runAt,
+    });
+    await dispatch();
+    const expiredStore = await createTestStore(environment, tenants.first);
+    await database
+      .update(schema.storeConnections)
+      .set({ status: "expired", updatedAt: new Date(NOW.getTime() + 1000) })
+      .where(eq(schema.storeConnections.id, expiredStore.id));
+    runAt = new Date(NOW.getTime() + ORDER_CHECK_DISPATCH_INTERVAL_IN_MS + 5000);
+
+    await dispatch();
+
+    expect(problemsReported(warn, "store.order_check_without_access")).toContainEqual(
       expect.objectContaining({ storeConnectionId: expiredStore.id }),
     );
   });

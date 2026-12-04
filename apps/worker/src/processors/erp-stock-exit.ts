@@ -241,6 +241,9 @@ async function postSupplierMovements(
       return outcomes;
     }
     for (const movement of movements) {
+      if (isStopping(dependencies)) {
+        return outcomes;
+      }
       const outcome = await postOne(dependencies, kind, client, { ...movement, depositId });
       if (outcome !== null) {
         outcomes.push(outcome);
@@ -259,6 +262,11 @@ async function postSupplierMovements(
     logger.warn(`${kind.event}_supplier_failed`, { supplierId, error });
   }
   return outcomes;
+}
+
+/** A movement left unreserved stays due: the next worker posts it, with no attempt spent. */
+function isStopping(dependencies: ErpBlingDependencies): boolean {
+  return dependencies.stopSignal?.aborted === true;
 }
 
 function groupBySupplier(movements: readonly ErpStockExitDue[]) {
@@ -286,6 +294,10 @@ async function postDueMovements(
   const due = await kind.listDue(dependencies.database, BATCH_SIZE);
   const outcomes: (keyof ErpStockExitSummary)[] = [];
   for (const [supplierId, movements] of groupBySupplier(due)) {
+    if (isStopping(dependencies)) {
+      logger.info(`${kind.runEvent}_stopped`, { reason: "shutdown" });
+      break;
+    }
     outcomes.push(
       ...(await postSupplierMovements(
         { ...dependencies, blingCredentials: credentials },

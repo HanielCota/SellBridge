@@ -182,7 +182,9 @@ describe("tenant middleware inside a customer's account", () => {
   it("refuses a blocked action before it runs", async () => {
     mocks.getSession.mockResolvedValue(impersonated);
     const next = vi.fn<Next>();
-    await expect(run(tenantMiddleware, next, post("disconnectStoreFn"))).rejects.toMatchObject({
+    await expect(
+      run(tenantMiddleware, next, post("markNotificationsSeenFn")),
+    ).rejects.toMatchObject({
       code: "FORBIDDEN",
     });
     expect(mocks.setResponseStatus).toHaveBeenCalledWith(403);

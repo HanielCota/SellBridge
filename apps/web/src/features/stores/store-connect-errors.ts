@@ -15,7 +15,6 @@ export const STORE_CONNECT_ERROR_MESSAGES = {
   plan_required: "Para conectar lojas, escolha um plano em Assinatura.",
   supplier_unavailable:
     "Este fornecedor não está mais disponível. Escolha outro fornecedor para a nova loja.",
-  impersonating: "Não é possível conectar lojas durante o acesso como cliente.",
   email_not_verified:
     "Confirme seu e-mail antes de conectar uma loja nova. Reenvie o link na Visão geral.",
   failed: "A loja não conectou. Tente de novo em alguns minutos ou fale com o suporte.",
@@ -35,7 +34,6 @@ export const STORE_CONNECT_ERROR_CODES = [
   "plan_limit",
   "plan_required",
   "supplier_unavailable",
-  "impersonating",
   "email_not_verified",
   "failed",
 ] as const satisfies readonly StoreConnectErrorCode[];

@@ -3,7 +3,6 @@ import {
   ArrowRightUpIcon,
   Book2Icon,
   CodeSquareIcon,
-  LockIcon,
 } from "@/components/icons/solar";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
@@ -31,19 +30,6 @@ export function IntegrationsLayout({ children }: { children: ReactNode }) {
         description="Conecte o SellBridge ao seu ERP e aos sistemas que a sua empresa já usa."
       />
       {children}
-    </div>
-  );
-}
-
-/** Shown while an admin uses the app as this customer: keys and webhooks stay read-only. */
-export function IntegrationsLockNotice() {
-  return (
-    <div
-      role="note"
-      className="motion-rise flex items-start gap-3 rounded-2xl bg-muted/70 px-4 py-3 text-sm text-muted-foreground"
-    >
-      <Icon icon={LockIcon} aria-hidden="true" className="mt-0.5 size-4 flex-none" />
-      <p>Chaves de API e webhooks ficam travados enquanto você usa o app como este cliente.</p>
     </div>
   );
 }

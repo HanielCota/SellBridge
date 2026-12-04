@@ -19,7 +19,7 @@ import {
   signIn,
   stubCepNotFound,
   OPEN_ORDER_BUTTON,
-  fillAddressField,
+  fillForwardAddress,
 } from "./helpers";
 import { forwardableProduct } from "./catalog-fixtures";
 import { e2eDatabase } from "./database";
@@ -81,7 +81,7 @@ test("reseller forwards an order and an unauthenticated supplier completes prepa
   await expect(page.getByRole("button", { name: OPEN_ORDER_BUTTON })).toHaveCount(1);
   await page.getByRole("button", { name: OPEN_ORDER_BUTTON }).click();
   const dialog = page.getByRole("dialog", { name: "Pedido" });
-  for (const [label, value] of Object.entries({
+  await fillForwardAddress(dialog, {
     Destinatário: "Maria Silva",
     Rua: "Rua das Flores",
     Número: "10",
@@ -89,14 +89,13 @@ test("reseller forwards an order and an unauthenticated supplier completes prepa
     Cidade: "São Paulo",
     Estado: "SP",
     CEP: "01001-000",
-  }))
-    await fillAddressField(dialog, label, value);
-  // Enter in an address field does not forward: only the button creates the supplier orders.
+  });
+  // Enter in a field does not forward: only the button creates the supplier orders.
   const posts: string[] = [];
   page.on("request", (request) => {
     if (request.method() === "POST") posts.push(request.url());
   });
-  await dialog.getByLabel("CEP", { exact: true }).press("Enter");
+  await dialog.getByLabel(/^Instruções para o fornecedor/).press("Enter");
   await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 300)));
   expect(posts).toEqual([]);
   const link = dialog.getByLabel("Link do fornecedor");
@@ -519,7 +518,7 @@ test("forwarding e-mails the link to a supplier with an order e-mail", async ({ 
     await expect(page.getByRole("button", { name: OPEN_ORDER_BUTTON })).toHaveCount(1);
     await page.getByRole("button", { name: OPEN_ORDER_BUTTON }).click();
     const dialog = page.getByRole("dialog", { name: "Pedido" });
-    for (const [label, value] of Object.entries({
+    await fillForwardAddress(dialog, {
       Destinatário: "Maria Silva",
       Rua: "Rua das Flores",
       Número: "10",
@@ -527,8 +526,7 @@ test("forwarding e-mails the link to a supplier with an order e-mail", async ({ 
       Cidade: "São Paulo",
       Estado: "SP",
       CEP: "01001-000",
-    }))
-      await fillAddressField(dialog, label, value);
+    });
     await dialog.getByRole("button", { name: "Enviar pedido ao fornecedor" }).click();
     await expect(dialog.getByLabel("Link do fornecedor")).toBeVisible();
     await expect(dialog.getByText("Enviamos este link para o e-mail do fornecedor.")).toBeVisible();

@@ -15,6 +15,12 @@ export const TICKET_CATEGORIES = [
 ] as const;
 export type TicketCategory = (typeof TICKET_CATEGORIES)[number];
 
+/**
+ * The `situationId` of a ticket the team opened to tell a reseller something. Not a complaint:
+ * it stays out of the opened-ticket metrics and the complaints by subject.
+ */
+export const TEAM_NOTICE_SITUATION_ID = "team-notice";
+
 /** Mirrors the `ticket_priority` enum, from the least to the most urgent. Set by support. */
 export const TICKET_PRIORITIES = ["low", "normal", "high", "urgent"] as const;
 export type TicketPriority = (typeof TICKET_PRIORITIES)[number];

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SUPPLIER_CONVERSATION_TOPIC_IDS } from "../domain/supplier-conversation-topics.ts";
 import type { SupplierReportDays } from "../domain/supplier-support-report/index.ts";
-import { freeText } from "./common.ts";
+import { freeText, pageNumberSchema } from "./common.ts";
 import { refuseConversationContact } from "./contact-guard.ts";
 import { optionalParameter, withFallback } from "./fallback.ts";
 import {
@@ -28,6 +28,16 @@ export const createSupplierConversationSchema = z.object({
   orderId: optionalFormId,
 });
 export type CreateSupplierConversationInput = z.infer<typeof createSupplierConversationSchema>;
+
+/** A supplier writes first: the store that sells its products, the topic, the text, an order. */
+export const createResellerConversationSchema = z.object({
+  storeConnectionId: z.uuid({ error: "Escolha a loja do revendedor" }),
+  topic: z.enum(SUPPLIER_CONVERSATION_TOPIC_IDS, { error: "Escolha sobre o que é a conversa" }),
+  body: conversationBodySchema,
+  /** An order of that store with the supplier's products, so the store finds the case. */
+  orderId: optionalFormId,
+});
+export type CreateResellerConversationInput = z.infer<typeof createResellerConversationSchema>;
 
 export const replySupplierConversationSchema = z.object({ body: conversationBodySchema });
 
@@ -58,8 +68,15 @@ export const newSupplierConversationSearchSchema = z.object({
 });
 export type NewSupplierConversationSearch = z.infer<typeof newSupplierConversationSearchSchema>;
 
+/** Where a supplier's new conversation was opened from: a store of one of its resellers. */
+export const newResellerConversationSearchSchema = z.object({
+  loja: optionalParameter(z.uuid()),
+});
+export type NewResellerConversationSearch = z.infer<typeof newResellerConversationSearchSchema>;
+
 /** Orders of one store the reseller can attach, searched by order number or buyer. */
 export const conversationOrdersSchema = z.object({
   storeConnectionId: z.uuid(),
   query: freeText().trim().max(100).optional(),
+  page: pageNumberSchema.default(1),
 });

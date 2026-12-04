@@ -1,6 +1,7 @@
 import { installPortugueseZodMessages } from "@sellbridge/shared/zod-messages";
 import { createCsrfMiddleware, createMiddleware, createStart } from "@tanstack/react-start";
 import { requestVersionCheck } from "@/features/app-version/app-version";
+import { appErrorTransport } from "@/lib/app-error-transport";
 import { serverErrorLogging } from "@/lib/server/error-logging";
 import { requestTraceMiddleware } from "@/lib/server/request-trace";
 import { tabProfileHeaders } from "@/lib/tab-profile";
@@ -90,6 +91,7 @@ const versionCheckOnFailureMiddleware = createMiddleware({ type: "function" }).c
 );
 
 export const startInstance = createStart(() => ({
+  serializationAdapters: [appErrorTransport],
   functionMiddleware: [tabProfileMiddleware, versionCheckOnFailureMiddleware, serverErrorLogging],
   requestMiddleware: [
     requestTraceMiddleware,

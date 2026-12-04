@@ -270,3 +270,113 @@ export const CONVERSATION_STATUS_LABELS: Readonly<
   reseller: { open: "Aguardando fornecedor", answered: "Respondido", closed: "Resolvido" },
   supplier: { open: "A fazer", answered: "Em andamento", closed: "Finalizado" },
 };
+
+/** What a supplier writes to a store about: the same topic ids, in the supplier's words. */
+export interface ResellerConversationTopic {
+  id: SupplierConversationTopicId;
+  /** The heading the store reads in its list and e-mail. */
+  subject: string;
+  category: TicketCategory;
+  label: string;
+  legend: string;
+  question: string;
+  example: string;
+  /** Whether the form points at the order picker: the store finds the case by the order. */
+  suggestsOrder: boolean;
+}
+
+export const RESELLER_CONVERSATION_TOPICS: readonly ResellerConversationTopic[] = [
+  {
+    id: "order",
+    subject: "Aviso sobre um pedido",
+    category: "order",
+    label: "Um pedido",
+    legend: "Atraso no envio, item que acabou, troca de tamanho",
+    question: "O que você quer avisar sobre o pedido?",
+    example: "Exemplo: o tamanho 40 acabou. Posso enviar o 41 ou você prefere cancelar?",
+    suggestsOrder: true,
+  },
+  {
+    id: "cancellation",
+    subject: "Pedido que precisa ser cancelado",
+    category: "order",
+    label: "Cancelar um pedido",
+    legend: "Não vai dar para enviar o pedido",
+    question: "Por que o pedido precisa ser cancelado?",
+    example: "Exemplo: o último par do tênis preto 40 veio com defeito e não temos outro.",
+    suggestsOrder: true,
+  },
+  {
+    id: "return",
+    subject: "Troca ou devolução",
+    category: "order",
+    label: "Troca ou devolução",
+    legend: "Um pacote voltou ou uma troca chegou",
+    question: "O que aconteceu com a troca ou a devolução?",
+    example: "Exemplo: o pacote do pedido voltou hoje. Vamos reenviar amanhã.",
+    suggestsOrder: true,
+  },
+  {
+    id: "stock_price",
+    subject: "Estoque ou preço",
+    category: "listing",
+    label: "Estoque ou preço",
+    legend: "Produto acabou, voltou ou mudou de preço",
+    question: "O que mudou no estoque ou no preço?",
+    example: "Exemplo: a bolsa caramelo volta ao estoque na sexta.",
+    suggestsOrder: false,
+  },
+  {
+    id: "product",
+    subject: "Aviso sobre um produto",
+    category: "listing",
+    label: "Um produto",
+    legend: "Novidade, mudança ou cuidado com um produto",
+    question: "O que você quer contar sobre o produto?",
+    example: "Exemplo: o tênis de corrida tem a forma pequena; indique um número acima.",
+    suggestsOrder: false,
+  },
+  {
+    id: "other",
+    subject: "Mensagem do fornecedor",
+    category: "other",
+    label: "Outro assunto",
+    legend: "Nenhuma das opções acima",
+    question: "Sobre o que você quer falar com o revendedor?",
+    example: "Exemplo: não vamos enviar pedidos na sexta, por causa do feriado.",
+    suggestsOrder: false,
+  },
+];
+
+export function findResellerConversationTopic(
+  id: string | undefined,
+): ResellerConversationTopic | undefined {
+  if (id === undefined) {
+    return undefined;
+  }
+  return RESELLER_CONVERSATION_TOPICS.find((topic) => topic.id === id);
+}
+
+/**
+ * Checks what a supplier's form sent: a topic of the list and a description as long as a
+ * website ticket's. The subject is the topic, in the supplier's words.
+ */
+export function planResellerConversation(input: {
+  topicId: SupplierConversationTopicId;
+  description: string;
+}): SupplierConversationPlan {
+  const topic = findResellerConversationTopic(input.topicId);
+  if (topic === undefined) {
+    throw validationError(
+      `O assunto "${input.topicId}" não existe; escolha um dos assuntos da tela`,
+    );
+  }
+  if (input.description.trim().length < minimumDescriptionLength(undefined)) {
+    throw validationError("Conte um pouco mais para o revendedor entender o caso");
+  }
+  return {
+    category: topic.category,
+    priority: "normal",
+    subject: topic.subject.slice(0, SUBJECT_MAX),
+  };
+}

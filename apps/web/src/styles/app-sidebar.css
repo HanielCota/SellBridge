@@ -322,8 +322,6 @@
     block-size: calc(100dvh - 2 * var(--shell-gap));
     margin: var(--shell-gap) var(--shell-gap) var(--shell-gap) 0;
     overflow-y: auto;
-    /* A short page and a long one keep the same width, so content never shifts sideways. */
-    scrollbar-gutter: stable;
     overscroll-behavior-block: contain;
     border: 1px solid var(--border);
     border-radius: 0.875rem;

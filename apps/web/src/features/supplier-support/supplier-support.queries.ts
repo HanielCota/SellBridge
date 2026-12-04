@@ -1,6 +1,7 @@
 import type { SupplierConversationsSearch } from "@sellbridge/shared/schemas";
 import type { SupplierReportDays } from "@sellbridge/shared/supplier-support-report";
-import { keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { infiniteQueryOptions, keepPreviousData, queryOptions } from "@tanstack/react-query";
+import { nextPage } from "@/lib/next-page";
 import {
   countMyUnreadConversations,
   getMyConversation,
@@ -9,6 +10,7 @@ import {
   listMyConversationOrders,
   listMyConversations,
   listMyConversationStores,
+  listMyResellerStores,
   staffGetConversation,
 } from "./supplier-support.functions";
 
@@ -53,6 +55,12 @@ export const myConversationStoresQueryOptions = () =>
     queryFn: () => listMyConversationStores(),
   });
 
+export const myResellerStoresQueryOptions = () =>
+  queryOptions({
+    queryKey: ["conversation-reseller-stores"],
+    queryFn: () => listMyResellerStores(),
+  });
+
 export const myConversationOrderQueryOptions = (orderId: string | undefined) =>
   queryOptions({
     queryKey: ["conversation-order", orderId],
@@ -61,12 +69,14 @@ export const myConversationOrderQueryOptions = (orderId: string | undefined) =>
   });
 
 export const myConversationOrdersQueryOptions = (storeConnectionId: string, query: string) =>
-  queryOptions({
+  infiniteQueryOptions({
     queryKey: ["conversation-orders", storeConnectionId, query],
-    queryFn: () =>
+    queryFn: ({ pageParam }) =>
       listMyConversationOrders({
-        data: { storeConnectionId, query: query === "" ? undefined : query },
+        data: { storeConnectionId, query: query === "" ? undefined : query, page: pageParam },
       }),
+    initialPageParam: 1,
+    getNextPageParam: nextPage,
     placeholderData: keepPreviousData,
   });
 

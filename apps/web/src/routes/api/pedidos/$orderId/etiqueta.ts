@@ -25,6 +25,7 @@ import { assertSameOrigin } from "@/lib/server/http";
 import { requireSellerRequest } from "@/lib/server/tenant-session";
 import { labelErrorPage } from "@/features/fulfillment/label-error-page";
 import { labelFileName } from "@/features/fulfillment/label-file-name";
+import { isLabelReaderRequest, labelReaderResponse } from "@/features/fulfillment/label-reader";
 import {
   type LabelAsk,
   loadMarketplaceLabel,
@@ -193,6 +194,13 @@ function confirmedPickupOf(form: URLSearchParams | null): ConfirmedPickup | null
   };
 }
 
+const PICKUP_READER_MESSAGES = {
+  confirm:
+    "Antes de liberar a etiqueta, a Shopee quer que você confirme onde e quando ela busca o pacote.",
+  missing:
+    "A Shopee não achou o endereço de coleta do fornecedor nesta loja. Abra a coleta para ver o que fazer.",
+} as const;
+
 function htmlPage(html: string, status: number): Response {
   return new Response(html, {
     status,
@@ -222,6 +230,10 @@ async function pickupOrPage(
   );
   if (step.kind === "proceed") {
     return { pickup: step.pickup };
+  }
+  // The forward window cannot show these pages: it offers to open them in a new tab.
+  if (isLabelReaderRequest(request)) {
+    return labelReaderResponse({ kind: "pickup", message: PICKUP_READER_MESSAGES[step.kind] }, 409);
   }
   if (step.kind === "missing") {
     return htmlPage(pickupMissingPage(step.missing), 409);
@@ -270,18 +282,19 @@ async function handleLabel(request: Request, orderId: string) {
       status,
       code: isAppError(error) ? error.code : "UNEXPECTED",
     });
+    const message = isAppError(error) ? error.userMessage : "Não foi possível gerar a etiqueta";
+    if (isLabelReaderRequest(request)) {
+      return labelReaderResponse({ kind: "refused", message }, status);
+    }
     // Opened in a new tab: a themed page instead of the plain-text view of the browser.
-    return new Response(
-      labelErrorPage(isAppError(error) ? error.userMessage : "Não foi possível gerar a etiqueta"),
-      {
-        status,
-        headers: {
-          "cache-control": "no-store",
-          "content-type": "text/html; charset=utf-8",
-          "referrer-policy": "no-referrer",
-        },
+    return new Response(labelErrorPage(message), {
+      status,
+      headers: {
+        "cache-control": "no-store",
+        "content-type": "text/html; charset=utf-8",
+        "referrer-policy": "no-referrer",
       },
-    );
+    });
   }
 }
 export const Route = createFileRoute("/api/pedidos/$orderId/etiqueta")({

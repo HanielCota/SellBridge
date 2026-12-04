@@ -15,7 +15,6 @@ import {
   ReconnectResumeDialog,
   type ReconnectedStore,
 } from "@/components/stores/reconnect-resume-dialog";
-import { StoresLockContext } from "@/components/stores/stores-lock";
 import {
   DisconnectStoreDialog,
   type StoreToDisconnect,
@@ -158,13 +157,11 @@ function useReconnectQuestion() {
 function StoresPage() {
   useOAuthResultToast();
   const { reconnected, close: closeReconnected } = useReconnectQuestion();
-  const { session } = Route.useRouteContext();
-  const isImpersonating = session.impersonatedBy !== null;
   return (
-    <StoresLockContext value={isImpersonating}>
-      <StoresContent isImpersonating={isImpersonating} />
+    <>
+      <StoresContent />
       <ReconnectResumeDialog store={reconnected} onClose={closeReconnected} />
-    </StoresLockContext>
+    </>
   );
 }
 
@@ -186,17 +183,6 @@ function StoresHeader({ hasStores }: { hasStores: boolean }) {
         ) : undefined
       }
     />
-  );
-}
-
-function ImpersonationNotice({ isImpersonating }: { isImpersonating: boolean }) {
-  if (!isImpersonating) {
-    return null;
-  }
-  return (
-    <p className="rounded-2xl bg-muted/60 p-4 text-sm text-muted-foreground">
-      Conectar e desconectar lojas ficam travados enquanto você usa o app como este cliente.
-    </p>
   );
 }
 
@@ -582,13 +568,12 @@ function StoresBody({ data }: { data: StoresData }) {
   );
 }
 
-function StoresContent({ isImpersonating }: { isImpersonating: boolean }) {
+function StoresContent() {
   const query = useQuery(storesQueryOptions());
   const hasStores = (query.data?.stores.length ?? 0) > 0;
   return (
     <>
       <StoresHeader hasStores={hasStores} />
-      <ImpersonationNotice isImpersonating={isImpersonating} />
       {query.isPending ? <StoresLoading /> : null}
       {query.isError ? (
         <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />

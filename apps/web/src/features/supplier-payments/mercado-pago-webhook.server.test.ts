@@ -360,6 +360,7 @@ describe("handleMercadoPagoWebhook", () => {
         connectedByUserId: null,
         lastError: null,
         walletId: null,
+        ownAccount: false,
         reviewStatus: null,
         updatedAt: new Date(),
       },

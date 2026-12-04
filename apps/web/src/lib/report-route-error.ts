@@ -1,3 +1,4 @@
+import { hasErrorCode } from "@sellbridge/shared/errors";
 import { describeError, type ErrorReport } from "./error-diagnostics";
 
 const recent = new Map<string, { id: string; time: number }>();
@@ -22,8 +23,19 @@ export async function succeedsOrReports(
   }
 }
 
+/**
+ * A refused access (expired session, another account's data) is a sign-in or permission state the
+ * screen already explains, not a broken page: reporting it only feeds false alarms.
+ */
+function isAccessRefusal(error: unknown): boolean {
+  return hasErrorCode(error, "UNAUTHORIZED") || hasErrorCode(error, "FORBIDDEN");
+}
+
 /** Report only after hydration, coalescing repeated renders and never throwing into React. */
 export async function reportRouteError(error: unknown, route: string): Promise<string | null> {
+  if (isAccessRefusal(error)) {
+    return null;
+  }
   try {
     const diagnostic = describeError(error);
     const buildId = import.meta.env.VITE_BUILD_ID ?? "development";

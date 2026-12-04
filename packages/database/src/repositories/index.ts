@@ -57,6 +57,7 @@ export * from "./support-reassign.ts";
 export type { StaffTicketFilters } from "./support-staff-filters.ts";
 export * from "./supplier-conversation-queue.ts";
 export * from "./supplier-conversations.ts";
+export * from "./supplier-conversation-resellers.ts";
 export * from "./supplier-conversation-notices.ts";
 export * from "./supplier-support-report.ts";
 export * from "./order-message-notices.ts";
@@ -118,7 +119,6 @@ export * from "./supplier-product-review-queue.ts";
 export * from "./supplier-panel-orders.ts";
 export * from "./supplier-panel-orders-detail.ts";
 export { markStoreMessagesRead } from "./supplier-order-messages.ts";
-export * from "./supplier-test-orders.ts";
 export * from "./supplier-panel-scan.ts";
 export * from "./supplier-panel-home.ts";
 export * from "./supplier-panel-home-photos.ts";
@@ -142,6 +142,7 @@ export * from "./supplier-report.ts";
 export * from "./admin-report.ts";
 export * from "./admin-exports.ts";
 export * from "./erp-connections.ts";
+export * from "./erp-refresh-lock.ts";
 export * from "./erp-stock.ts";
 export * from "./erp-stock-exits.ts";
 export * from "./shipment-invoices.ts";
@@ -170,8 +171,11 @@ export {
   type GroupingSuggestionView,
   type GroupProductsResult,
 } from "./product-groupings.ts";
+export * from "./platform-fee-checks.ts";
+export * from "./platform-revenue.ts";
 export * from "./supplier-statement.ts";
 export { listOrderStatusChanges } from "./order-status-changes.ts";
 export * from "./listing-links.ts";
+export * from "./manual-sale-history.ts";
 export * from "./listing-ai.ts";
 export * from "./listing-ai-drafts.ts";

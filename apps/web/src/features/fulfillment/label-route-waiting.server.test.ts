@@ -27,14 +27,16 @@ vi.mock("@/features/fulfillment/marketplace.server", () => ({
   shopeePickupStep: mocks.shopeePickupStep,
 }));
 
+import { LABEL_READER_HEADER } from "@/features/fulfillment/label-reader";
 import { Route } from "@/routes/api/pedidos/$orderId/etiqueta";
 
-function resellerLabelRequest(): Request {
+function resellerLabelRequest(extraHeaders: Record<string, string> = {}): Request {
   return new Request(`https://app.example.test/api/pedidos/${ORDER_ID}/etiqueta`, {
     method: "POST",
     headers: {
       "content-type": "application/x-www-form-urlencoded",
       "sec-fetch-site": "same-origin",
+      ...extraHeaders,
     },
     body: "solicitar=revenda",
   });
@@ -66,4 +68,46 @@ describe("label route", () => {
     expect(response instanceof Response ? response.status : null).toBe(400);
     expect(mocks.recordLabelsWaiting).toHaveBeenCalledWith({}, [ORDER_ID]);
   });
+
+  it("answers the forward window with the refusal reason as data, not a page", async () => {
+    mocks.shopeePickupStep.mockRejectedValue(
+      marketplaceError("A Shopee recusou a etiqueta. Confira o envio na Central do Vendedor.", {
+        retryable: false,
+      }),
+    );
+
+    const response = await postLabel(resellerLabelRequest({ [LABEL_READER_HEADER]: "1" }));
+
+    expect(response.headers.get("content-type")).toContain("application/json");
+    expect(await response.json()).toEqual({
+      kind: "refused",
+      message: "A Shopee recusou a etiqueta. Confira o envio na Central do Vendedor.",
+    });
+  });
+
+  it("tells the forward window that Shopee wants the pickup confirmed first", async () => {
+    mocks.shopeePickupStep.mockResolvedValue({
+      kind: "confirm",
+      confirmation: { externalOrderId: "261201QMVW46EB", shopName: "Loja", choice: {} },
+    });
+
+    const response = await postLabel(resellerLabelRequest({ [LABEL_READER_HEADER]: "1" }));
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ kind: "pickup" });
+  });
 });
+
+async function postLabel(request: Request): Promise<Response> {
+  const handlers = Route.options.server?.handlers;
+  if (handlers === undefined || typeof handlers === "function" || handlers.POST === undefined) {
+    throw new Error("The label route has no POST handler");
+  }
+  const response: unknown = await Reflect.apply(handlers.POST, undefined, [
+    { request, params: { orderId: ORDER_ID } },
+  ]);
+  if (response instanceof Response) {
+    return response;
+  }
+  throw new Error("The label route did not answer with a Response");
+}

@@ -19,6 +19,8 @@ export interface ShopeeConfig {
   fetchImplementation?: FetchLike;
   retry?: Partial<RetryOptions>;
   now?: () => Date;
+  /** Pause between checks while Shopee finishes a step; injected for tests. */
+  sleep?: (milliseconds: number) => Promise<void>;
 }
 
 /** Dependencies shared by the module-level request helpers. */
@@ -26,6 +28,7 @@ export interface ShopeeContext {
   readonly config: ShopeeConfig;
   readonly fetchImplementation: FetchLike;
   readonly now: () => Date;
+  readonly sleep: (milliseconds: number) => Promise<void>;
 }
 
 interface ShopeeHosts {
@@ -120,9 +123,10 @@ function isRetryableRefusal(error: string, status: number, isIdempotent: boolean
   return isIdempotent && (status >= 500 || TRANSIENT_ERRORS.has(error));
 }
 
-function logRefusal(envelope: ShopeeEnvelope | null, status: number): void {
+function logRefusal(envelope: ShopeeEnvelope | null, status: number, path: string): void {
   logger.warn("shopee.refused", {
     status,
+    path,
     error: forLog(envelope?.error),
     message: forLog(envelope?.message),
     requestId: forLog(envelope?.request_id),
@@ -136,15 +140,15 @@ function logRefusal(envelope: ShopeeEnvelope | null, status: number): void {
 function refusalError(
   envelope: ShopeeEnvelope | null,
   status: number,
-  isIdempotent: boolean,
+  request: { readonly isIdempotent: boolean; readonly path: string },
 ): AppError {
-  logRefusal(envelope, status);
+  logRefusal(envelope, status, request.path);
   if (status === 401 || isTokenRefusal(envelope)) {
     return marketplaceAuthError();
   }
   const error = envelope?.error ?? "";
   return marketplaceError(explainShopeeError(error, envelope?.message ?? "", status), {
-    retryable: isRetryableRefusal(error, status, isIdempotent),
+    retryable: isRetryableRefusal(error, status, request.isIdempotent),
     status,
     causes: error === "" ? [] : [error],
   });
@@ -215,10 +219,10 @@ async function readPayload<TResponse>(
     }
     const specific = envelope === null ? null : (options.explainRefusal?.(envelope, body) ?? null);
     if (specific !== null) {
-      logRefusal(envelope, response.status);
+      logRefusal(envelope, response.status, options.path);
       throw specific;
     }
-    throw refusalError(envelope, response.status, options.isIdempotent);
+    throw refusalError(envelope, response.status, options);
   }
   const candidate = options.payload === "top" ? body : Reflect.get(Object(body), "response");
   const parsed = options.schema.safeParse(candidate);
@@ -355,7 +359,7 @@ export async function requestShopPdf(
 
   const { envelope } = await readBody(response);
   if (isRefusal(response, envelope) && (!response.ok || envelope !== null)) {
-    throw refusalError(envelope, response.status, true);
+    throw refusalError(envelope, response.status, { isIdempotent: true, path: request.path });
   }
 
   throw marketplaceError("A Shopee não enviou uma etiqueta em PDF.", { retryable: false });

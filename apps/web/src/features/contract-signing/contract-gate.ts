@@ -48,8 +48,8 @@ export function isContractGateFreePath(pathname: string): boolean {
 
 /**
  * Whether the app sends the person to the signing screen. An admin visiting a customer is never
- * sent (signing is the customer's own act), and the gate-free pages never wait on a
- * profile's contract (`isContractGateFreePath`).
+ * sent (the visit is for other work; the strip or the page still let them sign), and the
+ * gate-free pages never wait on a profile's contract (`isContractGateFreePath`).
  */
 export function needsContractSigning(session: GateSession, onGateFreePage: boolean): boolean {
   if (onGateFreePage) {
@@ -61,17 +61,14 @@ export function needsContractSigning(session: GateSession, onGateFreePage: boole
 /** Whether the strip with the deadline shows above the pages (never on the team pages). */
 export function showsSigningReminder(session: GateSession, onTeamPage: boolean): boolean {
   const contract = sessionContractOf(session);
-  if (onTeamPage || session.impersonatedBy !== null || contract.blocksPanel) {
+  if (onTeamPage || contract.blocksPanel) {
     return false;
   }
   return contract.standing === "grace" || contract.standing === "overdue";
 }
 
-/** Whether the signing screen opens: something to sign, and the customer, not a team visit. */
+/** Whether the signing screen opens: something to sign, for the customer or a team visit. */
 export function sessionMaySign(session: GateSession): boolean {
-  if (session.impersonatedBy !== null) {
-    return false;
-  }
   const standing = sessionContractOf(session).standing;
   return standing === "grace" || standing === "overdue" || standing === "must_sign";
 }

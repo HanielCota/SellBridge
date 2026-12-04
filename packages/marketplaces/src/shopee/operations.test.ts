@@ -61,6 +61,7 @@ function setup(routes: Record<string, Responder> = {}) {
     webhookUrl: CALLBACK,
     fetchImplementation: api.fetchImplementation,
     now: () => NOW,
+    sleep: vi.fn<(milliseconds: number) => Promise<void>>(async () => {}),
     retry: { retries: 0 },
     downloadImage: vi.fn<DownloadImage>(async () => ({
       status: 200,
@@ -80,7 +81,12 @@ function publishHooks() {
   };
 }
 
+function itemStatus(status: string) {
+  return success({ item_list: [{ item_id: ITEM_ID, item_status: status }] });
+}
+
 const catalogRoutes = {
+  "GET /api/v2/product/get_item_base_info": () => itemStatus("UNLIST"),
   "GET /api/v2/logistics/get_channel_list": () =>
     success({
       logistics_channel_list: [
@@ -136,6 +142,25 @@ function publishModels(
   }
 
   return connector.publishShopeeModels(STORE, PRODUCT, models, options);
+}
+
+function itemStatusRefusal() {
+  return refusal("product.error_param_item_status", "Item status error", 400);
+}
+
+function groupHooks(overrides: Partial<ShopeeModelPublishOptions> = {}) {
+  return {
+    ...publishHooks(),
+    variationsStarted: false,
+    beforeInitVariations: vi.fn<() => Promise<void>>(async () => {}),
+    variationsRejected: vi.fn<() => Promise<void>>(async () => {}),
+    recordModels: vi.fn<ShopeeModelPublishOptions["recordModels"]>(async () => {}),
+    ...overrides,
+  };
+}
+
+function activated() {
+  return success({ success_list: [{ item_id: ITEM_ID, unlist: false }] });
 }
 
 describe("Shopee listing and stock", () => {
@@ -334,30 +359,163 @@ describe("Shopee listing and stock", () => {
     expect(calls.filter(({ path }) => path.endsWith("/upload_image"))).toHaveLength(1);
   });
 
-  it("does not initialize or show an unconfirmed variation grid after an uncertain write", async () => {
-    const { connector, calls } = setup({
-      "GET /api/v2/product/get_model_list": () => success({ tier_variation: [], model: [] }),
-    });
-    const options = {
-      ...publishHooks(),
-      knownItemId: String(ITEM_ID),
-      variationsStarted: true,
-      beforeInitVariations: vi.fn<() => Promise<void>>(async () => {}),
-      variationsRejected: vi.fn<() => Promise<void>>(async () => {}),
-      recordModels: vi.fn<ShopeeModelPublishOptions["recordModels"]>(async () => {}),
+  describe("when Shopee is still preparing a new grouped listing", () => {
+    const COLORS = [
+      { targetId: "first", color: "Azul", size: null, priceCents: 10990, stock: 3 },
+      { targetId: "second", color: "Rosa", size: null, priceCents: 10990, stock: 2 },
+    ];
+    const SHOWN_GRID = {
+      tier_variation: [{ name: "Cor", option_list: [{ option: "Azul" }, { option: "Rosa" }] }],
+      model: COLORS.map(({ targetId }, index) => ({
+        model_id: 70 + index,
+        model_sku: `SB-${targetId}`,
+        tier_index: [index],
+      })),
     };
+    const NO_GRID = { tier_variation: [], model: [] };
+    it("waits until the new item takes edits before sending its colours", async () => {
+      const statuses = ["REVIEWING", "REVIEWING", "UNLIST", "UNLIST"];
+      let initialized = false;
+      const { connector, calls, config } = setup({
+        ...catalogRoutes,
+        "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+        "GET /api/v2/product/get_item_base_info": () => itemStatus(statuses.shift() ?? "UNLIST"),
+        "GET /api/v2/product/get_model_list": () => success(initialized ? SHOWN_GRID : NO_GRID),
+        "POST /api/v2/product/init_tier_variation": () => {
+          initialized = true;
+          return success({});
+        },
+        "POST /api/v2/product/unlist_item": activated,
+      });
 
-    await expect(
-      publishModels(
-        connector,
-        [{ targetId: "first", color: "Azul", size: null, priceCents: 10990, stock: 3 }],
-        options,
-      ),
-    ).rejects.toThrow(/ainda não confirmou/);
+      const result = await publishModels(connector, COLORS, groupHooks());
 
-    expect(calls.map(({ path }) => path)).toEqual(["/api/v2/product/get_model_list"]);
-    expect(options.recordModels).not.toHaveBeenCalled();
-    expect(options.beforeInitVariations).not.toHaveBeenCalled();
+      expect(result.map(({ externalId }) => externalId)).toEqual([
+        `${ITEM_ID}:70`,
+        `${ITEM_ID}:71`,
+      ]);
+      const order = calls.map(({ path }) => path.replace("/api/v2/product/", ""));
+      expect(order.slice(order.indexOf("add_item") + 1)).toEqual([
+        "get_model_list",
+        "get_item_base_info",
+        "get_item_base_info",
+        "get_item_base_info",
+        "init_tier_variation",
+        "get_model_list",
+        "get_item_base_info",
+        "unlist_item",
+      ]);
+      expect(config.sleep).toHaveBeenCalledTimes(2);
+    });
+
+    it("tries again later, not for good, when Shopee refuses the colours of an unready item", async () => {
+      const warn = vi.spyOn(logger, "warn");
+      const { connector } = setup({
+        ...catalogRoutes,
+        "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+        "GET /api/v2/product/get_model_list": () => success(NO_GRID),
+        "POST /api/v2/product/init_tier_variation": itemStatusRefusal,
+      });
+      const options = groupHooks();
+
+      await expect(publishModels(connector, COLORS, options)).rejects.toMatchObject({
+        details: { retryable: true },
+      });
+
+      expect(options.variationsRejected).toHaveBeenCalledOnce();
+      expect(warn).toHaveBeenCalledWith(
+        "shopee.refused",
+        expect.objectContaining({ path: "/api/v2/product/init_tier_variation" }),
+      );
+      warn.mockRestore();
+    });
+
+    it("tries again later, not for good, when Shopee refuses to activate an unready item", async () => {
+      const { connector } = setup({
+        "GET /api/v2/product/get_item_base_info": () => itemStatus("UNLIST"),
+        "GET /api/v2/product/get_model_list": () => success(SHOWN_GRID),
+        "POST /api/v2/product/unlist_item": itemStatusRefusal,
+      });
+
+      await expect(
+        publishModels(
+          connector,
+          COLORS,
+          groupHooks({ knownItemId: String(ITEM_ID), variationsStarted: true }),
+        ),
+      ).rejects.toMatchObject({ details: { retryable: true } });
+    });
+
+    it("keeps reading the colours Shopee is still confirming instead of giving up at once", async () => {
+      const readsAfterInit = [NO_GRID, { ...SHOWN_GRID, model: SHOWN_GRID.model.slice(0, 1) }];
+      let initialized = false;
+      const { connector } = setup({
+        ...catalogRoutes,
+        "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+        "GET /api/v2/product/get_model_list": () =>
+          success(initialized ? (readsAfterInit.shift() ?? SHOWN_GRID) : NO_GRID),
+        "POST /api/v2/product/init_tier_variation": () => {
+          initialized = true;
+          return success({});
+        },
+        "POST /api/v2/product/unlist_item": activated,
+      });
+      const options = groupHooks();
+
+      await publishModels(connector, COLORS, options);
+
+      expect(options.recordModels).toHaveBeenCalledOnce();
+    });
+
+    it("waits for colours an earlier attempt sent instead of sending them twice", async () => {
+      const reads = [NO_GRID, NO_GRID];
+      const { connector, calls } = setup({
+        "GET /api/v2/product/get_item_base_info": () => itemStatus("UNLIST"),
+        "GET /api/v2/product/get_model_list": () => success(reads.shift() ?? SHOWN_GRID),
+        "POST /api/v2/product/unlist_item": activated,
+      });
+      const options = groupHooks({ knownItemId: String(ITEM_ID), variationsStarted: true });
+
+      await publishModels(connector, COLORS, options);
+
+      expect(calls.some(({ path }) => path.endsWith("/init_tier_variation"))).toBe(false);
+      expect(options.recordModels).toHaveBeenCalledOnce();
+    });
+
+    it("sends the colours again when those of an earlier attempt never appeared", async () => {
+      let initialized = false;
+      const { connector, calls } = setup({
+        ...catalogRoutes,
+        "GET /api/v2/product/get_model_list": () => success(initialized ? SHOWN_GRID : NO_GRID),
+        "POST /api/v2/product/init_tier_variation": () => {
+          initialized = true;
+          return success({});
+        },
+        "POST /api/v2/product/unlist_item": activated,
+      });
+      const options = groupHooks({ knownItemId: String(ITEM_ID), variationsStarted: true });
+
+      await publishModels(connector, COLORS, options);
+
+      expect(calls.filter(({ path }) => path.endsWith("/init_tier_variation"))).toHaveLength(1);
+      expect(options.recordModels).toHaveBeenCalledOnce();
+    });
+
+    it("does not show a listing whose colours Shopee never confirmed", async () => {
+      const { connector, calls } = setup({
+        "GET /api/v2/product/get_model_list": () =>
+          success({ ...SHOWN_GRID, model: SHOWN_GRID.model.slice(0, 1) }),
+      });
+      const options = groupHooks({ knownItemId: String(ITEM_ID), variationsStarted: true });
+
+      await expect(publishModels(connector, COLORS, options)).rejects.toThrow(
+        /ainda não confirmou/,
+      );
+
+      expect(calls.some(({ path }) => path.endsWith("/init_tier_variation"))).toBe(false);
+      expect(calls.some(({ path }) => path.endsWith("/unlist_item"))).toBe(false);
+      expect(options.recordModels).not.toHaveBeenCalled();
+    });
   });
 
   it("uploads a photo and publishes the listing with its required data", async () => {
@@ -1243,6 +1401,34 @@ describe("Shopee label", () => {
         success({ info_needed: { dropoff: [] } }),
       "POST /api/v2/logistics/ship_order": () =>
         refusal("logistics.lack_of_invoice_data", "pending invoice"),
+    });
+
+    await expect(getShopeeShippingLabel(config, STORE, SERIAL)).rejects.toThrow(
+      /só libera a etiqueta depois que a nota fiscal da venda/,
+    );
+  });
+
+  it.each([
+    "/api/v2/logistics/get_shipping_document_parameter",
+    "/api/v2/logistics/create_shipping_document",
+  ])("tells the row reason when Shopee fails the whole document batch at %s", async (path) => {
+    const { config } = setup({
+      "GET /api/v2/order/get_order_detail": () => orderDetail("PROCESSED"),
+      "POST /api/v2/logistics/get_shipping_document_result": () =>
+        refusal("logistics.shipping_document_should_print_first", "should print first"),
+      "GET /api/v2/logistics/get_tracking_number": () => success({ tracking_number: "BR001" }),
+      "POST /api/v2/logistics/get_shipping_document_parameter": () =>
+        success({
+          result_list: [{ ...parcel, selectable_shipping_document_type: ["NORMAL_AIR_WAYBILL"] }],
+        }),
+      "POST /api/v2/logistics/create_shipping_document": () => success({ result_list: [parcel] }),
+      [`POST ${path}`]: () =>
+        jsonResponse({
+          request_id: "req-batch",
+          error: "common.batch_api_all_failed",
+          message: "All failed, please check result_list for detail",
+          response: { result_list: [{ ...parcel, fail_error: "logistics.lack_of_invoice_data" }] },
+        }),
     });
 
     await expect(getShopeeShippingLabel(config, STORE, SERIAL)).rejects.toThrow(

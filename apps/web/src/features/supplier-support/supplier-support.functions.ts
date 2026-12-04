@@ -10,9 +10,11 @@ import {
   listConversations,
   listConversationStores,
   listFirstPinnedOrders,
+  listSupplierConversationStores,
   listSupplierSupportRows,
   listTicketOrders,
   markTicketRead,
+  requireSupplierConversationStore,
 } from "@sellbridge/database/repositories";
 import { forbiddenError, notFoundError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
@@ -32,8 +34,8 @@ import { accountMiddleware, staffMiddleware, tenantMiddleware } from "@/lib/serv
 import { presentConversation } from "./conversation-thread";
 import { conversationViewerOf, findConversationViewer } from "./conversation-viewer.server";
 
-/** Orders offered at once in the new-conversation order picker. */
-const CONVERSATION_ORDERS_LIMIT = 8;
+/** Orders per page of the new-conversation order picker; "Mostrar mais" asks for the next. */
+const CONVERSATION_ORDERS_PAGE_SIZE = 8;
 
 const ticketIdInput = z.object({ ticketId: z.uuid() });
 const readInput = z.object({ ticketId: z.uuid(), lastMessageId: z.uuid() });
@@ -43,17 +45,45 @@ export const listMyConversationStores = createServerFn({ method: "GET" })
   .middleware([tenantMiddleware])
   .handler(async ({ context }) => listConversationStores(database, context.tenantId));
 
+/** A supplier's step one: the stores that sell its products, each with its reseller. */
+export const listMyResellerStores = createServerFn({ method: "GET" })
+  .middleware([accountMiddleware])
+  .handler(async ({ context }) => {
+    const viewer = await conversationViewerOf(context);
+    if (viewer.side !== "supplier") {
+      throw forbiddenError("Esta lista é do fornecedor. Fale com um fornecedor em Suporte.");
+    }
+    return listSupplierConversationStores(database, viewer.supplierId);
+  });
+
+/** Which orders of the store the writer may attach: a supplier, only those with its products. */
+async function conversationOrdersScope(
+  context: { tenantId: string; profileKind: "seller" | "supplier" },
+  storeConnectionId: string,
+) {
+  const viewer = await conversationViewerOf(context);
+  if (viewer.side === "reseller") {
+    return { tenantId: viewer.tenantId, supplierId: undefined };
+  }
+  const store = await requireSupplierConversationStore(database, {
+    supplierId: viewer.supplierId,
+    storeConnectionId,
+  });
+  return { tenantId: store.tenantId, supplierId: viewer.supplierId };
+}
+
 export const listMyConversationOrders = createServerFn({ method: "GET" })
-  .middleware([tenantMiddleware])
+  .middleware([accountMiddleware])
   .validator(conversationOrdersSchema)
-  .handler(async ({ context, data }) =>
-    listConversationOrders(database, {
-      tenantId: context.tenantId,
+  .handler(async ({ context, data }) => {
+    const scope = await conversationOrdersScope(context, data.storeConnectionId);
+    return listConversationOrders(database, {
+      ...scope,
       storeConnectionId: data.storeConnectionId,
       search: data.query,
-      limit: CONVERSATION_ORDERS_LIMIT,
-    }),
-  );
+      pagination: { page: data.page, pageSize: CONVERSATION_ORDERS_PAGE_SIZE },
+    });
+  });
 
 /** The order an order page opened the form from, with its store; null when not the account's. */
 export const getMyConversationOrder = createServerFn({ method: "GET" })

@@ -1,7 +1,11 @@
-import { findPaymentAccountsByProviderAccount } from "@sellbridge/database/repositories";
+import {
+  findPaymentAccountsByProviderAccount,
+  findSupplierPaymentAccount,
+} from "@sellbridge/database/repositories";
 import {
   ASAAS_WEBHOOK_TOKEN_HEADER,
   isValidAsaasWebhookToken,
+  ownAccountWebhookToken,
   readAsaasWebhookEvent,
   refreshAsaasReview,
   syncAsaasCharge,
@@ -10,8 +14,10 @@ import {
 } from "@sellbridge/payments/asaas";
 import { parseJsonText, readTextWithin } from "@sellbridge/shared/http-body";
 import { logger } from "@sellbridge/shared/logger";
+import { z } from "zod";
 import { database } from "@/lib/server/database";
 import { asaasContext } from "./asaas.server";
+import { OWN_ACCOUNT_NOTICE_PARAMETER } from "./asaas-own-account.server";
 
 const MAX_BODY_BYTES = 64 * 1024;
 
@@ -47,7 +53,50 @@ async function handleEvent(context: AsaasContext, event: AsaasWebhookEvent): Pro
 }
 
 /**
- * POST /api/webhooks/asaas: a notice from one of the suppliers' Asaas accounts. Its token is
+ * Who sent the notice: one of the subaccounts SellBridge opened, or a supplier's own Asaas
+ * account, named in the address SellBridge gave it. Null when that name is not a supplier id.
+ */
+type NoticeSender = { kind: "subaccount" } | { kind: "own_account"; supplierId: string };
+
+function noticeSender(request: Request): NoticeSender | null {
+  const named = new URL(request.url).searchParams.get(OWN_ACCOUNT_NOTICE_PARAMETER);
+  if (named === null) {
+    return { kind: "subaccount" };
+  }
+  const supplierId = z.uuid().safeParse(named);
+  return supplierId.success ? { kind: "own_account", supplierId: supplierId.data } : null;
+}
+
+function expectedToken(context: AsaasContext, sender: NoticeSender): string {
+  if (sender.kind === "subaccount") {
+    return context.settings.webhookToken;
+  }
+  return ownAccountWebhookToken(context, sender.supplierId);
+}
+
+/** A payment notice from a supplier's own account, read back with that supplier's key. */
+async function handleOwnAccountEvent(
+  context: AsaasContext,
+  supplierId: string,
+  event: AsaasWebhookEvent,
+): Promise<void> {
+  if (event.kind !== "payment") {
+    return;
+  }
+  const account = await findSupplierPaymentAccount(database, { supplierId, provider: "asaas" });
+  if (account === null || !account.ownAccount) {
+    logger.info("asaas.notice_without_own_account", { eventId: event.eventId, supplierId });
+    return;
+  }
+  const result = await syncAsaasCharge(context, { account, chargeId: event.paymentId });
+  if (result.kind === "ignored") {
+    logger.info("asaas.notice_ignored", { eventId: event.eventId, reason: result.reason });
+  }
+}
+
+/**
+ * POST /api/webhooks/asaas: a notice from one of the suppliers' Asaas accounts, a subaccount or
+ * the supplier's own account (`?fornecedor=<id>`, with that supplier's token). Its token is
  * checked first; the charge or the account is then read back from Asaas (the notice only names
  * it). Every accepted notice answers 200, even when Asaas could not be read back: Asaas pauses a
  * webhook after 15 failures in a row, and the reconciliation job reads every open payment anyway.
@@ -57,8 +106,9 @@ export async function handleAsaasWebhook(request: Request): Promise<Response> {
   if (context === null) {
     return reply(404, { error: "pagamento protegido pelo Asaas desligado" });
   }
+  const sender = noticeSender(request);
   const token = request.headers.get(ASAAS_WEBHOOK_TOKEN_HEADER);
-  if (!isValidAsaasWebhookToken(token, context.settings.webhookToken)) {
+  if (sender === null || !isValidAsaasWebhookToken(token, expectedToken(context, sender))) {
     logger.warn("asaas.notice_unauthorized", {});
     return reply(401, { error: "token inválido" });
   }
@@ -69,7 +119,9 @@ export async function handleAsaasWebhook(request: Request): Promise<Response> {
     return reply(200, { status: "ignorado" });
   }
   try {
-    await handleEvent(context, event);
+    await (sender.kind === "own_account"
+      ? handleOwnAccountEvent(context, sender.supplierId, event)
+      : handleEvent(context, event));
   } catch (error) {
     logger.warn("asaas.notice_deferred", { eventId: event.eventId, error });
   }

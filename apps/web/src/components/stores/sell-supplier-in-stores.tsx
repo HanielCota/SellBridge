@@ -3,7 +3,6 @@ import { Icon } from "@/components/icons/icon";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { STORES_LOCKED_REASON, useStoresLocked } from "@/components/stores/stores-lock";
 import { addStoreSupplierFn } from "@/features/stores/store-suppliers.functions";
 import { errorMessage } from "@/lib/errors";
 import { MarketplaceMark } from "./marketplace-mark";
@@ -68,7 +67,6 @@ function StoreChoiceAction({
       size="sm"
       className="shrink-0"
       disabled={disabled}
-      title={disabled && !isAdding ? STORES_LOCKED_REASON : undefined}
       onClick={onAdd}
     >
       <Icon icon={AddIcon} weight="bold" aria-hidden="true" />
@@ -92,7 +90,6 @@ export function SellSupplierInStores({
   supplier: SellSupplierChoice;
   stores: readonly SellSupplierStore[];
 }) {
-  const locked = useStoresLocked();
   const mutation = useAddToStore(supplier);
   if (stores.length === 0) {
     return null;
@@ -126,7 +123,7 @@ export function SellSupplierInStores({
                 store={store}
                 supplierName={supplier.name}
                 isAdding={isAdding}
-                disabled={locked || mutation.isPending}
+                disabled={mutation.isPending}
                 onAdd={() => mutation.mutate(store)}
               />
             </li>

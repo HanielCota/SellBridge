@@ -298,7 +298,7 @@ export function presentNotification(event: NotificationEvent): AppNotification {
   return {
     ...base,
     id: `ticket:${event.entityId}:${event.at.getTime()}`,
-    title: "O suporte respondeu",
+    title: event.fromTeam === true ? "Mensagem da equipe SellBridge" : "O suporte respondeu",
     detail: event.subject,
     href: `/suporte/${event.entityId}`,
   };

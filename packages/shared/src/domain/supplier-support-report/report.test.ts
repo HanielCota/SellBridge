@@ -23,6 +23,7 @@ function conversation(overrides: Partial<ReportConversationRow> = {}): ReportCon
     status: "answered",
     awaitingSince: null,
     closedAt: null,
+    openedBySupplier: false,
     ...overrides,
   };
 }
@@ -67,6 +68,29 @@ describe("received conversations", () => {
     const result = report(rows, 7);
 
     expect(result.received).toEqual({ current: 2, previous: 1 });
+  });
+});
+
+describe("conversations the supplier opened", () => {
+  it("leaves them out of received and answered on time, but waits on the store's reply", () => {
+    const rows = rowsOf({
+      conversations: [
+        conversation({ createdAt: at("2026-11-10T09:00:00"), openedBySupplier: true }),
+        conversation({
+          createdAt: at("2026-11-11T09:00:00"),
+          openedBySupplier: true,
+          status: "open",
+          awaitingSince: at("2026-11-17T10:00:00"),
+        }),
+      ],
+    });
+
+    const result = report(rows);
+
+    expect(result.received).toEqual({ current: 0, previous: 0 });
+    expect(result.answeredOnTime).toEqual({ count: 0, of: 0 });
+    expect(result.subjects).toEqual([]);
+    expect(result.waiting.count).toBe(1);
   });
 });
 

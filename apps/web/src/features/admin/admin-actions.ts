@@ -14,12 +14,15 @@ export const ADMIN_ACTIONS = [
   "impersonation_ended",
   "acted_as_customer",
   "email_changed",
+  "email_confirmed_by_team",
   "profile_updated",
   "role_changed",
   "ban_changed",
   "sessions_revoked",
   "password_reset_sent",
   "onboarding_reminder_sent",
+  "team_ticket_opened",
+  "group_notice_sent",
   "region_updated",
   "store_supplier_changed",
   "store_supplier_added",
@@ -97,10 +100,30 @@ export const IMPERSONATED_ACTION_COPY: Readonly<Record<string, string>> = {
   rateMyTicket: "avaliou um chamado",
   saveOnboardingSupplier: "escolheu o fornecedor inicial",
   saveOnboardingProductSources: "alterou o fornecedor do cadastro",
+  disconnectStoreFn: "desconectou uma loja",
+  createApiKeyFn: "criou uma chave de API",
+  revokeApiKeyFn: "revogou uma chave de API",
+  createWebhookEndpointFn: "criou um webhook",
+  deleteWebhookEndpointFn: "excluiu um webhook",
+  setWebhookEndpointEnabledFn: "ligou ou desligou um webhook",
+  subscribeBilling: "assinou um plano",
+  changeBillingPlan: "mudou de plano",
+  openBillingPayment: "abriu o pagamento da mensalidade",
+  changeBillingPaymentMethod: "mudou a forma de pagamento",
+  cancelBilling: "cancelou a assinatura",
+  saveOnboardingHolder: "mudou os dados do titular",
+  createOwnBrandFn: "cadastrou a marca do fornecedor",
+  updateOwnBrandFn: "mudou os dados da empresa ou o e-mail de pedidos",
+  acceptSupplierInviteFn: "aceitou o convite de um fornecedor",
+  acceptTermsFn: "aceitou os termos de uso",
+  requestContractCodeFn: "pediu o código para assinar o contrato",
+  signContractFn: "assinou o contrato",
   // Routes outside the server functions, named "area.action".
   "support.createTicket": "abriu um chamado",
   "support.reply": "respondeu um chamado",
   "profile.update": "mudou o nome ou a foto do perfil",
+  "stores.connect": "conectou ou reconectou uma loja",
+  "resellerBling.connect": "conectou o Bling da revenda",
 };
 
 export function impersonatedActionLabel(details: AdminEventDetails | null): string {
@@ -153,6 +176,7 @@ const ACTION_COPY: Record<AdminAction, (details: AdminEventDetails | null) => st
   impersonation_ended: () => "Saiu da conta do cliente",
   acted_as_customer: (details) => `Como o cliente: ${impersonatedActionLabel(details)}`,
   email_changed: () => "Trocou o e-mail (aguarda confirmação)",
+  email_confirmed_by_team: () => "Confirmou o e-mail no lugar do cliente",
   profile_updated: () => "Editou nome ou e-mail",
   role_changed: (details) => {
     const role = CUSTOMER_ROLES.find((known) => known === details?.role);
@@ -164,6 +188,8 @@ const ACTION_COPY: Record<AdminAction, (details: AdminEventDetails | null) => st
   sessions_revoked: () => "Desconectou o cliente de todos os aparelhos",
   password_reset_sent: () => "Enviou redefinição de senha",
   onboarding_reminder_sent: () => "Enviou lembrete dos primeiros passos",
+  team_ticket_opened: () => "Abriu um chamado com uma mensagem da equipe",
+  group_notice_sent: () => "Mandou uma mensagem da equipe para um grupo de revendedores",
   // Kept for the history of accounts changed before the address stopped being asked for.
   region_updated: (details) => `Mudou a região${details?.state ? ` para ${details.state}` : ""}`,
   // Kept for the history of shops changed while each one sold a single supplier.

@@ -21,7 +21,6 @@ import { database } from "@/lib/server/database";
 import { resellerBlingSaveRefusal, type ResellerBlingSave } from "./reseller-bling-connection";
 
 const BLING = { provider: "bling" } as const;
-const VISIT_REFUSAL = "Durante a visita da equipe não dá para mudar o Bling da conta.";
 
 /** Where the reseller's own Bling stands, as Integrações shows it. */
 export type ResellerBlingStatus =
@@ -86,17 +85,12 @@ export async function loadResellerBling(tenantId: string): Promise<ResellerBling
  * Saves the note's settings and whether the Bling issues the sale notes, after checking the
  * chosen operation and payment methods are active ones of the reseller's Bling.
  *
- * @throws {AppError} CONFLICT when the team is visiting, the Bling is not connected or a choice
- * is not in it.
+ * @throws {AppError} CONFLICT when the Bling is not connected or a choice is not in it.
  */
 export async function saveResellerBling(input: {
   tenantId: string;
-  impersonatedBy: string | null;
   save: ResellerBlingSave;
 }): Promise<ResellerBlingView> {
-  if (input.impersonatedBy !== null) {
-    throw conflictError(VISIT_REFUSAL);
-  }
   const current = await loadResellerBling(input.tenantId);
   if (current.status !== "connected") {
     throw conflictError("Conecte o seu Bling antes de salvar.");
@@ -123,13 +117,7 @@ export async function saveResellerBling(input: {
 }
 
 /** Forgets the reseller's Bling; its parcels go back to waiting for the reseller's note. */
-export async function disconnectResellerBling(input: {
-  tenantId: string;
-  impersonatedBy: string | null;
-}): Promise<void> {
-  if (input.impersonatedBy !== null) {
-    throw conflictError(VISIT_REFUSAL);
-  }
+export async function disconnectResellerBling(input: { tenantId: string }): Promise<void> {
   await deleteResellerErpConnection(database, { tenantId: input.tenantId, ...BLING });
   logger.info("reseller_bling.disconnected", { tenantId: input.tenantId });
 }

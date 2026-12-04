@@ -1,6 +1,10 @@
 import { conflictError } from "@sellbridge/shared/errors";
 import type { SupplierConversationTopicId } from "@sellbridge/shared/supplier-conversation-topics";
-import type { TicketCategory, TicketPriority } from "@sellbridge/shared/ticket-rules";
+import {
+  TEAM_NOTICE_SITUATION_ID,
+  type TicketCategory,
+  type TicketPriority,
+} from "@sellbridge/shared/ticket-rules";
 import type { Database, Transaction } from "../client.ts";
 import { ticketMessages, tickets } from "../schema/index.ts";
 import { insertAttachments, type NewAttachment } from "./support.ts";
@@ -124,6 +128,55 @@ export async function createTicket(
         shownAt: new Date(now.getTime() - ASSISTANT_NOTE_LEAD_MILLISECONDS),
       });
     }
+    return { ticketId: ticket.id };
+  });
+}
+
+/**
+ * Opens a ticket on a reseller's account with a message from the team. It reads as support
+ * already answered (`answered`, nothing owed), so it lands in the reseller's bell and never
+ * sits in the team's queue as late.
+ */
+export async function openTeamTicket(
+  database: Database,
+  input: {
+    tenantId: string;
+    /** The reseller the ticket belongs to, as if they had opened it. */
+    customerId: string;
+    /** The team member who wrote the message. */
+    authorId: string;
+    subject: string;
+    body: string;
+    now?: Date;
+  },
+): Promise<{ ticketId: string }> {
+  const now = input.now ?? new Date();
+  return database.transaction(async (transaction) => {
+    const [ticket] = await transaction
+      .insert(tickets)
+      .values({
+        tenantId: input.tenantId,
+        createdById: input.customerId,
+        status: "answered",
+        category: "other",
+        priority: "normal",
+        subject: input.subject,
+        situationId: TEAM_NOTICE_SITUATION_ID,
+        awaitingSince: null,
+        createdAt: now,
+        updatedAt: now,
+      })
+      .returning({ id: tickets.id });
+    if (!ticket) {
+      throw conflictError("Não foi possível abrir o chamado");
+    }
+    await transaction.insert(ticketMessages).values({
+      ticketId: ticket.id,
+      authorId: input.authorId,
+      isAdmin: true,
+      body: input.body,
+      createdAt: now,
+    });
     return { ticketId: ticket.id };
   });
 }

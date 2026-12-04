@@ -16,6 +16,9 @@ describe("describeAdminEvent", () => {
   it("tells the visit as the customer apart, with what the admin did there", () => {
     expect(describeAdminEvent("impersonation_ended", null)).toBe("Saiu da conta do cliente");
     expect(describeAdminEvent("email_changed", null)).toBe("Trocou o e-mail (aguarda confirmação)");
+    expect(describeAdminEvent("email_confirmed_by_team", null)).toBe(
+      "Confirmou o e-mail no lugar do cliente",
+    );
     expect(describeAdminEvent("acted_as_customer", { action: "forwardOrderFn" })).toBe(
       "Como o cliente: encaminhou um pedido",
     );

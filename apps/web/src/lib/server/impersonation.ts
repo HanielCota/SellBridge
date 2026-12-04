@@ -6,7 +6,6 @@ import { isRecordedImpersonatedCall, type ImpersonatedCall } from "./impersonati
 
 export {
   assertAllowedWhileImpersonating,
-  assertVisitKeepsOrdersEmail,
   BLOCKED_WHILE_IMPERSONATING,
   isRecordedImpersonatedCall,
   QUIET_WHILE_IMPERSONATING,

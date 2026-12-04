@@ -77,10 +77,33 @@ async function signedInRequester(request: Request) {
 }
 
 /**
+ * A browser follows these routes, so an unexpected failure (database, session) is logged for
+ * Problemas and the supplier lands on the import page with a notice, not a bare error page.
+ */
+async function landOnImportPageWhenFailing(
+  event: string,
+  request: Request,
+  run: () => Promise<Response>,
+): Promise<Response> {
+  try {
+    return await run();
+  } catch (error) {
+    logger.error(`${event}.failed`, { error });
+    return importPage(request, "falhou");
+  }
+}
+
+/**
  * GET /api/integracoes/bling/conectar?fornecedor=<id>: a member of that supplier's profile is
  * sent to Bling's consent page with a one-time state.
  */
 export async function handleBlingConnectStart(request: Request): Promise<Response> {
+  return landOnImportPageWhenFailing("bling.connect_start", request, async () =>
+    startBlingConnect(request),
+  );
+}
+
+async function startBlingConnect(request: Request): Promise<Response> {
   const requester = await signedInRequester(request);
   if (requester === null) {
     return loginPage(request);
@@ -149,6 +172,12 @@ async function saveConnection(input: { supplierId: string; userId: string; code:
  * a reseller started goes on to the reseller's own connection.
  */
 export async function handleBlingConnectCallback(request: Request): Promise<Response> {
+  return landOnImportPageWhenFailing("bling.connect_callback", request, async () =>
+    finishBlingConnect(request),
+  );
+}
+
+async function finishBlingConnect(request: Request): Promise<Response> {
   const requester = await signedInRequester(request);
   if (requester === null) {
     return loginPage(request);

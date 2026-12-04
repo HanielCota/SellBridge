@@ -107,4 +107,16 @@ describe("presentConversation", () => {
       { orderId: "order-1", externalOrderId: "MLB-123" },
     ]);
   });
+
+  it("tells whether the store wrote yet, so a conversation the supplier opened reads as such", () => {
+    const openedBySupplier: TicketThread = {
+      ...THREAD,
+      messages: THREAD.messages.filter((item) => item.isAdmin),
+    };
+
+    expect(presentConversation(THREAD, [], "reseller").conversation.storeHasWritten).toBe(true);
+    expect(presentConversation(openedBySupplier, [], "reseller").conversation.storeHasWritten).toBe(
+      false,
+    );
+  });
 });

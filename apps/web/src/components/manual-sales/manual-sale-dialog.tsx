@@ -66,6 +66,7 @@ function useRecordManualSale(onRecorded: () => void) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["operations"] }),
         queryClient.invalidateQueries({ queryKey: ["billing"] }),
+        queryClient.invalidateQueries({ queryKey: ["manual-sale-sold-before"] }),
       ]);
       await navigate({ to: "/pedidos/$orderId", params: { orderId } });
     },

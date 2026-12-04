@@ -18,6 +18,7 @@ import {
 import { CustomerScore } from "@/components/admin/customer-cells";
 import { CustomerContactDetails } from "@/components/admin/customer-contact-details";
 import { CustomerHolderCard } from "@/components/admin/customer-holder-card";
+import { CustomerNoticeButton } from "@/components/admin/customer-notice-dialog";
 import {
   CustomerRecordSection,
   customerSectionCounts,
@@ -87,6 +88,21 @@ function impersonationBlocker(detail: CustomerDetail, isSelf: boolean) {
   }
   if (!access.canManage) {
     return "Só um dono da plataforma entra nesta conta";
+  }
+  return null;
+}
+
+/** Why the team can't open a ticket for this account, or null when it can (the server checks too). */
+function noticeBlocker(detail: CustomerDetail): string | null {
+  const { customer } = detail;
+  if (isStaffRole(customer.role)) {
+    return "Contas da equipe não recebem chamados";
+  }
+  if (customer.banned) {
+    return "Desbloqueie a conta para abrir um chamado";
+  }
+  if (customer.tenantId === null || customer.tenantId === "") {
+    return "O cliente ainda não criou a loja no SellBridge";
   }
   return null;
 }
@@ -234,10 +250,13 @@ function CustomerPage() {
         <AdminTabs label="Seções da ficha" tabs={sectionTabs(detail, search)} current={section} />
       }
       actions={
-        <ImpersonateButton
-          userId={detail.customer.id}
-          disabledReason={impersonationBlocker(detail, isSelf)}
-        />
+        <div className="flex flex-wrap gap-2">
+          <CustomerNoticeButton customer={detail.customer} disabledReason={noticeBlocker(detail)} />
+          <ImpersonateButton
+            userId={detail.customer.id}
+            disabledReason={impersonationBlocker(detail, isSelf)}
+          />
+        </div>
       }
     >
       <AdminDetailLayout

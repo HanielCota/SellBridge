@@ -27,6 +27,7 @@ export async function listOrderCheckStores(
       status: storeConnections.status,
       accessTokenEnc: storeConnections.accessTokenEnc,
       connectedAt: storeConnections.connectedAt,
+      updatedAt: storeConnections.updatedAt,
     })
     .from(storeConnections)
     .where(
