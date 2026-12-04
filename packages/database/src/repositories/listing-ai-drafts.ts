@@ -1,7 +1,12 @@
 import { LISTING_AI_AUTOMATIC_ATTEMPT } from "@sellbridge/shared/listing-ai";
-import { and, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import { and, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
-import { listingAiDrafts as drafts, organization, supplierProducts } from "../schema/index.ts";
+import {
+  listingAiDrafts as drafts,
+  listings,
+  organization,
+  supplierProducts,
+} from "../schema/index.ts";
 
 /** Attempts per photo (and for the description); a failed attempt does not count. */
 export const LISTING_AI_MAX_ATTEMPTS = 3;
@@ -130,6 +135,27 @@ export async function reserveAutomaticListingAiDraft(
   }
 
   return { outcome: "reserved", id: reserved.id };
+}
+
+/**
+ * Puts a gallery with the AI cover on a listing that still uses the supplier photos; a gallery the
+ * reseller chose on the publish screen is never replaced.
+ */
+export async function putAiGalleryOnListing(
+  database: Database,
+  scope: { tenantId: string; listingId: string },
+  imageUrls: readonly string[],
+): Promise<void> {
+  await database
+    .update(listings)
+    .set({ imageUrls: [...imageUrls] })
+    .where(
+      and(
+        eq(listings.id, scope.listingId),
+        eq(listings.tenantId, scope.tenantId),
+        isNull(listings.imageUrls),
+      ),
+    );
 }
 
 /** What the worker needs to run one reserved attempt. */
