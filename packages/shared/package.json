@@ -67,6 +67,7 @@
     "./report-period": "./src/domain/report-period.ts",
     "./sale-date": "./src/domain/sale-date.ts",
     "./time": "./src/domain/time.ts",
+    "./brazil-time": "./src/domain/brazil-time.ts",
     "./text": "./src/domain/text.ts",
     "./import-category": "./src/domain/import-category.ts",
     "./bulk-publish-plan": "./src/domain/bulk-publish-plan.ts",

@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import type { SupplierReportShipment } from "@sellbridge/database/repositories";
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
 import { acceptOutcome, dispatchOutcome } from "@sellbridge/shared/supplier-panel-health";
@@ -28,7 +29,7 @@ const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
   month: "2-digit",
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /** The Pedidos tab that lists a parcel in this status, so the link finds it by its number. */

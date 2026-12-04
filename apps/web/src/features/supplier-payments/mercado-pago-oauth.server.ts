@@ -11,11 +11,11 @@ import {
   upsertSupplierPaymentAccount,
 } from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
-import { auth } from "@/lib/server/auth";
 import { appOriginFor } from "@/lib/server/app-origin";
 import { database } from "@/lib/server/database";
 import { tokenCipher } from "@/lib/server/marketplaces";
 import { listMemberships, type Membership } from "@/lib/server/membership";
+import { findLiveSession } from "@/lib/server/tenant-session";
 import { mercadoPagoRedirectUri, mercadoPagoSettings } from "./mercado-pago-accounts.server";
 import {
   mercadoPagoCallbackQuerySchema,
@@ -66,7 +66,7 @@ function loginPage(request: Request) {
 }
 
 async function signedInRequester(request: Request) {
-  const session = await auth.api.getSession({ headers: request.headers });
+  const session = await findLiveSession(request.headers);
   if (session === null) {
     return null;
   }

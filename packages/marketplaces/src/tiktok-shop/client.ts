@@ -99,20 +99,21 @@ function isRetryableRefusal(code: number, status: number, isIdempotent: boolean)
 function refusalError(
   envelope: TikTokShopEnvelope | null,
   status: number,
-  isIdempotent: boolean,
+  request: { readonly isIdempotent: boolean; readonly path: string },
 ): AppError {
-  if (isTokenRefusal(envelope, status)) {
-    return marketplaceAuthError();
-  }
   const code = envelope?.code ?? 0;
   logger.warn("tiktok_shop.refused", {
     status,
+    path: request.path,
     code,
     message: forLog(envelope?.message),
     requestId: forLog(envelope?.request_id),
   });
+  if (isTokenRefusal(envelope, status)) {
+    return marketplaceAuthError();
+  }
   return marketplaceError(explainTikTokShopError(code, status), {
-    retryable: isRetryableRefusal(code, status, isIdempotent),
+    retryable: isRetryableRefusal(code, status, request.isIdempotent),
     status,
     causes: code === 0 ? [] : [String(code)],
   });
@@ -132,14 +133,14 @@ async function readEnvelope(response: Response): Promise<TikTokShopEnvelope | nu
 async function readData<TResponse>(
   response: Response,
   schema: z.ZodType<TResponse>,
-  isIdempotent: boolean,
+  request: { readonly isIdempotent: boolean; readonly path: string },
 ): Promise<TResponse> {
   const envelope = await readEnvelope(response);
   if (!response.ok || envelope === null || envelope.code !== 0) {
     if (response.ok && envelope === null) {
       throw marketplaceError("Resposta inesperada do TikTok Shop", { retryable: false });
     }
-    throw refusalError(envelope, response.status, isIdempotent);
+    throw refusalError(envelope, response.status, request);
   }
   const parsed = schema.safeParse(envelope.data);
   if (!parsed.success) {
@@ -192,7 +193,10 @@ export async function requestShop<TResponse>(
     { method: request.method, headers, body: request.form ?? body },
     context.config.retry,
   );
-  return readData(response, request.schema, request.method === "GET");
+  return readData(response, request.schema, {
+    isIdempotent: request.method === "GET",
+    path: request.path,
+  });
 }
 
 /**
@@ -210,5 +214,5 @@ export async function requestToken<TResponse>(
     { method: "GET", headers: { accept: "application/json" } },
     { ...context.config.retry, retries: 0 },
   );
-  return readData(response, request.schema, false);
+  return readData(response, request.schema, { isIdempotent: false, path: request.path });
 }

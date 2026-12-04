@@ -1,4 +1,5 @@
 import type { AppError } from "@sellbridge/shared/errors";
+import { logger } from "@sellbridge/shared/logger";
 import { marketplaceAuthError, marketplaceError } from "../errors.ts";
 import type { AuthorizationRequest, CodeExchange, ConnectedShop, OAuthTokens } from "../types.ts";
 import {
@@ -93,9 +94,11 @@ async function readConnectedShop(
     shopId,
   });
   if (info.region !== HOME_REGION) {
+    logger.warn("shopee.connect_refused", { reason: "not_brazil", region: info.region });
     throw marketplaceError("Conecte uma loja da Shopee do Brasil.", { retryable: false });
   }
   if (info.status !== ACTIVE_SHOP_STATUS) {
+    logger.warn("shopee.connect_refused", { reason: "shop_inactive", shopStatus: info.status });
     throw marketplaceError(
       "A loja está bloqueada ou congelada na Shopee. Resolva na Central do Vendedor e conecte de novo.",
       { retryable: false },
@@ -117,6 +120,7 @@ export async function exchangeCode(
 ): Promise<{ tokens: OAuthTokens; shop: ConnectedShop }> {
   const shopId = shopIdNumber(exchange.externalShopId);
   if (shopId === null) {
+    logger.warn("shopee.connect_refused", { reason: "no_shop_id" });
     throw marketplaceError(
       "A Shopee não informou a loja. Entre com a conta da loja (não com a conta principal) e conecte de novo.",
       { retryable: false },

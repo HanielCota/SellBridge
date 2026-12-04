@@ -1,3 +1,4 @@
+import { brazilDay } from "../brazil-time.ts";
 import { SUPPORT_HOURS } from "../support-hours.ts";
 import { DAY_MILLISECONDS } from "../time.ts";
 import type { SupportBucket } from "./types.ts";
@@ -6,13 +7,6 @@ import type { SupportBucket } from "./types.ts";
  * Dates on the Brasília calendar, whatever the server's zone: the day a reply counts for, the
  * bucket a ticket falls in and the cell of the hours heatmap.
  */
-
-const brazilDate = new Intl.DateTimeFormat("en-CA", {
-  timeZone: SUPPORT_HOURS.timeZone,
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
 
 // `h23` keeps midnight as 0; some engines report it as 24 under the default cycle.
 const brazilClock = new Intl.DateTimeFormat("en-US", {
@@ -31,11 +25,6 @@ const WEEKDAY_INDEX: Readonly<Record<string, number>> = {
   Sat: 5,
   Sun: 6,
 };
-
-/** YYYY-MM-DD of `date` in Brasília. */
-export function brazilDay(date: Date): string {
-  return brazilDate.format(date);
-}
 
 /** Calendar arithmetic on a YYYY-MM-DD string, free of time zones. */
 export function shiftDay(day: string, days: number): string {

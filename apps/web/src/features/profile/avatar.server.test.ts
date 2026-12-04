@@ -107,3 +107,35 @@ describe("profile photo during a visit", () => {
     expect(mocks.updateUser).not.toHaveBeenCalled();
   });
 });
+
+describe("profile photo during a visit by a team member who may still visit", () => {
+  const TWO_HOURS_IN_MS = 2 * 60 * 60 * 1000;
+
+  beforeEach(() => {
+    mocks.findVisitingStaff.mockResolvedValue({ role: "admin", banned: false });
+  });
+
+  it("refuses an upload once the visit is past its hour", async () => {
+    mocks.getSession.mockResolvedValue({
+      user: { id: "customer-2", image: null },
+      session: { impersonatedBy: "admin-1", createdAt: new Date(Date.now() - TWO_HOURS_IN_MS) },
+    });
+
+    const response = await handleUploadAvatar(upload());
+
+    expect(response.status).toBe(401);
+    expect(mocks.put).not.toHaveBeenCalled();
+  });
+
+  it("saves the photo while the visit is still on", async () => {
+    mocks.getSession.mockResolvedValue({
+      user: { id: "customer-3", image: null },
+      session: { impersonatedBy: "admin-1", createdAt: new Date() },
+    });
+
+    const response = await handleUploadAvatar(upload());
+
+    expect(response.status).toBe(200);
+    expect(mocks.put).toHaveBeenCalledTimes(1);
+  });
+});

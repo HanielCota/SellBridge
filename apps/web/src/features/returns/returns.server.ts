@@ -12,12 +12,11 @@ import { logger } from "@sellbridge/shared/logger";
 import { parseBrlToCents } from "@sellbridge/shared/money";
 import { statedReasonSchema, supplierAnswerSchema } from "@sellbridge/shared/return-policy";
 import { hasStaffPermission } from "@sellbridge/shared/staff-access";
-import { auth } from "@/lib/server/auth";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { assertSameOrigin, handleApi, jsonResponse } from "@/lib/server/http";
 import { recordImpersonatedCall } from "@/lib/server/impersonation";
-import { requireTenantRequest } from "@/lib/server/tenant-session";
+import { findLiveSession, requireTenantRequest } from "@/lib/server/tenant-session";
 import { requestStockSync } from "@/lib/server/stock-sync";
 import { fileStorage } from "@/lib/server/storage";
 import {
@@ -154,8 +153,8 @@ export function handleSupplierAnswer(request: Request, claimIdParam: string | un
 export function handleDownloadReturnPhoto(request: Request, photoIdParam: string | undefined) {
   return handleApi("returns.photo_download", async () => {
     const photoId = parseId(photoIdParam, "Foto");
-    const session = await auth.api.getSession({ headers: request.headers });
-    if (!session) {
+    const session = await findLiveSession(request.headers);
+    if (session === null) {
       return jsonResponse(401, { error: "Faça login para ver as fotos" });
     }
     const tenantId = hasStaffPermission(session.user.role, "support.answer")

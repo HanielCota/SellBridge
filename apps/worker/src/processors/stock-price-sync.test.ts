@@ -146,6 +146,14 @@ const sync = createStockPriceSyncProcessor({
   showcaseUnits: 0,
 });
 
+/** The earlier runs left it resting (backoff after permanent failures); the next run must reach it. */
+async function endFailingTargetRest(): Promise<void> {
+  await database
+    .update(schema.listingTargets)
+    .set({ syncPermanentFailures: 0, syncRetryAfter: null })
+    .where(eq(schema.listingTargets.id, failingTargetId));
+}
+
 describe("stock-price-sync processor", () => {
   // Runs first, while both targets still need a sync. Regression: the budget was checked only
   // between batches of 200, so one batch in an outage held the queue for hours.
@@ -227,6 +235,7 @@ describe("stock-price-sync processor", () => {
   });
 
   it("records the failed attempt so the target goes to the back of the queue", async () => {
+    await endFailingTargetRest();
     const summary = await sync();
     expect(summary.failed).toBeGreaterThanOrEqual(1);
     const row = await database.query.listingTargets.findFirst({
@@ -282,6 +291,7 @@ describe("stock-price-sync processor", () => {
   });
 
   it("sends a failing target only once per run, however many batches follow", async () => {
+    await endFailingTargetRest();
     let attemptsOnDeletedItem = 0;
     const countingSync = createStockPriceSyncProcessor({
       database,

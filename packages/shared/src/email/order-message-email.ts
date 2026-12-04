@@ -1,10 +1,11 @@
+import { BRAZIL_TIME_ZONE } from "../domain/brazil-time.ts";
 import { renderNoticeEmail, type RenderedEmail } from "./layout.ts";
 
 const DATE = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 const FOOTNOTE =

@@ -13,12 +13,10 @@ import { auth, isGoogleSignInEnabled } from "@/lib/server/auth";
 import { buyerQuestionsEnabled } from "@/lib/server/buyer-questions-switch";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
-import { hasVisitEnded } from "@/lib/server/impersonation-window";
 import { listMemberships } from "@/lib/server/membership";
-import { findVisitingStaff } from "@/lib/server/visiting-staff";
 import { DEFAULT_RETURN_PATH } from "@/features/admin/impersonation-return";
 import { staffMiddleware } from "@/lib/server/middleware";
-import { resolveProfileId } from "@/lib/server/tenant-session";
+import { readSession, resolveProfileId } from "@/lib/server/tenant-session";
 import { requestedProfileOf } from "@/lib/profile-param";
 import { ADMIN_MODE_COOKIE } from "@/features/auth/admin-mode-cookie";
 import {
@@ -91,13 +89,14 @@ export interface AppSession {
 
 export const getAppSession = createServerFn({ method: "GET" }).handler(
   async (): Promise<AppSession | null> => {
-    const session = await auth.api.getSession({ headers: getRequestHeaders() });
-    if (!session) {
+    const reading = await readSession(getRequestHeaders());
+    if (reading.status === "signed_out") {
       return null;
     }
-    if (await hasVisitEnded(session.session, findVisitingStaff)) {
+    if (reading.status === "visit_ended") {
       return leaveEndedVisit();
     }
+    const { session } = reading;
     const role = session.user.role ?? "user";
     // Runs before every navigation and hover preload, so the two lookups go out together.
     const [profile, termsAccepted, contractSigningSince] = await Promise.all([
