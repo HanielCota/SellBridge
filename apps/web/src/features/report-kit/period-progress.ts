@@ -1,4 +1,5 @@
-import { brazilDateOf, brazilMonthOf, type ReportPeriod } from "@sellbridge/shared/report-period";
+import { brazilDay } from "@sellbridge/shared/brazil-time";
+import { brazilMonthOf, type ReportPeriod } from "@sellbridge/shared/report-period";
 import type {
   SupportPerformanceReport,
   SupportPeriod,
@@ -23,7 +24,7 @@ export function runningPeriodLabel(span: CalendarSpan, now: Date): string | null
     return brazilMonthOf(now) === span.month ? RUNNING_LABELS.month : null;
   }
   if (span.unit === "day") {
-    return brazilDateOf(now) === span.date ? RUNNING_LABELS.day : null;
+    return brazilDay(now) === span.date ? RUNNING_LABELS.day : null;
   }
   return null;
 }
