@@ -90,7 +90,7 @@ function TicketSituationCell({ ticket }: { ticket: StaffTicketSummary }) {
 function TicketClientCell({ ticket }: { ticket: StaffTicketSummary }) {
   const detail = `${REQUESTER_KIND_LABELS[ticket.tenantKind]} · ${ticket.createdByEmail}`;
   return (
-    <div className="w-64 space-y-0.5">
+    <div className="w-40 space-y-0.5 2xl:w-64">
       <p className="truncate" title={ticket.tenantName}>
         {ticket.tenantName}
       </p>
