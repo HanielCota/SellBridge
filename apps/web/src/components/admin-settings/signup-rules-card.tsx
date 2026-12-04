@@ -2,12 +2,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { AdminPanel, AdminStatus } from "@/components/admin-console";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { saveSignupRulesFn } from "@/features/signup-rules/signup-rules.functions";
 import { signupRulesQueryOptions } from "@/features/signup-rules/signup-rules.queries";
 import { errorMessage } from "@/lib/errors";
-import { SaveConsequence, SettingQueryState, SinceLine } from "./setting-parts";
+import { SaveConsequence, SaveSettingButton, SettingQueryState, SinceLine } from "./setting-parts";
 
 function useSaveSignupRules() {
   const queryClient = useQueryClient();
@@ -52,13 +51,12 @@ function SignupRulesForm({ storedEnabled }: { storedEnabled: boolean }) {
       </div>
       {changed ? <SaveConsequence lines={consequenceLines(enabled)} /> : null}
       <div>
-        <Button
-          variant="secondary"
-          disabled={!changed || save.isPending}
-          onClick={() => save.mutate(enabled)}
-        >
-          {save.isPending ? "Salvando…" : "Salvar"}
-        </Button>
+        <SaveSettingButton
+          label="Salvar"
+          changed={changed}
+          pending={save.isPending}
+          onSave={() => save.mutate(enabled)}
+        />
       </div>
     </div>
   );

@@ -50,10 +50,11 @@ function forLog(text: string | undefined): string | undefined {
 }
 
 /** The screen only names the code; the marketplace's own words stay here for support. */
-export function logRefusal(raw: unknown, status: number): void {
+export function logRefusal(raw: unknown, status: number, path: string): void {
   const body = errorBodySchema.safeParse(raw);
   logger.warn("mercado_livre.refused", {
     status,
+    path,
     error: forLog(body.success ? body.data.error : undefined),
     message: forLog(body.success ? body.data.message : undefined),
     causes: blockingCauses(raw).map((cause) => ({
@@ -67,14 +68,17 @@ export function logRefusal(raw: unknown, status: number): void {
  * A 5xx on a POST/PATCH (creating an item, rotating a single-use refresh token) does not say
  * whether it took effect, so it is reported as permanent instead of letting a job repeat it.
  */
-async function readError(response: Response, isIdempotent: boolean): Promise<AppError> {
+async function readError(
+  response: Response,
+  request: { readonly isIdempotent: boolean; readonly path: string },
+): Promise<AppError> {
   const raw = await readMercadoLivreJson(response);
   const body = errorBodySchema.safeParse(raw);
+  logRefusal(raw, response.status, request.path);
   if (response.status === 401 || (body.success && body.data.error === "invalid_grant")) {
     return marketplaceAuthError();
   }
-  const retryable = response.status === 429 || (isIdempotent && response.status >= 500);
-  logRefusal(raw, response.status);
+  const retryable = response.status === 429 || (request.isIdempotent && response.status >= 500);
   return marketplaceError(explainMercadoLivreError(raw, response.status), {
     retryable,
     status: response.status,
@@ -101,7 +105,10 @@ export async function requestJson<TResponse>(
     context.config.retry,
   );
   if (!response.ok) {
-    throw await readError(response, isIdempotentMethod(requestInit.method));
+    throw await readError(response, {
+      isIdempotent: isIdempotentMethod(requestInit.method),
+      path: new URL(url).pathname,
+    });
   }
   const parsed = request.schema.safeParse(await readMercadoLivreJson(response));
   if (!parsed.success) {

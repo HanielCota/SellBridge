@@ -2,6 +2,14 @@ import type { ReactNode } from "react";
 import { AdminPage } from "@/components/admin-console";
 import { SupplierAreaTabs, type SupplierAreaView } from "./supplier-area-tabs";
 
+/** The open tab names the page, so each view reads as its own screen. */
+const TITLES: Readonly<Record<SupplierAreaView, string>> = {
+  "products-review": "Produtos em análise",
+  approval: "Cadastros em análise",
+  all: "Fornecedores",
+  "no-panel": "Fornecedores sem painel",
+};
+
 const DESCRIPTIONS: Readonly<Record<SupplierAreaView, string>> = {
   "products-review":
     "Produtos que os fornecedores enviaram. Aprove ou reprove do mais antigo ao mais novo.",
@@ -26,7 +34,7 @@ export function SupplierAreaPage({
 }) {
   return (
     <AdminPage
-      title="Fornecedores"
+      title={TITLES[view]}
       description={DESCRIPTIONS[view]}
       tabs={
         <SupplierAreaTabs

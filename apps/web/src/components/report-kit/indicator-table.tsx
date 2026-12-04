@@ -40,15 +40,21 @@ export function headline(row: ReportMetricRow): {
 export function ChangeCell({
   row,
   align = "end",
+  running = null,
 }: {
   row: ReportMetricRow;
   /** "start" in a card, where the comparison reads under the figure. */
   align?: "start" | "end";
+  /** "mês em andamento" while the period runs: said instead of a change that is not final. */
+  running?: string | null;
 }) {
   const { value, format } = headline(row);
   const change = reportChange(value, row.previous, format, row.sense);
   if (change === null || row.previous === null) {
     return <span className="text-muted-foreground">—</span>;
+  }
+  if (running !== null) {
+    return <span className="text-muted-foreground">{running}</span>;
   }
   const Arrow = ARROWS[change.direction];
   return (
@@ -124,20 +130,37 @@ function meterHint(row: ReportMetricRow): string | undefined {
   return `Fora da meta: faltam ${points} para voltar a ${targetLabel(row.target, row.rateFormat)}.`;
 }
 
+/** The change and the earlier value; while the period runs, only the word that says so. */
+function changeParts(row: ReportMetricRow, running: string | null): (string | undefined)[] {
+  const { value, format } = headline(row);
+  const change = reportChange(value, row.previous, format, row.sense);
+  if (change === null || row.previous === null) {
+    return [];
+  }
+  if (running !== null) {
+    return [running];
+  }
+  return [change.amount, `antes ${formatReportValue(row.previous, format)}`];
+}
+
 /** The goal's verdict, the change and the earlier value, in one pill colored by the verdict. */
-function ChangePill({ row, tone }: { row: ReportMetricRow; tone: ChangeTone }) {
+function ChangePill({
+  row,
+  tone,
+  running,
+}: {
+  row: ReportMetricRow;
+  tone: ChangeTone;
+  running: string | null;
+}) {
   const { value, format } = headline(row);
   const change = reportChange(value, row.previous, format, row.sense);
   const goal = targetStatus(value, row.target);
   if (change === null && goal === null) {
     return null;
   }
-  const parts = [
-    goal?.label,
-    change === null ? undefined : change.amount,
-    row.previous === null ? undefined : `antes ${formatReportValue(row.previous, format)}`,
-  ].filter((part) => part !== undefined);
-  const Arrow = change === null ? null : ARROWS[change.direction];
+  const parts = [goal?.label, ...changeParts(row, running)].filter((part) => part !== undefined);
+  const Arrow = change === null || running !== null ? null : ARROWS[change.direction];
   return (
     <Hint label={pillHint(row)}>
       <span
@@ -192,8 +215,8 @@ function IndicatorValue({ row }: { row: ReportMetricRow }) {
   );
 }
 
-function IndicatorItem({ row }: { row: ReportMetricRow }) {
-  const tone = indicatorTone(row);
+function IndicatorItem({ row, running }: { row: ReportMetricRow; running: string | null }) {
+  const tone = indicatorTone(row, running !== null);
   const base = baseLine(row);
   return (
     <li className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 border-t border-border py-3 @3xl:grid-cols-[auto_minmax(0,1fr)_minmax(0,14rem)_17rem] @3xl:gap-x-6">
@@ -210,7 +233,7 @@ function IndicatorItem({ row }: { row: ReportMetricRow }) {
         <IndicatorValue row={row} />
       </span>
       <span className="col-start-2 @3xl:col-start-auto @3xl:justify-self-end">
-        <ChangePill row={row} tone={tone} />
+        <ChangePill row={row} tone={tone} running={running} />
       </span>
     </li>
   );
@@ -242,11 +265,14 @@ export function IndicatorTable({
   rows,
   nested = false,
   actions,
+  running = null,
 }: {
   rows: readonly ReportIndicatorRow[];
   /** Inside another card: no border of its own, gray, with white groups. */
   nested?: boolean;
   actions?: ReactNode;
+  /** "mês em andamento" while the period runs: no red or green change until it is over. */
+  running?: string | null;
 }) {
   return (
     <ReportCard
@@ -275,7 +301,7 @@ export function IndicatorTable({
             {/* Sized by its own width: inside another card the four columns need more room. */}
             <ul className="@container">
               {group.rows.map((row) => (
-                <IndicatorItem key={row.label} row={row} />
+                <IndicatorItem key={row.label} row={row} running={running} />
               ))}
             </ul>
           </section>

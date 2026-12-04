@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { logger } from "@sellbridge/shared/logger";
 import { isMarketplaceAuthError, isMarketplaceError } from "../errors.ts";
 import { createBlingClient, type BlingAccountAccess } from "./client.ts";
 import { blingAuthorizationUrl, exchangeBlingCode, refreshBlingTokens } from "./oauth.ts";
@@ -432,5 +433,67 @@ describe("readBlingCatalog", () => {
 
     expect(catalog.items).toHaveLength(2);
     expect(catalog.truncated).toBe(true);
+  });
+});
+
+describe("Bling failure logs", () => {
+  it("logs the status, path and type of a refusal, counting the field messages without them", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const fetchImplementation = vi.fn<typeof fetch>(async () =>
+      json(400, {
+        error: {
+          type: "VALIDATION_ERROR",
+          message: "Erro de validação",
+          fields: [{ msg: "CPF 123.456.789-09 inválido" }],
+        },
+      }),
+    );
+    const { access } = accountAccess();
+
+    await expect(client(fetchImplementation, access).getProduct(10)).rejects.toSatisfy(
+      isMarketplaceError,
+    );
+
+    expect(warn).toHaveBeenCalledWith("bling.refused", {
+      status: 400,
+      path: "/Api/v3/produtos/10",
+      type: "VALIDATION_ERROR",
+      issues: 1,
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("123.456.789-09");
+    warn.mockRestore();
+  });
+
+  it("logs a refused token, which asks for a new connection", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const fetchImplementation = vi.fn<typeof fetch>(async () =>
+      json(400, { error: { type: "invalid_grant", message: "expired" } }),
+    );
+
+    await expect(
+      refreshBlingTokens({ fetchImplementation, credentials }, "old-refresh"),
+    ).rejects.toSatisfy(isMarketplaceAuthError);
+
+    expect(warn).toHaveBeenCalledWith(
+      "bling.refused",
+      expect.objectContaining({ status: 400, type: "invalid_grant" }),
+    );
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/old-refresh|client-secret/);
+    warn.mockRestore();
+  });
+
+  it("logs the status of an answer that is not JSON", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const fetchImplementation = vi.fn<typeof fetch>(
+      async () => new Response("<html>Bad gateway</html>", { status: 502 }),
+    );
+    const { access } = accountAccess();
+
+    await expect(client(fetchImplementation, access).getProduct(10)).rejects.toThrow(
+      "O Bling respondeu num formato inesperado",
+    );
+
+    expect(warn).toHaveBeenCalledWith("bling.unreadable_response", { status: 502 });
+    warn.mockRestore();
   });
 });

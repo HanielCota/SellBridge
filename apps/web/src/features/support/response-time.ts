@@ -1,20 +1,20 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import type { TicketStatus } from "@sellbridge/shared/schemas";
 import { isWithinSupportHours, SUPPORT_HOURS } from "@sellbridge/shared/support-hours";
 import { badgeCount } from "@/lib/badge-count";
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const TIME_ZONE = "America/Sao_Paulo";
 
 const timeOfDay = new Intl.DateTimeFormat("pt-BR", {
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 const dayAndMonth = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",
-  timeZone: TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /**

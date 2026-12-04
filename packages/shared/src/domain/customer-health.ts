@@ -1,6 +1,6 @@
 import { CUSTOMER_ISSUE_KINDS, type CustomerIssueKind } from "../schemas/admin.ts";
 import { COURTESY_WARNING_DAYS } from "./billing.ts";
-import { brazilIsoDate } from "./period-range.ts";
+import { brazilDay } from "./brazil-time.ts";
 import { DAY_MILLISECONDS } from "./time.ts";
 
 /**
@@ -199,8 +199,8 @@ function courtesyIssue(signals: CustomerSignals, now: Date): CustomerIssue | nul
 /** Whole calendar days, in Brasília, from today to the last day the plan is valid. */
 function calendarDaysToLastDay(expiresAt: Date, now: Date): number {
   // The plan ends at a moment: the day before that moment is the last one it covers.
-  const lastDay = brazilIsoDate(new Date(expiresAt.getTime() - 1));
-  const today = brazilIsoDate(now);
+  const lastDay = brazilDay(new Date(expiresAt.getTime() - 1));
+  const today = brazilDay(now);
   return Math.round((Date.parse(lastDay) - Date.parse(today)) / DAY_MILLISECONDS);
 }
 

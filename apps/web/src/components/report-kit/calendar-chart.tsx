@@ -1,8 +1,13 @@
+import { brazilDay } from "@sellbridge/shared/brazil-time";
 import { Hint } from "@/components/ui/hint";
 import { calendarWeeks } from "@/features/report-kit/calendar-weeks";
 import { formatCompactValue, formatReportValue } from "@/features/report-kit/report-format";
 import type { ReportCalendarDay } from "@/features/report-kit/report-model";
 import { cn } from "@/lib/utils";
+
+function todayInBrazil(): string {
+  return brazilDay(new Date());
+}
 
 const WEEKDAY_HEADINGS = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"] as const;
 
@@ -27,10 +32,6 @@ function dayHint(isoDate: string, day: ReportCalendarDay | undefined): string {
 }
 
 /** Today in Brazil time, `YYYY-MM-DD`, to ring the current day. */
-function todayInBrazil(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
-}
-
 function CalendarDay({
   isoDate,
   day,

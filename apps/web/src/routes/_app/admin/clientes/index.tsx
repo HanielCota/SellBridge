@@ -18,7 +18,10 @@ import {
   issueKindGroup,
   QueueTabs,
 } from "@/components/admin/customer-issues-inbox";
-import { CustomerJourneyBoard } from "@/components/admin/customer-journey-board";
+import {
+  CustomerJourneyBoard,
+  CustomerJourneySkeleton,
+} from "@/components/admin/customer-journey-board";
 import { CustomerQuickView } from "@/components/admin/customer-quick-view";
 import { CustomerRowActions } from "@/components/admin/customer-row-actions";
 import {
@@ -44,6 +47,7 @@ import { Button } from "@/components/ui/button";
 import { GroupNoticeButton } from "@/components/admin/group-notice-dialog";
 import { Hint, HintedText } from "@/components/ui/hint";
 import { Skeleton } from "@/components/ui/skeleton";
+import { AdminRowsSkeleton } from "@/components/admin-console/admin-rows-skeleton";
 import type { RankedCustomer } from "@/features/admin/customer-ranking";
 import type { adminListCustomers } from "@/features/admin/customers.functions";
 import {
@@ -485,11 +489,7 @@ function IssuesBody({ search }: { search: CustomersSearch }) {
     customerIssuesQueryOptions({ query: search.query, issue: search.issue, queue: search.queue }),
   );
   if (query.isPending) {
-    return (
-      <div className="p-5">
-        <Skeleton className="h-72 rounded-xl" aria-label="Carregando pendências" />
-      </div>
-    );
+    return <AdminRowsSkeleton label="Carregando pendências" />;
   }
   if (query.isError) {
     return <PanelError error={query.error} onRetry={() => void query.refetch()} />;
@@ -533,7 +533,7 @@ function IssuesView({ search }: { search: CustomersSearch }) {
 function JourneyView({ query: searchQuery }: { query: string | undefined }) {
   const query = useQuery(customerJourneyQueryOptions(searchQuery));
   if (query.isPending) {
-    return <Skeleton className="h-96 rounded-2xl" aria-label="Carregando jornada" />;
+    return <CustomerJourneySkeleton />;
   }
   if (query.isError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;

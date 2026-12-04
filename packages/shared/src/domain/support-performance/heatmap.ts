@@ -1,4 +1,5 @@
-import { brazilDay, brazilWeekdayHour, isSupportHour, supportHourColumns } from "./calendar.ts";
+import { brazilDay } from "../brazil-time.ts";
+import { brazilWeekdayHour, isSupportHour, supportHourColumns } from "./calendar.ts";
 import { median, minutesBetween } from "./rules.ts";
 import { subjectKeyOf } from "./subjects.ts";
 import { answeredOnTime, lateFirstResponse } from "./team.ts";

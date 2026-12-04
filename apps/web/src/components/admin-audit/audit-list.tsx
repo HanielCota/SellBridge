@@ -40,7 +40,7 @@ const SOURCE_TONES: Record<AuditEntry["source"], AdminTone> = {
 };
 
 const ROW_GRID =
-  "grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-4 gap-y-1 md:grid-cols-[3.5rem_11rem_minmax(0,1fr)_12rem_1.5rem]";
+  "grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-4 gap-y-1 md:grid-cols-[3.5rem_10rem_minmax(0,1.3fr)_minmax(12rem,0.7fr)_1.5rem]";
 
 function rowEntry(row: AuditRow): AuditEntry {
   return row.kind === "visit" ? row.start : row.entry;
@@ -58,7 +58,45 @@ function AreaDot({ entry }: { entry: AuditEntry }) {
   );
 }
 
-function Who({ entry }: { entry: AuditEntry }) {
+/** The person filter in one click: a name in the list shows only that person's actions. */
+interface ActorFilter {
+  /** The person already filtered, whose name needs no shortcut. */
+  active: string | undefined;
+  onPick: (actorId: string) => void;
+}
+
+function WhoName({
+  entry,
+  name,
+  filter,
+}: {
+  entry: AuditEntry;
+  name: string;
+  filter: ActorFilter;
+}) {
+  const actorId = entry.actorId;
+  if (actorId === null || entry.actorName === null || actorId === filter.active) {
+    return (
+      <span className={entry.actorName === null ? "truncate text-muted-foreground" : "truncate"}>
+        {name}
+      </span>
+    );
+  }
+  const hint = `Ver só as ações de ${name}`;
+  return (
+    <button
+      type="button"
+      onClick={() => filter.onPick(actorId)}
+      aria-label={hint}
+      title={hint}
+      className="truncate rounded-sm text-left underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+    >
+      {name}
+    </button>
+  );
+}
+
+function Who({ entry, filter }: { entry: AuditEntry; filter: ActorFilter }) {
   const name = auditActorLabel(entry);
   return (
     <span className="flex min-w-0 items-center gap-2 text-sm">
@@ -68,9 +106,7 @@ function Who({ entry }: { entry: AuditEntry }) {
       >
         {initials(name)}
       </span>
-      <span className={entry.actorName === null ? "truncate text-muted-foreground" : "truncate"}>
-        {name}
-      </span>
+      <WhoName entry={entry} name={name} filter={filter} />
     </span>
   );
 }
@@ -93,6 +129,7 @@ function What({ row, showArea, onOpen }: { row: AuditRow; showArea: boolean; onO
       <button
         type="button"
         onClick={onOpen}
+        title={title}
         className="block max-w-full truncate rounded-sm text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         {title}
@@ -108,10 +145,12 @@ function What({ row, showArea, onOpen }: { row: AuditRow; showArea: boolean; onO
 function AuditLine({
   row,
   showArea,
+  actorFilter,
   onOpen,
 }: {
   row: AuditRow;
   showArea: boolean;
+  actorFilter: ActorFilter;
   onOpen: () => void;
 }) {
   const entry = rowEntry(row);
@@ -121,7 +160,7 @@ function AuditLine({
         {formatClock(auditRowDate(row))}
       </span>
       <span className="col-start-2 md:col-start-auto">
-        <Who entry={entry} />
+        <Who entry={entry} filter={actorFilter} />
       </span>
       <span className="col-start-2 md:col-start-auto">
         <What row={row} showArea={showArea} onOpen={onOpen} />
@@ -152,7 +191,7 @@ function DaySection({ day, children }: { day: AuditDay; children: ReactNode }) {
         <span>{day.label}</span>
         <span className="font-normal">{actionsLabel(day.rows.length)}</span>
       </h3>
-      <ul className="divide-y">{children}</ul>
+      <ul className="motion-list divide-y">{children}</ul>
     </section>
   );
 }
@@ -161,7 +200,7 @@ function AuditSkeleton() {
   return (
     <output className="block space-y-3 p-5" aria-label="Carregando auditoria">
       {["a", "b", "c", "d", "e", "f"].map((key) => (
-        <div key={key} className="grid grid-cols-[3.5rem_11rem_1fr_12rem] items-center gap-4">
+        <div key={key} className="grid grid-cols-[3.5rem_10rem_1.3fr_0.7fr] items-center gap-4">
           <Skeleton className="h-4" />
           <Skeleton className="h-4" />
           <Skeleton className="h-9" />
@@ -227,9 +266,10 @@ interface AuditListProps extends Omit<AuditEmptyProps, "data"> {
   query: UseQueryResult<AuditListData>;
   /** Only in "Tudo": the other tabs already say the area. */
   showArea: boolean;
+  actorFilter: ActorFilter;
 }
 
-export function AuditList({ query, showArea, ...emptyProps }: AuditListProps) {
+export function AuditList({ query, showArea, actorFilter, ...emptyProps }: AuditListProps) {
   const [open, setOpen] = useState<AuditRow | null>(null);
   const now = useNow();
   if (query.isPending) {
@@ -251,7 +291,13 @@ export function AuditList({ query, showArea, ...emptyProps }: AuditListProps) {
       {days.map((day) => (
         <DaySection key={day.key} day={day}>
           {day.rows.map((row) => (
-            <AuditLine key={row.id} row={row} showArea={showArea} onOpen={() => setOpen(row)} />
+            <AuditLine
+              key={row.id}
+              row={row}
+              showArea={showArea}
+              actorFilter={actorFilter}
+              onOpen={() => setOpen(row)}
+            />
           ))}
         </DaySection>
       ))}

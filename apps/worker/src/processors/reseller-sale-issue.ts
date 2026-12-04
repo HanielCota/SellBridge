@@ -1,4 +1,5 @@
 import type { Database } from "@sellbridge/database";
+import { brazilDay } from "@sellbridge/shared/brazil-time";
 import {
   claimResellerSaleDraft,
   loadResellerSaleIssueWork,
@@ -48,7 +49,7 @@ import {
   refusedInvoiceReason,
 } from "@sellbridge/shared/supplier-invoice";
 import { brazilDateTime } from "./erp-invoice-on-behalf.ts";
-import { brazilDay, InvoiceStopError } from "./erp-invoice-steps.ts";
+import { InvoiceStopError } from "./erp-invoice-steps.ts";
 
 /**
  * The reseller's own sale NF-e of venda à ordem (note 1), issued by the reseller's Bling: made

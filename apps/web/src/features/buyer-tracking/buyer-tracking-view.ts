@@ -1,5 +1,5 @@
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
-import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import type { StatusTone } from "@/components/data/tone-status";
 import {
   carrierEventsOldestFirst,
@@ -49,7 +49,7 @@ const DAY_FORMAT = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /**

@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { TICKET_PRIORITY_LABELS } from "@sellbridge/shared/schemas";
 import {
   answeredOnTime,
@@ -22,7 +23,7 @@ const HOUR_MILLISECONDS = 3_600_000;
 const dayFormatter = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 function ticketHref(ticketId: string): string {

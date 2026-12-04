@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { SUPPORT_TARGETS, type QueueRow } from "@sellbridge/shared/support-performance";
 import type { ReportPeriod } from "@sellbridge/shared/report-period";
 
@@ -18,7 +19,7 @@ const monthNames = [
 const timeFormatter = new Intl.DateTimeFormat("pt-BR", {
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 interface DayParts {

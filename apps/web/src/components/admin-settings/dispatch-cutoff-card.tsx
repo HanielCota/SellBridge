@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { AdminPanel, AdminStatus } from "@/components/admin-console";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -13,7 +12,7 @@ import {
 import { saveDispatchCutoffFn } from "@/features/dispatch-cutoff/dispatch-cutoff.functions";
 import { dispatchCutoffQueryOptions } from "@/features/dispatch-cutoff/dispatch-cutoff.queries";
 import { errorMessage } from "@/lib/errors";
-import { SaveConsequence, SettingQueryState, SinceLine } from "./setting-parts";
+import { SaveConsequence, SaveSettingButton, SettingQueryState, SinceLine } from "./setting-parts";
 
 type CutoffView = Awaited<
   ReturnType<
@@ -152,13 +151,13 @@ function CutoffForm({ view }: { view: CutoffView }) {
       </fieldset>
       {changed ? <Consequence view={view} choice={choice} /> : null}
       <div>
-        <Button
-          variant="secondary"
-          disabled={!changed || hasErrors || save.isPending}
-          onClick={() => save.mutate(choice)}
-        >
-          {save.isPending ? "Salvando…" : "Salvar horários"}
-        </Button>
+        <SaveSettingButton
+          label="Salvar horários"
+          changed={changed}
+          pending={save.isPending}
+          blocked={hasErrors}
+          onSave={() => save.mutate(choice)}
+        />
       </div>
     </div>
   );

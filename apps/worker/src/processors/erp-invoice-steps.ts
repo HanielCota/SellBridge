@@ -14,6 +14,7 @@ import type {
   BlingInvoice,
   BlingSaleOrderItem,
 } from "@sellbridge/marketplaces/bling";
+import { brazilDay } from "@sellbridge/shared/brazil-time";
 import type { SupplierFiscalProfile } from "@sellbridge/shared/supplier-fiscal";
 import {
   blingInvoiceOutcome,
@@ -202,18 +203,6 @@ export async function orderItems(
       unitPriceCents: line.unitPriceCents,
     };
   });
-}
-
-/** Bling takes the sale order's dates as calendar days in Brazil (en-CA writes YYYY-MM-DD). */
-const BRAZIL_DAY = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Sao_Paulo",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-export function brazilDay(date: Date): string {
-  return BRAZIL_DAY.format(date);
 }
 
 async function ensureSaleOrder(

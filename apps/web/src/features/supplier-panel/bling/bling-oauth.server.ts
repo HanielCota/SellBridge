@@ -12,11 +12,11 @@ import {
   finishResellerBlingConnect,
   integrationsPage,
 } from "@/features/reseller-bling/reseller-bling-oauth.server";
-import { auth } from "@/lib/server/auth";
 import { appOriginFor } from "@/lib/server/app-origin";
 import { database } from "@/lib/server/database";
 import { tokenCipher } from "@/lib/server/marketplaces";
 import { listMemberships, type Membership } from "@/lib/server/membership";
+import { findLiveSession } from "@/lib/server/tenant-session";
 import { blingCredentials } from "./bling-access.server";
 import {
   blingCallbackQuerySchema,
@@ -64,7 +64,7 @@ function loginPage(request: Request) {
 }
 
 async function signedInRequester(request: Request) {
-  const session = await auth.api.getSession({ headers: request.headers });
+  const session = await findLiveSession(request.headers);
   if (session === null) {
     return null;
   }
