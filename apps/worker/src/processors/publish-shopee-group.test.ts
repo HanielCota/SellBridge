@@ -311,3 +311,107 @@ it("publishes separate products the reseller grouped as one item with the option
     await supplier.cleanup();
   }
 });
+
+it("publishes one grouped listing of a shop at a time when several arrive together", async () => {
+  const tenants = await createTestTenants(database, 1);
+  const supplier = await createTestProduct(database, {
+    sku: randomUUID(),
+    title: "Camiseta básica P",
+    stock: 3,
+  });
+  const tenantId = tenants.first;
+
+  try {
+    const products = await database
+      .insert(schema.supplierProducts)
+      .values(
+        ["Camiseta básica M", "Regata básica P", "Regata básica M"].map((title) => ({
+          supplierId: supplier.supplierId,
+          sku: randomUUID(),
+          title,
+          costCents: 2000,
+          suggestedPriceCents: 4990,
+          stock: 2,
+        })),
+      )
+      .returning({ id: schema.supplierProducts.id });
+    const [secondShirt, firstTankTop, secondTankTop] = products;
+    if (!secondShirt || !firstTankTop || !secondTankTop) {
+      throw new Error("products not created");
+    }
+    const store = await createTestStore(environment, tenantId);
+    await database
+      .update(schema.storeConnections)
+      .set({ marketplace: "shopee" })
+      .where(eq(schema.storeConnections.id, store.id));
+    await database
+      .insert(schema.storeSuppliers)
+      .values({ storeConnectionId: store.id, supplierId: supplier.supplierId });
+    const createFamily = (familyName: string, productIds: readonly string[]) =>
+      createListingFamilyWithListings(
+        database,
+        tenantId,
+        {
+          modelId: null,
+          familyName,
+          billing: null,
+          listings: productIds.map((supplierProductId, index) => ({
+            supplierProductId,
+            title: familyName,
+            description: `${familyName} de algodão.`,
+            priceCents: 7990,
+            color: "Branco",
+            size: index === 0 ? "P" : "M",
+          })),
+        },
+        [store.id],
+      );
+    const shirts = await createFamily("Camiseta Básica", [supplier.productId, secondShirt.id]);
+    const tankTops = await createFamily("Regata Básica", [firstTankTop.id, secondTankTop.id]);
+    let publishing = 0;
+    let mostAtOnce = 0;
+    const publishShopeeModels = vi
+      .fn<NonNullable<MarketplaceConnector["publishShopeeModels"]>>()
+      .mockImplementation(async (_store, input, models, hooks) => {
+        publishing += 1;
+        mostAtOnce = Math.max(mostAtOnce, publishing);
+        await hooks.beforeCreate();
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        const itemId = input.title === "Camiseta Básica" ? 701 : 702;
+        const mapped = models.map(({ targetId }, index) => ({
+          targetId,
+          externalId: `${itemId}:${index + 1}`,
+          externalUrl: `https://shopee.com.br/product/42/${itemId}`,
+        }));
+        await hooks.recordModels(mapped);
+        publishing -= 1;
+        return mapped;
+      });
+    const publish = createPublishListingProcessor({
+      ...environment,
+      safetyUnits: 0,
+      showcaseUnits: 0,
+      acquireRateLimit: async () => {},
+      connectors: {
+        ...environment.connectors,
+        shopee: { ...environment.connectors.shopee, publishShopeeModels },
+      },
+    });
+    const job = (listingTargetId: string) => ({
+      data: { tenantId, listingTargetId },
+      attemptsMade: 0,
+      maxAttempts: 3,
+    });
+
+    const outcomes = await Promise.all(
+      [shirts.targetIds[0] ?? "", tankTops.targetIds[0] ?? ""].map((id) => publish(job(id))),
+    );
+
+    expect(outcomes).toEqual(["published", "published"]);
+    expect(publishShopeeModels).toHaveBeenCalledTimes(2);
+    expect(mostAtOnce).toBe(1);
+  } finally {
+    await tenants.cleanup();
+    await supplier.cleanup();
+  }
+});
