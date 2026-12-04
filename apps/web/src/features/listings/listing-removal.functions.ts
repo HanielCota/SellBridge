@@ -1,4 +1,4 @@
-import { removeListingOffMarketplace } from "@sellbridge/database/repositories";
+import { removeListingOffMarketplace } from "@sellbridge/database/repositories/listing-removal";
 import { logger } from "@sellbridge/shared/logger";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
