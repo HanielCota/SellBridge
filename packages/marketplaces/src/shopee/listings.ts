@@ -208,10 +208,10 @@ async function listingBody(
   const dimensions = packageDimensions(input);
   const logisticInfo = await readListingChannels(context, store, weight, dimensions);
   const images = await uploadImages(context, input.imageUrls);
-  const categoryId = await recommendCategory(context, store, input.title, images[0] ?? "");
+  const category = await recommendCategory(context, store, input.title, images[0] ?? "");
   const [attributes, brand] = await Promise.all([
-    readListingAttributes(context, store, categoryId, input),
-    readListingBrand(context, store, categoryId, input.mercadoLivreAttributes?.BRAND),
+    readListingAttributes(context, store, category, input),
+    readListingBrand(context, store, category.categoryId, input.mercadoLivreAttributes?.BRAND),
   ]);
   return {
     original_price: originalPrice,
@@ -222,7 +222,7 @@ async function listingBody(
     item_sku: sku,
     condition: "NEW",
     dimension: dimensions,
-    category_id: categoryId,
+    category_id: category.categoryId,
     image: { image_id_list: images },
     logistic_info: logisticInfo,
     attribute_list: attributes,
