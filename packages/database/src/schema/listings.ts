@@ -128,6 +128,10 @@ export const listingTargets = pgTable(
     syncAttemptedAt: timestamp({ withTimezone: true }),
     /** Error of the last failed sync attempt, cleared on success. */
     syncError: text(),
+    /** Sync failures in a row that trying again cannot fix; reset on success. */
+    syncPermanentFailures: integer().notNull().default(0),
+    /** The sync leaves the target alone until then (backoff after permanent failures). */
+    syncRetryAfter: timestamp({ withTimezone: true }),
     /**
      * Why the marketplace did not take the description (the listing is live without it); cleared
      * once it goes through. The sync job retries it a few times, then only the reseller's resend.

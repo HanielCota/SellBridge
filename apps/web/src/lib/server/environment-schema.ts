@@ -114,6 +114,8 @@ const serverEnvironmentShape = z.object({
     .regex(/^\d{0,10}$/, "deve ser o número do parceiro")
     .optional(),
   SHOPEE_PARTNER_KEY: z.string().optional(),
+  /** Live Push Partner Key from Set Push in the console: Shopee signs live pushes with it. */
+  SHOPEE_PUSH_PARTNER_KEY: z.string().optional(),
   SHOPEE_SANDBOX: booleanFlagEnvironmentSchema,
   /**
    * Colour and size grids (decision of 19/11/2026): off until the whole path, from the supplier's

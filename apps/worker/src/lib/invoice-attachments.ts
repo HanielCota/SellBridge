@@ -21,6 +21,37 @@ export interface InvoiceAttachmentDependencies {
   readonly database: Database;
   /** Reads one of the note's files from the supplier's ERP. */
   readonly readFile: (files: ShipmentInvoiceFiles, kind: InvoiceFileKind) => Promise<Uint8Array>;
+  /** Tests only: how long the files may take; defaults to READ_TIME_LIMIT_IN_MS. */
+  readonly readTimeLimitInMs?: number;
+}
+
+/**
+ * Well inside the delivery's 2-minute lease (with the mailer's 10 s): a read that outlives the
+ * lease lets the next run claim the delivery again and send the e-mail a second time.
+ */
+const READ_TIME_LIMIT_IN_MS = 60_000;
+
+class InvoiceFilesTimeoutError extends Error {
+  constructor(timeLimitInMs: number) {
+    super(`The NF-e files took longer than ${timeLimitInMs} ms to read`);
+    this.name = "InvoiceFilesTimeoutError";
+  }
+}
+
+/** Rejects when the read outlives the limit; the read itself is left to finish unseen. */
+async function withinTimeLimit<Result>(
+  work: Promise<Result>,
+  timeLimitInMs: number,
+): Promise<Result> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new InvoiceFilesTimeoutError(timeLimitInMs)), timeLimitInMs);
+  });
+  try {
+    return await Promise.race([work, expired]);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** A retry may still bring the files; the last attempt goes out without them. */
@@ -45,12 +76,16 @@ export function createInvoiceAttachments(
     if (files === null) {
       return [];
     }
+    const readingFiles = Promise.all(
+      INVOICE_FILE_KINDS.map(async (kind): Promise<EmailAttachment> => ({
+        filename: invoiceFileName(files, kind),
+        content: await dependencies.readFile(files, kind),
+      })),
+    );
     try {
-      return await Promise.all(
-        INVOICE_FILE_KINDS.map(async (kind): Promise<EmailAttachment> => ({
-          filename: invoiceFileName(files, kind),
-          content: await dependencies.readFile(files, kind),
-        })),
+      return await withinTimeLimit(
+        readingFiles,
+        dependencies.readTimeLimitInMs ?? READ_TIME_LIMIT_IN_MS,
       );
     } catch (error) {
       if (worthRetrying(delivery, error)) {

@@ -1,7 +1,7 @@
 import { AltArrowDownIcon, AltArrowRightIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { OrderFinancialRow } from "@sellbridge/database/repositories";
-import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { ProductVisual } from "@/components/catalog/product-visual";
 import { SmartDate } from "@/components/data/smart-date";
 import { OrderStatusBadge } from "@/components/reports/order-status-badge";
@@ -37,13 +37,13 @@ const NOTABLE_STATUSES = new Set(["pending", "cancelled", "returned"]);
 const clockTime = new Intl.DateTimeFormat("pt-BR", {
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 const dayAndMonth = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /** The status badge, only when it changes this period's money: a sale undone later has none. */

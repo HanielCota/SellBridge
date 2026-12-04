@@ -67,7 +67,13 @@ export function OrderNextStep({ orderId }: { orderId: string }) {
     return null;
   }
   const { order, items, shipments } = query.data;
-  const step = orderNextStep({ orderStatus: order.status, items, shipments, now });
+  const step = orderNextStep({
+    orderStatus: order.status,
+    marketplace: order.marketplace,
+    items,
+    shipments,
+    now,
+  });
   return (
     <section
       aria-labelledby="order-next-step"

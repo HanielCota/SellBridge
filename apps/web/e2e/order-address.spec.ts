@@ -5,7 +5,7 @@ import { organization, orderItems, orders, storeConnections } from "@sellbridge/
 import { type MarketplaceShippingAddress, sealShippingAddress } from "@sellbridge/marketplaces";
 import { createTokenCipher } from "@sellbridge/shared/token-cipher";
 import { and, eq, inArray } from "drizzle-orm";
-import { DEMO_USER, gotoHydrated, signIn, OPEN_ORDER_BUTTON } from "./helpers";
+import { DEMO_USER, goToForwardStep, gotoHydrated, signIn, OPEN_ORDER_BUTTON } from "./helpers";
 import { forwardableProduct } from "./catalog-fixtures";
 import { requireEnvironmentVariable } from "./environment";
 
@@ -70,7 +70,7 @@ async function openForwardDialog(page: Page, externalOrderId: string) {
   await expect(page.getByRole("button", { name: OPEN_ORDER_BUTTON })).toHaveCount(1);
   await page.getByRole("button", { name: OPEN_ORDER_BUTTON }).click();
   const dialog = page.getByRole("dialog", { name: "Pedido" });
-  await expect(dialog.getByText(/^Endereço preenchido pelo pedido d/)).toBeVisible();
+  await expect(dialog.locator("#forward-form")).toBeVisible();
   return dialog;
 }
 
@@ -85,14 +85,18 @@ test.afterAll(async () => {
   await database.$client.end();
 });
 
-test("opens the forward form filled with the address the marketplace sent", async ({ page }) => {
+test("opens the forward window filled with the address the marketplace sent", async ({ page }) => {
   const dialog = await openForwardDialog(page, completeExternalId);
+  // The label is the fallback for orders that came without a complete address: its step is skipped.
+  await expect(dialog.getByRole("heading", { name: "Destinatário", exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Nome de quem recebe")).toHaveValue(address.recipient);
+  await goToForwardStep(dialog, "Endereço");
+  await expect(dialog.getByText(/^Endereço preenchido pelo pedido d/)).toBeVisible();
+  await dialog.getByRole("button", { name: "Corrigir endereço" }).click();
   for (const [label, value] of Object.entries(EXPECTED_FIELDS))
     await expect(dialog.getByLabel(label, { exact: true })).toHaveValue(value);
   // The state is picked from the list, shown with its name.
   await expect(dialog.getByLabel("Estado", { exact: true })).toContainText(`(${address.state})`);
-  // The label reader is the fallback for orders that came without a complete address.
-  await expect(dialog.getByRole("button", { name: "Preencher com a etiqueta" })).toHaveCount(0);
   // Still the reseller's to correct before forwarding.
   await dialog.getByLabel("Número", { exact: true }).fill("122");
   await expect(dialog.getByLabel("Número", { exact: true })).toHaveValue("122");
@@ -100,9 +104,14 @@ test("opens the forward form filled with the address the marketplace sent", asyn
 
 test("keeps the label reader when the marketplace address is incomplete", async ({ page }) => {
   const dialog = await openForwardDialog(page, incompleteExternalId);
+  await expect(dialog.getByRole("heading", { name: "Etiqueta", exact: true })).toBeVisible();
+  await expect(
+    dialog.getByRole("button", { name: "Já tenho a etiqueta: enviar arquivo" }),
+  ).toBeVisible();
+  await goToForwardStep(dialog, "Endereço");
+  await expect(dialog.getByText(/^Endereço preenchido pelo pedido d/)).toBeVisible();
   await expect(dialog.getByLabel("Rua", { exact: true })).toHaveValue(address.street);
   await expect(dialog.getByLabel("Bairro", { exact: true })).toHaveValue("");
-  await expect(dialog.getByRole("button", { name: "Preencher com a etiqueta" })).toBeVisible();
 });
 
 test("keeps the forward dialog inside a phone screen", async ({ page }) => {
@@ -129,6 +138,7 @@ test("fills the street, district and city from the typed CEP", async ({ page }) 
     });
   });
   const dialog = await openForwardDialog(page, incompleteExternalId);
+  await goToForwardStep(dialog, "Endereço");
 
   await dialog.getByLabel("CEP", { exact: true }).fill("01310100");
 
@@ -144,9 +154,10 @@ test("fills the street, district and city from the typed CEP", async ({ page }) 
 
 test("shows each address problem under its own field", async ({ page }) => {
   const dialog = await openForwardDialog(page, incompleteExternalId);
+  await goToForwardStep(dialog, "Endereço");
   await dialog.getByLabel("CEP", { exact: true }).fill("1301");
 
-  await dialog.getByRole("button", { name: "Enviar pedido ao fornecedor" }).click();
+  await dialog.getByRole("button", { name: "Continuar", exact: true }).click();
 
   await expect(dialog.getByLabel("CEP", { exact: true })).toBeFocused();
   await expect(dialog.getByText("Informe o bairro")).toBeVisible();
@@ -154,10 +165,9 @@ test("shows each address problem under its own field", async ({ page }) => {
 });
 
 const EXPECTED_FIELDS = {
-  Destinatário: address.recipient,
   Rua: address.street,
   Número: address.number,
-  Complemento: address.complement,
+  "Complemento (opcional)": address.complement,
   Bairro: address.neighborhood,
   Cidade: address.city,
   CEP: address.postalCode,

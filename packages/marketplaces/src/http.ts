@@ -149,6 +149,30 @@ async function fetchBuffered(attempt: FetchAttempt): Promise<Response> {
   });
 }
 
+/** The code a network failure carries ("ECONNREFUSED", "UND_ERR_CONNECT_TIMEOUT"), if any. */
+function networkCode(error: unknown): string | undefined {
+  const cause = error instanceof Error ? error.cause : undefined;
+  if (typeof cause !== "object" || cause === null || !("code" in cause)) {
+    return undefined;
+  }
+  return typeof cause.code === "string" ? cause.code : undefined;
+}
+
+/**
+ * A call that never got an answer it could use. The URL may carry a signature, a token or the
+ * app secret in its query, so only the host and the path are logged.
+ */
+function logFailedRequest(attempt: FetchAttempt, error: unknown): void {
+  const url = new URL(attempt.url);
+  logger.warn("marketplace.request_failed", {
+    method: (attempt.init.method ?? "GET").toUpperCase(),
+    host: url.host,
+    path: url.pathname,
+    reason: error instanceof Error ? error.name : "unknown",
+    networkCode: networkCode(error),
+  });
+}
+
 /**
  * One network attempt: a network error or timeout returns null (retry) until the last attempt,
  * then throws. An abort from the caller's own signal throws at once, without further attempts.
@@ -159,6 +183,7 @@ async function attemptFetch(attempt: FetchAttempt): Promise<Response | null> {
   } catch (error) {
     // Asking again returns the same oversized reply: a final answer, not a network blip.
     if (error instanceof BodyTooLargeError) {
+      logFailedRequest(attempt, error);
       throw marketplaceError(error.message, { retryable: false, cause: error });
     }
     if (attempt.init.signal?.aborted) {
@@ -168,6 +193,7 @@ async function attemptFetch(attempt: FetchAttempt): Promise<Response | null> {
       });
     }
     if (attempt.isLastAttempt) {
+      logFailedRequest(attempt, error);
       throw marketplaceError("Falha de rede ao falar com o marketplace", {
         retryable: attempt.isIdempotent,
         cause: error,

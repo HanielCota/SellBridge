@@ -1,0 +1,116 @@
+import { formatCep } from "@sellbridge/shared/billing-address";
+import { deliveryAddressSchema, type DeliveryAddress } from "@sellbridge/shared/schemas";
+import { forwardErrorsByField, type ForwardErrors } from "./forward-errors";
+
+export type ForwardStepId = "label" | "recipient" | "address" | "items" | "send";
+
+export const FORWARD_STEP_TITLES: Record<ForwardStepId, string> = {
+  label: "Etiqueta",
+  recipient: "Destinatário",
+  address: "Endereço",
+  items: "Produtos",
+  send: "Envio",
+};
+
+/** The marketplaces whose label the site fetches for the reseller (/api/pedidos/:id/etiqueta). */
+const LABEL_MARKETPLACES = ["mercado_livre", "shopee", "tiktok_shop"] as const;
+export type LabelMarketplace = (typeof LABEL_MARKETPLACES)[number];
+
+export function hasMarketplaceLabel(marketplace: string | null): marketplace is LabelMarketplace {
+  return LABEL_MARKETPLACES.some((candidate) => candidate === marketplace);
+}
+
+/**
+ * Whether the label step reads the label by itself on opening. Shopee's waits for the click:
+ * generating it can schedule the pickup, which must not happen just because the window opened.
+ */
+export function fetchesLabelOnOpen(marketplace: LabelMarketplace, addressFilled: boolean): boolean {
+  return marketplace !== "shopee" && !addressFilled;
+}
+
+/** An order with no marketplace label skips the label step: its address is typed. */
+export function forwardSteps(marketplace: string | null): readonly ForwardStepId[] {
+  if (hasMarketplaceLabel(marketplace)) {
+    return ["label", "recipient", "address", "items", "send"];
+  }
+  return ["recipient", "address", "items", "send"];
+}
+
+const ADDRESS_FIELDS = [
+  "postalCode",
+  "street",
+  "number",
+  "complement",
+  "neighborhood",
+  "city",
+  "state",
+] as const satisfies readonly (keyof DeliveryAddress)[];
+
+/** The forward schema's problems with the address, one per field. */
+export function addressProblems(address: DeliveryAddress): ForwardErrors {
+  const parsed = deliveryAddressSchema.safeParse(address);
+  return parsed.success ? {} : forwardErrorsByField(parsed.error.issues);
+}
+
+export function recipientReady(address: DeliveryAddress): boolean {
+  return addressProblems(address).recipient === undefined;
+}
+
+export function addressReady(address: DeliveryAddress): boolean {
+  const problems = addressProblems(address);
+  return ADDRESS_FIELDS.every((field) => problems[field] === undefined);
+}
+
+/**
+ * Where the window opens: on the label while the address still has to come from it; on checking
+ * the recipient when the marketplace already sent a complete address.
+ */
+export function initialForwardStep(
+  steps: readonly ForwardStepId[],
+  address: DeliveryAddress,
+): ForwardStepId {
+  const first = steps[0] ?? "recipient";
+  if (first === "label" && addressReady(address) && recipientReady(address)) {
+    return "recipient";
+  }
+  return first;
+}
+
+/** The step after `current`, or null on the last one. */
+export function nextForwardStep(
+  steps: readonly ForwardStepId[],
+  current: ForwardStepId,
+): ForwardStepId | null {
+  const index = steps.indexOf(current);
+  return index === -1 ? null : (steps[index + 1] ?? null);
+}
+
+/** The step before `current`, or null on the first one. */
+export function previousForwardStep(
+  steps: readonly ForwardStepId[],
+  current: ForwardStepId,
+): ForwardStepId | null {
+  const index = steps.indexOf(current);
+  return index <= 0 ? null : (steps[index - 1] ?? null);
+}
+
+/** The address as it reads on a parcel: street line, district, city and CEP; empty parts left out. */
+export function addressLines(address: DeliveryAddress): string[] {
+  const streetLine = [address.street.trim(), address.number.trim()]
+    .filter((part) => part !== "")
+    .join(", ");
+  const firstLine = [streetLine, address.complement.trim()]
+    .filter((part) => part !== "")
+    .join(" · ");
+  const cityLine = [address.city.trim(), address.state.trim().toUpperCase()]
+    .filter((part) => part !== "")
+    .join("/");
+  const postalCode = address.postalCode.trim();
+  const lines = [
+    firstLine,
+    address.neighborhood.trim(),
+    cityLine,
+    postalCode === "" ? "" : `CEP ${formatCep(postalCode)}`,
+  ];
+  return lines.filter((line) => line !== "");
+}

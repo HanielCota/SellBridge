@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { EyeIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useState } from "react";
@@ -9,7 +10,7 @@ import { authClient } from "@/lib/auth-client";
 const endTime = new Intl.DateTimeFormat("pt-BR", {
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /**

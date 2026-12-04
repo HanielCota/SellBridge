@@ -146,7 +146,7 @@ function isKnownTimeZone(value: string): boolean {
   }
 }
 
-/** The browser's IANA time zone (e.g. "America/Sao_Paulo"), stored with the signature. */
+/** The browser's IANA time zone (e.g. America/Sao_Paulo), stored with the signature. */
 export const signerTimeZoneSchema = z
   .string()
   .trim()

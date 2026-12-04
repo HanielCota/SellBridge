@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import type { OrderFinancialRow } from "@sellbridge/database/repositories";
 import { ORDER_STATUS_LABELS, orderStatusSchema } from "@sellbridge/shared/schemas";
 
@@ -28,7 +29,7 @@ const HEADERS = [
 export const dateFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "short",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 const FORMULA_PREFIX = /^[=+\-@\t\r]/;

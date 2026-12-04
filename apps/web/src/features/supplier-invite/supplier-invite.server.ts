@@ -7,10 +7,10 @@ import {
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { getRequestHeaders } from "@tanstack/react-start/server";
-import { auth } from "@/lib/server/auth";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { sendEmail } from "@/lib/server/mailer";
+import { findLiveSession } from "@/lib/server/tenant-session";
 import { supplierInviteEmail } from "./invite-email";
 import { inviteStateOf, type InviteState } from "./invite-state";
 import { readSupplierInvite, signSupplierInvite } from "./invite-token";
@@ -26,7 +26,7 @@ export function supplierInvitePath(supplierId: string): string {
 }
 
 async function signedInViewer() {
-  const session = await auth.api.getSession({ headers: getRequestHeaders() });
+  const session = await findLiveSession(getRequestHeaders());
   if (session === null) {
     return null;
   }
