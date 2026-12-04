@@ -405,7 +405,47 @@ describe("Shopee listing and stock", () => {
         "get_item_base_info",
         "unlist_item",
       ]);
-      expect(config.sleep).toHaveBeenCalledTimes(2);
+      expect(config.sleep.mock.calls).toEqual([[5_000], [1_000], [2_000]]);
+    });
+
+    it("waits five seconds after creating the item before touching its colours", async () => {
+      let initialized = false;
+      const { connector, calls, config } = setup({
+        ...catalogRoutes,
+        "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+        "GET /api/v2/product/get_model_list": () => success(initialized ? SHOWN_GRID : NO_GRID),
+        "POST /api/v2/product/init_tier_variation": () => {
+          initialized = true;
+          return success({});
+        },
+        "POST /api/v2/product/unlist_item": activated,
+      });
+      const requestsBeforeEachWait: Array<[number, number]> = [];
+      config.sleep.mockImplementation(async (milliseconds) => {
+        requestsBeforeEachWait.push([milliseconds, calls.length]);
+      });
+
+      await publishModels(connector, COLORS, groupHooks());
+
+      const creation = calls.findIndex(({ path }) => path.endsWith("/add_item"));
+      expect(requestsBeforeEachWait[0]).toEqual([5_000, creation + 1]);
+    });
+
+    it("does not wait again for an item an earlier attempt created", async () => {
+      let initialized = false;
+      const { connector, config } = setup({
+        "GET /api/v2/product/get_item_base_info": () => itemStatus("UNLIST"),
+        "GET /api/v2/product/get_model_list": () => success(initialized ? SHOWN_GRID : NO_GRID),
+        "POST /api/v2/product/init_tier_variation": () => {
+          initialized = true;
+          return success({});
+        },
+        "POST /api/v2/product/unlist_item": activated,
+      });
+
+      await publishModels(connector, COLORS, groupHooks({ knownItemId: String(ITEM_ID) }));
+
+      expect(config.sleep).not.toHaveBeenCalledWith(5_000);
     });
 
     it("tries again later, not for good, when Shopee refuses the colours of an unready item", async () => {
@@ -550,6 +590,86 @@ describe("Shopee listing and stock", () => {
       brand: { brand_id: 50, original_brand_name: "Marca Exemplo" },
       tax_info: { ncm: "42029200" },
       seller_stock: [{ stock: 3 }],
+    });
+  });
+
+  describe("when Shopee asks whether the product has Bluetooth, Wi-Fi or radio frequency", () => {
+    const RADIO_FREQUENCY = {
+      attribute_id: 41,
+      name: "Contains Bluetooth, Wi-Fi and/or Radio Frequency Technology?",
+      multi_lang: [
+        {
+          language: "pt-br",
+          value: "Contém Bluetooth, Wi-fi e/ou Tecnologia de Radio Frequência?",
+        },
+      ],
+      mandatory: true,
+      attribute_info: { input_type: 1 },
+      attribute_value_list: [
+        { value_id: 501, name: "Sim" },
+        { value_id: 502, name: "Não" },
+      ],
+    };
+    const routesFor = (
+      path: readonly [string, string],
+      radioFrequency: typeof RADIO_FREQUENCY = RADIO_FREQUENCY,
+    ) => ({
+      ...catalogRoutes,
+      "GET /api/v2/product/get_category": () =>
+        success({
+          category_list: [
+            {
+              category_id: 100_001,
+              parent_category_id: 0,
+              has_children: true,
+              display_category_name: path[0],
+            },
+            {
+              category_id: 100_021,
+              parent_category_id: 100_001,
+              has_children: false,
+              display_category_name: path[1],
+            },
+          ],
+        }),
+      "GET /api/v2/product/get_attribute_tree": () =>
+        success({ list: [{ category_id: 100_021, attribute_tree: [radioFrequency] }] }),
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+    });
+
+    it.each([
+      ["Roupas Femininas", "Vestidos"],
+      ["Calçados Masculinos", "Tênis"],
+    ] as const)("answers no for a product in %s", async (top, leaf) => {
+      const { connector, calls } = setup(routesFor([top, leaf]));
+
+      await connector.publishProduct(STORE, PRODUCT, publishHooks());
+
+      expect(calls.at(-1)?.json).toMatchObject({
+        attribute_list: [{ attribute_id: 41, attribute_value_list: [{ value_id: 502 }] }],
+      });
+    });
+
+    it("still asks the seller to answer for a product that is not clothing or footwear", async () => {
+      const { connector, calls } = setup(routesFor(["Áudio", "Fones de Ouvido"]));
+
+      await expect(connector.publishProduct(STORE, PRODUCT, publishHooks())).rejects.toMatchObject({
+        message: expect.stringContaining("Contém Bluetooth, Wi-fi e/ou Tecnologia"),
+        details: { retryable: false },
+      });
+      expect(calls.some(({ path }) => path.endsWith("/add_item"))).toBe(false);
+    });
+
+    it("still asks the seller to answer when Shopee lists no option meaning no", async () => {
+      const onlyYes = {
+        ...RADIO_FREQUENCY,
+        attribute_value_list: [{ value_id: 501, name: "Sim" }],
+      };
+      const { connector } = setup(routesFor(["Roupas Femininas", "Vestidos"], onlyYes));
+
+      await expect(connector.publishProduct(STORE, PRODUCT, publishHooks())).rejects.toMatchObject({
+        message: expect.stringContaining("Contém Bluetooth, Wi-fi e/ou Tecnologia"),
+      });
     });
   });
 
@@ -1313,6 +1433,70 @@ describe("Shopee push acknowledgement", () => {
     const result = await connector.verifyWebhook({ ...request, rawBody: "{}" });
 
     expect(result.valid).toBe(false);
+  });
+
+  it("says a push was signed over another callback URL, so the console address can be checked", async () => {
+    const { connector } = setup();
+    const rawBody = JSON.stringify({ code: 3 });
+    const sign = createHmac("sha256", PARTNER_KEY).update(`${CALLBACK}/|${rawBody}`).digest("hex");
+
+    const result = await connector.verifyWebhook({
+      headers: new Headers({ authorization: sign }),
+      rawBody,
+    });
+
+    expect(result).toMatchObject({
+      valid: false,
+      reason: "Assinatura da Shopee não confere com o endereço ou a chave de avisos configurados",
+    });
+  });
+
+  it("says a push came without Shopee's signature", async () => {
+    const { connector } = setup();
+
+    const result = await connector.verifyWebhook({ headers: new Headers(), rawBody: "{}" });
+
+    expect(result).toMatchObject({ valid: false, reason: "Aviso da Shopee sem assinatura" });
+  });
+
+  // Regression (04/12/2026): Shopee signs live pushes with the console's Live Push Partner Key,
+  // so a push checked only against the API partner key was always refused.
+  it("accepts a push signed with the live push partner key", async () => {
+    const { config } = setup();
+    const connector = createShopeeConnector({ ...config, pushPartnerKey: "live-push-key" });
+    const rawBody = JSON.stringify({ code: 4, shop_id: 1 });
+    const sign = createHmac("sha256", "live-push-key")
+      .update(`${CALLBACK}|${rawBody}`)
+      .digest("hex");
+
+    const result = await connector.verifyWebhook({
+      headers: new Headers({ authorization: sign }),
+      rawBody,
+    });
+
+    expect(result.valid).toBe(true);
+  });
+
+  it("refuses a push signed with the API partner key once a push key is set", async () => {
+    const { config } = setup();
+    const connector = createShopeeConnector({ ...config, pushPartnerKey: "live-push-key" });
+
+    const result = await connector.verifyWebhook(signed(JSON.stringify({ code: 4, shop_id: 1 })));
+
+    expect(result.valid).toBe(false);
+  });
+
+  it("logs the code of a signed push SellBridge does not read", async () => {
+    const { connector } = setup();
+    const info = vi.spyOn(logger, "info").mockImplementation(() => undefined);
+    try {
+      const result = await connector.verifyWebhook(signed(JSON.stringify({ code: 4, shop_id: 1 })));
+
+      expect(result).toMatchObject({ valid: true, event: { topic: "other" } });
+      expect(info).toHaveBeenCalledWith("shopee.push_ignored", { code: 4 });
+    } finally {
+      info.mockRestore();
+    }
   });
 });
 

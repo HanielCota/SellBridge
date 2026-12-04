@@ -12,6 +12,11 @@ export interface ShopeeConfig {
   /** The app's numeric partner id (Open Platform Console). */
   partnerId: string | undefined;
   partnerKey: string | undefined;
+  /**
+   * Live Push Partner Key from the console's Set Push page. Shopee signs live pushes with it, not
+   * with the API partner key, which still verifies pushes while it is unset.
+   */
+  pushPartnerKey?: string | undefined;
   /** Sandbox V2 keys only work on the sandbox hosts, and live keys only on production. */
   sandbox?: boolean;
   webhookUrl?: string;

@@ -97,12 +97,38 @@ async function loadWebhookEvent(
   return event;
 }
 
+interface Skip {
+  readonly note: string;
+  readonly outcome: WebhookOutcome;
+  /** The shop the event names, when it names one: the marketplace's public id, not personal data. */
+  readonly externalShopId?: string;
+}
+
+/**
+ * Closes an event the worker cannot use, and logs why: kept only in the event's note, a sale whose
+ * notice was dropped left no trace in the logs (03/12/2026, Shopee sales only came in through the
+ * periodic check). A topic SellBridge does not read is expected, so it logs at info.
+ */
 async function skipEvent(
   dependencies: WebhookDependencies,
-  skipped: { eventId: string; note: string; outcome: WebhookOutcome },
+  event: WebhookEvent,
+  skip: Skip,
 ): Promise<SkippedEvent> {
-  await markWebhookProcessed(dependencies.database, skipped.eventId, skipped.note);
-  return { kind: "skipped", outcome: skipped.outcome };
+  await markWebhookProcessed(dependencies.database, event.id, skip.note);
+  const fields = {
+    webhookEventId: event.id,
+    marketplace: event.marketplace,
+    topic: event.topic,
+    outcome: skip.outcome,
+    externalShopId: skip.externalShopId ?? null,
+    reason: skip.note,
+  };
+  if (skip.outcome === "ignored_topic") {
+    logger.info("webhook.event_skipped", fields);
+    return { kind: "skipped", outcome: skip.outcome };
+  }
+  logger.warn("webhook.event_skipped", fields);
+  return { kind: "skipped", outcome: skip.outcome };
 }
 
 /**
@@ -133,7 +159,6 @@ async function holdOrSkip(
   event: WebhookEvent,
   shopId: string,
 ): Promise<SkippedEvent> {
-  const eventId = event.id;
   const awaiting = await findStoreAwaitingReconnection(
     dependencies.database,
     event.marketplace,
@@ -143,10 +168,11 @@ async function holdOrSkip(
     // The marketplace still talks about the shop while it waits on a reconnection.
     await stampStoreWebhook(dependencies, awaiting.id, event.receivedAt);
     const note = heldEventNote(awaiting.id);
-    return skipEvent(dependencies, { eventId, note, outcome: "awaiting_reconnection" });
+    const outcome = "awaiting_reconnection";
+    return skipEvent(dependencies, event, { note, outcome, externalShopId: shopId });
   }
   const note = "Nenhuma loja conectada corresponde ao evento";
-  return skipEvent(dependencies, { eventId, note, outcome: "unknown_store" });
+  return skipEvent(dependencies, event, { note, outcome: "unknown_store", externalShopId: shopId });
 }
 
 /** The connected store an event names, with its token; unusable events are marked as processed. */
@@ -166,7 +192,8 @@ async function resolveEventStore(
   await stampStoreWebhook(dependencies, store.id, event.receivedAt);
   if (!store.accessTokenEnc) {
     const note = "Loja sem token de acesso: reconecte a loja";
-    return skipEvent(dependencies, { eventId: event.id, note, outcome: "unknown_store" });
+    const outcome = "unknown_store";
+    return skipEvent(dependencies, event, { note, outcome, externalShopId });
   }
   return { kind: "ready", store, accessTokenEnc: store.accessTokenEnc };
 }
@@ -217,7 +244,6 @@ async function prepareOrderSync(
   webhookEventId: string,
   event: WebhookEvent,
 ): Promise<SyncPreparation> {
-  const eventId = event.id;
   const marketplace = event.marketplace;
   const reference = dependencies.connectors[marketplace].parseStoredOrderEvent(
     event.topic,
@@ -225,11 +251,11 @@ async function prepareOrderSync(
   );
   if (!reference) {
     const note = `Tópico ${event.topic} ignorado`;
-    return skipEvent(dependencies, { eventId, note, outcome: "ignored_topic" });
+    return skipEvent(dependencies, event, { note, outcome: "ignored_topic" });
   }
   if (reference.kind === "incomplete") {
     const note = "Evento sem loja ou recurso";
-    return skipEvent(dependencies, { eventId, note, outcome: "unknown_store" });
+    return skipEvent(dependencies, event, { note, outcome: "unknown_store" });
   }
   const resolution = await resolveEventStore(dependencies, event, reference.externalShopId);
   if (resolution.kind === "skipped") {
