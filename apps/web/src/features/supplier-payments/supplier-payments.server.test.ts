@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   findChoice: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   leaveAsaasCharges: vi.fn<(...input: unknown[]) => Promise<void>>(),
   openAsaasCheckout: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  refuseBelowAsaasMinimum: vi.fn<(...input: unknown[]) => void>(),
   summaries: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
@@ -51,6 +52,7 @@ vi.mock("@sellbridge/payments/mercado-pago", async (importOriginal) => {
 vi.mock("./asaas-checkout.server", () => ({
   leaveAsaasCharges: mocks.leaveAsaasCharges,
   openAsaasCheckout: mocks.openAsaasCheckout,
+  refuseBelowAsaasMinimum: mocks.refuseBelowAsaasMinimum,
   refreshAsaasParcel: vi.fn<(...input: unknown[]) => Promise<void>>(),
 }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
@@ -284,6 +286,18 @@ describe("startSupplierCheckout across providers", () => {
     await expect(startSupplierCheckout(request)).rejects.toThrow(
       "Este envio já foi pago. O valor está protegido no Asaas.",
     );
+  });
+
+  it("checks Asaas's minimum before reserving the parcel", async () => {
+    mocks.findChoice.mockResolvedValue("asaas");
+    mocks.findPayable.mockResolvedValue({ ...payable, payment: null });
+    mocks.refuseBelowAsaasMinimum.mockImplementation(() => {
+      throw new Error("below the minimum");
+    });
+
+    await expect(startSupplierCheckout(request)).rejects.toThrow("below the minimum");
+
+    expect(mocks.start).not.toHaveBeenCalled();
   });
 
   it("asks Asaas only for the method the reseller picked", async () => {

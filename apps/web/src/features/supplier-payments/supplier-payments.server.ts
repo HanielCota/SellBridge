@@ -51,7 +51,12 @@ import {
 import { paymentAccountOwnerRefusal, type PaymentAccountActor } from "./mercado-pago-connection";
 import type { PaymentProviderName } from "@sellbridge/shared/payment-accounts";
 import { asaasContext, receivingAccountsOf, type ReceivingAccounts } from "./asaas.server";
-import { leaveAsaasCharges, openAsaasCheckout, refreshAsaasParcel } from "./asaas-checkout.server";
+import {
+  leaveAsaasCharges,
+  openAsaasCheckout,
+  refreshAsaasParcel,
+  refuseBelowAsaasMinimum,
+} from "./asaas-checkout.server";
 import { redirectCheckout, type SupplierCheckout } from "./supplier-checkout";
 
 const PROVIDER = "mercado_pago";
@@ -568,6 +573,7 @@ async function openNewAsaasCheckout(input: {
   account: SupplierPaymentAccount;
   payMethod: SupplierPayMethod;
 }): Promise<SupplierCheckout> {
+  refuseBelowAsaasMinimum(input.payable);
   const payment = await reserveParcel(input.payable, "asaas");
   if (payment === null) {
     return refusedCheckout(input.payable.shipmentId);
