@@ -5,7 +5,8 @@
  */
 
 function defineWhenMissing(target: object, name: string, implementation: unknown): void {
-  if (Object.hasOwn(target, name)) return;
+  // `in`, not `Object.hasOwn`: Safari 15.0-15.3 lacks `Object.hasOwn` too.
+  if (name in target) return;
   Object.defineProperty(target, name, {
     value: implementation,
     writable: true,

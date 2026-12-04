@@ -89,6 +89,20 @@ describe("legacy browser polyfills", () => {
     expect(signal.reason).toMatchObject({ name: "TimeoutError" });
   });
 
+  test("installs on browsers that also lack Object.hasOwn", () => {
+    const hasOwn = Object.getOwnPropertyDescriptor(Object, "hasOwn");
+    Reflect.deleteProperty(Array.prototype, "toSorted");
+    Reflect.deleteProperty(Object, "hasOwn");
+
+    try {
+      installLegacyBrowserPolyfills();
+    } finally {
+      if (hasOwn !== undefined) Object.defineProperty(Object, "hasOwn", hasOwn);
+    }
+
+    expect([2, 1].toSorted((left, right) => left - right)).toEqual([1, 2]);
+  });
+
   test("keeps a native method that already exists", () => {
     Object.defineProperty(Array.prototype, "toSorted", { value: native, configurable: true });
 
