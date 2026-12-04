@@ -735,6 +735,19 @@ describe("Shopee listing and stock", () => {
       expect(questions).toMatchObject([{ attributeId: 41, suggestedValueId: 502 }]);
     });
 
+    it("reads the questions for a product with no photo yet", async () => {
+      const { config } = setup(routesFor(["Casa e Construção", "Luminárias"]));
+
+      const questions = await readShopeeAttributeQuestions(config, STORE, {
+        title: PRODUCT.title,
+        imageUrls: [],
+        sheet: {},
+        answers: [],
+      });
+
+      expect(questions).toMatchObject([{ attributeId: 41, suggestedValueId: 502 }]);
+    });
+
     it("still asks the seller to answer when Shopee lists no option meaning no", async () => {
       const onlyYes = {
         ...RADIO_FREQUENCY,

@@ -23,7 +23,9 @@ export async function readAttributeQuestions(
   store: StoreCredentials,
   input: AttributeQuestionsInput,
 ): Promise<ShopeeAttributeQuestion[]> {
-  const [cover] = await uploadImages(context, input.imageUrls.slice(0, 1));
+  // Without a photo, Shopee picks the category from the title alone; publishing asks for the photo.
+  const [cover] =
+    input.imageUrls.length === 0 ? [] : await uploadImages(context, input.imageUrls.slice(0, 1));
   const category = await recommendCategory(context, store, input.title, cover ?? "");
   const attributes = await readCategoryAttributes(context, store, category.categoryId);
   return attributeQuestions(attributes, {
