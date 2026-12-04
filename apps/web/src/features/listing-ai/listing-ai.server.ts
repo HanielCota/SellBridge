@@ -16,6 +16,7 @@ import { logger } from "@sellbridge/shared/logger";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { enqueueListingAiDraft } from "@/lib/server/queues";
+import { type AutomaticDraft, automaticDraftsFor } from "./automatic-drafts";
 import { summarizeListingAiDrafts } from "./draft-summary";
 import { type ChosenAiPhoto, galleryWithAiPhotos } from "./listing-ai-gallery";
 
@@ -105,21 +106,18 @@ export async function requestListingAiDraftForTenant(
   return { draftId: reservation.id };
 }
 
-/** Supplier photos the screen recreates by itself (from the cover on); 1 = the cover only. */
-export const AUTOMATIC_AI_PHOTOS = 1;
-
-async function startAutomaticPhoto(
+async function startAutomaticDraft(
   tenantId: string,
   productId: string,
-  photo: { position: number; sourceImageUrl: string },
+  draft: AutomaticDraft,
 ): Promise<boolean> {
   const reservation = await reserveAutomaticListingAiDraft(database, {
     tenantId,
     supplierProductId: productId,
-    kind: "photo",
-    photoPosition: photo.position,
-    model: LISTING_AI_IMAGE_MODEL,
-    sourceImageUrl: photo.sourceImageUrl,
+    kind: draft.kind,
+    photoPosition: draft.position,
+    model: draft.model,
+    sourceImageUrl: draft.sourceImageUrl,
   });
 
   if (reservation.outcome !== "reserved") {
@@ -138,27 +136,29 @@ async function startAutomaticPhoto(
     return false;
   }
 
-  logger.info("listing_ai.automatic_photo_requested", { tenantId, position: photo.position });
+  logger.info("listing_ai.automatic_draft_requested", {
+    tenantId,
+    kind: draft.kind,
+    position: draft.position,
+  });
   return true;
 }
 
 /**
- * Starts the free automatic AI run on the first photos of a product, once ever per reseller and
- * photo; opening the screen again finds the earlier run and starts nothing.
+ * Starts the free automatic AI runs on a product (the cover and the description, decision of
+ * 04/12/2026), once ever per reseller; opening the screen again finds the earlier runs and starts
+ * nothing.
  *
- * @returns How many photos started now.
+ * @returns How many runs started now.
  * @throws AppError when the product is not sellable to the tenant.
  */
-export async function startAutomaticListingAiPhotosForTenant(
+export async function startAutomaticListingAiDraftsForTenant(
   tenantId: string,
   productId: string,
 ): Promise<{ started: number }> {
   const product = await getSellableCatalogProduct(database, productId, tenantId);
-  const photos = product.imageUrls
-    .slice(0, AUTOMATIC_AI_PHOTOS)
-    .map((sourceImageUrl, position) => ({ position, sourceImageUrl }));
   const results = await Promise.all(
-    photos.map((photo) => startAutomaticPhoto(tenantId, productId, photo)),
+    automaticDraftsFor(product).map((draft) => startAutomaticDraft(tenantId, productId, draft)),
   );
   return { started: results.filter(Boolean).length };
 }
