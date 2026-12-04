@@ -250,8 +250,11 @@ export async function findListingAiDraftImage(database: Database, id: string) {
   return row;
 }
 
-/** AI spend per reseller since `since`, split by text and photos, for the admin costs screen. */
-export function listingAiDraftCostsByReseller(database: Database, since: Date) {
+/**
+ * AI spend per reseller since `since`, split by text and photos, for the admin costs screen;
+ * with `tenantId`, only that reseller's row.
+ */
+export function listingAiDraftCostsByReseller(database: Database, since: Date, tenantId?: string) {
   const descriptionCost = sql`sum(${drafts.costUsdNanos}) filter (where ${drafts.kind} = 'description')`;
   const imageCost = sql`sum(${drafts.costUsdNanos}) filter (where ${drafts.kind} = 'photo')`;
   // A request still pending has no usage yet; only finished ones count as unmeasured.
@@ -272,7 +275,12 @@ export function listingAiDraftCostsByReseller(database: Database, since: Date) {
     })
     .from(drafts)
     .innerJoin(organization, eq(organization.id, drafts.tenantId))
-    .where(gte(drafts.createdAt, since))
+    .where(
+      and(
+        gte(drafts.createdAt, since),
+        tenantId === undefined ? undefined : eq(drafts.tenantId, tenantId),
+      ),
+    )
     .groupBy(drafts.tenantId, organization.name)
     .orderBy(sql`coalesce(sum(${drafts.costUsdNanos}), 0) desc`, drafts.tenantId);
 }

@@ -1,3 +1,4 @@
+import type { ReportPeriod } from "@sellbridge/shared/report-period";
 import { AltArrowDownIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ReactNode } from "react";
@@ -7,6 +8,7 @@ import { ReportTeam } from "@/components/report-kit/report-team";
 import { CREDIT_RULE } from "@/features/admin-report/admin-report-rules";
 import { ReportCard } from "@/components/report-kit/report-card";
 import { ReportHeadlines } from "@/components/report-kit/report-headlines";
+import { reportRunningLabel } from "@/features/report-kit/period-progress";
 import { ReportCases, ReportRules } from "@/components/report-kit/report-sections";
 import {
   bucketColumns,
@@ -80,11 +82,11 @@ function Pair({ children }: { children: ReactNode }) {
 }
 
 /** "Todos os números": closed on screen, for whoever wants to check; whole on paper. */
-function AllNumbers({ served }: { served: ServedReport }) {
+function AllNumbers({ served, running }: { served: ServedReport; running: string | null }) {
   return (
     <>
       <div className="hidden print:block">
-        <IndicatorTable rows={served.report.indicators} />
+        <IndicatorTable rows={served.report.indicators} running={running} />
       </div>
       <details className="group surface-card rounded-3xl bg-card px-5 print:hidden">
         <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-subhead font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
@@ -99,7 +101,7 @@ function AllNumbers({ served }: { served: ServedReport }) {
           <p className="mb-3 text-footnote text-muted-foreground">
             A mesma lista da planilha, para quem quiser conferir.
           </p>
-          <IndicatorTable rows={served.report.indicators} nested />
+          <IndicatorTable rows={served.report.indicators} nested running={running} />
         </div>
       </details>
     </>
@@ -113,12 +115,15 @@ function AllNumbers({ served }: { served: ServedReport }) {
  */
 export function AdminReportBody({
   served,
+  period,
   casesHref,
 }: {
   served: ServedReport;
+  period: ReportPeriod;
   casesHref: string | null;
 }) {
   const { report } = served;
+  const running = reportRunningLabel(period, served.generatedAt);
   const topics = chartOf(report.charts, "grouped_bars");
   const month = chartOf(report.charts, "trend");
   const response = chartOf(report.charts, "histogram");
@@ -126,7 +131,7 @@ export function AdminReportBody({
   const arrival = chartOf(report.charts, "heatmap");
   return (
     <>
-      <ReportHeadlines rows={report.headlines} />
+      <ReportHeadlines rows={report.headlines} running={running} />
       <Pair>
         {topics === null ? null : <TopicBarsCard chart={topics} />}
         {month === null ? null : <MonthCard chart={month} />}
@@ -149,7 +154,7 @@ export function AdminReportBody({
         />
       </Pair>
       {report.team === null ? null : <ReportTeam rows={report.team} creditRule={CREDIT_RULE} />}
-      <AllNumbers served={served} />
+      <AllNumbers served={served} running={running} />
       <ReportRules rules={report.rules} />
     </>
   );

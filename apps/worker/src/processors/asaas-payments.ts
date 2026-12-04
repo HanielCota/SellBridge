@@ -20,6 +20,7 @@ import {
   type AsaasSettings,
 } from "@sellbridge/payments/asaas";
 import { logger } from "@sellbridge/shared/logger";
+import { formatCents } from "@sellbridge/shared/money";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
 import { type PaymentDeferrals, trackPaymentDeferrals } from "./payment-deferrals.ts";
 import { RECHECK_UNPAID_FOR_IN_MS, SUPPLIER_PAYMENT_BATCH } from "./supplier-payments.ts";
@@ -59,6 +60,22 @@ function isDeferrable(error: unknown): boolean {
   return isAsaasError(error) || error instanceof AsaasAccountUnavailableError;
 }
 
+/**
+ * Something other than Asaas failed on one payment (a reading SellBridge cannot use, a database
+ * hiccup): the team sees it and the round goes on with the other payments.
+ */
+function reportCheckFailed(payment: ShipmentPayment, error: unknown): void {
+  logger.error("asaas.payment_check_failed", {
+    reason: `Não foi possível conferir no Asaas o pagamento de ${formatCents(payment.amountCents)} ao fornecedor. As outras cobranças seguem normalmente; esta é tentada de novo na próxima rodada.`,
+    problemKey: payment.id,
+    shipmentPaymentId: payment.id,
+    shipmentId: payment.shipmentId,
+    supplierId: payment.supplierId,
+    // The name only: a failed query error carries its parameters.
+    errorName: error instanceof Error ? error.name : typeof error,
+  });
+}
+
 async function reconcileOne(
   context: AsaasContext,
   input: {
@@ -81,7 +98,8 @@ async function reconcileOne(
     await reconcileAsaasParcel(context, { account, payment: input.payment });
   } catch (error) {
     if (!isDeferrable(error)) {
-      throw error;
+      reportCheckFailed(input.payment, error);
+      return;
     }
     await input.deferrals.deferred("asaas.reconcile_deferred", input.payment.id, error);
     return;
@@ -137,7 +155,8 @@ async function settleOne(
     return outcome?.kind ?? null;
   } catch (error) {
     if (!isDeferrable(error)) {
-      throw error;
+      reportCheckFailed(payment, error);
+      return null;
     }
     await input.deferrals.deferred("asaas.settle_deferred", payment.id, error);
     return null;

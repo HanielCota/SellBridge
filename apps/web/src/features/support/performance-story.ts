@@ -8,6 +8,7 @@ import {
   type SupportPeriod,
 } from "@sellbridge/shared/support-performance";
 import { OTHER_SITUATION_ID } from "@sellbridge/shared/support-topics";
+import { supportRunningLabel } from "@/features/report-kit/period-progress";
 import { formatPercent } from "@/lib/percent";
 import {
   ORIGIN_LABELS,
@@ -49,9 +50,19 @@ function resolvedChange(current: number, previous: number | null): StorySegment[
   ];
 }
 
+/** The change since before; while the month or day still runs, the neutral word instead. */
+function resolvedComparison(report: SupportPerformanceReport, resolved: number): StorySegment[] {
+  const running = supportRunningLabel(report);
+  if (running !== null) {
+    return [{ text: `, ${running}` }];
+  }
+  return resolvedChange(resolved, report.overview.resolved.previous);
+}
+
 /**
  * "128 chamados resolvidos, 9% a mais." The queue and the subject that rose are in "Precisa de
- * você", so the line under the title keeps to the one number.
+ * você", so the line under the title keeps to the one number. In a month or day still running,
+ * "mês em andamento": a few days in, a drop against the month before is not an alarm.
  */
 export function boardStory(report: SupportPerformanceReport): StorySegment[] {
   const resolved = report.overview.resolved.current ?? 0;
@@ -61,7 +72,7 @@ export function boardStory(report: SupportPerformanceReport): StorySegment[] {
   }
   return [
     { text: plural(resolved, "chamado resolvido", "chamados resolvidos"), tone: "strong" },
-    ...resolvedChange(resolved, report.overview.resolved.previous),
+    ...resolvedComparison(report, resolved),
     { text: "." },
   ];
 }

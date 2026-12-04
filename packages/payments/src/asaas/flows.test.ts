@@ -645,6 +645,34 @@ describe("applyAsaasCharge", () => {
       expect.objectContaining({ duplicatePaymentId: "pay_2", recordedPaymentId: "pay_1" }),
     );
   });
+
+  // Regression: a second charge left the parcel unchanged but still wrote its own guarantee and
+  // fee over the ones of the charge the parcel was paid with.
+  test("keeps the guarantee and fee of the parcel's own charge when another charge is read", async () => {
+    mocks.findPayment.mockResolvedValue(parcel());
+    mocks.listCheckouts.mockResolvedValue([
+      { preferenceId: "pay_1", amountCents: 10_000, platformFeeCents: 100 },
+      { preferenceId: "pay_2", amountCents: 10_000, platformFeeCents: 100 },
+    ]);
+    mocks.apply.mockResolvedValue({ kind: "unchanged", payment: parcel() });
+    const other = charge({
+      id: "pay_2",
+      status: "REFUNDED",
+      netValue: 98.01,
+      escrow: {
+        id: "esc_2",
+        status: "DONE",
+        expirationDate: "2026-12-20",
+        finishReason: "PAYMENT_REFUNDED",
+      },
+    });
+
+    await applyAsaasCharge(context, { account, charge: other });
+
+    expect(mocks.saveEscrow).not.toHaveBeenCalled();
+    expect(mocks.saveProviderFee).not.toHaveBeenCalled();
+    expect(mocks.markReleased).not.toHaveBeenCalled();
+  });
 });
 
 describe("openAsaasCharge", () => {

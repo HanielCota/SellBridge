@@ -6,6 +6,7 @@ import type {
 import { Link } from "@tanstack/react-router";
 import { AdminGrid, AdminPanel } from "@/components/admin-console";
 import { ReportHeadlines } from "@/components/report-kit/report-headlines";
+import { supportRunningLabel } from "@/features/report-kit/period-progress";
 import { standingCopy, tenureText, type StandingTone } from "@/features/support/performance-format";
 import {
   loadNow,
@@ -245,7 +246,11 @@ function PeoplePanel({ report }: { report: SupportPerformanceReport }) {
 export function TeamSection({ report }: { report: SupportPerformanceReport }) {
   return (
     <>
-      <ReportHeadlines rows={teamHeadlineRows(report)} columns={5} />
+      <ReportHeadlines
+        rows={teamHeadlineRows(report)}
+        columns={5}
+        running={supportRunningLabel(report)}
+      />
       <AdminGrid>
         <ResolvedBars report={report} />
         <LoadNowCard report={report} />

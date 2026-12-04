@@ -430,6 +430,18 @@ describe("asaasChargeState", () => {
     expect(() => asaasChargeState(undated)).toThrow(RangeError);
   });
 
+  // Regression: a guarantee Asaas listed before giving it a deadline threw and stopped the round.
+  test("reads a guarantee still without a deadline as no guarantee yet", () => {
+    const state = asaasChargeState(
+      payment({
+        status: "RECEIVED",
+        escrow: { id: "esc_1", status: "ACTIVE", expirationDate: null },
+      }),
+    );
+
+    expect(state.escrow).toBeNull();
+  });
+
   test("counts a refund as done only when every refund is done", () => {
     const pending = asaasChargeState(
       payment({ refunds: [{ status: "DONE" }, { status: "PENDING" }] }),

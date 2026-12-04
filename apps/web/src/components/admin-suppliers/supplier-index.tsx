@@ -18,7 +18,7 @@ import { SearchInput } from "@/components/data/search-input";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { AdminRowsSkeleton } from "@/components/admin-console/admin-rows-skeleton";
 import { adminSuppliersQueryOptions } from "@/features/admin-suppliers/suppliers.queries";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
@@ -143,11 +143,7 @@ function SupplierTable({
   onPageChange: (page: number) => void;
 }) {
   if (query.isPending) {
-    return (
-      <div className="p-5">
-        <Skeleton className="h-64 rounded-xl" aria-label="Carregando fornecedores" />
-      </div>
-    );
+    return <AdminRowsSkeleton label="Carregando fornecedores" />;
   }
   if (query.isError) {
     return (
