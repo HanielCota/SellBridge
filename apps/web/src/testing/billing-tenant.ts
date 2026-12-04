@@ -1,5 +1,6 @@
 import type { Database } from "@sellbridge/database/client";
-import { getBillingAccount, saveBillingHolder } from "@sellbridge/database/repositories";
+import { getBillingAccount } from "@sellbridge/database/repositories/billing";
+import { saveBillingHolder } from "@sellbridge/database/repositories/region";
 import { billingEvents, member } from "@sellbridge/database/schema";
 import { createTestTenants, createTestUsers, testCpf } from "@sellbridge/database/testing";
 import type { BillingAddress } from "@sellbridge/shared/billing-address";
