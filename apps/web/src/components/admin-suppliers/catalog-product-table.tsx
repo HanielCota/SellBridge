@@ -8,7 +8,7 @@ import { PaginationBar } from "@/components/data/pagination-bar";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { productStatus } from "@/components/seller-products/editor-controls";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { adminListCatalogProductsFn } from "@/features/seller-products/products.functions";
 import { errorMessage } from "@/lib/errors";
@@ -70,14 +70,16 @@ function OwnerCell({ row }: { row: CatalogRow }) {
 function ManageAction({ row, onOpen }: { row: CatalogRow; onOpen: OpenProduct }) {
   const tenantId = row.tenantId;
   if (tenantId === null) {
+    // The same link on every product of a supplier: a quiet text link, not a button per row.
     return (
       <Link
         to="/admin/fornecedores/$supplierId"
         params={{ supplierId: row.sourceId }}
         search={{ secao: "produtos" }}
-        className={buttonVariants({ variant: "outline", size: "sm" })}
+        aria-label={`Abrir catálogo de ${row.sourceName}`}
+        className="inline-flex min-h-6 items-center rounded-sm text-sm font-medium text-muted-foreground underline decoration-foreground/30 underline-offset-4 outline-none hover:text-foreground hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
       >
-        Gerenciar catálogo do fornecedor
+        Abrir catálogo
       </Link>
     );
   }

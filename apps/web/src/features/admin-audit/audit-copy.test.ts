@@ -36,7 +36,7 @@ describe("audit copy", () => {
         action: "ticket.status_changed",
         details: { from: "open", to: "closed" },
       }),
-    ).toBe("Mudou a situação para Encerrado");
+    ).toBe("Mudou a situação de Aguardando suporte para Encerrado");
     expect(
       describeAuditEntry({
         ...base,
@@ -44,7 +44,26 @@ describe("audit copy", () => {
         action: "ticket.priority_changed",
         details: { from: "normal", to: "urgent" },
       }),
-    ).toBe("Mudou a prioridade para Urgente");
+    ).toBe("Mudou a prioridade de Normal para Urgente");
+  });
+
+  it("says only the new value when the entry did not keep the previous one", () => {
+    expect(
+      describeAuditEntry({
+        ...base,
+        source: "support",
+        action: "ticket.status_changed",
+        details: { to: "closed" },
+      }),
+    ).toBe("Mudou a situação para Encerrado");
+    expect(
+      describeAuditEntry({
+        ...base,
+        source: "support",
+        action: "ticket.category_changed",
+        details: { from: null, to: "payment" },
+      }),
+    ).toBe("Mudou o tema para Pagamento ou repasse");
   });
 
   it("names the reason of a supplier flag applied or revoked", () => {

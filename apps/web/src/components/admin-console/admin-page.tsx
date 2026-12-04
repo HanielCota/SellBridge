@@ -56,7 +56,7 @@ export function AdminPage({
 }: AdminPageProps) {
   return (
     <div className={cn("admin-page", className)}>
-      <div className="admin-page-head">
+      <div className="admin-page-head motion-rise">
         <header className="admin-page-header">
           <div className="min-w-0 space-y-2">
             {back === undefined ? null : <BackToList back={back} />}
@@ -69,7 +69,8 @@ export function AdminPage({
         </header>
         {tabs}
       </div>
-      <div className="admin-page-body">{children}</div>
+      {/* The page's blocks rise one after another, under the head. */}
+      <div className="admin-page-body motion-stack">{children}</div>
     </div>
   );
 }

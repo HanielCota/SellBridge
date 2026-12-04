@@ -4,13 +4,12 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { AdminPanel, AdminStatus } from "@/components/admin-console";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { saveNewSupplierRuleFn } from "@/features/supplier-payments/asaas.functions";
 import { newSupplierRuleQueryOptions } from "@/features/supplier-payments/asaas.queries";
 import { errorMessage } from "@/lib/errors";
-import { SettingQueryState } from "./setting-parts";
+import { SaveSettingButton, SettingQueryState } from "./setting-parts";
 
 /** The number typed, or why it cannot be saved, with the value in the message. */
 function readDeliveries(typed: string): { deliveries: number } | { error: string } {
@@ -91,17 +90,17 @@ function RuleForm({ enabled, deliveries }: { enabled: boolean; deliveries: numbe
         onChange={setTyped}
       />
       <div>
-        <Button
-          variant="secondary"
-          disabled={!changed || "error" in read || save.isPending}
-          onClick={() => {
+        <SaveSettingButton
+          label="Salvar regra"
+          changed={changed}
+          pending={save.isPending}
+          blocked={"error" in read}
+          onSave={() => {
             if ("deliveries" in read) {
               save.mutate({ enabled: isOn, deliveries: read.deliveries });
             }
           }}
-        >
-          {save.isPending ? "Salvando…" : "Salvar regra"}
-        </Button>
+        />
       </div>
     </div>
   );

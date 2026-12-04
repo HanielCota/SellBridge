@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { errorMessage } from "@/lib/errors";
 import { formatAbsoluteTime } from "@/lib/relative-time";
@@ -25,6 +26,39 @@ export function SaveConsequence({ lines }: { lines: readonly string[] }) {
         </ul>
       )}
     </div>
+  );
+}
+
+interface SaveSettingButtonProps {
+  /** The action, read while there is something to save ("Salvar regras"). */
+  label: string;
+  changed: boolean;
+  pending: boolean;
+  /** Another reason not to save yet, such as a field with an error. */
+  blocked?: boolean;
+  onSave: () => void;
+}
+
+function saveSettingLabel({ label, changed, pending }: SaveSettingButtonProps): string {
+  if (pending) {
+    return "Salvando…";
+  }
+  if (!changed) {
+    return "Sem alterações";
+  }
+  return label;
+}
+
+/**
+ * The save button of a setting card: the action colour while there is something to save; with
+ * nothing changed it stays disabled but readable, and says so instead of a faded "Salvar".
+ */
+export function SaveSettingButton(props: SaveSettingButtonProps) {
+  const blocked = props.blocked ?? false;
+  return (
+    <Button disabled={!props.changed || blocked || props.pending} onClick={props.onSave}>
+      {saveSettingLabel(props)}
+    </Button>
   );
 }
 

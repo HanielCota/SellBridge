@@ -576,12 +576,11 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
-  /* The subjects card sets the band's height; the cards beside it keep their own height, never
-     taller than it (their content scrolls past that). */
+  /* The subjects and team cards grow with their lists (each capped at seven rows) and share the
+     row's height; a follower beside them (the day's events) never makes the row taller, its
+     content scrolls past it. */
   .support-band-halves,
   .support-band-thirds {
-    align-items: start;
-
     & > .surface-card {
       height: auto;
     }

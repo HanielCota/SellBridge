@@ -4,13 +4,12 @@ import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { AdminPanel, AdminStatus } from "@/components/admin-console";
-import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import type { ContractSigningSettingsView } from "@/features/contract-signing/contract-signing-settings.server";
 import { saveContractSigningSettingsFn } from "@/features/contract-signing/contract-signing.functions";
 import { contractSigningSettingsQueryOptions } from "@/features/contract-signing/contract-signing.queries";
 import { errorMessage } from "@/lib/errors";
-import { SaveConsequence, SettingQueryState, SinceLine } from "./setting-parts";
+import { SaveConsequence, SaveSettingButton, SettingQueryState, SinceLine } from "./setting-parts";
 
 function useSaveSwitch() {
   const queryClient = useQueryClient();
@@ -76,13 +75,12 @@ function SwitchForm({ view }: { view: ContractSigningSettingsView }) {
       </div>
       {changed ? <SaveConsequence lines={consequenceLines(view, required)} /> : null}
       <div>
-        <Button
-          variant="secondary"
-          disabled={!changed || save.isPending}
-          onClick={() => save.mutate(required)}
-        >
-          {save.isPending ? "Salvando…" : "Salvar"}
-        </Button>
+        <SaveSettingButton
+          label="Salvar"
+          changed={changed}
+          pending={save.isPending}
+          onSave={() => save.mutate(required)}
+        />
       </div>
     </div>
   );

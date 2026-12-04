@@ -14,7 +14,10 @@ import {
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import {
+  AdminDetailSkeleton,
+  AdminTabsSkeleton,
+} from "@/components/admin-console/admin-detail-skeleton";
 import {
   adminSetSupplierActive,
   type adminGetSupplier,
@@ -272,8 +275,8 @@ export function SupplierDetail(props: SupplierDetailProps) {
   const query = useQuery(adminSupplierQueryOptions(props.supplierId));
   if (query.isPending) {
     return (
-      <AdminPage back={BACK} title="Fornecedor">
-        <Skeleton className="h-96 rounded-2xl" aria-label="Carregando fornecedor" />
+      <AdminPage back={BACK} title="Fornecedor" tabs={<AdminTabsSkeleton />}>
+        <AdminDetailSkeleton label="Carregando fornecedor" />
       </AdminPage>
     );
   }
