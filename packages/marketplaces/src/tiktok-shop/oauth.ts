@@ -1,3 +1,4 @@
+import { logger } from "@sellbridge/shared/logger";
 import { marketplaceError } from "../errors.ts";
 import type { AuthorizationRequest, CodeExchange, ConnectedShop, OAuthTokens } from "../types.ts";
 import {
@@ -56,6 +57,7 @@ export async function exchangeCode(
   });
   const shop = chooseConnectedShop(await listAuthorizedShops(context, tokens.accessToken));
   if (shop === null) {
+    logger.warn("tiktok_shop.connect_refused", { reason: "no_shop" });
     throw marketplaceError(
       "A conta autorizada não tem loja no TikTok Shop. Entre com a conta da loja e conecte de novo.",
       { retryable: false },

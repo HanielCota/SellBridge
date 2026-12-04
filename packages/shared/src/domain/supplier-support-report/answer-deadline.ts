@@ -1,5 +1,6 @@
 import { validationError } from "../../runtime/errors.ts";
-import { brazilDay, shiftDay, weekdayOfDay } from "../support-performance/calendar.ts";
+import { brazilDay, brazilMidnight } from "../brazil-time.ts";
+import { shiftDay, weekdayOfDay } from "../support-performance/calendar.ts";
 
 /*
  * Golden rule 4: a store's message gets an answer by the next business day. A message on Friday
@@ -9,11 +10,6 @@ import { brazilDay, shiftDay, weekdayOfDay } from "../support-performance/calend
 
 /** Saturday and Sunday, with Monday = 0. */
 const FIRST_WEEKEND_DAY = 5;
-
-// Brazil has had no daylight saving time since 2019, so Brasília midnight is always UTC−3.
-function startOfBrazilDay(day: string): Date {
-  return new Date(`${day}T00:00:00-03:00`);
-}
 
 function nextBusinessDay(day: string): string {
   let next = shiftDay(day, 1);
@@ -35,5 +31,5 @@ export function answerDeadline(receivedAt: Date): Date {
       `Invalid date for the answer deadline: got ${String(receivedAt)}, expected a valid Date.`,
     );
   }
-  return startOfBrazilDay(shiftDay(nextBusinessDay(brazilDay(receivedAt)), 1));
+  return brazilMidnight(shiftDay(nextBusinessDay(brazilDay(receivedAt)), 1));
 }

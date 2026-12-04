@@ -1,4 +1,4 @@
-import { brazilDay } from "./calendar.ts";
+import { brazilDay } from "../brazil-time.ts";
 import { firstResponseMinutes } from "./series.ts";
 import { ratingRate } from "./team.ts";
 import type {

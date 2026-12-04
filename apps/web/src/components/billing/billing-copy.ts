@@ -1,8 +1,8 @@
 import { formatCents } from "@sellbridge/shared/money";
-import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 
 export function dateLabel(isoDate: string | Date): string {
-  return new Date(isoDate).toLocaleDateString("pt-BR", { timeZone: REPORT_TIME_ZONE });
+  return new Date(isoDate).toLocaleDateString("pt-BR", { timeZone: BRAZIL_TIME_ZONE });
 }
 
 /** The access ends at a moment; the reseller keeps the whole day before it. */

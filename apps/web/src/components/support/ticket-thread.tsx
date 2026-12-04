@@ -11,7 +11,7 @@ import type {
   TicketEventView,
   TicketThread as TicketThreadData,
 } from "@sellbridge/database/repositories";
-import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { useState, type CSSProperties, type ReactNode } from "react";
 import { formatFileSize } from "@/lib/file-size";
 import {
@@ -34,27 +34,27 @@ type Attachment = ThreadMessage["attachments"][number];
 const fullFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "short",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 const timeFormatter = new Intl.DateTimeFormat("pt-BR", {
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 const yearFormatter = new Intl.DateTimeFormat("pt-BR", {
   year: "numeric",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 const dayLabelFormatter = new Intl.DateTimeFormat("pt-BR", {
   day: "numeric",
   month: "long",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 const dayLabelWithYearFormatter = new Intl.DateTimeFormat("pt-BR", {
   day: "numeric",
   month: "long",
   year: "numeric",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /** "Hoje", "Ontem", "10 de outubro" — the day separators between messages, in Brasília time. */

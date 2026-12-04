@@ -27,7 +27,6 @@ import {
 } from "@sellbridge/shared/schemas";
 import { z } from "zod";
 import { hasPrioritySupport } from "@/features/billing/billing.server";
-import { auth } from "@/lib/server/auth";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { assertSameOrigin, handleApi, jsonResponse } from "@/lib/server/http";
@@ -37,7 +36,11 @@ import {
   assertAllowedWhileImpersonating,
   assertVisitKeepsTicketClosed,
 } from "@/lib/server/impersonation-rules";
-import { requireStaffSession, requireTenantRequest } from "@/lib/server/tenant-session";
+import {
+  findLiveSession,
+  requireStaffSession,
+  requireTenantRequest,
+} from "@/lib/server/tenant-session";
 import { assertUploadAllowed, supportUploads } from "@/lib/server/upload-rate-limit";
 import { findProfileAttachment } from "@/features/supplier-support/conversation-attachments.server";
 import {
@@ -355,8 +358,8 @@ export function dispositionOf(request: Request, mimeType: string): "inline" | "a
 export function handleDownloadAttachment(request: Request, attachmentIdParam: string | undefined) {
   return handleApi("support.download", async () => {
     const attachmentId = parseId(attachmentIdParam, "Anexo");
-    const session = await auth.api.getSession({ headers: request.headers });
-    if (!session) {
+    const session = await findLiveSession(request.headers);
+    if (session === null) {
       return jsonResponse(401, { error: "Faça login para baixar anexos" });
     }
     const attachment = hasStaffPermission(session.user.role, "support.answer")
