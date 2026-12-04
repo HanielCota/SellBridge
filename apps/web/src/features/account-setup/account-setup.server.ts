@@ -20,7 +20,6 @@ import {
 interface SetupContext {
   tenantId: string;
   profileKind: ProfileKind;
-  impersonatedBy: string | null;
 }
 
 /** Asaas off on the server: no supplier can open an account, so none is asked to. */
