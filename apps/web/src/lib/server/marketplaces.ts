@@ -13,6 +13,7 @@ import { environment } from "./environment.ts";
 export const shopeeApiConfig: ShopeeConfig = {
   partnerId: environment.SHOPEE_PARTNER_ID,
   partnerKey: environment.SHOPEE_PARTNER_KEY,
+  pushPartnerKey: environment.SHOPEE_PUSH_PARTNER_KEY,
   sandbox: environment.SHOPEE_SANDBOX,
   webhookUrl: new URL("/api/webhooks/shopee", environment.APP_URL).toString(),
 };

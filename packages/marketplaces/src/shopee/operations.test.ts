@@ -1314,6 +1314,70 @@ describe("Shopee push acknowledgement", () => {
 
     expect(result.valid).toBe(false);
   });
+
+  it("says a push was signed over another callback URL, so the console address can be checked", async () => {
+    const { connector } = setup();
+    const rawBody = JSON.stringify({ code: 3 });
+    const sign = createHmac("sha256", PARTNER_KEY).update(`${CALLBACK}/|${rawBody}`).digest("hex");
+
+    const result = await connector.verifyWebhook({
+      headers: new Headers({ authorization: sign }),
+      rawBody,
+    });
+
+    expect(result).toMatchObject({
+      valid: false,
+      reason: "Assinatura da Shopee não confere com o endereço ou a chave de avisos configurados",
+    });
+  });
+
+  it("says a push came without Shopee's signature", async () => {
+    const { connector } = setup();
+
+    const result = await connector.verifyWebhook({ headers: new Headers(), rawBody: "{}" });
+
+    expect(result).toMatchObject({ valid: false, reason: "Aviso da Shopee sem assinatura" });
+  });
+
+  // Regression (04/12/2026): Shopee signs live pushes with the console's Live Push Partner Key,
+  // so a push checked only against the API partner key was always refused.
+  it("accepts a push signed with the live push partner key", async () => {
+    const { config } = setup();
+    const connector = createShopeeConnector({ ...config, pushPartnerKey: "live-push-key" });
+    const rawBody = JSON.stringify({ code: 4, shop_id: 1 });
+    const sign = createHmac("sha256", "live-push-key")
+      .update(`${CALLBACK}|${rawBody}`)
+      .digest("hex");
+
+    const result = await connector.verifyWebhook({
+      headers: new Headers({ authorization: sign }),
+      rawBody,
+    });
+
+    expect(result.valid).toBe(true);
+  });
+
+  it("refuses a push signed with the API partner key once a push key is set", async () => {
+    const { config } = setup();
+    const connector = createShopeeConnector({ ...config, pushPartnerKey: "live-push-key" });
+
+    const result = await connector.verifyWebhook(signed(JSON.stringify({ code: 4, shop_id: 1 })));
+
+    expect(result.valid).toBe(false);
+  });
+
+  it("logs the code of a signed push SellBridge does not read", async () => {
+    const { connector } = setup();
+    const info = vi.spyOn(logger, "info").mockImplementation(() => undefined);
+    try {
+      const result = await connector.verifyWebhook(signed(JSON.stringify({ code: 4, shop_id: 1 })));
+
+      expect(result).toMatchObject({ valid: true, event: { topic: "other" } });
+      expect(info).toHaveBeenCalledWith("shopee.push_ignored", { code: 4 });
+    } finally {
+      info.mockRestore();
+    }
+  });
 });
 
 describe("Shopee label", () => {
