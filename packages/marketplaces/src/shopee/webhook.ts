@@ -20,12 +20,22 @@ const orderNoticeSchema = z.object({
 
 const SIGNATURE_PATTERN = /^[a-f\d]{64}$/i;
 
-/** Why a push is refused, or null when Shopee signed it over the configured callback URL. */
+function pushSigningKey(config: ShopeeConfig): string | undefined {
+  const pushPartnerKey = config.pushPartnerKey?.trim();
+  if (pushPartnerKey !== undefined && pushPartnerKey !== "") {
+    return pushPartnerKey;
+  }
+  return config.partnerKey?.trim();
+}
+
+/** Why a push is refused, or null when Shopee signed it over the callback URL with the push key. */
 function signatureRefusal(config: ShopeeConfig, request: WebhookRequest): string | null {
+  const signingKey = pushSigningKey(config);
   if (
     !isShopeeConfigured(config) ||
     config.webhookUrl === undefined ||
-    config.partnerKey === undefined
+    signingKey === undefined ||
+    signingKey === ""
   ) {
     return "Shopee sem chave de parceiro ou endereço de avisos configurado";
   }
@@ -37,11 +47,11 @@ function signatureRefusal(config: ShopeeConfig, request: WebhookRequest): string
     return "Assinatura da Shopee em formato inválido";
   }
 
-  const expected = createHmac("sha256", config.partnerKey.trim())
+  const expected = createHmac("sha256", signingKey)
     .update(`${config.webhookUrl}|${request.rawBody}`, "utf8")
     .digest();
   if (!timingSafeEqual(expected, Buffer.from(signature, "hex"))) {
-    return "Assinatura da Shopee não confere com o endereço de avisos configurado";
+    return "Assinatura da Shopee não confere com o endereço ou a chave de avisos configurados";
   }
   return null;
 }

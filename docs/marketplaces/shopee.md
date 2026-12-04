@@ -32,6 +32,19 @@ seller account to connect the shop. If the app enforces an IP whitelist, add the
 the web app and worker. Enable the product, media space, order, payment, logistics, and shop
 permissions in the Shopee app, and configure its live push callback.
 
+Shopee signs live pushes with the **Live Push Partner Key**, not with the API partner key. Turn on
+live pushes in this order, or every push is refused:
+
+1. In **Push Mechanism** > **Set Push**, turn on **Get Live Push** and select **Generate**. Copy the
+   key and do not save the page yet.
+2. In the web app only, set `SHOPEE_PUSH_PARTNER_KEY` to that key as a runtime variable and
+   restart the web app. The worker does not read pushes.
+3. Back in **Set Push**, enter the live callback `{APP_URL}/api/webhooks/shopee`, select the
+   deployment service area, select **Verify**, enable **order_status_push** (code 3), and save.
+
+Shopee disables live pushes on its own when more than 600 pushes in 6 hours succeed less than 30%
+of the time. The **Push Mechanism** page shows the live push status and success rate.
+
 ## Publish and synchronize
 
 - SellBridge assigns the listing a stable reference beginning with `SB-` in

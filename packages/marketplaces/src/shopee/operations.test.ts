@@ -1327,7 +1327,7 @@ describe("Shopee push acknowledgement", () => {
 
     expect(result).toMatchObject({
       valid: false,
-      reason: "Assinatura da Shopee não confere com o endereço de avisos configurado",
+      reason: "Assinatura da Shopee não confere com o endereço ou a chave de avisos configurados",
     });
   });
 
@@ -1337,6 +1337,33 @@ describe("Shopee push acknowledgement", () => {
     const result = await connector.verifyWebhook({ headers: new Headers(), rawBody: "{}" });
 
     expect(result).toMatchObject({ valid: false, reason: "Aviso da Shopee sem assinatura" });
+  });
+
+  // Regression (04/12/2026): Shopee signs live pushes with the console's Live Push Partner Key,
+  // so a push checked only against the API partner key was always refused.
+  it("accepts a push signed with the live push partner key", async () => {
+    const { config } = setup();
+    const connector = createShopeeConnector({ ...config, pushPartnerKey: "live-push-key" });
+    const rawBody = JSON.stringify({ code: 4, shop_id: 1 });
+    const sign = createHmac("sha256", "live-push-key")
+      .update(`${CALLBACK}|${rawBody}`)
+      .digest("hex");
+
+    const result = await connector.verifyWebhook({
+      headers: new Headers({ authorization: sign }),
+      rawBody,
+    });
+
+    expect(result.valid).toBe(true);
+  });
+
+  it("refuses a push signed with the API partner key once a push key is set", async () => {
+    const { config } = setup();
+    const connector = createShopeeConnector({ ...config, pushPartnerKey: "live-push-key" });
+
+    const result = await connector.verifyWebhook(signed(JSON.stringify({ code: 4, shop_id: 1 })));
+
+    expect(result.valid).toBe(false);
   });
 
   it("logs the code of a signed push SellBridge does not read", async () => {

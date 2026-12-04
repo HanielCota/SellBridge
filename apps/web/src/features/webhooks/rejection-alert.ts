@@ -33,7 +33,7 @@ export function createShopeeRejectionAlert(now: () => number = Date.now) {
 
     window.reported = true;
     logger.error("webhook.shopee_rejections", {
-      reason: `${window.count} avisos da Shopee foram recusados na última hora. Confira se o endereço de avisos cadastrado no painel de parceiro da Shopee é exatamente ${callbackUrl}: um caractere diferente faz a Shopee assinar outro endereço e todo aviso é recusado.`,
+      reason: `${window.count} avisos da Shopee foram recusados na última hora. Confira se o endereço de avisos cadastrado no painel de parceiro da Shopee é exatamente ${callbackUrl} e se SHOPEE_PUSH_PARTNER_KEY no app web é a Live Push Partner Key atual desse painel: um caractere diferente em qualquer um dos dois faz todo aviso ser recusado.`,
       rejectedCount: window.count,
       problemKey: "webhook-rejected:shopee",
     });
