@@ -18,22 +18,32 @@ const orderNoticeSchema = z.object({
   }),
 });
 
-function verifies(config: ShopeeConfig, request: WebhookRequest) {
-  const signature = request.headers.get("authorization");
+const SIGNATURE_PATTERN = /^[a-f\d]{64}$/i;
+
+/** Why a push is refused, or null when Shopee signed it over the configured callback URL. */
+function signatureRefusal(config: ShopeeConfig, request: WebhookRequest): string | null {
   if (
     !isShopeeConfigured(config) ||
     config.webhookUrl === undefined ||
-    config.partnerKey === undefined ||
-    signature === null ||
-    !/^[a-f\d]{64}$/i.test(signature)
+    config.partnerKey === undefined
   ) {
-    return false;
+    return "Shopee sem chave de parceiro ou endereço de avisos configurado";
+  }
+  const signature = request.headers.get("authorization");
+  if (signature === null) {
+    return "Aviso da Shopee sem assinatura";
+  }
+  if (!SIGNATURE_PATTERN.test(signature)) {
+    return "Assinatura da Shopee em formato inválido";
   }
 
   const expected = createHmac("sha256", config.partnerKey.trim())
     .update(`${config.webhookUrl}|${request.rawBody}`, "utf8")
     .digest();
-  return timingSafeEqual(expected, Buffer.from(signature, "hex"));
+  if (!timingSafeEqual(expected, Buffer.from(signature, "hex"))) {
+    return "Assinatura da Shopee não confere com o endereço de avisos configurado";
+  }
+  return null;
 }
 
 export function parseStoredOrderEvent(topic: string, payload: unknown): StoredOrderEvent | null {
@@ -79,8 +89,9 @@ function ignoredPush(rawBody: string): WebhookVerification {
 }
 
 export function verifyWebhook(config: ShopeeConfig, request: WebhookRequest): WebhookVerification {
-  if (!verifies(config, request)) {
-    return { valid: false, reason: "Assinatura da Shopee inválida", payload: null };
+  const refusal = signatureRefusal(config, request);
+  if (refusal !== null) {
+    return { valid: false, reason: refusal, payload: null };
   }
 
   const payload = parsedBody(request.rawBody);
@@ -88,9 +99,12 @@ export function verifyWebhook(config: ShopeeConfig, request: WebhookRequest): We
   if (!notice.success) {
     const code =
       typeof payload === "object" && payload !== null ? Reflect.get(payload, "code") : null;
+    const pushCode = typeof code === "number" ? code : null;
     if (code === ORDER_STATUS_CODE || payload === undefined) {
-      logger.warn("shopee.push_unreadable", { code: typeof code === "number" ? code : null });
+      logger.warn("shopee.push_unreadable", { code: pushCode });
+      return ignoredPush(request.rawBody);
     }
+    logger.info("shopee.push_ignored", { code: pushCode });
     return ignoredPush(request.rawBody);
   }
 
