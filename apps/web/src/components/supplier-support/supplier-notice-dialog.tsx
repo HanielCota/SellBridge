@@ -68,7 +68,9 @@ function NoticePreview({ query }: { query: ReturnType<typeof useNoticePreview> }
       <strong>{resellersLabel(count)}</strong> {count === 1 ? "vai" : "vão"} receber:{" "}
       {names.join(", ")}
       {others > 0 ? ` e mais ${others.toLocaleString("pt-BR")}` : ""}.
-      {count === 1 ? " Ele recebe uma conversa própria." : " Cada um recebe uma conversa própria."}
+      {count === 1
+        ? " A loja recebe uma conversa própria."
+        : " Cada loja recebe uma conversa própria."}
     </p>
   );
 }
@@ -78,7 +80,9 @@ function useSendNotice(onDone: () => void) {
   return useMutation({
     mutationFn: async (body: string) => sendSupplierNotice({ data: { body } }),
     onSuccess: async ({ sent }) => {
-      toast.success(`Aviso enviado para ${resellersLabel(sent)}. Cada um vê no sininho.`);
+      toast.success(
+        `Aviso enviado para ${resellersLabel(sent)}. ${sent === 1 ? "Aparece no sininho da loja." : "Aparece no sininho de cada loja."}`,
+      );
       await queryClient.invalidateQueries({ queryKey: ["tickets", "conversations"] });
       onDone();
     },

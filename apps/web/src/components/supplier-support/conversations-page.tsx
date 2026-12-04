@@ -88,7 +88,12 @@ function NoConversations({ kind, isFiltered }: { kind: ProfileKind; isFiltered: 
         icon={ChatLineIcon}
         title="Nenhuma conversa com revendedores ainda"
         description="Quando uma loja que vende seus produtos escrever, a conversa aparece aqui e você recebe um aviso. Você também pode escrever primeiro."
-        action={<NewResellerConversationButton />}
+        action={
+          <div className="flex flex-wrap justify-center gap-2">
+            <NewResellerConversationButton />
+            <SupplierNoticeButton />
+          </div>
+        }
       />
     );
   }
