@@ -92,6 +92,20 @@ describe("removing a publication that is off the marketplace", () => {
     await cleanup(listingId);
   });
 
+  it("keeps a failed store whose item creation is in doubt, since the item may be live", async () => {
+    const { listingId, targetIds } = await publication(["error", "error"]);
+    await database
+      .update(listingTargets)
+      .set({ creationStartedAt: new Date() })
+      .where(eq(listingTargets.id, targetIds[1] ?? ""));
+
+    const result = await removeListingOffMarketplace(database, tenantId, listingId);
+
+    expect(result).toEqual({ removedTargets: 1, listingRemoved: false });
+    expect(await targetsLeft(targetIds)).toEqual([{ id: targetIds[1], status: "error" }]);
+    await cleanup(listingId);
+  });
+
   it("removes nothing while every store is live or paused", async () => {
     const { listingId, targetIds } = await publication(["published", "paused"]);
 

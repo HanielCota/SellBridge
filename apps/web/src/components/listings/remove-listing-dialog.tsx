@@ -12,9 +12,12 @@ import { useRemoveListing } from "@/features/listings/use-listing-actions";
 
 type RemovedListing = Pick<ListingOverviewRow, "listingId" | "title" | "stores">;
 
-/** Stores where the publication is off the marketplace: the only ones the removal takes. */
+/**
+ * Stores where the publication is off the marketplace: the only ones the removal takes. A store
+ * whose item creation is in doubt stays, since the item may be live there.
+ */
 export function storesOffMarketplace(listing: Pick<ListingOverviewRow, "stores">) {
-  return listing.stores.filter((store) => store.status === "error");
+  return listing.stores.filter((store) => store.status === "error" && !store.creationInDoubt);
 }
 
 function namesOf(stores: readonly { storeName: string }[]): string {
@@ -23,7 +26,8 @@ function namesOf(stores: readonly { storeName: string }[]): string {
 
 function RemovalDetails({ listing }: { listing: RemovedListing }) {
   const removed = storesOffMarketplace(listing);
-  const kept = listing.stores.filter((store) => store.status !== "error");
+  const removedIds = new Set(removed.map((store) => store.id));
+  const kept = listing.stores.filter((store) => !removedIds.has(store.id));
   const reason = removed.find((store) => store.errorReason !== null)?.errorReason ?? null;
   return (
     <div className="grid gap-4 text-sm">

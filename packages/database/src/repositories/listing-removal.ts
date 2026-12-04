@@ -1,5 +1,5 @@
 import { notFoundError } from "@sellbridge/shared/errors";
-import { and, count, eq } from "drizzle-orm";
+import { and, count, eq, isNull } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import { listings, listingTargets } from "../schema/index.ts";
 
@@ -16,7 +16,8 @@ export interface RemovedListingStores {
 /**
  * Removes a publication from the stores where it is off the marketplace (failed, or ended there),
  * so the product can be published to them again. Stores where it is live, paused or on its way are
- * kept. Orders it already received keep their history; when no store is left, the listing goes too.
+ * kept, and so is a failed store whose item creation is in doubt: the item may be live there, and
+ * the target is what lets "Reprocessar" find it instead of creating a second one. Orders it already received keep their history; when no store is left, the listing goes too.
  *
  * @throws {AppError} NOT_FOUND when the listing is not the tenant's.
  */
@@ -41,6 +42,7 @@ export async function removeListingOffMarketplace(
           eq(listingTargets.listingId, listingId),
           eq(listingTargets.tenantId, tenantId),
           eq(listingTargets.status, REMOVABLE_TARGET_STATUS),
+          isNull(listingTargets.creationStartedAt),
         ),
       )
       .returning({ id: listingTargets.id });
