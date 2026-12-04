@@ -24,7 +24,7 @@ describe("buildSupplierAttention", () => {
     expect(items[0]).toMatchObject({
       title: "Nota da venda à ordem desligada",
       tone: "danger",
-      href: "/fornecedor/painel/marca#como-sai-a-nota",
+      href: "/fornecedor/painel/marca?secao=nota-fiscal#como-sai-a-nota",
     });
   });
 

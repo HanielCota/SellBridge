@@ -6,6 +6,7 @@ import {
   type SetupNoticePage,
 } from "@/features/account-setup/account-setup-notice";
 import { useAccountSetupNotice } from "@/features/account-setup/use-account-setup-notice";
+import { INVOICE_SETUP_ANCHOR } from "@/features/supplier-panel/home/attention-links";
 import { HEADER_NOTICE_CLASS_NAME, HeaderNoticeContent, headerNoticeLabel } from "./header-notice";
 
 interface LinkLook {
@@ -45,9 +46,15 @@ function PageLink({
       </Link>
     );
   }
+  // The venda à ordem note: "Como sai a nota", on the invoice tab of Marca.
   if (page === "brand") {
     return (
-      <Link to="/fornecedor/painel/marca" {...look}>
+      <Link
+        to="/fornecedor/painel/marca"
+        search={{ secao: "nota-fiscal" }}
+        hash={INVOICE_SETUP_ANCHOR}
+        {...look}
+      >
         {children}
       </Link>
     );
