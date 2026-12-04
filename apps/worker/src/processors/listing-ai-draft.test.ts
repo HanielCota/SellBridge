@@ -99,9 +99,12 @@ const openAiPhoto = () =>
   });
 
 describe("photoRequestFor", () => {
-  it("always puts the cover on white seen from the front", () => {
-    expect(photoRequestFor(0, 1)).toEqual({ angle: "front", whiteBackground: true });
-    expect(photoRequestFor(0, 3)).toEqual({ angle: "front", whiteBackground: true });
+  it("always puts the cover on white from a turned angle, never straight-on", () => {
+    expect([0, 1, 3].map((attempt) => photoRequestFor(0, attempt))).toEqual([
+      { angle: "threeQuarter", whiteBackground: true },
+      { angle: "threeQuarter", whiteBackground: true },
+      { angle: "threeQuarter", whiteBackground: true },
+    ]);
   });
 
   it("tries another angle on each new attempt of a gallery photo, keeping its scene", () => {

@@ -43,10 +43,15 @@ type Outcome =
   | { kind: "ready"; result: Parameters<typeof completeListingAiDraft>[2] }
   | { kind: "failed"; reason: ListingAiDraftFailure; usage: ListingAiDraftUsage | null };
 
-/** The cover always goes on white from the front; other photos keep their scene. */
+/**
+ * The cover always goes on white from a turned angle, so it never repeats the supplier's
+ * straight-on photo (decision of 04/12/2026); other photos keep their scene.
+ */
+const COVER_ANGLE: CameraAngle = "threeQuarter";
+
 export function photoRequestFor(position: number, attempt: number): PhotoRequest {
   if (position === 0) {
-    return { angle: "front", whiteBackground: true };
+    return { angle: COVER_ANGLE, whiteBackground: true };
   }
 
   return {
