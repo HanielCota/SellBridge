@@ -134,4 +134,32 @@ describe("invoice attachments", () => {
 
     expect(attachments).toEqual([]);
   });
+
+  it("gives up on files that outlive the time limit so the e-mail is not sent twice", async () => {
+    const shipmentId = await authorizedParcel();
+    const attachmentsFor = createInvoiceAttachments({
+      database,
+      readFile: async () => new Promise<Uint8Array>(() => {}),
+      readTimeLimitInMs: 20,
+    });
+
+    const attempt = attachmentsFor(deliveryAbout(shipmentId));
+
+    await expect(attempt).rejects.toMatchObject({ name: "InvoiceFilesTimeoutError" });
+  });
+
+  it("sends without the files when they outlive the time limit on the last attempt", async () => {
+    const shipmentId = await authorizedParcel();
+    const attachmentsFor = createInvoiceAttachments({
+      database,
+      readFile: async () => new Promise<Uint8Array>(() => {}),
+      readTimeLimitInMs: 20,
+    });
+
+    const attachments = await attachmentsFor(
+      deliveryAbout(shipmentId, NOTIFICATION_MAX_ATTEMPTS - 1),
+    );
+
+    expect(attachments).toEqual([]);
+  });
 });

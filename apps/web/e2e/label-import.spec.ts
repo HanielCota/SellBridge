@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { organization, orderItems, orders, storeConnections } from "@sellbridge/database/schema";
 import { eq } from "drizzle-orm";
-import { DEMO_USER, gotoHydrated, signIn, OPEN_ORDER_BUTTON } from "./helpers";
+import { DEMO_USER, goToForwardStep, gotoHydrated, signIn, OPEN_ORDER_BUTTON } from "./helpers";
 import { forwardableProduct } from "./catalog-fixtures";
 import { e2eDatabase } from "./database";
 
@@ -71,19 +71,24 @@ for (const [kind, fileName] of LABEL_FILES) {
     await page.getByRole("button", { name: OPEN_ORDER_BUTTON }).click();
     const dialog = page.getByRole("dialog", { name: "Pedido" });
     await dialog.getByLabel("Arquivo da etiqueta de envio").setInputFiles(fixture(fileName));
+    // Once the address is in, the label step's main button is "Continuar".
+    await expect(dialog.getByRole("button", { name: "Continuar", exact: true })).toBeVisible({
+      timeout: 60_000,
+    });
+    await goToForwardStep(dialog, "Destinatário");
+    await expect(dialog.getByLabel("Nome de quem recebe")).toHaveValue("Maria da Silva");
+    await goToForwardStep(dialog, "Endereço");
+    await dialog.getByRole("button", { name: "Corrigir endereço" }).click();
     for (const [label, value] of Object.entries(EXPECTED_ADDRESS))
-      await expect(dialog.getByLabel(label, { exact: true })).toHaveValue(value, {
-        timeout: 60_000,
-      });
+      await expect(dialog.getByLabel(label, { exact: true })).toHaveValue(value);
     await expect(dialog.getByLabel("Estado", { exact: true })).toContainText("(SP)");
   });
 }
 
 const EXPECTED_ADDRESS = {
-  Destinatário: "Maria da Silva",
   Rua: "Rua das Flores",
   Número: "123",
-  Complemento: "Apto 45",
+  "Complemento (opcional)": "Apto 45",
   Bairro: "Jardim Paulista",
   Cidade: "São Paulo",
   CEP: "01310-100",

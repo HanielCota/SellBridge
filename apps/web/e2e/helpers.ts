@@ -57,6 +57,46 @@ export async function gotoHydrated(page: Page, path: string): Promise<void> {
 export const OPEN_ORDER_BUTTON = /^(Abrir pedido|Enviar ao fornecedor|Preparar o envio)$/;
 
 /**
+ * Moves the send-to-supplier window forward, one "Continuar" at a time, until the step `title`
+ * shows. Each click must change the step: a step that refuses to move fails here.
+ */
+export async function goToForwardStep(scope: Locator, title: string) {
+  const steps = scope.locator("#forward-form");
+  const heading = steps.getByRole("heading", { name: title, exact: true });
+  const progress = steps.getByText(/^Etapa \d+ de \d+$/);
+  // The window draws after the dialog: reading the step before that would skip past it.
+  await expect(progress).toBeVisible();
+  for (let clicks = 0; clicks < 5 && !(await heading.isVisible()); clicks += 1) {
+    const before = (await progress.textContent()) ?? "";
+    await steps.getByRole("button", { name: /^Continuar/ }).click();
+    await expect(progress).not.toHaveText(before);
+  }
+  await expect(heading).toBeVisible();
+}
+
+/**
+ * Fills the send-to-supplier window as a reseller would: the recipient on its step, the address
+ * on the next one (opening the fields when it came filled), and stops on "Envio", where the order
+ * is sent. `values` are keyed by field label, "Destinatário" being the recipient.
+ */
+export async function fillForwardAddress(scope: Locator, values: Record<string, string>) {
+  const { Destinatário: recipient, ...address } = values;
+  await goToForwardStep(scope, "Destinatário");
+  if (recipient !== undefined) {
+    await scope.getByLabel("Nome de quem recebe").fill(recipient);
+  }
+  await goToForwardStep(scope, "Endereço");
+  const fix = scope.getByRole("button", { name: "Corrigir endereço" });
+  if (await fix.isVisible()) {
+    await fix.click();
+  }
+  for (const [label, value] of Object.entries(address)) {
+    await fillAddressField(scope, label, value);
+  }
+  await goToForwardStep(scope, "Envio");
+}
+
+/**
  * Fills one field of the forward form's address. The state is picked from its list by its code
  * ("SP"); every other field is typed.
  */
