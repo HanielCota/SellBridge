@@ -75,6 +75,7 @@
     "./publish-progress": "./src/domain/publish-progress.ts",
     "./listing-pause-reasons": "./src/domain/listing-pause-reasons.ts",
     "./listing-rules": "./src/domain/listing-rules.ts",
+    "./shopee-attributes": "./src/domain/shopee-attributes.ts",
     "./ticket-rules": "./src/domain/ticket-rules.ts",
     "./support-hours": "./src/domain/support-hours.ts",
     "./support-topics": "./src/domain/support-topics.ts",

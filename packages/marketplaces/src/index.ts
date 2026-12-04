@@ -43,10 +43,12 @@ export {
 export {
   createShopeeConnector,
   getShopeeShippingLabel,
+  readShopeeAttributeQuestions,
   readShopeeBuyerBilling,
   readShopeePickupOptions,
   readShopeeSaleInvoice,
   readShopeeSalePayments,
+  type ShopeeAttributeQuestion,
   type ShopeeConfig,
   uploadShopeeSaleInvoice,
 } from "./shopee/shopee-connector.ts";
