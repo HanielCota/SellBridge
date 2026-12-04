@@ -593,6 +593,86 @@ describe("Shopee listing and stock", () => {
     });
   });
 
+  describe("when Shopee asks whether the product has Bluetooth, Wi-Fi or radio frequency", () => {
+    const RADIO_FREQUENCY = {
+      attribute_id: 41,
+      name: "Contains Bluetooth, Wi-Fi and/or Radio Frequency Technology?",
+      multi_lang: [
+        {
+          language: "pt-br",
+          value: "Contém Bluetooth, Wi-fi e/ou Tecnologia de Radio Frequência?",
+        },
+      ],
+      mandatory: true,
+      attribute_info: { input_type: 1 },
+      attribute_value_list: [
+        { value_id: 501, name: "Sim" },
+        { value_id: 502, name: "Não" },
+      ],
+    };
+    const routesFor = (
+      path: readonly [string, string],
+      radioFrequency: typeof RADIO_FREQUENCY = RADIO_FREQUENCY,
+    ) => ({
+      ...catalogRoutes,
+      "GET /api/v2/product/get_category": () =>
+        success({
+          category_list: [
+            {
+              category_id: 100_001,
+              parent_category_id: 0,
+              has_children: true,
+              display_category_name: path[0],
+            },
+            {
+              category_id: 100_021,
+              parent_category_id: 100_001,
+              has_children: false,
+              display_category_name: path[1],
+            },
+          ],
+        }),
+      "GET /api/v2/product/get_attribute_tree": () =>
+        success({ list: [{ category_id: 100_021, attribute_tree: [radioFrequency] }] }),
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+    });
+
+    it.each([
+      ["Roupas Femininas", "Vestidos"],
+      ["Calçados Masculinos", "Tênis"],
+    ] as const)("answers no for a product in %s", async (top, leaf) => {
+      const { connector, calls } = setup(routesFor([top, leaf]));
+
+      await connector.publishProduct(STORE, PRODUCT, publishHooks());
+
+      expect(calls.at(-1)?.json).toMatchObject({
+        attribute_list: [{ attribute_id: 41, attribute_value_list: [{ value_id: 502 }] }],
+      });
+    });
+
+    it("still asks the seller to answer for a product that is not clothing or footwear", async () => {
+      const { connector, calls } = setup(routesFor(["Áudio", "Fones de Ouvido"]));
+
+      await expect(connector.publishProduct(STORE, PRODUCT, publishHooks())).rejects.toMatchObject({
+        message: expect.stringContaining("Contém Bluetooth, Wi-fi e/ou Tecnologia"),
+        details: { retryable: false },
+      });
+      expect(calls.some(({ path }) => path.endsWith("/add_item"))).toBe(false);
+    });
+
+    it("still asks the seller to answer when Shopee lists no option meaning no", async () => {
+      const onlyYes = {
+        ...RADIO_FREQUENCY,
+        attribute_value_list: [{ value_id: 501, name: "Sim" }],
+      };
+      const { connector } = setup(routesFor(["Roupas Femininas", "Vestidos"], onlyYes));
+
+      await expect(connector.publishProduct(STORE, PRODUCT, publishHooks())).rejects.toMatchObject({
+        message: expect.stringContaining("Contém Bluetooth, Wi-fi e/ou Tecnologia"),
+      });
+    });
+  });
+
   it.each([
     { cest: null, sent: "00" },
     { cest: "2802100", sent: "2802100" },
