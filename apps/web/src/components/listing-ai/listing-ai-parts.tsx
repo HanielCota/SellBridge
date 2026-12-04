@@ -73,7 +73,7 @@ export function CreateButton({
     <Button
       type="button"
       variant="outline"
-      className="w-full sm:w-auto"
+      className="h-auto min-h-11 w-full whitespace-normal sm:w-auto"
       disabled={busy || slot.attemptsLeft === 0}
       onClick={onCreate}
     >

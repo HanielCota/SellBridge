@@ -39,7 +39,7 @@ function InUseBadge({ inUse }: { inUse: DescriptionInUse }) {
   return (
     <span
       className={cn(
-        "inline-flex min-h-7 items-center rounded-full px-3 text-xs font-medium",
+        "inline-flex min-h-7 items-center self-start rounded-full px-3 text-xs font-medium",
         inUse.source === "supplier" ? "bg-muted text-foreground" : "bg-primary/10 text-primary",
       )}
     >
