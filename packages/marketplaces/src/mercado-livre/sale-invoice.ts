@@ -108,6 +108,8 @@ async function shipmentInvoice(
 }
 
 const SALE_INVOICE_URL = "https://api.mercadolibre.com/shipments";
+/** The shipment id is left out: the path only says which call it was. */
+const SALE_INVOICE_LOG_PATH = "/shipments/{id}/invoice_data";
 
 /**
  * Mercado Livre's refusals of an imported note ("Importar Nota Fiscal › Referências de código de
@@ -136,10 +138,10 @@ const refusalBodySchema = z.object({ error: z.string().optional() }).loose();
  */
 async function refusalOf(response: Response): Promise<AppError> {
   const raw = await readMercadoLivreJson(response);
+  logRefusal(raw, response.status, SALE_INVOICE_LOG_PATH);
   if (response.status === 401) {
     return marketplaceAuthError();
   }
-  logRefusal(raw, response.status);
   const body = refusalBodySchema.safeParse(raw);
   const code = body.success ? (body.data.error ?? null) : null;
   const refusal = code === null ? undefined : SALE_INVOICE_REFUSALS[code];
