@@ -1,19 +1,18 @@
+import { randomUUID } from "node:crypto";
+import { saveBillingAccount, type BillingAccountPatch } from "@sellbridge/database/repositories";
+import { billingAccounts } from "@sellbridge/database/schema";
 import { logger } from "@sellbridge/shared/logger";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { eq } from "drizzle-orm";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  createBillingTenant,
+  isBillingEventStored,
+  storedBillingAccount,
+  TEST_BILLING_ADDRESS,
+  type BillingTenant,
+} from "@/testing/billing-tenant";
 
 const mocks = vi.hoisted(() => ({
-  apply:
-    vi.fn<(executor: unknown, input: { patch: Record<string, unknown> }) => Promise<boolean>>(),
-  bySubscription: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
-  byReference: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
-  settle:
-    vi.fn<
-      (
-        executor: unknown,
-        input: { tenantId: string; reference: string; patch?: unknown },
-      ) => Promise<boolean>
-    >(),
-  enableInvoices: vi.fn<(...input: unknown[]) => Promise<string>>(),
   client: {
     getSubscription: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
     listSubscriptionCharges: vi.fn<(...input: unknown[]) => Promise<unknown[]>>(),
@@ -22,35 +21,57 @@ const mocks = vi.hoisted(() => ({
     changeSubscriptionValue: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
     refundCharge: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
     deleteCharge: vi.fn<(...input: unknown[]) => Promise<boolean>>(),
+    getSubscriptionInvoiceSettings: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+    saveSubscriptionInvoiceSettings: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+    updateSubscriberContact: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+    listSubscriptionInvoices: vi.fn<(...input: unknown[]) => Promise<unknown[]>>(),
+    scheduleChargeInvoice: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   },
 }));
-vi.mock("@sellbridge/database/repositories", () => ({
-  applyBillingState: mocks.apply,
-  findBillingAccountBySubscription: mocks.bySubscription,
-  findBillingAccountByPendingReference: mocks.byReference,
-  settlePendingReference: mocks.settle,
-  getBillingAccount: vi.fn<() => Promise<unknown>>(),
-}));
-vi.mock("@/lib/server/environment", () => ({ environment: { BILLING_PAST_DUE_GRACE_DAYS: 7 } }));
-vi.mock("@/lib/server/database", () => ({
-  database: {
-    transaction: async (operation: (executor: object) => Promise<unknown>) => operation({}),
+// Only the Asaas HTTP client is a stand-in: repositories and transactions run on the test Postgres.
+vi.mock("@/lib/server/database", () => import("@/testing/real-database"));
+vi.mock("@/lib/server/environment", () => ({
+  environment: {
+    BILLING_PAST_DUE_GRACE_DAYS: 7,
+    ASAAS_INVOICE_SERVICE_ID: "service-1",
+    ASAAS_INVOICE_SERVICE_NAME: "Licenciamento de software",
+    ASAAS_INVOICE_ISS_PERCENT: "2",
   },
 }));
 vi.mock("./billing-config.server", () => ({ billingClient: () => mocks.client }));
-vi.mock("./subscription-invoices.server", () => ({
-  enableSubscriptionInvoices: mocks.enableInvoices,
-}));
 
+import { database } from "@/lib/server/database";
 import { syncBillingSubscription, syncUpgradeCharge } from "./billing-sync.server";
 
-const PAID_UNTIL = new Date(Date.now() + 10 * 86_400_000);
+// Unique per run: accounts are found by these ids, whatever tenant holds them.
+const RUN = randomUUID().slice(0, 8);
+const SUB_OLD = `sub_old_${RUN}`;
+const SUB_WAITING = `sub_waiting_${RUN}`;
+const SUB_CARD = `sub_card_${RUN}`;
+const CUS_PIX = `cus_pix_${RUN}`;
+const CUS_CARD = `cus_card_${RUN}`;
+const CHECKOUT = `chk_${RUN}`;
+const PAY_DIFF = `pay_diff_${RUN}`;
 
-function account(overrides: Record<string, unknown> = {}) {
-  return {
-    tenantId: "tenant-a",
-    customerId: "cus_pix",
-    subscriptionId: "sub_old",
+const PAID_UNTIL = new Date(Date.now() + 10 * 86_400_000);
+const INVOICE_CONTACT = {
+  address: TEST_BILLING_ADDRESS.street,
+  addressNumber: TEST_BILLING_ADDRESS.number,
+  complement: TEST_BILLING_ADDRESS.complement,
+  province: TEST_BILLING_ADDRESS.neighborhood,
+  postalCode: TEST_BILLING_ADDRESS.cep,
+};
+
+let tenant: BillingTenant;
+
+function eventId(name: string): string {
+  return `${name}:${tenant.tenantId}`;
+}
+
+async function seedAccount(overrides: BillingAccountPatch = {}) {
+  await saveBillingAccount(database, tenant.tenantId, {
+    customerId: CUS_PIX,
+    subscriptionId: SUB_OLD,
     plan: "pro",
     status: "active",
     periodEnd: PAID_UNTIL,
@@ -62,70 +83,94 @@ function account(overrides: Record<string, unknown> = {}) {
     pendingReference: null,
     prepaidUntil: null,
     ...overrides,
-  };
+  });
+}
+
+async function stored() {
+  return storedBillingAccount(database, tenant.tenantId);
 }
 
 /** The pro subscription renewing while an elite difference is still pending. */
-function renewal() {
+async function renewal() {
   mocks.client.getSubscription.mockResolvedValue({
-    id: "sub_old",
-    customer: "cus_pix",
+    id: SUB_OLD,
+    customer: CUS_PIX,
     status: "ACTIVE",
     value: 197,
   });
-  mocks.bySubscription.mockResolvedValue(
-    account({ pendingPlan: "elite", pendingReference: "charge:pay_diff" }),
-  );
+  await seedAccount({ pendingPlan: "elite", pendingReference: `charge:${PAY_DIFF}` });
 }
 
 /** A paid, cancelled Start month while a dearer Elite Pix waits for its first payment. */
-function waitingAccount() {
-  return account({
+async function seedWaitingAccount(overrides: BillingAccountPatch = {}) {
+  await seedAccount({
     plan: "start",
     cancelAtPeriodEnd: true,
     pendingPlan: "elite",
-    pendingReference: "subscription:sub_waiting",
+    pendingReference: `subscription:${SUB_WAITING}`,
+    ...overrides,
   });
 }
 
-function patchApplied(): Record<string, unknown> {
-  const call = mocks.apply.mock.calls[0];
-  if (call === undefined) throw new Error("no state was applied");
-  return call[1].patch;
+/** A card checkout's subscription, bound by the checkout it came from. */
+function cardSubscription(value = 197) {
+  mocks.client.getSubscription.mockResolvedValue({
+    id: SUB_CARD,
+    customer: CUS_CARD,
+    status: "ACTIVE",
+    value,
+    checkoutSession: CHECKOUT,
+  });
 }
 
-beforeEach(() => {
-  vi.clearAllMocks();
-  mocks.apply.mockResolvedValue(true);
-  mocks.settle.mockResolvedValue(true);
-  mocks.bySubscription.mockResolvedValue(null);
-  mocks.byReference.mockResolvedValue(null);
-  // A value queued for one case must not leak into the next.
-  mocks.client.listSubscriptionCharges.mockReset();
+beforeEach(async () => {
+  vi.resetAllMocks();
   mocks.client.listSubscriptionCharges.mockResolvedValue([]);
+  mocks.client.deleteSubscription.mockResolvedValue(true);
+  mocks.client.deleteCharge.mockResolvedValue(true);
+  mocks.client.refundCharge.mockResolvedValue({});
+  mocks.client.changeSubscriptionValue.mockResolvedValue({});
+  // Settings already there: the invoice setup only rewrites them.
+  mocks.client.getSubscriptionInvoiceSettings.mockResolvedValue({ municipalServiceName: "x" });
+  mocks.client.saveSubscriptionInvoiceSettings.mockResolvedValue({});
+  mocks.client.updateSubscriberContact.mockResolvedValue({});
+  tenant = await createBillingTenant(database);
+});
+
+afterEach(async () => {
+  await tenant.cleanup();
+});
+
+afterAll(async () => {
+  await database.$client.end();
 });
 
 describe("subscription read back from Asaas", () => {
   it("ignores a subscription that belongs to no account", async () => {
+    await seedAccount();
+    const before = await stored();
     mocks.client.getSubscription.mockResolvedValue({
-      id: "sub_x",
-      customer: "cus_x",
+      id: `sub_x_${RUN}`,
+      customer: `cus_x_${RUN}`,
       status: "ACTIVE",
       value: 97,
     });
 
-    await syncBillingSubscription({ subscriptionId: "sub_x", eventId: "evt_1" });
+    await syncBillingSubscription({ subscriptionId: `sub_x_${RUN}`, eventId: eventId("evt_1") });
 
-    expect(mocks.apply).not.toHaveBeenCalled();
+    expect(await stored()).toEqual(before);
+    expect(await isBillingEventStored(database, eventId("evt_1"))).toBe(false);
   });
 
   it("reports a card checkout subscription no account waits on, moving no money", async () => {
+    await seedAccount();
+    const before = await stored();
     mocks.client.getSubscription.mockResolvedValue({
-      id: "sub_orphan",
-      customer: "cus_card",
+      id: `sub_orphan_${RUN}`,
+      customer: CUS_CARD,
       status: "ACTIVE",
       value: 197,
-      checkoutSession: "chk_cancelled",
+      checkoutSession: `chk_cancelled_${RUN}`,
     });
     mocks.client.listSubscriptionCharges.mockResolvedValue([
       { id: "pay_card", status: "CONFIRMED", value: 197, dueDate: "2026-11-20" },
@@ -133,18 +178,22 @@ describe("subscription read back from Asaas", () => {
 
     const reported = vi.spyOn(logger, "error").mockImplementation(() => undefined);
 
-    await syncBillingSubscription({ subscriptionId: "sub_orphan", eventId: "evt_orphan" });
+    await syncBillingSubscription({
+      subscriptionId: `sub_orphan_${RUN}`,
+      eventId: eventId("evt_orphan"),
+    });
 
     expect(mocks.client.refundCharge).not.toHaveBeenCalled();
     expect(mocks.client.deleteSubscription).not.toHaveBeenCalled();
-    expect(mocks.apply).not.toHaveBeenCalled();
+    expect(await stored()).toEqual(before);
+    expect(await isBillingEventStored(database, eventId("evt_orphan"))).toBe(false);
     expect(reported).toHaveBeenCalledWith(
       "billing.orphan_checkout_subscription",
       expect.objectContaining({
-        problemKey: "orphan-checkout:sub_orphan",
-        subscriptionId: "sub_orphan",
-        customerId: "cus_card",
-        checkoutId: "chk_cancelled",
+        problemKey: `orphan-checkout:sub_orphan_${RUN}`,
+        subscriptionId: `sub_orphan_${RUN}`,
+        customerId: CUS_CARD,
+        checkoutId: `chk_cancelled_${RUN}`,
       }),
     );
     reported.mockRestore();
@@ -152,42 +201,49 @@ describe("subscription read back from Asaas", () => {
 
   it("leaves alone a subscription that is already over or never came from a checkout", async () => {
     mocks.client.getSubscription.mockResolvedValue({
-      id: "sub_gone",
-      customer: "cus_card",
+      id: `sub_gone_${RUN}`,
+      customer: CUS_CARD,
       status: "INACTIVE",
       value: 197,
       deleted: true,
-      checkoutSession: "chk_old",
+      checkoutSession: `chk_old_${RUN}`,
     });
 
-    await syncBillingSubscription({ subscriptionId: "sub_gone", eventId: "evt_gone" });
+    await syncBillingSubscription({
+      subscriptionId: `sub_gone_${RUN}`,
+      eventId: eventId("evt_gone"),
+    });
 
     expect(mocks.client.refundCharge).not.toHaveBeenCalled();
     expect(mocks.client.deleteSubscription).not.toHaveBeenCalled();
+    expect(await isBillingEventStored(database, eventId("evt_gone"))).toBe(false);
   });
 
   describe("a dearer plan's Pix subscription waiting for its first payment", () => {
     beforeEach(() => {
       mocks.client.getSubscription.mockResolvedValue({
-        id: "sub_waiting",
-        customer: "cus_pix",
+        id: SUB_WAITING,
+        customer: CUS_PIX,
         status: "ACTIVE",
         value: 997,
         billingType: "PIX",
       });
-      mocks.byReference.mockImplementation(async (_executor, reference) =>
-        reference === "subscription:sub_waiting" ? waitingAccount() : null,
-      );
     });
 
     it("leaves the paid month alone while that Pix is unpaid", async () => {
+      await seedWaitingAccount();
+      const before = await stored();
       mocks.client.listSubscriptionCharges.mockResolvedValue([
         { id: "pay_elite", status: "PENDING", value: 997, dueDate: "2026-11-20" },
       ]);
 
-      await syncBillingSubscription({ subscriptionId: "sub_waiting", eventId: "evt_created" });
+      await syncBillingSubscription({
+        subscriptionId: SUB_WAITING,
+        eventId: eventId("evt_created"),
+      });
 
-      expect(mocks.apply).not.toHaveBeenCalled();
+      expect(await stored()).toEqual(before);
+      expect(await isBillingEventStored(database, eventId("evt_created"))).toBe(false);
       expect(mocks.client.deleteSubscription).not.toHaveBeenCalled();
     });
 
@@ -195,217 +251,256 @@ describe("subscription read back from Asaas", () => {
       ["its first Pix went overdue", "OVERDUE", PAID_UNTIL],
       ["the paid month ran out", "PENDING", new Date(Date.now() - 86_400_000)],
     ])("ends it once %s, leaving the account as it was", async (_label, status, periodEnd) => {
-      mocks.byReference.mockImplementation(async (_executor, reference) =>
-        reference === "subscription:sub_waiting" ? { ...waitingAccount(), periodEnd } : null,
-      );
+      await seedWaitingAccount({ periodEnd });
       mocks.client.listSubscriptionCharges.mockResolvedValue([
         { id: "pay_elite", status, value: 997, dueDate: "2026-11-20" },
       ]);
 
-      await syncBillingSubscription({ subscriptionId: "sub_waiting", eventId: "evt_abandoned" });
-
-      expect(mocks.client.deleteSubscription).toHaveBeenCalledWith("sub_waiting");
-      expect(mocks.settle).toHaveBeenCalledWith(expect.anything(), {
-        tenantId: "tenant-a",
-        reference: "subscription:sub_waiting",
+      await syncBillingSubscription({
+        subscriptionId: SUB_WAITING,
+        eventId: eventId("evt_abandoned"),
       });
-      expect(mocks.apply).not.toHaveBeenCalled();
+
+      expect(mocks.client.deleteSubscription).toHaveBeenCalledWith(SUB_WAITING);
+      expect(await stored()).toMatchObject({
+        subscriptionId: SUB_OLD,
+        plan: "start",
+        status: "active",
+        periodEnd,
+        cancelAtPeriodEnd: true,
+        pendingPlan: null,
+        pendingReference: null,
+        lastEventCreated: 0,
+      });
+      expect(await isBillingEventStored(database, eventId("evt_abandoned"))).toBe(false);
     });
 
     const overduePix = { id: "pay_elite", status: "OVERDUE", value: 997, dueDate: "2026-11-20" };
     const paidPix = { ...overduePix, status: "RECEIVED", paymentDate: "2026-11-21" };
 
     it("does not end it when Asaas has it paid right before ending it", async () => {
+      await seedWaitingAccount();
       mocks.client.listSubscriptionCharges
         .mockResolvedValueOnce([overduePix])
         .mockResolvedValueOnce([paidPix]);
 
-      await syncBillingSubscription({ subscriptionId: "sub_waiting", eventId: "evt_overdue" });
+      await syncBillingSubscription({
+        subscriptionId: SUB_WAITING,
+        eventId: eventId("evt_overdue"),
+      });
 
       expect(mocks.client.deleteSubscription).not.toHaveBeenCalled();
-      expect(mocks.settle).not.toHaveBeenCalled();
+      expect(await stored()).toMatchObject({
+        pendingPlan: "elite",
+        pendingReference: `subscription:${SUB_WAITING}`,
+      });
     });
 
     it("keeps the link and tells the team when it is paid while being ended", async () => {
+      await seedWaitingAccount();
       mocks.client.listSubscriptionCharges
         .mockResolvedValueOnce([overduePix])
         .mockResolvedValueOnce([overduePix])
         .mockResolvedValueOnce([paidPix]);
       const reported = vi.spyOn(logger, "error").mockImplementation(() => undefined);
 
-      await syncBillingSubscription({ subscriptionId: "sub_waiting", eventId: "evt_overdue" });
+      await syncBillingSubscription({
+        subscriptionId: SUB_WAITING,
+        eventId: eventId("evt_overdue"),
+      });
 
-      expect(mocks.client.deleteSubscription).toHaveBeenCalledWith("sub_waiting");
-      expect(mocks.settle).not.toHaveBeenCalled();
+      expect(mocks.client.deleteSubscription).toHaveBeenCalledWith(SUB_WAITING);
+      expect(await stored()).toMatchObject({
+        pendingPlan: "elite",
+        pendingReference: `subscription:${SUB_WAITING}`,
+      });
       expect(reported).toHaveBeenCalledWith(
         "billing.abandoned_pix_paid_while_ending",
-        expect.objectContaining({ problemKey: "abandoned-pix:sub_waiting" }),
+        expect.objectContaining({ problemKey: `abandoned-pix:${SUB_WAITING}` }),
       );
       reported.mockRestore();
     });
 
+    const firstPayment = {
+      id: "pay_elite",
+      status: "RECEIVED",
+      value: 997,
+      dueDate: "2026-11-20",
+      paymentDate: "2026-11-20",
+    };
+
     it("takes over with its first payment and ends the old subscription", async () => {
-      mocks.client.listSubscriptionCharges.mockResolvedValue([
-        {
-          id: "pay_elite",
-          status: "RECEIVED",
-          value: 997,
-          dueDate: "2026-11-20",
-          paymentDate: "2026-11-20",
-        },
-      ]);
+      await seedWaitingAccount();
+      mocks.client.listSubscriptionCharges.mockResolvedValue([firstPayment]);
 
-      await syncBillingSubscription({ subscriptionId: "sub_waiting", eventId: "evt_paid" });
+      await syncBillingSubscription({ subscriptionId: SUB_WAITING, eventId: eventId("evt_paid") });
 
-      expect(patchApplied()).toMatchObject({
-        subscriptionId: "sub_waiting",
+      expect(await stored()).toMatchObject({
+        subscriptionId: SUB_WAITING,
         plan: "elite",
         paymentMethod: "pix",
+        pendingPlan: null,
         pendingReference: null,
         prepaidUntil: null,
       });
-      expect(mocks.client.deleteSubscription).toHaveBeenCalledWith("sub_old");
+      expect(await isBillingEventStored(database, eventId("evt_paid"))).toBe(true);
+      expect(mocks.client.deleteSubscription).toHaveBeenCalledWith(SUB_OLD);
+    });
+
+    it("takes over once when the same notice comes twice", async () => {
+      await seedWaitingAccount();
+      mocks.client.listSubscriptionCharges.mockResolvedValue([firstPayment]);
+      await syncBillingSubscription({ subscriptionId: SUB_WAITING, eventId: eventId("evt_paid") });
+      const afterFirst = await stored();
+
+      await syncBillingSubscription({ subscriptionId: SUB_WAITING, eventId: eventId("evt_paid") });
+
+      expect(await stored()).toEqual(afterFirst);
+      expect(mocks.client.deleteSubscription).toHaveBeenCalledTimes(1);
     });
   });
 
   it("binds a card checkout's subscription, keeps the paid month and ends the old one", async () => {
-    mocks.client.getSubscription.mockResolvedValue({
-      id: "sub_card",
-      customer: "cus_card",
-      status: "ACTIVE",
-      value: 197,
-      checkoutSession: "chk_1",
-    });
-    mocks.byReference.mockResolvedValue(
-      account({ pendingPlan: "pro", pendingReference: "checkout:chk_1" }),
-    );
+    cardSubscription();
+    await seedAccount({ pendingPlan: "pro", pendingReference: `checkout:${CHECKOUT}` });
 
-    await syncBillingSubscription({ subscriptionId: "sub_card", eventId: "evt_2" });
+    await syncBillingSubscription({ subscriptionId: SUB_CARD, eventId: eventId("evt_2") });
 
-    expect(mocks.byReference).toHaveBeenCalledWith(expect.anything(), "checkout:chk_1");
-    expect(patchApplied()).toMatchObject({
-      subscriptionId: "sub_card",
-      customerId: "cus_card",
+    expect(await stored()).toMatchObject({
+      subscriptionId: SUB_CARD,
+      customerId: CUS_CARD,
       paymentMethod: "credit_card",
+      pendingPlan: null,
       pendingReference: null,
       prepaidUntil: PAID_UNTIL,
       status: "active",
       periodEnd: PAID_UNTIL,
     });
-    expect(mocks.client.deleteSubscription).toHaveBeenCalledWith("sub_old");
+    expect(mocks.client.deleteSubscription).toHaveBeenCalledWith(SUB_OLD);
   });
 
   it("sets up the service invoice of a card subscription once it is bound", async () => {
-    mocks.client.getSubscription.mockResolvedValue({
-      id: "sub_card",
-      customer: "cus_card",
-      status: "ACTIVE",
-      value: 197,
-      checkoutSession: "chk_1",
+    cardSubscription();
+    await seedAccount({ pendingPlan: "pro", pendingReference: `checkout:${CHECKOUT}` });
+
+    await syncBillingSubscription({ subscriptionId: SUB_CARD, eventId: eventId("evt_2") });
+
+    expect(mocks.client.updateSubscriberContact).toHaveBeenCalledWith(CUS_CARD, {
+      email: tenant.ownerEmail,
+      ...INVOICE_CONTACT,
     });
-    mocks.byReference.mockResolvedValue(
-      account({ pendingPlan: "pro", pendingReference: "checkout:chk_1" }),
-    );
-
-    await syncBillingSubscription({ subscriptionId: "sub_card", eventId: "evt_2" });
-
-    expect(mocks.enableInvoices).toHaveBeenCalledWith(mocks.client, {
-      tenantId: "tenant-a",
-      subscriptionId: "sub_card",
-      customerId: "cus_card",
-      planId: "pro",
+    expect(mocks.client.saveSubscriptionInvoiceSettings).toHaveBeenCalledWith(SUB_CARD, {
+      service: expect.anything(),
+      description: "Assinatura SellBridge, plano Pro",
     });
   });
 
   it("leaves the service invoice alone on a renewal of the bound subscription", async () => {
     mocks.client.getSubscription.mockResolvedValue({
-      id: "sub_old",
-      customer: "cus_pix",
+      id: SUB_OLD,
+      customer: CUS_PIX,
       status: "ACTIVE",
       value: 197,
     });
-    mocks.bySubscription.mockResolvedValue(account());
+    await seedAccount();
 
-    await syncBillingSubscription({ subscriptionId: "sub_old", eventId: "evt_9" });
+    await syncBillingSubscription({ subscriptionId: SUB_OLD, eventId: eventId("evt_9") });
 
-    expect(mocks.enableInvoices).not.toHaveBeenCalled();
+    expect(await isBillingEventStored(database, eventId("evt_9"))).toBe(true);
+    expect(mocks.client.getSubscriptionInvoiceSettings).not.toHaveBeenCalled();
+    expect(mocks.client.saveSubscriptionInvoiceSettings).not.toHaveBeenCalled();
+  });
+
+  it("stores a renewal notice once, even when Asaas answers differently the second time", async () => {
+    mocks.client.getSubscription.mockResolvedValue({
+      id: SUB_OLD,
+      customer: CUS_PIX,
+      status: "ACTIVE",
+      value: 197,
+    });
+    await seedAccount();
+    mocks.client.listSubscriptionCharges.mockResolvedValue([
+      { id: "pay_1", status: "RECEIVED", value: 197, dueDate: "2026-11-20" },
+    ]);
+    await syncBillingSubscription({ subscriptionId: SUB_OLD, eventId: eventId("evt_twice") });
+    const afterFirst = await stored();
+    mocks.client.listSubscriptionCharges.mockResolvedValue([
+      { id: "pay_2", status: "OVERDUE", value: 197, dueDate: "2026-11-25" },
+    ]);
+
+    await syncBillingSubscription({ subscriptionId: SUB_OLD, eventId: eventId("evt_twice") });
+
+    expect(await stored()).toEqual(afterFirst);
   });
 
   it("binds a card checkout for a dearer plan without handing it the cheaper paid month", async () => {
-    mocks.client.getSubscription.mockResolvedValue({
-      id: "sub_card",
-      customer: "cus_card",
-      status: "ACTIVE",
-      value: 997,
-      checkoutSession: "chk_1",
+    cardSubscription(997);
+    await seedAccount({
+      plan: "start",
+      cancelAtPeriodEnd: true,
+      pendingPlan: "elite",
+      pendingReference: `checkout:${CHECKOUT}`,
     });
-    mocks.byReference.mockResolvedValue(
-      account({
-        plan: "start",
-        cancelAtPeriodEnd: true,
-        pendingPlan: "elite",
-        pendingReference: "checkout:chk_1",
-      }),
-    );
 
-    await syncBillingSubscription({ subscriptionId: "sub_card", eventId: "evt_dearer" });
+    await syncBillingSubscription({ subscriptionId: SUB_CARD, eventId: eventId("evt_dearer") });
 
-    expect(patchApplied()).toMatchObject({ plan: "elite", prepaidUntil: null, periodEnd: null });
+    expect(await stored()).toMatchObject({
+      subscriptionId: SUB_CARD,
+      plan: "elite",
+      prepaidUntil: null,
+      periodEnd: null,
+    });
   });
 
   it("does not end the old subscription when a newer read already won", async () => {
-    mocks.client.getSubscription.mockResolvedValue({
-      id: "sub_card",
-      customer: "cus_card",
-      status: "ACTIVE",
-      value: 197,
-      checkoutSession: "chk_1",
-    });
-    mocks.byReference.mockResolvedValue(account({ pendingReference: "checkout:chk_1" }));
-    mocks.apply.mockResolvedValue(false);
+    cardSubscription();
+    await seedAccount({ pendingReference: `checkout:${CHECKOUT}` });
+    await database
+      .update(billingAccounts)
+      .set({ lastEventCreated: Date.now() + 3_600_000 })
+      .where(eq(billingAccounts.tenantId, tenant.tenantId));
+    const before = await stored();
 
-    await syncBillingSubscription({ subscriptionId: "sub_card", eventId: "evt_3" });
+    await syncBillingSubscription({ subscriptionId: SUB_CARD, eventId: eventId("evt_3") });
 
     expect(mocks.client.deleteSubscription).not.toHaveBeenCalled();
+    expect(await stored()).toEqual(before);
   });
 
   it("fails processing if the former subscription cannot be ended", async () => {
-    mocks.client.getSubscription.mockResolvedValue({
-      id: "sub_card",
-      customer: "cus_card",
-      status: "ACTIVE",
-      value: 197,
-      checkoutSession: "chk_1",
-    });
-    mocks.byReference.mockResolvedValue(account({ pendingReference: "checkout:chk_1" }));
+    cardSubscription();
+    await seedAccount({ pendingReference: `checkout:${CHECKOUT}` });
+    const before = await stored();
     mocks.client.deleteSubscription.mockRejectedValueOnce(new Error("Asaas unavailable"));
 
     await expect(
-      syncBillingSubscription({ subscriptionId: "sub_card", eventId: "evt_retry" }),
+      syncBillingSubscription({ subscriptionId: SUB_CARD, eventId: eventId("evt_retry") }),
     ).rejects.toThrow("Asaas unavailable");
+
+    // Rolled back: the notice can be processed again, still bound to the old subscription.
+    expect(await stored()).toEqual(before);
+    expect(await isBillingEventStored(database, eventId("evt_retry"))).toBe(false);
   });
 
   it("turns a scheduled smaller plan into the plan once its first month is paid", async () => {
     mocks.client.getSubscription.mockResolvedValue({
-      id: "sub_old",
-      customer: "cus_pix",
+      id: SUB_OLD,
+      customer: CUS_PIX,
       status: "ACTIVE",
       value: 97,
     });
-    mocks.bySubscription.mockResolvedValue(
-      account({
-        plan: "elite",
-        scheduledPlan: "start",
-        scheduledPlanAt: new Date("2026-12-19T03:00:00Z"),
-      }),
-    );
+    await seedAccount({
+      plan: "elite",
+      scheduledPlan: "start",
+      scheduledPlanAt: new Date("2026-12-19T03:00:00Z"),
+    });
     mocks.client.listSubscriptionCharges.mockResolvedValue([
       { id: "pay_2", status: "RECEIVED", value: 97, dueDate: "2026-12-19" },
     ]);
 
-    await syncBillingSubscription({ subscriptionId: "sub_old", eventId: "evt_4" });
+    await syncBillingSubscription({ subscriptionId: SUB_OLD, eventId: eventId("evt_4") });
 
-    expect(patchApplied()).toMatchObject({
+    expect(await stored()).toMatchObject({
       plan: "start",
       scheduledPlan: null,
       scheduledPlanAt: null,
@@ -414,262 +509,255 @@ describe("subscription read back from Asaas", () => {
 });
 
 describe("upgrade difference", () => {
+  const paidDifference = {
+    id: PAY_DIFF,
+    status: "RECEIVED",
+    value: 400,
+    dueDate: "2026-12-04",
+  };
+
+  async function seedWaitingDifference() {
+    await seedAccount({ pendingPlan: "elite", pendingReference: `charge:${PAY_DIFF}` });
+  }
+
   it("moves to the bigger plan and its monthly price once the difference is paid", async () => {
-    mocks.byReference.mockResolvedValue(
-      account({ pendingPlan: "elite", pendingReference: "charge:pay_diff" }),
-    );
-    mocks.client.getCharge.mockResolvedValue({
-      id: "pay_diff",
-      status: "RECEIVED",
-      value: 400,
-      dueDate: "2026-12-04",
-    });
+    await seedWaitingDifference();
+    mocks.client.getCharge.mockResolvedValue(paidDifference);
 
-    await syncUpgradeCharge({ chargeId: "pay_diff", eventId: "evt_5" });
+    await syncUpgradeCharge({ chargeId: PAY_DIFF, eventId: eventId("evt_5") });
 
-    expect(mocks.client.changeSubscriptionValue).toHaveBeenCalledWith("sub_old", {
+    expect(mocks.client.changeSubscriptionValue).toHaveBeenCalledWith(SUB_OLD, {
       valueCents: 99_700,
       description: "SellBridge Elite",
     });
-    expect(mocks.settle).toHaveBeenCalledWith(expect.anything(), {
-      tenantId: "tenant-a",
-      reference: "charge:pay_diff",
-      patch: { plan: "elite", scheduledPlan: null, scheduledPlanAt: null },
+    expect(await stored()).toMatchObject({
+      plan: "elite",
+      scheduledPlan: null,
+      scheduledPlanAt: null,
+      pendingPlan: null,
+      pendingReference: null,
     });
   });
 
+  it("moves up once when the difference's notice comes twice", async () => {
+    await seedWaitingDifference();
+    mocks.client.getCharge.mockResolvedValue(paidDifference);
+    await syncUpgradeCharge({ chargeId: PAY_DIFF, eventId: eventId("evt_5") });
+    const afterFirst = await stored();
+
+    const outcome = await syncUpgradeCharge({ chargeId: PAY_DIFF, eventId: eventId("evt_5") });
+
+    expect(outcome).toBe("not_waiting");
+    expect(await stored()).toEqual(afterFirst);
+    expect(mocks.client.changeSubscriptionValue).toHaveBeenCalledTimes(1);
+  });
+
   it("names the bigger plan on the service invoice once the difference is paid", async () => {
-    mocks.byReference.mockResolvedValue(
-      account({ pendingPlan: "elite", pendingReference: "charge:pay_diff" }),
-    );
-    mocks.client.getCharge.mockResolvedValue({
-      id: "pay_diff",
-      status: "RECEIVED",
-      value: 400,
-      dueDate: "2026-12-04",
+    await seedWaitingDifference();
+    mocks.client.getCharge.mockResolvedValue(paidDifference);
+
+    await syncUpgradeCharge({ chargeId: PAY_DIFF, eventId: eventId("evt_5") });
+
+    expect(mocks.client.updateSubscriberContact).toHaveBeenCalledWith(CUS_PIX, {
+      email: tenant.ownerEmail,
+      ...INVOICE_CONTACT,
     });
-
-    await syncUpgradeCharge({ chargeId: "pay_diff", eventId: "evt_5" });
-
-    expect(mocks.enableInvoices).toHaveBeenCalledWith(mocks.client, {
-      tenantId: "tenant-a",
-      subscriptionId: "sub_old",
-      customerId: "cus_pix",
-      planId: "elite",
+    expect(mocks.client.saveSubscriptionInvoiceSettings).toHaveBeenCalledWith(SUB_OLD, {
+      service: expect.anything(),
+      description: "Assinatura SellBridge, plano Elite",
     });
   });
 
   it("moves up even when a renewal read that started later was stored first", async () => {
-    mocks.byReference.mockResolvedValue(
-      account({ pendingPlan: "elite", pendingReference: "charge:pay_diff" }),
-    );
-    mocks.client.getCharge.mockResolvedValue({
-      id: "pay_diff",
-      status: "RECEIVED",
-      value: 400,
-      dueDate: "2026-12-04",
-    });
-    mocks.apply.mockResolvedValue(false);
+    await seedWaitingDifference();
+    await database
+      .update(billingAccounts)
+      .set({ lastEventCreated: Date.now() + 3_600_000 })
+      .where(eq(billingAccounts.tenantId, tenant.tenantId));
+    mocks.client.getCharge.mockResolvedValue(paidDifference);
 
-    const outcome = await syncUpgradeCharge({ chargeId: "pay_diff", eventId: "evt_raced" });
+    const outcome = await syncUpgradeCharge({ chargeId: PAY_DIFF, eventId: eventId("evt_raced") });
 
     expect(outcome).toBe("applied");
-    expect(mocks.settle).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ patch: expect.objectContaining({ plan: "elite" }) }),
-    );
+    expect(await stored()).toMatchObject({ plan: "elite", pendingReference: null });
   });
 
   it("tells the team when a difference replaced by another is paid all the same", async () => {
-    mocks.byReference.mockResolvedValue(null);
+    await seedAccount();
+    const before = await stored();
     mocks.client.getCharge.mockResolvedValue({
-      id: "pay_replaced",
+      id: `pay_replaced_${RUN}`,
       status: "RECEIVED",
       value: 875.19,
       dueDate: "2026-11-20",
       deleted: true,
-      externalReference: "upgrade:tenant-a:ref:1797735600000",
+      externalReference: `upgrade:${tenant.tenantId}:ref:1797735600000`,
     });
     const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
 
-    const outcome = await syncUpgradeCharge({ chargeId: "pay_replaced", eventId: "evt_old" });
+    const outcome = await syncUpgradeCharge({
+      chargeId: `pay_replaced_${RUN}`,
+      eventId: eventId("evt_old"),
+    });
 
     expect(outcome).toBe("not_waiting");
-    expect(mocks.settle).not.toHaveBeenCalled();
+    expect(await stored()).toEqual(before);
     expect(errors).toHaveBeenCalledWith(
       "billing.replaced_difference_paid",
       expect.objectContaining({
         reason: expect.stringContaining("paga depois que o SellBridge cancelou a cobrança"),
-        problemKey: "pay_replaced",
-        tenantId: "tenant-a",
+        problemKey: `pay_replaced_${RUN}`,
+        tenantId: tenant.tenantId,
       }),
     );
+    errors.mockRestore();
   });
 
   it("stays quiet when a later notice repeats a difference already applied", async () => {
-    mocks.byReference.mockResolvedValue(null);
-    mocks.client.getCharge.mockResolvedValue({
-      id: "pay_diff",
-      status: "RECEIVED",
-      value: 400,
-      dueDate: "2026-12-04",
-    });
+    await seedAccount({ plan: "elite" });
+    mocks.client.getCharge.mockResolvedValue(paidDifference);
     const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
 
-    const outcome = await syncUpgradeCharge({ chargeId: "pay_diff", eventId: "evt_again" });
+    const outcome = await syncUpgradeCharge({ chargeId: PAY_DIFF, eventId: eventId("evt_again") });
 
     expect(outcome).toBe("not_waiting");
     expect(errors).not.toHaveBeenCalled();
+    errors.mockRestore();
   });
 
   // The month the difference covered ended on 2026-12-20 (Brasília).
-  const coveredUntil = "upgrade:tenant-a:ref:1797735600000";
+  const coveredUntil = "ref:1797735600000";
 
   it("gives back a difference paid only after the month it covered, keeping the plan", async () => {
-    mocks.byReference.mockResolvedValue(
-      account({ pendingPlan: "elite", pendingReference: "charge:pay_diff" }),
-    );
+    await seedWaitingDifference();
     mocks.client.getCharge.mockResolvedValue({
-      id: "pay_diff",
-      status: "RECEIVED",
-      value: 400,
-      dueDate: "2026-12-04",
+      ...paidDifference,
       paymentDate: "2026-12-20",
-      externalReference: coveredUntil,
+      externalReference: `upgrade:${tenant.tenantId}:${coveredUntil}`,
     });
 
-    await syncUpgradeCharge({ chargeId: "pay_diff", eventId: "evt_late" });
+    await syncUpgradeCharge({ chargeId: PAY_DIFF, eventId: eventId("evt_late") });
 
-    expect(mocks.client.refundCharge).toHaveBeenCalledWith("pay_diff", expect.any(String));
+    expect(mocks.client.refundCharge).toHaveBeenCalledWith(PAY_DIFF, expect.any(String));
     expect(mocks.client.changeSubscriptionValue).not.toHaveBeenCalled();
-    expect(mocks.settle).toHaveBeenCalledWith(expect.anything(), {
-      tenantId: "tenant-a",
-      reference: "charge:pay_diff",
+    expect(await stored()).toMatchObject({
+      plan: "pro",
+      pendingPlan: null,
+      pendingReference: null,
     });
   });
 
   it("moves up when a card confirmed the difference in time, though its money lands later", async () => {
-    mocks.byReference.mockResolvedValue(
-      account({ pendingPlan: "elite", pendingReference: "charge:pay_diff" }),
-    );
+    await seedWaitingDifference();
     mocks.client.getCharge.mockResolvedValue({
-      id: "pay_diff",
-      status: "RECEIVED",
-      value: 400,
-      dueDate: "2026-12-04",
+      ...paidDifference,
       confirmedDate: "2026-12-19",
       paymentDate: "2027-01-18",
-      externalReference: coveredUntil,
+      externalReference: `upgrade:${tenant.tenantId}:${coveredUntil}`,
     });
 
-    await syncUpgradeCharge({ chargeId: "pay_diff", eventId: "evt_card" });
+    await syncUpgradeCharge({ chargeId: PAY_DIFF, eventId: eventId("evt_card") });
 
     expect(mocks.client.refundCharge).not.toHaveBeenCalled();
-    expect(mocks.settle).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ patch: expect.objectContaining({ plan: "elite" }) }),
-    );
+    expect(await stored()).toMatchObject({ plan: "elite", pendingReference: null });
   });
 
+  // The month this older difference covered ended on 2025-12-20.
+  const lapsedUntil = "ref:1766199600000";
+
   it("closes an unpaid difference once the month it covered is over", async () => {
-    mocks.client.getSubscription.mockResolvedValue({
-      id: "sub_old",
-      customer: "cus_pix",
-      status: "ACTIVE",
-      value: 197,
-    });
-    mocks.bySubscription.mockResolvedValue(
-      account({ pendingPlan: "elite", pendingReference: "charge:pay_diff" }),
-    );
+    await renewal();
     mocks.client.getCharge.mockResolvedValue({
-      id: "pay_diff",
+      id: PAY_DIFF,
       status: "OVERDUE",
       value: 400,
       dueDate: "2025-12-04",
-      externalReference: "upgrade:tenant-a:ref:1766199600000",
+      externalReference: `upgrade:${tenant.tenantId}:${lapsedUntil}`,
     });
 
-    await syncBillingSubscription({ subscriptionId: "sub_old", eventId: "evt_renewal" });
+    await syncBillingSubscription({ subscriptionId: SUB_OLD, eventId: eventId("evt_renewal") });
 
-    expect(mocks.client.deleteCharge).toHaveBeenCalledWith("pay_diff");
-    expect(mocks.settle).toHaveBeenCalledWith(expect.anything(), {
-      tenantId: "tenant-a",
-      reference: "charge:pay_diff",
+    expect(mocks.client.deleteCharge).toHaveBeenCalledWith(PAY_DIFF);
+    expect(await stored()).toMatchObject({
+      plan: "pro",
+      pendingPlan: null,
+      pendingReference: null,
     });
   });
 
   it("forgets a late difference already given back without deleting it, and still renews", async () => {
-    renewal();
+    await renewal();
     mocks.client.getCharge.mockResolvedValue({
-      id: "pay_diff",
+      id: PAY_DIFF,
       status: "RECEIVED",
       value: 400,
       dueDate: "2025-12-04",
       paymentDate: "2025-12-20",
-      externalReference: "upgrade:tenant-a:ref:1766199600000",
+      externalReference: `upgrade:${tenant.tenantId}:${lapsedUntil}`,
       refunds: [{ status: "PENDING" }],
     });
 
-    await syncBillingSubscription({ subscriptionId: "sub_old", eventId: "evt_after_refund" });
+    await syncBillingSubscription({
+      subscriptionId: SUB_OLD,
+      eventId: eventId("evt_after_refund"),
+    });
 
     expect(mocks.client.deleteCharge).not.toHaveBeenCalled();
     expect(mocks.client.refundCharge).not.toHaveBeenCalled();
-    expect(mocks.settle).toHaveBeenCalledWith(expect.anything(), {
-      tenantId: "tenant-a",
-      reference: "charge:pay_diff",
-    });
-    expect(mocks.apply).toHaveBeenCalled();
+    expect(await stored()).toMatchObject({ pendingPlan: null, pendingReference: null });
+    expect(await isBillingEventStored(database, eventId("evt_after_refund"))).toBe(true);
   });
 
   it("keeps waiting on a lapsed difference whose card is still in risk analysis", async () => {
-    renewal();
+    await renewal();
     mocks.client.getCharge.mockResolvedValue({
-      id: "pay_diff",
+      id: PAY_DIFF,
       status: "AWAITING_RISK_ANALYSIS",
       value: 400,
       dueDate: "2025-12-04",
-      externalReference: "upgrade:tenant-a:ref:1766199600000",
+      externalReference: `upgrade:${tenant.tenantId}:${lapsedUntil}`,
     });
 
-    await syncBillingSubscription({ subscriptionId: "sub_old", eventId: "evt_in_review" });
+    await syncBillingSubscription({ subscriptionId: SUB_OLD, eventId: eventId("evt_in_review") });
 
     expect(mocks.client.deleteCharge).not.toHaveBeenCalled();
-    expect(mocks.settle).not.toHaveBeenCalled();
-    expect(mocks.apply).toHaveBeenCalled();
+    expect(await stored()).toMatchObject({
+      pendingPlan: "elite",
+      pendingReference: `charge:${PAY_DIFF}`,
+    });
+    expect(await isBillingEventStored(database, eventId("evt_in_review"))).toBe(true);
   });
 
   it("gives back a late difference the renewal finds before its own notice", async () => {
-    renewal();
+    await renewal();
     mocks.client.getCharge.mockResolvedValue({
-      id: "pay_diff",
+      id: PAY_DIFF,
       status: "RECEIVED",
       value: 400,
       dueDate: "2025-12-04",
       paymentDate: "2025-12-20",
-      externalReference: "upgrade:tenant-a:ref:1766199600000",
+      externalReference: `upgrade:${tenant.tenantId}:${lapsedUntil}`,
     });
 
-    await syncBillingSubscription({ subscriptionId: "sub_old", eventId: "evt_renewal_late" });
+    await syncBillingSubscription({
+      subscriptionId: SUB_OLD,
+      eventId: eventId("evt_renewal_late"),
+    });
 
-    expect(mocks.client.refundCharge).toHaveBeenCalledWith("pay_diff", expect.any(String));
+    expect(mocks.client.refundCharge).toHaveBeenCalledWith(PAY_DIFF, expect.any(String));
     expect(mocks.client.deleteCharge).not.toHaveBeenCalled();
-    expect(mocks.apply).toHaveBeenCalled();
+    expect(await stored()).toMatchObject({ plan: "pro", pendingReference: null });
+    expect(await isBillingEventStored(database, eventId("evt_renewal_late"))).toBe(true);
   });
 
   it("waits while the difference is unpaid", async () => {
-    mocks.byReference.mockResolvedValue(
-      account({ pendingPlan: "elite", pendingReference: "charge:pay_diff" }),
-    );
-    mocks.client.getCharge.mockResolvedValue({
-      id: "pay_diff",
-      status: "PENDING",
-      value: 400,
-      dueDate: "2026-12-04",
-    });
+    await seedWaitingDifference();
+    const before = await stored();
+    mocks.client.getCharge.mockResolvedValue({ ...paidDifference, status: "PENDING" });
 
-    await syncUpgradeCharge({ chargeId: "pay_diff", eventId: "evt_6" });
+    await syncUpgradeCharge({ chargeId: PAY_DIFF, eventId: eventId("evt_6") });
 
     expect(mocks.client.changeSubscriptionValue).not.toHaveBeenCalled();
-    expect(mocks.settle).not.toHaveBeenCalled();
+    expect(await stored()).toEqual(before);
   });
 });
