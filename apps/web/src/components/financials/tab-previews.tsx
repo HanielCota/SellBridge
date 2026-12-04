@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import type {
   OrderFinancialRow,
   SalesSummary,
@@ -18,7 +19,7 @@ const orderTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
   month: "2-digit",
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 function plural(count: number, one: string, many: string): string {

@@ -48,9 +48,7 @@ import { buildSupportPerformanceReport } from "@sellbridge/shared/support-perfor
 import { comparablePreviousRange, resolvePeriod } from "@sellbridge/shared/period-range";
 import { customerContactForStaff } from "@/features/admin/customer-contact";
 import { createServerFn } from "@tanstack/react-start";
-import { getRequestHeaders } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { auth } from "@/lib/server/auth";
 import { database } from "@/lib/server/database";
 import { staffMiddleware, accountMiddleware } from "@/lib/server/middleware";
 
@@ -75,12 +73,6 @@ function customerReturnClaim(claim: ReturnClaimView | null) {
   }
   const { sellerName: _sellerName, decidedByName: _decidedByName, ...visible } = claim;
   return visible;
-}
-
-/** An admin looking around as the customer must not clear the customer's unread replies. */
-async function isImpersonating(): Promise<boolean> {
-  const session = await auth.api.getSession({ headers: getRequestHeaders() });
-  return Boolean(session?.session.impersonatedBy);
 }
 
 export const listMyTickets = createServerFn({ method: "GET" })
@@ -193,7 +185,8 @@ export const markMyTicketRead = createServerFn({ method: "POST" })
   .middleware([accountMiddleware])
   .validator(readInput)
   .handler(async ({ context, data }) => {
-    if (await isImpersonating()) {
+    // An admin looking around as the customer must not clear the customer's unread replies.
+    if (context.impersonatedBy !== null) {
       return { ok: true };
     }
     await markTicketRead(database, {

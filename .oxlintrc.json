@@ -80,6 +80,17 @@
   ],
   "overrides": [
     {
+      "files": [
+        "apps/web/src/lib/legacy-browser-polyfills.ts",
+        "apps/web/src/lib/legacy-browser-polyfills.test.ts"
+      ],
+      "rules": {
+        "eslint/no-extend-native": "off",
+        "unicorn/no-array-sort": "off",
+        "unicorn/no-array-reverse": "off"
+      }
+    },
+    {
       "files": ["packages/shared/src/schemas/fallback.ts"],
       "rules": {
         "promise/prefer-await-to-then": "off"

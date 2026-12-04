@@ -27,6 +27,7 @@ async function readJson(response: Response): Promise<unknown> {
   try {
     return JSON.parse(text);
   } catch (error) {
+    logger.warn("bling.unreadable_response", { status: response.status });
     throw marketplaceError("O Bling respondeu num formato inesperado", {
       retryable: false,
       status: response.status,
@@ -61,10 +62,12 @@ export function isBlingPermissionError(error: unknown): boolean {
   return isMarketplaceError(error) && error.details.status === PERMISSION_MISSING_STATUS;
 }
 
-function blingFailure(response: Response, body: unknown): Error {
+function blingFailure(response: Response, body: unknown, path: string): Error {
   const parsed = blingErrorResponseSchema.safeParse(body);
   const type = parsed.success ? parsed.data.error.type : null;
   const issues = parsed.success ? blingIssues(parsed.data.error) : [];
+  // Field messages may quote what was sent (a document, an address): only their count is logged.
+  logger.warn("bling.refused", { status: response.status, path, type, issues: issues.length });
   if (response.status === 401) {
     return marketplaceAuthError(RECONNECT_MESSAGE);
   }
@@ -100,7 +103,7 @@ export async function blingRequest<Result>(
   );
   const body = await readJson(response);
   if (!response.ok) {
-    throw blingFailure(response, body);
+    throw blingFailure(response, body, new URL(request.url).pathname);
   }
   const parsed = request.schema.safeParse(body);
   if (!parsed.success) {

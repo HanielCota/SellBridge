@@ -2,7 +2,8 @@ import { z } from "zod";
 import { conflictError, validationError } from "../runtime/errors.ts";
 import { freeText } from "../schemas/common.ts";
 import { formatCents, type Cents } from "./money.ts";
-import { brazilDay, shiftDay, weekdayOfDay } from "./support-performance/calendar.ts";
+import { brazilDay, brazilMidnight } from "./brazil-time.ts";
+import { shiftDay, weekdayOfDay } from "./support-performance/calendar.ts";
 
 /*
  * The return policy (Guilherme, 18/11/2026). A returned parcel goes back to whoever's address the
@@ -117,11 +118,6 @@ export const RETURN_SHIPPING_MAX_CENTS = 100_000;
 /** Saturday and Sunday, with Monday = 0. */
 const FIRST_WEEKEND_DAY = 5;
 
-// Brazil has had no daylight saving time since 2019, so Brasília midnight is always UTC−3.
-function startOfBrazilDay(day: string): Date {
-  return new Date(`${day}T00:00:00-03:00`);
-}
-
 function assertValidDate(date: Date, label: string): void {
   if (Number.isNaN(date.getTime())) {
     throw validationError(`Invalid ${label}: got ${String(date)}, expected a valid Date.`);
@@ -145,7 +141,7 @@ export function addBusinessDays(from: Date, businessDays: number): Date {
       counted += 1;
     }
   }
-  return startOfBrazilDay(shiftDay(day, 1));
+  return brazilMidnight(shiftDay(day, 1));
 }
 
 /** @throws {AppError} VALIDATION when the setting is not a whole number between 1 and 5. */
