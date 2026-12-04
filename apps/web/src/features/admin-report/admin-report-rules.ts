@@ -1,3 +1,4 @@
+import { brazilianDate } from "@sellbridge/shared/brazil-time";
 import { TICKET_PRIORITY_LABELS } from "@sellbridge/shared/schemas";
 import { SUPPORT_HOURS } from "@sellbridge/shared/support-hours";
 import { CAME_BACK_WINDOW_DAYS, SUPPORT_TARGETS } from "@sellbridge/shared/support-performance";
@@ -38,11 +39,6 @@ function deadlinesText(): string {
     .join(", ");
   const target = Math.round(ON_TIME_TARGET.value * 100);
   return `${deadlines}, em horas corridas desde a abertura do chamado. Um chamado sem resposta conta como fora do prazo quando o prazo já passou. A meta é responder ao menos ${target}% no prazo.`;
-}
-
-/** "2026-10-01" → "01/10/2026". */
-function brazilianDate(isoDate: string): string {
-  return isoDate.split("-").toReversed().join("/");
 }
 
 export function adminReportRules(period: { fromDate: string; toDate: string }): ReportRule[] {

@@ -1,6 +1,7 @@
 import { RESPONSE_TARGET_HOURS } from "../ticket-rules.ts";
 import { DAY_MILLISECONDS } from "../time.ts";
-import { brazilDay, bucketOf } from "./calendar.ts";
+import { brazilDay } from "../brazil-time.ts";
+import { bucketOf } from "./calendar.ts";
 import {
   agentStanding,
   CAME_BACK_WINDOW_DAYS,

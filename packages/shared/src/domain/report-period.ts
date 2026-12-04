@@ -6,9 +6,7 @@ import {
   startOfBrazilDay,
 } from "./period-range.ts";
 import { DAY_MILLISECONDS } from "./time.ts";
-
-/** Brazil (America/Sao_Paulo) has had no DST since 2019: a fixed UTC−3 offset. */
-const BRAZIL_OFFSET_MILLISECONDS = 3 * 60 * 60 * 1000;
+import { brazilDay, brazilMidnight } from "./brazil-time.ts";
 /** Months of the "month by month" chart, the current one included. */
 export const TREND_MONTHS = 6;
 
@@ -38,26 +36,13 @@ export interface ReportPeriod extends ReportRange {
 
 const monthNameFormatter = new Intl.DateTimeFormat("pt-BR", { month: "long", timeZone: "UTC" });
 
-function toIsoDate(date: Date): string {
-  return new Date(date.getTime() - BRAZIL_OFFSET_MILLISECONDS).toISOString().slice(0, 10);
-}
-
-function brazilMidnight(isoDate: string): Date {
-  return new Date(new Date(`${isoDate}T00:00:00.000Z`).getTime() + BRAZIL_OFFSET_MILLISECONDS);
-}
-
 function lastDayBefore(exclusiveEnd: Date): string {
-  return toIsoDate(new Date(exclusiveEnd.getTime() - DAY_MILLISECONDS));
-}
-
-/** The calendar day (`YYYY-MM-DD`) of an instant, in Brazil time. */
-export function brazilDateOf(now: Date): string {
-  return toIsoDate(now);
+  return brazilDay(new Date(exclusiveEnd.getTime() - DAY_MILLISECONDS));
 }
 
 /** The month (`YYYY-MM`) of an instant, in Brazil time. */
 export function brazilMonthOf(now: Date): string {
-  return toIsoDate(now).slice(0, 7);
+  return brazilDay(now).slice(0, 7);
 }
 
 /** The month `delta` months away: `shiftMonth("2026-01", -1)` is `"2025-12"`. */
@@ -98,7 +83,7 @@ function previousOfMonth(month: string, livedDaysMilliseconds: number, livedMill
   return {
     from: whole.from,
     to: new Date(Math.min(end, whole.from.getTime() + livedMilliseconds)),
-    fromDate: toIsoDate(whole.from),
+    fromDate: brazilDay(whole.from),
     toDate: lastDayBefore(new Date(Math.min(end, whole.from.getTime() + livedDaysMilliseconds))),
     month: previousMonth,
   };
@@ -117,7 +102,7 @@ function resolveMonth(month: string, now: Date): ReportPeriod {
     status,
     from: whole.from,
     to,
-    fromDate: toIsoDate(whole.from),
+    fromDate: brazilDay(whole.from),
     toDate: lastDayBefore(to),
     days: Math.round(lived / DAY_MILLISECONDS),
     previous:
@@ -137,7 +122,7 @@ function wholeMonthOf(fromDate: string, toDate: string): string | null {
 }
 
 function resolveRange(fromDate: string, toDate: string, now: Date): ReportPeriod | null {
-  const today = toIsoDate(now);
+  const today = brazilDay(now);
   const cappedTo = toDate > today ? today : toDate;
   if (fromDate > cappedTo) {
     return null;

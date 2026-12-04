@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { reportPeriodSearchOf, type ReportPeriod } from "@sellbridge/shared/report-period";
 import { BOM, centsToCsv, SEPARATOR, textCell } from "@/features/reports/csv";
 
@@ -19,11 +20,11 @@ export type CsvValue =
 const dateTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "short",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 const dayFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 const decimalFormatter = new Intl.NumberFormat("pt-BR", {
   maximumFractionDigits: 2,

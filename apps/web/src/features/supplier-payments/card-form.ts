@@ -1,5 +1,6 @@
 import { formatCnpj, isValidCnpj, phoneSchema } from "@sellbridge/shared/account-documents";
 import { cepSchema } from "@sellbridge/shared/billing-address";
+import { brazilDay } from "@sellbridge/shared/brazil-time";
 import { formatCpf, isValidCpf } from "@sellbridge/shared/cpf";
 import { freeText } from "@sellbridge/shared/schemas";
 import { z } from "zod";
@@ -79,14 +80,7 @@ export function parseCardExpiry(text: string): { month: string; year: string } |
 
 /** Whether the card still works this month, in Brasília time, and is not a typo far ahead. */
 export function isExpiryValid(expiry: { month: string; year: string }, now: Date): boolean {
-  const [currentYear, currentMonth] = new Intl.DateTimeFormat("en-CA", {
-    timeZone: "America/Sao_Paulo",
-    year: "numeric",
-    month: "2-digit",
-  })
-    .format(now)
-    .split("-")
-    .map(Number);
+  const [currentYear, currentMonth] = brazilDay(now).split("-").map(Number);
   if (currentYear === undefined || currentMonth === undefined) {
     return false;
   }

@@ -1,4 +1,5 @@
 import type { PeriodPreset, PeriodSearch } from "../schemas/period.ts";
+import { BRAZIL_OFFSET_MILLISECONDS, brazilDay } from "./brazil-time.ts";
 import { DAY_MILLISECONDS } from "./time.ts";
 
 const PRESET_DAYS: Record<Exclude<PeriodPreset, "custom" | "month">, number> = {
@@ -38,15 +39,6 @@ export const MAX_CUSTOM_DAYS = 366;
  */
 export const MIN_REPORT_YEAR = 2000;
 export const MAX_REPORT_YEAR = 2100;
-/** Brazil (America/Sao_Paulo) has had no DST since 2019: a fixed UTC−3 offset. */
-const BRAZIL_OFFSET_MILLISECONDS = 3 * 60 * 60 * 1000;
-export const REPORT_TIME_ZONE = "America/Sao_Paulo";
-
-/** Calendar date (YYYY-MM-DD) in Brazil time for an instant. */
-function toIsoDate(date: Date): string {
-  return new Date(date.getTime() - BRAZIL_OFFSET_MILLISECONDS).toISOString().slice(0, 10);
-}
-
 /** Midnight in Brazil time of the given calendar date, or null when invalid. */
 function parseIsoDate(value: string): Date | null {
   const utcMidnight = new Date(`${value}T00:00:00.000Z`);
@@ -62,14 +54,9 @@ export function endOfBrazilDay(day: string): Date | null {
   return start === null ? null : new Date(start.getTime() + DAY_MILLISECONDS);
 }
 
-/** The calendar date (YYYY-MM-DD), in Brazil time, an instant falls on. */
-export function brazilIsoDate(date: Date): string {
-  return toIsoDate(date);
-}
-
 /** Midnight, in Brazil time, of the day the instant falls on. */
 export function startOfBrazilDay(date: Date): Date {
-  const parsed = parseIsoDate(toIsoDate(date));
+  const parsed = parseIsoDate(brazilDay(date));
   if (!parsed) {
     throw new Error("Data inválida ao calcular o início do dia");
   }
@@ -170,10 +157,10 @@ function buildPeriod(firstDay: Date, days: number): ResolvedPeriod {
     previousTo: firstDay,
     days,
     bucket: bucketFor(days),
-    fromDate: toIsoDate(firstDay),
-    toDate: toIsoDate(new Date(to.getTime() - DAY_MILLISECONDS)),
-    previousFromDate: toIsoDate(previousFrom),
-    previousToDate: toIsoDate(new Date(firstDay.getTime() - DAY_MILLISECONDS)),
+    fromDate: brazilDay(firstDay),
+    toDate: brazilDay(new Date(to.getTime() - DAY_MILLISECONDS)),
+    previousFromDate: brazilDay(previousFrom),
+    previousToDate: brazilDay(new Date(firstDay.getTime() - DAY_MILLISECONDS)),
   };
 }
 
@@ -195,7 +182,7 @@ function firstOfMonth(isoDate: string, delta: number): Date {
  */
 function resolveMonthSoFar(now: Date): ResolvedPeriod {
   const today = startOfBrazilDay(now);
-  const todayDate = toIsoDate(today);
+  const todayDate = brazilDay(today);
   const from = firstOfMonth(todayDate, 0);
   const previousFrom = firstOfMonth(todayDate, -1);
   const to = new Date(today.getTime() + DAY_MILLISECONDS);
@@ -208,10 +195,10 @@ function resolveMonthSoFar(now: Date): ResolvedPeriod {
     previousTo: from,
     days,
     bucket: bucketFor(days),
-    fromDate: toIsoDate(from),
+    fromDate: brazilDay(from),
     toDate: todayDate,
-    previousFromDate: toIsoDate(previousFrom),
-    previousToDate: toIsoDate(new Date(livedEnd - DAY_MILLISECONDS)),
+    previousFromDate: brazilDay(previousFrom),
+    previousToDate: brazilDay(new Date(livedEnd - DAY_MILLISECONDS)),
   };
 }
 
