@@ -2,7 +2,8 @@ import { z } from "zod";
 import { validationError } from "../runtime/errors.ts";
 import type { MARKETPLACES } from "../schemas/stores.ts";
 import { firstBusinessDayFrom } from "./business-calendar.ts";
-import { brazilDay, shiftDay } from "./support-performance/calendar.ts";
+import { brazilDay } from "./brazil-time.ts";
+import { shiftDay } from "./support-performance/calendar.ts";
 
 /*
  * The cutoff time of each marketplace (contracts, 20/11/2026): a sale that reaches the supplier

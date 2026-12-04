@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AltArrowRightIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
@@ -17,7 +18,7 @@ const memberSince = new Intl.DateTimeFormat("pt-BR", {
   month: "long",
   year: "numeric",
   // Fixed zone so the server render and the browser agree on the month.
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 interface ProfileHeaderProps {

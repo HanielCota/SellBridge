@@ -1,4 +1,4 @@
-import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../client.ts";
@@ -107,8 +107,8 @@ export async function getSalesHeatmap(
 ): Promise<SalesHeatmapCell[]> {
   const rows = await database.execute(sql`
     select
-      extract(isodow from o.ordered_at at time zone ${REPORT_TIME_ZONE})::int as weekday,
-      (extract(hour from o.ordered_at at time zone ${REPORT_TIME_ZONE})::int / 6) as band,
+      extract(isodow from o.ordered_at at time zone ${BRAZIL_TIME_ZONE})::int as weekday,
+      (extract(hour from o.ordered_at at time zone ${BRAZIL_TIME_ZONE})::int / 6) as band,
       count(*) as orders
     from orders o
     where ${scopeConditions(scope)} and ${countedAtPeriodEnd(scope)}
