@@ -1,7 +1,7 @@
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
 import type { SupplierConversationTopicId } from "@sellbridge/shared/supplier-conversation-topics";
 import type { TicketCategory } from "@sellbridge/shared/ticket-rules";
-import { and, eq, max, ne, type SQL } from "drizzle-orm";
+import { and, eq, max, ne, sql, type SQL } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import {
   organization,
@@ -88,6 +88,32 @@ export async function findLastSupplierOpenedAt(
       ),
     );
   return row?.at ?? null;
+}
+
+/** How long a notice waits for another notice of the same person before failing. */
+const NOTICE_LOCK_WAIT_IN_SECONDS = 60;
+
+/**
+ * Runs `send` while holding this person's notice lock, shared by every web instance. Two notices
+ * sent at once (two tabs, a repeated request) used to both pass the one-minute check and reach
+ * every store twice; the second now waits and finds the conversations the first one opened.
+ *
+ * @throws When another notice of the same person holds the lock for more than 60 s.
+ */
+export async function withSupplierNoticeLock<Result>(
+  database: Database,
+  authorId: string,
+  send: () => Promise<Result>,
+): Promise<Result> {
+  return database.transaction(async (transaction) => {
+    await transaction.execute(
+      sql.raw(`set local lock_timeout = '${NOTICE_LOCK_WAIT_IN_SECONDS}s'`),
+    );
+    await transaction.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`supplier-notice:${authorId}`}, 0))`,
+    );
+    return send();
+  });
 }
 
 /**

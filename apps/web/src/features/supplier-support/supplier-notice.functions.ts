@@ -3,6 +3,7 @@ import {
   findLastSupplierOpenedAt,
   listSupplierStoresWithResellers,
   type StoreOfSupplier,
+  withSupplierNoticeLock,
 } from "@sellbridge/database/repositories";
 import { forbiddenError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
@@ -111,14 +112,16 @@ export const sendSupplierNotice = createServerFn({ method: "POST" })
       userId: context.userId,
       impersonatedBy: context.impersonatedBy,
     });
-    const lastOpenedAt = await findLastSupplierOpenedAt(database, {
-      supplierId,
-      authorId: context.userId,
+    const sent = await withSupplierNoticeLock(database, context.userId, async () => {
+      const lastOpenedAt = await findLastSupplierOpenedAt(database, {
+        supplierId,
+        authorId: context.userId,
+      });
+      assertSupplierNoticeAllowed(lastOpenedAt, new Date());
+      const stores = await noticeStoresOf(supplierId);
+      assertSupplierNoticeSize(stores.length);
+      return openNotices({ stores, supplierId, authorId: context.userId, body });
     });
-    assertSupplierNoticeAllowed(lastOpenedAt, new Date());
-    const stores = await noticeStoresOf(supplierId);
-    assertSupplierNoticeSize(stores.length);
-    const sent = await openNotices({ stores, supplierId, authorId: context.userId, body });
     logger.info("supplier_support.notice_sent", { supplierId, sent });
     return { sent };
   });
