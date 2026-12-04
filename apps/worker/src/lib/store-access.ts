@@ -1,5 +1,5 @@
 import type { Database } from "@sellbridge/database";
-import { markStoreAccessRefused, markStoreStatus } from "@sellbridge/database/repositories";
+import { markStoreAccessRefused, markStoreStatus } from "@sellbridge/database/repositories/stores";
 import { logger } from "@sellbridge/shared/logger";
 import { isMarketplaceAuthError, type StoreCredentials } from "@sellbridge/marketplaces";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
