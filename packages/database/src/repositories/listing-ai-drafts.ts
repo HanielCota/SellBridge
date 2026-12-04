@@ -1,3 +1,4 @@
+import { LISTING_AI_AUTOMATIC_ATTEMPT } from "@sellbridge/shared/listing-ai";
 import { and, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import { listingAiDrafts as drafts, organization, supplierProducts } from "../schema/index.ts";
@@ -34,6 +35,9 @@ export type ListingAiDraftReservation =
   | { outcome: "limit_reached" }
   | { outcome: "already_running" };
 
+export type ListingAiAutomaticReservation =
+  { outcome: "reserved"; id: string } | { outcome: "already_started" };
+
 function sameKey(key: ListingAiDraftKey) {
   return and(
     eq(drafts.tenantId, key.tenantId),
@@ -68,7 +72,7 @@ export async function reserveListingAiDraft(
 ): Promise<ListingAiDraftReservation> {
   await expireStalePending(database, request.tenantId, request.supplierProductId);
   const taken = await database
-    .select({ status: drafts.status })
+    .select({ status: drafts.status, attempt: drafts.attempt })
     .from(drafts)
     .where(and(sameKey(request), ne(drafts.status, "failed")));
 
@@ -76,11 +80,13 @@ export async function reserveListingAiDraft(
     return { outcome: "already_running" };
   }
 
-  if (taken.length >= LISTING_AI_MAX_ATTEMPTS) {
+  const counted = taken.filter(({ attempt }) => attempt !== LISTING_AI_AUTOMATIC_ATTEMPT);
+
+  if (counted.length >= LISTING_AI_MAX_ATTEMPTS) {
     return { outcome: "limit_reached" };
   }
 
-  const attempt = taken.length + 1;
+  const attempt = counted.length + 1;
   const [reserved] = await database
     .insert(drafts)
     .values({ ...request, attempt })
@@ -92,6 +98,38 @@ export async function reserveListingAiDraft(
   }
 
   return { outcome: "reserved", id: reserved.id, attempt };
+}
+
+/**
+ * Takes the automatic run for one photo, once ever per reseller and photo: any earlier row, even
+ * a failed one or one the reseller asked for, means the screen already had its chance, so opening
+ * it again never pays twice.
+ */
+export async function reserveAutomaticListingAiDraft(
+  database: Database,
+  request: ListingAiDraftKey & Pick<Draft, "model" | "sourceImageUrl">,
+): Promise<ListingAiAutomaticReservation> {
+  const [earlier] = await database
+    .select({ id: drafts.id })
+    .from(drafts)
+    .where(sameKey(request))
+    .limit(1);
+
+  if (earlier !== undefined) {
+    return { outcome: "already_started" };
+  }
+
+  const [reserved] = await database
+    .insert(drafts)
+    .values({ ...request, attempt: LISTING_AI_AUTOMATIC_ATTEMPT })
+    .onConflictDoNothing()
+    .returning({ id: drafts.id });
+
+  if (reserved === undefined) {
+    return { outcome: "already_started" };
+  }
+
+  return { outcome: "reserved", id: reserved.id };
 }
 
 /** What the worker needs to run one reserved attempt. */
