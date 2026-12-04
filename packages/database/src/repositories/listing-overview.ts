@@ -52,6 +52,8 @@ export interface ListingStoreStatus {
   attempts: number;
   /** Whether the marketplace already holds an ad for this store: it returned an id, link or not. */
   onMarketplace: boolean;
+  /** An item creation started and was never confirmed or refused: the item may be live there. */
+  creationInDoubt: boolean;
   externalUrl: string | null;
   publishedAt: Date | null;
   storeName: string;
@@ -242,6 +244,7 @@ async function selectStoreStatuses(database: Database, ids: string[]) {
       descriptionError: listingTargets.descriptionError,
       attempts: listingTargets.attempts,
       onMarketplace: sql<boolean>`${listingTargets.externalId} is not null`,
+      creationInDoubt: sql<boolean>`${listingTargets.creationStartedAt} is not null`,
       externalUrl: listingTargets.externalUrl,
       publishedAt: listingTargets.publishedAt,
       updatedAt: listingTargets.updatedAt,
