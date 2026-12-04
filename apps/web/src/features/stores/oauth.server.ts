@@ -21,7 +21,6 @@ import { isAppError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { marketplaceSchema } from "@sellbridge/shared/schemas";
 import { z } from "zod";
-import { auth } from "@/lib/server/auth";
 import { PROFILE_HEADER, requestedProfileOf } from "@/lib/profile-param";
 import { database } from "@/lib/server/database";
 import { appOriginFor } from "@/lib/server/app-origin";
@@ -33,7 +32,11 @@ import {
 } from "@/lib/server/marketplaces";
 import { recordImpersonatedCall } from "@/lib/server/impersonation";
 import { enqueueStoreOrderCatchUp } from "@/lib/server/queues";
-import { requireSellerRequest, type TenantSession } from "@/lib/server/tenant-session";
+import {
+  findLiveSession,
+  requireSellerRequest,
+  type TenantSession,
+} from "@/lib/server/tenant-session";
 import { checkBuyerAddressAfterConnect } from "./buyer-address.server";
 import type { StoreConnectErrorCode } from "./store-connect-errors";
 
@@ -143,7 +146,7 @@ async function tenantOrLogin(request: Request, marketplace?: MarketplaceId) {
   let scopedRequest = request;
   try {
     if (marketplace !== undefined) {
-      const account = await auth.api.getSession({ headers: request.headers });
+      const account = await findLiveSession(request.headers);
       if (!account) {
         return null;
       }
