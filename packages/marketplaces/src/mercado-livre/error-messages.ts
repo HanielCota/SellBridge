@@ -131,6 +131,14 @@ function explainCause(cause: MercadoLivreCause): string {
 export const LISTING_ENDED_MESSAGE =
   "Este anúncio foi encerrado ou excluído no Mercado Livre e não vende mais. Para vender de novo, clique em Tentar de novo: o SellBridge cria um anúncio novo.";
 
+/** Shown when the seller (or Mercado Livre) deleted the item: it can never sell again. */
+export const ITEM_DELETED_MESSAGE =
+  "Este anúncio foi excluído no Mercado Livre e saiu do ar. Para vender de novo, clique em Tentar de novo: o SellBridge cria um anúncio novo.";
+
+/** Shown when the item was closed on Mercado Livre without being deleted. */
+export const ITEM_CLOSED_MESSAGE =
+  "Este anúncio foi encerrado no Mercado Livre e saiu do ar. Para vender de novo, clique em Tentar de novo: o SellBridge cria um anúncio novo.";
+
 const ITEM_NOT_OPEN_MESSAGE =
   "O Mercado Livre só aceita mudanças em anúncios ativos ou pausados, e este não está assim agora (pode ter sido encerrado, excluído ou estar em revisão). Confira o anúncio no Mercado Livre.";
 
