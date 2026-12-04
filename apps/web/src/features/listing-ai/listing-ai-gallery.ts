@@ -1,9 +1,5 @@
 import { validationError } from "@sellbridge/shared/errors";
-
-/** Public path of a finished AI photo; marketplaces download it from here when publishing. */
-export function aiPhotoUrl(appUrl: string, draftId: string): string {
-  return new URL(`/api/publicacao/fotos-ia/${draftId}`, appUrl).toString();
-}
+import { listingAiPhotoUrl } from "@sellbridge/shared/listing-ai";
 
 export interface ChosenAiPhoto {
   position: number;
@@ -35,6 +31,6 @@ export function galleryWithAiPhotos(
 
   return supplierImages.map((image, position) => {
     const draftId = byPosition.get(position);
-    return draftId === undefined ? image : aiPhotoUrl(appUrl, draftId);
+    return draftId === undefined ? image : listingAiPhotoUrl(appUrl, draftId);
   });
 }

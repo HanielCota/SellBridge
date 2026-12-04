@@ -46,6 +46,11 @@ import {
 } from "../lib/store-access.ts";
 import type { JobContext } from "../lib/job-context.ts";
 import { createKeyedSerializer } from "../lib/keyed-serializer.ts";
+import {
+  AI_COVER_HELD_REASON,
+  type AiCoverDependencies,
+  prepareAiCover,
+} from "./listing-ai-cover.ts";
 import { reconcilePublicationStock, unitsToSend } from "./publication-stock.ts";
 
 export interface PublishDependencies {
@@ -58,6 +63,8 @@ export interface PublishDependencies {
   safetyUnits: number;
   /** Units Shopee listings show on top of the real ones (SHOPEE_SHOWCASE_UNITS). */
   showcaseUnits: number;
+  /** Makes the AI cover a listing goes out with; without it, listings keep their photos. */
+  aiCover?: AiCoverDependencies;
 }
 
 /** `not_pending`: another job owns the target, or it already failed or is paused. */
@@ -77,6 +84,36 @@ async function loadTarget(dependencies: PublishDependencies, tenantId: string, t
     }
     throw error;
   }
+}
+
+/** Puts the AI cover on the listing before it goes out; true when the rule holds it back. */
+async function coverHoldsPublishing(
+  dependencies: PublishDependencies,
+  row: TargetForPublishing,
+): Promise<boolean> {
+  if (dependencies.aiCover === undefined) {
+    return false;
+  }
+
+  const outcome = await prepareAiCover(dependencies.aiCover, {
+    tenantId: row.listing.tenantId,
+    listingId: row.listing.id,
+    productId: row.product.id,
+    listingImageUrls: row.listing.imageUrls,
+    supplierImageUrls: row.product.imageUrls,
+  });
+  return outcome === "held";
+}
+
+/** Prepares the AI cover of every product of a Shopee group, which goes out as one item. */
+async function groupCoverHoldsPublishing(
+  dependencies: PublishDependencies,
+  tenantId: string,
+  groupId: string,
+): Promise<boolean> {
+  const rows = await getShopeeGroupTargets(dependencies.database, tenantId, groupId);
+  const held = await Promise.all(rows.map((row) => coverHoldsPublishing(dependencies, row)));
+  return held.some(Boolean);
 }
 
 async function failPermanently(
@@ -526,6 +563,10 @@ export function createPublishListingProcessor(dependencies: PublishDependencies)
       const storeKey = storeRateKey(row.store);
       groupsInLine.add(groupId);
       try {
+        if (await groupCoverHoldsPublishing(dependencies, tenantId, groupId)) {
+          return await failPermanently(dependencies, listingTargetId, AI_COVER_HELD_REASON);
+        }
+
         return await oneGroupPerStore(storeKey, () =>
           publishShopeeGroup(dependencies, job, { tenantId, groupId, storeKey }),
         );
@@ -536,6 +577,9 @@ export function createPublishListingProcessor(dependencies: PublishDependencies)
 
     await requireSellable(dependencies, row);
     await requireCredentials(dependencies, row);
+    if (await coverHoldsPublishing(dependencies, row)) {
+      return failPermanently(dependencies, listingTargetId, AI_COVER_HELD_REASON);
+    }
     const claimed = await claimWhenRateAllows(dependencies, row);
     if (!claimed) {
       return "not_pending";
