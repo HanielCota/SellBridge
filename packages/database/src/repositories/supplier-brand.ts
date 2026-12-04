@@ -11,6 +11,7 @@ import type { Database, DatabaseExecutor } from "../client.ts";
 import { isUniqueViolation } from "../postgres-errors.ts";
 import { suppliers } from "../schema/index.ts";
 import { startSupplierApproval } from "./supplier-approval.ts";
+import { turnOnOnBehalfInvoicing } from "./supplier-invoice-setup.ts";
 
 /** One supplier per supplier profile (migration 0041). */
 const PROFILE_SUPPLIER_INDEX = "suppliers_organization_id_unique";
@@ -107,21 +108,28 @@ export async function createSupplierBrand(
   }
 }
 
-/** "Dados da marca": updates only the profile's own supplier. */
+/**
+ * "Dados da marca": updates only the profile's own supplier. Saving venda à ordem turns its
+ * notes on in the connected Bling.
+ */
 export async function updateSupplierBrand(
   database: Database,
   input: BrandWrite,
 ): Promise<SupplierBrand> {
-  const [updated] = await database
-    .update(suppliers)
-    .set(editableValues(input.values))
-    .where(eq(suppliers.organizationId, input.organizationId))
-    .returning(brandColumns);
-  if (updated === undefined) {
-    throw notFoundError(
-      `Nenhuma marca cadastrada para este perfil (perfil recebido: ${input.organizationId})`,
-    );
-  }
+  const updated = await database.transaction(async (transaction) => {
+    const [row] = await transaction
+      .update(suppliers)
+      .set(editableValues(input.values))
+      .where(eq(suppliers.organizationId, input.organizationId))
+      .returning(brandColumns);
+    if (row === undefined) {
+      throw notFoundError(
+        `Nenhuma marca cadastrada para este perfil (perfil recebido: ${input.organizationId})`,
+      );
+    }
+    await turnOnOnBehalfInvoicing(transaction, row.id);
+    return row;
+  });
   return { ...updated, fiscalProfile: readSupplierFiscalProfile(updated.fiscalProfile) };
 }
 

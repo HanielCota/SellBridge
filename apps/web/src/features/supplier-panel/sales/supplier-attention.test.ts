@@ -7,6 +7,7 @@ const quiet: SupplierAttentionInput = {
   firstAccept: null,
   stoppedInvoices: 0,
   onBehalfInvoiceOff: false,
+  directInvoiceUnconfirmed: false,
   runningOut: { count: 0, productId: null },
   catalog: [],
   unreadSupportReplies: 0,
@@ -26,6 +27,19 @@ describe("buildSupplierAttention", () => {
       tone: "danger",
       href: "/fornecedor/painel/marca?secao=nota-fiscal#como-sai-a-nota",
     });
+  });
+
+  it("asks a supplier on the direct note to choose, opening the invoice tab of Marca", () => {
+    const items = build({ directInvoiceUnconfirmed: true });
+
+    expect(items).toEqual([
+      expect.objectContaining({
+        key: "direct-invoice-unconfirmed",
+        title: "Confira como sai a sua nota",
+        tone: "review",
+        href: "/fornecedor/painel/marca?secao=nota-fiscal#como-sai-a-nota",
+      }),
+    ]);
   });
 
   it("lists nothing when nothing waits for the supplier", () => {

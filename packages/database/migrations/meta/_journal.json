@@ -946,6 +946,13 @@
       "when": 1796396104216,
       "tag": "0134_listing_ai_automatic_attempt",
       "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1796421502881,
+      "tag": "0135_supplier_direct_invoice_kept",
+      "breakpoints": true
     }
   ]
 }
