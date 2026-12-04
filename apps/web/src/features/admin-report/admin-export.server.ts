@@ -10,8 +10,8 @@ import { optionalParameter, reportPeriodSearchSchema } from "@sellbridge/shared/
 import type { StaffPermission } from "@sellbridge/shared/staff-access";
 import { z } from "zod";
 import { buildCsvFile, csvResponse, reportFileName } from "@/features/report-kit/csv-file";
-import { auth } from "@/lib/server/auth";
 import { database } from "@/lib/server/database";
+import { findLiveSession } from "@/lib/server/tenant-session";
 import { adminModeFromCookie, exportRefusal } from "./admin-export-access";
 import type { CsvTable } from "./admin-export-csv";
 
@@ -40,7 +40,7 @@ export interface AdminExportSpec {
 }
 
 async function requesterOf(request: Request) {
-  const session = await auth.api.getSession({ headers: request.headers });
+  const session = await findLiveSession(request.headers);
   return {
     signedIn: session !== null,
     userId: session?.user.id ?? null,

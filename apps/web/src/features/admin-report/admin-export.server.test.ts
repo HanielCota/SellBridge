@@ -9,7 +9,14 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
 vi.mock("@/lib/server/auth", () => ({
-  auth: { api: { getSession: async () => ({ user: { id: "admin", role: "admin" } }) } },
+  auth: {
+    api: {
+      getSession: async () => ({
+        user: { id: "admin", role: "admin" },
+        session: { impersonatedBy: null, createdAt: new Date() },
+      }),
+    },
+  },
 }));
 vi.mock("./admin-report.server", () => ({ loadAdminReportRows: vi.fn<() => Promise<unknown>>() }));
 vi.mock("@sellbridge/database/repositories", () => ({
