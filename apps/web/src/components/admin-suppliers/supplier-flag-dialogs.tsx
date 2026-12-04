@@ -36,6 +36,7 @@ import {
 } from "@/features/admin-suppliers/supplier-flags.functions";
 import { supplierFlagsQueryKey } from "@/features/admin-suppliers/supplier-flags.queries";
 import { errorMessage } from "@/lib/errors";
+import { firstErrorByField } from "@/lib/form-errors";
 import { appliedMessage, BrokenRuleHint, DeactivationConfirm } from "./apply-flag-parts";
 
 /**
@@ -46,16 +47,6 @@ const TYPING_LIMIT = SUPPLIER_FLAG_NOTE_MAX_LENGTH * 2;
 
 function isFlagReason(value: string): value is SupplierFlagReason {
   return SUPPLIER_FLAG_REASONS.some((reason) => reason === value);
-}
-
-/** The first message of each field, as the form shows it under the field. */
-function issuesByField(issues: readonly { path: readonly PropertyKey[]; message: string }[]) {
-  const errors: Record<string, string> = {};
-  for (const issue of issues) {
-    const field = String(issue.path[0] ?? "");
-    errors[field] = errors[field] ?? issue.message;
-  }
-  return errors;
 }
 
 function useFlagMutation<TInput, TResult>(
@@ -144,7 +135,7 @@ function useApplyFlagForm(supplierId: string, standing: FlagStanding, onClose: (
       note,
       confirmDeactivation: confirmed,
     });
-    const fieldErrors = parsed.success ? {} : issuesByField(parsed.error.issues);
+    const fieldErrors = parsed.success ? {} : firstErrorByField(parsed.error.issues);
     const confirmError = deactivates && !confirmed ? { confirm: CONFIRM_REQUIRED } : {};
     setErrors({ ...fieldErrors, ...confirmError });
     if (!parsed.success || deactivates !== confirmed) {

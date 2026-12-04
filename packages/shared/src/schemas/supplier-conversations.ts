@@ -29,6 +29,10 @@ export const createSupplierConversationSchema = z.object({
 });
 export type CreateSupplierConversationInput = z.infer<typeof createSupplierConversationSchema>;
 
+/** A supplier's notice to every reseller selling its products: one conversation each. */
+export const supplierNoticeSchema = z.object({ body: conversationBodySchema });
+export type SupplierNoticeInput = z.infer<typeof supplierNoticeSchema>;
+
 /** A supplier writes first: the store that sells its products, the topic, the text, an order. */
 export const createResellerConversationSchema = z.object({
   storeConnectionId: z.uuid({ error: "Escolha a loja do revendedor" }),

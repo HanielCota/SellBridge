@@ -13,7 +13,7 @@ import { AdminPanel, AdminStatus, type AdminTone } from "@/components/admin-cons
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
+import { AdminRowsSkeleton } from "@/components/admin-console/admin-rows-skeleton";
 import {
   adminSetProductActive,
   type adminListProducts,
@@ -171,11 +171,7 @@ function ProductTable({
   onEdit: (product: AdminSupplierProduct) => void;
 }) {
   if (query.isPending) {
-    return (
-      <div className="p-5">
-        <Skeleton className="h-48 rounded-xl" aria-label="Carregando produtos" />
-      </div>
-    );
+    return <AdminRowsSkeleton label="Carregando produtos" />;
   }
   if (query.isError) {
     return (

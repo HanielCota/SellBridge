@@ -14,6 +14,7 @@ import { PeriodControls } from "./period-controls";
 import { AttentionChart } from "./bar-charts";
 import { ReportCard } from "./report-card";
 import { arrangeCharts, type ChartRow } from "@/features/report-kit/chart-layout";
+import { reportRunningLabel } from "@/features/report-kit/period-progress";
 import type { ReportChart } from "@/features/report-kit/report-model";
 import { ChartCard, chartTitle } from "./report-charts";
 import { ReportHeadlines } from "./report-headlines";
@@ -187,12 +188,14 @@ function PairedCharts({
 
 function ReportBody({
   served,
+  period,
   showValues,
   team,
   indicatorActions,
   casesHref,
 }: {
   served: ServedReport;
+  period: ReportPeriod;
   showValues: boolean;
   team: ReactNode;
   indicatorActions: ReactNode;
@@ -200,9 +203,10 @@ function ReportBody({
 }) {
   const { report } = served;
   const layout = arrangeCharts(report.charts);
+  const running = reportRunningLabel(period, served.generatedAt);
   return (
     <>
-      <ReportHeadlines rows={report.headlines} />
+      <ReportHeadlines rows={report.headlines} running={running} />
       <ChartPair
         row={layout.lead}
         columns="lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]"
@@ -226,7 +230,7 @@ function ReportBody({
         </ReportCard>
       ) : null}
       {team}
-      <IndicatorTable rows={report.indicators} actions={indicatorActions} />
+      <IndicatorTable rows={report.indicators} actions={indicatorActions} running={running} />
       <ReportRules rules={report.rules} />
     </>
   );
@@ -343,6 +347,7 @@ export function MonthlyReportContent(props: ReportContentProps) {
           ) : props.body === undefined ? (
             <ReportBody
               served={query.data}
+              period={period}
               showValues
               team={props.team}
               indicatorActions={props.indicatorActions}

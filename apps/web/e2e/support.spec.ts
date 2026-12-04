@@ -426,9 +426,7 @@ test("atendente vê só o suporte e assume um chamado da fila", async ({ browser
 
   // Metrics are for supervisors and admins: not in an agent's menu, and no way in by URL.
   await expect(
-    agent
-      .getByRole("navigation", { name: "Principal" })
-      .getByRole("link", { name: "Desempenho do suporte" }),
+    agent.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: /^Desempenho/ }),
   ).toHaveCount(0);
   await agent.goto("/admin/chamados/metricas");
   await expect(agent).toHaveURL(/\/admin\/chamados(\?|$)/);

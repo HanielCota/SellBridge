@@ -16,6 +16,7 @@ import {
   modelDraftValuesSchema,
   type ModelDraftValues,
 } from "@sellbridge/shared/supplier-panel-catalog-schemas";
+import { firstErrorByField } from "@/lib/form-errors";
 import {
   fieldErrorsOf,
   filledAttributes,
@@ -201,11 +202,7 @@ function gridIssueErrors(
   sent: readonly GridFormCombination[],
   state: GridFormState,
 ): Record<string, string> {
-  const errors: Record<string, string> = {};
-  for (const issue of issues) {
-    errors[issueKey(issue.path, sent, state)] ??= issue.message;
-  }
-  return errors;
+  return firstErrorByField(issues, { fieldOf: (issue) => issueKey(issue.path, sent, state) });
 }
 
 export type ModelDraftParse =

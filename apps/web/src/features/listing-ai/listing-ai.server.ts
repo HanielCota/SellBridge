@@ -4,6 +4,7 @@ import {
   getSellableCatalogProduct,
   listListingAiDrafts,
   type ListingAiDraftKind,
+  reserveAutomaticListingAiDraft,
   reserveListingAiDraft,
 } from "@sellbridge/database/repositories";
 import { AppError, conflictError, validationError } from "@sellbridge/shared/errors";
@@ -102,6 +103,64 @@ export async function requestListingAiDraftForTenant(
     attempt: reservation.attempt,
   });
   return { draftId: reservation.id };
+}
+
+/** Supplier photos the screen recreates by itself (from the cover on); 1 = the cover only. */
+export const AUTOMATIC_AI_PHOTOS = 1;
+
+async function startAutomaticPhoto(
+  tenantId: string,
+  productId: string,
+  photo: { position: number; sourceImageUrl: string },
+): Promise<boolean> {
+  const reservation = await reserveAutomaticListingAiDraft(database, {
+    tenantId,
+    supplierProductId: productId,
+    kind: "photo",
+    photoPosition: photo.position,
+    model: LISTING_AI_IMAGE_MODEL,
+    sourceImageUrl: photo.sourceImageUrl,
+  });
+
+  if (reservation.outcome !== "reserved") {
+    return false;
+  }
+
+  try {
+    await enqueueListingAiDraft({ draftId: reservation.id });
+  } catch (error) {
+    logger.error("listing_ai.automatic_enqueue_failed", {
+      tenantId,
+      draftId: reservation.id,
+      error,
+    });
+    await failListingAiDraft(database, reservation.id, { reason: "generation_failed" });
+    return false;
+  }
+
+  logger.info("listing_ai.automatic_photo_requested", { tenantId, position: photo.position });
+  return true;
+}
+
+/**
+ * Starts the free automatic AI run on the first photos of a product, once ever per reseller and
+ * photo; opening the screen again finds the earlier run and starts nothing.
+ *
+ * @returns How many photos started now.
+ * @throws AppError when the product is not sellable to the tenant.
+ */
+export async function startAutomaticListingAiPhotosForTenant(
+  tenantId: string,
+  productId: string,
+): Promise<{ started: number }> {
+  const product = await getSellableCatalogProduct(database, productId, tenantId);
+  const photos = product.imageUrls
+    .slice(0, AUTOMATIC_AI_PHOTOS)
+    .map((sourceImageUrl, position) => ({ position, sourceImageUrl }));
+  const results = await Promise.all(
+    photos.map((photo) => startAutomaticPhoto(tenantId, productId, photo)),
+  );
+  return { started: results.filter(Boolean).length };
 }
 
 /** What the AI made for this reseller on one product, grouped by photo. */

@@ -172,8 +172,9 @@ async function createCharge(
 }
 
 /**
- * Before a parcel that started on Asaas is charged elsewhere (the supplier switched): a paid
- * charge is recorded and blocks the switch; unpaid ones are removed, so none can be paid later.
+ * When a parcel's Asaas charges must stop taking money (the supplier switched, or the order may
+ * no longer be paid): a paid charge is recorded and the answer is "paid"; unpaid ones are
+ * removed, so none can be paid later.
  */
 export async function closeAsaasChargesBeforeSwitch(
   context: AsaasContext,

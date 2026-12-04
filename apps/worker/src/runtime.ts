@@ -121,6 +121,7 @@ import {
 } from "./processors/erp-stock-sync.ts";
 import { createResellerInvoiceReadProcessor } from "./processors/reseller-invoice-read.ts";
 import { resolveStoreCredentials } from "./lib/store-access.ts";
+import { createSupplierBuyerBillingReader } from "./lib/buyer-billing.ts";
 import { resellerBlingClient } from "./processors/erp-bling-client.ts";
 import type { ResellerSaleIssueDependencies } from "./processors/reseller-sale-issue.ts";
 import { createNotificationDeliveryProcessor } from "./processors/notification-delivery.ts";
@@ -285,7 +286,15 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
         ? null
         : { deepSeekApiKey, openAiApiKey },
   });
-  const processPublish = createPublishListingProcessor(options);
+  const processPublish = createPublishListingProcessor({
+    ...options,
+    aiCover: {
+      database,
+      appUrl: environment.APP_URL,
+      runDraft: async (draftId) =>
+        processListingAiDraft({ data: { draftId }, attemptsMade: 0, maxAttempts: 1 }),
+    },
+  });
   const processStock = createStockPriceSyncProcessor(options);
   const processDeletedStorePause = createDeletedStorePauseProcessor({ connectors, cipher });
   return [
@@ -481,16 +490,7 @@ function erpWorkers(context: WorkerContext): Worker[] {
   const processRead = createErpCatalogReadProcessor(dependencies);
   const processInvoices = createErpInvoiceProcessor({
     ...dependencies,
-    readBuyerBilling: async (work) => {
-      if (work.store.marketplace !== "mercado_livre") {
-        return null;
-      }
-      const store = resolveStoreCredentials(context.cipher, work.store);
-      if (store === null) {
-        return null;
-      }
-      return readMercadoLivreBuyerBilling(context.mercadoLivreConfig, store, work.externalOrderId);
-    },
+    readBuyerBilling: createSupplierBuyerBillingReader(context),
   });
   const readResellerInvoices = createResellerInvoiceReader(context);
   return [

@@ -6,7 +6,7 @@ import {
   type AuditSourceFilter,
 } from "@sellbridge/shared/schemas";
 import { hasStaffPermission } from "@sellbridge/shared/staff-access";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, type UseQueryResult } from "@tanstack/react-query";
 import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
 import { AdminDownloadMenu } from "@/components/admin-report/admin-download-menu";
 import { AuditList } from "@/components/admin-audit/audit-list";
@@ -133,6 +133,40 @@ function emptyTitle(search: AuditSearchParams, data: AuditListData | undefined) 
   });
 }
 
+const NO_FILTERS: Partial<AuditSearchParams> = {
+  source: undefined,
+  query: undefined,
+  actor: undefined,
+  period: undefined,
+  page: 1,
+};
+
+function AuditPanel({
+  search,
+  query,
+  updateSearch,
+}: {
+  search: AuditSearchParams;
+  query: UseQueryResult<AuditListData>;
+  updateSearch: (patch: Partial<AuditSearchParams>) => void;
+}) {
+  return (
+    <AdminPanel title="Ações da equipe" description="Da mais recente à mais antiga." flush>
+      <AuditList
+        query={query}
+        showArea={search.source === undefined}
+        actorFilter={{
+          active: search.actor,
+          onPick: (actor) => updateSearch({ actor, page: 1 }),
+        }}
+        filteredTitle={emptyTitle(search, query.data)}
+        onClearFilters={() => updateSearch(NO_FILTERS)}
+        onPageChange={(page) => updateSearch({ page })}
+      />
+    </AdminPanel>
+  );
+}
+
 function AuditPage() {
   const search = Route.useSearch();
   const { session } = Route.useRouteContext();
@@ -171,23 +205,7 @@ function AuditPage() {
           onApply={(selection) => updateSearch(filtersFromSelection(selection))}
         />
       </ListToolbar>
-      <AdminPanel title="Ações da equipe" description="Da mais recente à mais antiga." flush>
-        <AuditList
-          query={query}
-          showArea={search.source === undefined}
-          filteredTitle={emptyTitle(search, query.data)}
-          onClearFilters={() =>
-            updateSearch({
-              source: undefined,
-              query: undefined,
-              actor: undefined,
-              period: undefined,
-              page: 1,
-            })
-          }
-          onPageChange={(page) => updateSearch({ page })}
-        />
-      </AdminPanel>
+      <AuditPanel search={search} query={query} updateSearch={updateSearch} />
     </AdminPage>
   );
 }

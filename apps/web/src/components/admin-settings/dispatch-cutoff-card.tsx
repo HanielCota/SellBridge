@@ -3,17 +3,17 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { AdminPanel, AdminStatus } from "@/components/admin-console";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import {
   type CutoffChoice,
   cutoffConsequence,
 } from "@/features/dispatch-cutoff/cutoff-consequence";
+import { firstErrorByField } from "@/lib/form-errors";
 import { saveDispatchCutoffFn } from "@/features/dispatch-cutoff/dispatch-cutoff.functions";
 import { dispatchCutoffQueryOptions } from "@/features/dispatch-cutoff/dispatch-cutoff.queries";
 import { errorMessage } from "@/lib/errors";
-import { SaveConsequence, SettingQueryState, SinceLine } from "./setting-parts";
+import { SaveConsequence, SaveSettingButton, SettingQueryState, SinceLine } from "./setting-parts";
 
 type CutoffView = Awaited<
   ReturnType<
@@ -51,9 +51,7 @@ function timeErrors(choice: CutoffChoice): Partial<Record<TimeField, string>> {
   if (result.success) {
     return {};
   }
-  return Object.fromEntries(
-    result.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
-  );
+  return firstErrorByField(result.error.issues);
 }
 
 function useSaveCutoff() {
@@ -152,13 +150,13 @@ function CutoffForm({ view }: { view: CutoffView }) {
       </fieldset>
       {changed ? <Consequence view={view} choice={choice} /> : null}
       <div>
-        <Button
-          variant="secondary"
-          disabled={!changed || hasErrors || save.isPending}
-          onClick={() => save.mutate(choice)}
-        >
-          {save.isPending ? "Salvando…" : "Salvar horários"}
-        </Button>
+        <SaveSettingButton
+          label="Salvar horários"
+          changed={changed}
+          pending={save.isPending}
+          blocked={hasErrors}
+          onSave={() => save.mutate(choice)}
+        />
       </div>
     </div>
   );

@@ -21,6 +21,7 @@ import {
   readProductFiscal,
   type ProductFiscal,
 } from "@sellbridge/shared/product-fiscal";
+import { firstErrorByField } from "@/lib/form-errors";
 
 /** The form's steps, in order; a field key decides which step shows it. */
 export const FORM_STEPS = [
@@ -408,18 +409,18 @@ export function parseDraft(values: PanelFormValues, expectedStock?: number): Dra
 export function fieldErrorsOf(
   issues: readonly { path: readonly PropertyKey[]; code: string; message: string }[],
 ): Record<string, string> {
-  const errors: Record<string, string> = {};
-  for (const issue of issues) {
-    const [root, key] = issue.path.map(String);
-    const field = errorFieldOf(root, key);
+  return firstErrorByField(issues, {
+    fieldOf: (issue) => {
+      const [root, key] = issue.path.map(String);
+      return errorFieldOf(root, key);
+    },
     // A half-typed amount ("12,") reaches the schema as NaN: the hint fits better than a message
     // about the value received, which the supplier is still typing.
-    errors[field] ??=
+    messageOf: (issue) =>
       issue.code === "invalid_type" || /^(Invalid|Too|Expected)\b/.test(issue.message)
         ? "Valor inválido, revise o campo."
-        : issue.message;
-  }
-  return errors;
+        : issue.message,
+  });
 }
 
 function errorFieldOf(root: string | undefined, key: string | undefined): string {

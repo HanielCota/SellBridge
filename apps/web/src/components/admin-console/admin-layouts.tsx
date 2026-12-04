@@ -28,7 +28,7 @@ export function AdminGrid({
   return (
     <div
       className={cn(
-        "grid gap-4",
+        "motion-grid grid gap-4",
         columns === 2 ? "lg:grid-cols-2" : "md:grid-cols-2 xl:grid-cols-3",
         className,
       )}
@@ -41,7 +41,7 @@ export function AdminGrid({
 /** A row list inside a flush panel: hairlines between rows, none above the first. */
 export function AdminRows({ children, label }: { children: ReactNode; label?: string }) {
   return (
-    <ul aria-label={label} className="admin-rows">
+    <ul aria-label={label} className="admin-rows motion-list">
       {children}
     </ul>
   );

@@ -8,7 +8,7 @@ import { PaginationBar } from "@/components/data/pagination-bar";
 import { SmartDate } from "@/components/data/smart-date";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
-import { Skeleton } from "@/components/ui/skeleton";
+import { AdminRowsSkeleton } from "@/components/admin-console/admin-rows-skeleton";
 import {
   hasComment,
   hasNoReviews,
@@ -101,10 +101,9 @@ function ReviewListState({
 }: Pick<ModeratedReviewListProps, "query" | "emptyText"> & { flush: boolean }): ReactNode {
   if (query.isPending) {
     return (
-      <Skeleton
-        className={flush ? "m-5 h-40 rounded-xl" : "h-40 rounded-2xl"}
-        aria-label="Carregando avaliações"
-      />
+      <div className={flush ? undefined : "surface-card overflow-hidden rounded-2xl bg-card"}>
+        <AdminRowsSkeleton label="Carregando avaliações" rows={4} />
+      </div>
     );
   }
   if (query.isError) {

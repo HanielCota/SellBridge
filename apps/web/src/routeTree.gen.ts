@@ -48,6 +48,7 @@ import { Route as RastreioTokenRouteImport } from './routes/rastreio/$token'
 import { Route as AppAdminAuditoriaRouteImport } from './routes/_app/admin/auditoria'
 import { Route as AppAdminAvaliacoesRouteImport } from './routes/_app/admin/avaliacoes'
 import { Route as AppAdminClientesRouteRouteImport } from './routes/_app/admin/clientes/route'
+import { Route as AppAdminConexoesRouteImport } from './routes/_app/admin/conexoes'
 import { Route as AppAdminConferenciaTaxaRouteImport } from './routes/_app/admin/conferencia-taxa'
 import { Route as AppAdminConfiguracoesRouteImport } from './routes/_app/admin/configuracoes'
 import { Route as AppAdminEnviosRouteImport } from './routes/_app/admin/envios'
@@ -374,6 +375,11 @@ const AppAdminAvaliacoesRoute = AppAdminAvaliacoesRouteImport.update({
 const AppAdminClientesRouteRoute = AppAdminClientesRouteRouteImport.update({
   id: '/clientes',
   path: '/clientes',
+  getParentRoute: () => AppAdminRouteRoute,
+} as any)
+const AppAdminConexoesRoute = AppAdminConexoesRouteImport.update({
+  id: '/conexoes',
+  path: '/conexoes',
   getParentRoute: () => AppAdminRouteRoute,
 } as any)
 const AppAdminConferenciaTaxaRoute = AppAdminConferenciaTaxaRouteImport.update({
@@ -1169,6 +1175,7 @@ export interface FileRoutesByFullPath {
   '/fornecedor/painel': typeof AppFornecedorPainelRouteRouteWithChildren
   '/admin/auditoria': typeof AppAdminAuditoriaRoute
   '/admin/avaliacoes': typeof AppAdminAvaliacoesRoute
+  '/admin/conexoes': typeof AppAdminConexoesRoute
   '/admin/conferencia-taxa': typeof AppAdminConferenciaTaxaRoute
   '/admin/configuracoes': typeof AppAdminConfiguracoesRoute
   '/admin/envios': typeof AppAdminEnviosRoute
@@ -1338,6 +1345,7 @@ export interface FileRoutesByTo {
   '/rastreio/$token': typeof RastreioTokenRoute
   '/admin/auditoria': typeof AppAdminAuditoriaRoute
   '/admin/avaliacoes': typeof AppAdminAvaliacoesRoute
+  '/admin/conexoes': typeof AppAdminConexoesRoute
   '/admin/conferencia-taxa': typeof AppAdminConferenciaTaxaRoute
   '/admin/configuracoes': typeof AppAdminConfiguracoesRoute
   '/admin/envios': typeof AppAdminEnviosRoute
@@ -1514,6 +1522,7 @@ export interface FileRoutesById {
   '/_app/fornecedor/painel': typeof AppFornecedorPainelRouteRouteWithChildren
   '/_app/admin/auditoria': typeof AppAdminAuditoriaRoute
   '/_app/admin/avaliacoes': typeof AppAdminAvaliacoesRoute
+  '/_app/admin/conexoes': typeof AppAdminConexoesRoute
   '/_app/admin/conferencia-taxa': typeof AppAdminConferenciaTaxaRoute
   '/_app/admin/configuracoes': typeof AppAdminConfiguracoesRoute
   '/_app/admin/envios': typeof AppAdminEnviosRoute
@@ -1689,6 +1698,7 @@ export interface FileRouteTypes {
     | '/fornecedor/painel'
     | '/admin/auditoria'
     | '/admin/avaliacoes'
+    | '/admin/conexoes'
     | '/admin/conferencia-taxa'
     | '/admin/configuracoes'
     | '/admin/envios'
@@ -1858,6 +1868,7 @@ export interface FileRouteTypes {
     | '/rastreio/$token'
     | '/admin/auditoria'
     | '/admin/avaliacoes'
+    | '/admin/conexoes'
     | '/admin/conferencia-taxa'
     | '/admin/configuracoes'
     | '/admin/envios'
@@ -2033,6 +2044,7 @@ export interface FileRouteTypes {
     | '/_app/fornecedor/painel'
     | '/_app/admin/auditoria'
     | '/_app/admin/avaliacoes'
+    | '/_app/admin/conexoes'
     | '/_app/admin/conferencia-taxa'
     | '/_app/admin/configuracoes'
     | '/_app/admin/envios'
@@ -2539,6 +2551,13 @@ declare module '@tanstack/react-router' {
       path: '/clientes'
       fullPath: '/admin/clientes'
       preLoaderRoute: typeof AppAdminClientesRouteRouteImport
+      parentRoute: typeof AppAdminRouteRoute
+    }
+    '/_app/admin/conexoes': {
+      id: '/_app/admin/conexoes'
+      path: '/conexoes'
+      fullPath: '/admin/conexoes'
+      preLoaderRoute: typeof AppAdminConexoesRouteImport
       parentRoute: typeof AppAdminRouteRoute
     }
     '/_app/admin/conferencia-taxa': {
@@ -3520,6 +3539,7 @@ interface AppAdminRouteRouteChildren {
   AppAdminProblemasRouteRoute: typeof AppAdminProblemasRouteRouteWithChildren
   AppAdminAuditoriaRoute: typeof AppAdminAuditoriaRoute
   AppAdminAvaliacoesRoute: typeof AppAdminAvaliacoesRoute
+  AppAdminConexoesRoute: typeof AppAdminConexoesRoute
   AppAdminConferenciaTaxaRoute: typeof AppAdminConferenciaTaxaRoute
   AppAdminConfiguracoesRoute: typeof AppAdminConfiguracoesRoute
   AppAdminEnviosRoute: typeof AppAdminEnviosRoute
@@ -3542,6 +3562,7 @@ const AppAdminRouteRouteChildren: AppAdminRouteRouteChildren = {
   AppAdminProblemasRouteRoute: AppAdminProblemasRouteRouteWithChildren,
   AppAdminAuditoriaRoute: AppAdminAuditoriaRoute,
   AppAdminAvaliacoesRoute: AppAdminAvaliacoesRoute,
+  AppAdminConexoesRoute: AppAdminConexoesRoute,
   AppAdminConferenciaTaxaRoute: AppAdminConferenciaTaxaRoute,
   AppAdminConfiguracoesRoute: AppAdminConfiguracoesRoute,
   AppAdminEnviosRoute: AppAdminEnviosRoute,

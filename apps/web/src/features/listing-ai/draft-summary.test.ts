@@ -62,4 +62,13 @@ describe("summarizeListingAiDrafts", () => {
     expect(summary.photos.map(({ position }) => position)).toEqual([0, 2]);
     expect(summary.description.versions).toMatchObject([{ description: "Texto novo" }]);
   });
+
+  it("keeps all three attempts after the automatic run", () => {
+    const automatic = photo({ attempt: 0 });
+
+    const { photos } = summarizeListingAiDrafts([automatic]);
+
+    expect(photos[0]?.attemptsLeft).toBe(3);
+    expect(photos[0]?.versions).toEqual([{ draftId: automatic.id, attempt: 0, description: null }]);
+  });
 });
