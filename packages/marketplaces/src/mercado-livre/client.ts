@@ -112,6 +112,14 @@ export async function requestJson<TResponse>(
   }
   const parsed = request.schema.safeParse(await readMercadoLivreJson(response));
   if (!parsed.success) {
+    // Field names only, never values: support needs to see which field Mercado Livre changed.
+    const path = new URL(url).pathname;
+    const fieldPath = parsed.error.issues[0]?.path.map(String).join(".") ?? "(desconhecido)";
+    logger.warn("mercado_livre.unexpected_response", {
+      path,
+      fieldPath,
+      reason: `Campo "${fieldPath}" fora do formato esperado em ${path}`,
+    });
     throw marketplaceError("Resposta inesperada do Mercado Livre", { retryable: false });
   }
   return parsed.data;

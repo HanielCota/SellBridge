@@ -574,7 +574,7 @@ export async function issueResellerSaleInvoice(
     }
     const problem =
       error instanceof InvoiceStopError ? error.problem : userMessageOr(error, ISSUE_FAILED);
-    logger.warn("reseller_invoice.issue_stopped", { invoiceId: due.id, error });
+    logger.warn("reseller_invoice.issue_stopped", { invoiceId: due.id, reason: problem, error });
     await stopResellerSaleIssue(database, { invoiceId: due.id, problem, now });
     return false;
   }

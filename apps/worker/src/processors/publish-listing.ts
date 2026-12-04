@@ -496,7 +496,7 @@ async function publishClaimedShopeeGroup(
     await handleStoreAuthError(database, first.store, error);
     const final = !isRetryableError(error) || job.attemptsMade + 1 >= job.maxAttempts;
     await markShopeeGroupFailed(database, claim, reason, final);
-    logger.warn("listing.shopee_group_failed", { tenantId, groupId, error, final });
+    logger.warn("listing.shopee_group_failed", { tenantId, groupId, reason, error, final });
 
     if (final) {
       throw new UnrecoverableError(reason);

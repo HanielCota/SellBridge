@@ -208,6 +208,7 @@ function unexpectedResponseError(
     path,
     requestId: forLog(detail.requestId),
     fieldPath: forLog(detail.fieldPath),
+    reason: `Campo "${forLog(detail.fieldPath) ?? "(desconhecido)"}" fora do formato esperado em ${path}`,
   });
   return marketplaceError(UNEXPECTED_RESPONSE, { retryable: false, status: response.status });
 }

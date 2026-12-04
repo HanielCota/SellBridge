@@ -330,6 +330,7 @@ describe("Shopee token refresh", () => {
       path: "/api/v2/auth/access_token/get",
       requestId: TOKEN_RESPONSE.request_id,
       fieldPath: "access_token",
+      reason: 'Campo "access_token" fora do formato esperado em /api/v2/auth/access_token/get',
     });
     warn.mockRestore();
   });

@@ -2,6 +2,7 @@ import { schema } from "@sellbridge/database";
 import { queueNewShipmentInvoices, upsertErpConnection } from "@sellbridge/database/repositories";
 import { createInvoiceScenario } from "@sellbridge/database/testing/shipment-invoice";
 import type { BuyerBilling } from "@sellbridge/marketplaces";
+import { problemsLoggedBy } from "@sellbridge/shared/problem-capture-testing";
 import { MAX_INVOICE_ATTEMPTS } from "@sellbridge/shared/supplier-invoice";
 import { createBlingRateLimiter } from "@sellbridge/marketplaces/bling";
 import { eq } from "drizzle-orm";
@@ -397,6 +398,49 @@ describe("erp invoice issue", () => {
     expect(invoice?.status).toBe("attention");
     expect(invoice?.problem).toContain("cancelado");
     expect(bling).not.toHaveBeenCalled();
+  });
+
+  it("tells support, in the supplier's words, when a note stops for Bling's refusal", async () => {
+    const { sku } = await scenario();
+    const bling = fakeBling({
+      sku,
+      failOnce: {
+        "POST /Api/v3/pedidos/vendas": json(400, {
+          error: {
+            type: "VALIDATION_ERROR",
+            message: "Não foi possível salvar",
+            fields: [{ code: 1, msg: "A natureza de operação não foi encontrada" }],
+          },
+        }),
+      },
+    });
+
+    const problems = await problemsLoggedBy(processor(bling));
+
+    expect(problems).toContainEqual(
+      expect.objectContaining({
+        event: "erp.invoice_needs_attention",
+        area: "invoices",
+        message: "O Bling recusou a nota: A natureza de operação não foi encontrada",
+      }),
+    );
+  });
+
+  it("does not tell support about a note stopped because the order was cancelled", async () => {
+    const { shipmentId, sku } = await scenario();
+    await queueNewShipmentInvoices(database);
+    const [parcel] = await database
+      .select({ orderId: schema.orderShipments.orderId })
+      .from(schema.orderShipments)
+      .where(eq(schema.orderShipments.id, shipmentId));
+    await database
+      .update(schema.orders)
+      .set({ status: "cancelled" })
+      .where(eq(schema.orders.id, parcel?.orderId ?? ""));
+
+    const problems = await problemsLoggedBy(processor(fakeBling({ sku })));
+
+    expect(problems.map(({ event }) => event)).not.toContain("erp.invoice_needs_attention");
   });
 
   it("stops before calling Bling when a product has no NCM", async () => {
