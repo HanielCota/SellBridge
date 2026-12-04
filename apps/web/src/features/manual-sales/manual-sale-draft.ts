@@ -7,6 +7,7 @@ import {
   type ManualSaleChannel,
 } from "@sellbridge/shared/schemas";
 import { formatCentsForField, maskCurrencyInput } from "@/lib/currency-mask";
+import { firstErrorByField } from "@/lib/form-errors";
 
 /** A product picked from the search, as the form keeps it while the reseller types. */
 export interface DraftItem {
@@ -167,11 +168,9 @@ export function readManualSale(
   if (parsed.success) {
     return { sale: parsed.data, errors: null };
   }
-  const errors: Record<string, string> = {};
-  for (const issue of parsed.error.issues) {
-    const key = issue.path.join(".");
-    errors[key] ??= issue.message;
-  }
+  const errors = firstErrorByField(parsed.error.issues, {
+    fieldOf: (issue) => issue.path.join("."),
+  });
   return { sale: null, errors };
 }
 

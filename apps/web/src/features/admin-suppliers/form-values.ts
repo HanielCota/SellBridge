@@ -14,6 +14,7 @@ import {
   MISSING_IBGE_CODE_MESSAGE,
   type SupplierFiscalFormValues,
 } from "./fiscal-form-values";
+import { allErrorsByField } from "@/lib/form-errors";
 
 /** A form field of the profile when the issue is inside `fiscalProfile`, else the top field. */
 function issueField(path: readonly PropertyKey[]): string {
@@ -39,14 +40,10 @@ function issueMessage(issue: z.core.$ZodIssue): string {
 }
 
 export function catalogFormErrors(error: z.ZodError): Record<string, string[]> {
-  const errors: Record<string, string[]> = {};
-  for (const issue of error.issues) {
-    const field = issueField(issue.path);
-    const messages = errors[field] ?? [];
-    messages.push(issueMessage(issue));
-    errors[field] = messages;
-  }
-  return errors;
+  return allErrorsByField(error.issues, {
+    fieldOf: (issue) => issueField(issue.path),
+    messageOf: issueMessage,
+  });
 }
 
 export function supplierFormValues(detail?: { supplier: AdminSupplier }) {

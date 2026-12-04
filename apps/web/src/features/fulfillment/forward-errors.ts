@@ -1,4 +1,5 @@
 import type { DeliveryAddress } from "@sellbridge/shared/schemas";
+import { firstErrorByField } from "@/lib/form-errors";
 
 export type ForwardField = keyof DeliveryAddress | "notes";
 
@@ -28,14 +29,7 @@ function fieldOf(path: readonly PropertyKey[]): ForwardField | null {
 export function forwardErrorsByField(
   issues: readonly { readonly path: readonly PropertyKey[]; readonly message: string }[],
 ): ForwardErrors {
-  const errors: ForwardErrors = {};
-  for (const issue of issues) {
-    const field = fieldOf(issue.path);
-    if (field !== null && errors[field] === undefined) {
-      errors[field] = issue.message;
-    }
-  }
-  return errors;
+  return firstErrorByField(issues, { fieldOf: (issue) => fieldOf(issue.path) });
 }
 
 /** The first field with a problem, in the order the form shows them; null when there is none. */

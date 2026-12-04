@@ -10,6 +10,7 @@ import {
   type CutoffChoice,
   cutoffConsequence,
 } from "@/features/dispatch-cutoff/cutoff-consequence";
+import { firstErrorByField } from "@/lib/form-errors";
 import { saveDispatchCutoffFn } from "@/features/dispatch-cutoff/dispatch-cutoff.functions";
 import { dispatchCutoffQueryOptions } from "@/features/dispatch-cutoff/dispatch-cutoff.queries";
 import { errorMessage } from "@/lib/errors";
@@ -51,9 +52,7 @@ function timeErrors(choice: CutoffChoice): Partial<Record<TimeField, string>> {
   if (result.success) {
     return {};
   }
-  return Object.fromEntries(
-    result.error.issues.map((issue) => [String(issue.path[0]), issue.message]),
-  );
+  return firstErrorByField(result.error.issues);
 }
 
 function useSaveCutoff() {
