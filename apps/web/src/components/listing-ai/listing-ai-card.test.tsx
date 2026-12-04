@@ -52,6 +52,7 @@ describe("ListingAiCard", () => {
     expect(html).toMatch(/aria-pressed="true"[^>]*>(?:(?!<\/button>).)*IA<\/span>/s);
     expect(html).toContain("Restam 3 tentativas");
     expect(html).toContain("Refazer de novo");
+    expect(html).not.toContain("Original");
   });
 
   it("shows the working message while the automatic photo runs", () => {
@@ -64,5 +65,6 @@ describe("ListingAiCard", () => {
 
     expect(html).toContain("A IA está trabalhando… leva até 1 minuto");
     expect(html).toContain("Restam 3 tentativas");
+    expect(html).toContain("Original");
   });
 });

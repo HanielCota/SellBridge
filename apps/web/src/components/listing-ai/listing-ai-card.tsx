@@ -6,7 +6,10 @@ import { Icon } from "@/components/icons/icon";
 import { CheckCircleIcon, RefreshCircleIcon, StarsIcon } from "@/components/icons/solar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { automaticPhotosToChoose } from "@/features/listing-ai/automatic-photos";
+import {
+  automaticPhotosToChoose,
+  offersOriginalPhoto,
+} from "@/features/listing-ai/automatic-photos";
 import type { ListingAiSlot, ListingAiSummary } from "@/features/listing-ai/draft-summary";
 import {
   getListingAiDrafts,
@@ -149,6 +152,43 @@ function PhotoOption({
   );
 }
 
+function PhotoChoices({
+  name,
+  source,
+  slot,
+  chosenDraftId,
+  onChoose,
+}: {
+  name: string;
+  source: string;
+  slot: ListingAiSlot;
+  chosenDraftId: string | null;
+  onChoose: (draftId: string | null) => void;
+}) {
+  return (
+    <fieldset className="flex flex-wrap gap-2">
+      <legend className="sr-only">Escolha a {name.toLowerCase()}</legend>
+      {offersOriginalPhoto(slot) ? (
+        <PhotoOption
+          src={source}
+          label="Original"
+          selected={chosenDraftId === null}
+          onSelect={() => onChoose(null)}
+        />
+      ) : null}
+      {slot.versions.map((version) => (
+        <PhotoOption
+          key={version.draftId}
+          src={aiPhotoPath(version.draftId)}
+          label={version.attempt === LISTING_AI_AUTOMATIC_ATTEMPT ? "IA" : `IA ${version.attempt}`}
+          selected={chosenDraftId === version.draftId}
+          onSelect={() => onChoose(version.draftId)}
+        />
+      ))}
+    </fieldset>
+  );
+}
+
 function PhotoRow({
   source,
   slot,
@@ -176,26 +216,13 @@ function PhotoRow({
             : "A IA refaz esta foto mudando só o ângulo"}
         </span>
       </div>
-      <fieldset className="flex flex-wrap gap-2">
-        <legend className="sr-only">Escolha a {name.toLowerCase()}</legend>
-        <PhotoOption
-          src={source}
-          label="Original"
-          selected={chosenDraftId === null}
-          onSelect={() => onChoose(null)}
-        />
-        {slot.versions.map((version) => (
-          <PhotoOption
-            key={version.draftId}
-            src={aiPhotoPath(version.draftId)}
-            label={
-              version.attempt === LISTING_AI_AUTOMATIC_ATTEMPT ? "IA" : `IA ${version.attempt}`
-            }
-            selected={chosenDraftId === version.draftId}
-            onSelect={() => onChoose(version.draftId)}
-          />
-        ))}
-      </fieldset>
+      <PhotoChoices
+        name={name}
+        source={source}
+        slot={slot}
+        chosenDraftId={chosenDraftId}
+        onChoose={onChoose}
+      />
       <div className="flex flex-col items-start gap-2">
         <CreateButton
           slot={slot}
