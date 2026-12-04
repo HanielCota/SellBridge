@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
         request: Request,
       ) => Promise<{ tenantId: string; userId: string; impersonatedBy: string | null }>
     >(),
+  findLiveSession: vi.fn<() => Promise<{ user: { id: string } } | null>>(),
   findOAuthStateProfile: vi.fn<() => Promise<string | null>>(),
   createOAuthState: vi.fn<(database: unknown, input: unknown) => Promise<void>>(),
   consumeOAuthState: vi.fn<(database: unknown, input: unknown) => Promise<unknown>>(),
@@ -27,10 +28,8 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/server/tenant-session", () => ({
+  findLiveSession: mocks.findLiveSession,
   requireSellerRequest: mocks.requireSellerRequest,
-}));
-vi.mock("@/lib/server/auth", () => ({
-  auth: { api: { getSession: async () => ({ user: { id: "user-b" } }) } },
 }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
 vi.mock("@/lib/server/environment", () => ({
@@ -91,6 +90,7 @@ async function redirectedTo(): Promise<URL> {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mocks.findLiveSession.mockResolvedValue({ user: { id: "user-b" } });
   mocks.findOAuthStateProfile.mockResolvedValue(null);
   mocks.requireSellerRequest.mockResolvedValue({
     tenantId: "tenant-b",
@@ -551,6 +551,17 @@ describe("logs of a connection that does not finish", () => {
       "store.connect_refused",
       expect.objectContaining({ step: "callback", reason: "expired" }),
     );
+  });
+
+  it("sends a support visit past its hour to the login without reading the connection's profile", async () => {
+    mocks.findLiveSession.mockResolvedValue(null);
+    mocks.requireSellerRequest.mockRejectedValue(unauthorizedError());
+
+    const location = await redirectedTo();
+
+    expect(location.pathname).toBe("/login");
+    expect(mocks.findOAuthStateProfile).not.toHaveBeenCalled();
+    expect(mocks.upsertStoreConnection).not.toHaveBeenCalled();
   });
 
   it("logs a return from the marketplace without a session", async () => {
