@@ -1492,3 +1492,23 @@ describe("footwear sheet", () => {
     });
   });
 });
+
+describe("Mercado Livre failure logs", () => {
+  it("logs the path of a refused call, without its query", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { ml } = connector({
+      [`POST ${API}/oauth/token`]: () => json(400, { error: "invalid_grant", message: "expired" }),
+    });
+
+    await expect(ml.refreshTokens("TG-old", { externalShopId: "123" })).rejects.toMatchObject({
+      code: "EXTERNAL_PROVIDER_AUTH",
+    });
+
+    expect(warn).toHaveBeenCalledWith(
+      "mercado_livre.refused",
+      expect.objectContaining({ status: 400, path: "/oauth/token", error: "invalid_grant" }),
+    );
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/TG-old|segredo/);
+    warn.mockRestore();
+  });
+});

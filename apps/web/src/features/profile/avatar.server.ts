@@ -1,13 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { unauthorizedError, validationError } from "@sellbridge/shared/errors";
+import { validationError } from "@sellbridge/shared/errors";
 import { detectAttachmentType, hasAcceptableImageSize } from "@sellbridge/shared/file-signature";
 import { readFormDataWithin } from "@sellbridge/shared/http-body";
 import { logger } from "@sellbridge/shared/logger";
 import { auth } from "@/lib/server/auth";
 import { environment } from "@/lib/server/environment";
 import { assertSameOrigin, handleApi, jsonResponse } from "@/lib/server/http";
-import { assertVisitNotOver } from "@/lib/server/impersonation-window";
-import { assertVisitorStillAllowed } from "@/lib/server/tenant-session";
+import { requireLiveSession } from "@/lib/server/tenant-session";
 import { assertUploadAllowed, avatarUploads } from "@/lib/server/upload-rate-limit";
 import { fileStorage } from "@/lib/server/storage";
 import { AVATAR_URL_PREFIX, avatarPathSchema, avatarStorageKey } from "./avatar-key";
@@ -49,16 +48,6 @@ async function readAvatarFile(request: Request): Promise<{ bytes: Uint8Array; ty
   return { bytes, type };
 }
 
-async function requireSession(headers: Headers) {
-  const session = await auth.api.getSession({ headers });
-  if (!session) {
-    throw unauthorizedError();
-  }
-  assertVisitNotOver(session.session);
-  await assertVisitorStillAllowed(session.session.impersonatedBy);
-  return session;
-}
-
 async function replaceImage(
   headers: Headers,
   user: { id: string; image?: string | null | undefined },
@@ -75,7 +64,7 @@ async function replaceImage(
 export function handleUploadAvatar(request: Request) {
   return handleApi("profile.upload_avatar", async () => {
     assertSameOrigin(request, environment.APP_URL);
-    const session = await requireSession(request.headers);
+    const session = await requireLiveSession(request.headers);
     assertUploadAllowed(avatarUploads, session.user.id);
     const { bytes, type } = await readAvatarFile(request);
     const fileName = `${randomUUID()}.${EXTENSION_BY_TYPE[type]}`;
@@ -91,7 +80,7 @@ export function handleUploadAvatar(request: Request) {
 export function handleDeleteAvatar(request: Request) {
   return handleApi("profile.delete_avatar", async () => {
     assertSameOrigin(request, environment.APP_URL);
-    const session = await requireSession(request.headers);
+    const session = await requireLiveSession(request.headers);
     await replaceImage(request.headers, session.user, null);
     logger.info("profile.avatar_removed", { userId: session.user.id });
     return jsonResponse(200, { image: null });
@@ -101,7 +90,7 @@ export function handleDeleteAvatar(request: Request) {
 /** GET /api/perfil/foto/:userId/:fileName: any signed-in user may see profile photos. */
 export function handleGetAvatar(request: Request, params: { userId?: string; fileName?: string }) {
   return handleApi("profile.get_avatar", async () => {
-    await requireSession(request.headers);
+    await requireLiveSession(request.headers);
     const parsed = avatarPathSchema.safeParse(params);
     if (!parsed.success) {
       return jsonResponse(404, { error: "Foto não encontrada" });

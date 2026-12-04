@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { logger } from "@sellbridge/shared/logger";
 import { isAppError } from "@sellbridge/shared/errors";
 import {
   hasMarketplaceCause,
@@ -767,5 +768,38 @@ describe("TikTok Shop shipping label", () => {
     const error = await caught(getTikTokShopShippingLabel(config, STORE, ORDER_ID));
 
     expect(isRetryableError(error)).toBe(true);
+  });
+});
+
+describe("TikTok Shop failure logs", () => {
+  it("logs the path of a refused token call, without the app secret or the code", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { connector } = setup({
+      [`GET ${AUTH}/api/v2/token/get`]: () => jsonResponse(refusal(36004004, "Invalid auth code.")),
+    });
+
+    await caught(connector.exchangeCode({ code: "TTP_used_code", redirectUri: "https://x" }));
+
+    expect(warn).toHaveBeenCalledWith(
+      "tiktok_shop.refused",
+      expect.objectContaining({ path: "/api/v2/token/get", code: 36004004 }),
+    );
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(APP_SECRET);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("TTP_used_code");
+    warn.mockRestore();
+  });
+
+  it("logs why an authorization without a shop cannot connect", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { connector } = setup({
+      [`GET ${AUTH}/api/v2/token/get`]: () => jsonResponse(TOKEN_RESPONSE),
+      [`GET ${API}/authorization/202309/shops`]: () =>
+        jsonResponse({ ...SHOPS_RESPONSE, data: { shops: [] } }),
+    });
+
+    await caught(connector.exchangeCode({ code: "TTP_code", redirectUri: "https://x" }));
+
+    expect(warn).toHaveBeenCalledWith("tiktok_shop.connect_refused", { reason: "no_shop" });
+    warn.mockRestore();
   });
 });

@@ -344,7 +344,8 @@ async function fetchLabelFile(
     // every attempt fired in the middle of the second one and read as "cancelled".
     { ...config.retry, timeoutMilliseconds: 30_000, maxBodyBytes: MAX_LABEL_BYTES },
   );
-  if (!response.ok)
+  if (!response.ok) {
+    logger.warn("mercado_livre.label_refused", { status: response.status, format });
     throw marketplaceError(
       `O Mercado Livre não gerou a etiqueta (erro ${response.status}). Tente de novo em alguns minutos.`,
       {
@@ -352,6 +353,7 @@ async function fetchLabelFile(
         retryable: response.status >= 500,
       },
     );
+  }
   const bytes = new Uint8Array(await response.arrayBuffer());
   if (bytes.length > MAX_LABEL_BYTES) throw invalidLabel(format);
   if (format === "zpl") return zplLabel(bytes);

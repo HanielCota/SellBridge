@@ -2,6 +2,7 @@ import type { Database } from "@sellbridge/database";
 import {
   findTargetsNeedingSync,
   markTargetSyncFailed,
+  type SyncFailureRest,
   type TargetNeedingSync,
 } from "@sellbridge/database/repositories";
 import {
@@ -10,7 +11,7 @@ import {
   SHOPEE_ITEM_BLOCKED_MESSAGE,
 } from "@sellbridge/marketplaces";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
-import { userMessageOr } from "@sellbridge/shared/errors";
+import { isAppError, userMessageOr } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { handleStoreAuthError, resolveStoreCredentials } from "../lib/store-access.ts";
 import {
@@ -48,22 +49,72 @@ const SYNC_FAILURE_REASON =
 /** "store_lost": the store has no usable credentials, so its other listings would fail too. */
 type SyncOutcome = "synced" | "failed" | "store_lost";
 
-async function recordSyncFailure(
-  dependencies: StockPriceSyncDependencies,
+/** The rest after the second permanent failure in a row; it doubles with each one after. */
+const FIRST_BACKOFF_MILLISECONDS = 30 * 60 * 1000;
+/** The longest rest: the seller's fix in the marketplace is still picked up the same day. */
+const MAX_BACKOFF_MILLISECONDS = 6 * 60 * 60 * 1000;
+
+/**
+ * Only an error the marketplace marked as passing (timeout, 5xx, rate limit) is worth the next
+ * run; any other one would fail the same way every 15 minutes (13,307 times in one day once).
+ */
+function isPassingFailure(error: unknown): boolean {
+  return isAppError(error) && error.details.retryable === true;
+}
+
+/**
+ * The backoff after a failed sync. A first permanent failure is tried again next run, as
+ * before; from the second in a row the target rests 30 min, 1 h, 2 h, 4 h, then 6 h at most.
+ * A passing failure keeps the count and never rests, so stock still catches up quickly.
+ */
+export function syncFailureRest(
+  previousPermanentFailures: number,
+  error: unknown,
+  runStartedAt: Date,
+): SyncFailureRest {
+  if (isPassingFailure(error)) {
+    return { permanentFailures: previousPermanentFailures, retryAfter: null };
+  }
+  const permanentFailures = previousPermanentFailures + 1;
+  if (permanentFailures < 2) {
+    return { permanentFailures, retryAfter: null };
+  }
+  const restMilliseconds = Math.min(
+    FIRST_BACKOFF_MILLISECONDS * 2 ** (permanentFailures - 2),
+    MAX_BACKOFF_MILLISECONDS,
+  );
+  return { permanentFailures, retryAfter: new Date(runStartedAt.getTime() + restMilliseconds) };
+}
+
+/** Logs a failure as a problem once per streak; repeats of a permanent one stay informational. */
+function logSyncFailure(
   target: TargetNeedingSync,
-  reason: string,
-): Promise<void> {
-  await markTargetSyncFailed(dependencies.database, target.targetId, reason);
+  rest: SyncFailureRest | undefined,
+  error: unknown,
+): void {
+  const permanentFailures = rest?.permanentFailures ?? target.permanentFailures;
+  const fields = { listingTargetId: target.targetId, permanentFailures, error };
+  const repeatsPermanent = permanentFailures > 1 && permanentFailures > target.permanentFailures;
+  if (repeatsPermanent) {
+    logger.info("listing.sync_still_failing", fields);
+    return;
+  }
+  logger.warn("listing.sync_failed", fields);
 }
 
 async function syncOne(
   dependencies: StockPriceSyncDependencies,
   target: TargetNeedingSync,
+  runStartedAt: Date,
 ): Promise<SyncOutcome> {
   try {
     const credentials = resolveStoreCredentials(dependencies.cipher, target.store);
     if (!credentials) {
-      await recordSyncFailure(dependencies, target, MISSING_CREDENTIALS_REASON);
+      await markTargetSyncFailed(
+        dependencies.database,
+        target.targetId,
+        MISSING_CREDENTIALS_REASON,
+      );
       return "store_lost";
     }
     await reconcilePublicationStock(dependencies, {
@@ -76,9 +127,19 @@ async function syncOne(
     if (isMarketplaceListingEndedError(error)) {
       return "failed";
     }
-    logger.warn("listing.sync_failed", { listingTargetId: target.targetId, error });
     const access = await handleStoreAuthError(dependencies.database, target.store, error);
-    await recordSyncFailure(dependencies, target, userMessageOr(error, SYNC_FAILURE_REASON));
+    // A store-wide refusal (renewing or expired) says nothing about this listing: no backoff.
+    const rest =
+      access === "none"
+        ? syncFailureRest(target.permanentFailures, error, runStartedAt)
+        : undefined;
+    logSyncFailure(target, rest, error);
+    await markTargetSyncFailed(
+      dependencies.database,
+      target.targetId,
+      userMessageOr(error, SYNC_FAILURE_REASON),
+      rest,
+    );
     // Renewing or expired, the store's other listings would be refused the same way this run.
     return access === "none" ? "failed" : "store_lost";
   }
@@ -120,14 +181,14 @@ function mustStop(dependencies: StockPriceSyncDependencies, deadline: number): b
 async function syncStoreTargets(
   dependencies: StockPriceSyncDependencies,
   targets: readonly TargetNeedingSync[],
-  deadline: number,
+  run: SyncRun,
 ): Promise<StockPriceSyncSummary> {
   const summary = { synced: 0, failed: 0 };
   for (const target of targets) {
-    if (mustStop(dependencies, deadline)) {
+    if (mustStop(dependencies, run.deadline)) {
       return summary;
     }
-    const outcome = await syncOne(dependencies, target);
+    const outcome = await syncOne(dependencies, target, run.startedAt);
     summary[outcome === "synced" ? "synced" : "failed"] += 1;
     if (outcome === "store_lost") {
       return summary;
@@ -153,13 +214,13 @@ function groupByStore(targets: readonly TargetNeedingSync[]): TargetNeedingSync[
 async function syncStoresInParallel(
   dependencies: StockPriceSyncDependencies,
   stores: readonly TargetNeedingSync[][],
-  deadline: number,
+  run: SyncRun,
 ): Promise<StockPriceSyncSummary> {
   const waiting = [...stores];
   const summary = { synced: 0, failed: 0 };
   const lane = async () => {
     for (let next = waiting.shift(); next !== undefined; next = waiting.shift()) {
-      const store = await syncStoreTargets(dependencies, next, deadline);
+      const store = await syncStoreTargets(dependencies, next, run);
       summary.synced += store.synced;
       summary.failed += store.failed;
     }
@@ -191,7 +252,7 @@ async function syncBatch(
       restingSince: new Date(run.startedAt.getTime() - BLOCKED_ITEM_REST_MILLISECONDS),
     },
   );
-  const summary = await syncStoresInParallel(dependencies, groupByStore(targets), run.deadline);
+  const summary = await syncStoresInParallel(dependencies, groupByStore(targets), run);
   return { ...summary, size: targets.length };
 }
 

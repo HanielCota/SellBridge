@@ -1,5 +1,5 @@
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
-import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { overdueSince, type ShipmentDelay } from "@sellbridge/shared/shipment-delay";
 import type { StatusTone } from "@/components/data/tone-status";
 import { carrierEventsOldestFirst, type CarrierTrackingEvent } from "./carrier-tracking";
@@ -59,12 +59,12 @@ export interface TrackingExplanation {
 const DAY_FORMAT = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 const TIME_FORMAT = new Intl.DateTimeFormat("pt-BR", {
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 function day(date: Date): string {

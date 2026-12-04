@@ -27,7 +27,7 @@ import {
 } from "@sellbridge/shared/billing";
 import { AppError, conflictError, validationError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
-import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { billingClient } from "./billing-config.server";
@@ -62,7 +62,7 @@ function returnUrl(kind: "sucesso" | "troca" | "cancelado"): string {
 
 function dayLabel(date: Date): string {
   return date.toLocaleDateString("pt-BR", {
-    timeZone: REPORT_TIME_ZONE,
+    timeZone: BRAZIL_TIME_ZONE,
     day: "2-digit",
     month: "2-digit",
   });
