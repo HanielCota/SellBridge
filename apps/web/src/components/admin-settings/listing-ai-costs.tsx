@@ -3,27 +3,14 @@ import { AdminRowsSkeleton } from "@/components/admin-console/admin-rows-skeleto
 import { AdminPanel } from "@/components/admin-console";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { formatAiCost, totalAiCost } from "@/features/admin-settings/listing-ai-cost-format";
 import { getListingAiCosts } from "@/features/admin-settings/listing-ai-costs.functions";
 
-const usd = new Intl.NumberFormat("pt-BR", {
-  style: "currency",
-  currency: "USD",
-  maximumFractionDigits: 4,
-});
 const number = new Intl.NumberFormat("pt-BR");
 const title = "Custos de IA por revendedor";
 const rowHeaderClass = "sticky left-0 bg-card text-left font-medium";
 
 type ResellerCost = Awaited<ReturnType<typeof getListingAiCosts>>[number];
-
-function formatCost(nanos: number, hasMeasuredCost: boolean) {
-  if (!hasMeasuredCost) {
-    return "—";
-  }
-
-  const dollars = nanos / 1_000_000_000;
-  return dollars > 0 && dollars < 0.0001 ? `< ${usd.format(0.0001)}` : usd.format(dollars);
-}
 
 function ResellerCostRow({ row }: { row: ResellerCost }) {
   const total = row.descriptionCostUsdNanos + row.imageCostUsdNanos;
@@ -36,18 +23,31 @@ function ResellerCostRow({ row }: { row: ResellerCost }) {
         <span className="block min-w-28 max-w-56 wrap-break-word">{row.resellerName}</span>
       </th>
       <TableCell>{number.format(row.products)}</TableCell>
-      <TableCell>{formatCost(row.descriptionCostUsdNanos, hasMeasuredCost)}</TableCell>
-      <TableCell>{formatCost(row.imageCostUsdNanos, hasMeasuredCost)}</TableCell>
+      <TableCell>{formatAiCost(row.descriptionCostUsdNanos, hasMeasuredCost)}</TableCell>
+      <TableCell>{formatAiCost(row.imageCostUsdNanos, hasMeasuredCost)}</TableCell>
       <TableCell>
-        {formatCost(total, hasMeasuredCost)}
+        {formatAiCost(total, hasMeasuredCost)}
         {complete ? null : (
           <span className="block text-xs text-muted-foreground">
             {number.format(row.unmeasuredRequests)} sem medição
           </span>
         )}
       </TableCell>
-      <TableCell>{formatCost(total / row.products, hasMeasuredCost)}</TableCell>
+      <TableCell>{formatAiCost(total / row.products, hasMeasuredCost)}</TableCell>
     </TableRow>
+  );
+}
+
+/** Everything the platform spent on AI in the period, above the per-reseller rows. */
+function PlatformTotal({ rows }: { rows: readonly ResellerCost[] }) {
+  const total = totalAiCost(rows);
+  return (
+    <p className="border-b border-border px-6 py-3 text-sm text-muted-foreground">
+      Total de todos os revendedores:{" "}
+      <strong className="font-semibold text-foreground tabular-nums">
+        {formatAiCost(total.totalUsdNanos, total.measuredRequests > 0)}
+      </strong>
+    </p>
   );
 }
 
@@ -75,6 +75,7 @@ export function ListingAiCosts() {
         </div>
       ) : null}
       {query.data?.length === 0 ? <p>Nenhum consumo de IA registrado nesse período.</p> : null}
+      {query.data?.length ? <PlatformTotal rows={query.data} /> : null}
       {query.data?.length ? (
         <section
           aria-labelledby="listing-ai-costs-caption"
