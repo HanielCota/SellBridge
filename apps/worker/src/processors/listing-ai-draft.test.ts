@@ -10,7 +10,11 @@ import {
   createTestTenants,
   createWorkerTestEnvironment,
 } from "../testing/fixtures.ts";
-import { createListingAiDraftProcessor, photoRequestFor } from "./listing-ai-draft.ts";
+import {
+  createListingAiDraftProcessor,
+  descriptionApproachFor,
+  photoRequestFor,
+} from "./listing-ai-draft.ts";
 
 const { database } = createWorkerTestEnvironment();
 type PhotoDownload = ReturnType<typeof downloadPublicImage>;
@@ -97,6 +101,15 @@ const openAiPhoto = () =>
       output_tokens: 824,
     },
   });
+
+describe("descriptionApproachFor", () => {
+  it("gives the automatic run an approach and each paid attempt a different one", () => {
+    const approaches = [0, 1, 2].map((attempt) => descriptionApproachFor(attempt));
+
+    expect(approaches.every((approach) => approach !== undefined)).toBe(true);
+    expect(new Set(approaches).size).toBe(3);
+  });
+});
 
 describe("photoRequestFor", () => {
   it("always puts the cover on white from a turned angle, never straight-on", () => {
