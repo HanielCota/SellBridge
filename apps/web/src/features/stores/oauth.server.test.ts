@@ -1,5 +1,6 @@
 import { marketplaceError } from "@sellbridge/marketplaces";
 import { conflictError, unauthorizedError } from "@sellbridge/shared/errors";
+import { logger } from "@sellbridge/shared/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -481,5 +482,117 @@ describe("reconnecting a store that lost its access", () => {
     const since = orderCatchUpSince(lastWeek, NOW);
 
     expect(since).toEqual(lastWeek);
+  });
+});
+
+function spyOnWarnings() {
+  return vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+}
+
+describe("logs of a connection that does not finish", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("logs a full plan refused before the consent page", async () => {
+    const warn = spyOnWarnings();
+    mocks.findNewStoreBlock.mockResolvedValue({ kind: "plan_full", planName: "Start" });
+
+    await startedAt("https://sellbridge.test/api/oauth/mercado_livre/start");
+
+    expect(warn).toHaveBeenCalledWith("store.connect_refused", {
+      step: "start",
+      marketplace: "mercado_livre",
+      tenantId: "tenant-b",
+      reason: "plan_limit",
+    });
+  });
+
+  it("logs the marketplace's own code when the seller cancels, never the state", async () => {
+    const warn = spyOnWarnings();
+    const refused = new Request(
+      "https://sellbridge.test/api/oauth/shopee/callback?error=access_denied&state=secret-state",
+    );
+
+    await handleOAuthCallback(refused, "shopee");
+
+    expect(warn).toHaveBeenCalledWith("store.connect_refused", {
+      step: "callback",
+      marketplace: "shopee",
+      tenantId: "tenant-b",
+      reason: "cancelled",
+      marketplaceError: "access_denied",
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("secret-state");
+  });
+
+  it("logs only the parameter names of a callback it cannot read", async () => {
+    const warn = spyOnWarnings();
+    const unreadable = new Request(
+      "https://sellbridge.test/api/oauth/shopee/callback?main_account_id=99&state=secret-state",
+    );
+
+    await handleOAuthCallback(unreadable, "shopee");
+
+    expect(warn).toHaveBeenCalledWith(
+      "store.connect_refused",
+      expect.objectContaining({ reason: "invalid_response", parameters: "main_account_id,state" }),
+    );
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("secret-state");
+  });
+
+  it("logs a state it does not know as expired", async () => {
+    const warn = spyOnWarnings();
+    mocks.consumeOAuthState.mockResolvedValue(null);
+
+    await redirectedTo();
+
+    expect(warn).toHaveBeenCalledWith(
+      "store.connect_refused",
+      expect.objectContaining({ step: "callback", reason: "expired" }),
+    );
+  });
+
+  it("logs a return from the marketplace without a session", async () => {
+    const warn = spyOnWarnings();
+    mocks.requireSellerRequest.mockRejectedValue(unauthorizedError());
+
+    await redirectedTo();
+
+    expect(warn).toHaveBeenCalledWith("store.connect_needs_login", {
+      step: "callback",
+      marketplace: "mercado_livre",
+    });
+  });
+
+  it("logs a refused code exchange with its reason, without the code, tokens or shop name", async () => {
+    const warn = spyOnWarnings();
+    mocks.exchangeCode.mockRejectedValue(
+      marketplaceError("A Shopee recusou", { retryable: false }),
+    );
+
+    await redirectedTo();
+
+    expect(warn).toHaveBeenCalledWith(
+      "store.connect_failed",
+      expect.objectContaining({ reason: "marketplace", parameters: "code,state" }),
+    );
+    const logged = JSON.stringify(warn.mock.calls);
+    expect(logged).not.toContain("abc");
+    expect(logged).not.toContain("state-1");
+    expect(logged).not.toContain(SHOP.shopName);
+  });
+
+  it("logs an unexpected failure as an error", async () => {
+    spyOnWarnings();
+    const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
+    mocks.exchangeCode.mockRejectedValue(new Error("database down"));
+
+    await redirectedTo();
+
+    expect(error).toHaveBeenCalledWith(
+      "store.connect_failed",
+      expect.objectContaining({ reason: "failed" }),
+    );
   });
 });
