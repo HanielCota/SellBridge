@@ -220,6 +220,25 @@ function useBatchForm(
   };
 }
 
+/** Shopee may ask about a product in the batch: the card answers it later, the batch goes on. */
+function ShopeeAskLaterNote({
+  stores,
+  storeIds,
+}: {
+  stores: readonly PublishStore[];
+  storeIds: ReadonlySet<string>;
+}) {
+  if (!stores.some((store) => store.marketplace === "shopee" && storeIds.has(store.id))) {
+    return null;
+  }
+  return (
+    <p className="rounded-2xl bg-muted px-3 py-2 text-sm text-muted-foreground">
+      Se a Shopee pedir alguma informação sobre um produto, a publicação dele fica em Publicações
+      com o botão “Responder à Shopee”.
+    </p>
+  );
+}
+
 function BulkPublishForm({
   products,
   stores,
@@ -257,6 +276,7 @@ function BulkPublishForm({
     >
       {onBack === null ? null : <StoresStepHeader onBack={onBack} />}
       <StorePicker stores={stores} selected={storeIds} onChange={form.setStoreIds} />
+      <ShopeeAskLaterNote stores={stores} storeIds={storeIds} />
       <PriceRulePicker
         products={products}
         draft={draft}

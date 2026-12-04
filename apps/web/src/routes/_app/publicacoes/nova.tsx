@@ -10,7 +10,7 @@ import {
   optionalParameter,
 } from "@sellbridge/shared/schemas";
 import { useForm, useStore } from "@tanstack/react-form";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { type QueryClient, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
@@ -23,6 +23,13 @@ import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { ProductHeatTag } from "@/components/catalog/product-heat-tag";
 import { ListingPreview, ProfitCard } from "@/components/listings/new-listing-cards";
+import {
+  ShopeeQuestionsSection,
+  shopeeQuestionFieldId,
+} from "@/components/listings/shopee-questions";
+import type { ShopeeAttributeAnswer } from "@sellbridge/shared/shopee-attributes";
+import { answersToSend, unansweredQuestions } from "@/features/listings/shopee-answers";
+import { productShopeeQuestionsQueryOptions } from "@/features/listings/shopee-questions.queries";
 import { aiPhotoPath, ListingAiCard } from "@/components/listing-ai/listing-ai-card";
 import { profitTone } from "@/components/listings/profit-split";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
@@ -204,6 +211,14 @@ const listingFormSchema = z.object({
     ),
   storeConnectionIds: z.array(z.string()).min(1, "Escolha pelo menos uma loja"),
   aiPhotos: z.array(z.object({ position: z.number(), draftId: z.string() })),
+  shopeeAnswers: z.array(
+    z.object({
+      attributeId: z.number(),
+      valueId: z.number().nullable(),
+      text: z.string().nullable(),
+      suggested: z.boolean(),
+    }),
+  ),
 });
 
 /** The product as the form prices it: with the stores' own Mercado Livre numbers once read. */
@@ -237,6 +252,32 @@ function defaultListingValues(
     price: formatCentsForInput(product.suggestedPriceCents),
     storeConnectionIds: preselectedStores(stores),
     aiPhotos: [],
+    shopeeAnswers: [],
+  };
+}
+
+/**
+ * The server's own floor and words, on every chosen store's channel, said before the request.
+ * The price field already says why, so a price under the floor only takes the reseller there.
+ */
+function usePriceFloorCheck(product: NewListingData["product"]) {
+  const queryClient = useQueryClient();
+  const schedule = useFeeSchedule();
+  return (priceCents: number, chosen: readonly ListingStore[], selectedIds: string[]) => {
+    const live = queryClient.getQueryData(
+      productMercadoLivreRatesQueryOptions(product.id, selectedIds).queryKey,
+    );
+    const floorProblem = priceFloorProblemOnChannels(
+      priceCents,
+      { ...product, mercadoLivreRates: live?.rates ?? null },
+      schedule,
+      saleChannelsOf(chosen),
+    );
+    if (floorProblem === null) {
+      return false;
+    }
+    document.getElementById("price")?.focus();
+    return true;
   };
 }
 
@@ -245,7 +286,8 @@ function useListingForm({ product, stores }: Pick<NewListingData, "product" | "s
   const queryClient = useQueryClient();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [aiRunning, setAiRunning] = useState(false);
-  const schedule = useFeeSchedule();
+  const shopeeCheck = useShopeeSubmitCheck(product.id);
+  const stopsAtPriceFloor = usePriceFloorCheck(product);
 
   async function submit(value: ListingFormValues) {
     setSubmitError(null);
@@ -259,20 +301,12 @@ function useListingForm({ product, stores }: Pick<NewListingData, "product" | "s
       setSubmitError("Digite o preço assim: 49,90");
       return;
     }
-    // The server's own floor and words, on every chosen store's channel, said before the request.
     const chosen = stores.filter((store) => value.storeConnectionIds.includes(store.id));
-    const live = queryClient.getQueryData(
-      productMercadoLivreRatesQueryOptions(product.id, value.storeConnectionIds).queryKey,
-    );
-    const floorProblem = priceFloorProblemOnChannels(
-      priceCents,
-      { ...product, mercadoLivreRates: live?.rates ?? null },
-      schedule,
-      saleChannelsOf(chosen),
-    );
-    if (floorProblem !== null) {
-      // The price field already says why, next to the price: take the reseller there.
-      document.getElementById("price")?.focus();
+    if (stopsAtPriceFloor(priceCents, chosen, value.storeConnectionIds)) {
+      return;
+    }
+    const shopee = await shopeeCheck.answersOrStop(chosen, value, setSubmitError);
+    if (shopee === null) {
       return;
     }
     try {
@@ -284,6 +318,7 @@ function useListingForm({ product, stores }: Pick<NewListingData, "product" | "s
           priceCents,
           storeConnectionIds: value.storeConnectionIds,
           aiPhotos: value.aiPhotos,
+          shopeeAttributeAnswers: shopee.answers,
         },
       });
       toast.success(successMessage(created.targetIds.length));
@@ -300,13 +335,16 @@ function useListingForm({ product, stores }: Pick<NewListingData, "product" | "s
     validators: { onSubmit: listingFormSchema },
     onSubmit: ({ value }) => submit(value),
   });
-  return { form, submitError, setAiRunning };
+  return { form, submitError, setAiRunning, shopeeErrorsShown: shopeeCheck.errorsShown };
 }
 
 type ListingFormApi = ReturnType<typeof useListingForm>["form"];
 
 function ListingForm({ product, stores }: Pick<NewListingData, "product" | "stores">) {
-  const { form, submitError, setAiRunning } = useListingForm({ product, stores });
+  const { form, submitError, setAiRunning, shopeeErrorsShown } = useListingForm({
+    product,
+    stores,
+  });
   const selectedIds = useStore(form.store, (state) => state.values.storeConnectionIds);
   const channels = saleChannelsOf(stores.filter((store) => selectedIds.includes(store.id)));
   const live = useProductMercadoLivreRates(product.id, selectedIds);
@@ -341,6 +379,7 @@ function ListingForm({ product, stores }: Pick<NewListingData, "product" | "stor
             stores={stores}
             channels={channels}
             submitError={submitError}
+            shopeeErrorsShown={shopeeErrorsShown}
           />
           <ListingAiStep form={form} product={product} onRunningChange={setAiRunning} />
         </div>
@@ -440,12 +479,14 @@ function ListingFieldsCard({
   stores,
   channels,
   submitError,
+  shopeeErrorsShown,
 }: {
   readonly form: ListingFormApi;
   readonly product: ListingProduct;
   readonly stores: readonly ListingStore[];
   readonly channels: SaleChannels;
   readonly submitError: string | null;
+  readonly shopeeErrorsShown: boolean;
 }) {
   return (
     <Card>
@@ -481,9 +522,125 @@ function ListingFieldsCard({
             />
           )}
         </form.Field>
+        <ShopeeQuestionsStep
+          form={form}
+          productId={product.id}
+          stores={stores}
+          showErrors={shopeeErrorsShown}
+        />
       </CardContent>
     </Card>
   );
+}
+
+/** The first Shopee store chosen: Shopee asks the same questions on every Brazilian shop. */
+function chosenShopeeStore(stores: readonly ListingStore[], selectedIds: readonly string[]) {
+  return stores.find((store) => store.marketplace === "shopee" && selectedIds.includes(store.id));
+}
+
+function ShopeeQuestionsStep({
+  form,
+  productId,
+  stores,
+  showErrors,
+}: {
+  readonly form: ListingFormApi;
+  readonly productId: string;
+  readonly stores: readonly ListingStore[];
+  readonly showErrors: boolean;
+}) {
+  return (
+    <form.Subscribe
+      selector={(state) => ({
+        title: state.values.title,
+        selectedIds: state.values.storeConnectionIds,
+        answers: state.values.shopeeAnswers,
+      })}
+    >
+      {({ title, selectedIds, answers }) => {
+        const shopee = chosenShopeeStore(stores, selectedIds);
+        if (shopee === undefined) {
+          return null;
+        }
+        return (
+          <ShopeeQuestionsSection
+            productId={productId}
+            storeConnectionId={shopee.id}
+            title={title}
+            answers={answers}
+            showErrors={showErrors}
+            onChange={(next) => form.setFieldValue("shopeeAnswers", next)}
+          />
+        );
+      }}
+    </form.Subscribe>
+  );
+}
+
+/**
+ * Stops the publication while a Shopee question is unanswered, showing the field errors and
+ * taking the reseller to the first one; otherwise gives the answers to send.
+ */
+function useShopeeSubmitCheck(productId: string) {
+  const queryClient = useQueryClient();
+  const [errorsShown, setErrorsShown] = useState(false);
+
+  async function answersOrStop(
+    chosen: readonly ListingStore[],
+    value: ListingFormValues,
+    setSubmitError: (message: string) => void,
+  ) {
+    const shopee = await shopeeAnswersAtSubmit(queryClient, productId, chosen, value);
+    if (shopee.kind === "ready") {
+      return shopee;
+    }
+    setErrorsShown(true);
+    setSubmitError("Responda o que a Shopee pede antes de publicar.");
+    document.getElementById(shopee.fieldId)?.focus();
+    return null;
+  }
+
+  return { errorsShown, answersOrStop };
+}
+
+type ShopeeAtSubmit =
+  | { readonly kind: "ready"; readonly answers: ShopeeAttributeAnswer[] | undefined }
+  | { readonly kind: "unanswered"; readonly fieldId: string };
+
+/**
+ * The answers to send with a publication that goes to Shopee, or the first question left
+ * unanswered. When Shopee cannot be asked, the section already says so and publishing goes on:
+ * a refusal then shows "Responder à Shopee" on the card.
+ */
+async function shopeeAnswersAtSubmit(
+  queryClient: QueryClient,
+  productId: string,
+  chosen: readonly ListingStore[],
+  value: ListingFormValues,
+): Promise<ShopeeAtSubmit> {
+  const shopee = chosenShopeeStore(chosen, value.storeConnectionIds);
+  if (shopee === undefined) {
+    return { kind: "ready", answers: undefined };
+  }
+  const options = productShopeeQuestionsQueryOptions({
+    productId,
+    storeConnectionId: shopee.id,
+    title: value.title.trim(),
+  });
+  try {
+    const questions = await queryClient.ensureQueryData(options);
+    const [first] = unansweredQuestions(questions, value.shopeeAnswers);
+    if (first !== undefined) {
+      return {
+        kind: "unanswered",
+        fieldId: shopeeQuestionFieldId("shopee-question", first.attributeId),
+      };
+    }
+    return { kind: "ready", answers: answersToSend(questions, value.shopeeAnswers) };
+  } catch {
+    // The server logged why; the section shows the reseller that Shopee could not be asked.
+    return { kind: "ready", answers: undefined };
+  }
 }
 
 /** Small text action beside a field label, such as a character count or "Restaurar original". */
