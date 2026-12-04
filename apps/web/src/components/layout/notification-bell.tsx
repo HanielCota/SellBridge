@@ -107,8 +107,8 @@ const KIND_STYLES: Record<NotificationKind, { icon: IconData; className: string 
   // Order news, like a sale: the brand tint.
   invoice_issued: { icon: DocumentTextIcon, className: "bg-brand/15 text-brand-text" },
   order_delivered: { icon: CheckCircleIcon, className: "bg-brand/15 text-brand-text" },
-  // Something still to do, not something wrong: the warning tint would read as a problem.
-  setup_reminder: { icon: BellBingIcon, className: "bg-sky-500/15 text-sky-700 dark:text-sky-400" },
+  // Listed under "Problemas" (Guilherme, 03/12/2026): the same warning tint as its neighbours.
+  setup_reminder: { icon: BellBingIcon, className: WARNING_TINT },
 };
 
 /** A sale shows what it sold, with the sale's own icon as a badge; everything else, its icon. */

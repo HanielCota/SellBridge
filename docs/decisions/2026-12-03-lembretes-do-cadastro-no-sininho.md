@@ -8,7 +8,8 @@
 
 - plano entra já ("As pessoas ja pagam planos esperar oq");
 - volta a cada 3 dias ("sim");
-- só no sininho, sem faixa ("so notificação").
+- só no sininho, sem faixa ("so notificação");
+- na aba "Problemas", com o ícone amarelo dos outros avisos dela ("problemas", 04/12/2026).
 
 **Como:** calculado a cada leitura do sininho, sem tabela nova: o momento do lembrete é a criação da conta mais múltiplos de 3 dias, então ele aparece de novo depois de lido ou de limpo.
 
