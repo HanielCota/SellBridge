@@ -1,5 +1,6 @@
 import { formatCnpj } from "@sellbridge/shared/account-documents";
 import { asaasAccountFormSchema } from "@/features/supplier-payments/asaas-account-form";
+import { firstErrorByField } from "@/lib/form-errors";
 
 /** What the supplier types, as typed (masks applied); the server reads it again with the schema. */
 export interface AsaasAccountValues {
@@ -102,15 +103,9 @@ export function stepErrors(
   if (parsed.success) {
     return {};
   }
-  const errors: Partial<Record<AsaasAccountField, string>> = {};
-  for (const issue of parsed.error.issues) {
-    const field = issue.path[0];
-    if (!isAccountField(field) || !fields.has(field) || errors[field] !== undefined) {
-      continue;
-    }
-    errors[field] = issue.message;
-  }
-  return errors;
+  return firstErrorByField(parsed.error.issues, {
+    fieldOf: ({ path: [field] }) => (isAccountField(field) && fields.has(field) ? field : null),
+  });
 }
 
 /** 01001-000 while typing. */

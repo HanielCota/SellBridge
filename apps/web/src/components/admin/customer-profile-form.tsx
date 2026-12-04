@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { adminUpdateCustomerProfile } from "@/features/admin/customers.functions";
 import { AdminPanel } from "@/components/admin-console";
 import { useAdminAction } from "@/features/admin/use-admin-action";
+import { allErrorsByField } from "@/lib/form-errors";
 
 interface ProfileFormProps {
   userId: string;
@@ -19,12 +20,7 @@ function issuesByField(input: { userId: string; name: string; email: string }) {
   if (parsed.success) {
     return null;
   }
-  const errors: Record<string, string[]> = {};
-  for (const issue of parsed.error.issues) {
-    const field = String(issue.path[0] ?? "");
-    errors[field] = [...(errors[field] ?? []), issue.message];
-  }
-  return errors;
+  return allErrorsByField(parsed.error.issues);
 }
 
 export function CustomerProfileForm({ userId, name, email, locked }: ProfileFormProps) {

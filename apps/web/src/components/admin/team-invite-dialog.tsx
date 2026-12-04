@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dialog";
 import { adminInviteTeamMember } from "@/features/admin/team.functions";
 import { errorMessage } from "@/lib/errors";
+import { allErrorsByField } from "@/lib/form-errors";
 import { STAFF_ROLE_HINTS } from "@/components/icons/action-icons";
 
 interface InviteValues {
@@ -32,12 +33,7 @@ function fieldErrors(values: InviteValues): Record<string, string[]> {
   if (parsed.success) {
     return {};
   }
-  const errors: Record<string, string[]> = {};
-  for (const issue of parsed.error.issues) {
-    const field = String(issue.path[0] ?? "");
-    errors[field] = [...(errors[field] ?? []), issue.message];
-  }
-  return errors;
+  return allErrorsByField(parsed.error.issues);
 }
 
 function useInvite(onDone: () => void) {

@@ -6,6 +6,7 @@ import {
   reasonFromPreset,
   type ReviewReasonRule,
 } from "@sellbridge/shared/supplier-product-review";
+import { type FieldIssue, firstErrorByField } from "@/lib/form-errors";
 
 /** One reason being written: a stable key for React plus what goes to the supplier. */
 export interface DraftReason extends RejectionReason {
@@ -50,19 +51,15 @@ export function checkRejection(reasons: readonly DraftReason[]): RejectionCheck 
   if (parsed.success) {
     return { valid: true, reasons: parsed.data };
   }
-  const byKey = new Map<string, string>();
-  let formError: string | null = null;
-  for (const issue of parsed.error.issues) {
+  const reasonOf = (issue: FieldIssue) => {
     const index = issue.path[0];
-    const reason = typeof index === "number" ? reasons[index] : undefined;
-    if (reason === undefined) {
-      formError = issue.message;
-      continue;
-    }
-    if (!byKey.has(reason.key)) {
-      byKey.set(reason.key, issue.message);
-    }
-  }
+    return typeof index === "number" ? reasons[index] : undefined;
+  };
+  const { issues } = parsed.error;
+  const byKey = new Map(
+    Object.entries(firstErrorByField(issues, { fieldOf: (issue) => reasonOf(issue)?.key ?? null })),
+  );
+  const formError = issues.findLast((issue) => reasonOf(issue) === undefined)?.message ?? null;
   return { valid: false, formError, byKey };
 }
 
