@@ -286,7 +286,15 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
         ? null
         : { deepSeekApiKey, openAiApiKey },
   });
-  const processPublish = createPublishListingProcessor(options);
+  const processPublish = createPublishListingProcessor({
+    ...options,
+    aiCover: {
+      database,
+      appUrl: environment.APP_URL,
+      runDraft: async (draftId) =>
+        processListingAiDraft({ data: { draftId }, attemptsMade: 0, maxAttempts: 1 }),
+    },
+  });
   const processStock = createStockPriceSyncProcessor(options);
   const processDeletedStorePause = createDeletedStorePauseProcessor({ connectors, cipher });
   return [
