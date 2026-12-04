@@ -1,7 +1,9 @@
 import type { Database } from "@sellbridge/database";
 import {
   findStoreOrdersForClaim,
+  listLiveTargetsOfMarketplaceItem,
   listTrackableStoreOrders,
+  markTargetListingEnded,
   markWebhookFailed,
   markWebhookProcessed,
   recordStoreShipmentNotice,
@@ -40,6 +42,8 @@ export interface NoticeReaders {
   readClaim: (store: StoreCredentials, claimId: string) => Promise<MarketplaceClaim>;
   /** Absent while buyer questions are off (BUYER_QUESTIONS_ENABLED): the topic is only stored. */
   readQuestion?: ReadQuestion;
+  /** Why the item ended on the marketplace, or null while it may still sell. */
+  readItemEnding?: (store: StoreCredentials, itemId: string) => Promise<string | null>;
 }
 
 export interface NoticeDependencies {
@@ -57,7 +61,10 @@ export type NoticeOutcome =
   | "claim_outside_sellbridge"
   | "question_saved"
   | "question_outside_sellbridge"
-  | "question_gone";
+  | "question_gone"
+  | "item_ended"
+  | "item_live"
+  | "item_outside_sellbridge";
 
 /** The event and the connected store it names, already checked by the webhook processor. */
 export interface NoticeEvent {
@@ -91,6 +98,8 @@ const SHIPMENT_FAILED_NOTE = "A leitura do envio falhou; a tarefa periódica ten
 const CLAIM_OUTSIDE_NOTE = "Reclamação de uma venda que não está no SellBridge";
 const QUESTION_OUTSIDE_NOTE = "Pergunta de um anúncio publicado fora do SellBridge";
 const QUESTION_GONE_NOTE = "Pergunta apagada no marketplace";
+const ITEM_OUTSIDE_NOTE = "Anúncio sem publicação no ar no SellBridge";
+const ITEM_LIVE_NOTE = "Anúncio segue no ar no marketplace";
 
 /** Notifications are unsigned: each marketplace call spends the store's own quota. */
 async function spendStoreQuota(run: StoreRun): Promise<void> {
@@ -268,6 +277,54 @@ async function handleNoticeFailure(
   throw error;
 }
 
+type ReadItemEnding = NonNullable<NoticeReaders["readItemEnding"]>;
+
+/**
+ * An item notification fires on any change of the item, SellBridge's own updates included: the
+ * marketplace is read only when the item is one of the store's publications on the air. A closed
+ * or deleted item ends them, so they leave "No ar", lose "Ver anúncio" and can be published again.
+ */
+async function syncItemNotice(
+  run: NoticeRun,
+  readItemEnding: ReadItemEnding,
+  itemId: string,
+): Promise<NoticeOutcome> {
+  const { database } = run.dependencies;
+  const webhookEventId = run.event.webhookEventId;
+  const targets = await listLiveTargetsOfMarketplaceItem(database, {
+    storeConnectionId: run.store.id,
+    externalItemId: itemId,
+  });
+  if (targets.length === 0) {
+    await markWebhookProcessed(database, webhookEventId, ITEM_OUTSIDE_NOTE);
+    return "item_outside_sellbridge";
+  }
+  await spendStoreQuota(run);
+  const reason = await readItemEnding(run.credentials, itemId);
+  if (reason === null) {
+    await markWebhookProcessed(database, webhookEventId, ITEM_LIVE_NOTE);
+    return "item_live";
+  }
+  for (const target of targets) {
+    const ended = await markTargetListingEnded(database, target.id, reason);
+    logger.info("listing.ended_on_marketplace", {
+      tenantId: target.tenantId,
+      listingTargetId: target.id,
+      ended,
+    });
+  }
+  await markWebhookProcessed(database, webhookEventId);
+  return "item_ended";
+}
+
+/** The webhook processor only hands over an item notice while items are read. */
+function requireItemReader(dependencies: NoticeDependencies): ReadItemEnding {
+  if (dependencies.readers.readItemEnding === undefined) {
+    throw new UnrecoverableError("Leitura de anúncios desligada");
+  }
+  return dependencies.readers.readItemEnding;
+}
+
 /** The webhook processor only hands over a question notice while questions are on. */
 function requireQuestionReader(dependencies: NoticeDependencies): ReadQuestion {
   if (dependencies.readers.readQuestion === undefined) {
@@ -303,6 +360,9 @@ export async function processMarketplaceNotice(
     }
     if (notice.kind === "question") {
       return await saveQuestionNotice(run, requireQuestionReader(dependencies), notice.questionId);
+    }
+    if (notice.kind === "item") {
+      return await syncItemNotice(run, requireItemReader(dependencies), notice.itemId);
     }
     return await saveClaimNotice(run, notice.claimId);
   } catch (error) {
