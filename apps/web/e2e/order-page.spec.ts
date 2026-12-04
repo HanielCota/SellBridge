@@ -112,8 +112,8 @@ test("opens an order from operations with its items, money, progress and shippin
   await expect(nextStep).toContainText("Falta enviar ao fornecedor");
   await nextStep.getByRole("button", { name: "Enviar ao fornecedor" }).click();
   await expect(page.locator("#forward-form")).toBeFocused();
-  // Shipping is the same operation as the dialog: not forwarded yet, so the forward form.
-  await expect(page.getByRole("button", { name: "Enviar pedido ao fornecedor" })).toBeVisible();
+  // Shipping is the same operation as the dialog: not forwarded yet, so the forward steps.
+  await expect(page.locator("#forward-form").getByText(/^Etapa \d de \d$/)).toBeVisible();
   await page.getByRole("main").getByRole("link", { name: "Pedidos", exact: true }).click();
   await expect(page).toHaveURL(/\/pedidos(\?|$)/);
 });

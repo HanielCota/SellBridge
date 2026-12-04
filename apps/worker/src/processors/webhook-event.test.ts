@@ -7,6 +7,7 @@ import {
   ORDER_UNDER_REVIEW_CAUSE,
 } from "@sellbridge/marketplaces";
 import { encodeMockOrderResource } from "@sellbridge/marketplaces/testing";
+import { logger } from "@sellbridge/shared/logger";
 import { UnrecoverableError } from "bullmq";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -337,6 +338,29 @@ describe("webhook-event processor: stock and held sales", () => {
     expect(
       await processWebhook(job(await recordEvent({ shopId: "loja-desconhecida", resource: "x" }))),
     ).toBe("unknown_store");
+  });
+
+  // Regression (03/12/2026): Shopee sales came in only through the periodic check, and a notice
+  // the worker could not use was closed with a database note and no log line, so no one could
+  // tell from the logs why it was dropped.
+  it("logs why it closes a sale's event from a shop no store is connected to", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    try {
+      const eventId = await recordEvent({ shopId: "loja-sem-conexao", resource: orderResource() });
+
+      expect(await processWebhook(job(eventId))).toBe("unknown_store");
+
+      expect(warn).toHaveBeenCalledWith("webhook.event_skipped", {
+        webhookEventId: eventId,
+        marketplace: "mock",
+        topic: "orders",
+        outcome: "unknown_store",
+        externalShopId: "loja-sem-conexao",
+        reason: "Nenhuma loja conectada corresponde ao evento",
+      });
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("closes the event with the reason when the marketplace's answer can never be stored", async () => {

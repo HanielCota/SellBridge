@@ -98,6 +98,19 @@ const ATTRIBUTE_ALIASES: Readonly<Record<string, readonly string[]>> = {
   GENDER: ["genero", "gender"],
 };
 
+/** Words in a Shopee category name that mark clothing or footwear ("Roupas Femininas", "Calçados"). */
+const CLOTHING_OR_FOOTWEAR_STEMS = ["roupa", "calcado", "sapato"] as const;
+/** Answers to a yes/no attribute that mean "no", once accents and case are gone. */
+const NO_ANSWERS: ReadonlySet<string> = new Set(["nao", "no"]);
+/** Guards the walk up the category tree against a parent loop in Shopee data. */
+const MAX_CATEGORY_DEPTH = 10;
+
+/** The leaf category a listing goes in, with the names from it up to the top of the tree. */
+export interface ListingCategory {
+  readonly categoryId: number;
+  readonly path: readonly string[];
+}
+
 function normalizeName(name: string) {
   return normalizedBrandWords(name.replaceAll("_", " "));
 }
@@ -173,6 +186,32 @@ function toShopeeCategory(
   };
 }
 
+function listingCategory(
+  categories: readonly ShopeeCategory[],
+  categoryId: number,
+): ListingCategory {
+  const byId = new Map(categories.map((category) => [category.categoryId, category]));
+  const path: string[] = [];
+  let current = byId.get(categoryId);
+
+  while (current !== undefined && path.length < MAX_CATEGORY_DEPTH) {
+    if (current.name !== null) {
+      path.push(current.name);
+    }
+    current = current.parentCategoryId === null ? undefined : byId.get(current.parentCategoryId);
+  }
+
+  return { categoryId, path };
+}
+
+function isClothingOrFootwear(path: readonly string[]): boolean {
+  return path.some((name) =>
+    normalizeName(name)
+      .split(/[^a-z0-9]+/u)
+      .some((word) => CLOTHING_OR_FOOTWEAR_STEMS.some((stem) => word.startsWith(stem))),
+  );
+}
+
 // Shopee only accepts leaf categories on add_item, but category_recommend may suggest parents.
 async function firstLeafCategory(
   context: ShopeeContext,
@@ -189,12 +228,13 @@ async function firstLeafCategory(
     schema: categoryTreeSchema,
     query: { language: BRAZILIAN_PORTUGUESE },
   });
+  const categories = tree.category_list.map(toShopeeCategory);
   const hasChildren = new Map(
     tree.category_list.map((category) => [category.category_id, category.has_children]),
   );
   const leaf = recommended.find((categoryId) => hasChildren.get(categoryId) === false);
   if (leaf !== undefined) {
-    return leaf;
+    return listingCategory(categories, leaf);
   }
 
   if (recommended.some((categoryId) => !hasChildren.has(categoryId))) {
@@ -204,18 +244,45 @@ async function firstLeafCategory(
     );
   }
 
-  const choice = chooseLeafBelow(tree.category_list.map(toShopeeCategory), recommended, title);
+  const choice = chooseLeafBelow(categories, recommended, title);
   if (choice.kind === "leaf") {
     logger.info("shopee.category_descended", { recommended, chosen: choice.categoryId });
-    return choice.categoryId;
+    return listingCategory(categories, choice.categoryId);
   }
   logger.warn("shopee.category_general_only", { recommended, options: choice.options.length });
   throw marketplaceError(generalOnlyMessage(choice.options), { retryable: false });
 }
 
 type Category = z.output<typeof fieldsSchema>["list"][number];
+type CategoryAttribute = NonNullable<Category["attribute_tree"]>[number];
 
-function listingAttributes(category: Category, attributes: Readonly<Record<string, string>>) {
+/**
+ * Shopee asks clothing and footwear in some categories whether they contain Bluetooth, Wi-Fi or
+ * radio frequency (the Anatel question), and nothing in the product sheet answers it. Clothes and
+ * shoes do not, so they get the "no" option Shopee lists; any other product still has to fill it.
+ */
+function radioFrequencyAnswer(
+  attribute: CategoryAttribute,
+  names: readonly string[],
+  clothingOrFootwear: boolean,
+) {
+  const asksRadioFrequency = names.some((name) => normalizeName(name).includes("bluetooth"));
+  if (!clothingOrFootwear || !asksRadioFrequency) {
+    return undefined;
+  }
+
+  return attribute.attribute_value_list?.find((option) =>
+    [option.name, ...(option.multi_lang ?? []).map((entry) => entry.value)].some((label) =>
+      NO_ANSWERS.has(normalizeName(label)),
+    ),
+  );
+}
+
+function listingAttributes(
+  category: Category,
+  attributes: Readonly<Record<string, string>>,
+  clothingOrFootwear: boolean,
+) {
   return (category.attribute_tree ?? []).flatMap((attribute) => {
     const name =
       attribute.multi_lang?.find((entry) => entry.language.toLowerCase() === BRAZILIAN_PORTUGUESE)
@@ -247,6 +314,22 @@ function listingAttributes(category: Category, attributes: Readonly<Record<strin
       ];
     }
 
+    const defaultAnswer = attribute.mandatory
+      ? radioFrequencyAnswer(attribute, [name, attribute.name], clothingOrFootwear)
+      : undefined;
+    if (defaultAnswer !== undefined) {
+      logger.info("shopee.radio_frequency_answered_no", {
+        categoryId: category.category_id,
+        attributeId: attribute.attribute_id,
+      });
+      return [
+        {
+          attribute_id: attribute.attribute_id,
+          attribute_value_list: [{ value_id: defaultAnswer.value_id }],
+        },
+      ];
+    }
+
     if (attribute.mandatory) {
       throw marketplaceError(
         `Preencha o atributo “${name}” exigido pela Shopee para este produto.`,
@@ -263,9 +346,10 @@ function listingAttributes(category: Category, attributes: Readonly<Record<strin
 export async function readListingAttributes(
   context: ShopeeContext,
   store: StoreCredentials,
-  categoryId: number,
+  listing: ListingCategory,
   input: PublishProductInput,
 ) {
+  const { categoryId } = listing;
   const response = await requestShop(context, {
     accessToken: store.accessToken,
     shopId: store.externalShopId,
@@ -282,7 +366,11 @@ export async function readListingAttributes(
     });
   }
 
-  return listingAttributes(category, input.mercadoLivreAttributes ?? {});
+  return listingAttributes(
+    category,
+    input.mercadoLivreAttributes ?? {},
+    isClothingOrFootwear(listing.path),
+  );
 }
 
 export async function readListingBrand(

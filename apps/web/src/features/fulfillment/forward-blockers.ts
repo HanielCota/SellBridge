@@ -8,6 +8,11 @@ export interface ForwardItem {
   linkable: boolean;
 }
 
+/** Marketplaces whose ads made outside SellBridge the reseller ties to a catalog product on the order. */
+export function linksProductsOnOrder(marketplace: string | null): boolean {
+  return marketplace === "shopee" || marketplace === "mercado_livre";
+}
+
 /**
  * Why each item cannot go to a supplier, in the reseller's words, so the form says exactly what
  * stops the forward instead of a generic refusal. Empty when every item can go.

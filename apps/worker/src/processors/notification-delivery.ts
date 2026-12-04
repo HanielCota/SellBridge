@@ -42,7 +42,7 @@ export interface NotificationDeliverySummary {
 
 /** Deliveries per run (every 10 s), sent concurrently. */
 const BATCH_SIZE = 25;
-/** Longer than an e-mail send can take (the mailer times out at 10 s). */
+/** Longer than an attempt can take: the NF-e files get 60 s (invoice-attachments), the mailer 10 s. */
 const LEASE_MILLISECONDS = 2 * 60 * 1000;
 /** Delays move by the hour; looking for new ones every 15 minutes is plenty. */
 const LATE_SWEEP_INTERVAL_MILLISECONDS = 15 * 60 * 1000;

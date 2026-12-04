@@ -3,7 +3,7 @@ import {
   type ServerLogSearchParams,
   serverLogSearchSchema,
 } from "@sellbridge/shared/schemas";
-import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { STORED_LOG_LEVEL_LABELS, STORED_LOG_LEVELS } from "@sellbridge/shared/server-logs";
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -112,7 +112,7 @@ const momentTime = new Intl.DateTimeFormat("pt-BR", {
   month: "2-digit",
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /** The filters a link or a click set, each with its own way out, above the list. */

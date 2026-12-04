@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { marketplaceError } from "../errors.ts";
+import { logger } from "@sellbridge/shared/logger";
+import { hasMarketplaceCause, marketplaceError } from "../errors.ts";
 import type {
   PublishedShopeeModel,
   PublishProductInput,
@@ -8,6 +9,7 @@ import type {
   StoreCredentials,
 } from "../types.ts";
 import { requestShop, type ShopeeContext } from "./client.ts";
+import { SHOPEE_ITEM_BLOCKED_MESSAGE } from "./error-messages.ts";
 import { uploadOptionImages } from "./images.ts";
 import {
   creationRefused,
@@ -173,11 +175,103 @@ async function readModels(context: ShopeeContext, store: StoreCredentials, itemI
   });
 }
 
-function confirmedModels(
+/**
+ * Shopee answers add_item before the new item takes edits: right after it, init_tier_variation
+ * and unlist_item were refused with this error in production (2026-12-03), and get_model_list
+ * still showed no variations seconds after init_tier_variation.
+ */
+const ITEM_STATUS_REFUSALS = ["product.error_param_item_status", "error_param_item_status"];
+/** Pauses between checks while Shopee finishes a step: about 30 seconds in all. */
+const SETTLE_WAITS_IN_MS = [1_000, 2_000, 4_000, 8_000, 15_000] as const;
+/** Statuses that take variations and activation. */
+const EDITABLE_STATUSES: ReadonlySet<string> = new Set(["NORMAL", "UNLIST"]);
+/** Statuses no wait can change: Shopee banned or deleted the item. */
+const BLOCKED_STATUSES: ReadonlySet<string> = new Set(["BANNED", "SELLER_DELETE", "SHOPEE_DELETE"]);
+/**
+ * The init_tier_variation docs ask to wait at least 5 seconds after creating an item before
+ * creating its variations, as Shopee may still be processing it.
+ */
+const VARIATIONS_AFTER_CREATION_WAIT_IN_MS = 5_000;
+
+function itemNotReadyError() {
+  return marketplaceError(
+    "A Shopee ainda está preparando este anúncio. O SellBridge tenta de novo sozinho em instantes.",
+    { retryable: true },
+  );
+}
+
+function isItemStatusRefusal(error: unknown): boolean {
+  return ITEM_STATUS_REFUSALS.some((cause) => hasMarketplaceCause(error, cause));
+}
+
+/** Asks `check` again after each pause until it answers; null once the pauses run out. */
+async function settled<Result>(
+  context: ShopeeContext,
+  check: () => Promise<Result | null>,
+): Promise<Result | null> {
+  const first = await check();
+  if (first !== null) {
+    return first;
+  }
+
+  for (const waitInMs of SETTLE_WAITS_IN_MS) {
+    await context.sleep(waitInMs);
+    const result = await check();
+    if (result !== null) {
+      return result;
+    }
+  }
+
+  return null;
+}
+
+async function readItemStatus(
+  context: ShopeeContext,
+  store: StoreCredentials,
+  itemId: number,
+): Promise<string | null> {
+  const result = await requestShop(context, {
+    accessToken: store.accessToken,
+    shopId: store.externalShopId,
+    method: "GET",
+    path: "/api/v2/product/get_item_base_info",
+    payload: "response",
+    schema: itemStatusSchema,
+    query: { item_id_list: String(itemId) },
+  });
+  return result.item_list.find((item) => item.item_id === itemId)?.item_status ?? null;
+}
+
+/** Waits until Shopee lets the item be edited, and returns its status. */
+async function editableItemStatus(
+  context: ShopeeContext,
+  store: StoreCredentials,
+  itemId: number,
+): Promise<string> {
+  const status = await settled(context, async () => {
+    const current = await readItemStatus(context, store, itemId);
+
+    if (current !== null && BLOCKED_STATUSES.has(current)) {
+      throw marketplaceError(SHOPEE_ITEM_BLOCKED_MESSAGE, { retryable: false });
+    }
+
+    return current !== null && EDITABLE_STATUSES.has(current) ? current : null;
+  });
+
+  if (status === null) {
+    logger.warn("shopee.item_not_ready", { itemId });
+    throw itemNotReadyError();
+  }
+
+  return status;
+}
+
+/** The variations once Shopee shows them all, or null while some are missing. */
+function matchedModels(
   actual: z.output<typeof modelListSchema>,
   expected: ReturnType<typeof variationGrid>,
   parent: { externalId: string; externalUrl: string | null },
-): PublishedShopeeModel[] {
+): PublishedShopeeModel[] | null {
   const tiers = currentTiers(actual);
   const rows = actual.model ?? [];
   const bySku = new Map(rows.map((row) => [row.model_sku, row]));
@@ -217,6 +311,23 @@ function confirmedModels(
     ids.size !== rows.length ||
     confirmed.length !== rows.length
   ) {
+    return null;
+  }
+
+  return confirmed;
+}
+
+async function confirmedModels(
+  context: ShopeeContext,
+  store: StoreCredentials,
+  grid: ReturnType<typeof variationGrid>,
+  parent: { externalId: string; externalUrl: string | null },
+): Promise<PublishedShopeeModel[]> {
+  const confirmed = await settled(context, async () =>
+    matchedModels(await readModels(context, store, parent.externalId), grid, parent),
+  );
+
+  if (confirmed === null) {
     throw marketplaceError(
       "A Shopee ainda não confirmou todas as cores e tamanhos deste anúncio.",
       {
@@ -228,26 +339,28 @@ function confirmedModels(
   return confirmed;
 }
 
-async function showItem(
+/** Whether Shopee shows any variation on the item, waiting for those an earlier attempt sent. */
+async function hasVariations(
   context: ShopeeContext,
   store: StoreCredentials,
-  itemId: number,
-  recovering: boolean,
-) {
-  if (recovering) {
-    const result = await requestShop(context, {
-      accessToken: store.accessToken,
-      shopId: store.externalShopId,
-      method: "GET",
-      path: "/api/v2/product/get_item_base_info",
-      payload: "response",
-      schema: itemStatusSchema,
-      query: { item_id_list: String(itemId) },
-    });
+  itemId: string,
+  sentBefore: boolean,
+): Promise<boolean> {
+  const check = async () =>
+    currentTiers(await readModels(context, store, itemId)).length > 0 ? true : null;
 
-    if (result.item_list.some((item) => item.item_id === itemId && item.item_status === "NORMAL")) {
-      return;
-    }
+  if (!sentBefore) {
+    return (await check()) ?? false;
+  }
+
+  return (await settled(context, check)) ?? false;
+}
+
+async function showItem(context: ShopeeContext, store: StoreCredentials, itemId: number) {
+  const status = await editableItemStatus(context, store, itemId);
+
+  if (status === "NORMAL") {
+    return;
   }
 
   const result = await requestShop(context, {
@@ -258,6 +371,8 @@ async function showItem(
     payload: "response",
     schema: availabilitySchema,
     json: { item_list: [{ item_id: itemId, unlist: false }] },
+  }).catch((error: unknown) => {
+    throw isItemStatusRefusal(error) ? itemNotReadyError() : error;
   });
 
   if (
@@ -280,6 +395,7 @@ async function initializeModels(
   },
 ) {
   const { itemId, grid, options } = request;
+  await editableItemStatus(context, store, itemId);
   const colorImageIds = await uploadOptionImages(context, grid.colorImages);
   await options.beforeInitVariations();
   try {
@@ -301,6 +417,10 @@ async function initializeModels(
       await options.variationsRejected();
     }
 
+    if (isItemStatusRefusal(error)) {
+      throw itemNotReadyError();
+    }
+
     throw error;
   }
 }
@@ -320,6 +440,7 @@ export async function publishShopeeModels(
     ? {
         externalId: options.knownItemId,
         externalUrl: `https://shopee.com.br/product/${encodeURIComponent(store.externalShopId)}/${options.knownItemId}`,
+        recovered: true as const,
       }
     : await publishProduct(
         context,
@@ -332,15 +453,25 @@ export async function publishShopeeModels(
         { ...options, itemStatus: "UNLIST" },
       );
   const itemId = Number(parent.externalId);
-  let current = await readModels(context, store, parent.externalId);
 
-  if (currentTiers(current).length === 0 && !options.variationsStarted) {
-    await initializeModels(context, store, { itemId, grid, options });
-    current = await readModels(context, store, parent.externalId);
+  if (parent.recovered !== true) {
+    await context.sleep(VARIATIONS_AFTER_CREATION_WAIT_IN_MS);
   }
 
-  const confirmed = confirmedModels(current, grid, parent);
+  const variationsShown = await hasVariations(
+    context,
+    store,
+    parent.externalId,
+    options.variationsStarted,
+  );
+
+  // Variations an earlier attempt sent but Shopee never showed did not take: send them again.
+  if (!variationsShown) {
+    await initializeModels(context, store, { itemId, grid, options });
+  }
+
+  const confirmed = await confirmedModels(context, store, grid, parent);
   await options.recordModels(confirmed);
-  await showItem(context, store, itemId, options.knownItemId !== undefined);
+  await showItem(context, store, itemId);
   return confirmed;
 }

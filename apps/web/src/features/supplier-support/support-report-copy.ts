@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import type { Share, SupplierSupportReport } from "@sellbridge/shared/supplier-support-report";
 import { formatMinutes } from "@/features/report-kit/report-format";
 import { EMPTY_FIGURE } from "@/features/support/performance-format";
@@ -12,7 +13,7 @@ const count = new Intl.NumberFormat("pt-BR");
 const dayMonth = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 function amount(value: number, one: string, other: string): string {

@@ -1,6 +1,7 @@
 import { AltArrowDownIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
-import { MAX_CUSTOM_DAYS, REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
+import { brazilDay } from "@sellbridge/shared/brazil-time";
+import { MAX_CUSTOM_DAYS } from "@sellbridge/shared/period-range";
 import { PERIOD_PRESETS, type PeriodPreset, type PeriodSearch } from "@sellbridge/shared/schemas";
 
 /** The fixed presets, plus "all" (no date limit) on screens of work to do, like operations. */
@@ -222,7 +223,7 @@ function isoTime(iso: string): number {
 
 /** Today's calendar date in Brazil, the same calendar the reports use. */
 function brazilToday(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: REPORT_TIME_ZONE }).format(new Date());
+  return brazilDay(new Date());
 }
 
 /**

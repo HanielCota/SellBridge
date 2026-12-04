@@ -1,4 +1,5 @@
 import { validationError } from "../runtime/errors.ts";
+import { BRAZIL_TIME_ZONE } from "./brazil-time.ts";
 
 /**
  * When the support team answers: every day, weekends included, from `opensAtHour` (inclusive)
@@ -8,7 +9,7 @@ import { validationError } from "../runtime/errors.ts";
 export const SUPPORT_HOURS = {
   opensAtHour: 8,
   closesAtHour: 18,
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 } as const;
 
 // `h23` keeps midnight as 0; the default `h24` cycle of some engines reports it as 24.

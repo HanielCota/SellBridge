@@ -58,6 +58,7 @@ import { environment } from "@/lib/server/environment";
 import { renderActionEmail } from "@sellbridge/shared/email-layout";
 import { sendEmail } from "@/lib/server/mailer";
 import { adminMiddleware } from "@/lib/server/middleware";
+import { findLiveSession } from "@/lib/server/tenant-session";
 import { requestStockSync } from "@/lib/server/stock-sync";
 import { courtesyOverview } from "@/features/billing/courtesy.server";
 import { buildReportScope } from "@/features/reports/report-scope.server";
@@ -414,7 +415,7 @@ export const adminConfirmCustomerEmail = createServerFn({ method: "POST" })
     const headers = getRequestHeaders();
     const [customer, session] = await Promise.all([
       requireManageableCustomer(context.actor, data.userId),
-      auth.api.getSession({ headers }),
+      findLiveSession(headers),
     ]);
     const refusal = emailConfirmationRefusal({
       adminId: context.userId,

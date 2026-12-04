@@ -17,7 +17,8 @@ import {
   signUp,
   stubCepNotFound,
   OPEN_ORDER_BUTTON,
-  fillAddressField,
+  fillForwardAddress,
+  goToForwardStep,
 } from "./helpers";
 import { e2eDatabase } from "./database";
 
@@ -120,7 +121,7 @@ test("mixed parcels separate access and let the owner stop, restart and ship the
 }) => {
   await customerOrder(page);
   const dialog = await openOrder(page);
-  for (const [label, value] of Object.entries({
+  await fillForwardAddress(dialog, {
     Destinatário: "Parcel Customer",
     Rua: "Parcel Street",
     Número: "12",
@@ -128,10 +129,10 @@ test("mixed parcels separate access and let the owner stop, restart and ship the
     Cidade: "São Paulo",
     Estado: "SP",
     CEP: "01001-000",
-  })) {
-    await fillAddressField(dialog, label, value);
-  }
+  });
+  await dialog.getByRole("button", { name: "Alterar produtos" }).click();
   await expect(dialog.getByText("Você envia este item")).toBeVisible();
+  await goToForwardStep(dialog, "Envio");
   await dialog.getByRole("button", { name: "Preparar envios", exact: true }).click();
   const own = dialog
     .locator("section")
