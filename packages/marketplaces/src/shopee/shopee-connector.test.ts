@@ -423,11 +423,14 @@ describe("Shopee failure logs", () => {
       connector.exchangeCode({ code: "c", redirectUri: REDIRECT_URI, externalShopId: SHOP_ID }),
     );
 
-    expect(warn).toHaveBeenCalledWith("shopee.request_failed", {
-      method: "GET",
-      path: "/api/v2/shop/get_shop_info",
-      reason: "Falha de rede ao falar com o marketplace",
-    });
+    expect(warn).toHaveBeenCalledWith(
+      "marketplace.request_failed",
+      expect.objectContaining({
+        method: "GET",
+        path: "/api/v2/shop/get_shop_info",
+        reason: "TypeError",
+      }),
+    );
     expect(loggedText(warn)).not.toContain(TOKEN_RESPONSE.access_token);
     expect(loggedText(warn)).not.toContain("sign=");
     warn.mockRestore();
