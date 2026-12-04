@@ -1,3 +1,5 @@
+import { hasStaffPermission } from "@sellbridge/shared/staff-access";
+import { CustomerAiCost } from "@/components/admin/customer-ai-cost";
 import { Login2Icon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { isStaffRole } from "@sellbridge/shared/staff-access";
@@ -165,7 +167,7 @@ function SummaryPanel({ detail }: { detail: CustomerDetail }) {
 }
 
 /** The facts rail: the same in every section, so switching sections never moves it. */
-function FactsRail({ detail }: { detail: CustomerDetail }) {
+function FactsRail({ detail, showsAiCost }: { detail: CustomerDetail; showsAiCost: boolean }) {
   return (
     <>
       <SummaryPanel detail={detail} />
@@ -176,6 +178,7 @@ function FactsRail({ detail }: { detail: CustomerDetail }) {
       <AdminPanel title="Cobrança e contato">
         <CustomerContactDetails contact={detail.contact} />
       </AdminPanel>
+      {showsAiCost ? <CustomerAiCost userId={detail.customer.id} /> : null}
     </>
   );
 }
@@ -238,7 +241,12 @@ function CustomerPage() {
       }
     >
       <AdminDetailLayout
-        aside={<FactsRail detail={detail} />}
+        aside={
+          <FactsRail
+            detail={detail}
+            showsAiCost={hasStaffPermission(session.user.role, "settings.manage")}
+          />
+        }
         main={<CustomerRecordSection section={section} detail={detail} isSelf={isSelf} />}
       />
     </AdminPage>
