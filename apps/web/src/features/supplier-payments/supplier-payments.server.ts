@@ -408,8 +408,12 @@ async function payableWithAccount(input: { tenantId: string; shipmentId: string 
 const RELINK_MESSAGE =
   "A conta de recebimento deste fornecedor precisa ser ligada de novo. Assim que ele ligar, o pagamento aparece aqui.";
 
-/** Long enough to create the preference; a failed attempt frees the parcel right away. */
-const CHECKOUT_RESERVATION_IN_MS = 60_000;
+/**
+ * Longer than the slowest checkout: opening an Asaas charge takes up to six calls of 15 s each
+ * (list, remove a stale one, customer, create, Pix code). A shorter hold would let a second click
+ * open another charge while the first is still being made. A failed attempt frees it right away.
+ */
+const CHECKOUT_RESERVATION_IN_MS = 3 * 60_000;
 
 /** Why no new checkout was opened, after another request or a payment got there first. */
 async function refusedCheckout(shipmentId: string): Promise<SupplierCheckout> {
