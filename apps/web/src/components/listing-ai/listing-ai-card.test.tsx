@@ -7,7 +7,7 @@ vi.mock("@/features/listing-ai/listing-ai.functions", () => ({
   getListingAiDrafts: vi.fn<() => Promise<never>>(),
   requestListingAiDescription: vi.fn<() => Promise<never>>(),
   requestListingAiPhoto: vi.fn<() => Promise<never>>(),
-  startAutomaticListingAiPhotos: vi.fn<() => Promise<never>>(),
+  startAutomaticListingAiDrafts: vi.fn<() => Promise<never>>(),
 }));
 const { ListingAiCard } = await import("./listing-ai-card");
 
@@ -23,9 +23,7 @@ function render(summary: ListingAiSummary, chosen: { position: number; draftId: 
         productId={productId}
         supplierImages={["https://media.example.com/cover.png"]}
         chosen={chosen}
-        currentDescription="Tênis"
         onChoose={() => undefined}
-        onUseDescription={() => undefined}
         onRunningChange={() => undefined}
       />
     </QueryClientProvider>,
