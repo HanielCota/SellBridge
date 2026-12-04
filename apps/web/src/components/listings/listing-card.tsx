@@ -7,6 +7,7 @@ import { LISTING_STATUS_LABELS } from "@sellbridge/shared/schemas";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ProductStockLine } from "@/components/catalog/product-stock-line";
+import { unitsSoldText } from "@/features/catalog/product-heat-text";
 import { ProductVisual } from "@/components/catalog/product-visual";
 import { SoldOutBadge, SoldOutFooter } from "@/components/catalog/sold-out";
 import { Button } from "@/components/ui/button";
@@ -90,8 +91,7 @@ function SalesTrend({ row }: { row: ListingOverviewRow }) {
         label={TERM_HINTS.unitsSold}
         className="text-xs text-muted-foreground tabular-nums"
       >
-        {row.unitsSold.toLocaleString("pt-BR")} {row.unitsSold === 1 ? "venda" : "vendas"} em 30
-        dias
+        {unitsSoldText(row.unitsSold)}
       </HintedText>
       <SalesSparkline dailySales={row.dailySales} muted={row.stock <= 0} />
     </div>

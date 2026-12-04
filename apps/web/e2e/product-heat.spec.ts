@@ -52,12 +52,14 @@ test("o catálogo e a tela do produto mostram a temperatura com as vendas", asyn
     .filter({ has: page.getByRole("heading", { name: title, exact: true }) })
     .first();
   await expect(card.getByText("Quente", { exact: true })).toBeVisible();
-  await expect(card.getByText(`${UNITS_SOLD} vendas em 30 dias`, { exact: true })).toBeVisible();
+  await expect(
+    card.getByText(`${UNITS_SOLD} peças vendidas em 30 dias`, { exact: true }),
+  ).toBeVisible();
 
   await gotoHydrated(page, `/publicacoes/nova?productId=${productId}`);
   await expect(page.getByText("Quente", { exact: true })).toBeVisible();
   await expect(
-    page.getByText(`${UNITS_SOLD} vendas em 30 dias no SellBridge`, { exact: true }),
+    page.getByText(`${UNITS_SOLD} peças vendidas em 30 dias no SellBridge`, { exact: true }),
   ).toBeVisible();
 });
 
