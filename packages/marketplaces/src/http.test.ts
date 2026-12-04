@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { logger } from "@sellbridge/shared/logger";
 import {
   backoffDelay,
   fetchWithRetry,
@@ -249,5 +250,57 @@ describe("response size", () => {
       { ...noSleep, maxBodyBytes: 1024 },
     );
     expect((await response.text()).length).toBe(1024);
+  });
+});
+
+describe("failed request log", () => {
+  it("logs the host, path and network code of a call that never got an answer, without the query", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const refused = Object.assign(new Error("connect ECONNREFUSED"), { code: "ECONNREFUSED" });
+    const fetchImplementation = vi.fn<typeof fetch>(async () => {
+      throw new TypeError("fetch failed", { cause: refused });
+    });
+
+    await expect(
+      fetchWithRetry(
+        fetchImplementation,
+        "https://api.example.com/v1/items?sign=SIGNATURE&access_token=TOKEN",
+        { method: "POST" },
+        { ...noSleep, retries: 0 },
+      ),
+    ).rejects.toThrow("Falha de rede ao falar com o marketplace");
+
+    expect(warn).toHaveBeenCalledWith("marketplace.request_failed", {
+      method: "POST",
+      host: "api.example.com",
+      path: "/v1/items",
+      reason: "TypeError",
+      networkCode: "ECONNREFUSED",
+    });
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/SIGNATURE|TOKEN/);
+    warn.mockRestore();
+  });
+
+  it("logs a call once, after its last retry", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const fetchImplementation = vi.fn<typeof fetch>(async () => {
+      throw new TypeError("fetch failed");
+    });
+
+    await expect(
+      fetchWithRetry(
+        fetchImplementation,
+        "https://api.example.com/v1/items",
+        {},
+        {
+          ...noSleep,
+          retries: 2,
+        },
+      ),
+    ).rejects.toThrow("Falha de rede ao falar com o marketplace");
+
+    const failures = warn.mock.calls.filter(([event]) => event === "marketplace.request_failed");
+    expect(failures).toHaveLength(1);
+    warn.mockRestore();
   });
 });
