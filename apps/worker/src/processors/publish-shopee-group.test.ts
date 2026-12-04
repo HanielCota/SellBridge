@@ -370,13 +370,14 @@ it("publishes one grouped listing of a shop at a time when several arrive togeth
     const tankTops = await createFamily("Regata Básica", [firstTankTop.id, secondTankTop.id]);
     let publishing = 0;
     let mostAtOnce = 0;
+    let groupsPublished = 0;
     const publishShopeeModels = vi
       .fn<NonNullable<MarketplaceConnector["publishShopeeModels"]>>()
       .mockImplementation(async (_store, input, models, hooks) => {
         publishing += 1;
         mostAtOnce = Math.max(mostAtOnce, publishing);
         await hooks.beforeCreate();
-        await new Promise((resolve) => setTimeout(resolve, 50));
+        await new Promise((resolve) => setTimeout(resolve, 200));
         const itemId = input.title === "Camiseta Básica" ? 701 : 702;
         const mapped = models.map(({ targetId }, index) => ({
           targetId,
@@ -385,6 +386,7 @@ it("publishes one grouped listing of a shop at a time when several arrive togeth
         }));
         await hooks.recordModels(mapped);
         publishing -= 1;
+        groupsPublished += 1;
         return mapped;
       });
     const publish = createPublishListingProcessor({
@@ -403,13 +405,22 @@ it("publishes one grouped listing of a shop at a time when several arrive togeth
       maxAttempts: 3,
     });
 
+    const groupsPublishedWhenLeft: number[] = [];
     const outcomes = await Promise.all(
-      [shirts.targetIds[0] ?? "", tankTops.targetIds[0] ?? ""].map((id) => publish(job(id))),
+      [...shirts.targetIds, ...tankTops.targetIds].map(async (id) => {
+        const outcome = await publish(job(id));
+        if (outcome === "not_pending") {
+          groupsPublishedWhenLeft.push(groupsPublished);
+        }
+        return outcome;
+      }),
     );
 
-    expect(outcomes).toEqual(["published", "published"]);
+    expect(outcomes.filter((outcome) => outcome === "published")).toHaveLength(2);
     expect(publishShopeeModels).toHaveBeenCalledTimes(2);
     expect(mostAtOnce).toBe(1);
+    // The jobs of the other colours and sizes leave at once instead of holding a worker slot.
+    expect(groupsPublishedWhenLeft).toEqual([0, 0]);
   } finally {
     await tenants.cleanup();
     await supplier.cleanup();

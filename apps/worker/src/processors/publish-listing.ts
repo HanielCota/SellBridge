@@ -499,6 +499,8 @@ async function publishShopeeGroup(
 
 export function createPublishListingProcessor(dependencies: PublishDependencies) {
   const oneGroupPerStore = createKeyedSerializer();
+  // Every target of a group has its own job; one of them publishes the whole group.
+  const groupsInLine = new Set<string>();
 
   return async function processPublishListing(job: JobContext): Promise<PublishOutcome> {
     const { tenantId, listingTargetId } = parsePublishJob(job);
@@ -516,11 +518,20 @@ export function createPublishListingProcessor(dependencies: PublishDependencies)
 
     const groupId = row.target.shopeeGroupId;
     if (groupId !== null && row.store.marketplace === "shopee") {
+      if (groupsInLine.has(groupId)) {
+        return "not_pending";
+      }
+
       // Shopee refused items created in a burst on one shop (2026-12-03): one group at a time.
       const storeKey = storeRateKey(row.store);
-      return oneGroupPerStore(storeKey, () =>
-        publishShopeeGroup(dependencies, job, { tenantId, groupId, storeKey }),
-      );
+      groupsInLine.add(groupId);
+      try {
+        return await oneGroupPerStore(storeKey, () =>
+          publishShopeeGroup(dependencies, job, { tenantId, groupId, storeKey }),
+        );
+      } finally {
+        groupsInLine.delete(groupId);
+      }
     }
 
     await requireSellable(dependencies, row);
