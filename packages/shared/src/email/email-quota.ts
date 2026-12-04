@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { BRAZIL_OFFSET_MILLISECONDS, brazilDay } from "../domain/brazil-time.ts";
 import { logger } from "../runtime/logger.ts";
 
 /**
@@ -72,21 +73,15 @@ export interface EmailQuotaOptions {
 
 const KEY_PREFIX = "sellbridge:email-quota:";
 /** Brazil has had no daylight saving time since 2019: the day turns at 03:00 UTC. */
-const SAO_PAULO_OFFSET_IN_MS = -3 * 60 * 60 * 1000;
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 /** Counters outlive their day by a day, then Redis drops them. */
 const COUNTER_TTL_IN_SECONDS = 2 * 24 * 60 * 60;
 const RECIPIENT_HASH_LENGTH = 32;
 
-/** The calendar day in America/Sao_Paulo, as YYYY-MM-DD. */
-function saoPauloDay(now: Date): string {
-  return new Date(now.getTime() + SAO_PAULO_OFFSET_IN_MS).toISOString().slice(0, 10);
-}
-
 function nextSaoPauloMidnight(now: Date): Date {
-  const localTime = now.getTime() + SAO_PAULO_OFFSET_IN_MS;
+  const localTime = now.getTime() - BRAZIL_OFFSET_MILLISECONDS;
   const nextLocalMidnight = (Math.floor(localTime / DAY_IN_MS) + 1) * DAY_IN_MS;
-  return new Date(nextLocalMidnight - SAO_PAULO_OFFSET_IN_MS);
+  return new Date(nextLocalMidnight + BRAZIL_OFFSET_MILLISECONDS);
 }
 
 /** The address never reaches Redis: counters are keyed by a keyed hash of it. */
@@ -128,7 +123,7 @@ export function createEmailQuota(options: EmailQuotaOptions): EmailQuota {
   return {
     async reserve(email) {
       const now = currentTime();
-      const dayPrefix = `${KEY_PREFIX}${saoPauloDay(now)}:${email.category}`;
+      const dayPrefix = `${KEY_PREFIX}${brazilDay(now)}:${email.category}`;
       const limits = limitsOf(options.limits, email.category);
       const result = await options.store.reserve({
         systemKey: `${dayPrefix}:system`,

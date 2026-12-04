@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { LayersIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { LinkedOrder } from "@sellbridge/database/repositories";
@@ -18,7 +19,7 @@ const SEARCH_DELAY_MILLISECONDS = 250;
 const shortDate = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 function OrderOption({ order, onPick }: { order: LinkedOrder; onPick: () => void }) {

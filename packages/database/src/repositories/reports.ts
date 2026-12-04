@@ -1,6 +1,6 @@
 import { validationError } from "@sellbridge/shared/errors";
 import { toPaginated, type Paginated, type Pagination } from "@sellbridge/shared/schemas";
-import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import type { Database } from "../client.ts";
@@ -328,14 +328,14 @@ export async function getSalesTimeseries(
     with ${orderFinanceCte(scope)},
     buckets as (
       select generate_series(
-        date_trunc(${unit}, ${timestampOf(scope.range.from)} at time zone ${REPORT_TIME_ZONE}),
-        date_trunc(${unit}, (${timestampOf(scope.range.to)} - interval '1 second') at time zone ${REPORT_TIME_ZONE}),
+        date_trunc(${unit}, ${timestampOf(scope.range.from)} at time zone ${BRAZIL_TIME_ZONE}),
+        date_trunc(${unit}, (${timestampOf(scope.range.to)} - interval '1 second') at time zone ${BRAZIL_TIME_ZONE}),
         ${step}
       ) as bucket
     ),
     grouped as (
       select
-        date_trunc(${unit}, entry_date at time zone ${REPORT_TIME_ZONE}) as bucket,
+        date_trunc(${unit}, entry_date at time zone ${BRAZIL_TIME_ZONE}) as bucket,
         count(*) filter (where counted) as orders,
         sum(revenue) as revenue,
         sum(profit) as profit,

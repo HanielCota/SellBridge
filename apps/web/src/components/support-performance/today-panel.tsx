@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { Icon } from "@/components/icons/icon";
 import { AdminPanel } from "@/components/admin-console";
 import { buttonVariants } from "@/components/ui/button";
@@ -27,7 +28,7 @@ const PEOPLE_SHOWN = 5;
 const clock = new Intl.DateTimeFormat("pt-BR", {
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 interface Stat {

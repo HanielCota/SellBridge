@@ -1,3 +1,5 @@
+import { brazilDay } from "@sellbridge/shared/brazil-time";
+
 /** Asaas takes and returns amounts in reais with two decimals; SellBridge keeps cents. */
 
 /**
@@ -24,13 +26,6 @@ export function centsFromAsaasValue(value: number): number {
   return Math.round(value * 100);
 }
 
-const SAO_PAULO_DATE = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Sao_Paulo",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
 /** A charge's due date (`YYYY-MM-DD`, Brasília calendar) a number of days from now. */
@@ -38,5 +33,5 @@ export function asaasDueDate(now: Date, daysAhead: number): string {
   if (!Number.isInteger(daysAhead) || daysAhead < 0) {
     throw new RangeError(`Days ahead must be a non-negative integer: ${daysAhead}`);
   }
-  return SAO_PAULO_DATE.format(new Date(now.getTime() + daysAhead * DAY_IN_MS));
+  return brazilDay(new Date(now.getTime() + daysAhead * DAY_IN_MS));
 }

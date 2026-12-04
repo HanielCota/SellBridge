@@ -7,6 +7,7 @@ import {
   TICKET_PRIORITY_LABELS,
   TICKET_STATUS_LABELS,
 } from "@sellbridge/shared/schemas";
+import { brazilianDate } from "@sellbridge/shared/brazil-time";
 import { monthLabel } from "@sellbridge/shared/report-period";
 import type { AuditPeriod } from "@sellbridge/shared/schemas";
 import {
@@ -117,11 +118,6 @@ const EXPORT_FILE_LABELS: Readonly<Record<string, string>> = {
   clientes: "a planilha dos clientes",
   auditoria: "a planilha da auditoria",
 };
-
-/** "2026-10-01" → "01/10/2026". */
-function brazilianDate(isoDate: string): string {
-  return isoDate.split("-").toReversed().join("/");
-}
 
 /** "2026-10" → "Outubro de 2026"; "2026-10-01..2026-10-15" → "01/10/2026 a 15/10/2026". */
 function exportPeriodLabel(period: string | null): string | null {
