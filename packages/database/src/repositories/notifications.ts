@@ -135,6 +135,21 @@ export interface ListingUnavailableEvent extends EventBase {
   reason: UnavailableReason;
 }
 
+/** What a setup reminder asks for: a missing setup step, or a plan to choose or pay. */
+export type SetupReminderTopic = "holder" | "supplier" | "email" | "store" | "listing" | "plan";
+
+/**
+ * A reminder of what the reseller still has to do, computed on each read (no row behind it):
+ * `at` moves forward every few days, so it shows as new again until the item is done.
+ */
+export interface SetupReminderEvent extends EventBase {
+  kind: "setup_reminder";
+  topic: SetupReminderTopic;
+  /** Worded by the app, which knows the setup steps and the plan notices. */
+  title: string;
+  detail: string;
+}
+
 /** Something that happened in the tenant and deserves the reseller's attention. */
 export type NotificationEvent =
   | SaleEvent
@@ -152,7 +167,8 @@ export type NotificationEvent =
   | MarketplaceClaimEvent
   | BuyerQuestionEvent
   | InvoiceIssuedEvent
-  | OrderDeliveredEvent;
+  | OrderDeliveredEvent
+  | SetupReminderEvent;
 
 export type { ShipmentLateEvent };
 
@@ -480,21 +496,21 @@ async function recentEvents(
 export async function listNotificationEvents(
   database: Database,
   input: { tenantId: string; userId: string; reviewableSince: Date },
-): Promise<{ events: NotificationEvent[]; seenAt: Date | null }> {
+): Promise<{ events: NotificationEvent[]; seenAt: Date | null; clearedAt: Date | null }> {
   const [events, read] = await Promise.all([
     recentEvents(database, input),
     readState(database, input),
   ]);
   const { clearedAt } = read;
   if (clearedAt === null) {
-    return { events, seenAt: read.seenAt };
+    return { events, seenAt: read.seenAt, clearedAt };
   }
   // An open shortage or a parcel the supplier cancelled is work still waiting for the reseller:
   // clearing the list hides news, not work to do, so they stay until resolved.
   const kept = events.filter(
     (event) => STANDING_NOTIFICATION_KINDS.has(event.kind) || event.at > clearedAt,
   );
-  return { events: kept, seenAt: read.seenAt };
+  return { events: kept, seenAt: read.seenAt, clearedAt };
 }
 
 export async function markNotificationsSeen(

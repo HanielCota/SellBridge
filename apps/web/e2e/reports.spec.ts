@@ -299,11 +299,12 @@ test.describe("avisos", () => {
     );
   });
 
-  test("conta nova não tem avisos", async ({ page }) => {
+  test("conta nova só tem o lembrete do próximo passo do cadastro", async ({ page }) => {
     await signUp(page, "Revendedor Sem Avisos");
     await gotoHydrated(page, "/onboarding");
-    await page.getByRole("button", { name: "Notificações", exact: true }).click();
-    await expect(page.getByText(/Nada novo por aqui/)).toBeVisible();
+    // One unread item: the setup reminder, and nothing else.
+    await page.getByRole("button", { name: "Notificações: 1 nova", exact: true }).click();
+    await expect(page.getByText(/^Falta um passo do cadastro:/)).toBeVisible();
   });
 });
 
