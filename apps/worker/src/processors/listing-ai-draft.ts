@@ -6,7 +6,7 @@ import {
   type ListingAiDraftFailure,
   type ListingAiDraftUsage,
 } from "@sellbridge/database/repositories";
-import { downloadPublicImage, resolveHostWithDns } from "@sellbridge/marketplaces";
+import { downloadPublicImage, photoDifference, resolveHostWithDns } from "@sellbridge/marketplaces";
 import { logger } from "@sellbridge/shared/logger";
 import { hostnameWithoutBrackets, isNonPublicAddress } from "@sellbridge/shared/network-address";
 import { listingAiDraftJobSchema } from "@sellbridge/shared/queues";
@@ -19,6 +19,7 @@ import {
   type ListingAiProviderKeys,
   type PhotoRequest,
 } from "../lib/listing-ai-provider.ts";
+import { coverUnlikeSupplier } from "./listing-ai-cover-check.ts";
 
 const DESCRIPTION_APPROACHES = [
   "Start with the product's main function and organize the supporting details by topic.",
@@ -117,7 +118,15 @@ async function photograph(
   }
 
   const photo = photoRequestFor(draft.photoPosition, draft.attempt);
-  const { value, usage } = await provider.image(reference, photo);
+  const { value, usage } =
+    draft.photoPosition === 0
+      ? await coverUnlikeSupplier({
+          draftId: draft.id,
+          firstAngle: photo.angle,
+          generate: (angle) => provider.image(reference, { angle, whiteBackground: true }),
+          differenceFromSupplier: (image) => photoDifference(reference.bytes, image),
+        })
+      : await provider.image(reference, photo);
 
   if (value === null) {
     return { kind: "failed", reason: "generation_failed", usage };
