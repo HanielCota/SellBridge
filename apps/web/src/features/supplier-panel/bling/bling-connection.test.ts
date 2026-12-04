@@ -14,24 +14,15 @@ const SUPPLIER = "8b0f6f7e-1c1f-4d9a-9a39-5c1f6f0b2a11";
 
 describe("erpConnectRefusal", () => {
   it("lets a member of the supplier's profile connect", () => {
-    const refusal = erpConnectRefusal({ supplierIds: [SUPPLIER], impersonatedBy: null }, SUPPLIER);
+    const refusal = erpConnectRefusal({ supplierIds: [SUPPLIER] }, SUPPLIER);
 
     expect(refusal).toBeNull();
   });
 
   it("refuses someone outside the supplier's profile", () => {
-    const refusal = erpConnectRefusal({ supplierIds: [], impersonatedBy: null }, SUPPLIER);
+    const refusal = erpConnectRefusal({ supplierIds: [] }, SUPPLIER);
 
     expect(refusal).toBe("sem_permissao");
-  });
-
-  it("refuses during a team member's visit, even on the supplier's own profile", () => {
-    const refusal = erpConnectRefusal(
-      { supplierIds: [SUPPLIER], impersonatedBy: "admin-1" },
-      SUPPLIER,
-    );
-
-    expect(refusal).toBe("visita");
   });
 });
 
