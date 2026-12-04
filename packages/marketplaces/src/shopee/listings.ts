@@ -6,7 +6,6 @@ import {
   isMarketplaceAuthError,
   isMarketplaceError,
   marketplaceError,
-  marketplaceListingEndedError,
 } from "../errors.ts";
 import type {
   DescriptionUpdate,
@@ -25,6 +24,7 @@ import {
 } from "./catalog.ts";
 import { requestShop, type ShopeeContext } from "./client.ts";
 import { uploadImages } from "./images.ts";
+import { liveUpdateFailure, type ShopeeItemLookup } from "./item-gone.ts";
 
 const numericId = z.number().int().positive();
 const createdSchema = z.object({ item_id: numericId });
@@ -41,7 +41,6 @@ const updateSchema = z.object({
 });
 const MAX_STOCK = 2_147_483_647;
 const SETTLE_MS = 5 * 60 * 1_000;
-const ITEM_GONE = ["error_item_not_found", "product.error_item_not_found"];
 const AMBIGUOUS_CREATION_ERRORS = [
   "error_inner",
   "error_server",
@@ -289,18 +288,11 @@ function checkUpdate(result: z.output<typeof updateSchema>, modelId: number, fie
   }
 }
 
-async function updateLiveListing(action: () => Promise<void>) {
+async function updateLiveListing(lookup: ShopeeItemLookup, action: () => Promise<void>) {
   try {
     await action();
   } catch (error) {
-    if (ITEM_GONE.some((code) => hasMarketplaceCause(error, code))) {
-      throw marketplaceListingEndedError("O anúncio não existe mais na Shopee.", {
-        status: null,
-        cause: error,
-      });
-    }
-
-    throw error;
+    throw await liveUpdateFailure(lookup, error);
   }
 }
 
@@ -312,7 +304,7 @@ export async function updateStockPrice(
   const { itemId, modelId } = listingIds(update.externalId);
   const stock = update.stock === undefined ? undefined : stockQuantity(update.stock);
   const price = update.priceCents === undefined ? undefined : priceInReais(update.priceCents);
-  await updateLiveListing(async () => {
+  await updateLiveListing({ context, store, itemId }, async () => {
     if (stock !== undefined) {
       const result = await requestShop(context, {
         accessToken: store.accessToken,
@@ -346,7 +338,8 @@ export async function updateDescription(
   store: StoreCredentials,
   update: DescriptionUpdate,
 ) {
-  await updateLiveListing(async () => {
+  const { itemId } = listingIds(update.externalId);
+  await updateLiveListing({ context, store, itemId }, async () => {
     await requestShop(context, {
       accessToken: store.accessToken,
       shopId: store.externalShopId,
@@ -355,7 +348,7 @@ export async function updateDescription(
       payload: "response",
       schema: createdSchema,
       json: {
-        item_id: listingIds(update.externalId).itemId,
+        item_id: itemId,
         description: descriptionText(update.plainText),
       },
     });
