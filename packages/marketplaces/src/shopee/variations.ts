@@ -187,6 +187,11 @@ const SETTLE_WAITS_IN_MS = [1_000, 2_000, 4_000, 8_000, 15_000] as const;
 const EDITABLE_STATUSES: ReadonlySet<string> = new Set(["NORMAL", "UNLIST"]);
 /** Statuses no wait can change: Shopee banned or deleted the item. */
 const BLOCKED_STATUSES: ReadonlySet<string> = new Set(["BANNED", "SELLER_DELETE", "SHOPEE_DELETE"]);
+/**
+ * The init_tier_variation docs ask to wait at least 5 seconds after creating an item before
+ * creating its variations, as Shopee may still be processing it.
+ */
+const VARIATIONS_AFTER_CREATION_WAIT_IN_MS = 5_000;
 
 function itemNotReadyError() {
   return marketplaceError(
@@ -435,6 +440,7 @@ export async function publishShopeeModels(
     ? {
         externalId: options.knownItemId,
         externalUrl: `https://shopee.com.br/product/${encodeURIComponent(store.externalShopId)}/${options.knownItemId}`,
+        recovered: true as const,
       }
     : await publishProduct(
         context,
@@ -447,6 +453,11 @@ export async function publishShopeeModels(
         { ...options, itemStatus: "UNLIST" },
       );
   const itemId = Number(parent.externalId);
+
+  if (parent.recovered !== true) {
+    await context.sleep(VARIATIONS_AFTER_CREATION_WAIT_IN_MS);
+  }
+
   const variationsShown = await hasVariations(
     context,
     store,

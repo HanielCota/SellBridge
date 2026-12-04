@@ -405,7 +405,47 @@ describe("Shopee listing and stock", () => {
         "get_item_base_info",
         "unlist_item",
       ]);
-      expect(config.sleep).toHaveBeenCalledTimes(2);
+      expect(config.sleep.mock.calls).toEqual([[5_000], [1_000], [2_000]]);
+    });
+
+    it("waits five seconds after creating the item before touching its colours", async () => {
+      let initialized = false;
+      const { connector, calls, config } = setup({
+        ...catalogRoutes,
+        "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+        "GET /api/v2/product/get_model_list": () => success(initialized ? SHOWN_GRID : NO_GRID),
+        "POST /api/v2/product/init_tier_variation": () => {
+          initialized = true;
+          return success({});
+        },
+        "POST /api/v2/product/unlist_item": activated,
+      });
+      const requestsBeforeEachWait: Array<[number, number]> = [];
+      config.sleep.mockImplementation(async (milliseconds) => {
+        requestsBeforeEachWait.push([milliseconds, calls.length]);
+      });
+
+      await publishModels(connector, COLORS, groupHooks());
+
+      const creation = calls.findIndex(({ path }) => path.endsWith("/add_item"));
+      expect(requestsBeforeEachWait[0]).toEqual([5_000, creation + 1]);
+    });
+
+    it("does not wait again for an item an earlier attempt created", async () => {
+      let initialized = false;
+      const { connector, config } = setup({
+        "GET /api/v2/product/get_item_base_info": () => itemStatus("UNLIST"),
+        "GET /api/v2/product/get_model_list": () => success(initialized ? SHOWN_GRID : NO_GRID),
+        "POST /api/v2/product/init_tier_variation": () => {
+          initialized = true;
+          return success({});
+        },
+        "POST /api/v2/product/unlist_item": activated,
+      });
+
+      await publishModels(connector, COLORS, groupHooks({ knownItemId: String(ITEM_ID) }));
+
+      expect(config.sleep).not.toHaveBeenCalledWith(5_000);
     });
 
     it("tries again later, not for good, when Shopee refuses the colours of an unready item", async () => {
