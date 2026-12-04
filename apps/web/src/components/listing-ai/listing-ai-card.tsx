@@ -1,15 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Icon } from "@/components/icons/icon";
 import { CheckCircleIcon, RefreshCircleIcon, StarsIcon } from "@/components/icons/solar";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { ListingAiSlot, ListingAiSummary } from "@/features/listing-ai/draft-summary";
+import {
+  automaticPhotosToChoose,
+  type ListingAiSlot,
+  type ListingAiSummary,
+} from "@/features/listing-ai/draft-summary";
 import {
   getListingAiDrafts,
   requestListingAiDescription,
   requestListingAiPhoto,
+  startAutomaticListingAiPhotos,
 } from "@/features/listing-ai/listing-ai.functions";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
@@ -17,6 +22,7 @@ import { cn } from "@/lib/utils";
 /** Shopee and TikTok Shop take up to 9 photos, the most any store takes. */
 const MAX_AI_PHOTOS = 9;
 const POLL_WHILE_RUNNING_MS = 3_000;
+const NO_SLOTS: readonly ListingAiSlot[] = [];
 
 export interface ChosenAiPhoto {
   position: number;
@@ -184,7 +190,7 @@ function PhotoRow({
           <PhotoOption
             key={version.draftId}
             src={aiPhotoPath(version.draftId)}
-            label={`IA ${version.attempt}`}
+            label={version.attempt === 0 ? "IA" : `IA ${version.attempt}`}
             selected={chosenDraftId === version.draftId}
             onSelect={() => onChoose(version.draftId)}
           />
@@ -268,8 +274,9 @@ function ListingAiCardHeader() {
       </CardTitle>
       <p className="text-sm text-muted-foreground">
         A IA refaz as fotos do fornecedor a partir da própria foto do produto e reescreve a
-        descrição, para o seu anúncio não ficar igual ao de outros revendedores. Cada foto e a
-        descrição podem ser refeitas até 3 vezes. Quando dá erro, a tentativa não conta.
+        descrição, para o seu anúncio não ficar igual ao de outros revendedores. A capa já é refeita
+        sozinha quando você abre esta tela, sem gastar tentativa. Cada foto e a descrição podem ser
+        refeitas até 3 vezes. Quando dá erro, a tentativa não conta.
       </p>
     </CardHeader>
   );
@@ -301,6 +308,49 @@ function useListingAiDrafts(productId: string, onRunningChange: (running: boolea
 }
 
 /**
+ * Starts the free automatic photo once when the screen opens; the server makes a second call (a
+ * reload, a double effect) start nothing. A failure keeps the screen as it was, with the button.
+ */
+function useAutomaticPhotos(productId: string) {
+  const queryClient = useQueryClient();
+  const startedFor = useRef<string | null>(null);
+  const start = useMutation({
+    mutationFn: () => startAutomaticListingAiPhotos({ data: { productId } }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: listingAiQueryKey(productId) }),
+  });
+  const { mutate } = start;
+
+  useEffect(() => {
+    if (startedFor.current === productId) {
+      return;
+    }
+
+    startedFor.current = productId;
+    mutate();
+  }, [productId, mutate]);
+}
+
+/** Picks each finished automatic photo once, unless the reseller already chose that photo. */
+function useChooseAutomaticPhotos(
+  slots: readonly ListingAiSlot[],
+  onChoose: (position: number, draftId: string | null) => void,
+) {
+  const handledPositions = useRef(new Set<number>());
+
+  useEffect(() => {
+    for (const { position, draftId } of automaticPhotosToChoose(slots, handledPositions.current)) {
+      handledPositions.current.add(position);
+      onChoose(position, draftId);
+    }
+  }, [slots, onChoose]);
+
+  return (position: number, draftId: string | null) => {
+    handledPositions.current.add(position);
+    onChoose(position, draftId);
+  };
+}
+
+/**
  * The optional AI step of the publish screen: the reseller recreates supplier photos (cover on
  * white, others with a new angle) and the description, sees each version and picks one.
  */
@@ -322,6 +372,8 @@ export function ListingAiCard({
   onRunningChange: (running: boolean) => void;
 }) {
   const { query, request, pendingTarget } = useListingAiDrafts(productId, onRunningChange);
+  useAutomaticPhotos(productId);
+  const choose = useChooseAutomaticPhotos(query.data?.photos ?? NO_SLOTS, onChoose);
   const photos = supplierImages.slice(0, MAX_AI_PHOTOS);
   const slots = new Map(query.data?.photos.map((slot) => [slot.position, slot]));
   const chosenByPosition = new Map(chosen.map(({ position, draftId }) => [position, draftId]));
@@ -342,7 +394,7 @@ export function ListingAiCard({
               chosenDraftId={chosenByPosition.get(position) ?? null}
               pending={pendingTarget?.kind === "photo" && pendingTarget.position === position}
               onCreate={() => request.mutate({ kind: "photo", position })}
-              onChoose={(draftId) => onChoose(position, draftId)}
+              onChoose={(draftId) => choose(position, draftId)}
             />
           ))}
         </ul>

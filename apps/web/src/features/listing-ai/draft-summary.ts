@@ -1,4 +1,5 @@
 import {
+  LISTING_AI_AUTOMATIC_ATTEMPT,
   LISTING_AI_MAX_ATTEMPTS,
   type ListingAiDraftFailure,
   type ListingAiDraftKind,
@@ -16,6 +17,7 @@ export interface ListingAiDraftRow {
 
 export interface ListingAiVersion {
   draftId: string;
+  /** 0 for the automatic run the screen starts by itself. */
   attempt: number;
   /** Only on description versions. */
   description: string | null;
@@ -40,7 +42,11 @@ function slotFrom(position: number, rows: readonly ListingAiDraftRow[]): Listing
       .filter(({ status }) => status === "ready")
       .map(({ id, attempt, description }) => ({ draftId: id, attempt, description })),
     running: counted.some(({ status }) => status === "pending"),
-    attemptsLeft: Math.max(0, LISTING_AI_MAX_ATTEMPTS - counted.length),
+    attemptsLeft: Math.max(
+      0,
+      LISTING_AI_MAX_ATTEMPTS -
+        counted.filter(({ attempt }) => attempt !== LISTING_AI_AUTOMATIC_ATTEMPT).length,
+    ),
     failure: latest?.status === "failed" ? latest.failureReason : null,
   };
 }
@@ -70,3 +76,22 @@ export function summarizeListingAiDrafts(rows: readonly ListingAiDraftRow[]) {
 }
 
 export type ListingAiSummary = ReturnType<typeof summarizeListingAiDrafts>;
+
+/**
+ * The finished automatic photos to pick for the reseller: only on photos she has not picked or
+ * changed herself on this screen, so going back to the original sticks.
+ */
+export function automaticPhotosToChoose(
+  slots: readonly ListingAiSlot[],
+  handledPositions: ReadonlySet<number>,
+): { position: number; draftId: string }[] {
+  return slots.flatMap(({ position, versions }) => {
+    const automatic = versions.find(({ attempt }) => attempt === LISTING_AI_AUTOMATIC_ATTEMPT);
+
+    if (automatic === undefined || handledPositions.has(position)) {
+      return [];
+    }
+
+    return [{ position, draftId: automatic.draftId }];
+  });
+}
