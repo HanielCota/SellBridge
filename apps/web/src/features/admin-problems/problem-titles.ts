@@ -21,6 +21,7 @@ const EVENT_TITLES: Readonly<Record<string, string>> = {
   "mercado_pago.webhook_failed": "Aviso do Mercado Pago não foi processado",
   "billing.difference_in_dispute": "Diferença de plano contestada pelo cliente",
   "billing.invoice_settings_failed": "A nota fiscal da assinatura não foi configurada",
+  "billing.creation_stuck": 'A assinatura de um revendedor ficou presa em "criando"',
   "order.failed": "Um pedido não foi encaminhado ao fornecedor",
   "order.save_failed": "Um pedido do marketplace não foi salvo",
   "order.check_sale_refused": "A conferência de uma venda foi recusada",
