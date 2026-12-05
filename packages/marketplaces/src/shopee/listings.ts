@@ -106,6 +106,8 @@ function publicationSku(idempotencyKey: string): string {
   return "SB-" + createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 24);
 }
 
+/** Every status an item the earlier attempt created can be in, short of deleted. */
+const RECOVERABLE_STATUSES = ["NORMAL", "UNLIST", "REVIEWING", "BANNED"] as const;
 const SEARCH_STATUS_REFUSALS = ["product.error_param_item_status", "error_param_item_status"];
 
 /**
@@ -130,7 +132,7 @@ async function findExisting(context: ShopeeContext, store: StoreCredentials, sku
     path: "/api/v2/product/search_item",
     payload: "response",
     schema: searchSchema,
-    query: { page_size: "2", item_sku: sku, item_status: "NORMAL,UNLIST,REVIEWING,BANNED" },
+    query: { page_size: "2", item_sku: sku, item_status: RECOVERABLE_STATUSES },
   }).catch((error: unknown) => {
     throw searchRefusedError(error);
   });
