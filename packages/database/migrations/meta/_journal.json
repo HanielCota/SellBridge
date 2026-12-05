@@ -953,6 +953,13 @@
       "when": 1796420261413,
       "tag": "0135_listing_shopee_attribute_answers",
       "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1796481707632,
+      "tag": "0136_listing_refusal_fixer",
+      "breakpoints": true
     }
   ]
 }

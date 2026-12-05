@@ -4,6 +4,7 @@ import {
 } from "@sellbridge/shared/listing-pause-reasons";
 import { unavailableReason, type UnavailableReason } from "@sellbridge/shared/catalog-availability";
 import { notFoundError } from "@sellbridge/shared/errors";
+import { readRefusalFixer, type RefusalFixer } from "@sellbridge/shared/refusal-fixers";
 import { daysBefore } from "@sellbridge/shared/time";
 import {
   toPaginated,
@@ -45,6 +46,10 @@ export interface ListingStoreStatus {
   storeConnectionId: string;
   status: ListingTargetStatus;
   errorReason: string | null;
+  /** Who has to act on `errorReason`: the supplier's data or the title; null for anything else. */
+  errorFixedBy: RefusalFixer | null;
+  /** When the reseller told the supplier about this refusal; null while not told. */
+  supplierNotifiedAt: Date | null;
   /** Why this store is paused; null while it sells or for a reason this version does not know. */
   pauseReason: ListingPauseReason | null;
   /** Why the marketplace did not take the description of this live listing; null when it did. */
@@ -242,6 +247,8 @@ async function selectStoreStatuses(database: Database, ids: string[]) {
       storeConnectionId: listingTargets.storeConnectionId,
       status: listingTargets.status,
       errorReason: listingTargets.errorReason,
+      errorFixedBy: listingTargets.errorFixedBy,
+      supplierNotifiedAt: listingTargets.supplierNotifiedAt,
       pauseReason: listingTargets.pauseReason,
       descriptionError: listingTargets.descriptionError,
       syncError: listingTargets.syncError,
@@ -343,7 +350,11 @@ async function loadOverviewRows(
     });
     const stores = statuses
       .filter((row) => row.listingId === id)
-      .map((row) => ({ ...row, pauseReason: readListingPauseReason(row.pauseReason) }));
+      .map((row) => ({
+        ...row,
+        errorFixedBy: readRefusalFixer(row.errorFixedBy),
+        pauseReason: readListingPauseReason(row.pauseReason),
+      }));
     const updatedAt = new Date(Math.max(...stores.map((row) => row.updatedAt.getTime())));
     const dailySales = dailySeries(sales.filter((row) => row.listingId === id));
     return [
