@@ -50,6 +50,9 @@ function listing(
     dailySales: [],
     stores,
     unavailable,
+    family: null,
+    variantColor: null,
+    variantSize: null,
   };
 }
 

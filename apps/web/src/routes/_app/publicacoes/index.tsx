@@ -25,9 +25,11 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { BulkActionsBar } from "@/components/listings/bulk-actions-bar";
+import { GroupedListingCard } from "@/components/listings/grouped-listing-card";
 import { ListingCard } from "@/components/listings/listing-card";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { type ListingCardEntry, listingCardEntries } from "@/features/listings/listing-groups";
 import { listingsQueryOptions } from "@/features/listings/listings.queries";
 import { useSelection } from "@/hooks/use-selection";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
@@ -230,10 +232,55 @@ function ListingsGrid() {
   return <ListingsCards data={query.data} loadingNext={query.isPlaceholderData} />;
 }
 
+function entryKey(entry: ListingCardEntry): string {
+  return entry.kind === "group" ? entry.family.id : entry.row.listingId;
+}
+
+function entryRows(entry: ListingCardEntry): readonly ListingOverviewRow[] {
+  return entry.kind === "group" ? entry.rows : [entry.row];
+}
+
+/** A plain listing's card, or one card for every colour of a grouped ad. */
+function EntryCard({
+  entry,
+  selected,
+  onSelectedChange,
+}: {
+  entry: ListingCardEntry;
+  selected: boolean;
+  onSelectedChange: (checked: boolean) => void;
+}) {
+  if (entry.kind === "group") {
+    return (
+      <GroupedListingCard
+        family={entry.family}
+        rows={entry.rows}
+        selected={selected}
+        onSelectedChange={onSelectedChange}
+      />
+    );
+  }
+  return <ListingCard row={entry.row} selected={selected} onSelectedChange={onSelectedChange} />;
+}
+
 function ListingsCards({ data, loadingNext }: { data: ListingsPageData; loadingNext: boolean }) {
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
   const selection = useSelection(listingId, { limit: MAX_LISTING_BATCH });
+  const entries = listingCardEntries(data.items);
+  /** A grouped card selects or clears all its colours together. */
+  function selectRows(rows: readonly ListingOverviewRow[], checked: boolean) {
+    const adding = rows.filter((row) => !selection.isSelected(row.listingId)).length;
+    if (checked && selection.selected.size + adding > MAX_LISTING_BATCH) {
+      toast.info(`Dá para selecionar até ${MAX_LISTING_BATCH} publicações por vez`, {
+        id: "selection-limit",
+      });
+      return;
+    }
+    for (const row of rows) {
+      selection.toggle(row, checked);
+    }
+  }
   const pageById = new Map(data.items.map((row) => [row.listingId, row]));
   // Prefer the fresh row from the current page so optimistic status changes show up.
   const selectedRows = [...selection.selected.values()].map(
@@ -244,7 +291,7 @@ function ListingsCards({ data, loadingNext }: { data: ListingsPageData; loadingN
       {/* A new set of cards (filter, page) enters again; the same cards refreshed stay still, and
           the old ones dim while the next set loads. */}
       <ul
-        key={data.items.map((row) => row.listingId).join()}
+        key={entries.map(entryKey).join()}
         className={cn(
           GRID,
           "motion-grid transition-opacity motion-reduce:transition-none",
@@ -253,20 +300,16 @@ function ListingsCards({ data, loadingNext }: { data: ListingsPageData; loadingN
         aria-label="Publicações"
         aria-busy={loadingNext}
       >
-        {data.items.map((row) => (
-          <li key={row.listingId} className="flex min-w-0">
-            <ListingCard
-              row={row}
-              selected={selection.isSelected(row.listingId)}
-              onSelectedChange={(checked) => {
-                if (checked && selection.selected.size >= MAX_LISTING_BATCH) {
-                  toast.info(`Dá para selecionar até ${MAX_LISTING_BATCH} publicações por vez`, {
-                    id: "selection-limit",
-                  });
-                  return;
-                }
-                selection.toggle(row, checked);
-              }}
+        {entries.map((entry) => (
+          // A grouped ad lists its colours: it takes two columns so each colour keeps one line.
+          <li
+            key={entryKey(entry)}
+            className={cn("flex min-w-0", entry.kind === "group" && "col-span-2")}
+          >
+            <EntryCard
+              entry={entry}
+              selected={entryRows(entry).every((row) => selection.isSelected(row.listingId))}
+              onSelectedChange={(checked) => selectRows(entryRows(entry), checked)}
             />
           </li>
         ))}

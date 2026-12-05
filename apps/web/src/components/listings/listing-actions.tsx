@@ -270,9 +270,15 @@ function TalkToSupplierItem({ row }: { row: ListingOverviewRow }) {
 export function ListingMenu({
   row,
   onEditPrice,
+  inline = false,
+  name = row.title,
 }: {
   row: ListingOverviewRow;
   onEditPrice: () => void;
+  /** In a row of its own (a colour of a grouped card) instead of on the card's photo. */
+  inline?: boolean;
+  /** What the button's name calls the listing: the colour on a grouped card. */
+  name?: string;
 }) {
   const [isRemoving, setIsRemoving] = useState(false);
   const state = listingRunState(row);
@@ -286,8 +292,11 @@ export function ListingMenu({
             variant="ghost"
             size="sm"
             // The name repeats the state word shown on the button, so it matches what is read.
-            aria-label={`Ações de ${row.title}: ${stateLabel}`}
-            className="absolute top-3 right-3 h-8 gap-1.5 rounded-lg bg-background pr-2 pl-2.5 text-xs font-medium text-muted-foreground hover:bg-background hover:text-foreground focus-visible:ring-foreground/15 aria-expanded:bg-background"
+            aria-label={`Ações de ${name}: ${stateLabel}`}
+            className={cn(
+              inline ? "min-h-11 sm:min-h-9" : "absolute top-3 right-3 h-8",
+              "gap-1.5 rounded-lg bg-background pr-2 pl-2.5 text-xs font-medium text-muted-foreground hover:bg-background hover:text-foreground focus-visible:ring-foreground/15 aria-expanded:bg-background",
+            )}
           >
             <span aria-hidden="true" className={cn("size-2 rounded-full", RUN_STATE_DOT[state])} />
             <span aria-hidden="true" className={RUN_STATE_TEXT[state]}>

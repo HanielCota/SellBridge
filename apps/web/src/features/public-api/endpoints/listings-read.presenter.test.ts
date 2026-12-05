@@ -49,6 +49,9 @@ function listing(stores: ListingStoreStatus[]): ListingOverviewRow {
     dailySales: [],
     stores,
     unavailable: null,
+    family: null,
+    variantColor: null,
+    variantSize: null,
   };
 }
 
