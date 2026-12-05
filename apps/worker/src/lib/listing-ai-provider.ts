@@ -144,7 +144,7 @@ function numericFacts(value: string): string {
   return [...new Set(matches.map((match) => match.replaceAll(",", ".")))].toSorted().join("|");
 }
 
-function sumUsage(first: ListingAiUsage | null, second: ListingAiUsage | null) {
+export function sumUsage(first: ListingAiUsage | null, second: ListingAiUsage | null) {
   if (first === null || second === null) {
     return first ?? second;
   }

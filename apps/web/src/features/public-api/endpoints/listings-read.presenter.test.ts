@@ -17,6 +17,7 @@ function store(
     errorReason: null,
     pauseReason: null,
     descriptionError: null,
+    syncError: null,
     attempts: 1,
     onMarketplace: false,
     creationInDoubt: false,

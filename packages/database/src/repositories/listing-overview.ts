@@ -62,6 +62,8 @@ export interface ListingStoreStatus {
   pauseReason: ListingPauseReason | null;
   /** Why the marketplace did not take the description of this live listing; null when it did. */
   descriptionError: string | null;
+  /** Why the marketplace refused the last stock or price update of this store; null when it took it. */
+  syncError: string | null;
   attempts: number;
   /** Whether the marketplace already holds an ad for this store: it returned an id, link or not. */
   onMarketplace: boolean;
@@ -273,6 +275,7 @@ async function selectStoreStatuses(database: Database, ids: string[]) {
       errorReason: listingTargets.errorReason,
       pauseReason: listingTargets.pauseReason,
       descriptionError: listingTargets.descriptionError,
+      syncError: listingTargets.syncError,
       attempts: listingTargets.attempts,
       onMarketplace: sql<boolean>`${listingTargets.externalId} is not null`,
       creationInDoubt: sql<boolean>`${listingTargets.creationStartedAt} is not null`,
