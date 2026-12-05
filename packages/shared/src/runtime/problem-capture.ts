@@ -39,6 +39,8 @@ const RECORDED_WARNINGS: Readonly<Record<string, (fields: Record<string, unknown
   // A buyer's claim on a SellBridge sale: the team sees it open and when the marketplace mediates.
   "claim.opened": () => true,
   "claim.mediation": () => true,
+  // A Bling of another company refused at connection: its notes would go out in that name.
+  "bling.other_company_refused": () => true,
   // A parcel stuck because its supplier has no approved receiving account (rule of 18/11/2026).
   "supplier_payments.receiving_account_missing": () => true,
   // SellBridge's 4% did not reach its Asaas wallet whole, or the hourly check could not read it all.

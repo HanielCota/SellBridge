@@ -12,7 +12,7 @@ function digitsOf(input: string): string {
 }
 
 /** Letters and digits only, letters in upper case: the CNPJ may carry letters (IN RFB 2.229/2024). */
-function cnpjCharactersOf(input: string): string {
+export function cnpjCharactersOf(input: string): string {
   return input.toUpperCase().replace(/[^0-9A-Z]/g, "");
 }
 

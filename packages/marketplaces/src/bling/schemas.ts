@@ -98,9 +98,12 @@ export const blingStockBalanceResponseSchema = z.object({
 });
 export type BlingStockBalance = z.infer<typeof blingStockBalanceResponseSchema>["data"][number];
 
-/** `GET /empresas/me/dados-basicos` (OpenAPI `EmpresasDadosBasicosDTO`): the company id only. */
+/**
+ * `GET /empresas/me/dados-basicos` (OpenAPI `EmpresasDadosBasicosDTO`): the company id, and its
+ * CNPJ as Bling writes it (`12.345.657/8910-11`), absent when the account has none.
+ */
 export const blingCompanyResponseSchema = z.object({
-  data: z.object({ id: z.string().trim().min(1) }),
+  data: z.object({ id: z.string().trim().min(1), cnpj: z.string().nullish() }),
 });
 
 /** `GET /depositos` (OpenAPI `DepositosDadosDTO`): the account's warehouses. */
