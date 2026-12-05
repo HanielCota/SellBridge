@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   findChoice: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   leaveAsaasCharges: vi.fn<(...input: unknown[]) => Promise<void>>(),
   openAsaasCheckout: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  refuseBelowAsaasMinimum: vi.fn<(...input: unknown[]) => void>(),
   summaries: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
@@ -51,6 +52,7 @@ vi.mock("@sellbridge/payments/mercado-pago", async (importOriginal) => {
 vi.mock("./asaas-checkout.server", () => ({
   leaveAsaasCharges: mocks.leaveAsaasCharges,
   openAsaasCheckout: mocks.openAsaasCheckout,
+  refuseBelowAsaasMinimum: mocks.refuseBelowAsaasMinimum,
   refreshAsaasParcel: vi.fn<(...input: unknown[]) => Promise<void>>(),
 }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
@@ -148,6 +150,17 @@ beforeEach(() => {
 afterEach(() => {
   vi.resetAllMocks();
 });
+
+function isReservation(value: unknown): value is { now: Date; reservedUntil: Date } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "now" in value &&
+    value.now instanceof Date &&
+    "reservedUntil" in value &&
+    value.reservedUntil instanceof Date
+  );
+}
 
 describe("startSupplierCheckout", () => {
   it("charges the supplier only after the buyer paid the order", async () => {
@@ -284,6 +297,34 @@ describe("startSupplierCheckout across providers", () => {
     await expect(startSupplierCheckout(request)).rejects.toThrow(
       "Este envio já foi pago. O valor está protegido no Asaas.",
     );
+  });
+
+  it("holds the parcel longer than the slowest Asaas checkout takes", async () => {
+    mocks.findChoice.mockResolvedValue("asaas");
+    mocks.findPayable.mockResolvedValue({ ...payable, payment: null });
+    const sixAsaasCallsInMs = 6 * 15_000;
+
+    await startSupplierCheckout(request);
+
+    const reservation: unknown = mocks.start.mock.calls[0]?.[1];
+    if (!isReservation(reservation)) {
+      throw new Error("The parcel was not reserved");
+    }
+    expect(reservation.reservedUntil.getTime() - reservation.now.getTime()).toBeGreaterThan(
+      sixAsaasCallsInMs,
+    );
+  });
+
+  it("checks Asaas's minimum before reserving the parcel", async () => {
+    mocks.findChoice.mockResolvedValue("asaas");
+    mocks.findPayable.mockResolvedValue({ ...payable, payment: null });
+    mocks.refuseBelowAsaasMinimum.mockImplementation(() => {
+      throw new Error("below the minimum");
+    });
+
+    await expect(startSupplierCheckout(request)).rejects.toThrow("below the minimum");
+
+    expect(mocks.start).not.toHaveBeenCalled();
   });
 
   it("asks Asaas only for the method the reseller picked", async () => {

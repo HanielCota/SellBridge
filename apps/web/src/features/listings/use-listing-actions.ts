@@ -10,6 +10,7 @@ import {
   setListingsPausedFn,
   updateListingPriceFn,
 } from "./listings.functions";
+import { removeListingOffMarketplaceFn } from "./listing-removal.functions";
 import { heldBelowPriceFloor } from "./resume-messages";
 
 function plural(count: number, one: string, many: string): string {
@@ -100,6 +101,24 @@ export function useBulkListingActions(onDone?: () => void) {
     pause,
     isPending: retry.isPending || pause.isPending,
   };
+}
+
+/** "Remover publicação": takes a listing out of the stores where it is off the marketplace. */
+export function useRemoveListing(onRemoved: () => void) {
+  const refresh = useRefreshListings();
+  return useMutation({
+    mutationFn: (listingId: string) => removeListingOffMarketplaceFn({ data: { listingId } }),
+    onSuccess: async ({ removedTargets }) => {
+      toast.success(
+        removedTargets > 0
+          ? "Publicação removida. Quando quiser, publique o produto de novo pelo Catálogo."
+          : "Esta publicação já não está fora do ar em nenhuma loja.",
+      );
+      await refresh();
+      onRemoved();
+    },
+    onError: showError,
+  });
 }
 
 /** "Reenviar descrição" of a live listing whose description the marketplace refused (13.b). */

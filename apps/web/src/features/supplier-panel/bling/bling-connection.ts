@@ -6,7 +6,6 @@ export type BlingConnectOutcome =
   | "conectado"
   | "indisponivel"
   | "sem_permissao"
-  | "visita"
   | "cancelado"
   | "expirado"
   | "resposta_invalida"
@@ -16,7 +15,6 @@ const BLING_OUTCOMES = [
   "conectado",
   "indisponivel",
   "sem_permissao",
-  "visita",
   "cancelado",
   "expirado",
   "resposta_invalida",
@@ -42,10 +40,6 @@ export const BLING_OUTCOME_MESSAGES: Readonly<
   sem_permissao: {
     ok: false,
     text: "Só quem faz parte deste fornecedor pode conectar o Bling dele.",
-  },
-  visita: {
-    ok: false,
-    text: "Durante a visita da equipe não dá para conectar o Bling do fornecedor.",
   },
   cancelado: {
     ok: false,
@@ -90,22 +84,17 @@ export function blingCredentialsFrom(environment: {
 export interface ErpConnectRequester {
   /** The suppliers whose profile this user is a member of. */
   readonly supplierIds: readonly string[];
-  /** The team member behind an "Entrar como cliente" visit, or null. */
-  readonly impersonatedBy: string | null;
 }
 
 /**
- * Only a member of the supplier's own profile connects its ERP account, never during a team
- * visit: the account would stay tied to the supplier after the visit, under someone else's
- * authorization. The team does not connect it either: it is the supplier's ERP.
+ * Only a member of the supplier's own profile connects its ERP account. A team visit acts as that
+ * member and may connect or reconnect it (decided 04/12/2026), with the admin's name in the
+ * visit's trail; the team on its own does not: it is the supplier's ERP.
  */
 export function erpConnectRefusal(
   requester: ErpConnectRequester,
   supplierId: string,
-): Extract<BlingConnectOutcome, "sem_permissao" | "visita"> | null {
-  if (requester.impersonatedBy !== null) {
-    return "visita";
-  }
+): Extract<BlingConnectOutcome, "sem_permissao"> | null {
   if (!requester.supplierIds.includes(supplierId)) {
     return "sem_permissao";
   }

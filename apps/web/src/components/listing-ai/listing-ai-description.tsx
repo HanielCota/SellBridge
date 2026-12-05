@@ -4,7 +4,8 @@ import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
-  automaticDescriptionToUse,
+  type AutomaticDescriptionState,
+  automaticDescriptionStep,
   type DescriptionInUse,
   descriptionInUse,
 } from "@/features/listing-ai/automatic-description";
@@ -93,28 +94,22 @@ function DescriptionVersions({
   );
 }
 
-/** Puts the automatic AI text in the field once it is ready, unless the reseller changed it. */
+/** Puts the automatic AI text in the field once it is ready, unless the reseller changed it first. */
 function useAutomaticDescription(
   slot: ListingAiSlot,
   field: { current: string; supplier: string },
   onUse: (description: string) => void,
 ) {
-  const handled = useRef(false);
+  const state = useRef<AutomaticDescriptionState>("waiting");
   const { current, supplier } = field;
 
   useEffect(() => {
-    if (handled.current) {
-      return;
+    const step = automaticDescriptionStep(state.current, slot, { current, supplier });
+    state.current = step.state;
+
+    if (step.text !== null) {
+      onUse(step.text);
     }
-
-    const text = automaticDescriptionToUse(slot, { current, supplier });
-
-    if (text === null) {
-      return;
-    }
-
-    handled.current = true;
-    onUse(text);
   }, [slot, current, supplier, onUse]);
 }
 

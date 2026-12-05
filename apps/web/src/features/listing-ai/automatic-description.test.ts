@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { automaticDescriptionToUse, descriptionInUse } from "./automatic-description";
+import {
+  automaticDescriptionStep,
+  automaticDescriptionToUse,
+  descriptionInUse,
+} from "./automatic-description";
 import type { ListingAiSlot } from "./draft-summary";
 
 const SUPPLIER = "Batom hidratante com 3,5 g.";
@@ -63,5 +67,42 @@ describe("descriptionInUse", () => {
     expect(descriptionInUse(slot, { current: `${AUTOMATIC} Novo.`, supplier: SUPPLIER })).toEqual({
       source: "edited",
     });
+  });
+});
+
+describe("automaticDescriptionStep", () => {
+  it("waits for the automatic text while the field holds the supplier's", () => {
+    const step = automaticDescriptionStep("waiting", slotWith([]), {
+      current: SUPPLIER,
+      supplier: SUPPLIER,
+    });
+
+    expect(step).toEqual({ state: "waiting", text: null });
+  });
+
+  it("puts the automatic text in once", () => {
+    const slot = slotWith([{ attempt: 0, description: AUTOMATIC }]);
+
+    const step = automaticDescriptionStep("waiting", slot, {
+      current: SUPPLIER,
+      supplier: SUPPLIER,
+    });
+
+    expect(step).toEqual({ state: "settled", text: AUTOMATIC });
+  });
+
+  it("keeps the supplier's text the reseller restored after editing before the AI finished", () => {
+    const slot = slotWith([{ attempt: 0, description: AUTOMATIC }]);
+    const edited = automaticDescriptionStep("waiting", slotWith([]), {
+      current: "Meu texto.",
+      supplier: SUPPLIER,
+    });
+
+    const restored = automaticDescriptionStep(edited.state, slot, {
+      current: SUPPLIER,
+      supplier: SUPPLIER,
+    });
+
+    expect(restored).toEqual({ state: "settled", text: null });
   });
 });

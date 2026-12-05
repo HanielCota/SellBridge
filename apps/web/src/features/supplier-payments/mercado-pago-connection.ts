@@ -5,7 +5,6 @@ export const MERCADO_PAGO_OUTCOMES = [
   "ligada",
   "indisponivel",
   "sem_permissao",
-  "visita",
   "cancelado",
   "expirado",
   "resposta_invalida",
@@ -39,10 +38,6 @@ export const MERCADO_PAGO_OUTCOME_MESSAGES: Readonly<
     ok: false,
     text: "Só quem faz parte deste fornecedor pode ligar a conta Mercado Pago dele.",
   },
-  visita: {
-    ok: false,
-    text: "Durante a visita da equipe não dá para ligar a conta Mercado Pago do fornecedor.",
-  },
   cancelado: {
     ok: false,
     text: "A autorização foi cancelada no Mercado Pago. Clique em Ligar conta Mercado Pago quando quiser tentar de novo.",
@@ -64,21 +59,17 @@ export const MERCADO_PAGO_OUTCOME_MESSAGES: Readonly<
 export interface PaymentAccountRequester {
   /** The suppliers whose profile this user is a member of. */
   readonly supplierIds: readonly string[];
-  /** The team member behind an "Entrar como cliente" visit, or null. */
-  readonly impersonatedBy: string | null;
 }
 
 /**
- * Only a member of the supplier's own profile links its Mercado Pago account, never during a
- * team visit: the money of every later sale would go where someone else authorized.
+ * Only a member of the supplier's own profile links its Mercado Pago account. A team visit acts
+ * as that member and may link or relink it (decided 04/12/2026), with the admin's name in the
+ * visit's trail; the consent itself happens on Mercado Pago, in the supplier's own account.
  */
 export function paymentAccountLinkRefusal(
   requester: PaymentAccountRequester,
   supplierId: string,
-): Extract<MercadoPagoConnectOutcome, "sem_permissao" | "visita"> | null {
-  if (requester.impersonatedBy !== null) {
-    return "visita";
-  }
+): Extract<MercadoPagoConnectOutcome, "sem_permissao"> | null {
   if (!requester.supplierIds.includes(supplierId)) {
     return "sem_permissao";
   }

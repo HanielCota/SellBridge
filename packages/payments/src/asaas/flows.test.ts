@@ -848,6 +848,14 @@ describe("openAsaasCharge", () => {
     expect(mocks.releaseReservation).toHaveBeenCalledWith(context.database, PAYMENT_ID);
   });
 
+  test("frees the parcel when listing its charges fails before any creation", async () => {
+    replies = [{ status: 503, body: {} }];
+
+    await expect(openAsaasCharge(context, opening)).rejects.toThrow("Asaas answered 503");
+    expect(requests.filter((request) => request.method === "POST")).toHaveLength(0);
+    expect(mocks.releaseReservation).toHaveBeenCalledWith(context.database, PAYMENT_ID);
+  });
+
   test("keeps the parcel reserved when the charge's outcome is unknown", async () => {
     replies = [
       { status: 200, body: { hasMore: false, data: [] } },
