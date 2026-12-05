@@ -7,6 +7,7 @@ import {
   listingDescriptionSchema,
   listingPriceCentsSchema,
   listingTitleSchema,
+  MAX_BULK_PUBLISH,
   optionalParameter,
 } from "@sellbridge/shared/schemas";
 import { useForm, useStore } from "@tanstack/react-form";
@@ -48,6 +49,7 @@ import {
 } from "@/features/listings/mercado-livre-rates.queries";
 import type { RatesSource } from "@/features/listings/mercado-livre-rates-note";
 import { type FeeSchedule, priceFloorProblemOnChannels } from "@sellbridge/shared/fee-model";
+import { carriedStores, type QueueStep, queueStep } from "@/features/listings/publish-queue";
 import {
   OPENING_MARGIN_PERCENT,
   openingPrice,
@@ -69,9 +71,17 @@ import { cn } from "@/lib/utils";
 import { ACTION_ICONS, TERM_HINTS } from "@/components/icons/action-icons";
 import { Hint, HintedText } from "@/components/ui/hint";
 
+const MAX_QUEUE_STORES = 50;
+
 export const Route = createFileRoute("/_app/publicacoes/nova")({
   // A missing or malformed product id (a typed or stale URL) sends the reseller back to pick one.
-  validateSearch: z.object({ productId: optionalParameter(z.uuid()) }),
+  validateSearch: z.object({
+    productId: optionalParameter(z.uuid()),
+    // Several products picked in the Catalog, published one at a time: "Produto 2 de 5".
+    fila: optionalParameter(z.array(z.uuid()).max(MAX_BULK_PUBLISH)),
+    // The stores chosen on the previous product of the queue.
+    lojas: optionalParameter(z.array(z.uuid()).max(MAX_QUEUE_STORES)),
+  }),
   beforeLoad: ({ search }) => {
     if (!search.productId) {
       throw redirect({ to: "/catalogo" });
@@ -89,6 +99,48 @@ export const Route = createFileRoute("/_app/publicacoes/nova")({
 });
 
 const PublishIcon = ACTION_ICONS.publish.icon;
+
+/** The queue of products picked together in the Catalog, and the way to the next one. */
+function usePublishQueue(productId: string) {
+  const search = Route.useSearch();
+  const navigate = useNavigate();
+  const step = queueStep(search.fila, productId);
+  async function goNext(chosenStoreIds?: readonly string[]) {
+    if (step === null || step.nextProductId === null) {
+      await navigate({ to: "/publicacoes" });
+      return;
+    }
+    await navigate({
+      to: "/publicacoes/nova",
+      search: {
+        productId: step.nextProductId,
+        fila: search.fila,
+        lojas: chosenStoreIds === undefined ? search.lojas : [...chosenStoreIds],
+      },
+    });
+  }
+  return { step, carriedStoreIds: search.lojas, goNext };
+}
+
+type PublishQueue = ReturnType<typeof usePublishQueue>;
+
+/** "Produto 2 de 5" and the way past a product she does not want to publish. */
+function QueueHeader({ queue }: { queue: PublishQueue }) {
+  const { step } = queue;
+  if (step === null) {
+    return null;
+  }
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <p className="text-sm font-medium" aria-live="polite">
+        Produto {step.position} de {step.total}
+      </p>
+      <Button type="button" variant="outline" size="sm" onClick={() => void queue.goNext()}>
+        {step.nextProductId === null ? "Pular e terminar" : "Pular este"}
+      </Button>
+    </div>
+  );
+}
 
 function ProductBackLink({
   product,
@@ -116,6 +168,7 @@ function ProductBackLink({
 function NewListingPage() {
   const { productId } = Route.useRouteContext();
   const query = useQuery(newListingQueryOptions(productId));
+  const queue = usePublishQueue(productId);
 
   if (query.isPending) {
     return (
@@ -143,13 +196,16 @@ function NewListingPage() {
     return (
       <div className="space-y-3">
         <ProductBackLink product={product} />
-        <ListingForm product={product} stores={stores} />
+        <QueueHeader queue={queue} />
+        {/* Keyed by product: the next product of a queue opens on a fresh form. */}
+        <ListingForm key={product.id} product={product} stores={stores} queue={queue} />
       </div>
     );
   }
   return (
     <>
       <PageHeader back={<ProductBackLink product={product} />} title="Nova publicação" />
+      <QueueHeader queue={queue} />
       <NoStoreForProduct product={product} hasOtherStores={hasOtherStores} />
     </>
   );
@@ -252,8 +308,10 @@ function defaultListingValues(
   product: NewListingData["product"],
   stores: readonly ListingStore[],
   schedule: FeeSchedule,
+  carriedStoreIds: readonly string[] | undefined,
 ): ListingFormValues {
-  const storeConnectionIds = preselectedStores(stores);
+  const open = stores.filter((store) => !store.listed).map((store) => store.id);
+  const storeConnectionIds = carriedStores(carriedStoreIds, open) ?? preselectedStores(stores);
   const channels = saleChannelsOf(stores.filter((store) => storeConnectionIds.includes(store.id)));
   const opening = openingPrice(product, schedule, channels);
   return {
@@ -292,8 +350,21 @@ function usePriceFloorCheck(product: NewListingData["product"]) {
   };
 }
 
-function useListingForm({ product, stores }: Pick<NewListingData, "product" | "stores">) {
-  const navigate = useNavigate();
+function successToast(created: { targetIds: readonly string[] }, step: QueueStep | null): string {
+  if (step === null) {
+    return successMessage(created.targetIds.length);
+  }
+  if (step.nextProductId === null) {
+    return "Pronto. Acompanhe os produtos em Publicações.";
+  }
+  return `Publicando. Agora o produto ${step.position + 1} de ${step.total}.`;
+}
+
+function useListingForm({
+  product,
+  stores,
+  queue,
+}: Pick<NewListingData, "product" | "stores"> & { queue: PublishQueue }) {
   const queryClient = useQueryClient();
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [aiRunning, setAiRunning] = useState(false);
@@ -333,17 +404,17 @@ function useListingForm({ product, stores }: Pick<NewListingData, "product" | "s
           shopeeAttributeAnswers: shopee.answers,
         },
       });
-      toast.success(successMessage(created.targetIds.length));
+      toast.success(successToast(created, queue.step));
       await queryClient.invalidateQueries({ queryKey: ["listings"] });
       await queryClient.invalidateQueries({ queryKey: ["setup-progress"] });
-      await navigate({ to: "/publicacoes" });
+      await queue.goNext(value.storeConnectionIds);
     } catch (error) {
       setSubmitError(errorMessage(error));
     }
   }
 
   const form = useForm({
-    defaultValues: defaultListingValues(product, stores, schedule),
+    defaultValues: defaultListingValues(product, stores, schedule, queue.carriedStoreIds),
     validators: { onSubmit: listingFormSchema },
     onSubmit: ({ value }) => submit(value),
   });
@@ -352,10 +423,15 @@ function useListingForm({ product, stores }: Pick<NewListingData, "product" | "s
 
 type ListingFormApi = ReturnType<typeof useListingForm>["form"];
 
-function ListingForm({ product, stores }: Pick<NewListingData, "product" | "stores">) {
+function ListingForm({
+  product,
+  stores,
+  queue,
+}: Pick<NewListingData, "product" | "stores"> & { queue: PublishQueue }) {
   const { form, submitError, setAiRunning, shopeeErrorsShown } = useListingForm({
     product,
     stores,
+    queue,
   });
   const selectedIds = useStore(form.store, (state) => state.values.storeConnectionIds);
   const channels = saleChannelsOf(stores.filter((store) => selectedIds.includes(store.id)));
@@ -388,7 +464,13 @@ function ListingForm({ product, stores }: Pick<NewListingData, "product" | "stor
         </div>
         <ListingSidebar form={form} product={priced} channels={channels} ratesSource={live} />
       </div>
-      <PublishBar form={form} stores={stores} product={priced} channels={channels} />
+      <PublishBar
+        form={form}
+        stores={stores}
+        product={priced}
+        channels={channels}
+        hasNext={queue.step !== null && queue.step.nextProductId !== null}
+      />
     </form>
   );
 }
@@ -1215,17 +1297,34 @@ function BarProfit({
   );
 }
 
+function StoreMarks({ selected }: { selected: readonly ListingStore[] }) {
+  return (
+    <span className="hidden shrink-0 sm:flex" aria-hidden="true">
+      {selected.slice(0, 3).map((store) => (
+        <MarketplaceMark
+          key={store.id}
+          marketplace={store.marketplace}
+          className="-ml-2 size-7 rounded-lg ring-2 ring-background first:ml-0"
+        />
+      ))}
+    </span>
+  );
+}
+
 /** Sticky bar at the bottom: what she earns, where the ad goes and the one action. */
 function PublishBar({
   form,
   stores,
   product,
   channels,
+  hasNext,
 }: {
   readonly form: ListingFormApi;
   readonly stores: readonly ListingStore[];
   readonly product: ListingProduct;
   readonly channels: SaleChannels;
+  /** In a queue with products left: the button says it moves on. */
+  readonly hasNext: boolean;
 }) {
   return (
     <form.Subscribe
@@ -1242,15 +1341,7 @@ function PublishBar({
             aria-label="Publicar"
             className="sticky bottom-0 z-20 -mx-4 flex items-center gap-3 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-8 md:px-8"
           >
-            <span className="hidden shrink-0 sm:flex" aria-hidden="true">
-              {selected.slice(0, 3).map((store) => (
-                <MarketplaceMark
-                  key={store.id}
-                  marketplace={store.marketplace}
-                  className="-ml-2 size-7 rounded-lg ring-2 ring-background first:ml-0"
-                />
-              ))}
-            </span>
+            <StoreMarks selected={selected} />
             <p className="min-w-0 flex-1" aria-live="polite">
               <BarProfit
                 priceCents={parseBrlToCents(price)}
@@ -1264,7 +1355,11 @@ function PublishBar({
             <Hint label={ACTION_ICONS.publish.hint} openOnTap={false}>
               <Button type="submit" disabled={isSubmitting}>
                 <Icon icon={PublishIcon} aria-hidden="true" />
-                <PublishButtonLabel isSubmitting={isSubmitting} count={selected.length} />
+                <PublishButtonLabel
+                  isSubmitting={isSubmitting}
+                  count={selected.length}
+                  hasNext={hasNext}
+                />
               </Button>
             </Hint>
           </section>
@@ -1274,9 +1369,25 @@ function PublishBar({
   );
 }
 
-function PublishButtonLabel({ isSubmitting, count }: { isSubmitting: boolean; count: number }) {
+function PublishButtonLabel({
+  isSubmitting,
+  count,
+  hasNext,
+}: {
+  isSubmitting: boolean;
+  count: number;
+  hasNext: boolean;
+}) {
   if (isSubmitting) {
     return "Enviando…";
+  }
+  if (hasNext) {
+    return (
+      <>
+        <span className="sm:hidden">Publicar e seguir</span>
+        <span className="hidden sm:inline">Publicar e ir para o próximo</span>
+      </>
+    );
   }
   return (
     <>
