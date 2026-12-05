@@ -44,8 +44,10 @@ function bracketed(message: string | undefined): string | null {
 
 function missingAttributes(cause: MercadoLivreCause): string {
   const attributes = bracketed(cause.message);
-  const named = attributes === null ? "" : `: ${attributes}`;
-  return `Faltam campos da ficha técnica que o Mercado Livre exige nesta categoria${named}. Quem preenche é o fornecedor, no cadastro do produto. Depois, clique em Tentar de novo.`;
+  if (attributes === null) {
+    return "Faltam dados da ficha técnica no cadastro do fornecedor.";
+  }
+  return `Falta no cadastro do fornecedor: ${attributes}.`;
 }
 
 function invalidPrice(cause: MercadoLivreCause): string {

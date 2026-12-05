@@ -6,8 +6,7 @@ import { ERROR_FIXTURES } from "./fixtures/errors.ts";
 describe("explainMercadoLivreError", () => {
   it("names the missing required attributes and what to do", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.missingRequiredAttributes, 400)).toBe(
-      "Faltam campos da ficha técnica que o Mercado Livre exige nesta categoria: BRAND, MODEL. " +
-        "Quem preenche é o fornecedor, no cadastro do produto. Depois, clique em Tentar de novo.",
+      "Falta no cadastro do fornecedor: BRAND, MODEL.",
     );
   });
 
@@ -43,8 +42,7 @@ describe("explainMercadoLivreError", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.twoErrors, 400)).toBe(
       "As fotos do produto são pequenas demais para o Mercado Livre (mínimo de 500 pixels em um dos lados). " +
         "Fale com o suporte para trocar as fotos e publique de novo. " +
-        "Faltam campos da ficha técnica que o Mercado Livre exige nesta categoria: GTIN. " +
-        "Quem preenche é o fornecedor, no cadastro do produto. Depois, clique em Tentar de novo.",
+        "Falta no cadastro do fornecedor: GTIN.",
     );
   });
 
