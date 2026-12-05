@@ -400,11 +400,12 @@ function shopeeGroupOptions(
     variationsStarted: target.shopeeVariationStartedAt !== null,
     beforeCreate: () => setShopeeGroupProgress(database, claim, "creationStartedAt", true),
     creationRejected: () => setShopeeGroupProgress(database, claim, "creationStartedAt", false),
+    // Shopee was searched by the group's SKU in every status after the settle wait: the earlier
+    // creation never took, so the mark is cleared and the item created again, like a single
+    // listing. Keeping the mark failed every retry with the same message forever.
     creationAbsent: async () => {
-      throw marketplaceError(
-        "A Shopee ainda não localizou o anúncio anterior. Confira na Central do Vendedor antes de tentar de novo.",
-        { retryable: false },
-      );
+      logger.warn("listing.shopee_group_creation_absent", { groupId: claim.groupId });
+      await setShopeeGroupProgress(database, claim, "creationStartedAt", false);
     },
     beforeInitVariations: () =>
       setShopeeGroupProgress(database, claim, "shopeeVariationStartedAt", true),
