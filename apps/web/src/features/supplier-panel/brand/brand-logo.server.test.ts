@@ -144,6 +144,20 @@ describe("brand logo upload", () => {
 
     expect(mocks.remove).not.toHaveBeenCalled();
   });
+
+  it("answers with the new logo even when the old file cannot be deleted", async () => {
+    const previousKey = `supplier-logos/${OWN_SUPPLIER}/${crypto.randomUUID()}.png`;
+    mocks.setSupplierBrandLogo.mockResolvedValue({
+      supplierId: OWN_SUPPLIER,
+      previousLogoUrl: `${APP_URL}/api/marcas/logos/${previousKey.slice("supplier-logos/".length)}`,
+    });
+    mocks.remove.mockRejectedValue(new Error("storage unavailable"));
+
+    const response = await handleUploadBrandLogo(upload(new File([PNG], "logo.png")));
+
+    expect(response.status).toBe(200);
+    expect(mocks.remove).toHaveBeenCalledWith(previousKey);
+  });
 });
 
 describe("brand logo link", () => {

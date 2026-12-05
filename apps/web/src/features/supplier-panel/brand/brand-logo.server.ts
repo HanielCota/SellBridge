@@ -57,8 +57,14 @@ async function replaceLogo(organizationId: string, logoUrl: string | null) {
     logoUrl,
   });
   const previousKey = ownBrandLogoStorageKey(previousLogoUrl, environment.APP_URL, supplierId);
-  if (previousKey !== null && previousLogoUrl !== logoUrl) {
+  if (previousKey === null || previousLogoUrl === logoUrl) {
+    return;
+  }
+  // The new logo is already saved: a leftover old file must not turn this into an error.
+  try {
     await fileStorage.delete(previousKey);
+  } catch (error) {
+    logger.warn("supplier_panel.brand_logo_previous_delete_failed", { supplierId, error });
   }
 }
 
