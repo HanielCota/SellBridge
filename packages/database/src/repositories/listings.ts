@@ -622,6 +622,23 @@ export async function markTargetListingEnded(
   });
 }
 
+/** The store's publications that are on the air with this marketplace item. */
+export async function listLiveTargetsOfMarketplaceItem(
+  database: Database,
+  input: { storeConnectionId: string; externalItemId: string },
+): Promise<{ id: string; tenantId: string }[]> {
+  return database
+    .select({ id: listingTargets.id, tenantId: listingTargets.tenantId })
+    .from(listingTargets)
+    .where(
+      and(
+        eq(listingTargets.storeConnectionId, input.storeConnectionId),
+        eq(listingTargets.externalId, input.externalItemId),
+        inArray(listingTargets.status, LIVE_TARGET_STATUSES),
+      ),
+    );
+}
+
 /**
  * The claim a publish job holds: `attempts` only grows, so it tells this run apart from a
  * later one that reclaimed the target after the stalled sweeper and a reprocess.

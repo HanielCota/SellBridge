@@ -31,6 +31,7 @@ import type { ShopeeAttributeAnswer } from "@sellbridge/shared/shopee-attributes
 import { answersToSend, unansweredQuestions } from "@/features/listings/shopee-answers";
 import { productShopeeQuestionsQueryOptions } from "@/features/listings/shopee-questions.queries";
 import { aiPhotoPath, ListingAiCard } from "@/components/listing-ai/listing-ai-card";
+import { ListingAiDescription } from "@/components/listing-ai/listing-ai-description";
 import { profitTone } from "@/components/listings/profit-split";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -400,25 +401,18 @@ function ListingAiStep({
   readonly onRunningChange: (running: boolean) => void;
 }) {
   return (
-    <form.Subscribe
-      selector={(state) => ({
-        aiPhotos: state.values.aiPhotos,
-        description: state.values.description,
-      })}
-    >
-      {({ aiPhotos, description }) => (
+    <form.Subscribe selector={(state) => state.values.aiPhotos}>
+      {(aiPhotos) => (
         <ListingAiCard
           productId={product.id}
           supplierImages={product.imageUrls}
           chosen={aiPhotos}
-          currentDescription={description}
           onChoose={(position, draftId) =>
             form.setFieldValue("aiPhotos", [
               ...aiPhotos.filter((photo) => photo.position !== position),
               ...(draftId === null ? [] : [{ position, draftId }]),
             ])
           }
-          onUseDescription={(text) => form.setFieldValue("description", text)}
           onRunningChange={onRunningChange}
         />
       )}
@@ -692,8 +686,23 @@ function ListingTextFields({
           </div>
         )}
       </form.Field>
-      <form.Field name="description">
-        {(field) => (
+      <ListingDescriptionField form={form} product={product} />
+    </>
+  );
+}
+
+/** The description, with the AI rewrite (automatic text, button, versions) right under it. */
+function ListingDescriptionField({
+  form,
+  product,
+}: {
+  readonly form: ListingFormApi;
+  readonly product: ListingProduct;
+}) {
+  return (
+    <form.Field name="description">
+      {(field) => (
+        <div>
           <div className="relative">
             <EmojiFreeTextareaField
               id="description"
@@ -719,9 +728,15 @@ function ListingTextFields({
               <CharacterCount value={field.state.value} max={LISTING_DESCRIPTION_MAX_LENGTH} />
             </FieldAside>
           </div>
-        )}
-      </form.Field>
-    </>
+          <ListingAiDescription
+            productId={product.id}
+            currentDescription={field.state.value}
+            supplierDescription={product.description}
+            onUse={field.handleChange}
+          />
+        </div>
+      )}
+    </form.Field>
   );
 }
 
