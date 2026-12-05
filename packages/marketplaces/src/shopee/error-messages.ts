@@ -35,8 +35,7 @@ const KNOWN_TEXTS: readonly { readonly pattern: RegExp; readonly explanation: st
   { pattern: ITEM_ABNORMAL_PATTERN, explanation: SHOPEE_ITEM_BLOCKED_MESSAGE },
   {
     pattern: /CEST of NCM/i,
-    explanation:
-      "A Shopee pede o CEST deste produto, o código fiscal que acompanha o NCM. Peça ao fornecedor para preencher o CEST no cadastro do produto e depois clique em Tentar de novo.",
+    explanation: "Falta o CEST no cadastro do fornecedor.",
   },
 ];
 
