@@ -104,7 +104,7 @@ function StoreMenuEntries({
       <DropdownMenuItem asChild>
         <Link to="/catalogo" search={{ store: store.id }}>
           <Icon icon={PublishIcon} aria-hidden="true" />
-          Publicar produtos
+          Nova publicação
         </Link>
       </DropdownMenuItem>
       <DropdownMenuItem asChild>
