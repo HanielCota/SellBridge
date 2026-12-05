@@ -12,6 +12,7 @@ function store(storeName: string, status: ListingStoreStatus["status"]): Listing
     errorReason: null,
     pauseReason: null,
     descriptionError: null,
+    syncError: null,
     attempts: 1,
     onMarketplace: true,
     creationInDoubt: false,
