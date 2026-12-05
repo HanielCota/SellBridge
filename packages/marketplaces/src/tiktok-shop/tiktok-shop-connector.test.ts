@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { logger } from "@sellbridge/shared/logger";
 import { isAppError } from "@sellbridge/shared/errors";
+import { problemsLoggedBy } from "@sellbridge/shared/problem-capture-testing";
 import {
   hasMarketplaceCause,
   isMarketplaceAuthError,
@@ -611,6 +612,22 @@ describe("TikTok Shop orders", () => {
     const error = await caught(connector.fetchOrder(STORE, ORDER_ID));
 
     expect(isAppError(error) && error.message).toMatch(/outra moeda/);
+  });
+
+  it("tells support which field of an unexpected answer TikTok Shop changed", async () => {
+    const { connector } = setup({
+      [`GET ${API}/order/202507/orders`]: () =>
+        jsonResponse({ code: 0, message: "Success", request_id: "r-1", data: { orders: "x" } }),
+    });
+
+    const problems = await problemsLoggedBy(() => caught(connector.fetchOrder(STORE, ORDER_ID)));
+
+    expect(problems).toContainEqual(
+      expect.objectContaining({
+        event: "tiktok_shop.unexpected_response",
+        message: 'Campo "orders" fora do formato esperado em /order/202507/orders',
+      }),
+    );
   });
 
   it("reads the order the webhook named, with its id in the query", async () => {

@@ -235,7 +235,7 @@ function blingStockExitCalls(call: BlingCall) {
   };
 }
 
-/** The stock sync's reads: the account's company id and product balances. */
+/** The account's company (id and CNPJ) and product balances. */
 function blingStockCalls(call: BlingCall) {
   return {
     /** The id Bling's notifications carry as `companyId` for this account. */
@@ -245,6 +245,16 @@ function blingStockCalls(call: BlingCall) {
         schema: blingCompanyResponseSchema,
       });
       return response.data.id;
+    },
+
+    /** The CNPJ Bling holds for the account, as Bling writes it; null when it has none. */
+    async getCompanyCnpj(): Promise<string | null> {
+      const response = await call({
+        path: "/empresas/me/dados-basicos",
+        schema: blingCompanyResponseSchema,
+      });
+      const cnpj = response.data.cnpj?.trim() ?? "";
+      return cnpj === "" ? null : cnpj;
     },
 
     /**

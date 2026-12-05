@@ -66,6 +66,10 @@ describe("supplier cost of an order", () => {
     expect(payLaterSentence([supplierItem])).toMatch(/^Depois você paga R\$\s21,16 ao fornecedor/);
     expect(payLaterSentence([supplierItem, other])).toContain("aos fornecedores");
   });
+
+  it("offers the credit card first as the way to pay the supplier", () => {
+    expect(payLaterSentence([supplierItem])).toContain("no cartão de crédito ou no Pix");
+  });
 });
 
 describe("order next step", () => {

@@ -12,6 +12,7 @@ import type { DownloadImage } from "../tiktok-shop/image-download.ts";
 import {
   createShopeeConnector,
   getShopeeShippingLabel,
+  readShopeeAttributeQuestions,
   readShopeePickupOptions,
 } from "./shopee-connector.ts";
 import { PICKUP_CONFIRMATION_CAUSE } from "./shipping.ts";
@@ -650,7 +651,17 @@ describe("Shopee listing and stock", () => {
       });
     });
 
-    it("still asks the seller to answer for a product that is not clothing or footwear", async () => {
+    it("answers no for a product outside clothing and electronics", async () => {
+      const { connector, calls } = setup(routesFor(["Casa e Construção", "Luminárias"]));
+
+      await connector.publishProduct(STORE, PRODUCT, publishHooks());
+
+      expect(calls.at(-1)?.json).toMatchObject({
+        attribute_list: [{ attribute_id: 41, attribute_value_list: [{ value_id: 502 }] }],
+      });
+    });
+
+    it("asks the seller to answer for an electronic product", async () => {
       const { connector, calls } = setup(routesFor(["Áudio", "Fones de Ouvido"]));
 
       await expect(connector.publishProduct(STORE, PRODUCT, publishHooks())).rejects.toMatchObject({
@@ -658,6 +669,83 @@ describe("Shopee listing and stock", () => {
         details: { retryable: false },
       });
       expect(calls.some(({ path }) => path.endsWith("/add_item"))).toBe(false);
+    });
+
+    it("sends the seller's answer for an electronic product", async () => {
+      const { connector, calls } = setup(routesFor(["Áudio", "Fones de Ouvido"]));
+      const answered = {
+        ...PRODUCT,
+        shopeeAttributeAnswers: [{ attributeId: 41, valueId: 501, text: null }],
+      };
+
+      await connector.publishProduct(STORE, answered, publishHooks());
+
+      expect(calls.at(-1)?.json).toMatchObject({
+        attribute_list: [{ attribute_id: 41, attribute_value_list: [{ value_id: 501 }] }],
+      });
+    });
+
+    it("ignores an answer that is not one of the attribute's options", async () => {
+      const { connector } = setup(routesFor(["Áudio", "Fones de Ouvido"]));
+      const foreign = {
+        ...PRODUCT,
+        shopeeAttributeAnswers: [{ attributeId: 41, valueId: 999, text: null }],
+      };
+
+      await expect(connector.publishProduct(STORE, foreign, publishHooks())).rejects.toMatchObject({
+        message: expect.stringContaining("Completar e publicar"),
+      });
+    });
+
+    it("lists the question with no answer marked for an electronic product", async () => {
+      const { config } = setup(routesFor(["Áudio", "Fones de Ouvido"]));
+
+      const questions = await readShopeeAttributeQuestions(config, STORE, {
+        title: PRODUCT.title,
+        imageUrls: PRODUCT.imageUrls,
+        sheet: {},
+        answers: [],
+      });
+
+      expect(questions).toEqual([
+        {
+          attributeId: 41,
+          label: "Contém Bluetooth, Wi-fi e/ou Tecnologia de Radio Frequência?",
+          kind: "choice",
+          options: [
+            { valueId: 501, label: "Sim" },
+            { valueId: 502, label: "Não" },
+          ],
+          suggestedValueId: null,
+          suggestedText: null,
+        },
+      ]);
+    });
+
+    it("lists the question with no already marked outside electronics", async () => {
+      const { config } = setup(routesFor(["Casa e Construção", "Luminárias"]));
+
+      const questions = await readShopeeAttributeQuestions(config, STORE, {
+        title: PRODUCT.title,
+        imageUrls: PRODUCT.imageUrls,
+        sheet: {},
+        answers: [],
+      });
+
+      expect(questions).toMatchObject([{ attributeId: 41, suggestedValueId: 502 }]);
+    });
+
+    it("reads the questions for a product with no photo yet", async () => {
+      const { config } = setup(routesFor(["Casa e Construção", "Luminárias"]));
+
+      const questions = await readShopeeAttributeQuestions(config, STORE, {
+        title: PRODUCT.title,
+        imageUrls: [],
+        sheet: {},
+        answers: [],
+      });
+
+      expect(questions).toMatchObject([{ attributeId: 41, suggestedValueId: 502 }]);
     });
 
     it("still asks the seller to answer when Shopee lists no option meaning no", async () => {

@@ -2,6 +2,7 @@ import { z } from "zod";
 import { freeText, pageNumberSchema, sliceWholeCharacters, searchQuery } from "./common.ts";
 import { refuseEmoji } from "./emoji-guard.ts";
 import { withFallback, optionalParameter } from "./fallback.ts";
+import { shopeeAttributeAnswersSchema } from "../domain/shopee-attributes.ts";
 
 export const MARKETPLACES = ["mercado_livre", "shopee", "tiktok_shop"] as const;
 export const marketplaceSchema = z.enum(MARKETPLACES);
@@ -113,6 +114,8 @@ export const createListingSchema = z.object({
     .array(z.object({ position: listingAiPhotoPositionSchema, draftId: z.uuid() }))
     .max(LISTING_AI_MAX_PHOTOS)
     .optional(),
+  /** Answers to mandatory Shopee attributes the product sheet leaves unanswered. */
+  shopeeAttributeAnswers: shopeeAttributeAnswersSchema.optional(),
 });
 export type CreateListingInput = z.infer<typeof createListingSchema>;
 

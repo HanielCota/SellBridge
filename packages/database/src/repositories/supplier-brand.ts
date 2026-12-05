@@ -39,7 +39,7 @@ export interface SupplierBrand {
   description: string;
   state: string;
   city: string;
-  /** Set by the team; shown read-only in the brand's catalog preview. */
+  /** Sent by the supplier on Marca (`setSupplierBrandLogo`) or typed by the team. */
   logoUrl: string | null;
   contactEmail: string | null;
   acceptWithinHours: number;
@@ -131,6 +131,31 @@ export async function updateSupplierBrand(
     return row;
   });
   return { ...updated, fiscalProfile: readSupplierFiscalProfile(updated.fiscalProfile) };
+}
+
+/**
+ * Sets or clears the logo of the profile's own supplier only (the logo a supplier sends on
+ * Marca; the brand form itself still never writes the logo). Answers the logo it replaced.
+ */
+export async function setSupplierBrandLogo(
+  database: Database,
+  input: { organizationId: string; logoUrl: string | null },
+): Promise<{ supplierId: string; previousLogoUrl: string | null }> {
+  return database.transaction(async (transaction) => {
+    const [current] = await transaction
+      .select({ id: suppliers.id, logoUrl: suppliers.logoUrl })
+      .from(suppliers)
+      .where(eq(suppliers.organizationId, input.organizationId))
+      .for("update");
+    if (current === undefined) {
+      throw notFoundError("Cadastre a marca antes de enviar o logo.");
+    }
+    await transaction
+      .update(suppliers)
+      .set({ logoUrl: input.logoUrl })
+      .where(eq(suppliers.id, current.id));
+    return { supplierId: current.id, previousLogoUrl: current.logoUrl };
+  });
 }
 
 /** The origin and unit saved in Marca, which a product's NF-e uses when it has none. */

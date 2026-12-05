@@ -129,6 +129,18 @@ async function readEnvelope(response: Response): Promise<TikTokShopEnvelope | nu
   }
 }
 
+const UNEXPECTED_RESPONSE = "Resposta inesperada do TikTok Shop";
+
+/** Field names only, never values: support needs to see which field TikTok Shop changed. */
+function unexpectedResponseError(path: string, fieldPath: string): AppError {
+  logger.warn("tiktok_shop.unexpected_response", {
+    path,
+    fieldPath,
+    reason: `Campo "${fieldPath}" fora do formato esperado em ${path}`,
+  });
+  return marketplaceError(UNEXPECTED_RESPONSE, { retryable: false });
+}
+
 /** Reads the `data` of a successful response; anything else becomes a typed error. */
 async function readData<TResponse>(
   response: Response,
@@ -138,13 +150,14 @@ async function readData<TResponse>(
   const envelope = await readEnvelope(response);
   if (!response.ok || envelope === null || envelope.code !== 0) {
     if (response.ok && envelope === null) {
-      throw marketplaceError("Resposta inesperada do TikTok Shop", { retryable: false });
+      throw unexpectedResponseError(request.path, "(não é JSON)");
     }
     throw refusalError(envelope, response.status, request);
   }
   const parsed = schema.safeParse(envelope.data);
   if (!parsed.success) {
-    throw marketplaceError("Resposta inesperada do TikTok Shop", { retryable: false });
+    const fieldPath = parsed.error.issues[0]?.path.map(String).join(".") ?? "(desconhecido)";
+    throw unexpectedResponseError(request.path, fieldPath);
   }
   return parsed.data;
 }

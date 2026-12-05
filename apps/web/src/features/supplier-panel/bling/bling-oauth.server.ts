@@ -3,10 +3,16 @@ import {
   consumeErpOAuthState,
   createErpOAuthState,
   findSupplierOfProfile,
+  getSupplierCompany,
   upsertErpConnection,
 } from "@sellbridge/database/repositories";
 import { isMarketplaceError } from "@sellbridge/marketplaces";
-import { blingAuthorizationUrl, exchangeBlingCode } from "@sellbridge/marketplaces/bling";
+import {
+  blingAuthorizationUrl,
+  exchangeBlingCode,
+  type BlingTokens,
+} from "@sellbridge/marketplaces/bling";
+import { blingCompanyProblem } from "@sellbridge/shared/bling-company";
 import { logger } from "@sellbridge/shared/logger";
 import {
   finishResellerBlingConnect,
@@ -14,10 +20,11 @@ import {
 } from "@/features/reseller-bling/reseller-bling-oauth.server";
 import { appOriginFor } from "@/lib/server/app-origin";
 import { database } from "@/lib/server/database";
+import { recordImpersonatedCall } from "@/lib/server/impersonation";
 import { tokenCipher } from "@/lib/server/marketplaces";
 import { listMemberships, type Membership } from "@/lib/server/membership";
 import { findLiveSession } from "@/lib/server/tenant-session";
-import { blingCredentials } from "./bling-access.server";
+import { blingCredentials, freshBlingAccountCnpj } from "./bling-access.server";
 import {
   blingCallbackQuerySchema,
   blingStartQuerySchema,
@@ -120,10 +127,7 @@ async function startBlingConnect(request: Request): Promise<Response> {
   }
   const supplierId = query.data.fornecedor;
   const supplierIds = requester.profiles.map((profile) => profile.supplierId);
-  const refusal = erpConnectRefusal(
-    { supplierIds, impersonatedBy: requester.impersonatedBy },
-    supplierId,
-  );
+  const refusal = erpConnectRefusal({ supplierIds }, supplierId);
   if (refusal !== null) {
     return importPage(request, refusal);
   }
@@ -138,6 +142,23 @@ async function startBlingConnect(request: Request): Promise<Response> {
   return Response.redirect(blingAuthorizationUrl({ clientId: credentials.clientId, state }), 302);
 }
 
+/**
+ * Whether the Bling just authorized belongs to the supplier's company. Until the CNPJ is filled in
+ * Marca there is nothing to compare: the check before each note covers that case.
+ */
+async function isOtherCompanyBling(supplierId: string, tokens: BlingTokens): Promise<boolean> {
+  const company = await getSupplierCompany(database, supplierId);
+  if (company === null) {
+    return false;
+  }
+  const blingCnpj = await freshBlingAccountCnpj(supplierId, tokens);
+  if (blingCompanyProblem(blingCnpj, company.cnpj) === null) {
+    return false;
+  }
+  logger.warn("bling.other_company_refused", { supplierId, side: "supplier" });
+  return true;
+}
+
 async function saveConnection(input: { supplierId: string; userId: string; code: string }) {
   const credentials = blingCredentials();
   if (credentials === null) {
@@ -145,6 +166,9 @@ async function saveConnection(input: { supplierId: string; userId: string; code:
   }
   try {
     const tokens = await exchangeBlingCode({ fetchImplementation: fetch, credentials }, input.code);
+    if (await isOtherCompanyBling(input.supplierId, tokens)) {
+      return "outra_empresa" as const;
+    }
     await upsertErpConnection(database, {
       supplierId: input.supplierId,
       provider: "bling",
@@ -215,12 +239,22 @@ async function finishBlingConnect(request: Request): Promise<Response> {
   }
   const profile = requester.profiles.find((item) => item.supplierId === stateRecord.supplierId);
   const supplierIds = requester.profiles.map((item) => item.supplierId);
-  const refusal = erpConnectRefusal(
-    { supplierIds, impersonatedBy: requester.impersonatedBy },
-    stateRecord.supplierId,
-  );
+  const refusal = erpConnectRefusal({ supplierIds }, stateRecord.supplierId);
   if (refusal !== null || profile === undefined) {
     return importPage(request, refusal ?? "sem_permissao");
+  }
+  // A visit may connect or reconnect it, under the admin's name; nothing is saved when that
+  // trail fails.
+  try {
+    await recordImpersonatedCall({
+      impersonatedBy: requester.impersonatedBy,
+      customerId: requester.userId,
+      functionName: "supplierBling.connect",
+      method: "POST",
+    });
+  } catch (error) {
+    logger.warn("bling.connect_not_recorded", { supplierId: stateRecord.supplierId, error });
+    return importPage(request, "falhou", profile.slug);
   }
   const outcome = await saveConnection({
     supplierId: stateRecord.supplierId,

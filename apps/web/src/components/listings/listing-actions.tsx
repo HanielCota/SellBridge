@@ -7,12 +7,13 @@ import {
   PlayIcon,
   ShopIcon,
   TagIcon,
+  TrashBinTrashIcon,
 } from "@/components/icons/solar";
 import { Icon, type IconData } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import { LISTING_STATUS_LABELS } from "@sellbridge/shared/schemas";
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
 import { Button } from "@/components/ui/button";
 import {
@@ -40,6 +41,7 @@ import {
   RUN_STATE_TINT,
   STORE_STATUS_DOT,
 } from "./run-state-style";
+import { RemoveListingDialog, storesOffMarketplace } from "./remove-listing-dialog";
 
 type ListingStore = ListingOverviewRow["stores"][number];
 
@@ -85,6 +87,21 @@ function ActionItem({
 
 function EditPriceItem({ onEditPrice }: { onEditPrice: () => void }) {
   return <ActionItem icon={TagIcon} label="Editar preço" onSelect={onEditPrice} />;
+}
+
+/** Only for a listing off the marketplace in some store: a live one is paused instead. */
+function RemoveItem({ row, onRemove }: { row: ListingOverviewRow; onRemove: () => void }) {
+  if (storesOffMarketplace(row).length === 0) {
+    return null;
+  }
+  return (
+    <ActionItem
+      icon={TrashBinTrashIcon}
+      label="Remover publicação"
+      iconClassName="*:[svg]:text-destructive"
+      onSelect={onRemove}
+    />
+  );
 }
 
 /** The listing's state in its color, so the action beside it reads as "this is what changes". */
@@ -257,6 +274,7 @@ export function ListingMenu({
   row: ListingOverviewRow;
   onEditPrice: () => void;
 }) {
+  const [isRemoving, setIsRemoving] = useState(false);
   const state = listingRunState(row);
   const stateLabel = RUN_STATE_LABEL[listingNamedState(row)];
   return (
@@ -282,9 +300,11 @@ export function ListingMenu({
       <DropdownMenuContent align="end" className="w-60">
         <EditPriceItem onEditPrice={onEditPrice} />
         <RunStateItem row={row} />
+        <RemoveItem row={row} onRemove={() => setIsRemoving(true)} />
         <StoresSection row={row} />
         <TalkToSupportItem row={row} />
       </DropdownMenuContent>
+      <RemoveListingDialog open={isRemoving} onOpenChange={setIsRemoving} listing={row} />
     </DropdownMenu>
   );
 }

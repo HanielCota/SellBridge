@@ -144,6 +144,138 @@ describe("captureProblem", () => {
     expect(first?.fingerprint).not.toBe(second?.fingerprint);
   });
 
+  it.each([
+    ["listing.publication_stalled", "publishing"],
+    ["erp.invoice_needs_attention", "invoices"],
+    ["reseller_invoice.issue_stopped", "invoices"],
+    ["shopee.unexpected_response", "other"],
+    ["mercado_livre.unexpected_response", "other"],
+    ["tiktok_shop.unexpected_response", "other"],
+    ["mercado_livre.fee_quote_failed", "other"],
+    ["supplier_panel.mercado_livre_lookup_failed", "orders"],
+    ["shipment.tracking_failed", "orders"],
+    ["claim.sweep_claim_failed", "claims"],
+    ["claim.sweep_store_failed", "claims"],
+    ["asaas.plan_charges_incomplete", "other"],
+    ["mercado_pago.payment_refused", "payments"],
+    ["mercado_pago.payment_mismatch", "payments"],
+    ["asaas.notice_unauthorized", "other"],
+    ["billing.notice_unauthorized", "payments"],
+  ] as const)("records %s, a failure that leaves someone stuck, under %s", (event, area) => {
+    const captured = captureProblem(
+      entry("warn", event, { reason: "A nota parou no Bling do fornecedor." }),
+      "worker",
+      OCCURRED_AT,
+    );
+
+    expect(captured).toMatchObject({
+      event,
+      area,
+      message: "A nota parou no Bling do fornecedor.",
+    });
+  });
+
+  it("records a Shopee variation group that failed for good, but not one that will be retried", () => {
+    const fields = {
+      tenantId: "org-1",
+      reason: "A Shopee ainda não localizou o anúncio anterior.",
+    };
+
+    const final = captureProblem(
+      entry("warn", "listing.shopee_group_failed", { ...fields, final: true }),
+      "worker",
+      OCCURRED_AT,
+    );
+    const retried = captureProblem(
+      entry("warn", "listing.shopee_group_failed", { ...fields, final: false }),
+      "worker",
+      OCCURRED_AT,
+    );
+
+    expect(final).toMatchObject({ area: "publishing", message: fields.reason });
+    expect(retried).toBeNull();
+  });
+
+  it("records a Bling connection that expired, but not a passing outage", () => {
+    const expired = captureProblem(
+      entry("warn", "erp.token_refresh_failed", { expired: true }),
+      "worker",
+      OCCURRED_AT,
+    );
+    const passing = captureProblem(
+      entry("warn", "erp.token_refresh_failed", { expired: false }),
+      "worker",
+      OCCURRED_AT,
+    );
+
+    expect(expired).toMatchObject({ area: "invoices" });
+    expect(passing).toBeNull();
+  });
+
+  it("records a note Shopee did not take, unless the order was cancelled", () => {
+    const skipped = captureProblem(
+      entry("warn", "shopee.invoice_not_taken", { orderStatus: "READY_TO_SHIP" }),
+      "worker",
+      OCCURRED_AT,
+    );
+    const cancelled = captureProblem(
+      entry("warn", "shopee.invoice_not_taken", { orderStatus: "CANCELLED" }),
+      "worker",
+      OCCURRED_AT,
+    );
+
+    expect(skipped).toMatchObject({ area: "invoices" });
+    expect(cancelled).toBeNull();
+  });
+
+  it.each([
+    [400, true],
+    [422, true],
+    [429, false],
+    [503, false],
+    [undefined, false],
+  ] as const)("records an Asaas subscription failure with status %s: %s", (status, recorded) => {
+    const captured = captureProblem(
+      entry("warn", "billing.asaas_failed", { tenantId: "org-1", status }),
+      "web",
+      OCCURRED_AT,
+    );
+
+    expect(captured !== null).toBe(recorded);
+  });
+
+  it("records a label that failed on an error of ours, but not a marketplace refusal", () => {
+    const ours = captureProblem(
+      entry("warn", "web.label_refused", { status: 400, code: "UNEXPECTED" }),
+      "web",
+      OCCURRED_AT,
+    );
+    const refused = captureProblem(
+      entry("warn", "web.label_refused", { status: 404, code: "NOT_FOUND" }),
+      "web",
+      OCCURRED_AT,
+    );
+
+    expect(ours).toMatchObject({ area: "orders" });
+    expect(refused).toBeNull();
+  });
+
+  it("records Mercado Pago notices refused for the signature, but not a mismatched id", () => {
+    const signature = captureProblem(
+      entry("warn", "mercado_pago.webhook_rejected", { reason: "signature" }),
+      "web",
+      OCCURRED_AT,
+    );
+    const mismatch = captureProblem(
+      entry("warn", "mercado_pago.webhook_rejected", { reason: "data_id_mismatch" }),
+      "web",
+      OCCURRED_AT,
+    );
+
+    expect(signature).toMatchObject({ area: "payments" });
+    expect(mismatch).toBeNull();
+  });
+
   it("ignores other warnings", () => {
     const captured = captureProblem(
       entry("warn", "web.server_function_refused", {}),

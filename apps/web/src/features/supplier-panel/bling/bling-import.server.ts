@@ -97,14 +97,13 @@ export async function loadBlingOverview(supplierId: string): Promise<BlingOvervi
 
 /**
  * The supplier whose Bling must be reconnected (expired, or a missing permission), for the header
- * notice;
- * null when there is nothing to ask (no Bling, a team visit that cannot reconnect it, all fine).
+ * notice, also during a team visit, which may reconnect it; null when there is nothing to ask (no
+ * Bling, all fine).
  */
 export async function findOwnBlingToReconnect(context: {
   tenantId: string;
-  impersonatedBy: string | null;
 }): Promise<{ supplierId: string } | null> {
-  if (blingCredentials() === null || context.impersonatedBy !== null) {
+  if (blingCredentials() === null) {
     return null;
   }
   const supplier = await findSupplierOfProfile(database, context.tenantId);

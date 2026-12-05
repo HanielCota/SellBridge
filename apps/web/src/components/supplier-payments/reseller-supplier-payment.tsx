@@ -114,10 +114,10 @@ function useCheckoutReturn(shipmentId: string) {
   return confirm.isPending;
 }
 
-/** Pix first: most resellers pay that way. Never boleto, which Asaas cannot refund. */
+/** Card first (decision of 04/12/2026), Pix as the other way. Never boleto, which Asaas cannot refund. */
 const PAY_CHOICES: readonly { method: SupplierPayMethod; label: string; primary: boolean }[] = [
-  { method: "PIX", label: "Pagar com Pix", primary: true },
-  { method: "CREDIT_CARD", label: "Pagar com cartão", primary: false },
+  { method: "CREDIT_CARD", label: "Pagar com cartão", primary: true },
+  { method: "PIX", label: "Pagar com Pix", primary: false },
 ];
 
 function PayButtons({
@@ -294,7 +294,7 @@ function PayNow(props: {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <PayButtons shipmentId={props.shipmentId} onOpened={props.onOpened} />
         <span className="text-sm text-muted-foreground">
-          Pix ou cartão de crédito à vista. O valor fica guardado e só vai para o fornecedor depois
+          Cartão de crédito à vista ou Pix. O valor fica guardado e só vai para o fornecedor depois
           da entrega.
         </span>
       </div>

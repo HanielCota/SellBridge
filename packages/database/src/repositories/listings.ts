@@ -32,6 +32,7 @@ import {
   supplierProducts,
   suppliers,
 } from "../schema/index.ts";
+import type { ShopeeAttributeAnswer } from "@sellbridge/shared/shopee-attributes";
 import { notifyListingFailed } from "./notification-producers.ts";
 import { assertPrivateProductPublication } from "./private-product-publication.ts";
 import { publicationBlockedReason } from "./publication-completion.ts";
@@ -47,6 +48,8 @@ export interface NewListingInput {
   priceCents: number;
   /** The gallery with the AI photos the reseller chose; absent = the supplier's photos. */
   imageUrls?: string[] | null;
+  /** Answers to mandatory Shopee attributes the product sheet leaves unanswered. */
+  shopeeAttributeAnswers?: ShopeeAttributeAnswer[] | null;
 }
 
 export interface CreatedListing {
@@ -407,6 +410,13 @@ export async function findStalePendingTargets(
     .limit(limit);
 }
 
+/** A target the sweep turned into an error, for the log support reads. */
+export interface StalledPublication {
+  readonly tenantId: string;
+  readonly listingTargetId: string;
+  readonly storeId: string;
+}
+
 /**
  * Ends publications stuck in "publishing" since `olderThan`: the worker died mid-call or the
  * result could not be saved. They become "error" (with `listing.failed`) instead of being
@@ -416,7 +426,7 @@ export async function failStalledPublications(
   database: Database,
   olderThan: Date,
   reason: string,
-): Promise<number> {
+): Promise<StalledPublication[]> {
   return database.transaction(async (transaction) => {
     const age = lt(listingTargets.updatedAt, olderThan);
     const publishing = eq(listingTargets.status, "publishing");
@@ -432,7 +442,11 @@ export async function failStalledPublications(
     for (const row of stalled) {
       await recordListingEvent(transaction, "listing.failed", row);
     }
-    return stalled.length;
+    return stalled.map(({ tenantId, listingTargetId, storeId }) => ({
+      tenantId,
+      listingTargetId,
+      storeId,
+    }));
   });
 }
 
@@ -617,6 +631,23 @@ export async function markTargetListingEnded(
 
     return updated.length > 0;
   });
+}
+
+/** The store's publications that are on the air with this marketplace item. */
+export async function listLiveTargetsOfMarketplaceItem(
+  database: Database,
+  input: { storeConnectionId: string; externalItemId: string },
+): Promise<{ id: string; tenantId: string }[]> {
+  return database
+    .select({ id: listingTargets.id, tenantId: listingTargets.tenantId })
+    .from(listingTargets)
+    .where(
+      and(
+        eq(listingTargets.storeConnectionId, input.storeConnectionId),
+        eq(listingTargets.externalId, input.externalItemId),
+        inArray(listingTargets.status, LIVE_TARGET_STATUSES),
+      ),
+    );
 }
 
 /**

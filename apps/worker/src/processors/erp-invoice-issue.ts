@@ -76,41 +76,56 @@ function isLostConnection(error: unknown): boolean {
   return hasErrorCode(error, "CONFLICT") && error.userMessage === BLING_RECONNECT_MESSAGE;
 }
 
+/** The problem the supplier must act on after a failed step; null when a retry comes later. */
+function attentionProblem(work: ShipmentInvoiceWork, error: unknown): string | null {
+  if (error instanceof InvoiceStopError) {
+    return error.problem;
+  }
+  if (error instanceof MissingInvoiceDataError) {
+    return missingDataProblem(error.sku);
+  }
+  if (isLostConnection(error)) {
+    return RECONNECT_PROBLEM;
+  }
+  if (!isRetryableError(error)) {
+    return refusalProblem(error);
+  }
+  if (work.attempts + 1 >= MAX_INVOICE_ATTEMPTS) {
+    return TOO_MANY_ATTEMPTS_PROBLEM;
+  }
+  return null;
+}
+
+/** Stops the note for the supplier, and tells support: the reseller's label may wait on it. */
+async function markAttention(
+  dependencies: ErpInvoiceDependencies,
+  work: ShipmentInvoiceWork,
+  problem: string,
+): Promise<void> {
+  logger.warn("erp.invoice_needs_attention", {
+    invoiceId: work.id,
+    supplierId: work.supplierId,
+    kind: work.kind,
+    reason: problem,
+  });
+  await markShipmentInvoiceAttention(dependencies.database, { invoiceId: work.id, problem });
+}
+
 /** What a failed step leaves: a stop the supplier must act on, or a retry later. */
 async function recordFailure(
   dependencies: ErpInvoiceDependencies,
   work: ShipmentInvoiceWork,
   error: unknown,
 ): Promise<void> {
-  const { database } = dependencies;
-  const invoiceId = work.id;
-  if (error instanceof InvoiceStopError) {
-    await markShipmentInvoiceAttention(database, { invoiceId, problem: error.problem });
-    return;
-  }
-  if (error instanceof MissingInvoiceDataError) {
-    await markShipmentInvoiceAttention(database, {
-      invoiceId,
-      problem: missingDataProblem(error.sku),
-    });
-    return;
-  }
-  if (isLostConnection(error)) {
-    await markShipmentInvoiceAttention(database, { invoiceId, problem: RECONNECT_PROBLEM });
-    return;
-  }
-  if (!isRetryableError(error)) {
-    await markShipmentInvoiceAttention(database, { invoiceId, problem: refusalProblem(error) });
+  const problem = attentionProblem(work, error);
+  if (problem !== null) {
+    await markAttention(dependencies, work, problem);
     return;
   }
   const attempts = work.attempts + 1;
-  if (attempts >= MAX_INVOICE_ATTEMPTS) {
-    await markShipmentInvoiceAttention(database, { invoiceId, problem: TOO_MANY_ATTEMPTS_PROBLEM });
-    return;
-  }
   const now = dependencies.now?.() ?? new Date();
-  await scheduleShipmentInvoiceRetry(database, {
-    invoiceId,
+  await scheduleShipmentInvoiceRetry(dependencies.database, {
+    invoiceId: work.id,
     attempts,
     retryAt: nextInvoiceAttemptAt(attempts, now),
   });
@@ -150,12 +165,17 @@ async function processOne(
       kind: work.kind,
       reason: stop,
     });
-    await markShipmentInvoiceAttention(dependencies.database, {
-      invoiceId,
-      problem: STOP_PROBLEMS[stop],
-      // A sale that did not go ahead needs no note: nothing for the supplier to fix.
-      tellSupplier: stop !== "sale_not_going_ahead",
-    });
+    const problem = STOP_PROBLEMS[stop];
+    // A sale that did not go ahead needs no note: nothing for the supplier to fix.
+    if (stop === "sale_not_going_ahead") {
+      await markShipmentInvoiceAttention(dependencies.database, {
+        invoiceId,
+        problem,
+        tellSupplier: false,
+      });
+      return;
+    }
+    await markAttention(dependencies, work, problem);
     return;
   }
   try {

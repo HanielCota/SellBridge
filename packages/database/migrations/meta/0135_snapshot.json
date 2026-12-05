@@ -1,5 +1,5 @@
 {
-  "id": "606c4e4e-07ee-447e-9d45-afa2ac66340f",
+  "id": "c971e4ae-8094-4b2b-afdf-ad68f0072772",
   "prevId": "272a5d7f-18d5-441e-94b6-bd8991b00dcb",
   "version": "7",
   "dialect": "postgresql",
@@ -2226,12 +2226,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "direct_invoice_kept_at": {
-          "name": "direct_invoice_kept_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3345,6 +3339,12 @@
         "image_urls": {
           "name": "image_urls",
           "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "shopee_attribute_answers": {
+          "name": "shopee_attribute_answers",
+          "type": "jsonb",
           "primaryKey": false,
           "notNull": false
         },

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { logger } from "@sellbridge/shared/logger";
 import {
+  type DeliveryAddress,
   deliveryAddressSchema,
   type LabelFormat,
   type MarketplaceTrackingStatus,
@@ -159,7 +160,7 @@ async function loadSaleShipment(
     path: `/shipments/${encodeURIComponent(String(sale.id))}`,
     init: { accessToken: store.accessToken, headers: { "x-format-new": "true" } },
   });
-  const parsedAddress = parseDeliveryAddress(raw);
+  const { address, addressDraft } = parseDeliveryAddress(raw);
   const shipping = {
     shipmentId: String(raw.id),
     status: raw.status,
@@ -169,7 +170,8 @@ async function loadSaleShipment(
     logisticType: raw.logistic_type,
     trackingCode: raw.tracking_number ?? null,
     carrier: raw.tracking_method ?? null,
-    address: parsedAddress?.success ? parsedAddress.data : null,
+    address,
+    addressDraft,
     ...deliveryTimes(raw.lead_time),
   };
   return { context, refs, shipping };
@@ -262,7 +264,7 @@ export async function readMercadoLivreShippingAddress(
   orderId: string,
 ): Promise<ShippingAddressReading> {
   const { shipping } = await loadSaleShipment(config, store, orderId);
-  return shippingAddressReading(shipping.address);
+  return shippingAddressReading(shipping.addressDraft);
 }
 /** Labels per `/shipment_labels` call, Mercado Livre's limit for `shipment_ids`. */
 const MAX_LABELS_PER_REQUEST = 50;
@@ -449,19 +451,47 @@ export async function getMercadoLivreLabels(
   return { file: { format, bytes }, printed, refused };
 }
 
-function parseDeliveryAddress(raw: z.infer<typeof shippingSchema>) {
-  const address = raw.destination?.shipping_address ?? raw.receiver_address;
-  const parsedAddress = address
-    ? deliveryAddressSchema.safeParse({
-        recipient: raw.destination?.receiver_name ?? address.receiver_name ?? "",
-        street: address.street_name,
-        number: String(address.street_number),
-        complement: address.comment ?? "",
-        postalCode: address.zip_code,
-        neighborhood: address.neighborhood?.name ?? "",
-        city: address.city.name,
-        state: address.state.id.replace(/^BR-/, ""),
-      })
-    : null;
-  return parsedAddress;
+type DeliveryAddressField = keyof DeliveryAddress;
+const DELIVERY_ADDRESS_FIELDS = [
+  "recipient",
+  "street",
+  "number",
+  "complement",
+  "neighborhood",
+  "city",
+  "state",
+  "postalCode",
+] as const satisfies readonly DeliveryAddressField[];
+
+/**
+ * The buyer's address, read field by field: one field the forward form refuses (an empty
+ * district, a phone written in the reference) is left out instead of discarding the whole
+ * address, so the reseller completes only that field. A complement holding contact details is
+ * dropped, since the supplier may not receive them.
+ */
+function parseDeliveryAddress(raw: z.infer<typeof shippingSchema>): {
+  address: DeliveryAddress | null;
+  addressDraft: Partial<DeliveryAddress> | null;
+} {
+  const remote = raw.destination?.shipping_address ?? raw.receiver_address;
+  if (remote === null || remote === undefined) {
+    return { address: null, addressDraft: null };
+  }
+  const candidate: Record<DeliveryAddressField, string> = {
+    recipient: raw.destination?.receiver_name ?? remote.receiver_name ?? "",
+    street: remote.street_name,
+    number: String(remote.street_number),
+    complement: remote.comment ?? "",
+    postalCode: remote.zip_code,
+    neighborhood: remote.neighborhood?.name ?? "",
+    city: remote.city.name,
+    state: remote.state.id.replace(/^BR-/, ""),
+  };
+  const fields = DELIVERY_ADDRESS_FIELDS.flatMap((field) => {
+    const parsed = deliveryAddressSchema.shape[field].safeParse(candidate[field]);
+    return parsed.success ? [[field, parsed.data] as const] : [];
+  });
+  const addressDraft: Partial<DeliveryAddress> = { complement: "", ...Object.fromEntries(fields) };
+  const complete = deliveryAddressSchema.safeParse(addressDraft);
+  return { address: complete.success ? complete.data : null, addressDraft };
 }

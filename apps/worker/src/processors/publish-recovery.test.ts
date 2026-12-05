@@ -1,5 +1,6 @@
 import { and, eq } from "drizzle-orm";
 import { schema } from "@sellbridge/database";
+import { problemsLoggedBy } from "@sellbridge/shared/problem-capture-testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   createTestProduct,
@@ -114,6 +115,27 @@ describe("publish-recovery processor", () => {
       );
     expect(events.map((event) => event.data)).toContainEqual(
       expect.objectContaining({ listingTargetId: stuck, status: "error" }),
+    );
+  });
+
+  it("tells support which publication was stuck, so its listing can be checked on the store", async () => {
+    const now = new Date();
+    const stuck = await createTargetIn("publishing", new Date(now.getTime() - HOUR), "Presa");
+    const recover = createPublishRecoveryProcessor({
+      database,
+      enqueue: async () => {},
+      now: () => now,
+    });
+
+    const problems = await problemsLoggedBy(recover);
+
+    expect(problems).toContainEqual(
+      expect.objectContaining({
+        event: "listing.publication_stalled",
+        area: "publishing",
+        listingTargetId: stuck,
+        message: STALLED_PUBLISHING_REASON,
+      }),
     );
   });
 });

@@ -81,7 +81,7 @@ function PublishProductsLink() {
       <Button asChild>
         <Link to="/catalogo">
           <Icon icon={PublishIcon} aria-hidden="true" />
-          Publicar produtos
+          Nova publicação
         </Link>
       </Button>
     </Hint>

@@ -58,6 +58,8 @@ interface FakeBlingOptions {
   /** The first POST /nfe makes the note, but its answer is lost (Bling times out). */
   loseFirstRemessaAnswer?: boolean;
   hideRemessaAfterTimeout?: boolean;
+  /** The CNPJ Bling holds for the account; the supplier's own (Marca) by default. */
+  companyCnpj?: string | null;
 }
 
 function noteAnswer(note: FakeNote, sku: string) {
@@ -87,6 +89,10 @@ function fakeBling(options: FakeBlingOptions) {
   let remessaMade = false;
   let saleMade = false;
   const routes: Record<string, (url: URL, body: unknown) => Response> = {
+    "GET /Api/v3/empresas/me/dados-basicos": () =>
+      json(200, {
+        data: { id: "company-1", cnpj: options.companyCnpj ?? "11.222.333/0001-81" },
+      }),
     "GET /Api/v3/contatos": () => json(200, { data: [] }),
     "POST /Api/v3/contatos": (_url, body) => {
       const isReseller = Reflect.get(Object(body), "tipo") === "J";
@@ -314,6 +320,21 @@ describe("venda à ordem notes", () => {
       problem: expect.stringContaining("naturezas de operação da venda à ordem"),
     });
     expect(callsTo(bling, "POST /Api/v3/nfe")).toHaveLength(0);
+  });
+
+  it("stops the remessa before making anything in a Bling of another company", async () => {
+    const { shipmentId, sku } = await scenario();
+    const bling = fakeBling({ sku, companyCnpj: "45.723.174/0001-10" });
+
+    await processor(bling)();
+
+    expect(await noteOf(shipmentId, "on_behalf_shipment")).toMatchObject({
+      status: "attention",
+      problem: expect.stringContaining(
+        "O Bling conectado é de outra empresa, CNPJ 45.723.174/0001-10",
+      ),
+    });
+    expect(bling.mock.calls.map(([, init]) => init?.method ?? "GET")).toEqual(["GET"]);
   });
 
   it("finds the remessa an attempt made when Bling's answer was lost", async () => {

@@ -14,6 +14,7 @@ import {
   errorCountsBySection,
   type BrandSection,
 } from "@/features/supplier-panel/brand/brand-sections";
+import { useBrandLogo } from "@/features/supplier-panel/brand/use-brand-logo";
 import { useBrandForm, type BrandFormState } from "@/features/supplier-panel/brand/use-brand-form";
 
 const SECTION_LABELS: Readonly<Record<BrandSection, string>> = {
@@ -106,6 +107,7 @@ export function BrandForm({
   onSectionChange,
 }: BrandFormProps) {
   const form = useBrandForm({ brand, account, onSaved });
+  const logo = useBrandLogo(brand?.logoUrl ?? null);
   if (brand === null) {
     return <NewBrandForm form={form} categoryNames={categoryNames} />;
   }
@@ -125,7 +127,7 @@ export function BrandForm({
               values={form.values}
               errors={form.errors}
               categoryNames={categoryNames}
-              logoUrl={brand.logoUrl}
+              logo={logo}
               onChange={form.change}
             />
             <BrandOrdersCard values={form.values} errors={form.errors} onChange={form.change} />

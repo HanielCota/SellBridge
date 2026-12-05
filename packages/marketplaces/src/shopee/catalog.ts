@@ -3,12 +3,17 @@ import { isNoBrand, normalizedBrandWords } from "@sellbridge/shared/product-bran
 import { readPackageMeasure } from "@sellbridge/shared/shipping-weight";
 import { z } from "zod";
 import { marketplaceError } from "../errors.ts";
+import {
+  BRAZILIAN_PORTUGUESE,
+  type CategoryAttributes,
+  categoryAttributesSchema,
+  listingAttributes,
+} from "./attributes.ts";
 import type { PublishProductInput, StoreCredentials } from "../types.ts";
 import { chooseLeafBelow, type ShopeeCategory } from "./category-match.ts";
 import { requestShop, type ShopeeContext } from "./client.ts";
 
 const id = z.number().int().positive();
-const BRAZILIAN_PORTUGUESE = "pt-br";
 const candidateSchema = z.object({ category_id: z.array(id) });
 const categoryTreeSchema = z.object({
   category_list: z.array(
@@ -21,35 +26,6 @@ const categoryTreeSchema = z.object({
     }),
   ),
 });
-const translatedName = z.object({ language: z.string(), value: z.string() });
-const fieldsSchema = z.object({
-  list: z.array(
-    z.object({
-      category_id: id,
-      attribute_tree: z
-        .array(
-          z.object({
-            attribute_id: id,
-            name: z.string(),
-            mandatory: z.boolean(),
-            multi_lang: z.array(translatedName).nullish(),
-            attribute_info: z.object({ input_type: z.number().int() }),
-            attribute_value_list: z
-              .array(
-                z.object({
-                  value_id: id,
-                  name: z.string(),
-                  multi_lang: z.array(translatedName).nullish(),
-                }),
-              )
-              .nullish(),
-          }),
-        )
-        .nullish(),
-    }),
-  ),
-});
-
 const brandsSchema = z.object({
   brand_list: z.array(
     z.object({
@@ -88,20 +64,6 @@ const channelsSchema = z.object({
   ),
 });
 
-const ATTRIBUTE_ALIASES: Readonly<Record<string, readonly string[]>> = {
-  BRAND: ["marca", "brand"],
-  MODEL: ["modelo", "model"],
-  COLOR: ["cor", "color", "colour"],
-  MAIN_COLOR: ["cor principal", "main color", "cor", "color"],
-  SIZE: ["tamanho", "size"],
-  MATERIAL: ["material"],
-  GENDER: ["genero", "gender"],
-};
-
-/** Words in a Shopee category name that mark clothing or footwear ("Roupas Femininas", "Calçados"). */
-const CLOTHING_OR_FOOTWEAR_STEMS = ["roupa", "calcado", "sapato"] as const;
-/** Answers to a yes/no attribute that mean "no", once accents and case are gone. */
-const NO_ANSWERS: ReadonlySet<string> = new Set(["nao", "no"]);
 /** Guards the walk up the category tree against a parent loop in Shopee data. */
 const MAX_CATEGORY_DEPTH = 10;
 
@@ -109,20 +71,6 @@ const MAX_CATEGORY_DEPTH = 10;
 export interface ListingCategory {
   readonly categoryId: number;
   readonly path: readonly string[];
-}
-
-function normalizeName(name: string) {
-  return normalizedBrandWords(name.replaceAll("_", " "));
-}
-
-function categoryFieldValues(attributes: Readonly<Record<string, string>>, name: string) {
-  const normalized = normalizeName(name);
-  return Object.entries(attributes)
-    .find(
-      ([key]) =>
-        normalizeName(key) === normalized || ATTRIBUTE_ALIASES[key]?.includes(normalized) === true,
-    )?.[1]
-    ?.trim();
 }
 
 export function packageDimensions(input: PublishProductInput) {
@@ -204,14 +152,6 @@ function listingCategory(
   return { categoryId, path };
 }
 
-function isClothingOrFootwear(path: readonly string[]): boolean {
-  return path.some((name) =>
-    normalizeName(name)
-      .split(/[^a-z0-9]+/u)
-      .some((word) => CLOTHING_OR_FOOTWEAR_STEMS.some((stem) => word.startsWith(stem))),
-  );
-}
-
 // Shopee only accepts leaf categories on add_item, but category_recommend may suggest parents.
 async function firstLeafCategory(
   context: ShopeeContext,
@@ -253,110 +193,19 @@ async function firstLeafCategory(
   throw marketplaceError(generalOnlyMessage(choice.options), { retryable: false });
 }
 
-type Category = z.output<typeof fieldsSchema>["list"][number];
-type CategoryAttribute = NonNullable<Category["attribute_tree"]>[number];
-
-/**
- * Shopee asks clothing and footwear in some categories whether they contain Bluetooth, Wi-Fi or
- * radio frequency (the Anatel question), and nothing in the product sheet answers it. Clothes and
- * shoes do not, so they get the "no" option Shopee lists; any other product still has to fill it.
- */
-function radioFrequencyAnswer(
-  attribute: CategoryAttribute,
-  names: readonly string[],
-  clothingOrFootwear: boolean,
-) {
-  const asksRadioFrequency = names.some((name) => normalizeName(name).includes("bluetooth"));
-  if (!clothingOrFootwear || !asksRadioFrequency) {
-    return undefined;
-  }
-
-  return attribute.attribute_value_list?.find((option) =>
-    [option.name, ...(option.multi_lang ?? []).map((entry) => entry.value)].some((label) =>
-      NO_ANSWERS.has(normalizeName(label)),
-    ),
-  );
-}
-
-function listingAttributes(
-  category: Category,
-  attributes: Readonly<Record<string, string>>,
-  clothingOrFootwear: boolean,
-) {
-  return (category.attribute_tree ?? []).flatMap((attribute) => {
-    const name =
-      attribute.multi_lang?.find((entry) => entry.language.toLowerCase() === BRAZILIAN_PORTUGUESE)
-        ?.value ?? attribute.name;
-    const source =
-      categoryFieldValues(attributes, name) ?? categoryFieldValues(attributes, attribute.name);
-    const selected = source
-      ? attribute.attribute_value_list?.find((option) =>
-          [option.name, ...(option.multi_lang ?? []).map((entry) => entry.value)].some(
-            (label) => normalizeName(label) === normalizeName(source),
-          ),
-        )
-      : undefined;
-    if (selected !== undefined) {
-      return [
-        {
-          attribute_id: attribute.attribute_id,
-          attribute_value_list: [{ value_id: selected.value_id }],
-        },
-      ];
-    }
-
-    if (source && [2, 3, 5].includes(attribute.attribute_info.input_type)) {
-      return [
-        {
-          attribute_id: attribute.attribute_id,
-          attribute_value_list: [{ value_id: 0, original_value_name: source }],
-        },
-      ];
-    }
-
-    const defaultAnswer = attribute.mandatory
-      ? radioFrequencyAnswer(attribute, [name, attribute.name], clothingOrFootwear)
-      : undefined;
-    if (defaultAnswer !== undefined) {
-      logger.info("shopee.radio_frequency_answered_no", {
-        categoryId: category.category_id,
-        attributeId: attribute.attribute_id,
-      });
-      return [
-        {
-          attribute_id: attribute.attribute_id,
-          attribute_value_list: [{ value_id: defaultAnswer.value_id }],
-        },
-      ];
-    }
-
-    if (attribute.mandatory) {
-      throw marketplaceError(
-        `Preencha o atributo “${name}” exigido pela Shopee para este produto.`,
-        {
-          retryable: false,
-        },
-      );
-    }
-
-    return [];
-  });
-}
-
-export async function readListingAttributes(
+/** The attributes Shopee knows for one leaf category, in Portuguese. */
+export async function readCategoryAttributes(
   context: ShopeeContext,
   store: StoreCredentials,
-  listing: ListingCategory,
-  input: PublishProductInput,
-) {
-  const { categoryId } = listing;
+  categoryId: number,
+): Promise<CategoryAttributes> {
   const response = await requestShop(context, {
     accessToken: store.accessToken,
     shopId: store.externalShopId,
     method: "GET",
     path: "/api/v2/product/get_attribute_tree",
     payload: "response",
-    schema: fieldsSchema,
+    schema: categoryAttributesSchema,
     query: { category_id_list: String(categoryId), language: BRAZILIAN_PORTUGUESE },
   });
   const category = response.list.find((entry) => entry.category_id === categoryId);
@@ -365,12 +214,21 @@ export async function readListingAttributes(
       retryable: false,
     });
   }
+  return category;
+}
 
-  return listingAttributes(
-    category,
-    input.mercadoLivreAttributes ?? {},
-    isClothingOrFootwear(listing.path),
-  );
+export async function readListingAttributes(
+  context: ShopeeContext,
+  store: StoreCredentials,
+  listing: ListingCategory,
+  input: PublishProductInput,
+) {
+  const category = await readCategoryAttributes(context, store, listing.categoryId);
+  return listingAttributes(category, {
+    sheet: input.mercadoLivreAttributes ?? {},
+    answers: input.shopeeAttributeAnswers ?? [],
+    categoryPath: listing.path,
+  });
 }
 
 export async function readListingBrand(

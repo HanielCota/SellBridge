@@ -174,8 +174,85 @@ function orderOfDownload(body: unknown): string {
   return typeof sn === "string" ? sn : "";
 }
 
+/** A title with this word goes to an electronics category, where Shopee's radio question is open. */
+export const E2E_SHOPEE_ELECTRONIC_WORD = "fone";
+const HOME_LEAF_ID = 100_021;
+const AUDIO_LEAF_ID = 100_031;
+const RADIO_FREQUENCY_ATTRIBUTE = {
+  attribute_id: 41,
+  name: "Contains Bluetooth, Wi-Fi and/or Radio Frequency Technology?",
+  multi_lang: [
+    { language: "pt-br", value: "Contém Bluetooth, Wi-fi e/ou Tecnologia de Radio Frequência?" },
+  ],
+  mandatory: true,
+  attribute_info: { input_type: 1 },
+  attribute_value_list: [
+    { value_id: 501, name: "Sim" },
+    { value_id: 502, name: "Não" },
+  ],
+};
+const CATEGORY_TREE = [
+  {
+    category_id: 100_001,
+    parent_category_id: 0,
+    has_children: true,
+    display_category_name: "Casa e Construção",
+  },
+  {
+    category_id: HOME_LEAF_ID,
+    parent_category_id: 100_001,
+    has_children: false,
+    display_category_name: "Luminárias",
+  },
+  {
+    category_id: 100_002,
+    parent_category_id: 0,
+    has_children: true,
+    display_category_name: "Áudio",
+  },
+  {
+    category_id: AUDIO_LEAF_ID,
+    parent_category_id: 100_002,
+    has_children: false,
+    display_category_name: "Fones de Ouvido",
+  },
+];
+
+function recommendedLeaf(url: URL): number {
+  const title = (url.searchParams.get("item_name") ?? "").toLowerCase();
+  return title.includes(E2E_SHOPEE_ELECTRONIC_WORD) ? AUDIO_LEAF_ID : HOME_LEAF_ID;
+}
+
+/**
+ * The publish screen's calls (cover upload, category, its attributes), shaped like the real
+ * v2.media_space.upload_image, v2.product.category_recommend, get_category and
+ * get_attribute_tree answers the marketplace tests use.
+ */
+function catalogAnswer(url: URL): Response | null {
+  if (url.pathname === "/api/v2/media_space/upload_image") {
+    return success({ image_info: { image_id: "e2e-cover" } });
+  }
+  if (url.pathname === "/api/v2/product/category_recommend") {
+    return success({ category_id: [recommendedLeaf(url)] });
+  }
+  if (url.pathname === "/api/v2/product/get_category") {
+    return success({ category_list: CATEGORY_TREE });
+  }
+  if (url.pathname === "/api/v2/product/get_attribute_tree") {
+    const categoryId = Number(url.searchParams.get("category_id_list"));
+    return success({
+      list: [{ category_id: categoryId, attribute_tree: [RADIO_FREQUENCY_ATTRIBUTE] }],
+    });
+  }
+  return null;
+}
+
 export const shopeeStandIn: FetchLike = async (input, init) => {
   const url = new URL(input);
+  const catalog = url.host === API_HOST ? catalogAnswer(url) : null;
+  if (catalog !== null) {
+    return catalog;
+  }
   const route = routes[url.pathname];
   const isUpload = url.pathname === "/api/v2/order/upload_invoice_doc";
   if (url.host !== API_HOST || (route === undefined && !isUpload)) {
@@ -205,4 +282,10 @@ export const shopeeStandInConfig: ShopeeConfig = {
   partnerKey: "e2e-shopee-key",
   fetchImplementation: shopeeStandIn,
   retry: { retries: 0 },
+  // The fictitious products' photos are never fetched: any cover uploads as a tiny PNG.
+  downloadImage: async () => ({
+    status: 200,
+    contentType: "image/png",
+    bytes: new Uint8Array([137, 80, 78, 71]),
+  }),
 };

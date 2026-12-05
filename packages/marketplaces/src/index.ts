@@ -43,10 +43,12 @@ export {
 export {
   createShopeeConnector,
   getShopeeShippingLabel,
+  readShopeeAttributeQuestions,
   readShopeeBuyerBilling,
   readShopeePickupOptions,
   readShopeeSaleInvoice,
   readShopeeSalePayments,
+  type ShopeeAttributeQuestion,
   type ShopeeConfig,
   uploadShopeeSaleInvoice,
 } from "./shopee/shopee-connector.ts";
@@ -87,3 +89,4 @@ export {
   type MarketplaceQuestionStatus,
 } from "./mercado-livre/questions.ts";
 export { parseMercadoLivreNotice, type MercadoLivreNotice } from "./mercado-livre/webhook.ts";
+export { readMercadoLivreItemEnding } from "./mercado-livre/item-state.ts";

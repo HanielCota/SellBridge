@@ -13,6 +13,7 @@ import {
 import { logger } from "@sellbridge/shared/logger";
 import { appOriginFor } from "@/lib/server/app-origin";
 import { database } from "@/lib/server/database";
+import { recordImpersonatedCall } from "@/lib/server/impersonation";
 import { tokenCipher } from "@/lib/server/marketplaces";
 import { listMemberships, type Membership } from "@/lib/server/membership";
 import { findLiveSession } from "@/lib/server/tenant-session";
@@ -99,10 +100,7 @@ export async function handleMercadoPagoConnectStart(request: Request): Promise<R
   }
   const supplierId = query.data.fornecedor;
   const refusal = paymentAccountLinkRefusal(
-    {
-      supplierIds: requester.profiles.map((profile) => profile.supplierId),
-      impersonatedBy: requester.impersonatedBy,
-    },
+    { supplierIds: requester.profiles.map((profile) => profile.supplierId) },
     supplierId,
   );
   if (refusal !== null) {
@@ -187,14 +185,24 @@ export async function handleMercadoPagoConnectCallback(request: Request): Promis
   }
   const profile = requester.profiles.find((item) => item.supplierId === stateRecord.supplierId);
   const refusal = paymentAccountLinkRefusal(
-    {
-      supplierIds: requester.profiles.map((item) => item.supplierId),
-      impersonatedBy: requester.impersonatedBy,
-    },
+    { supplierIds: requester.profiles.map((item) => item.supplierId) },
     stateRecord.supplierId,
   );
   if (refusal !== null || profile === undefined) {
     return receivingPage(request, refusal ?? "sem_permissao");
+  }
+  // A visit may link or relink it, under the admin's name; nothing is saved when that trail
+  // fails.
+  try {
+    await recordImpersonatedCall({
+      impersonatedBy: requester.impersonatedBy,
+      customerId: requester.userId,
+      functionName: "supplierMercadoPago.connect",
+      method: "POST",
+    });
+  } catch (error) {
+    logger.warn("mercado_pago.link_not_recorded", { supplierId: stateRecord.supplierId, error });
+    return receivingPage(request, "falhou", profile.slug);
   }
   const outcome = await saveAccount({
     supplierId: stateRecord.supplierId,
