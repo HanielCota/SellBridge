@@ -277,10 +277,12 @@ async function handleLabel(request: Request, orderId: string) {
       CONFLICT: 409,
     };
     const status = isAppError(error) ? (statuses[error.code] ?? 400) : 400;
-    // The reason only: never the token or the request URL.
+    // The reason only: never the token or the request URL. An error of ours keeps its message,
+    // which support needs; it is scrubbed again before the Problemas page stores it.
     logger.warn("web.label_refused", {
       status,
       code: isAppError(error) ? error.code : "UNEXPECTED",
+      ...(isAppError(error) ? {} : { error }),
     });
     const message = isAppError(error) ? error.userMessage : "Não foi possível gerar a etiqueta";
     if (isLabelReaderRequest(request)) {

@@ -407,6 +407,13 @@ export async function findStalePendingTargets(
     .limit(limit);
 }
 
+/** A target the sweep turned into an error, for the log support reads. */
+export interface StalledPublication {
+  readonly tenantId: string;
+  readonly listingTargetId: string;
+  readonly storeId: string;
+}
+
 /**
  * Ends publications stuck in "publishing" since `olderThan`: the worker died mid-call or the
  * result could not be saved. They become "error" (with `listing.failed`) instead of being
@@ -416,7 +423,7 @@ export async function failStalledPublications(
   database: Database,
   olderThan: Date,
   reason: string,
-): Promise<number> {
+): Promise<StalledPublication[]> {
   return database.transaction(async (transaction) => {
     const age = lt(listingTargets.updatedAt, olderThan);
     const publishing = eq(listingTargets.status, "publishing");
@@ -432,7 +439,11 @@ export async function failStalledPublications(
     for (const row of stalled) {
       await recordListingEvent(transaction, "listing.failed", row);
     }
-    return stalled.length;
+    return stalled.map(({ tenantId, listingTargetId, storeId }) => ({
+      tenantId,
+      listingTargetId,
+      storeId,
+    }));
   });
 }
 
