@@ -3,7 +3,12 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { suppliers } from "../schema/index.ts";
 import { createTestDatabase, createTestTenants } from "../testing/fixtures.ts";
-import { createSupplierBrand, getSupplierBrand, updateSupplierBrand } from "./supplier-brand.ts";
+import {
+  createSupplierBrand,
+  getSupplierBrand,
+  setSupplierBrandLogo,
+  updateSupplierBrand,
+} from "./supplier-brand.ts";
 
 const database = createTestDatabase();
 let tenants: Awaited<ReturnType<typeof createTestTenants>>;
@@ -108,6 +113,28 @@ describe("supplier brand", () => {
   it("says when the profile has no brand to update", async () => {
     await expect(
       updateSupplierBrand(database, { organizationId: tenantAt(1), values: BRAND }),
+    ).rejects.toMatchObject({ code: "NOT_FOUND" });
+  });
+
+  it("sets and clears the logo of the profile's own brand only", async () => {
+    const other = await getSupplierBrand(database, tenantAt(0));
+    const logoUrl = "https://app.sellbridge.test/api/marcas/logos/x/logo.png";
+
+    const set = await setSupplierBrandLogo(database, { organizationId: tenantAt(3), logoUrl });
+    const cleared = await setSupplierBrandLogo(database, {
+      organizationId: tenantAt(3),
+      logoUrl: null,
+    });
+
+    expect(set.previousLogoUrl).toBeNull();
+    expect(cleared.previousLogoUrl).toBe(logoUrl);
+    expect((await getSupplierBrand(database, tenantAt(3)))?.logoUrl).toBeNull();
+    expect(await getSupplierBrand(database, tenantAt(0))).toEqual(other);
+  });
+
+  it("refuses a logo for a profile without a brand", async () => {
+    await expect(
+      setSupplierBrandLogo(database, { organizationId: tenantAt(1), logoUrl: null }),
     ).rejects.toMatchObject({ code: "NOT_FOUND" });
   });
 });

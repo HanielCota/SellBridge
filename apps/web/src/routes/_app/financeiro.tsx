@@ -21,6 +21,7 @@ import { formatDateRange } from "@/features/reports/dashboard-metrics";
 import { opensStatement } from "@/features/reports/financial-pages";
 import { financialExportUrl, financialsQueryOptions } from "@/features/reports/reports.queries";
 import { errorMessage } from "@/lib/errors";
+import { SALES_MONEY_OVERVIEW } from "@/features/orders/sale-money-note";
 import { prefetchOnServer } from "@/lib/prefetch";
 import { cn } from "@/lib/utils";
 import { useTabProfileLink } from "@/lib/tab-profile";
@@ -97,6 +98,7 @@ function FinancialSummaryPage() {
         title="Financeiro"
         description="O período em resumo: quanto entrou, para onde foi, o que mais vendeu e os últimos pedidos."
       />
+      <p className="-mt-2 mb-6 max-w-2xl text-sm font-medium">{SALES_MONEY_OVERVIEW}</p>
       <FinancialSummaryContent />
     </>
   );

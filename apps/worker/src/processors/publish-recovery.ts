@@ -66,11 +66,21 @@ async function failStalledPublishing(
   dependencies: PublishRecoveryDependencies,
   now: Date,
 ): Promise<number> {
-  return failStalledPublications(
+  const stalled = await failStalledPublications(
     dependencies.database,
     millisecondsBefore(now, STALLED_PUBLISHING_MILLISECONDS),
     STALLED_PUBLISHING_REASON,
   );
+  // One line per target: support must see which listing may exist on the marketplace unsaved.
+  for (const { tenantId, listingTargetId, storeId } of stalled) {
+    logger.warn("listing.publication_stalled", {
+      tenantId,
+      listingTargetId,
+      storeConnectionId: storeId,
+      reason: STALLED_PUBLISHING_REASON,
+    });
+  }
+  return stalled.length;
 }
 
 /**

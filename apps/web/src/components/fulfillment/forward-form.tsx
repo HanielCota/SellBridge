@@ -16,6 +16,7 @@ import {
 import type { forwardOrderFn } from "@/features/fulfillment/fulfillment.functions";
 import { marketplaceAddressNote } from "@/features/fulfillment/marketplace-address-note";
 import { payLaterSentence } from "@/features/orders/order-next-step";
+import { saleMoneySentence } from "@/features/orders/sale-money-note";
 import {
   AddressCheck,
   FORWARD_FIELD_ID_PREFIX,
@@ -235,6 +236,7 @@ function SendCheck({ detail, state }: { detail: Detail; state: ForwardState }) {
       <PreparationExplanation
         ownsItems={hasOwnItems(detail)}
         payLater={payLaterSentence(detail.items)}
+        saleMoney={saleMoneySentence(detail.order.marketplace)}
       />
     </div>
   );
@@ -288,9 +290,11 @@ function ForwardButton({
 function PreparationExplanation({
   ownsItems,
   payLater,
+  saleMoney,
 }: {
   ownsItems: boolean;
   payLater: string | null;
+  saleMoney: string;
 }) {
   const split = ownsItems
     ? "Você prepara e envia seus produtos; cada fornecedor recebe apenas os itens dele."
@@ -302,6 +306,7 @@ function PreparationExplanation({
           {payLater} O dinheiro fica guardado e só vai para o fornecedor depois da entrega.
         </p>
       )}
+      <p>{saleMoney}</p>
       <p className="text-xs text-muted-foreground">{split}</p>
     </div>
   );
