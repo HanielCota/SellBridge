@@ -266,6 +266,14 @@ async function editableItemStatus(
   return status;
 }
 
+function comparableOption(option: string): string {
+  return option.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+}
+
+function sameOption(shown: string, sent: string): boolean {
+  return comparableOption(shown) === comparableOption(sent);
+}
+
 /** The variations once Shopee shows them all, or null while some are missing. */
 function matchedModels(
   actual: z.output<typeof modelListSchema>,
@@ -283,16 +291,13 @@ function matchedModels(
       return [];
     }
 
-    const options = new Map(
-      tiers.map(({ name, option_list }, index) => [
-        name,
-        option_list[row.tier_index?.[index] ?? -1]?.option,
-      ]),
-    );
-    const matches = expected.tiers.every(
-      ({ name, option_list }, index) =>
-        options.get(name) === option_list[tier_index[index] ?? -1]?.option,
-    );
+    // Tiers come back in the order sent, but Shopee may rename a standardised tier ("Cor" →
+    // "Color") or change an option's case and spacing: comparing names exactly never confirmed.
+    const matches = expected.tiers.every(({ option_list }, index) => {
+      const shown = tiers[index]?.option_list[row.tier_index?.[index] ?? -1]?.option;
+      const sent = option_list[tier_index[index] ?? -1]?.option;
+      return shown !== undefined && sent !== undefined && sameOption(shown, sent);
+    });
 
     return matches
       ? [
