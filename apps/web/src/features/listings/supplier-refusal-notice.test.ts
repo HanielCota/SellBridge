@@ -5,8 +5,9 @@ describe("supplierRefusalNoticeText", () => {
   it("tells the supplier which product, in which store, and what its catalog lacks", () => {
     const text = supplierRefusalNoticeText({
       listingTitle: "Batom matte",
-      storeName: "Ana Casa & Beleza",
-      reason: "Falta no cadastro do fornecedor: Marca.",
+      refusals: [
+        { storeName: "Ana Casa & Beleza", reason: "Falta no cadastro do fornecedor: Marca." },
+      ],
     });
 
     expect(text.subject).toBe("Falta um dado no cadastro: Batom matte");
@@ -19,10 +20,23 @@ describe("supplierRefusalNoticeText", () => {
   it("keeps the subject within what a conversation holds", () => {
     const text = supplierRefusalNoticeText({
       listingTitle: "x".repeat(300),
-      storeName: "Loja",
-      reason: "Falta o CEST no cadastro do fornecedor.",
+      refusals: [{ storeName: "Loja", reason: "Falta o CEST no cadastro do fornecedor." }],
     });
 
     expect(text.subject.length).toBe(120);
+  });
+
+  it("tells what each refused store lacks when several refused it", () => {
+    const text = supplierRefusalNoticeText({
+      listingTitle: "Batom matte",
+      refusals: [
+        { storeName: "Loja Mercado Livre", reason: "Falta o peso no cadastro do fornecedor." },
+        { storeName: "Loja Shopee", reason: "Falta o GTIN no cadastro do fornecedor." },
+      ],
+    });
+
+    expect(text.body).toContain('O anúncio "Batom matte" não foi publicado nestas lojas:');
+    expect(text.body).toContain("- Loja Mercado Livre: Falta o peso no cadastro do fornecedor.");
+    expect(text.body).toContain("- Loja Shopee: Falta o GTIN no cadastro do fornecedor.");
   });
 });

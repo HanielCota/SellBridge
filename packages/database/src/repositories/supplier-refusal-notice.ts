@@ -6,9 +6,10 @@ import { listings, listingTargets, storeConnections, supplierProducts } from "..
 /** A refusal only the supplier can correct, with what the reseller's notice tells them. */
 export interface SupplierRefusal {
   listingTitle: string;
-  reason: string;
+  /** Each refused store the supplier was not told about yet, with what it refused. */
+  refusals: { storeName: string; reason: string }[];
+  /** The first of those stores: the conversation with the supplier is about it. */
   storeConnectionId: string;
-  storeName: string;
   supplierId: string;
   /** Every refused store of the listing the supplier was not told about yet. */
   targetIds: string[];
@@ -62,9 +63,8 @@ export async function findSupplierRefusal(
   }
   return {
     listingTitle: first.listingTitle,
-    reason: first.reason ?? "",
+    refusals: pending.map((row) => ({ storeName: row.storeName, reason: row.reason ?? "" })),
     storeConnectionId: first.storeConnectionId,
-    storeName: first.storeName,
     supplierId: first.supplierId,
     targetIds: pending.map((row) => row.targetId),
   };

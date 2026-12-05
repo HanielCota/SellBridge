@@ -24,12 +24,16 @@ import {
 const database = createTestDatabase();
 let tenants: Awaited<ReturnType<typeof createTestTenantPair>>;
 let storeA = "";
+let storeA2 = "";
 const productCleanups: (() => Promise<void>)[] = [];
 const NOW = new Date("2026-12-05T13:00:00Z");
 
 beforeAll(async () => {
   tenants = await createTestTenantPair(database);
   storeA = (
+    await upsertStoreConnection(database, testStoreInput(tenants.tenantA, `shop-${randomUUID()}`))
+  ).id;
+  storeA2 = (
     await upsertStoreConnection(database, testStoreInput(tenants.tenantA, `shop-${randomUUID()}`))
   ).id;
 });
@@ -43,7 +47,7 @@ afterAll(async () => {
 });
 
 /** A listing of tenant A refused on its store, with who has to act on it. */
-async function refusedListing(fixedBy: "supplier" | "title" | null) {
+async function refusedListing(fixedBy: "supplier" | "title" | null, stores = [storeA]) {
   const product = await createTestSupplierProduct(database, {
     sku: `NOTICE-${randomUUID().slice(0, 8)}`,
     title: "Batom matte",
@@ -60,18 +64,25 @@ async function refusedListing(fixedBy: "supplier" | "title" | null) {
       description: "Descrição",
       priceCents: 2500,
     },
-    [storeA],
+    stores,
   );
   const [targetId] = created.targetIds;
   if (targetId === undefined) {
     throw new Error("target not created");
   }
-  await claimTargetForPublishing(database, targetId);
-  await markTargetFailed(database, targetId, "Falta no cadastro do fornecedor: Marca.", {
-    final: true,
-    fixedBy,
-  });
-  return { listingId: created.listingId, targetId, supplierId: product.supplierId };
+  for (const id of created.targetIds) {
+    await claimTargetForPublishing(database, id);
+    await markTargetFailed(database, id, "Falta no cadastro do fornecedor: Marca.", {
+      final: true,
+      fixedBy,
+    });
+  }
+  return {
+    listingId: created.listingId,
+    targetId,
+    targetIds: created.targetIds,
+    supplierId: product.supplierId,
+  };
 }
 
 async function targetOf(targetId: string) {
@@ -93,11 +104,20 @@ describe("telling the supplier about a refusal of its data", () => {
 
     expect(refusal).toMatchObject({
       listingTitle: "Batom matte",
-      reason: "Falta no cadastro do fornecedor: Marca.",
+      refusals: [{ reason: "Falta no cadastro do fornecedor: Marca." }],
       storeConnectionId: storeA,
       supplierId,
       targetIds: [targetId],
     });
+  });
+
+  it("brings what every refused store lacks, since all of them are marked as told", async () => {
+    const { listingId, targetIds } = await refusedListing("supplier", [storeA, storeA2]);
+
+    const refusal = await findSupplierRefusal(database, tenants.tenantA, listingId);
+
+    expect(refusal.refusals).toHaveLength(2);
+    expect(refusal.targetIds.toSorted()).toEqual([...targetIds].toSorted());
   });
 
   it("never finds another tenant's listing", async () => {
