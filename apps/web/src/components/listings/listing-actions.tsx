@@ -27,6 +27,7 @@ import {
 import {
   listingNamedState,
   listingRunState,
+  type ListingNamedState,
   type ListingRunState,
 } from "@/features/listings/listing-health";
 import { useBulkListingActions } from "@/features/listings/use-listing-actions";
@@ -111,7 +112,7 @@ function RunStateChip({
 }: {
   state: ListingRunState;
   /** The word shown, when it differs from the color (a listing the catalog stops). */
-  named?: ListingRunState;
+  named?: ListingNamedState;
 }) {
   return (
     <span
@@ -128,7 +129,7 @@ function RunStateChip({
 }
 
 /** Kept off by a problem: nothing to toggle, so the item explains instead of acting. */
-function UnavailableItem({ named }: { named: ListingRunState }) {
+function UnavailableItem({ named }: { named: ListingNamedState }) {
   return (
     <DropdownMenuItem
       disabled

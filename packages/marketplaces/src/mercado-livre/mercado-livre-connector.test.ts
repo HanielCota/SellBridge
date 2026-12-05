@@ -359,9 +359,7 @@ describe("publishing", () => {
         status: 400,
         causes: ["item.attributes.missing_required"],
       },
-      message: expect.stringMatching(
-        /^Faltam campos da ficha técnica .*: BRAND, MODEL\. Quem preenche é o fornecedor/,
-      ),
+      message: expect.stringMatching(/^Falta no cadastro do fornecedor: BRAND, MODEL.$/),
     });
   });
 
@@ -430,7 +428,7 @@ describe("items closed on Mercado Livre", () => {
 
     await expect(update).rejects.toMatchObject({
       details: { retryable: false, status: 400 },
-      message: expect.stringMatching(/^Faltam campos da ficha técnica/),
+      message: expect.stringMatching(/cadastro do fornecedor/),
     });
     await expect(update).rejects.not.toMatchObject({ details: { listingEnded: true } });
   });
@@ -1487,8 +1485,7 @@ describe("footwear sheet", () => {
       }),
     ).rejects.toMatchObject({
       details: { retryable: false },
-      message:
-        "Faltam campos que o Mercado Livre exige nesta categoria: Tipo de calçado. Quem preenche é o fornecedor, no cadastro do produto. Depois, clique em Tentar de novo.",
+      message: "Falta no cadastro do fornecedor: Tipo de calçado.",
     });
     expect(calls.some((call) => call.url === `${API}/items`)).toBe(false);
   });
@@ -1503,8 +1500,7 @@ describe("footwear sheet", () => {
         mercadoLivreAttributes: { BRAND: "Nuvem", MODEL: "N1", SIZE: "37/38" },
       }),
     ).rejects.toMatchObject({
-      message:
-        "Faltam campos que o Mercado Livre exige nesta categoria: Cor. Quem preenche é o fornecedor, no cadastro do produto. Depois, clique em Tentar de novo.",
+      message: "Falta no cadastro do fornecedor: Cor.",
     });
   });
 });

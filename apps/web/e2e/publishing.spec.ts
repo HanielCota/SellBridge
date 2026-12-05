@@ -214,10 +214,12 @@ test("mostra erro com motivo e permite reprocessar", async ({ page }) => {
   await expect(cardStatus(page, "Não publicado na Loja Recusa")).toBeVisible({
     timeout: STATUS_TIMEOUT,
   });
-  await page.getByRole("button", { name: /Não publicado na Loja Recusa/ }).hover();
-  await expect(page.getByRole("tooltip")).toContainText(
-    "Anúncio recusado: o título contém termos não permitidos",
-  );
+  // The reason is written on the card, with no hover or tap to find it.
+  await expect(
+    page
+      .getByText("Anúncio recusado: o título contém termos não permitidos", { exact: false })
+      .filter({ visible: true }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Tentar de novo" }).click();
   await expect(
