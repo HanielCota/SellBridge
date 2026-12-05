@@ -38,7 +38,12 @@ export async function withBillingLock<Result>(tenantId: string, run: () => Promi
     });
   } catch (error) {
     if (!isAsaasError(error)) throw error;
-    logger.warn("billing.asaas_failed", { error, status: error.status, codes: error.codes });
+    logger.warn("billing.asaas_failed", {
+      tenantId,
+      error,
+      status: error.status,
+      codes: error.codes,
+    });
     throw new AppError("EXTERNAL_PROVIDER", UNREACHABLE_MESSAGE, { cause: error });
   }
 }

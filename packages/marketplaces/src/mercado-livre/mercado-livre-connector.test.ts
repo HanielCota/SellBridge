@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { logger } from "@sellbridge/shared/logger";
+import { problemsLoggedBy } from "@sellbridge/shared/problem-capture-testing";
 import { createMercadoLivreConnector } from "./mercado-livre-connector.ts";
 import { ERROR_FIXTURES } from "./fixtures/errors.ts";
 import { FOOTWEAR_ATTRIBUTES, FOOTWEAR_CATEGORY } from "./fixtures/category-footwear.ts";
@@ -510,6 +511,21 @@ describe("orders", () => {
     await expect(ml.fetchOrder(store, "/orders/1")).rejects.toMatchObject({
       message: "Resposta inesperada do Mercado Livre",
     });
+  });
+
+  it("tells support which field of an unexpected answer Mercado Livre changed", async () => {
+    const { ml } = connector({ [`GET ${API}/orders/1`]: () => json(200, { id: 1 }) });
+
+    const problems = await problemsLoggedBy(() =>
+      ml.fetchOrder(store, "/orders/1").catch(() => null),
+    );
+
+    expect(problems).toContainEqual(
+      expect.objectContaining({
+        event: "mercado_livre.unexpected_response",
+        message: expect.stringMatching(/^Campo ".+" fora do formato esperado em \/orders\/1$/),
+      }),
+    );
   });
 
   it("refuses a resource that is not an order without repeating the notice's text", async () => {

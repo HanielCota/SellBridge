@@ -39,6 +39,8 @@ const RECORDED_WARNINGS: Readonly<Record<string, (fields: Record<string, unknown
   // A buyer's claim on a SellBridge sale: the team sees it open and when the marketplace mediates.
   "claim.opened": () => true,
   "claim.mediation": () => true,
+  // A Bling of another company refused at connection: its notes would go out in that name.
+  "bling.other_company_refused": () => true,
   // A parcel stuck because its supplier has no approved receiving account (rule of 18/11/2026).
   "supplier_payments.receiving_account_missing": () => true,
   // SellBridge's 4% did not reach its Asaas wallet whole, or the hourly check could not read it all.
@@ -54,7 +56,44 @@ const RECORDED_WARNINGS: Readonly<Record<string, (fields: Record<string, unknown
   "store.order_check_without_access": () => true,
   "erp.catalog_read_unconfigured": () => true,
   "erp.catalog_export_unconfigured": () => true,
+  // Failures that leave a reseller stuck with no one told (inventory of 04/12/2026).
+  "listing.shopee_group_failed": (fields) => fields.final === true,
+  "listing.publication_stalled": () => true,
+  "erp.invoice_needs_attention": () => true,
+  "erp.token_refresh_failed": (fields) => fields.expired === true,
+  "reseller_invoice.issue_stopped": () => true,
+  // A cancelled order needs no note; any other skip leaves the sale without our note on Shopee.
+  "shopee.invoice_not_taken": (fields) => fields.orderStatus !== "CANCELLED",
+  "shopee.unexpected_response": () => true,
+  "mercado_livre.unexpected_response": () => true,
+  "tiktok_shop.unexpected_response": () => true,
+  "mercado_livre.fee_quote_failed": () => true,
+  "supplier_panel.mercado_livre_lookup_failed": () => true,
+  "shipment.tracking_failed": () => true,
+  "claim.sweep_claim_failed": () => true,
+  "claim.sweep_store_failed": () => true,
+  "web.label_refused": (fields) => fields.code === "UNEXPECTED",
+  // An Asaas refusal (4xx) will not pass on a retry: the reseller cannot subscribe until fixed.
+  "billing.asaas_failed": (fields) => isPermanentRefusalStatus(fields.status),
+  "asaas.plan_charges_incomplete": () => true,
+  "mercado_pago.payment_refused": () => true,
+  "mercado_pago.payment_mismatch": () => true,
+  // A payment notice refused for its token or signature: every notice after it is lost too.
+  "asaas.notice_unauthorized": () => true,
+  "billing.notice_unauthorized": () => true,
+  "mercado_pago.webhook_rejected": (fields) => fields.reason === "signature",
 };
+
+const TOO_MANY_REQUESTS_STATUS = 429;
+
+function isPermanentRefusalStatus(status: unknown): boolean {
+  return (
+    typeof status === "number" &&
+    status >= 400 &&
+    status < 500 &&
+    status !== TOO_MANY_REQUESTS_STATUS
+  );
+}
 
 interface AreaRule {
   area: ProblemArea;

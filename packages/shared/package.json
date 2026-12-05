@@ -29,6 +29,7 @@
     "./supplier-fiscal": "./src/domain/supplier-fiscal.ts",
     "./supplier-invoice": "./src/domain/supplier-invoice.ts",
     "./nfe-access-key": "./src/domain/nfe-access-key.ts",
+    "./bling-company": "./src/domain/bling-company.ts",
     "./nfe-xml": "./src/domain/nfe-xml.ts",
     "./reseller-bling": "./src/domain/reseller-bling.ts",
     "./reseller-invoice": "./src/domain/reseller-invoice.ts",

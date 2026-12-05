@@ -14,6 +14,7 @@ import {
   storedBlingAccess,
   type BlingAppCredentials,
   type BlingClient,
+  type BlingTokens,
 } from "@sellbridge/marketplaces/bling";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
@@ -27,6 +28,28 @@ const limiter = createBlingRateLimiter({ sharedSlots: sharedRateSlots("bling") }
 
 export function blingCredentials(): BlingAppCredentials | null {
   return blingCredentialsFrom(environment);
+}
+
+/**
+ * The CNPJ Bling holds for the account behind tokens just traded for a consent code, read before
+ * they are saved; null when the account has none.
+ */
+export async function freshBlingAccountCnpj(
+  accountKey: string,
+  tokens: BlingTokens,
+): Promise<string | null> {
+  const client = createBlingClient({
+    http: { fetchImplementation: fetch },
+    limiter,
+    access: {
+      accountKey,
+      currentTokens: async () => tokens,
+      refresh: async () => {
+        throw new Error("Tokens just traded for a Bling consent code need no refresh");
+      },
+    },
+  });
+  return client.getCompanyCnpj();
 }
 
 /** A Bling client acting on the supplier's connected account. */

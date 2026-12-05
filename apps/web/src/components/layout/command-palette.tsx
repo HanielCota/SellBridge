@@ -33,10 +33,10 @@ const ACTIONS: ActionCommand[] = [
     keywords: "adicionar marketplace integrar mercado livre shopee tiktok",
   },
   {
-    label: "Publicar produto",
+    label: "Nova publicação",
     href: "/catalogo",
     icon: AddCircleIcon,
-    keywords: "anunciar novo anúncio vender",
+    keywords: "publicar produto anunciar novo anúncio vender",
   },
 ];
 

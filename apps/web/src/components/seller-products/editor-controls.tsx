@@ -162,13 +162,13 @@ function PublishCatalogLink({ form, settled }: Pick<ControlsProps, "form" | "set
   if (!settled || form.saved?.reviewStatus !== "approved" || !form.saved.active)
     return (
       <Button variant="secondary" disabled>
-        Publicar produto
+        Nova publicação
       </Button>
     );
   return (
     <Button asChild variant="secondary">
       <Link to="/publicacoes/nova" search={{ productId: form.saved.id }}>
-        Publicar produto
+        Nova publicação
       </Link>
     </Button>
   );
