@@ -2,10 +2,10 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { fetchesLabelOnOpen, type LabelMarketplace } from "@/features/fulfillment/forward-steps";
+import { labelFailure } from "@/features/fulfillment/label-failure";
 import { readLabelAddress } from "@/features/fulfillment/label-file";
 import { fetchMarketplaceLabel } from "@/features/fulfillment/label-reader";
 import type { LabelAddress } from "@/features/fulfillment/shipping-label";
-import { errorMessage } from "@/lib/errors";
 import { useTabProfileLink } from "@/lib/tab-profile";
 import { labelAddressOutcome } from "@/features/fulfillment/label-address-outcome";
 import { LabelImportButton } from "../label-import";
@@ -19,7 +19,7 @@ const FETCH_LABELS: Record<LabelMarketplace, string> = {
 type LabelOutcome =
   | { kind: "read"; message: string; fileUrl: string }
   | { kind: "pickup"; message: string }
-  | { kind: "failed"; message: string };
+  | { kind: "failed"; message: string; nextStep: string };
 
 /**
  * The label step: the marketplace's label is fetched and read in the browser (OCR included) to
@@ -112,7 +112,10 @@ function useLabelFetch(
       return { kind: "read", message: read.message, fileUrl: URL.createObjectURL(label.file) };
     },
     onSuccess: setOutcome,
-    onError: (error) => setOutcome({ kind: "failed", message: errorMessage(error) }),
+    onError: (error) => {
+      const failure = labelFailure(error);
+      setOutcome({ kind: "failed", message: failure.headline, nextStep: failure.nextStep });
+    },
   });
   return { fetchLabel, outcome };
 }
@@ -172,7 +175,7 @@ function LabelOutcomeNote({
   return (
     <div role="alert" className="space-y-1 rounded-2xl bg-destructive/10 p-3 text-sm">
       <p className="font-medium text-destructive">{outcome.message}</p>
-      <p>Se você já tem a etiqueta, envie o arquivo. Ou toque em Continuar e digite o endereço.</p>
+      <p>{outcome.nextStep}</p>
     </div>
   );
 }

@@ -51,7 +51,7 @@ function storesSummary(row: ListingOverviewRow): string {
 }
 
 /** Same lines as the catalog card: the price as the headline, cost and margin beneath. */
-function PriceLines({ row, offSale }: { row: ListingOverviewRow; offSale: boolean }) {
+export function PriceLines({ row, offSale }: { row: ListingOverviewRow; offSale: boolean }) {
   const schedule = useFeeSchedule();
   const margin = estimateProfit(
     row.priceCents,
@@ -87,7 +87,7 @@ function PriceLines({ row, offSale }: { row: ListingOverviewRow; offSale: boolea
 }
 
 /** What publishing adds to the catalog card: how the product sold in the last 30 days. */
-function SalesTrend({ row }: { row: ListingOverviewRow }) {
+export function SalesTrend({ row }: { row: ListingOverviewRow }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <HintedText
@@ -104,6 +104,9 @@ function SalesTrend({ row }: { row: ListingOverviewRow }) {
 // Two cards side by side on a phone leave about 130px: the label may wrap and the icon gives way.
 const NARROW_CARD_BUTTON = "h-auto min-h-9 whitespace-normal max-sm:px-2";
 const NARROW_CARD_ICON = "max-sm:hidden";
+// Inside the refusal block the buttons sit on its pink: a card-colored face keeps them readable.
+const NOTICE_BUTTON =
+  "w-full sm:w-auto sm:min-h-8 sm:h-8 bg-card shadow-xs hover:bg-card/80 dark:bg-card dark:hover:bg-card/80";
 
 function RetryButton({ listingId, className }: { listingId: string; className?: string }) {
   const { retry } = useBulkListingActions();
@@ -130,14 +133,14 @@ function RetryButton({ listingId, className }: { listingId: string; className?: 
   );
 }
 
-function NotifySupplierButton({ listingId }: { listingId: string }) {
+function NotifySupplierButton({ listingId, className }: { listingId: string; className?: string }) {
   const notify = useNotifySupplier();
   return (
     <Button
       type="button"
       variant="outline"
       size="sm"
-      className={cn(NARROW_CARD_BUTTON, "w-full")}
+      className={cn(NARROW_CARD_BUTTON, "w-full", className)}
       disabled={notify.isPending}
       onClick={() => notify.mutate(listingId)}
     >
@@ -165,35 +168,44 @@ function SupplierNotified({ notifiedAt }: { notifiedAt: Date }) {
  * "Corrigir título" when the title was refused. A Shopee question nothing answered gets
  * "Completar e publicar", which publishes again itself.
  */
-function FailedActions({ row, onEditTitle }: { row: ListingOverviewRow; onEditTitle: () => void }) {
+function FailedActions({
+  row,
+  onEditTitle,
+  inNotice = false,
+}: {
+  row: ListingOverviewRow;
+  onEditTitle: () => void;
+  inNotice?: boolean;
+}) {
+  const noticeButton = inNotice ? NOTICE_BUTTON : "";
   if (needsShopeeAnswers(row)) {
-    return <ShopeeAnswersButton listing={row} className={NARROW_CARD_BUTTON} />;
+    return <ShopeeAnswersButton listing={row} className={cn(NARROW_CARD_BUTTON, noticeButton)} />;
   }
   const fix = failedListingFix(row);
   if (fix.kind === "retry") {
-    return <RetryButton listingId={row.listingId} />;
+    return <RetryButton listingId={row.listingId} className={noticeButton} />;
   }
   if (fix.kind === "supplier" || fix.kind === "supplier_notified") {
     return (
       <div className="grid w-full grid-cols-1 gap-2">
         {fix.kind === "supplier" ? (
-          <NotifySupplierButton listingId={row.listingId} />
+          <NotifySupplierButton listingId={row.listingId} className={noticeButton} />
         ) : (
           <SupplierNotified notifiedAt={fix.notifiedAt} />
         )}
-        <RetryButton listingId={row.listingId} className="w-full" />
+        <RetryButton listingId={row.listingId} className={cn("w-full", noticeButton)} />
       </div>
     );
   }
   // A card is too narrow for both side by side: stack them on the notice's edges.
   return (
     <div className="grid w-full grid-cols-1 gap-2">
-      <RetryButton listingId={row.listingId} className="w-full" />
+      <RetryButton listingId={row.listingId} className={cn("w-full", noticeButton)} />
       <Button
         type="button"
         variant="outline"
         size="sm"
-        className={cn(NARROW_CARD_BUTTON, "w-full")}
+        className={cn(NARROW_CARD_BUTTON, "w-full", noticeButton)}
         onClick={onEditTitle}
       >
         <Icon icon={PenIcon} weight="bold" className={NARROW_CARD_ICON} aria-hidden="true" />
@@ -257,7 +269,13 @@ function MissingDescription({ row }: { row: ListingOverviewRow }) {
 }
 
 /** The catalog's footer, with the publishing status where the catalog has "Publicar". */
-function StatusFooter({ row, onEditTitle }: { row: ListingOverviewRow; onEditTitle: () => void }) {
+export function StatusFooter({
+  row,
+  onEditTitle,
+}: {
+  row: ListingOverviewRow;
+  onEditTitle: () => void;
+}) {
   const health = listingHealth(row);
   const state = listingRunState(row);
   // A pause only alarms when it needs the reseller: a price that no longer pays.
@@ -266,8 +284,9 @@ function StatusFooter({ row, onEditTitle }: { row: ListingOverviewRow; onEditTit
   if (health.tone === "error" && health.reason !== null) {
     return (
       <div className="space-y-2 border-t border-border pt-3">
-        <FailedNotice label={health.label} reason={health.reason} />
-        <FailedActions row={row} onEditTitle={onEditTitle} />
+        <FailedNotice label={health.label} reason={health.reason}>
+          <FailedActions row={row} onEditTitle={onEditTitle} inNotice />
+        </FailedNotice>
         <MissingDescription row={row} />
       </div>
     );

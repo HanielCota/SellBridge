@@ -12,10 +12,23 @@ import {
   type Paginated,
   type Pagination,
 } from "@sellbridge/shared/schemas";
-import { and, count, desc, eq, ilike, inArray, sql, sum, type SQL } from "drizzle-orm";
+import {
+  and,
+  count,
+  countDistinct,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  max,
+  sql,
+  sum,
+  type SQL,
+} from "drizzle-orm";
 import type { Database } from "../client.ts";
 import {
   categories,
+  listingFamilies,
   listings,
   listingTargets,
   orderItems,
@@ -69,6 +82,12 @@ export interface ListingStoreStatus {
   storeDisconnected: boolean;
 }
 
+/** The grouped publication a listing belongs to: one marketplace ad with its variations. */
+export interface ListingFamilyRef {
+  id: string;
+  name: string;
+}
+
 /** One product listing with its status in every store it was sent to. */
 export interface ListingOverviewRow {
   catalogKind?: "supplier" | "seller";
@@ -94,6 +113,11 @@ export interface ListingOverviewRow {
   stores: ListingStoreStatus[];
   /** Why the supplier keeps the product off the marketplaces; null while it can be sold. */
   unavailable: UnavailableReason | null;
+  /** The grouped publication this listing is a variation of; null for a plain product. */
+  family: ListingFamilyRef | null;
+  /** The variation's colour and size: the reseller's choice, else the supplier grid's. */
+  variantColor: string | null;
+  variantSize: string | null;
 }
 
 /** How many listings have at least one store in each status (one listing can count twice). */
@@ -230,12 +254,19 @@ async function selectListingDetails(database: Database, ids: string[]) {
       supplierName: suppliers.name,
       catalogKind: suppliers.catalogKind,
       createdAt: listings.createdAt,
+      familyId: listingFamilies.id,
+      familyName: listingFamilies.name,
+      variantColor: sql<
+        string | null
+      >`coalesce(${listings.variantColor}, ${supplierProducts.color})`,
+      variantSize: sql<string | null>`coalesce(${listings.variantSize}, ${supplierProducts.size})`,
       ...availabilityColumns,
     })
     .from(listings)
     .innerJoin(supplierProducts, eq(supplierProducts.id, listings.supplierProductId))
     .innerJoin(suppliers, eq(suppliers.id, supplierProducts.supplierId))
     .leftJoin(categories, eq(categories.id, supplierProducts.categoryId))
+    .leftJoin(listingFamilies, eq(listingFamilies.id, listings.familyId))
     .where(inArray(listings.id, ids));
 }
 
@@ -341,7 +372,17 @@ async function loadOverviewRows(
     if (!found) {
       return [];
     }
-    const { productActive, supplierActive, supplierOpen, priceCoversCost, ...detail } = found;
+    const {
+      productActive,
+      supplierActive,
+      supplierOpen,
+      priceCoversCost,
+      familyId,
+      familyName,
+      ...detail
+    } = found;
+    const family =
+      familyId === null || familyName === null ? null : { id: familyId, name: familyName };
     const unavailable = unavailableReason({
       productActive,
       supplierActive,
@@ -358,13 +399,37 @@ async function loadOverviewRows(
     const updatedAt = new Date(Math.max(...stores.map((row) => row.updatedAt.getTime())));
     const dailySales = dailySeries(sales.filter((row) => row.listingId === id));
     return [
-      { ...detail, updatedAt, unitsSold: sumOf(dailySales), dailySales, stores, unavailable },
+      {
+        ...detail,
+        updatedAt,
+        unitsSold: sumOf(dailySales),
+        dailySales,
+        stores,
+        unavailable,
+        family,
+      },
     ];
   });
 }
 
-function countWith(status: ListingTargetStatus): SQL<number> {
-  return sql<number>`count(*) filter (where ${inStatusTab(status)})`.mapWith(Number);
+/**
+ * What one entry of the page is: a listing, or (for the reseller's cards) a grouped publication,
+ * whose variations share one card. A plain product is its own group.
+ */
+type Counted = "listing" | "group";
+
+// Qualified by hand: inside a select list Drizzle prints bare column names, which the sales
+// subquery joined in the same select would make ambiguous.
+const groupKey = sql<string>`coalesce(${sql.raw('"listings"."family_id"')}, ${sql.raw('"listings"."id"')})`;
+
+function countedExpression(counted: Counted): SQL {
+  return counted === "group" ? sql`distinct ${groupKey}` : sql`*`;
+}
+
+function countWith(status: ListingTargetStatus, counted: Counted): SQL<number> {
+  return sql<number>`count(${countedExpression(counted)}) filter (where ${inStatusTab(status)})`.mapWith(
+    Number,
+  );
 }
 
 /** Counts for the status tabs: the search applies, the status filter itself does not. */
@@ -372,14 +437,15 @@ async function countByStatus(
   database: Database,
   tenantId: string,
   search: string | undefined,
+  counted: Counted,
 ): Promise<ListingStatusCounts> {
   const where = listingConditions(tenantId, { search });
   const [row] = await database
     .select({
-      all: count(),
-      published: countWith("published"),
-      error: countWith("error"),
-      paused: countWith("paused"),
+      all: counted === "group" ? countDistinct(groupKey) : count(),
+      published: countWith("published", counted),
+      error: countWith("error", counted),
+      paused: countWith("paused", counted),
     })
     .from(listings)
     .where(where);
@@ -403,9 +469,118 @@ export async function listListingOverview(
   const [page, hasActive, statusCounts] = await Promise.all([
     pageOfListingIds(database, where, listingOrder(filters.sort, salesWindow), pagination),
     hasActiveTargets(database, tenantId),
-    countByStatus(database, tenantId, filters.search),
+    countByStatus(database, tenantId, filters.search, "listing"),
   ]);
   const rows = await loadOverviewRows(database, page.ids, salesWindow);
+  return { ...toPaginated(rows, page.total, pagination), hasActive, statusCounts };
+}
+
+/** Units each of the tenant's listings sold in the window, for ranking groups by sales. */
+function salesByListing(database: Database, tenantId: string, salesWindow: SalesWindow) {
+  return database
+    .select({
+      listingId: listingTargets.listingId,
+      units: sql<number>`sum(${orderItems.quantity})`.as("units"),
+    })
+    .from(orderItems)
+    .innerJoin(orders, eq(orders.id, orderItems.orderId))
+    .innerJoin(
+      listingTargets,
+      and(
+        eq(listingTargets.id, orderItems.listingTargetId),
+        eq(listingTargets.tenantId, orderItems.tenantId),
+      ),
+    )
+    .where(
+      and(
+        eq(listingTargets.tenantId, tenantId),
+        orderedWithin(salesWindow),
+        isCountedOrder(orders.status),
+      ),
+    )
+    .groupBy(listingTargets.listingId)
+    .as("sales");
+}
+
+/** One page of groups: a grouped publication counts once, however many variations it has. */
+async function pageOfGroupKeys(
+  database: Database,
+  tenantId: string,
+  salesWindow: SalesWindow,
+  { filters, pagination }: { filters: ListingOverviewFilters; pagination: Pagination },
+): Promise<{ keys: string[]; total: number }> {
+  const where = listingConditions(tenantId, filters);
+  const sales = salesByListing(database, tenantId, salesWindow);
+  const scoped = database
+    .select({
+      key: sql<string>`${groupKey}`.as("group_key"),
+      createdAt: sql<Date>`${listings.createdAt}`.as("listed_at"),
+      units: sql<number>`coalesce(${sales.units}, 0)`.as("units_sold"),
+    })
+    .from(listings)
+    .leftJoin(sales, eq(sales.listingId, listings.id))
+    .where(where)
+    .as("scoped");
+  const newestFirst = [desc(max(scoped.createdAt)), desc(scoped.key)];
+  const order =
+    filters.sort === "best_selling"
+      ? [desc(sql`sum(${scoped.units})`), ...newestFirst]
+      : newestFirst;
+  const [rows, totals] = await Promise.all([
+    database
+      .select({ key: scoped.key })
+      .from(scoped)
+      .groupBy(scoped.key)
+      .orderBy(...order)
+      .limit(pagination.pageSize)
+      .offset((pagination.page - 1) * pagination.pageSize),
+    database
+      .select({ total: countDistinct(groupKey) })
+      .from(listings)
+      .where(where),
+  ]);
+  return { keys: rows.map((row) => row.key), total: totals.at(0)?.total ?? 0 };
+}
+
+/** Every listing of the groups, a group's variations together and in the order they were published. */
+async function listingIdsOfGroups(
+  database: Database,
+  tenantId: string,
+  keys: readonly string[],
+): Promise<string[]> {
+  if (keys.length === 0) {
+    return [];
+  }
+  const members = await database
+    .select({ id: listings.id, key: groupKey })
+    .from(listings)
+    .where(and(eq(listings.tenantId, tenantId), inArray(groupKey, [...keys])))
+    .orderBy(listings.createdAt, listings.id);
+  const position = new Map(keys.map((key, index) => [key, index]));
+  return members
+    .toSorted((left, right) => (position.get(left.key) ?? 0) - (position.get(right.key) ?? 0))
+    .map((member) => member.id);
+}
+
+/**
+ * The reseller's Publicações page: paginates grouped publications (one marketplace ad with its
+ * colours) as one entry each and returns every variation of each group, so the page shows them on
+ * one card. The filters pick the groups; a picked group comes with all its variations.
+ */
+export async function listListingCards(
+  database: Database,
+  tenantId: string,
+  filters: ListingOverviewFilters,
+  pagination: Pagination,
+): Promise<ListingOverviewPage> {
+  const salesWindow = salesWindowEndingAt(new Date());
+  const [page, hasActive, statusCounts] = await Promise.all([
+    pageOfGroupKeys(database, tenantId, salesWindow, { filters, pagination }),
+    hasActiveTargets(database, tenantId),
+    countByStatus(database, tenantId, filters.search, "group"),
+  ]);
+  const ids = await listingIdsOfGroups(database, tenantId, page.keys);
+  const rows = await loadOverviewRows(database, ids, salesWindow);
   return { ...toPaginated(rows, page.total, pagination), hasActive, statusCounts };
 }
 

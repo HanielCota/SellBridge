@@ -3,7 +3,7 @@ import {
   requestDescriptionResend,
   countRecentUnitsSold,
   getSellableCatalogProduct,
-  listListingOverview,
+  listListingCards,
   listStoreConnections,
   resetListingErrorsForRetry,
   storesListingProduct,
@@ -70,7 +70,7 @@ export const listListings = createServerFn({ method: "GET" })
   .middleware([tenantMiddleware])
   .validator(listingsSearchSchema)
   .handler(async ({ context, data }) =>
-    listListingOverview(
+    listListingCards(
       database,
       context.tenantId,
       { status: data.status, search: data.query, sort: data.sort },
