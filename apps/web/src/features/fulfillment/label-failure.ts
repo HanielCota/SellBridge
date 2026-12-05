@@ -1,13 +1,8 @@
-import { CONNECTION_ERROR_MESSAGE } from "@/lib/errors";
-
-const CONNECTION_FAILURE_PATTERN = /failed to fetch|networkerror|load failed/i;
+import { CONNECTION_ERROR_MESSAGE, errorMessage } from "@/lib/errors";
 
 /** What the reseller reads when the label could not be fetched: what happened, then what to do. */
 export function labelFailure(error: unknown): { headline: string; nextStep: string } {
-  const isConnectionFailure =
-    error instanceof Error && error.name === "TypeError"
-      ? CONNECTION_FAILURE_PATTERN.test(error.message)
-      : false;
+  const isConnectionFailure = errorMessage(error) === CONNECTION_ERROR_MESSAGE;
   return {
     headline: isConnectionFailure
       ? CONNECTION_ERROR_MESSAGE
