@@ -1,0 +1,71 @@
+import { describe, expect, it } from "vitest";
+import {
+  isShopeeAttributeRefusal,
+  mergeShopeeAttributeAnswers,
+  shopeeAttributeAnswersSchema,
+  shopeeAttributeRefusal,
+} from "./shopee-attributes.ts";
+
+describe("shopeeAttributeAnswersSchema", () => {
+  it("accepts an option or a typed answer", () => {
+    const parsed = shopeeAttributeAnswersSchema.safeParse([
+      { attributeId: 41, valueId: 502, text: null },
+      { attributeId: 52, valueId: null, text: "Algodão" },
+    ]);
+
+    expect(parsed.success).toBe(true);
+  });
+
+  it("rejects an answer with both an option and a text", () => {
+    const parsed = shopeeAttributeAnswersSchema.safeParse([
+      { attributeId: 41, valueId: 502, text: "Não" },
+    ]);
+
+    expect(parsed.success).toBe(false);
+  });
+
+  it("rejects two answers to the same attribute", () => {
+    const parsed = shopeeAttributeAnswersSchema.safeParse([
+      { attributeId: 41, valueId: 502, text: null },
+      { attributeId: 41, valueId: 501, text: null },
+    ]);
+
+    expect(parsed.success).toBe(false);
+  });
+});
+
+describe("mergeShopeeAttributeAnswers", () => {
+  it("replaces the earlier answer to the same attribute and keeps the others", () => {
+    const merged = mergeShopeeAttributeAnswers(
+      [
+        { attributeId: 41, valueId: 502, text: null },
+        { attributeId: 52, valueId: null, text: "Algodão" },
+      ],
+      [{ attributeId: 41, valueId: 501, text: null }],
+    );
+
+    expect(merged).toEqual([
+      { attributeId: 52, valueId: null, text: "Algodão" },
+      { attributeId: 41, valueId: 501, text: null },
+    ]);
+  });
+});
+
+describe("isShopeeAttributeRefusal", () => {
+  it("recognises the refusal it builds", () => {
+    expect(isShopeeAttributeRefusal(shopeeAttributeRefusal("Material"))).toBe(true);
+  });
+
+  it("recognises the refusal older publications got", () => {
+    const older = "Preencha o atributo “Material” exigido pela Shopee para este produto.";
+
+    expect(isShopeeAttributeRefusal(older)).toBe(true);
+  });
+
+  it.each([null, "A Shopee exige pelo menos uma foto do produto."])(
+    "does not take %j for an attribute refusal",
+    (reason) => {
+      expect(isShopeeAttributeRefusal(reason)).toBe(false);
+    },
+  );
+});

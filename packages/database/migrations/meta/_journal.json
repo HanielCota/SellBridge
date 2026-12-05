@@ -946,6 +946,13 @@
       "when": 1796396104216,
       "tag": "0134_listing_ai_automatic_attempt",
       "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1796420261413,
+      "tag": "0135_listing_shopee_attribute_answers",
+      "breakpoints": true
     }
   ]
 }

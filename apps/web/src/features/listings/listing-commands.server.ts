@@ -1,3 +1,4 @@
+import type { ShopeeAttributeAnswer } from "@sellbridge/shared/shopee-attributes";
 import {
   type CreatedListing,
   findListingPricingScope,
@@ -33,6 +34,7 @@ export interface CreateListingCommand extends DraftOverrides {
   productId: string;
   storeConnectionIds: readonly string[];
   aiPhotos?: readonly ChosenAiPhoto[] | undefined;
+  shopeeAttributeAnswers?: ShopeeAttributeAnswer[] | undefined;
 }
 
 /**
@@ -61,7 +63,11 @@ export async function createListingForTenant(
     channels,
   );
   const imageUrls = await galleryForChosenAiPhotos(tenantId, product, command.aiPhotos ?? []);
-  return publishListing(tenantId, { ...draft, imageUrls }, storeIds);
+  return publishListing(
+    tenantId,
+    { ...draft, imageUrls, shopeeAttributeAnswers: command.shopeeAttributeAnswers ?? null },
+    storeIds,
+  );
 }
 
 /** The repository rejects a price under the fee floor, the same rule creation applies. */
