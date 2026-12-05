@@ -91,6 +91,8 @@ Consultado em 2026-11-17. Serve para conferir se a conta da loja compra no ender
 - `POST` na URL de callback com `{ _id, resource, user_id, topic, application_id, attempts, sent, received }`; tópico de vendas: `orders_v2` (`resource: "/orders/{id}"`).
 - Responder HTTP 200 em até 500 ms e processar depois em fila. Novas tentativas durante 1 h (8 tentativas); perdidas ficam em `GET /missed_feeds?app_id=…` por 2 dias.
 - Não há assinatura. Validação adotada: `application_id` igual ao nosso `client_id` + `user_id` de uma loja conectada; os dados do pedido são sempre buscados na API com o token da loja (o payload nunca é confiável). A documentação lista os IPs de origem para quem quiser filtrar na borda.
+- Aviso de anúncio (tópico `items`, `resource: "/items/{id}"`): chega a cada mudança do anúncio, inclusive as nossas. Só quando o anúncio é uma publicação no ar da loja é que ele é lido de novo (`GET /items/{id}`, conferindo `seller_id`). `status: closed` encerra a publicação (com `sub_status` `deleted`, o motivo diz "excluído"; sem ele, "encerrado"): ela sai de "No ar", perde o "Ver anúncio" e "Tentar de novo" cria um anúncio novo. Os outros estados (`active`, `paused`, `under_review`, `inactive`…) não mudam nada. Se a leitura falhar, nada muda e a fila tenta de novo.
+- **[teste real]** Confirmar com uma conta de verdade: o aviso `items` ao excluir e ao encerrar um anúncio, e se `GET /items/{id}` de um anúncio excluído responde 200 com `status: closed` e `sub_status: ["deleted"]` (hoje lido da página "Busca de itens"; a documentação oficial recusa leitura automática).
 
 ## Reclamações e devoluções (`gerenciar-reclamacoes`, `gerenciar-devolucoes`)
 

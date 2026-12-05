@@ -8,24 +8,11 @@ import {
 const SUPPLIER_ID = "5f0c9a3e-6a1f-4d7e-9a43-8b2d1c3e4f50";
 describe("paymentAccountLinkRefusal", () => {
   test("lets a member of the supplier link its account", () => {
-    expect(
-      paymentAccountLinkRefusal({ supplierIds: [SUPPLIER_ID], impersonatedBy: null }, SUPPLIER_ID),
-    ).toBeNull();
+    expect(paymentAccountLinkRefusal({ supplierIds: [SUPPLIER_ID] }, SUPPLIER_ID)).toBeNull();
   });
 
   test("refuses another supplier's account", () => {
-    expect(paymentAccountLinkRefusal({ supplierIds: [], impersonatedBy: null }, SUPPLIER_ID)).toBe(
-      "sem_permissao",
-    );
-  });
-
-  test("refuses during a team visit, even for the supplier's own account", () => {
-    expect(
-      paymentAccountLinkRefusal(
-        { supplierIds: [SUPPLIER_ID], impersonatedBy: "staff-1" },
-        SUPPLIER_ID,
-      ),
-    ).toBe("visita");
+    expect(paymentAccountLinkRefusal({ supplierIds: [] }, SUPPLIER_ID)).toBe("sem_permissao");
   });
 });
 

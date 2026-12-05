@@ -14,6 +14,7 @@ import {
 } from "@/features/reseller-bling/reseller-bling-oauth.server";
 import { appOriginFor } from "@/lib/server/app-origin";
 import { database } from "@/lib/server/database";
+import { recordImpersonatedCall } from "@/lib/server/impersonation";
 import { tokenCipher } from "@/lib/server/marketplaces";
 import { listMemberships, type Membership } from "@/lib/server/membership";
 import { findLiveSession } from "@/lib/server/tenant-session";
@@ -120,10 +121,7 @@ async function startBlingConnect(request: Request): Promise<Response> {
   }
   const supplierId = query.data.fornecedor;
   const supplierIds = requester.profiles.map((profile) => profile.supplierId);
-  const refusal = erpConnectRefusal(
-    { supplierIds, impersonatedBy: requester.impersonatedBy },
-    supplierId,
-  );
+  const refusal = erpConnectRefusal({ supplierIds }, supplierId);
   if (refusal !== null) {
     return importPage(request, refusal);
   }
@@ -215,12 +213,22 @@ async function finishBlingConnect(request: Request): Promise<Response> {
   }
   const profile = requester.profiles.find((item) => item.supplierId === stateRecord.supplierId);
   const supplierIds = requester.profiles.map((item) => item.supplierId);
-  const refusal = erpConnectRefusal(
-    { supplierIds, impersonatedBy: requester.impersonatedBy },
-    stateRecord.supplierId,
-  );
+  const refusal = erpConnectRefusal({ supplierIds }, stateRecord.supplierId);
   if (refusal !== null || profile === undefined) {
     return importPage(request, refusal ?? "sem_permissao");
+  }
+  // A visit may connect or reconnect it, under the admin's name; nothing is saved when that
+  // trail fails.
+  try {
+    await recordImpersonatedCall({
+      impersonatedBy: requester.impersonatedBy,
+      customerId: requester.userId,
+      functionName: "supplierBling.connect",
+      method: "POST",
+    });
+  } catch (error) {
+    logger.warn("bling.connect_not_recorded", { supplierId: stateRecord.supplierId, error });
+    return importPage(request, "falhou", profile.slug);
   }
   const outcome = await saveConnection({
     supplierId: stateRecord.supplierId,
