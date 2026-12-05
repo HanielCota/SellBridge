@@ -49,7 +49,7 @@ function storesSummary(row: ListingOverviewRow): string {
 }
 
 /** Same lines as the catalog card: the price as the headline, cost and margin beneath. */
-function PriceLines({ row, offSale }: { row: ListingOverviewRow; offSale: boolean }) {
+export function PriceLines({ row, offSale }: { row: ListingOverviewRow; offSale: boolean }) {
   const schedule = useFeeSchedule();
   const margin = estimateProfit(
     row.priceCents,
@@ -85,7 +85,7 @@ function PriceLines({ row, offSale }: { row: ListingOverviewRow; offSale: boolea
 }
 
 /** What publishing adds to the catalog card: how the product sold in the last 30 days. */
-function SalesTrend({ row }: { row: ListingOverviewRow }) {
+export function SalesTrend({ row }: { row: ListingOverviewRow }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <HintedText
@@ -211,7 +211,13 @@ function MissingDescription({ row }: { row: ListingOverviewRow }) {
 }
 
 /** The catalog's footer, with the publishing status where the catalog has "Publicar". */
-function StatusFooter({ row, onEditTitle }: { row: ListingOverviewRow; onEditTitle: () => void }) {
+export function StatusFooter({
+  row,
+  onEditTitle,
+}: {
+  row: ListingOverviewRow;
+  onEditTitle: () => void;
+}) {
   const health = listingHealth(row);
   const state = listingRunState(row);
   // A pause only alarms when it needs the reseller: a price that no longer pays.
