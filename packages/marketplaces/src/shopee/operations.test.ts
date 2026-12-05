@@ -160,6 +160,13 @@ function groupHooks(overrides: Partial<ShopeeModelPublishOptions> = {}) {
   };
 }
 
+function stillBeingCreated() {
+  return refusal(
+    "product.error_busi",
+    "The item is still being created. Please wait 5 seconds before creating variation.",
+  );
+}
+
 function activated() {
   return success({ success_list: [{ item_id: ITEM_ID, unlist: false }] });
 }
@@ -531,6 +538,69 @@ describe("Shopee listing and stock", () => {
           groupHooks({ knownItemId: String(ITEM_ID), variationsStarted: true }),
         ),
       ).rejects.toMatchObject({ details: { retryable: true } });
+    });
+
+    it("sends the colours again after a pause when Shopee says the new item is still being created", async () => {
+      const answers = [stillBeingCreated(), stillBeingCreated()];
+      let initialized = false;
+      const { connector, calls, config } = setup({
+        ...catalogRoutes,
+        "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+        "GET /api/v2/product/get_model_list": () => success(initialized ? SHOWN_GRID : NO_GRID),
+        "POST /api/v2/product/init_tier_variation": () => {
+          const answer = answers.shift();
+          if (answer !== undefined) {
+            return answer;
+          }
+          initialized = true;
+          return success({});
+        },
+        "POST /api/v2/product/unlist_item": activated,
+      });
+      const options = groupHooks();
+
+      await publishModels(connector, COLORS, options);
+
+      expect(calls.filter(({ path }) => path.endsWith("/init_tier_variation"))).toHaveLength(3);
+      expect(config.sleep.mock.calls).toEqual([[5_000], [5_000], [10_000]]);
+      expect(options.recordModels).toHaveBeenCalledOnce();
+    });
+
+    it("tries again later, not for good, when Shopee keeps saying the new item is still being created", async () => {
+      const { connector } = setup({
+        ...catalogRoutes,
+        "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+        "GET /api/v2/product/get_model_list": () => success(NO_GRID),
+        "POST /api/v2/product/init_tier_variation": stillBeingCreated,
+      });
+      const options = groupHooks();
+
+      await expect(publishModels(connector, COLORS, options)).rejects.toMatchObject({
+        details: { retryable: true },
+      });
+
+      expect(options.variationsRejected).toHaveBeenCalledOnce();
+    });
+
+    it("tries again later, not for good, when Shopee refuses to activate every item", async () => {
+      const { connector } = setup({
+        "GET /api/v2/product/get_item_base_info": () => itemStatus("UNLIST"),
+        "GET /api/v2/product/get_model_list": () => success(SHOWN_GRID),
+        "POST /api/v2/product/unlist_item": () =>
+          refusal("product.error_unlist_item_all_failed", "Unlist item all failed."),
+      });
+
+      const failure: unknown = await publishModels(
+        connector,
+        COLORS,
+        groupHooks({ knownItemId: String(ITEM_ID), variationsStarted: true }),
+      ).catch((error: unknown) => error);
+
+      expect(isRetryableError(failure)).toBe(true);
+      expect(failure).toHaveProperty(
+        "message",
+        "A Shopee ainda não ativou o anúncio com variações. O SellBridge tenta de novo sozinho em instantes.",
+      );
     });
 
     it("keeps reading the colours Shopee is still confirming instead of giving up at once", async () => {
