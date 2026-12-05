@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import { logger } from "@sellbridge/shared/logger";
-import { hasMarketplaceCause, LABEL_NOT_READY_CAUSE } from "../errors.ts";
+import { hasMarketplaceCause, isRetryableError, LABEL_NOT_READY_CAUSE } from "../errors.ts";
 import type {
   MarketplaceConnector,
   ShopeeListingModel,
@@ -1123,6 +1123,29 @@ describe("Shopee listing and stock", () => {
     expect(beforeCreate).not.toHaveBeenCalled();
     expect(calls).toHaveLength(1);
     expect(calls[0]?.query.get("item_sku")).toMatch(/^SB-[a-f\d]{24}$/);
+  });
+
+  it("keeps a retry going with a plain message when Shopee refuses the search for the earlier item", async () => {
+    const beforeCreate = vi.fn<() => Promise<void>>(async () => undefined);
+    const { connector } = setup({
+      "GET /api/v2/product/search_item": () => itemStatusRefusal(),
+    });
+
+    const failure: unknown = await connector
+      .publishProduct(STORE, PRODUCT, {
+        creationStartedAt: NOW,
+        beforeCreate,
+        creationRejected: vi.fn<() => Promise<void>>(),
+        creationAbsent: vi.fn<() => Promise<void>>(),
+      })
+      .catch((error: unknown) => error);
+
+    expect(isRetryableError(failure)).toBe(true);
+    expect(failure).toHaveProperty(
+      "message",
+      "A Shopee não deixou conferir o anúncio da tentativa anterior. O SellBridge tenta de novo sozinho em instantes.",
+    );
+    expect(beforeCreate).not.toHaveBeenCalled();
   });
 
   it("blocks photo requests to private addresses before creation", async () => {
