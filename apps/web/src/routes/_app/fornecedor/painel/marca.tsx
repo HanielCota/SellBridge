@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { PageHeader } from "@/components/layout/page-header";
 import { PanelNotice } from "@/components/supplier-panel/panel-notice";
@@ -17,6 +18,7 @@ export const Route = createFileRoute("/_app/fornecedor/painel/marca")({
 function SupplierBrandPage() {
   const { brand, account, categoryNames } = Route.useLoaderData();
   const router = useRouter();
+  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const section = brandSectionOf(Route.useSearch().secao);
   return (
@@ -38,6 +40,8 @@ function SupplierBrandPage() {
         }
         onSaved={async () => {
           await router.invalidate();
+          // Saving venda à ordem turns its Bling notes on: the status under the choice reloads.
+          await queryClient.invalidateQueries({ queryKey: ["supplier-panel"] });
           // A new brand goes on to its first product; an edit stays on the page.
           if (brand === null) {
             await navigate({ to: "/fornecedor/painel/produtos" });

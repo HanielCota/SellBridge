@@ -150,3 +150,8 @@ export function plannedListings(input: {
     isShopee: (storeId) => shopee.has(storeId),
   });
 }
+
+/** Whether any product of the listing already has a size: when none has, the field stays hidden. */
+export function groupHasSizes(products: readonly GroupDraftProduct[]): boolean {
+  return products.some((entry) => entry.size.trim() !== "");
+}

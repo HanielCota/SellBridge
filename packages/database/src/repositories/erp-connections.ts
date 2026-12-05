@@ -8,6 +8,7 @@ import {
   supplierErpConnections,
   supplierProducts,
 } from "../schema/index.ts";
+import { turnOnOnBehalfInvoicing } from "./supplier-invoice-setup.ts";
 
 type ErpConnectionRow = typeof supplierErpConnections.$inferSelect;
 export type ErpProvider = ErpConnectionRow["provider"];
@@ -80,18 +81,16 @@ export async function consumeErpOAuthState(
   return ownerOf(row);
 }
 
-/** Saves the supplier's ERP account as connected; reconnecting replaces the old tokens. */
-export async function upsertErpConnection(
-  database: Database,
-  input: {
-    supplierId: string;
-    provider: ErpProvider;
-    userId: string | null;
-    tokens: ErpTokens;
-    accountName?: string | null;
-  },
-): Promise<ErpConnection> {
-  const values = {
+interface ErpConnectionInput {
+  supplierId: string;
+  provider: ErpProvider;
+  userId: string | null;
+  tokens: ErpTokens;
+  accountName?: string | null;
+}
+
+function connectionValues(input: ErpConnectionInput) {
+  return {
     ...input.tokens,
     accountName: input.accountName ?? null,
     status: "connected" as const,
@@ -101,6 +100,42 @@ export async function upsertErpConnection(
     connectedByUserId: input.userId,
     connectedAt: new Date(),
   };
+}
+
+type ConnectionValues = ReturnType<typeof connectionValues>;
+
+/**
+ * Saves the supplier's ERP account as connected; reconnecting replaces the old tokens. A supplier
+ * on venda à ordem gets its notes on: that model is only chosen with them on.
+ */
+export async function upsertErpConnection(
+  database: Database,
+  input: ErpConnectionInput,
+): Promise<ErpConnection> {
+  const values = connectionValues(input);
+  return await database.transaction(async (transaction) => {
+    const row = await saveConnection(transaction, input, values);
+    const turnedOn = await turnOnOnBehalfInvoicing(
+      transaction,
+      input.supplierId,
+      values.connectedAt,
+    );
+    if (!turnedOn) {
+      return row;
+    }
+    const [current] = await transaction
+      .select()
+      .from(supplierErpConnections)
+      .where(eq(supplierErpConnections.id, row.id));
+    return current ?? row;
+  });
+}
+
+async function saveConnection(
+  database: DatabaseExecutor,
+  input: { supplierId: string; provider: ErpProvider },
+  values: ConnectionValues,
+): Promise<ErpConnection> {
   // Parcels from while the account was not connected stay out of NF-e emission, as when the
   // switch is turned off: the supplier may have issued those notes by hand meanwhile.
   const invoiceEnabledAt = sql`case
