@@ -59,6 +59,56 @@ describe("Mercado Livre shipping", () => {
     });
     expect(request).toHaveBeenCalledTimes(3);
   });
+  it("keeps the address fields Mercado Livre sent when the district is missing", async () => {
+    const destination = {
+      ...shipmentBase.destination,
+      shipping_address: { ...shipmentBase.destination.shipping_address, neighborhood: null },
+    };
+    const { config } = setup({ destination }, [{ id: 123, type: "forward" }]);
+
+    const shipping = await getMercadoLivreShipping(config, store, "55");
+
+    expect(shipping.address).toBeNull();
+    expect(shipping.addressDraft).toEqual({
+      recipient: "Maria Silva",
+      street: "Rua das Flores",
+      number: "10",
+      complement: "",
+      city: "São Paulo",
+      state: "SP",
+      postalCode: "01001000",
+    });
+  });
+  it("drops a phone written in the reference and keeps the rest of the address", async () => {
+    const destination = {
+      ...shipmentBase.destination,
+      shipping_address: {
+        ...shipmentBase.destination.shipping_address,
+        comment: "Portão azul, tel 11 98765-4321",
+      },
+    };
+    const { config } = setup({ destination }, [{ id: 123, type: "forward" }]);
+
+    const shipping = await getMercadoLivreShipping(config, store, "55");
+
+    expect(shipping.address).toMatchObject({
+      recipient: "Maria Silva",
+      neighborhood: "Centro",
+      complement: "",
+    });
+  });
+  it("reads the buyer's address as available when only the district is missing", async () => {
+    const destination = {
+      ...shipmentBase.destination,
+      shipping_address: { ...shipmentBase.destination.shipping_address, neighborhood: null },
+    };
+    const { config } = setup({ destination });
+
+    expect(await readMercadoLivreShippingAddress(config, store, "55")).toMatchObject({
+      kind: "available",
+      address: { street: "Rua das Flores", neighborhood: "" },
+    });
+  });
   it("answers not provided when the sale shipment has no address", async () => {
     const { config } = setup({ receiver_address: null, destination: undefined }, [
       { id: 123, type: "forward" },
