@@ -137,11 +137,11 @@ export function ReportPreview({
 
 function StatementFootnote({ summary }: { summary: SalesSummary }) {
   if (summary.unpaidOrders === 0) {
-    return <>Nenhum pedido aguardando pagamento</>;
+    return <>Nenhum comprador com pagamento pendente</>;
   }
   return (
     <>
-      {plural(summary.unpaidOrders, "pedido aguardando", "pedidos aguardando")} pagamento ·{" "}
+      {plural(summary.unpaidOrders, "pedido esperando", "pedidos esperando")} o comprador pagar ·{" "}
       <span className="tabular-nums">{formatCents(summary.unpaidTotalCents)}</span>
     </>
   );
