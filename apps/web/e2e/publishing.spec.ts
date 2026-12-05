@@ -16,6 +16,7 @@ import {
   setListFilters,
   signUp,
   waitForHydration,
+  waitForListingAi,
 } from "./helpers";
 import { e2eDatabase } from "./database";
 
@@ -25,23 +26,6 @@ const STATUS_TIMEOUT = 20_000;
 /** The status line of a listing card ("No ar na Loja X", "Não publicado na Loja X"...). */
 function cardStatus(page: Page, status: string) {
   return page.getByText(status, { exact: true }).filter({ visible: true });
-}
-
-/**
- * Publishing waits for the AI the form starts on its own (decision of 01/12/2026). The test site
- * has no AI keys, so the automatic description ends as "A IA está desligada"; only then does
- * "Publicar" go through instead of asking to wait.
- */
-async function waitForListingAi(page: Page) {
-  await expect(
-    page
-      .getByText(/^A IA está desligada no momento/)
-      .filter({ visible: true })
-      .first(),
-  ).toBeVisible({ timeout: STATUS_TIMEOUT });
-  await expect(page.getByText(/^A IA está trabalhando/)).toHaveCount(0, {
-    timeout: STATUS_TIMEOUT,
-  });
 }
 
 async function onboardWithBhBeauty(page: Page) {
@@ -93,10 +77,9 @@ async function openPublishFormForFirstProduct(page: Page) {
   await expect(page).toHaveURL(/inStock=true/);
   await page.getByRole("link", { name: "Publicar" }).first().click();
   await expect(page.getByRole("heading", { name: "Nova publicação" })).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await waitForListingAi(page);
   // Decision of 04/12/2026: the form opens on "Margem 30%", a price that profits.
   await expect(page.getByRole("radio", { name: /^Margem 30%/ })).toBeChecked();
-  await waitForListingAi(page);
 }
 
 test("conecta loja simulada, publica produto e acompanha o status", async ({ page }) => {
@@ -109,7 +92,7 @@ test("conecta loja simulada, publica produto e acompanha o status", async ({ pag
   await page.getByLabel("Título").fill("Produto publicado pelo teste E2E");
   await page.getByRole("button", { name: "Publicar" }).click();
 
-  await expect(page).toHaveURL(/\/publicacoes/);
+  await expect(page).toHaveURL(/\/publicacoes(?:\?|$)/);
   await expect(
     page.getByText("Produto publicado pelo teste E2E").filter({ visible: true }),
   ).toBeVisible();
@@ -161,7 +144,7 @@ test("não deixa publicar o mesmo produto duas vezes na mesma loja", async ({ pa
 
   await openPublishFormForFirstProduct(page);
   await page.getByRole("button", { name: "Publicar" }).click();
-  await expect(page).toHaveURL(/\/publicacoes/);
+  await expect(page).toHaveURL(/\/publicacoes(?:\?|$)/);
 
   // Same product again: the store that already has it is shown and cannot be chosen.
   await openPublishFormForFirstProduct(page);
@@ -229,7 +212,7 @@ test("mostra erro com motivo e permite reprocessar", async ({ page }) => {
   await page.getByLabel("Título").fill("Produto recusado [falha] no marketplace");
   await page.getByRole("button", { name: "Publicar" }).click();
 
-  await expect(page).toHaveURL(/\/publicacoes/);
+  await expect(page).toHaveURL(/\/publicacoes(?:\?|$)/);
   await expect(cardStatus(page, "Não publicado na Loja Recusa")).toBeVisible({
     timeout: STATUS_TIMEOUT,
   });
