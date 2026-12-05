@@ -65,22 +65,25 @@ function VariantRow({ row }: { row: ListingOverviewRow }) {
   const failed = listingHealth(row).tone === "error";
   return (
     <li className="space-y-2 py-2">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <ProductVisual
           imageUrl={row.imageUrl}
           title={name}
           categoryName={row.categoryName}
           soldOut={row.stock <= 0}
           compact
-          className="size-10 shrink-0 rounded-lg"
+          // Two cards a row on a phone: the card photo above stands in for the colour thumbnails.
+          className="hidden size-10 shrink-0 rounded-lg sm:flex"
         />
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 basis-20">
           <p className="truncate text-sm font-medium">{name}</p>
           <p className="text-xs text-muted-foreground tabular-nums">
             {row.stock > 0 ? `${row.stock} em estoque` : "Sem estoque"}
           </p>
         </div>
-        <ListingMenu row={row} name={name} inline onEditPrice={() => setIsEditingPrice(true)} />
+        <div className="ml-auto">
+          <ListingMenu row={row} name={name} inline onEditPrice={() => setIsEditingPrice(true)} />
+        </div>
       </div>
       {failed ? <StatusFooter row={row} onEditTitle={() => setIsEditingTitle(true)} /> : null}
       <EditPriceDialog open={isEditingPrice} onOpenChange={setIsEditingPrice} listing={row} />
@@ -111,7 +114,7 @@ function GroupRunButton({ rows }: { rows: readonly ListingOverviewRow[] }) {
         type="button"
         variant="outline"
         size="sm"
-        className="min-h-11 w-full sm:min-h-9"
+        className="h-auto min-h-11 w-full py-2 whitespace-normal sm:min-h-9"
         onClick={() => setOpen(true)}
       >
         {pausing ? "Pausar o anúncio todo" : "Reativar o anúncio todo"}
@@ -209,8 +212,7 @@ export function GroupedListingCard({
         title={family.name}
         categoryName={first.categoryName}
         soldOut={allSoldOut}
-        // Two columns wide: a lower photo keeps the colours above the fold, like the other cards.
-        className="aspect-[16/10] sm:aspect-[16/5]"
+        className="aspect-[16/10]"
       />
       <Hint label={CONTROL_HINTS.selectListings} openOnTap={false}>
         <Checkbox
@@ -220,8 +222,9 @@ export function GroupedListingCard({
           className="absolute top-3 left-3 size-5 bg-background"
         />
       </Hint>
-      <span className="absolute top-3 right-3 rounded-lg bg-background px-2.5 py-1.5 text-xs font-medium">
-        Um anúncio · {plural(rows.length, "cor", "cores")}
+      <span className="absolute top-3 right-3 inline-flex h-8 items-center rounded-lg bg-background px-2.5 text-xs font-medium">
+        <span className="hidden sm:inline">Um anúncio ·&nbsp;</span>
+        {plural(rows.length, "cor", "cores")}
       </span>
       <div className="flex flex-1 flex-col gap-3 p-4">
         <GroupHeading family={family} rows={rows} />

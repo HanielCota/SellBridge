@@ -41,7 +41,7 @@ import { ACTION_ICONS, CONTROL_HINTS } from "@/components/icons/action-icons";
 import { Hint } from "@/components/ui/hint";
 
 /** The catalog's grid, so a product looks the same before and after it is published. */
-const GRID = "grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4";
+const GRID = "grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3";
 const SKELETON_CARDS = 6;
 
 export const Route = createFileRoute("/_app/publicacoes/")({
@@ -301,11 +301,7 @@ function ListingsCards({ data, loadingNext }: { data: ListingsPageData; loadingN
         aria-busy={loadingNext}
       >
         {entries.map((entry) => (
-          // A grouped ad lists its colours: it takes two columns so each colour keeps one line.
-          <li
-            key={entryKey(entry)}
-            className={cn("flex min-w-0", entry.kind === "group" && "col-span-2")}
-          >
+          <li key={entryKey(entry)} className="flex min-w-0">
             <EntryCard
               entry={entry}
               selected={entryRows(entry).every((row) => selection.isSelected(row.listingId))}
