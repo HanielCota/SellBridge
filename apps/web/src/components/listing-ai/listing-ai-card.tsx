@@ -108,10 +108,7 @@ function ListingAiCardHeader() {
         <span className="text-sm font-normal text-muted-foreground">(opcional)</span>
       </CardTitle>
       <p className="text-sm text-muted-foreground">
-        A IA refaz as fotos do fornecedor a partir da própria foto do produto, para o seu anúncio
-        não ficar igual ao de outros revendedores. A capa já é refeita sozinha quando você abre esta
-        tela, sem gastar tentativa. Cada foto pode ser refeita até 3 vezes. Quando dá erro, a
-        tentativa não conta.
+        A IA refaz as fotos para o seu anúncio não ficar igual ao de outros. A capa já vem pronta.
       </p>
     </CardHeader>
   );

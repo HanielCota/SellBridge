@@ -4,6 +4,7 @@ import {
   confirmedGroups,
   type GroupDraft,
   groupDraftProblems,
+  groupHasSizes,
   initialGroupDrafts,
   plannedListings,
 } from "./bulk-group-drafts";
@@ -131,5 +132,27 @@ describe("plannedListings", () => {
 
     // Shopee: one boot listing and the sandal; Mercado Livre: three sizes and the sandal.
     expect(listings).toBe(2 + 4);
+  });
+});
+
+describe("groupHasSizes", () => {
+  // Regression: bags without sizes showed an empty "Tamanho" on every colour, which a reseller
+  // testing in production did not understand.
+  it("says a listing of colours only has no sizes", () => {
+    const products = [
+      { productId: "a", checked: true, color: "Preta", size: "" },
+      { productId: "b", checked: true, color: "Rosa", size: "  " },
+    ];
+
+    expect(groupHasSizes(products)).toBe(false);
+  });
+
+  it("says a listing has sizes when one product has a size", () => {
+    const products = [
+      { productId: "a", checked: true, color: "Preta", size: "" },
+      { productId: "b", checked: true, color: "Preta", size: "32/33" },
+    ];
+
+    expect(groupHasSizes(products)).toBe(true);
   });
 });
