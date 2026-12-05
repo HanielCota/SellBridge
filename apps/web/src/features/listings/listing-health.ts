@@ -11,7 +11,7 @@ export type ListingHealthTone = "live" | "error" | "attention" | "busy" | "pause
 export interface ListingHealth {
   tone: ListingHealthTone;
   label: string;
-  /** Why it is not live, when the marketplace said so. */
+  /** Why it is not live, or what a live store did not take, when the marketplace said so. */
   reason: string | null;
 }
 
@@ -40,6 +40,22 @@ function pauseReasonLabel(paused: readonly ListingStoreStatus[]): string | null 
     paused.find(({ pauseReason }) => pauseReason !== null);
   const reason = store?.pauseReason ?? null;
   return reason === null ? null : LISTING_PAUSE_REASON_LABELS[reason];
+}
+
+/**
+ * Why the marketplace refused the last stock or price update of a selling store: the card still
+ * reads as live, but what it sells there may be out of date. The store is named only when the
+ * listing has several, since the status line above already names a single one.
+ */
+function refusedUpdateReason(stores: readonly ListingStoreStatus[]): string | null {
+  const store = stores.find(({ syncError }) => syncError !== null);
+  if (store === undefined || store.syncError === null) {
+    return null;
+  }
+  if (stores.length === 1) {
+    return store.syncError;
+  }
+  return `${store.storeName}: ${store.syncError}`;
 }
 
 const RECONNECT_REASON = "Reconecte a loja para voltar a vender este produto.";
@@ -96,10 +112,14 @@ export function listingHealth(row: ListingOverviewRow): ListingHealth {
     return {
       tone: "paused",
       label: `Pausado ${whereLabel(paused)}`,
-      reason: pauseReasonLabel(paused),
+      reason: refusedUpdateReason(paused) ?? pauseReasonLabel(paused),
     };
   }
-  return { tone: "live", label: `No ar ${whereLabel(row.stores)}`, reason: null };
+  return {
+    tone: "live",
+    label: `No ar ${whereLabel(row.stores)}`,
+    reason: refusedUpdateReason(row.stores),
+  };
 }
 
 /** The listing's state as one color: running, paused by the seller, or blocked by a problem. */
@@ -118,15 +138,22 @@ export function listingRunState(row: ListingOverviewRow): ListingRunState {
   return RUN_STATES[listingHealth(row).tone];
 }
 
+/** The word a card shows for its state: a listing no store took reads as never published. */
+export type ListingNamedState = ListingRunState | "failed";
+
 /**
  * The state the card names. A live or paused listing the supplier's catalog stops is paused by
  * the rule, not broken: it reads "Pausado", like the tab that counts it, while keeping the
- * problem's color. One that never went live (only failed or queued stores) keeps its run state.
+ * problem's color. A refused one reads "Não publicado", never "Desativado" (which sounds like the
+ * reseller turned it off); one only queued keeps its run state.
  */
-export function listingNamedState(row: ListingOverviewRow): ListingRunState {
+export function listingNamedState(row: ListingOverviewRow): ListingNamedState {
   const countsAsPaused = storesWith(row.stores, ["published", "paused"]).length > 0;
   if (row.unavailable !== null && countsAsPaused) {
     return "paused";
+  }
+  if (listingHealth(row).tone === "error") {
+    return "failed";
   }
   return listingRunState(row);
 }

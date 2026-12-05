@@ -1,5 +1,5 @@
 import type { ListingStoreStatus } from "@sellbridge/database/repositories";
-import type { ListingRunState } from "@/features/listings/listing-health";
+import type { ListingNamedState, ListingRunState } from "@/features/listings/listing-health";
 
 /**
  * One color per state, the same on the card, its ··· button and the menu: green while
@@ -26,11 +26,12 @@ export const RUN_STATE_TINT: Record<ListingRunState, string> = {
   busy: "bg-sky-500/12",
 };
 
-export const RUN_STATE_LABEL: Record<ListingRunState, string> = {
+export const RUN_STATE_LABEL: Record<ListingNamedState, string> = {
   live: "No ar",
   paused: "Pausado",
   off: "Desativado",
   busy: "Publicando",
+  failed: "Não publicado",
 };
 
 /** A single store's status in the same palette as the listing as a whole. */
