@@ -28,6 +28,7 @@ import {
   supplierProducts,
   suppliers,
 } from "../schema/index.ts";
+import { isOnBehalfSupplier } from "./supplier-invoice-setup.ts";
 import { notifyWorkspace } from "./notification-producers.ts";
 import {
   loadOnBehalfInvoiceContext,
@@ -589,11 +590,19 @@ export async function retrySupplierShipmentInvoice(
 /**
  * Turns the ERP's NF-e emission on (from now: earlier parcels stay out) or off. Returns whether
  * the supplier has a connection to change.
+ *
+ * @throws {AppError} When turning it off for a supplier on venda à ordem: there the notes go
+ * out with the model, and stopping them means choosing the direct note in Marca.
  */
 export async function setErpInvoicing(
   database: Database,
   input: { supplierId: string; enabled: boolean; now?: Date },
 ): Promise<boolean> {
+  if (!input.enabled && (await isOnBehalfSupplier(database, input.supplierId))) {
+    throw conflictError(
+      "Na venda à ordem as notas saem sempre pelo seu Bling. Para parar, escolha “Direto para o cliente” em Marca e salve.",
+    );
+  }
   const updated = await database
     .update(supplierErpConnections)
     .set({

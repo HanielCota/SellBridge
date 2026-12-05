@@ -1,5 +1,5 @@
 {
-  "id": "4bd6f505-4a56-4bcc-8827-d0f3bcc3527f",
+  "id": "bc04f044-4062-4820-a514-9f5db407b3fb",
   "prevId": "c971e4ae-8094-4b2b-afdf-ad68f0072772",
   "version": "7",
   "dialect": "postgresql",
@@ -2226,6 +2226,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "direct_invoice_kept_at": {
+          "name": "direct_invoice_kept_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3009,18 +3015,6 @@
         "error_reason": {
           "name": "error_reason",
           "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "error_fixed_by": {
-          "name": "error_fixed_by",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "supplier_notified_at": {
-          "name": "supplier_notified_at",
-          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
