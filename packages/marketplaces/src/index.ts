@@ -5,6 +5,7 @@ export * from "./errors.ts";
 export * from "./http.ts";
 export * from "./registry.ts";
 export { downloadPublicImage } from "./tiktok-shop/image-download.ts";
+export { photoDifference } from "./images/photo-difference.ts";
 export { resolveHostWithDns } from "./tiktok-shop/images.ts";
 export type { MercadoLivreConfig } from "./mercado-livre/client.ts";
 export { createMercadoLivreConnector } from "./mercado-livre/mercado-livre-connector.ts";

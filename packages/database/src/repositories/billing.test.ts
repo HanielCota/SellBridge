@@ -487,6 +487,49 @@ it("gives the free sale back when a paid sale is cancelled or returned", async (
   }
 });
 
+it("keeps sales made before the store was connected out of the free sales", async () => {
+  const { tenantId, cleanup } = await accountCreatedAt(new Date());
+  try {
+    const { id: storeId } = await upsertStoreConnection(
+      database,
+      testStoreInput(tenantId, "older-sales"),
+    );
+    await publishTestProduct(database, catalog.productId, [{ tenantId, storeId }]);
+    const sale = (externalOrderId: string, status: "pending" | "paid", orderedAt: Date) =>
+      upsertMarketplaceOrder(database, tenantId, storeId, {
+        externalOrderId,
+        status,
+        buyerName: "Test Buyer",
+        orderedAt,
+        marketplaceFeeCents: 0,
+        totalCents: 2500,
+        items: [
+          {
+            externalListingId: `EXT-${catalog.productId}-${tenantId}`,
+            title: "Test sale",
+            quantity: 1,
+            unitPriceCents: 2500,
+          },
+        ],
+      });
+    const beforeConnection = new Date(Date.now() - 2 * DAY);
+
+    await sale("old-paid", "paid", beforeConnection);
+    await sale("old-pending", "pending", beforeConnection);
+    await sale("old-pending", "paid", beforeConnection);
+    const newSale = await sale("new-paid", "paid", new Date());
+
+    expect(await findBillingAccess(database, tenantId, RULES)).toEqual({
+      kind: "free",
+      salesUsed: 1,
+    });
+    const stored = await database.query.orders.findFirst({ where: eq(orders.id, newSale.orderId) });
+    expect(stored?.freeSaleSlot).toBe(1);
+  } finally {
+    await cleanup();
+  }
+});
+
 it("gives the free sale back when the parcels show the sale returned", async () => {
   const { tenantId, cleanup } = await accountCreatedAt(new Date());
   try {

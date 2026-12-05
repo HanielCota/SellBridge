@@ -426,3 +426,111 @@ it("publishes one grouped listing of a shop at a time when several arrive togeth
     await supplier.cleanup();
   }
 });
+
+it("creates the grouped item again when Shopee never shows the one an earlier attempt started", async () => {
+  const tenants = await createTestTenants(database, 1);
+  const supplier = await createTestProduct(database, {
+    sku: randomUUID(),
+    title: "Camiseta básica P",
+    stock: 3,
+  });
+  const tenantId = tenants.first;
+
+  try {
+    const [secondShirt] = await database
+      .insert(schema.supplierProducts)
+      .values({
+        supplierId: supplier.supplierId,
+        sku: randomUUID(),
+        title: "Camiseta básica M",
+        costCents: 2000,
+        suggestedPriceCents: 4990,
+        stock: 2,
+      })
+      .returning({ id: schema.supplierProducts.id });
+    if (!secondShirt) {
+      throw new Error("product not created");
+    }
+    const store = await createTestStore(environment, tenantId);
+    await database
+      .update(schema.storeConnections)
+      .set({ marketplace: "shopee" })
+      .where(eq(schema.storeConnections.id, store.id));
+    await database
+      .insert(schema.storeSuppliers)
+      .values({ storeConnectionId: store.id, supplierId: supplier.supplierId });
+    const family = await createListingFamilyWithListings(
+      database,
+      tenantId,
+      {
+        modelId: null,
+        familyName: "Camiseta Básica",
+        billing: null,
+        listings: [supplier.productId, secondShirt.id].map((supplierProductId, index) => ({
+          supplierProductId,
+          title: "Camiseta Básica",
+          description: "Camiseta Básica de algodão.",
+          priceCents: 7990,
+          color: "Branco",
+          size: index === 0 ? "P" : "M",
+        })),
+      },
+      [store.id],
+    );
+    const readTargets = () =>
+      database
+        .select()
+        .from(schema.listingTargets)
+        .where(inArray(schema.listingTargets.id, family.targetIds));
+    const publishShopeeModels = vi
+      .fn<NonNullable<MarketplaceConnector["publishShopeeModels"]>>()
+      .mockImplementationOnce(async (_store, _input, _models, options) => {
+        await options.beforeCreate();
+        throw marketplaceError("Resposta temporariamente indisponível", { retryable: true });
+      })
+      .mockImplementationOnce(async (_store, _input, models, options) => {
+        expect(options.creationStartedAt).toBeInstanceOf(Date);
+        await options.creationAbsent();
+        expect((await readTargets()).map(({ creationStartedAt }) => creationStartedAt)).toEqual([
+          null,
+          null,
+        ]);
+        await options.beforeCreate();
+        const mapped = models.map(({ targetId }, index) => ({
+          targetId,
+          externalId: `801:${index + 1}`,
+          externalUrl: "https://shopee.com.br/product/42/801",
+        }));
+        await options.recordModels(mapped);
+        return mapped;
+      });
+    const publish = createPublishListingProcessor({
+      ...environment,
+      safetyUnits: 0,
+      showcaseUnits: 0,
+      acquireRateLimit: async () => {},
+      connectors: {
+        ...environment.connectors,
+        shopee: { ...environment.connectors.shopee, publishShopeeModels },
+      },
+    });
+    const [firstTargetId] = family.targetIds;
+    if (!firstTargetId) {
+      throw new Error("Publication group was not created");
+    }
+    const job = (attemptsMade: number) => ({
+      data: { tenantId, listingTargetId: firstTargetId },
+      attemptsMade,
+      maxAttempts: 3,
+    });
+
+    await expect(publish(job(0))).rejects.toThrow(/temporariamente/);
+    const outcome = await publish(job(1));
+
+    expect(outcome).toBe("published");
+    expect(publishShopeeModels).toHaveBeenCalledTimes(2);
+  } finally {
+    await tenants.cleanup();
+    await supplier.cleanup();
+  }
+});
