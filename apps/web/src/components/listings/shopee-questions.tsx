@@ -220,7 +220,7 @@ function ShopeeQuestionsPending({ failed }: { readonly failed: boolean }) {
     return (
       <p className="rounded-2xl bg-muted px-3 py-2 text-sm text-muted-foreground">
         Não deu para ver agora o que a Shopee pede. Pode publicar: se ela pedir alguma informação, a
-        publicação mostra o botão “Responder à Shopee”.
+        publicação mostra o botão “Completar e publicar”.
       </p>
     );
   }

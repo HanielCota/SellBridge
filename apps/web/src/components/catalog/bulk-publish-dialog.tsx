@@ -234,7 +234,7 @@ function ShopeeAskLaterNote({
   return (
     <p className="rounded-2xl bg-muted px-3 py-2 text-sm text-muted-foreground">
       Se a Shopee pedir alguma informação sobre um produto, a publicação dele fica em Publicações
-      com o botão “Responder à Shopee”.
+      com o botão “Completar e publicar”.
     </p>
   );
 }

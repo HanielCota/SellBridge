@@ -139,7 +139,7 @@ function AnswersForm({ listingId, onDone }: { listingId: string; onDone: () => v
   return <AnswersFields listingId={listingId} questions={query.data} onDone={onDone} />;
 }
 
-/** "Responder à Shopee": answers what Shopee asked and sends the publication again. */
+/** "Completar e publicar": answers what Shopee asked and sends the publication again. */
 export function ShopeeAnswersDialog({
   open,
   onOpenChange,
@@ -153,10 +153,9 @@ export function ShopeeAnswersDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-5 sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="text-lg">Responder à Shopee</DialogTitle>
+          <DialogTitle className="text-lg">Falta uma informação para a Shopee</DialogTitle>
           <DialogDescription>
-            A Shopee só aceita o anúncio com estas respostas. Depois de responder, publicamos de
-            novo.
+            Sem ela, a Shopee não aceita o anúncio. Depois de preencher, publicamos de novo.
           </DialogDescription>
         </DialogHeader>
         {open ? (
@@ -185,7 +184,7 @@ export function ShopeeAnswersButton({
         className={className}
         onClick={() => setOpen(true)}
       >
-        Responder à Shopee
+        Completar e publicar
       </Button>
       <ShopeeAnswersDialog open={open} onOpenChange={setOpen} listing={listing} />
     </>

@@ -610,7 +610,7 @@ type ShopeeAtSubmit =
 /**
  * The answers to send with a publication that goes to Shopee, or the first question left
  * unanswered. When Shopee cannot be asked, the section already says so and publishing goes on:
- * a refusal then shows "Responder à Shopee" on the card.
+ * a refusal then shows "Completar e publicar" on the card.
  */
 async function shopeeAnswersAtSubmit(
   queryClient: QueryClient,

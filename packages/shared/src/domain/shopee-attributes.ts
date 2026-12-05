@@ -42,7 +42,7 @@ const SHOPEE_ATTRIBUTE_REFUSAL_START = "Preencha o atributo";
 
 /** Why Shopee would refuse the listing: a mandatory attribute nothing answered. */
 export function shopeeAttributeRefusal(attributeName: string): string {
-  return `${SHOPEE_ATTRIBUTE_REFUSAL_START} “${attributeName}” exigido pela Shopee. Toque em “Responder à Shopee” e publique de novo.`;
+  return `${SHOPEE_ATTRIBUTE_REFUSAL_START} “${attributeName}” exigido pela Shopee. Toque em “Completar e publicar”.`;
 }
 
 /** Whether a failed publication was refused for an unanswered Shopee attribute. */

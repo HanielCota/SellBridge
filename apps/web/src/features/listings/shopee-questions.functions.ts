@@ -27,7 +27,7 @@ export const getListingShopeeQuestions = createServerFn({ method: "GET" })
   .validator(z.object({ listingId: z.uuid() }))
   .handler(async ({ context, data }) => listingShopeeQuestions(context.tenantId, data.listingId));
 
-/** "Responder à Shopee": keeps the answers on the publication and sends it to Shopee again. */
+/** "Completar e publicar": keeps the answers on the publication and sends it to Shopee again. */
 export const answerShopeeAndRetryListing = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware])
   .validator(z.object({ listingId: z.uuid(), answers: shopeeAttributeAnswersSchema }))

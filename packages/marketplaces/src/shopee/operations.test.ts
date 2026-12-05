@@ -693,7 +693,7 @@ describe("Shopee listing and stock", () => {
       };
 
       await expect(connector.publishProduct(STORE, foreign, publishHooks())).rejects.toMatchObject({
-        message: expect.stringContaining("Responder à Shopee"),
+        message: expect.stringContaining("Completar e publicar"),
       });
     });
 

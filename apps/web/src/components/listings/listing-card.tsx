@@ -130,7 +130,7 @@ function RetryButton({ listingId, className }: { listingId: string; className?: 
 
 /**
  * The retry, plus "Corrigir título" when the title is what a marketplace may have refused; a
- * Shopee question nothing answered gets "Responder à Shopee", which publishes again itself.
+ * Shopee question nothing answered gets "Completar e publicar", which publishes again itself.
  */
 function FailedActions({ row, onEditTitle }: { row: ListingOverviewRow; onEditTitle: () => void }) {
   if (needsShopeeAnswers(row)) {
