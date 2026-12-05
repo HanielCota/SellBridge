@@ -76,8 +76,8 @@ async function openPublishFormForFirstProduct(page: Page) {
   await page.getByRole("link", { name: "Publicar" }).first().click();
   await expect(page.getByRole("heading", { name: "Nova publicação" })).toBeVisible();
   await page.waitForLoadState("networkidle");
-  // The supplier's suggested price may not pay Mercado Livre's shipping: take one that profits.
-  await page.getByRole("button", { name: /^Margem 25%/ }).click();
+  // Decision of 04/12/2026: the form opens on "Margem 30%", a price that profits.
+  await expect(page.getByRole("radio", { name: /^Margem 30%/ })).toBeChecked();
 }
 
 test("conecta loja simulada, publica produto e acompanha o status", async ({ page }) => {
@@ -235,7 +235,7 @@ test("valida o formulário de publicação e bloqueia preço abaixo do custo", a
 
   await openPublishFormForFirstProduct(page);
   await page.getByLabel("Título").fill("curto");
-  await page.getByLabel("Preço de venda", { exact: true }).fill("0,01");
+  await page.getByLabel("Seu preço", { exact: true }).fill("0,01");
   await page.getByRole("button", { name: "Publicar" }).click();
   await expect(
     page.getByText("O título deve ter ao menos 10 caracteres").filter({ visible: true }),
@@ -250,7 +250,7 @@ test("valida o formulário de publicação e bloqueia preço abaixo do custo", a
   ).toBeVisible();
 
   // One cent above the cost: no longer below it, but the fees turn it into a loss.
-  await page.getByLabel("Preço de venda", { exact: true }).fill(await centAboveCost(page));
+  await page.getByLabel("Seu preço", { exact: true }).fill(await centAboveCost(page));
   await page.getByRole("button", { name: "Publicar" }).click();
   await expect(
     page
@@ -270,13 +270,13 @@ test("diz o preço mínimo ao lado do preço enquanto ele dá prejuízo, antes d
   await connectMockStore(page, "Loja Prejuízo");
   await openPublishFormForFirstProduct(page);
 
-  await page.getByLabel("Preço de venda", { exact: true }).fill(await centAboveCost(page));
+  await page.getByLabel("Seu preço", { exact: true }).fill(await centAboveCost(page));
 
   const note = page.locator("#price-error");
   await expect(note).toHaveText(
     /Com as taxas do Mercado Livre, o preço mínimo para não ter prejuízo é R\$\s[\d.,]+/,
   );
-  await expect(page.getByLabel("Preço de venda", { exact: true })).toHaveAttribute(
+  await expect(page.getByLabel("Seu preço", { exact: true })).toHaveAttribute(
     "aria-invalid",
     "true",
   );
