@@ -16,15 +16,15 @@ export function FailedNotice({
   children?: ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-destructive/15 bg-destructive/6 p-2.5 sm:p-3 dark:bg-destructive/12">
-      <p className="flex items-start gap-2 text-xs font-semibold text-destructive">
-        <Icon icon={DangerCircleIcon} className="mt-px size-4 shrink-0" aria-hidden="true" />
+    <div className="rounded-lg bg-destructive/6 px-2.5 py-2 dark:bg-destructive/12">
+      <p className="flex items-start gap-1.5 text-xs font-semibold text-destructive">
+        <Icon icon={DangerCircleIcon} className="mt-px size-3.5 shrink-0" aria-hidden="true" />
         <span className="text-pretty">{label}</span>
       </p>
-      <p className="mt-1 text-xs sm:pl-6 text-pretty wrap-anywhere text-muted-foreground">
+      <p className="mt-0.5 text-xs sm:pl-5 text-pretty wrap-anywhere text-muted-foreground">
         {reason}
       </p>
-      {children === undefined ? null : <div className="mt-2.5 sm:mt-3">{children}</div>}
+      {children === undefined ? null : <div className="mt-2">{children}</div>}
     </div>
   );
 }

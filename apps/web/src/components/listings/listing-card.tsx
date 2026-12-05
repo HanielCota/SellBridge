@@ -104,7 +104,7 @@ const NARROW_CARD_BUTTON = "h-auto min-h-9 whitespace-normal max-sm:px-2";
 const NARROW_CARD_ICON = "max-sm:hidden";
 // Inside the refusal block the buttons sit on its pink: a card-colored face keeps them readable.
 const NOTICE_BUTTON =
-  "w-full bg-card shadow-xs hover:bg-card/80 dark:bg-card dark:hover:bg-card/80";
+  "w-full sm:w-auto sm:min-h-8 sm:h-8 bg-card shadow-xs hover:bg-card/80 dark:bg-card dark:hover:bg-card/80";
 
 function RetryButton({ listingId, className }: { listingId: string; className?: string }) {
   const { retry } = useBulkListingActions();
