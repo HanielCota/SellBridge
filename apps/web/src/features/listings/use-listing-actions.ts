@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { errorMessage } from "@/lib/errors";
 import { type CacheSnapshot, restoreQueries, snapshotQueries } from "@/lib/optimistic";
 import {
+  notifySupplierOfRefusalFn,
   resendDescriptions,
   retitleAndRetryListingFn,
   retryListings,
@@ -175,5 +176,20 @@ export function useUpdatePrice(onSaved: () => void) {
       await refresh();
       onSaved();
     },
+  });
+}
+
+/** "Avisar o fornecedor": sends the supplier what its catalog lacks, then shows it was told. */
+export function useNotifySupplier() {
+  const refresh = useRefreshListings();
+  return useMutation({
+    mutationFn: (listingId: string) => notifySupplierOfRefusalFn({ data: { listingId } }),
+    onSuccess: async () => {
+      toast.success(
+        "Fornecedor avisado. Quando ele corrigir o cadastro, clique em Tentar de novo.",
+      );
+      await refresh();
+    },
+    onError: showError,
   });
 }
