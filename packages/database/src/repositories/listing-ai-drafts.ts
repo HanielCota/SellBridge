@@ -1,5 +1,5 @@
 import { LISTING_AI_AUTOMATIC_ATTEMPT } from "@sellbridge/shared/listing-ai";
-import { and, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import {
   listingAiDrafts as drafts,
@@ -164,6 +164,7 @@ export async function findListingAiDraftJob(database: Database, id: string) {
     .select({
       id: drafts.id,
       tenantId: drafts.tenantId,
+      supplierProductId: drafts.supplierProductId,
       kind: drafts.kind,
       photoPosition: drafts.photoPosition,
       attempt: drafts.attempt,
@@ -240,6 +241,31 @@ export function findReadyListingAiPhotos(
         inArray(drafts.id, [...scope.ids]),
       ),
     );
+}
+
+/** At most this many earlier tries are compared: the automatic one plus the three paid. */
+const MAX_EARLIER_PHOTOS = 4;
+
+/** The ready AI photos a reseller already got for one photo, except `exceptId`, newest first. */
+export function listEarlierListingAiPhotos(
+  database: Database,
+  scope: { tenantId: string; productId: string; photoPosition: number; exceptId: string },
+) {
+  return database
+    .select({ image: drafts.image })
+    .from(drafts)
+    .where(
+      and(
+        eq(drafts.tenantId, scope.tenantId),
+        eq(drafts.supplierProductId, scope.productId),
+        eq(drafts.kind, "photo"),
+        eq(drafts.photoPosition, scope.photoPosition),
+        eq(drafts.status, "ready"),
+        ne(drafts.id, scope.exceptId),
+      ),
+    )
+    .orderBy(desc(drafts.createdAt))
+    .limit(MAX_EARLIER_PHOTOS);
 }
 
 export async function findListingAiDraftImage(database: Database, id: string) {

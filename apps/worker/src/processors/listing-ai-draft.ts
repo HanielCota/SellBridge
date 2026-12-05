@@ -3,6 +3,7 @@ import {
   completeListingAiDraft,
   failListingAiDraft,
   findListingAiDraftJob,
+  listEarlierListingAiPhotos,
   type ListingAiDraftFailure,
   type ListingAiDraftUsage,
 } from "@sellbridge/database/repositories";
@@ -19,7 +20,13 @@ import {
   type ListingAiProviderKeys,
   type PhotoRequest,
 } from "../lib/listing-ai-provider.ts";
-import { coverUnlikeSupplier } from "./listing-ai-cover-check.ts";
+import {
+  COVER_RETRY_ANGLES,
+  COVER_TOO_SIMILAR_BELOW,
+  type PhotoReference,
+  photoUnlikeEarlier,
+  SAME_SCENE_TOO_SIMILAR_BELOW,
+} from "./listing-ai-photo-check.ts";
 
 const DESCRIPTION_APPROACHES = [
   "Start with the product's main function and organize the supporting details by topic.",
@@ -106,7 +113,42 @@ async function describe(provider: Provider, draft: DraftJob): Promise<Outcome> {
   return { kind: "ready", result: { ...usage, description: value } };
 }
 
+/** A gallery photo that repeats tries the angles its attempts did not ask for, in order. */
+function retryAnglesFor(photo: PhotoRequest): readonly CameraAngle[] {
+  if (photo.whiteBackground) {
+    return COVER_RETRY_ANGLES;
+  }
+
+  return GALLERY_ANGLES.filter((angle) => angle !== photo.angle);
+}
+
+async function referencesFor(
+  database: Database,
+  draft: DraftJob,
+  supplierPhoto: Uint8Array,
+): Promise<PhotoReference[]> {
+  const earlier = await listEarlierListingAiPhotos(database, {
+    tenantId: draft.tenantId,
+    productId: draft.supplierProductId,
+    photoPosition: draft.photoPosition,
+    exceptId: draft.id,
+  });
+  const supplier: PhotoReference = {
+    kind: "supplier",
+    image: supplierPhoto,
+    tooSimilarBelow:
+      draft.photoPosition === 0 ? COVER_TOO_SIMILAR_BELOW : SAME_SCENE_TOO_SIMILAR_BELOW,
+  };
+  const attempts = earlier.flatMap(({ image }): PhotoReference[] =>
+    image === null
+      ? []
+      : [{ kind: "earlier_attempt", image, tooSimilarBelow: SAME_SCENE_TOO_SIMILAR_BELOW }],
+  );
+  return [supplier, ...attempts];
+}
+
 async function photograph(
+  database: Database,
   provider: Provider,
   download: DownloadImage,
   draft: DraftJob,
@@ -118,15 +160,14 @@ async function photograph(
   }
 
   const photo = photoRequestFor(draft.photoPosition, draft.attempt);
-  const { value, usage } =
-    draft.photoPosition === 0
-      ? await coverUnlikeSupplier({
-          draftId: draft.id,
-          firstAngle: photo.angle,
-          generate: (angle) => provider.image(reference, { angle, whiteBackground: true }),
-          differenceFromSupplier: (image) => photoDifference(reference.bytes, image),
-        })
-      : await provider.image(reference, photo);
+  const { value, usage } = await photoUnlikeEarlier({
+    draftId: draft.id,
+    firstAngle: photo.angle,
+    retryAngles: retryAnglesFor(photo),
+    references: await referencesFor(database, draft, reference.bytes),
+    generate: (angle) => provider.image(reference, { ...photo, angle }),
+    difference: photoDifference,
+  });
 
   if (value === null) {
     return { kind: "failed", reason: "generation_failed", usage };
@@ -147,7 +188,7 @@ async function generate(dependencies: ListingAiDraftDependencies, draft: DraftJo
   }
 
   const download = dependencies.downloadImage ?? downloadPublicImage(resolveHostWithDns);
-  return photograph(provider, download, draft);
+  return photograph(dependencies.database, provider, download, draft);
 }
 
 /**
