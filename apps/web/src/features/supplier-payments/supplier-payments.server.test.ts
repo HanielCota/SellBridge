@@ -361,6 +361,27 @@ describe("startSupplierCheckout across providers", () => {
     expect(result.kind === "redirect" ? result.checkoutUrl : null).toBe(ASAAS_CHECKOUT);
   });
 
+  it("never reopens an open Asaas charge once the own-account option is off", async () => {
+    mocks.findChoice.mockResolvedValue("asaas");
+    mocks.findAccount.mockImplementation(async (_database, query) =>
+      query.provider === "asaas" ? { ...asaasAccount, ownAccount: true } : null,
+    );
+    const openCharge = {
+      ...earlierPayment,
+      provider: "asaas",
+      preferenceId: "pay_pix",
+      checkoutUrl: "https://asaas.test/i/pix",
+      checkoutExpiresAt: new Date(Date.now() + 60 * 60_000),
+    };
+    mocks.findPayable.mockResolvedValue({ ...payable, payment: openCharge });
+
+    const attempt = startSupplierCheckout({ ...request, payMethod: "CREDIT_CARD" });
+
+    await expect(attempt).rejects.toThrow("ainda não cadastrou onde recebe");
+    expect(mocks.reopen).not.toHaveBeenCalled();
+    expect(mocks.openAsaasCheckout).not.toHaveBeenCalled();
+  });
+
   it("leaves the Asaas charges alone while the parcel is still paid through Asaas", async () => {
     mocks.findChoice.mockResolvedValue("asaas");
     const asaasAttempt = { ...earlierPayment, provider: "asaas", preferenceId: "pay_1" };

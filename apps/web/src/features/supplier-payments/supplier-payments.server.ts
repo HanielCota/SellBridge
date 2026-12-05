@@ -50,7 +50,12 @@ import {
 } from "./mercado-pago-accounts.server";
 import { paymentAccountOwnerRefusal, type PaymentAccountActor } from "./mercado-pago-connection";
 import type { PaymentProviderName } from "@sellbridge/shared/payment-accounts";
-import { asaasContext, receivingAccountsOf, type ReceivingAccounts } from "./asaas.server";
+import {
+  asaasContext,
+  isAsaasUsable,
+  receivingAccountsOf,
+  type ReceivingAccounts,
+} from "./asaas.server";
 import {
   leaveAsaasCharges,
   openAsaasCheckout,
@@ -367,7 +372,9 @@ const STARTED_STATUSES: readonly ShipmentPayment["status"][] = [
 
 /**
  * The provider of the parcel's payment when it started or its checkout is still open, else the
- * one the supplier receives through now (its choice, or the admin rule for new suppliers).
+ * one the supplier receives through now (its choice, or the admin rule for new suppliers). An open
+ * Asaas checkout no longer counts once its account cannot be charged through (Asaas or the
+ * supplier's own-account option switched off, or the account no longer approved).
  */
 function providerOfParcel(
   payable: PayableShipment,
@@ -378,6 +385,9 @@ function providerOfParcel(
     return payment.provider;
   }
   if (payment !== null && openCheckoutUrl(payment, new Date()) !== null) {
+    if (payment.provider === "asaas" && !isAsaasUsable(accounts.asaas)) {
+      return accounts.receiving.provider;
+    }
     return payment.provider;
   }
   return accounts.receiving.provider;
