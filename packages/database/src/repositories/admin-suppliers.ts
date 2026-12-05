@@ -56,6 +56,7 @@ import { timestampOf } from "./sql/raw-values.ts";
 import { matchesEveryWord } from "./sql/search-pattern.ts";
 import { reviewedImportValues } from "./supplier-panel-import-review.ts";
 import { getSupplierFiscalFallback } from "./supplier-brand.ts";
+import { turnOnOnBehalfInvoicing } from "./supplier-invoice-setup.ts";
 import { keptOnCombination } from "./sql/grid-combination.ts";
 import {
   loadGridImportContext,
@@ -262,6 +263,8 @@ export async function saveAdminSupplier(
     if (!supplier) {
       throw notFoundError("Fornecedor não encontrado. Atualize a página e tente de novo.");
     }
+    // Venda à ordem is only chosen with its notes on in the connected Bling.
+    await turnOnOnBehalfInvoicing(transaction, supplier.id);
     return supplier;
   });
 }

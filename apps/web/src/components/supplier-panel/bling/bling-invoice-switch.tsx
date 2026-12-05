@@ -37,7 +37,7 @@ function InvoiceState({ connection }: { connection: BlingConnectionView }) {
   return <TonePill tone="muted" label="Desligada" />;
 }
 
-function EnableInvoicingDialog({
+export function EnableInvoicingDialog({
   invoiceModel,
   ...props
 }: {
