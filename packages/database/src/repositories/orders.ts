@@ -15,6 +15,7 @@ import {
   marketplaceListingLinks,
   orderItems,
   orders,
+  storeConnections,
   supplierProducts,
 } from "../schema/index.ts";
 import { reconciledOrderStatus } from "./fulfillment-status.ts";
@@ -157,6 +158,16 @@ interface OrderWrite {
   readonly storeConnectionId: string;
   readonly order: IncomingOrder;
   readonly listingsByExternalId: Map<string, ResolvedListing>;
+  /** When the marketplace store was connected; null for sales typed in by hand. */
+  readonly storeConnectedAt: Date | null;
+}
+
+/** A marketplace sale made before its store was connected never takes a free slot. */
+async function freeSaleSlotOfPaidSale(write: OrderWrite, orderedAt: Date) {
+  if (write.storeConnectedAt !== null && orderedAt < write.storeConnectedAt) {
+    return null;
+  }
+  return nextFreeSaleSlot(write.transaction, write.tenantId);
 }
 
 /** The first sync that sees the order delivered dates the delivery; later syncs keep that date. */
@@ -204,7 +215,7 @@ async function freeSaleSlotOfKnownOrder(
   if (existing.paidAt !== null || dates.paidAt === null) {
     return null;
   }
-  return nextFreeSaleSlot(write.transaction, write.tenantId);
+  return freeSaleSlotOfPaidSale(write, existing.orderedAt);
 }
 
 async function updateExistingOrder(
@@ -289,7 +300,7 @@ async function createOrder(write: OrderWrite): Promise<OrderWriteResult | null> 
   const freeSaleSlot =
     paidAt === null || reversedAt !== null
       ? null
-      : await nextFreeSaleSlot(write.transaction, write.tenantId);
+      : await freeSaleSlotOfPaidSale(write, order.orderedAt);
 
   const [created] = await write.transaction
     .insert(orders)
@@ -478,9 +489,21 @@ export async function upsertMarketplaceOrder(
     storeConnectionId,
     order.items.map((item) => item.externalListingId),
   );
+  const store = await database.query.storeConnections.findFirst({
+    where: eq(storeConnections.id, storeConnectionId),
+    columns: { connectedAt: true },
+  });
+  const storeConnectedAt = store?.connectedAt ?? null;
   // The account is locked only when the order becomes paid (see nextFreeSaleSlot).
   const result = await database.transaction(async (transaction) =>
-    writeOrder({ transaction, tenantId, storeConnectionId, order, listingsByExternalId }),
+    writeOrder({
+      transaction,
+      tenantId,
+      storeConnectionId,
+      order,
+      listingsByExternalId,
+      storeConnectedAt,
+    }),
   );
   // Reclaim released units before the worker offers them on marketplaces. Retried terminal
   // events also recover a reservation attempt that failed after the order committed.
@@ -587,6 +610,7 @@ export async function recordManualOrder(
       storeConnectionId,
       order: incoming,
       listingsByExternalId,
+      storeConnectedAt: null,
     };
     const created = await createOrder(write);
     if (created === null) {
