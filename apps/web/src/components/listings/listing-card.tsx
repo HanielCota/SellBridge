@@ -102,6 +102,9 @@ function SalesTrend({ row }: { row: ListingOverviewRow }) {
 // Two cards side by side on a phone leave about 130px: the label may wrap and the icon gives way.
 const NARROW_CARD_BUTTON = "h-auto min-h-9 whitespace-normal max-sm:px-2";
 const NARROW_CARD_ICON = "max-sm:hidden";
+// Inside the refusal block the buttons sit on its pink: a card-colored face keeps them readable.
+const NOTICE_BUTTON =
+  "w-full bg-card shadow-xs hover:bg-card/80 dark:bg-card dark:hover:bg-card/80";
 
 function RetryButton({ listingId, className }: { listingId: string; className?: string }) {
   const { retry } = useBulkListingActions();
@@ -132,22 +135,31 @@ function RetryButton({ listingId, className }: { listingId: string; className?: 
  * The retry, plus "Corrigir título" when the title is what a marketplace may have refused; a
  * Shopee question nothing answered gets "Completar e publicar", which publishes again itself.
  */
-function FailedActions({ row, onEditTitle }: { row: ListingOverviewRow; onEditTitle: () => void }) {
+function FailedActions({
+  row,
+  onEditTitle,
+  inNotice = false,
+}: {
+  row: ListingOverviewRow;
+  onEditTitle: () => void;
+  inNotice?: boolean;
+}) {
+  const noticeButton = inNotice ? NOTICE_BUTTON : undefined;
   if (needsShopeeAnswers(row)) {
-    return <ShopeeAnswersButton listing={row} className={NARROW_CARD_BUTTON} />;
+    return <ShopeeAnswersButton listing={row} className={cn(NARROW_CARD_BUTTON, noticeButton)} />;
   }
   if (!canEditListingTitle(row.stores)) {
-    return <RetryButton listingId={row.listingId} />;
+    return <RetryButton listingId={row.listingId} className={noticeButton} />;
   }
   // A card is too narrow for both side by side: stack them on the notice's edges.
   return (
     <div className="grid w-full grid-cols-1 gap-2">
-      <RetryButton listingId={row.listingId} className="w-full" />
+      <RetryButton listingId={row.listingId} className={cn("w-full", noticeButton)} />
       <Button
         type="button"
         variant="outline"
         size="sm"
-        className={cn(NARROW_CARD_BUTTON, "w-full")}
+        className={cn(NARROW_CARD_BUTTON, "w-full", noticeButton)}
         onClick={onEditTitle}
       >
         <Icon icon={PenIcon} weight="bold" className={NARROW_CARD_ICON} aria-hidden="true" />
@@ -220,8 +232,9 @@ function StatusFooter({ row, onEditTitle }: { row: ListingOverviewRow; onEditTit
   if (health.tone === "error" && health.reason !== null) {
     return (
       <div className="space-y-2 border-t border-border pt-3">
-        <FailedNotice label={health.label} reason={health.reason} />
-        <FailedActions row={row} onEditTitle={onEditTitle} />
+        <FailedNotice label={health.label} reason={health.reason}>
+          <FailedActions row={row} onEditTitle={onEditTitle} inNotice />
+        </FailedNotice>
         <MissingDescription row={row} />
       </div>
     );
