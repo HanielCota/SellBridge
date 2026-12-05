@@ -26,6 +26,7 @@ import {
   orderItems,
   recordAnswer,
   sendWhenRight,
+  stopUnlessSupplierBling,
   type ExpectedCfop,
   type InvoiceStepDependencies,
   type OrderLine,
@@ -384,6 +385,7 @@ export async function advanceOnBehalfInvoice(
     kind: work.kind,
     recipientState: recipientState(work),
   });
+  await stopUnlessSupplierBling(dependencies, work);
   const invoiceId =
     work.kind === "on_behalf_shipment"
       ? await ensureRemessa(dependencies, work, lines)

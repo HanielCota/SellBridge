@@ -296,3 +296,28 @@ describe("Bling invoice documents", () => {
     await expect(reading).rejects.toMatchObject({ details: { retryable: false } });
   });
 });
+
+describe("Bling company CNPJ", () => {
+  it("reads the CNPJ Bling holds for the connected account", async () => {
+    const { client, fetchImplementation } = setup(
+      json(200, {
+        data: { id: "436c56a5679921f5f13a3d6433561773", nome: "Ana", cnpj: "45.723.174/0001-10" },
+      }),
+    );
+
+    const cnpj = await client.getCompanyCnpj();
+
+    expect(cnpj).toBe("45.723.174/0001-10");
+    expect(sentRequest(fetchImplementation).url).toContain("/empresas/me/dados-basicos");
+  });
+
+  it("gives null for an account without a CNPJ", async () => {
+    const { client } = setup(
+      json(200, { data: { id: "436c56a5679921f5f13a3d6433561773", cnpj: "" } }),
+    );
+
+    const cnpj = await client.getCompanyCnpj();
+
+    expect(cnpj).toBeNull();
+  });
+});

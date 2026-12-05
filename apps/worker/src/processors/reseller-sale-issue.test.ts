@@ -64,12 +64,18 @@ function authorizedXml(authorizedAt?: Date): string {
   ].join("");
 }
 
+/** The CNPJ the scenario's reseller Bling holds, as Bling writes it. */
+const RESELLER_CNPJ = "45.723.174/0001-10";
+
 /** A Bling that keeps one note: pending until sent, then authorized with BLING_KEY. */
-function fakeBling(sku: string, authorizedAt?: Date) {
+function fakeBling(sku: string, authorizedAt?: Date, companyCnpj: string | null = RESELLER_CNPJ) {
   const state = { created: null as unknown, sent: false };
   const fetchImplementation = vi.fn<typeof fetch>(async (input, init) => {
     const url = requestUrl(input);
     const method = init?.method ?? "GET";
+    if (url.pathname.endsWith("/empresas/me/dados-basicos")) {
+      return json(200, { data: { id: "company-1", cnpj: companyCnpj } });
+    }
     if (url.pathname.endsWith("/contatos") && method === "GET") {
       return json(200, { data: [] });
     }
@@ -272,7 +278,8 @@ describe("the reseller's sale note issued by its own Bling", () => {
       .update(schema.tenantProfile)
       .set({ cnpj: "11222333000181" })
       .where(eq(schema.tenantProfile.tenantId, tenantId));
-    const bling = fakeBling(sku);
+    // The account says it is the reseller's, yet the note comes out under another CNPJ: the last check.
+    const bling = fakeBling(sku, undefined, "11.222.333/0001-81");
     const sendSaleInvoice = vi.fn<ResellerSaleIssueDependencies["sendSaleInvoice"]>(async () => {});
     let clock = Date.now();
     const run = processor({
@@ -290,6 +297,23 @@ describe("the reseller's sale note issued by its own Bling", () => {
     expect(sendSaleInvoice).not.toHaveBeenCalled();
     expect(note?.accessKey).toBeNull();
     expect(note?.problem).toMatch(/^A nota que saiu do seu Bling não serve\. .*45\.723\.174/);
+  });
+
+  it("stops before creating anything in a Bling of another company", async () => {
+    const { shipmentId, sku } = await scenario(settingsWithCard);
+    const bling = fakeBling(sku, undefined, "11.222.333/0001-81");
+    const sendSaleInvoice = vi.fn<ResellerSaleIssueDependencies["sendSaleInvoice"]>(async () => {});
+    const run = processor({ ...bling, sale: CARD_SALE, sendSaleInvoice, now: () => new Date() });
+
+    await run();
+
+    const note = await noteOf(shipmentId);
+    expect(note?.problem).toBe(
+      "O Bling conectado é de outra empresa, CNPJ 11.222.333/0001-81, e as notas precisam sair pela sua empresa, CNPJ 45.723.174/0001-10. Em Integrações › Bling, conecte o Bling da sua empresa e peça para tentar de novo.",
+    );
+    expect(bling.state.created).toBeNull();
+    expect(bling.state.sent).toBe(false);
+    expect(sendSaleInvoice).not.toHaveBeenCalled();
   });
 
   it("stops before creating anything when the shop has no Mercado Livre account name", async () => {

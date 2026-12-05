@@ -49,7 +49,7 @@ import {
   refusedInvoiceReason,
 } from "@sellbridge/shared/supplier-invoice";
 import { brazilDateTime } from "./erp-invoice-on-behalf.ts";
-import { InvoiceStopError } from "./erp-invoice-steps.ts";
+import { InvoiceStopError, stopUnlessOwnCompanyBling } from "./erp-invoice-steps.ts";
 
 /**
  * The reseller's own sale NF-e of venda à ordem (note 1), issued by the reseller's Bling: made
@@ -485,6 +485,9 @@ async function keptAttachedNote(
   return true;
 }
 
+const RESELLER_OWN_BLING =
+  "Em Integrações › Bling, conecte o Bling da sua empresa e peça para tentar de novo.";
+
 /**
  * Takes the reseller's note one step further in its own Bling: creates it (each id saved as it
  * comes), sends it to SEFAZ, and once authorized hands its XML to the marketplace.
@@ -506,6 +509,10 @@ export async function advanceResellerSaleIssue(
   const resellerCnpj = resellerCnpjOf(input.due);
   if (await keptAttachedNote(dependencies, { ...input, resellerCnpj }, input.now)) {
     return "issued";
+  }
+  // Until the note is sent, its Bling must be the reseller's own: another company's issues in its name.
+  if (input.due.erpSentAt === null) {
+    await stopUnlessOwnCompanyBling(client, resellerCnpj, RESELLER_OWN_BLING);
   }
   // A note already in Bling needs the settings only to check its CFOP: reconnecting clears them.
   const invoiceId =
