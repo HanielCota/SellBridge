@@ -14,6 +14,8 @@ export interface SupplierAttentionInput {
   stoppedInvoices: number;
   /** Venda à ordem is chosen but no Bling issues the notes: labels go out without them. */
   onBehalfInvoiceOff: boolean;
+  /** On the direct note without ever choosing it, while venda à ordem is the model decided. */
+  directInvoiceUnconfirmed: boolean;
   runningOut: { count: number; productId: string | null };
   catalog: readonly CatalogFix[];
   unreadSupportReplies: number;
@@ -66,19 +68,31 @@ function invoiceItems(input: SupplierAttentionInput, hrefFor: HrefFor): Attentio
 }
 
 function invoiceSetupItems(input: SupplierAttentionInput, hrefFor: HrefFor): AttentionRow[] {
-  if (!input.onBehalfInvoiceOff) {
-    return [];
+  if (input.onBehalfInvoiceOff) {
+    return [
+      {
+        key: "on-behalf-invoice-off",
+        icon: DocumentTextIcon,
+        tone: "danger",
+        title: "Nota da venda à ordem desligada",
+        description: "A etiqueta sai sem nota. Veja em Marca o que falta para ligar.",
+        href: hrefFor({ area: "invoice_setup" }),
+      },
+    ];
   }
-  return [
-    {
-      key: "on-behalf-invoice-off",
-      icon: DocumentTextIcon,
-      tone: "danger",
-      title: "Nota da venda à ordem desligada",
-      description: "A etiqueta sai sem nota. Ligue “Nota fiscal pelo Bling” em Marca.",
-      href: hrefFor({ area: "invoice_setup" }),
-    },
-  ];
+  if (input.directInvoiceUnconfirmed) {
+    return [
+      {
+        key: "direct-invoice-unconfirmed",
+        icon: DocumentTextIcon,
+        tone: "review",
+        title: "Confira como sai a sua nota",
+        description: "Hoje ela sai direto para o cliente; o combinado agora é a venda à ordem.",
+        href: hrefFor({ area: "invoice_setup" }),
+      },
+    ];
+  }
+  return [];
 }
 
 function stockItems(input: SupplierAttentionInput, hrefFor: HrefFor): AttentionRow[] {

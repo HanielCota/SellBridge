@@ -274,7 +274,7 @@ function DefaultsFields({ values, errors, onChange }: BrandFiscalCardProps) {
 const INVOICE_MODEL_DESCRIPTIONS: Readonly<Record<InvoiceModel, string>> = {
   direct: "Você emite uma nota de venda para quem comprou no marketplace.",
   on_behalf:
-    "O revendedor que vende como empresa emite a nota de venda para o comprador. Você emite a remessa, que vai na caixa, e a venda para o revendedor. Quem vende como pessoa física continua com a nota direta.",
+    "O revendedor que vende como empresa emite a nota de venda para o comprador. Você emite, pelo seu Bling, a remessa, que vai na caixa, e a venda para o revendedor. Quem vende como pessoa física continua com a nota direta.",
 };
 
 /** The CFOPs of the two venda à ordem notes, already filled with the usual codes. */

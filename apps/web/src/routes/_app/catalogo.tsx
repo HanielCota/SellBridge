@@ -14,6 +14,7 @@ import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-ro
 import { useState } from "react";
 import { toast } from "sonner";
 import { BulkPublishDialog } from "@/components/catalog/bulk-publish-dialog";
+import { initialGroupDrafts } from "@/features/catalog/bulk-group-drafts";
 import {
   CatalogStorePicker,
   catalogDescription,
@@ -292,6 +293,29 @@ function NoProducts() {
 }
 
 /**
+ * Decision of 04/12/2026: the picked products open the full publish screen one at a time
+ * ("Produto 2 de 5"). Sizes and colours of one product still go through the dialog first, where
+ * they join into one listing.
+ */
+function usePublishSelected(openGroupingDialog: () => void) {
+  const navigate = useNavigate();
+  return (products: readonly StoreCatalogProduct[]) => {
+    const [first] = products;
+    if (first === undefined) {
+      return;
+    }
+    if (initialGroupDrafts(products).length > 0) {
+      openGroupingDialog();
+      return;
+    }
+    void navigate({
+      to: "/publicacoes/nova",
+      search: { productId: first.id, fila: products.map((product) => product.id) },
+    });
+  };
+}
+
+/**
  * The selection lives above the grid, so it survives a search with no results and the
  * products picked on other pages can still be published.
  */
@@ -299,6 +323,7 @@ function CatalogResults({ data, loadingNext }: { data: CatalogData; loadingNext:
   const search = Route.useSearch();
   const selection = useSelection(productId, { limit: MAX_BULK_PUBLISH });
   const [isPublishing, setIsPublishing] = useState(false);
+  const startQueue = usePublishSelected(() => setIsPublishing(true));
   const { items, total, totalPages } = data.products;
   // A page past the end (old link, products gone) jumps to the last page that has products.
   if (items.length === 0 && total > 0 && search.page > totalPages) {
@@ -326,7 +351,7 @@ function CatalogResults({ data, loadingNext }: { data: CatalogData; loadingNext:
         onClear={selection.clear}
       >
         <Hint label={ACTION_ICONS.publish.hint} openOnTap={false}>
-          <Button size="sm" onClick={() => setIsPublishing(true)}>
+          <Button size="sm" onClick={() => startQueue([...selection.selected.values()])}>
             <Icon icon={PublishIcon} aria-hidden="true" />
             Publicar selecionados
           </Button>
