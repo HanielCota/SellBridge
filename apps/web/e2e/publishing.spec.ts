@@ -27,6 +27,23 @@ function cardStatus(page: Page, status: string) {
   return page.getByText(status, { exact: true }).filter({ visible: true });
 }
 
+/**
+ * Publishing waits for the AI the form starts on its own (decision of 01/12/2026). The test site
+ * has no AI keys, so the automatic description ends as "A IA está desligada"; only then does
+ * "Publicar" go through instead of asking to wait.
+ */
+async function waitForListingAi(page: Page) {
+  await expect(
+    page
+      .getByText(/^A IA está desligada no momento/)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible({ timeout: STATUS_TIMEOUT });
+  await expect(page.getByText(/^A IA está trabalhando/)).toHaveCount(0, {
+    timeout: STATUS_TIMEOUT,
+  });
+}
+
 async function onboardWithBhBeauty(page: Page) {
   await expect(page).toHaveURL(/\/onboarding/);
   await completeOnboarding(page, "BH Beauty Distribuidora");
@@ -79,6 +96,7 @@ async function openPublishFormForFirstProduct(page: Page) {
   await page.waitForLoadState("networkidle");
   // Decision of 04/12/2026: the form opens on "Margem 30%", a price that profits.
   await expect(page.getByRole("radio", { name: /^Margem 30%/ })).toBeChecked();
+  await waitForListingAi(page);
 }
 
 test("conecta loja simulada, publica produto e acompanha o status", async ({ page }) => {
@@ -382,6 +400,7 @@ test("recusa no servidor publicar um produto sem estoque", async ({ page }) => {
   await onboardWithBhBeauty(page);
   await connectMockStore(page, "Loja Sem Estoque");
   await gotoHydrated(page, `/publicacoes/nova?productId=${await outOfStockProductId()}`);
+  await waitForListingAi(page);
   await page.getByLabel("Título").fill("Produto esgotado no fornecedor");
   await page.getByRole("button", { name: "Publicar" }).click();
   await expect(
@@ -432,7 +451,7 @@ async function startQueueOfTwo(page: Page) {
 
   await expect(page).toHaveURL(/\/publicacoes\/nova/);
   await expect(page.getByText("Produto 1 de 2", { exact: true })).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await waitForListingAi(page);
 }
 
 test("publica vários produtos do catálogo em fila, um de cada vez", async ({ page }) => {
@@ -446,7 +465,7 @@ test("publica vários produtos do catálogo em fila, um de cada vez", async ({ p
   await page.getByRole("button", { name: "Publicar e ir para o próximo" }).click();
 
   await expect(page.getByText("Produto 2 de 2", { exact: true })).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await waitForListingAi(page);
   // The store chosen on the first product carries over to the next one.
   await expect(page.getByRole("checkbox", { name: /Loja Lote/ })).toBeChecked();
   await expect(page.getByRole("radio", { name: /^Margem 30%/ })).toBeChecked();
@@ -472,7 +491,7 @@ test("pula um produto da fila e publica o outro com preço próprio", async ({ p
 
   await page.getByRole("button", { name: "Pular este" }).click();
   await expect(page.getByText("Produto 2 de 2", { exact: true })).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await waitForListingAi(page);
 
   // Typing a price of her own picks "Outro valor".
   const price = page.getByLabel("Seu preço", { exact: true });
