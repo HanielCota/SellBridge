@@ -3,7 +3,7 @@ import { logger } from "@sellbridge/shared/logger";
 import type { z } from "zod";
 import { marketplaceAuthError, marketplaceError } from "../errors.ts";
 import { fetchWithRetry, isIdempotentMethod, type FetchLike, type RetryOptions } from "../http.ts";
-import { blockingCauses, explainMercadoLivreError } from "./error-messages.ts";
+import { blockingCauses, explainMercadoLivreError, mercadoLivreFixedBy } from "./error-messages.ts";
 import { readMercadoLivreJson } from "./json.ts";
 import { errorBodySchema } from "./schemas.ts";
 
@@ -84,6 +84,7 @@ async function readError(
     status: response.status,
     // The validation codes, for the logs: the message already says them in Portuguese.
     causes: blockingCauses(raw).flatMap((cause) => (cause.code === undefined ? [] : [cause.code])),
+    fixedBy: mercadoLivreFixedBy(raw),
   });
 }
 

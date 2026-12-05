@@ -5,6 +5,7 @@ import {
   isRetryableError,
   marketplaceAuthError,
   marketplaceError,
+  refusalFixedBy,
 } from "./errors.ts";
 
 describe("isRetryableError", () => {
@@ -40,5 +41,18 @@ describe("isFinalMarketplaceAnswer", () => {
     const isFinal = isFinalMarketplaceAnswer(error);
 
     expect(isFinal).toBe(false);
+  });
+});
+
+describe("refusalFixedBy", () => {
+  it("reads who has to act from a marketplace refusal", () => {
+    const refusal = marketplaceError("Falta o CEST.", { retryable: false, fixedBy: "supplier" });
+
+    expect(refusalFixedBy(refusal)).toBe("supplier");
+  });
+
+  it("names no one for a refusal without it or another kind of failure", () => {
+    expect(refusalFixedBy(marketplaceError("Erro.", { retryable: false }))).toBeNull();
+    expect(refusalFixedBy(new Error("falha de rede"))).toBeNull();
   });
 });

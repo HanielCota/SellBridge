@@ -1,4 +1,5 @@
 import { AppError, hasErrorCode } from "@sellbridge/shared/errors";
+import { type RefusalFixer, refusalFixerSchema } from "@sellbridge/shared/refusal-fixers";
 
 /**
  * Failure reported by a marketplace. `retryable` tells the queue whether trying again
@@ -14,12 +15,17 @@ export function marketplaceError(
     causes?: readonly string[];
     /** The provider's own words for what is wrong with the data (Bling's `error.fields[].msg`). */
     issues?: readonly string[];
+    /** Who has to act on the refusal, when it is the supplier's data or the title. */
+    fixedBy?: RefusalFixer | null;
   },
 ): AppError {
   return new AppError("EXTERNAL_PROVIDER", message, {
     details: {
       retryable: options.retryable,
       status: options.status ?? null,
+      ...(options.fixedBy === undefined || options.fixedBy === null
+        ? {}
+        : { fixedBy: options.fixedBy }),
       ...(options.causes === undefined ? {} : { causes: [...options.causes] }),
       ...(options.issues === undefined || options.issues.length === 0
         ? {}
@@ -106,4 +112,13 @@ export function hasMarketplaceCause(value: unknown, cause: string): boolean {
   }
   const causes: unknown = Reflect.get(value.details, "causes");
   return Array.isArray(causes) && causes.includes(cause);
+}
+
+/** Who has to act on a marketplace refusal (see `marketplaceError`'s `fixedBy`); else null. */
+export function refusalFixedBy(value: unknown): RefusalFixer | null {
+  if (!isMarketplaceError(value)) {
+    return null;
+  }
+  const parsed = refusalFixerSchema.safeParse(Reflect.get(value.details, "fixedBy"));
+  return parsed.success ? parsed.data : null;
 }

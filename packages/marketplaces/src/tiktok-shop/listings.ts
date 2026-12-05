@@ -33,8 +33,7 @@ const MAX_STOCK = 999_999;
 /** "The product does not exist" / "The product ID does not exist": the listing is gone. */
 const PRODUCT_GONE_CODES: ReadonlySet<string> = new Set(["12052032", "12052260"]);
 
-const WEIGHT_MISSING =
-  "O TikTok Shop exige o peso da embalagem. Preencha o peso líquido no cadastro fiscal do produto e publique de novo.";
+const WEIGHT_MISSING = "Falta o peso da embalagem no cadastro do fornecedor.";
 const DESCRIPTION_MISSING =
   "O TikTok Shop exige uma descrição. Preencha a descrição do produto e publique de novo.";
 
@@ -90,7 +89,7 @@ function stockForTikTok(stock: number): number {
 
 function packageWeight(grams: number | null | undefined): { value: string; unit: "GRAM" } {
   if (grams === null || grams === undefined || !Number.isInteger(grams) || grams <= 0) {
-    throw marketplaceError(WEIGHT_MISSING, { retryable: false });
+    throw marketplaceError(WEIGHT_MISSING, { retryable: false, fixedBy: "supplier" });
   }
   return { value: String(grams), unit: "GRAM" };
 }
@@ -111,7 +110,7 @@ async function recommendCategory(
   if (result.leaf_category_id === undefined) {
     throw marketplaceError(
       "O TikTok Shop não encontrou uma categoria para este título. Escreva o nome completo do produto no título e publique de novo.",
-      { retryable: false },
+      { retryable: false, fixedBy: "title" },
     );
   }
   return result.leaf_category_id;
