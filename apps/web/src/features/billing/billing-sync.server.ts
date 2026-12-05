@@ -348,7 +348,8 @@ export async function retireLapsedDifference(
   return settlePendingReference(database, { tenantId: account.tenantId, reference });
 }
 
-async function removeChargeUnlessGone(client: AsaasBillingClient, chargeId: string) {
+/** Asaas no longer having it is what deleting it asks for. */
+export async function removeChargeUnlessGone(client: AsaasBillingClient, chargeId: string) {
   try {
     await client.deleteCharge(chargeId);
   } catch (error) {

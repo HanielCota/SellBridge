@@ -85,6 +85,11 @@ const LAPSED_UNTIL = "ref:1766199600000";
 
 let tenant: BillingTenant;
 
+/** An Asaas due date (YYYY-MM-DD) this many days from now; negative is in the past. */
+function dueDaysFromNow(days: number): string {
+  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 function ownerInput() {
   return { tenantId: tenant.tenantId, userId: tenant.ownerId, plan: "pro" as const };
 }
@@ -878,6 +883,45 @@ describe("paying what is open", () => {
       pendingReference: null,
     });
     expect(result).toEqual({ url: OPEN_PIX.invoiceUrl });
+  });
+
+  it("offers this month's fee and closes older unpaid months", async () => {
+    await seedAccount({ status: "past_due", periodEnd: new Date(Date.now() - 86_400_000) });
+    const twoMonthsAgo = {
+      ...OPEN_PIX,
+      id: "pay_old",
+      status: "OVERDUE",
+      dueDate: dueDaysFromNow(-60),
+      invoiceUrl: "https://asaas.test/i/old",
+    };
+    const thisMonth = {
+      ...OPEN_PIX,
+      id: "pay_now",
+      status: "OVERDUE",
+      dueDate: dueDaysFromNow(-30),
+      invoiceUrl: "https://asaas.test/i/now",
+    };
+    mocks.client.getSubscription.mockResolvedValue({ ...PIX_SUBSCRIPTION, id: SUB_LIVE });
+    mocks.client.listSubscriptionCharges.mockResolvedValue([thisMonth, twoMonthsAgo]);
+
+    const result = await openPendingPayment({ tenantId: tenant.tenantId, userId: tenant.ownerId });
+
+    expect(result).toEqual({ url: thisMonth.invoiceUrl });
+    expect(mocks.client.deleteCharge).toHaveBeenCalledWith("pay_old");
+    expect(mocks.client.deleteCharge).not.toHaveBeenCalledWith("pay_now");
+  });
+
+  it("offers the next fee ahead of its due date when nothing is late", async () => {
+    await seedAccount();
+    mocks.client.getSubscription.mockResolvedValue({ ...PIX_SUBSCRIPTION, id: SUB_LIVE });
+    mocks.client.listSubscriptionCharges.mockResolvedValue([
+      { ...OPEN_PIX, dueDate: dueDaysFromNow(5) },
+    ]);
+
+    const result = await openPendingPayment({ tenantId: tenant.tenantId, userId: tenant.ownerId });
+
+    expect(result).toEqual({ url: OPEN_PIX.invoiceUrl });
+    expect(mocks.client.deleteCharge).not.toHaveBeenCalled();
   });
 
   it("never sends the reseller to an upgrade difference the card already paid", async () => {

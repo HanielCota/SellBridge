@@ -41,8 +41,10 @@ import {
   withBillingLock,
 } from "./billing-lock.server";
 import {
+  isOpenCharge,
   planDescription,
   readSubscriptionState,
+  removeChargeUnlessGone,
   retireLapsedDifference,
 } from "./billing-sync.server";
 import { CHARGE_REFERENCE, CHECKOUT_REFERENCE, SUBSCRIPTION_REFERENCE } from "./pending-reference";
@@ -541,14 +543,34 @@ export async function openPendingPayment(input: {
       return billingPaymentOf(client, waiting, monthlyFeeDescription(account?.pendingPlan ?? ""));
     }
     if (account?.subscriptionId == null) throw validationError("Não há pagamento em aberto agora.");
-    const { state } = await readSubscriptionState(client, {
+    const { charges, state } = await readSubscriptionState(client, {
       subscriptionId: account.subscriptionId,
       prepaidUntil: account.prepaidUntil,
     });
-    if (state.openCharge?.invoiceUrl == null)
-      throw validationError("Não há pagamento em aberto agora.");
-    return billingPaymentOf(client, state.openCharge, monthlyFeeDescription(account.plan));
+    if (state.openCharge === null) throw validationError("Não há pagamento em aberto agora.");
+    const { current, older } = monthToPay(charges, state.openCharge);
+    for (const charge of older) await removeChargeUnlessGone(client, charge.id);
+    if (current.invoiceUrl == null) throw validationError("Não há pagamento em aberto agora.");
+    return billingPaymentOf(client, current, monthlyFeeDescription(account.plan));
   });
+}
+
+/**
+ * The month to pay now: the latest unpaid fee already due, or the next one ahead of its due day.
+ * Older unpaid months are closed, never paid: a payment for a month already over would not bring
+ * the plan back (decision of 05/12/2026).
+ */
+function monthToPay(
+  charges: readonly AsaasSubscriptionCharge[],
+  oldestOpen: AsaasSubscriptionCharge,
+): { current: AsaasSubscriptionCharge; older: AsaasSubscriptionCharge[] } {
+  const today = asaasDueDate(new Date(), 0);
+  const unpaid = charges
+    .filter((charge) => isOpenCharge(charge) && charge.dueDate >= oldestOpen.dueDate)
+    .toSorted((first, second) => second.dueDate.localeCompare(first.dueDate));
+  const current = unpaid.find((charge) => charge.dueDate <= today) ?? oldestOpen;
+  const older = unpaid.filter((charge) => charge.dueDate < current.dueDate);
+  return { current, older };
 }
 
 /**
