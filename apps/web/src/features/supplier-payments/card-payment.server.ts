@@ -5,7 +5,7 @@ import type { RateLimitRule } from "@sellbridge/shared/redis-rate-limit-store";
 import { database } from "@/lib/server/database";
 import { claimCardAttempt, releaseCardAttempt, sharedRateLimitStore } from "@/lib/server/queues";
 import { cardHolderOf, cardRefusalMessage, payAsaasParcelByCard } from "./asaas-checkout.server";
-import { receivingAccountsOf } from "./asaas.server";
+import { isAsaasUsable, receivingAccountsOf } from "./asaas.server";
 import type { CardFormValues } from "./card-form";
 import { checkoutRefusal, loadResellerSupplierPayment } from "./supplier-payments.server";
 
@@ -58,7 +58,9 @@ async function payableForCard(tenantId: string, shipmentId: string) {
   if (payable === null) {
     throw notFoundError("Envio não encontrado.");
   }
-  const refusal = checkoutRefusal(payable, true);
+  const accounts = await receivingAccountsOf(payable.supplierId);
+  // Only an account SellBridge may charge through now: the switches, not just a stored account.
+  const refusal = checkoutRefusal(payable, isAsaasUsable(accounts.asaas));
   if (refusal !== null) {
     throw validationError(refusal);
   }
@@ -66,7 +68,6 @@ async function payableForCard(tenantId: string, shipmentId: string) {
   if (payment?.status === "approved" || payment?.status === "in_process") {
     throw validationError(ALREADY_PAID_MESSAGE);
   }
-  const accounts = await receivingAccountsOf(payable.supplierId);
   if (payment === null || payment.provider !== "asaas" || accounts.asaas === null) {
     throw validationError(NOT_OPEN_MESSAGE);
   }

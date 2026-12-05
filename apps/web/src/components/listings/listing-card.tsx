@@ -32,6 +32,7 @@ import { ToneStatus } from "@/components/data/tone-status";
 import { cn } from "@/lib/utils";
 import { EditPriceDialog } from "./edit-price-dialog";
 import { EditTitleDialog } from "./edit-title-dialog";
+import { needsShopeeAnswers, ShopeeAnswersButton } from "./shopee-answers-dialog";
 import { FailedNotice } from "./failed-notice";
 import { ListingMenu } from "./listing-actions";
 import { ListingLinkButton } from "./listing-link-button";
@@ -127,8 +128,14 @@ function RetryButton({ listingId, className }: { listingId: string; className?: 
   );
 }
 
-/** The retry, plus "Corrigir título" when the title is what a marketplace may have refused. */
+/**
+ * The retry, plus "Corrigir título" when the title is what a marketplace may have refused; a
+ * Shopee question nothing answered gets "Completar e publicar", which publishes again itself.
+ */
 function FailedActions({ row, onEditTitle }: { row: ListingOverviewRow; onEditTitle: () => void }) {
+  if (needsShopeeAnswers(row)) {
+    return <ShopeeAnswersButton listing={row} className={NARROW_CARD_BUTTON} />;
+  }
   if (!canEditListingTitle(row.stores)) {
     return <RetryButton listingId={row.listingId} />;
   }

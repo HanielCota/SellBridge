@@ -47,7 +47,7 @@ test("seller-owned product publishes and archives through a supplier-free store"
   await page.getByRole("button", { name: "Autorizar acesso" }).click();
   await expect(page).toHaveURL(/\/lojas(?:\?|$)/);
   await createOwnProduct(page);
-  await page.getByRole("link", { name: "Publicar produto", exact: true }).click();
+  await page.getByRole("link", { name: "Nova publicação", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Nova publicação", exact: true })).toBeVisible();
   await expect(
     page.getByRole("main").getByRole("link", { name: "Meus produtos", exact: true }),

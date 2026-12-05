@@ -1,0 +1,1 @@
+ALTER TABLE "listings" ADD COLUMN "shopee_attribute_answers" jsonb;

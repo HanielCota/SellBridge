@@ -1,6 +1,7 @@
 import { TextareaField } from "@/components/form/textarea-field";
 import { TERM_HINTS } from "@/components/icons/action-icons";
 import { SectionCard } from "@/components/layout/section-card";
+import { BrandLogoField } from "@/components/supplier-panel/brand/brand-logo-field";
 import { BrandIdentityFields } from "@/components/supplier-panel/brand/brand-identity-fields";
 import { BrandPreview } from "@/components/supplier-panel/brand/brand-preview";
 import type {
@@ -8,6 +9,7 @@ import type {
   BrandErrors,
   BrandValues,
 } from "@/features/supplier-panel/brand/brand-form-values";
+import type { BrandLogoState } from "@/features/supplier-panel/brand/use-brand-logo";
 
 const DESCRIPTION_MAXIMUM = 10_000;
 
@@ -15,7 +17,8 @@ interface BrandPublicCardProps {
   values: BrandValues;
   errors: BrandErrors;
   categoryNames: readonly string[];
-  logoUrl: string | null;
+  /** Lives in the form, so switching tabs or discarding keeps the logo just sent. */
+  logo: BrandLogoState;
   onChange: BrandChange;
 }
 
@@ -24,7 +27,7 @@ export function BrandPublicCard({
   values,
   errors,
   categoryNames,
-  logoUrl,
+  logo,
   onChange,
 }: BrandPublicCardProps) {
   const count = values.description.length.toLocaleString("pt-BR");
@@ -35,6 +38,7 @@ export function BrandPublicCard({
     >
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <div className="grid min-w-0 gap-4">
+          <BrandLogoField logo={logo} />
           <BrandIdentityFields
             values={values}
             errors={errors}
@@ -68,7 +72,7 @@ export function BrandPublicCard({
             city={values.city}
             state={values.state}
             description={values.description}
-            logoUrl={logoUrl}
+            logoUrl={logo.logoUrl}
           />
         </div>
       </div>

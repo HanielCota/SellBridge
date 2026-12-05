@@ -4,12 +4,14 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { ShopeeAttributeAnswer } from "@sellbridge/shared/shopee-attributes";
 import { organization } from "./auth.ts";
 import { listingTargetStatusEnum } from "./enums.ts";
 import { storeConnections } from "./stores.ts";
@@ -72,6 +74,11 @@ export const listings = pgTable(
     variantSize: text(),
     /** The gallery the reseller chose with AI photos at publish time; null = the supplier's photos. */
     imageUrls: text().array(),
+    /**
+     * The reseller's answers to mandatory Shopee attributes the product sheet leaves unanswered;
+     * null when Shopee asked nothing. Validated on read (shopeeAttributeAnswersSchema).
+     */
+    shopeeAttributeAnswers: jsonb().$type<ShopeeAttributeAnswer[]>(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true })
       .defaultNow()

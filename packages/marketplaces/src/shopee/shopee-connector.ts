@@ -1,5 +1,6 @@
 import { defaultSleep } from "@sellbridge/shared/sleep";
 import type { MarketplaceConnector, StoreCredentials } from "../types.ts";
+import { type AttributeQuestionsInput, readAttributeQuestions } from "./attribute-questions.ts";
 import { isShopeeConfigured, type ShopeeConfig, type ShopeeContext } from "./client.ts";
 import { publishProduct, updateDescription, updateStockPrice } from "./listings.ts";
 import { publishShopeeModels } from "./variations.ts";
@@ -19,6 +20,7 @@ import {
 import { parseStoredOrderEvent, verifyWebhook } from "./webhook.ts";
 
 export type { ShopeeConfig } from "./client.ts";
+export type { ShopeeAttributeQuestion } from "./attributes.ts";
 
 function createContext(config: ShopeeConfig): ShopeeContext {
   return {
@@ -77,6 +79,18 @@ export function readShopeePickupOptions(
   orderId: string,
 ) {
   return readPickupOptions(createContext(config), store, orderId);
+}
+
+/**
+ * The mandatory Shopee attributes the publication leaves unanswered, for the reseller to answer.
+ * Uploads the cover photo and asks Shopee for the category, as publishing does.
+ */
+export function readShopeeAttributeQuestions(
+  config: ShopeeConfig,
+  store: StoreCredentials,
+  input: AttributeQuestionsInput,
+) {
+  return readAttributeQuestions(createContext(config), store, input);
 }
 
 /** The reseller's sale note attached to the order, or null while there is none. */

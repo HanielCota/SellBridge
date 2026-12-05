@@ -6,6 +6,7 @@ export type BlingConnectOutcome =
   | "conectado"
   | "indisponivel"
   | "sem_permissao"
+  | "outra_empresa"
   | "cancelado"
   | "expirado"
   | "resposta_invalida"
@@ -15,6 +16,7 @@ const BLING_OUTCOMES = [
   "conectado",
   "indisponivel",
   "sem_permissao",
+  "outra_empresa",
   "cancelado",
   "expirado",
   "resposta_invalida",
@@ -40,6 +42,10 @@ export const BLING_OUTCOME_MESSAGES: Readonly<
   sem_permissao: {
     ok: false,
     text: "Só quem faz parte deste fornecedor pode conectar o Bling dele.",
+  },
+  outra_empresa: {
+    ok: false,
+    text: "Este Bling não é da sua empresa: o CNPJ dele não é o dos Dados fiscais da empresa, em Marca, e as notas sairiam no nome de outra empresa. Nada foi conectado. Saia do Bling, entre com o acesso da sua empresa e clique em Conectar Bling de novo.",
   },
   cancelado: {
     ok: false,
