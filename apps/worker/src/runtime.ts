@@ -14,6 +14,7 @@ import {
   readMercadoLivreSaleInvoice,
   readMercadoLivreSalePayments,
   readMercadoLivreClaim,
+  readMercadoLivreItemEnding,
   readMercadoLivreQuestion,
   searchMercadoLivreUnansweredQuestions,
   sendMercadoLivreSaleInvoice,
@@ -523,7 +524,7 @@ function erpWorkers(context: WorkerContext): Worker[] {
 }
 
 /**
- * Shipment, claim and question notifications, read with Mercado Livre's API; other marketplaces
+ * Shipment, claim, question and item notifications, read with Mercado Livre's API; other marketplaces
  * send none. Questions are read only while BUYER_QUESTIONS_ENABLED is on.
  */
 function mercadoLivreNoticeReaders(config: MercadoLivreConfig): NoticeReaders {
@@ -542,6 +543,7 @@ function mercadoLivreNoticeReaders(config: MercadoLivreConfig): NoticeReaders {
     readShipping: async (store, externalOrderId) =>
       getMercadoLivreShipping(config, store, externalOrderId),
     readClaim: async (store, claimId) => readMercadoLivreClaim(config, store, claimId),
+    readItemEnding: async (store, itemId) => readMercadoLivreItemEnding(config, store, itemId),
   };
 }
 

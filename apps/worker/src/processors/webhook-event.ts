@@ -212,6 +212,9 @@ async function processNotice(
   if (notice.kind === "question" && dependencies.notices.readQuestion === undefined) {
     return null;
   }
+  if (notice.kind === "item" && dependencies.notices.readItemEnding === undefined) {
+    return null;
+  }
   const resolution = await resolveEventStore(dependencies, event, notice.externalShopId);
   if (resolution.kind === "skipped") {
     return resolution.outcome;

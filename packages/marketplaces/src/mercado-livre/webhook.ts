@@ -67,11 +67,12 @@ export function parseStoredOrderEvent(topic: string, rawPayload: unknown): Store
   };
 }
 
-/** A shipment, claim or question notification: only a prompt to read the resource again. */
+/** A shipment, claim, question or item notification: only a prompt to read the resource again. */
 export type MercadoLivreNotice =
   | { kind: "shipment"; externalShopId: string; shipmentId: string }
   | { kind: "claim"; externalShopId: string; claimId: string }
-  | { kind: "question"; externalShopId: string; questionId: string };
+  | { kind: "question"; externalShopId: string; questionId: string }
+  | { kind: "item"; externalShopId: string; itemId: string };
 
 /** `/shipments/{id}`, with or without the leading slash or a trailing sub-resource. */
 const SHIPMENT_RESOURCE = /^\/?shipments\/(\d{1,20})(?:\/.*)?$/;
@@ -82,15 +83,22 @@ const SHIPMENT_RESOURCE = /^\/?shipments\/(\d{1,20})(?:\/.*)?$/;
 const CLAIM_RESOURCE = /^\/?(?:post-purchase\/v1\/)?claims\/(\d{1,20})(?:\/.*)?$/;
 /** `/questions/{id}` ("Notificações", topic `questions`). */
 const QUESTION_RESOURCE = /^\/?questions\/(\d{1,20})(?:\/.*)?$/;
-const NOTICE_TOPICS: ReadonlySet<string> = new Set(["shipments", "post_purchase", "questions"]);
+/** `/items/{id}` (topic `items`): the site prefix and the number, e.g. "MLB1234567890". */
+const ITEM_RESOURCE = /^\/?items\/(ML[A-Z]\d{1,20})(?:\/.*)?$/;
+const NOTICE_TOPICS: ReadonlySet<string> = new Set([
+  "shipments",
+  "post_purchase",
+  "questions",
+  "items",
+]);
 
 function resourceId(pattern: RegExp, resource: string): string | null {
   return pattern.exec(resource)?.[1] ?? null;
 }
 
 /**
- * Reads a stored `shipments`, `post_purchase` or `questions` notification. Null for any other
- * topic and for a resource that does not name a shipment, claim or question.
+ * Reads a stored `shipments`, `post_purchase`, `questions` or `items` notification. Null for any
+ * other topic and for a resource that does not name a shipment, claim, question or item.
  */
 export function parseMercadoLivreNotice(
   topic: string,
@@ -107,6 +115,10 @@ export function parseMercadoLivreNotice(
   if (topic === "shipments") {
     const shipmentId = resourceId(SHIPMENT_RESOURCE, parsed.data.resource);
     return shipmentId === null ? null : { kind: "shipment", externalShopId, shipmentId };
+  }
+  if (topic === "items") {
+    const itemId = resourceId(ITEM_RESOURCE, parsed.data.resource);
+    return itemId === null ? null : { kind: "item", externalShopId, itemId };
   }
   if (topic === "questions") {
     const questionId = resourceId(QUESTION_RESOURCE, parsed.data.resource);
