@@ -155,6 +155,13 @@ describe("refused stock or price updates", () => {
 
     expect(listingHealth(listing([refused])).reason).toBe("Não deu para atualizar o estoque.");
   });
+
+  it("tells a refused update of a live store while another store is paused", () => {
+    const refused = { ...store("Shopee", "published"), syncError: "A Shopee recusou o preço." };
+    const row = listing([store("Loja A", "paused"), refused]);
+
+    expect(listingHealth(row).reason).toBe("Shopee: A Shopee recusou o preço.");
+  });
 });
 
 describe("listingRunState", () => {

@@ -112,7 +112,7 @@ export function listingHealth(row: ListingOverviewRow): ListingHealth {
     return {
       tone: "paused",
       label: `Pausado ${whereLabel(paused)}`,
-      reason: refusedUpdateReason(paused) ?? pauseReasonLabel(paused),
+      reason: refusedUpdateReason(row.stores) ?? pauseReasonLabel(paused),
     };
   }
   return {
