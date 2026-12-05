@@ -144,7 +144,7 @@ function FailedActions({
   onEditTitle: () => void;
   inNotice?: boolean;
 }) {
-  const noticeButton = inNotice ? NOTICE_BUTTON : undefined;
+  const noticeButton = inNotice ? NOTICE_BUTTON : "";
   if (needsShopeeAnswers(row)) {
     return <ShopeeAnswersButton listing={row} className={cn(NARROW_CARD_BUTTON, noticeButton)} />;
   }
