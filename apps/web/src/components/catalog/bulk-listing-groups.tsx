@@ -292,8 +292,8 @@ function StepIntro() {
       <p className="text-footnote font-medium text-muted-foreground">Etapa 1 de 2</p>
       <h3 className="text-lg font-semibold tracking-tight">Anúncios que vão ser criados</h3>
       <p className="text-sm text-muted-foreground">
-        Juntamos as cores e os tamanhos do mesmo produto num anúncio só. Confira o nome, a cor e o
-        tamanho de cada um.
+        Juntamos as cores e os tamanhos do mesmo produto num anúncio só. Confira o nome e as opções
+        de cada um.
       </p>
     </div>
   );
