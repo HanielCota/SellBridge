@@ -5,10 +5,12 @@ import {
   tryLockBillingCheckout,
 } from "@sellbridge/database/repositories";
 import { isAsaasError, isPaidCharge, type AsaasBillingClient } from "@sellbridge/payments/asaas";
+import type { BillingPlanId } from "@sellbridge/shared/billing";
 import { AppError, conflictError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { database } from "@/lib/server/database";
 import { billingLockDatabase } from "./billing-lock-database.server";
+import { creationReference } from "./creation-reference";
 import {
   isGivenBackCharge,
   isOpenCharge,
@@ -62,12 +64,13 @@ export function assertNoPendingBillingCreation(reference: string | null | undefi
 export async function reserveBillingCreation<Result>(
   tenantId: string,
   previousReference: string | null,
+  planId: BillingPlanId,
   create: (reference: string) => Promise<Result>,
 ): Promise<Result> {
   assertNoPendingBillingCreation(previousReference);
   const reference = randomUUID();
   await saveBillingAccount(database, tenantId, {
-    pendingReference: `${CREATION_REFERENCE}${reference}`,
+    pendingReference: creationReference(reference, planId, new Date()),
   });
 
   try {

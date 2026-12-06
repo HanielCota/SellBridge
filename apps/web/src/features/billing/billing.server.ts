@@ -21,7 +21,8 @@ import { database } from "@/lib/server/database";
 import { billingEnabled, billingRules } from "./billing-config.server";
 import type { BillingNoticeView } from "./billing-notice";
 import { syncBillingSubscription, syncUpgradeCharge } from "./billing-sync.server";
-import { CHARGE_REFERENCE, SUBSCRIPTION_REFERENCE } from "./pending-reference";
+import { CHARGE_REFERENCE, CREATION_REFERENCE, SUBSCRIPTION_REFERENCE } from "./pending-reference";
+import { releaseStuckCreation } from "./stuck-creation.server";
 import type { NewStoreBlock } from "./new-store-block";
 
 type BillingAccount = NonNullable<Awaited<ReturnType<typeof getBillingAccount>>>;
@@ -93,6 +94,10 @@ async function refreshOnVisit(tenantId: string): Promise<void> {
   if (account === null) return;
   try {
     const reference = account.pendingReference;
+    if (reference?.startsWith(CREATION_REFERENCE) === true) {
+      await releaseStuckCreation(tenantId);
+      return;
+    }
     if (reference?.startsWith(CHARGE_REFERENCE) === true) {
       await syncUpgradeCharge({
         chargeId: reference.slice(CHARGE_REFERENCE.length),
