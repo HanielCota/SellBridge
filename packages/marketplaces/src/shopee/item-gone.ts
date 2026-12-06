@@ -19,9 +19,17 @@ export interface ShopeeItemLookup {
 const ITEM_NOT_FOUND = ["error_item_not_found", "product.error_item_not_found"];
 /**
  * "Item status error": Shopee refuses changes to an item that is banned, deleted or still under
- * review. Only its status tells which, so it is read before ending anything.
+ * review. Only its status tells which, so it is read before ending anything. The reference names
+ * it `error_item_uneditable` (v2.product.update_stock, update_price and update_item: "Can't edit
+ * this item. item status can not support editing."); production answered
+ * `error_param_item_status`.
  */
-const ITEM_STATUS_REFUSALS = ["product.error_param_item_status", "error_param_item_status"];
+const ITEM_STATUS_REFUSALS = [
+  "product.error_param_item_status",
+  "error_param_item_status",
+  "product.error_item_uneditable",
+  "error_item_uneditable",
+];
 const BANNED_STATUSES: ReadonlySet<string> = new Set(["BANNED"]);
 const DELETED_STATUSES: ReadonlySet<string> = new Set(["SELLER_DELETE", "SHOPEE_DELETE"]);
 

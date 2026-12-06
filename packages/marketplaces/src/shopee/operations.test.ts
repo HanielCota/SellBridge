@@ -2,7 +2,12 @@ import { createHmac } from "node:crypto";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import { logger } from "@sellbridge/shared/logger";
-import { hasMarketplaceCause, isRetryableError, LABEL_NOT_READY_CAUSE } from "../errors.ts";
+import {
+  hasMarketplaceCause,
+  isMarketplaceAuthError,
+  isRetryableError,
+  LABEL_NOT_READY_CAUSE,
+} from "../errors.ts";
 import type {
   MarketplaceConnector,
   ShopeeListingModel,
@@ -1311,6 +1316,26 @@ describe("Shopee listing and stock", () => {
       connector.updateStockPrice(STORE, { externalId: String(ITEM_ID), stock: 0 }),
     ).rejects.toThrow(/não confirmou a atualização de estoque/);
   });
+
+  it.each(["shop_no_linked", "common.shop_no_linked"])(
+    "asks for reconnection when Shopee answers %s, as the app and the shop are no longer linked",
+    async (errorName) => {
+      const { connector } = setup({
+        "POST /api/v2/product/update_stock": () =>
+          refusal(errorName, "Partner and shop has no linked."),
+      });
+
+      const failure: unknown = await connector
+        .updateStockPrice(STORE, { externalId: String(ITEM_ID), stock: 2 })
+        .catch((error: unknown) => error);
+
+      expect(isMarketplaceAuthError(failure)).toBe(true);
+      expect(failure).toHaveProperty(
+        "message",
+        "A loja perdeu a conexão com o SellBridge. Conecte a loja de novo em Lojas.",
+      );
+    },
+  );
 
   describe("when Shopee names an error with its module in front", () => {
     it.each([200, 500])(

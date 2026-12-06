@@ -98,11 +98,16 @@ function forLog(text: string | undefined): string | undefined {
   return text?.replace(/\s+/g, " ").slice(0, LOGGED_TEXT_LENGTH);
 }
 
-/** Errors that mean the shop's access token is dead ("API calls", common errors). */
+/**
+ * Errors that mean the shop's access is dead, its token or its link to the app ("API calls",
+ * common errors; `shop_no_linked` is "Partner and shop has no linked." in the common error list
+ * of every shop call, such as v2.product.update_stock).
+ */
 const TOKEN_REFUSALS: ReadonlySet<string> = new Set([
   "invalid_acceess_token",
   "invalid_access_token",
   "partner_shop_no_link",
+  "shop_no_linked",
 ]);
 /** Refused before being processed: asking again later is safe for any method. */
 const RATE_LIMIT_ERRORS: ReadonlySet<string> = new Set(["error_rate_limit", "error_limit"]);

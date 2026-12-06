@@ -109,6 +109,20 @@ describe("Shopee update of an item Shopee took down", () => {
     expect(isMarketplaceListingEndedError(error)).toBe(true);
   });
 
+  it.each(["error_item_uneditable", "product.error_item_uneditable"])(
+    "ends the publication when Shopee answers %s for a banned item",
+    async (errorName) => {
+      const error = await stockUpdateFailure({
+        "POST /api/v2/product/update_stock": () =>
+          refusal(errorName, "Can't edit this item. item status can not support editing."),
+        [STATUS_PATH]: () => itemStatus("BANNED"),
+      });
+
+      expect(isMarketplaceListingEndedError(error)).toBe(true);
+      expect(error).toHaveProperty("message", SHOPEE_ITEM_BANNED_MESSAGE);
+    },
+  );
+
   it("keeps the publication when the refused item is only under review", async () => {
     const error = await stockUpdateFailure({ [STATUS_PATH]: () => itemStatus("REVIEWING") });
 
