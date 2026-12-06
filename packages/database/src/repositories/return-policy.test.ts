@@ -7,6 +7,7 @@ import {
   orderItems,
   orders,
   returnClaims,
+  shipmentPayments,
   supplierProducts,
   suppliers,
 } from "../schema/index.ts";
@@ -299,6 +300,57 @@ describe("answerReturnAsSupplier", () => {
     const attempt = answer(claim.id, "as_described", { resellable: true, now: late });
 
     await expect(attempt).rejects.toMatchObject({ code: "CONFLICT" });
+  });
+});
+
+async function paymentFor(
+  claim: { shipmentId: string; supplierId: string },
+  state: { status: "approved" | "refunded"; releasedAt: Date | null },
+) {
+  await database.insert(shipmentPayments).values({
+    shipmentId: claim.shipmentId,
+    supplierId: claim.supplierId,
+    provider: "asaas",
+    status: state.status,
+    amountCents: UNIT_COST_CENTS * QUANTITY,
+    platformFeeCents: 80,
+    platformFeeBasisPoints: 100,
+    releasedAt: state.releasedAt,
+  });
+}
+
+describe("closing a return whose parcel payment goes back to the reseller", () => {
+  it("owes no cost when the returned parcel's held payment is refunded in full", async () => {
+    const { claim } = await openReturn();
+    await paymentFor(claim, { status: "approved", releasedAt: null });
+    await stateReason(claim.id, "defect", [PHOTO]);
+
+    await answer(claim.id, "as_described", { resellable: false });
+
+    const closed = await claimRow(claim.id);
+    expect(closed.status).toBe("credited");
+    expect(closed.creditedCents).toBeNull();
+    expect(closed.supplierOwesShippingCents).toBe(RETURN_LABEL_CENTS);
+  });
+
+  it("owes no cost when the payment was already refunded", async () => {
+    const { claim } = await openReturn();
+    await paymentFor(claim, { status: "refunded", releasedAt: null });
+    await stateReason(claim.id, "regret", []);
+
+    await answer(claim.id, "as_described", { resellable: false });
+
+    expect((await claimRow(claim.id)).creditedCents).toBeNull();
+  });
+
+  it("keeps the cost owed when the supplier already got the money", async () => {
+    const { claim } = await openReturn();
+    await paymentFor(claim, { status: "approved", releasedAt: new Date() });
+    await stateReason(claim.id, "defect", [PHOTO]);
+
+    await answer(claim.id, "as_described", { resellable: false });
+
+    expect((await claimRow(claim.id)).creditedCents).toBe(UNIT_COST_CENTS * QUANTITY);
   });
 });
 

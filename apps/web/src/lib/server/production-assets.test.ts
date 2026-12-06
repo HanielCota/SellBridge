@@ -4,8 +4,27 @@ import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { productionStaticFiles, retainAssets } from "./production-assets";
 
+const renameRefusals = vi.hoisted(() => ({ remaining: 0 }));
+vi.mock(import("node:fs/promises"), async (importOriginal) => {
+  const original = await importOriginal();
+  async function rename(...args: Parameters<typeof original.rename>): Promise<void> {
+    if (renameRefusals.remaining > 0) {
+      renameRefusals.remaining -= 1;
+      throw Object.assign(
+        new Error(`EPERM: operation not permitted, rename '${String(args[0])}'`),
+        {
+          code: "EPERM",
+        },
+      );
+    }
+    await original.rename(...args);
+  }
+  return { ...original, rename };
+});
+
 const directories: string[] = [];
 afterEach(async () => {
+  renameRefusals.remaining = 0;
   await Promise.all(
     directories.splice(0).map((directory) => rm(directory, { recursive: true, force: true })),
   );
@@ -54,6 +73,19 @@ describe("production assets across rolling deploys", () => {
       "existing immutable module",
     );
     expect(await readdir(join(archive, "assets"))).toEqual(["same-111.js"]);
+  });
+
+  it("records the release when Windows briefly refuses the rename onto a file another container is replacing", async () => {
+    const current = await release({ "same-111.js": "complete module" });
+    const archive = await release({});
+    renameRefusals.remaining = 2;
+
+    await retainAssets(current, archive);
+
+    expect(renameRefusals.remaining).toBe(0);
+    const manifests = await readdir(join(archive, "releases"));
+    expect(manifests.filter((name) => name.endsWith(".json"))).toHaveLength(1);
+    expect(manifests.filter((name) => name.endsWith(".tmp"))).toEqual([]);
   });
 
   it("never returns an SSR page for a missing asset or exposes unrelated archived files", async () => {
