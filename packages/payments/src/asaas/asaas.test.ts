@@ -454,6 +454,36 @@ describe("asaasChargeState", () => {
     expect(none.refundDone).toBe(false);
   });
 
+  test("adds up the refunds Asaas keeps until someone authorizes them", () => {
+    const state = asaasChargeState(
+      payment({
+        value: 100,
+        refunds: [
+          { status: "AWAITING_CRITICAL_ACTION_AUTHORIZATION", value: 33 },
+          { status: "DONE", value: 10 },
+          { status: "AWAITING_CRITICAL_ACTION_AUTHORIZATION", value: 0.5 },
+        ],
+      }),
+    );
+
+    expect(state.refundAwaitingAuthorizationCents).toBe(3_350);
+    expect(state.refundInProgress).toBe(true);
+  });
+
+  test("counts a refund awaiting authorization without a value as the whole charge", () => {
+    const state = asaasChargeState(
+      payment({ value: 100, refunds: [{ status: "AWAITING_CRITICAL_ACTION_AUTHORIZATION" }] }),
+    );
+
+    expect(state.refundAwaitingAuthorizationCents).toBe(10_000);
+  });
+
+  test("sees no refund awaiting authorization when none waits for it", () => {
+    const state = asaasChargeState(payment({ refunds: [{ status: "PENDING", value: 100 }] }));
+
+    expect(state.refundAwaitingAuthorizationCents).toBeNull();
+  });
+
   test("sees a refund Asaas is still making, by status or by an unfinished refund", () => {
     const byStatus = asaasChargeState(payment({ status: "REFUND_IN_PROGRESS" }));
     const byRefund = asaasChargeState(payment({ refunds: [{ status: "PENDING" }] }));

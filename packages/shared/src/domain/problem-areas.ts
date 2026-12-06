@@ -39,6 +39,7 @@ export const PROBLEM_SERVICE_LABELS: Readonly<Record<ProblemService, string>> = 
 export const MONEY_PROBLEM_EVENTS = [
   "asaas.refund_refused",
   "asaas.held_payment_needs_decision",
+  "asaas.held_payment_refund_awaiting_authorization",
   "mercado_pago.refund_refused",
 ] as const;
 
