@@ -201,7 +201,10 @@ export async function uploadOptionImages(
 
 export async function uploadImages(context: ShopeeContext, sources: readonly string[]) {
   if (sources.length === 0) {
-    throw marketplaceError("A Shopee exige pelo menos uma foto do produto.", { retryable: false });
+    throw marketplaceError("Faltam fotos no cadastro do fornecedor.", {
+      retryable: false,
+      fixedBy: "supplier",
+    });
   }
 
   const images: string[] = [];

@@ -3,7 +3,7 @@ import { logger } from "@sellbridge/shared/logger";
 import type { z } from "zod";
 import { marketplaceAuthError, marketplaceError } from "../errors.ts";
 import { fetchWithRetry, type FetchLike, type RetryOptions } from "../http.ts";
-import { explainTikTokShopError } from "./error-messages.ts";
+import { explainTikTokShopError, tikTokShopFixedBy } from "./error-messages.ts";
 import type { DownloadFile, DownloadImage } from "./image-download.ts";
 import { envelopeSchema, type TikTokShopEnvelope } from "./schemas.ts";
 import { signRequest } from "./signing.ts";
@@ -116,6 +116,7 @@ function refusalError(
     retryable: isRetryableRefusal(code, status, request.isIdempotent),
     status,
     causes: code === 0 ? [] : [String(code)],
+    fixedBy: tikTokShopFixedBy(code),
   });
 }
 
