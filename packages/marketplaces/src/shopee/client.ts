@@ -5,6 +5,7 @@ import type { z } from "zod";
 import { marketplaceAuthError, marketplaceError } from "../errors.ts";
 import { fetchWithRetry, type FetchLike, type RetryOptions } from "../http.ts";
 import { explainShopeeError, shopeeFixedBy } from "./error-messages.ts";
+import { bareShopeeErrorName, shopeeErrorCauses } from "./error-name.ts";
 import { envelopeSchema, type ShopeeEnvelope } from "./schemas.ts";
 import { signPublicCall, signShopCall } from "./signing.ts";
 
@@ -113,7 +114,7 @@ const TRANSIENT_ERRORS: ReadonlySet<string> = new Set([
 ]);
 
 function isTokenRefusal(envelope: ShopeeEnvelope | null): boolean {
-  const error = (envelope?.error ?? "").replace(/^common\./, "");
+  const error = bareShopeeErrorName(envelope?.error ?? "");
   if (TOKEN_REFUSALS.has(error)) {
     return true;
   }
@@ -153,9 +154,9 @@ function refusalError(
   }
   const error = envelope?.error ?? "";
   return marketplaceError(explainShopeeError(error, envelope?.message ?? "", status), {
-    retryable: isRetryableRefusal(error, status, request.isIdempotent),
+    retryable: isRetryableRefusal(bareShopeeErrorName(error), status, request.isIdempotent),
     status,
-    causes: error === "" ? [] : [error],
+    causes: shopeeErrorCauses(error),
     fixedBy: shopeeFixedBy(error, envelope?.message ?? ""),
   });
 }

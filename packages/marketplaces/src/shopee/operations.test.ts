@@ -1311,6 +1311,110 @@ describe("Shopee listing and stock", () => {
       connector.updateStockPrice(STORE, { externalId: String(ITEM_ID), stock: 0 }),
     ).rejects.toThrow(/não confirmou a atualização de estoque/);
   });
+
+  describe("when Shopee names an error with its module in front", () => {
+    it.each([200, 500])(
+      "looks for the earlier item instead of creating a second one after an unclear add_item answer (HTTP %i)",
+      async (status) => {
+        let creationStartedAt: Date | null = null;
+        const { connector, calls } = setup({
+          ...catalogRoutes,
+          "POST /api/v2/product/add_item": () =>
+            refusal("product.error_server", "Something wrong. Please try later.", status),
+          "GET /api/v2/product/search_item": () =>
+            success({ item_id_list: [ITEM_ID], total_count: 1 }),
+        });
+        const clearCreationMark = async () => {
+          creationStartedAt = null;
+        };
+        const workerHooks = () => ({
+          creationStartedAt,
+          beforeCreate: async () => {
+            creationStartedAt = NOW;
+          },
+          creationRejected: clearCreationMark,
+          creationAbsent: clearCreationMark,
+        });
+
+        await expect(connector.publishProduct(STORE, PRODUCT, workerHooks())).rejects.toMatchObject(
+          { details: { retryable: false } },
+        );
+        const retried = await connector.publishProduct(STORE, PRODUCT, workerHooks());
+
+        expect(retried).toMatchObject({ externalId: String(ITEM_ID), recovered: true });
+        expect(calls.filter(({ path }) => path.endsWith("/add_item"))).toHaveLength(1);
+      },
+    );
+
+    it("keeps the name as Shopee sent it and the one without the module as causes", async () => {
+      const { connector } = setup({
+        ...catalogRoutes,
+        "POST /api/v2/product/add_item": () =>
+          refusal("product.error_server", "Something wrong. Please try later."),
+      });
+
+      const failure: unknown = await connector
+        .publishProduct(STORE, PRODUCT, publishHooks())
+        .catch((error: unknown) => error);
+
+      expect(hasMarketplaceCause(failure, "product.error_server")).toBe(true);
+      expect(hasMarketplaceCause(failure, "error_server")).toBe(true);
+    });
+
+    it("asks again later when a read is answered with a Shopee-side failure", async () => {
+      const { connector } = setup({
+        "GET /api/v2/product/search_item": () =>
+          refusal(
+            "product.error_inner",
+            "Our system is taking some time to respond, please try later.",
+          ),
+      });
+
+      const failure: unknown = await connector
+        .publishProduct(STORE, PRODUCT, { ...publishHooks(), creationStartedAt: NOW })
+        .catch((error: unknown) => error);
+
+      expect(isRetryableError(failure)).toBe(true);
+    });
+
+    it("asks again later, in the reseller's words, when Shopee reports the rate limit", async () => {
+      const { connector } = setup({
+        "POST /api/v2/product/update_stock": () =>
+          refusal("common.error_rate_limit", "Too many requests. You have reached the rate limit."),
+      });
+
+      const failure: unknown = await connector
+        .updateStockPrice(STORE, { externalId: String(ITEM_ID), stock: 2 })
+        .catch((error: unknown) => error);
+
+      expect(isRetryableError(failure)).toBe(true);
+      expect(failure).toHaveProperty(
+        "message",
+        "A Shopee pediu para esperar um pouco. Tentaremos de novo em alguns minutos.",
+      );
+    });
+
+    it("keeps the variations marked as sent after an unclear init_tier_variation answer", async () => {
+      const { connector } = setup({
+        ...catalogRoutes,
+        "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+        "GET /api/v2/product/get_model_list": () => success({ tier_variation: [], model: [] }),
+        "POST /api/v2/product/init_tier_variation": () =>
+          refusal("product.error_network", "Inner http call failed"),
+      });
+      const options = groupHooks();
+      const colors = [
+        { targetId: "first", color: "Azul", size: null, priceCents: 10990, stock: 3 },
+        { targetId: "second", color: "Rosa", size: null, priceCents: 10990, stock: 2 },
+      ];
+
+      await expect(publishModels(connector, colors, options)).rejects.toMatchObject({
+        details: { retryable: false },
+      });
+
+      expect(options.variationsRejected).not.toHaveBeenCalled();
+    });
+  });
 });
 
 const RAW_ORDER = {
