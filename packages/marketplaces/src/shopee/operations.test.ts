@@ -978,7 +978,8 @@ describe("Shopee listing and stock", () => {
     const webp = await sharp({
       create: { width: 6000, height: 5000, channels: 3, background: "#ffffff" },
     })
-      .webp({ quality: 10 })
+      // Fastest encoder effort: the default spends seconds of CPU on a 30-megapixel fixture.
+      .webp({ quality: 10, effort: 0 })
       .toBuffer();
     const { connector, calls, config } = setup(catalogRoutes);
     config.downloadImage.mockResolvedValue({
