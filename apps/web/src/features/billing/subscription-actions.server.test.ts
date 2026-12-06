@@ -911,6 +911,31 @@ describe("paying what is open", () => {
     expect(mocks.client.deleteCharge).not.toHaveBeenCalledWith("pay_now");
   });
 
+  it("keeps the older unpaid months when this month's fee has no payment link", async () => {
+    await seedAccount({ status: "past_due", periodEnd: new Date(Date.now() - 86_400_000) });
+    const twoMonthsAgo = {
+      ...OPEN_PIX,
+      id: "pay_old",
+      status: "OVERDUE",
+      dueDate: dueDaysFromNow(-60),
+      invoiceUrl: "https://asaas.test/i/old",
+    };
+    const thisMonth = {
+      ...OPEN_PIX,
+      id: "pay_now",
+      status: "OVERDUE",
+      dueDate: dueDaysFromNow(-30),
+      invoiceUrl: null,
+    };
+    mocks.client.getSubscription.mockResolvedValue({ ...PIX_SUBSCRIPTION, id: SUB_LIVE });
+    mocks.client.listSubscriptionCharges.mockResolvedValue([thisMonth, twoMonthsAgo]);
+
+    const opening = openPendingPayment({ tenantId: tenant.tenantId, userId: tenant.ownerId });
+
+    await expect(opening).rejects.toMatchObject({ code: "VALIDATION" });
+    expect(mocks.client.deleteCharge).not.toHaveBeenCalled();
+  });
+
   it("offers the next fee ahead of its due date when nothing is late", async () => {
     await seedAccount();
     mocks.client.getSubscription.mockResolvedValue({ ...PIX_SUBSCRIPTION, id: SUB_LIVE });

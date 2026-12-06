@@ -549,8 +549,9 @@ export async function openPendingPayment(input: {
     });
     if (state.openCharge === null) throw validationError("Não há pagamento em aberto agora.");
     const { current, older } = monthToPay(charges, state.openCharge);
-    for (const charge of older) await removeChargeUnlessGone(client, charge.id);
+    // Checked first: the older months are closed only when the reseller gets one to pay.
     if (current.invoiceUrl == null) throw validationError("Não há pagamento em aberto agora.");
+    for (const charge of older) await removeChargeUnlessGone(client, charge.id);
     return billingPaymentOf(client, current, monthlyFeeDescription(account.plan));
   });
 }
