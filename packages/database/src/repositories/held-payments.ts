@@ -23,6 +23,7 @@ export interface HeldPayment {
   shipmentStatus: FulfillmentStatus;
   /** The first time the parcel was marked delivered; only the marketplace or the reseller can. */
   deliveredAt: Date | null;
+  /** A return in review, or one closed with the supplier still owing the reseller. */
   hasOpenReturnClaim: boolean;
   /** The reseller cancelled it after the supplier accepted: the supplier may have posted it. */
   cancelledByResellerAfterAccept: boolean;
@@ -33,9 +34,21 @@ const firstDeliveredAt = sql<Date | null>`(
   where ${shipmentEvents.shipmentId} = ${orderShipments.id} and ${shipmentEvents.status} = 'delivered'
 )`.mapWith((value: string | null) => (value === null ? null : new Date(value)));
 
+/**
+ * A return still in review, or one that ended with the supplier owing the reseller: the money
+ * that would pay that debt stays held until the team decides (Guilherme, 05/12/2026), instead of
+ * reaching the supplier seven days after the delivery.
+ */
 const openReturnClaim = sql<boolean>`exists (
   select 1 from ${returnClaims}
-  where ${returnClaims.shipmentId} = ${orderShipments.id} and ${returnClaims.status} = 'in_review'
+  where ${returnClaims.shipmentId} = ${orderShipments.id}
+    and (
+      ${returnClaims.status} = 'in_review'
+      or (
+        ${returnClaims.status} = 'credited'
+        and (${returnClaims.creditedCents} is not null or ${returnClaims.supplierOwesShippingCents} > 0)
+      )
+    )
 )`.mapWith(Boolean);
 
 /**

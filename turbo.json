@@ -16,6 +16,13 @@
       "dependsOn": ["^typecheck", "^test"],
       "env": ["DATABASE_URL", "REDIS_URL"],
       "outputs": ["coverage/**"]
+    },
+    // The worker's processors read every open row of the shared test database, so they must
+    // not run while the web tests have rows of their own (encrypted with another key) there.
+    "@sellbridge/worker#test": {
+      "dependsOn": ["^typecheck", "^test", "@sellbridge/web#test"],
+      "env": ["DATABASE_URL", "REDIS_URL"],
+      "outputs": ["coverage/**"]
     }
   }
 }

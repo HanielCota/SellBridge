@@ -4,9 +4,15 @@ import {
   type CloseReason,
   type ReturnReason,
 } from "@sellbridge/shared/return-policy";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import type { DatabaseExecutor } from "../client.ts";
-import { orderItems, orderShipments, returnClaims, supplierProducts } from "../schema/index.ts";
+import {
+  orderItems,
+  orderShipments,
+  returnClaims,
+  shipmentPayments,
+  supplierProducts,
+} from "../schema/index.ts";
 
 /** What closing needs to know about a claim, read under its row lock. */
 export interface ClosingClaim {
@@ -21,19 +27,59 @@ export interface ClosingClaim {
 
 const NOT_FORWARDED_REASON = "O revendedor não reenviou o pacote ao fornecedor em 7 dias";
 
+/** Parcel outcomes whose held payment goes back to the reseller in full (see escrow-release). */
+const REFUNDED_PARCEL_STATUSES = ["cancelled", "not_delivered", "returned"] as const;
+
+/**
+ * Whether the reseller gets the parcel's whole payment back: already refunded, refund asked
+ * for, or still held on a parcel the refund rule gives back. Then the cost is paid already and
+ * must not be owed a second time (Guilherme, 05/12/2026). Money the supplier already got, or a
+ * refund the team holds back, leaves the cost owed.
+ */
+async function paymentGoesBackToReseller(
+  executor: DatabaseExecutor,
+  shipmentId: string,
+): Promise<boolean> {
+  const [payment] = await executor
+    .select({ id: shipmentPayments.id })
+    .from(shipmentPayments)
+    .innerJoin(orderShipments, eq(orderShipments.id, shipmentPayments.shipmentId))
+    .where(
+      and(
+        eq(shipmentPayments.shipmentId, shipmentId),
+        or(
+          eq(shipmentPayments.status, "refunded"),
+          isNotNull(shipmentPayments.refundRequestedAt),
+          and(
+            eq(shipmentPayments.status, "approved"),
+            isNull(shipmentPayments.releasedAt),
+            isNull(shipmentPayments.refundFailedAt),
+            isNull(shipmentPayments.refundHeldAt),
+            or(isNull(shipmentPayments.escrowStatus), eq(shipmentPayments.escrowStatus, "active")),
+            inArray(orderShipments.status, [...REFUNDED_PARCEL_STATUSES]),
+          ),
+        ),
+      ),
+    )
+    .limit(1);
+  return payment !== undefined;
+}
+
 /**
  * The reseller's version stands: the supplier owes the cost back, plus the return label when
- * the reason is its fault. `credited_cents` must be at least a cent, so a free item records none.
+ * the reason is its fault. `credited_cents` must be at least a cent, so a free item records none,
+ * and neither does a parcel whose payment already goes back to the reseller.
  */
-function creditedColumns(claim: ClosingClaim) {
+function creditedColumns(claim: ClosingClaim, paymentGivenBack: boolean) {
   const obligation = supplierObligation({
     reason: claim.reason,
     supplierCostCents: claim.supplierCostCents,
     returnShippingCents: claim.returnShippingCents,
   });
+  const owedCostCents = paymentGivenBack ? 0 : obligation.costCents;
   return {
     status: "credited" as const,
-    creditedCents: obligation.costCents > 0 ? obligation.costCents : null,
+    creditedCents: owedCostCents > 0 ? owedCostCents : null,
     refusalReason: null,
     supplierOwesShippingCents: obligation.shippingCents,
   };
@@ -124,7 +170,7 @@ export async function closeReturn(
 ): Promise<string[]> {
   const money =
     input.refusalReason === undefined
-      ? creditedColumns(claim)
+      ? creditedColumns(claim, await paymentGoesBackToReseller(executor, claim.shipmentId))
       : refusedColumns(input.refusalReason);
   await executor
     .update(returnClaims)
