@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { logger } from "@sellbridge/shared/logger";
-import { hasMarketplaceCause, marketplaceError } from "../errors.ts";
+import { hasMarketplaceCause, isMarketplaceError, marketplaceError } from "../errors.ts";
 import type {
   PublishedShopeeModel,
   PublishProductInput,
@@ -188,6 +188,18 @@ const BLOCKED_STATUSES: ReadonlySet<string> = new Set(["BANNED", "SELLER_DELETE"
  * creating its variations, as Shopee may still be processing it.
  */
 const VARIATIONS_AFTER_CREATION_WAIT_IN_MS = 5_000;
+/**
+ * Five seconds were not always enough: in production (2026-12-05) Shopee still refused the
+ * variations with "The item is still being created. Please wait 5 seconds before creating
+ * variation." (product.error_busi). The refused request took no effect, so it is sent again.
+ */
+const STILL_BEING_CREATED_PATTERN = /still being created/i;
+const STILL_BEING_CREATED_WAITS_IN_MS = [5_000, 10_000] as const;
+/** Shopee refused the activation of every item sent, saying nothing about why. */
+const ACTIVATION_REFUSALS = [
+  "product.error_unlist_item_all_failed",
+  "error_unlist_item_all_failed",
+];
 
 function itemNotReadyError() {
   return marketplaceError(
@@ -196,8 +208,45 @@ function itemNotReadyError() {
   );
 }
 
+function activationPendingError(cause: unknown) {
+  return marketplaceError(
+    "A Shopee ainda não ativou o anúncio com variações. O SellBridge tenta de novo sozinho em instantes.",
+    { retryable: true, cause },
+  );
+}
+
 function isItemStatusRefusal(error: unknown): boolean {
   return ITEM_STATUS_REFUSALS.some((cause) => hasMarketplaceCause(error, cause));
+}
+
+function isStillBeingCreated(error: unknown): boolean {
+  return isMarketplaceError(error) && STILL_BEING_CREATED_PATTERN.test(error.message);
+}
+
+/** False when Shopee answered that the new item is still being created; any other error throws. */
+async function sentUnlessStillBeingCreated(send: () => Promise<void>): Promise<boolean> {
+  try {
+    await send();
+    return true;
+  } catch (error) {
+    if (isStillBeingCreated(error)) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+/** Sends again, after a growing pause, while Shopee says the new item is still being created. */
+async function sendWhenItemCreated(context: ShopeeContext, send: () => Promise<void>) {
+  for (const waitInMs of STILL_BEING_CREATED_WAITS_IN_MS) {
+    const sent = await sentUnlessStillBeingCreated(send);
+    if (sent) {
+      return;
+    }
+    logger.warn("shopee.item_still_being_created", { waitInMs });
+    await context.sleep(waitInMs);
+  }
+  await send();
 }
 
 /** Asks `check` again after each pause until it answers; null once the pauses run out. */
@@ -373,7 +422,13 @@ async function showItem(context: ShopeeContext, store: StoreCredentials, itemId:
     schema: availabilitySchema,
     json: { item_list: [{ item_id: itemId, unlist: false }] },
   }).catch((error: unknown) => {
-    throw isItemStatusRefusal(error) ? itemNotReadyError() : error;
+    if (isItemStatusRefusal(error)) {
+      throw itemNotReadyError();
+    }
+    if (ACTIVATION_REFUSALS.some((cause) => hasMarketplaceCause(error, cause))) {
+      throw activationPendingError(error);
+    }
+    throw error;
   });
 
   if (
@@ -400,25 +455,27 @@ async function initializeModels(
   const colorImageIds = await uploadOptionImages(context, grid.colorImages);
   await options.beforeInitVariations();
   try {
-    await requestShop(context, {
-      accessToken: store.accessToken,
-      shopId: store.externalShopId,
-      method: "POST",
-      path: "/api/v2/product/init_tier_variation",
-      payload: "response",
-      schema: z.object({}).nullish(),
-      json: {
-        item_id: itemId,
-        standardise_tier_variation: standardisedTiers(grid.tiers, colorImageIds),
-        model: grid.combinations.map(({ targetId: _targetId, ...model }) => model),
-      },
+    await sendWhenItemCreated(context, async () => {
+      await requestShop(context, {
+        accessToken: store.accessToken,
+        shopId: store.externalShopId,
+        method: "POST",
+        path: "/api/v2/product/init_tier_variation",
+        payload: "response",
+        schema: z.object({}).nullish(),
+        json: {
+          item_id: itemId,
+          standardise_tier_variation: standardisedTiers(grid.tiers, colorImageIds),
+          model: grid.combinations.map(({ targetId: _targetId, ...model }) => model),
+        },
+      });
     });
   } catch (error) {
     if (creationRefused(error)) {
       await options.variationsRejected();
     }
 
-    if (isItemStatusRefusal(error)) {
+    if (isItemStatusRefusal(error) || isStillBeingCreated(error)) {
       throw itemNotReadyError();
     }
 
