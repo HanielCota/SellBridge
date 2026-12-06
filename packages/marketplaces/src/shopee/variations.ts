@@ -223,18 +223,23 @@ function isStillBeingCreated(error: unknown): boolean {
   return isMarketplaceError(error) && STILL_BEING_CREATED_PATTERN.test(error.message);
 }
 
+/** False when Shopee answered that the new item is still being created; any other error throws. */
+async function sentUnlessStillBeingCreated(send: () => Promise<void>): Promise<boolean> {
+  try {
+    await send();
+    return true;
+  } catch (error) {
+    if (isStillBeingCreated(error)) {
+      return false;
+    }
+    throw error;
+  }
+}
+
 /** Sends again, after a growing pause, while Shopee says the new item is still being created. */
 async function sendWhenItemCreated(context: ShopeeContext, send: () => Promise<void>) {
   for (const waitInMs of STILL_BEING_CREATED_WAITS_IN_MS) {
-    const sent = await send().then(
-      () => true,
-      (error: unknown) => {
-        if (isStillBeingCreated(error)) {
-          return false;
-        }
-        throw error;
-      },
-    );
+    const sent = await sentUnlessStillBeingCreated(send);
     if (sent) {
       return;
     }
