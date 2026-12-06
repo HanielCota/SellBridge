@@ -9,6 +9,7 @@ import {
   signIn,
   signUp,
   waitForHydration,
+  waitForListingAi,
 } from "./helpers";
 import { e2eDatabase } from "./database";
 
@@ -106,7 +107,7 @@ test("produto importado por CSV com marca, modelo e GTIN vai ao ar sem erro de a
   await gotoHydrated(reseller, `/fornecedores/${supplierId}?query=${encodeURIComponent(SKU)}`);
   await reseller.getByRole("link", { name: "Publicar" }).first().click();
   await expect(reseller.getByRole("heading", { name: "Nova publicação" })).toBeVisible();
-  await reseller.waitForLoadState("networkidle");
+  await waitForListingAi(reseller);
   await expect(reseller.getByLabel("Título")).toHaveValue(TITLE);
   // Cost + 50% (R$ 29,90) does not pay Mercado Livre's shipping: the form opens on "Margem 30%".
   await expect(reseller.getByRole("radio", { name: /^Margem 30%/ })).toBeChecked();
