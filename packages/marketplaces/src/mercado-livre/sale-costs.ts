@@ -32,14 +32,21 @@ const MAX_COMMISSION_PERCENT = 100;
 /** Far above any Mercado Envios cost; a larger answer is refused instead of pricing on it. */
 const MAX_SHIPPING_LIST_COST_REAIS = 5_000;
 
-const listingPricesSchema = z.array(
-  z.object({
-    listing_type_id: z.string(),
-    sale_fee_details: z.object({
-      percentage_fee: z.number().nonnegative().max(MAX_COMMISSION_PERCENT),
-    }),
+const listingPriceSchema = z.object({
+  listing_type_id: z.string(),
+  sale_fee_details: z.object({
+    percentage_fee: z.number().nonnegative().max(MAX_COMMISSION_PERCENT),
   }),
-);
+});
+
+/**
+ * The official page shows a list in every example, but asked with one listing type the store's
+ * answer was seen as a single object in production (05/12/2026): both mean the same.
+ */
+const listingPricesSchema = z.union([
+  z.array(listingPriceSchema),
+  listingPriceSchema.transform((price) => [price]),
+]);
 
 /**
  * The store's commission for a Clássico listing in the category, in basis points, as
