@@ -31,6 +31,7 @@ export function SupplierAttentionPanel({
       firstAccept: null,
       stoppedInvoices: home?.stoppedInvoices ?? 0,
       onBehalfInvoiceOff: home?.onBehalfInvoiceOff ?? false,
+      directInvoiceUnconfirmed: home?.directInvoiceUnconfirmed ?? false,
       runningOut,
       catalog: [],
       unreadSupportReplies: counts.data?.unreadSupportReplies ?? 0,
