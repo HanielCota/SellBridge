@@ -122,6 +122,13 @@ export const listingTargets = pgTable(
     shopeeGroupId: uuid(),
     shopeeVariationStartedAt: timestamp({ withTimezone: true }),
     errorReason: text(),
+    /**
+     * Who has to act on the refusal in `errorReason` (`REFUSAL_FIXERS`): the supplier's data or
+     * the title. Null for any other failure, and cleared with the reason.
+     */
+    errorFixedBy: text(),
+    /** When the reseller told the supplier about this refusal; cleared with the reason. */
+    supplierNotifiedAt: timestamp({ withTimezone: true }),
     attempts: integer().notNull().default(0),
     idempotencyKey: text().notNull(),
     /** Durable guard against repeating an uncertain non-idempotent item creation. */

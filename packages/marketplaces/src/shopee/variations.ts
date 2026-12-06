@@ -64,10 +64,8 @@ function variationGrid(models: readonly ShopeeListingModel[]) {
 
     if (options.has(null)) {
       throw marketplaceError(
-        "Preencha a cor e o tamanho das variações no catálogo do fornecedor.",
-        {
-          retryable: false,
-        },
+        "Faltam a cor ou o tamanho de uma variação no cadastro do fornecedor.",
+        { retryable: false, fixedBy: "supplier" },
       );
     }
 
@@ -96,10 +94,8 @@ function variationGrid(models: readonly ShopeeListingModel[]) {
 
   if (tiers.length === 0 || combinations.length > 50 || keys.size !== combinations.length) {
     throw marketplaceError(
-      "Confira as cores e tamanhos da grade. A Shopee aceita até 50 combinações diferentes.",
-      {
-        retryable: false,
-      },
+      "A grade do cadastro do fornecedor tem cores e tamanhos repetidos ou passa de 50 combinações.",
+      { retryable: false, fixedBy: "supplier" },
     );
   }
 

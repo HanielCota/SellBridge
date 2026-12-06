@@ -1103,9 +1103,7 @@ describe("Shopee listing and stock", () => {
       creationAbsent: vi.fn<() => Promise<void>>(),
     });
 
-    await expect(publishing).rejects.toThrow(
-      /A Shopee pede o CEST deste produto.*preencher o CEST no cadastro do produto/,
-    );
+    await expect(publishing).rejects.toThrow("Falta o CEST no cadastro do fornecedor.");
   });
 
   it("recovers a previously created item without creating a duplicate", async () => {

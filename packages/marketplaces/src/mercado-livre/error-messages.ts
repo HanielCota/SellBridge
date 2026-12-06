@@ -1,4 +1,5 @@
 import { formatCents } from "@sellbridge/shared/money";
+import type { RefusalFixer } from "@sellbridge/shared/refusal-fixers";
 import { z } from "zod";
 import { errorBodySchema } from "./schemas.ts";
 
@@ -34,7 +35,6 @@ function codeForSupport(code: string | undefined): string | null {
 }
 
 const AGAIN = "e publique de novo.";
-const ASK_SUPPORT = `Fale com o suporte para corrigir o cadastro ${AGAIN}`;
 
 /** "[BRAND, MODEL]" in the marketplace's message, as "BRAND, MODEL". */
 function bracketed(message: string | undefined): string | null {
@@ -44,8 +44,10 @@ function bracketed(message: string | undefined): string | null {
 
 function missingAttributes(cause: MercadoLivreCause): string {
   const attributes = bracketed(cause.message);
-  const named = attributes === null ? "" : `: ${attributes}`;
-  return `Faltam campos da ficha técnica que o Mercado Livre exige nesta categoria${named}. Quem preenche é o fornecedor, no cadastro do produto. Depois, clique em Tentar de novo.`;
+  if (attributes === null) {
+    return "Faltam dados da ficha técnica no cadastro do fornecedor.";
+  }
+  return `Falta no cadastro do fornecedor: ${attributes}.`;
 }
 
 function invalidPrice(cause: MercadoLivreCause): string {
@@ -57,10 +59,10 @@ function invalidPrice(cause: MercadoLivreCause): string {
   return `O Mercado Livre pede preço mínimo de ${formatCents(minimumCents)} nesta categoria. Aumente o preço ${AGAIN}`;
 }
 
-const GTIN_REFUSED = `O código de barras (GTIN) do produto não foi aceito pelo Mercado Livre. ${ASK_SUPPORT}`;
+const GTIN_REFUSED = "O código de barras (GTIN) do cadastro do fornecedor não foi aceito.";
 const PICTURE_UNREACHABLE =
   "O Mercado Livre não conseguiu baixar uma das fotos do produto. Tente publicar de novo; se continuar, fale com o suporte.";
-const LONG_ATTRIBUTE = `Um campo da ficha técnica passou do tamanho que o Mercado Livre aceita. ${ASK_SUPPORT}`;
+const LONG_ATTRIBUTE = "Um campo da ficha técnica do cadastro do fornecedor é longo demais.";
 
 export const DESCRIPTION_NOT_PLAIN_TEXT =
   "A descrição tem caracteres que o Mercado Livre não aceita (emojis, HTML ou símbolos especiais). Fale com o suporte para deixar só texto simples na descrição.";
@@ -71,11 +73,11 @@ export const DESCRIPTION_NOT_PLAIN_TEXT =
  */
 const PACKAGE_EXPLANATIONS: Readonly<Record<string, () => string>> = {
   "item.attribute.missing.seller.package.dimensions": () =>
-    `O Mercado Livre exige o peso e as três medidas da caixa (altura, largura e comprimento) neste anúncio, e falta pelo menos um deles no cadastro do produto. ${ASK_SUPPORT}`,
+    "Faltam o peso ou as medidas da caixa no cadastro do fornecedor.",
   "item.attribute.invalid.format.seller.package.dimensions": () =>
-    `O peso ou as medidas da caixa não estão no formato que o Mercado Livre aceita: números inteiros, em gramas e centímetros. ${ASK_SUPPORT}`,
+    "O peso ou as medidas da caixa estão num formato errado no cadastro do fornecedor.",
   "item.attribute.invalid.seller.package.dimensions": () =>
-    `O Mercado Livre não aceitou o peso ou as medidas da caixa: os valores parecem fora do real para este produto. ${ASK_SUPPORT}`,
+    "O peso ou as medidas da caixa no cadastro do fornecedor parecem errados.",
 };
 
 const EXPLANATIONS: Readonly<Record<string, (cause: MercadoLivreCause) => string>> = {
@@ -83,16 +85,15 @@ const EXPLANATIONS: Readonly<Record<string, (cause: MercadoLivreCause) => string
   "item.attributes.missing_required": missingAttributes,
   "item.attribute.missing_conditional_required": missingAttributes,
   "item.attribute.missing_catalog_required": () =>
-    `Falta um campo da ficha técnica que o catálogo do Mercado Livre exige. ${ASK_SUPPORT}`,
+    "Falta um campo da ficha técnica no cadastro do fornecedor.",
   "item.price.invalid": invalidPrice,
   "item.pictures.invalid_size": () =>
-    `As fotos do produto são pequenas demais para o Mercado Livre (mínimo de 500 pixels em um dos lados). Fale com o suporte para trocar as fotos ${AGAIN}`,
+    "As fotos do cadastro do fornecedor são pequenas demais (mínimo de 500 pixels de lado).",
   "item.pictures.max": () =>
-    `O produto tem mais fotos do que o Mercado Livre aceita nesta categoria. Fale com o suporte para reduzir as fotos ${AGAIN}`,
+    "O cadastro do fornecedor tem mais fotos do que o Mercado Livre aceita nesta categoria.",
   "item.pictures.picture_not_found": () => PICTURE_UNREACHABLE,
   "item.pictures.unavailable": () => PICTURE_UNREACHABLE,
-  "item.listing_type_id.requiresPictures": () =>
-    `O Mercado Livre exige fotos para este anúncio. Fale com o suporte para incluir fotos no produto ${AGAIN}`,
+  "item.listing_type_id.requiresPictures": () => "Faltam fotos no cadastro do fornecedor.",
   "item.title.minimum_length": () =>
     `O título é curto demais para o Mercado Livre. Inclua mais características do produto no título ${AGAIN}`,
   "invalid.title.gender": () =>
@@ -112,6 +113,50 @@ const EXPLANATIONS: Readonly<Record<string, (cause: MercadoLivreCause) => string
   "item.attribute.gtin_invalid_domain": () => GTIN_REFUSED,
   "item.attribute.gtin_invalid_brand": () => GTIN_REFUSED,
 };
+
+/** Refusals of the supplier's product data: only the supplier can correct them. */
+const SUPPLIER_CODES: ReadonlySet<string> = new Set([
+  ...Object.keys(PACKAGE_EXPLANATIONS),
+  "item.attributes.missing_required",
+  "item.attribute.missing_conditional_required",
+  "item.attribute.missing_catalog_required",
+  "item.pictures.invalid_size",
+  "item.pictures.max",
+  "item.listing_type_id.requiresPictures",
+  "item.attributes.invalid_length",
+  "item.attribute.values.name.invalid",
+  "item.attribute.product_identifier.invalid",
+  "item.attribute.product_identifier.invalid_format",
+  "item.attribute.invalid_product_identifier",
+  "item.attribute.gtin_invalid_domain",
+  "item.attribute.gtin_invalid_brand",
+]);
+
+/** Refusals of the title the reseller writes. */
+const TITLE_CODES: ReadonlySet<string> = new Set([
+  "item.title.minimum_length",
+  "invalid.title.gender",
+]);
+
+function causeFixedBy(cause: MercadoLivreCause): RefusalFixer | null {
+  const code = cause.code ?? "";
+  if (SUPPLIER_CODES.has(code)) {
+    return "supplier";
+  }
+  if (TITLE_CODES.has(code)) {
+    return "title";
+  }
+  return null;
+}
+
+/** Who has to act on a refusal: the first shown cause that names one, else null. */
+export function mercadoLivreFixedBy(body: unknown): RefusalFixer | null {
+  if (itemStateRefusal(body) !== null) {
+    return null;
+  }
+  const shown = blockingCauses(body).slice(0, SHOWN_ERRORS);
+  return shown.map(causeFixedBy).find((fixer) => fixer !== null) ?? null;
+}
 
 function explainCause(cause: MercadoLivreCause): string {
   const explain = cause.code === undefined ? undefined : EXPLANATIONS[cause.code];

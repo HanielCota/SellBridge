@@ -4,7 +4,7 @@ import type { DownloadImage } from "../tiktok-shop/image-download.ts";
 import type { z } from "zod";
 import { marketplaceAuthError, marketplaceError } from "../errors.ts";
 import { fetchWithRetry, type FetchLike, type RetryOptions } from "../http.ts";
-import { explainShopeeError } from "./error-messages.ts";
+import { explainShopeeError, shopeeFixedBy } from "./error-messages.ts";
 import { envelopeSchema, type ShopeeEnvelope } from "./schemas.ts";
 import { signPublicCall, signShopCall } from "./signing.ts";
 
@@ -156,6 +156,7 @@ function refusalError(
     retryable: isRetryableRefusal(error, status, request.isIdempotent),
     status,
     causes: error === "" ? [] : [error],
+    fixedBy: shopeeFixedBy(error, envelope?.message ?? ""),
   });
 }
 
