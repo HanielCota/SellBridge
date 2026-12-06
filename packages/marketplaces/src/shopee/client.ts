@@ -7,6 +7,7 @@ import { fetchWithRetry, type FetchLike, type RetryOptions } from "../http.ts";
 import { shopeeEditLockCause } from "./edit-locks.ts";
 import { explainShopeeError, shopeeFixedBy } from "./error-messages.ts";
 import { bareShopeeErrorName, shopeeErrorCauses } from "./error-name.ts";
+import { failedReasonsOfBody } from "./failure-list.ts";
 import { envelopeSchema, type ShopeeEnvelope } from "./schemas.ts";
 import { signPublicCall, signShopCall } from "./signing.ts";
 
@@ -161,13 +162,21 @@ function isRetryableRefusal(refusal: Refusal): boolean {
   return refusal.status >= 500 || TRANSIENT_ERRORS.has(refusal.error);
 }
 
-function logRefusal(envelope: ShopeeEnvelope | null, status: number, path: string): void {
+interface RefusedCall {
+  readonly path: string;
+  /** The whole answer: a refused batch explains each row in its `failure_list`. */
+  readonly body?: unknown;
+}
+
+function logRefusal(envelope: ShopeeEnvelope | null, status: number, call: RefusedCall): void {
+  const failedReasons = failedReasonsOfBody(call.body);
   logger.warn("shopee.refused", {
     status,
-    path,
+    path: call.path,
     error: forLog(envelope?.error),
     message: forLog(envelope?.message),
     requestId: forLog(envelope?.request_id),
+    ...(failedReasons.length === 0 ? {} : { failedReasons }),
   });
 }
 
@@ -179,9 +188,9 @@ function logRefusal(envelope: ShopeeEnvelope | null, status: number, path: strin
 function refusalError(
   envelope: ShopeeEnvelope | null,
   status: number,
-  request: { readonly isIdempotent: boolean; readonly path: string },
+  request: RefusedCall & { readonly isIdempotent: boolean },
 ): AppError {
-  logRefusal(envelope, status, request.path);
+  logRefusal(envelope, status, request);
   if (status === 401 || isTokenRefusal(envelope)) {
     return marketplaceAuthError();
   }
@@ -268,10 +277,14 @@ async function readPayload<TResponse>(
     }
     const specific = envelope === null ? null : (options.explainRefusal?.(envelope, body) ?? null);
     if (specific !== null) {
-      logRefusal(envelope, response.status, options.path);
+      logRefusal(envelope, response.status, { path: options.path, body });
       throw specific;
     }
-    throw refusalError(envelope, response.status, options);
+    throw refusalError(envelope, response.status, {
+      path: options.path,
+      isIdempotent: options.isIdempotent,
+      body,
+    });
   }
   const candidate = options.payload === "top" ? body : Reflect.get(Object(body), "response");
   const parsed = options.schema.safeParse(candidate);
