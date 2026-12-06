@@ -26,6 +26,14 @@ import { requestShop, type ShopeeContext } from "./client.ts";
 import { recordUnconfirmedChange } from "./failure-list.ts";
 import { uploadImages } from "./images.ts";
 import { liveUpdateFailure, type ShopeeItemLookup } from "./item-gone.ts";
+import {
+  checkListingLimits,
+  listingGtin,
+  parentGtin,
+  readItemLimits,
+  type VariationBarcode,
+} from "./listing-limits.ts";
+import { shopeeTaxInfo } from "./tax-info.ts";
 
 const numericId = z.number().int().positive();
 const createdSchema = z.object({ item_id: numericId });
@@ -184,43 +192,20 @@ function descriptionText(description: string): string {
   return text;
 }
 
-function productTaxInfo(input: PublishProductInput) {
-  const fiscal = input.productFiscal;
-  if (fiscal === undefined || Object.values(fiscal).every((value) => value === null)) {
-    return undefined;
-  }
-
-  return {
-    ncm: fiscal.ncm ?? undefined,
-    origin: fiscal.origin === null ? undefined : String(fiscal.origin),
-    measure_unit: fiscal.unit ?? undefined,
-    cest: productCest(fiscal.cest),
-  };
-}
-
-// Shopee's add_item takes "00" for a product without CEST; leaving it out gets the listing
-// refused with "Please upload the corresponding CEST of NCM".
-const CEST_ABSENT = "00";
-
-function productCest(cest: string | null): string {
-  if (cest === null || cest.trim() === "") {
-    return CEST_ABSENT;
-  }
-
-  return cest.trim();
-}
-
-export function shopeeGtin(value: string | null | undefined): string {
-  const code = value?.trim();
-  return code && /^\d{8,14}$/.test(code) ? code : "00";
+/** What the hidden parent of a listing with variations is checked against before add_item. */
+export interface ShopeeParentVariations {
+  readonly barcodes: readonly VariationBarcode[];
+  readonly options: readonly string[];
 }
 
 async function listingBody(
   context: ShopeeContext,
   store: StoreCredentials,
   input: PublishProductInput,
-  sku: string,
+  listing: { readonly sku: string; readonly variations: ShopeeParentVariations | undefined },
 ) {
+  const { sku, variations } = listing;
+  const taxInfo = shopeeTaxInfo(input.productFiscal);
   const originalPrice = priceInReais(input.priceCents);
   const stock = stockQuantity(input.stock);
   const weight = packageWeight(input.packageWeightGrams);
@@ -229,15 +214,27 @@ async function listingBody(
   const logisticInfo = await readListingChannels(context, store, weight, dimensions);
   const images = await uploadImages(context, input.imageUrls);
   const category = await recommendCategory(context, store, input.title, images[0] ?? "");
-  const [attributes, brand] = await Promise.all([
+  const [attributes, brand, limits] = await Promise.all([
     readListingAttributes(context, store, category, input),
     readListingBrand(context, store, category.categoryId, input.mercadoLivreAttributes?.BRAND),
+    readItemLimits(context, store, category.categoryId),
   ]);
+  const title = input.title.trim();
+  checkListingLimits(limits, {
+    title,
+    description,
+    imageCount: images.length,
+    variationOptions: variations?.options ?? [],
+  });
+  const gtin =
+    variations === undefined
+      ? listingGtin(limits.gtinRule, input.mercadoLivreAttributes?.GTIN)
+      : parentGtin(limits.gtinRule, variations.barcodes);
   return {
     original_price: originalPrice,
     description,
     weight,
-    item_name: input.title.trim(),
+    item_name: title,
     item_status: "NORMAL",
     item_sku: sku,
     condition: "NEW",
@@ -247,8 +244,8 @@ async function listingBody(
     logistic_info: logisticInfo,
     attribute_list: attributes,
     brand,
-    tax_info: productTaxInfo(input),
-    gtin_code: shopeeGtin(input.mercadoLivreAttributes?.GTIN),
+    tax_info: taxInfo,
+    gtin_code: gtin,
     seller_stock: [{ stock }],
   };
 }
@@ -257,7 +254,7 @@ export async function publishProduct(
   context: ShopeeContext,
   store: StoreCredentials,
   input: PublishProductInput,
-  options?: PublishOptions & { itemStatus?: "UNLIST" },
+  options?: PublishOptions & { itemStatus?: "UNLIST"; variations?: ShopeeParentVariations },
 ): Promise<PublishedListing> {
   const sku = publicationSku(input.idempotencyKey);
   if (options?.creationStartedAt != null) {
@@ -275,7 +272,10 @@ export async function publishProduct(
     await options.creationAbsent();
   }
 
-  const body = await listingBody(context, store, input, sku);
+  const body = await listingBody(context, store, input, {
+    sku,
+    variations: options?.variations,
+  });
   await options?.beforeCreate();
   try {
     const created = await requestShop(context, {
