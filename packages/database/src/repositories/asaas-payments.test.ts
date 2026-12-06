@@ -308,6 +308,26 @@ describe("countConfirmedDeliveries", () => {
   });
 });
 
+async function closedClaim(
+  shipmentId: string,
+  closed: { status: "credited" | "refused"; creditedCents: number | null },
+) {
+  const [shipment] = await database
+    .select({ orderId: orderShipments.orderId })
+    .from(orderShipments)
+    .where(eq(orderShipments.id, shipmentId));
+  await database.insert(returnClaims).values({
+    shipmentId,
+    orderId: shipment?.orderId ?? "",
+    sellerTenantId: tenants.tenantA,
+    supplierId: supplier.supplierId,
+    supplierCostCents: 3000,
+    status: closed.status,
+    creditedCents: closed.creditedCents,
+    supplierOwesShippingCents: 0,
+  });
+}
+
 describe("listHeldPayments", () => {
   it("lists a held Asaas payment with its first delivery and an open return claim", async () => {
     const { shipmentId, paymentId } = await paidParcel("asaas");
@@ -340,6 +360,36 @@ describe("listHeldPayments", () => {
       deliveredAt: firstDelivery,
       hasOpenReturnClaim: true,
     });
+  });
+
+  it("keeps holding a payment whose return ended with the supplier owing the reseller", async () => {
+    const { shipmentId, paymentId } = await paidParcel("asaas");
+    await closedClaim(shipmentId, { status: "credited", creditedCents: 3000 });
+
+    const held = await listHeldPayments(database, { limit: 1000 });
+
+    const row = held.find((candidate) => candidate.payment.id === paymentId);
+    expect(row?.hasOpenReturnClaim).toBe(true);
+  });
+
+  it("stops holding a payment whose return the supplier refused", async () => {
+    const { shipmentId, paymentId } = await paidParcel("asaas");
+    await closedClaim(shipmentId, { status: "refused", creditedCents: null });
+
+    const held = await listHeldPayments(database, { limit: 1000 });
+
+    const row = held.find((candidate) => candidate.payment.id === paymentId);
+    expect(row?.hasOpenReturnClaim).toBe(false);
+  });
+
+  it("stops holding a payment whose return ended with nothing owed", async () => {
+    const { shipmentId, paymentId } = await paidParcel("asaas");
+    await closedClaim(shipmentId, { status: "credited", creditedCents: null });
+
+    const held = await listHeldPayments(database, { limit: 1000 });
+
+    const row = held.find((candidate) => candidate.payment.id === paymentId);
+    expect(row?.hasOpenReturnClaim).toBe(false);
   });
 
   it("lists a card payment Asaas does not hold yet", async () => {
