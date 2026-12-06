@@ -608,6 +608,23 @@ describe("Shopee listing and stock", () => {
       );
     });
 
+    it("tries the activation again when Shopee could not do it for now", async () => {
+      const { connector } = setup({
+        "GET /api/v2/product/get_item_base_info": () => itemStatus("UNLIST"),
+        "GET /api/v2/product/get_model_list": () => success(SHOWN_GRID),
+        "POST /api/v2/product/unlist_item": () =>
+          refusal("product.error_unlist_item_failed", "Unlist item failed. please try later."),
+      });
+
+      const failure: unknown = await publishModels(
+        connector,
+        COLORS,
+        groupHooks({ knownItemId: String(ITEM_ID), variationsStarted: true }),
+      ).catch((error: unknown) => error);
+
+      expect(isRetryableError(failure)).toBe(true);
+    });
+
     it("keeps reading the colours Shopee is still confirming instead of giving up at once", async () => {
       const readsAfterInit = [NO_GRID, { ...SHOWN_GRID, model: SHOWN_GRID.model.slice(0, 1) }];
       let initialized = false;
@@ -1365,6 +1382,27 @@ describe("Shopee listing and stock", () => {
 
     expect(hasMarketplaceCause(failure, "error_param")).toBe(true);
     expect(failure).not.toHaveProperty("message", "Resposta inesperada da Shopee");
+  });
+
+  it("never sends add_item again by itself after a Shopee-side failure, as it could create a second item", async () => {
+    const { config, calls } = setup({
+      ...catalogRoutes,
+      "POST /api/v2/product/add_item": () =>
+        refusal("error_server", "Something wrong. Please try later.", 503),
+    });
+    const connector = createShopeeConnector({
+      ...config,
+      retry: { retries: 2, sleep: async () => {} },
+    });
+    const hooks = publishHooks();
+
+    const failure: unknown = await connector
+      .publishProduct(STORE, PRODUCT, hooks)
+      .catch((error: unknown) => error);
+
+    expect(calls.filter(({ path }) => path.endsWith("/add_item"))).toHaveLength(1);
+    expect(isRetryableError(failure)).toBe(false);
+    expect(hooks.creationRejected).not.toHaveBeenCalled();
   });
 
   describe("when Shopee names an error with its module in front", () => {

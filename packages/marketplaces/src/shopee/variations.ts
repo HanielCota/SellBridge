@@ -418,6 +418,7 @@ async function showItem(context: ShopeeContext, store: StoreCredentials, itemId:
     shopId: store.externalShopId,
     method: "POST",
     path: "/api/v2/product/unlist_item",
+    setsFinalValue: true,
     payload: "response",
     schema: availabilitySchema,
     json: { item_list: [{ item_id: itemId, unlist: false }] },

@@ -331,6 +331,7 @@ export async function updateStockPrice(
         shopId: store.externalShopId,
         method: "POST",
         path: "/api/v2/product/update_stock",
+        setsFinalValue: true,
         payload: "response",
         schema: updateSchema,
         json: { item_id: itemId, stock_list: [{ model_id: modelId, seller_stock: [{ stock }] }] },
@@ -344,6 +345,7 @@ export async function updateStockPrice(
         shopId: store.externalShopId,
         method: "POST",
         path: "/api/v2/product/update_price",
+        setsFinalValue: true,
         payload: "response",
         schema: updateSchema,
         json: { item_id: itemId, price_list: [{ model_id: modelId, original_price: price }] },
@@ -365,6 +367,7 @@ export async function updateDescription(
       shopId: store.externalShopId,
       method: "POST",
       path: "/api/v2/product/update_item",
+      setsFinalValue: true,
       payload: "response",
       schema: createdSchema,
       json: {

@@ -4,6 +4,7 @@ import type { DownloadImage } from "../tiktok-shop/image-download.ts";
 import type { z } from "zod";
 import { marketplaceAuthError, marketplaceError } from "../errors.ts";
 import { fetchWithRetry, type FetchLike, type RetryOptions } from "../http.ts";
+import { shopeeEditLockCause } from "./edit-locks.ts";
 import { explainShopeeError, shopeeFixedBy } from "./error-messages.ts";
 import { bareShopeeErrorName, shopeeErrorCauses } from "./error-name.ts";
 import { envelopeSchema, type ShopeeEnvelope } from "./schemas.ts";
@@ -111,12 +112,27 @@ const TOKEN_REFUSALS: ReadonlySet<string> = new Set([
 ]);
 /** Refused before being processed: asking again later is safe for any method. */
 const RATE_LIMIT_ERRORS: ReadonlySet<string> = new Set(["error_rate_limit", "error_limit"]);
-/** Shopee-side failures that may have taken effect on a POST. */
+/**
+ * Shopee-side failures that may have taken effect on a POST, so only a call that is safe to
+ * repeat asks again. The last four are the reference's "please try later" answers of the calls
+ * that set a final value (v2.product.update_price, unlist_item and update_item).
+ */
 const TRANSIENT_ERRORS: ReadonlySet<string> = new Set([
   "error_server",
   "error_inner",
   "error_network",
+  "error_system_busy",
+  "error_update_price_fail",
+  "error_unlist_item_failed",
+  "error_busi_update_item_failed",
+  "error_get_shop_fail",
 ]);
+/**
+ * Final refusals the reference lists under a Shopee-side failure name (v2.product.update_stock:
+ * `error_server` "The current item belong to the full FBS shop, so normal stock must be equal to
+ * 0" and `error_inner` "Invalid stock location ID"): asking again gets the same answer forever.
+ */
+const FINAL_DESPITE_NAME_PATTERN = /full FBS|stock location/i;
 
 function isTokenRefusal(envelope: ShopeeEnvelope | null): boolean {
   const error = bareShopeeErrorName(envelope?.error ?? "");
@@ -127,11 +143,22 @@ function isTokenRefusal(envelope: ShopeeEnvelope | null): boolean {
   return error === "error_auth" && /access[_ ]token|shop[_ ]?id/.test(message);
 }
 
-function isRetryableRefusal(error: string, status: number, isIdempotent: boolean): boolean {
-  if (status === 429 || RATE_LIMIT_ERRORS.has(error)) {
+interface Refusal {
+  /** The error name without its module. */
+  readonly error: string;
+  readonly message: string;
+  readonly status: number;
+  readonly isIdempotent: boolean;
+}
+
+function isRetryableRefusal(refusal: Refusal): boolean {
+  if (refusal.status === 429 || RATE_LIMIT_ERRORS.has(refusal.error)) {
     return true;
   }
-  return isIdempotent && (status >= 500 || TRANSIENT_ERRORS.has(error));
+  if (!refusal.isIdempotent || FINAL_DESPITE_NAME_PATTERN.test(refusal.message)) {
+    return false;
+  }
+  return refusal.status >= 500 || TRANSIENT_ERRORS.has(refusal.error);
 }
 
 function logRefusal(envelope: ShopeeEnvelope | null, status: number, path: string): void {
@@ -145,8 +172,9 @@ function logRefusal(envelope: ShopeeEnvelope | null, status: number, path: strin
 }
 
 /**
- * The refusal as a typed error: a dead token asks for reconnection; a 5xx on a POST stays
- * permanent, since it may have taken effect and must not be repeated.
+ * The refusal as a typed error: a dead token asks for reconnection; a 5xx on a POST that creates
+ * stays permanent, since it may have taken effect and must not be repeated; an item Shopee holds
+ * (promotion, holiday mode, reserved stock) waits, with the lock as a cause for support.
  */
 function refusalError(
   envelope: ShopeeEnvelope | null,
@@ -158,11 +186,19 @@ function refusalError(
     return marketplaceAuthError();
   }
   const error = envelope?.error ?? "";
-  return marketplaceError(explainShopeeError(error, envelope?.message ?? "", status), {
-    retryable: isRetryableRefusal(bareShopeeErrorName(error), status, request.isIdempotent),
+  const message = envelope?.message ?? "";
+  const lock = shopeeEditLockCause(error, message);
+  const isRetryable = isRetryableRefusal({
+    error: bareShopeeErrorName(error),
+    message,
     status,
-    causes: shopeeErrorCauses(error),
-    fixedBy: shopeeFixedBy(error, envelope?.message ?? ""),
+    isIdempotent: request.isIdempotent,
+  });
+  return marketplaceError(explainShopeeError(error, message, status), {
+    retryable: lock === null && isRetryable,
+    status,
+    causes: lock === null ? shopeeErrorCauses(error) : [...shopeeErrorCauses(error), lock],
+    fixedBy: shopeeFixedBy(error, message),
   });
 }
 
@@ -299,6 +335,16 @@ interface ShopCall {
   readonly form?: FormData;
   /** A POST that only reads: a timeout or a Shopee-side failure is safe to ask again. */
   readonly readOnly?: boolean;
+  /**
+   * A POST that sets a final value (a stock, a price, a description, a status): sending it twice
+   * leaves the item as sending it once, so it is as safe to ask again as a read. Never set it on
+   * a call that creates something.
+   */
+  readonly setsFinalValue?: boolean;
+}
+
+function isSafeToRepeat(request: ShopCall): boolean {
+  return request.method === "GET" || request.readOnly === true || request.setsFinalValue === true;
 }
 
 export type ShopRequest<TResponse> = ShopCall & Omit<ReadOptions<TResponse>, "isIdempotent">;
@@ -355,7 +401,8 @@ async function callShop(
     context.fetchImplementation,
     `${shopeeHosts(context.config).api}${request.path}?${query.toString()}`,
     { method: request.method, headers, body },
-    { ...retry, readOnly: request.readOnly === true },
+    // To the retry loop a call that sets a final value is like a read: safe on any method.
+    { ...retry, readOnly: isSafeToRepeat(request) },
   );
 }
 
@@ -364,10 +411,7 @@ export async function requestShop<TResponse>(
   request: ShopRequest<TResponse>,
 ): Promise<TResponse> {
   const response = await callShop(context, request, "application/json");
-  return readPayload(response, {
-    ...request,
-    isIdempotent: request.method === "GET" || request.readOnly === true,
-  });
+  return readPayload(response, { ...request, isIdempotent: isSafeToRepeat(request) });
 }
 
 /** The shipping-document API returns the PDF directly, or an API error in JSON. */
