@@ -16,6 +16,7 @@ import {
   isAsaasError,
   reconcileAsaasParcel,
   reportHeldWithoutAccount,
+  reportRefundAwaitingAuthorization,
   settleHeldPayment,
   syncAsaasCharge,
   type AsaasContext,
@@ -152,25 +153,37 @@ async function closeOne(
   return true;
 }
 
+interface FreshHeld {
+  readonly held: HeldPayment;
+  readonly refundInProgress: boolean;
+  readonly refundAwaitingAuthorizationCents: number | null;
+}
+
 /**
  * The held payment as Asaas reports it now: status, guarantee and refunds read back first, and
- * whether Asaas is already giving the money back.
+ * whether Asaas is already giving the money back or keeps a refund until someone authorizes it.
  */
 async function freshHeld(
   context: AsaasContext,
   input: { held: HeldPayment; account: SupplierPaymentAccount },
-): Promise<{ held: HeldPayment; refundInProgress: boolean }> {
+): Promise<FreshHeld> {
+  const unread: FreshHeld = {
+    held: input.held,
+    refundInProgress: false,
+    refundAwaitingAuthorizationCents: null,
+  };
   const chargeId = input.held.payment.providerPaymentId;
   if (chargeId === null) {
-    return { held: input.held, refundInProgress: false };
+    return unread;
   }
   const result = await syncAsaasCharge(context, { account: input.account, chargeId });
   if (result.kind !== "applied") {
-    return { held: input.held, refundInProgress: false };
+    return unread;
   }
   return {
     held: { ...input.held, payment: result.payment },
     refundInProgress: result.charge.refundInProgress,
+    refundAwaitingAuthorizationCents: result.charge.refundAwaitingAuthorizationCents,
   };
 }
 
@@ -186,7 +199,16 @@ async function settleOne(
     return null;
   }
   try {
-    const { held, refundInProgress } = await freshHeld(context, { held: input.held, account });
+    const { held, refundInProgress, refundAwaitingAuthorizationCents } = await freshHeld(context, {
+      held: input.held,
+      account,
+    });
+    if (refundAwaitingAuthorizationCents !== null) {
+      reportRefundAwaitingAuthorization(held, {
+        amountCents: refundAwaitingAuthorizationCents,
+        now: input.now,
+      });
+    }
     // A second refund request while Asaas is still refunding would be refused and read as failed.
     const settles =
       (held.payment.status === "approved" || held.payment.status === "charged_back") &&

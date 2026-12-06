@@ -7,6 +7,8 @@ import { isMoneyProblem } from "@sellbridge/shared/problem-areas";
 const EVENT_TITLES: Readonly<Record<string, string>> = {
   "asaas.refund_refused": "O Asaas recusou uma devolução ao revendedor",
   "asaas.held_payment_needs_decision": "Pagamento guardado esperando uma decisão",
+  "asaas.held_payment_refund_awaiting_authorization":
+    "Devolução esperando autorização no painel do Asaas",
   "asaas.duplicate_payment": "Pagamento em dobro no Asaas",
   "asaas.paid_charge_refused": "O Asaas recusou uma cobrança já paga",
   "asaas.protection_failed": "O pagamento não foi guardado no Asaas",

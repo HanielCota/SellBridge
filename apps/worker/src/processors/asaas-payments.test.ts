@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   settle: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   sync: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   reportWithoutAccount: vi.fn<(...input: unknown[]) => void>(),
+  reportAwaitingAuthorization: vi.fn<(...input: unknown[]) => void>(),
   markDeferred: vi.fn<(...input: unknown[]) => Promise<Date>>(),
   clearDeferral: vi.fn<(...input: unknown[]) => Promise<void>>(),
 }));
@@ -33,6 +34,7 @@ vi.mock("@sellbridge/payments/asaas", async (importOriginal) => ({
   settleHeldPayment: mocks.settle,
   syncAsaasCharge: mocks.sync,
   reportHeldWithoutAccount: mocks.reportWithoutAccount,
+  reportRefundAwaitingAuthorization: mocks.reportAwaitingAuthorization,
 }));
 
 import { createDatabase } from "@sellbridge/database/client";
@@ -163,6 +165,24 @@ describe("createAsaasPaymentProcessor", () => {
 
     await processor()();
 
+    expect(mocks.settle).not.toHaveBeenCalled();
+  });
+
+  it("tells the team about a refund Asaas keeps until someone authorizes it", async () => {
+    const held = heldPayment("payment-1");
+    mocks.listHeld.mockResolvedValue([held]);
+    mocks.sync.mockResolvedValue({
+      kind: "applied",
+      payment: held.payment,
+      charge: { refundInProgress: true, refundAwaitingAuthorizationCents: 3_300 },
+    });
+
+    await processor()();
+
+    expect(mocks.reportAwaitingAuthorization).toHaveBeenCalledWith(
+      expect.objectContaining({ payment: held.payment }),
+      { amountCents: 3_300, now: NOW },
+    );
     expect(mocks.settle).not.toHaveBeenCalled();
   });
 
