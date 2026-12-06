@@ -1337,6 +1337,36 @@ describe("Shopee listing and stock", () => {
     },
   );
 
+  it("accepts a successful update whose error and message come as null", async () => {
+    const { connector } = setup({
+      "POST /api/v2/product/update_stock": () =>
+        jsonResponse({
+          request_id: "req-1",
+          error: null,
+          message: null,
+          response: { failure_list: [], success_list: [{ model_id: 0 }] },
+        }),
+    });
+
+    const update = connector.updateStockPrice(STORE, { externalId: String(ITEM_ID), stock: 2 });
+
+    await expect(update).resolves.toBeUndefined();
+  });
+
+  it("reads a refusal whose message is longer than the envelope limit", async () => {
+    const { connector } = setup({
+      "POST /api/v2/product/update_stock": () =>
+        refusal("product.error_param", `Wrong parameters, detail: ${"x".repeat(3000)}`),
+    });
+
+    const failure: unknown = await connector
+      .updateStockPrice(STORE, { externalId: String(ITEM_ID), stock: 2 })
+      .catch((error: unknown) => error);
+
+    expect(hasMarketplaceCause(failure, "error_param")).toBe(true);
+    expect(failure).not.toHaveProperty("message", "Resposta inesperada da Shopee");
+  });
+
   describe("when Shopee names an error with its module in front", () => {
     it.each([200, 500])(
       "looks for the earlier item instead of creating a second one after an unclear add_item answer (HTTP %i)",
