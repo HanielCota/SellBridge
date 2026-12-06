@@ -11,7 +11,8 @@ import {
 } from "./attributes.ts";
 import type { PublishProductInput, StoreCredentials } from "../types.ts";
 import { chooseLeafBelow, type ShopeeCategory } from "./category-match.ts";
-import { requestShop, type ShopeeContext } from "./client.ts";
+import { requestShop, type ShopeeConfig, type ShopeeContext } from "./client.ts";
+import { createExpiringCache, type ExpiringCache } from "./expiring-cache.ts";
 
 const id = z.number().int().positive();
 // Shopee leaves `category_id`, or the whole payload, out when it has nothing to suggest.
@@ -67,6 +68,55 @@ const channelsSchema = z.object({
 
 /** Guards the walk up the category tree against a parent loop in Shopee data. */
 const MAX_CATEGORY_DEPTH = 10;
+
+/** How long Shopee's categories, attributes and brands are kept before they are read again. */
+const CATALOG_TTL_IN_MS = 60 * 60 * 1000;
+/** Shops whose category tree is kept at once. A tree is the largest value: every category. */
+const MAX_KEPT_CATEGORY_TREES = 20;
+const MAX_KEPT_CATEGORY_ATTRIBUTES = 200;
+/** One entry per page of 100 brands, up to 25 pages per category. */
+const MAX_KEPT_BRAND_PAGES = 500;
+
+interface CategoryTree {
+  readonly categories: readonly ShopeeCategory[];
+  readonly byId: ReadonlyMap<number, ShopeeCategory>;
+}
+
+type BrandPage = z.output<typeof brandsSchema>;
+
+interface CatalogCache {
+  readonly categoryTrees: ExpiringCache<CategoryTree>;
+  readonly categoryAttributes: ExpiringCache<CategoryAttributes>;
+  readonly brandPages: ExpiringCache<BrandPage>;
+}
+
+// Keyed by the app's config object, which lives as long as the process does.
+const catalogCaches = new WeakMap<ShopeeConfig, CatalogCache>();
+
+/** What this process keeps of Shopee's catalog. Every key carries the shop it was read for. */
+function catalogCacheOf(context: ShopeeContext): CatalogCache {
+  const kept = catalogCaches.get(context.config);
+  if (kept !== undefined) {
+    return kept;
+  }
+
+  const created: CatalogCache = {
+    categoryTrees: createExpiringCache({
+      maxEntries: MAX_KEPT_CATEGORY_TREES,
+      ttlInMs: CATALOG_TTL_IN_MS,
+    }),
+    categoryAttributes: createExpiringCache({
+      maxEntries: MAX_KEPT_CATEGORY_ATTRIBUTES,
+      ttlInMs: CATALOG_TTL_IN_MS,
+    }),
+    brandPages: createExpiringCache({
+      maxEntries: MAX_KEPT_BRAND_PAGES,
+      ttlInMs: CATALOG_TTL_IN_MS,
+    }),
+  };
+  catalogCaches.set(context.config, created);
+  return created;
+}
 
 /** The leaf category a listing goes in, with the names from it up to the top of the tree. */
 export interface ListingCategory {
@@ -134,22 +184,67 @@ function toShopeeCategory(
   };
 }
 
-function listingCategory(
-  categories: readonly ShopeeCategory[],
-  categoryId: number,
-): ListingCategory {
-  const byId = new Map(categories.map((category) => [category.categoryId, category]));
+function listingCategory(tree: CategoryTree, categoryId: number): ListingCategory {
   const path: string[] = [];
-  let current = byId.get(categoryId);
+  let current = tree.byId.get(categoryId);
 
   while (current !== undefined && path.length < MAX_CATEGORY_DEPTH) {
     if (current.name !== null) {
       path.push(current.name);
     }
-    current = current.parentCategoryId === null ? undefined : byId.get(current.parentCategoryId);
+    current =
+      current.parentCategoryId === null ? undefined : tree.byId.get(current.parentCategoryId);
   }
 
   return { categoryId, path };
+}
+
+function readCategoryTree(context: ShopeeContext, store: StoreCredentials): Promise<CategoryTree> {
+  const load = async (): Promise<CategoryTree> => {
+    const tree = await requestShop(context, {
+      accessToken: store.accessToken,
+      shopId: store.externalShopId,
+      method: "GET",
+      path: "/api/v2/product/get_category",
+      payload: "response",
+      schema: categoryTreeSchema,
+      query: { language: BRAZILIAN_PORTUGUESE },
+    });
+    const categories = tree.category_list.map(toShopeeCategory);
+    return {
+      categories,
+      byId: new Map(categories.map((category) => [category.categoryId, category])),
+    };
+  };
+  return catalogCacheOf(context).categoryTrees.read(
+    store.externalShopId,
+    context.now().getTime(),
+    load,
+  );
+}
+
+function recommendedLeaf(tree: CategoryTree, recommended: readonly number[]) {
+  return recommended.find((categoryId) => tree.byId.get(categoryId)?.hasChildren === false);
+}
+
+function knowsAll(tree: CategoryTree, recommended: readonly number[]): boolean {
+  return recommended.every((categoryId) => tree.byId.has(categoryId));
+}
+
+/** The kept tree, or a fresh one when the kept one cannot place what Shopee suggested. */
+async function categoryTreeFor(
+  context: ShopeeContext,
+  store: StoreCredentials,
+  recommended: readonly number[],
+): Promise<CategoryTree> {
+  const kept = await readCategoryTree(context, store);
+  if (recommendedLeaf(kept, recommended) !== undefined || knowsAll(kept, recommended)) {
+    return kept;
+  }
+
+  // Shopee suggested a category the kept tree lacks: the tree changed after it was read.
+  catalogCacheOf(context).categoryTrees.forget(store.externalShopId);
+  return readCategoryTree(context, store);
 }
 
 // Shopee only accepts leaf categories on add_item, but category_recommend may suggest parents.
@@ -159,62 +254,57 @@ async function firstLeafCategory(
   recommended: readonly number[],
   title: string,
 ) {
-  const tree = await requestShop(context, {
-    accessToken: store.accessToken,
-    shopId: store.externalShopId,
-    method: "GET",
-    path: "/api/v2/product/get_category",
-    payload: "response",
-    schema: categoryTreeSchema,
-    query: { language: BRAZILIAN_PORTUGUESE },
-  });
-  const categories = tree.category_list.map(toShopeeCategory);
-  const hasChildren = new Map(
-    tree.category_list.map((category) => [category.category_id, category.has_children]),
-  );
-  const leaf = recommended.find((categoryId) => hasChildren.get(categoryId) === false);
+  const tree = await categoryTreeFor(context, store, recommended);
+  const leaf = recommendedLeaf(tree, recommended);
   if (leaf !== undefined) {
-    return listingCategory(categories, leaf);
+    return listingCategory(tree, leaf);
   }
 
-  if (recommended.some((categoryId) => !hasChildren.has(categoryId))) {
+  if (!knowsAll(tree, recommended)) {
     throw marketplaceError(
       "A Shopee não retornou os dados necessários para confirmar a categoria deste produto. Tente publicar novamente em instantes.",
       { retryable: true },
     );
   }
 
-  const choice = chooseLeafBelow(categories, recommended, title);
+  const choice = chooseLeafBelow(tree.categories, recommended, title);
   if (choice.kind === "leaf") {
     logger.info("shopee.category_descended", { recommended, chosen: choice.categoryId });
-    return listingCategory(categories, choice.categoryId);
+    return listingCategory(tree, choice.categoryId);
   }
   logger.warn("shopee.category_general_only", { recommended, options: choice.options.length });
   throw marketplaceError(generalOnlyMessage(choice.options), { retryable: false });
 }
 
 /** The attributes Shopee knows for one leaf category, in Portuguese. */
-export async function readCategoryAttributes(
+export function readCategoryAttributes(
   context: ShopeeContext,
   store: StoreCredentials,
   categoryId: number,
 ): Promise<CategoryAttributes> {
-  const response = await requestShop(context, {
-    accessToken: store.accessToken,
-    shopId: store.externalShopId,
-    method: "GET",
-    path: "/api/v2/product/get_attribute_tree",
-    payload: "response",
-    schema: categoryAttributesSchema,
-    query: { category_id_list: String(categoryId), language: BRAZILIAN_PORTUGUESE },
-  });
-  const category = response.list.find((entry) => entry.category_id === categoryId);
-  if (category === undefined) {
-    throw marketplaceError("A Shopee não informou os atributos da categoria deste produto.", {
-      retryable: false,
+  const load = async (): Promise<CategoryAttributes> => {
+    const response = await requestShop(context, {
+      accessToken: store.accessToken,
+      shopId: store.externalShopId,
+      method: "GET",
+      path: "/api/v2/product/get_attribute_tree",
+      payload: "response",
+      schema: categoryAttributesSchema,
+      query: { category_id_list: String(categoryId), language: BRAZILIAN_PORTUGUESE },
     });
-  }
-  return category;
+    const category = response.list.find((entry) => entry.category_id === categoryId);
+    if (category === undefined) {
+      throw marketplaceError("A Shopee não informou os atributos da categoria deste produto.", {
+        retryable: false,
+      });
+    }
+    return category;
+  };
+  return catalogCacheOf(context).categoryAttributes.read(
+    `${store.externalShopId}:${categoryId}`,
+    context.now().getTime(),
+    load,
+  );
 }
 
 export async function readListingAttributes(
@@ -231,20 +321,16 @@ export async function readListingAttributes(
   });
 }
 
-export async function readListingBrand(
-  context: ShopeeContext,
-  store: StoreCredentials,
-  categoryId: number,
-  brand: string | undefined,
-) {
-  if (isNoBrand(brand)) {
-    return { brand_id: 0, original_brand_name: "No Brand" };
-  }
+interface BrandPageRequest {
+  readonly store: StoreCredentials;
+  readonly categoryId: number;
+  readonly offset: number;
+}
 
-  const expected = normalizedBrandWords(brand ?? "");
-  let offset = 0;
-  for (let page = 0; page < 25; page += 1) {
-    const result = await requestShop(context, {
+function readBrandPage(context: ShopeeContext, request: BrandPageRequest): Promise<BrandPage> {
+  const { store, categoryId, offset } = request;
+  const load = (): Promise<BrandPage> =>
+    requestShop(context, {
       accessToken: store.accessToken,
       shopId: store.externalShopId,
       method: "GET",
@@ -259,6 +345,27 @@ export async function readListingBrand(
         language: BRAZILIAN_PORTUGUESE,
       },
     });
+  return catalogCacheOf(context).brandPages.read(
+    `${store.externalShopId}:${categoryId}:${offset}`,
+    context.now().getTime(),
+    load,
+  );
+}
+
+export async function readListingBrand(
+  context: ShopeeContext,
+  store: StoreCredentials,
+  categoryId: number,
+  brand: string | undefined,
+) {
+  if (isNoBrand(brand)) {
+    return { brand_id: 0, original_brand_name: "No Brand" };
+  }
+
+  const expected = normalizedBrandWords(brand ?? "");
+  let offset = 0;
+  for (let page = 0; page < 25; page += 1) {
+    const result = await readBrandPage(context, { store, categoryId, offset });
     const match = result.brand_list.find((entry) =>
       [entry.original_brand_name, entry.display_brand_name ?? ""].some(
         (name) => normalizedBrandWords(name) === expected,
