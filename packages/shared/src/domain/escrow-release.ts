@@ -31,6 +31,7 @@ export interface EscrowHoldState {
   readonly shipmentStatus: FulfillmentStatus;
   /** The first delivery confirmed by the marketplace or the reseller; never by the supplier. */
   readonly deliveredAt: Date | null;
+  /** A return in review, or one closed with the supplier still owing the reseller. */
   readonly hasOpenReturnClaim: boolean;
   /**
    * The reseller cancelled after the supplier accepted: the supplier may have posted already, so
