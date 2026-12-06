@@ -85,10 +85,10 @@ function listingIds(externalId: string): { itemId: number; modelId: number } {
 
 function packageWeight(grams: number | null | undefined): number {
   if (grams === undefined || grams === null || !Number.isSafeInteger(grams) || grams <= 0) {
-    throw marketplaceError(
-      "A Shopee exige o peso. Informe o peso da embalagem no cadastro do produto.",
-      { retryable: false },
-    );
+    throw marketplaceError("Falta o peso da embalagem no cadastro do fornecedor.", {
+      retryable: false,
+      fixedBy: "supplier",
+    });
   }
 
   return grams / 1_000;
@@ -106,6 +106,24 @@ function publicationSku(idempotencyKey: string): string {
   return "SB-" + createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 24);
 }
 
+/** Every status an item the earlier attempt created can be in, short of deleted. */
+const RECOVERABLE_STATUSES = ["NORMAL", "UNLIST", "REVIEWING", "BANNED"] as const;
+const SEARCH_STATUS_REFUSALS = ["product.error_param_item_status", "error_param_item_status"];
+
+/**
+ * A refused search says nothing about whether the earlier item exists, so creating again could
+ * duplicate it: the retry waits instead of ending the publication with Shopee's raw code.
+ */
+function searchRefusedError(error: unknown): unknown {
+  if (SEARCH_STATUS_REFUSALS.some((cause) => hasMarketplaceCause(error, cause))) {
+    return marketplaceError(
+      "A Shopee não deixou conferir o anúncio da tentativa anterior. O SellBridge tenta de novo sozinho em instantes.",
+      { retryable: true, cause: error },
+    );
+  }
+  return error;
+}
+
 async function findExisting(context: ShopeeContext, store: StoreCredentials, sku: string) {
   const result = await requestShop(context, {
     accessToken: store.accessToken,
@@ -114,7 +132,9 @@ async function findExisting(context: ShopeeContext, store: StoreCredentials, sku
     path: "/api/v2/product/search_item",
     payload: "response",
     schema: searchSchema,
-    query: { page_size: "2", item_sku: sku, item_status: "NORMAL,UNLIST,REVIEWING,BANNED" },
+    query: { page_size: "2", item_sku: sku, item_status: RECOVERABLE_STATUSES },
+  }).catch((error: unknown) => {
+    throw searchRefusedError(error);
   });
   if (result.total_count > 1 || result.item_id_list.length > 1) {
     throw marketplaceError(

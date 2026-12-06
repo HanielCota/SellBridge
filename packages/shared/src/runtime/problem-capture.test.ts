@@ -244,6 +244,16 @@ describe("captureProblem", () => {
     expect(captured !== null).toBe(recorded);
   });
 
+  it("records a plan cancelled at Asaas that our side did not store", () => {
+    const captured = captureProblem(
+      entry("warn", "billing.cancellation_not_stored", { tenantId: "org-1" }),
+      "web",
+      OCCURRED_AT,
+    );
+
+    expect(captured).not.toBeNull();
+  });
+
   it("records a label that failed on an error of ours, but not a marketplace refusal", () => {
     const ours = captureProblem(
       entry("warn", "web.label_refused", { status: 400, code: "UNEXPECTED" }),

@@ -75,6 +75,8 @@ const RECORDED_WARNINGS: Readonly<Record<string, (fields: Record<string, unknown
   "web.label_refused": (fields) => fields.code === "UNEXPECTED",
   // An Asaas refusal (4xx) will not pass on a retry: the reseller cannot subscribe until fixed.
   "billing.asaas_failed": (fields) => isPermanentRefusalStatus(fields.status),
+  // Ended at Asaas but still active here until the next read of the subscription.
+  "billing.cancellation_not_stored": () => true,
   "asaas.plan_charges_incomplete": () => true,
   "mercado_pago.payment_refused": () => true,
   "mercado_pago.payment_mismatch": () => true,

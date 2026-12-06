@@ -4,7 +4,7 @@ import type { DownloadImage } from "../tiktok-shop/image-download.ts";
 import type { z } from "zod";
 import { marketplaceAuthError, marketplaceError } from "../errors.ts";
 import { fetchWithRetry, type FetchLike, type RetryOptions } from "../http.ts";
-import { explainShopeeError } from "./error-messages.ts";
+import { explainShopeeError, shopeeFixedBy } from "./error-messages.ts";
 import { envelopeSchema, type ShopeeEnvelope } from "./schemas.ts";
 import { signPublicCall, signShopCall } from "./signing.ts";
 
@@ -156,6 +156,7 @@ function refusalError(
     retryable: isRetryableRefusal(error, status, request.isIdempotent),
     status,
     causes: error === "" ? [] : [error],
+    fixedBy: shopeeFixedBy(error, envelope?.message ?? ""),
   });
 }
 
@@ -284,8 +285,8 @@ interface ShopCall {
   readonly path: string;
   readonly accessToken: string;
   readonly shopId: string;
-  /** Request parameters of a GET call. */
-  readonly query?: Readonly<Record<string, string>>;
+  /** Request parameters of a GET call; a list goes out as the same parameter repeated. */
+  readonly query?: Readonly<Record<string, string | readonly string[]>>;
   /** Request parameters of a POST call. */
   readonly json?: unknown;
   /** A file upload (multipart): sent instead of `json`. */
@@ -295,6 +296,20 @@ interface ShopCall {
 }
 
 export type ShopRequest<TResponse> = ShopCall & Omit<ReadOptions<TResponse>, "isIdempotent">;
+
+/** Shopee reads several values of one parameter as `item_status=NORMAL&item_status=BANNED`. */
+function queryParameters(
+  parameters: Readonly<Record<string, string | readonly string[]>>,
+): URLSearchParams {
+  const query = new URLSearchParams();
+  for (const [name, value] of Object.entries(parameters)) {
+    const values: readonly string[] = typeof value === "string" ? [value] : value;
+    for (const each of values) {
+      query.append(name, each);
+    }
+  }
+  return query;
+}
 
 /**
  * A signed Shop API call. The access token travels in the query, as documented, so the URL is
@@ -308,7 +323,7 @@ async function callShop(
 ): Promise<Response> {
   const { partnerId, partnerKey } = partnerCredentials(context.config);
   const timestamp = unixSeconds(context);
-  const query = new URLSearchParams(request.query);
+  const query = queryParameters(request.query ?? {});
   query.set("partner_id", partnerId);
   query.set("timestamp", String(timestamp));
   query.set("access_token", request.accessToken);

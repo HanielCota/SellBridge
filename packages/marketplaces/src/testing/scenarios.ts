@@ -68,6 +68,14 @@ export function assertPublishable(input: PublishProductInput): void {
     throw marketplaceError("Anúncio recusado: o título contém termos não permitidos", {
       retryable: false,
       status: 422,
+      fixedBy: "title",
+    });
+  }
+  if (title.includes("[sem-marca]")) {
+    throw marketplaceError("Falta no cadastro do fornecedor: Marca.", {
+      retryable: false,
+      status: 422,
+      fixedBy: "supplier",
     });
   }
   if (title.includes("[instavel]")) {

@@ -103,9 +103,7 @@ export async function recommendCategory(
   if (result.category_id.length === 0) {
     throw marketplaceError(
       "A Shopee não encontrou uma categoria. Use um título que identifique o produto.",
-      {
-        retryable: false,
-      },
+      { retryable: false, fixedBy: "title" },
     );
   }
 

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { explainShopeeError, SHOPEE_ITEM_BLOCKED_MESSAGE } from "./error-messages.ts";
+import {
+  explainShopeeError,
+  SHOPEE_ITEM_BLOCKED_MESSAGE,
+  shopeeFixedBy,
+} from "./error-messages.ts";
 
 describe("explainShopeeError", () => {
   it("closes the quote right after Shopee's last word when its text is cut at a space", () => {
@@ -19,5 +23,17 @@ describe("explainShopeeError", () => {
     const explained = explainShopeeError("product.error_busi", message, 200);
 
     expect(explained).toBe(SHOPEE_ITEM_BLOCKED_MESSAGE);
+  });
+});
+
+describe("shopeeFixedBy", () => {
+  it("names the supplier when Shopee asks for the product's CEST", () => {
+    expect(shopeeFixedBy("product.error_busi", "Please upload the corresponding CEST of NCM")).toBe(
+      "supplier",
+    );
+  });
+
+  it("names no one for a refusal about the app or the store", () => {
+    expect(shopeeFixedBy("error_sign", "Wrong sign.")).toBeNull();
   });
 });

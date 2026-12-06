@@ -122,7 +122,7 @@ async function predictCategories(
   if (predictions.length === 0) {
     throw marketplaceError(
       "O Mercado Livre não sugeriu uma categoria para este título. Ajuste o título e clique em Tentar de novo.",
-      { retryable: false },
+      { retryable: false, fixedBy: "title" },
     );
   }
   return predictions.map((guess) => guess.category_id);
@@ -419,7 +419,11 @@ function assertRequiredAttributes(
   if (missing.length) {
     throw marketplaceError(
       `Falta no cadastro do fornecedor: ${missing.map(({ name }) => name).join(", ")}.`,
-      { retryable: false, issues: missing.map(({ id, name }) => `Obrigatório: ${name} (${id})`) },
+      {
+        retryable: false,
+        issues: missing.map(({ id, name }) => `Obrigatório: ${name} (${id})`),
+        fixedBy: "supplier",
+      },
     );
   }
 }

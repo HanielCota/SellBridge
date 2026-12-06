@@ -11,6 +11,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { join } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { logger } from "@sellbridge/shared/logger";
 import { staticMiddleware } from "srvx/static";
 import type { ServerMiddleware } from "srvx";
@@ -63,10 +64,35 @@ async function listFiles(directory: string, prefix = ""): Promise<string[]> {
   return files;
 }
 
+/**
+ * Windows refuses a rename onto a file another process is replacing at that instant (EPERM,
+ * EACCES or EBUSY); the target is free again a few milliseconds later.
+ */
+const RENAME_BUSY_CODES = new Set(["EPERM", "EACCES", "EBUSY"]);
+const RENAME_ATTEMPTS = 8;
+const RENAME_RETRY_STEP_IN_MS = 10;
+
+function isRenameBusy(error: unknown): boolean {
+  return error instanceof Error && "code" in error && RENAME_BUSY_CODES.has(String(error.code));
+}
+
+async function renameWhenFree(from: string, to: string): Promise<void> {
+  for (let attempt = 1; attempt < RENAME_ATTEMPTS; attempt += 1) {
+    try {
+      await rename(from, to);
+      return;
+    } catch (error) {
+      if (!isRenameBusy(error)) throw error;
+      await delay(attempt * RENAME_RETRY_STEP_IN_MS);
+    }
+  }
+  await rename(from, to);
+}
+
 async function writeAtomically(path: string, contents: string): Promise<void> {
   const temporaryPath = `${path}.${randomUUID()}.tmp`;
   await writeFile(temporaryPath, contents);
-  await rename(temporaryPath, path);
+  await renameWhenFree(temporaryPath, path);
 }
 
 /** Written before the copy, so every archived file belongs to a recorded release. */

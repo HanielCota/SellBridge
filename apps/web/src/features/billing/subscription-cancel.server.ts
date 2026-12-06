@@ -69,7 +69,10 @@ async function saveCancellation(tenantId: string, patch: BillingAccountPatch): P
     applyBillingState(database, { tenantId, eventId: null, observedAt: Date.now(), patch });
   if (await save()) return;
   if (await save()) return;
-  logger.warn("billing.cancellation_not_stored", {});
+  logger.warn("billing.cancellation_not_stored", {
+    problemKey: `cancellation-not-stored:${tenantId}`,
+    tenantId,
+  });
 }
 
 /** A subscription Asaas no longer has is already what cancelling asks for (a retried cancel). */
