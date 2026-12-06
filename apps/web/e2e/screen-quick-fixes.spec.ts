@@ -10,7 +10,15 @@ import {
 import { and, eq } from "drizzle-orm";
 import { forwardableProduct } from "./catalog-fixtures";
 import { e2eDatabase } from "./database";
-import { ADMIN_USER, DEMO_USER, enableAdminMode, gotoHydrated, signIn } from "./helpers";
+import {
+  ADMIN_USER,
+  completeOnboarding,
+  DEMO_USER,
+  enableAdminMode,
+  gotoHydrated,
+  signIn,
+  signUp,
+} from "./helpers";
 import { expectSoldOutTagReadable } from "./sold-out-tag";
 import { supplierAccounts } from "./supplier-accounts";
 
@@ -92,6 +100,18 @@ test("the monthly report table scrolls inside its card, not the whole phone page
   await gotoHydrated(page, `/financeiro/relatorio?mes=${previousMonth()}`);
   await expect(page.getByRole("heading", { name: "Indicadores" })).toBeVisible();
 
+  expect(await sidewaysScroll(page), await elementsPastTheEdge(page)).toBe(0);
+});
+
+test("on a phone the first store's page fits once its supplier is chosen", async ({ page }) => {
+  await signUp(page, "Revendedora Primeira Loja");
+  await completeOnboarding(page);
+  await page.setViewportSize(PHONE);
+
+  await gotoHydrated(page, "/lojas");
+
+  await expect(page.getByRole("heading", { name: "Conecte sua primeira loja" })).toBeVisible();
+  await expect(page.getByText("BH Beauty Distribuidora").filter({ visible: true })).toBeVisible();
   expect(await sidewaysScroll(page), await elementsPastTheEdge(page)).toBe(0);
 });
 
