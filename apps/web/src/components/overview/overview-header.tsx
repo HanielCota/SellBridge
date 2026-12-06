@@ -35,12 +35,13 @@ export function OverviewHeader({
   );
 }
 
+// Two lines kept on wide screens: a shorter period sentence must not move the filters below it.
 function StorySentence({ story }: { story: OverviewStory | string }) {
   if (typeof story === "string") {
-    return <p className="max-w-[60ch] text-pretty text-muted-foreground">{story}</p>;
+    return <p className="max-w-[60ch] text-pretty text-muted-foreground lg:min-h-[2lh]">{story}</p>;
   }
   return (
-    <p className="max-w-[60ch] text-pretty text-muted-foreground">
+    <p className="max-w-[60ch] text-pretty text-muted-foreground lg:min-h-[2lh]">
       {story.before}
       {story.amount === null ? null : (
         <strong className="font-medium text-foreground tabular-nums">{story.amount}</strong>

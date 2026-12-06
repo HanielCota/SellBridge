@@ -184,7 +184,7 @@ function OverviewContent({ data, greeting }: { data: DashboardData; greeting: st
           </SectionBoundary>
         </div>
         <OverviewRankings data={data} className={rankingsClassName} />
-        <div className="lg:col-span-2">
+        <div className="empty:hidden lg:col-span-2">
           <SectionBoundary section="products-to-publish">
             <ProductsToPublishCard />
           </SectionBoundary>
