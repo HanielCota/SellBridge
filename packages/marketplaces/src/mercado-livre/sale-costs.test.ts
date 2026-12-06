@@ -110,6 +110,18 @@ describe("readMercadoLivreCommission", () => {
     ).rejects.toThrow("Clássico");
   });
 
+  it("never asks with a category that is not a Mercado Livre Brazil id", async () => {
+    const { request, config } = configAnswering(listingPrices);
+
+    for (const categoryId of ["", "  ", "MLA1234", "MLB", "MLB12 34"]) {
+      await expect(
+        readMercadoLivreCommission(config, store, { categoryId, priceCents: 3390 }),
+      ).rejects.toThrow("categoria");
+    }
+
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it("refuses an answer without the Clássico listing type", async () => {
     const { config } = configAnswering([{ ...listingPrices[0], listing_type_id: "gold_pro" }]);
 

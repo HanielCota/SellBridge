@@ -27,6 +27,19 @@ function priceInReais(priceCents: number): string {
   return (priceCents / REAIS_TO_CENTS).toFixed(2);
 }
 
+/** Mercado Livre Brazil category ids, as the category predictor and item pages give them. */
+const BRAZIL_CATEGORY_ID = /^MLB\d+$/;
+
+function brazilCategoryId(categoryId: string): string {
+  const trimmed = categoryId.trim();
+  if (!BRAZIL_CATEGORY_ID.test(trimmed)) {
+    throw marketplaceError(`Produto sem categoria válida do Mercado Livre: "${trimmed}"`, {
+      retryable: false,
+    });
+  }
+  return trimmed;
+}
+
 /** A commission is a share of the price: anything above the whole price is a broken answer. */
 const MAX_COMMISSION_PERCENT = 100;
 /** Far above any Mercado Envios cost; a larger answer is refused instead of pricing on it. */
@@ -63,7 +76,7 @@ export async function readMercadoLivreCommission(
   const parameters = new URLSearchParams({
     price: priceInReais(query.priceCents),
     currency_id: "BRL",
-    category_id: query.categoryId,
+    category_id: brazilCategoryId(query.categoryId),
     listing_type_id: LISTING_TYPE_ID,
     // Without these the fixed fee in the answer is not the one charged (same page).
     shipping_mode: "me2",
