@@ -34,8 +34,11 @@ import {
 import { forwardOrder } from "./fulfillment.ts";
 import {
   claimEscrowRelease,
+  claimReturnRefund,
   listHeldPayments,
   markEscrowReleased,
+  markReturnRefunded,
+  markReturnRefundRefused,
   recordTeamDecision,
 } from "./held-payments.ts";
 import { upsertStoreConnection } from "./stores.ts";
@@ -310,22 +313,33 @@ describe("countConfirmedDeliveries", () => {
 
 async function closedClaim(
   shipmentId: string,
-  closed: { status: "credited" | "refused"; creditedCents: number | null },
-) {
+  closed: {
+    status: "credited" | "refused";
+    creditedCents: number | null;
+    supplierOwesShippingCents?: number;
+  },
+): Promise<string> {
   const [shipment] = await database
     .select({ orderId: orderShipments.orderId })
     .from(orderShipments)
     .where(eq(orderShipments.id, shipmentId));
-  await database.insert(returnClaims).values({
-    shipmentId,
-    orderId: shipment?.orderId ?? "",
-    sellerTenantId: tenants.tenantA,
-    supplierId: supplier.supplierId,
-    supplierCostCents: 3000,
-    status: closed.status,
-    creditedCents: closed.creditedCents,
-    supplierOwesShippingCents: 0,
-  });
+  const [claim] = await database
+    .insert(returnClaims)
+    .values({
+      shipmentId,
+      orderId: shipment?.orderId ?? "",
+      sellerTenantId: tenants.tenantA,
+      supplierId: supplier.supplierId,
+      supplierCostCents: 3000,
+      status: closed.status,
+      creditedCents: closed.creditedCents,
+      supplierOwesShippingCents: closed.supplierOwesShippingCents ?? 0,
+    })
+    .returning({ id: returnClaims.id });
+  if (claim === undefined) {
+    throw new Error("return claim was not created");
+  }
+  return claim.id;
 }
 
 describe("listHeldPayments", () => {
@@ -392,6 +406,46 @@ describe("listHeldPayments", () => {
     expect(row?.hasOpenReturnClaim).toBe(false);
   });
 
+  it("reads what the supplier owes for a return closed with a credit", async () => {
+    const { shipmentId, paymentId } = await paidParcel("asaas");
+    const claimId = await closedClaim(shipmentId, {
+      status: "credited",
+      creditedCents: 3000,
+      supplierOwesShippingCents: 1200,
+    });
+
+    const held = await listHeldPayments(database, { limit: 1000 });
+
+    const row = held.find((candidate) => candidate.payment.id === paymentId);
+    expect(row?.returnCredit).toEqual({
+      claimId,
+      owedCents: 4200,
+      refundRequestedAt: null,
+      refundRefusedAt: null,
+    });
+  });
+
+  it("reads no debt for a return the supplier refused", async () => {
+    const { shipmentId, paymentId } = await paidParcel("asaas");
+    await closedClaim(shipmentId, { status: "refused", creditedCents: null });
+
+    const held = await listHeldPayments(database, { limit: 1000 });
+
+    const row = held.find((candidate) => candidate.payment.id === paymentId);
+    expect(row?.returnCredit).toBeNull();
+  });
+
+  it("lets the money follow the usual rule once the return's debt was refunded", async () => {
+    const { shipmentId, paymentId } = await paidParcel("asaas");
+    const claimId = await closedClaim(shipmentId, { status: "credited", creditedCents: 3000 });
+    await markReturnRefunded(database, { claimId, now: new Date() });
+
+    const held = await listHeldPayments(database, { limit: 1000 });
+
+    const row = held.find((candidate) => candidate.payment.id === paymentId);
+    expect(row).toMatchObject({ returnCredit: null, hasOpenReturnClaim: false });
+  });
+
   it("lists a card payment Asaas does not hold yet", async () => {
     const { paymentId } = await paidParcel("asaas", false);
 
@@ -407,6 +461,89 @@ describe("listHeldPayments", () => {
 
     expect(ids).not.toContain(mercadoPago.paymentId);
     expect(ids).not.toContain(released.paymentId);
+  });
+});
+
+async function owedClaim(): Promise<string> {
+  const { shipmentId } = await paidParcel("asaas");
+  return closedClaim(shipmentId, { status: "credited", creditedCents: 3000 });
+}
+
+describe("claimReturnRefund", () => {
+  const RETRY_AFTER_IN_MS = HOUR_IN_MS;
+
+  it("claims the refund of a return's debt once, keeping the amount asked", async () => {
+    const claimId = await owedClaim();
+    const now = new Date();
+
+    const first = await claimReturnRefund(database, {
+      claimId,
+      refundCents: 3000,
+      now,
+      retryAfterInMs: RETRY_AFTER_IN_MS,
+    });
+    const second = await claimReturnRefund(database, {
+      claimId,
+      refundCents: 3000,
+      now,
+      retryAfterInMs: RETRY_AFTER_IN_MS,
+    });
+
+    expect([first, second]).toEqual([true, false]);
+    const [saved] = await database
+      .select({ cents: returnClaims.heldRefundCents, at: returnClaims.heldRefundRequestedAt })
+      .from(returnClaims)
+      .where(eq(returnClaims.id, claimId));
+    expect(saved).toEqual({ cents: 3000, at: now });
+  });
+
+  it("claims it again once a request Asaas never confirmed is old", async () => {
+    const claimId = await owedClaim();
+    const askedAt = new Date(Date.now() - 2 * HOUR_IN_MS);
+    await claimReturnRefund(database, {
+      claimId,
+      refundCents: 3000,
+      now: askedAt,
+      retryAfterInMs: RETRY_AFTER_IN_MS,
+    });
+
+    const again = await claimReturnRefund(database, {
+      claimId,
+      refundCents: 3000,
+      now: new Date(),
+      retryAfterInMs: RETRY_AFTER_IN_MS,
+    });
+
+    expect(again).toBe(true);
+  });
+
+  it("never claims a refund already taken", async () => {
+    const claimId = await owedClaim();
+    await markReturnRefunded(database, { claimId, now: new Date() });
+
+    const claimed = await claimReturnRefund(database, {
+      claimId,
+      refundCents: 3000,
+      now: new Date(),
+      retryAfterInMs: RETRY_AFTER_IN_MS,
+    });
+
+    expect(claimed).toBe(false);
+  });
+
+  it("tells the team once of a refused refund and never claims it again", async () => {
+    const claimId = await owedClaim();
+
+    const first = await markReturnRefundRefused(database, { claimId, now: new Date() });
+    const second = await markReturnRefundRefused(database, { claimId, now: new Date() });
+    const claimed = await claimReturnRefund(database, {
+      claimId,
+      refundCents: 3000,
+      now: new Date(),
+      retryAfterInMs: RETRY_AFTER_IN_MS,
+    });
+
+    expect([first, second, claimed]).toEqual([true, false, false]);
   });
 });
 
