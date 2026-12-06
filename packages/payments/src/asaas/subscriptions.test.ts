@@ -72,6 +72,18 @@ describe("Asaas billing client", () => {
     expect(code.payload).toBe("00020101021226820014br.gov.bcb.pix");
   });
 
+  test("lists the charges of a plan subscriber", async () => {
+    const charge = { id: "pay_1", status: "PENDING", value: 50, dueDate: "2026-12-05" };
+    const { client, sent } = clientAnswering({ hasMore: false, data: [charge] });
+
+    const charges = await client.listCustomerCharges("cus_1");
+
+    expect(sent).toEqual([
+      { method: "GET", url: "https://asaas.test/v3/payments?customer=cus_1&limit=100", body: null },
+    ]);
+    expect(charges).toEqual([charge]);
+  });
+
   test("changes the monthly value of pending charges too", async () => {
     const { client, sent } = clientAnswering(SUBSCRIPTION);
 

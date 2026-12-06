@@ -194,6 +194,7 @@ async function openPixSubscription(
   const subscription = await reserveBillingCreation(
     input.tenantId,
     input.account?.pendingReference ?? null,
+    input.plan.id,
     async (reference) =>
       client.createPixSubscription({
         customerId,
@@ -247,6 +248,7 @@ async function openCardCheckout(
   const created = await reserveBillingCreation(
     input.tenantId,
     input.previousReference,
+    input.planAfter,
     async (reference) =>
       createCheckout(
         client,
@@ -462,6 +464,7 @@ async function openUpgradeCharge(
   const charge = await reserveBillingCreation(
     tenantId,
     account.pendingReference,
+    plan.id,
     async (reference) =>
       createDifferenceCharge(client, {
         customerId,
