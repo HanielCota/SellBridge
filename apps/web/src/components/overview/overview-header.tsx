@@ -3,16 +3,18 @@ import type { OverviewStory } from "@/features/overview/overview-copy";
 
 /**
  * The top of the overview: a greeting and one sentence about the period, the filters beside
- * them. The page keeps its name ("Visão geral") for screen readers and the tab title.
+ * them, and the page action (a new listing) last. The page keeps its name ("Visão geral") for screen readers and the tab title.
  */
 export function OverviewHeader({
   greeting,
   story,
   filters,
+  action = null,
 }: {
   greeting: string;
   story: OverviewStory | string;
   filters: ReactNode;
+  action?: ReactNode;
 }) {
   return (
     <header className="flex flex-col gap-5 lg:flex-row lg:flex-wrap lg:items-end lg:justify-between">
@@ -23,7 +25,12 @@ export function OverviewHeader({
         </h1>
         <StorySentence story={story} />
       </div>
-      {filters}
+      {filters === null && action === null ? null : (
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center">
+          {filters}
+          {action}
+        </div>
+      )}
     </header>
   );
 }
