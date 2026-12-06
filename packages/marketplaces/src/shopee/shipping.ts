@@ -20,6 +20,8 @@ const labelWaitingCodes = [
   "logistics.package_can_not_print",
   "logistics.logistic_order_is_locked_on_creating",
 ];
+/** Order statuses whose shipment the seller arranges: the first time, or after a failed pickup. */
+const ARRANGEABLE_STATUSES = ["READY_TO_SHIP", "RETRY_SHIP"];
 
 const shippingParametersSchema = z.object({
   info_needed: z.object({
@@ -476,7 +478,7 @@ async function labelOrder(context: ShopeeContext, store: StoreCredentials, order
   }
 
   if (
-    !["READY_TO_SHIP", "PROCESSED", "SHIPPED", "TO_CONFIRM_RECEIVE", "COMPLETED"].includes(
+    ![...ARRANGEABLE_STATUSES, "PROCESSED", "SHIPPED", "TO_CONFIRM_RECEIVE", "COMPLETED"].includes(
       order.order_status,
     )
   ) {
@@ -495,7 +497,8 @@ async function labelOrder(context: ShopeeContext, store: StoreCredentials, order
     item,
     request: { context, store, parcel },
     needsArrangement:
-      order.order_status === "READY_TO_SHIP" && !ARRANGED.has(item?.logistics_status ?? ""),
+      ARRANGEABLE_STATUSES.includes(order.order_status) &&
+      !ARRANGED.has(item?.logistics_status ?? ""),
   };
 }
 
