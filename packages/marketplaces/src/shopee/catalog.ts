@@ -14,7 +14,8 @@ import { chooseLeafBelow, type ShopeeCategory } from "./category-match.ts";
 import { requestShop, type ShopeeContext } from "./client.ts";
 
 const id = z.number().int().positive();
-const candidateSchema = z.object({ category_id: z.array(id) });
+// Shopee leaves `category_id`, or the whole payload, out when it has nothing to suggest.
+const candidateSchema = z.object({ category_id: z.array(id).nullish() }).nullish();
 const categoryTreeSchema = z.object({
   category_list: z.array(
     z.object({
@@ -100,14 +101,15 @@ export async function recommendCategory(
     schema: candidateSchema,
     query: { item_name: title, product_cover_image: coverImage },
   });
-  if (result.category_id.length === 0) {
+  const recommended = result?.category_id ?? [];
+  if (recommended.length === 0) {
     throw marketplaceError(
       "A Shopee não encontrou uma categoria. Use um título que identifique o produto.",
       { retryable: false, fixedBy: "title" },
     );
   }
 
-  return firstLeafCategory(context, store, result.category_id, title);
+  return firstLeafCategory(context, store, recommended, title);
 }
 
 const GENERAL_ONLY =
