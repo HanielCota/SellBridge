@@ -9,6 +9,7 @@ import {
   type SupplierPaymentAccount,
 } from "@sellbridge/database/repositories";
 import {
+  ESCROW_ATTENTION_BEFORE_DEADLINE_IN_DAYS,
   escrowActionFor,
   escrowNeedsAttention,
   type EscrowAction,
@@ -26,6 +27,16 @@ import { isAsaasError } from "./http.ts";
  * after this long, once Asaas still shows the money held: never twice in a row.
  */
 export const RETRY_UNCONFIRMED_AFTER_IN_MS = 60 * 60 * 1000;
+
+/**
+ * A refund Asaas keeps until someone authorizes it in its panel goes to the team only after this
+ * long: whoever asked for it may be approving it already.
+ */
+export const REFUND_AUTHORIZATION_GRACE_IN_MS = 60 * 60 * 1000;
+
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
+const DEADLINE_CLOSE_WHY =
+  "o prazo de segurança do Asaas está acabando e a entrega não foi confirmada.";
 
 export type HeldMoneyOutcome =
   | { kind: "released" }
@@ -224,6 +235,59 @@ export function reportHeldWithoutAccount(held: HeldPayment, now: Date): void {
   );
 }
 
+/** The guarantee is still on and Asaas releases the money on its own within a few days. */
+function guaranteeEndsSoon(payment: ShipmentPayment, now: Date): boolean {
+  if (payment.escrowStatus !== "active" || payment.escrowExpiresAt === null) {
+    return false;
+  }
+  const attentionFrom =
+    payment.escrowExpiresAt.getTime() - ESCROW_ATTENTION_BEFORE_DEADLINE_IN_DAYS * DAY_IN_MS;
+  return now.getTime() >= attentionFrom;
+}
+
+/** What the team reads on Problemas: only someone in the Asaas panel can let the refund go. */
+function awaitingAuthorizationReason(payment: ShipmentPayment, amountCents: number): string {
+  const lead = `A devolução de ${formatCents(amountCents)} está esperando autorização no painel do Asaas. Alguém da equipe precisa aprovar lá.`;
+  const lastMoment = manualRefundLastMoment(payment);
+  if (payment.escrowStatus !== "active" || lastMoment === null) {
+    return lead;
+  }
+  return `${lead} Aprove até ${DEADLINE_DAY.format(lastMoment)}; depois disso o valor vai para o fornecedor.`;
+}
+
+/**
+ * For a held payment whose refund Asaas keeps until someone authorizes it in its panel (an account
+ * with critical-action authorization on): nothing more can be done from SellBridge, so the team is
+ * told on Problemas once the grace period is over, or at once when Asaas's deadline is close or
+ * nobody in SellBridge asked for the refund. A deadline warning the rule would give still goes too.
+ *
+ * @param amountCents - The money of the refunds waiting for authorization, in cents.
+ */
+export function reportRefundAwaitingAuthorization(
+  held: HeldPayment,
+  input: { amountCents: number; now: Date },
+): void {
+  const { payment } = held;
+  const askedAt = payment.refundRequestedAt;
+  const graceOver =
+    askedAt === null || input.now.getTime() - askedAt.getTime() >= REFUND_AUTHORIZATION_GRACE_IN_MS;
+  if (graceOver || guaranteeEndsSoon(payment, input.now)) {
+    logger.error("asaas.held_payment_refund_awaiting_authorization", {
+      reason: awaitingAuthorizationReason(payment, input.amountCents),
+      problemKey: payment.id,
+      shipmentPaymentId: payment.id,
+      shipmentId: payment.shipmentId,
+      supplierId: payment.supplierId,
+      tenantId: held.tenantId,
+      orderId: held.orderId,
+    });
+  }
+  const state = holdState(held, input.now);
+  if (escrowActionFor(state).kind !== "paused" && escrowNeedsAttention(state)) {
+    reportNeedsDecision(held, DEADLINE_CLOSE_WHY);
+  }
+}
+
 /**
  * A payment split straight to the supplier's own account never gets a guarantee: where the rule
  * would wait for one, it is done instead. Until then a cancelled or returned parcel is still
@@ -279,10 +343,7 @@ export async function settleHeldPayment(
     );
   }
   if (action.kind !== "paused" && escrowNeedsAttention(state)) {
-    reportNeedsDecision(
-      input.held,
-      "o prazo de segurança do Asaas está acabando e a entrega não foi confirmada.",
-    );
+    reportNeedsDecision(input.held, DEADLINE_CLOSE_WHY);
   }
   return { kind: "kept", action: action.kind };
 }

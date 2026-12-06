@@ -71,6 +71,7 @@ export {
 export {
   RETRY_UNCONFIRMED_AFTER_IN_MS,
   reportHeldWithoutAccount,
+  reportRefundAwaitingAuthorization,
   manualRefundLastMoment,
   settleHeldPayment,
   type HeldMoneyOutcome,

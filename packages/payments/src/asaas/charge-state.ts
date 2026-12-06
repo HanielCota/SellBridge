@@ -18,6 +18,12 @@ const MONEY_TAKEN_STATUSES = new Set([
 
 const REFUNDING_STATUSES = new Set(["REFUND_REQUESTED", "REFUND_IN_PROGRESS"]);
 
+/**
+ * A refund an account with critical-action authorization on keeps until someone approves it in
+ * the Asaas panel (every subaccount refund in the sandbox on 06/12/2026, full or partial).
+ */
+const REFUND_AWAITING_AUTHORIZATION = "AWAITING_CRITICAL_ACTION_AUTHORIZATION";
+
 /** Why a guarantee ended that does not mean the supplier got the money. */
 const ESCROW_ENDINGS_WITHOUT_RELEASE = new Set(["PAYMENT_REFUNDED", "CHARGEBACK"]);
 
@@ -96,9 +102,32 @@ export interface AsaasChargeState {
   readonly refundDone: boolean;
   /** Asaas is already giving the money back: asking again would be refused. */
   readonly refundInProgress: boolean;
+  /**
+   * The money of the refunds Asaas keeps until someone authorizes them in its panel, in cents, or
+   * null when none waits for that.
+   */
+  readonly refundAwaitingAuthorizationCents: number | null;
   /** The guarantee ended because the money went back to the buyer, not to the supplier. */
   readonly escrowEndedWithoutRelease: boolean;
   readonly paymentMethod: string | null;
+}
+
+/** A refund listed without its value counts as the whole charge: the team checks it in Asaas. */
+function refundAwaitingAuthorizationCents(payment: AsaasPayment): number | null {
+  const waiting = (payment.refunds ?? []).filter(
+    (refund) => refund.status === REFUND_AWAITING_AUTHORIZATION,
+  );
+  if (waiting.length === 0) {
+    return null;
+  }
+  let totalCents = 0;
+  for (const refund of waiting) {
+    if (refund.value === null || refund.value === undefined) {
+      return centsFromAsaasValue(payment.value);
+    }
+    totalCents += centsFromAsaasValue(refund.value);
+  }
+  return totalCents;
 }
 
 /**
@@ -124,6 +153,7 @@ export function asaasChargeState(payment: AsaasPayment): AsaasChargeState {
     refundInProgress:
       REFUNDING_STATUSES.has(payment.status) ||
       refunds.some((refund) => refund.status !== "DONE" && refund.status !== "CANCELLED"),
+    refundAwaitingAuthorizationCents: refundAwaitingAuthorizationCents(payment),
     escrowEndedWithoutRelease: ESCROW_ENDINGS_WITHOUT_RELEASE.has(
       payment.escrow?.finishReason ?? "",
     ),

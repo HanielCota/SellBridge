@@ -50,7 +50,12 @@ import {
 import { openAsaasCharge } from "./charge-opening.ts";
 import { applyAsaasCharge } from "./charge-sync.ts";
 import type { AsaasContext } from "./context.ts";
-import { reportHeldWithoutAccount, settleHeldPayment } from "./held-money.ts";
+import {
+  REFUND_AUTHORIZATION_GRACE_IN_MS,
+  reportHeldWithoutAccount,
+  reportRefundAwaitingAuthorization,
+  settleHeldPayment,
+} from "./held-money.ts";
 import type { AsaasPayment } from "./schemas.ts";
 
 const PAYMENT_ID = "0b8f7a6e-1c2d-4e3f-8a9b-7c6d5e4f3a21";
@@ -419,6 +424,70 @@ describe("held money the team must see", () => {
     expect(errors).toHaveBeenCalledWith(
       "asaas.held_payment_needs_decision",
       expect.objectContaining({ problemKey: PAYMENT_ID }),
+    );
+  });
+
+  test("tells the team a refund waits for authorization in the Asaas panel once the grace is over", () => {
+    const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
+    const askedAt = new Date(NOW.getTime() - REFUND_AUTHORIZATION_GRACE_IN_MS);
+    const refunding = held({ payment: parcel({ refundRequestedAt: askedAt }) });
+
+    reportRefundAwaitingAuthorization(refunding, { amountCents: 3_300, now: NOW });
+
+    expect(errors).toHaveBeenCalledOnce();
+    expect(errors).toHaveBeenCalledWith(
+      "asaas.held_payment_refund_awaiting_authorization",
+      expect.objectContaining({
+        problemKey: PAYMENT_ID,
+        reason: expect.stringMatching(
+          /^A devolução de R\$\s33,00 está esperando autorização no painel do Asaas\. .* Aprove até \d{2}\/\d{2}\/\d{4};/u,
+        ),
+      }),
+    );
+  });
+
+  test("waits for the grace before telling the team about a refund awaiting authorization", () => {
+    const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
+    const askedAt = new Date(NOW.getTime() - REFUND_AUTHORIZATION_GRACE_IN_MS + 60_000);
+    const refunding = held({ payment: parcel({ refundRequestedAt: askedAt }) });
+
+    reportRefundAwaitingAuthorization(refunding, { amountCents: 3_300, now: NOW });
+
+    expect(errors).not.toHaveBeenCalled();
+  });
+
+  test("tells the team at once when a refund awaits authorization close to Asaas's deadline", () => {
+    const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
+    const refunding = parcel({
+      refundRequestedAt: NOW,
+      escrowExpiresAt: new Date(NOW.getTime() + 3 * DAY_IN_MS),
+    });
+
+    reportRefundAwaitingAuthorization(held({ payment: refunding }), {
+      amountCents: 10_000,
+      now: NOW,
+    });
+
+    expect(errors).toHaveBeenCalledWith(
+      "asaas.held_payment_refund_awaiting_authorization",
+      expect.objectContaining({ problemKey: PAYMENT_ID }),
+    );
+  });
+
+  test("still warns of Asaas's deadline for a refund awaiting authorization", () => {
+    const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
+    const refunding = parcel({ escrowExpiresAt: new Date(NOW.getTime() + 3 * DAY_IN_MS) });
+    const undelivered = held({ payment: refunding, shipmentStatus: "shipped", deliveredAt: null });
+
+    reportRefundAwaitingAuthorization(undelivered, { amountCents: 10_000, now: NOW });
+
+    expect(errors).toHaveBeenCalledWith(
+      "asaas.held_payment_refund_awaiting_authorization",
+      expect.objectContaining({ problemKey: PAYMENT_ID }),
+    );
+    expect(errors).toHaveBeenCalledWith(
+      "asaas.held_payment_needs_decision",
+      expect.objectContaining({ reason: expect.stringContaining("prazo de segurança") }),
     );
   });
 
