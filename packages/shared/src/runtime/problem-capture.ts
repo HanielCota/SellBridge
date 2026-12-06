@@ -28,6 +28,12 @@ const FINGERPRINT_TEXT_LENGTH = 200;
 const REDACTED = "[redacted]";
 const LOG_ENVELOPE_KEYS: ReadonlySet<string> = new Set(["level", "event", "time"]);
 
+const FEE_QUOTE_PATH = /^\/(?:sites\/MLB\/listing_prices|users\/\d+\/shipping_options\/free)$/;
+
+function isFeeQuotePath(path: unknown): boolean {
+  return typeof path === "string" && FEE_QUOTE_PATH.test(path);
+}
+
 /**
  * Warnings that are problems the team must see. A publication that failed for good is the case
  * the reseller found before the team on 12/11/2026; retries and refused requests stay out.
@@ -68,6 +74,8 @@ const RECORDED_WARNINGS: Readonly<Record<string, (fields: Record<string, unknown
   "mercado_livre.unexpected_response": () => true,
   "tiktok_shop.unexpected_response": () => true,
   "mercado_livre.fee_quote_failed": () => true,
+  // Only the fee quotes: Mercado Livre's own words on why it refused, beside the quote that failed.
+  "mercado_livre.refused": (fields) => isFeeQuotePath(fields.path),
   "supplier_panel.mercado_livre_lookup_failed": () => true,
   "shipment.tracking_failed": () => true,
   "claim.sweep_claim_failed": () => true,
