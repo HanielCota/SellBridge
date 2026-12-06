@@ -20,6 +20,17 @@ const labelWaitingCodes = [
   "logistics.package_can_not_print",
   "logistics.logistic_order_is_locked_on_creating",
 ];
+/** Order statuses whose shipment the seller arranges: the first time, or after a failed pickup. */
+const ARRANGEABLE_STATUSES = ["READY_TO_SHIP", "RETRY_SHIP"];
+const LOGISTICS_MODULE = "logistics.";
+const TRY_AGAIN_LATER = "try again later";
+/**
+ * v2.logistics.ship_order uses these names for "System error, please try again later." and for
+ * refusals that never pass (an address the carrier does not serve), so the message decides.
+ */
+const SHIP_ORDER_BUSY_ERRORS: ReadonlySet<string> = new Set(["error_param", "error_other"]);
+/** v2.logistics.download_shipping_document: "please try again later". It only reads the file. */
+const DOWNLOAD_BUSY_ERRORS = ["package_print_failed", "error_network"];
 
 const shippingParametersSchema = z.object({
   info_needed: z.object({
@@ -135,6 +146,29 @@ function allocationPending(envelope: ShopeeEnvelope) {
     envelope.message?.toLowerCase().includes("being allocated") === true
     ? waitForLabel()
     : null;
+}
+
+/** Shopee sends an error name with its module in front or without it. */
+function withoutModule(error: string) {
+  return error.startsWith(LOGISTICS_MODULE) ? error.slice(LOGISTICS_MODULE.length) : error;
+}
+
+/**
+ * Asking again is safe: each new label request reads the order first and only arranges a shipment
+ * Shopee still reports as not arranged.
+ */
+function shipOrderBusy(envelope: ShopeeEnvelope) {
+  const isBusy =
+    SHIP_ORDER_BUSY_ERRORS.has(withoutModule(envelope.error ?? "")) &&
+    envelope.message?.toLowerCase().includes(TRY_AGAIN_LATER) === true;
+  return isBusy ? waitForLabel() : allocationPending(envelope);
+}
+
+function isDownloadBusy(error: unknown) {
+  return DOWNLOAD_BUSY_ERRORS.some(
+    (code) =>
+      hasMarketplaceCause(error, code) || hasMarketplaceCause(error, `${LOGISTICS_MODULE}${code}`),
+  );
 }
 
 function callLogistics<Result>(
@@ -300,6 +334,7 @@ async function arrangeShipping(request: LabelRequest, confirmed: ConfirmedPickup
       payload: "top",
       schema: z.object({ request_id: z.string() }),
       json: { order_sn: request.parcel.order_sn, ...body },
+      explainRefusal: shipOrderBusy,
     });
   } catch (error) {
     if (hasMarketplaceCause(error, ALREADY_SHIPPED)) {
@@ -460,6 +495,20 @@ async function requestDocument(request: LabelRequest) {
   }
 }
 
+async function downloadDocument({ context, store, parcel }: LabelRequest) {
+  try {
+    return await requestShopPdf(context, {
+      accessToken: store.accessToken,
+      shopId: store.externalShopId,
+      method: "POST",
+      path: "/api/v2/logistics/download_shipping_document",
+      json: { shipping_document_type: PDF_DOCUMENT_TYPE, order_list: [parcel] },
+    });
+  } catch (error) {
+    throw isDownloadBusy(error) ? waitForLabel() : error;
+  }
+}
+
 async function labelOrder(context: ShopeeContext, store: StoreCredentials, orderId: string) {
   const order = await readOrderPackages(context, store, orderId);
   if (order.split_up || (order.package_list?.length ?? 0) > 1) {
@@ -476,7 +525,7 @@ async function labelOrder(context: ShopeeContext, store: StoreCredentials, order
   }
 
   if (
-    !["READY_TO_SHIP", "PROCESSED", "SHIPPED", "TO_CONFIRM_RECEIVE", "COMPLETED"].includes(
+    ![...ARRANGEABLE_STATUSES, "PROCESSED", "SHIPPED", "TO_CONFIRM_RECEIVE", "COMPLETED"].includes(
       order.order_status,
     )
   ) {
@@ -495,7 +544,8 @@ async function labelOrder(context: ShopeeContext, store: StoreCredentials, order
     item,
     request: { context, store, parcel },
     needsArrangement:
-      order.order_status === "READY_TO_SHIP" && !ARRANGED.has(item?.logistics_status ?? ""),
+      ARRANGEABLE_STATUSES.includes(order.order_status) &&
+      !ARRANGED.has(item?.logistics_status ?? ""),
   };
 }
 
@@ -523,7 +573,6 @@ export async function getShopeeShippingLabel(
   pickup?: ConfirmedPickup,
 ) {
   const { order, item, request, needsArrangement } = await labelOrder(context, store, orderId);
-  const { parcel } = request;
   try {
     if (needsArrangement) {
       await arrangeShipping(request, pickup);
@@ -533,13 +582,7 @@ export async function getShopeeShippingLabel(
       await requestDocument(request);
     }
 
-    const bytes = await requestShopPdf(context, {
-      accessToken: store.accessToken,
-      shopId: store.externalShopId,
-      method: "POST",
-      path: "/api/v2/logistics/download_shipping_document",
-      json: { shipping_document_type: PDF_DOCUMENT_TYPE, order_list: [parcel] },
-    });
+    const bytes = await downloadDocument(request);
     return { bytes, packageId: item?.package_number ?? order.order_sn };
   } catch (error) {
     if (labelWaitingCodes.some((code) => hasMarketplaceCause(error, code))) {
