@@ -1,3 +1,4 @@
+import { useState } from "react";
 import type { SellableCatalogProduct } from "@sellbridge/database/repositories";
 import { MAX_GRID_OPTION_LENGTH } from "@sellbridge/shared/product-grid";
 import { LISTING_TITLE_MAX_LENGTH } from "@sellbridge/shared/schemas";
@@ -10,6 +11,7 @@ import {
   type GroupDraft,
   type GroupDraftProduct,
   groupDraftProblems,
+  groupHasSizes,
 } from "@/features/catalog/bulk-group-drafts";
 import { cn } from "@/lib/utils";
 import { pluralize } from "./bulk-publish-parts";
@@ -102,14 +104,16 @@ function ProductHeader({
 function OptionFields({
   id,
   entry,
+  showSize,
   onChange,
 }: {
   id: string;
   entry: GroupDraftProduct;
+  showSize: boolean;
   onChange: (change: Partial<GroupDraftProduct>) => void;
 }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)_6.5rem] items-start gap-3">
+    <div className={cn("grid items-start gap-3", showSize && "grid-cols-[minmax(0,1fr)_6.5rem]")}>
       <TextField
         id={`${id}-color`}
         label="Cor"
@@ -119,15 +123,17 @@ function OptionFields({
         maxLength={MAX_GRID_OPTION_LENGTH}
         onValueChange={(color) => onChange({ color })}
       />
-      <TextField
-        id={`${id}-size`}
-        label="Tamanho"
-        value={entry.size}
-        errors={[]}
-        placeholder="Ex.: 30/31"
-        maxLength={MAX_GRID_OPTION_LENGTH}
-        onValueChange={(size) => onChange({ size })}
-      />
+      {showSize ? (
+        <TextField
+          id={`${id}-size`}
+          label="Tamanho"
+          value={entry.size}
+          errors={[]}
+          placeholder="Ex.: M ou 38"
+          maxLength={MAX_GRID_OPTION_LENGTH}
+          onValueChange={(size) => onChange({ size })}
+        />
+      ) : null}
     </div>
   );
 }
@@ -136,12 +142,14 @@ function GroupProductRow({
   id,
   product,
   entry,
+  showSize,
   problems,
   onChange,
 }: {
   id: string;
   product: SellableCatalogProduct;
   entry: GroupDraftProduct;
+  showSize: boolean;
   problems: readonly string[];
   onChange: (change: Partial<GroupDraftProduct>) => void;
 }) {
@@ -159,9 +167,20 @@ function GroupProductRow({
         checked={entry.checked}
         onCheck={(checked) => onChange({ checked })}
       />
-      {entry.checked ? <OptionFields id={id} entry={entry} onChange={onChange} /> : null}
+      {entry.checked ? (
+        <OptionFields id={id} entry={entry} showSize={showSize} onChange={onChange} />
+      ) : null}
       <ProblemList id={`${id}-problems`} problems={entry.checked ? problems : []} />
     </li>
+  );
+}
+
+/** Bags and other products without sizes never see an empty "Tamanho"; this opens it. */
+function OpenSizesButton({ onOpen }: { onOpen: () => void }) {
+  return (
+    <Button type="button" variant="link" className="h-11 w-fit px-0" onClick={onOpen}>
+      Este produto tem tamanhos?
+    </Button>
   );
 }
 
@@ -178,6 +197,8 @@ function JoinedGroupBody({
   onChange: (next: GroupDraft) => void;
 }) {
   const problems = groupDraftProblems(draft, products);
+  // Opened once, it stays open: a size she typed is never hidden from her.
+  const [sizesOpen, setSizesOpen] = useState(() => groupHasSizes(draft.products));
   const changeProduct = (productId: string, change: Partial<GroupDraftProduct>) =>
     onChange({
       ...draft,
@@ -205,12 +226,14 @@ function JoinedGroupBody({
               id={`${id}-${entry.productId}`}
               product={product}
               entry={entry}
+              showSize={sizesOpen}
               problems={problems.byProduct[entry.productId] ?? []}
               onChange={(change) => changeProduct(entry.productId, change)}
             />
           );
         })}
       </ul>
+      {sizesOpen ? null : <OpenSizesButton onOpen={() => setSizesOpen(true)} />}
       <ProblemList id={`${id}-problems`} problems={problems.general} />
     </>
   );
@@ -269,8 +292,8 @@ function StepIntro() {
       <p className="text-footnote font-medium text-muted-foreground">Etapa 1 de 2</p>
       <h3 className="text-lg font-semibold tracking-tight">Anúncios que vão ser criados</h3>
       <p className="text-sm text-muted-foreground">
-        Juntamos as cores e os tamanhos do mesmo produto num anúncio só. Confira o nome, a cor e o
-        tamanho de cada um.
+        Juntamos as cores e os tamanhos do mesmo produto num anúncio só. Confira o nome e as opções
+        de cada um.
       </p>
     </div>
   );

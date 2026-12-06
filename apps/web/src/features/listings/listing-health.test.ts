@@ -16,6 +16,8 @@ function store(
     pauseReason: null,
     descriptionError: null,
     syncError: null,
+    errorFixedBy: null,
+    supplierNotifiedAt: null,
     attempts: 1,
     onMarketplace: false,
     creationInDoubt: false,
@@ -51,6 +53,9 @@ function listing(
     dailySales: [],
     stores,
     unavailable,
+    family: null,
+    variantColor: null,
+    variantSize: null,
   };
 }
 

@@ -199,6 +199,20 @@ describe("publish-listing processor", () => {
     expect(await targetRow(targetId)).toMatchObject({
       status: "error",
       errorReason: "Anúncio recusado: o título contém termos não permitidos",
+      errorFixedBy: "title",
+    });
+  });
+
+  it("records that the supplier has to act on a refusal of the product's data", async () => {
+    const { tenantId, targetId } = await createTarget("Batom matte [sem-marca]");
+    const job = { data: { tenantId, listingTargetId: targetId }, attemptsMade: 0, maxAttempts: 5 };
+
+    await expect(processPublish(job)).rejects.toBeInstanceOf(UnrecoverableError);
+
+    expect(await targetRow(targetId)).toMatchObject({
+      status: "error",
+      errorReason: "Falta no cadastro do fornecedor: Marca.",
+      errorFixedBy: "supplier",
     });
   });
 

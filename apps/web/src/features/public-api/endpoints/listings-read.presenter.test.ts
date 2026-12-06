@@ -18,6 +18,8 @@ function store(
     pauseReason: null,
     descriptionError: null,
     syncError: null,
+    errorFixedBy: null,
+    supplierNotifiedAt: null,
     attempts: 1,
     onMarketplace: false,
     creationInDoubt: false,
@@ -50,6 +52,9 @@ function listing(stores: ListingStoreStatus[]): ListingOverviewRow {
     dailySales: [],
     stores,
     unavailable: null,
+    family: null,
+    variantColor: null,
+    variantSize: null,
   };
 }
 

@@ -3,7 +3,7 @@ import {
   requestDescriptionResend,
   countRecentUnitsSold,
   getSellableCatalogProduct,
-  listListingOverview,
+  listListingCards,
   listStoreConnections,
   resetListingErrorsForRetry,
   storesListingProduct,
@@ -30,6 +30,7 @@ import {
 import { resumeReconnectedStoreForTenant } from "./listing-resume.server";
 import { chooseNewListingStores } from "./new-listing-stores";
 import { enqueueTargets } from "./publish-listing.server";
+import { notifySupplierOfRefusal } from "./supplier-refusal-notice.server";
 
 export const getNewListingData = createServerFn({ method: "GET" })
   .middleware([tenantMiddleware])
@@ -69,7 +70,7 @@ export const listListings = createServerFn({ method: "GET" })
   .middleware([tenantMiddleware])
   .validator(listingsSearchSchema)
   .handler(async ({ context, data }) =>
-    listListingOverview(
+    listListingCards(
       database,
       context.tenantId,
       { status: data.status, search: data.query, sort: data.sort },
@@ -158,4 +159,17 @@ export const updateListingPriceFn = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     await updateListingPriceForTenant(context.tenantId, data.listingId, data.priceCents);
     return { ok: true };
+  });
+
+/** "Avisar o fornecedor": tells the supplier what its catalog lacks for this refused listing. */
+export const notifySupplierOfRefusalFn = createServerFn({ method: "POST" })
+  .middleware([tenantMiddleware])
+  .validator(z.object({ listingId: z.uuid() }))
+  .handler(async ({ context, data }) => {
+    const { notifiedAt } = await notifySupplierOfRefusal({
+      tenantId: context.tenantId,
+      userId: context.userId,
+      listingId: data.listingId,
+    });
+    return { notifiedAt: notifiedAt.toISOString() };
   });

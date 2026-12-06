@@ -31,8 +31,9 @@ export function supplierAttentionHref(
   target: SupplierAttentionTarget,
   basePath: string = SUPPLIER_PANEL_BASE_PATH,
 ): string {
+  // "Como sai a nota" lives on the invoice tab of Marca, not the brand tab it opens on.
   if (target.area === "invoice_setup") {
-    return `${basePath}/marca#${INVOICE_SETUP_ANCHOR}`;
+    return `${withSearch(`${basePath}/marca`, { secao: "nota-fiscal" })}#${INVOICE_SETUP_ANCHOR}`;
   }
   if (target.area === "performance") {
     return withSearch(`${basePath}/desempenho`, { metric: target.metric });

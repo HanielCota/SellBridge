@@ -1,3 +1,5 @@
+import type { RefusalFixer } from "@sellbridge/shared/refusal-fixers";
+
 /**
  * TikTok Shop refusals in the reseller's words: what happened, then what to do. The codes come
  * from the "Common errors" page and the Errorcode table of each endpoint used (read on
@@ -7,14 +9,18 @@
 
 const AGAIN = "e publique de novo.";
 
+const WEIGHT_REFUSED = "O peso da embalagem no cadastro do fornecedor parece errado.";
+const PHOTO_SIZE_REFUSED =
+  "Uma foto do cadastro do fornecedor está fora do tamanho aceito (de 300 a 4000 pixels de lado).";
+
 const PRODUCT_MESSAGES: Readonly<Record<number, string>> = {
   12019006: `O TikTok Shop recusou a descrição do produto. Revise a descrição no cadastro ${AGAIN}`,
   12052013: `A descrição passou do limite de 10.000 caracteres do TikTok Shop. Encurte a descrição ${AGAIN}`,
   12052015: `O TikTok Shop exige uma descrição. Preencha a descrição do produto ${AGAIN}`,
-  12019011: `O TikTok Shop recusou o peso da embalagem. Confira o peso líquido no cadastro fiscal do produto ${AGAIN}`,
-  12052006: `O TikTok Shop recusou o peso da embalagem. Confira o peso líquido no cadastro fiscal do produto ${AGAIN}`,
-  12052181: `O peso da embalagem não pode ser zero no TikTok Shop. Informe o peso líquido no cadastro fiscal do produto ${AGAIN}`,
-  12052028: `O TikTok Shop exige pelo menos uma foto. Adicione uma foto ao produto ${AGAIN}`,
+  12019011: WEIGHT_REFUSED,
+  12052006: WEIGHT_REFUSED,
+  12052181: "Falta o peso da embalagem no cadastro do fornecedor.",
+  12052028: "Faltam fotos no cadastro do fornecedor.",
   12052051: `O título passou do limite do TikTok Shop. Encurte o título ${AGAIN}`,
   12052931: `O TikTok Shop não aceita emojis nem símbolos especiais no título. Ajuste o título ${AGAIN}`,
   12052104: `Faltam atributos obrigatórios para esta categoria no TikTok Shop. Fale com o suporte para completar o cadastro ${AGAIN}`,
@@ -41,10 +47,10 @@ const PRODUCT_MESSAGES: Readonly<Record<number, string>> = {
   12052048: "O anúncio não pertence a esta loja no TikTok Shop.",
   12052308:
     "O anúncio tem um recurso em andamento no TikTok Shop. Cancele o recurso no Seller Center para editar.",
-  12038005: `Uma foto passou de 10 MB, o limite do TikTok Shop. Use fotos menores ${AGAIN}`,
-  12038004: `O TikTok Shop não aceitou o formato de uma foto. Use fotos JPG, PNG ou WEBP ${AGAIN}`,
-  12038014: `Uma foto está fora do tamanho aceito pelo TikTok Shop (de 300 a 4000 pixels de lado). Troque a foto ${AGAIN}`,
-  12019116: `Uma foto está fora do tamanho aceito pelo TikTok Shop (de 300 a 4000 pixels de lado). Troque a foto ${AGAIN}`,
+  12038005: "Uma foto do cadastro do fornecedor passa de 10 MB.",
+  12038004: "Uma foto do cadastro do fornecedor não é JPG, PNG nem WEBP.",
+  12038014: PHOTO_SIZE_REFUSED,
+  12019116: PHOTO_SIZE_REFUSED,
 };
 
 const ACCESS_MESSAGES: Readonly<Record<number, string>> = {
@@ -74,6 +80,26 @@ const KNOWN_MESSAGES: Readonly<Record<number, string>> = {
   ...ACCESS_MESSAGES,
   ...SHIPPING_MESSAGES,
 };
+
+/** Refusals of the supplier's product data and of the title, by code. */
+const FIXERS: ReadonlyMap<number, RefusalFixer> = new Map<number, RefusalFixer>([
+  [12019011, "supplier"],
+  [12052006, "supplier"],
+  [12052181, "supplier"],
+  [12052028, "supplier"],
+  [12038005, "supplier"],
+  [12038004, "supplier"],
+  [12038014, "supplier"],
+  [12019116, "supplier"],
+  [12052051, "title"],
+  [12052931, "title"],
+  [12019064, "title"],
+]);
+
+/** Who has to act on a TikTok Shop refusal; null when it is no one's data to correct. */
+export function tikTokShopFixedBy(code: number): RefusalFixer | null {
+  return FIXERS.get(code) ?? null;
+}
 
 /** The refusal of a TikTok Shop `code` in Portuguese; unknown codes are named for support. */
 export function explainTikTokShopError(code: number, httpStatus: number): string {
