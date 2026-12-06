@@ -318,6 +318,52 @@ describe("Shopee listing and stock", () => {
     });
   });
 
+  it("confirms the variations when Shopee gives back their names in another case or spacing", async () => {
+    const models = [
+      { targetId: "first", color: "Rosa Bebê", size: "P", priceCents: 7990, stock: 3 },
+      { targetId: "second", color: "Rosa Bebê", size: "M", priceCents: 7990, stock: 2 },
+    ];
+    let initialized = false;
+    const { connector } = setup({
+      ...catalogRoutes,
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+      "GET /api/v2/product/get_model_list": () =>
+        success(
+          initialized
+            ? {
+                standardise_tier_variation: [
+                  {
+                    variation_name: "Color",
+                    variation_option_list: [{ variation_option_name: "ROSA  BEBÊ " }],
+                  },
+                  {
+                    variation_name: "tamanho",
+                    variation_option_list: [
+                      { variation_option_name: "p" },
+                      { variation_option_name: "m" },
+                    ],
+                  },
+                ],
+                model: models.map((model, index) => ({
+                  model_id: 90 + index,
+                  model_sku: `SB-${model.targetId}`,
+                  tier_index: [0, index],
+                })),
+              }
+            : { model: [{ model_id: 0 }] },
+        ),
+      "POST /api/v2/product/init_tier_variation": () => {
+        initialized = true;
+        return success({});
+      },
+      "POST /api/v2/product/unlist_item": () => activated(),
+    });
+
+    const result = await publishModels(connector, models, groupHooks());
+
+    expect(result.map(({ externalId }) => externalId)).toEqual([`${ITEM_ID}:90`, `${ITEM_ID}:91`]);
+  });
+
   it("sends no colour photo when one colour has none, since Shopee refuses a partial set", async () => {
     let initialized = false;
     const { connector, calls } = setup({
@@ -1057,9 +1103,7 @@ describe("Shopee listing and stock", () => {
       creationAbsent: vi.fn<() => Promise<void>>(),
     });
 
-    await expect(publishing).rejects.toThrow(
-      /A Shopee pede o CEST deste produto.*preencher o CEST no cadastro do produto/,
-    );
+    await expect(publishing).rejects.toThrow("Falta o CEST no cadastro do fornecedor.");
   });
 
   it("recovers a previously created item without creating a duplicate", async () => {

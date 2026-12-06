@@ -23,6 +23,7 @@ import {
   type ShopeeModelPublishOptions,
   type StoreCredentials,
   marketplaceError,
+  refusalFixedBy,
 } from "@sellbridge/marketplaces";
 import { colorInBlingName } from "@sellbridge/marketplaces/bling";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
@@ -306,7 +307,10 @@ async function handlePublishFailure(attempt: PublishAttempt, error: unknown): Pr
   const reason = userMessageOr(error, UNEXPECTED_FAILURE_REASON);
   await handleStoreAuthError(dependencies.database, attempt.row.store, error);
   const isFinal = !isRetryableError(error) || job.attemptsMade + 1 >= job.maxAttempts;
-  await markTargetFailed(dependencies.database, listingTargetId, reason, { final: isFinal });
+  await markTargetFailed(dependencies.database, listingTargetId, reason, {
+    final: isFinal,
+    fixedBy: refusalFixedBy(error),
+  });
   logger.warn("listing.publish_failed", { tenantId, listingTargetId, reason, isFinal, error });
   if (isFinal) {
     throw new UnrecoverableError(reason);
@@ -396,11 +400,12 @@ function shopeeGroupOptions(
     variationsStarted: target.shopeeVariationStartedAt !== null,
     beforeCreate: () => setShopeeGroupProgress(database, claim, "creationStartedAt", true),
     creationRejected: () => setShopeeGroupProgress(database, claim, "creationStartedAt", false),
+    // Shopee was searched by the group's SKU in every status after the settle wait: the earlier
+    // creation never took, so the mark is cleared and the item created again, like a single
+    // listing. Keeping the mark failed every retry with the same message forever.
     creationAbsent: async () => {
-      throw marketplaceError(
-        "A Shopee ainda não localizou o anúncio anterior. Confira na Central do Vendedor antes de tentar de novo.",
-        { retryable: false },
-      );
+      logger.warn("listing.shopee_group_creation_absent", { groupId: claim.groupId });
+      await setShopeeGroupProgress(database, claim, "creationStartedAt", false);
     },
     beforeInitVariations: () =>
       setShopeeGroupProgress(database, claim, "shopeeVariationStartedAt", true),
@@ -510,7 +515,7 @@ async function publishClaimedShopeeGroup(
     const reason = userMessageOr(error, UNEXPECTED_FAILURE_REASON);
     await handleStoreAuthError(database, first.store, error);
     const final = !isRetryableError(error) || job.attemptsMade + 1 >= job.maxAttempts;
-    await markShopeeGroupFailed(database, claim, reason, final);
+    await markShopeeGroupFailed(database, claim, { reason, final, fixedBy: refusalFixedBy(error) });
     logger.warn("listing.shopee_group_failed", { tenantId, groupId, reason, error, final });
 
     if (final) {

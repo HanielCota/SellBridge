@@ -1,0 +1,1 @@
+ALTER TABLE "suppliers" ADD COLUMN "direct_invoice_kept_at" timestamp with time zone;

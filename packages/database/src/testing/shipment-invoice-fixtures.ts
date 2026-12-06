@@ -4,13 +4,13 @@ import type { SupplierFiscalProfile } from "@sellbridge/shared/supplier-fiscal";
 import { eq } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import { upsertErpConnection } from "../repositories/erp-connections.ts";
-import { setErpInvoicing } from "../repositories/shipment-invoices.ts";
 import {
   orderItems,
   orders,
   orderShipments,
   organization,
   storeConnections,
+  supplierErpConnections,
   supplierProducts,
   suppliers,
   tenantProfile,
@@ -260,9 +260,12 @@ async function connectBling(
       expiresAt: new Date(Date.now() + 3_600_000),
     },
   });
-  if (invoiceEnabledAt !== null) {
-    await setErpInvoicing(database, { supplierId, enabled: true, now: invoiceEnabledAt });
-  }
+  // The emission date the scenario asks for, as stored: connecting a venda à ordem supplier
+  // already turns its notes on from the connection, and a null date is an old switch left off.
+  await database
+    .update(supplierErpConnections)
+    .set({ invoiceEnabledAt })
+    .where(eq(supplierErpConnections.supplierId, supplierId));
 }
 
 /**

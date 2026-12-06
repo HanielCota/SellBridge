@@ -1,13 +1,12 @@
 import { formatCents } from "@sellbridge/shared/money";
 import { describe, expect, it } from "vitest";
-import { explainMercadoLivreError } from "./error-messages.ts";
+import { explainMercadoLivreError, mercadoLivreFixedBy } from "./error-messages.ts";
 import { ERROR_FIXTURES } from "./fixtures/errors.ts";
 
 describe("explainMercadoLivreError", () => {
   it("names the missing required attributes and what to do", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.missingRequiredAttributes, 400)).toBe(
-      "Faltam campos da ficha técnica que o Mercado Livre exige nesta categoria: BRAND, MODEL. " +
-        "Quem preenche é o fornecedor, no cadastro do produto. Depois, clique em Tentar de novo.",
+      "Falta no cadastro do fornecedor: BRAND, MODEL.",
     );
   });
 
@@ -20,8 +19,7 @@ describe("explainMercadoLivreError", () => {
 
   it("explains pictures under 500 pixels", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.smallPictures, 400)).toBe(
-      "As fotos do produto são pequenas demais para o Mercado Livre (mínimo de 500 pixels em um dos lados). " +
-        "Fale com o suporte para trocar as fotos e publique de novo.",
+      "As fotos do cadastro do fornecedor são pequenas demais (mínimo de 500 pixels de lado).",
     );
   });
 
@@ -41,10 +39,8 @@ describe("explainMercadoLivreError", () => {
 
   it("joins two blocking errors and leaves the warning out", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.twoErrors, 400)).toBe(
-      "As fotos do produto são pequenas demais para o Mercado Livre (mínimo de 500 pixels em um dos lados). " +
-        "Fale com o suporte para trocar as fotos e publique de novo. " +
-        "Faltam campos da ficha técnica que o Mercado Livre exige nesta categoria: GTIN. " +
-        "Quem preenche é o fornecedor, no cadastro do produto. Depois, clique em Tentar de novo.",
+      "As fotos do cadastro do fornecedor são pequenas demais (mínimo de 500 pixels de lado). " +
+        "Falta no cadastro do fornecedor: GTIN.",
     );
   });
 
@@ -72,23 +68,19 @@ describe("explainMercadoLivreError", () => {
 
   it("says the package weight or a measure is missing and who fixes it", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.packageMissing, 400)).toBe(
-      "O Mercado Livre exige o peso e as três medidas da caixa (altura, largura e comprimento) neste anúncio, " +
-        "e falta pelo menos um deles no cadastro do produto. " +
-        "Fale com o suporte para corrigir o cadastro e publique de novo.",
+      "Faltam o peso ou as medidas da caixa no cadastro do fornecedor.",
     );
   });
 
   it("names the format Mercado Livre takes for the package", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.packageWrongFormat, 400)).toBe(
-      "O peso ou as medidas da caixa não estão no formato que o Mercado Livre aceita: " +
-        "números inteiros, em gramas e centímetros. " +
-        "Fale com o suporte para corrigir o cadastro e publique de novo.",
+      "O peso ou as medidas da caixa estão num formato errado no cadastro do fornecedor.",
     );
   });
 
   it("explains package values Mercado Livre finds unrealistic", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.packageInvalidValues, 400)).toMatch(
-      /^O Mercado Livre não aceitou o peso ou as medidas da caixa/,
+      /^O peso ou as medidas da caixa no cadastro do fornecedor parecem errados/,
     );
   });
 
@@ -120,5 +112,19 @@ describe("explainMercadoLivreError", () => {
     expect(explainMercadoLivreError("not json", 502)).toBe(
       "O Mercado Livre respondeu com erro 502. Tente de novo; se continuar, fale com o suporte.",
     );
+  });
+});
+
+describe("mercadoLivreFixedBy", () => {
+  it("names the supplier for a refusal of the product's data", () => {
+    expect(mercadoLivreFixedBy(ERROR_FIXTURES.packageMissing)).toBe("supplier");
+  });
+
+  it("names the title for a title the marketplace refuses", () => {
+    expect(mercadoLivreFixedBy(ERROR_FIXTURES.shortTitle)).toBe("title");
+  });
+
+  it("names no one for a refusal neither of them can correct", () => {
+    expect(mercadoLivreFixedBy(ERROR_FIXTURES.unknownCode)).toBeNull();
   });
 });

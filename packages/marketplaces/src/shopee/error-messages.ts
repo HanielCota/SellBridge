@@ -1,3 +1,5 @@
+import type { RefusalFixer } from "@sellbridge/shared/refusal-fixers";
+
 /**
  * Shopee refusals in the reseller's words: what happened, then what to do. The error names come
  * from the common errors of the v2 API reference (read on 2026-11-18). Some errors, such as
@@ -31,14 +33,26 @@ export const SHOPEE_ITEM_BLOCKED_MESSAGE =
   "A Shopee bloqueou este anúncio (banido, apagado ou em análise) e não aceita mudanças nele. Resolva na Central do Vendedor da Shopee; o SellBridge volta a atualizar o anúncio sozinho depois.";
 
 /** Refusals told apart by Shopee's `message`, seen in production answers to `add_item`. */
-const KNOWN_TEXTS: readonly { readonly pattern: RegExp; readonly explanation: string }[] = [
-  { pattern: ITEM_ABNORMAL_PATTERN, explanation: SHOPEE_ITEM_BLOCKED_MESSAGE },
+const KNOWN_TEXTS: readonly {
+  readonly pattern: RegExp;
+  readonly explanation: string;
+  readonly fixedBy: RefusalFixer | null;
+}[] = [
+  { pattern: ITEM_ABNORMAL_PATTERN, explanation: SHOPEE_ITEM_BLOCKED_MESSAGE, fixedBy: null },
   {
     pattern: /CEST of NCM/i,
-    explanation:
-      "A Shopee pede o CEST deste produto, o código fiscal que acompanha o NCM. Peça ao fornecedor para preencher o CEST no cadastro do produto e depois clique em Tentar de novo.",
+    explanation: "Falta o CEST no cadastro do fornecedor.",
+    fixedBy: "supplier",
   },
 ];
+
+/** Who has to act on a Shopee refusal, told apart by its `message`; null when no one named. */
+export function shopeeFixedBy(error: string, message: string): RefusalFixer | null {
+  if (Object.hasOwn(KNOWN_MESSAGES, error)) {
+    return null;
+  }
+  return KNOWN_TEXTS.find((text) => text.pattern.test(message))?.fixedBy ?? null;
+}
 
 /** Keeps only the characters an error name has, so the message never echoes arbitrary text. */
 function errorName(error: string): string {

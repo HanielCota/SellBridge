@@ -1,43 +1,30 @@
-import { DangerCircleIcon, InfoCircleIcon } from "@/components/icons/solar";
+import type { ReactNode } from "react";
+import { DangerCircleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
-import { useState, type MouseEvent, type PointerEvent } from "react";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 
 /**
- * A refused listing as a short notice; the marketplace's reason opens on hover, focus or tap.
- * It is drawn as a button so it invites the pointer, and a click keeps the reason open
- * instead of closing it, as a plain tooltip would.
+ * A refused listing as one block: what happened, the marketplace's reason written under it (behind
+ * a tooltip almost nobody found it on a phone) and, inside the same block, the way to fix it.
  */
-export function FailedNotice({ label, reason }: { label: string; reason: string }) {
-  const [open, setOpen] = useState(false);
-  // Radix closes a tooltip on its trigger's pointer down and click; here both must open it.
-  const keepOpen = (event: PointerEvent | MouseEvent) => {
-    event.preventDefault();
-    setOpen(true);
-  };
+export function FailedNotice({
+  label,
+  reason,
+  children,
+}: {
+  label: string;
+  reason: string;
+  children?: ReactNode;
+}) {
   return (
-    <Tooltip open={open} onOpenChange={setOpen}>
-      <TooltipTrigger asChild onPointerDown={keepOpen} onClick={keepOpen}>
-        <button
-          type="button"
-          className="group/notice flex w-full cursor-pointer flex-col items-start gap-1 rounded-xl bg-destructive/10 px-3 py-2 text-left text-xs transition-colors outline-none hover:bg-destructive/15 focus-visible:ring-3 focus-visible:ring-ring/50 data-[state=delayed-open]:bg-destructive/15 data-[state=instant-open]:bg-destructive/15"
-        >
-          <span className="flex items-center gap-1.5 font-medium text-destructive">
-            <Icon icon={DangerCircleIcon} className="size-4 shrink-0" aria-hidden="true" />
-            <span>{label}</span>
-          </span>
-          <span className="flex items-center gap-1 text-muted-foreground underline decoration-dotted underline-offset-3 group-hover/notice:text-foreground">
-            <Icon
-              icon={InfoCircleIcon}
-              weight="bold"
-              className="size-3.5 shrink-0"
-              aria-hidden="true"
-            />
-            Ver o motivo
-          </span>
-        </button>
-      </TooltipTrigger>
-      <TooltipContent className="text-pretty">{reason}</TooltipContent>
-    </Tooltip>
+    <div className="rounded-lg bg-destructive/6 px-2.5 py-2 dark:bg-destructive/12">
+      <p className="flex items-start gap-1.5 text-xs font-semibold text-destructive">
+        <Icon icon={DangerCircleIcon} className="mt-px size-3.5 shrink-0" aria-hidden="true" />
+        <span className="text-pretty">{label}</span>
+      </p>
+      <p className="mt-0.5 text-xs sm:pl-5 text-pretty wrap-anywhere text-muted-foreground">
+        {reason}
+      </p>
+      {children === undefined ? null : <div className="mt-2">{children}</div>}
+    </div>
   );
 }
