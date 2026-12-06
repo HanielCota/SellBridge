@@ -93,6 +93,14 @@ export const returnClaims = pgTable(
     restockItemIds: uuid().array(),
     /** Set once: the units went back on the supplier's shelf. */
     stockReturnedAt: timestamp({ withTimezone: true }),
+    /** What SellBridge asked Asaas to give back to the reseller from the parcel's held money. */
+    heldRefundCents: integer(),
+    /** When that refund was asked; an older one Asaas never confirmed may be asked again. */
+    heldRefundRequestedAt: timestamp({ withTimezone: true }),
+    /** Asaas took the refund: the debt is paid and the rest of the money follows the usual rule. */
+    heldRefundedAt: timestamp({ withTimezone: true }),
+    /** Asaas refused the refund for good: the team settles the debt by hand. */
+    heldRefundRefusedAt: timestamp({ withTimezone: true }),
   },
   (table) => [
     uniqueIndex("return_claims_shipment_idx").on(table.shipmentId),
@@ -127,6 +135,10 @@ export const returnClaims = pgTable(
     check(
       "return_claims_shipping_check",
       sql`(${table.returnShippingCents} is null or ${table.returnShippingCents} >= 0) and (${table.supplierOwesShippingCents} is null or ${table.supplierOwesShippingCents} >= 0)`,
+    ),
+    check(
+      "return_claims_held_refund_check",
+      sql`${table.heldRefundCents} is null or ${table.heldRefundCents} > 0`,
     ),
   ],
 );

@@ -185,6 +185,22 @@ export function directChargeRefusal(charge: AsaasPayment, walletId: string): str
   return null;
 }
 
+/** The id of SellBridge's share in the charge's split, or null when it has none. */
+export function platformSplitId(charge: AsaasPayment, walletId: string): string | null {
+  const share = (charge.split ?? []).find((entry) => entry.walletId === walletId);
+  return share?.id ?? null;
+}
+
+/**
+ * What Asaas lists as given back from the charge, in cents, a refund still in progress included:
+ * it was asked and must not be asked twice. Cancelled refunds do not count.
+ */
+export function refundedCents(charge: AsaasPayment): number {
+  return (charge.refunds ?? [])
+    .filter((refund) => refund.status !== "CANCELLED")
+    .reduce((total, refund) => total + centsFromAsaasValue(refund.value ?? 0), 0);
+}
+
 /** SellBridge's share in the charge's split, in cents (zero when it has none). */
 export function platformShareCents(charge: AsaasPayment, walletId: string): number {
   const share = (charge.split ?? []).find((entry) => entry.walletId === walletId);

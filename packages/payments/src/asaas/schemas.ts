@@ -58,6 +58,8 @@ const asaasRefundSchema = z.object({
 const asaasChargebackSchema = z.object({ status: z.string().nullish() });
 
 const asaasSplitSchema = z.object({
+  /** Names the share in a partial refund's `splitRefunds`. */
+  id: z.string().nullish(),
   walletId: z.string(),
   fixedValue: z.number().nullish(),
   status: z.string().nullish(),

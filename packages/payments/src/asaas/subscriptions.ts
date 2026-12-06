@@ -240,6 +240,13 @@ function subscriptionCalls(call: PlatformCall) {
       return list.data;
     },
 
+    /** Every charge of the subscriber, its subscriptions' and the one-off ones alike. */
+    async listCustomerCharges(customerId: string): Promise<AsaasSubscriptionCharge[]> {
+      const query = new URLSearchParams({ customer: customerId, limit: "100" }).toString();
+      const list = await call({ path: `/payments?${query}`, schema: chargeListSchema });
+      return list.data;
+    },
+
     /** The subscription's charges, newest first; Asaas generates them ahead of each due date. */
     async listSubscriptionCharges(subscriptionId: string): Promise<AsaasSubscriptionCharge[]> {
       const list = await call({

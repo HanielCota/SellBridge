@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import { logger } from "@sellbridge/shared/logger";
-import { hasMarketplaceCause, LABEL_NOT_READY_CAUSE } from "../errors.ts";
+import { hasMarketplaceCause, isRetryableError, LABEL_NOT_READY_CAUSE } from "../errors.ts";
 import type {
   MarketplaceConnector,
   ShopeeListingModel,
@@ -158,6 +158,13 @@ function groupHooks(overrides: Partial<ShopeeModelPublishOptions> = {}) {
     recordModels: vi.fn<ShopeeModelPublishOptions["recordModels"]>(async () => {}),
     ...overrides,
   };
+}
+
+function stillBeingCreated() {
+  return refusal(
+    "product.error_busi",
+    "The item is still being created. Please wait 5 seconds before creating variation.",
+  );
 }
 
 function activated() {
@@ -531,6 +538,69 @@ describe("Shopee listing and stock", () => {
           groupHooks({ knownItemId: String(ITEM_ID), variationsStarted: true }),
         ),
       ).rejects.toMatchObject({ details: { retryable: true } });
+    });
+
+    it("sends the colours again after a pause when Shopee says the new item is still being created", async () => {
+      const answers = [stillBeingCreated(), stillBeingCreated()];
+      let initialized = false;
+      const { connector, calls, config } = setup({
+        ...catalogRoutes,
+        "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+        "GET /api/v2/product/get_model_list": () => success(initialized ? SHOWN_GRID : NO_GRID),
+        "POST /api/v2/product/init_tier_variation": () => {
+          const answer = answers.shift();
+          if (answer !== undefined) {
+            return answer;
+          }
+          initialized = true;
+          return success({});
+        },
+        "POST /api/v2/product/unlist_item": activated,
+      });
+      const options = groupHooks();
+
+      await publishModels(connector, COLORS, options);
+
+      expect(calls.filter(({ path }) => path.endsWith("/init_tier_variation"))).toHaveLength(3);
+      expect(config.sleep.mock.calls).toEqual([[5_000], [5_000], [10_000]]);
+      expect(options.recordModels).toHaveBeenCalledOnce();
+    });
+
+    it("tries again later, not for good, when Shopee keeps saying the new item is still being created", async () => {
+      const { connector } = setup({
+        ...catalogRoutes,
+        "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+        "GET /api/v2/product/get_model_list": () => success(NO_GRID),
+        "POST /api/v2/product/init_tier_variation": stillBeingCreated,
+      });
+      const options = groupHooks();
+
+      await expect(publishModels(connector, COLORS, options)).rejects.toMatchObject({
+        details: { retryable: true },
+      });
+
+      expect(options.variationsRejected).toHaveBeenCalledOnce();
+    });
+
+    it("tries again later, not for good, when Shopee refuses to activate every item", async () => {
+      const { connector } = setup({
+        "GET /api/v2/product/get_item_base_info": () => itemStatus("UNLIST"),
+        "GET /api/v2/product/get_model_list": () => success(SHOWN_GRID),
+        "POST /api/v2/product/unlist_item": () =>
+          refusal("product.error_unlist_item_all_failed", "Unlist item all failed."),
+      });
+
+      const failure: unknown = await publishModels(
+        connector,
+        COLORS,
+        groupHooks({ knownItemId: String(ITEM_ID), variationsStarted: true }),
+      ).catch((error: unknown) => error);
+
+      expect(isRetryableError(failure)).toBe(true);
+      expect(failure).toHaveProperty(
+        "message",
+        "A Shopee ainda não ativou o anúncio com variações. O SellBridge tenta de novo sozinho em instantes.",
+      );
     });
 
     it("keeps reading the colours Shopee is still confirming instead of giving up at once", async () => {
@@ -1124,6 +1194,49 @@ describe("Shopee listing and stock", () => {
     expect(beforeCreate).not.toHaveBeenCalled();
     expect(calls).toHaveLength(1);
     expect(calls[0]?.query.get("item_sku")).toMatch(/^SB-[a-f\d]{24}$/);
+  });
+
+  it("searches every status of the earlier item as repeated parameters, as Shopee asks", async () => {
+    const { connector, calls } = setup({
+      "GET /api/v2/product/search_item": () => success({ item_id_list: [ITEM_ID], total_count: 1 }),
+    });
+
+    await connector.publishProduct(STORE, PRODUCT, {
+      creationStartedAt: NOW,
+      beforeCreate: vi.fn<() => Promise<void>>(async () => undefined),
+      creationRejected: vi.fn<() => Promise<void>>(),
+      creationAbsent: vi.fn<() => Promise<void>>(),
+    });
+
+    expect(calls[0]?.query.getAll("item_status")).toEqual([
+      "NORMAL",
+      "UNLIST",
+      "REVIEWING",
+      "BANNED",
+    ]);
+  });
+
+  it("keeps a retry going with a plain message when Shopee refuses the search for the earlier item", async () => {
+    const beforeCreate = vi.fn<() => Promise<void>>(async () => undefined);
+    const { connector } = setup({
+      "GET /api/v2/product/search_item": () => itemStatusRefusal(),
+    });
+
+    const failure: unknown = await connector
+      .publishProduct(STORE, PRODUCT, {
+        creationStartedAt: NOW,
+        beforeCreate,
+        creationRejected: vi.fn<() => Promise<void>>(),
+        creationAbsent: vi.fn<() => Promise<void>>(),
+      })
+      .catch((error: unknown) => error);
+
+    expect(isRetryableError(failure)).toBe(true);
+    expect(failure).toHaveProperty(
+      "message",
+      "A Shopee não deixou conferir o anúncio da tentativa anterior. O SellBridge tenta de novo sozinho em instantes.",
+    );
+    expect(beforeCreate).not.toHaveBeenCalled();
   });
 
   it("blocks photo requests to private addresses before creation", async () => {

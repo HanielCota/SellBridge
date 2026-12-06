@@ -23,6 +23,7 @@ const EVENT_TITLES: Readonly<Record<string, string>> = {
   "mercado_pago.webhook_failed": "Aviso do Mercado Pago não foi processado",
   "billing.difference_in_dispute": "Diferença de plano contestada pelo cliente",
   "billing.invoice_settings_failed": "A nota fiscal da assinatura não foi configurada",
+  "billing.creation_stuck": 'A assinatura de um revendedor ficou presa em "criando"',
   "order.failed": "Um pedido não foi encaminhado ao fornecedor",
   "order.save_failed": "Um pedido do marketplace não foi salvo",
   "order.check_sale_refused": "A conferência de uma venda foi recusada",
@@ -52,6 +53,8 @@ const EVENT_TITLES: Readonly<Record<string, string>> = {
   "reseller_invoice.issue_stopped": "A nota de venda parou no Bling do revendedor",
   "shopee.invoice_not_taken": "A Shopee não recebeu a nota de um pedido",
   "billing.asaas_failed": "O Asaas recusou a assinatura de um revendedor",
+  "billing.cancellation_not_stored":
+    "Um revendedor cancelou o plano no Asaas, mas o SellBridge não registrou",
   "asaas.plan_charges_incomplete": "A leitura dos planos pagos parou no meio",
   "mercado_pago.payment_refused": "Pagamento do Mercado Pago recusado na conferência",
   "mercado_pago.payment_mismatch": "Pagamento do Mercado Pago não bate com a parcela",
