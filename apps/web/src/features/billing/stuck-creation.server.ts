@@ -16,6 +16,7 @@ import { database } from "@/lib/server/database";
 import { billingClient } from "./billing-config.server";
 import { withBillingLock } from "./billing-lock.server";
 import {
+  isGivenBackCharge,
   isOpenCharge,
   removeChargeUnlessGone,
   syncBillingSubscription,
@@ -66,9 +67,9 @@ async function findCreated(
   };
 }
 
-async function isSubscriptionPaid(client: AsaasBillingClient, subscriptionId: string) {
-  const charges = await client.listSubscriptionCharges(subscriptionId);
-  return charges.some(isPaidCharge);
+/** Neither paid, open nor over (a card in risk analysis, say): Asaas may still confirm it. */
+function isUndecidedCharge(charge: AsaasSubscriptionCharge): boolean {
+  return !isPaidCharge(charge) && !isOpenCharge(charge) && !isGivenBackCharge(charge);
 }
 
 async function removeSubscriptionUnlessGone(client: AsaasBillingClient, subscriptionId: string) {
@@ -104,16 +105,16 @@ async function closeUnpaid(
   created: CreatedAtAsaas,
 ): Promise<{ subscriptionId: string } | { chargeId: string } | "waiting" | null> {
   for (const subscription of created.subscriptions) {
-    if (await isSubscriptionPaid(client, subscription.id)) {
-      return { subscriptionId: subscription.id };
-    }
+    const charges = await client.listSubscriptionCharges(subscription.id);
+    if (charges.some(isPaidCharge)) return { subscriptionId: subscription.id };
+    // Deleting it now could lose a card payment Asaas confirms later.
+    if (charges.some(isUndecidedCharge)) return "waiting";
     await removeSubscriptionUnlessGone(client, subscription.id);
   }
   for (const charge of created.differences) {
     if (isPaidCharge(charge)) return { chargeId: charge.id };
-    // Neither paid nor open (a card in risk analysis): Asaas has not decided yet.
-    if (!isOpenCharge(charge)) return "waiting";
-    await removeChargeUnlessGone(client, charge.id);
+    if (isUndecidedCharge(charge)) return "waiting";
+    if (isOpenCharge(charge)) await removeChargeUnlessGone(client, charge.id);
   }
   return null;
 }
@@ -140,7 +141,11 @@ async function release(
   });
   const paid = await closeUnpaid(client, created);
   if (paid === "waiting") {
-    reportStillStuck(account, creation, "A diferença de plano ainda está em análise no Asaas.");
+    reportStillStuck(
+      account,
+      creation,
+      "Um pagamento da assinatura ainda está em análise no Asaas.",
+    );
     return;
   }
   if (paid === null) {

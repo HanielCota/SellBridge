@@ -162,6 +162,37 @@ describe("releaseStuckCreation", () => {
     expect((await stored()).pendingReference).toBeNull();
   });
 
+  it("keeps a subscription whose card payment Asaas is still analysing", async () => {
+    await seedStuck(15);
+    mocks.client.findSubscriptionsOfCustomer.mockResolvedValue([createdSubscription()]);
+    mocks.client.listSubscriptionCharges.mockResolvedValue([
+      { ...PAID_FIRST_FEE, status: "AWAITING_RISK_ANALYSIS", paymentDate: null },
+    ]);
+
+    await releaseStuckCreation(tenant.tenantId);
+
+    expect(mocks.client.deleteSubscription).not.toHaveBeenCalled();
+    expect((await stored()).pendingReference).toMatch(/^creating:/);
+  });
+
+  it("frees the account when the plan difference was already given back", async () => {
+    await seedStuck(15);
+    mocks.client.listCustomerCharges.mockResolvedValue([
+      {
+        id: `pay_diff_${RUN}`,
+        status: "REFUNDED",
+        value: 50,
+        dueDate: new Date().toISOString().slice(0, 10),
+        externalReference: `upgrade:${tenant.tenantId}:${REF}:${Date.now() + 86_400_000}`,
+      },
+    ]);
+
+    await releaseStuckCreation(tenant.tenantId);
+
+    expect(mocks.client.deleteCharge).not.toHaveBeenCalled();
+    expect((await stored()).pendingReference).toBeNull();
+  });
+
   it("closes an unpaid plan difference Asaas created and frees the account", async () => {
     await seedStuck(15);
     const difference = {
