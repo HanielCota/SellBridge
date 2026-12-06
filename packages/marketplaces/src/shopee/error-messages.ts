@@ -1,4 +1,5 @@
 import type { RefusalFixer } from "@sellbridge/shared/refusal-fixers";
+import { bareShopeeErrorName } from "./error-name.ts";
 
 /**
  * Shopee refusals in the reseller's words: what happened, then what to do. The error names come
@@ -48,7 +49,7 @@ const KNOWN_TEXTS: readonly {
 
 /** Who has to act on a Shopee refusal, told apart by its `message`; null when no one named. */
 export function shopeeFixedBy(error: string, message: string): RefusalFixer | null {
-  if (Object.hasOwn(KNOWN_MESSAGES, error)) {
+  if (Object.hasOwn(KNOWN_MESSAGES, bareShopeeErrorName(error))) {
     return null;
   }
   return KNOWN_TEXTS.find((text) => text.pattern.test(message))?.fixedBy ?? null;
@@ -70,7 +71,8 @@ function shopeeText(message: string): string {
 }
 
 function knownExplanation(error: string, message: string): string | undefined {
-  const known = Object.hasOwn(KNOWN_MESSAGES, error) ? KNOWN_MESSAGES[error] : undefined;
+  const bare = bareShopeeErrorName(error);
+  const known = Object.hasOwn(KNOWN_MESSAGES, bare) ? KNOWN_MESSAGES[bare] : undefined;
   if (known !== undefined) {
     return known;
   }

@@ -10,6 +10,7 @@ import type {
 } from "../types.ts";
 import { requestShop, type ShopeeContext } from "./client.ts";
 import { SHOPEE_ITEM_BLOCKED_MESSAGE } from "./error-messages.ts";
+import { recordUnconfirmedChange } from "./failure-list.ts";
 import { uploadOptionImages } from "./images.ts";
 import {
   creationRefused,
@@ -418,6 +419,7 @@ async function showItem(context: ShopeeContext, store: StoreCredentials, itemId:
     shopId: store.externalShopId,
     method: "POST",
     path: "/api/v2/product/unlist_item",
+    setsFinalValue: true,
     payload: "response",
     schema: availabilitySchema,
     json: { item_list: [{ item_id: itemId, unlist: false }] },
@@ -435,8 +437,13 @@ async function showItem(context: ShopeeContext, store: StoreCredentials, itemId:
     result.failure_list?.length ||
     !result.success_list?.some((item) => item.item_id === itemId && !item.unlist)
   ) {
+    const causes = recordUnconfirmedChange(
+      { path: "/api/v2/product/unlist_item", itemId },
+      result.failure_list,
+    );
     throw marketplaceError("A Shopee não confirmou a ativação do anúncio com variações.", {
       retryable: true,
+      ...(causes.length === 0 ? {} : { causes }),
     });
   }
 }

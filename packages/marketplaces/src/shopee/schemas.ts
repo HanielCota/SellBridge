@@ -10,10 +10,26 @@ import { z } from "zod";
  * Every response carries `request_id`, `error` (empty on success) and `message`; most put the
  * payload in `response`, while the token and shop-info calls answer at the top level.
  */
+const ENVELOPE_TEXT_LENGTHS = { requestId: 100, error: 200, message: 2000 } as const;
+
+/**
+ * An envelope text: the reference types it as a string and does not say whether it can come as
+ * null, so null reads as absent; a longer text is cut, never refused. Refusing either made a
+ * successful answer read as "not JSON".
+ */
+function envelopeText(maxLength: number) {
+  return z
+    .string()
+    .nullish()
+    .transform((text) =>
+      text === null || text === undefined ? undefined : text.slice(0, maxLength),
+    );
+}
+
 export const envelopeSchema = z.object({
-  request_id: z.string().max(100).optional(),
-  error: z.string().max(200).optional(),
-  message: z.string().max(2000).optional(),
+  request_id: envelopeText(ENVELOPE_TEXT_LENGTHS.requestId),
+  error: envelopeText(ENVELOPE_TEXT_LENGTHS.error),
+  message: envelopeText(ENVELOPE_TEXT_LENGTHS.message),
 });
 
 export type ShopeeEnvelope = z.infer<typeof envelopeSchema>;

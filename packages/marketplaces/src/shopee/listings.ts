@@ -23,6 +23,7 @@ import {
   recommendCategory,
 } from "./catalog.ts";
 import { requestShop, type ShopeeContext } from "./client.ts";
+import { recordUnconfirmedChange } from "./failure-list.ts";
 import { uploadImages } from "./images.ts";
 import { liveUpdateFailure, type ShopeeItemLookup } from "./item-gone.ts";
 
@@ -296,16 +297,29 @@ export async function publishProduct(
   }
 }
 
-function checkUpdate(result: z.output<typeof updateSchema>, modelId: number, field: string): void {
-  if (
-    (result.failure_list?.length ?? 0) > 0 ||
-    result.success_list?.some((row) => (row.model_id ?? 0) === modelId) !== true
-  ) {
-    throw marketplaceError(
-      `A Shopee não confirmou a atualização de ${field}. Confira o anúncio na Central do Vendedor.`,
-      { retryable: false },
-    );
+interface CheckedUpdate {
+  readonly path: string;
+  readonly itemId: number;
+  readonly modelId: number;
+  /** What was updated, in the reseller's words. */
+  readonly field: string;
+}
+
+function checkUpdate(result: z.output<typeof updateSchema>, update: CheckedUpdate): void {
+  const isConfirmed =
+    (result.failure_list?.length ?? 0) === 0 &&
+    result.success_list?.some((row) => (row.model_id ?? 0) === update.modelId) === true;
+  if (isConfirmed) {
+    return;
   }
+  const causes = recordUnconfirmedChange(
+    { path: update.path, itemId: update.itemId },
+    result.failure_list,
+  );
+  throw marketplaceError(
+    `A Shopee não confirmou a atualização de ${update.field}. Confira o anúncio na Central do Vendedor.`,
+    { retryable: false, ...(causes.length === 0 ? {} : { causes }) },
+  );
 }
 
 async function updateLiveListing(lookup: ShopeeItemLookup, action: () => Promise<void>) {
@@ -326,29 +340,33 @@ export async function updateStockPrice(
   const price = update.priceCents === undefined ? undefined : priceInReais(update.priceCents);
   await updateLiveListing({ context, store, itemId }, async () => {
     if (stock !== undefined) {
+      const path = "/api/v2/product/update_stock";
       const result = await requestShop(context, {
         accessToken: store.accessToken,
         shopId: store.externalShopId,
         method: "POST",
-        path: "/api/v2/product/update_stock",
+        path,
+        setsFinalValue: true,
         payload: "response",
         schema: updateSchema,
         json: { item_id: itemId, stock_list: [{ model_id: modelId, seller_stock: [{ stock }] }] },
       });
-      checkUpdate(result, modelId, "estoque");
+      checkUpdate(result, { path, itemId, modelId, field: "estoque" });
     }
 
     if (price !== undefined) {
+      const path = "/api/v2/product/update_price";
       const result = await requestShop(context, {
         accessToken: store.accessToken,
         shopId: store.externalShopId,
         method: "POST",
-        path: "/api/v2/product/update_price",
+        path,
+        setsFinalValue: true,
         payload: "response",
         schema: updateSchema,
         json: { item_id: itemId, price_list: [{ model_id: modelId, original_price: price }] },
       });
-      checkUpdate(result, modelId, "preço");
+      checkUpdate(result, { path, itemId, modelId, field: "preço" });
     }
   });
 }
@@ -365,6 +383,7 @@ export async function updateDescription(
       shopId: store.externalShopId,
       method: "POST",
       path: "/api/v2/product/update_item",
+      setsFinalValue: true,
       payload: "response",
       schema: createdSchema,
       json: {

@@ -24,6 +24,17 @@ describe("explainShopeeError", () => {
 
     expect(explained).toBe(SHOPEE_ITEM_BLOCKED_MESSAGE);
   });
+
+  it("explains a known error the same way when Shopee puts the module in front of its name", () => {
+    const message = "The total API call number made by your APP has reached the daily limit";
+
+    const explained = explainShopeeError("common.error_limit", message, 200);
+
+    expect(explained).toBe(explainShopeeError("error_limit", message, 200));
+    expect(explained).toBe(
+      "A Shopee atingiu o limite de chamadas do dia. Tentaremos de novo mais tarde.",
+    );
+  });
 });
 
 describe("shopeeFixedBy", () => {
