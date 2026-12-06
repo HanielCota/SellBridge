@@ -3,6 +3,7 @@ import {
   escrowActionFor,
   escrowNeedsAttention,
   escrowReleaseDueAt,
+  returnRefundShares,
   type EscrowHoldState,
 } from "./escrow-release.ts";
 
@@ -15,6 +16,7 @@ function heldState(overrides: Partial<EscrowHoldState> = {}): EscrowHoldState {
     shipmentStatus: "delivered",
     deliveredAt: DELIVERED_AT,
     hasOpenReturnClaim: false,
+    returnCredit: null,
     cancelledByResellerAfterAccept: false,
     hasChargeback: false,
     teamDecision: null,
@@ -125,6 +127,106 @@ describe("escrowActionFor", () => {
     );
 
     expect(action).toEqual({ kind: "finished" });
+  });
+});
+
+describe("escrowActionFor with a return closed with the supplier owing", () => {
+  const OWED = { owedCents: 7500, refundRefused: false };
+
+  test("gives the debt back from the held money before the seventh day", () => {
+    const action = escrowActionFor(
+      heldState({ returnCredit: OWED, hasOpenReturnClaim: true, now: DELIVERED_AT }),
+    );
+
+    expect(action).toEqual({ kind: "return_refund", owedCents: 7500 });
+  });
+
+  test("waits for the guarantee before giving the debt back", () => {
+    const action = escrowActionFor(heldState({ returnCredit: OWED, escrow: null }));
+
+    expect(action).toEqual({ kind: "wait", reason: "escrow_not_started", until: null });
+  });
+
+  test("pauses for the team once the gateway refused the refund", () => {
+    const action = escrowActionFor(
+      heldState({ returnCredit: { owedCents: 7500, refundRefused: true } }),
+    );
+
+    expect(action).toEqual({ kind: "paused", reason: "return_refund_refused" });
+  });
+
+  test("still refunds a returned parcel in full", () => {
+    const action = escrowActionFor(heldState({ returnCredit: OWED, shipmentStatus: "returned" }));
+
+    expect(action).toEqual({ kind: "refund", reason: "returned" });
+  });
+
+  test("follows the team's release over the debt", () => {
+    const action = escrowActionFor(heldState({ returnCredit: OWED, teamDecision: "release" }));
+
+    expect(action).toEqual({ kind: "release" });
+  });
+
+  test("does not flag the parcel near the deadline while giving the debt back", () => {
+    const state = heldState({
+      returnCredit: OWED,
+      now: new Date(EXPIRES_AT.getTime() - 24 * 3600_000),
+    });
+
+    expect(escrowNeedsAttention(state)).toBe(false);
+  });
+});
+
+describe("returnRefundShares", () => {
+  test("gives the debt back with SellBridge's fee in proportion", () => {
+    const shares = returnRefundShares({
+      amountCents: 10_000,
+      platformFeeCents: 400,
+      owedCents: 7500,
+    });
+
+    expect(shares).toEqual({ refundCents: 7500, platformShareCents: 300, uncoveredCents: 0 });
+  });
+
+  test("gives back the whole payment and leaves the rest when the debt is larger", () => {
+    const shares = returnRefundShares({
+      amountCents: 10_000,
+      platformFeeCents: 400,
+      owedCents: 12_500,
+    });
+
+    expect(shares).toEqual({ refundCents: 10_000, platformShareCents: 400, uncoveredCents: 2500 });
+  });
+
+  test("rounds the fee share to the nearest cent", () => {
+    const shares = returnRefundShares({
+      amountCents: 10_000,
+      platformFeeCents: 333,
+      owedCents: 5000,
+    });
+
+    expect(shares.platformShareCents).toBe(167);
+  });
+
+  test("returns no fee share when the parcel had no fee", () => {
+    const shares = returnRefundShares({
+      amountCents: 10_000,
+      platformFeeCents: 0,
+      owedCents: 5000,
+    });
+
+    expect(shares.platformShareCents).toBe(0);
+  });
+
+  test.each([
+    { amountCents: 0, platformFeeCents: 0, owedCents: 100 },
+    { amountCents: Number.NaN, platformFeeCents: 0, owedCents: 100 },
+    { amountCents: 10_000, platformFeeCents: 10_001, owedCents: 100 },
+    { amountCents: 10_000, platformFeeCents: -1, owedCents: 100 },
+    { amountCents: 10_000, platformFeeCents: 400, owedCents: 0 },
+    { amountCents: 10_000, platformFeeCents: 400, owedCents: 12.5 },
+  ])("throws RangeError on an amount out of range: %o", (input) => {
+    expect(() => returnRefundShares(input)).toThrow(RangeError);
   });
 });
 

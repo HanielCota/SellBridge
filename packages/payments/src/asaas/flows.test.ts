@@ -15,6 +15,9 @@ const mocks = vi.hoisted(() => ({
   releaseReservation: vi.fn<(...input: unknown[]) => Promise<void>>(),
   saveAccount: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   markProtected: vi.fn<(...input: unknown[]) => Promise<void>>(),
+  claimReturnRefund: vi.fn<(...input: unknown[]) => Promise<boolean>>(),
+  markReturnRefunded: vi.fn<(...input: unknown[]) => Promise<void>>(),
+  markReturnRefundRefused: vi.fn<(...input: unknown[]) => Promise<boolean>>(),
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
   findShipmentPaymentById: mocks.findPayment,
@@ -31,12 +34,16 @@ vi.mock("@sellbridge/database/repositories", () => ({
   releaseShipmentPaymentReservation: mocks.releaseReservation,
   saveAsaasAccount: mocks.saveAccount,
   markAsaasAccountProtected: mocks.markProtected,
+  claimReturnRefund: mocks.claimReturnRefund,
+  markReturnRefunded: mocks.markReturnRefunded,
+  markReturnRefundRefused: mocks.markReturnRefundRefused,
   setPaymentAccountReview: vi.fn<(...input: unknown[]) => Promise<void>>(),
 }));
 
 import { createDatabase } from "@sellbridge/database/client";
 import type {
   HeldPayment,
+  HeldReturnCredit,
   ShipmentPayment,
   SupplierPaymentAccount,
 } from "@sellbridge/database/repositories";
@@ -154,6 +161,7 @@ function held(overrides: Partial<HeldPayment> = {}): HeldPayment {
     shipmentStatus: "delivered",
     deliveredAt: new Date(NOW.getTime() - 8 * DAY_IN_MS),
     hasOpenReturnClaim: false,
+    returnCredit: null,
     cancelledByResellerAfterAccept: false,
     ...overrides,
   };
@@ -394,6 +402,182 @@ describe("settleHeldPayment", () => {
     });
 
     expect(errors).toHaveBeenCalledWith("asaas.held_payment_needs_decision", expect.anything());
+  });
+});
+
+function splitCharge(overrides: Partial<AsaasPayment> = {}): AsaasPayment {
+  return charge({
+    split: [{ id: "split_1", walletId: PLATFORM_WALLET, fixedValue: 1 }],
+    ...overrides,
+  });
+}
+
+describe("settleHeldPayment for a return closed with the supplier owing", () => {
+  const CLAIM_ID = "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f";
+
+  function credit(overrides: Partial<HeldReturnCredit> = {}): HeldReturnCredit {
+    return {
+      claimId: CLAIM_ID,
+      owedCents: 7500,
+      refundRequestedAt: null,
+      refundRefusedAt: null,
+      ...overrides,
+    };
+  }
+
+  function owing(overrides: Partial<HeldReturnCredit> = {}): HeldPayment {
+    return held({
+      returnCredit: credit(overrides),
+      hasOpenReturnClaim: true,
+      deliveredAt: new Date(NOW.getTime() - DAY_IN_MS),
+    });
+  }
+
+  test("gives the debt back from the held money, with SellBridge's fee in proportion", async () => {
+    mocks.claimReturnRefund.mockResolvedValue(true);
+    replies = [
+      { status: 200, body: splitCharge() },
+      { status: 200, body: splitCharge() },
+    ];
+
+    const outcome = await settleHeldPayment(context, { account, held: owing(), now: NOW });
+
+    expect(outcome).toEqual({ kind: "return_refunded" });
+    expect(requests).toEqual([
+      { method: "GET", path: "/v3/payments/pay_1", body: null },
+      {
+        method: "POST",
+        path: "/v3/payments/pay_1/refund",
+        body: {
+          value: 75,
+          description: "Devolução do produto pelo SellBridge",
+          splitRefunds: [{ id: "split_1", value: 0.75 }],
+        },
+      },
+    ]);
+    expect(requestKeys).toEqual(["supplier-key", "supplier-key"]);
+    expect(mocks.markReturnRefunded).toHaveBeenCalledWith(context.database, {
+      claimId: CLAIM_ID,
+      now: NOW,
+    });
+    expect(mocks.markReleased).not.toHaveBeenCalled();
+  });
+
+  test("does not ask again when Asaas already lists the refund asked before", async () => {
+    const askedAt = new Date(NOW.getTime() - 2 * 60 * 60 * 1000);
+    replies = [{ status: 200, body: splitCharge({ refunds: [{ status: "PENDING", value: 75 }] }) }];
+
+    const outcome = await settleHeldPayment(context, {
+      account,
+      held: owing({ refundRequestedAt: askedAt }),
+      now: NOW,
+    });
+
+    expect(outcome).toEqual({ kind: "return_refunded" });
+    expect(requests).toHaveLength(1);
+    expect(mocks.claimReturnRefund).not.toHaveBeenCalled();
+    expect(mocks.markReturnRefunded).toHaveBeenCalledOnce();
+  });
+
+  test("never asks Asaas when another round already claimed the refund", async () => {
+    mocks.claimReturnRefund.mockResolvedValue(false);
+    replies = [{ status: 200, body: splitCharge() }];
+
+    const outcome = await settleHeldPayment(context, { account, held: owing(), now: NOW });
+
+    expect(outcome).toEqual({ kind: "kept", action: "return_refund" });
+    expect(requests).toHaveLength(1);
+  });
+
+  test("keeps the debt when Asaas does not confirm the refund", async () => {
+    mocks.claimReturnRefund.mockResolvedValue(true);
+    replies = [
+      { status: 200, body: splitCharge() },
+      { status: 503, body: {} },
+    ];
+
+    const outcome = await settleHeldPayment(context, { account, held: owing(), now: NOW });
+
+    expect(outcome).toEqual({ kind: "kept", action: "return_refund" });
+    expect(mocks.markReturnRefunded).not.toHaveBeenCalled();
+  });
+
+  test("hands the debt to the team when Asaas refuses the refund", async () => {
+    mocks.claimReturnRefund.mockResolvedValue(true);
+    mocks.markReturnRefundRefused.mockResolvedValue(true);
+    replies = [
+      { status: 200, body: splitCharge() },
+      { status: 400, body: { errors: [{ code: "invalid_action", description: "Sem saldo." }] } },
+    ];
+    const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
+
+    const outcome = await settleHeldPayment(context, { account, held: owing(), now: NOW });
+
+    expect(outcome).toEqual({ kind: "refund_refused" });
+    expect(mocks.markReturnRefunded).not.toHaveBeenCalled();
+    expect(errors).toHaveBeenCalledWith(
+      "asaas.held_payment_needs_decision",
+      expect.objectContaining({
+        reason: expect.stringContaining(`os ${formatCents(7500)} que o fornecedor deve`),
+        shipmentPaymentId: PAYMENT_ID,
+      }),
+    );
+  });
+
+  test("gives back the whole payment and tells the team what the supplier still owes", async () => {
+    mocks.claimReturnRefund.mockResolvedValue(true);
+    replies = [
+      { status: 200, body: splitCharge() },
+      { status: 200, body: splitCharge({ status: "REFUNDED" }) },
+    ];
+    const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
+
+    const outcome = await settleHeldPayment(context, {
+      account,
+      held: owing({ owedCents: 12_500 }),
+      now: NOW,
+    });
+
+    expect(outcome).toEqual({ kind: "return_refunded" });
+    expect(requests[1]?.body).toEqual({
+      value: 100,
+      description: "Devolução do produto pelo SellBridge",
+      splitRefunds: [{ id: "split_1", value: 1 }],
+    });
+    expect(errors).toHaveBeenCalledWith(
+      "asaas.return_refund_uncovered",
+      expect.objectContaining({
+        reason: expect.stringContaining(`o fornecedor ainda deve ${formatCents(2500)}`),
+        problemKey: CLAIM_ID,
+      }),
+    );
+  });
+
+  test("hands the debt to the team when the charge does not name SellBridge's share", async () => {
+    mocks.markReturnRefundRefused.mockResolvedValue(true);
+    replies = [{ status: 200, body: charge() }];
+    vi.spyOn(logger, "error").mockImplementation(() => {});
+
+    const outcome = await settleHeldPayment(context, { account, held: owing(), now: NOW });
+
+    expect(outcome).toEqual({ kind: "refund_refused" });
+    expect(mocks.claimReturnRefund).not.toHaveBeenCalled();
+    expect(requests).toHaveLength(1);
+  });
+
+  test("keeps the money held for the team once Asaas refused the refund", async () => {
+    const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
+
+    const outcome = await settleHeldPayment(context, {
+      account,
+      held: owing({ refundRefusedAt: new Date(NOW.getTime() - DAY_IN_MS) }),
+      now: NOW,
+    });
+
+    expect(outcome).toEqual({ kind: "kept", action: "paused" });
+    expect(errors).toHaveBeenCalledWith("asaas.held_payment_needs_decision", expect.anything());
+    expect(requests).toHaveLength(0);
+    expect(mocks.markReleased).not.toHaveBeenCalled();
   });
 });
 
@@ -1097,6 +1281,34 @@ describe("a supplier's own Asaas account", () => {
       paymentId: PAYMENT_ID,
       now: NOW,
     });
+  });
+
+  test("asks the team to settle a return's debt on a direct payment instead of letting it go", async () => {
+    const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
+
+    const outcome = await settleHeldPayment(context, {
+      account: ownAccount,
+      held: held({
+        payment: parcel(direct),
+        returnCredit: {
+          claimId: "9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f",
+          owedCents: 7500,
+          refundRequestedAt: null,
+          refundRefusedAt: null,
+        },
+        hasOpenReturnClaim: true,
+      }),
+      now: NOW,
+    });
+
+    expect(outcome).toEqual({ kind: "kept", action: "paused" });
+    expect(mocks.markReleased).not.toHaveBeenCalled();
+    expect(errors).toHaveBeenCalledWith(
+      "asaas.held_payment_needs_decision",
+      expect.objectContaining({
+        reason: expect.stringContaining("o pagamento foi direto para a conta do fornecedor"),
+      }),
+    );
   });
 
   test("keeps watching a direct payment until seven days after the delivery", async () => {

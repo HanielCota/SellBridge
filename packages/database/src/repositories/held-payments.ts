@@ -12,6 +12,16 @@ import {
 } from "../schema/index.ts";
 import { cancelledByResellerAfterAccept, type ShipmentPayment } from "./supplier-payments.ts";
 
+/** A return closed with the supplier owing the reseller, not yet paid back from the held money. */
+export interface HeldReturnCredit {
+  claimId: string;
+  /** The credited cost plus the return label, in cents. */
+  owedCents: number;
+  /** When the refund was last asked of Asaas; null before the first time. */
+  refundRequestedAt: Date | null;
+  refundRefusedAt: Date | null;
+}
+
 /**
  * A paid parcel whose money sits in the supplier's protected Asaas account, with what decides
  * whether it is released, refunded or kept.
@@ -25,6 +35,7 @@ export interface HeldPayment {
   deliveredAt: Date | null;
   /** A return in review, or one closed with the supplier still owing the reseller. */
   hasOpenReturnClaim: boolean;
+  returnCredit: HeldReturnCredit | null;
   /** The reseller cancelled it after the supplier accepted: the supplier may have posted it. */
   cancelledByResellerAfterAccept: boolean;
 }
@@ -47,9 +58,36 @@ const openReturnClaim = sql<boolean>`exists (
       or (
         ${returnClaims.status} = 'credited'
         and (${returnClaims.creditedCents} is not null or ${returnClaims.supplierOwesShippingCents} > 0)
+        and ${returnClaims.heldRefundedAt} is null
       )
     )
 )`.mapWith(Boolean);
+
+interface ClaimMoneyRow {
+  claimId: string;
+  status: string;
+  creditedCents: number | null;
+  supplierOwesShippingCents: number | null;
+  heldRefundRequestedAt: Date | null;
+  heldRefundedAt: Date | null;
+  heldRefundRefusedAt: Date | null;
+}
+
+function returnCreditOf(claim: ClaimMoneyRow | null): HeldReturnCredit | null {
+  if (claim === null || claim.status !== "credited" || claim.heldRefundedAt !== null) {
+    return null;
+  }
+  const owedCents = (claim.creditedCents ?? 0) + (claim.supplierOwesShippingCents ?? 0);
+  if (owedCents <= 0) {
+    return null;
+  }
+  return {
+    claimId: claim.claimId,
+    owedCents,
+    refundRequestedAt: claim.heldRefundRequestedAt,
+    refundRefusedAt: claim.heldRefundRefusedAt,
+  };
+}
 
 /**
  * Asaas payments taken and not yet released, refunded or given up on: the escrow job reads each
@@ -68,9 +106,20 @@ export async function listHeldPayments(
       deliveredAt: firstDeliveredAt,
       hasOpenReturnClaim: openReturnClaim,
       cancelledByResellerAfterAccept: cancelledByResellerAfterAccept(),
+      claim: {
+        claimId: returnClaims.id,
+        status: returnClaims.status,
+        creditedCents: returnClaims.creditedCents,
+        supplierOwesShippingCents: returnClaims.supplierOwesShippingCents,
+        heldRefundRequestedAt: returnClaims.heldRefundRequestedAt,
+        heldRefundedAt: returnClaims.heldRefundedAt,
+        heldRefundRefusedAt: returnClaims.heldRefundRefusedAt,
+      },
     })
     .from(shipmentPayments)
     .innerJoin(orderShipments, eq(orderShipments.id, shipmentPayments.shipmentId))
+    // One return per parcel at most (unique on the shipment).
+    .leftJoin(returnClaims, eq(returnClaims.shipmentId, orderShipments.id))
     .where(
       and(
         eq(shipmentPayments.provider, "asaas"),
@@ -82,7 +131,66 @@ export async function listHeldPayments(
     )
     .orderBy(sql`${shipmentPayments.checkedAt} asc nulls first`, asc(shipmentPayments.id))
     .limit(input.limit);
-  return rows;
+  return rows.map(({ claim, ...row }) => ({ ...row, returnCredit: returnCreditOf(claim) }));
+}
+
+/**
+ * Claims the refund of a return's debt from the held money, so it is asked of Asaas once. A claim
+ * older than `retryAfterInMs` that Asaas never confirmed may be claimed again. False when it is
+ * already refunded, refused or being asked.
+ */
+export async function claimReturnRefund(
+  database: Database,
+  input: { claimId: string; refundCents: number; now: Date; retryAfterInMs: number },
+): Promise<boolean> {
+  const staleBefore = new Date(input.now.getTime() - input.retryAfterInMs);
+  const claimed = await database
+    .update(returnClaims)
+    .set({ heldRefundCents: input.refundCents, heldRefundRequestedAt: input.now })
+    .where(
+      and(
+        eq(returnClaims.id, input.claimId),
+        eq(returnClaims.status, "credited"),
+        isNull(returnClaims.heldRefundedAt),
+        isNull(returnClaims.heldRefundRefusedAt),
+        or(
+          isNull(returnClaims.heldRefundRequestedAt),
+          lt(returnClaims.heldRefundRequestedAt, staleBefore),
+        ),
+      ),
+    )
+    .returning({ id: returnClaims.id });
+  return claimed.length > 0;
+}
+
+/** Asaas took the refund of the return's debt: the rest of the money follows the usual rule. */
+export async function markReturnRefunded(
+  database: Database,
+  input: { claimId: string; now: Date },
+): Promise<void> {
+  await database
+    .update(returnClaims)
+    .set({ heldRefundedAt: input.now })
+    .where(and(eq(returnClaims.id, input.claimId), isNull(returnClaims.heldRefundedAt)));
+}
+
+/** Asaas refused the refund for good. True only the first time, so the team is told once. */
+export async function markReturnRefundRefused(
+  database: Database,
+  input: { claimId: string; now: Date },
+): Promise<boolean> {
+  const marked = await database
+    .update(returnClaims)
+    .set({ heldRefundRefusedAt: input.now })
+    .where(
+      and(
+        eq(returnClaims.id, input.claimId),
+        isNull(returnClaims.heldRefundedAt),
+        isNull(returnClaims.heldRefundRefusedAt),
+      ),
+    )
+    .returning({ id: returnClaims.id });
+  return marked.length > 0;
 }
 
 /**

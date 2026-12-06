@@ -372,6 +372,40 @@ function heldMoneyCalls(call: AccountCall) {
       return call({ path: paymentPath(paymentId, "/escrow"), schema: asaasEscrowSchema });
     },
 
+    /**
+     * Gives part of the payment back to the payer. `platformSplit` takes that much of it from
+     * SellBridge's split share; the rest comes out of the account's own share
+     * (docs.asaas.com/reference/estornar-cobranca, `splitRefunds`).
+     */
+    async refundChargePart(
+      paymentId: string,
+      input: {
+        valueCents: number;
+        description: string;
+        platformSplit: { id: string; valueCents: number } | null;
+      },
+    ): Promise<AsaasPayment> {
+      const splitRefunds =
+        input.platformSplit === null || input.platformSplit.valueCents === 0
+          ? undefined
+          : [
+              {
+                id: input.platformSplit.id,
+                value: asaasValueFromCents(input.platformSplit.valueCents),
+              },
+            ];
+      return call({
+        path: paymentPath(paymentId, "/refund"),
+        method: "POST",
+        body: {
+          value: asaasValueFromCents(input.valueCents),
+          description: input.description,
+          ...(splitRefunds === undefined ? {} : { splitRefunds }),
+        },
+        schema: asaasPaymentSchema,
+      });
+    },
+
     /** Gives the whole payment back to the payer; the split shares are refunded with it. */
     async refundCharge(paymentId: string, description: string): Promise<AsaasPayment> {
       return call({
