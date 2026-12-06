@@ -85,10 +85,10 @@ function listingIds(externalId: string): { itemId: number; modelId: number } {
 
 function packageWeight(grams: number | null | undefined): number {
   if (grams === undefined || grams === null || !Number.isSafeInteger(grams) || grams <= 0) {
-    throw marketplaceError(
-      "A Shopee exige o peso. Informe o peso da embalagem no cadastro do produto.",
-      { retryable: false },
-    );
+    throw marketplaceError("Falta o peso da embalagem no cadastro do fornecedor.", {
+      retryable: false,
+      fixedBy: "supplier",
+    });
   }
 
   return grams / 1_000;

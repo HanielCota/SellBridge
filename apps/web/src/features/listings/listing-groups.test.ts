@@ -10,6 +10,8 @@ function store(storeName: string, status: ListingStoreStatus["status"]): Listing
     storeConnectionId: `store-${storeName}`,
     status,
     errorReason: null,
+    errorFixedBy: null,
+    supplierNotifiedAt: null,
     pauseReason: null,
     descriptionError: null,
     syncError: null,

@@ -1,8 +1,7 @@
-import { PenIcon, RestartIcon } from "@/components/icons/solar";
+import { CheckCircleIcon, LetterIcon, PenIcon, RestartIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
-import { canEditListingTitle } from "@sellbridge/shared/listing-rules";
 import { LISTING_STATUS_LABELS } from "@sellbridge/shared/schemas";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -26,8 +25,11 @@ import {
 import { useFeeSchedule } from "@/features/reports/fee-schedule.queries";
 import {
   useBulkListingActions,
+  useNotifySupplier,
   useResendDescription,
 } from "@/features/listings/use-listing-actions";
+import { failedListingFix } from "@/features/listings/failed-listing-fix";
+import { formatShortDate } from "@/lib/relative-time";
 import { ToneStatus } from "@/components/data/tone-status";
 import { cn } from "@/lib/utils";
 import { EditPriceDialog } from "./edit-price-dialog";
@@ -131,9 +133,40 @@ function RetryButton({ listingId, className }: { listingId: string; className?: 
   );
 }
 
+function NotifySupplierButton({ listingId, className }: { listingId: string; className?: string }) {
+  const notify = useNotifySupplier();
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className={cn(NARROW_CARD_BUTTON, "w-full", className)}
+      disabled={notify.isPending}
+      onClick={() => notify.mutate(listingId)}
+    >
+      <Icon icon={LetterIcon} weight="bold" className={NARROW_CARD_ICON} aria-hidden="true" />
+      {notify.isPending ? "Avisando..." : "Avisar o fornecedor"}
+    </Button>
+  );
+}
+
+function SupplierNotified({ notifiedAt }: { notifiedAt: Date }) {
+  return (
+    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <Icon
+        icon={CheckCircleIcon}
+        className="size-4 shrink-0 text-emerald-600"
+        aria-hidden="true"
+      />
+      Fornecedor avisado em {formatShortDate(notifiedAt)}
+    </p>
+  );
+}
+
 /**
- * The retry, plus "Corrigir título" when the title is what a marketplace may have refused; a
- * Shopee question nothing answered gets "Completar e publicar", which publishes again itself.
+ * The retry, plus what fixes the refusal: telling the supplier when its data is missing, or
+ * "Corrigir título" when the title was refused. A Shopee question nothing answered gets
+ * "Completar e publicar", which publishes again itself.
  */
 function FailedActions({
   row,
@@ -148,8 +181,21 @@ function FailedActions({
   if (needsShopeeAnswers(row)) {
     return <ShopeeAnswersButton listing={row} className={cn(NARROW_CARD_BUTTON, noticeButton)} />;
   }
-  if (!canEditListingTitle(row.stores)) {
+  const fix = failedListingFix(row);
+  if (fix.kind === "retry") {
     return <RetryButton listingId={row.listingId} className={noticeButton} />;
+  }
+  if (fix.kind === "supplier" || fix.kind === "supplier_notified") {
+    return (
+      <div className="grid w-full grid-cols-1 gap-2">
+        {fix.kind === "supplier" ? (
+          <NotifySupplierButton listingId={row.listingId} className={noticeButton} />
+        ) : (
+          <SupplierNotified notifiedAt={fix.notifiedAt} />
+        )}
+        <RetryButton listingId={row.listingId} className={cn("w-full", noticeButton)} />
+      </div>
+    );
   }
   // A card is too narrow for both side by side: stack them on the notice's edges.
   return (

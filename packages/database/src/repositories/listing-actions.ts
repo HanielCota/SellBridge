@@ -313,6 +313,15 @@ export async function updateUnpublishedListingTitle(
   });
 }
 
+/** A retried store forgets its refusal, who had to fix it and the notice about it. */
+const RETRY_RESET = {
+  status: "pending",
+  errorReason: null,
+  errorFixedBy: null,
+  supplierNotifiedAt: null,
+  pauseRequested: false,
+} as const;
+
 /**
  * Puts every failed store of the given listings back in the queue; returns their ids. A failed
  * publication holds no plan slot, so the retry asks for them first (item 16 review).
@@ -371,7 +380,7 @@ export async function resetListingErrorsForRetry(
     }
     const reset = await transaction
       .update(listingTargets)
-      .set({ status: "pending", errorReason: null, pauseRequested: false })
+      .set(RETRY_RESET)
       .where(failedTargets)
       .returning({ id: listingTargets.id });
     return reset.map((row) => row.id);

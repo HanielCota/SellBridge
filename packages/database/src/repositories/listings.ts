@@ -33,6 +33,7 @@ import {
   suppliers,
 } from "../schema/index.ts";
 import type { ShopeeAttributeAnswer } from "@sellbridge/shared/shopee-attributes";
+import type { RefusalFixer } from "@sellbridge/shared/refusal-fixers";
 import { notifyListingFailed } from "./notification-producers.ts";
 import { assertPrivateProductPublication } from "./private-product-publication.ts";
 import { publicationBlockedReason } from "./publication-completion.ts";
@@ -436,7 +437,7 @@ export async function failStalledPublications(
       .where(and(publishing, age, isNotNull(listingTargets.shopeeGroupId)));
     const stalled = await transaction
       .update(listingTargets)
-      .set({ status: "error", errorReason: reason })
+      .set({ status: "error", errorReason: reason, errorFixedBy: null })
       .where(and(publishing, or(age, inArray(listingTargets.shopeeGroupId, groupIds))))
       .returning(listingEventColumns);
     for (const row of stalled) {
@@ -509,6 +510,8 @@ async function persistTargetPublished(
       // A pause asked meanwhile keeps its reason; one the rules impose names the rule.
       pauseReason: sql`case when ${listingTargets.pauseRequested} then coalesce(${listingTargets.pauseReason}, 'seller') else ${blockedReason}::text end`,
       errorReason: null,
+      errorFixedBy: null,
+      supplierNotifiedAt: null,
       publishedAt: new Date(),
       // A refused description keeps the listing live, with the warning on its card (13.b).
       descriptionError: result.descriptionError ?? null,
@@ -546,17 +549,24 @@ export async function markTargetPublished(
  * failure, after the target was published, paused or ended by the stalled sweeper, changes
  * nothing.
  */
+interface FailureOptions {
+  final: boolean;
+  /** Who has to act on the refusal, when it is the supplier's data or the title. */
+  fixedBy?: RefusalFixer | null;
+}
+
 async function persistTargetFailed(
   transaction: Transaction,
   listingTargetId: string,
   reason: string,
-  options: { final: boolean },
+  options: FailureOptions,
 ): Promise<void> {
   const [updated] = await transaction
     .update(listingTargets)
     .set({
       status: sql`case when ${listingTargets.pauseRequested} or ${options.final} then 'error'::listing_target_status else 'pending'::listing_target_status end`,
       errorReason: reason,
+      errorFixedBy: options.fixedBy ?? null,
     })
     .where(
       and(eq(listingTargets.id, listingTargetId), inArray(listingTargets.status, FAILURE_STATUSES)),
@@ -575,7 +585,7 @@ export async function markTargetFailed(
   database: Database,
   listingTargetId: string,
   reason: string,
-  options: { final: boolean },
+  options: FailureOptions,
 ): Promise<void> {
   await database.transaction((transaction) =>
     persistTargetFailed(transaction, listingTargetId, reason, options),
@@ -606,6 +616,7 @@ export async function markTargetListingEnded(
       .set({
         status: "error",
         errorReason: reason,
+        errorFixedBy: null,
         syncedStock: null,
         syncedPriceCents: null,
         syncError: null,
@@ -735,9 +746,9 @@ export async function markShopeeGroupPublished(
 export async function markShopeeGroupFailed(
   database: Database,
   claim: ShopeeGroupClaim,
-  reason: string,
-  final: boolean,
+  failure: { reason: string; final: boolean; fixedBy?: RefusalFixer | null },
 ) {
+  const { reason, final, fixedBy = null } = failure;
   await database.transaction(async (transaction) => {
     const rows = await lockShopeeGroup(transaction, claim.tenantId, claim.groupId);
 
@@ -751,7 +762,7 @@ export async function markShopeeGroupFailed(
     const ended = final || rows.some(({ pauseRequested }) => pauseRequested);
 
     for (const { id } of rows) {
-      await persistTargetFailed(transaction, id, reason, { final: ended });
+      await persistTargetFailed(transaction, id, reason, { final: ended, fixedBy });
     }
   });
 }

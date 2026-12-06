@@ -13,6 +13,8 @@ function store(storeName: string, overrides: Partial<ListingStoreStatus> = {}): 
     pauseReason: null,
     descriptionError: null,
     syncError: null,
+    errorFixedBy: null,
+    supplierNotifiedAt: null,
     attempts: 1,
     onMarketplace: true,
     creationInDoubt: false,
