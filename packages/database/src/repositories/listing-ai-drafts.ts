@@ -3,6 +3,7 @@ import { and, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import {
   listingAiDrafts as drafts,
+  listingTargets,
   listings,
   organization,
   supplierProducts,
@@ -158,6 +159,37 @@ export async function reserveAutomaticListingAiRetry(
   }
 
   return { outcome: "reserved", id: reserved.id };
+}
+
+/**
+ * Whether the AI photos are stopped by a lack of credit (the newest photo run failed for it), and
+ * how many publications wait for their cover meanwhile, for the team's notice in Problemas.
+ *
+ * @param waitingReason - The reason a publication waiting for its AI cover carries.
+ */
+export async function findListingsHeldWithoutAiCredit(
+  database: Database,
+  waitingReason: string,
+): Promise<{ creditRanOut: boolean; held: number }> {
+  const [newest] = await database
+    .select({ status: drafts.status, failureReason: drafts.failureReason })
+    .from(drafts)
+    .where(eq(drafts.kind, "photo"))
+    .orderBy(desc(drafts.createdAt))
+    .limit(1);
+  const creditRanOut = newest?.status === "failed" && newest.failureReason === "out_of_credit";
+
+  if (creditRanOut) {
+    const [waiting] = await database
+      .select({ held: sql<number>`count(*)`.mapWith(Number) })
+      .from(listingTargets)
+      .where(
+        and(eq(listingTargets.status, "pending"), eq(listingTargets.errorReason, waitingReason)),
+      );
+    return { creditRanOut, held: waiting?.held ?? 0 };
+  }
+
+  return { creditRanOut, held: 0 };
 }
 
 /**

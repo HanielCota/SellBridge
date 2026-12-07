@@ -35,6 +35,7 @@ const EVENT_TITLES: Readonly<Record<string, string>> = {
   "listing_ai.provider_out_of_credit": "A IA dos anúncios ficou sem crédito",
   "listing_ai.provider_key_refused": "A chave da IA dos anúncios foi recusada",
   "listing_ai.provider_not_configured": "A IA dos anúncios está sem chave no robô",
+  "listing_ai.listings_held_without_credit": "IA sem crédito: anúncios parados",
   "listing_ai.cover_gave_up": "Um anúncio parou porque a IA não fez a foto da capa",
   "listing.persist_after_publish_failed": "Anúncio publicado, mas não salvo no SellBridge",
   "listing.shopee_group_failed": "Um anúncio com variações não foi publicado na Shopee",
