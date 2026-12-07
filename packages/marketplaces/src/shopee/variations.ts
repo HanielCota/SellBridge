@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { logger } from "@sellbridge/shared/logger";
-import { hasMarketplaceCause, isMarketplaceError, marketplaceError } from "../errors.ts";
+import {
+  hasMarketplaceCause,
+  isMarketplaceError,
+  marketplaceError,
+  marketplaceIssues,
+} from "../errors.ts";
 import type {
   PublishedShopeeModel,
   PublishProductInput,
@@ -10,7 +15,7 @@ import type {
 } from "../types.ts";
 import { requestShop, type ShopeeContext } from "./client.ts";
 import { SHOPEE_ITEM_BLOCKED_MESSAGE } from "./error-messages.ts";
-import { recordUnconfirmedChange } from "./failure-list.ts";
+import { failedReasons, recordUnconfirmedChange } from "./failure-list.ts";
 import { uploadOptionImages } from "./images.ts";
 import { shopeeGtin, type VariationBarcode } from "./listing-limits.ts";
 import { creationRefused, priceInReais, publishProduct, stockQuantity } from "./listings.ts";
@@ -209,10 +214,33 @@ function itemNotReadyError() {
   );
 }
 
+/**
+ * Once the retries run out the refusal is final, so the text no longer promises one. Shopee gives
+ * no reason; listing credits are the likely cause (not proven: shops refusing add_item with
+ * "Item status error" showed none left in the Seller Centre, 2026-12-07).
+ */
+const ACTIVATION_REFUSED_MESSAGE =
+  "A Shopee não deixou ativar este anúncio. Isso costuma ser falta de Créditos de Anúncios na sua loja. Recarregue na Central do Vendedor da Shopee e clique em Tentar de novo.";
+
+/** The final text, with Shopee's own reason when its answer carried one. */
+function activationRefusedMessage(reasons: readonly string[]): string {
+  const said = [...new Set(reasons.map((reason) => reason.trim()))].filter(
+    (reason) => reason !== "",
+  );
+  if (said.length === 0) {
+    return ACTIVATION_REFUSED_MESSAGE;
+  }
+  return `A Shopee não deixou ativar este anúncio e disse: "${said.join("; ")}". Resolva isso na Central do Vendedor da Shopee e clique em Tentar de novo.`;
+}
+
 function activationPendingError(cause: unknown) {
   return marketplaceError(
     "A Shopee ainda não ativou o anúncio com variações. O SellBridge tenta de novo sozinho em instantes.",
-    { retryable: true, cause },
+    {
+      retryable: true,
+      cause,
+      exhaustedMessage: activationRefusedMessage(marketplaceIssues(cause)),
+    },
   );
 }
 
@@ -444,6 +472,7 @@ async function showItem(context: ShopeeContext, store: StoreCredentials, itemId:
     throw marketplaceError("A Shopee não confirmou a ativação do anúncio com variações.", {
       retryable: true,
       ...(causes.length === 0 ? {} : { causes }),
+      exhaustedMessage: activationRefusedMessage(failedReasons(result.failure_list)),
     });
   }
 }

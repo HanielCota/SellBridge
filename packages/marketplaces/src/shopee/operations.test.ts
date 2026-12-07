@@ -3,6 +3,7 @@ import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import { logger } from "@sellbridge/shared/logger";
 import {
+  finalFailureMessage,
   hasMarketplaceCause,
   isMarketplaceAuthError,
   isRetryableError,
@@ -621,6 +622,51 @@ describe("Shopee listing and stock", () => {
       expect(failure).toHaveProperty(
         "message",
         "A Shopee ainda não ativou o anúncio com variações. O SellBridge tenta de novo sozinho em instantes.",
+      );
+    });
+
+    it("stops promising a retry once Shopee keeps refusing the activation", async () => {
+      const { connector } = setup({
+        "GET /api/v2/product/get_item_base_info": () => itemStatus("UNLIST"),
+        "GET /api/v2/product/get_model_list": () => success(SHOWN_GRID),
+        "POST /api/v2/product/unlist_item": () =>
+          refusal("product.error_unlist_item_all_failed", "Unlist item all failed."),
+      });
+
+      const failure: unknown = await publishModels(
+        connector,
+        COLORS,
+        groupHooks({ knownItemId: String(ITEM_ID), variationsStarted: true }),
+      ).catch((error: unknown) => error);
+
+      expect(finalFailureMessage(failure, { retriesRanOut: true, fallback: "fallback" })).toBe(
+        "A Shopee não deixou ativar este anúncio. Isso costuma ser falta de Créditos de Anúncios na sua loja. Recarregue na Central do Vendedor da Shopee e clique em Tentar de novo.",
+      );
+    });
+
+    it("tells Shopee's own reason when its activation refusal carries one", async () => {
+      const { connector } = setup({
+        "GET /api/v2/product/get_item_base_info": () => itemStatus("UNLIST"),
+        "GET /api/v2/product/get_model_list": () => success(SHOWN_GRID),
+        "POST /api/v2/product/unlist_item": () =>
+          jsonResponse({
+            request_id: "req-refused",
+            error: "product.error_unlist_item_all_failed",
+            message: "Unlist item all failed.",
+            response: {
+              failure_list: [{ item_id: ITEM_ID, failed_reason: "Saldo de créditos insuficiente" }],
+            },
+          }),
+      });
+
+      const failure: unknown = await publishModels(
+        connector,
+        COLORS,
+        groupHooks({ knownItemId: String(ITEM_ID), variationsStarted: true }),
+      ).catch((error: unknown) => error);
+
+      expect(finalFailureMessage(failure, { retriesRanOut: true, fallback: "fallback" })).toBe(
+        'A Shopee não deixou ativar este anúncio e disse: "Saldo de créditos insuficiente". Resolva isso na Central do Vendedor da Shopee e clique em Tentar de novo.',
       );
     });
 
