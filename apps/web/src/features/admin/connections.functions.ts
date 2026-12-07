@@ -13,6 +13,7 @@ import {
   assessPlatformHealth,
   connectionsPageRequestSchema,
   connectionsSearchSchema,
+  ordersWindowStart,
   PLATFORM_MARKETPLACES,
   platformHealthReason,
   platformWindowStart,
@@ -42,7 +43,12 @@ function platformSetup(marketplace: PlatformMarketplace) {
 
 async function platformCard(marketplace: PlatformMarketplace, now: Date) {
   const setup = platformSetup(marketplace);
-  const facts = await getMarketplaceHealthFacts(database, marketplace, platformWindowStart(now));
+  const facts = await getMarketplaceHealthFacts(
+    database,
+    marketplace,
+    platformWindowStart(now),
+    ordersWindowStart(now),
+  );
   const health = assessPlatformHealth({ configured: setup.configured, ...facts }, now);
   return {
     marketplace,
@@ -54,6 +60,7 @@ async function platformCard(marketplace: PlatformMarketplace, now: Date) {
     lastNoticeAt: facts.lastNoticeAt,
     activeStores: facts.activeStores,
     storesNeedingReconnect: facts.storesNeedingReconnect,
+    recentOrders: facts.recentOrders,
     failureCount: facts.failureCount,
     topFailures: facts.topFailures.map((group) => ({
       text: failureText(marketplace, group),
@@ -85,6 +92,7 @@ export const adminListStoreConnections = createServerFn({ method: "GET" })
       onlyProblems: data.problems,
       cursor: data.cursor,
       limit: PAGE_SIZE,
+      ordersSince: ordersWindowStart(new Date()),
     });
     return {
       items: page.items.map((store) => ({

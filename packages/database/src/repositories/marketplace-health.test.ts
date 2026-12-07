@@ -121,7 +121,12 @@ async function allStores(query: {
   const stores: StoreConnectionOverview[] = [];
   let cursor: string | undefined;
   for (;;) {
-    const page = await listStoreConnectionsOverview(database, { ...query, cursor, limit: 2 });
+    const page = await listStoreConnectionsOverview(database, {
+      ...query,
+      cursor,
+      limit: 2,
+      ordersSince: new Date(0),
+    });
     stores.push(...page.items);
     if (page.nextCursor === null) {
       return stores;
@@ -139,7 +144,7 @@ describe("getMarketplaceHealthFacts", () => {
   it("reads the latest notice, the stores to reconnect and the failures of the window", async () => {
     const since = new Date(Date.now() - 86_400_000);
 
-    const facts = await getMarketplaceHealthFacts(database, "shopee", since);
+    const facts = await getMarketplaceHealthFacts(database, "shopee", since, since);
 
     expect(facts.lastNoticeAt).not.toBeNull();
     expect(facts.storesNeedingReconnect).toBeGreaterThanOrEqual(1);
@@ -155,8 +160,8 @@ describe("getMarketplaceHealthFacts", () => {
   it("groups the marketplace's own refusals by error and message", async () => {
     const since = new Date(Date.now() - 86_400_000);
 
-    const shopee = await getMarketplaceHealthFacts(database, "shopee", since);
-    const mercadoLivre = await getMarketplaceHealthFacts(database, "mercado_livre", since);
+    const shopee = await getMarketplaceHealthFacts(database, "shopee", since, since);
+    const mercadoLivre = await getMarketplaceHealthFacts(database, "mercado_livre", since, since);
 
     expect(shopee.topFailures).toContainEqual(
       expect.objectContaining({ code: refusalCode, message: "Item status error", count: 2 }),
