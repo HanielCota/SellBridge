@@ -4,6 +4,7 @@ import type { ClaimSearchFilter, StoreCredentials } from "@sellbridge/marketplac
 import { logger } from "@sellbridge/shared/logger";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
 import { decryptStoreCredentials, handleStoreAuthError } from "../lib/store-access.ts";
+import { claimSweepFailureReason } from "./claim-sweep-failure.ts";
 import { type ClaimSync, type NoticeReaders, syncStoreClaim } from "./marketplace-notice.ts";
 
 export interface ClaimSweepDependencies {
@@ -67,7 +68,11 @@ async function sweepStore(
     }
     return outcomes;
   } catch (error) {
-    logger.warn("claim.sweep_store_failed", { storeConnectionId: row.id, error });
+    logger.warn("claim.sweep_store_failed", {
+      storeConnectionId: row.id,
+      reason: claimSweepFailureReason(error),
+      error,
+    });
     await handleStoreAuthError(
       dependencies.database,
       { id: row.id, accessTokenEnc: row.accessTokenEnc },

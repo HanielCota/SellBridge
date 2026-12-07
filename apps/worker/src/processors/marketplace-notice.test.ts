@@ -6,6 +6,7 @@ import {
   type MarketplaceClaim,
   parseMercadoLivreNotice,
 } from "@sellbridge/marketplaces";
+import { logger } from "@sellbridge/shared/logger";
 import { UnrecoverableError } from "bullmq";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -397,5 +398,35 @@ describe("daily claim search", () => {
 
     expect(summary.failed).toBeGreaterThanOrEqual(1);
     expect(await claimsOf(order.id)).toHaveLength(1);
+  });
+
+  it("says why a store's claims were not read when Mercado Livre refuses the search", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const searchClaims = vi.fn<ClaimSweepDependencies["searchClaims"]>(async (store) => {
+      if (store.externalShopId === shopId) {
+        throw marketplaceError("O Mercado Livre respondeu com erro 403.", {
+          retryable: false,
+          status: 403,
+        });
+      }
+      return [];
+    });
+
+    await createClaimSweepProcessor({
+      database,
+      cipher,
+      acquireRateLimit,
+      readers,
+      searchClaims,
+    })();
+
+    expect(warn).toHaveBeenCalledWith(
+      "claim.sweep_store_failed",
+      expect.objectContaining({
+        storeConnectionId: storeId,
+        reason: expect.stringContaining("erro 403"),
+      }),
+    );
+    warn.mockRestore();
   });
 });
