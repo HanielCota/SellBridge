@@ -168,6 +168,10 @@ async function firstMatchingRow(
     });
     const rowId = matchingRowId(chart, found.size);
     if (rowId !== null) {
+      logger.info("mercado_livre.size_chart_linked", {
+        chartId: String(chart.id),
+        chartType: candidate.type ?? "unknown",
+      });
       return [
         { id: "SIZE_GRID_ID", value_name: String(chart.id) },
         { id: "SIZE_GRID_ROW_ID", value_name: rowId },
