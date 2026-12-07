@@ -5,6 +5,22 @@ import {
   shopeeFixedBy,
 } from "./error-messages.ts";
 
+const DUPLICATE_LISTING =
+  "This product duplicates another in your shop. Please modify it or remove the duplicate.";
+
+describe("a listing Shopee calls a duplicate of another in the shop", () => {
+  it("tells the reseller to remove the repeated listing or change the title", () => {
+    const explained = explainShopeeError("product.error_busi", DUPLICATE_LISTING, 200);
+
+    expect(explained).toContain("já tem um anúncio igual a este");
+    expect(explained).not.toContain("duplicates");
+  });
+
+  it("offers the title fix to the reseller", () => {
+    expect(shopeeFixedBy("product.error_busi", DUPLICATE_LISTING)).toBe("title");
+  });
+});
+
 describe("explainShopeeError", () => {
   it("closes the quote right after Shopee's last word when its text is cut at a space", () => {
     const message = `${"a".repeat(159)} rest of Shopee's text`;
