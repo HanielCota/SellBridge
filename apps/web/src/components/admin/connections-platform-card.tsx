@@ -61,7 +61,8 @@ function RecentOrdersFact({ platform }: { platform: PlatformConnection }) {
   const byNotice = orders - withoutNotice;
   return (
     <span>
-      {count.format(orders)}: {count.format(byNotice)} pelo aviso,{" "}
+      {count.format(orders)} {orders === 1 ? "venda" : "vendas"}: {count.format(byNotice)} pelo
+      aviso,{" "}
       <span
         className={withoutNotice > 0 ? "font-medium text-amber-700 dark:text-amber-400" : undefined}
       >
