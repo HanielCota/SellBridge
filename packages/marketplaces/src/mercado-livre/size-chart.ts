@@ -106,11 +106,20 @@ async function readChartDomain(
   store: StoreCredentials,
   categoryId: string,
 ): Promise<string | null> {
-  const category = await requestJson(context, {
-    schema: categoryDomainSchema,
-    path: `/categories/${encodeURIComponent(categoryId)}`,
-    init: { accessToken: store.accessToken },
-  });
+  let category: z.infer<typeof categoryDomainSchema>;
+  try {
+    category = await requestJson(context, {
+      schema: categoryDomainSchema,
+      path: `/categories/${encodeURIComponent(categoryId)}`,
+      init: { accessToken: store.accessToken },
+    });
+  } catch (error) {
+    if (!isLookupRefusal(error)) {
+      throw error;
+    }
+    logger.warn("mercado_livre.size_chart_category_refused", { categoryId });
+    return null;
+  }
   const domain = category.settings?.catalog_domain?.trim() ?? "";
   if (domain === "") {
     return null;
@@ -155,17 +164,37 @@ async function searchCharts(
   return result.charts;
 }
 
+/** One found chart, or null when Mercado Livre refuses to show it: the next one is tried. */
+async function readChart(
+  context: MercadoLivreContext,
+  store: StoreCredentials,
+  chartId: FoundChart["id"],
+): Promise<Chart | null> {
+  try {
+    return await requestJson(context, {
+      schema: chartSchema,
+      path: `/catalog/charts/${encodeURIComponent(String(chartId))}`,
+      init: { accessToken: store.accessToken },
+    });
+  } catch (error) {
+    if (!isLookupRefusal(error)) {
+      throw error;
+    }
+    logger.warn("mercado_livre.size_chart_read_refused", { chartId: String(chartId) });
+    return null;
+  }
+}
+
 async function firstMatchingRow(
   context: MercadoLivreContext,
   store: StoreCredentials,
   found: { charts: readonly FoundChart[]; size: string },
 ): Promise<SizeChartAttribute[] | null> {
   for (const candidate of chartsToTry(found.charts)) {
-    const chart = await requestJson(context, {
-      schema: chartSchema,
-      path: `/catalog/charts/${encodeURIComponent(String(candidate.id))}`,
-      init: { accessToken: store.accessToken },
-    });
+    const chart = await readChart(context, store, candidate.id);
+    if (chart === null) {
+      continue;
+    }
     const rowId = matchingRowId(chart, found.size);
     if (rowId !== null) {
       logger.info("mercado_livre.size_chart_linked", {

@@ -1046,6 +1046,41 @@ describe("Mercado Livre size charts", () => {
     expect(created.attributes.some(({ id }: { id: string }) => id === "SIZE_GRID_ID")).toBe(false);
   });
 
+  it("tries the next chart when Mercado Livre refuses to show one of them", async () => {
+    const { ml, calls } = connector({
+      ...pantsRoutes,
+      [`POST ${API}/catalog/charts/search`]: () =>
+        json(200, {
+          charts: [
+            { id: "111", type: "SPECIFIC" },
+            { id: "526618", type: "BRAND" },
+          ],
+        }),
+      [`GET ${API}/catalog/charts/111`]: () =>
+        json(404, { error: "not_found", message: "Chart not found", status: 404 }),
+      [`GET ${API}/catalog/charts/526618`]: () => json(200, pantsChart("526618", ["P", "M", "G"])),
+    });
+
+    await ml.publishProduct(store, pants);
+
+    const created = JSON.parse(calls.find((call) => call.url === `${API}/items`)?.body ?? "{}");
+    expect(created.attributes).toContainEqual({ id: "SIZE_GRID_ID", value_name: "526618" });
+    expect(created.attributes).toContainEqual({ id: "SIZE_GRID_ROW_ID", value_name: "526618:2" });
+  });
+
+  it("lets Mercado Livre judge the item when the category read for the chart is refused", async () => {
+    const { ml, calls } = connector({
+      ...pantsRoutes,
+      [`GET ${API}/categories/MLB188065`]: () =>
+        json(404, { error: "not_found", message: "Category not found", status: 404 }),
+    });
+
+    await ml.publishProduct(store, pants);
+
+    expect(calls.some((call) => call.url.includes("/catalog/charts"))).toBe(false);
+    expect(calls.some((call) => call.url === `${API}/items`)).toBe(true);
+  });
+
   it("does not look for a chart in a category that takes none", async () => {
     const { ml, calls } = connector({
       ...publishRoutes,
