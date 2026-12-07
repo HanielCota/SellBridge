@@ -18,6 +18,8 @@ const FAILURES: Record<NonNullable<ListingAiSlot["failure"]>, string> = {
   not_configured: "A IA está desligada no momento. Publique com as fotos e o texto do fornecedor.",
   out_of_credit:
     "A IA está sem crédito no momento. Publique com as fotos e o texto do fornecedor. A equipe já foi avisada.",
+  rate_limited:
+    "A IA está muito ocupada agora. Sua tentativa não foi gasta, tente de novo em alguns minutos.",
 };
 
 export function listingAiQueryKey(productId: string) {
