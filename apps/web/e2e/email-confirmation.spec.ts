@@ -2,6 +2,7 @@ import { type APIRequestContext, expect, type Page, test } from "@playwright/tes
 import { TERMS_VERSION } from "@sellbridge/shared/terms";
 import { createEmailVerificationToken } from "better-auth/api";
 import { requireEnvironmentVariable } from "./environment";
+import { RESEND_WAIT_IN_MS } from "../src/features/auth/resend-wait";
 import { gotoHydrated, SIGN_UP_PASSWORD, uniqueEmail } from "./helpers";
 
 /** The link of the confirmation e-mail, signed like the one the server sends. */
@@ -36,6 +37,7 @@ async function fillLogin(page: Page, email: string, password: string) {
 test("a conta nova só entra depois de abrir o link de confirmação", async ({ page }) => {
   test.setTimeout(120_000);
   const email = uniqueEmail("confirmar");
+  await page.clock.install();
   await gotoHydrated(page, "/cadastro");
   await page.getByLabel("Nome").fill("Revendedora Confirmação");
   await page.getByLabel("E-mail").fill(email);
@@ -49,6 +51,9 @@ test("a conta nova só entra depois de abrir o link de confirmação", async ({ 
   await expect(page.getByText("Depois, é só entrar com seu e-mail e senha.")).toBeVisible();
   await expect(page.getByText("Você entra direto")).toHaveCount(0);
   await expect(page.getByText(email)).toBeVisible();
+  // The sign-up just sent a link, so "send again" waits a minute first.
+  await expect(page.getByRole("button", { name: /Reenviar em \d+ s/ })).toBeDisabled();
+  await page.clock.fastForward(RESEND_WAIT_IN_MS + 1000);
   await page.getByRole("button", { name: "Reenviar e-mail" }).click();
   await expect(
     page.getByText("Enviamos um novo link. Confira sua caixa de entrada."),
