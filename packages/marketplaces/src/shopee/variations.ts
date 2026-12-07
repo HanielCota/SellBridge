@@ -217,21 +217,11 @@ function itemNotReadyError() {
 /**
  * Once the retries run out the refusal is final, so the text no longer promises one. Shopee gives
  * no reason; listing credits are the likely cause (not proven: shops refusing add_item with
- * "Item status error" showed none left in the Seller Centre, 2026-12-07).
+ * "Item status error" showed none left in the Seller Centre, 2026-12-07). Shopee's own words,
+ * in English, stay in the error's issues for support and never reach the reseller.
  */
 const ACTIVATION_REFUSED_MESSAGE =
   "A Shopee não deixou ativar este anúncio. Isso costuma ser falta de Créditos de Anúncios na sua loja. Recarregue na Central do Vendedor da Shopee e clique em Tentar de novo.";
-
-/** The final text, with Shopee's own reason when its answer carried one. */
-function activationRefusedMessage(reasons: readonly string[]): string {
-  const said = [...new Set(reasons.map((reason) => reason.trim()))].filter(
-    (reason) => reason !== "",
-  );
-  if (said.length === 0) {
-    return ACTIVATION_REFUSED_MESSAGE;
-  }
-  return `A Shopee não deixou ativar este anúncio e disse: "${said.join("; ")}". Resolva isso na Central do Vendedor da Shopee e clique em Tentar de novo.`;
-}
 
 function activationPendingError(cause: unknown) {
   return marketplaceError(
@@ -239,7 +229,8 @@ function activationPendingError(cause: unknown) {
     {
       retryable: true,
       cause,
-      exhaustedMessage: activationRefusedMessage(marketplaceIssues(cause)),
+      issues: marketplaceIssues(cause),
+      exhaustedMessage: ACTIVATION_REFUSED_MESSAGE,
     },
   );
 }
@@ -472,7 +463,8 @@ async function showItem(context: ShopeeContext, store: StoreCredentials, itemId:
     throw marketplaceError("A Shopee não confirmou a ativação do anúncio com variações.", {
       retryable: true,
       ...(causes.length === 0 ? {} : { causes }),
-      exhaustedMessage: activationRefusedMessage(failedReasons(result.failure_list)),
+      issues: failedReasons(result.failure_list),
+      exhaustedMessage: ACTIVATION_REFUSED_MESSAGE,
     });
   }
 }

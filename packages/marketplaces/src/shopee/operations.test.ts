@@ -8,6 +8,7 @@ import {
   isMarketplaceAuthError,
   isRetryableError,
   LABEL_NOT_READY_CAUSE,
+  marketplaceIssues,
 } from "../errors.ts";
 import type {
   MarketplaceConnector,
@@ -644,7 +645,7 @@ describe("Shopee listing and stock", () => {
       );
     });
 
-    it("tells Shopee's own reason when its activation refusal carries one", async () => {
+    it("keeps Shopee's own activation reason for support, out of the reseller's text", async () => {
       const { connector } = setup({
         "GET /api/v2/product/get_item_base_info": () => itemStatus("UNLIST"),
         "GET /api/v2/product/get_model_list": () => success(SHOWN_GRID),
@@ -654,7 +655,7 @@ describe("Shopee listing and stock", () => {
             error: "product.error_unlist_item_all_failed",
             message: "Unlist item all failed.",
             response: {
-              failure_list: [{ item_id: ITEM_ID, failed_reason: "Saldo de créditos insuficiente" }],
+              failure_list: [{ item_id: ITEM_ID, failed_reason: "Item limit reached" }],
             },
           }),
       });
@@ -666,8 +667,9 @@ describe("Shopee listing and stock", () => {
       ).catch((error: unknown) => error);
 
       expect(finalFailureMessage(failure, { retriesRanOut: true, fallback: "fallback" })).toBe(
-        'A Shopee não deixou ativar este anúncio e disse: "Saldo de créditos insuficiente". Resolva isso na Central do Vendedor da Shopee e clique em Tentar de novo.',
+        "A Shopee não deixou ativar este anúncio. Isso costuma ser falta de Créditos de Anúncios na sua loja. Recarregue na Central do Vendedor da Shopee e clique em Tentar de novo.",
       );
+      expect(marketplaceIssues(failure)).toEqual(["Item limit reached"]);
     });
 
     it("tries the activation again when Shopee could not do it for now", async () => {
