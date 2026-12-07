@@ -69,7 +69,7 @@ export const DESCRIPTION_NOT_PLAIN_TEXT =
 
 /**
  * A fashion item needs a size chart of the seller's account (see `size-chart.ts`). Until the
- * * supplier can fill the measures, the reseller creates the chart on Mercado Livre.
+ * supplier can fill the measures, the reseller creates the chart on Mercado Livre.
  */
 export const SIZE_CHART_MISSING =
   "Este produto de moda precisa de uma tabela de medidas no Mercado Livre, e sua conta ainda não tem uma que sirva para ele (mesma marca, gênero e tamanho). Crie a tabela de medidas no Mercado Livre e publique de novo.";
