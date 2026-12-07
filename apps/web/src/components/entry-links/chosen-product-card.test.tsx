@@ -28,6 +28,9 @@ const PRODUCT: SellableCatalogProduct = {
   supplierId: "supplier-1",
   supplierName: "Fornecedor",
   published: false,
+  model: null,
+  color: null,
+  size: null,
 };
 
 function render(): string {

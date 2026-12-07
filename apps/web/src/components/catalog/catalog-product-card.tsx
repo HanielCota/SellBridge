@@ -16,6 +16,7 @@ import {
   marginWords,
 } from "@/features/listings/profit";
 import { useFeeSchedule } from "@/features/reports/fee-schedule.queries";
+import { cardView } from "@/features/catalog/model-card";
 import { ProductHeatTag } from "./product-heat-tag";
 import { ProductStockLine } from "./product-stock-line";
 import { ProductVisual } from "./product-visual";
@@ -62,6 +63,9 @@ function PriceLines({
           soldOut && "text-muted-foreground line-through decoration-destructive",
         )}
       >
+        {cardView(product).pricesVary ? (
+          <span className="text-sm font-normal text-muted-foreground">a partir de </span>
+        ) : null}
         {formatCents(product.suggestedPriceCents)}
         <span className="sr-only"> preço sugerido</span>
       </p>
@@ -73,8 +77,21 @@ function PriceLines({
   );
 }
 
+/** "3 cores · 4 tamanhos": the model card is one product with options, not one colour. */
+function OptionsBadge({ options }: { options: string | null }) {
+  if (options === null) {
+    return null;
+  }
+  return (
+    <span className="inline-flex w-fit items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
+      {options}
+    </span>
+  );
+}
+
 function CardBody({ product, channels }: { product: StoreCatalogProduct; channels: SaleChannels }) {
-  const soldOut = product.stock <= 0;
+  const view = cardView(product);
+  const soldOut = view.stock <= 0;
   return (
     <div className="flex flex-1 flex-col gap-3 px-4 pt-4 pb-3">
       <div className="space-y-1">
@@ -90,8 +107,9 @@ function CardBody({ product, channels }: { product: StoreCatalogProduct; channel
             soldOut && "text-muted-foreground",
           )}
         >
-          {product.title}
+          {view.title}
         </h2>
+        <OptionsBadge options={view.options} />
       </div>
       <ProductHeatTag unitsSold={product.recentUnitsSold} />
       <PriceLines product={product} soldOut={soldOut} channels={channels} />
@@ -115,8 +133,41 @@ function SoldOutLine({ updatedAt }: { updatedAt: Date | undefined }) {
   );
 }
 
-function StockFooter({ product }: { product: StoreCatalogProduct }) {
-  const soldOut = product.stock <= 0;
+/** A model card publishes every colour and size together, so it opens the batch screen. */
+function PublishButton({
+  product,
+  onPublishModel,
+}: {
+  product: StoreCatalogProduct;
+  onPublishModel: () => void;
+}) {
+  if (product.model !== null) {
+    return (
+      <Button variant="secondary" size="sm" onClick={onPublishModel}>
+        <Icon icon={PublishIcon} weight="bold" aria-hidden="true" />
+        Publicar
+      </Button>
+    );
+  }
+  return (
+    <Button asChild variant="secondary" size="sm">
+      <Link to="/publicacoes/nova" search={{ productId: product.id }}>
+        <Icon icon={PublishIcon} weight="bold" aria-hidden="true" />
+        Publicar
+      </Link>
+    </Button>
+  );
+}
+
+function StockFooter({
+  product,
+  onPublishModel,
+}: {
+  product: StoreCatalogProduct;
+  onPublishModel: () => void;
+}) {
+  const stock = cardView(product).stock;
+  const soldOut = stock <= 0;
   return (
     <div className="mx-4 mb-4 flex flex-wrap items-center justify-between gap-2 self-start border-t border-border pt-3">
       {/* As tall as the publish button, so published cards keep the price row level. */}
@@ -124,17 +175,12 @@ function StockFooter({ product }: { product: StoreCatalogProduct }) {
         {soldOut ? (
           <SoldOutLine updatedAt={product.stockUpdatedAt} />
         ) : (
-          <ProductStockLine stock={product.stock} updatedAt={product.stockUpdatedAt} />
+          <ProductStockLine stock={stock} updatedAt={product.stockUpdatedAt} />
         )}
       </span>
       {product.published || soldOut ? null : (
         <Hint label={ACTION_ICONS.publish.hint} openOnTap={false}>
-          <Button asChild variant="secondary" size="sm">
-            <Link to="/publicacoes/nova" search={{ productId: product.id }}>
-              <Icon icon={PublishIcon} weight="bold" aria-hidden="true" />
-              Publicar
-            </Link>
-          </Button>
+          <PublishButton product={product} onPublishModel={onPublishModel} />
         </Hint>
       )}
     </div>
@@ -163,14 +209,18 @@ export function CatalogProductCard({
   channels,
   selected,
   onSelectedChange,
+  onPublishModel,
 }: {
   product: StoreCatalogProduct;
   /** The channels of the store the catalog is for: the margin is the one they leave. */
   channels: SaleChannels;
   selected: boolean;
   onSelectedChange: (selected: boolean) => void;
+  /** Opens the batch screen with every colour and size of a model card. */
+  onPublishModel: () => void;
 }) {
-  const soldOut = product.stock <= 0;
+  const view = cardView(product);
+  const soldOut = view.stock <= 0;
   const canSelect = !soldOut && !product.published;
 
   /** The whole card toggles selection; its own controls (checkbox, "Publicar") keep their behavior. */
@@ -199,8 +249,8 @@ export function CatalogProductCard({
     >
       <div className="flex flex-col">
         <ProductVisual
-          imageUrl={product.imageUrl}
-          title={product.title}
+          imageUrl={view.imageUrl}
+          title={view.title}
           categoryName={product.categoryName}
           soldOut={soldOut}
           className="aspect-[16/10]"
@@ -211,7 +261,7 @@ export function CatalogProductCard({
       {canSelect ? (
         <Hint label={CONTROL_HINTS.selectForBulk} openOnTap={false}>
           <Checkbox
-            aria-label={`Selecionar ${product.title}`}
+            aria-label={`Selecionar ${view.title}`}
             checked={selected}
             onCheckedChange={(checked) => onSelectedChange(checked === true)}
             className="absolute top-3 left-3 size-5 bg-background"
@@ -219,7 +269,7 @@ export function CatalogProductCard({
         </Hint>
       ) : null}
       {product.published ? <PublishedBadge /> : null}
-      <StockFooter product={product} />
+      <StockFooter product={product} onPublishModel={onPublishModel} />
     </article>
   );
 }

@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  assertCombinationsGrouped,
   assertListingGroups,
   type GroupableProduct,
   sellableGroups,
   splitGroupedDrafts,
+  splitModelGroups,
 } from "./bulk-listing-groups";
 
 const PINK_30 = "00000000-0000-4000-8000-000000000001";
@@ -139,5 +141,58 @@ describe("splitGroupedDrafts", () => {
       BLACK_30,
       SANDAL,
     ]);
+  });
+});
+
+describe("assertCombinationsGrouped", () => {
+  const BOOT_MODEL = { modelId: "boot-model", title: "Botinha Rosa Bebê 30/31" };
+
+  it("accepts a model's combinations sent together as one group", () => {
+    const models = new Map([
+      [PINK_30, BOOT_MODEL],
+      [PINK_32, BOOT_MODEL],
+      [BLACK_30, BOOT_MODEL],
+    ]);
+
+    expect(() => assertCombinationsGrouped([BOOT_GROUP], models)).not.toThrow();
+  });
+
+  it("refuses a combination sent alone, naming it", () => {
+    const models = new Map([[PINK_30, BOOT_MODEL]]);
+
+    expect(() => assertCombinationsGrouped([], models)).toThrow(
+      '"Botinha Rosa Bebê 30/31" é uma cor ou um tamanho de um modelo',
+    );
+  });
+
+  it("refuses a combination joined with a product outside its model", () => {
+    const models = new Map([
+      [PINK_30, BOOT_MODEL],
+      [PINK_32, BOOT_MODEL],
+    ]);
+
+    expect(() => assertCombinationsGrouped([BOOT_GROUP], models)).toThrow(/Publique pelo card/);
+  });
+});
+
+describe("splitModelGroups", () => {
+  it("sends a model card's combinations to the grid and keeps name-joined groups apart", () => {
+    const models = new Map([
+      [PINK_30, { modelId: "boot-model" }],
+      [PINK_32, { modelId: "boot-model" }],
+      [BLACK_30, { modelId: "boot-model" }],
+    ]);
+    const byName = {
+      ...BOOT_GROUP,
+      title: "Sandália",
+      products: [{ productId: SANDAL, color: "Azul", size: null }],
+    };
+
+    const split = splitModelGroups([BOOT_GROUP, byName], models);
+
+    expect(split.modelGroups).toEqual([
+      { modelId: "boot-model", productIds: [PINK_30, PINK_32, BLACK_30] },
+    ]);
+    expect(split.otherGroups).toEqual([byName]);
   });
 });

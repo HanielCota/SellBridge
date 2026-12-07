@@ -173,6 +173,11 @@ export const bulkPublishSchema = z.object({
 export type BulkPublishInput = z.infer<typeof bulkPublishSchema>;
 
 /** The marketplace jobs of one bulk publication: every product on every chosen store. */
+/** The model cards the reseller picked, whose colours and sizes the publish screen loads. */
+export const catalogModelMembersSchema = z.object({
+  modelIds: z.array(z.uuid()).min(1).max(MAX_BULK_PUBLISH),
+});
+
 export const bulkPublishProgressSchema = z.object({
   targetIds: z
     .array(z.uuid())
