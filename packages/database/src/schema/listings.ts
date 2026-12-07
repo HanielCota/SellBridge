@@ -155,6 +155,11 @@ export const listingTargets = pgTable(
     publishedDescription: text(),
     descriptionFailedAt: timestamp({ withTimezone: true }),
     descriptionAttempts: integer().notNull().default(0),
+    /**
+     * When the reseller last asked to try again: AI cover failures before it no longer count
+     * towards giving up, so each "Tentar de novo" gets fresh tries. Null counts them all.
+     */
+    coverTriesFrom: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true })
       .defaultNow()
