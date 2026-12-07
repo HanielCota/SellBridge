@@ -1,11 +1,9 @@
 import { isAppError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { z } from "zod";
-import { marketplaceError } from "../errors.ts";
 import type { StoreCredentials } from "../types.ts";
 import type { FichaAttribute } from "./category-ficha.ts";
 import { type MercadoLivreContext, requestJson } from "./client.ts";
-import { SIZE_CHART_MISSING } from "./error-messages.ts";
 
 /**
  * Size charts of fashion items, from the official "Tabelas de medidas" pages
@@ -182,8 +180,9 @@ async function firstMatchingRow(
 /**
  * The size chart attributes a fashion item goes out with: a chart of the seller's account (or
  * the brand's, or Mercado Livre's standard one) with a row of the item's size. None when the
- * category takes no chart. Throws the reseller's message when the account has no such chart,
- * so the item is not sent to be refused.
+ * category takes no chart or none of the account fits. The sheet does not tag SIZE_GRID_ID as
+ * required, so the item still goes out without one: Mercado Livre judges it, and its refusal
+ * reaches the reseller as SIZE_CHART_MISSING.
  */
 export async function sizeChartAttributes(
   context: MercadoLivreContext,
@@ -207,7 +206,7 @@ export async function sizeChartAttributes(
       hasSize: size !== "",
       hasDomain: domainId !== null,
     });
-    throw marketplaceError(SIZE_CHART_MISSING, { retryable: false });
+    return [];
   }
   let charts: FoundChart[];
   try {
@@ -227,7 +226,7 @@ export async function sizeChartAttributes(
       categoryId: item.categoryId,
       chartsFound: charts.length,
     });
-    throw marketplaceError(SIZE_CHART_MISSING, { retryable: false });
+    return [];
   }
   return found;
 }

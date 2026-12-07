@@ -993,7 +993,7 @@ describe("Mercado Livre size charts", () => {
     expect(created.attributes).toContainEqual({ id: "SIZE_GRID_ROW_ID", value_name: "526618:2" });
   });
 
-  it("stops before sending when the account has no chart with the item's size", async () => {
+  it("sends the item without a chart when none has its size", async () => {
     const { ml, calls } = connector({
       ...pantsRoutes,
       [`POST ${API}/catalog/charts/search`]: () =>
@@ -1001,22 +1001,36 @@ describe("Mercado Livre size charts", () => {
       [`GET ${API}/catalog/charts/526618`]: () => json(200, pantsChart("526618", ["P", "G"])),
     });
 
-    await expect(ml.publishProduct(store, pants)).rejects.toMatchObject({
-      message: SIZE_CHART_MISSING,
-    });
-    expect(calls.some((call) => call.url === `${API}/items`)).toBe(false);
+    await ml.publishProduct(store, pants);
+
+    const created = JSON.parse(calls.find((call) => call.url === `${API}/items`)?.body ?? "{}");
+    expect(created.attributes.some(({ id }: { id: string }) => id === "SIZE_GRID_ID")).toBe(false);
   });
 
-  it("stops before sending when the account has no chart at all", async () => {
-    const { ml, calls } = connector({
+  it("tells the reseller to create a size chart when Mercado Livre refuses the item for it", async () => {
+    const { ml } = connector({
       ...pantsRoutes,
       [`POST ${API}/catalog/charts/search`]: () => json(200, { charts: [] }),
+      [`POST ${API}/items`]: () => json(400, ERROR_FIXTURES.missingSizeChart),
     });
 
     await expect(ml.publishProduct(store, pants)).rejects.toMatchObject({
       message: SIZE_CHART_MISSING,
     });
-    expect(calls.some((call) => call.url === `${API}/items`)).toBe(false);
+  });
+
+  it("does not search charts when the item has no gender", async () => {
+    const { ml, calls } = connector(pantsRoutes);
+
+    await ml
+      .publishProduct(store, {
+        ...pants,
+        mercadoLivreCategoryId: "MLB188065",
+        mercadoLivreAttributes: { BRAND: "Acme", GENDER: "", SIZE: "M" },
+      })
+      .catch(() => null);
+
+    expect(calls.some((call) => call.url.includes("/catalog/charts"))).toBe(false);
   });
 
   it("lets Mercado Livre judge the item when the chart search is refused", async () => {

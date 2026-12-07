@@ -7,7 +7,7 @@ Em duas etapas.
 **Agora (A):**
 
 - A recusa `missing.fashion_grid.grid_id.values` deixa de aparecer como "motivo que ainda não sabemos explicar" e diz o que fazer.
-- Antes de enviar um anúncio numa categoria que usa tabela de medidas (a ficha da categoria tem um campo do tipo `grid_id`), o SellBridge procura na conta do revendedor uma tabela que sirva: a mesma categoria, gênero e marca, e uma linha com o tamanho do produto. Vale a tabela do próprio revendedor primeiro, depois a da marca, depois a padrão do Mercado Livre. Achou: o anúncio sai ligado a ela (`SIZE_GRID_ID` e `SIZE_GRID_ROW_ID`). Não achou: o anúncio não é enviado, e o revendedor lê a mesma mensagem clara.
+- Antes de enviar um anúncio numa categoria que usa tabela de medidas (a ficha da categoria tem um campo do tipo `grid_id`), o SellBridge procura na conta do revendedor uma tabela que sirva: a mesma categoria, gênero e marca, e uma linha com o tamanho do produto. Vale a tabela do próprio revendedor primeiro, depois a da marca, depois a padrão do Mercado Livre. Achou: o anúncio sai ligado a ela (`SIZE_GRID_ID` e `SIZE_GRID_ROW_ID`). Não achou: o anúncio segue sem tabela, porque a ficha da categoria não marca a tabela como obrigatória e parar aqui poderia barrar um anúncio que o Mercado Livre aceitaria; se ele recusar, o revendedor lê a mensagem clara.
 
 **Depois (B), num trabalho separado:**
 
