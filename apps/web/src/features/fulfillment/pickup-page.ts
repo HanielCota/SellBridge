@@ -30,9 +30,12 @@ button:focus-visible{outline:3px solid light-dark(#111111,#f5f5f5);outline-offse
 .lines{display:grid;gap:4px}
 `;
 
-/** A page of the label tab, in the shared style; `script` runs inline after the page. */
-export function labelTabPage(title: string, body: string, script = ""): string {
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><style>${STYLE}</style></head><body><main>${body}</main>${script === "" ? "" : `<script>${script}</script>`}</body></html>`;
+/**
+ * A page of the label tab, in the shared style plus the page's own `style`; `script` runs inline
+ * after the page.
+ */
+export function labelTabPage(title: string, body: string, script = "", style = ""): string {
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><style>${STYLE}${style}</style></head><body><main>${body}</main>${script === "" ? "" : `<script>${script}</script>`}</body></html>`;
 }
 
 function lines(values: readonly string[], className: string): string {

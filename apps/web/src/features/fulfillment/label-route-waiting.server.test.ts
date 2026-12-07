@@ -67,7 +67,7 @@ describe("label route", () => {
     expect(response).toBeInstanceOf(Response);
     const page = response instanceof Response ? await response.text() : "";
     expect(response instanceof Response ? response.status : null).toBe(202);
-    expect(page).toContain("Esta aba tenta de novo sozinha");
+    expect(page).toContain("Ela abre nesta aba sozinha");
     expect(page).toContain('<input type="hidden" name="solicitar" value="revenda">');
     expect(page).toContain('<input type="hidden" name="tentativa" value="2">');
     expect(mocks.recordLabelsWaiting).toHaveBeenCalledWith({}, [ORDER_ID]);

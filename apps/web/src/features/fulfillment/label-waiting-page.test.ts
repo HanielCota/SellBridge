@@ -21,9 +21,9 @@ describe("labelWaitingPage", () => {
 
     const page = labelWaitingPage({ form, action: ACTION });
 
-    expect(page).toContain("A Shopee ainda não liberou a etiqueta");
-    expect(page).not.toContain("<form");
-    expect(page).not.toContain("<script>");
+    expect(page).toContain("A Shopee está demorando mais que o normal");
+    expect(page).toContain('<input type="hidden" name="tentativa" value="1">');
+    expect(page).not.toContain("form.submit()");
   });
 
   it("escapes the fields it sends again", () => {
