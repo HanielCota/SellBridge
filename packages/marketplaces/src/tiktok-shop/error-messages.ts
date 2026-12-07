@@ -53,6 +53,9 @@ const PRODUCT_MESSAGES: Readonly<Record<number, string>> = {
   12019116: PHOTO_SIZE_REFUSED,
 };
 
+/** Statuses at or above it are TikTok Shop failing, not refusing what was sent. */
+const SERVER_FAILURE_STATUS = 500;
+
 const ACCESS_MESSAGES: Readonly<Record<number, string>> = {
   105005:
     "O SellBridge ainda não tem permissão no TikTok Shop para esta ação. Fale com o suporte do SellBridge.",
@@ -101,14 +104,14 @@ export function tikTokShopFixedBy(code: number): RefusalFixer | null {
   return FIXERS.get(code) ?? null;
 }
 
-/** The refusal of a TikTok Shop `code` in Portuguese; unknown codes are named for support. */
+/** The refusal of a TikTok Shop `code` in Portuguese; the code itself only goes to the log. */
 export function explainTikTokShopError(code: number, httpStatus: number): string {
   const known = Object.hasOwn(KNOWN_MESSAGES, code) ? KNOWN_MESSAGES[code] : undefined;
   if (known !== undefined) {
     return known;
   }
-  if (code === 0) {
-    return `O TikTok Shop respondeu com um erro inesperado (HTTP ${httpStatus}). Tente de novo em alguns minutos.`;
+  if (code === 0 || httpStatus >= SERVER_FAILURE_STATUS) {
+    return "O TikTok Shop não respondeu. Tente de novo daqui a pouco.";
   }
-  return `O TikTok Shop recusou a operação (código ${code}). Fale com o suporte do SellBridge informando esse código.`;
+  return "O TikTok Shop não aceitou. Tente de novo daqui a pouco.";
 }

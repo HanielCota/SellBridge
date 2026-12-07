@@ -9,7 +9,10 @@ import type {
   StoreCredentials,
 } from "../types.ts";
 import { requestShop, type ShopeeContext } from "./client.ts";
-import { SHOPEE_ITEM_BLOCKED_MESSAGE } from "./error-messages.ts";
+import {
+  SHOPEE_ITEM_BLOCKED_MESSAGE,
+  SHOPEE_ITEM_STILL_BEING_CREATED_MESSAGE,
+} from "./error-messages.ts";
 import { recordUnconfirmedChange } from "./failure-list.ts";
 import { uploadOptionImages } from "./images.ts";
 import { shopeeGtin, type VariationBarcode } from "./listing-limits.ts";
@@ -194,7 +197,6 @@ const VARIATIONS_AFTER_CREATION_WAIT_IN_MS = 5_000;
  * variations with "The item is still being created. Please wait 5 seconds before creating
  * variation." (product.error_busi). The refused request took no effect, so it is sent again.
  */
-const STILL_BEING_CREATED_PATTERN = /still being created/i;
 const STILL_BEING_CREATED_WAITS_IN_MS = [5_000, 10_000] as const;
 /** Shopee refused the activation of every item sent, saying nothing about why. */
 const ACTIVATION_REFUSALS = [
@@ -221,7 +223,7 @@ function isItemStatusRefusal(error: unknown): boolean {
 }
 
 function isStillBeingCreated(error: unknown): boolean {
-  return isMarketplaceError(error) && STILL_BEING_CREATED_PATTERN.test(error.message);
+  return isMarketplaceError(error) && error.message === SHOPEE_ITEM_STILL_BEING_CREATED_MESSAGE;
 }
 
 /** False when Shopee answered that the new item is still being created; any other error throws. */

@@ -337,8 +337,7 @@ describe("publishing", () => {
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     await expect(ml.publishProduct(store, product)).rejects.toMatchObject({
       details: { retryable: false },
-      message:
-        "O Mercado Livre respondeu com erro 400. Tente de novo; se continuar, fale com o suporte.",
+      message: "O Mercado Livre não aceitou. Tente de novo daqui a pouco.",
     });
     // The marketplace's own words stay where support reads them.
     expect(warn).toHaveBeenCalledWith(

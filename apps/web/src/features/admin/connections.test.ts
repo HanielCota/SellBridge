@@ -138,7 +138,7 @@ describe("failureText", () => {
     const group = { ...seen, code: "error_param", message: "Item status error" };
 
     expect(failureText("shopee", group)).toBe(
-      'A Shopee recusou a operação e disse: "Item status error" (código error_param). Fale com o suporte do SellBridge informando esse código.',
+      'A Shopee não aceitou. Tente de novo daqui a pouco. A Shopee disse: "Item status error" (código error_param).',
     );
   });
 

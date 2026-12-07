@@ -2323,7 +2323,9 @@ describe("Shopee listing data checked before add_item", () => {
         "POST /api/v2/product/add_item": () => refusal("error_param", "stop here", 400),
       });
 
-      await expect(publishModels(connector, models, groupHooks())).rejects.toThrow("stop here");
+      await expect(publishModels(connector, models, groupHooks())).rejects.toThrow(
+        "A Shopee não aceitou",
+      );
 
       expect(calls.find(({ path }) => path.endsWith("/add_item"))?.json).toMatchObject({
         gtin_code: "7891234567895",

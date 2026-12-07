@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { tikTokShopFixedBy } from "./error-messages.ts";
+import { explainTikTokShopError, tikTokShopFixedBy } from "./error-messages.ts";
 
 describe("tikTokShopFixedBy", () => {
   it("names the supplier for a missing package weight", () => {
@@ -12,5 +12,19 @@ describe("tikTokShopFixedBy", () => {
 
   it("names no one for a price refusal", () => {
     expect(tikTokShopFixedBy(12052073)).toBeNull();
+  });
+});
+
+describe("explainTikTokShopError", () => {
+  it("answers an unknown code in plain Portuguese, without the code", () => {
+    expect(explainTikTokShopError(99_999_999, 400)).toBe(
+      "O TikTok Shop não aceitou. Tente de novo daqui a pouco.",
+    );
+  });
+
+  it("says TikTok Shop did not answer when the refusal has no code", () => {
+    expect(explainTikTokShopError(0, 503)).toBe(
+      "O TikTok Shop não respondeu. Tente de novo daqui a pouco.",
+    );
   });
 });

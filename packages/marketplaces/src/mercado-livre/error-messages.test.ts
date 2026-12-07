@@ -46,14 +46,26 @@ describe("explainMercadoLivreError", () => {
 
   // Decided on 2026-10-25: the screen speaks only Portuguese; the marketplace's own words go to
   // the log, and the code lets support find them.
-  it("names an unknown code for support instead of quoting the marketplace", () => {
+  it("answers an unknown code in plain Portuguese, without the code or the marketplace's words", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.unknownCode, 400)).toBe(
-      "O Mercado Livre recusou o anúncio por um motivo que ainda não sabemos explicar. " +
-        "Fale com o suporte e informe o código item.something.new.",
+      "O Mercado Livre não aceitou este anúncio. Já estamos vendo o motivo.",
     );
   });
 
-  it("leaves out a code that is not a plain identifier and never shows the message", () => {
+  it("says the unknown-reason sentence once when two causes are unknown", () => {
+    const twice = {
+      ...ERROR_FIXTURES.unknownCode,
+      cause: [
+        { ...ERROR_FIXTURES.unknownCode.cause[0], code: "item.first.new" },
+        { ...ERROR_FIXTURES.unknownCode.cause[0], code: "item.second.new" },
+      ],
+    };
+    expect(explainMercadoLivreError(twice, 400)).toBe(
+      "O Mercado Livre não aceitou este anúncio. Já estamos vendo o motivo.",
+    );
+  });
+
+  it("never shows an odd code or the marketplace's message", () => {
     const odd = {
       ...ERROR_FIXTURES.unknownCode,
       cause: [
@@ -61,8 +73,7 @@ describe("explainMercadoLivreError", () => {
       ],
     };
     expect(explainMercadoLivreError(odd, 400)).toBe(
-      "O Mercado Livre recusou o anúncio por um motivo que ainda não sabemos explicar. " +
-        "Fale com o suporte.",
+      "O Mercado Livre não aceitou este anúncio. Já estamos vendo o motivo.",
     );
   });
 
@@ -104,13 +115,15 @@ describe("explainMercadoLivreError", () => {
     );
   });
 
-  it("gives the status and code, in Portuguese, when the body has no cause", () => {
+  it("asks to try again, without the status or code, when a refusal has no cause", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.withoutCause, 400)).toBe(
-      "O Mercado Livre respondeu com erro 400 (código bad_request). " +
-        "Tente de novo; se continuar, fale com o suporte.",
+      "O Mercado Livre não aceitou. Tente de novo daqui a pouco.",
     );
+  });
+
+  it("says Mercado Livre did not answer when it fails on its side", () => {
     expect(explainMercadoLivreError("not json", 502)).toBe(
-      "O Mercado Livre respondeu com erro 502. Tente de novo; se continuar, fale com o suporte.",
+      "O Mercado Livre não respondeu. Tente de novo daqui a pouco.",
     );
   });
 });

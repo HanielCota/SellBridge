@@ -469,7 +469,10 @@ describe("TikTok Shop request errors", () => {
     const error = await caught(connector.listOrders(STORE, NOW));
 
     expect(isMarketplaceAuthError(error)).toBe(false);
-    expect(isAppError(error) && error.message).toMatch(/código 36009004/);
+    expect(isAppError(error) && error.message).toBe(
+      "O TikTok Shop não aceitou. Tente de novo daqui a pouco.",
+    );
+    expect(isAppError(error) && error.details).toMatchObject({ causes: ["36009004"] });
   });
 
   it("retries later on the rate limit code", async () => {
@@ -498,7 +501,10 @@ describe("TikTok Shop request errors", () => {
 
     const error = await caught(connector.listOrders(STORE, NOW));
 
-    expect(isAppError(error) && error.message).toMatch(/código 106001/);
+    expect(isAppError(error) && error.message).toBe(
+      "O TikTok Shop não aceitou. Tente de novo daqui a pouco.",
+    );
+    expect(isAppError(error) && error.details).toMatchObject({ causes: ["106001"] });
   });
 });
 
