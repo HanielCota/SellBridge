@@ -42,6 +42,7 @@ import {
 } from "./auth-rate-limit.ts";
 import { sharedRateLimitStore } from "./queues.ts";
 import { environment } from "./environment.ts";
+import type { EmailAccount } from "@sellbridge/shared/mailer";
 import { sendEmail } from "./mailer.ts";
 import { findFirstOrganizationId } from "./membership.ts";
 import { findVisitingStaff } from "./visiting-staff.ts";
@@ -261,6 +262,16 @@ function googleProvider() {
   };
 }
 
+/** The customer an account e-mail is about; a failed lookup only costs the link on Problemas. */
+async function emailAccountOf(userId: string): Promise<EmailAccount> {
+  try {
+    return { userId, tenantId: await findFirstOrganizationId(userId) };
+  } catch (error) {
+    logger.warn("email.account_lookup_failed", { userId, error });
+    return { userId, tenantId: null };
+  }
+}
+
 async function sendResetPasswordEmail({
   user,
   url,
@@ -273,6 +284,7 @@ async function sendResetPasswordEmail({
     await sendEmail({
       to: user.email,
       category: "account_access",
+      account: await emailAccountOf(user.id),
       ...renderActionEmail(teamInviteEmail(url), environment.APP_URL),
     });
     return;
@@ -292,10 +304,21 @@ async function sendResetPasswordEmail({
     },
     environment.APP_URL,
   );
-  await sendEmail({ to: user.email, category: "account_access", ...email });
+  await sendEmail({
+    to: user.email,
+    category: "account_access",
+    account: await emailAccountOf(user.id),
+    ...email,
+  });
 }
 
-async function sendVerificationEmail({ user, url }: { user: { email: string }; url: string }) {
+async function sendVerificationEmail({
+  user,
+  url,
+}: {
+  user: { id: string; email: string };
+  url: string;
+}) {
   const email = renderActionEmail(
     {
       subject: "Confirme seu e-mail no SellBridge",
@@ -311,14 +334,19 @@ async function sendVerificationEmail({ user, url }: { user: { email: string }; u
     },
     environment.APP_URL,
   );
-  await sendEmail({ to: user.email, category: "account_sign_up", ...email });
+  await sendEmail({
+    to: user.email,
+    category: "account_sign_up",
+    account: await emailAccountOf(user.id),
+    ...email,
+  });
 }
 
 /**
  * A sign-up with an address that already has an account answers like a new one, so the page never
  * tells which e-mails exist; the mailbox owner learns it here instead.
  */
-async function sendExistingAccountEmail({ user }: { user: { email: string } }) {
+async function sendExistingAccountEmail({ user }: { user: { id: string; email: string } }) {
   const email = renderActionEmail(
     {
       subject: "Você já tem uma conta no SellBridge",
@@ -334,7 +362,12 @@ async function sendExistingAccountEmail({ user }: { user: { email: string } }) {
     },
     environment.APP_URL,
   );
-  await sendEmail({ to: user.email, category: "account_sign_up", ...email });
+  await sendEmail({
+    to: user.email,
+    category: "account_sign_up",
+    account: await emailAccountOf(user.id),
+    ...email,
+  });
 }
 
 const E_MAIL_SIGN_IN_PATH = "/sign-in/email";
