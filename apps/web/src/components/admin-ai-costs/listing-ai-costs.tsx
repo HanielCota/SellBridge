@@ -1,10 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AdminRowsSkeleton } from "@/components/admin-console/admin-rows-skeleton";
 import { AdminPanel } from "@/components/admin-console";
 import { Button } from "@/components/ui/button";
 import { TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatAiCost, totalAiCost } from "@/features/admin-settings/listing-ai-cost-format";
-import { getListingAiCosts } from "@/features/admin-settings/listing-ai-costs.functions";
+import { formatAiCost, totalAiCost } from "@/features/admin-ai-costs/listing-ai-cost-format";
+import { AI_COSTS_ACCESS_QUERY_KEY } from "@/features/admin-ai-costs/ai-costs-queries";
+import { getListingAiCosts } from "@/features/admin-ai-costs/listing-ai-costs.functions";
+import { errorMessage } from "@/lib/errors";
 
 const number = new Intl.NumberFormat("pt-BR");
 const title = "Custos de IA por revendedor";
@@ -51,6 +53,26 @@ function PlatformTotal({ rows }: { rows: readonly ResellerCost[] }) {
   );
 }
 
+function CostsError({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  const queryClient = useQueryClient();
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <output>{errorMessage(error)}</output>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          // Past the 30 minutes the server refuses: checking access brings the password back.
+          void queryClient.invalidateQueries({ queryKey: AI_COSTS_ACCESS_QUERY_KEY });
+          onRetry();
+        }}
+      >
+        Tentar de novo
+      </Button>
+    </div>
+  );
+}
+
 /* oxlint-disable jsx-a11y/no-noninteractive-tabindex -- The overflow region needs keyboard scrolling. */
 export function ListingAiCosts() {
   const query = useQuery({
@@ -67,12 +89,7 @@ export function ListingAiCosts() {
     >
       {query.isPending ? <AdminRowsSkeleton label="Carregando custos" rows={3} /> : null}
       {query.isError ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <output>Não foi possível atualizar os custos de IA.</output>
-          <Button variant="outline" size="sm" onClick={() => void query.refetch()}>
-            Tentar de novo
-          </Button>
-        </div>
+        <CostsError error={query.error} onRetry={() => void query.refetch()} />
       ) : null}
       {query.data?.length === 0 ? <p>Nenhum consumo de IA registrado nesse período.</p> : null}
       {query.data?.length ? <PlatformTotal rows={query.data} /> : null}
