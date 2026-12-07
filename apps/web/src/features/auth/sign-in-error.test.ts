@@ -3,7 +3,11 @@ import {
   CONFIRMATION_CALLBACK_URL,
   confirmationCallbackUrl,
   confirmationLinkNotice,
+  confirmationLinkOutcomeOf,
+  EMAIL_DAILY_LIMIT_CODE,
+  isEmailDailyLimit,
   isUnconfirmedEmail,
+  resendFailureMessage,
   signInErrorMessage,
   tooManyAttemptsMessage,
 } from "./sign-in-error";
@@ -103,5 +107,42 @@ describe("confirmationCallbackUrl", () => {
     expect(url.pathname).toBe("/login");
     expect(url.searchParams.get("emailConfirmado")).toBe("true");
     expect(url.searchParams.get("redirect")).toBe("/fornecedor/convite/abc.123.def");
+  });
+});
+
+describe("confirmationLinkOutcomeOf", () => {
+  it("reads what the server did with the new link", () => {
+    const failure = { status: 403, code: "EMAIL_NOT_VERIFIED", confirmationLink: "daily_limit" };
+
+    expect(confirmationLinkOutcomeOf(failure)).toBe("daily_limit");
+  });
+
+  it("assumes the link went out when the server does not say", () => {
+    expect(confirmationLinkOutcomeOf({ status: 403, code: "EMAIL_NOT_VERIFIED" })).toBe("sent");
+  });
+
+  it("ignores an outcome it does not know", () => {
+    expect(confirmationLinkOutcomeOf({ status: 403, confirmationLink: "later" })).toBe("sent");
+  });
+});
+
+describe("resending the confirmation link", () => {
+  it("tells the daily limit apart from other refusals", () => {
+    const limit = { status: 429, code: EMAIL_DAILY_LIMIT_CODE };
+    const tooFast = { status: 429 };
+
+    expect([isEmailDailyLimit(limit), isEmailDailyLimit(tooFast)]).toEqual([true, false]);
+  });
+
+  it("asks to wait a minute after too many taps in a row", () => {
+    expect(resendFailureMessage({ status: 429 })).toBe(
+      "Você pediu vários links seguidos. Espere 1 minuto e peça de novo.",
+    );
+  });
+
+  it("asks to try again shortly for any other failure", () => {
+    expect(resendFailureMessage({ status: 500 })).toBe(
+      "Não foi possível reenviar o e-mail. Tente de novo em instantes.",
+    );
   });
 });

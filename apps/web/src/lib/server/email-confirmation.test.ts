@@ -20,6 +20,16 @@ describe("createSendCooldown", () => {
     expect(later).toBe(true);
   });
 
+  it("lets the next try through when the last one sent nothing", () => {
+    const cooldown = createSendCooldown();
+    cooldown.tryStart("dono@exemplo.com.br", 0);
+
+    cooldown.release("Dono@Exemplo.com.br ");
+    const retry = cooldown.tryStart("dono@exemplo.com.br", 1_000);
+
+    expect(retry).toBe(true);
+  });
+
   it("keeps other addresses independent", () => {
     const cooldown = createSendCooldown();
     cooldown.tryStart("dono@exemplo.com.br", 0);

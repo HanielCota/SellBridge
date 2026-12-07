@@ -1,6 +1,9 @@
 import { LetterIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
-import { useResendConfirmation } from "@/components/auth/resend-confirmation-button";
+import {
+  EmailDailyLimitMessage,
+  useResendConfirmation,
+} from "@/components/auth/resend-confirmation-button";
 import { Button } from "@/components/ui/button";
 import { CONFIRMATION_LINK_LIFETIME_TEXT } from "@/features/auth/confirmation-link";
 
@@ -27,16 +30,23 @@ export function UnconfirmedEmailCard({ email }: { email: string }) {
           por {CONFIRMATION_LINK_LIFETIME_TEXT}. Venceu ou não chegou? Peça um novo.
         </p>
       </div>
-      <Button
-        type="button"
-        variant="outline"
-        size="lg"
-        className="w-full sm:w-auto"
-        disabled={resend.isPending}
-        onClick={() => resend.mutate()}
-      >
-        {resend.isPending ? "Enviando…" : "Reenviar link"}
-      </Button>
+      {resend.dailyLimitReached ? (
+        <EmailDailyLimitMessage
+          email={email}
+          className="text-sm text-muted-foreground sm:col-span-3"
+        />
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          size="lg"
+          className="w-full sm:w-auto"
+          disabled={resend.isSending}
+          onClick={resend.send}
+        >
+          {resend.isSending ? "Enviando…" : "Reenviar link"}
+        </Button>
+      )}
     </section>
   );
 }

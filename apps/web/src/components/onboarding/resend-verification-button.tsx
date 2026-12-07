@@ -1,7 +1,10 @@
 import { ArrowRightIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { getRouteApi } from "@tanstack/react-router";
-import { useResendConfirmation } from "@/components/auth/resend-confirmation-button";
+import {
+  EmailDailyLimitMessage,
+  useResendConfirmation,
+} from "@/components/auth/resend-confirmation-button";
 import { Button } from "@/components/ui/button";
 
 const appRoute = getRouteApi("/_app");
@@ -20,9 +23,17 @@ export function ResendVerificationButton({
     "/dashboard",
     "Enviamos o link de confirmação para o seu e-mail.",
   );
+  if (resend.dailyLimitReached) {
+    return (
+      <EmailDailyLimitMessage
+        email={session.user.email}
+        className="text-sm text-muted-foreground"
+      />
+    );
+  }
   return (
-    <Button className={className} disabled={resend.isPending} onClick={() => resend.mutate()}>
-      {resend.isPending ? "Enviando…" : label}
+    <Button className={className} disabled={resend.isSending} onClick={resend.send}>
+      {resend.isSending ? "Enviando…" : label}
       <Icon icon={ArrowRightIcon} aria-hidden="true" />
     </Button>
   );

@@ -42,7 +42,7 @@ import {
 } from "./auth-rate-limit.ts";
 import { sharedRateLimitStore } from "./queues.ts";
 import { environment } from "./environment.ts";
-import type { EmailAccount } from "@sellbridge/shared/mailer";
+import { type EmailAccount, emailDailyCapResetsAt } from "@sellbridge/shared/mailer";
 import { sendEmail } from "./mailer.ts";
 import { findFirstOrganizationId } from "./membership.ts";
 import { findVisitingStaff } from "./visiting-staff.ts";
@@ -53,6 +53,8 @@ import { teamInviteEmail } from "../../features/admin/team-invite-email.ts";
 import { isOwnAvatarImage } from "../../features/profile/avatar-key.ts";
 import {
   CONFIRMATION_CALLBACK_URL,
+  type ConfirmationLinkOutcome,
+  EMAIL_DAILY_LIMIT_CODE,
   EMAIL_NOT_CONFIRMED_CODE,
 } from "../../features/auth/sign-in-error.ts";
 import {
@@ -334,12 +336,34 @@ async function sendVerificationEmail({
     },
     environment.APP_URL,
   );
-  await sendEmail({
-    to: user.email,
-    category: "account_sign_up",
-    account: await emailAccountOf(user.id),
-    ...email,
+  try {
+    await sendEmail({
+      to: user.email,
+      category: "account_sign_up",
+      account: await emailAccountOf(user.id),
+      ...email,
+    });
+  } catch (error) {
+    throw confirmationEmailRefusal(error);
+  }
+}
+
+/**
+ * The daily cap reaches the person as its own code, so "send again" and the sign-in can say a new
+ * link only goes out tomorrow. Only an unconfirmed account gets this far, never an unknown address.
+ */
+function confirmationEmailRefusal(error: unknown): unknown {
+  if (emailDailyCapResetsAt(error) === null) {
+    return error;
+  }
+  return new APIError("TOO_MANY_REQUESTS", {
+    code: EMAIL_DAILY_LIMIT_CODE,
+    message: "Hoje já mandamos o máximo de e-mails para este endereço.",
   });
+}
+
+function isEmailDailyLimitRefusal(error: unknown): boolean {
+  return isAPIError(error) && error.body?.code === EMAIL_DAILY_LIMIT_CODE;
 }
 
 /**
@@ -375,18 +399,25 @@ const E_MAIL_SIGN_IN_PATH = "/sign-in/email";
 const confirmationLinkCooldown = createSendCooldown();
 
 /** The refusal below must happen even when the mailer is down: the failure is only logged. */
-async function sendConfirmationLink(email: string): Promise<void> {
+async function sendConfirmationLink(email: string): Promise<ConfirmationLinkOutcome> {
   // Server calls skip Better Auth's rate limit, so repeated sign-ins must not flood the mailbox.
   if (!confirmationLinkCooldown.tryStart(email, Date.now())) {
     logger.info("auth.confirmation_link_cooling_down");
-    return;
+    return "recently_sent";
   }
   try {
     await auth.api.sendVerificationEmail({
       body: { email, callbackURL: CONFIRMATION_CALLBACK_URL },
     });
+    return "sent";
   } catch (error) {
+    confirmationLinkCooldown.release(email);
+    if (isEmailDailyLimitRefusal(error)) {
+      // The mailer already logged the refusal and told the team.
+      return "daily_limit";
+    }
     logger.error("auth.confirmation_link_failed", { error });
+    return "failed";
   }
 }
 
@@ -409,11 +440,15 @@ async function refuseUnconfirmedSession(session: { userId: string }): Promise<vo
   if (!mustConfirmBeforeSession(account, impersonatorOf(session) !== null)) {
     return;
   }
-  await sendConfirmationLink(account.email);
-  logger.info("auth.session_waits_for_email_confirmation", { userId: session.userId });
+  const confirmationLink = await sendConfirmationLink(account.email);
+  logger.info("auth.session_waits_for_email_confirmation", {
+    userId: session.userId,
+    confirmationLink,
+  });
   throw new APIError("FORBIDDEN", {
     code: EMAIL_NOT_CONFIRMED_CODE,
     message: "Confirme seu e-mail para entrar.",
+    confirmationLink,
   });
 }
 

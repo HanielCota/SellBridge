@@ -26,6 +26,7 @@ const MAX_TRACKED_ADDRESSES = 1_000;
 /**
  * Lets one confirmation link per address go out per minute. Kept in memory and capped: a restart
  * only allows one extra e-mail, and the oldest addresses are dropped when the cap is reached.
+ * `release` forgets a try that sent nothing, so the next sign-in says what really happens.
  */
 export function createSendCooldown() {
   const lastSentAt = new Map<string, number>();
@@ -45,6 +46,9 @@ export function createSendCooldown() {
       }
       lastSentAt.set(key, nowInMs);
       return true;
+    },
+    release(email: string): void {
+      lastSentAt.delete(email.trim().toLowerCase());
     },
   };
 }
