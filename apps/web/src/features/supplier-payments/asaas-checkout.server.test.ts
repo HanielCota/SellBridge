@@ -203,6 +203,30 @@ describe("openAsaasCheckout", () => {
     expect(problems[0]?.message).toContain("2000123");
   });
 
+  it("tells the team Asaas asked to wait, not that it refused, when the account is over its limits", async () => {
+    mocks.openCharge.mockRejectedValue(
+      new AsaasError("Asaas answered 400 on /v3/payments", {
+        status: 400,
+        path: "/v3/payments",
+        issues: [
+          "Serviço temporariamente indisponível devido a excesso de consultas. Tente novamente mais tarde.",
+        ],
+      }),
+    );
+    let refusal: unknown = null;
+
+    const problems = await problemsLoggedBy(async () => {
+      refusal = await openAsaasCheckout(checkout).catch((error: unknown) => error);
+    }, "web");
+
+    expect(String(refusal)).toMatch(/Tente de novo em alguns minutos/);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({ event: "asaas.supplier_payment_rate_limited" });
+    expect(problems[0]?.message).toContain("pediu para esperar");
+    expect(problems[0]?.message).toContain("Nada foi cobrado");
+    expect(problems[0]?.message).not.toContain("cai na mesma recusa");
+  });
+
   it("keeps a passing Asaas outage off the problems page", async () => {
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     mocks.openCharge.mockRejectedValue(

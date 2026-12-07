@@ -523,3 +523,40 @@ describe("problemAreaOf", () => {
     expect(problemAreaOf(event, queue)).toBe(area);
   });
 });
+
+function capFor(userId: string, tenantId: string) {
+  return captureProblem(
+    entry("error", "email.recipient_daily_cap_reached", {
+      reason: "Este cliente pediu o máximo de e-mails de confirmação de hoje.",
+      userId,
+      tenantId,
+      problemKey: userId,
+    }),
+    "web",
+    OCCURRED_AT,
+  );
+}
+
+describe("captureProblem with Better Auth ids", () => {
+  const accountId = "Xk3mQ9vT2pLw8RzN4bHc7YdF1sGjA6eU";
+  const otherAccountId = "Qe7nB2xR9kLp4TzW8mHc3VdJ6sFgY1aN";
+
+  it("links the problem to the account a Better Auth id names", () => {
+    const problem = capFor(accountId, otherAccountId);
+
+    expect(problem?.tenantId).toBe(otherAccountId);
+  });
+
+  it("keeps each account's case on its own row", () => {
+    const first = capFor(accountId, accountId);
+    const second = capFor(otherAccountId, otherAccountId);
+
+    expect(first?.fingerprint).not.toBe(second?.fingerprint);
+  });
+
+  it("drops a tenant id that is not a record id", () => {
+    const problem = capFor(accountId, "dona@exemplo.com.br");
+
+    expect(problem?.tenantId).toBeNull();
+  });
+});

@@ -61,6 +61,24 @@ function accountLoader(database: Database) {
 
 type LoadAccount = ReturnType<typeof accountLoader>;
 
+/**
+ * Asaas counts every read against each account's limits (25 thousand requests in 12 hours,
+ * docs.asaas.com, 07/12/2026), and its notices already update most payments: one read back within
+ * this long waits for a later round, so a round every few minutes does not spend them all.
+ */
+export const ASAAS_RECHECK_EVERY_IN_MS = 60 * 60 * 1000;
+/** A payment this recent is still read every round: its reseller is likely paying right now. */
+export const ASAAS_FRESH_FOR_IN_MS = 60 * 60 * 1000;
+
+/** Suppliers whose Asaas account asked to wait in this round: their other payments wait too. */
+type PausedSuppliers = Set<string>;
+
+function pauseOnWait(paused: PausedSuppliers, supplierId: string, error: unknown): void {
+  if (isAsaasError(error) && error.rateLimited) {
+    paused.add(supplierId);
+  }
+}
+
 /** Asaas unreachable or the account's key refused: this payment waits for the next round. */
 function isDeferrable(error: unknown): boolean {
   return isAsaasError(error) || error instanceof AsaasAccountUnavailableError;
@@ -89,6 +107,7 @@ async function reconcileOne(
     loadAccount: LoadAccount;
     now: Date;
     deferrals: PaymentDeferrals;
+    paused: PausedSuppliers;
   },
 ): Promise<void> {
   // Marked first: a payment that keeps failing still gives way to the others next round.
@@ -107,6 +126,7 @@ async function reconcileOne(
       reportCheckFailed(input.payment, error);
       return;
     }
+    pauseOnWait(input.paused, input.payment.supplierId, error);
     await input.deferrals.deferred("asaas.reconcile_deferred", input.payment.id, error);
     return;
   }
@@ -125,6 +145,7 @@ async function closeOne(
     loadAccount: LoadAccount;
     now: Date;
     deferrals: PaymentDeferrals;
+    paused: PausedSuppliers;
   },
 ): Promise<boolean> {
   const { payment } = input;
@@ -146,6 +167,7 @@ async function closeOne(
       reportCheckFailed(payment, error);
       return false;
     }
+    pauseOnWait(input.paused, payment.supplierId, error);
     await input.deferrals.deferred("asaas.close_deferred", payment.id, error);
     return false;
   }
@@ -189,7 +211,13 @@ async function freshHeld(
 
 async function settleOne(
   context: AsaasContext,
-  input: { held: HeldPayment; loadAccount: LoadAccount; now: Date; deferrals: PaymentDeferrals },
+  input: {
+    held: HeldPayment;
+    loadAccount: LoadAccount;
+    now: Date;
+    deferrals: PaymentDeferrals;
+    paused: PausedSuppliers;
+  },
 ): Promise<HeldMoneyOutcome["kind"] | null> {
   const { payment } = input.held;
   await markShipmentPaymentChecked(context.database, { paymentId: payment.id, now: input.now });
@@ -225,9 +253,40 @@ async function settleOne(
       reportCheckFailed(payment, error);
       return null;
     }
+    pauseOnWait(input.paused, payment.supplierId, error);
     await input.deferrals.deferred("asaas.settle_deferred", payment.id, error);
     return null;
   }
+}
+
+/** Reads back the open charges a notice may have missed; returns how many were listed. */
+async function reconcileOpen(
+  context: AsaasContext,
+  input: {
+    loadAccount: LoadAccount;
+    now: Date;
+    deferrals: PaymentDeferrals;
+    paused: PausedSuppliers;
+  },
+): Promise<number> {
+  const open = await listShipmentPaymentsToReconcile(context.database, {
+    provider: "asaas",
+    now: input.now,
+    recheckForInMs: RECHECK_UNPAID_FOR_IN_MS,
+    limit: SUPPLIER_PAYMENT_BATCH,
+    spacing: {
+      checkedBefore: new Date(input.now.getTime() - ASAAS_RECHECK_EVERY_IN_MS),
+      freshSince: new Date(input.now.getTime() - ASAAS_FRESH_FOR_IN_MS),
+    },
+  });
+  // One at a time: each supplier account has its own limits at Asaas.
+  for (const payment of open) {
+    if (input.paused.has(payment.supplierId)) {
+      continue;
+    }
+    await reconcileOne(context, { ...input, payment });
+  }
+  return open.length;
 }
 
 /**
@@ -250,30 +309,31 @@ export function createAsaasPaymentProcessor(dependencies: AsaasPaymentDependenci
       provider: "asaas",
       limit: SUPPLIER_PAYMENT_BATCH,
     });
+    const paused: PausedSuppliers = new Set();
     let checkoutsClosed = 0;
     for (const payment of unpayable) {
-      if (await closeOne(context, { payment, loadAccount, now, deferrals })) {
+      if (paused.has(payment.supplierId)) {
+        continue;
+      }
+      if (await closeOne(context, { payment, loadAccount, now, deferrals, paused })) {
         checkoutsClosed += 1;
       }
     }
-    const open = await listShipmentPaymentsToReconcile(context.database, {
-      provider: "asaas",
-      now,
-      recheckForInMs: RECHECK_UNPAID_FOR_IN_MS,
+    const checked = await reconcileOpen(context, { loadAccount, now, deferrals, paused });
+    const held = await listHeldPayments(context.database, {
       limit: SUPPLIER_PAYMENT_BATCH,
+      checkedBefore: new Date(now.getTime() - ASAAS_RECHECK_EVERY_IN_MS),
     });
-    // One at a time: each supplier account has its own limits at Asaas.
-    for (const payment of open) {
-      await reconcileOne(context, { payment, loadAccount, now, deferrals });
-    }
-    const held = await listHeldPayments(context.database, { limit: SUPPLIER_PAYMENT_BATCH });
     const outcomes: (HeldMoneyOutcome["kind"] | null)[] = [];
     for (const item of held) {
-      outcomes.push(await settleOne(context, { held: item, loadAccount, now, deferrals }));
+      if (paused.has(item.payment.supplierId)) {
+        continue;
+      }
+      outcomes.push(await settleOne(context, { held: item, loadAccount, now, deferrals, paused }));
     }
     deferrals.report();
     const round: AsaasPaymentRound = {
-      checked: open.length,
+      checked,
       checkoutsClosed,
       held: held.length,
       released: outcomes.filter((kind) => kind === "released").length,

@@ -12,6 +12,8 @@ const readerAnswerSchema = z.discriminatedUnion("kind", [
   // Shopee asks where to pick the parcel up: that confirmation is a page of its own.
   z.object({ kind: z.literal("pickup"), message: z.string() }),
   z.object({ kind: z.literal("refused"), message: z.string() }),
+  // The marketplace is still preparing the label: the window asks again by itself.
+  z.object({ kind: z.literal("waiting") }),
 ]);
 export type LabelReaderAnswer = z.infer<typeof readerAnswerSchema>;
 
@@ -26,7 +28,8 @@ export function labelReaderResponse(answer: LabelReaderAnswer, status: number): 
   });
 }
 
-export type FetchedLabel = { kind: "file"; file: File } | { kind: "pickup"; message: string };
+export type FetchedLabel =
+  { kind: "file"; file: File } | { kind: "pickup"; message: string } | { kind: "waiting" };
 
 const UNREADABLE_ANSWER = "Não conseguimos buscar a etiqueta agora. Tente de novo em instantes.";
 
@@ -43,8 +46,8 @@ export function labelRequestInit(marketplace: LabelMarketplace): RequestInit {
 }
 
 /**
- * The order's marketplace label as a file the label reader takes, or the pickup confirmation
- * Shopee wants first.
+ * The order's marketplace label as a file the label reader takes, the pickup confirmation
+ * Shopee wants first, or word that the marketplace is still preparing it.
  *
  * @throws {AppError} With the marketplace's reason when the label cannot be issued.
  */
@@ -71,6 +74,9 @@ function readerAnswer(body: unknown): FetchedLabel {
   }
   if (parsed.data.kind === "pickup") {
     return { kind: "pickup", message: parsed.data.message };
+  }
+  if (parsed.data.kind === "waiting") {
+    return { kind: "waiting" };
   }
   throw validationError(parsed.data.message);
 }

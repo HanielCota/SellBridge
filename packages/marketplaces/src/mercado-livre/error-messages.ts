@@ -68,6 +68,13 @@ export const DESCRIPTION_NOT_PLAIN_TEXT =
   "A descrição tem caracteres que o Mercado Livre não aceita (emojis, HTML ou símbolos especiais). Fale com o suporte para deixar só texto simples na descrição.";
 
 /**
+ * A fashion item needs a size chart of the seller's account (see `size-chart.ts`). Until the
+ * supplier can fill the measures, the reseller creates the chart on Mercado Livre.
+ */
+export const SIZE_CHART_MISSING =
+  "Este produto de moda precisa de uma tabela de medidas no Mercado Livre, e sua conta ainda não tem uma que sirva para ele (mesma marca, gênero e tamanho). Crie a tabela de medidas no Mercado Livre e publique de novo.";
+
+/**
  * Package refusals, from the "Atributos de Dimensões do Pacote" section of the official
  * "Atributos" page (developers.mercadolivre.com.br/pt_br/atributos, read on 2026-11-16).
  */
@@ -98,6 +105,7 @@ const EXPLANATIONS: Readonly<Record<string, (cause: MercadoLivreCause) => string
     `O título é curto demais para o Mercado Livre. Inclua mais características do produto no título ${AGAIN}`,
   "invalid.title.gender": () =>
     `O título fala de um gênero diferente do informado na ficha do produto. Ajuste o título ${AGAIN}`,
+  "missing.fashion_grid.grid_id.values": () => SIZE_CHART_MISSING,
   "item.description.type.invalid": () => DESCRIPTION_NOT_PLAIN_TEXT,
   "item.descriptions.length_exceeded": () =>
     `A descrição passou do limite de caracteres do Mercado Livre. Encurte a descrição ${AGAIN}`,

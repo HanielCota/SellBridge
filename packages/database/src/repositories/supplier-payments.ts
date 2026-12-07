@@ -707,13 +707,28 @@ const RECHECKED_UNPAID_STATUSES: ShipmentPaymentStatus[] = ["pending", "rejected
 /**
  * Parcel payments whose provider status may have moved without a notice reaching SellBridge:
  * every payment under review, and the unpaid ones whose latest checkout closed less than
- * `recheckForInMs` ago. The least recently checked come first.
+ * `recheckForInMs` ago. The least recently checked come first. With `spacing`, a payment checked
+ * since `checkedBefore` waits for a later round, unless it was created since `freshSince`.
  */
 export async function listShipmentPaymentsToReconcile(
   database: Database,
-  input: { provider: PaymentProvider; now: Date; recheckForInMs: number; limit: number },
+  input: {
+    provider: PaymentProvider;
+    now: Date;
+    recheckForInMs: number;
+    limit: number;
+    spacing?: { checkedBefore: Date; freshSince: Date };
+  },
 ): Promise<ShipmentPayment[]> {
   const windowStart = new Date(input.now.getTime() - input.recheckForInMs);
+  const due =
+    input.spacing === undefined
+      ? undefined
+      : or(
+          isNull(shipmentPayments.checkedAt),
+          lt(shipmentPayments.checkedAt, input.spacing.checkedBefore),
+          gt(shipmentPayments.createdAt, input.spacing.freshSince),
+        );
   return database
     .select()
     .from(shipmentPayments)
@@ -728,6 +743,7 @@ export async function listShipmentPaymentsToReconcile(
             gt(shipmentPayments.checkoutExpiresAt, windowStart),
           ),
         ),
+        due,
       ),
     )
     .orderBy(sql`${shipmentPayments.checkedAt} asc nulls first`, asc(shipmentPayments.id))

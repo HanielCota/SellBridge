@@ -20,12 +20,27 @@ export function mustConfirmBeforeSession(
   return account.emailConfirmationRequired && !account.emailVerified;
 }
 
+/**
+ * What a new sign-up with an address that already has an account sends. Still waiting for its
+ * link, the account gets the link again: "you already have an account, sign in" would only lead
+ * to a sign-in that asks for the link anyway.
+ */
+export function existingAccountSignUpEmail(
+  account: EmailConfirmationState,
+): "confirmation_link" | "existing_account" {
+  if (mustConfirmBeforeSession(account, false)) {
+    return "confirmation_link";
+  }
+  return "existing_account";
+}
+
 const SEND_COOLDOWN_IN_MS = 60_000;
 const MAX_TRACKED_ADDRESSES = 1_000;
 
 /**
  * Lets one confirmation link per address go out per minute. Kept in memory and capped: a restart
  * only allows one extra e-mail, and the oldest addresses are dropped when the cap is reached.
+ * `release` forgets a try that sent nothing, so the next sign-in says what really happens.
  */
 export function createSendCooldown() {
   const lastSentAt = new Map<string, number>();
@@ -45,6 +60,9 @@ export function createSendCooldown() {
       }
       lastSentAt.set(key, nowInMs);
       return true;
+    },
+    release(email: string): void {
+      lastSentAt.delete(email.trim().toLowerCase());
     },
   };
 }

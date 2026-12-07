@@ -117,20 +117,65 @@ describe("image", () => {
   });
 });
 
+function error(code: string | null, type: string | null = null) {
+  return { code, type };
+}
+
 describe("providerRefusal", () => {
   it("tells a credit that ran out from a passing rate limit", () => {
-    expect(providerRefusal(429, "insufficient_quota")).toBe("out_of_credit");
-    expect(providerRefusal(402, null)).toBe("out_of_credit");
-    expect(providerRefusal(429, "rate_limit_exceeded")).toBe("unavailable");
+    expect(providerRefusal(429, error("insufficient_quota"))).toBe("out_of_credit");
+    expect(providerRefusal(402, error(null))).toBe("out_of_credit");
+    expect(providerRefusal(429, error("rate_limit_exceeded", "rate_limit_error"))).toBe(
+      "rate_limited",
+    );
+    expect(providerRefusal(429, error(null))).toBe("rate_limited");
+  });
+
+  it("reads the credit and spend limit codes OpenAI answers today", () => {
+    expect(providerRefusal(429, error("credit_balance_exhausted", "insufficient_quota"))).toBe(
+      "out_of_credit",
+    );
+    expect(providerRefusal(429, error("organization_spend_limit_exceeded"))).toBe("out_of_credit");
+    expect(providerRefusal(429, error("project_spend_limit_exceeded"))).toBe("out_of_credit");
+    expect(providerRefusal(429, error("api_key_spend_limit_exceeded"))).toBe("out_of_credit");
+    expect(providerRefusal(429, error("organization_usage_limit_exceeded"))).toBe("out_of_credit");
+    expect(providerRefusal(429, error("a_new_billing_code", "insufficient_quota"))).toBe(
+      "out_of_credit",
+    );
   });
 
   it("treats 401 and 403 as a refused key", () => {
-    expect(providerRefusal(401, "invalid_api_key")).toBe("key_refused");
-    expect(providerRefusal(403, null)).toBe("key_refused");
+    expect(providerRefusal(401, error("invalid_api_key"))).toBe("key_refused");
+    expect(providerRefusal(403, error(null))).toBe("key_refused");
+  });
+
+  it("treats a server error as passing", () => {
+    expect(providerRefusal(503, error("server_is_overloaded", "service_unavailable_error"))).toBe(
+      "unavailable",
+    );
   });
 });
 
 describe("a refused image request", () => {
+  it("says the OpenAI credit ran out when the answer is credit_balance_exhausted", async () => {
+    const fetchImplementation = vi.fn<typeof fetch>(async () =>
+      Response.json(
+        { error: { code: "credit_balance_exhausted", type: "insufficient_quota" } },
+        { status: 429 },
+      ),
+    );
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const photo = { angle: "front", whiteBackground: true } as const;
+
+    const request = provider.image({ bytes: PNG, mimeType: "image/png" }, photo);
+
+    await expect(request).rejects.toMatchObject({
+      provider: "OpenAI",
+      refusal: "out_of_credit",
+      errorCode: { code: "credit_balance_exhausted", type: "insufficient_quota" },
+    });
+  });
+
   it("says the OpenAI credit ran out when the answer is insufficient_quota", async () => {
     const fetchImplementation = vi.fn<typeof fetch>(async () =>
       Response.json(

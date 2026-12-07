@@ -3,6 +3,7 @@ import { and, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import {
   listingAiDrafts as drafts,
+  listingTargets,
   listings,
   organization,
   supplierProducts,
@@ -135,6 +136,60 @@ export async function reserveAutomaticListingAiDraft(
   }
 
   return { outcome: "reserved", id: reserved.id };
+}
+
+/**
+ * Takes one more automatic run for a photo a waiting publication still needs. Unlike the screen's
+ * run it may follow failed ones; the partial unique index turns a run already pending or ready
+ * into `already_started`, so two publications of the product never pay twice.
+ */
+export async function reserveAutomaticListingAiRetry(
+  database: Database,
+  request: ListingAiDraftKey & Pick<Draft, "model" | "sourceImageUrl">,
+): Promise<ListingAiAutomaticReservation> {
+  await expireStalePending(database, request.tenantId, request.supplierProductId);
+  const [reserved] = await database
+    .insert(drafts)
+    .values({ ...request, attempt: LISTING_AI_AUTOMATIC_ATTEMPT })
+    .onConflictDoNothing()
+    .returning({ id: drafts.id });
+
+  if (reserved === undefined) {
+    return { outcome: "already_started" };
+  }
+
+  return { outcome: "reserved", id: reserved.id };
+}
+
+/**
+ * Whether the AI photos are stopped by a lack of credit (the newest photo run failed for it), and
+ * how many publications wait for their cover meanwhile, for the team's notice in Problemas.
+ *
+ * @param waitingReason - The reason a publication waiting for its AI cover carries.
+ */
+export async function findListingsHeldWithoutAiCredit(
+  database: Database,
+  waitingReason: string,
+): Promise<{ creditRanOut: boolean; held: number }> {
+  const [newest] = await database
+    .select({ status: drafts.status, failureReason: drafts.failureReason })
+    .from(drafts)
+    .where(eq(drafts.kind, "photo"))
+    .orderBy(desc(drafts.createdAt))
+    .limit(1);
+  const creditRanOut = newest?.status === "failed" && newest.failureReason === "out_of_credit";
+
+  if (creditRanOut) {
+    const [waiting] = await database
+      .select({ held: sql<number>`count(*)`.mapWith(Number) })
+      .from(listingTargets)
+      .where(
+        and(eq(listingTargets.status, "pending"), eq(listingTargets.errorReason, waitingReason)),
+      );
+    return { creditRanOut, held: waiting?.held ?? 0 };
+  }
+
+  return { creditRanOut, held: 0 };
 }
 
 /**

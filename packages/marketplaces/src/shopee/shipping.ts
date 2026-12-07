@@ -66,7 +66,15 @@ const shippingParametersSchema = z.object({
     .nullish(),
 });
 
-const trackingSchema = z.object({ tracking_number: z.string().nullish() });
+/** After creating a document, Shopee usually finishes it within seconds: check a few times. */
+const DOCUMENT_CHECKS_AFTER_CREATE = 4;
+const DOCUMENT_CHECK_INTERVAL_IN_MS = 2_000;
+const LOGGED_SHOPEE_TEXT_LENGTH = 300;
+
+const trackingSchema = z.object({
+  tracking_number: z.string().nullish(),
+  hint: z.string().nullish(),
+});
 const documentResultSchema = z.object({
   result_list: z.array(
     z.object({
@@ -74,6 +82,7 @@ const documentResultSchema = z.object({
       package_number: z.string().nullish(),
       status: z.string().nullish(),
       fail_error: z.string().nullish(),
+      fail_message: z.string().nullish(),
       selectable_shipping_document_type: z.array(z.string()).nullish(),
       suggest_shipping_document_type: z.string().nullish(),
     }),
@@ -120,6 +129,35 @@ function waitForLabel() {
       retryable: true,
       causes: [LABEL_NOT_READY_CAUSE],
     },
+  );
+}
+
+/** Shopee's own words, one line and short, for support. */
+function shopeeText(text: string | null | undefined) {
+  return text?.replace(/\s+/g, " ").slice(0, LOGGED_SHOPEE_TEXT_LENGTH);
+}
+
+/**
+ * A wait Shopee reported without refusing anything (no tracking number yet, document still
+ * processing): logged, since no refusal log tells support which step the label waits on.
+ */
+function labelStillWaiting(step: string, request: LabelRequest, shopeeAnswer?: string | null) {
+  logger.warn("shopee.label_waiting", {
+    step,
+    orderSn: request.parcel.order_sn,
+    shopeeAnswer: shopeeText(shopeeAnswer),
+  });
+  return waitForLabel();
+}
+
+function documentFailed(request: LabelRequest, failMessage: string | null | undefined) {
+  logger.warn("shopee.label_document_failed", {
+    orderSn: request.parcel.order_sn,
+    failMessage: shopeeText(failMessage),
+  });
+  return marketplaceError(
+    "A Shopee não conseguiu gerar a etiqueta deste pedido. Emita a etiqueta pela Central do Vendedor da Shopee e, se lá também falhar, fale com o suporte da Shopee.",
+    { retryable: false, causes: ["shopee_document_failed"] },
   );
 }
 
@@ -344,7 +382,7 @@ async function arrangeShipping(request: LabelRequest, confirmed: ConfirmedPickup
   }
 }
 
-function documentError(error: string) {
+function documentError(error: string, failMessage?: string | null) {
   if (labelWaitingCodes.includes(error)) {
     return waitForLabel();
   }
@@ -353,7 +391,10 @@ function documentError(error: string) {
     return invoiceRequired();
   }
 
-  logger.warn("shopee.label_document_failed", { failError: error });
+  logger.warn("shopee.label_document_failed", {
+    failError: error,
+    failMessage: shopeeText(failMessage),
+  });
   return marketplaceError("A Shopee recusou a etiqueta. Confira o envio na Central do Vendedor.", {
     retryable: false,
     causes: [error],
@@ -396,9 +437,15 @@ function batchRowRefusal(request: LabelRequest) {
     const row = parsed.success
       ? parsed.data.result_list.find((result) => result.order_sn === request.parcel.order_sn)
       : undefined;
-    return row?.fail_error ? documentError(row.fail_error) : null;
+    return row?.fail_error ? documentError(row.fail_error, row.fail_message) : null;
   };
 }
+
+type DocumentState =
+  | { kind: "ready" }
+  | { kind: "missing" }
+  | { kind: "processing" }
+  | { kind: "failed"; failMessage: string | null | undefined };
 
 async function documentStatus(request: LabelRequest) {
   const response = await callLogistics(request, {
@@ -411,31 +458,66 @@ async function documentStatus(request: LabelRequest) {
   });
   const result = resultForParcel(response, request);
   if (result.fail_error) {
-    throw documentError(result.fail_error);
+    throw documentError(result.fail_error, result.fail_message);
   }
 
-  return result.status;
+  return result;
 }
 
-async function documentExists(request: LabelRequest) {
+/** get_shipping_document_result: READY, PROCESSING or FAILED; "print first" when never created. */
+async function documentState(request: LabelRequest): Promise<DocumentState> {
   try {
-    const status = await documentStatus(request);
-    if (status === "READY") {
-      return true;
+    const result = await documentStatus(request);
+    if (result.status === "READY") {
+      return { kind: "ready" };
     }
-
-    if (status === "FAILED") {
-      return false;
+    if (result.status === "FAILED") {
+      return { kind: "failed", failMessage: result.fail_message };
     }
-
-    throw waitForLabel();
+    return { kind: "processing" };
   } catch (error) {
     if (hasMarketplaceCause(error, NOT_CREATED)) {
-      return false;
+      return { kind: "missing" };
     }
-
     throw error;
   }
+}
+
+/**
+ * The document just created, checked a few times before the label is reported as waiting. A
+ * document that fails right after it was created fails for a reason a new copy would not fix.
+ */
+async function untilDocumentReady(request: LabelRequest) {
+  for (let check = 1; check <= DOCUMENT_CHECKS_AFTER_CREATE; check += 1) {
+    await request.context.sleep(DOCUMENT_CHECK_INTERVAL_IN_MS);
+    const state = await documentState(request);
+    if (state.kind === "ready") {
+      return;
+    }
+    if (state.kind === "failed") {
+      throw documentFailed(request, state.failMessage);
+    }
+  }
+  throw labelStillWaiting("document_processing", request);
+}
+
+/** A document READY to download: an earlier one, or a new one when none exists or it failed. */
+async function readyDocument(request: LabelRequest) {
+  const state = await documentState(request);
+  if (state.kind === "ready") {
+    return;
+  }
+  if (state.kind === "processing") {
+    throw labelStillWaiting("document_processing", request);
+  }
+  if (state.kind === "failed") {
+    logger.warn("shopee.label_document_recreated", {
+      orderSn: request.parcel.order_sn,
+      failMessage: shopeeText(state.failMessage),
+    });
+  }
+  await requestDocument(request);
+  await untilDocumentReady(request);
 }
 
 async function requestDocument(request: LabelRequest) {
@@ -447,7 +529,8 @@ async function requestDocument(request: LabelRequest) {
     query: request.parcel,
   });
   if (!tracking.tracking_number) {
-    throw waitForLabel();
+    // Shopee: the carrier assigns it; ask again within 5 minutes. `hint` may say why it is empty.
+    throw labelStillWaiting("tracking_number", request, tracking.hint);
   }
 
   const parameters = await callLogistics(request, {
@@ -460,7 +543,7 @@ async function requestDocument(request: LabelRequest) {
   });
   const options = resultForParcel(parameters, request);
   if (options.fail_error) {
-    throw documentError(options.fail_error);
+    throw documentError(options.fail_error, options.fail_message);
   }
 
   if (
@@ -487,11 +570,7 @@ async function requestDocument(request: LabelRequest) {
   });
   const result = resultForParcel(created, request);
   if (result.fail_error) {
-    throw documentError(result.fail_error);
-  }
-
-  if (!(await documentExists(request))) {
-    throw waitForLabel();
+    throw documentError(result.fail_error, result.fail_message);
   }
 }
 
@@ -578,9 +657,7 @@ export async function getShopeeShippingLabel(
       await arrangeShipping(request, pickup);
     }
 
-    if (!(await documentExists(request))) {
-      await requestDocument(request);
-    }
+    await readyDocument(request);
 
     const bytes = await downloadDocument(request);
     return { bytes, packageId: item?.package_number ?? order.order_sn };
