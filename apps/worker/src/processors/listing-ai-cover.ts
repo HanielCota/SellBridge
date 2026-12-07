@@ -45,6 +45,8 @@ export interface CoverPublication {
   /** The gallery the reseller chose on the publish screen; null keeps the supplier's. */
   readonly listingImageUrls: readonly string[] | null;
   readonly supplierImageUrls: readonly string[];
+  /** Cover failures before this moment (the last "Tentar de novo") no longer count; null counts all. */
+  readonly coverTriesFrom: Date | null;
 }
 
 /**
@@ -80,10 +82,13 @@ function readyCover(rows: readonly CoverRow[]): CoverRow | undefined {
   return ready.find(({ attempt }) => attempt === LISTING_AI_AUTOMATIC_ATTEMPT) ?? ready.at(-1);
 }
 
-function automaticFailures(rows: readonly CoverRow[]): CoverFailure[] {
+function automaticFailures(rows: readonly CoverRow[], triesFrom: Date | null): CoverFailure[] {
   return rows
     .filter(
-      ({ attempt, status }) => attempt === LISTING_AI_AUTOMATIC_ATTEMPT && status === "failed",
+      ({ attempt, status, createdAt }) =>
+        attempt === LISTING_AI_AUTOMATIC_ATTEMPT &&
+        status === "failed" &&
+        (triesFrom === null || createdAt >= triesFrom),
     )
     .map(({ failureReason, createdAt }) => ({ reason: failureReason, failedAt: createdAt }));
 }
@@ -156,7 +161,7 @@ export async function prepareAiCover(
 
   if (
     readyCover(rows) === undefined &&
-    nextPublishCoverStep(automaticFailures(rows), now()) === "try_now"
+    nextPublishCoverStep(automaticFailures(rows, publication.coverTriesFrom), now()) === "try_now"
   ) {
     await startAutomaticCover(dependencies, publication, sourceImageUrl);
     rows = await settledCoverRows(dependencies, publication);
@@ -165,7 +170,7 @@ export async function prepareAiCover(
   const cover = readyCover(rows);
 
   if (cover === undefined) {
-    const failures = automaticFailures(rows);
+    const failures = automaticFailures(rows, publication.coverTriesFrom);
     const cause = latestCoverFailure(failures);
     const kind = nextPublishCoverStep(failures, now()) === "give_up" ? "held" : "waiting";
     return { kind, cause };

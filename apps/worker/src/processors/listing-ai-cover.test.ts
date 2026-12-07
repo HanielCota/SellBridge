@@ -71,6 +71,7 @@ async function newPublication(): Promise<CoverPublication> {
     productId: row.product.id,
     listingImageUrls: row.listing.imageUrls,
     supplierImageUrls: row.product.imageUrls,
+    coverTriesFrom: row.target.coverTriesFrom,
   };
 }
 
@@ -190,6 +191,25 @@ describe("prepareAiCover", () => {
       { kind: "held", cause: "generation_failed" },
     ]);
     expect(runDraft).toHaveBeenCalledTimes(3);
+  });
+
+  it("gives fresh tries after the reseller asks to try again", async () => {
+    const publication = await newPublication();
+    const failing = aiThatFails("generation_failed");
+    for (const pass of [0, 1, 2]) {
+      const now = () => later(pass * (PUBLISH_COVER_RETRY_AFTER_IN_MS + 1));
+      await prepareAiCover({ database, appUrl: APP_URL, runDraft: failing, now }, publication);
+    }
+    const runDraft = aiThatFinishes();
+    const triedAgainAt = later(3 * (PUBLISH_COVER_RETRY_AFTER_IN_MS + 1));
+
+    const outcome = await prepareAiCover(
+      { database, appUrl: APP_URL, runDraft, now: () => triedAgainAt },
+      { ...publication, coverTriesFrom: new Date(triedAgainAt.getTime() - 1) },
+    );
+
+    expect(outcome).toEqual({ kind: "ai_cover" });
+    expect(runDraft).toHaveBeenCalledTimes(1);
   });
 
   it("waits for the cover the publish screen is still making instead of paying again", async () => {

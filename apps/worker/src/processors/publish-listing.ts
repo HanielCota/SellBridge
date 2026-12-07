@@ -113,6 +113,7 @@ async function coverGate(
     productId: row.product.id,
     listingImageUrls: row.listing.imageUrls,
     supplierImageUrls: row.product.imageUrls,
+    coverTriesFrom: row.target.coverTriesFrom,
   });
 
   if (outcome.kind === "waiting" || outcome.kind === "held") {
