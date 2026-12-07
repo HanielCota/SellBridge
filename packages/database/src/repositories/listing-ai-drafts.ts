@@ -138,6 +138,29 @@ export async function reserveAutomaticListingAiDraft(
 }
 
 /**
+ * Takes one more automatic run for a photo a waiting publication still needs. Unlike the screen's
+ * run it may follow failed ones; the partial unique index turns a run already pending or ready
+ * into `already_started`, so two publications of the product never pay twice.
+ */
+export async function reserveAutomaticListingAiRetry(
+  database: Database,
+  request: ListingAiDraftKey & Pick<Draft, "model" | "sourceImageUrl">,
+): Promise<ListingAiAutomaticReservation> {
+  await expireStalePending(database, request.tenantId, request.supplierProductId);
+  const [reserved] = await database
+    .insert(drafts)
+    .values({ ...request, attempt: LISTING_AI_AUTOMATIC_ATTEMPT })
+    .onConflictDoNothing()
+    .returning({ id: drafts.id });
+
+  if (reserved === undefined) {
+    return { outcome: "already_started" };
+  }
+
+  return { outcome: "reserved", id: reserved.id };
+}
+
+/**
  * Puts a gallery with the AI cover on a listing that still uses the supplier photos; a gallery the
  * reseller chose on the publish screen is never replaced.
  */

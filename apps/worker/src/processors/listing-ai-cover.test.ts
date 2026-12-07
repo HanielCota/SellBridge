@@ -4,8 +4,10 @@ import {
   completeListingAiDraft,
   failListingAiDraft,
   getTargetForPublishing,
+  type ListingAiDraftFailure,
   reserveAutomaticListingAiDraft,
 } from "@sellbridge/database/repositories";
+import { PUBLISH_COVER_RETRY_AFTER_IN_MS } from "@sellbridge/shared/listing-ai";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -89,6 +91,16 @@ function aiThatFinishes() {
   });
 }
 
+function aiThatFails(reason: ListingAiDraftFailure) {
+  return vi.fn<(draftId: string) => Promise<void>>(async (draftId) => {
+    await failListingAiDraft(database, draftId, { reason });
+  });
+}
+
+function later(inMs: number): Date {
+  return new Date(Date.now() + inMs);
+}
+
 describe("prepareAiCover", () => {
   it("publishes with the AI cover and pays for it once", async () => {
     const publication = await newPublication();
@@ -99,7 +111,7 @@ describe("prepareAiCover", () => {
     const again = await prepareAiCover(dependencies, publication);
 
     const gallery = await listingGallery(publication.listingId);
-    expect([first, again]).toEqual(["ai_cover", "ai_cover"]);
+    expect([first, again]).toEqual([{ kind: "ai_cover" }, { kind: "ai_cover" }]);
     expect(runDraft).toHaveBeenCalledTimes(1);
     expect(gallery?.[0]).toMatch(/^https:\/\/app\.example\.com\/api\/publicacao\/fotos-ia\//);
     expect(gallery?.[1]).toBe(SUPPLIER_PHOTOS[1]);
@@ -111,20 +123,73 @@ describe("prepareAiCover", () => {
 
     const outcome = await prepareAiCover({ database, appUrl: APP_URL, runDraft }, publication);
 
-    expect(outcome).toBe("chosen_by_reseller");
+    expect(outcome).toEqual({ kind: "chosen_by_reseller" });
     expect(runDraft).not.toHaveBeenCalled();
   });
 
-  it("publishes with the supplier cover when the AI fails", async () => {
+  it("holds the publication instead of using the supplier cover when the AI fails", async () => {
     const publication = await newPublication();
-    const runDraft = vi.fn<(draftId: string) => Promise<void>>(async (draftId) => {
-      await failListingAiDraft(database, draftId, { reason: "not_configured" });
-    });
+    const runDraft = aiThatFails("out_of_credit");
 
     const outcome = await prepareAiCover({ database, appUrl: APP_URL, runDraft }, publication);
 
-    expect(outcome).toBe("original");
+    expect(outcome).toEqual({ kind: "waiting", cause: "out_of_credit" });
     expect(await listingGallery(publication.listingId)).toBeNull();
+  });
+
+  it("tries the cover again on a later pass after an earlier run failed", async () => {
+    const publication = await newPublication();
+    const failing = aiThatFails("rate_limited");
+    await prepareAiCover({ database, appUrl: APP_URL, runDraft: failing }, publication);
+    const runDraft = aiThatFinishes();
+
+    const outcome = await prepareAiCover(
+      {
+        database,
+        appUrl: APP_URL,
+        runDraft,
+        now: () => later(PUBLISH_COVER_RETRY_AFTER_IN_MS + 1),
+      },
+      publication,
+    );
+
+    expect(outcome).toEqual({ kind: "ai_cover" });
+    expect(runDraft).toHaveBeenCalledTimes(1);
+    expect((await listingGallery(publication.listingId))?.[0]).toMatch(/fotos-ia/);
+  });
+
+  it("does not pay again while the last failure is recent", async () => {
+    const publication = await newPublication();
+    await prepareAiCover(
+      { database, appUrl: APP_URL, runDraft: aiThatFails("out_of_credit") },
+      publication,
+    );
+    const runDraft = aiThatFinishes();
+
+    const outcome = await prepareAiCover({ database, appUrl: APP_URL, runDraft }, publication);
+
+    expect(outcome).toEqual({ kind: "waiting", cause: "out_of_credit" });
+    expect(runDraft).not.toHaveBeenCalled();
+  });
+
+  it("stops the publication after the AI failed three times on the photo itself", async () => {
+    const publication = await newPublication();
+    const runDraft = aiThatFails("generation_failed");
+    const outcomes = [];
+
+    for (const pass of [0, 1, 2]) {
+      const now = () => later(pass * (PUBLISH_COVER_RETRY_AFTER_IN_MS + 1));
+      outcomes.push(
+        await prepareAiCover({ database, appUrl: APP_URL, runDraft, now }, publication),
+      );
+    }
+
+    expect(outcomes).toEqual([
+      { kind: "waiting", cause: "generation_failed" },
+      { kind: "waiting", cause: "generation_failed" },
+      { kind: "held", cause: "generation_failed" },
+    ]);
+    expect(runDraft).toHaveBeenCalledTimes(3);
   });
 
   it("waits for the cover the publish screen is still making instead of paying again", async () => {
@@ -155,7 +220,7 @@ describe("prepareAiCover", () => {
       publication,
     );
 
-    expect(outcome).toBe("ai_cover");
+    expect(outcome).toEqual({ kind: "ai_cover" });
     expect(runDraft).not.toHaveBeenCalled();
     expect(sleep).toHaveBeenCalledTimes(1);
   });
