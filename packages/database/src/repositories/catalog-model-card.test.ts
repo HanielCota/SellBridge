@@ -6,7 +6,12 @@ import { createTestDatabase, createTestTenants, testStoreInput } from "../testin
 import { createListingWithTargets } from "./listings.ts";
 import { groupProducts } from "./product-groupings.ts";
 import { upsertStoreConnection } from "./stores.ts";
-import { getSellableModelMembers, getSellableProducts, listSellableCatalog } from "./suppliers.ts";
+import {
+  getSellableCombinations,
+  getSellableModelMembers,
+  getSellableProducts,
+  listSellableCatalog,
+} from "./suppliers.ts";
 
 const database = createTestDatabase();
 const PAGE = { page: 1, pageSize: 50 };
@@ -159,6 +164,19 @@ describe("catalogue card of a colour grid", () => {
         .map((member) => member.color ?? "")
         .toSorted((first, second) => first.localeCompare(second)),
     ).toEqual(["Bege", "Preto", "Rose"]);
+  });
+
+  it("gives back only grid combinations when asked by product", async () => {
+    const model = await bagModel();
+    const loose = await bag(`L${randomUUID().slice(0, 6)}x`, "Azul", { costCents: 2000, stock: 2 });
+
+    const combinations = await getSellableCombinations(database, tenant(), [
+      ...model.ids,
+      loose.id,
+    ]);
+
+    expect(combinations).toHaveLength(3);
+    expect(combinations.map((row) => row.id)).not.toContain(loose.id);
   });
 
   it("leaves a product outside a grid as its own card", async () => {

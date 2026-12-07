@@ -16,6 +16,7 @@ import {
   gte,
   ilike,
   inArray,
+  isNotNull,
   lte,
   or,
   sql,
@@ -716,13 +717,39 @@ export async function getSellableModelMembers(
   if (modelIds.length === 0) {
     return [];
   }
+  return await selectGridCombinations(
+    database,
+    tenantId,
+    inArray(supplierProducts.modelId, [...modelIds]),
+  );
+}
+
+/**
+ * The requested products that are listable combinations of a grid; `getSellableProducts` leaves
+ * them out, since they are only published together, through their model.
+ */
+export async function getSellableCombinations(
+  database: Database,
+  tenantId: string,
+  productIds: readonly string[],
+): Promise<SellableCatalogProduct[]> {
+  if (productIds.length === 0) {
+    return [];
+  }
+  return await selectGridCombinations(
+    database,
+    tenantId,
+    and(isNotNull(supplierProducts.modelId), inArray(supplierProducts.id, [...productIds])),
+  );
+}
+
+async function selectGridCombinations(
+  database: Database,
+  tenantId: string,
+  which: SQL | undefined,
+): Promise<SellableCatalogProduct[]> {
   const rows = await selectSellableCatalog(database, tenantId, undefined)
-    .where(
-      and(
-        ...sellableCatalogConditions(tenantId, { sort: "title" }, productListable()),
-        inArray(supplierProducts.modelId, [...modelIds]),
-      ),
-    )
+    .where(and(...sellableCatalogConditions(tenantId, { sort: "title" }, productListable()), which))
     .orderBy(
       asc(supplierProducts.modelId),
       asc(supplierProducts.color),

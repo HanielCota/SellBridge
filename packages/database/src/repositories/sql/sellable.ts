@@ -59,12 +59,12 @@ export function productOfferedInCatalog(): SQL {
 }
 
 /**
- * The combination whose card stands for its whole model in the catalogue: the model's first
- * listable combination. Null for a product outside a grid. Needs `supplier_products` in the FROM
+ * The combination whose card stands for its whole model in the catalogue: the cheapest listable
+ * combination in stock (its photo and price lead the card), the cheapest one when none is. Null for a product outside a grid. Needs `supplier_products` in the FROM
  * clause.
  */
 function modelCardProductId(): SQL {
-  return sql`(select card.id from ${supplierProducts} card where card.model_id = ${supplierProducts.modelId} and card.active and card.review_status = 'approved' order by card.id limit 1)`;
+  return sql`(select card.id from ${supplierProducts} card where card.model_id = ${supplierProducts.modelId} and card.active and card.review_status = 'approved' order by (card.stock - card.reserved_stock > 0) desc, card.cost_cents, card.id limit 1)`;
 }
 
 /**
