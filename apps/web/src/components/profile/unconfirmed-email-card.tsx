@@ -41,10 +41,10 @@ export function UnconfirmedEmailCard({ email }: { email: string }) {
           variant="outline"
           size="lg"
           className="w-full sm:w-auto"
-          disabled={resend.isSending}
+          disabled={!resend.canSend}
           onClick={resend.send}
         >
-          {resend.isSending ? "Enviando…" : "Reenviar link"}
+          {resend.label("Reenviar link")}
         </Button>
       )}
     </section>

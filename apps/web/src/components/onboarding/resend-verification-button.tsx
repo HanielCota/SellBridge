@@ -32,8 +32,8 @@ export function ResendVerificationButton({
     );
   }
   return (
-    <Button className={className} disabled={resend.isSending} onClick={resend.send}>
-      {resend.isSending ? "Enviando…" : label}
+    <Button className={className} disabled={!resend.canSend} onClick={resend.send}>
+      {resend.label(label)}
       <Icon icon={ArrowRightIcon} aria-hidden="true" />
     </Button>
   );

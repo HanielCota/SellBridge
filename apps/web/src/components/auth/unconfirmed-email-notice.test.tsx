@@ -22,7 +22,7 @@ describe("UnconfirmedEmailNotice", () => {
     const html = render("sent");
 
     expect(html).toContain("Acabamos de mandar um link novo");
-    expect(html).toContain("Reenviar e-mail");
+    expect(html).toContain("Reenviar em 60 s");
   });
 
   it("says no link goes out until tomorrow when the address got today's most e-mails", () => {

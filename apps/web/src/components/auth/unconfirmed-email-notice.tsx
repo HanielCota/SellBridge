@@ -54,7 +54,12 @@ function NextStep({
   return (
     <span className="flex flex-wrap items-center gap-x-1 text-sm text-muted-foreground">
       Não chegou?
-      <ResendConfirmationButton email={email} variant="link" className="h-auto px-0 text-sm" />
+      <ResendConfirmationButton
+        email={email}
+        variant="link"
+        className="h-auto px-0 text-sm"
+        justSent={outcome === "sent" || outcome === "recently_sent"}
+      />
     </span>
   );
 }

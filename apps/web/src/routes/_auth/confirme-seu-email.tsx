@@ -88,7 +88,13 @@ function CheckEmailPage() {
             e mandamos outro na hora.
           </p>
         ) : (
-          <ResendConfirmationButton email={email} variant="outline" size="lg" className="w-full" />
+          <ResendConfirmationButton
+            email={email}
+            variant="outline"
+            size="lg"
+            className="w-full"
+            justSent
+          />
         )}
         <p className="text-center text-subhead text-muted-foreground">
           E-mail errado?{" "}
