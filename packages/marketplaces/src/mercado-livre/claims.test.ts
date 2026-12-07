@@ -148,6 +148,22 @@ describe("searchMercadoLivreClaims", () => {
     expect(new URL(calledUrl(request, 1)).searchParams.get("offset")).toBe("100");
   });
 
+  it("stops before offset plus limit reaches the search's ceiling of 10000", async () => {
+    const fullPage = Array.from({ length: 100 }, (_unused, index) => ({ id: index + 1 }));
+    const { request, config } = setup();
+    request.mockImplementation(async () =>
+      Response.json({ paging: { total: 20_000 }, data: fullPage }),
+    );
+
+    await searchMercadoLivreClaims(config, store, { status: "opened" });
+
+    const sums = request.mock.calls.map((_call, index) => {
+      const parameters = new URL(calledUrl(request, index)).searchParams;
+      return Number(parameters.get("offset")) + Number(parameters.get("limit"));
+    });
+    expect(Math.max(...sums)).toBeLessThan(10_000);
+  });
+
   it("asks for the seller's open claims of any age", async () => {
     const { request, config } = setup({ paging: { total: 0 }, data: [] });
 
