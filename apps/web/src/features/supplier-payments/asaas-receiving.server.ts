@@ -182,7 +182,8 @@ function asaasRefusal(error: unknown, supplierId: string): Error {
     isAsaasError(error) &&
     error.status === FORM_REFUSED_STATUS &&
     error.issues.length > 0 &&
-    !error.outcomeUnknown
+    !error.outcomeUnknown &&
+    !error.rateLimited
   ) {
     return validationError(`O Asaas recusou o cadastro: ${error.issues.join(" ")}`);
   }

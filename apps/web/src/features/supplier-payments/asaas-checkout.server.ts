@@ -71,6 +71,23 @@ function reportRefusedCharge(payable: PayableShipment, error: AsaasError): void 
     supplierId: payable.supplierId,
     status: error.status,
     codes: error.codes,
+    path: error.path,
+  });
+}
+
+/**
+ * Asaas asked to wait (too many requests on the supplier's account): nothing was charged and the
+ * same payment works again later, so the team is told it is a wait, not a refusal.
+ */
+function reportRateLimitedCharge(payable: PayableShipment, error: AsaasError): void {
+  logger.error("asaas.supplier_payment_rate_limited", {
+    reason: `O Asaas pediu para esperar antes de cobrar o pedido ${payable.externalOrderId} (${formatCents(payable.amountCents)}): a conta do fornecedor ${payable.supplierName} recebeu consultas demais. Nada foi cobrado. A revendedora pode tentar de novo em alguns minutos; se continuar, o limite de consultas do Asaas desta conta acabou e volta em até 12 horas.`,
+    problemKey: payable.shipmentId,
+    shipmentId: payable.shipmentId,
+    supplierId: payable.supplierId,
+    status: error.status,
+    codes: error.codes,
+    path: error.path,
   });
 }
 
@@ -101,6 +118,10 @@ function cardFriendly(error: unknown): Error {
 function friendly(error: unknown, payable?: PayableShipment): Error {
   if (error instanceof AsaasAccountUnavailableError) {
     return validationError(ACCOUNT_MESSAGE);
+  }
+  if (isAsaasError(error) && error.rateLimited && payable !== undefined) {
+    reportRateLimitedCharge(payable, error);
+    return validationError(UNCHECKED_MESSAGE);
   }
   if (isAsaasError(error) && error.status === 400 && payable !== undefined) {
     reportRefusedCharge(payable, error);
