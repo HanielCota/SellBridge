@@ -339,52 +339,106 @@ function sameOption(shown: string, sent: string): boolean {
   return comparableOption(shown) === comparableOption(sent);
 }
 
+type ShownModels = z.output<typeof modelListSchema>;
+type ShownModel = NonNullable<ShownModels["model"]>[number];
+type ShownTiers = ReturnType<typeof currentTiers>;
+type SentCombination = ReturnType<typeof variationGrid>["combinations"][number];
+
+function hasNoSku(row: ShownModel): boolean {
+  return row.model_sku === null || row.model_sku === undefined || row.model_sku.trim() === "";
+}
+
+function samePositions(row: ShownModel, sent: SentCombination): boolean {
+  return sent.tier_index.every((position, index) => row.tier_index?.[index] === position);
+}
+
+/** Whether the row shows the sent options, by name, ignoring case and repeated spaces only. */
+function sameNames(
+  row: ShownModel,
+  sent: SentCombination,
+  tiers: ShownTiers,
+  expected: ReturnType<typeof variationGrid>,
+): boolean {
+  return expected.tiers.every(({ option_list }, index) => {
+    const shown = tiers[index]?.option_list[row.tier_index?.[index] ?? -1]?.option;
+    const sentOption = option_list[sent.tier_index[index] ?? -1]?.option;
+    return shown !== undefined && sentOption !== undefined && sameOption(shown, sentOption);
+  });
+}
+
+/**
+ * The row Shopee shows for one sent combination, or null. A row carrying our SKU is ours when
+ * it keeps the sent positions (Shopee may show an option under its own standard name) or the
+ * sent names (Shopee may reorder the options). A row without SKU is ours only by name. A row at
+ * another position under another name is another colour or size and never confirms.
+ */
+function shownRowFor(
+  sent: SentCombination,
+  rows: readonly ShownModel[],
+  tiers: ShownTiers,
+  expected: ReturnType<typeof variationGrid>,
+): ShownModel | null {
+  const usable = (row: ShownModel) => row.model_id !== 0 && row.tier_index?.length === tiers.length;
+  const own = rows.find((row) => row.model_sku === sent.model_sku);
+
+  if (own !== undefined) {
+    const matches =
+      usable(own) && (samePositions(own, sent) || sameNames(own, sent, tiers, expected));
+    return matches ? own : null;
+  }
+
+  return (
+    rows.find((row) => hasNoSku(row) && usable(row) && sameNames(row, sent, tiers, expected)) ??
+    null
+  );
+}
+
 /** The variations once Shopee shows them all, or null while some are missing. */
 function matchedModels(
-  actual: z.output<typeof modelListSchema>,
+  actual: ShownModels,
   expected: ReturnType<typeof variationGrid>,
   parent: { externalId: string; externalUrl: string | null },
 ): PublishedShopeeModel[] | null {
   const tiers = currentTiers(actual);
   const rows = actual.model ?? [];
-  const bySku = new Map(rows.map((row) => [row.model_sku, row]));
-  const ids = new Set(rows.map(({ model_id }) => model_id));
-  const confirmed = expected.combinations.flatMap(({ targetId, model_sku, tier_index }) => {
-    const row = bySku.get(model_sku);
 
-    if (!row || row.model_id === 0 || row.tier_index?.length !== tiers.length) {
-      return [];
-    }
-
-    // Tiers come back in the order sent, but Shopee may rename a standardised tier ("Cor" →
-    // "Color") or change an option's case and spacing: comparing names exactly never confirmed.
-    const matches = expected.tiers.every(({ option_list }, index) => {
-      const shown = tiers[index]?.option_list[row.tier_index?.[index] ?? -1]?.option;
-      const sent = option_list[tier_index[index] ?? -1]?.option;
-      return shown !== undefined && sent !== undefined && sameOption(shown, sent);
-    });
-
-    return matches
-      ? [
-          {
-            targetId,
-            externalId: `${parent.externalId}:${row.model_id}`,
-            externalUrl: parent.externalUrl,
-          },
-        ]
-      : [];
-  });
-
-  if (
-    tiers.length !== expected.tiers.length ||
-    rows.length !== expected.combinations.length ||
-    ids.size !== rows.length ||
-    confirmed.length !== rows.length
-  ) {
+  if (tiers.length !== expected.tiers.length || rows.length !== expected.combinations.length) {
     return null;
   }
 
-  return confirmed;
+  const confirmed = expected.combinations.flatMap((sent) => {
+    const row = shownRowFor(sent, rows, tiers, expected);
+    return row === null ? [] : [{ targetId: sent.targetId, modelId: row.model_id }];
+  });
+  const ids = new Set(confirmed.map(({ modelId }) => modelId));
+
+  if (confirmed.length !== expected.combinations.length || ids.size !== confirmed.length) {
+    return null;
+  }
+
+  return confirmed.map(({ targetId, modelId }) => ({
+    targetId,
+    externalId: `${parent.externalId}:${modelId}`,
+    externalUrl: parent.externalUrl,
+  }));
+}
+
+/** What Shopee showed against what was sent, without product or buyer data beyond option names. */
+function unconfirmedSummary(actual: ShownModels, expected: ReturnType<typeof variationGrid>) {
+  const rows = actual.model ?? [];
+  const sentSkus = new Set(expected.combinations.map(({ model_sku }) => model_sku));
+  return {
+    sentOptions: expected.tiers.map(({ option_list }) => option_list.map(({ option }) => option)),
+    shownOptions: currentTiers(actual).map(({ option_list }) =>
+      option_list.map(({ option }) => option),
+    ),
+    sentModels: expected.combinations.length,
+    shownModels: rows.length,
+    shownWithOurSku: rows.filter(
+      (row) => row.model_sku !== null && row.model_sku !== undefined && sentSkus.has(row.model_sku),
+    ).length,
+    shownWithoutSku: rows.filter(hasNoSku).length,
+  };
 }
 
 async function confirmedModels(
@@ -393,11 +447,20 @@ async function confirmedModels(
   grid: ReturnType<typeof variationGrid>,
   parent: { externalId: string; externalUrl: string | null },
 ): Promise<PublishedShopeeModel[]> {
-  const confirmed = await settled(context, async () =>
-    matchedModels(await readModels(context, store, parent.externalId), grid, parent),
-  );
+  const seen: { last: ShownModels | null } = { last: null };
+  const confirmed = await settled(context, async () => {
+    const shown = await readModels(context, store, parent.externalId);
+    seen.last = shown;
+    return matchedModels(shown, grid, parent);
+  });
 
   if (confirmed === null) {
+    if (seen.last !== null) {
+      logger.warn("shopee.models_unconfirmed", {
+        itemId: parent.externalId,
+        ...unconfirmedSummary(seen.last, grid),
+      });
+    }
     throw marketplaceError(
       "A Shopee ainda não confirmou todas as cores e tamanhos deste anúncio.",
       {

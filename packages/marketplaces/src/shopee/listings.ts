@@ -23,6 +23,7 @@ import {
   recommendCategory,
 } from "./catalog.ts";
 import { requestShop, type ShopeeContext } from "./client.ts";
+import { SHOPEE_SHOP_CANNOT_LIST_MESSAGE } from "./error-messages.ts";
 import { recordUnconfirmedChange } from "./failure-list.ts";
 import { uploadImages } from "./images.ts";
 import { liveUpdateFailure, type ShopeeItemLookup } from "./item-gone.ts";
@@ -161,6 +162,31 @@ async function findExisting(context: ShopeeContext, store: StoreCredentials, sku
   return result.item_id_list[0];
 }
 
+/**
+ * The item does not exist yet when add_item answers "Item status error", so the refusal is about
+ * the shop, not an item (see SHOPEE_SHOP_CANNOT_LIST_MESSAGE).
+ */
+const CREATION_STATUS_REFUSALS = ["error_param_item_status"];
+
+/** The refusal in the reseller's words; Shopee's own answer stays as the cause for support. */
+function creationFailure(error: unknown): unknown {
+  if (
+    !isMarketplaceError(error) ||
+    !CREATION_STATUS_REFUSALS.some((cause) => hasMarketplaceCause(error, cause))
+  ) {
+    return error;
+  }
+
+  const status = error.details.status;
+  const causes: unknown = Reflect.get(error.details, "causes");
+  return marketplaceError(SHOPEE_SHOP_CANNOT_LIST_MESSAGE, {
+    retryable: false,
+    status: typeof status === "number" ? status : null,
+    causes: Array.isArray(causes) ? causes.filter((cause) => typeof cause === "string") : [],
+    cause: error,
+  });
+}
+
 export function creationRefused(error: unknown): boolean {
   if (isMarketplaceAuthError(error)) {
     return true;
@@ -293,7 +319,7 @@ export async function publishProduct(
       await options?.creationRejected();
     }
 
-    throw error;
+    throw creationFailure(error);
   }
 }
 
