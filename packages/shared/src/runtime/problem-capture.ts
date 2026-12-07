@@ -89,6 +89,8 @@ const RECORDED_WARNINGS: Readonly<Record<string, (fields: Record<string, unknown
   "shipment.tracking_failed": () => true,
   "claim.sweep_claim_failed": () => true,
   "claim.sweep_store_failed": () => true,
+  // A connected store left out of the claims reading: its token expired and was not renewed.
+  "claim.sweep_store_skipped": () => true,
   "web.label_refused": (fields) => fields.code === "UNEXPECTED",
   // An Asaas refusal (4xx) will not pass on a retry: the reseller cannot subscribe until fixed.
   "billing.asaas_failed": (fields) => isPermanentRefusalStatus(fields.status),

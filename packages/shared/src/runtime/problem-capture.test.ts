@@ -245,6 +245,7 @@ describe("captureProblem", () => {
     ["shipment.tracking_failed", "orders"],
     ["claim.sweep_claim_failed", "claims"],
     ["claim.sweep_store_failed", "claims"],
+    ["claim.sweep_store_skipped", "claims"],
     ["asaas.plan_charges_incomplete", "other"],
     ["mercado_pago.payment_refused", "payments"],
     ["mercado_pago.payment_mismatch", "payments"],

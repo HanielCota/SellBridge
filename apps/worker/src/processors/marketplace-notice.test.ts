@@ -429,4 +429,28 @@ describe("daily claim search", () => {
     );
     warn.mockRestore();
   });
+
+  it("records a connected store left out because its access token expired", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const afterTokenExpiry = new Date(Date.now() + 2 * 3_600_000);
+
+    const summary = await createClaimSweepProcessor({
+      database,
+      cipher,
+      acquireRateLimit,
+      readers,
+      searchClaims: async () => [],
+      now: () => afterTokenExpiry,
+    })();
+
+    expect(summary.skipped).toBeGreaterThanOrEqual(1);
+    expect(warn).toHaveBeenCalledWith(
+      "claim.sweep_store_skipped",
+      expect.objectContaining({
+        storeConnectionId: storeId,
+        reason: expect.stringContaining("venceu"),
+      }),
+    );
+    warn.mockRestore();
+  });
 });

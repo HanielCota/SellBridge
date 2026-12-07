@@ -49,6 +49,7 @@ const EVENT_TITLES: Readonly<Record<string, string>> = {
   "shipment.tracking_failed": "O rastreio de um pacote do Mercado Livre não foi lido",
   "claim.sweep_claim_failed": "Uma reclamação do Mercado Livre não foi lida",
   "claim.sweep_store_failed": "As reclamações de uma loja do Mercado Livre não foram lidas",
+  "claim.sweep_store_skipped": "Uma loja do Mercado Livre ficou de fora da leitura de reclamações",
   "web.label_refused": "Uma etiqueta não foi gerada por um erro do SellBridge",
   "erp.invoice_needs_attention": "A nota de um pacote parou no Bling do fornecedor",
   "erp.token_refresh_failed": "O Bling de um fornecedor desconectou",
