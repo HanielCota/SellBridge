@@ -7,6 +7,7 @@
     "./money": "./src/domain/money.ts",
     "./emoji": "./src/domain/emoji.ts",
     "./product-csv": "./src/domain/product-csv.ts",
+    "./product-csv-attributes": "./src/domain/product-csv-attributes.ts",
     "./catalog-spreadsheet": "./src/domain/catalog-spreadsheet.ts",
     "./supplier-catalog-file": "./src/domain/supplier-catalog-file.ts",
     "./xlsx-reader": "./src/runtime/xlsx-reader.ts",
