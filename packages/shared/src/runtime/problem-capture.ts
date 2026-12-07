@@ -28,7 +28,9 @@ const FINGERPRINT_TEXT_LENGTH = 200;
 const REDACTED = "[redacted]";
 const LOG_ENVELOPE_KEYS: ReadonlySet<string> = new Set(["level", "event", "time"]);
 
-const FEE_QUOTE_PATH = /^\/(?:sites\/MLB\/listing_prices|users\/\d+\/shipping_options\/free)$/;
+// The client logs the path with its query string (category, price, package).
+const FEE_QUOTE_PATH =
+  /^\/(?:sites\/MLB\/listing_prices|users\/\d+\/shipping_options\/free)(?:\?|$)/;
 
 function isFeeQuotePath(path: unknown): boolean {
   return typeof path === "string" && FEE_QUOTE_PATH.test(path);
