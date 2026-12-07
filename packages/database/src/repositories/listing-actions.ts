@@ -16,8 +16,9 @@ import {
   RETRYABLE_TARGET_STATUS,
 } from "@sellbridge/shared/listing-rules";
 import { and, count, eq, inArray, isNotNull, or, type SQL, sql } from "drizzle-orm";
-import type { Database, DatabaseExecutor } from "../client.ts";
+import type { Database, DatabaseExecutor, Transaction } from "../client.ts";
 import {
+  listingFamilies,
   listings,
   listingTargets,
   storeConnections,
@@ -274,9 +275,26 @@ export async function updateListingPrice(
     .where(and(eq(listings.tenantId, tenantId), eq(listings.id, listingId)));
 }
 
+function familyListingIds(transaction: Transaction, tenantId: string, familyId: string) {
+  return transaction
+    .select({ id: listings.id })
+    .from(listings)
+    .where(and(eq(listings.tenantId, tenantId), eq(listings.familyId, familyId)));
+}
+
+async function lockTitleTargets(transaction: Transaction, tenantId: string, listingIds: SQL) {
+  return transaction
+    .select({ status: listingTargets.status, externalId: listingTargets.externalId })
+    .from(listingTargets)
+    .where(and(eq(listingTargets.tenantId, tenantId), listingIds))
+    .for("update");
+}
+
 /**
- * Replaces the title of a listing no marketplace holds yet, so the retry publishes it. The
- * listing's stores stay locked until the change commits: a retry cannot claim one meanwhile.
+ * Replaces the title of a listing no marketplace holds yet, so the retry publishes it. A listing
+ * grouped with its colours and sizes is published under the group's name, so that name is the
+ * one replaced, and every listing of the group must still be off the marketplaces. The stores
+ * stay locked until the change commits: a retry cannot claim one meanwhile.
  *
  * @throws {AppError} NOT_FOUND when the listing is not the tenant's.
  * @throws {AppError} CONFLICT when a store is live, queued or already created the ad.
@@ -288,13 +306,18 @@ export async function updateUnpublishedListingTitle(
 ): Promise<void> {
   await requireTenantListings(database, tenantId, [input.listingId]);
   await database.transaction(async (transaction) => {
-    const targets = await transaction
-      .select({ status: listingTargets.status, externalId: listingTargets.externalId })
-      .from(listingTargets)
-      .where(
-        and(eq(listingTargets.tenantId, tenantId), eq(listingTargets.listingId, input.listingId)),
-      )
-      .for("update");
+    const [listing] = await transaction
+      .select({ familyId: listings.familyId })
+      .from(listings)
+      .where(and(eq(listings.tenantId, tenantId), eq(listings.id, input.listingId)));
+    const familyId = listing?.familyId ?? null;
+    const targets = await lockTitleTargets(
+      transaction,
+      tenantId,
+      familyId === null
+        ? eq(listingTargets.listingId, input.listingId)
+        : inArray(listingTargets.listingId, familyListingIds(transaction, tenantId, familyId)),
+    );
     const editable = canEditListingTitle(
       targets.map((target) => ({
         status: target.status,
@@ -305,6 +328,13 @@ export async function updateUnpublishedListingTitle(
       throw conflictError(
         "O título só pode ser corrigido enquanto o anúncio não entrou no ar em nenhuma loja.",
       );
+    }
+    if (familyId !== null) {
+      await transaction
+        .update(listingFamilies)
+        .set({ name: input.title })
+        .where(and(eq(listingFamilies.tenantId, tenantId), eq(listingFamilies.id, familyId)));
+      return;
     }
     await transaction
       .update(listings)
