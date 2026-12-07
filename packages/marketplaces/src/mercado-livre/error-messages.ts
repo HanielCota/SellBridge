@@ -63,7 +63,7 @@ const PICTURE_UNREACHABLE =
 const LONG_ATTRIBUTE = "Um campo da ficha técnica do cadastro do fornecedor é longo demais.";
 
 export const DESCRIPTION_NOT_PLAIN_TEXT =
-  "A descrição tem caracteres que o Mercado Livre não aceita (emojis, HTML ou símbolos especiais). Fale com o suporte para deixar só texto simples na descrição.";
+  "A descrição tem caracteres que o Mercado Livre não aceita (emojis, HTML ou símbolos especiais). Já estamos vendo para deixar só texto.";
 
 /**
  * Package refusals, from the "Atributos de Dimensões do Pacote" section of the official
@@ -102,7 +102,7 @@ const EXPLANATIONS: Readonly<Record<string, (cause: MercadoLivreCause) => string
   "item.attributes.invalid_length": () => LONG_ATTRIBUTE,
   "item.attribute.values.name.invalid": () => LONG_ATTRIBUTE,
   "item.category_id.invalid": () =>
-    "O Mercado Livre não aceita anúncios na categoria escolhida para este produto. Fale com o suporte para revisar a categoria.",
+    "O Mercado Livre não aceita este produto na categoria escolhida. Já estamos vendo a categoria certa.",
   "moderations.seller.not_authorized": () =>
     `Sua conta do Mercado Livre não está autorizada a vender esta marca nesta categoria. Valide a marca no Mercado Livre (Vendas > Preferências de vendas > Validações) ${AGAIN}`,
   "item.attribute.product_identifier.invalid": () => GTIN_REFUSED,

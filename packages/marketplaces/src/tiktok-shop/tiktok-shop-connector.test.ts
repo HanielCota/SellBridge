@@ -313,7 +313,9 @@ describe("TikTok Shop publishing", () => {
 
     const error = await caught(connector.publishProduct(STORE, publishInput(), options));
 
-    expect(isAppError(error) && error.message).toMatch(/atributos obrigatórios/);
+    expect(isAppError(error) && error.message).toBe(
+      "Faltam dados obrigatórios desta categoria no TikTok Shop. Já estamos vendo para completar o cadastro.",
+    );
     expect(isRetryableError(error)).toBe(false);
     expect(options.creationRejected).toHaveBeenCalledOnce();
   });

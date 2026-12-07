@@ -95,10 +95,23 @@ describe("explainMercadoLivreError", () => {
     );
   });
 
+  it("tells the reseller the team is checking a category Mercado Livre refused", () => {
+    const body = {
+      message: "Validation error",
+      error: "validation_error",
+      status: 400,
+      cause: [{ type: "error", code: "item.category_id.invalid", message: "Category not allowed" }],
+    };
+
+    expect(explainMercadoLivreError(body, 400)).toBe(
+      "O Mercado Livre não aceita este produto na categoria escolhida. Já estamos vendo a categoria certa.",
+    );
+  });
+
   it("asks for a plain-text description", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.descriptionNotPlainText, 400)).toBe(
       "A descrição tem caracteres que o Mercado Livre não aceita (emojis, HTML ou símbolos especiais). " +
-        "Fale com o suporte para deixar só texto simples na descrição.",
+        "Já estamos vendo para deixar só texto.",
     );
   });
 

@@ -22,6 +22,15 @@ describe("explainTikTokShopError", () => {
     );
   });
 
+  it.each([105005, 36009033])(
+    "tells the reseller a refusal of SellBridge's access (%i) is on our side",
+    (code) => {
+      expect(explainTikTokShopError(code, 403)).toBe(
+        "Problema do nosso lado com o TikTok Shop, já estamos vendo. Depois é só clicar em Tentar de novo.",
+      );
+    },
+  );
+
   it("says TikTok Shop did not answer when the refusal has no code", () => {
     expect(explainTikTokShopError(0, 503)).toBe(
       "O TikTok Shop não respondeu. Tente de novo daqui a pouco.",

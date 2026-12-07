@@ -872,7 +872,8 @@ describe("Mercado Livre category requirements", () => {
     const attempt = ml.publishProduct(store, product, publicationGuard());
 
     await expect(attempt).rejects.toMatchObject({
-      message: expect.not.stringContaining("SELLER_SKU"),
+      message:
+        "O cadastro tem campos que o Mercado Livre não aceita receber. Já estamos vendo. Depois é só clicar em Tentar de novo.",
       details: { retryable: false, issues: ["Somente leitura: SELLER_SKU"] },
     });
   });

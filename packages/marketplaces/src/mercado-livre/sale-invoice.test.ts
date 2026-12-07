@@ -143,6 +143,31 @@ describe("sendMercadoLivreSaleInvoice", () => {
     await expect(sent).rejects.toThrow(/mesmo CNPJ/);
   });
 
+  it.each([
+    [
+      "wrong_sender_zipcode",
+      "O Mercado Livre recusou a nota: o CEP de quem emitiu é diferente do CEP de onde o pacote sai. Já estamos vendo.",
+    ],
+    [
+      "different_state_nfe_shipment_origin",
+      "O Mercado Livre recusou a nota: o estado de quem emitiu é diferente do estado de onde o pacote sai. Já estamos vendo.",
+    ],
+  ])("says the team is looking when Mercado Livre refuses the note with %s", async (code, text) => {
+    const { config } = setup(
+      Response.json(ORDER),
+      NO_NOTE(),
+      Response.json({ error: code, message: "x" }, { status: 400 }),
+    );
+
+    const sent = sendMercadoLivreSaleInvoice(config, store, {
+      orderId: "2000123",
+      accessKey: KEY,
+      xml: XML,
+    });
+
+    await expect(sent).rejects.toThrow(text);
+  });
+
   it("gives up on a send Mercado Livre never answers, instead of waiting forever", async () => {
     const { request, config } = setup(Response.json(ORDER), NO_NOTE());
     request.mockImplementationOnce(

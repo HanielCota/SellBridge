@@ -23,7 +23,8 @@ const PRODUCT_MESSAGES: Readonly<Record<number, string>> = {
   12052028: "Faltam fotos no cadastro do fornecedor.",
   12052051: `O título passou do limite do TikTok Shop. Encurte o título ${AGAIN}`,
   12052931: `O TikTok Shop não aceita emojis nem símbolos especiais no título. Ajuste o título ${AGAIN}`,
-  12052104: `Faltam atributos obrigatórios para esta categoria no TikTok Shop. Fale com o suporte para completar o cadastro ${AGAIN}`,
+  12052104:
+    "Faltam dados obrigatórios desta categoria no TikTok Shop. Já estamos vendo para completar o cadastro.",
   12052105:
     "Esta categoria exige uma qualificação da loja no TikTok Shop. Envie a qualificação no Seller Center e publique de novo.",
   12019064: `O TikTok Shop não encontrou uma categoria para este título. Escreva o nome completo do produto no título ${AGAIN}`,
@@ -56,10 +57,13 @@ const PRODUCT_MESSAGES: Readonly<Record<number, string>> = {
 /** Statuses at or above it are TikTok Shop failing, not refusing what was sent. */
 const SERVER_FAILURE_STATUS = 500;
 
+/** A refusal of SellBridge's own access to TikTok Shop: the team fixes it, not the reseller. */
+const OUR_ACCESS_PROBLEM =
+  "Problema do nosso lado com o TikTok Shop, já estamos vendo. Depois é só clicar em Tentar de novo.";
+
 const ACCESS_MESSAGES: Readonly<Record<number, string>> = {
-  105005:
-    "O SellBridge ainda não tem permissão no TikTok Shop para esta ação. Fale com o suporte do SellBridge.",
-  36009033: "O TikTok Shop bloqueou o endereço do SellBridge. Fale com o suporte do SellBridge.",
+  105005: OUR_ACCESS_PROBLEM,
+  36009033: OUR_ACCESS_PROBLEM,
   36004004: "A autorização do TikTok Shop expirou antes de terminar. Conecte a loja de novo.",
 };
 
