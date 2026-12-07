@@ -687,7 +687,11 @@ export async function publishProduct(
       },
     });
   } catch (error) {
-    if (creationWasRefused(error)) await options?.creationRejected();
+    if (creationWasRefused(error)) {
+      // The refusal log only has the path; the category tells support which items it hits.
+      logger.warn("mercado_livre.item_refused_in_category", { categoryId: body.category_id });
+      await options?.creationRejected();
+    }
     throw error;
   }
   const descriptionError = await postDescription(context, {
