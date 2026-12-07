@@ -7,6 +7,7 @@ import {
 import {
   type ConfirmedPickup,
   hasMarketplaceCause,
+  isRetryableError,
   LABEL_NOT_READY_CAUSE,
 } from "@sellbridge/marketplaces";
 import { isAppError, validationError } from "@sellbridge/shared/errors";
@@ -278,6 +279,14 @@ async function labelResponse(request: Request, labelOrder: LabelOrder): Promise<
 }
 
 /**
+ * Only a label the marketplace is still making comes out by itself. A label that waits on the
+ * seller (TikTok Shop without a package, Mercado Livre not ready to print) is not retryable.
+ */
+function labelStillBeingMade(error: unknown): boolean {
+  return hasMarketplaceCause(error, LABEL_NOT_READY_CAUSE) && isRetryableError(error);
+}
+
+/**
  * A label the marketplace is still preparing, asked for from a tab: the tab waits and asks again
  * by itself, instead of telling the requester to come back. The forward window keeps its answer.
  */
@@ -287,9 +296,7 @@ async function labelOrWaitingPage(request: Request, labelOrder: LabelOrder): Pro
   } catch (error) {
     const { form } = labelOrder;
     const waitsInTab =
-      form !== null &&
-      !isLabelReaderRequest(request) &&
-      hasMarketplaceCause(error, LABEL_NOT_READY_CAUSE);
+      form !== null && !isLabelReaderRequest(request) && labelStillBeingMade(error);
     if (!waitsInTab) {
       throw error;
     }

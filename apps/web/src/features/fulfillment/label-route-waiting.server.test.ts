@@ -73,6 +73,23 @@ describe("label route", () => {
     expect(mocks.recordLabelsWaiting).toHaveBeenCalledWith({}, [ORDER_ID]);
   });
 
+  it("shows the seller's step in the tab when the label waits on the seller, not the waiting page", async () => {
+    mocks.shopeePickupStep.mockRejectedValue(
+      marketplaceError(
+        "O pedido ainda não tem pacote no TikTok Shop. Organize o envio no TikTok Shop antes de baixar a etiqueta.",
+        { retryable: false, causes: [LABEL_NOT_READY_CAUSE] },
+      ),
+    );
+
+    const response = await postLabel(resellerLabelRequest());
+
+    const page = await response.text();
+    expect(response.status).not.toBe(202);
+    expect(page).toContain("Organize o envio no TikTok Shop");
+    expect(page).not.toContain("Ela abre nesta aba sozinha");
+    expect(mocks.recordLabelsWaiting).toHaveBeenCalledWith({}, [ORDER_ID]);
+  });
+
   it("answers the forward window that the label is still being prepared, as data", async () => {
     mocks.shopeePickupStep.mockRejectedValue(
       marketplaceError("A Shopee ainda está preparando a etiqueta.", {
