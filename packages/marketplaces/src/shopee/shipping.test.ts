@@ -1,4 +1,5 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { logger } from "@sellbridge/shared/logger";
 import { hasMarketplaceCause, LABEL_NOT_READY_CAUSE } from "../errors.ts";
 import { getShopeeShippingLabel, readShopeePickupOptions } from "./shopee-connector.ts";
 import {
@@ -146,5 +147,107 @@ describe("Shopee label of an order whose pickup failed", () => {
     const options = await readShopeePickupOptions(config, STORE, SERIAL);
 
     expect(options).toMatchObject({ kind: "pickup", addresses: [{ addressId: 1_001 }] });
+  });
+});
+
+/** Shopee's answers until the document exists: then each status check returns the next one. */
+function newDocument(statuses: readonly Record<string, string>[]) {
+  let created = false;
+  let check = 0;
+  return {
+    "GET /api/v2/order/get_order_detail": () =>
+      orderDetail("PROCESSED", "LOGISTICS_REQUEST_CREATED"),
+    "GET /api/v2/logistics/get_tracking_number": () => success({ tracking_number: "BR001" }),
+    "POST /api/v2/logistics/get_shipping_document_parameter": () =>
+      success({
+        result_list: [{ ...PARCEL, selectable_shipping_document_type: ["NORMAL_AIR_WAYBILL"] }],
+      }),
+    "POST /api/v2/logistics/create_shipping_document": () => {
+      created = true;
+      return success({ result_list: [PARCEL] });
+    },
+    "POST /api/v2/logistics/get_shipping_document_result": () => {
+      if (created) {
+        const status = statuses[Math.min(check, statuses.length - 1)] ?? {};
+        check += 1;
+        return success({ result_list: [{ ...PARCEL, ...status }] });
+      }
+      return refusal(
+        "logistics.shipping_document_should_print_first",
+        "The package can not print now, please create shipping document first.",
+      );
+    },
+  } satisfies Record<string, Responder>;
+}
+
+describe("Shopee label of an order whose document was never created", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("opens the label on the same click when Shopee finishes the new document a moment later", async () => {
+    const { config, calls } = setup(newDocument([{ status: "PROCESSING" }, { status: "READY" }]));
+
+    const label = await getShopeeShippingLabel(config, STORE, SERIAL);
+
+    expect(Buffer.from(label.bytes).toString()).toBe("%PDF-1.7\n");
+    expect(calls.filter((call) => call.path.endsWith("/create_shipping_document"))).toHaveLength(1);
+  });
+
+  it("tells Shopee's failure instead of waiting when the new document fails", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { config, calls } = setup(
+      newDocument([{ status: "FAILED", fail_message: "Waybill generation failed" }]),
+    );
+
+    const error = await getShopeeShippingLabel(config, STORE, SERIAL).catch(
+      (failure: unknown) => failure,
+    );
+
+    expect(hasMarketplaceCause(error, LABEL_NOT_READY_CAUSE)).toBe(false);
+    expect(error).toMatchObject({ details: { retryable: false } });
+    expect(calls.filter((call) => call.path.endsWith("/create_shipping_document"))).toHaveLength(1);
+    expect(warn).toHaveBeenCalledWith("shopee.label_document_failed", {
+      orderSn: SERIAL,
+      failMessage: "Waybill generation failed",
+    });
+  });
+
+  it("logs the step while the new document is still processing", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { config } = setup(newDocument([{ status: "PROCESSING" }]));
+
+    const error = await getShopeeShippingLabel(config, STORE, SERIAL).catch(
+      (failure: unknown) => failure,
+    );
+
+    expect(hasMarketplaceCause(error, LABEL_NOT_READY_CAUSE)).toBe(true);
+    expect(config.sleep).toHaveBeenCalledTimes(4);
+    expect(warn).toHaveBeenCalledWith("shopee.label_waiting", {
+      step: "document_processing",
+      orderSn: SERIAL,
+      shopeeAnswer: undefined,
+    });
+  });
+
+  it("logs Shopee's hint while the carrier has not given the tracking number", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { config, calls } = setup({
+      ...newDocument([{ status: "READY" }]),
+      "GET /api/v2/logistics/get_tracking_number": () =>
+        success({ tracking_number: "", hint: "Tracking number is being generated" }),
+    });
+
+    const error = await getShopeeShippingLabel(config, STORE, SERIAL).catch(
+      (failure: unknown) => failure,
+    );
+
+    expect(hasMarketplaceCause(error, LABEL_NOT_READY_CAUSE)).toBe(true);
+    expect(calls.some((call) => call.path.endsWith("/create_shipping_document"))).toBe(false);
+    expect(warn).toHaveBeenCalledWith("shopee.label_waiting", {
+      step: "tracking_number",
+      orderSn: SERIAL,
+      shopeeAnswer: "Tracking number is being generated",
+    });
   });
 });
