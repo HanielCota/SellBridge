@@ -3,6 +3,7 @@ import { logger } from "@sellbridge/shared/logger";
 import { problemsLoggedBy } from "@sellbridge/shared/problem-capture-testing";
 import { createMercadoLivreConnector } from "./mercado-livre-connector.ts";
 import { ERROR_FIXTURES } from "./fixtures/errors.ts";
+import { SIZE_CHART_MISSING } from "./error-messages.ts";
 import { FOOTWEAR_ATTRIBUTES, FOOTWEAR_CATEGORY } from "./fixtures/category-footwear.ts";
 import { HANDBAG_ATTRIBUTES } from "./fixtures/category-handbags.ts";
 
@@ -917,6 +918,130 @@ describe("Mercado Livre category requirements", () => {
       details: { retryable: true },
     });
     expect(calls.some((call) => call.url === `${API}/items`)).toBe(false);
+  });
+});
+
+/** The size chart fields of MLB188065 (Calças), as the public category read gave them on 2026-12-07. */
+const PANTS_ATTRIBUTES = [
+  { id: "BRAND", name: "Marca", tags: { required: true } },
+  { id: "GENDER", name: "Gênero", value_type: "list", tags: { required: true } },
+  { id: "SIZE", name: "Tamanho", tags: { required: true, allow_variations: true } },
+  { id: "SIZE_GRID_ID", name: "ID da guia de tamanhos", value_type: "grid_id", tags: {} },
+  {
+    id: "SIZE_GRID_ROW_ID",
+    name: "ID da fila da guia de tamanhos",
+    value_type: "grid_row_id",
+    tags: { hidden: true, variation_attribute: true },
+  },
+];
+
+const pants = {
+  ...product,
+  mercadoLivreCategoryId: "MLB188065",
+  mercadoLivreAttributes: { BRAND: "Acme", GENDER: "Feminino", SIZE: "M" },
+};
+
+function pantsChart(id: string, sizes: readonly string[]) {
+  return {
+    id,
+    main_attribute_id: "SIZE",
+    rows: sizes.map((size, index) => ({
+      id: `${id}:${index + 1}`,
+      attributes: [{ id: "SIZE", values: [{ name: size }] }],
+    })),
+  };
+}
+
+const pantsRoutes: Record<string, Responder> = {
+  [`POST ${API}/items`]: () => json(201, { id: "MLB9" }),
+  [`POST ${API}/items/MLB9/description`]: () => json(201, {}),
+  [`GET ${API}/categories/MLB188065/attributes`]: () => json(200, PANTS_ATTRIBUTES),
+  [`GET ${API}/categories/MLB188065`]: () =>
+    json(200, { id: "MLB188065", settings: { catalog_domain: "MLB-PANTS" } }),
+};
+
+describe("Mercado Livre size charts", () => {
+  it("sends the seller's own size chart and the row of the item's size", async () => {
+    const { ml, calls } = connector({
+      ...pantsRoutes,
+      [`POST ${API}/catalog/charts/search`]: () =>
+        json(200, {
+          charts: [
+            { id: 77, type: "STANDARD" },
+            { id: "526618", type: "SPECIFIC" },
+          ],
+        }),
+      [`GET ${API}/catalog/charts/526618`]: () => json(200, pantsChart("526618", ["P", "M", "G"])),
+    });
+
+    await ml.publishProduct(store, pants);
+
+    const search = JSON.parse(
+      calls.find((call) => call.url.includes("/catalog/charts/search"))?.body ?? "{}",
+    );
+    expect(search).toEqual({
+      domain_id: "PANTS",
+      site_id: "MLB",
+      seller_id: 999,
+      attributes: [
+        { id: "GENDER", values: [{ name: "Feminino" }] },
+        { id: "BRAND", values: [{ name: "Acme" }] },
+      ],
+    });
+    const created = JSON.parse(calls.find((call) => call.url === `${API}/items`)?.body ?? "{}");
+    expect(created.attributes).toContainEqual({ id: "SIZE_GRID_ID", value_name: "526618" });
+    expect(created.attributes).toContainEqual({ id: "SIZE_GRID_ROW_ID", value_name: "526618:2" });
+  });
+
+  it("stops before sending when the account has no chart with the item's size", async () => {
+    const { ml, calls } = connector({
+      ...pantsRoutes,
+      [`POST ${API}/catalog/charts/search`]: () =>
+        json(200, { charts: [{ id: "526618", type: "SPECIFIC" }] }),
+      [`GET ${API}/catalog/charts/526618`]: () => json(200, pantsChart("526618", ["P", "G"])),
+    });
+
+    await expect(ml.publishProduct(store, pants)).rejects.toMatchObject({
+      message: SIZE_CHART_MISSING,
+    });
+    expect(calls.some((call) => call.url === `${API}/items`)).toBe(false);
+  });
+
+  it("stops before sending when the account has no chart at all", async () => {
+    const { ml, calls } = connector({
+      ...pantsRoutes,
+      [`POST ${API}/catalog/charts/search`]: () => json(200, { charts: [] }),
+    });
+
+    await expect(ml.publishProduct(store, pants)).rejects.toMatchObject({
+      message: SIZE_CHART_MISSING,
+    });
+    expect(calls.some((call) => call.url === `${API}/items`)).toBe(false);
+  });
+
+  it("lets Mercado Livre judge the item when the chart search is refused", async () => {
+    const { ml, calls } = connector({
+      ...pantsRoutes,
+      [`POST ${API}/catalog/charts/search`]: () =>
+        json(400, { error: "domain_not_active", message: "Domain is not active", status: 400 }),
+    });
+
+    await ml.publishProduct(store, pants);
+
+    const created = JSON.parse(calls.find((call) => call.url === `${API}/items`)?.body ?? "{}");
+    expect(created.attributes.some(({ id }: { id: string }) => id === "SIZE_GRID_ID")).toBe(false);
+  });
+
+  it("does not look for a chart in a category that takes none", async () => {
+    const { ml, calls } = connector({
+      ...publishRoutes,
+      [`GET ${API}/categories/MLB1/attributes`]: () =>
+        json(200, [{ id: "BRAND", name: "Marca", tags: { required: true } }]),
+    });
+
+    await ml.publishProduct(store, { ...product, mercadoLivreAttributes: { BRAND: "Acme" } });
+
+    expect(calls.some((call) => call.url.includes("/catalog/charts"))).toBe(false);
   });
 });
 
