@@ -73,7 +73,7 @@ describe("label route", () => {
     expect(mocks.recordLabelsWaiting).toHaveBeenCalledWith({}, [ORDER_ID]);
   });
 
-  it("answers the forward window that the label is still being prepared, as data", async () => {
+  it("tells the forward window the label is still being prepared so it waits instead of failing", async () => {
     mocks.shopeePickupStep.mockRejectedValue(
       marketplaceError("A Shopee ainda está preparando a etiqueta.", {
         retryable: true,
@@ -83,10 +83,9 @@ describe("label route", () => {
 
     const response = await postLabel(resellerLabelRequest({ [LABEL_READER_HEADER]: "1" }));
 
-    expect(await response.json()).toEqual({
-      kind: "refused",
-      message: "A Shopee ainda está preparando a etiqueta.",
-    });
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ kind: "waiting" });
+    expect(mocks.recordLabelsWaiting).toHaveBeenCalledWith({}, [ORDER_ID]);
   });
 
   it("answers the forward window with the refusal reason as data, not a page", async () => {

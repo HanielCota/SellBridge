@@ -54,6 +54,14 @@ describe("fetchMarketplaceLabel", () => {
     expect(label).toEqual({ kind: "pickup", message: "Confirme a coleta" });
   });
 
+  it("reports a label the marketplace is still preparing instead of failing", async () => {
+    answerWith(labelReaderResponse({ kind: "waiting" }, 202));
+
+    const label = await fetchMarketplaceLabel(LABEL_URL, "shopee");
+
+    expect(label).toEqual({ kind: "waiting" });
+  });
+
   it("throws the marketplace's reason when the label is refused", async () => {
     answerWith(
       labelReaderResponse({ kind: "refused", message: "A Shopee só libera a etiqueta..." }, 400),
