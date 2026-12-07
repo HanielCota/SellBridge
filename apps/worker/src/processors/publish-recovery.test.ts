@@ -10,6 +10,11 @@ import {
   createWorkerTestEnvironment,
 } from "../testing/fixtures.ts";
 import {
+  failListingAiDraft,
+  reserveAutomaticListingAiDraft,
+} from "@sellbridge/database/repositories";
+import { AI_COVER_WAITING_REASON } from "./listing-ai-cover.ts";
+import {
   createPublishRecoveryProcessor,
   type RecoveryJob,
   STALLED_PUBLISHING_REASON,
@@ -137,5 +142,39 @@ describe("publish-recovery processor", () => {
         message: STALLED_PUBLISHING_REASON,
       }),
     );
+  });
+
+  it("tells the team once how many publications the AI credit is holding", async () => {
+    const now = new Date();
+    const waiting = await createTargetIn("pending", now, "Esperando a capa");
+    await database
+      .update(schema.listingTargets)
+      .set({ errorReason: AI_COVER_WAITING_REASON })
+      .where(eq(schema.listingTargets.id, waiting));
+    const cover = await reserveAutomaticListingAiDraft(database, {
+      tenantId: tenants.first,
+      supplierProductId: catalog.productId,
+      kind: "photo",
+      photoPosition: 0,
+      model: "test-model",
+      sourceImageUrl: "https://media.example.com/capa.png",
+    });
+    if (cover.outcome !== "reserved") {
+      throw new Error(`Expected a cover run, got ${cover.outcome}`);
+    }
+    await failListingAiDraft(database, cover.id, { reason: "out_of_credit" });
+    const recover = createPublishRecoveryProcessor({
+      database,
+      enqueue: async () => {},
+      now: () => now,
+    });
+
+    const problems = await problemsLoggedBy(recover);
+
+    const notices = problems.filter(
+      ({ event }) => event === "listing_ai.listings_held_without_credit",
+    );
+    expect(notices).toHaveLength(1);
+    expect(notices[0]?.message).toMatch(/^IA sem crédito: 1 anúncio parado esperando/);
   });
 });

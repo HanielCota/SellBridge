@@ -82,7 +82,7 @@ export async function payAsaasChargeByCard(
       await applyAsaasCharge(context, { account, charge });
       return outcomeOf(charge);
     } catch (error) {
-      if (isAsaasError(error) && error.status === 400) {
+      if (isAsaasError(error) && error.status === 400 && !error.rateLimited) {
         // Asaas's own codes say why; its descriptions may echo what was typed, so they stay out.
         logger.warn("asaas.card_refused", { chargeId, codes: error.codes });
         return { kind: "refused" };

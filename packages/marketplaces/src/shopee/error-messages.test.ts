@@ -51,6 +51,18 @@ describe("explainShopeeError", () => {
       "A Shopee atingiu o limite de chamadas do dia. Tentaremos de novo mais tarde.",
     );
   });
+
+  it("tells the reseller the new price has not reached Shopee yet and will be sent again", () => {
+    const explained = explainShopeeError(
+      "product.error_update_price_fail",
+      "Update price failed, please try later.",
+      200,
+    );
+
+    expect(explained).toContain("O preço novo ainda não chegou à Shopee");
+    expect(explained).toContain("continua com o preço antigo");
+    expect(explained).not.toContain("Update price failed");
+  });
 });
 
 describe("shopeeFixedBy", () => {

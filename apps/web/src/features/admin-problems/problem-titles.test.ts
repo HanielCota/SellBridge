@@ -13,6 +13,14 @@ describe("problemTitle", () => {
     expect(title).toBe("O Asaas recusou uma devolução ao revendedor");
   });
 
+  it("tells one customer's e-mail limit apart from the whole site's", () => {
+    const person = problemTitle({ event: "email.recipient_daily_cap_reached", message: "" });
+    const site = problemTitle({ event: "email.daily_cap_reached", message: "" });
+
+    expect(person).toBe("Um cliente parou de receber e-mails hoje");
+    expect(site).toBe("O limite diário de e-mails do site acabou");
+  });
+
   it("falls back to the logged message for an unknown event", () => {
     const title = problemTitle({ event: "something.new", message: "Algo novo falhou" });
 

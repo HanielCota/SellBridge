@@ -186,6 +186,44 @@ describe("createAsaasPaymentProcessor", () => {
     expect(mocks.settle).not.toHaveBeenCalled();
   });
 
+  it("leaves for a later round what was read back from Asaas within the last hour", async () => {
+    const hourAgo = new Date(NOW.getTime() - 60 * 60 * 1000);
+
+    await processor()();
+
+    expect(mocks.listOpen).toHaveBeenCalledWith(
+      database,
+      expect.objectContaining({ spacing: { checkedBefore: hourAgo, freshSince: hourAgo } }),
+    );
+    expect(mocks.listHeld).toHaveBeenCalledWith(
+      database,
+      expect.objectContaining({ checkedBefore: hourAgo }),
+    );
+  });
+
+  it("stops reading a supplier's payments in the round once its Asaas account asks to wait", async () => {
+    const wait = new AsaasError("Asaas answered 400 on /v3/payments", {
+      status: 400,
+      issues: ["Serviço temporariamente indisponível devido a excesso de consultas."],
+    });
+    mocks.listOpen.mockResolvedValue([
+      { id: "payment-1", supplierId: "supplier-1" },
+      { id: "payment-2", supplierId: "supplier-1" },
+      { id: "payment-3", supplierId: "supplier-2" },
+    ]);
+    mocks.listHeld.mockResolvedValue([heldPayment("payment-4")]);
+    mocks.reconcile.mockRejectedValueOnce(wait).mockResolvedValue();
+
+    await processor()();
+
+    expect(mocks.reconcile).toHaveBeenCalledTimes(2);
+    expect(mocks.reconcile).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ payment: expect.objectContaining({ id: "payment-3" }) }),
+    );
+    expect(mocks.sync).not.toHaveBeenCalled();
+  });
+
   it("goes on with the other payments when Asaas fails on one", async () => {
     mocks.listHeld.mockResolvedValue([heldPayment("payment-1"), heldPayment("payment-2")]);
     mocks.sync

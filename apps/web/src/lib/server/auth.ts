@@ -42,6 +42,7 @@ import {
 } from "./auth-rate-limit.ts";
 import { sharedRateLimitStore } from "./queues.ts";
 import { environment } from "./environment.ts";
+import { type EmailAccount, emailDailyCapResetsAt } from "@sellbridge/shared/mailer";
 import { sendEmail } from "./mailer.ts";
 import { findFirstOrganizationId } from "./membership.ts";
 import { findVisitingStaff } from "./visiting-staff.ts";
@@ -52,13 +53,20 @@ import { teamInviteEmail } from "../../features/admin/team-invite-email.ts";
 import { isOwnAvatarImage } from "../../features/profile/avatar-key.ts";
 import {
   CONFIRMATION_CALLBACK_URL,
+  type ConfirmationLinkOutcome,
+  EMAIL_DAILY_LIMIT_CODE,
   EMAIL_NOT_CONFIRMED_CODE,
 } from "../../features/auth/sign-in-error.ts";
 import {
   CONFIRMATION_LINK_LIFETIME_IN_SECONDS,
   CONFIRMATION_LINK_LIFETIME_TEXT,
 } from "../../features/auth/confirmation-link.ts";
-import { createSendCooldown, mustConfirmBeforeSession } from "./email-confirmation.ts";
+import {
+  createSendCooldown,
+  type EmailConfirmationState,
+  existingAccountSignUpEmail,
+  mustConfirmBeforeSession,
+} from "./email-confirmation.ts";
 import { parseSignUpBody } from "./sign-up-body.ts";
 import { isLeakedPasswordCheckOn, leakedPasswordCheck } from "./leaked-password";
 import { lojaProntaBridge } from "../../features/auth/loja-pronta-bridge.server";
@@ -261,6 +269,16 @@ function googleProvider() {
   };
 }
 
+/** The customer an account e-mail is about; a failed lookup only costs the link on Problemas. */
+async function emailAccountOf(userId: string): Promise<EmailAccount> {
+  try {
+    return { userId, tenantId: await findFirstOrganizationId(userId) };
+  } catch (error) {
+    logger.warn("email.account_lookup_failed", { userId, error });
+    return { userId, tenantId: null };
+  }
+}
+
 async function sendResetPasswordEmail({
   user,
   url,
@@ -273,6 +291,7 @@ async function sendResetPasswordEmail({
     await sendEmail({
       to: user.email,
       category: "account_access",
+      account: await emailAccountOf(user.id),
       ...renderActionEmail(teamInviteEmail(url), environment.APP_URL),
     });
     return;
@@ -292,10 +311,21 @@ async function sendResetPasswordEmail({
     },
     environment.APP_URL,
   );
-  await sendEmail({ to: user.email, category: "account_access", ...email });
+  await sendEmail({
+    to: user.email,
+    category: "account_access",
+    account: await emailAccountOf(user.id),
+    ...email,
+  });
 }
 
-async function sendVerificationEmail({ user, url }: { user: { email: string }; url: string }) {
+async function sendVerificationEmail({
+  user,
+  url,
+}: {
+  user: { id: string; email: string };
+  url: string;
+}) {
   const email = renderActionEmail(
     {
       subject: "Confirme seu e-mail no SellBridge",
@@ -311,14 +341,46 @@ async function sendVerificationEmail({ user, url }: { user: { email: string }; u
     },
     environment.APP_URL,
   );
-  await sendEmail({ to: user.email, category: "account_sign_up", ...email });
+  try {
+    await sendEmail({
+      to: user.email,
+      category: "account_sign_up",
+      account: await emailAccountOf(user.id),
+      ...email,
+    });
+  } catch (error) {
+    throw confirmationEmailRefusal(error);
+  }
+}
+
+/**
+ * The daily cap reaches the person as its own code, so "send again" and the sign-in can say a new
+ * link only goes out tomorrow. Only an unconfirmed account gets this far, never an unknown address.
+ */
+function confirmationEmailRefusal(error: unknown): unknown {
+  if (emailDailyCapResetsAt(error) === null) {
+    return error;
+  }
+  return new APIError("TOO_MANY_REQUESTS", {
+    code: EMAIL_DAILY_LIMIT_CODE,
+    message: "Hoje já mandamos o máximo de e-mails para este endereço.",
+  });
+}
+
+function isEmailDailyLimitRefusal(error: unknown): boolean {
+  return isAPIError(error) && error.body?.code === EMAIL_DAILY_LIMIT_CODE;
 }
 
 /**
  * A sign-up with an address that already has an account answers like a new one, so the page never
  * tells which e-mails exist; the mailbox owner learns it here instead.
  */
-async function sendExistingAccountEmail({ user }: { user: { email: string } }) {
+async function sendExistingAccountEmail({ user }: { user: { id: string; email: string } }) {
+  const confirmation = await readEmailConfirmation(user.id);
+  if (confirmation !== null && existingAccountSignUpEmail(confirmation) === "confirmation_link") {
+    await sendConfirmationLink(user.email);
+    return;
+  }
   const email = renderActionEmail(
     {
       subject: "Você já tem uma conta no SellBridge",
@@ -334,26 +396,49 @@ async function sendExistingAccountEmail({ user }: { user: { email: string } }) {
     },
     environment.APP_URL,
   );
-  await sendEmail({ to: user.email, category: "account_sign_up", ...email });
+  await sendEmail({
+    to: user.email,
+    category: "account_sign_up",
+    account: await emailAccountOf(user.id),
+    ...email,
+  });
 }
 
 const E_MAIL_SIGN_IN_PATH = "/sign-in/email";
 
+async function readEmailConfirmation(userId: string): Promise<EmailConfirmationState | null> {
+  const [account] = await database
+    .select({
+      emailVerified: schema.user.emailVerified,
+      emailConfirmationRequired: schema.user.emailConfirmationRequired,
+    })
+    .from(schema.user)
+    .where(eq(schema.user.id, userId));
+  return account ?? null;
+}
+
 const confirmationLinkCooldown = createSendCooldown();
 
 /** The refusal below must happen even when the mailer is down: the failure is only logged. */
-async function sendConfirmationLink(email: string): Promise<void> {
+async function sendConfirmationLink(email: string): Promise<ConfirmationLinkOutcome> {
   // Server calls skip Better Auth's rate limit, so repeated sign-ins must not flood the mailbox.
   if (!confirmationLinkCooldown.tryStart(email, Date.now())) {
     logger.info("auth.confirmation_link_cooling_down");
-    return;
+    return "recently_sent";
   }
   try {
     await auth.api.sendVerificationEmail({
       body: { email, callbackURL: CONFIRMATION_CALLBACK_URL },
     });
+    return "sent";
   } catch (error) {
+    confirmationLinkCooldown.release(email);
+    if (isEmailDailyLimitRefusal(error)) {
+      // The mailer already logged the refusal and told the team.
+      return "daily_limit";
+    }
     logger.error("auth.confirmation_link_failed", { error });
+    return "failed";
   }
 }
 
@@ -376,11 +461,15 @@ async function refuseUnconfirmedSession(session: { userId: string }): Promise<vo
   if (!mustConfirmBeforeSession(account, impersonatorOf(session) !== null)) {
     return;
   }
-  await sendConfirmationLink(account.email);
-  logger.info("auth.session_waits_for_email_confirmation", { userId: session.userId });
+  const confirmationLink = await sendConfirmationLink(account.email);
+  logger.info("auth.session_waits_for_email_confirmation", {
+    userId: session.userId,
+    confirmationLink,
+  });
   throw new APIError("FORBIDDEN", {
     code: EMAIL_NOT_CONFIRMED_CODE,
     message: "Confirme seu e-mail para entrar.",
+    confirmationLink,
   });
 }
 
