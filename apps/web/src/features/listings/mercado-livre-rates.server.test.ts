@@ -153,6 +153,34 @@ describe("readMercadoLivreRates", () => {
     );
   });
 
+  it("tells support what was asked and how Mercado Livre refused it", async () => {
+    mocks.access.mockResolvedValue([
+      { storeConnectionId: "store-bad-request", externalShopId: "55", accessTokenEnc: "b" },
+    ]);
+    mocks.fetch.mockImplementation(async (input) => {
+      const url = new URL(input instanceof Request ? input.url : String(input));
+      if (url.pathname === "/sites/MLB/listing_prices") {
+        return Response.json(
+          { error: "bad_request", message: "invalid category", status: 400, cause: [] },
+          { status: 400 },
+        );
+      }
+      return answerLikeMercadoLivre(input);
+    });
+
+    await readMercadoLivreRates("tenant", request);
+
+    expect(mocks.warn).toHaveBeenCalledWith(
+      "mercado_livre.fee_quote_failed",
+      expect.objectContaining({
+        storeConnectionId: "store-bad-request",
+        quote: "commission",
+        asked: "commission:MLB1234",
+        status: 400,
+      }),
+    );
+  });
+
   it("does not ask again what Mercado Livre just refused, and asks once per value", async () => {
     mocks.access.mockResolvedValue([refusingStore]);
     mocks.fetch.mockImplementation(async () => Response.json({ message: "down" }, { status: 503 }));
