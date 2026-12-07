@@ -274,7 +274,7 @@ function LabelSlow({ marketplace }: { marketplace: LabelMarketplace }) {
       </p>
       <p>
         Toque em {FETCH_LABELS[marketplace]} de novo daqui a meia hora. Se não quiser esperar, envie
-        o arquivo da etiqueta ou toque em Continuar e digite o endereço.
+        o arquivo da etiqueta ou toque em Continuar sem a etiqueta e digite o endereço.
       </p>
     </output>
   );
