@@ -47,6 +47,13 @@ function sentHeader(call: Call | undefined, name: string): string | null {
   return new Headers(call?.init.headers).get(name);
 }
 
+function askToWait(): Response {
+  return new Response(JSON.stringify({ errors: [] }), {
+    status: 429,
+    headers: { "content-type": "application/json", "Retry-After": "1" },
+  });
+}
+
 function payment(overrides: Partial<AsaasPayment> = {}): AsaasPayment {
   return {
     id: "pay_1",
@@ -306,6 +313,81 @@ describe("createAsaasAccountClient", () => {
 
     await expect(search).rejects.toThrow("Asaas unreachable on /v3/payments:");
     await expect(search).rejects.not.toThrow("parcel-123");
+  });
+
+  test("treats Asaas's 'too many queries' 400 as a wait, not a refusal", async () => {
+    const { http, calls } = recordingFetch(
+      json(400, {
+        errors: [
+          {
+            code: "invalid_action",
+            description:
+              "Serviço temporariamente indisponível devido a excesso de consultas. Tente novamente mais tarde.",
+          },
+        ],
+      }),
+    );
+
+    const search = createAsaasAccountClient(http, "supplier-key").findCharges("parcel-1");
+
+    await expect(search).rejects.toMatchObject({
+      status: 400,
+      rateLimited: true,
+      outcomeUnknown: false,
+      path: "/v3/payments",
+    });
+    expect(calls).toHaveLength(1);
+  });
+
+  test("sends again once after the short wait Asaas announced", async () => {
+    const waits: number[] = [];
+    const limited = new Response(JSON.stringify({ errors: [] }), {
+      status: 429,
+      headers: { "content-type": "application/json", "RateLimit-Reset": "2" },
+    });
+    const { http, calls } = recordingFetch(limited, json(200, payment()));
+
+    const read = await createAsaasAccountClient(
+      {
+        ...http,
+        wait: async (durationInMs) => {
+          waits.push(durationInMs);
+        },
+      },
+      "supplier-key",
+    ).getCharge("pay_1");
+
+    expect(read.id).toBe("pay_1");
+    expect(waits).toEqual([2000]);
+    expect(calls).toHaveLength(2);
+  });
+
+  test("does not send again when Asaas asks for a long wait", async () => {
+    const limited = new Response(JSON.stringify({ errors: [] }), {
+      status: 429,
+      headers: { "content-type": "application/json", "RateLimit-Reset": "60" },
+    });
+    const { http, calls } = recordingFetch(limited);
+
+    const read = createAsaasAccountClient(
+      { ...http, wait: async () => undefined },
+      "supplier-key",
+    ).getCharge("pay_1");
+
+    await expect(read).rejects.toMatchObject({ status: 429, rateLimited: true });
+    expect(calls).toHaveLength(1);
+  });
+
+  test("sends again only once when Asaas still asks to wait", async () => {
+    const { http, calls } = recordingFetch(askToWait(), askToWait());
+
+    const read = createAsaasAccountClient(
+      { ...http, wait: async () => undefined },
+      "supplier-key",
+    ).getCharge("pay_1");
+
+    await expect(read).rejects.toMatchObject({ rateLimited: true });
+    expect(calls).toHaveLength(2);
   });
 
   test("reports a refused key as an access problem", async () => {
