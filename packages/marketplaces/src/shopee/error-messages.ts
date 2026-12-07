@@ -22,7 +22,18 @@ const KNOWN_MESSAGES: Readonly<Record<string, string>> = {
   error_limit: "A Shopee atingiu o limite de chamadas do dia. Tentaremos de novo mais tarde.",
   shop_banned:
     "A loja está bloqueada na Shopee. Resolva o bloqueio na Central do Vendedor e conecte a loja de novo.",
+  // v2.product.add_item: "Item published item count reaches limit." (read on 2026-12-07).
+  error_reach_shop_item_limit:
+    "Sua loja atingiu o limite de anúncios da Shopee. Recarregue os Créditos de Anúncios ou libere espaço na Central do Vendedor da Shopee e clique em Tentar de novo.",
 };
+
+/**
+ * add_item refused with "Item status error" while the Seller Centre of the same shops said
+ * "Créditos de Anúncios insuficientes" (2026-12-07). The reference documents no listing-credit
+ * error; the owner chose to name this cause directly (2026-12-07).
+ */
+export const SHOPEE_SHOP_CANNOT_LIST_MESSAGE =
+  "Sua loja está sem Créditos de Anúncios na Shopee. Recarregue na Central do Vendedor da Shopee e clique em Tentar de novo.";
 
 /**
  * Shopee refuses every change to an item it banned, deleted or holds for review
