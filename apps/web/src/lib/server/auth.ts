@@ -61,7 +61,12 @@ import {
   CONFIRMATION_LINK_LIFETIME_IN_SECONDS,
   CONFIRMATION_LINK_LIFETIME_TEXT,
 } from "../../features/auth/confirmation-link.ts";
-import { createSendCooldown, mustConfirmBeforeSession } from "./email-confirmation.ts";
+import {
+  createSendCooldown,
+  type EmailConfirmationState,
+  existingAccountSignUpEmail,
+  mustConfirmBeforeSession,
+} from "./email-confirmation.ts";
 import { parseSignUpBody } from "./sign-up-body.ts";
 import { isLeakedPasswordCheckOn, leakedPasswordCheck } from "./leaked-password";
 import { lojaProntaBridge } from "../../features/auth/loja-pronta-bridge.server";
@@ -371,6 +376,11 @@ function isEmailDailyLimitRefusal(error: unknown): boolean {
  * tells which e-mails exist; the mailbox owner learns it here instead.
  */
 async function sendExistingAccountEmail({ user }: { user: { id: string; email: string } }) {
+  const confirmation = await readEmailConfirmation(user.id);
+  if (confirmation !== null && existingAccountSignUpEmail(confirmation) === "confirmation_link") {
+    await sendConfirmationLink(user.email);
+    return;
+  }
   const email = renderActionEmail(
     {
       subject: "Você já tem uma conta no SellBridge",
@@ -395,6 +405,17 @@ async function sendExistingAccountEmail({ user }: { user: { id: string; email: s
 }
 
 const E_MAIL_SIGN_IN_PATH = "/sign-in/email";
+
+async function readEmailConfirmation(userId: string): Promise<EmailConfirmationState | null> {
+  const [account] = await database
+    .select({
+      emailVerified: schema.user.emailVerified,
+      emailConfirmationRequired: schema.user.emailConfirmationRequired,
+    })
+    .from(schema.user)
+    .where(eq(schema.user.id, userId));
+  return account ?? null;
+}
 
 const confirmationLinkCooldown = createSendCooldown();
 

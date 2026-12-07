@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { createSendCooldown, mustConfirmBeforeSession } from "./email-confirmation.ts";
+import {
+  createSendCooldown,
+  existingAccountSignUpEmail,
+  mustConfirmBeforeSession,
+} from "./email-confirmation.ts";
 
 describe("createSendCooldown", () => {
   it("sends one link per address per minute", () => {
@@ -83,5 +87,25 @@ describe("mustConfirmBeforeSession", () => {
     const mustConfirm = mustConfirmBeforeSession(account, true);
 
     expect(mustConfirm).toBe(false);
+  });
+});
+
+describe("existingAccountSignUpEmail", () => {
+  it("sends the confirmation link again to an account still waiting for it", () => {
+    const account = { emailVerified: false, emailConfirmationRequired: true };
+
+    expect(existingAccountSignUpEmail(account)).toBe("confirmation_link");
+  });
+
+  it("tells a confirmed account it already exists", () => {
+    const account = { emailVerified: true, emailConfirmationRequired: true };
+
+    expect(existingAccountSignUpEmail(account)).toBe("existing_account");
+  });
+
+  it("tells an account from before the rule it already exists", () => {
+    const account = { emailVerified: false, emailConfirmationRequired: false };
+
+    expect(existingAccountSignUpEmail(account)).toBe("existing_account");
   });
 });

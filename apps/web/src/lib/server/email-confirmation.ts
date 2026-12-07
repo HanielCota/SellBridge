@@ -20,6 +20,20 @@ export function mustConfirmBeforeSession(
   return account.emailConfirmationRequired && !account.emailVerified;
 }
 
+/**
+ * What a new sign-up with an address that already has an account sends. Still waiting for its
+ * link, the account gets the link again: "you already have an account, sign in" would only lead
+ * to a sign-in that asks for the link anyway.
+ */
+export function existingAccountSignUpEmail(
+  account: EmailConfirmationState,
+): "confirmation_link" | "existing_account" {
+  if (mustConfirmBeforeSession(account, false)) {
+    return "confirmation_link";
+  }
+  return "existing_account";
+}
+
 const SEND_COOLDOWN_IN_MS = 60_000;
 const MAX_TRACKED_ADDRESSES = 1_000;
 
