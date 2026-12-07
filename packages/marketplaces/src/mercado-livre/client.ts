@@ -1,9 +1,14 @@
 import type { AppError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import type { z } from "zod";
-import { marketplaceAuthError, marketplaceError } from "../errors.ts";
+import { APP_PERMISSION_MISSING_CAUSE, marketplaceAuthError, marketplaceError } from "../errors.ts";
 import { fetchWithRetry, isIdempotentMethod, type FetchLike, type RetryOptions } from "../http.ts";
-import { blockingCauses, explainMercadoLivreError, mercadoLivreFixedBy } from "./error-messages.ts";
+import {
+  blockingCauses,
+  explainMercadoLivreError,
+  isMercadoLivrePolicyRefusal,
+  mercadoLivreFixedBy,
+} from "./error-messages.ts";
 import { readMercadoLivreJson } from "./json.ts";
 import { errorBodySchema } from "./schemas.ts";
 
@@ -55,13 +60,20 @@ export function logRefusal(raw: unknown, status: number, path: string): void {
   logger.warn("mercado_livre.refused", {
     status,
     path,
-    error: forLog(body.success ? body.data.error : undefined),
+    error: forLog(body.success ? (body.data.error ?? body.data.code) : undefined),
     message: forLog(body.success ? body.data.message : undefined),
     causes: blockingCauses(raw).map((cause) => ({
       code: forLog(cause.code),
       message: forLog(cause.message),
     })),
   });
+}
+
+function refusalCauses(raw: unknown): string[] {
+  const codes = blockingCauses(raw).flatMap((cause) =>
+    cause.code === undefined ? [] : [cause.code],
+  );
+  return isMercadoLivrePolicyRefusal(raw) ? [...codes, APP_PERMISSION_MISSING_CAUSE] : codes;
 }
 
 /**
@@ -83,7 +95,7 @@ async function readError(
     retryable,
     status: response.status,
     // The validation codes, for the logs: the message already says them in Portuguese.
-    causes: blockingCauses(raw).flatMap((cause) => (cause.code === undefined ? [] : [cause.code])),
+    causes: refusalCauses(raw),
     fixedBy: mercadoLivreFixedBy(raw),
   });
 }

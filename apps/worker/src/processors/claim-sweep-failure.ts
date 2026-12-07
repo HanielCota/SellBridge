@@ -1,6 +1,15 @@
-import { isMarketplaceAuthError, isMarketplaceError } from "@sellbridge/marketplaces";
+import {
+  isAppPermissionMissing,
+  isMarketplaceAuthError,
+  isMarketplaceError,
+} from "@sellbridge/marketplaces";
 
 const FORBIDDEN_STATUS = 403;
+
+// Mercado Livre's "Permissões funcionais" page: claims need "Comunicação pré e pós-venda" or
+// "Vendas e envios", and the permissions enter the grant the seller gives when connecting.
+const PERMISSION_MISSING_REASON =
+  'O Mercado Livre recusou (erro 403, "At least one policy returned UNAUTHORIZED") porque o aplicativo do SellBridge está sem a permissão de reclamações para esta loja. No painel de desenvolvedor do Mercado Livre, ligue no aplicativo a permissão "Comunicação pré e pós-venda" ou "Vendas e envios" com leitura e escrita; depois, o lojista conecta a loja de novo em Lojas.';
 
 const ACCESS_LOST_REASON =
   "O Mercado Livre não aceitou mais o acesso da loja. O SellBridge tenta renovar sozinho; se continuar, o lojista precisa conectar a loja de novo em Lojas.";
@@ -17,6 +26,9 @@ const FORBIDDEN_REASON =
 export function claimSweepFailureReason(error: unknown): string {
   if (isMarketplaceAuthError(error)) {
     return ACCESS_LOST_REASON;
+  }
+  if (isAppPermissionMissing(error)) {
+    return PERMISSION_MISSING_REASON;
   }
   if (isMarketplaceError(error) && error.details.status === FORBIDDEN_STATUS) {
     return FORBIDDEN_REASON;

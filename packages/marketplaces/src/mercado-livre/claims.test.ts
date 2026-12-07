@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { isAppPermissionMissing } from "../errors.ts";
 import type { FetchLike } from "../http.ts";
 import {
   readMercadoLivreClaim,
@@ -162,6 +163,28 @@ describe("searchMercadoLivreClaims", () => {
       return Number(parameters.get("offset")) + Number(parameters.get("limit"));
     });
     expect(Math.max(...sums)).toBeLessThan(10_000);
+  });
+
+  it("names the missing app permission when the policy agent refuses the search", async () => {
+    const { request, config } = setup();
+    request.mockResolvedValueOnce(
+      Response.json(
+        {
+          code: "PA_UNAUTHORIZED_RESULT_FROM_POLICIES",
+          blocked_by: "PolicyAgent",
+          message: "At least one policy returned UNAUTHORIZED.",
+          status: 403,
+        },
+        { status: 403 },
+      ),
+    );
+
+    const refusal = await searchMercadoLivreClaims(config, store, { status: "opened" }).catch(
+      (error: unknown) => error,
+    );
+
+    expect(isAppPermissionMissing(refusal)).toBe(true);
+    expect(refusal).toHaveProperty("message", expect.stringContaining("sem a permissão"));
   });
 
   it("asks for the seller's open claims of any age", async () => {

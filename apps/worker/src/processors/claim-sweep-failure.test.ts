@@ -1,4 +1,8 @@
-import { marketplaceAuthError, marketplaceError } from "@sellbridge/marketplaces";
+import {
+  APP_PERMISSION_MISSING_CAUSE,
+  marketplaceAuthError,
+  marketplaceError,
+} from "@sellbridge/marketplaces";
 import { describe, expect, it } from "vitest";
 import { claimSweepFailureReason } from "./claim-sweep-failure.ts";
 
@@ -14,6 +18,19 @@ describe("claimSweepFailureReason", () => {
     expect(reason).toContain("erro 403");
     expect(reason).toContain("inativa ou suspensa");
     expect(reason).toContain("validação de dados");
+  });
+
+  it("names the app permission to turn on when the policy agent refused", () => {
+    const refused = marketplaceError("sem a permissão", {
+      retryable: false,
+      status: 403,
+      causes: [APP_PERMISSION_MISSING_CAUSE],
+    });
+
+    const reason = claimSweepFailureReason(refused);
+
+    expect(reason).toContain("Comunicação pré e pós-venda");
+    expect(reason).toContain("conecta a loja de novo em Lojas");
   });
 
   it("tells the reseller to reconnect when the store lost its access", () => {
