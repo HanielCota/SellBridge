@@ -36,6 +36,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recharts": "3.11.1",
+    "sharp": "0.35.5",
     "sonner": "^2.0.8",
     "srvx": "1.0.8",
     "tesseract.js": "7.0.0",
