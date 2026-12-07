@@ -17,6 +17,7 @@ import {
   type FeeSchedule,
   type MercadoLivreStoreRates,
 } from "@sellbridge/shared/fee-model";
+import { AppError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import {
   mercadoLivreShippingBands,
@@ -131,9 +132,12 @@ function loggedAsk(
       return await ask();
     } catch (error) {
       refusals.remember(`${storeConnectionId}:${quoteKey}`, new Date());
+      // The quote key holds what was asked (category, or package and price), never personal data.
       logger.warn("mercado_livre.fee_quote_failed", {
         storeConnectionId,
         quote: quoteKey.split(":")[0],
+        asked: quoteKey,
+        status: error instanceof AppError ? (error.details.status ?? null) : null,
         reason: error instanceof Error ? error.message : "unknown",
       });
       throw error;

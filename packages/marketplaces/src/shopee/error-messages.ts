@@ -45,6 +45,13 @@ const KNOWN_TEXTS: readonly {
     explanation: "Falta o CEST no cadastro do fornecedor.",
     fixedBy: "supplier",
   },
+  {
+    // Shopee's duplicate listing rule compares a new item with the items already in the shop.
+    pattern: /duplicates another in your shop/i,
+    explanation:
+      "A Shopee recusou porque a sua loja já tem um anúncio igual a este. Apague o anúncio repetido na Central do Vendedor da Shopee ou mude o título aqui, e publique de novo.",
+    fixedBy: "title",
+  },
 ];
 
 /** Who has to act on a Shopee refusal, told apart by its `message`; null when no one named. */

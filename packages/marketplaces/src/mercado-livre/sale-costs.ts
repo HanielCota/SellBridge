@@ -27,19 +27,39 @@ function priceInReais(priceCents: number): string {
   return (priceCents / REAIS_TO_CENTS).toFixed(2);
 }
 
+/** Mercado Livre Brazil category ids, as the category predictor and item pages give them. */
+const BRAZIL_CATEGORY_ID = /^MLB\d+$/;
+
+function brazilCategoryId(categoryId: string): string {
+  const trimmed = categoryId.trim();
+  if (!BRAZIL_CATEGORY_ID.test(trimmed)) {
+    throw marketplaceError(`Produto sem categoria válida do Mercado Livre: "${trimmed}"`, {
+      retryable: false,
+    });
+  }
+  return trimmed;
+}
+
 /** A commission is a share of the price: anything above the whole price is a broken answer. */
 const MAX_COMMISSION_PERCENT = 100;
 /** Far above any Mercado Envios cost; a larger answer is refused instead of pricing on it. */
 const MAX_SHIPPING_LIST_COST_REAIS = 5_000;
 
-const listingPricesSchema = z.array(
-  z.object({
-    listing_type_id: z.string(),
-    sale_fee_details: z.object({
-      percentage_fee: z.number().nonnegative().max(MAX_COMMISSION_PERCENT),
-    }),
+const listingPriceSchema = z.object({
+  listing_type_id: z.string(),
+  sale_fee_details: z.object({
+    percentage_fee: z.number().nonnegative().max(MAX_COMMISSION_PERCENT),
   }),
-);
+});
+
+/**
+ * The official page shows a list in every example, but asked with one listing type the store's
+ * answer was seen as a single object in production (05/12/2026): both mean the same.
+ */
+const listingPricesSchema = z.union([
+  z.array(listingPriceSchema),
+  listingPriceSchema.transform((price) => [price]),
+]);
 
 /**
  * The store's commission for a Clássico listing in the category, in basis points, as
@@ -56,7 +76,7 @@ export async function readMercadoLivreCommission(
   const parameters = new URLSearchParams({
     price: priceInReais(query.priceCents),
     currency_id: "BRL",
-    category_id: query.categoryId,
+    category_id: brazilCategoryId(query.categoryId),
     listing_type_id: LISTING_TYPE_ID,
     // Without these the fixed fee in the answer is not the one charged (same page).
     shipping_mode: "me2",

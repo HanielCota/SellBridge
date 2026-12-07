@@ -101,6 +101,7 @@ const catalogRoutes = {
       ],
     }),
   "POST /api/v2/media_space/upload_image": () => success({ image_info: { image_id: "cover-1" } }),
+  "GET /api/v2/product/get_item_limit": () => itemLimits("Flexible"),
   "GET /api/v2/product/category_recommend": () => success({ category_id: [100_021] }),
   "GET /api/v2/product/get_category": () =>
     success({
@@ -133,6 +134,21 @@ const catalogRoutes = {
       has_next_page: false,
     }),
 };
+
+function itemLimits(gtinRule: string, response: Record<string, unknown> = {}) {
+  return jsonResponse({
+    request_id: "req-limit",
+    error: "",
+    response: {
+      item_name_length_limit: { min_limit: 1, max_limit: 120 },
+      item_description_length_limit: { min_limit: 1, max_limit: 3000 },
+      item_image_count_limit: { min_limit: 1, max_limit: 9 },
+      tier_variation_option_length_limit: { min_limit: 1, max_limit: 20 },
+      ...response,
+    },
+    gtin_limit: { gtin_validation_rule: gtinRule },
+  });
+}
 
 function successfulUpdate() {
   return success({ failure_list: [], success_list: [{ model_id: 0 }] });
@@ -2173,5 +2189,180 @@ describe("Shopee pickup confirmation", () => {
       }),
     ).rejects.toThrow(/mudou o endereço ou o horário/);
     expect(shipped).toEqual([]);
+  });
+});
+
+function publishWith(
+  product: Parameters<MarketplaceConnector["publishProduct"]>[1],
+  routes: Record<string, Responder> = {},
+) {
+  const api = setup({
+    ...catalogRoutes,
+    "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+    ...routes,
+  });
+  return {
+    ...api,
+    published: api.connector.publishProduct(STORE, product, publishHooks()),
+    addItemCalls: () => api.calls.filter(({ path }) => path.endsWith("/add_item")),
+  };
+}
+
+describe("Shopee listing data checked before add_item", () => {
+  it.each([
+    { unit: "PAR", sent: "PARES" },
+    { unit: "MT", sent: "M" },
+    { unit: "LT", sent: "LITRO" },
+    { unit: "UN", sent: "UN" },
+  ] as const)("sends the unit $unit as Shopee's $sent", async ({ unit, sent }) => {
+    const { published, addItemCalls } = publishWith({
+      ...PRODUCT,
+      productFiscal: { ...PRODUCT.productFiscal, unit },
+    });
+
+    await published;
+
+    expect(addItemCalls()[0]?.json).toMatchObject({ tax_info: { measure_unit: sent } });
+  });
+
+  it("sends a product without NCM with every tax field filled", async () => {
+    const { published, addItemCalls } = publishWith({
+      ...PRODUCT,
+      productFiscal: { ncm: null, origin: 1, unit: "KG", cest: null },
+    });
+
+    await published;
+
+    expect(addItemCalls()[0]?.json).toMatchObject({
+      tax_info: { ncm: "00", origin: "1", measure_unit: "KG", cest: "00" },
+    });
+  });
+
+  it("stops before add_item when the product's fiscal data has no origin", async () => {
+    const { published, addItemCalls } = publishWith({
+      ...PRODUCT,
+      productFiscal: { ...PRODUCT.productFiscal, origin: null },
+    });
+
+    await expect(published).rejects.toThrow(
+      "Falta a origem do produto nos dados fiscais do cadastro do fornecedor.",
+    );
+    expect(addItemCalls()).toEqual([]);
+  });
+
+  it("stops before add_item when the category requires a barcode the product lacks", async () => {
+    const { published, addItemCalls } = publishWith(PRODUCT, {
+      "GET /api/v2/product/get_item_limit": () => itemLimits("Mandatory"),
+    });
+
+    await expect(published).rejects.toThrow("Falta o código do produto no cadastro do fornecedor.");
+    expect(addItemCalls()).toEqual([]);
+  });
+
+  it("sends the product's barcode where the category requires one", async () => {
+    const { published, addItemCalls, calls } = publishWith(
+      {
+        ...PRODUCT,
+        mercadoLivreAttributes: { ...PRODUCT.mercadoLivreAttributes, GTIN: "7891234567895" },
+      },
+      { "GET /api/v2/product/get_item_limit": () => itemLimits("Mandatory") },
+    );
+
+    await published;
+
+    expect(addItemCalls()[0]?.json).toMatchObject({ gtin_code: "7891234567895" });
+    expect(
+      calls.find(({ path }) => path.endsWith("/get_item_limit"))?.query.get("category_id"),
+    ).toBe("100021");
+  });
+
+  it("stops before add_item when the title passes the category's limit", async () => {
+    const { published, addItemCalls } = publishWith(PRODUCT, {
+      "GET /api/v2/product/get_item_limit": () =>
+        itemLimits("Flexible", { item_name_length_limit: { min_limit: 1, max_limit: 20 } }),
+    });
+
+    await expect(published).rejects.toThrow("use até 20 letras (hoje tem 22)");
+    expect(addItemCalls()).toEqual([]);
+  });
+
+  it("publishes as before when Shopee does not answer the category's limits", async () => {
+    const { published, addItemCalls } = publishWith(PRODUCT, {
+      "GET /api/v2/product/get_item_limit": () => refusal("error_server", "busy", 500),
+    });
+
+    await published;
+
+    expect(addItemCalls()[0]?.json).toMatchObject({ gtin_code: "00" });
+  });
+
+  describe("for a listing with colours and sizes", () => {
+    const models = [
+      {
+        targetId: "first",
+        color: "Azul",
+        size: "38",
+        gtin: "7891234567895",
+        priceCents: 10990,
+        stock: 3,
+      },
+      {
+        targetId: "second",
+        color: "Azul",
+        size: "39",
+        gtin: "96385074",
+        priceCents: 10990,
+        stock: 2,
+      },
+    ];
+
+    it("creates the hidden parent under the first variation's barcode where one is required", async () => {
+      const { connector, calls } = setup({
+        ...catalogRoutes,
+        "GET /api/v2/product/get_item_limit": () => itemLimits("Mandatory"),
+        "POST /api/v2/product/add_item": () => refusal("error_param", "stop here", 400),
+      });
+
+      await expect(publishModels(connector, models, groupHooks())).rejects.toThrow("stop here");
+
+      expect(calls.find(({ path }) => path.endsWith("/add_item"))?.json).toMatchObject({
+        gtin_code: "7891234567895",
+      });
+    });
+
+    it("names the variation without a barcode where the category requires one", async () => {
+      const { connector, calls } = setup({
+        ...catalogRoutes,
+        "GET /api/v2/product/get_item_limit": () => itemLimits("Mandatory"),
+      });
+
+      await expect(
+        publishModels(
+          connector,
+          models.map((model) => (model.targetId === "second" ? { ...model, gtin: null } : model)),
+          groupHooks(),
+        ),
+      ).rejects.toThrow("Falta o código da variação Azul / 39 no cadastro do fornecedor.");
+      expect(calls.some(({ path }) => path.endsWith("/add_item"))).toBe(false);
+    });
+
+    it("stops before add_item when a size option passes the category's limit", async () => {
+      const { connector, calls } = setup({
+        ...catalogRoutes,
+        "GET /api/v2/product/get_item_limit": () =>
+          itemLimits("Flexible", {
+            tier_variation_option_length_limit: { min_limit: 1, max_limit: 3 },
+          }),
+      });
+
+      await expect(
+        publishModels(
+          connector,
+          models.map((model) => ({ ...model, color: "Azul celeste" })),
+          groupHooks(),
+        ),
+      ).rejects.toThrow('A opção "Azul celeste" da grade passa do limite da Shopee');
+      expect(calls.some(({ path }) => path.endsWith("/add_item"))).toBe(false);
+    });
   });
 });

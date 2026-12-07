@@ -15,6 +15,7 @@ import {
   createTestTenants,
   testStoreInput,
 } from "../testing/fixtures.ts";
+import { updateUnpublishedListingTitle } from "./listing-actions.ts";
 import { createListingFamilyWithListings, getSellableProductModel } from "./listing-families.ts";
 import { createListingWithTargets, getTargetForPublishing } from "./listings.ts";
 import { groupProducts, separateGroupedModel } from "./product-groupings.ts";
@@ -552,5 +553,31 @@ describe("createListingFamilyWithListings for the reseller's own selection", () 
     );
 
     await expect(attempt).rejects.toMatchObject({ code: "VALIDATION" });
+  });
+});
+
+describe("correcting the title of a grouped listing", () => {
+  it("renames the group, the name the marketplace receives", async () => {
+    const { modelId, combinationIds } = await grid();
+    const created = await createListingFamilyWithListings(
+      database,
+      tenantId,
+      { modelId, familyName: "Tênis", listings: drafts(combinationIds), billing: null },
+      storeIds,
+    );
+    await database
+      .update(listingTargets)
+      .set({ status: "error", errorReason: "A Shopee não encontrou uma categoria." })
+      .where(inArray(listingTargets.id, created.targetIds));
+    const [first] = created.listed;
+
+    await updateUnpublishedListingTitle(database, tenantId, {
+      listingId: first?.listingId ?? "",
+      title: "Tênis casual masculino de couro",
+    });
+
+    const target = await getTargetForPublishing(database, tenantId, created.targetIds[0] ?? "");
+    expect(target.familyName).toBe("Tênis casual masculino de couro");
+    expect(target.listing.title).toBe("Tênis Casual");
   });
 });
