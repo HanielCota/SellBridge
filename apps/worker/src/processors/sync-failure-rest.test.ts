@@ -32,11 +32,25 @@ describe("syncFailureRest", () => {
     expect(restMinutes(40)).toBe(360);
   });
 
-  it("keeps trying a passing failure every run without counting it", () => {
-    expect(syncFailureRest(3, passing, RUN_START)).toEqual({
-      permanentFailures: 3,
+  it("tries a passing failure again the next two runs", () => {
+    expect(syncFailureRest(0, passing, RUN_START)).toEqual({
+      permanentFailures: 1,
       retryAfter: null,
     });
+    expect(syncFailureRest(1, passing, RUN_START)).toEqual({
+      permanentFailures: 2,
+      retryAfter: null,
+    });
+  });
+
+  it("rests a passing failure 30 minutes from the third in a row on", () => {
+    const thirtyMinutesLater = new Date(RUN_START.getTime() + 30 * MINUTE_MILLISECONDS);
+
+    expect(syncFailureRest(2, passing, RUN_START)).toEqual({
+      permanentFailures: 3,
+      retryAfter: thirtyMinutesLater,
+    });
+    expect(syncFailureRest(9, passing, RUN_START).retryAfter).toEqual(thirtyMinutesLater);
   });
 
   it("counts an error the marketplace did not classify as permanent", () => {
