@@ -12,13 +12,8 @@ import { requestShop, type ShopeeContext } from "./client.ts";
 import { SHOPEE_ITEM_BLOCKED_MESSAGE } from "./error-messages.ts";
 import { recordUnconfirmedChange } from "./failure-list.ts";
 import { uploadOptionImages } from "./images.ts";
-import {
-  creationRefused,
-  priceInReais,
-  publishProduct,
-  shopeeGtin,
-  stockQuantity,
-} from "./listings.ts";
+import { shopeeGtin, type VariationBarcode } from "./listing-limits.ts";
+import { creationRefused, priceInReais, publishProduct, stockQuantity } from "./listings.ts";
 
 const tierSchema = z.object({
   name: z.string(),
@@ -105,6 +100,11 @@ function variationGrid(models: readonly ShopeeListingModel[]) {
     colorImages: colorImages(models, tiers[0]?.field === "color" ? tiers[0].option_list : []),
     combinations,
   };
+}
+
+function variationBarcode(model: ShopeeListingModel): VariationBarcode {
+  const label = [model.color, model.size].filter((part) => part !== null).join(" / ");
+  return { label, gtin: model.gtin };
 }
 
 /**
@@ -510,12 +510,17 @@ export async function publishShopeeModels(
     : await publishProduct(
         context,
         store,
+        { ...input, stock: 0 },
         {
-          ...input,
-          stock: 0,
-          mercadoLivreAttributes: { ...input.mercadoLivreAttributes, GTIN: "" },
+          ...options,
+          itemStatus: "UNLIST",
+          variations: {
+            barcodes: models.map(variationBarcode),
+            options: grid.tiers.flatMap(({ option_list }) =>
+              option_list.map(({ option }) => option),
+            ),
+          },
         },
-        { ...options, itemStatus: "UNLIST" },
       );
   const itemId = Number(parent.externalId);
 
