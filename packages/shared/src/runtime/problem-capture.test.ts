@@ -87,6 +87,66 @@ describe("captureProblem", () => {
     expect(retried).toBeNull();
   });
 
+  it("records Mercado Livre's refusal of a fee quote, but not of other requests", () => {
+    const refusal = { status: 400, error: "bad_request", message: "invalid category", causes: [] };
+
+    const commission = captureProblem(
+      entry("warn", "mercado_livre.refused", { ...refusal, path: "/sites/MLB/listing_prices" }),
+      "web",
+      OCCURRED_AT,
+    );
+    const shipping = captureProblem(
+      entry("warn", "mercado_livre.refused", {
+        ...refusal,
+        path: "/users/99/shipping_options/free",
+      }),
+      "web",
+      OCCURRED_AT,
+    );
+    const other = captureProblem(
+      entry("warn", "mercado_livre.refused", { ...refusal, path: "/items/MLB1" }),
+      "web",
+      OCCURRED_AT,
+    );
+
+    expect(commission?.context).toMatchObject({ message: "invalid category" });
+    expect(shipping?.context).toMatchObject({ message: "invalid category" });
+    expect(other).toBeNull();
+  });
+
+  it("records a fee quote refusal logged with its query string", () => {
+    const refusal = { status: 400, error: "bad_request", message: "invalid category", causes: [] };
+
+    const commission = captureProblem(
+      entry("warn", "mercado_livre.refused", {
+        ...refusal,
+        path: "/sites/MLB/listing_prices?price=120.00&currency_id=BRL&category_id=MLB1055",
+      }),
+      "web",
+      OCCURRED_AT,
+    );
+    const shipping = captureProblem(
+      entry("warn", "mercado_livre.refused", {
+        ...refusal,
+        path: "/users/99/shipping_options/free?dimensions=10x20x30,500&item_price=120.00",
+      }),
+      "web",
+      OCCURRED_AT,
+    );
+    const lookalike = captureProblem(
+      entry("warn", "mercado_livre.refused", {
+        ...refusal,
+        path: "/sites/MLB/listing_prices_extra?price=120.00",
+      }),
+      "web",
+      OCCURRED_AT,
+    );
+
+    expect(commission?.context).toMatchObject({ message: "invalid category" });
+    expect(shipping?.context).toMatchObject({ message: "invalid category" });
+    expect(lookalike).toBeNull();
+  });
+
   it("records each buyer's claim as its own problem, in the claims area", () => {
     const first = claimOpened("5256749420");
     const second = claimOpened("5256749421");

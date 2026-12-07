@@ -90,6 +90,38 @@ describe("readMercadoLivreCommission", () => {
     expect(basisPoints).toBe(1150);
   });
 
+  it("reads the Clássico percentage when Mercado Livre answers a single object", async () => {
+    const [classic] = listingPrices;
+    const { config } = configAnswering(classic);
+
+    const basisPoints = await readMercadoLivreCommission(config, store, {
+      categoryId: "MLB1234",
+      priceCents: 3390,
+    });
+
+    expect(basisPoints).toBe(1400);
+  });
+
+  it("refuses an empty answer", async () => {
+    const { config } = configAnswering([]);
+
+    await expect(
+      readMercadoLivreCommission(config, store, { categoryId: "MLB1234", priceCents: 3390 }),
+    ).rejects.toThrow("Clássico");
+  });
+
+  it("never asks with a category that is not a Mercado Livre Brazil id", async () => {
+    const { request, config } = configAnswering(listingPrices);
+
+    for (const categoryId of ["", "  ", "MLA1234", "MLB", "MLB12 34"]) {
+      await expect(
+        readMercadoLivreCommission(config, store, { categoryId, priceCents: 3390 }),
+      ).rejects.toThrow("categoria");
+    }
+
+    expect(request).not.toHaveBeenCalled();
+  });
+
   it("refuses an answer without the Clássico listing type", async () => {
     const { config } = configAnswering([{ ...listingPrices[0], listing_type_id: "gold_pro" }]);
 
