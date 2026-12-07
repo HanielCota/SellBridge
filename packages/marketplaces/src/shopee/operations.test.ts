@@ -2366,3 +2366,39 @@ describe("Shopee listing data checked before add_item", () => {
     });
   });
 });
+
+describe("Shopee refusing a new listing for the shop", () => {
+  it("tells the reseller to check the listing credits when add_item answers Item status error", async () => {
+    const hooks = publishHooks();
+    const { connector, calls } = setup({
+      ...catalogRoutes,
+      "POST /api/v2/product/add_item": () =>
+        refusal("product.error_param_item_status", "Item status error"),
+    });
+
+    const failure = await connector.publishProduct(STORE, PRODUCT, hooks).catch((error) => error);
+
+    expect(failure).toMatchObject({
+      message: expect.stringContaining("Créditos de Anúncios"),
+      details: { retryable: false },
+      cause: { message: expect.stringContaining("Item status error") },
+    });
+    expect(hasMarketplaceCause(failure, "product.error_param_item_status")).toBe(true);
+    expect(isRetryableError(failure)).toBe(false);
+    expect(hooks.creationRejected).toHaveBeenCalledOnce();
+    expect(calls.filter(({ path }) => path.endsWith("/add_item"))).toHaveLength(1);
+  });
+
+  it("says the shop reached its listing limit when add_item answers error_reach_shop_item_limit", async () => {
+    const { connector } = setup({
+      ...catalogRoutes,
+      "POST /api/v2/product/add_item": () =>
+        refusal("product.error_reach_shop_item_limit", "Item published item count reaches limit."),
+    });
+
+    await expect(connector.publishProduct(STORE, PRODUCT, publishHooks())).rejects.toMatchObject({
+      message: expect.stringContaining("limite de anúncios da Shopee"),
+      details: { retryable: false },
+    });
+  });
+});
