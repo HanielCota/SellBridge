@@ -20,6 +20,9 @@ const KNOWN_MESSAGES: Readonly<Record<string, string>> = {
   source_ip_undeclared: `A Shopee bloqueou o endereço do servidor do SellBridge. ${SUPPORT}`,
   error_rate_limit: "A Shopee pediu para esperar um pouco. Tentaremos de novo em alguns minutos.",
   error_limit: "A Shopee atingiu o limite de chamadas do dia. Tentaremos de novo mais tarde.",
+  // v2.product.update_price: "Update price failed, please try later." (a Shopee-side failure).
+  error_update_price_fail:
+    "O preço novo ainda não chegou à Shopee: ela pediu para tentar mais tarde. Até lá, o anúncio na Shopee continua com o preço antigo. O SellBridge tenta de novo sozinho.",
   shop_banned:
     "A loja está bloqueada na Shopee. Resolva o bloqueio na Central do Vendedor e conecte a loja de novo.",
 };
