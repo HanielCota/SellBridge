@@ -70,7 +70,7 @@ export interface PublishDependencies {
   /** Units Shopee listings show on top of the real ones (SHOPEE_SHOWCASE_UNITS). */
   showcaseUnits: number;
   /** Makes the AI cover a listing goes out with; without it, listings keep their photos. */
-  aiCover?: AiCoverDependencies;
+  aiCover?: AiCoverDependencies | undefined;
 }
 
 /** `not_pending`: another job owns the target, or it already failed or is paused. */

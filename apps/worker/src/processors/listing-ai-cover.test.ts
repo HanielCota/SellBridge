@@ -17,7 +17,11 @@ import {
   createTestTenants,
   createWorkerTestEnvironment,
 } from "../testing/fixtures.ts";
-import { type CoverPublication, prepareAiCover } from "./listing-ai-cover.ts";
+import {
+  aiCoverWhenConfigured,
+  type CoverPublication,
+  prepareAiCover,
+} from "./listing-ai-cover.ts";
 
 const environment = createWorkerTestEnvironment();
 const { database } = environment;
@@ -243,5 +247,16 @@ describe("prepareAiCover", () => {
     expect(outcome).toEqual({ kind: "ai_cover" });
     expect(runDraft).not.toHaveBeenCalled();
     expect(sleep).toHaveBeenCalledTimes(1);
+  });
+
+  describe("aiCoverWhenConfigured", () => {
+    it("leaves the cover step out where the AI keys are not set, so publications still go out", () => {
+      const dependencies = { database, appUrl: APP_URL, runDraft: aiThatFinishes() };
+
+      expect(aiCoverWhenConfigured(null, dependencies)).toBeUndefined();
+      expect(
+        aiCoverWhenConfigured({ deepSeekApiKey: "key", openAiApiKey: "key" }, dependencies),
+      ).toBe(dependencies);
+    });
   });
 });

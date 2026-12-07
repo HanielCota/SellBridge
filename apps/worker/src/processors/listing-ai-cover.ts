@@ -13,6 +13,7 @@ import {
   nextPublishCoverStep,
 } from "@sellbridge/shared/listing-ai";
 import { logger } from "@sellbridge/shared/logger";
+import type { ListingAiProviderKeys } from "../lib/listing-ai-provider.ts";
 
 /**
  * Shown to the reseller while the publication waits for its cover; it says nothing about the
@@ -56,6 +57,26 @@ export interface CoverPublication {
 export type AiCoverOutcome =
   | { readonly kind: "chosen_by_reseller" | "no_photo" | "ai_cover" }
   | { readonly kind: "waiting" | "held"; readonly cause: string | null };
+
+/**
+ * The AI cover step, only where the AI keys are set. An environment without them (the test site,
+ * a local machine, or production with the AI switched off on purpose) publishes the supplier's
+ * photos as before, instead of holding every publication for a cover that can never be made.
+ */
+export function aiCoverWhenConfigured(
+  keys: ListingAiProviderKeys | null,
+  dependencies: AiCoverDependencies,
+): AiCoverDependencies | undefined {
+  if (keys === null) {
+    logger.warn("listing_ai.cover_disabled", {
+      reason:
+        "As chaves da IA dos anúncios não estão configuradas: os anúncios saem com as fotos do fornecedor.",
+    });
+    return undefined;
+  }
+
+  return dependencies;
+}
 
 type CoverRow = Awaited<ReturnType<typeof listListingAiDrafts>>[number];
 
