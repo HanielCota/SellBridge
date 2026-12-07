@@ -350,6 +350,7 @@ const RETRY_RESET = {
   errorFixedBy: null,
   supplierNotifiedAt: null,
   pauseRequested: false,
+  coverTriesFrom: sql`now()`,
 } as const;
 
 /**

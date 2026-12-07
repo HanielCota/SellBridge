@@ -17,6 +17,12 @@ export const ASAAS_SANDBOX_API_URL = "https://api-sandbox.asaas.com/v3";
 export const ASAAS_PRODUCTION_API_URL = "https://api.asaas.com/v3";
 
 const REQUEST_TIMEOUT_IN_MS = 15_000;
+const TOO_MANY_REQUESTS = 429;
+/** Asaas's own words when an account went over its request limits, sent as a 400 (07/12/2026). */
+const RATE_LIMIT_WORDS = "excesso de consultas";
+/** A wait Asaas announces up to this long is waited for once; a longer one goes back to the caller. */
+const MAX_RATE_LIMIT_WAIT_IN_MS = 5_000;
+const MS_PER_SECOND = 1000;
 /** Asaas answers in a few kilobytes; a larger body is refused before it fills memory. */
 const MAX_BODY_BYTES = 1024 * 1024;
 
@@ -26,6 +32,8 @@ export interface AsaasHttpOptions {
   readonly fetchImplementation: FetchLike;
   /** `ASAAS_SANDBOX_API_URL`, `ASAAS_PRODUCTION_API_URL` or a local stand-in in tests. */
   readonly baseUrl: string;
+  /** How a short wait asked by Asaas is waited for; a stand-in in tests. */
+  readonly wait?: (durationInMs: number) => Promise<void>;
 }
 
 export class AsaasError extends Error {
@@ -35,21 +43,40 @@ export class AsaasError extends Error {
   readonly codes: readonly string[];
   /** Asaas's own words for the refusal (`errors[].description`), safe to show to the team. */
   readonly issues: readonly string[];
+  /** The Asaas path that answered, without its query (which carries parcel ids). */
+  readonly path: string | null;
 
   constructor(
     message: string,
-    details: { status: number | null; codes?: readonly string[]; issues?: readonly string[] },
+    details: {
+      status: number | null;
+      codes?: readonly string[];
+      issues?: readonly string[];
+      path?: string;
+    },
   ) {
     super(message);
     this.name = "AsaasError";
     this.status = details.status;
     this.codes = details.codes ?? [];
     this.issues = details.issues ?? [];
+    this.path = details.path ?? null;
   }
 
   /** Asaas refused the key itself: the account's access must be set up again. */
   get refusedCredentials(): boolean {
     return this.status === 401;
+  }
+
+  /**
+   * Asaas asked to wait (too many requests on the account): nothing was done, and the same call
+   * works again later. Asaas documents a 429, but has also answered a 400 with its own words.
+   */
+  get rateLimited(): boolean {
+    if (this.status === TOO_MANY_REQUESTS) {
+      return true;
+    }
+    return this.issues.some((issue) => issue.toLowerCase().includes(RATE_LIMIT_WORDS));
   }
 
   /**
@@ -90,6 +117,7 @@ function refusal(path: string, status: number, body: unknown): AsaasError {
   const errors = refusalEntries(body);
   return new AsaasError(`Asaas answered ${status} on ${path}`, {
     status,
+    path,
     codes: errors.flatMap((entry) => (entry.code === undefined ? [] : [entry.code])),
     issues: errors.flatMap((entry) =>
       entry.description === undefined || entry.description.trim() === "" ? [] : [entry.description],
@@ -121,11 +149,70 @@ async function send(
   }
 }
 
+/** A refusal asking to wait, with the wait Asaas announced (null when it did not say). */
+class AsaasRateLimitedError extends AsaasError {
+  readonly waitInMs: number | null;
+
+  constructor(refused: AsaasError, waitInMs: number | null) {
+    super(refused.message, {
+      status: refused.status,
+      codes: refused.codes,
+      issues: refused.issues,
+      ...(refused.path === null ? {} : { path: refused.path }),
+    });
+    this.waitInMs = waitInMs;
+  }
+}
+
 /**
- * One Asaas call with the given key, sent once (a timed-out write may have gone through, so it
- * is never repeated here), with the answer checked against `schema`.
+ * How long Asaas asked to wait, from `RateLimit-Reset` or `Retry-After` (seconds, per
+ * docs.asaas.com/docs/requisições-bloqueadas-por-ausência-de-controle-de-limites); null when it
+ * did not say.
+ */
+function announcedWaitInMs(headers: Headers): number | null {
+  const announced = headers.get("ratelimit-reset") ?? headers.get("retry-after");
+  if (announced === null || announced.trim() === "") {
+    return null;
+  }
+  const seconds = Number(announced);
+  if (!Number.isFinite(seconds) || seconds < 0) {
+    return null;
+  }
+  return Math.ceil(seconds * MS_PER_SECOND);
+}
+
+async function waitFor(durationInMs: number): Promise<void> {
+  await new Promise((resolve) => {
+    setTimeout(resolve, durationInMs);
+  });
+}
+
+/**
+ * One Asaas call with the given key, with the answer checked against `schema`. A timed-out write
+ * may have gone through, so it is never repeated here. Only an answer asking to wait (nothing was
+ * done) is sent once more, and only when Asaas announced a short wait.
  */
 export async function asaasRequest<Result>(
+  options: AsaasHttpOptions,
+  request: AsaasRequest<Result> & { readonly apiKey: string },
+): Promise<Result> {
+  try {
+    return await asaasRequestOnce(options, request);
+  } catch (error) {
+    if (!(error instanceof AsaasRateLimitedError)) {
+      throw error;
+    }
+    const waitInMs = error.waitInMs;
+    if (waitInMs === null || waitInMs > MAX_RATE_LIMIT_WAIT_IN_MS) {
+      throw error;
+    }
+    logger.warn("asaas.rate_limited_retry", { path: error.path, waitInMs });
+    await (options.wait ?? waitFor)(waitInMs);
+    return asaasRequestOnce(options, request);
+  }
+}
+
+async function asaasRequestOnce<Result>(
   options: AsaasHttpOptions,
   request: AsaasRequest<Result> & { readonly apiKey: string },
 ): Promise<Result> {
@@ -140,7 +227,11 @@ export async function asaasRequest<Result>(
   }
   const body = parseJsonText(new TextDecoder().decode(bytes));
   if (!response.ok) {
-    throw refusal(path, response.status, body);
+    const refused = refusal(path, response.status, body);
+    if (refused.rateLimited) {
+      throw new AsaasRateLimitedError(refused, announcedWaitInMs(response.headers));
+    }
+    throw refused;
   }
   const parsed = request.schema.safeParse(body);
   if (parsed.success) {

@@ -3,6 +3,7 @@ import { Icon } from "@/components/icons/icon";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useSyncExternalStore } from "react";
 import { ResendConfirmationButton } from "@/components/auth/resend-confirmation-button";
+import { CONFIRMATION_LINK_HINT } from "@/features/auth/confirmation-link";
 import { readPendingConfirmation } from "@/features/auth/pending-confirmation";
 
 export const Route = createFileRoute("/_auth/confirme-seu-email")({
@@ -76,9 +77,7 @@ function CheckEmailPage() {
       <CheckEmailHeader email={email} />
       <div className="grid gap-5">
         <CheckEmailSteps />
-        <p className="text-subhead text-muted-foreground">
-          Não chegou em 2 minutos? Olhe no spam ou na aba Promoções. O link vale por 1 hora.
-        </p>
+        <p className="text-subhead text-muted-foreground">{CONFIRMATION_LINK_HINT}</p>
         {email === null ? (
           <p className="text-subhead text-muted-foreground">
             Precisa de um link novo?{" "}
@@ -88,7 +87,13 @@ function CheckEmailPage() {
             e mandamos outro na hora.
           </p>
         ) : (
-          <ResendConfirmationButton email={email} variant="outline" size="lg" className="w-full" />
+          <ResendConfirmationButton
+            email={email}
+            variant="outline"
+            size="lg"
+            className="w-full"
+            justSent
+          />
         )}
         <p className="text-center text-subhead text-muted-foreground">
           E-mail errado?{" "}

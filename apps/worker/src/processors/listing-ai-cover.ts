@@ -1,25 +1,29 @@
 import type { Database } from "@sellbridge/database";
 import {
   listListingAiDrafts,
-  reserveAutomaticListingAiDraft,
   putAiGalleryOnListing,
+  reserveAutomaticListingAiRetry,
 } from "@sellbridge/database/repositories";
 import {
+  type CoverFailure,
   LISTING_AI_AUTOMATIC_ATTEMPT,
   LISTING_AI_IMAGE_MODEL,
+  latestCoverFailure,
   listingAiPhotoUrl,
+  nextPublishCoverStep,
 } from "@sellbridge/shared/listing-ai";
 import { logger } from "@sellbridge/shared/logger";
+import type { ListingAiProviderKeys } from "../lib/listing-ai-provider.ts";
 
 /**
- * What a publication does when the AI could not make its cover. `publish_original` sends the
- * supplier's photo, as the publish screen does when the AI is off; `hold` fails the publication
- * so the reseller retries it later.
+ * Shown to the reseller while the publication waits for its cover; it says nothing about the
+ * AI credit, which only the team hears about (decision of 07/12/2026).
  */
-export const WHEN_AI_COVER_FAILS: "publish_original" | "hold" = "publish_original";
+export const AI_COVER_WAITING_REASON =
+  "Estamos fazendo a foto da capa deste anúncio. Ele vai ao ar sozinho assim que ela ficar pronta.";
 
 export const AI_COVER_HELD_REASON =
-  "A IA não conseguiu refazer a foto da capa. Clique em Tentar de novo em alguns minutos; se continuar, fale com o suporte.";
+  "Não conseguimos fazer a foto da capa deste produto, então o anúncio não foi publicado. A equipe do SellBridge já foi avisada e vai resolver.";
 
 const COVER_POSITION = 0;
 /** How long a publication waits for a cover the publish screen is still making. */
@@ -32,6 +36,7 @@ export interface AiCoverDependencies {
   readonly runDraft: (draftId: string) => Promise<unknown>;
   readonly appUrl: string;
   readonly sleep?: (durationInMs: number) => Promise<void>;
+  readonly now?: () => Date;
 }
 
 export interface CoverPublication {
@@ -41,9 +46,37 @@ export interface CoverPublication {
   /** The gallery the reseller chose on the publish screen; null keeps the supplier's. */
   readonly listingImageUrls: readonly string[] | null;
   readonly supplierImageUrls: readonly string[];
+  /** Cover failures before this moment (the last "Tentar de novo") no longer count; null counts all. */
+  readonly coverTriesFrom: Date | null;
 }
 
-export type AiCoverOutcome = "chosen_by_reseller" | "no_photo" | "ai_cover" | "original" | "held";
+/**
+ * `waiting` keeps the publication back until a later pass makes the cover; `held` ends it, since
+ * the AI kept failing on the photo itself. Both name the newest failure, for the team.
+ */
+export type AiCoverOutcome =
+  | { readonly kind: "chosen_by_reseller" | "no_photo" | "ai_cover" }
+  | { readonly kind: "waiting" | "held"; readonly cause: string | null };
+
+/**
+ * The AI cover step, only where the AI keys are set. An environment without them (the test site,
+ * a local machine, or production with the AI switched off on purpose) publishes the supplier's
+ * photos as before, instead of holding every publication for a cover that can never be made.
+ */
+export function aiCoverWhenConfigured(
+  keys: ListingAiProviderKeys | null,
+  dependencies: AiCoverDependencies,
+): AiCoverDependencies | undefined {
+  if (keys === null) {
+    logger.warn("listing_ai.cover_disabled", {
+      reason:
+        "As chaves da IA dos anúncios não estão configuradas: os anúncios saem com as fotos do fornecedor.",
+    });
+    return undefined;
+  }
+
+  return dependencies;
+}
 
 type CoverRow = Awaited<ReturnType<typeof listListingAiDrafts>>[number];
 
@@ -70,12 +103,23 @@ function readyCover(rows: readonly CoverRow[]): CoverRow | undefined {
   return ready.find(({ attempt }) => attempt === LISTING_AI_AUTOMATIC_ATTEMPT) ?? ready.at(-1);
 }
 
+function automaticFailures(rows: readonly CoverRow[], triesFrom: Date | null): CoverFailure[] {
+  return rows
+    .filter(
+      ({ attempt, status, createdAt }) =>
+        attempt === LISTING_AI_AUTOMATIC_ATTEMPT &&
+        status === "failed" &&
+        (triesFrom === null || createdAt >= triesFrom),
+    )
+    .map(({ failureReason, createdAt }) => ({ reason: failureReason, failedAt: createdAt }));
+}
+
 async function startAutomaticCover(
   dependencies: AiCoverDependencies,
   publication: CoverPublication,
   sourceImageUrl: string,
 ): Promise<void> {
-  const reservation = await reserveAutomaticListingAiDraft(dependencies.database, {
+  const reservation = await reserveAutomaticListingAiRetry(dependencies.database, {
     tenantId: publication.tenantId,
     supplierProductId: publication.productId,
     kind: "photo",
@@ -114,36 +158,43 @@ async function settledCoverRows(dependencies: AiCoverDependencies, publication: 
 }
 
 /**
- * Makes sure a publication goes out with an AI cover (decision of 01/12/2026): it reuses the
- * cover the reseller already has, or runs the free automatic one now, and puts it on the listing.
- * A gallery the reseller chose on the publish screen is kept as it is.
- *
- * @returns `held` when the AI made no cover and {@link WHEN_AI_COVER_FAILS} says not to publish.
+ * Makes sure a publication goes out with an AI cover (decisions of 01/12 and 07/12/2026): it
+ * reuses the cover the reseller already has, or runs the free automatic one now, and puts it on
+ * the listing. When the AI could not make it, the publication waits and a later pass tries again;
+ * it never goes out with the supplier's photo. A gallery the reseller chose is kept as it is.
  */
 export async function prepareAiCover(
   dependencies: AiCoverDependencies,
   publication: CoverPublication,
 ): Promise<AiCoverOutcome> {
   if (publication.listingImageUrls !== null) {
-    return "chosen_by_reseller";
+    return { kind: "chosen_by_reseller" };
   }
 
   const sourceImageUrl = publication.supplierImageUrls[COVER_POSITION];
 
   if (sourceImageUrl === undefined) {
-    return "no_photo";
+    return { kind: "no_photo" };
   }
 
-  await startAutomaticCover(dependencies, publication, sourceImageUrl);
-  const cover = readyCover(await settledCoverRows(dependencies, publication));
+  const now = dependencies.now ?? (() => new Date());
+  let rows = await settledCoverRows(dependencies, publication);
+
+  if (
+    readyCover(rows) === undefined &&
+    nextPublishCoverStep(automaticFailures(rows, publication.coverTriesFrom), now()) === "try_now"
+  ) {
+    await startAutomaticCover(dependencies, publication, sourceImageUrl);
+    rows = await settledCoverRows(dependencies, publication);
+  }
+
+  const cover = readyCover(rows);
 
   if (cover === undefined) {
-    logger.warn("listing_ai.cover_missing_on_publish", {
-      tenantId: publication.tenantId,
-      listingId: publication.listingId,
-      rule: WHEN_AI_COVER_FAILS,
-    });
-    return WHEN_AI_COVER_FAILS === "hold" ? "held" : "original";
+    const failures = automaticFailures(rows, publication.coverTriesFrom);
+    const cause = latestCoverFailure(failures);
+    const kind = nextPublishCoverStep(failures, now()) === "give_up" ? "held" : "waiting";
+    return { kind, cause };
   }
 
   const gallery = publication.supplierImageUrls.map((image, position) =>
@@ -154,5 +205,5 @@ export async function prepareAiCover(
     { tenantId: publication.tenantId, listingId: publication.listingId },
     gallery,
   );
-  return "ai_cover";
+  return { kind: "ai_cover" };
 }
