@@ -222,12 +222,12 @@ export function blockingCauses(body: unknown): MercadoLivreCause[] {
   return causes.data.filter((cause) => cause.type === "error");
 }
 
-/** The message a refusal reaches the reseller with (and the listing card shows). */
 /** "Permissões funcionais", read on 2026-12-07: the app lacks the permission for the resource. */
 const POLICY_REFUSAL_CODE = "PA_UNAUTHORIZED_RESULT_FROM_POLICIES";
 
+// Neutral on purpose: the reseller gets an action, the diagnosis goes to Problemas (07/12/2026).
 const POLICY_REFUSAL_MESSAGE =
-  "O Mercado Livre recusou porque o aplicativo do SellBridge está sem a permissão para esta função (erro 403). A equipe do SellBridge precisa liberar essa permissão; depois, conecte a loja de novo em Lojas.";
+  "O Mercado Livre não autorizou esta consulta para a sua loja. Conecte a loja de novo em Lojas. Se continuar, fale com o Suporte.";
 
 /** Whether Mercado Livre refused for a functional permission the app lacks. */
 export function isMercadoLivrePolicyRefusal(body: unknown): boolean {
@@ -235,6 +235,7 @@ export function isMercadoLivrePolicyRefusal(body: unknown): boolean {
   return parsed.success && parsed.data.code === POLICY_REFUSAL_CODE;
 }
 
+/** The message a refusal reaches the reseller with (and the listing card shows). */
 export function explainMercadoLivreError(body: unknown, status: number): string {
   if (isMercadoLivrePolicyRefusal(body)) {
     return POLICY_REFUSAL_MESSAGE;

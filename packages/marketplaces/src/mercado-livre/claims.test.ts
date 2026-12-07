@@ -184,7 +184,7 @@ describe("searchMercadoLivreClaims", () => {
     );
 
     expect(isAppPermissionMissing(refusal)).toBe(true);
-    expect(refusal).toHaveProperty("message", expect.stringContaining("sem a permissão"));
+    expect(refusal).toHaveProperty("message", expect.stringContaining("não autorizou"));
   });
 
   it("asks for the seller's open claims of any age", async () => {

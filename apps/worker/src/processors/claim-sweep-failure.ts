@@ -6,10 +6,10 @@ import {
 
 const FORBIDDEN_STATUS = 403;
 
-// Mercado Livre's "Permissões funcionais" page: claims need "Comunicação pré e pós-venda" or
-// "Vendas e envios", and the permissions enter the grant the seller gives when connecting.
+// "Permissões funcionais" gives this code one meaning (the app lacks the permission), but two of
+// four stores failing (07/12/2026) leaves a store-side cause open: worded as possibilities.
 const PERMISSION_MISSING_REASON =
-  'O Mercado Livre recusou (erro 403, "At least one policy returned UNAUTHORIZED") porque o aplicativo do SellBridge está sem a permissão de reclamações para esta loja. No painel de desenvolvedor do Mercado Livre, ligue no aplicativo a permissão "Comunicação pré e pós-venda" ou "Vendas e envios" com leitura e escrita; depois, o lojista conecta a loja de novo em Lojas.';
+  'Mercado Livre recusou com 403 PA_UNAUTHORIZED_RESULT_FROM_POLICIES ("At least one policy returned UNAUTHORIZED"). Causas possíveis: o app sem a permissão funcional "Comunicação pré e pós-venda" ou "Vendas e envios" (leitura e escrita) no DevCenter; a autorização desta loja anterior a essa permissão (reconectar resolve); ou um bloqueio na conta da loja no Mercado Livre.';
 
 const ACCESS_LOST_REASON =
   "O Mercado Livre não aceitou mais o acesso da loja. O SellBridge tenta renovar sozinho; se continuar, o lojista precisa conectar a loja de novo em Lojas.";

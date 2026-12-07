@@ -30,7 +30,7 @@ describe("claimSweepFailureReason", () => {
     const reason = claimSweepFailureReason(refused);
 
     expect(reason).toContain("Comunicação pré e pós-venda");
-    expect(reason).toContain("conecta a loja de novo em Lojas");
+    expect(reason).toContain("Causas possíveis");
   });
 
   it("tells the reseller to reconnect when the store lost its access", () => {
