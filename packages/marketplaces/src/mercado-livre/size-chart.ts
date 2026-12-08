@@ -270,10 +270,14 @@ export async function sizeChartAttributes(
     categoryId: item.categoryId,
     chartsFound: charts.length,
   });
+  const brand = valueOf(item.attributes, "BRAND");
+  if (brand === "" || charts.length > MAX_CHARTS_READ) {
+    return [];
+  }
   return createdChartAttributes(context, store, {
     domainId,
     gender,
-    brand: valueOf(item.attributes, "BRAND"),
+    brand,
     size,
     attributes: item.attributes,
   });

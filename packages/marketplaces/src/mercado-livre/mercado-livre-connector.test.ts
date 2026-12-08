@@ -1074,6 +1074,32 @@ describe("Mercado Livre size charts", () => {
     expect(created.attributes.some(({ id }: { id: string }) => id === "SIZE_GRID_ID")).toBe(false);
   });
 
+  it("does not create a chart when the search returns more charts than it can check", async () => {
+    const charts = Array.from({ length: 6 }, (_, index) => ({
+      id: String(index + 1),
+      type: "SPECIFIC",
+    }));
+    const { ml, calls } = connector({
+      ...pantsRoutes,
+      [`POST ${API}/catalog/charts/search`]: () => json(200, { charts }),
+      ...Object.fromEntries(
+        charts
+          .slice(0, 5)
+          .map(({ id }) => [
+            `GET ${API}/catalog/charts/${id}`,
+            () => json(200, pantsChart(id, ["P"])),
+          ]),
+      ),
+    });
+
+    await ml.publishProduct(store, pants);
+
+    expect(calls.some(({ url }) => url.includes("/technical_specs"))).toBe(false);
+    expect(
+      calls.some(({ url, method }) => url === `${API}/catalog/charts` && method === "POST"),
+    ).toBe(false);
+  });
+
   it("sends the item without a chart when none has its size", async () => {
     const { ml, calls } = connector({
       ...pantsRoutes,
