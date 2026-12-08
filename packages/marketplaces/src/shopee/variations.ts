@@ -221,7 +221,7 @@ function itemNotReadyError() {
  * in English, stay in the error's issues for support and never reach the reseller.
  */
 const ACTIVATION_REFUSED_MESSAGE =
-  "A Shopee não deixou ativar este anúncio. Isso costuma ser falta de Créditos de Anúncios na sua loja. Recarregue na Central do Vendedor da Shopee e clique em Tentar de novo.";
+  "A Shopee não deixou ativar este anúncio. Confira seus Créditos de Anúncios na Shopee e clique em Tentar de novo.";
 
 function activationPendingError(cause: unknown) {
   return marketplaceError(

@@ -729,7 +729,7 @@ describe("Shopee listing and stock", () => {
       ).catch((error: unknown) => error);
 
       expect(finalFailureMessage(failure, { retriesRanOut: true, fallback: "fallback" })).toBe(
-        "A Shopee não deixou ativar este anúncio. Isso costuma ser falta de Créditos de Anúncios na sua loja. Recarregue na Central do Vendedor da Shopee e clique em Tentar de novo.",
+        "A Shopee não deixou ativar este anúncio. Confira seus Créditos de Anúncios na Shopee e clique em Tentar de novo.",
       );
     });
 
@@ -755,7 +755,7 @@ describe("Shopee listing and stock", () => {
       ).catch((error: unknown) => error);
 
       expect(finalFailureMessage(failure, { retriesRanOut: true, fallback: "fallback" })).toBe(
-        "A Shopee não deixou ativar este anúncio. Isso costuma ser falta de Créditos de Anúncios na sua loja. Recarregue na Central do Vendedor da Shopee e clique em Tentar de novo.",
+        "A Shopee não deixou ativar este anúncio. Confira seus Créditos de Anúncios na Shopee e clique em Tentar de novo.",
       );
       expect(marketplaceIssues(failure)).toEqual(["Item limit reached"]);
     });
