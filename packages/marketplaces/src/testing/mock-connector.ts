@@ -31,6 +31,7 @@ import {
   assertPublishable,
   assertRefreshable,
   descriptionErrorFor,
+  endListingOutcome,
 } from "./scenarios.ts";
 
 export interface MockConnectorConfig {
@@ -223,6 +224,11 @@ export function createMockConnector(config: MockConnectorConfig): MarketplaceCon
       assertCredentials(credentials);
       await simulateLatency(context);
       assertDescriptionAccepted(update.plainText);
+    },
+    endListing: async (credentials, request) => {
+      assertCredentials(credentials);
+      await simulateLatency(context);
+      return endListingOutcome(request);
     },
     listOrders: async (credentials) => listOrders(context, credentials),
     fetchOrder: async (credentials, resource) => fetchOrder(context, credentials, resource),
