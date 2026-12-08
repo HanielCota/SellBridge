@@ -50,6 +50,16 @@ export const LABEL_WAIT_STEP_CAUSES = {
  */
 export const ORDER_UNDER_REVIEW_CAUSE = "order_under_review";
 
+/**
+ * The marketplace refused because the app lacks the functional permission for the resource
+ * (Mercado Livre's "Permissões funcionais": PA_UNAUTHORIZED_RESULT_FROM_POLICIES, HTTP 403).
+ */
+export const APP_PERMISSION_MISSING_CAUSE = "app_permission_missing";
+
+export function isAppPermissionMissing(value: unknown): boolean {
+  return hasMarketplaceCause(value, APP_PERMISSION_MISSING_CAUSE);
+}
+
 /** Whether the failure is an order whose cancellation or return the marketplace is deciding. */
 export function isOrderUnderReview(value: unknown): boolean {
   return hasMarketplaceCause(value, ORDER_UNDER_REVIEW_CAUSE);

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { ProblemArea, ProblemService } from "../domain/problem-areas.ts";
+import { hideAiServiceNames } from "./ai-service-names.ts";
 import { isSensitiveLogKey, type ProblemLogEntry } from "./logger.ts";
 
 /** One occurrence of a problem, ready to be stored: nothing secret or personal is left in it. */
@@ -34,6 +35,13 @@ const FEE_QUOTE_PATH =
 
 function isFeeQuotePath(path: unknown): boolean {
   return typeof path === "string" && FEE_QUOTE_PATH.test(path);
+}
+
+const CLAIM_SEARCH_PATH = /^\/post-purchase\/v1\/claims\/search(?:\?|$)/;
+
+/** Fee quotes and the nightly claims reading: the refusals the team cannot see any other way. */
+function isRecordedRefusalPath(path: unknown): boolean {
+  return isFeeQuotePath(path) || (typeof path === "string" && CLAIM_SEARCH_PATH.test(path));
 }
 
 /**
@@ -76,12 +84,14 @@ const RECORDED_WARNINGS: Readonly<Record<string, (fields: Record<string, unknown
   "mercado_livre.unexpected_response": () => true,
   "tiktok_shop.unexpected_response": () => true,
   "mercado_livre.fee_quote_failed": () => true,
-  // Only the fee quotes: Mercado Livre's own words on why it refused, beside the quote that failed.
-  "mercado_livre.refused": (fields) => isFeeQuotePath(fields.path),
+  // Mercado Livre's own words on why it refused, beside the fee quote or claims reading that failed.
+  "mercado_livre.refused": (fields) => isRecordedRefusalPath(fields.path),
   "supplier_panel.mercado_livre_lookup_failed": () => true,
   "shipment.tracking_failed": () => true,
   "claim.sweep_claim_failed": () => true,
   "claim.sweep_store_failed": () => true,
+  // A connected store left out of the claims reading: its token expired and was not renewed.
+  "claim.sweep_store_skipped": () => true,
   "web.label_refused": (fields) => fields.code === "UNEXPECTED",
   // A label still not released after the last automatic check: nothing else reports it (07/12/2026).
   "web.label_slow": () => true,
@@ -174,7 +184,7 @@ export function scrubText(text: string): string {
   for (const scrubber of SCRUBBERS) {
     scrubbed = scrubbed.replace(scrubber.pattern, scrubber.replace);
   }
-  return scrubbed;
+  return hideAiServiceNames(scrubbed);
 }
 
 function truncate(text: string, length: number): string {

@@ -615,7 +615,7 @@ describe("payment fee", () => {
 
 async function approveWith(
   paymentId: string,
-  charged?: { amountCents: number; platformFeeCents: number },
+  charged?: { amountCents: number; platformFeeCents: number; payerFeeCents: number },
 ) {
   return applyProviderPayment(database, {
     paymentId,
@@ -629,7 +629,7 @@ async function approveWith(
 
 async function saveCheckout(
   paymentId: string,
-  charges: { amountCents: number; platformFeeCents: number },
+  charges: { amountCents: number; platformFeeCents: number; payerFeeCents?: number },
 ) {
   const preferenceId = `pref-${randomUUID()}`;
   await savePaymentPreference(database, {
@@ -654,15 +654,33 @@ describe("checkout history", () => {
     expect(checkouts[1]).toMatchObject({ amountCents: 5990, platformFeeCents: 300 });
   });
 
+  it("keeps the fee a checkout asked the reseller on top of the products", async () => {
+    const payment = await startPayment(await forwardedShipmentId());
+    await saveCheckout(payment.id, {
+      amountCents: 5690,
+      platformFeeCents: 228,
+      payerFeeCents: 166,
+    });
+
+    const checkouts = await listShipmentPaymentCheckouts(database, payment.id);
+
+    expect(checkouts[0]).toMatchObject({ amountCents: 5690, payerFeeCents: 166 });
+  });
+
   it("records what an older checkout charged when its payment settles the parcel", async () => {
     const payment = await startPayment(await forwardedShipmentId());
 
-    const outcome = await approveWith(payment.id, { amountCents: 5000, platformFeeCents: 50 });
+    const outcome = await approveWith(payment.id, {
+      amountCents: 5000,
+      platformFeeCents: 50,
+      payerFeeCents: 99,
+    });
 
     expect(outcome?.payment).toMatchObject({
       status: "approved",
       amountCents: 5000,
       platformFeeCents: 50,
+      payerFeeCents: 99,
     });
   });
 });

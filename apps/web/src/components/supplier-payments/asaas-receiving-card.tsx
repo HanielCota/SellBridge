@@ -1,16 +1,11 @@
 import { ESCROW_RELEASE_DELAY_IN_DAYS } from "@sellbridge/shared/escrow-release";
 import { formatCents } from "@sellbridge/shared/money";
-import {
-  ASAAS_CARD_FEE_BASIS_POINTS,
-  ASAAS_CARD_FEE_FIXED_CENTS,
-  supplierNetForOrder,
-} from "@sellbridge/shared/supplier-net-amount";
+import { supplierNetForOrder } from "@sellbridge/shared/supplier-net-amount";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { retryAsaasProtectionFn } from "@/features/supplier-payments/asaas.functions";
-import { formatFeePercent } from "@/features/supplier-payments/fee-percent";
 import { asaasReceivingQueryOptions } from "@/features/supplier-payments/asaas.queries";
 import { errorMessage } from "@/lib/errors";
 import { formatAbsoluteTime } from "@/lib/relative-time";
@@ -53,23 +48,19 @@ function Shell({ badge, children }: { badge: ReactNode; children: ReactNode }) {
 
 const EXAMPLE_ORDER_CENTS = 10_000;
 
-/** "Num pedido de R$ 100,00…": the fees in reais, so "4%" and "tarifa" have a value. */
+/** "Num pedido de R$ 100,00…": the fee in reais, so "4%" has a value. */
 function FeeExample({ fee }: { fee: string }) {
-  const pix = supplierNetForOrder(EXAMPLE_ORDER_CENTS, "PIX");
-  const card = supplierNetForOrder(EXAMPLE_ORDER_CENTS, "CREDIT_CARD");
+  const sale = supplierNetForOrder(EXAMPLE_ORDER_CENTS);
   return (
     <div className="grid gap-1 rounded-2xl bg-muted px-4 py-3 text-sm">
       <p>
-        Num pedido de <strong>{formatCents(EXAMPLE_ORDER_CENTS)}</strong> pago no Pix, o SellBridge
-        fica com {formatCents(pix.platformFeeCents)} ({fee}), o Asaas cobra{" "}
-        {formatCents(pix.asaasFeeCents)} e você recebe{" "}
-        <strong className="tabular-nums">{formatCents(pix.netCents)}</strong>.
+        Num pedido de <strong>{formatCents(EXAMPLE_ORDER_CENTS)}</strong>, o SellBridge fica com{" "}
+        {formatCents(sale.platformFeeCents)} ({fee}) e você recebe{" "}
+        <strong className="tabular-nums">{formatCents(sale.netCents)}</strong>, no Pix ou no cartão.
       </p>
       <p className="text-muted-foreground">
-        No cartão, a tarifa do Asaas é {formatCents(card.asaasFeeCents)} (
-        {formatFeePercent(ASAAS_CARD_FEE_BASIS_POINTS)} + {formatCents(ASAAS_CARD_FEE_FIXED_CENTS)})
-        e você recebe {formatCents(card.netCents)}. São as tarifas padrão do Asaas; o valor exato
-        aparece no seu saldo do Asaas.
+        A tarifa do Asaas é paga pelo revendedor, somada ao preço na hora de pagar. Ela aparece no
+        seu saldo do Asaas como entrada e saída.
       </p>
     </div>
   );
@@ -82,7 +73,7 @@ function HowItWorks({ fee }: { fee: string }) {
         <li>O revendedor paga e o dinheiro fica guardado no Asaas.</li>
         <li>
           {ESCROW_RELEASE_DELAY_IN_DAYS} dias depois da entrega confirmada, o dinheiro é liberado
-          para você, já sem os {fee} do SellBridge e a tarifa do Asaas.
+          para você, já sem os {fee} do SellBridge.
         </li>
         <li>
           Se o pedido for cancelado ou devolvido antes, o revendedor recebe o dinheiro de volta.

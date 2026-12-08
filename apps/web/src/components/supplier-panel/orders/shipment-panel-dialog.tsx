@@ -132,12 +132,8 @@ function OrderFacts({ shipment }: { shipment: PanelShipment }) {
     { term: "Loja do revendedor", detail: shipment.shopName },
     { term: "Cliente", detail: displayBuyerName(shipment.buyerName) },
     {
-      term: "Você recebe (estimativa)",
-      detail: receivableText({
-        ...shipment,
-        paidMethod:
-          shipment.supplierPayment.kind === "paid" ? shipment.supplierPayment.method : null,
-      }),
+      term: "Você recebe",
+      detail: receivableText(shipment),
     },
   ];
   const method = shippingMethod(shipment.marketplaceLogisticType);

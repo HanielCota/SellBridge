@@ -65,6 +65,7 @@ const payment: ShipmentPayment = {
   amountCents: 8000,
   platformFeeCents: 80,
   platformFeeBasisPoints: 100,
+  payerFeeCents: 99,
   preferenceId: null,
   checkoutUrl: null,
   checkoutExpiresAt: null,
@@ -156,6 +157,7 @@ describe("openAsaasCheckout", () => {
 
     expect(result).toEqual({
       kind: "pix",
+      amountCents: 8099,
       pix: {
         qrCodePngBase64: "iVBORw0KGgo=",
         copyCode: "00020101021226820014br.gov.bcb.pix",
@@ -174,7 +176,7 @@ describe("openAsaasCheckout", () => {
 
     const result = await openAsaasCheckout({ ...checkout, payMethod: "CREDIT_CARD" });
 
-    expect(result).toEqual({ kind: "card" });
+    expect(result).toEqual({ kind: "card", amountCents: 8099 });
     expect(mocks.readPixCode).not.toHaveBeenCalled();
   });
 
