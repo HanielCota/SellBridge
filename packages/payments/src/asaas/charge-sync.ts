@@ -112,7 +112,7 @@ function endedWithoutSellBridge(payment: ShipmentPayment, expiresAt: Date, now: 
 
 function logEndedWithoutSellBridge(payment: ShipmentPayment, escrowId: string): void {
   logger.error("asaas.escrow_ended_unexpectedly", {
-    reason: `O dinheiro protegido de ${formatCents(payment.amountCents)} saiu da proteção no Asaas antes do prazo, sem o SellBridge liberar nem devolver. Confira a cobrança no Asaas.`,
+    reason: `O dinheiro protegido de ${formatCents(payment.amountCents + payment.payerFeeCents)} saiu da proteção no Asaas antes do prazo, sem o SellBridge liberar nem devolver. Confira a cobrança no Asaas.`,
     problemKey: escrowId,
     shipmentPaymentId: payment.id,
     shipmentId: payment.shipmentId,
@@ -201,7 +201,7 @@ function logRefusal(payment: ShipmentPayment, charge: AsaasPayment, refusal: str
 function logDuplicate(payment: ShipmentPayment, duplicateChargeId: string): void {
   // Two paid charges for one parcel: the reseller paid twice and one must go back by hand.
   logger.error("asaas.duplicate_payment", {
-    reason: `Pagamento em dobro ao fornecedor (${formatCents(payment.amountCents)}): devolva um dos pagamentos ao revendedor no Asaas.`,
+    reason: `Pagamento em dobro ao fornecedor (${formatCents(payment.amountCents + payment.payerFeeCents)}): devolva um dos pagamentos ao revendedor no Asaas.`,
     problemKey: duplicateChargeId,
     shipmentPaymentId: payment.id,
     shipmentId: payment.shipmentId,

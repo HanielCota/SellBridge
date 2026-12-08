@@ -331,6 +331,28 @@ describe("settleHeldPayment", () => {
     );
   });
 
+  test("asks the team to give back the whole charge, the fee the reseller paid on top included", async () => {
+    mocks.requestRefund.mockResolvedValue(parcel({ refundRequestedAt: NOW, payerFeeCents: 99 }));
+    mocks.markRefundFailed.mockResolvedValue(true);
+    replies = [
+      { status: 400, body: { errors: [{ code: "invalid_action", description: "Sem saldo." }] } },
+    ];
+    const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
+
+    await settleHeldPayment(context, {
+      account,
+      held: held({ payment: parcel({ payerFeeCents: 99 }), shipmentStatus: "returned" }),
+      now: NOW,
+    });
+
+    expect(errors).toHaveBeenCalledWith(
+      "asaas.refund_refused",
+      expect.objectContaining({
+        reason: expect.stringContaining(`não devolveu sozinho ${formatCents(10_099)} pagos`),
+      }),
+    );
+  });
+
   test("gives the team the last whole day before Asaas releases the money", async () => {
     mocks.requestRefund.mockResolvedValue(parcel({ refundRequestedAt: NOW }));
     mocks.markRefundFailed.mockResolvedValue(true);
