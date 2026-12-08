@@ -19,7 +19,11 @@ import {
   SHARED_SHOPEE_ITEM_REFUSAL,
   targetsDueForRemoval,
 } from "./listing-removal.ts";
-import { claimTargetForPublishing, createListingWithTargets } from "./listings.ts";
+import {
+  claimTargetForPublishing,
+  createListingWithTargets,
+  markTargetListingEnded,
+} from "./listings.ts";
 import { upsertStoreConnection } from "./stores.ts";
 
 const database = createTestDatabase();
@@ -80,7 +84,7 @@ async function publication(
       .set({ status: statuses[index] ?? "published", externalId: `MOCK-${targetId}`, ...changes })
       .where(eq(listingTargets.id, targetId));
   }
-  return created;
+  return { ...created, productId: catalog.productId };
 }
 
 async function sellFrom(targetId: string, status: OrderStatus) {
@@ -321,5 +325,49 @@ describe("ending a deletion", () => {
     const [row] = await targetRows([targetId]);
     expect(row?.status).toBe("error");
     expect(row?.removalError).toBe("A loja recusou.");
+  });
+});
+
+async function publishAgain(productId: string) {
+  return createListingWithTargets(
+    database,
+    tenantId,
+    { supplierProductId: productId, title: "Botinha", description: "", priceCents: 2790 },
+    [firstStoreId],
+  );
+}
+
+async function deleteForGood(listingId: string, targetId: string) {
+  await requestListingRemoval(database, tenantId, [listingId], REQUESTED_AT);
+  await finishTargetRemoval(database, { targetId, listingId });
+}
+
+describe("publishing a product again after its publication is deleted", () => {
+  it("lets the reseller publish the same product on the same store once it is deleted", async () => {
+    const { listingId, productId, targetIds } = await publication(["published"]);
+    const [targetId] = targetIds;
+    if (targetId === undefined) {
+      throw new Error("Publication without a store");
+    }
+
+    await deleteForGood(listingId, targetId);
+    const again = await publishAgain(productId);
+
+    expect(again.targetIds).toHaveLength(1);
+  });
+
+  it("asks to delete an ad the marketplace already ended before publishing it again", async () => {
+    const { listingId, productId, targetIds } = await publication(["published"]);
+    const [targetId] = targetIds;
+    if (targetId === undefined) {
+      throw new Error("Publication without a store");
+    }
+    await markTargetListingEnded(database, targetId, "O anúncio foi apagado na Shopee.");
+
+    await expect(publishAgain(productId)).rejects.toThrow("Este produto já está publicado");
+    await deleteForGood(listingId, targetId);
+    const again = await publishAgain(productId);
+
+    expect(again.targetIds).toHaveLength(1);
   });
 });
