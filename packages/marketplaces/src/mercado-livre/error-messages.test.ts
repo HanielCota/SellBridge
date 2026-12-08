@@ -2,12 +2,24 @@ import { formatCents } from "@sellbridge/shared/money";
 import { describe, expect, it } from "vitest";
 import {
   explainMercadoLivreError,
+  MERCADO_ENVIOS_OFF_MESSAGE,
   mercadoLivreFixedBy,
   SIZE_CHART_MISSING,
 } from "./error-messages.ts";
 import { ERROR_FIXTURES } from "./fixtures/errors.ts";
 
 describe("explainMercadoLivreError", () => {
+  it("tells the reseller to turn on Mercado Envios when the account has no me2", () => {
+    const refusal = {
+      message: "user 3878497846 does Not have me2 enabled",
+      error: "bad_request",
+      status: 400,
+      cause: [],
+    };
+
+    expect(explainMercadoLivreError(refusal, 400)).toBe(MERCADO_ENVIOS_OFF_MESSAGE);
+  });
+
   it("names the missing required attributes and what to do", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.missingRequiredAttributes, 400)).toBe(
       "Falta no cadastro do fornecedor: BRAND, MODEL.",

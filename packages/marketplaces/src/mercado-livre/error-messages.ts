@@ -230,11 +230,29 @@ export function blockingCauses(body: unknown): MercadoLivreCause[] {
   return causes.data.filter((cause) => cause.type === "error");
 }
 
+/**
+ * Shown when the store's account has no Mercado Envios 2: Mercado Livre enables it per account
+ * (developers.mercadolivre.com.br/pt_br/mercado-envios-2, read 07/12/2026), only the seller can.
+ */
+export const MERCADO_ENVIOS_OFF_MESSAGE =
+  "A sua conta do Mercado Livre está sem o Mercado Envios ativado. Entre no Mercado Livre com a conta desta loja, ative o Mercado Envios em envios.mercadolivre.com.br e volte aqui.";
+
+/** Seen in production on 2026-12-06 on `shipping_options/free`: "user 123 does Not have me2 enabled". */
+const MERCADO_ENVIOS_OFF_REFUSAL = /does not have me2 enabled/i;
+
+function isMercadoEnviosOffRefusal(body: unknown): boolean {
+  const parsed = errorBodySchema.safeParse(body);
+  return parsed.success && MERCADO_ENVIOS_OFF_REFUSAL.test(parsed.data.message ?? "");
+}
+
 /** The message a refusal reaches the reseller with (and the listing card shows). */
 export function explainMercadoLivreError(body: unknown, status: number): string {
   const stateRefusal = itemStateRefusal(body);
   if (stateRefusal !== null) {
     return stateRefusal;
+  }
+  if (isMercadoEnviosOffRefusal(body)) {
+    return MERCADO_ENVIOS_OFF_MESSAGE;
   }
   const blocking = blockingCauses(body);
   if (blocking.length > 0) {

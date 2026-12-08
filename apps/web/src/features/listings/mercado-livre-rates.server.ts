@@ -7,6 +7,7 @@ import {
   saveFeeQuotes,
 } from "@sellbridge/database/repositories";
 import {
+  MERCADO_ENVIOS_OFF_MESSAGE,
   packageDimensionsOf,
   type PackageDimensions,
   readMercadoLivreCommission,
@@ -48,6 +49,15 @@ const quoteConfig = {
 /** Per server process: a refusal rests a while instead of being asked on every view. */
 const refusals = createRefusalMemory();
 
+/**
+ * Turning Mercado Envios on is the seller's act on Mercado Livre: until then every shipping quote
+ * of the store, whatever the product, would be refused (48 times a day for one store on 06/12/2026).
+ */
+const MERCADO_ENVIOS_OFF_REST_MILLISECONDS = 60 * 60 * 1000;
+
+/** Per server process: stores whose account has no Mercado Envios, asked again after the rest. */
+const storesWithoutMercadoEnvios = createRefusalMemory(MERCADO_ENVIOS_OFF_REST_MILLISECONDS);
+
 /** A product's Mercado Livre costs on the reseller's stores, and where they came from. */
 export interface MercadoLivreRatesReading {
   /** Of several stores, the costliest (fee-model.ts `costliestMercadoLivreRates`). */
@@ -58,12 +68,15 @@ export interface MercadoLivreRatesReading {
   liveShipping: boolean;
   /** When the oldest answer used was read, in ISO 8601; null when none came from Mercado Livre. */
   readAt: string | null;
+  /** One of the stores has no Mercado Envios: its shipping is estimated until the seller turns it on. */
+  mercadoEnviosOff: boolean;
 }
 
 interface StoreReading {
   rates: MercadoLivreStoreRates;
   liveCommission: boolean;
   liveShipping: boolean;
+  mercadoEnviosOff: boolean;
   used: Quote[];
 }
 
@@ -132,6 +145,9 @@ function loggedAsk(
       return await ask();
     } catch (error) {
       refusals.remember(`${storeConnectionId}:${quoteKey}`, new Date());
+      if (error instanceof AppError && error.message === MERCADO_ENVIOS_OFF_MESSAGE) {
+        storesWithoutMercadoEnvios.remember(storeConnectionId, new Date());
+      }
       // The quote key holds what was asked (category, or package and price), never personal data.
       logger.warn("mercado_livre.fee_quote_failed", {
         storeConnectionId,
@@ -149,6 +165,7 @@ function storeReadingFrom(
   quotes: ReadonlyMap<string, Quote>,
   keys: { commission: string | null; shipping: string[] },
   estimate: MercadoLivreStoreRates,
+  mercadoEnviosOff: boolean,
 ): StoreReading {
   const commission = keys.commission === null ? undefined : quotes.get(keys.commission);
   const shipping = keys.shipping.flatMap((key) => {
@@ -165,6 +182,7 @@ function storeReadingFrom(
     },
     liveCommission: commission !== undefined,
     liveShipping,
+    mercadoEnviosOff,
     used: [...(commission === undefined ? [] : [commission]), ...(liveShipping ? shipping : [])],
   };
 }
@@ -182,7 +200,10 @@ async function readStore(
     saved,
     now,
     ask: loggedAsk(access.storeConnectionId, askers),
-    isResting: (quoteKey) => refusals.isResting(`${access.storeConnectionId}:${quoteKey}`, now),
+    isResting: (quoteKey) =>
+      (quoteKey.startsWith("shipping:") &&
+        storesWithoutMercadoEnvios.isResting(access.storeConnectionId, now)) ||
+      refusals.isResting(`${access.storeConnectionId}:${quoteKey}`, now),
   });
   await saveFeeQuotes(database, access.storeConnectionId, reading.asked);
   const commissionKey = quoteKeys.find((key) => key.startsWith("commission:")) ?? null;
@@ -190,6 +211,7 @@ async function readStore(
     reading.quotes,
     { commission: commissionKey, shipping: quoteKeys.filter((key) => key.startsWith("shipping:")) },
     estimateFor(product),
+    storesWithoutMercadoEnvios.isResting(access.storeConnectionId, now),
   );
 }
 
@@ -206,7 +228,13 @@ async function readStoreOrEstimate(
       storeConnectionId: access.storeConnectionId,
       reason: error instanceof Error ? error.message : "unknown",
     });
-    return { rates: estimateFor(product), liveCommission: false, liveShipping: false, used: [] };
+    return {
+      rates: estimateFor(product),
+      liveCommission: false,
+      liveShipping: false,
+      mercadoEnviosOff: false,
+      used: [],
+    };
   }
 }
 
@@ -251,5 +279,6 @@ export async function readMercadoLivreRates(
     liveCommission: readings.every((reading) => reading.liveCommission),
     liveShipping: readings.every((reading) => reading.liveShipping),
     readAt: oldestReadAt(readings),
+    mercadoEnviosOff: readings.some((reading) => reading.mercadoEnviosOff),
   };
 }
