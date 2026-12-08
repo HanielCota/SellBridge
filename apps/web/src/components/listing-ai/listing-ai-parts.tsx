@@ -43,7 +43,11 @@ export function isRunning(summary: ListingAiSummary | undefined): boolean {
     return false;
   }
 
-  return summary.description.running || summary.photos.some(({ running }) => running);
+  return (
+    summary.description.running ||
+    summary.title.running ||
+    summary.photos.some(({ running }) => running)
+  );
 }
 
 /** The reseller's AI attempts on one product, polled while one is running. */

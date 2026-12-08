@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   automaticDescriptionStep,
   automaticDescriptionToUse,
+  automaticTextStep,
+  automaticTitleOf,
   descriptionInUse,
 } from "./automatic-description";
 import type { ListingAiSlot } from "./draft-summary";
@@ -13,7 +15,11 @@ const SECOND = "Batom de 3,5 g que hidrata os lábios.";
 function slotWith(versions: { attempt: number; description: string }[]): ListingAiSlot {
   return {
     position: 0,
-    versions: versions.map((version, index) => ({ draftId: `draft-${index}`, ...version })),
+    versions: versions.map((version, index) => ({
+      draftId: `draft-${index}`,
+      title: null,
+      ...version,
+    })),
     running: false,
     attemptsLeft: 3,
     failure: null,
@@ -53,7 +59,7 @@ describe("descriptionInUse", () => {
   it("says the AI text is in use, with its version", () => {
     expect(descriptionInUse(slot, { current: SECOND, supplier: SUPPLIER })).toEqual({
       source: "ai",
-      version: { draftId: "draft-1", attempt: 1, description: SECOND },
+      version: { draftId: "draft-1", attempt: 1, description: SECOND, title: null },
     });
   });
 
@@ -104,5 +110,35 @@ describe("automaticDescriptionStep", () => {
     });
 
     expect(restored).toEqual({ state: "settled", text: null });
+  });
+});
+
+describe("automatic title", () => {
+  const SUPPLIER_TITLE = "Batom Hidratante Vermelho 3,5g";
+  const AI_TITLE = "Batom Vermelho Hidratante de 3,5g";
+  const titleSlot: ListingAiSlot = {
+    position: 0,
+    versions: [{ draftId: "title-0", attempt: 0, description: null, title: AI_TITLE }],
+    running: false,
+    attemptsLeft: 3,
+    failure: null,
+  };
+
+  it("puts the automatic AI title in a title field the reseller has not changed", () => {
+    const step = automaticTextStep("waiting", automaticTitleOf(titleSlot), {
+      current: SUPPLIER_TITLE,
+      supplier: SUPPLIER_TITLE,
+    });
+
+    expect(step).toEqual({ state: "settled", text: AI_TITLE });
+  });
+
+  it("keeps a title the reseller typed", () => {
+    const step = automaticTextStep("waiting", automaticTitleOf(titleSlot), {
+      current: "Meu título",
+      supplier: SUPPLIER_TITLE,
+    });
+
+    expect(step).toEqual({ state: "settled", text: null });
   });
 });

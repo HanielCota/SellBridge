@@ -22,7 +22,7 @@ const idle: ListingAiSlot = {
 
 function render(description: ListingAiSlot, current: string) {
   const queryClient = new QueryClient();
-  const summary: ListingAiSummary = { description, photos: [] };
+  const summary: ListingAiSummary = { description, title: idle, photos: [] };
   queryClient.setQueryData(["listing-ai", productId], summary);
   return renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
@@ -41,7 +41,12 @@ describe("ListingAiDescription", () => {
     const slot = {
       ...idle,
       versions: [
-        { draftId: "6a1e2b3c-4d5e-4f60-8a71-92b3c4d5e6f7", attempt: 0, description: AUTOMATIC },
+        {
+          draftId: "6a1e2b3c-4d5e-4f60-8a71-92b3c4d5e6f7",
+          attempt: 0,
+          description: AUTOMATIC,
+          title: null,
+        },
       ],
     };
 

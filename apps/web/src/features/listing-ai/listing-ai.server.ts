@@ -22,7 +22,8 @@ import { type ChosenAiPhoto, galleryWithAiPhotos } from "./listing-ai-gallery";
 
 export interface ListingAiDraftRequest {
   productId: string;
-  kind: ListingAiDraftKind;
+  /** The reseller asks for photos and descriptions; titles are only written automatically. */
+  kind: Exclude<ListingAiDraftKind, "title">;
   /** The supplier photo to recreate (0 = cover); ignored for the description. */
   position: number;
 }
