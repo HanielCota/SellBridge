@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { fetchesLabelOnOpen, type LabelMarketplace } from "@/features/fulfillment/forward-steps";
@@ -18,6 +18,12 @@ const FETCH_LABELS: Record<LabelMarketplace, string> = {
   mercado_livre: "Importar etiqueta do Mercado Livre",
   tiktok_shop: "Importar etiqueta do TikTok Shop",
 };
+
+/**
+ * A new round of checks (the reseller's click), the next automatic check of a waiting label, or
+ * a new round that asks Shopee for a new label document.
+ */
+type LabelFetchMode = "start" | "continue" | "renew";
 
 type LabelOutcome =
   | { kind: "read"; message: string; fileUrl: string }
@@ -46,8 +52,11 @@ export function LabelStep({
   const withProfile = useTabProfileLink();
   const labelUrl = withProfile(`/api/pedidos/${orderId}/etiqueta`);
   const { fetchLabel, outcome } = useLabelFetch(labelUrl, marketplace, onAddress);
-  useFetchOnOpen(fetchLabel.mutate, fetchesLabelOnOpen(marketplace, addressFilled));
-  useRetryWhileWaiting(outcome, fetchLabel.mutate);
+  const { mutate } = fetchLabel;
+  const startFetch = useCallback(() => mutate("start"), [mutate]);
+  const continueFetch = useCallback(() => mutate("continue"), [mutate]);
+  useFetchOnOpen(startFetch, fetchesLabelOnOpen(marketplace, addressFilled));
+  useRetryWhileWaiting(outcome, continueFetch);
   const hintId = useId();
   return (
     <div className="space-y-3">
@@ -66,13 +75,18 @@ export function LabelStep({
           className="h-auto min-h-11 w-full py-2 text-balance whitespace-normal sm:w-auto"
           disabled={fetchLabel.isPending}
           aria-describedby={marketplace === "shopee" ? hintId : undefined}
-          onClick={() => fetchLabel.mutate()}
+          onClick={startFetch}
         >
           {fetchLabel.isPending ? "Importando a etiqueta…" : FETCH_LABELS[marketplace]}
         </Button>
         <LabelImportButton label="Já tenho a etiqueta: enviar arquivo" onAddress={onAddress} />
       </div>
-      <LabelOutcomeNote outcome={outcome} labelUrl={labelUrl} marketplace={marketplace} />
+      <LabelOutcomeNote
+        outcome={outcome}
+        labelUrl={labelUrl}
+        marketplace={marketplace}
+        renew={{ ask: () => mutate("renew"), pending: fetchLabel.isPending }}
+      />
     </div>
   );
 }
@@ -106,8 +120,14 @@ function useLabelFetch(
   const waitChecks = useRef(0);
   useRevokedOnChange(outcome);
   const fetchLabel = useMutation({
-    mutationFn: async (): Promise<LabelOutcome> => {
-      const label = await fetchMarketplaceLabel(labelUrl, marketplace);
+    mutationFn: async (mode: LabelFetchMode): Promise<LabelOutcome> => {
+      if (mode !== "continue") {
+        waitChecks.current = 0;
+      }
+      const label = await fetchMarketplaceLabel(labelUrl, marketplace, {
+        attempt: waitChecks.current + 1,
+        renew: mode === "renew",
+      });
       if (label.kind === "waiting") {
         waitChecks.current += 1;
         const wait = nextLabelWait(waitChecks.current);
@@ -176,14 +196,21 @@ function useRevokedOnChange(outcome: LabelOutcome | null) {
   }, [outcome]);
 }
 
+interface LabelRenewal {
+  readonly ask: () => void;
+  readonly pending: boolean;
+}
+
 function LabelOutcomeNote({
   outcome,
   labelUrl,
   marketplace,
+  renew,
 }: {
   outcome: LabelOutcome | null;
   labelUrl: string;
   marketplace: LabelMarketplace;
+  renew: LabelRenewal;
 }) {
   if (outcome === null) {
     return null;
@@ -210,7 +237,11 @@ function LabelOutcomeNote({
     return <LabelWaiting marketplace={marketplace} />;
   }
   if (outcome.kind === "slow") {
-    return <LabelSlow marketplace={marketplace} />;
+    return marketplace === "shopee" ? (
+      <ShopeeLabelSlow renew={renew} />
+    ) : (
+      <LabelSlow marketplace={marketplace} />
+    );
   }
   return (
     <div role="alert" className="space-y-1 rounded-2xl bg-destructive/10 p-3 text-sm">
@@ -277,5 +308,37 @@ function LabelSlow({ marketplace }: { marketplace: LabelMarketplace }) {
         o arquivo da etiqueta ou toque em Continuar sem a etiqueta e digite o endereço.
       </p>
     </output>
+  );
+}
+
+/**
+ * After 10 minutes Shopee may never finish that label: the reseller asks for a new one, and
+ * support was already told (the route reports the last check to Problemas).
+ */
+function ShopeeLabelSlow({ renew }: { renew: LabelRenewal }) {
+  return (
+    <div className="space-y-2 rounded-2xl bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">
+      <output className="block space-y-1">
+        <p className="font-medium">A Shopee está demorando mais que o normal</p>
+        <p>
+          Conferimos por 10 minutos e a etiqueta ainda não saiu. O suporte do SellBridge já foi
+          avisado. Peça a etiqueta de novo: a Shopee começa uma nova, e esta janela volta a conferir
+          sozinha.
+        </p>
+      </output>
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11 w-full sm:w-auto"
+        disabled={renew.pending}
+        onClick={renew.ask}
+      >
+        {renew.pending ? "Pedindo a etiqueta…" : "Pedir a etiqueta de novo"}
+      </Button>
+      <p>
+        Se ainda assim não sair, envie o arquivo da etiqueta ou toque em Continuar sem a etiqueta e
+        digite o endereço.
+      </p>
+    </div>
   );
 }

@@ -83,6 +83,8 @@ const RECORDED_WARNINGS: Readonly<Record<string, (fields: Record<string, unknown
   "claim.sweep_claim_failed": () => true,
   "claim.sweep_store_failed": () => true,
   "web.label_refused": (fields) => fields.code === "UNEXPECTED",
+  // A label still not released after the last automatic check: nothing else reports it (07/12/2026).
+  "web.label_slow": () => true,
   // An Asaas refusal (4xx) will not pass on a retry: the reseller cannot subscribe until fixed.
   "billing.asaas_failed": (fields) => isPermanentRefusalStatus(fields.status),
   // Ended at Asaas but still active here until the next read of the subscription.

@@ -330,6 +330,34 @@ describe("captureProblem", () => {
     expect(refused).toBeNull();
   });
 
+  it("records a label still not released after the last automatic check, one row per order", () => {
+    const first = captureProblem(
+      entry("warn", "web.label_slow", {
+        tenantId: "tenant-a",
+        problemKey: "order-a",
+        reason: "Uma etiqueta da Shopee esperou 10 minutos",
+      }),
+      "web",
+      OCCURRED_AT,
+    );
+    const second = captureProblem(
+      entry("warn", "web.label_slow", {
+        tenantId: "tenant-a",
+        problemKey: "order-b",
+        reason: "Uma etiqueta da Shopee esperou 10 minutos",
+      }),
+      "web",
+      OCCURRED_AT,
+    );
+
+    expect(first).toMatchObject({
+      area: "orders",
+      tenantId: "tenant-a",
+      message: "Uma etiqueta da Shopee esperou 10 minutos",
+    });
+    expect(first?.fingerprint).not.toBe(second?.fingerprint);
+  });
+
   it("records Mercado Pago notices refused for the signature, but not a mismatched id", () => {
     const signature = captureProblem(
       entry("warn", "mercado_pago.webhook_rejected", { reason: "signature" }),

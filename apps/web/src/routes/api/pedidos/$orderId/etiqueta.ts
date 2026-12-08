@@ -26,7 +26,13 @@ import { assertSameOrigin } from "@/lib/server/http";
 import { requireSellerRequest } from "@/lib/server/tenant-session";
 import { labelErrorPage } from "@/features/fulfillment/label-error-page";
 import { labelFileName } from "@/features/fulfillment/label-file-name";
-import { labelAttemptOf, labelWaitingPage } from "@/features/fulfillment/label-waiting-page";
+import {
+  labelAttemptOf,
+  labelWaitingPage,
+  MAX_LABEL_ATTEMPTS,
+} from "@/features/fulfillment/label-waiting-page";
+import { LABEL_RENEW_FIELD } from "@/features/fulfillment/label-request-fields";
+import { slowLabelReport } from "@/features/fulfillment/label-slow-report";
 import { isLabelReaderRequest, labelReaderResponse } from "@/features/fulfillment/label-reader";
 import {
   type LabelAsk,
@@ -259,7 +265,7 @@ interface LabelOrder {
 }
 
 async function labelResponse(request: Request, labelOrder: LabelOrder): Promise<Response> {
-  const { tenantId, orderId, format } = labelOrder;
+  const { tenantId, orderId, format, form } = labelOrder;
   const step = await pickupOrPage(request, labelOrder);
   if (step instanceof Response) {
     return step;
@@ -268,6 +274,7 @@ async function labelResponse(request: Request, labelOrder: LabelOrder): Promise<
     format,
     allowGeneration: request.method === "POST",
     pickup: step.pickup,
+    renewDocument: form?.get(LABEL_RENEW_FIELD) === "1",
   });
   return new Response(label.file.bytes, {
     headers: {
@@ -287,6 +294,26 @@ function labelStillBeingMade(error: unknown): boolean {
 }
 
 /**
+ * The last automatic check found the label still not released: support sees it in Problemas,
+ * one row per order, since nothing else tells anyone the label never came.
+ */
+function reportSlowLabel(labelOrder: LabelOrder, error: unknown, reader: boolean) {
+  const attempt = labelOrder.form === null ? 1 : labelAttemptOf(labelOrder.form);
+  if (attempt < MAX_LABEL_ATTEMPTS) {
+    return;
+  }
+  const { reason, marketplaceAnswer } = slowLabelReport(error);
+  logger.warn("web.label_slow", {
+    tenantId: labelOrder.tenantId,
+    orderId: labelOrder.orderId,
+    problemKey: labelOrder.orderId,
+    reader,
+    reason,
+    marketplaceAnswer,
+  });
+}
+
+/**
  * A label the marketplace is still making waits instead of telling the requester to come back:
  * the forward window learns it as data, a tab gets a page that asks again by itself.
  */
@@ -297,7 +324,9 @@ async function labelOrWaitingPage(request: Request, labelOrder: LabelOrder): Pro
     if (!labelStillBeingMade(error)) {
       throw error;
     }
-    if (isLabelReaderRequest(request)) {
+    const reader = isLabelReaderRequest(request);
+    reportSlowLabel(labelOrder, error, reader);
+    if (reader) {
       logger.info("web.label_waiting", { reader: true });
       return labelReaderResponse({ kind: "waiting" }, 202);
     }
