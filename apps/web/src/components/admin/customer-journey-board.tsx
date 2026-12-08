@@ -12,6 +12,7 @@ import { MarketplaceMark } from "@/components/stores/marketplace-mark";
 import type { JourneyColumn, RankedCustomer } from "@/features/admin/customer-ranking";
 import { healthHeadline } from "@/features/admin/issue-copy";
 import { HintedText } from "@/components/ui/hint";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const STAGES: Record<CustomerStage, { label: string; hint: string; tone: AdminTone }> = {
   at_risk: { label: "Em risco", hint: "Loja ou publicações paradas", tone: "danger" },
@@ -119,5 +120,32 @@ export function CustomerJourneyBoard({ columns }: { columns: readonly JourneyCol
         );
       })}
     </AdminGrid>
+  );
+}
+
+const SKELETON_ROW_KEYS = ["a", "b", "c"] as const;
+
+/** The board loading in its own shape: one column per stage, a few customer rows in each. */
+export function CustomerJourneySkeleton() {
+  return (
+    <output aria-label="Carregando jornada" className="block">
+      <AdminGrid columns={2} className="2xl:grid-cols-4">
+        {STAGE_ORDER.map((stage) => (
+          <AdminPanel key={stage} title={<Skeleton className="h-6 w-28 rounded-full" />} flush>
+            <div className="divide-y divide-border">
+              {SKELETON_ROW_KEYS.map((key) => (
+                <div key={key} className="flex items-center gap-3 px-5 py-3">
+                  <Skeleton className="size-9 shrink-0 rounded-full" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <Skeleton className="h-4 w-36 max-w-full" />
+                    <Skeleton className="h-3.5 w-48 max-w-full" />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </AdminPanel>
+        ))}
+      </AdminGrid>
+    </output>
   );
 }

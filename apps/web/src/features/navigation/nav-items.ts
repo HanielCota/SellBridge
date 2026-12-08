@@ -119,7 +119,8 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     group: "Atendimento",
   },
   {
-    label: "Desempenho do suporte",
+    // Short: "Desempenho do suporte" (the page title) is cut in the sidebar.
+    label: "Desempenho",
     to: "/admin/chamados/metricas",
     // The support report is the fourth entry of this item's submenu.
     also: ["/admin/relatorio"],
@@ -151,6 +152,8 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     permission: "settings.manage",
     group: "Equipe",
   },
+  // SellBridge's link with Shopee and Mercado Livre and every customer's store, next to the errors.
+  { label: "Conexões", to: "/admin/conexoes", permission: "audit.view", group: "Equipe" },
   // SellBridge's own money (plans and the 4%) and its subscribers: admins only.
   {
     label: "Receita do SellBridge",
@@ -158,6 +161,8 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     permission: "settings.manage",
     group: "Equipe",
   },
+  // What AI descriptions and photos cost per reseller: admins only, behind the tab password.
+  { label: "Custos de IA", to: "/admin/custos-ia", permission: "settings.manage", group: "Equipe" },
   {
     label: "Acessos da equipe",
     to: "/admin/equipe",

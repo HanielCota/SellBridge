@@ -1,4 +1,4 @@
-import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { ENTRY_BILLING_PLAN, FREE_SALE_LIMIT } from "@sellbridge/shared/billing";
 import { formatCents } from "@sellbridge/shared/money";
 
@@ -9,6 +9,7 @@ export type BillingNoticeView =
   | { kind: "transition"; until: string; endingSoon: boolean }
   | { kind: "courtesy_ending"; until: string }
   | { kind: "free_sales_exhausted" }
+  | { kind: "store_free_sales_used" }
   | { kind: "no_plan" };
 
 export interface BillingNoticeCopy {
@@ -25,7 +26,7 @@ export function lastDayOf(isoDate: string): string {
     throw new RangeError(`Access end is not a date: ${isoDate}`);
   }
   const lastMoment = new Date(end.getTime() - 1);
-  return lastMoment.toLocaleDateString("pt-BR", { timeZone: REPORT_TIME_ZONE });
+  return lastMoment.toLocaleDateString("pt-BR", { timeZone: BRAZIL_TIME_ZONE });
 }
 
 /** What the reseller reads about the subscription, on the dashboard and on /assinatura. */
@@ -54,6 +55,14 @@ export function billingNoticeCopy(notice: BillingNoticeView): BillingNoticeCopy 
     };
   }
 
+  if (notice.kind === "store_free_sales_used") {
+    return {
+      title: "Esta loja já usou as vendas grátis em outra conta do SellBridge",
+      description: "Para continuar vendendo, escolha um plano em Assinatura.",
+      tone: "info",
+    };
+  }
+
   if (notice.kind === "transition") {
     return {
       title: `Escolha seu plano até ${lastDayOf(notice.until)}`,
@@ -71,7 +80,7 @@ export function billingNoticeCopy(notice: BillingNoticeView): BillingNoticeCopy 
     };
   }
   const lastDay = new Date(notice.accessUntil).toLocaleDateString("pt-BR", {
-    timeZone: REPORT_TIME_ZONE,
+    timeZone: BRAZIL_TIME_ZONE,
   });
   return {
     title: "Mensalidade em aberto",

@@ -14,6 +14,8 @@ import type {
   BlingInvoice,
   BlingSaleOrderItem,
 } from "@sellbridge/marketplaces/bling";
+import { blingCompanyProblem } from "@sellbridge/shared/bling-company";
+import { brazilDay } from "@sellbridge/shared/brazil-time";
 import type { SupplierFiscalProfile } from "@sellbridge/shared/supplier-fiscal";
 import {
   blingInvoiceOutcome,
@@ -62,6 +64,39 @@ const STUCK_IN_BLING =
   "A nota ficou no Bling sem ir para a SEFAZ. Abra a nota no Bling e envie por lá.";
 const NO_ANSWER_FROM_SEFAZ =
   "A SEFAZ não respondeu sobre esta nota depois de algumas horas. Veja a situação da nota no Bling e peça para tentar de novo.";
+
+const SUPPLIER_OWN_BLING =
+  "Em Painel do fornecedor › Importar produtos, conecte o Bling da sua empresa e peça para tentar de novo.";
+
+/**
+ * Stops before anything is made or sent in Bling when the connected account is not the company's
+ * own: a Bling of another company issues real notes at SEFAZ in that company's name.
+ *
+ * @param whatToDo - Where the company connects its own Bling, appended to the reason.
+ * @throws {InvoiceStopError} When Bling holds another CNPJ, or none, for the account.
+ */
+export async function stopUnlessOwnCompanyBling(
+  client: BlingClient,
+  companyCnpj: string,
+  whatToDo: string,
+): Promise<void> {
+  const problem = blingCompanyProblem(await client.getCompanyCnpj(), companyCnpj);
+  if (problem !== null) {
+    throw new InvoiceStopError(`${problem} ${whatToDo}`);
+  }
+}
+
+/** The supplier's side of `stopUnlessOwnCompanyBling`, against the CNPJ saved in Marca. */
+export async function stopUnlessSupplierBling(
+  dependencies: InvoiceStepDependencies,
+  work: ShipmentInvoiceWork,
+): Promise<void> {
+  await stopUnlessOwnCompanyBling(
+    dependencies.client,
+    fiscalProfile(work).cnpj,
+    SUPPLIER_OWN_BLING,
+  );
+}
 
 export function now(dependencies: InvoiceStepDependencies): Date {
   return dependencies.now?.() ?? new Date();
@@ -202,18 +237,6 @@ export async function orderItems(
       unitPriceCents: line.unitPriceCents,
     };
   });
-}
-
-/** Bling takes the sale order's dates as calendar days in Brazil (en-CA writes YYYY-MM-DD). */
-const BRAZIL_DAY = new Intl.DateTimeFormat("en-CA", {
-  timeZone: "America/Sao_Paulo",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
-
-export function brazilDay(date: Date): string {
-  return BRAZIL_DAY.format(date);
 }
 
 async function ensureSaleOrder(
@@ -374,6 +397,7 @@ export async function advanceInvoice(
     return;
   }
   const plan = await planInvoice(dependencies, work);
+  await stopUnlessSupplierBling(dependencies, work);
   const invoiceId = await ensureInvoice(dependencies, work, plan);
   const expected = plan.lines.map(({ line, tax }) => ({ sku: line.sku, cfop: tax.cfop }));
   await sendWhenRight(dependencies, work, expected, invoiceId);

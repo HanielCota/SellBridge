@@ -11,6 +11,7 @@ import type { Database, DatabaseExecutor } from "../client.ts";
 import { isUniqueViolation } from "../postgres-errors.ts";
 import { suppliers } from "../schema/index.ts";
 import { startSupplierApproval } from "./supplier-approval.ts";
+import { turnOnOnBehalfInvoicing } from "./supplier-invoice-setup.ts";
 
 /** One supplier per supplier profile (migration 0041). */
 const PROFILE_SUPPLIER_INDEX = "suppliers_organization_id_unique";
@@ -38,7 +39,7 @@ export interface SupplierBrand {
   description: string;
   state: string;
   city: string;
-  /** Set by the team; shown read-only in the brand's catalog preview. */
+  /** Sent by the supplier on Marca (`setSupplierBrandLogo`) or typed by the team. */
   logoUrl: string | null;
   contactEmail: string | null;
   acceptWithinHours: number;
@@ -107,22 +108,54 @@ export async function createSupplierBrand(
   }
 }
 
-/** "Dados da marca": updates only the profile's own supplier. */
+/**
+ * "Dados da marca": updates only the profile's own supplier. Saving venda à ordem turns its
+ * notes on in the connected Bling.
+ */
 export async function updateSupplierBrand(
   database: Database,
   input: BrandWrite,
 ): Promise<SupplierBrand> {
-  const [updated] = await database
-    .update(suppliers)
-    .set(editableValues(input.values))
-    .where(eq(suppliers.organizationId, input.organizationId))
-    .returning(brandColumns);
-  if (updated === undefined) {
-    throw notFoundError(
-      `Nenhuma marca cadastrada para este perfil (perfil recebido: ${input.organizationId})`,
-    );
-  }
+  const updated = await database.transaction(async (transaction) => {
+    const [row] = await transaction
+      .update(suppliers)
+      .set(editableValues(input.values))
+      .where(eq(suppliers.organizationId, input.organizationId))
+      .returning(brandColumns);
+    if (row === undefined) {
+      throw notFoundError(
+        `Nenhuma marca cadastrada para este perfil (perfil recebido: ${input.organizationId})`,
+      );
+    }
+    await turnOnOnBehalfInvoicing(transaction, row.id);
+    return row;
+  });
   return { ...updated, fiscalProfile: readSupplierFiscalProfile(updated.fiscalProfile) };
+}
+
+/**
+ * Sets or clears the logo of the profile's own supplier only (the logo a supplier sends on
+ * Marca; the brand form itself still never writes the logo). Answers the logo it replaced.
+ */
+export async function setSupplierBrandLogo(
+  database: Database,
+  input: { organizationId: string; logoUrl: string | null },
+): Promise<{ supplierId: string; previousLogoUrl: string | null }> {
+  return database.transaction(async (transaction) => {
+    const [current] = await transaction
+      .select({ id: suppliers.id, logoUrl: suppliers.logoUrl })
+      .from(suppliers)
+      .where(eq(suppliers.organizationId, input.organizationId))
+      .for("update");
+    if (current === undefined) {
+      throw notFoundError("Cadastre a marca antes de enviar o logo.");
+    }
+    await transaction
+      .update(suppliers)
+      .set({ logoUrl: input.logoUrl })
+      .where(eq(suppliers.id, current.id));
+    return { supplierId: current.id, previousLogoUrl: current.logoUrl };
+  });
 }
 
 /** The origin and unit saved in Marca, which a product's NF-e uses when it has none. */

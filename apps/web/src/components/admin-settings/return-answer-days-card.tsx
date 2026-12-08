@@ -6,11 +6,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { toast } from "sonner";
 import { AdminPanel, AdminStatus } from "@/components/admin-console";
-import { Button } from "@/components/ui/button";
 import { saveReturnAnswerDaysFn } from "@/features/returns/returns.functions";
 import { returnAnswerDaysQueryOptions } from "@/features/returns/returns.queries";
 import { errorMessage } from "@/lib/errors";
-import { SettingQueryState } from "./setting-parts";
+import { SaveSettingButton, SettingQueryState } from "./setting-parts";
 
 const DAY_CHOICES = Array.from(
   { length: ANSWER_BUSINESS_DAYS_MAX - ANSWER_BUSINESS_DAYS_MIN + 1 },
@@ -57,13 +56,12 @@ function DaysForm({ saved }: { saved: number }) {
         </div>
       </fieldset>
       <div>
-        <Button
-          variant="secondary"
-          disabled={days === saved || save.isPending}
-          onClick={() => save.mutate(days)}
-        >
-          {save.isPending ? "Salvando…" : "Salvar prazo"}
-        </Button>
+        <SaveSettingButton
+          label="Salvar prazo"
+          changed={days !== saved}
+          pending={save.isPending}
+          onSave={() => save.mutate(days)}
+        />
       </div>
     </div>
   );

@@ -330,6 +330,7 @@ describe("Shopee token refresh", () => {
       path: "/api/v2/auth/access_token/get",
       requestId: TOKEN_RESPONSE.request_id,
       fieldPath: "access_token",
+      reason: 'Campo "access_token" fora do formato esperado em /api/v2/auth/access_token/get',
     });
     warn.mockRestore();
   });
@@ -349,20 +350,25 @@ describe("Shopee refusals", () => {
     expect(isMarketplaceAuthError(error)).toBe(true);
   });
 
-  it("names an unknown refusal for support with Shopee's words, without markup", async () => {
+  it("keeps Shopee's words and error name for the team, out of the reseller's text", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     const { connector } = setup({
       "POST /api/v2/auth/token/get": () => jsonResponse(TOKEN_RESPONSE),
       "GET /api/v2/shop/get_shop_info": () =>
-        refusal("error_kyc_auth", "No permission <b>seller</b> registration", 403),
+        refusal("product.error_param_item_status", "Item status error.", 400),
     });
 
     const error = await caught(
       connector.exchangeCode({ code: "c", redirectUri: REDIRECT_URI, externalShopId: SHOP_ID }),
     );
 
-    expect(messageOf(error)).toBe(
-      'A Shopee recusou a operação e disse: "No permission seller registration" (código error_kyc_auth). Fale com o suporte do SellBridge informando esse código.',
-    );
+    expect(messageOf(error)).toBe("A Shopee não aceitou. Tente de novo daqui a pouco.");
+    expect(isAppError(error) && error.details).toMatchObject({
+      causes: expect.arrayContaining(["product.error_param_item_status"]),
+    });
+    expect(loggedText(warn)).toContain("Item status error.");
+    expect(loggedText(warn)).toContain("product.error_param_item_status");
+    warn.mockRestore();
   });
 
   it("explains an undeclared server address in Portuguese", async () => {
@@ -376,7 +382,73 @@ describe("Shopee refusals", () => {
     );
 
     expect(messageOf(error)).toBe(
-      "A Shopee bloqueou o endereço do servidor do SellBridge. Fale com o suporte do SellBridge.",
+      "Problema do nosso lado com a Shopee, já estamos vendo. Depois é só clicar em Tentar de novo.",
     );
+  });
+});
+
+function loggedText(warn: { mock: { calls: unknown[][] } }): string {
+  return JSON.stringify(warn.mock.calls);
+}
+
+describe("Shopee failure logs", () => {
+  it("logs the path, status, Shopee error and request id of a refusal, without secrets", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { connector } = setup({
+      "POST /api/v2/auth/token/get": () => jsonResponse(TOKEN_RESPONSE),
+      "GET /api/v2/shop/get_shop_info": () => refusal("error_kyc_auth", "Finish KYC.", 403),
+    });
+
+    await caught(
+      connector.exchangeCode({ code: "c", redirectUri: REDIRECT_URI, externalShopId: SHOP_ID }),
+    );
+
+    expect(warn).toHaveBeenCalledWith("shopee.refused", {
+      status: 403,
+      path: "/api/v2/shop/get_shop_info",
+      error: "error_kyc_auth",
+      message: "Finish KYC.",
+      requestId: "req-refused",
+    });
+    expect(loggedText(warn)).not.toContain(PARTNER_KEY);
+    expect(loggedText(warn)).not.toContain(TOKEN_RESPONSE.access_token);
+    expect(loggedText(warn)).not.toContain("sign");
+    warn.mockRestore();
+  });
+
+  it("logs the path of a call that never got an answer, without the signed URL", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { connector } = setup({
+      "POST /api/v2/auth/token/get": () => jsonResponse(TOKEN_RESPONSE),
+      "GET /api/v2/shop/get_shop_info": () => {
+        throw new TypeError("fetch failed");
+      },
+    });
+
+    await caught(
+      connector.exchangeCode({ code: "c", redirectUri: REDIRECT_URI, externalShopId: SHOP_ID }),
+    );
+
+    expect(warn).toHaveBeenCalledWith(
+      "marketplace.request_failed",
+      expect.objectContaining({
+        method: "GET",
+        path: "/api/v2/shop/get_shop_info",
+        reason: "TypeError",
+      }),
+    );
+    expect(loggedText(warn)).not.toContain(TOKEN_RESPONSE.access_token);
+    expect(loggedText(warn)).not.toContain("sign=");
+    warn.mockRestore();
+  });
+
+  it("logs why a callback without the shop cannot connect", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { connector } = setup();
+
+    await caught(connector.exchangeCode({ code: "c", redirectUri: REDIRECT_URI }));
+
+    expect(warn).toHaveBeenCalledWith("shopee.connect_refused", { reason: "no_shop_id" });
+    warn.mockRestore();
   });
 });

@@ -1,0 +1,33 @@
+import type { ListingOverviewRow } from "@sellbridge/database/repositories";
+import { canEditListingTitle } from "@sellbridge/shared/listing-rules";
+
+/** What a refused listing's card offers beside "Tentar de novo". */
+export type FailedListingFix =
+  | { kind: "supplier" }
+  | { kind: "supplier_notified"; notifiedAt: Date }
+  | { kind: "title" }
+  | { kind: "retry" };
+
+/**
+ * The supplier's data missing: tell the supplier (once). The title refused, and still
+ * editable: correct it. Anything else, or a refusal saved before who fixes it was recorded:
+ * only the retry.
+ */
+export function failedListingFix(row: ListingOverviewRow): FailedListingFix {
+  const failed = row.stores.filter((store) => store.status === "error");
+  const supplierStores = failed.filter((store) => store.errorFixedBy === "supplier");
+  if (supplierStores.length > 0) {
+    const notified = supplierStores.map((store) => store.supplierNotifiedAt);
+    const waiting = notified.some((at) => at === null);
+    const [first] = notified;
+    if (waiting || first === undefined || first === null) {
+      return { kind: "supplier" };
+    }
+    return { kind: "supplier_notified", notifiedAt: first };
+  }
+  const titleRefused = failed.some((store) => store.errorFixedBy === "title");
+  if (titleRefused && canEditListingTitle(row.stores)) {
+    return { kind: "title" };
+  }
+  return { kind: "retry" };
+}

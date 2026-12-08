@@ -1,12 +1,12 @@
-import { PenIcon, RestartIcon } from "@/components/icons/solar";
+import { CheckCircleIcon, LetterIcon, PenIcon, RestartIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
-import { canEditListingTitle } from "@sellbridge/shared/listing-rules";
 import { LISTING_STATUS_LABELS } from "@sellbridge/shared/schemas";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ProductStockLine } from "@/components/catalog/product-stock-line";
+import { unitsSoldText } from "@/features/catalog/product-heat-text";
 import { ProductVisual } from "@/components/catalog/product-visual";
 import { SoldOutBadge, SoldOutFooter } from "@/components/catalog/sold-out";
 import { Button } from "@/components/ui/button";
@@ -25,12 +25,16 @@ import {
 import { useFeeSchedule } from "@/features/reports/fee-schedule.queries";
 import {
   useBulkListingActions,
+  useNotifySupplier,
   useResendDescription,
 } from "@/features/listings/use-listing-actions";
+import { failedListingFix } from "@/features/listings/failed-listing-fix";
+import { formatShortDate } from "@/lib/relative-time";
 import { ToneStatus } from "@/components/data/tone-status";
 import { cn } from "@/lib/utils";
 import { EditPriceDialog } from "./edit-price-dialog";
 import { EditTitleDialog } from "./edit-title-dialog";
+import { needsShopeeAnswers, ShopeeAnswersButton } from "./shopee-answers-dialog";
 import { FailedNotice } from "./failed-notice";
 import { ListingMenu } from "./listing-actions";
 import { ListingLinkButton } from "./listing-link-button";
@@ -47,7 +51,7 @@ function storesSummary(row: ListingOverviewRow): string {
 }
 
 /** Same lines as the catalog card: the price as the headline, cost and margin beneath. */
-function PriceLines({ row, offSale }: { row: ListingOverviewRow; offSale: boolean }) {
+export function PriceLines({ row, offSale }: { row: ListingOverviewRow; offSale: boolean }) {
   const schedule = useFeeSchedule();
   const margin = estimateProfit(
     row.priceCents,
@@ -83,15 +87,14 @@ function PriceLines({ row, offSale }: { row: ListingOverviewRow; offSale: boolea
 }
 
 /** What publishing adds to the catalog card: how the product sold in the last 30 days. */
-function SalesTrend({ row }: { row: ListingOverviewRow }) {
+export function SalesTrend({ row }: { row: ListingOverviewRow }) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
       <HintedText
         label={TERM_HINTS.unitsSold}
         className="text-xs text-muted-foreground tabular-nums"
       >
-        {row.unitsSold.toLocaleString("pt-BR")} {row.unitsSold === 1 ? "venda" : "vendas"} em 30
-        dias
+        {unitsSoldText(row.unitsSold)}
       </HintedText>
       <SalesSparkline dailySales={row.dailySales} muted={row.stock <= 0} />
     </div>
@@ -101,6 +104,9 @@ function SalesTrend({ row }: { row: ListingOverviewRow }) {
 // Two cards side by side on a phone leave about 130px: the label may wrap and the icon gives way.
 const NARROW_CARD_BUTTON = "h-auto min-h-9 whitespace-normal max-sm:px-2";
 const NARROW_CARD_ICON = "max-sm:hidden";
+// Inside the refusal block the buttons sit on its pink: a card-colored face keeps them readable.
+const NOTICE_BUTTON =
+  "w-full sm:w-auto sm:min-h-8 sm:h-8 bg-card shadow-xs hover:bg-card/80 dark:bg-card dark:hover:bg-card/80";
 
 function RetryButton({ listingId, className }: { listingId: string; className?: string }) {
   const { retry } = useBulkListingActions();
@@ -127,20 +133,79 @@ function RetryButton({ listingId, className }: { listingId: string; className?: 
   );
 }
 
-/** The retry, plus "Corrigir título" when the title is what a marketplace may have refused. */
-function FailedActions({ row, onEditTitle }: { row: ListingOverviewRow; onEditTitle: () => void }) {
-  if (!canEditListingTitle(row.stores)) {
-    return <RetryButton listingId={row.listingId} />;
+function NotifySupplierButton({ listingId, className }: { listingId: string; className?: string }) {
+  const notify = useNotifySupplier();
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className={cn(NARROW_CARD_BUTTON, "w-full", className)}
+      disabled={notify.isPending}
+      onClick={() => notify.mutate(listingId)}
+    >
+      <Icon icon={LetterIcon} weight="bold" className={NARROW_CARD_ICON} aria-hidden="true" />
+      {notify.isPending ? "Avisando..." : "Avisar o fornecedor"}
+    </Button>
+  );
+}
+
+function SupplierNotified({ notifiedAt }: { notifiedAt: Date }) {
+  return (
+    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+      <Icon
+        icon={CheckCircleIcon}
+        className="size-4 shrink-0 text-emerald-600"
+        aria-hidden="true"
+      />
+      Fornecedor avisado em {formatShortDate(notifiedAt)}
+    </p>
+  );
+}
+
+/**
+ * The retry, plus what fixes the refusal: telling the supplier when its data is missing, or
+ * "Corrigir título" when the title was refused. A Shopee question nothing answered gets
+ * "Completar e publicar", which publishes again itself.
+ */
+function FailedActions({
+  row,
+  onEditTitle,
+  inNotice = false,
+}: {
+  row: ListingOverviewRow;
+  onEditTitle: () => void;
+  inNotice?: boolean;
+}) {
+  const noticeButton = inNotice ? NOTICE_BUTTON : "";
+  if (needsShopeeAnswers(row)) {
+    return <ShopeeAnswersButton listing={row} className={cn(NARROW_CARD_BUTTON, noticeButton)} />;
+  }
+  const fix = failedListingFix(row);
+  if (fix.kind === "retry") {
+    return <RetryButton listingId={row.listingId} className={noticeButton} />;
+  }
+  if (fix.kind === "supplier" || fix.kind === "supplier_notified") {
+    return (
+      <div className="grid w-full grid-cols-1 gap-2">
+        {fix.kind === "supplier" ? (
+          <NotifySupplierButton listingId={row.listingId} className={noticeButton} />
+        ) : (
+          <SupplierNotified notifiedAt={fix.notifiedAt} />
+        )}
+        <RetryButton listingId={row.listingId} className={cn("w-full", noticeButton)} />
+      </div>
+    );
   }
   // A card is too narrow for both side by side: stack them on the notice's edges.
   return (
     <div className="grid w-full grid-cols-1 gap-2">
-      <RetryButton listingId={row.listingId} className="w-full" />
+      <RetryButton listingId={row.listingId} className={cn("w-full", noticeButton)} />
       <Button
         type="button"
         variant="outline"
         size="sm"
-        className={cn(NARROW_CARD_BUTTON, "w-full")}
+        className={cn(NARROW_CARD_BUTTON, "w-full", noticeButton)}
         onClick={onEditTitle}
       >
         <Icon icon={PenIcon} weight="bold" className={NARROW_CARD_ICON} aria-hidden="true" />
@@ -204,7 +269,13 @@ function MissingDescription({ row }: { row: ListingOverviewRow }) {
 }
 
 /** The catalog's footer, with the publishing status where the catalog has "Publicar". */
-function StatusFooter({ row, onEditTitle }: { row: ListingOverviewRow; onEditTitle: () => void }) {
+export function StatusFooter({
+  row,
+  onEditTitle,
+}: {
+  row: ListingOverviewRow;
+  onEditTitle: () => void;
+}) {
   const health = listingHealth(row);
   const state = listingRunState(row);
   // A pause only alarms when it needs the reseller: a price that no longer pays.
@@ -213,8 +284,9 @@ function StatusFooter({ row, onEditTitle }: { row: ListingOverviewRow; onEditTit
   if (health.tone === "error" && health.reason !== null) {
     return (
       <div className="space-y-2 border-t border-border pt-3">
-        <FailedNotice label={health.label} reason={health.reason} />
-        <FailedActions row={row} onEditTitle={onEditTitle} />
+        <FailedNotice label={health.label} reason={health.reason}>
+          <FailedActions row={row} onEditTitle={onEditTitle} inNotice />
+        </FailedNotice>
         <MissingDescription row={row} />
       </div>
     );

@@ -7,12 +7,13 @@ import {
   PlayIcon,
   ShopIcon,
   TagIcon,
+  TrashBinTrashIcon,
 } from "@/components/icons/solar";
 import { Icon, type IconData } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import { LISTING_STATUS_LABELS } from "@sellbridge/shared/schemas";
 import { Link } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
 import { Button } from "@/components/ui/button";
 import {
@@ -26,6 +27,7 @@ import {
 import {
   listingNamedState,
   listingRunState,
+  type ListingNamedState,
   type ListingRunState,
 } from "@/features/listings/listing-health";
 import { useBulkListingActions } from "@/features/listings/use-listing-actions";
@@ -40,6 +42,7 @@ import {
   RUN_STATE_TINT,
   STORE_STATUS_DOT,
 } from "./run-state-style";
+import { RemoveListingDialog, storesOffMarketplace } from "./remove-listing-dialog";
 
 type ListingStore = ListingOverviewRow["stores"][number];
 
@@ -87,6 +90,21 @@ function EditPriceItem({ onEditPrice }: { onEditPrice: () => void }) {
   return <ActionItem icon={TagIcon} label="Editar preço" onSelect={onEditPrice} />;
 }
 
+/** Only for a listing off the marketplace in some store: a live one is paused instead. */
+function RemoveItem({ row, onRemove }: { row: ListingOverviewRow; onRemove: () => void }) {
+  if (storesOffMarketplace(row).length === 0) {
+    return null;
+  }
+  return (
+    <ActionItem
+      icon={TrashBinTrashIcon}
+      label="Remover publicação"
+      iconClassName="*:[svg]:text-destructive"
+      onSelect={onRemove}
+    />
+  );
+}
+
 /** The listing's state in its color, so the action beside it reads as "this is what changes". */
 function RunStateChip({
   state,
@@ -94,7 +112,7 @@ function RunStateChip({
 }: {
   state: ListingRunState;
   /** The word shown, when it differs from the color (a listing the catalog stops). */
-  named?: ListingRunState;
+  named?: ListingNamedState;
 }) {
   return (
     <span
@@ -111,7 +129,7 @@ function RunStateChip({
 }
 
 /** Kept off by a problem: nothing to toggle, so the item explains instead of acting. */
-function UnavailableItem({ named }: { named: ListingRunState }) {
+function UnavailableItem({ named }: { named: ListingNamedState }) {
   return (
     <DropdownMenuItem
       disabled
@@ -253,10 +271,17 @@ function TalkToSupplierItem({ row }: { row: ListingOverviewRow }) {
 export function ListingMenu({
   row,
   onEditPrice,
+  inline = false,
+  name = row.title,
 }: {
   row: ListingOverviewRow;
   onEditPrice: () => void;
+  /** In a row of its own (a colour of a grouped card) instead of on the card's photo. */
+  inline?: boolean;
+  /** What the button's name calls the listing: the colour on a grouped card. */
+  name?: string;
 }) {
+  const [isRemoving, setIsRemoving] = useState(false);
   const state = listingRunState(row);
   const stateLabel = RUN_STATE_LABEL[listingNamedState(row)];
   return (
@@ -268,8 +293,11 @@ export function ListingMenu({
             variant="ghost"
             size="sm"
             // The name repeats the state word shown on the button, so it matches what is read.
-            aria-label={`Ações de ${row.title}: ${stateLabel}`}
-            className="absolute top-3 right-3 h-8 gap-1.5 rounded-lg bg-background pr-2 pl-2.5 text-xs font-medium text-muted-foreground hover:bg-background hover:text-foreground focus-visible:ring-foreground/15 aria-expanded:bg-background"
+            aria-label={`Ações de ${name}: ${stateLabel}`}
+            className={cn(
+              inline ? "min-h-11 sm:min-h-9" : "absolute top-3 right-3 h-8",
+              "gap-1.5 rounded-lg bg-background pr-2 pl-2.5 text-xs font-medium text-muted-foreground hover:bg-background hover:text-foreground focus-visible:ring-foreground/15 aria-expanded:bg-background",
+            )}
           >
             <span aria-hidden="true" className={cn("size-2 rounded-full", RUN_STATE_DOT[state])} />
             <span aria-hidden="true" className={RUN_STATE_TEXT[state]}>
@@ -282,9 +310,11 @@ export function ListingMenu({
       <DropdownMenuContent align="end" className="w-60">
         <EditPriceItem onEditPrice={onEditPrice} />
         <RunStateItem row={row} />
+        <RemoveItem row={row} onRemove={() => setIsRemoving(true)} />
         <StoresSection row={row} />
         <TalkToSupportItem row={row} />
       </DropdownMenuContent>
+      <RemoveListingDialog open={isRemoving} onOpenChange={setIsRemoving} listing={row} />
     </DropdownMenu>
   );
 }

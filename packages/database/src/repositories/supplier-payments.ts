@@ -357,6 +357,8 @@ export async function startShipmentPayment(
     amountCents: number;
     platformFeeCents: number;
     platformFeeBasisPoints: number;
+    /** The payment fee the reseller pays on top of the amount; zero when none. */
+    payerFeeCents?: number;
     now: Date;
     reservedUntil: Date;
   },
@@ -367,6 +369,7 @@ export async function startShipmentPayment(
     amountCents: input.amountCents,
     platformFeeCents: input.platformFeeCents,
     platformFeeBasisPoints: input.platformFeeBasisPoints,
+    payerFeeCents: input.payerFeeCents ?? 0,
     preferenceId: null,
     checkoutUrl: null,
     checkoutExpiresAt: input.reservedUntil,
@@ -421,6 +424,8 @@ export async function savePaymentPreference(
     checkoutExpiresAt: Date;
     amountCents: number;
     platformFeeCents: number;
+    /** The payment fee the checkout asks on top of the amount; zero when none. */
+    payerFeeCents?: number;
     /** Asaas only: the charge splits straight to the supplier's own account, holding nothing. */
     directToSupplier?: boolean;
   },
@@ -444,6 +449,7 @@ export async function savePaymentPreference(
         preferenceId: input.preferenceId,
         amountCents: input.amountCents,
         platformFeeCents: input.platformFeeCents,
+        payerFeeCents: input.payerFeeCents ?? 0,
       })
       .onConflictDoNothing({ target: shipmentPaymentCheckouts.preferenceId });
   });
@@ -535,7 +541,7 @@ export async function applyProviderPayment(
      * What the checkout the payment came through charged, when it is not the parcel's latest:
      * the parcel then records that amount and fee, which is what the reseller paid.
      */
-    charged?: { amountCents: number; platformFeeCents: number };
+    charged?: { amountCents: number; platformFeeCents: number; payerFeeCents: number };
   },
 ): Promise<ProviderPaymentOutcome | null> {
   const current = await findShipmentPaymentById(database, input.paymentId);
@@ -707,13 +713,28 @@ const RECHECKED_UNPAID_STATUSES: ShipmentPaymentStatus[] = ["pending", "rejected
 /**
  * Parcel payments whose provider status may have moved without a notice reaching SellBridge:
  * every payment under review, and the unpaid ones whose latest checkout closed less than
- * `recheckForInMs` ago. The least recently checked come first.
+ * `recheckForInMs` ago. The least recently checked come first. With `spacing`, a payment checked
+ * since `checkedBefore` waits for a later round, unless it was created since `freshSince`.
  */
 export async function listShipmentPaymentsToReconcile(
   database: Database,
-  input: { provider: PaymentProvider; now: Date; recheckForInMs: number; limit: number },
+  input: {
+    provider: PaymentProvider;
+    now: Date;
+    recheckForInMs: number;
+    limit: number;
+    spacing?: { checkedBefore: Date; freshSince: Date };
+  },
 ): Promise<ShipmentPayment[]> {
   const windowStart = new Date(input.now.getTime() - input.recheckForInMs);
+  const due =
+    input.spacing === undefined
+      ? undefined
+      : or(
+          isNull(shipmentPayments.checkedAt),
+          lt(shipmentPayments.checkedAt, input.spacing.checkedBefore),
+          gt(shipmentPayments.createdAt, input.spacing.freshSince),
+        );
   return database
     .select()
     .from(shipmentPayments)
@@ -728,10 +749,66 @@ export async function listShipmentPaymentsToReconcile(
             gt(shipmentPayments.checkoutExpiresAt, windowStart),
           ),
         ),
+        due,
       ),
     )
     .orderBy(sql`${shipmentPayments.checkedAt} asc nulls first`, asc(shipmentPayments.id))
     .limit(input.limit);
+}
+
+/** Buyer orders whose supplier may not be paid: unconfirmed (or back under review), or undone. */
+const UNPAYABLE_ORDER_STATUSES: (typeof orders.$inferSelect)["status"][] = [
+  "pending",
+  "cancelled",
+  "returned",
+];
+
+/**
+ * Unpaid parcels with a checkout still handed out while their order may no longer be paid: the
+ * order went back to pending (a marketplace review) or was cancelled or returned after the
+ * reseller opened the checkout.
+ */
+export async function listOpenCheckoutsOnUnpayableOrders(
+  database: Database,
+  input: { provider: PaymentProvider; limit: number },
+): Promise<ShipmentPayment[]> {
+  const rows = await database
+    .select({ payment: shipmentPayments })
+    .from(shipmentPayments)
+    .innerJoin(orderShipments, eq(orderShipments.id, shipmentPayments.shipmentId))
+    .innerJoin(orders, eq(orders.id, orderShipments.orderId))
+    .where(
+      and(
+        eq(shipmentPayments.provider, input.provider),
+        eq(shipmentPayments.status, "pending"),
+        isNotNull(shipmentPayments.checkoutUrl),
+        inArray(orders.status, UNPAYABLE_ORDER_STATUSES),
+      ),
+    )
+    // The least recently checked first: one that keeps failing gives way to the others.
+    .orderBy(sql`${shipmentPayments.checkedAt} asc nulls first`, asc(shipmentPayments.id))
+    .limit(input.limit);
+  return rows.map((row) => row.payment);
+}
+
+/**
+ * Takes back the checkout handed out for a parcel once its charges were closed: the parcel is
+ * unpaid with nothing open, and a later checkout starts anew. Only that checkout is taken back.
+ */
+export async function closeShipmentCheckout(
+  database: Database,
+  input: { paymentId: string; preferenceId: string },
+): Promise<void> {
+  await database
+    .update(shipmentPayments)
+    .set({ checkoutUrl: null, checkoutExpiresAt: null })
+    .where(
+      and(
+        eq(shipmentPayments.id, input.paymentId),
+        eq(shipmentPayments.status, "pending"),
+        eq(shipmentPayments.preferenceId, input.preferenceId),
+      ),
+    );
 }
 
 export async function markShipmentPaymentChecked(

@@ -11,6 +11,7 @@ import {
   findListingAiDraftImage,
   findReadyListingAiPhotos,
   listListingAiDrafts,
+  reserveAutomaticListingAiDraft,
   reserveListingAiDraft,
 } from "./listing-ai-drafts.ts";
 
@@ -138,5 +139,58 @@ describe("findListingAiDraftImage", () => {
       image: Buffer.from([1, 2, 3]),
       mimeType: "image/png",
     });
+  });
+});
+
+describe("reserveAutomaticListingAiDraft", () => {
+  it("runs once per photo and still leaves the three attempts", async () => {
+    const automatic = await reserveAutomaticListingAiDraft(database, coverRequest(tenantB, 5));
+
+    if (automatic.outcome !== "reserved") {
+      throw new Error(`Expected the automatic run, got ${automatic.outcome}`);
+    }
+
+    await completeListingAiDraft(database, automatic.id, {
+      image: Buffer.from([1]),
+      imageMimeType: "image/png",
+    });
+    const again = await reserveAutomaticListingAiDraft(database, coverRequest(tenantB, 5));
+    const manual = [
+      await readyAttempt(tenantB, 5),
+      await readyAttempt(tenantB, 5),
+      await readyAttempt(tenantB, 5),
+    ];
+
+    expect(again).toEqual({ outcome: "already_started" });
+    expect(manual.map(({ attempt }) => attempt)).toEqual([1, 2, 3]);
+  });
+
+  it("does not run again after its run failed", async () => {
+    const automatic = await reserveAutomaticListingAiDraft(database, coverRequest(tenantB, 6));
+
+    if (automatic.outcome !== "reserved") {
+      throw new Error(`Expected the automatic run, got ${automatic.outcome}`);
+    }
+
+    await failListingAiDraft(database, automatic.id, { reason: "not_configured" });
+    const again = await reserveAutomaticListingAiDraft(database, coverRequest(tenantB, 6));
+
+    expect(again).toEqual({ outcome: "already_started" });
+  });
+
+  it("does not run on a photo the reseller already sent to the AI", async () => {
+    await readyAttempt(tenantB, 7);
+
+    const automatic = await reserveAutomaticListingAiDraft(database, coverRequest(tenantB, 7));
+
+    expect(automatic).toEqual({ outcome: "already_started" });
+  });
+
+  it("keeps a manual attempt waiting while the automatic run is pending", async () => {
+    await reserveAutomaticListingAiDraft(database, coverRequest(tenantB, 8));
+
+    const manual = await reserveListingAiDraft(database, coverRequest(tenantB, 8));
+
+    expect(manual).toEqual({ outcome: "already_running" });
   });
 });

@@ -70,8 +70,9 @@ export function publicOnlyLookup(resolveHost: ResolveHost): LookupFunction {
 }
 
 function tooLargeError(): Error {
-  return marketplaceError("A foto do produto passa de 10 MB, o limite do TikTok Shop", {
+  return marketplaceError("Uma foto do cadastro do fornecedor passa de 10 MB.", {
     retryable: false,
+    fixedBy: "supplier",
   });
 }
 

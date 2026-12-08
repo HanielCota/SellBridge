@@ -1,6 +1,6 @@
 import { CUSTOMER_ISSUE_KINDS, type CustomerIssueKind } from "../schemas/admin.ts";
 import { COURTESY_WARNING_DAYS } from "./billing.ts";
-import { brazilIsoDate } from "./period-range.ts";
+import { brazilDay } from "./brazil-time.ts";
 import { DAY_MILLISECONDS } from "./time.ts";
 
 /**
@@ -199,8 +199,8 @@ function courtesyIssue(signals: CustomerSignals, now: Date): CustomerIssue | nul
 /** Whole calendar days, in Brasília, from today to the last day the plan is valid. */
 function calendarDaysToLastDay(expiresAt: Date, now: Date): number {
   // The plan ends at a moment: the day before that moment is the last one it covers.
-  const lastDay = brazilIsoDate(new Date(expiresAt.getTime() - 1));
-  const today = brazilIsoDate(now);
+  const lastDay = brazilDay(new Date(expiresAt.getTime() - 1));
+  const today = brazilDay(now);
   return Math.round((Date.parse(lastDay) - Date.parse(today)) / DAY_MILLISECONDS);
 }
 
@@ -288,4 +288,26 @@ export function assessCustomerHealth(
 /** Position of an issue kind in the urgency order, for sorting across customers. */
 export function issueRank(kind: CustomerIssueKind): number {
   return CUSTOMER_ISSUE_KINDS.indexOf(kind);
+}
+
+/**
+ * The problems that stop a customer from selling: what "Precisam de ajuda" counts. Stalled first
+ * steps, falling sales, inactivity and a courtesy ending are shown but not counted
+ * (decision of 08/12/2026).
+ */
+export const HELP_ISSUE_KINDS = [
+  "store",
+  "listings",
+  "ticket",
+] as const satisfies readonly CustomerIssueKind[];
+
+const HELP_ISSUE_KIND_SET: ReadonlySet<CustomerIssueKind> = new Set(HELP_ISSUE_KINDS);
+
+export function isHelpIssueKind(kind: CustomerIssueKind): boolean {
+  return HELP_ISSUE_KIND_SET.has(kind);
+}
+
+/** The customer has at least one problem that stops them from selling. */
+export function needsHelp(health: CustomerHealth): boolean {
+  return health.issues.some((issue) => isHelpIssueKind(issue.kind));
 }

@@ -1,4 +1,4 @@
-import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { formatRelativeTime } from "@/lib/relative-time";
 
 const dayAndTime = new Intl.DateTimeFormat("pt-BR", {
@@ -6,7 +6,7 @@ const dayAndTime = new Intl.DateTimeFormat("pt-BR", {
   month: "2-digit",
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /** "há 5 minutos · 13/11 14:02": how recent at a glance, and the exact moment to look up logs. */

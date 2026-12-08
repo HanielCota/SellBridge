@@ -86,13 +86,3 @@ export function NavTab({
     </Hint>
   );
 }
-
-/** Sets the team's tabs (or the support link) apart from the profile's. */
-export function TeamDivider({ vertical }: { vertical: boolean }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={cn("shrink-0 bg-border", vertical ? "mx-1 h-5 w-px" : "mx-3 my-1.5 h-px")}
-    />
-  );
-}

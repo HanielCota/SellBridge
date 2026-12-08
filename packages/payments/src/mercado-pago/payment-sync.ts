@@ -27,6 +27,7 @@ export type PaymentSyncResult =
 interface Charge {
   amountCents: number;
   platformFeeCents: number;
+  payerFeeCents: number;
 }
 
 const externalReferenceSchema = z.uuid();
@@ -111,13 +112,18 @@ async function newPaymentCharge(
     return refused(input, "fee_mismatch");
   }
   return {
-    charge: { amountCents: checkout.amountCents, platformFeeCents: checkout.platformFeeCents },
+    charge: {
+      amountCents: checkout.amountCents,
+      platformFeeCents: checkout.platformFeeCents,
+      payerFeeCents: checkout.payerFeeCents,
+    },
   };
 }
 
 function refused(input: PaymentCheck, refusal: string): { refusal: string } {
   logger.warn("mercado_pago.payment_refused", {
     shipmentPaymentId: input.local.id,
+    problemKey: `mercado-pago-payment:${input.local.id}`,
     reason: refusal,
     receivedFeeCents: input.remote.applicationFeeCents,
   });
@@ -136,6 +142,7 @@ async function chargeToRecord(
   if (mismatch !== null) {
     logger.warn("mercado_pago.payment_mismatch", {
       shipmentPaymentId: input.local.id,
+      problemKey: `mercado-pago-payment:${input.local.id}`,
       reason: mismatch,
     });
     return { refusal: mismatch };
@@ -146,6 +153,7 @@ async function chargeToRecord(
   if (input.remote.amountCents !== input.local.amountCents) {
     logger.warn("mercado_pago.payment_mismatch", {
       shipmentPaymentId: input.local.id,
+      problemKey: `mercado-pago-payment:${input.local.id}`,
       reason: "amount_mismatch",
     });
     return { refusal: "amount_mismatch" };

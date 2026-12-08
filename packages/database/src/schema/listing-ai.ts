@@ -53,7 +53,8 @@ export const listingAiGenerations = pgTable(
 
 /**
  * Photos and descriptions a reseller asked the AI for on the publish screen, before publishing.
- * One row per paid attempt; a failed row frees its attempt number.
+ * One row per paid attempt; a failed row frees its attempt number. Attempt 0 is the automatic run
+ * the screen starts by itself, outside the three the reseller has.
  */
 export const listingAiDrafts = pgTable(
   "listing_ai_drafts",
@@ -79,6 +80,7 @@ export const listingAiDrafts = pgTable(
         "unsupported_claims",
         "not_configured",
         "out_of_credit",
+        "rate_limited",
       ],
     }),
     sourceImageUrl: text(),
@@ -102,7 +104,7 @@ export const listingAiDrafts = pgTable(
       .where(sql`${table.status} <> 'failed'`),
     index("listing_ai_draft_product_idx").on(table.tenantId, table.supplierProductId),
     index("listing_ai_draft_created_idx").on(table.createdAt),
-    check("listing_ai_draft_attempt_check", sql`${table.attempt} between 1 and 3`),
+    check("listing_ai_draft_attempt_check", sql`${table.attempt} between 0 and 3`),
     check("listing_ai_draft_kind_check", sql`${table.kind} in ('photo', 'description')`),
     check("listing_ai_draft_status_check", sql`${table.status} in ('pending', 'ready', 'failed')`),
     check("listing_ai_draft_position_check", sql`${table.photoPosition} between 0 and 19`),

@@ -40,6 +40,7 @@ vi.mock("@/lib/server/environment", () => ({
 
 import { AsaasError } from "@sellbridge/payments/asaas";
 import { logger } from "@sellbridge/shared/logger";
+import { problemsLoggedBy } from "@sellbridge/shared/problem-capture-testing";
 import type {
   PayableShipment,
   ShipmentPayment,
@@ -51,6 +52,7 @@ import {
   cardRefusalMessage,
   openAsaasCheckout,
   payAsaasParcelByCard,
+  refuseBelowAsaasMinimum,
 } from "./asaas-checkout.server";
 
 const SUPPLIER_ID = "5f0c9a3e-6a1f-4d7e-9a43-8b2d1c3e4f50";
@@ -63,6 +65,7 @@ const payment: ShipmentPayment = {
   amountCents: 8000,
   platformFeeCents: 80,
   platformFeeBasisPoints: 100,
+  payerFeeCents: 99,
   preferenceId: null,
   checkoutUrl: null,
   checkoutExpiresAt: null,
@@ -154,6 +157,7 @@ describe("openAsaasCheckout", () => {
 
     expect(result).toEqual({
       kind: "pix",
+      amountCents: 8099,
       pix: {
         qrCodePngBase64: "iVBORw0KGgo=",
         copyCode: "00020101021226820014br.gov.bcb.pix",
@@ -172,29 +176,73 @@ describe("openAsaasCheckout", () => {
 
     const result = await openAsaasCheckout({ ...checkout, payMethod: "CREDIT_CARD" });
 
-    expect(result).toEqual({ kind: "card" });
+    expect(result).toEqual({ kind: "card", amountCents: 8099 });
     expect(mocks.readPixCode).not.toHaveBeenCalled();
   });
 
-  it("logs Asaas's own reason when Asaas refuses the charge", async () => {
-    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+  it("tells the team Asaas's own reason when Asaas refuses the charge, keeping the reseller's message", async () => {
     mocks.openCharge.mockRejectedValue(
       new AsaasError("Asaas answered 400 on /v3/payments", {
         status: 400,
         codes: ["invalid_object"],
-        issues: ["A data de vencimento é inválida."],
+        issues: ["O CPF/CNPJ informado é inválido."],
       }),
     );
+    let refusal: unknown = null;
 
-    await expect(openAsaasCheckout(checkout)).rejects.toThrow(/Não conseguimos conferir/);
+    const problems = await problemsLoggedBy(async () => {
+      refusal = await openAsaasCheckout(checkout).catch((error: unknown) => error);
+    }, "web");
 
+    expect(refusal).toBeInstanceOf(Error);
+    expect(String(refusal)).toMatch(/Não conseguimos conferir/);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({
+      event: "asaas.supplier_payment_refused",
+      area: "payments",
+    });
+    expect(problems[0]?.message).toContain("O CPF/CNPJ informado é inválido.");
+    expect(problems[0]?.message).toContain("2000123");
+  });
+
+  it("tells the team Asaas asked to wait, not that it refused, when the account is over its limits", async () => {
+    mocks.openCharge.mockRejectedValue(
+      new AsaasError("Asaas answered 400 on /v3/payments", {
+        status: 400,
+        path: "/v3/payments",
+        issues: [
+          "Serviço temporariamente indisponível devido a excesso de consultas. Tente novamente mais tarde.",
+        ],
+      }),
+    );
+    let refusal: unknown = null;
+
+    const problems = await problemsLoggedBy(async () => {
+      refusal = await openAsaasCheckout(checkout).catch((error: unknown) => error);
+    }, "web");
+
+    expect(String(refusal)).toMatch(/Tente de novo em alguns minutos/);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({ event: "asaas.supplier_payment_rate_limited" });
+    expect(problems[0]?.message).toContain("pediu para esperar");
+    expect(problems[0]?.message).toContain("Nada foi cobrado");
+    expect(problems[0]?.message).not.toContain("cai na mesma recusa");
+  });
+
+  it("keeps a passing Asaas outage off the problems page", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    mocks.openCharge.mockRejectedValue(
+      new AsaasError("Asaas answered 503 on /v3/payments", { status: 503 }),
+    );
+
+    const problems = await problemsLoggedBy(async () => {
+      await openAsaasCheckout(checkout).catch(() => undefined);
+    }, "web");
+
+    expect(problems).toEqual([]);
     expect(warn).toHaveBeenCalledWith(
       "asaas.checkout_failed",
-      expect.objectContaining({
-        status: 400,
-        codes: ["invalid_object"],
-        issues: ["A data de vencimento é inválida."],
-      }),
+      expect.objectContaining({ status: 503 }),
     );
   });
 });
@@ -323,5 +371,31 @@ describe("card payment on the server", () => {
       cep: "01001000",
       addressNumber: "10",
     });
+  });
+});
+
+describe("refuseBelowAsaasMinimum", () => {
+  it("lets a parcel of exactly R$ 5,00 through", () => {
+    expect(() => refuseBelowAsaasMinimum({ ...payable, amountCents: 500 })).not.toThrow();
+  });
+
+  it("refuses a parcel under R$ 5,00 with the usual message and tells the team", async () => {
+    let refusal: unknown = null;
+
+    const problems = await problemsLoggedBy(() => {
+      try {
+        refuseBelowAsaasMinimum({ ...payable, amountCents: 499 });
+      } catch (error) {
+        refusal = error;
+      }
+    }, "web");
+
+    expect(String(refusal)).toMatch(/Não conseguimos conferir/);
+    expect(problems).toHaveLength(1);
+    expect(problems[0]).toMatchObject({
+      event: "asaas.supplier_payment_below_minimum",
+      area: "payments",
+    });
+    expect(problems[0]?.message).toMatch(/R\$\s4,99/);
   });
 });

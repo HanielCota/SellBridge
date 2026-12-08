@@ -87,6 +87,95 @@ describe("captureProblem", () => {
     expect(retried).toBeNull();
   });
 
+  it("records Mercado Livre's refusal of a fee quote, but not of other requests", () => {
+    const refusal = { status: 400, error: "bad_request", message: "invalid category", causes: [] };
+
+    const commission = captureProblem(
+      entry("warn", "mercado_livre.refused", { ...refusal, path: "/sites/MLB/listing_prices" }),
+      "web",
+      OCCURRED_AT,
+    );
+    const shipping = captureProblem(
+      entry("warn", "mercado_livre.refused", {
+        ...refusal,
+        path: "/users/99/shipping_options/free",
+      }),
+      "web",
+      OCCURRED_AT,
+    );
+    const other = captureProblem(
+      entry("warn", "mercado_livre.refused", { ...refusal, path: "/items/MLB1" }),
+      "web",
+      OCCURRED_AT,
+    );
+
+    expect(commission?.context).toMatchObject({ message: "invalid category" });
+    expect(shipping?.context).toMatchObject({ message: "invalid category" });
+    expect(other).toBeNull();
+  });
+
+  it("records a fee quote refusal logged with its query string", () => {
+    const refusal = { status: 400, error: "bad_request", message: "invalid category", causes: [] };
+
+    const commission = captureProblem(
+      entry("warn", "mercado_livre.refused", {
+        ...refusal,
+        path: "/sites/MLB/listing_prices?price=120.00&currency_id=BRL&category_id=MLB1055",
+      }),
+      "web",
+      OCCURRED_AT,
+    );
+    const shipping = captureProblem(
+      entry("warn", "mercado_livre.refused", {
+        ...refusal,
+        path: "/users/99/shipping_options/free?dimensions=10x20x30,500&item_price=120.00",
+      }),
+      "web",
+      OCCURRED_AT,
+    );
+    const lookalike = captureProblem(
+      entry("warn", "mercado_livre.refused", {
+        ...refusal,
+        path: "/sites/MLB/listing_prices_extra?price=120.00",
+      }),
+      "web",
+      OCCURRED_AT,
+    );
+
+    expect(commission?.context).toMatchObject({ message: "invalid category" });
+    expect(shipping?.context).toMatchObject({ message: "invalid category" });
+    expect(lookalike).toBeNull();
+  });
+
+  it("records Mercado Livre's own words when it refuses a store's claims search", () => {
+    const refusal = {
+      status: 403,
+      error: "access_denied",
+      message: "access to the requested resource is forbidden",
+      causes: [],
+    };
+
+    const search = captureProblem(
+      entry("warn", "mercado_livre.refused", {
+        ...refusal,
+        path: "/post-purchase/v1/claims/search",
+      }),
+      "worker",
+      OCCURRED_AT,
+    );
+    const singleClaim = captureProblem(
+      entry("warn", "mercado_livre.refused", { ...refusal, path: "/post-purchase/v1/claims/5" }),
+      "worker",
+      OCCURRED_AT,
+    );
+
+    expect(search?.context).toMatchObject({
+      status: 403,
+      message: "access to the requested resource is forbidden",
+    });
+    expect(singleClaim).toBeNull();
+  });
+
   it("records each buyer's claim as its own problem, in the claims area", () => {
     const first = claimOpened("5256749420");
     const second = claimOpened("5256749421");
@@ -142,6 +231,149 @@ describe("captureProblem", () => {
     );
 
     expect(first?.fingerprint).not.toBe(second?.fingerprint);
+  });
+
+  it.each([
+    ["listing.publication_stalled", "publishing"],
+    ["erp.invoice_needs_attention", "invoices"],
+    ["reseller_invoice.issue_stopped", "invoices"],
+    ["shopee.unexpected_response", "other"],
+    ["mercado_livre.unexpected_response", "other"],
+    ["tiktok_shop.unexpected_response", "other"],
+    ["mercado_livre.fee_quote_failed", "other"],
+    ["supplier_panel.mercado_livre_lookup_failed", "orders"],
+    ["shipment.tracking_failed", "orders"],
+    ["claim.sweep_claim_failed", "claims"],
+    ["claim.sweep_store_failed", "claims"],
+    ["claim.sweep_store_skipped", "claims"],
+    ["asaas.plan_charges_incomplete", "other"],
+    ["mercado_pago.payment_refused", "payments"],
+    ["mercado_pago.payment_mismatch", "payments"],
+    ["asaas.notice_unauthorized", "other"],
+    ["billing.notice_unauthorized", "payments"],
+  ] as const)("records %s, a failure that leaves someone stuck, under %s", (event, area) => {
+    const captured = captureProblem(
+      entry("warn", event, { reason: "A nota parou no Bling do fornecedor." }),
+      "worker",
+      OCCURRED_AT,
+    );
+
+    expect(captured).toMatchObject({
+      event,
+      area,
+      message: "A nota parou no Bling do fornecedor.",
+    });
+  });
+
+  it("records a Shopee variation group that failed for good, but not one that will be retried", () => {
+    const fields = {
+      tenantId: "org-1",
+      reason: "A Shopee ainda não localizou o anúncio anterior.",
+    };
+
+    const final = captureProblem(
+      entry("warn", "listing.shopee_group_failed", { ...fields, final: true }),
+      "worker",
+      OCCURRED_AT,
+    );
+    const retried = captureProblem(
+      entry("warn", "listing.shopee_group_failed", { ...fields, final: false }),
+      "worker",
+      OCCURRED_AT,
+    );
+
+    expect(final).toMatchObject({ area: "publishing", message: fields.reason });
+    expect(retried).toBeNull();
+  });
+
+  it("records a Bling connection that expired, but not a passing outage", () => {
+    const expired = captureProblem(
+      entry("warn", "erp.token_refresh_failed", { expired: true }),
+      "worker",
+      OCCURRED_AT,
+    );
+    const passing = captureProblem(
+      entry("warn", "erp.token_refresh_failed", { expired: false }),
+      "worker",
+      OCCURRED_AT,
+    );
+
+    expect(expired).toMatchObject({ area: "invoices" });
+    expect(passing).toBeNull();
+  });
+
+  it("records a note Shopee did not take, unless the order was cancelled", () => {
+    const skipped = captureProblem(
+      entry("warn", "shopee.invoice_not_taken", { orderStatus: "READY_TO_SHIP" }),
+      "worker",
+      OCCURRED_AT,
+    );
+    const cancelled = captureProblem(
+      entry("warn", "shopee.invoice_not_taken", { orderStatus: "CANCELLED" }),
+      "worker",
+      OCCURRED_AT,
+    );
+
+    expect(skipped).toMatchObject({ area: "invoices" });
+    expect(cancelled).toBeNull();
+  });
+
+  it.each([
+    [400, true],
+    [422, true],
+    [429, false],
+    [503, false],
+    [undefined, false],
+  ] as const)("records an Asaas subscription failure with status %s: %s", (status, recorded) => {
+    const captured = captureProblem(
+      entry("warn", "billing.asaas_failed", { tenantId: "org-1", status }),
+      "web",
+      OCCURRED_AT,
+    );
+
+    expect(captured !== null).toBe(recorded);
+  });
+
+  it("records a plan cancelled at Asaas that our side did not store", () => {
+    const captured = captureProblem(
+      entry("warn", "billing.cancellation_not_stored", { tenantId: "org-1" }),
+      "web",
+      OCCURRED_AT,
+    );
+
+    expect(captured).not.toBeNull();
+  });
+
+  it("records a label that failed on an error of ours, but not a marketplace refusal", () => {
+    const ours = captureProblem(
+      entry("warn", "web.label_refused", { status: 400, code: "UNEXPECTED" }),
+      "web",
+      OCCURRED_AT,
+    );
+    const refused = captureProblem(
+      entry("warn", "web.label_refused", { status: 404, code: "NOT_FOUND" }),
+      "web",
+      OCCURRED_AT,
+    );
+
+    expect(ours).toMatchObject({ area: "orders" });
+    expect(refused).toBeNull();
+  });
+
+  it("records Mercado Pago notices refused for the signature, but not a mismatched id", () => {
+    const signature = captureProblem(
+      entry("warn", "mercado_pago.webhook_rejected", { reason: "signature" }),
+      "web",
+      OCCURRED_AT,
+    );
+    const mismatch = captureProblem(
+      entry("warn", "mercado_pago.webhook_rejected", { reason: "data_id_mismatch" }),
+      "web",
+      OCCURRED_AT,
+    );
+
+    expect(signature).toMatchObject({ area: "payments" });
+    expect(mismatch).toBeNull();
   });
 
   it("ignores other warnings", () => {
@@ -289,5 +521,42 @@ describe("problemAreaOf", () => {
     ["web.server_function_error", null, "other"],
   ] as const)("puts %s (queue %s) under %s", (event, queue, area) => {
     expect(problemAreaOf(event, queue)).toBe(area);
+  });
+});
+
+function capFor(userId: string, tenantId: string) {
+  return captureProblem(
+    entry("error", "email.recipient_daily_cap_reached", {
+      reason: "Este cliente pediu o máximo de e-mails de confirmação de hoje.",
+      userId,
+      tenantId,
+      problemKey: userId,
+    }),
+    "web",
+    OCCURRED_AT,
+  );
+}
+
+describe("captureProblem with Better Auth ids", () => {
+  const accountId = "Xk3mQ9vT2pLw8RzN4bHc7YdF1sGjA6eU";
+  const otherAccountId = "Qe7nB2xR9kLp4TzW8mHc3VdJ6sFgY1aN";
+
+  it("links the problem to the account a Better Auth id names", () => {
+    const problem = capFor(accountId, otherAccountId);
+
+    expect(problem?.tenantId).toBe(otherAccountId);
+  });
+
+  it("keeps each account's case on its own row", () => {
+    const first = capFor(accountId, accountId);
+    const second = capFor(otherAccountId, otherAccountId);
+
+    expect(first?.fingerprint).not.toBe(second?.fingerprint);
+  });
+
+  it("drops a tenant id that is not a record id", () => {
+    const problem = capFor(accountId, "dona@exemplo.com.br");
+
+    expect(problem?.tenantId).toBeNull();
   });
 });

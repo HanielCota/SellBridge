@@ -1,8 +1,22 @@
+import type { AdminSupplierValues } from "@sellbridge/shared/schemas";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeEach, describe, expect, it } from "vitest";
-import { supplierErpConnections } from "../schema/index.ts";
-import { createTestDatabase, createTestSupplierProduct } from "../testing/fixtures.ts";
-import { isOnBehalfInvoiceOff } from "./supplier-invoice-setup.ts";
+import { supplierErpConnections, suppliers } from "../schema/index.ts";
+import {
+  createTestDatabase,
+  createTestSupplierProduct,
+  createTestTenants,
+} from "../testing/fixtures.ts";
+import { TEST_SUPPLIER_FISCAL } from "../testing/shipment-invoice-fixtures.ts";
+import { saveAdminSupplier } from "./admin-suppliers.ts";
+import { upsertErpConnection } from "./erp-connections.ts";
+import { setErpInvoicing } from "./shipment-invoices.ts";
+import { createSupplierBrand, updateSupplierBrand } from "./supplier-brand.ts";
+import {
+  isDirectInvoiceUnconfirmed,
+  isOnBehalfInvoiceOff,
+  keepDirectInvoice,
+} from "./supplier-invoice-setup.ts";
 
 const database = createTestDatabase();
 const cleanups: (() => Promise<void>)[] = [];
@@ -77,5 +91,155 @@ describe("isOnBehalfInvoiceOff", () => {
     await chooseInvoiceModel("direct");
 
     expect(await isOnBehalfInvoiceOff(database, supplierId)).toBe(false);
+  });
+});
+
+describe("isDirectInvoiceUnconfirmed", () => {
+  it("asks a supplier whose profile predates the choice, which reads as the direct note", async () => {
+    await database.execute(
+      sql`update suppliers set fiscal_profile = '{"cnpj":"11222333000181"}'::jsonb where id = ${supplierId}`,
+    );
+
+    expect(await isDirectInvoiceUnconfirmed(database, supplierId)).toBe(true);
+  });
+
+  it("stops asking once the supplier keeps the direct note", async () => {
+    await chooseInvoiceModel("direct");
+
+    expect(await keepDirectInvoice(database, supplierId)).toBe(true);
+    expect(await isDirectInvoiceUnconfirmed(database, supplierId)).toBe(false);
+  });
+
+  it("does not ask a supplier on venda à ordem, which has nothing to keep", async () => {
+    await chooseInvoiceModel("on_behalf");
+
+    expect(await isDirectInvoiceUnconfirmed(database, supplierId)).toBe(false);
+    expect(await keepDirectInvoice(database, supplierId)).toBe(false);
+  });
+
+  it("does not ask a supplier that has not filled its fiscal data", async () => {
+    expect(await isDirectInvoiceUnconfirmed(database, supplierId)).toBe(false);
+  });
+});
+
+describe("venda à ordem notes follow the model", () => {
+  it("refuses to turn the notes off for a supplier on venda à ordem", async () => {
+    await chooseInvoiceModel("on_behalf");
+    await connectBling(true);
+
+    await expect(setErpInvoicing(database, { supplierId, enabled: false })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    expect(await isOnBehalfInvoiceOff(database, supplierId)).toBe(false);
+  });
+
+  it("still turns the notes off for a supplier on the direct note", async () => {
+    await chooseInvoiceModel("direct");
+    await connectBling(true);
+
+    expect(await setErpInvoicing(database, { supplierId, enabled: false })).toBe(true);
+  });
+
+  it("turns the notes on when a supplier on venda à ordem connects its Bling", async () => {
+    await chooseInvoiceModel("on_behalf");
+
+    const connection = await upsertErpConnection(database, {
+      supplierId,
+      provider: "bling",
+      userId: null,
+      tokens: {
+        accessTokenEnc: "enc-access",
+        refreshTokenEnc: "enc-refresh",
+        expiresAt: new Date(Date.now() + 3_600_000),
+      },
+    });
+
+    expect(connection.invoiceEnabledAt).not.toBeNull();
+    expect(await isOnBehalfInvoiceOff(database, supplierId)).toBe(false);
+  });
+
+  it("leaves the notes off when a supplier on the direct note connects its Bling", async () => {
+    await chooseInvoiceModel("direct");
+
+    const connection = await upsertErpConnection(database, {
+      supplierId,
+      provider: "bling",
+      userId: null,
+      tokens: {
+        accessTokenEnc: "enc-access",
+        refreshTokenEnc: "enc-refresh",
+        expiresAt: new Date(Date.now() + 3_600_000),
+      },
+    });
+
+    expect(connection.invoiceEnabledAt).toBeNull();
+  });
+});
+
+describe("saving venda à ordem", () => {
+  const BRAND: AdminSupplierValues = {
+    name: "Ateliê da Nota",
+    niche: "Casa e decoração",
+    description: "",
+    state: "MG",
+    city: "Divinópolis",
+    logoUrl: null,
+    contactEmail: "pedidos@example.com",
+    acceptWithinHours: 24,
+    dispatchWithinHours: 48,
+  };
+
+  async function brandWithBlingOff() {
+    const tenants = await createTestTenants(database, 1);
+    const organizationId = tenants.ids[0] ?? "";
+    const created = await createSupplierBrand(database, {
+      organizationId,
+      values: { ...BRAND, fiscalProfile: TEST_SUPPLIER_FISCAL },
+    });
+    cleanups.push(async () => {
+      await database.delete(suppliers).where(eq(suppliers.id, created.id));
+      await tenants.cleanup();
+    });
+    supplierId = created.id;
+    await connectBling(false);
+    return organizationId;
+  }
+
+  it("turns the notes on in the connected Bling when the supplier saves venda à ordem", async () => {
+    const organizationId = await brandWithBlingOff();
+
+    await updateSupplierBrand(database, {
+      organizationId,
+      values: { ...BRAND, fiscalProfile: { ...TEST_SUPPLIER_FISCAL, invoiceModel: "on_behalf" } },
+    });
+
+    expect(await isOnBehalfInvoiceOff(database, supplierId)).toBe(false);
+  });
+
+  it("turns the notes on when the team saves venda à ordem for the supplier", async () => {
+    await brandWithBlingOff();
+
+    await saveAdminSupplier(database, {
+      ...BRAND,
+      supplierId,
+      fiscalProfile: { ...TEST_SUPPLIER_FISCAL, invoiceModel: "on_behalf" },
+    });
+
+    expect(await isOnBehalfInvoiceOff(database, supplierId)).toBe(false);
+  });
+
+  it("keeps the Bling notes as they were when the supplier saves the direct note", async () => {
+    const organizationId = await brandWithBlingOff();
+
+    await updateSupplierBrand(database, {
+      organizationId,
+      values: { ...BRAND, fiscalProfile: TEST_SUPPLIER_FISCAL },
+    });
+    const [connection] = await database
+      .select({ invoiceEnabledAt: supplierErpConnections.invoiceEnabledAt })
+      .from(supplierErpConnections)
+      .where(eq(supplierErpConnections.supplierId, supplierId));
+
+    expect(connection?.invoiceEnabledAt).toBeNull();
   });
 });

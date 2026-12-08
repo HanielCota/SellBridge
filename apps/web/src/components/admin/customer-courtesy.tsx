@@ -1,5 +1,5 @@
 import { BILLING_PLANS, type BillingPlanId } from "@sellbridge/shared/billing";
-import { brazilIsoDate } from "@sellbridge/shared/period-range";
+import { brazilDay } from "@sellbridge/shared/brazil-time";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { AdminPanel, AdminStatus } from "@/components/admin-console";
@@ -60,7 +60,7 @@ function initialForm(view: CustomerCourtesyView, today: string): CourtesyForm {
   const lastDay =
     courtesy.expiresAt === null
       ? defaultCourtesyLastDay(today)
-      : brazilIsoDate(new Date(new Date(courtesy.expiresAt).getTime() - 1));
+      : brazilDay(new Date(new Date(courtesy.expiresAt).getTime() - 1));
   return { plan: courtesy.planId, hasEnd: courtesy.expiresAt !== null, lastDay, reason: "" };
 }
 
@@ -341,7 +341,7 @@ export function CustomerCourtesy({ userId, view, canGrant }: CourtesyProps) {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => setDialog({ kind: "grant", today: brazilIsoDate(new Date()) })}
+              onClick={() => setDialog({ kind: "grant", today: brazilDay(new Date()) })}
             >
               {courtesy === null ? "Conceder cortesia" : "Mudar plano ou data"}
             </Button>

@@ -36,6 +36,26 @@ export function controlsOwnedByReact(): boolean {
   return pageIsReact ? controlsOwned.every(Boolean) : true;
 }
 
+// With the AI off, the automatic cover and description still start and the worker ends them in a
+// few seconds; "Publicar" waits for them (decision of 01/12/2026), as the reseller does.
+const LISTING_AI_SETTLE_TIMEOUT_MS = 30_000;
+
+/**
+ * Waits until the publish screen has no AI run left. The test site has no AI keys, so a run ends
+ * as "A IA está desligada"; that notice proves the runs started, and then none may still be on.
+ */
+export async function waitForListingAi(page: Page): Promise<void> {
+  await expect(
+    page
+      .getByText(/^A IA está desligada no momento/)
+      .filter({ visible: true })
+      .first(),
+  ).toBeVisible({ timeout: LISTING_AI_SETTLE_TIMEOUT_MS });
+  await expect(page.getByText(/^A IA está trabalhando/)).toHaveCount(0, {
+    timeout: LISTING_AI_SETTLE_TIMEOUT_MS,
+  });
+}
+
 /**
  * Waits until React has hydrated the current document. Needed after any full page load:
  * before hydration a click submits the form natively and the page just reloads.
@@ -117,6 +137,8 @@ export const DEMO_USER = {
   email: "demo@sellbridge.local",
   password: requireEnvironmentVariable("SEED_DEMO_PASSWORD"),
 } as const;
+/** The AI costs tab password the Playwright config gives the test site. */
+export const E2E_AI_COSTS_PASSWORD = "e2e-ai-costs-password";
 export const ADMIN_USER = {
   email: "admin@sellbridge.local",
   password: requireEnvironmentVariable("SEED_ADMIN_PASSWORD"),

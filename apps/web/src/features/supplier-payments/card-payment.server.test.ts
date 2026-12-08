@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   holder: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   refusal: vi.fn<(...input: unknown[]) => string | null>(),
   view: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  usable: vi.fn<(...input: unknown[]) => boolean>(),
 }));
 vi.mock("@sellbridge/database/repositories", () => ({ findPayableShipment: mocks.findPayable }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
@@ -26,6 +27,7 @@ vi.mock("./asaas-checkout.server", async (importOriginal) => ({
 }));
 vi.mock("./asaas.server", () => ({
   receivingAccountsOf: async () => ({ asaas: { id: "account-1" } }),
+  isAsaasUsable: mocks.usable,
 }));
 vi.mock("./supplier-payments.server", () => ({
   checkoutRefusal: mocks.refusal,
@@ -58,7 +60,8 @@ const pendingPayment = {
 
 beforeEach(() => {
   mocks.findPayable.mockResolvedValue({ supplierId: "supplier-1", payment: pendingPayment });
-  mocks.refusal.mockReturnValue(null);
+  mocks.refusal.mockImplementation((_payable, linked) => (linked === true ? null : "no account"));
+  mocks.usable.mockReturnValue(true);
   mocks.holder.mockResolvedValue({ name: "Ana" });
   mocks.consume.mockResolvedValue({ allowed: true, retryAfter: null });
   mocks.claim.mockResolvedValue(true);
@@ -121,6 +124,16 @@ describe("payParcelByCard", () => {
 
     await expect(payParcelByCard(request)).rejects.toThrow("Não conseguimos conferir");
     expect(mocks.pay).not.toHaveBeenCalled();
+  });
+
+  it("refuses the card once the account can no longer be charged through", async () => {
+    mocks.usable.mockReturnValue(false);
+
+    const attempt = payParcelByCard(request);
+
+    await expect(attempt).rejects.toThrow("no account");
+    expect(mocks.pay).not.toHaveBeenCalled();
+    expect(mocks.claim).not.toHaveBeenCalled();
   });
 
   it("refuses a parcel that can no longer be paid here", async () => {

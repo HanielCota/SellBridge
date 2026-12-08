@@ -203,8 +203,8 @@ function useAutomaticAddressLookup(
   const lookUp = useMutation({
     mutationFn: () => getMarketplaceShippingFn({ data: { orderId: detail.order.id } }),
     onSuccess: (result) => {
-      if (result.address) {
-        importAddress(result.address);
+      if (result.addressDraft !== null) {
+        importAddress(result.addressDraft);
         setLookupNote(
           "Endereço do comprador trazido do Mercado Livre. Confira nas próximas etapas.",
         );

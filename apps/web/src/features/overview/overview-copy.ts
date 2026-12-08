@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { formatCents } from "@sellbridge/shared/money";
 import type { PeriodPreset } from "@sellbridge/shared/schemas";
 import {
@@ -12,7 +13,7 @@ import { formatDateRange } from "@/features/reports/dashboard-metrics";
 const BRAZIL_HOUR = new Intl.DateTimeFormat("pt-BR", {
   hour: "numeric",
   hourCycle: "h23",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 export function brazilHour(now: Date): number {

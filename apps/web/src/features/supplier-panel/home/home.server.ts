@@ -4,6 +4,7 @@ import {
   countSupplierPanelDrafts,
   countSupplierStoppedInvoices,
   getSupplierPanelProfile,
+  isDirectInvoiceUnconfirmed,
   isOnBehalfInvoiceOff,
   getSupplierReputationStats,
   listSupplierOutOfStockListed,
@@ -58,6 +59,8 @@ export interface SupplierHome {
   stoppedInvoices: number;
   /** Venda à ordem is chosen but no Bling issues its notes. */
   onBehalfInvoiceOff: boolean;
+  /** On the direct note without ever choosing it: Marca asks to choose (decision of 04/12/2026). */
+  directInvoiceUnconfirmed: boolean;
   catalog: CatalogFix[];
   /** Products still in draft: imported ones wait there until the supplier completes them. */
   draftProducts: number;
@@ -125,6 +128,7 @@ export async function loadSupplierHome(
     reputation,
     stoppedInvoices,
     onBehalfInvoiceOff,
+    directInvoiceUnconfirmed,
     draftProducts,
   ] = await Promise.all([
     getSupplierPanelProfile(database, supplierId),
@@ -135,6 +139,7 @@ export async function loadSupplierHome(
     loadPublicReputation(supplierId, now),
     countSupplierStoppedInvoices(database, supplierId),
     isOnBehalfInvoiceOff(database, supplierId),
+    isDirectInvoiceUnconfirmed(database, supplierId),
     countSupplierPanelDrafts(database, supplierId),
   ]);
   const catalog = catalogFixes(stock, rejectedProducts);
@@ -154,6 +159,7 @@ export async function loadSupplierHome(
     ...orders,
     stoppedInvoices,
     onBehalfInvoiceOff,
+    directInvoiceUnconfirmed,
     catalog,
     draftProducts,
     health: computeSupplierHealth(healthInput),

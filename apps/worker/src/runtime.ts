@@ -14,6 +14,7 @@ import {
   readMercadoLivreSaleInvoice,
   readMercadoLivreSalePayments,
   readMercadoLivreClaim,
+  readMercadoLivreItemEnding,
   readMercadoLivreQuestion,
   searchMercadoLivreUnansweredQuestions,
   sendMercadoLivreSaleInvoice,
@@ -78,6 +79,7 @@ import { createRateLimiter } from "./lib/rate-limiter.ts";
 import { recurringJobTemplate } from "./lib/recurring-job.ts";
 import { environment } from "./environment.ts";
 import { createPublishListingProcessor } from "./processors/publish-listing.ts";
+import { aiCoverWhenConfigured } from "./processors/listing-ai-cover.ts";
 import { createListingAiDraftProcessor } from "./processors/listing-ai-draft.ts";
 import { createPublishRecoveryProcessor, type RecoveryJob } from "./processors/publish-recovery.ts";
 import { createAutoForwardProcessor } from "./processors/order-auto-forward.ts";
@@ -121,6 +123,7 @@ import {
 } from "./processors/erp-stock-sync.ts";
 import { createResellerInvoiceReadProcessor } from "./processors/reseller-invoice-read.ts";
 import { resolveStoreCredentials } from "./lib/store-access.ts";
+import { createSupplierBuyerBillingReader } from "./lib/buyer-billing.ts";
 import { resellerBlingClient } from "./processors/erp-bling-client.ts";
 import type { ResellerSaleIssueDependencies } from "./processors/reseller-sale-issue.ts";
 import { createNotificationDeliveryProcessor } from "./processors/notification-delivery.ts";
@@ -278,14 +281,20 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
   };
   const deepSeekApiKey = environment.LISTING_AI_DEEPSEEK_API_KEY;
   const openAiApiKey = environment.LISTING_AI_OPENAI_API_KEY;
-  const processListingAiDraft = createListingAiDraftProcessor({
-    database,
-    keys:
-      deepSeekApiKey === undefined || openAiApiKey === undefined
-        ? null
-        : { deepSeekApiKey, openAiApiKey },
+  const keys =
+    deepSeekApiKey === undefined || openAiApiKey === undefined
+      ? null
+      : { deepSeekApiKey, openAiApiKey };
+  const processListingAiDraft = createListingAiDraftProcessor({ database, keys });
+  const processPublish = createPublishListingProcessor({
+    ...options,
+    aiCover: aiCoverWhenConfigured(keys, {
+      database,
+      appUrl: environment.APP_URL,
+      runDraft: async (draftId) =>
+        processListingAiDraft({ data: { draftId }, attemptsMade: 0, maxAttempts: 1 }),
+    }),
   });
-  const processPublish = createPublishListingProcessor(options);
   const processStock = createStockPriceSyncProcessor(options);
   const processDeletedStorePause = createDeletedStorePauseProcessor({ connectors, cipher });
   return [
@@ -481,16 +490,7 @@ function erpWorkers(context: WorkerContext): Worker[] {
   const processRead = createErpCatalogReadProcessor(dependencies);
   const processInvoices = createErpInvoiceProcessor({
     ...dependencies,
-    readBuyerBilling: async (work) => {
-      if (work.store.marketplace !== "mercado_livre") {
-        return null;
-      }
-      const store = resolveStoreCredentials(context.cipher, work.store);
-      if (store === null) {
-        return null;
-      }
-      return readMercadoLivreBuyerBilling(context.mercadoLivreConfig, store, work.externalOrderId);
-    },
+    readBuyerBilling: createSupplierBuyerBillingReader(context),
   });
   const readResellerInvoices = createResellerInvoiceReader(context);
   return [
@@ -523,7 +523,7 @@ function erpWorkers(context: WorkerContext): Worker[] {
 }
 
 /**
- * Shipment, claim and question notifications, read with Mercado Livre's API; other marketplaces
+ * Shipment, claim, question and item notifications, read with Mercado Livre's API; other marketplaces
  * send none. Questions are read only while BUYER_QUESTIONS_ENABLED is on.
  */
 function mercadoLivreNoticeReaders(config: MercadoLivreConfig): NoticeReaders {
@@ -542,6 +542,7 @@ function mercadoLivreNoticeReaders(config: MercadoLivreConfig): NoticeReaders {
     readShipping: async (store, externalOrderId) =>
       getMercadoLivreShipping(config, store, externalOrderId),
     readClaim: async (store, claimId) => readMercadoLivreClaim(config, store, claimId),
+    readItemEnding: async (store, itemId) => readMercadoLivreItemEnding(config, store, itemId),
   };
 }
 

@@ -7,6 +7,7 @@ import {
 import {
   type ConfirmedPickup,
   hasMarketplaceCause,
+  isRetryableError,
   LABEL_NOT_READY_CAUSE,
 } from "@sellbridge/marketplaces";
 import { isAppError, validationError } from "@sellbridge/shared/errors";
@@ -25,6 +26,7 @@ import { assertSameOrigin } from "@/lib/server/http";
 import { requireSellerRequest } from "@/lib/server/tenant-session";
 import { labelErrorPage } from "@/features/fulfillment/label-error-page";
 import { labelFileName } from "@/features/fulfillment/label-file-name";
+import { labelAttemptOf, labelWaitingPage } from "@/features/fulfillment/label-waiting-page";
 import { isLabelReaderRequest, labelReaderResponse } from "@/features/fulfillment/label-reader";
 import {
   type LabelAsk,
@@ -249,26 +251,71 @@ async function pickupOrPage(
   );
 }
 
+interface LabelOrder {
+  readonly tenantId: string;
+  readonly orderId: string;
+  readonly format: LabelFormat;
+  readonly form: URLSearchParams | null;
+}
+
+async function labelResponse(request: Request, labelOrder: LabelOrder): Promise<Response> {
+  const { tenantId, orderId, format } = labelOrder;
+  const step = await pickupOrPage(request, labelOrder);
+  if (step instanceof Response) {
+    return step;
+  }
+  const label = await recordedLabel(tenantId, orderId, {
+    format,
+    allowGeneration: request.method === "POST",
+    pickup: step.pickup,
+  });
+  return new Response(label.file.bytes, {
+    headers: {
+      ...labelHeaders(label),
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+    },
+  });
+}
+
+/**
+ * Only a label the marketplace is still making comes out by itself. A label that waits on the
+ * seller (TikTok Shop without a package, Mercado Livre not ready to print) is not retryable.
+ */
+function labelStillBeingMade(error: unknown): boolean {
+  return hasMarketplaceCause(error, LABEL_NOT_READY_CAUSE) && isRetryableError(error);
+}
+
+/**
+ * A label the marketplace is still making waits instead of telling the requester to come back:
+ * the forward window learns it as data, a tab gets a page that asks again by itself.
+ */
+async function labelOrWaitingPage(request: Request, labelOrder: LabelOrder): Promise<Response> {
+  try {
+    return await labelResponse(request, labelOrder);
+  } catch (error) {
+    if (!labelStillBeingMade(error)) {
+      throw error;
+    }
+    if (isLabelReaderRequest(request)) {
+      logger.info("web.label_waiting", { reader: true });
+      return labelReaderResponse({ kind: "waiting" }, 202);
+    }
+    const { form } = labelOrder;
+    if (form === null) {
+      throw error;
+    }
+    logger.info("web.label_waiting", { attempt: labelAttemptOf(form) });
+    const url = new URL(request.url);
+    return htmlPage(labelWaitingPage({ form, action: url.pathname + url.search }), 202);
+  }
+}
+
 async function handleLabel(request: Request, orderId: string) {
   try {
     const validOrderId = z.uuid().parse(orderId);
     const { tenantId, format, form } = await labelRequest(request, validOrderId);
-    const step = await pickupOrPage(request, { tenantId, orderId: validOrderId, form });
-    if (step instanceof Response) {
-      return step;
-    }
-    const label = await recordedLabel(tenantId, validOrderId, {
-      format,
-      allowGeneration: request.method === "POST",
-      pickup: step.pickup,
-    });
-    return new Response(label.file.bytes, {
-      headers: {
-        ...labelHeaders(label),
-        "cache-control": "no-store",
-        "referrer-policy": "no-referrer",
-      },
-    });
+    return await labelOrWaitingPage(request, { tenantId, orderId: validOrderId, format, form });
   } catch (error) {
     const statuses: Partial<Record<string, number>> = {
       UNAUTHORIZED: 401,
@@ -277,10 +324,12 @@ async function handleLabel(request: Request, orderId: string) {
       CONFLICT: 409,
     };
     const status = isAppError(error) ? (statuses[error.code] ?? 400) : 400;
-    // The reason only: never the token or the request URL.
+    // The reason only: never the token or the request URL. An error of ours keeps its message,
+    // which support needs; it is scrubbed again before the Problemas page stores it.
     logger.warn("web.label_refused", {
       status,
       code: isAppError(error) ? error.code : "UNEXPECTED",
+      ...(isAppError(error) ? {} : { error }),
     });
     const message = isAppError(error) ? error.userMessage : "Não foi possível gerar a etiqueta";
     if (isLabelReaderRequest(request)) {

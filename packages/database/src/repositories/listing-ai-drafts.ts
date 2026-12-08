@@ -1,6 +1,13 @@
-import { and, eq, gte, inArray, lt, ne, sql } from "drizzle-orm";
+import { LISTING_AI_AUTOMATIC_ATTEMPT } from "@sellbridge/shared/listing-ai";
+import { and, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
-import { listingAiDrafts as drafts, organization, supplierProducts } from "../schema/index.ts";
+import {
+  listingAiDrafts as drafts,
+  listingTargets,
+  listings,
+  organization,
+  supplierProducts,
+} from "../schema/index.ts";
 
 /** Attempts per photo (and for the description); a failed attempt does not count. */
 export const LISTING_AI_MAX_ATTEMPTS = 3;
@@ -33,6 +40,9 @@ export type ListingAiDraftReservation =
   | { outcome: "reserved"; id: string; attempt: number }
   | { outcome: "limit_reached" }
   | { outcome: "already_running" };
+
+export type ListingAiAutomaticReservation =
+  { outcome: "reserved"; id: string } | { outcome: "already_started" };
 
 function sameKey(key: ListingAiDraftKey) {
   return and(
@@ -68,7 +78,7 @@ export async function reserveListingAiDraft(
 ): Promise<ListingAiDraftReservation> {
   await expireStalePending(database, request.tenantId, request.supplierProductId);
   const taken = await database
-    .select({ status: drafts.status })
+    .select({ status: drafts.status, attempt: drafts.attempt })
     .from(drafts)
     .where(and(sameKey(request), ne(drafts.status, "failed")));
 
@@ -76,11 +86,13 @@ export async function reserveListingAiDraft(
     return { outcome: "already_running" };
   }
 
-  if (taken.length >= LISTING_AI_MAX_ATTEMPTS) {
+  const counted = taken.filter(({ attempt }) => attempt !== LISTING_AI_AUTOMATIC_ATTEMPT);
+
+  if (counted.length >= LISTING_AI_MAX_ATTEMPTS) {
     return { outcome: "limit_reached" };
   }
 
-  const attempt = taken.length + 1;
+  const attempt = counted.length + 1;
   const [reserved] = await database
     .insert(drafts)
     .values({ ...request, attempt })
@@ -94,12 +106,120 @@ export async function reserveListingAiDraft(
   return { outcome: "reserved", id: reserved.id, attempt };
 }
 
+/**
+ * Takes the automatic run for one photo, once ever per reseller and photo: any earlier row, even
+ * a failed one or one the reseller asked for, means the screen already had its chance, so opening
+ * it again never pays twice.
+ */
+export async function reserveAutomaticListingAiDraft(
+  database: Database,
+  request: ListingAiDraftKey & Pick<Draft, "model" | "sourceImageUrl">,
+): Promise<ListingAiAutomaticReservation> {
+  const [earlier] = await database
+    .select({ id: drafts.id })
+    .from(drafts)
+    .where(sameKey(request))
+    .limit(1);
+
+  if (earlier !== undefined) {
+    return { outcome: "already_started" };
+  }
+
+  const [reserved] = await database
+    .insert(drafts)
+    .values({ ...request, attempt: LISTING_AI_AUTOMATIC_ATTEMPT })
+    .onConflictDoNothing()
+    .returning({ id: drafts.id });
+
+  if (reserved === undefined) {
+    return { outcome: "already_started" };
+  }
+
+  return { outcome: "reserved", id: reserved.id };
+}
+
+/**
+ * Takes one more automatic run for a photo a waiting publication still needs. Unlike the screen's
+ * run it may follow failed ones; the partial unique index turns a run already pending or ready
+ * into `already_started`, so two publications of the product never pay twice.
+ */
+export async function reserveAutomaticListingAiRetry(
+  database: Database,
+  request: ListingAiDraftKey & Pick<Draft, "model" | "sourceImageUrl">,
+): Promise<ListingAiAutomaticReservation> {
+  await expireStalePending(database, request.tenantId, request.supplierProductId);
+  const [reserved] = await database
+    .insert(drafts)
+    .values({ ...request, attempt: LISTING_AI_AUTOMATIC_ATTEMPT })
+    .onConflictDoNothing()
+    .returning({ id: drafts.id });
+
+  if (reserved === undefined) {
+    return { outcome: "already_started" };
+  }
+
+  return { outcome: "reserved", id: reserved.id };
+}
+
+/**
+ * Whether the AI photos are stopped by a lack of credit (the newest photo run failed for it), and
+ * how many publications wait for their cover meanwhile, for the team's notice in Problemas.
+ *
+ * @param waitingReason - The reason a publication waiting for its AI cover carries.
+ */
+export async function findListingsHeldWithoutAiCredit(
+  database: Database,
+  waitingReason: string,
+): Promise<{ creditRanOut: boolean; held: number }> {
+  const [newest] = await database
+    .select({ status: drafts.status, failureReason: drafts.failureReason })
+    .from(drafts)
+    .where(eq(drafts.kind, "photo"))
+    .orderBy(desc(drafts.createdAt))
+    .limit(1);
+  const creditRanOut = newest?.status === "failed" && newest.failureReason === "out_of_credit";
+
+  if (creditRanOut) {
+    const [waiting] = await database
+      .select({ held: sql<number>`count(*)`.mapWith(Number) })
+      .from(listingTargets)
+      .where(
+        and(eq(listingTargets.status, "pending"), eq(listingTargets.errorReason, waitingReason)),
+      );
+    return { creditRanOut, held: waiting?.held ?? 0 };
+  }
+
+  return { creditRanOut, held: 0 };
+}
+
+/**
+ * Puts a gallery with the AI cover on a listing that still uses the supplier photos; a gallery the
+ * reseller chose on the publish screen is never replaced.
+ */
+export async function putAiGalleryOnListing(
+  database: Database,
+  scope: { tenantId: string; listingId: string },
+  imageUrls: readonly string[],
+): Promise<void> {
+  await database
+    .update(listings)
+    .set({ imageUrls: [...imageUrls] })
+    .where(
+      and(
+        eq(listings.id, scope.listingId),
+        eq(listings.tenantId, scope.tenantId),
+        isNull(listings.imageUrls),
+      ),
+    );
+}
+
 /** What the worker needs to run one reserved attempt. */
 export async function findListingAiDraftJob(database: Database, id: string) {
   const [row] = await database
     .select({
       id: drafts.id,
       tenantId: drafts.tenantId,
+      supplierProductId: drafts.supplierProductId,
       kind: drafts.kind,
       photoPosition: drafts.photoPosition,
       attempt: drafts.attempt,
@@ -178,6 +298,31 @@ export function findReadyListingAiPhotos(
     );
 }
 
+/** At most this many earlier tries are compared: the automatic one plus the three paid. */
+const MAX_EARLIER_PHOTOS = 4;
+
+/** The ready AI photos a reseller already got for one photo, except `exceptId`, newest first. */
+export function listEarlierListingAiPhotos(
+  database: Database,
+  scope: { tenantId: string; productId: string; photoPosition: number; exceptId: string },
+) {
+  return database
+    .select({ image: drafts.image })
+    .from(drafts)
+    .where(
+      and(
+        eq(drafts.tenantId, scope.tenantId),
+        eq(drafts.supplierProductId, scope.productId),
+        eq(drafts.kind, "photo"),
+        eq(drafts.photoPosition, scope.photoPosition),
+        eq(drafts.status, "ready"),
+        ne(drafts.id, scope.exceptId),
+      ),
+    )
+    .orderBy(desc(drafts.createdAt))
+    .limit(MAX_EARLIER_PHOTOS);
+}
+
 export async function findListingAiDraftImage(database: Database, id: string) {
   const [row] = await database
     .select({ image: drafts.image, mimeType: drafts.imageMimeType })
@@ -186,8 +331,11 @@ export async function findListingAiDraftImage(database: Database, id: string) {
   return row;
 }
 
-/** AI spend per reseller since `since`, split by text and photos, for the admin costs screen. */
-export function listingAiDraftCostsByReseller(database: Database, since: Date) {
+/**
+ * AI spend per reseller since `since`, split by text and photos, for the admin costs screen;
+ * with `tenantId`, only that reseller's row.
+ */
+export function listingAiDraftCostsByReseller(database: Database, since: Date, tenantId?: string) {
   const descriptionCost = sql`sum(${drafts.costUsdNanos}) filter (where ${drafts.kind} = 'description')`;
   const imageCost = sql`sum(${drafts.costUsdNanos}) filter (where ${drafts.kind} = 'photo')`;
   // A request still pending has no usage yet; only finished ones count as unmeasured.
@@ -208,7 +356,12 @@ export function listingAiDraftCostsByReseller(database: Database, since: Date) {
     })
     .from(drafts)
     .innerJoin(organization, eq(organization.id, drafts.tenantId))
-    .where(gte(drafts.createdAt, since))
+    .where(
+      and(
+        gte(drafts.createdAt, since),
+        tenantId === undefined ? undefined : eq(drafts.tenantId, tenantId),
+      ),
+    )
     .groupBy(drafts.tenantId, organization.name)
     .orderBy(sql`coalesce(sum(${drafts.costUsdNanos}), 0) desc`, drafts.tenantId);
 }

@@ -9,10 +9,12 @@ import {
 } from "@sellbridge/database/repositories";
 import {
   AsaasAccountUnavailableError,
+  type AsaasError,
   closeAsaasChargesBeforeSwitch,
   isAsaasError,
   openAsaasCharge,
   payAsaasChargeByCard,
+  payerFeeRatesOf,
   type CardPaymentOutcome,
   readAsaasPixCode,
   reconcileAsaasParcel,
@@ -21,6 +23,8 @@ import {
 } from "@sellbridge/payments/asaas";
 import { validationError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
+import { formatCents } from "@sellbridge/shared/money";
+import { payerFeeCents, type PaymentFeeRates } from "@sellbridge/shared/payer-fee";
 import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
 import { database } from "@/lib/server/database";
 import { asaasContext } from "./asaas.server";
@@ -32,6 +36,98 @@ const UNCHECKED_MESSAGE =
 const ACCOUNT_MESSAGE =
   "A conta de recebimento deste fornecedor está com problema no Asaas. Assim que ele resolver, o pagamento aparece aqui.";
 const ALREADY_PAID_MESSAGE = "Este envio já foi pago. O valor está protegido até a entrega.";
+
+/** Asaas refuses a charge under R$ 5,00 for Pix, card and boleto alike (sandbox, 04/12/2026). */
+export const ASAAS_MINIMUM_CHARGE_CENTS = 500;
+
+/**
+ * A parcel under Asaas's minimum can never be charged there: nothing is reserved or asked, and
+ * the team sees it on the problems page. The reseller keeps the usual message.
+ *
+ * @throws {AppError} Always, for a parcel under the minimum.
+ */
+export function refuseBelowAsaasMinimum(payable: PayableShipment): void {
+  if (payable.amountCents >= ASAAS_MINIMUM_CHARGE_CENTS) {
+    return;
+  }
+  logger.error("asaas.supplier_payment_below_minimum", {
+    reason: `O envio do pedido ${payable.externalOrderId} (${payable.supplierName}) custa ${formatCents(payable.amountCents)}, abaixo do mínimo de ${formatCents(ASAAS_MINIMUM_CHARGE_CENTS)} do Asaas: a revendedora não consegue pagar pelo SellBridge. Combine o pagamento com ela e o fornecedor.`,
+    problemKey: payable.shipmentId,
+    shipmentId: payable.shipmentId,
+    supplierId: payable.supplierId,
+    amountCents: payable.amountCents,
+  });
+  throw validationError(UNCHECKED_MESSAGE);
+}
+
+/**
+ * Asaas refused the charge for what was sent (a 400): trying again sends the same, so the team is
+ * told with Asaas's own words. The reseller keeps the usual message.
+ */
+function reportRefusedCharge(payable: PayableShipment, error: AsaasError): void {
+  const said = error.issues.length > 0 ? error.issues.join(" ") : "sem motivo informado.";
+  logger.error("asaas.supplier_payment_refused", {
+    reason: `O Asaas recusou a cobrança do pedido ${payable.externalOrderId} (${formatCents(payable.amountCents)}): ${said} A revendedora cai na mesma recusa até o motivo ser resolvido.`,
+    problemKey: payable.shipmentId,
+    shipmentId: payable.shipmentId,
+    supplierId: payable.supplierId,
+    status: error.status,
+    codes: error.codes,
+    path: error.path,
+  });
+}
+
+/**
+ * Asaas asked to wait (too many requests on the supplier's account): nothing was charged and the
+ * same payment works again later, so the team is told it is a wait, not a refusal.
+ */
+function reportRateLimitedCharge(payable: PayableShipment, error: AsaasError): void {
+  logger.error("asaas.supplier_payment_rate_limited", {
+    reason: `O Asaas pediu para esperar antes de cobrar o pedido ${payable.externalOrderId} (${formatCents(payable.amountCents)}): a conta do fornecedor ${payable.supplierName} recebeu consultas demais. Nada foi cobrado. A revendedora pode tentar de novo em alguns minutos; se continuar, o limite de consultas do Asaas desta conta acabou e volta em até 12 horas.`,
+    problemKey: payable.shipmentId,
+    shipmentId: payable.shipmentId,
+    supplierId: payable.supplierId,
+    status: error.status,
+    codes: error.codes,
+    path: error.path,
+  });
+}
+
+/** What the reseller pays for a parcel by one method, in cents: the products plus that fee. */
+export interface PayOption {
+  readonly feeCents: number;
+  readonly totalCents: number;
+}
+
+export type PayOptions = Readonly<Record<SupplierPayMethod, PayOption>>;
+
+function payOptionOf(
+  amountCents: number,
+  method: SupplierPayMethod,
+  rates: PaymentFeeRates,
+): PayOption {
+  const feeCents = payerFeeCents(amountCents, method, rates);
+  return { feeCents, totalCents: amountCents + feeCents };
+}
+
+/**
+ * What the reseller pays by Pix and by card, with the fee of the supplier's Asaas account added
+ * on top of the products (Guilherme, 08/12/2026); null while Asaas is not set up.
+ */
+export async function asaasPayOptions(
+  account: SupplierPaymentAccount,
+  amountCents: number,
+): Promise<PayOptions | null> {
+  const context = asaasContext();
+  if (context === null) {
+    return null;
+  }
+  const rates = await payerFeeRatesOf(context, account, new Date());
+  return {
+    PIX: payOptionOf(amountCents, "PIX", rates),
+    CREDIT_CARD: payOptionOf(amountCents, "CREDIT_CARD", rates),
+  };
+}
 
 /** Who pays, as Asaas registers it: the reseller's company when it has one, else the person. */
 async function payerOf(tenantId: string): Promise<AsaasPayer> {
@@ -57,9 +153,17 @@ function cardFriendly(error: unknown): Error {
   return friendly(error);
 }
 
-function friendly(error: unknown): Error {
+function friendly(error: unknown, payable?: PayableShipment): Error {
   if (error instanceof AsaasAccountUnavailableError) {
     return validationError(ACCOUNT_MESSAGE);
+  }
+  if (isAsaasError(error) && error.rateLimited && payable !== undefined) {
+    reportRateLimitedCharge(payable, error);
+    return validationError(UNCHECKED_MESSAGE);
+  }
+  if (isAsaasError(error) && error.status === 400 && payable !== undefined) {
+    reportRefusedCharge(payable, error);
+    return validationError(UNCHECKED_MESSAGE);
   }
   if (isAsaasError(error)) {
     // The error itself logs only its message: Asaas's reason lives in its own fields.
@@ -98,6 +202,7 @@ export async function openAsaasCheckout(input: {
     throw validationError("O pagamento protegido pelo Asaas ainda não está disponível.");
   }
   const payer = await payerOf(input.tenantId);
+  const chargedCents = input.payment.amountCents + input.payment.payerFeeCents;
   try {
     const opening = await openAsaasCharge(context, {
       account: input.account,
@@ -113,7 +218,7 @@ export async function openAsaasCheckout(input: {
     }
     if (input.payMethod === "CREDIT_CARD") {
       // The card is typed on SellBridge's own form and charged on this open charge.
-      return { kind: "card" };
+      return { kind: "card", amountCents: chargedCents };
     }
     const code = await readAsaasPixCode(context, {
       account: input.account,
@@ -122,6 +227,7 @@ export async function openAsaasCheckout(input: {
     });
     return {
       kind: "pix",
+      amountCents: chargedCents,
       pix: {
         qrCodePngBase64: code.qrCodePngBase64,
         copyCode: code.copyCode,
@@ -129,7 +235,7 @@ export async function openAsaasCheckout(input: {
       },
     };
   } catch (error) {
-    throw friendly(error);
+    throw friendly(error, input.payable);
   }
 }
 

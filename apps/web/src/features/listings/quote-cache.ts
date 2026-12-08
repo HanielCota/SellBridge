@@ -33,7 +33,9 @@ export interface RefusalMemory {
   remember(quoteKey: string, now: Date): void;
 }
 
-export function createRefusalMemory(): RefusalMemory {
+export function createRefusalMemory(
+  restMilliseconds: number = REFUSAL_REST_MILLISECONDS,
+): RefusalMemory {
   const refusedAt = new Map<string, number>();
   return {
     isResting(quoteKey, now) {
@@ -41,7 +43,7 @@ export function createRefusalMemory(): RefusalMemory {
       if (at === undefined) {
         return false;
       }
-      if (now.getTime() - at < REFUSAL_REST_MILLISECONDS) {
+      if (now.getTime() - at < restMilliseconds) {
         return true;
       }
       refusedAt.delete(quoteKey);

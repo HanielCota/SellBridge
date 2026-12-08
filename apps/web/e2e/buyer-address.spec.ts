@@ -136,7 +136,7 @@ test("a store that buys at its supplier's address is held until the reseller fix
   await expect(card.getByText("Compras indo para o fornecedor")).toBeVisible();
   await expect(card.getByText(`vão chegar em ${supplier.name}`)).toBeVisible();
   await expect(card.getByText("não publica produtos novos")).toBeVisible();
-  await expect(card.getByRole("link", { name: `Publicar produtos em ${shopName}` })).toHaveCount(0);
+  await expect(card.getByRole("link", { name: `Nova publicação em ${shopName}` })).toHaveCount(0);
   // The step-by-step names the address to change and ends at the check button.
   await expect(
     card.getByText(`${STAND_IN_WAREHOUSE.street}, ${STAND_IN_WAREHOUSE.number}`),
@@ -201,6 +201,6 @@ test("the team releases a false alarm and the store publishes again", async ({ b
   await gotoHydrated(reseller, "/lojas");
   await expect(card.getByText("Liberada pela equipe")).toBeVisible();
   await expect(card.getByText("Motivo: Mora no mesmo prédio, outro apartamento")).toBeVisible();
-  await expect(card.getByRole("link", { name: `Publicar produtos em ${shopName}` })).toBeVisible();
+  await expect(card.getByRole("link", { name: `Nova publicação em ${shopName}` })).toBeVisible();
   await resellerContext.close();
 });

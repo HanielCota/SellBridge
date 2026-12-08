@@ -34,14 +34,19 @@ import {
 import { forwardOrder } from "./fulfillment.ts";
 import {
   claimEscrowRelease,
+  claimReturnRefund,
   listHeldPayments,
   markEscrowReleased,
+  markReturnRefunded,
+  markReturnRefundRefused,
   recordTeamDecision,
 } from "./held-payments.ts";
 import { upsertStoreConnection } from "./stores.ts";
 import {
   applyProviderPayment,
+  closeShipmentCheckout,
   findSupplierPaymentAccount,
+  listOpenCheckoutsOnUnpayableOrders,
   listShipmentPaymentRefundCandidates,
   listShipmentPaymentsToReconcile,
   savePaymentPreference,
@@ -306,6 +311,37 @@ describe("countConfirmedDeliveries", () => {
   });
 });
 
+async function closedClaim(
+  shipmentId: string,
+  closed: {
+    status: "credited" | "refused";
+    creditedCents: number | null;
+    supplierOwesShippingCents?: number;
+  },
+): Promise<string> {
+  const [shipment] = await database
+    .select({ orderId: orderShipments.orderId })
+    .from(orderShipments)
+    .where(eq(orderShipments.id, shipmentId));
+  const [claim] = await database
+    .insert(returnClaims)
+    .values({
+      shipmentId,
+      orderId: shipment?.orderId ?? "",
+      sellerTenantId: tenants.tenantA,
+      supplierId: supplier.supplierId,
+      supplierCostCents: 3000,
+      status: closed.status,
+      creditedCents: closed.creditedCents,
+      supplierOwesShippingCents: closed.supplierOwesShippingCents ?? 0,
+    })
+    .returning({ id: returnClaims.id });
+  if (claim === undefined) {
+    throw new Error("return claim was not created");
+  }
+  return claim.id;
+}
+
 describe("listHeldPayments", () => {
   it("lists a held Asaas payment with its first delivery and an open return claim", async () => {
     const { shipmentId, paymentId } = await paidParcel("asaas");
@@ -340,6 +376,76 @@ describe("listHeldPayments", () => {
     });
   });
 
+  it("keeps holding a payment whose return ended with the supplier owing the reseller", async () => {
+    const { shipmentId, paymentId } = await paidParcel("asaas");
+    await closedClaim(shipmentId, { status: "credited", creditedCents: 3000 });
+
+    const held = await listHeldPayments(database, { limit: 1000 });
+
+    const row = held.find((candidate) => candidate.payment.id === paymentId);
+    expect(row?.hasOpenReturnClaim).toBe(true);
+  });
+
+  it("stops holding a payment whose return the supplier refused", async () => {
+    const { shipmentId, paymentId } = await paidParcel("asaas");
+    await closedClaim(shipmentId, { status: "refused", creditedCents: null });
+
+    const held = await listHeldPayments(database, { limit: 1000 });
+
+    const row = held.find((candidate) => candidate.payment.id === paymentId);
+    expect(row?.hasOpenReturnClaim).toBe(false);
+  });
+
+  it("stops holding a payment whose return ended with nothing owed", async () => {
+    const { shipmentId, paymentId } = await paidParcel("asaas");
+    await closedClaim(shipmentId, { status: "credited", creditedCents: null });
+
+    const held = await listHeldPayments(database, { limit: 1000 });
+
+    const row = held.find((candidate) => candidate.payment.id === paymentId);
+    expect(row?.hasOpenReturnClaim).toBe(false);
+  });
+
+  it("reads what the supplier owes for a return closed with a credit", async () => {
+    const { shipmentId, paymentId } = await paidParcel("asaas");
+    const claimId = await closedClaim(shipmentId, {
+      status: "credited",
+      creditedCents: 3000,
+      supplierOwesShippingCents: 1200,
+    });
+
+    const held = await listHeldPayments(database, { limit: 1000 });
+
+    const row = held.find((candidate) => candidate.payment.id === paymentId);
+    expect(row?.returnCredit).toEqual({
+      claimId,
+      owedCents: 4200,
+      refundRequestedAt: null,
+      refundRefusedAt: null,
+    });
+  });
+
+  it("reads no debt for a return the supplier refused", async () => {
+    const { shipmentId, paymentId } = await paidParcel("asaas");
+    await closedClaim(shipmentId, { status: "refused", creditedCents: null });
+
+    const held = await listHeldPayments(database, { limit: 1000 });
+
+    const row = held.find((candidate) => candidate.payment.id === paymentId);
+    expect(row?.returnCredit).toBeNull();
+  });
+
+  it("lets the money follow the usual rule once the return's debt was refunded", async () => {
+    const { shipmentId, paymentId } = await paidParcel("asaas");
+    const claimId = await closedClaim(shipmentId, { status: "credited", creditedCents: 3000 });
+    await markReturnRefunded(database, { claimId, now: new Date() });
+
+    const held = await listHeldPayments(database, { limit: 1000 });
+
+    const row = held.find((candidate) => candidate.payment.id === paymentId);
+    expect(row).toMatchObject({ returnCredit: null, hasOpenReturnClaim: false });
+  });
+
   it("lists a card payment Asaas does not hold yet", async () => {
     const { paymentId } = await paidParcel("asaas", false);
 
@@ -355,6 +461,89 @@ describe("listHeldPayments", () => {
 
     expect(ids).not.toContain(mercadoPago.paymentId);
     expect(ids).not.toContain(released.paymentId);
+  });
+});
+
+async function owedClaim(): Promise<string> {
+  const { shipmentId } = await paidParcel("asaas");
+  return closedClaim(shipmentId, { status: "credited", creditedCents: 3000 });
+}
+
+describe("claimReturnRefund", () => {
+  const RETRY_AFTER_IN_MS = HOUR_IN_MS;
+
+  it("claims the refund of a return's debt once, keeping the amount asked", async () => {
+    const claimId = await owedClaim();
+    const now = new Date();
+
+    const first = await claimReturnRefund(database, {
+      claimId,
+      refundCents: 3000,
+      now,
+      retryAfterInMs: RETRY_AFTER_IN_MS,
+    });
+    const second = await claimReturnRefund(database, {
+      claimId,
+      refundCents: 3000,
+      now,
+      retryAfterInMs: RETRY_AFTER_IN_MS,
+    });
+
+    expect([first, second]).toEqual([true, false]);
+    const [saved] = await database
+      .select({ cents: returnClaims.heldRefundCents, at: returnClaims.heldRefundRequestedAt })
+      .from(returnClaims)
+      .where(eq(returnClaims.id, claimId));
+    expect(saved).toEqual({ cents: 3000, at: now });
+  });
+
+  it("claims it again once a request Asaas never confirmed is old", async () => {
+    const claimId = await owedClaim();
+    const askedAt = new Date(Date.now() - 2 * HOUR_IN_MS);
+    await claimReturnRefund(database, {
+      claimId,
+      refundCents: 3000,
+      now: askedAt,
+      retryAfterInMs: RETRY_AFTER_IN_MS,
+    });
+
+    const again = await claimReturnRefund(database, {
+      claimId,
+      refundCents: 3000,
+      now: new Date(),
+      retryAfterInMs: RETRY_AFTER_IN_MS,
+    });
+
+    expect(again).toBe(true);
+  });
+
+  it("never claims a refund already taken", async () => {
+    const claimId = await owedClaim();
+    await markReturnRefunded(database, { claimId, now: new Date() });
+
+    const claimed = await claimReturnRefund(database, {
+      claimId,
+      refundCents: 3000,
+      now: new Date(),
+      retryAfterInMs: RETRY_AFTER_IN_MS,
+    });
+
+    expect(claimed).toBe(false);
+  });
+
+  it("tells the team once of a refused refund and never claims it again", async () => {
+    const claimId = await owedClaim();
+
+    const first = await markReturnRefundRefused(database, { claimId, now: new Date() });
+    const second = await markReturnRefundRefused(database, { claimId, now: new Date() });
+    const claimed = await claimReturnRefund(database, {
+      claimId,
+      refundCents: 3000,
+      now: new Date(),
+      retryAfterInMs: RETRY_AFTER_IN_MS,
+    });
+
+    expect([first, second, claimed]).toEqual([true, false, false]);
   });
 });
 
@@ -499,5 +688,171 @@ describe("an Asaas card dispute", () => {
     });
 
     expect(outcome?.payment.status).toBe("charged_back");
+  });
+});
+
+async function openCheckout(orderStatus: (typeof orders.$inferSelect)["status"]) {
+  const shipmentId = await forwardedShipmentId();
+  const payment = await startShipmentPayment(database, {
+    shipmentId,
+    supplierId: supplier.supplierId,
+    provider: "asaas",
+    amountCents: 3000,
+    platformFeeCents: 30,
+    platformFeeBasisPoints: 100,
+    now: new Date(),
+    reservedUntil: new Date(Date.now() + 60_000),
+  });
+  if (payment === null) throw new Error("Payment not started");
+  const chargeId = `pay_${randomUUID()}`;
+  await savePaymentPreference(database, {
+    paymentId: payment.id,
+    preferenceId: chargeId,
+    checkoutUrl: "https://asaas.test/i/1",
+    checkoutExpiresAt: new Date(Date.now() + 24 * HOUR_IN_MS),
+    amountCents: 3000,
+    platformFeeCents: 30,
+  });
+  const [shipment] = await database
+    .select({ orderId: orderShipments.orderId })
+    .from(orderShipments)
+    .where(eq(orderShipments.id, shipmentId));
+  if (shipment === undefined) throw new Error("No shipment");
+  await database.update(orders).set({ status: orderStatus }).where(eq(orders.id, shipment.orderId));
+  return { paymentId: payment.id, chargeId };
+}
+
+async function listedIds(): Promise<string[]> {
+  const rows = await listOpenCheckoutsOnUnpayableOrders(database, {
+    provider: "asaas",
+    limit: 1000,
+  });
+  return rows.map((row) => row.id);
+}
+
+describe("open checkouts on orders that may no longer be paid", () => {
+  it("lists the open checkout of an order sent back to pending, cancelled or returned", async () => {
+    const pending = await openCheckout("pending");
+    const cancelled = await openCheckout("cancelled");
+    const returned = await openCheckout("returned");
+
+    const ids = await listedIds();
+
+    expect(ids).toEqual(
+      expect.arrayContaining([pending.paymentId, cancelled.paymentId, returned.paymentId]),
+    );
+  });
+
+  it("leaves the open checkout of a paid order alone", async () => {
+    const paid = await openCheckout("paid");
+
+    expect(await listedIds()).not.toContain(paid.paymentId);
+  });
+
+  it("stops listing the checkout once it is taken back, and lets a new one start", async () => {
+    const { paymentId, chargeId } = await openCheckout("cancelled");
+
+    await closeShipmentCheckout(database, { paymentId, preferenceId: chargeId });
+
+    expect(await listedIds()).not.toContain(paymentId);
+    const [row] = await database
+      .select({
+        checkoutUrl: shipmentPayments.checkoutUrl,
+        checkoutExpiresAt: shipmentPayments.checkoutExpiresAt,
+        status: shipmentPayments.status,
+      })
+      .from(shipmentPayments)
+      .where(eq(shipmentPayments.id, paymentId));
+    expect(row).toEqual({ checkoutUrl: null, checkoutExpiresAt: null, status: "pending" });
+  });
+
+  it("never takes back a checkout another request opened since", async () => {
+    const { paymentId } = await openCheckout("cancelled");
+
+    await closeShipmentCheckout(database, { paymentId, preferenceId: "pay_older" });
+
+    expect(await listedIds()).toContain(paymentId);
+  });
+});
+
+const MINUTE_IN_MS = 60_000;
+
+function minutesAgo(minutes: number): Date {
+  return new Date(Date.now() - minutes * MINUTE_IN_MS);
+}
+
+async function heldIdsCheckedBefore(checkedBefore: Date): Promise<string[]> {
+  const held = await listHeldPayments(database, { limit: 1000, checkedBefore });
+  return held.map((row) => row.payment.id);
+}
+
+async function setPayment(
+  paymentId: string,
+  values: Partial<typeof shipmentPayments.$inferInsert>,
+) {
+  await database.update(shipmentPayments).set(values).where(eq(shipmentPayments.id, paymentId));
+}
+
+/** An Asaas parcel whose charge is open and unpaid, created that many minutes ago. */
+async function unpaidParcel(createdMinutesAgo: number): Promise<string> {
+  const { paymentId } = await paidParcel("asaas", false);
+  await setPayment(paymentId, {
+    status: "pending",
+    providerPaymentId: null,
+    createdAt: minutesAgo(createdMinutesAgo),
+  });
+  return paymentId;
+}
+
+async function reconcileIdsSpaced(): Promise<string[]> {
+  const rows = await listShipmentPaymentsToReconcile(database, {
+    provider: "asaas",
+    now: new Date(),
+    recheckForInMs: 3 * 24 * HOUR_IN_MS,
+    limit: 1000,
+    spacing: { checkedBefore: minutesAgo(60), freshSince: minutesAgo(60) },
+  });
+  return rows.map((row) => row.id);
+}
+
+describe("spacing the Asaas re-reads", () => {
+  it("leaves a held payment read in the last hour for a later round", async () => {
+    const recent = await paidParcel("asaas");
+    const stale = await paidParcel("asaas");
+    await setPayment(recent.paymentId, { checkedAt: minutesAgo(10) });
+    await setPayment(stale.paymentId, { checkedAt: minutesAgo(120) });
+
+    const ids = await heldIdsCheckedBefore(minutesAgo(60));
+
+    expect(ids).not.toContain(recent.paymentId);
+    expect(ids).toContain(stale.paymentId);
+  });
+
+  it("reads a held payment again at once when the team decided on it after the last read", async () => {
+    const { paymentId } = await paidParcel("asaas");
+    await setPayment(paymentId, {
+      checkedAt: minutesAgo(10),
+      teamDecision: "release",
+      teamDecisionAt: minutesAgo(5),
+    });
+
+    const ids = await heldIdsCheckedBefore(minutesAgo(60));
+
+    expect(ids).toContain(paymentId);
+  });
+
+  it("reads a recent unpaid charge every round and an older one at most hourly", async () => {
+    const fresh = await unpaidParcel(10);
+    const older = await unpaidParcel(180);
+    const olderUnread = await unpaidParcel(180);
+    await setPayment(fresh, { checkedAt: minutesAgo(1) });
+    await setPayment(older, { checkedAt: minutesAgo(10) });
+    await setPayment(olderUnread, { checkedAt: minutesAgo(90) });
+
+    const ids = await reconcileIdsSpaced();
+
+    expect(ids).toContain(fresh);
+    expect(ids).not.toContain(older);
+    expect(ids).toContain(olderUnread);
   });
 });

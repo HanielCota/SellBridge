@@ -1,0 +1,113 @@
+import { logger } from "@sellbridge/shared/logger";
+import { z } from "zod";
+import {
+  hasMarketplaceCause,
+  isMarketplaceError,
+  marketplaceListingEndedError,
+} from "../errors.ts";
+import type { StoreCredentials } from "../types.ts";
+import { requestShop, type ShopeeContext } from "./client.ts";
+import { SHOPEE_ITEM_BLOCKED_MESSAGE } from "./error-messages.ts";
+
+/** The live item a failed update was about, so its status on Shopee can be read. */
+export interface ShopeeItemLookup {
+  context: ShopeeContext;
+  store: StoreCredentials;
+  itemId: number;
+}
+
+const ITEM_NOT_FOUND = ["error_item_not_found", "product.error_item_not_found"];
+/**
+ * "Item status error": Shopee refuses changes to an item that is banned, deleted or still under
+ * review. Only its status tells which, so it is read before ending anything. The reference names
+ * it `error_item_uneditable` (v2.product.update_stock, update_price and update_item: "Can't edit
+ * this item. item status can not support editing."); production answered
+ * `error_param_item_status`.
+ */
+const ITEM_STATUS_REFUSALS = [
+  "product.error_param_item_status",
+  "error_param_item_status",
+  "product.error_item_uneditable",
+  "error_item_uneditable",
+];
+const BANNED_STATUSES: ReadonlySet<string> = new Set(["BANNED"]);
+const DELETED_STATUSES: ReadonlySet<string> = new Set(["SELLER_DELETE", "SHOPEE_DELETE"]);
+
+export const SHOPEE_ITEM_NOT_FOUND_MESSAGE = "O anúncio não existe mais na Shopee.";
+export const SHOPEE_ITEM_BANNED_MESSAGE =
+  "A Shopee bloqueou este anúncio e ele saiu do ar. O motivo está na Central do Vendedor da Shopee. Para vender o produto de novo, clique em Tentar de novo ou remova a publicação.";
+export const SHOPEE_ITEM_DELETED_MESSAGE =
+  "Este anúncio foi apagado na Shopee e saiu do ar. Para vender o produto de novo, clique em Tentar de novo ou remova a publicação.";
+
+const itemStatusSchema = z.object({
+  item_list: z
+    .array(z.object({ item_id: z.number().int().positive(), item_status: z.string() }))
+    .default([]),
+});
+
+/** Whether Shopee refused the change because of the item's own status, not the request. */
+function isItemStatusRefusal(error: unknown): boolean {
+  if (ITEM_STATUS_REFUSALS.some((cause) => hasMarketplaceCause(error, cause))) {
+    return true;
+  }
+  return isMarketplaceError(error) && error.message === SHOPEE_ITEM_BLOCKED_MESSAGE;
+}
+
+/** The item's status on Shopee; null when Shopee no longer lists the item at all. */
+async function readItemStatus(lookup: ShopeeItemLookup): Promise<string | null> {
+  const result = await requestShop(lookup.context, {
+    accessToken: lookup.store.accessToken,
+    shopId: lookup.store.externalShopId,
+    method: "GET",
+    path: "/api/v2/product/get_item_base_info",
+    payload: "response",
+    schema: itemStatusSchema,
+    query: { item_id_list: String(lookup.itemId) },
+  });
+  return result.item_list.find((item) => item.item_id === lookup.itemId)?.item_status ?? null;
+}
+
+/** The reason a publication ends for this status, or null while the item can still sell. */
+export function endedItemReason(status: string | null): string | null {
+  if (status === null || DELETED_STATUSES.has(status)) {
+    return SHOPEE_ITEM_DELETED_MESSAGE;
+  }
+  if (BANNED_STATUSES.has(status)) {
+    return SHOPEE_ITEM_BANNED_MESSAGE;
+  }
+  return null;
+}
+
+async function statusEndedError(lookup: ShopeeItemLookup, error: unknown): Promise<unknown> {
+  try {
+    const reason = endedItemReason(await readItemStatus(lookup));
+    if (reason === null) {
+      return error;
+    }
+    return marketplaceListingEndedError(reason, { status: null, cause: error });
+  } catch (statusError) {
+    logger.warn("shopee.item_status_unread", { itemId: lookup.itemId, error: statusError });
+    return error;
+  }
+}
+
+/**
+ * Turns a refused update to a live item into the error to throw: an item Shopee deleted or banned
+ * ends the publication (see `marketplaceListingEndedError`), so it stops reading "No ar" and can
+ * be published again; any other refusal is returned as it came.
+ */
+export async function liveUpdateFailure(
+  lookup: ShopeeItemLookup,
+  error: unknown,
+): Promise<unknown> {
+  if (ITEM_NOT_FOUND.some((cause) => hasMarketplaceCause(error, cause))) {
+    return marketplaceListingEndedError(SHOPEE_ITEM_NOT_FOUND_MESSAGE, {
+      status: null,
+      cause: error,
+    });
+  }
+  if (isItemStatusRefusal(error)) {
+    return statusEndedError(lookup, error);
+  }
+  return error;
+}

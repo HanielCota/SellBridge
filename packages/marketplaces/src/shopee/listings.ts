@@ -6,7 +6,6 @@ import {
   isMarketplaceAuthError,
   isMarketplaceError,
   marketplaceError,
-  marketplaceListingEndedError,
 } from "../errors.ts";
 import type {
   DescriptionUpdate,
@@ -24,7 +23,18 @@ import {
   recommendCategory,
 } from "./catalog.ts";
 import { requestShop, type ShopeeContext } from "./client.ts";
+import { SHOPEE_SHOP_CANNOT_LIST_MESSAGE } from "./error-messages.ts";
+import { recordUnconfirmedChange } from "./failure-list.ts";
 import { uploadImages } from "./images.ts";
+import { liveUpdateFailure, type ShopeeItemLookup } from "./item-gone.ts";
+import {
+  checkListingLimits,
+  listingGtin,
+  parentGtin,
+  readItemLimits,
+  type VariationBarcode,
+} from "./listing-limits.ts";
+import { shopeeTaxInfo } from "./tax-info.ts";
 
 const numericId = z.number().int().positive();
 const createdSchema = z.object({ item_id: numericId });
@@ -41,7 +51,6 @@ const updateSchema = z.object({
 });
 const MAX_STOCK = 2_147_483_647;
 const SETTLE_MS = 5 * 60 * 1_000;
-const ITEM_GONE = ["error_item_not_found", "product.error_item_not_found"];
 const AMBIGUOUS_CREATION_ERRORS = [
   "error_inner",
   "error_server",
@@ -86,10 +95,10 @@ function listingIds(externalId: string): { itemId: number; modelId: number } {
 
 function packageWeight(grams: number | null | undefined): number {
   if (grams === undefined || grams === null || !Number.isSafeInteger(grams) || grams <= 0) {
-    throw marketplaceError(
-      "A Shopee exige o peso. Informe o peso da embalagem no cadastro do produto.",
-      { retryable: false },
-    );
+    throw marketplaceError("Falta o peso da embalagem no cadastro do fornecedor.", {
+      retryable: false,
+      fixedBy: "supplier",
+    });
   }
 
   return grams / 1_000;
@@ -107,6 +116,24 @@ function publicationSku(idempotencyKey: string): string {
   return "SB-" + createHash("sha256").update(idempotencyKey).digest("hex").slice(0, 24);
 }
 
+/** Every status an item the earlier attempt created can be in, short of deleted. */
+const RECOVERABLE_STATUSES = ["NORMAL", "UNLIST", "REVIEWING", "BANNED"] as const;
+const SEARCH_STATUS_REFUSALS = ["product.error_param_item_status", "error_param_item_status"];
+
+/**
+ * A refused search says nothing about whether the earlier item exists, so creating again could
+ * duplicate it: the retry waits instead of ending the publication with Shopee's raw code.
+ */
+function searchRefusedError(error: unknown): unknown {
+  if (SEARCH_STATUS_REFUSALS.some((cause) => hasMarketplaceCause(error, cause))) {
+    return marketplaceError(
+      "A Shopee não deixou conferir o anúncio da tentativa anterior. O SellBridge tenta de novo sozinho em instantes.",
+      { retryable: true, cause: error },
+    );
+  }
+  return error;
+}
+
 async function findExisting(context: ShopeeContext, store: StoreCredentials, sku: string) {
   const result = await requestShop(context, {
     accessToken: store.accessToken,
@@ -115,7 +142,9 @@ async function findExisting(context: ShopeeContext, store: StoreCredentials, sku
     path: "/api/v2/product/search_item",
     payload: "response",
     schema: searchSchema,
-    query: { page_size: "2", item_sku: sku, item_status: "NORMAL,UNLIST,REVIEWING,BANNED" },
+    query: { page_size: "2", item_sku: sku, item_status: RECOVERABLE_STATUSES },
+  }).catch((error: unknown) => {
+    throw searchRefusedError(error);
   });
   if (result.total_count > 1 || result.item_id_list.length > 1) {
     throw marketplaceError(
@@ -131,6 +160,31 @@ async function findExisting(context: ShopeeContext, store: StoreCredentials, sku
   }
 
   return result.item_id_list[0];
+}
+
+/**
+ * The item does not exist yet when add_item answers "Item status error", so the refusal is about
+ * the shop, not an item (see SHOPEE_SHOP_CANNOT_LIST_MESSAGE).
+ */
+const CREATION_STATUS_REFUSALS = ["error_param_item_status"];
+
+/** The refusal in the reseller's words; Shopee's own answer stays as the cause for support. */
+function creationFailure(error: unknown): unknown {
+  if (
+    !isMarketplaceError(error) ||
+    !CREATION_STATUS_REFUSALS.some((cause) => hasMarketplaceCause(error, cause))
+  ) {
+    return error;
+  }
+
+  const status = error.details.status;
+  const causes: unknown = Reflect.get(error.details, "causes");
+  return marketplaceError(SHOPEE_SHOP_CANNOT_LIST_MESSAGE, {
+    retryable: false,
+    status: typeof status === "number" ? status : null,
+    causes: Array.isArray(causes) ? causes.filter((cause) => typeof cause === "string") : [],
+    cause: error,
+  });
 }
 
 export function creationRefused(error: unknown): boolean {
@@ -164,43 +218,20 @@ function descriptionText(description: string): string {
   return text;
 }
 
-function productTaxInfo(input: PublishProductInput) {
-  const fiscal = input.productFiscal;
-  if (fiscal === undefined || Object.values(fiscal).every((value) => value === null)) {
-    return undefined;
-  }
-
-  return {
-    ncm: fiscal.ncm ?? undefined,
-    origin: fiscal.origin === null ? undefined : String(fiscal.origin),
-    measure_unit: fiscal.unit ?? undefined,
-    cest: productCest(fiscal.cest),
-  };
-}
-
-// Shopee's add_item takes "00" for a product without CEST; leaving it out gets the listing
-// refused with "Please upload the corresponding CEST of NCM".
-const CEST_ABSENT = "00";
-
-function productCest(cest: string | null): string {
-  if (cest === null || cest.trim() === "") {
-    return CEST_ABSENT;
-  }
-
-  return cest.trim();
-}
-
-export function shopeeGtin(value: string | null | undefined): string {
-  const code = value?.trim();
-  return code && /^\d{8,14}$/.test(code) ? code : "00";
+/** What the hidden parent of a listing with variations is checked against before add_item. */
+export interface ShopeeParentVariations {
+  readonly barcodes: readonly VariationBarcode[];
+  readonly options: readonly string[];
 }
 
 async function listingBody(
   context: ShopeeContext,
   store: StoreCredentials,
   input: PublishProductInput,
-  sku: string,
+  listing: { readonly sku: string; readonly variations: ShopeeParentVariations | undefined },
 ) {
+  const { sku, variations } = listing;
+  const taxInfo = shopeeTaxInfo(input.productFiscal);
   const originalPrice = priceInReais(input.priceCents);
   const stock = stockQuantity(input.stock);
   const weight = packageWeight(input.packageWeightGrams);
@@ -208,27 +239,39 @@ async function listingBody(
   const dimensions = packageDimensions(input);
   const logisticInfo = await readListingChannels(context, store, weight, dimensions);
   const images = await uploadImages(context, input.imageUrls);
-  const categoryId = await recommendCategory(context, store, input.title, images[0] ?? "");
-  const [attributes, brand] = await Promise.all([
-    readListingAttributes(context, store, categoryId, input),
-    readListingBrand(context, store, categoryId, input.mercadoLivreAttributes?.BRAND),
+  const category = await recommendCategory(context, store, input.title, images[0] ?? "");
+  const [attributes, brand, limits] = await Promise.all([
+    readListingAttributes(context, store, category, input),
+    readListingBrand(context, store, category.categoryId, input.mercadoLivreAttributes?.BRAND),
+    readItemLimits(context, store, category.categoryId),
   ]);
+  const title = input.title.trim();
+  checkListingLimits(limits, {
+    title,
+    description,
+    imageCount: images.length,
+    variationOptions: variations?.options ?? [],
+  });
+  const gtin =
+    variations === undefined
+      ? listingGtin(limits.gtinRule, input.mercadoLivreAttributes?.GTIN)
+      : parentGtin(limits.gtinRule, variations.barcodes);
   return {
     original_price: originalPrice,
     description,
     weight,
-    item_name: input.title.trim(),
+    item_name: title,
     item_status: "NORMAL",
     item_sku: sku,
     condition: "NEW",
     dimension: dimensions,
-    category_id: categoryId,
+    category_id: category.categoryId,
     image: { image_id_list: images },
     logistic_info: logisticInfo,
     attribute_list: attributes,
     brand,
-    tax_info: productTaxInfo(input),
-    gtin_code: shopeeGtin(input.mercadoLivreAttributes?.GTIN),
+    tax_info: taxInfo,
+    gtin_code: gtin,
     seller_stock: [{ stock }],
   };
 }
@@ -237,7 +280,7 @@ export async function publishProduct(
   context: ShopeeContext,
   store: StoreCredentials,
   input: PublishProductInput,
-  options?: PublishOptions & { itemStatus?: "UNLIST" },
+  options?: PublishOptions & { itemStatus?: "UNLIST"; variations?: ShopeeParentVariations },
 ): Promise<PublishedListing> {
   const sku = publicationSku(input.idempotencyKey);
   if (options?.creationStartedAt != null) {
@@ -255,7 +298,10 @@ export async function publishProduct(
     await options.creationAbsent();
   }
 
-  const body = await listingBody(context, store, input, sku);
+  const body = await listingBody(context, store, input, {
+    sku,
+    variations: options?.variations,
+  });
   await options?.beforeCreate();
   try {
     const created = await requestShop(context, {
@@ -273,34 +319,40 @@ export async function publishProduct(
       await options?.creationRejected();
     }
 
-    throw error;
+    throw creationFailure(error);
   }
 }
 
-function checkUpdate(result: z.output<typeof updateSchema>, modelId: number, field: string): void {
-  if (
-    (result.failure_list?.length ?? 0) > 0 ||
-    result.success_list?.some((row) => (row.model_id ?? 0) === modelId) !== true
-  ) {
-    throw marketplaceError(
-      `A Shopee não confirmou a atualização de ${field}. Confira o anúncio na Central do Vendedor.`,
-      { retryable: false },
-    );
-  }
+interface CheckedUpdate {
+  readonly path: string;
+  readonly itemId: number;
+  readonly modelId: number;
+  /** What was updated, in the reseller's words. */
+  readonly field: string;
 }
 
-async function updateLiveListing(action: () => Promise<void>) {
+function checkUpdate(result: z.output<typeof updateSchema>, update: CheckedUpdate): void {
+  const isConfirmed =
+    (result.failure_list?.length ?? 0) === 0 &&
+    result.success_list?.some((row) => (row.model_id ?? 0) === update.modelId) === true;
+  if (isConfirmed) {
+    return;
+  }
+  const causes = recordUnconfirmedChange(
+    { path: update.path, itemId: update.itemId },
+    result.failure_list,
+  );
+  throw marketplaceError(
+    `A Shopee não confirmou a atualização de ${update.field}. Confira o anúncio na Central do Vendedor.`,
+    { retryable: false, ...(causes.length === 0 ? {} : { causes }) },
+  );
+}
+
+async function updateLiveListing(lookup: ShopeeItemLookup, action: () => Promise<void>) {
   try {
     await action();
   } catch (error) {
-    if (ITEM_GONE.some((code) => hasMarketplaceCause(error, code))) {
-      throw marketplaceListingEndedError("O anúncio não existe mais na Shopee.", {
-        status: null,
-        cause: error,
-      });
-    }
-
-    throw error;
+    throw await liveUpdateFailure(lookup, error);
   }
 }
 
@@ -312,31 +364,35 @@ export async function updateStockPrice(
   const { itemId, modelId } = listingIds(update.externalId);
   const stock = update.stock === undefined ? undefined : stockQuantity(update.stock);
   const price = update.priceCents === undefined ? undefined : priceInReais(update.priceCents);
-  await updateLiveListing(async () => {
+  await updateLiveListing({ context, store, itemId }, async () => {
     if (stock !== undefined) {
+      const path = "/api/v2/product/update_stock";
       const result = await requestShop(context, {
         accessToken: store.accessToken,
         shopId: store.externalShopId,
         method: "POST",
-        path: "/api/v2/product/update_stock",
+        path,
+        setsFinalValue: true,
         payload: "response",
         schema: updateSchema,
         json: { item_id: itemId, stock_list: [{ model_id: modelId, seller_stock: [{ stock }] }] },
       });
-      checkUpdate(result, modelId, "estoque");
+      checkUpdate(result, { path, itemId, modelId, field: "estoque" });
     }
 
     if (price !== undefined) {
+      const path = "/api/v2/product/update_price";
       const result = await requestShop(context, {
         accessToken: store.accessToken,
         shopId: store.externalShopId,
         method: "POST",
-        path: "/api/v2/product/update_price",
+        path,
+        setsFinalValue: true,
         payload: "response",
         schema: updateSchema,
         json: { item_id: itemId, price_list: [{ model_id: modelId, original_price: price }] },
       });
-      checkUpdate(result, modelId, "preço");
+      checkUpdate(result, { path, itemId, modelId, field: "preço" });
     }
   });
 }
@@ -346,16 +402,18 @@ export async function updateDescription(
   store: StoreCredentials,
   update: DescriptionUpdate,
 ) {
-  await updateLiveListing(async () => {
+  const { itemId } = listingIds(update.externalId);
+  await updateLiveListing({ context, store, itemId }, async () => {
     await requestShop(context, {
       accessToken: store.accessToken,
       shopId: store.externalShopId,
       method: "POST",
       path: "/api/v2/product/update_item",
+      setsFinalValue: true,
       payload: "response",
       schema: createdSchema,
       json: {
-        item_id: listingIds(update.externalId).itemId,
+        item_id: itemId,
         description: descriptionText(update.plainText),
       },
     });

@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
 import { logger } from "@sellbridge/shared/logger";
+import { problemsLoggedBy } from "@sellbridge/shared/problem-capture-testing";
 import { createMercadoLivreConnector } from "./mercado-livre-connector.ts";
 import { ERROR_FIXTURES } from "./fixtures/errors.ts";
+import { SIZE_CHART_MISSING } from "./error-messages.ts";
 import { FOOTWEAR_ATTRIBUTES, FOOTWEAR_CATEGORY } from "./fixtures/category-footwear.ts";
 import { HANDBAG_ATTRIBUTES } from "./fixtures/category-handbags.ts";
 
@@ -336,8 +338,7 @@ describe("publishing", () => {
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     await expect(ml.publishProduct(store, product)).rejects.toMatchObject({
       details: { retryable: false },
-      message:
-        "O Mercado Livre respondeu com erro 400. Tente de novo; se continuar, fale com o suporte.",
+      message: "O Mercado Livre não aceitou. Tente de novo daqui a pouco.",
     });
     // The marketplace's own words stay where support reads them.
     expect(warn).toHaveBeenCalledWith(
@@ -358,9 +359,7 @@ describe("publishing", () => {
         status: 400,
         causes: ["item.attributes.missing_required"],
       },
-      message: expect.stringMatching(
-        /^Faltam campos da ficha técnica .*: BRAND, MODEL\. Quem preenche é o fornecedor/,
-      ),
+      message: expect.stringMatching(/^Falta no cadastro do fornecedor: BRAND, MODEL.$/),
     });
   });
 
@@ -429,7 +428,7 @@ describe("items closed on Mercado Livre", () => {
 
     await expect(update).rejects.toMatchObject({
       details: { retryable: false, status: 400 },
-      message: expect.stringMatching(/^Faltam campos da ficha técnica/),
+      message: expect.stringMatching(/cadastro do fornecedor/),
     });
     await expect(update).rejects.not.toMatchObject({ details: { listingEnded: true } });
   });
@@ -510,6 +509,21 @@ describe("orders", () => {
     await expect(ml.fetchOrder(store, "/orders/1")).rejects.toMatchObject({
       message: "Resposta inesperada do Mercado Livre",
     });
+  });
+
+  it("tells support which field of an unexpected answer Mercado Livre changed", async () => {
+    const { ml } = connector({ [`GET ${API}/orders/1`]: () => json(200, { id: 1 }) });
+
+    const problems = await problemsLoggedBy(() =>
+      ml.fetchOrder(store, "/orders/1").catch(() => null),
+    );
+
+    expect(problems).toContainEqual(
+      expect.objectContaining({
+        event: "mercado_livre.unexpected_response",
+        message: expect.stringMatching(/^Campo ".+" fora do formato esperado em \/orders\/1$/),
+      }),
+    );
   });
 
   it("refuses a resource that is not an order without repeating the notice's text", async () => {
@@ -859,7 +873,8 @@ describe("Mercado Livre category requirements", () => {
     const attempt = ml.publishProduct(store, product, publicationGuard());
 
     await expect(attempt).rejects.toMatchObject({
-      message: expect.not.stringContaining("SELLER_SKU"),
+      message:
+        "O cadastro tem campos que o Mercado Livre não aceita receber. Já estamos vendo. Depois é só clicar em Tentar de novo.",
       details: { retryable: false, issues: ["Somente leitura: SELLER_SKU"] },
     });
   });
@@ -903,6 +918,179 @@ describe("Mercado Livre category requirements", () => {
       details: { retryable: true },
     });
     expect(calls.some((call) => call.url === `${API}/items`)).toBe(false);
+  });
+});
+
+/** The size chart fields of MLB188065 (Calças), as the public category read gave them on 2026-12-07. */
+const PANTS_ATTRIBUTES = [
+  { id: "BRAND", name: "Marca", tags: { required: true } },
+  { id: "GENDER", name: "Gênero", value_type: "list", tags: { required: true } },
+  { id: "SIZE", name: "Tamanho", tags: { required: true, allow_variations: true } },
+  { id: "SIZE_GRID_ID", name: "ID da guia de tamanhos", value_type: "grid_id", tags: {} },
+  {
+    id: "SIZE_GRID_ROW_ID",
+    name: "ID da fila da guia de tamanhos",
+    value_type: "grid_row_id",
+    tags: { hidden: true, variation_attribute: true },
+  },
+];
+
+const pants = {
+  ...product,
+  mercadoLivreCategoryId: "MLB188065",
+  mercadoLivreAttributes: { BRAND: "Acme", GENDER: "Feminino", SIZE: "M" },
+};
+
+function pantsChart(id: string, sizes: readonly string[]) {
+  return {
+    id,
+    main_attribute_id: "SIZE",
+    rows: sizes.map((size, index) => ({
+      id: `${id}:${index + 1}`,
+      attributes: [{ id: "SIZE", values: [{ name: size }] }],
+    })),
+  };
+}
+
+const pantsRoutes: Record<string, Responder> = {
+  [`POST ${API}/items`]: () => json(201, { id: "MLB9" }),
+  [`POST ${API}/items/MLB9/description`]: () => json(201, {}),
+  [`GET ${API}/categories/MLB188065/attributes`]: () => json(200, PANTS_ATTRIBUTES),
+  [`GET ${API}/categories/MLB188065`]: () =>
+    json(200, { id: "MLB188065", settings: { catalog_domain: "MLB-PANTS" } }),
+};
+
+describe("Mercado Livre size charts", () => {
+  it("sends the seller's own size chart and the row of the item's size", async () => {
+    const { ml, calls } = connector({
+      ...pantsRoutes,
+      [`POST ${API}/catalog/charts/search`]: () =>
+        json(200, {
+          charts: [
+            { id: 77, type: "STANDARD" },
+            { id: "526618", type: "SPECIFIC" },
+          ],
+        }),
+      [`GET ${API}/catalog/charts/526618`]: () => json(200, pantsChart("526618", ["P", "M", "G"])),
+    });
+
+    await ml.publishProduct(store, pants);
+
+    const search = JSON.parse(
+      calls.find((call) => call.url.includes("/catalog/charts/search"))?.body ?? "{}",
+    );
+    expect(search).toEqual({
+      domain_id: "PANTS",
+      site_id: "MLB",
+      seller_id: 999,
+      attributes: [
+        { id: "GENDER", values: [{ name: "Feminino" }] },
+        { id: "BRAND", values: [{ name: "Acme" }] },
+      ],
+    });
+    const created = JSON.parse(calls.find((call) => call.url === `${API}/items`)?.body ?? "{}");
+    expect(created.attributes).toContainEqual({ id: "SIZE_GRID_ID", value_name: "526618" });
+    expect(created.attributes).toContainEqual({ id: "SIZE_GRID_ROW_ID", value_name: "526618:2" });
+  });
+
+  it("sends the item without a chart when none has its size", async () => {
+    const { ml, calls } = connector({
+      ...pantsRoutes,
+      [`POST ${API}/catalog/charts/search`]: () =>
+        json(200, { charts: [{ id: "526618", type: "SPECIFIC" }] }),
+      [`GET ${API}/catalog/charts/526618`]: () => json(200, pantsChart("526618", ["P", "G"])),
+    });
+
+    await ml.publishProduct(store, pants);
+
+    const created = JSON.parse(calls.find((call) => call.url === `${API}/items`)?.body ?? "{}");
+    expect(created.attributes.some(({ id }: { id: string }) => id === "SIZE_GRID_ID")).toBe(false);
+  });
+
+  it("tells the reseller to create a size chart when Mercado Livre refuses the item for it", async () => {
+    const { ml } = connector({
+      ...pantsRoutes,
+      [`POST ${API}/catalog/charts/search`]: () => json(200, { charts: [] }),
+      [`POST ${API}/items`]: () => json(400, ERROR_FIXTURES.missingSizeChart),
+    });
+
+    await expect(ml.publishProduct(store, pants)).rejects.toMatchObject({
+      message: SIZE_CHART_MISSING,
+    });
+  });
+
+  it("does not search charts when the item has no gender", async () => {
+    const { ml, calls } = connector(pantsRoutes);
+
+    await ml
+      .publishProduct(store, {
+        ...pants,
+        mercadoLivreCategoryId: "MLB188065",
+        mercadoLivreAttributes: { BRAND: "Acme", GENDER: "", SIZE: "M" },
+      })
+      .catch(() => null);
+
+    expect(calls.some((call) => call.url.includes("/catalog/charts"))).toBe(false);
+  });
+
+  it("lets Mercado Livre judge the item when the chart search is refused", async () => {
+    const { ml, calls } = connector({
+      ...pantsRoutes,
+      [`POST ${API}/catalog/charts/search`]: () =>
+        json(400, { error: "domain_not_active", message: "Domain is not active", status: 400 }),
+    });
+
+    await ml.publishProduct(store, pants);
+
+    const created = JSON.parse(calls.find((call) => call.url === `${API}/items`)?.body ?? "{}");
+    expect(created.attributes.some(({ id }: { id: string }) => id === "SIZE_GRID_ID")).toBe(false);
+  });
+
+  it("tries the next chart when Mercado Livre refuses to show one of them", async () => {
+    const { ml, calls } = connector({
+      ...pantsRoutes,
+      [`POST ${API}/catalog/charts/search`]: () =>
+        json(200, {
+          charts: [
+            { id: "111", type: "SPECIFIC" },
+            { id: "526618", type: "BRAND" },
+          ],
+        }),
+      [`GET ${API}/catalog/charts/111`]: () =>
+        json(404, { error: "not_found", message: "Chart not found", status: 404 }),
+      [`GET ${API}/catalog/charts/526618`]: () => json(200, pantsChart("526618", ["P", "M", "G"])),
+    });
+
+    await ml.publishProduct(store, pants);
+
+    const created = JSON.parse(calls.find((call) => call.url === `${API}/items`)?.body ?? "{}");
+    expect(created.attributes).toContainEqual({ id: "SIZE_GRID_ID", value_name: "526618" });
+    expect(created.attributes).toContainEqual({ id: "SIZE_GRID_ROW_ID", value_name: "526618:2" });
+  });
+
+  it("lets Mercado Livre judge the item when the category read for the chart is refused", async () => {
+    const { ml, calls } = connector({
+      ...pantsRoutes,
+      [`GET ${API}/categories/MLB188065`]: () =>
+        json(404, { error: "not_found", message: "Category not found", status: 404 }),
+    });
+
+    await ml.publishProduct(store, pants);
+
+    expect(calls.some((call) => call.url.includes("/catalog/charts"))).toBe(false);
+    expect(calls.some((call) => call.url === `${API}/items`)).toBe(true);
+  });
+
+  it("does not look for a chart in a category that takes none", async () => {
+    const { ml, calls } = connector({
+      ...publishRoutes,
+      [`GET ${API}/categories/MLB1/attributes`]: () =>
+        json(200, [{ id: "BRAND", name: "Marca", tags: { required: true } }]),
+    });
+
+    await ml.publishProduct(store, { ...product, mercadoLivreAttributes: { BRAND: "Acme" } });
+
+    expect(calls.some((call) => call.url.includes("/catalog/charts"))).toBe(false);
   });
 });
 
@@ -1471,8 +1659,7 @@ describe("footwear sheet", () => {
       }),
     ).rejects.toMatchObject({
       details: { retryable: false },
-      message:
-        "Faltam campos que o Mercado Livre exige nesta categoria: Tipo de calçado. Quem preenche é o fornecedor, no cadastro do produto. Depois, clique em Tentar de novo.",
+      message: "Falta no cadastro do fornecedor: Tipo de calçado.",
     });
     expect(calls.some((call) => call.url === `${API}/items`)).toBe(false);
   });
@@ -1487,8 +1674,27 @@ describe("footwear sheet", () => {
         mercadoLivreAttributes: { BRAND: "Nuvem", MODEL: "N1", SIZE: "37/38" },
       }),
     ).rejects.toMatchObject({
-      message:
-        "Faltam campos que o Mercado Livre exige nesta categoria: Cor. Quem preenche é o fornecedor, no cadastro do produto. Depois, clique em Tentar de novo.",
+      message: "Falta no cadastro do fornecedor: Cor.",
     });
+  });
+});
+
+describe("Mercado Livre failure logs", () => {
+  it("logs the path of a refused call, without its query", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { ml } = connector({
+      [`POST ${API}/oauth/token`]: () => json(400, { error: "invalid_grant", message: "expired" }),
+    });
+
+    await expect(ml.refreshTokens("TG-old", { externalShopId: "123" })).rejects.toMatchObject({
+      code: "EXTERNAL_PROVIDER_AUTH",
+    });
+
+    expect(warn).toHaveBeenCalledWith(
+      "mercado_livre.refused",
+      expect.objectContaining({ status: 400, path: "/oauth/token", error: "invalid_grant" }),
+    );
+    expect(JSON.stringify(warn.mock.calls)).not.toMatch(/TG-old|segredo/);
+    warn.mockRestore();
   });
 });

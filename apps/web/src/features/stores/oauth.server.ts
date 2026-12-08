@@ -3,6 +3,7 @@ import { findNewStoreBlock } from "@/features/billing/billing.server";
 import { randomBytes } from "node:crypto";
 import {
   assertActiveSupplier,
+  assertSupplierStoreOpen,
   consumeOAuthState,
   findOAuthStateProfile,
   createOAuthState,
@@ -21,7 +22,6 @@ import { isAppError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { marketplaceSchema } from "@sellbridge/shared/schemas";
 import { z } from "zod";
-import { auth } from "@/lib/server/auth";
 import { PROFILE_HEADER, requestedProfileOf } from "@/lib/profile-param";
 import { database } from "@/lib/server/database";
 import { appOriginFor } from "@/lib/server/app-origin";
@@ -33,7 +33,11 @@ import {
 } from "@/lib/server/marketplaces";
 import { recordImpersonatedCall } from "@/lib/server/impersonation";
 import { enqueueStoreOrderCatchUp } from "@/lib/server/queues";
-import { requireSellerRequest, type TenantSession } from "@/lib/server/tenant-session";
+import {
+  findLiveSession,
+  requireSellerRequest,
+  type TenantSession,
+} from "@/lib/server/tenant-session";
 import { checkBuyerAddressAfterConnect } from "./buyer-address.server";
 import type { StoreConnectErrorCode } from "./store-connect-errors";
 
@@ -58,6 +62,55 @@ function redirectTo(request: Request, path: string, params: Record<string, strin
  */
 function storesPageWithError(request: Request, code: StoreConnectErrorCode): Response {
   return redirectTo(request, "/lojas", { erro: code });
+}
+
+type ConnectStep = "start" | "callback";
+
+interface RefusalContext {
+  readonly step: ConnectStep;
+  readonly marketplace: MarketplaceId | null;
+  readonly tenantId: string;
+  /** Codes and field names only: never a token, a shop name or a query value. */
+  readonly detail?: Readonly<Record<string, string>>;
+}
+
+/** Every refusal leaves one line in Admin › Problemas › Registros, so support can tell why. */
+function refuseConnect(
+  request: Request,
+  reason: StoreConnectErrorCode,
+  context: RefusalContext,
+): Response {
+  logger.warn("store.connect_refused", {
+    step: context.step,
+    marketplace: context.marketplace,
+    tenantId: context.tenantId,
+    reason,
+    ...context.detail,
+  });
+  return storesPageWithError(request, reason);
+}
+
+/** A session lost on the way back from the consent page would otherwise end on login silently. */
+function loginToConnect(
+  request: Request,
+  step: ConnectStep,
+  marketplace: MarketplaceId | null,
+): Response {
+  logger.warn("store.connect_needs_login", { step, marketplace });
+  return redirectTo(request, "/login", { redirect: "/lojas" });
+}
+
+const LOGGABLE_CODE_PATTERN = /^[\w.-]{1,64}$/;
+
+/** A marketplace's own code (`access_denied`) is logged as is; anything else is not echoed. */
+function loggableCode(value: string): string {
+  return LOGGABLE_CODE_PATTERN.test(value) ? value : "(unrecognized)";
+}
+
+/** The parameter names of a callback that could not be read, to spot a changed answer. */
+function callbackParameterNames(request: Request): string {
+  const names = [...new URL(request.url).searchParams.keys()].map(loggableCode);
+  return [...new Set(names)].toSorted().join(",");
 }
 
 /** Shopee refuses shops that have not finished Seller Registration in its Seller Center. */
@@ -94,7 +147,7 @@ async function tenantOrLogin(request: Request, marketplace?: MarketplaceId) {
   let scopedRequest = request;
   try {
     if (marketplace !== undefined) {
-      const account = await auth.api.getSession({ headers: request.headers });
+      const account = await findLiveSession(request.headers);
       if (!account) {
         return null;
       }
@@ -137,7 +190,7 @@ function isReconnection(request: Request): boolean {
 /**
  * The supplier the new shop sells: the one picked on the stores page (`?fornecedor=`), else the
  * one picked during onboarding. Null leaves the shop pending; undefined means the picked one is
- * gone or inactive.
+ * gone, inactive or closed.
  */
 async function supplierForNewShop(
   request: Request,
@@ -153,8 +206,9 @@ async function supplierForNewShop(
   }
   try {
     await assertActiveSupplier(database, picked);
+    await assertSupplierStoreOpen(database, picked);
   } catch (error) {
-    if (isAppError(error) && error.code === "NOT_FOUND") {
+    if (isAppError(error) && (error.code === "NOT_FOUND" || error.code === "CONFLICT")) {
       return undefined;
     }
     throw error;
@@ -166,27 +220,26 @@ async function supplierForNewShop(
 export async function handleOAuthStart(request: Request, marketplaceParam: string | undefined) {
   const session = await tenantOrLogin(request);
   if (!session) {
-    return redirectTo(request, "/login", { redirect: "/lojas" });
+    return loginToConnect(request, "start", parseMarketplace(marketplaceParam));
   }
   const marketplace = parseMarketplace(marketplaceParam);
+  const refusal = { step: "start", marketplace, tenantId: session.tenantId } as const;
   if (!marketplace) {
-    return storesPageWithError(request, "unknown_marketplace");
+    return refuseConnect(request, "unknown_marketplace", refusal);
   }
   const connector = connectors[marketplace];
   if (!connector.isConfigured()) {
-    return storesPageWithError(request, "unavailable");
+    return refuseConnect(request, "unavailable", refusal);
   }
   // Checked again on the way back; here it spares a consent page that would end refused.
   const block = isReconnection(request) ? null : await findNewStoreBlock(session.tenantId);
   if (block !== null) {
-    return storesPageWithError(
-      request,
-      block.kind === "choose_plan" ? "plan_required" : "plan_limit",
-    );
+    const reason = block.kind === "choose_plan" ? "plan_required" : "plan_limit";
+    return refuseConnect(request, reason, refusal);
   }
   const supplierId = await supplierForNewShop(request, session.tenantId);
   if (supplierId === undefined) {
-    return storesPageWithError(request, "supplier_unavailable");
+    return refuseConnect(request, "supplier_unavailable", refusal);
   }
   const state = randomBytes(24).toString("base64url");
   // PKCE verifier (RFC 7636): ignored by marketplaces that do not use it.
@@ -326,28 +379,32 @@ export async function handleOAuthCallback(
     ? requestWithProfile(originalRequest, session.profileSlug)
     : originalRequest;
   if (!session) {
-    return redirectTo(request, "/login", { redirect: "/lojas" });
+    return loginToConnect(request, "callback", parseMarketplace(marketplaceParam));
   }
   const marketplace = parseMarketplace(marketplaceParam);
+  const refusal = { step: "callback", marketplace, tenantId: session.tenantId } as const;
   if (!marketplace) {
-    return storesPageWithError(request, "unknown_marketplace");
+    return refuseConnect(request, "unknown_marketplace", refusal);
   }
   const query = callbackQuerySchema.safeParse(
     Object.fromEntries(new URL(request.url).searchParams),
   );
   if (!query.success) {
-    return storesPageWithError(request, "invalid_response");
+    const detail = { parameters: callbackParameterNames(request) };
+    return refuseConnect(request, "invalid_response", { ...refusal, detail });
   }
   if ("error" in query.data) {
-    return storesPageWithError(request, "cancelled");
+    const detail = { marketplaceError: loggableCode(query.data.error) };
+    return refuseConnect(request, "cancelled", { ...refusal, detail });
   }
   const stateRecord = await consumeOAuthState(database, {
     state: query.data.state,
     tenantId: session.tenantId,
     marketplace,
   });
+  // Unknown, already used, past its ten minutes or issued to another account: one answer.
   if (!stateRecord) {
-    return storesPageWithError(request, "expired");
+    return refuseConnect(request, "expired", refusal);
   }
 
   return completeOAuthConnection(request, marketplace, session, {
@@ -378,7 +435,12 @@ async function completeOAuthConnection(
       method: "POST",
     });
   } catch (error) {
-    logger.warn("store.connect_not_recorded", { tenantId: session.tenantId, marketplace, error });
+    logger.warn("store.connect_not_recorded", {
+      tenantId: session.tenantId,
+      marketplace,
+      reason: "failed",
+      error,
+    });
     return storesPageWithError(request, "failed");
   }
   try {
@@ -406,7 +468,24 @@ async function completeOAuthConnection(
     });
     return redirectTo(request, "/lojas", { conectada: store.id });
   } catch (error) {
-    logger.warn("store.connect_failed", { tenantId: session.tenantId, marketplace, error });
-    return storesPageWithError(request, connectErrorCode(error));
+    return failedConnection(request, { tenantId: session.tenantId, marketplace }, error);
   }
+}
+
+/** A refusal the marketplace or the plan explains is a warning; anything else is a bug. */
+function failedConnection(
+  request: Request,
+  context: { tenantId: string; marketplace: MarketplaceId },
+  error: unknown,
+): Response {
+  const reason = connectErrorCode(error);
+  const log = reason === "failed" ? logger.error : logger.warn;
+  // The parameter names tell a Shopee main account (`main_account_id`) from a shop.
+  log("store.connect_failed", {
+    ...context,
+    reason,
+    parameters: callbackParameterNames(request),
+    error,
+  });
+  return storesPageWithError(request, reason);
 }

@@ -1,16 +1,20 @@
 import { periodSearchSchema, type PeriodSearch } from "@sellbridge/shared/schemas";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, redirect, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
 import { SectionBoundary } from "@/components/feedback/section-boundary";
 import { FirstSaleCard } from "@/components/overview/first-sale-card";
 import { OverviewHeader } from "@/components/overview/overview-header";
+import { ProductsToPublishCard } from "@/components/overview/products-to-publish-card";
 import { PeriodSwitcher } from "@/components/overview/period-switcher";
 import { StoreSalesCard, TopProductsCard } from "@/components/overview/ranking-cards";
 import { RevenueCard } from "@/components/overview/revenue-card";
 import { SetupChecklist } from "@/components/overview/setup-checklist";
 import { TodayCard } from "@/components/overview/today-card";
+import { ACTION_ICONS } from "@/components/icons/action-icons";
+import { Icon } from "@/components/icons/icon";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { teamHomeFor } from "@/features/auth/team-mode";
 import { findNextStep } from "@/features/onboarding/setup-progress";
@@ -157,6 +161,7 @@ function OverviewContent({ data, greeting }: { data: DashboardData; greeting: st
         greeting={greeting}
         story={overviewStory({ ...period, preset: search.period }, summary, previous)}
         filters={<OverviewFilters data={data} />}
+        action={<NewListingLink />}
       />
       {/* One shared first row, so the revenue card and the first side card end at the same line. */}
       <div className="overview-grid grid gap-5 lg:grid-cols-[minmax(0,1fr)_22.5rem] lg:items-stretch">
@@ -178,16 +183,39 @@ function OverviewContent({ data, greeting }: { data: DashboardData; greeting: st
             <TodayCard stores={data.stores} showMeiTip={data.onboarding.sellsAsPerson === true} />
           </SectionBoundary>
         </div>
-        <div className={rankingsClassName}>
-          <SectionBoundary section="top-products">
-            <TopProductsCard products={data.topProducts} />
-          </SectionBoundary>
-          <SectionBoundary section="store-sales">
-            <StoreSalesCard stores={data.byStore} />
+        <OverviewRankings data={data} className={rankingsClassName} />
+        <div className="empty:hidden lg:col-span-2">
+          <SectionBoundary section="products-to-publish">
+            <ProductsToPublishCard />
           </SectionBoundary>
         </div>
       </div>
     </>
+  );
+}
+
+function OverviewRankings({ data, className }: { data: DashboardData; className: string }) {
+  return (
+    <div className={className}>
+      <SectionBoundary section="top-products">
+        <TopProductsCard products={data.topProducts} />
+      </SectionBoundary>
+      <SectionBoundary section="store-sales">
+        <StoreSalesCard stores={data.byStore} />
+      </SectionBoundary>
+    </div>
+  );
+}
+
+/** The page action: listings start from the catalog, as on the listings page. */
+function NewListingLink() {
+  return (
+    <Button asChild>
+      <Link to="/catalogo">
+        <Icon icon={ACTION_ICONS.publish.icon} aria-hidden="true" />
+        Nova publicação
+      </Link>
+    </Button>
   );
 }
 

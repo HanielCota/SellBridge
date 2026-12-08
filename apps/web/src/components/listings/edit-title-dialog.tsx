@@ -13,7 +13,12 @@ import {
 } from "@/components/ui/dialog";
 import { useRetitleListing } from "@/features/listings/use-listing-actions";
 
-type RetitledListing = Pick<ListingOverviewRow, "listingId" | "title" | "stores">;
+type RetitledListing = Pick<ListingOverviewRow, "listingId" | "title" | "stores" | "family">;
+
+/** A grouped listing goes out under its group name, so that is the title to correct. */
+function publishedTitle(listing: RetitledListing): string {
+  return listing.family?.name ?? listing.title;
+}
 
 /** The marketplace's own words for the refusal, so the reseller writes the title against them. */
 function refusalReason(listing: RetitledListing): string | null {
@@ -29,11 +34,11 @@ function titleProblem(title: string): string | null {
 }
 
 function EditTitleForm({ listing, onDone }: { listing: RetitledListing; onDone: () => void }) {
-  const [title, setTitle] = useState(listing.title);
+  const [title, setTitle] = useState(publishedTitle(listing));
   const [touched, setTouched] = useState(false);
   const mutation = useRetitleListing(onDone);
   const problem = titleProblem(title);
-  const unchanged = title.trim() === listing.title.trim();
+  const unchanged = title.trim() === publishedTitle(listing).trim();
   const reason = refusalReason(listing);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -100,7 +105,9 @@ export function EditTitleDialog({
         <DialogHeader>
           <DialogTitle className="text-lg">Corrigir título</DialogTitle>
           <DialogDescription>
-            O novo título vale só para este anúncio. Depois de salvar, publicamos de novo.
+            {listing.family === null
+              ? "O novo título vale só para este anúncio. Depois de salvar, publicamos de novo."
+              : "O novo título vale para o anúncio com todas as cores e tamanhos. Depois de salvar, publicamos de novo."}
           </DialogDescription>
         </DialogHeader>
         {open ? <EditTitleForm listing={listing} onDone={() => onOpenChange(false)} /> : null}

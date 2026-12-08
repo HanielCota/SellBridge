@@ -58,6 +58,7 @@ import { environment } from "@/lib/server/environment";
 import { renderActionEmail } from "@sellbridge/shared/email-layout";
 import { sendEmail } from "@/lib/server/mailer";
 import { adminMiddleware } from "@/lib/server/middleware";
+import { findLiveSession } from "@/lib/server/tenant-session";
 import { requestStockSync } from "@/lib/server/stock-sync";
 import { courtesyOverview } from "@/features/billing/courtesy.server";
 import { buildReportScope } from "@/features/reports/report-scope.server";
@@ -65,6 +66,7 @@ import type { AdminAction } from "./admin-actions";
 import {
   buildJourney,
   countIssues,
+  countNeedingHelp,
   countQueues,
   filterQueue,
   indexTriage,
@@ -169,7 +171,7 @@ export const adminListCustomers = createServerFn({ method: "GET" })
     return {
       ...page,
       issueCounts: countIssues(customers),
-      needingAttention: customers.filter((customer) => customer.health.issues.length > 0).length,
+      needingAttention: countNeedingHelp(customers),
       customerCount: customers.length,
       /** The cap the list stopped at, or null when it holds every matching account. */
       rankingLimit: truncated ? MAX_CUSTOMERS_RANKED : null,
@@ -414,7 +416,7 @@ export const adminConfirmCustomerEmail = createServerFn({ method: "POST" })
     const headers = getRequestHeaders();
     const [customer, session] = await Promise.all([
       requireManageableCustomer(context.actor, data.userId),
-      auth.api.getSession({ headers }),
+      findLiveSession(headers),
     ]);
     const refusal = emailConfirmationRefusal({
       adminId: context.userId,

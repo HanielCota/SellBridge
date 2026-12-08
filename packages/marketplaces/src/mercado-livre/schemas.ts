@@ -23,6 +23,8 @@ export const errorBodySchema = z
   .object({
     error: z.string().optional(),
     message: z.string().optional(),
+    /** Set by the policy agent instead of `error` (PA_UNAUTHORIZED_RESULT_FROM_POLICIES). */
+    code: z.string().optional(),
     /** Validation details of a refused item; read by error-messages.ts, never trusted as is. */
     cause: z.unknown().optional(),
   })
@@ -153,3 +155,11 @@ export const reconciledItemSchema = createdItemSchema.extend({
 
 /** An item's state alone, read to tell whether a refused update hit a closed item. */
 export const itemStatusSchema = z.object({ status: z.string().max(40) });
+
+/** An item's owner and state, read when Mercado Livre says the item changed. */
+export const itemStateSchema = z.object({
+  id: z.string().max(40),
+  seller_id: externalIdSchema,
+  status: z.string().max(40),
+  sub_status: z.array(z.string().max(60)).max(20).nullish(),
+});

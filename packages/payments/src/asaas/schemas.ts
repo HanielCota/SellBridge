@@ -58,6 +58,8 @@ const asaasRefundSchema = z.object({
 const asaasChargebackSchema = z.object({ status: z.string().nullish() });
 
 const asaasSplitSchema = z.object({
+  /** Names the share in a partial refund's `splitRefunds`. */
+  id: z.string().nullish(),
   walletId: z.string(),
   fixedValue: z.number().nullish(),
   status: z.string().nullish(),
@@ -145,3 +147,27 @@ export const asaasAccountStatusSchema = z.object({
   commercialInfo: z.string().nullish(),
   bankAccountInfo: z.string().nullish(),
 });
+
+const feeValue = z.number().finite().nonnegative();
+
+/**
+ * An account's own fee table (`GET /v3/myAccount/fees/`, docs.asaas.com/reference/recuperar-taxas-da-conta),
+ * read in the sandbox on 07/12/2026: values in reais, percentages in percent.
+ */
+export const asaasAccountFeesSchema = z.object({
+  payment: z.object({
+    pix: z.object({
+      type: z.string().nullish(),
+      fixedFeeValue: feeValue.nullish(),
+      fixedFeeValueWithDiscount: feeValue.nullish(),
+      discountExpiration: z.string().nullish(),
+    }),
+    creditCard: z.object({
+      operationValue: feeValue,
+      oneInstallmentPercentage: feeValue,
+      discountOneInstallmentPercentage: feeValue.nullish(),
+      hasValidDiscount: z.boolean().nullish(),
+    }),
+  }),
+});
+export type AsaasAccountFees = z.infer<typeof asaasAccountFeesSchema>;

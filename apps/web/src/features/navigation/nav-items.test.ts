@@ -43,7 +43,9 @@ describe("team navigation", () => {
     expect(labels.slice(labels.indexOf("Envios") + 1)).toEqual([
       "Problemas",
       "Configurações",
+      "Conexões",
       "Receita do SellBridge",
+      "Custos de IA",
       "Acessos da equipe",
       "Auditoria",
       "Avaliações",

@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE, brazilDay } from "@sellbridge/shared/brazil-time";
 import {
   claimOnBehalfRemessaDraft,
   recordShipmentInvoiceProgress,
@@ -17,7 +18,6 @@ import { parseAccessKey } from "@sellbridge/shared/nfe-access-key";
 import type { SupplierFiscalProfile } from "@sellbridge/shared/supplier-fiscal";
 import { onBehalfCfop, resolveInvoiceItemTax } from "@sellbridge/shared/supplier-invoice";
 import {
-  brazilDay,
   buyerBilling,
   ensureContact,
   fiscalProfile,
@@ -26,6 +26,7 @@ import {
   orderItems,
   recordAnswer,
   sendWhenRight,
+  stopUnlessSupplierBling,
   type ExpectedCfop,
   type InvoiceStepDependencies,
   type OrderLine,
@@ -40,11 +41,10 @@ import {
 const NO_OPERATIONS =
   "Escolha em Marca as naturezas de operação da venda à ordem (remessa e venda ao revendedor) e peça para tentar de novo.";
 const NO_RESELLER_COMPANY =
-  "O revendedor deste pedido não tem mais CNPJ no cadastro, e a venda à ordem precisa da empresa dele. Fale com o suporte do SellBridge.";
+  "O revendedor deste pedido não tem mais CNPJ no cadastro, e a venda à ordem precisa da empresa dele. Já estamos vendo com o revendedor.";
 const NO_RESELLER_ADDRESS =
-  "O cadastro da empresa do revendedor está sem endereço, e a nota de venda precisa dele. Fale com o suporte do SellBridge.";
-const NO_CITED_NOTE =
-  "A nota que esta precisa citar não foi encontrada. Fale com o suporte do SellBridge.";
+  "O cadastro da empresa do revendedor está sem endereço, e a nota de venda precisa dele. Já estamos vendo com o revendedor.";
+const NO_CITED_NOTE = "A nota que esta precisa citar não foi encontrada. Já estamos vendo.";
 
 /** Bling takes the operation's date and time in Brazil, "YYYY-MM-DD HH:mm:ss". */
 const DRAFT_NOT_CONFIRMED =
@@ -54,7 +54,7 @@ const RESELLER_NOTE_CHANGED =
 const DEFINITIVE_DRAFT_REFUSALS = new Set([400, 401, 403, 404, 422, 429]);
 
 const BRAZIL_TIME = new Intl.DateTimeFormat("en-GB", {
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
   hour: "2-digit",
   minute: "2-digit",
   second: "2-digit",
@@ -384,6 +384,7 @@ export async function advanceOnBehalfInvoice(
     kind: work.kind,
     recipientState: recipientState(work),
   });
+  await stopUnlessSupplierBling(dependencies, work);
   const invoiceId =
     work.kind === "on_behalf_shipment"
       ? await ensureRemessa(dependencies, work, lines)

@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   findChoice: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   leaveAsaasCharges: vi.fn<(...input: unknown[]) => Promise<void>>(),
   openAsaasCheckout: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  refuseBelowAsaasMinimum: vi.fn<(...input: unknown[]) => void>(),
+  asaasPayOptions: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   summaries: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
@@ -49,8 +51,10 @@ vi.mock("@sellbridge/payments/mercado-pago", async (importOriginal) => {
   };
 });
 vi.mock("./asaas-checkout.server", () => ({
+  asaasPayOptions: mocks.asaasPayOptions,
   leaveAsaasCharges: mocks.leaveAsaasCharges,
   openAsaasCheckout: mocks.openAsaasCheckout,
+  refuseBelowAsaasMinimum: mocks.refuseBelowAsaasMinimum,
   refreshAsaasParcel: vi.fn<(...input: unknown[]) => Promise<void>>(),
 }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
@@ -92,6 +96,7 @@ const earlierPayment = {
   checkoutExpiresAt: new Date(Date.now() - 60_000),
   amountCents: 5990,
   platformFeeCents: 60,
+  payerFeeCents: 0,
 };
 const payable = {
   shipmentId: SHIPMENT_ID,
@@ -132,6 +137,10 @@ const request = {
 const ASAAS_CHECKOUT = "https://asaas.test/i/1";
 
 beforeEach(() => {
+  mocks.asaasPayOptions.mockResolvedValue({
+    PIX: { feeCents: 99, totalCents: 6089 },
+    CREDIT_CARD: { feeCents: 172, totalCents: 6162 },
+  });
   mocks.findPayable.mockResolvedValue(payable);
   mocks.findAccount.mockImplementation(async (_database, query) =>
     query.provider === "asaas" ? asaasAccount : account,
@@ -148,6 +157,17 @@ beforeEach(() => {
 afterEach(() => {
   vi.resetAllMocks();
 });
+
+function isReservation(value: unknown): value is { now: Date; reservedUntil: Date } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "now" in value &&
+    value.now instanceof Date &&
+    "reservedUntil" in value &&
+    value.reservedUntil instanceof Date
+  );
+}
 
 describe("startSupplierCheckout", () => {
   it("charges the supplier only after the buyer paid the order", async () => {
@@ -240,6 +260,18 @@ describe("startSupplierCheckout across providers", () => {
     expect(mocks.createCheckout).not.toHaveBeenCalled();
   });
 
+  it("adds the fee of the picked method on top of the products, keeping the 4% on the products", async () => {
+    mocks.findChoice.mockResolvedValue("asaas");
+    mocks.findPayable.mockResolvedValue({ ...payable, payment: null });
+
+    await startSupplierCheckout({ ...request, payMethod: "CREDIT_CARD" });
+
+    expect(mocks.start).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ amountCents: 5990, platformFeeCents: 240, payerFeeCents: 172 }),
+    );
+  });
+
   it("charges SellBridge's fixed 4% on the products' price", async () => {
     mocks.findChoice.mockResolvedValue("asaas");
     mocks.findPayable.mockResolvedValue({ ...payable, payment: null });
@@ -286,6 +318,34 @@ describe("startSupplierCheckout across providers", () => {
     );
   });
 
+  it("holds the parcel longer than the slowest Asaas checkout takes", async () => {
+    mocks.findChoice.mockResolvedValue("asaas");
+    mocks.findPayable.mockResolvedValue({ ...payable, payment: null });
+    const sixAsaasCallsInMs = 6 * 15_000;
+
+    await startSupplierCheckout(request);
+
+    const reservation: unknown = mocks.start.mock.calls[0]?.[1];
+    if (!isReservation(reservation)) {
+      throw new Error("The parcel was not reserved");
+    }
+    expect(reservation.reservedUntil.getTime() - reservation.now.getTime()).toBeGreaterThan(
+      sixAsaasCallsInMs,
+    );
+  });
+
+  it("checks Asaas's minimum before reserving the parcel", async () => {
+    mocks.findChoice.mockResolvedValue("asaas");
+    mocks.findPayable.mockResolvedValue({ ...payable, payment: null });
+    mocks.refuseBelowAsaasMinimum.mockImplementation(() => {
+      throw new Error("below the minimum");
+    });
+
+    await expect(startSupplierCheckout(request)).rejects.toThrow("below the minimum");
+
+    expect(mocks.start).not.toHaveBeenCalled();
+  });
+
   it("asks Asaas only for the method the reseller picked", async () => {
     mocks.findChoice.mockResolvedValue("asaas");
     mocks.findPayable.mockResolvedValue({ ...payable, payment: null });
@@ -318,6 +378,27 @@ describe("startSupplierCheckout across providers", () => {
       expect.objectContaining({ payMethod: "CREDIT_CARD" }),
     );
     expect(result.kind === "redirect" ? result.checkoutUrl : null).toBe(ASAAS_CHECKOUT);
+  });
+
+  it("never reopens an open Asaas charge once the own-account option is off", async () => {
+    mocks.findChoice.mockResolvedValue("asaas");
+    mocks.findAccount.mockImplementation(async (_database, query) =>
+      query.provider === "asaas" ? { ...asaasAccount, ownAccount: true } : null,
+    );
+    const openCharge = {
+      ...earlierPayment,
+      provider: "asaas",
+      preferenceId: "pay_pix",
+      checkoutUrl: "https://asaas.test/i/pix",
+      checkoutExpiresAt: new Date(Date.now() + 60 * 60_000),
+    };
+    mocks.findPayable.mockResolvedValue({ ...payable, payment: openCharge });
+
+    const attempt = startSupplierCheckout({ ...request, payMethod: "CREDIT_CARD" });
+
+    await expect(attempt).rejects.toThrow("ainda não cadastrou onde recebe");
+    expect(mocks.reopen).not.toHaveBeenCalled();
+    expect(mocks.openAsaasCheckout).not.toHaveBeenCalled();
   });
 
   it("leaves the Asaas charges alone while the parcel is still paid through Asaas", async () => {
@@ -470,6 +551,19 @@ describe("loadResellerSupplierPayment, a paid parcel the reseller cancelled", ()
 
     expect(view.badge).toEqual({ kind: "held" });
     expect(view.amountCents).toBe(4590);
+  });
+
+  it("promises back the whole charge, the payment fee included", async () => {
+    mocks.findPayable.mockResolvedValue(
+      cancelledPaidParcel(true, { amountCents: 5690, payerFeeCents: 166 }),
+    );
+
+    const view = await loadResellerSupplierPayment({
+      tenantId: "tenant-1",
+      shipmentId: SHIPMENT_ID,
+    });
+
+    expect(view.amountCents).toBe(5856);
   });
 });
 

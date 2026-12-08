@@ -108,6 +108,8 @@ async function shipmentInvoice(
 }
 
 const SALE_INVOICE_URL = "https://api.mercadolibre.com/shipments";
+/** The shipment id is left out: the path only says which call it was. */
+const SALE_INVOICE_LOG_PATH = "/shipments/{id}/invoice_data";
 
 /**
  * Mercado Livre's refusals of an imported note ("Importar Nota Fiscal › Referências de código de
@@ -117,9 +119,9 @@ const SALE_INVOICE_REFUSALS: Readonly<Record<string, string>> = {
   invalid_sender_cnpj:
     "O Mercado Livre recusou a nota: ela precisa ser da empresa dona da loja, com o mesmo CNPJ.",
   wrong_sender_zipcode:
-    "O Mercado Livre recusou a nota: o CEP de quem emitiu é diferente do CEP de onde o pacote sai. Fale com o suporte do SellBridge.",
+    "O Mercado Livre recusou a nota: o CEP de quem emitiu é diferente do CEP de onde o pacote sai. Já estamos vendo.",
   different_state_nfe_shipment_origin:
-    "O Mercado Livre recusou a nota: o estado de quem emitiu é diferente do estado de onde o pacote sai. Fale com o suporte do SellBridge.",
+    "O Mercado Livre recusou a nota: o estado de quem emitiu é diferente do estado de onde o pacote sai. Já estamos vendo.",
   invalid_nfe_cstat:
     "O Mercado Livre recusou a nota: ela ainda não foi autorizada pela SEFAZ. Envie o XML da nota autorizada.",
   duplicated_fiscal_key:
@@ -136,10 +138,10 @@ const refusalBodySchema = z.object({ error: z.string().optional() }).loose();
  */
 async function refusalOf(response: Response): Promise<AppError> {
   const raw = await readMercadoLivreJson(response);
+  logRefusal(raw, response.status, SALE_INVOICE_LOG_PATH);
   if (response.status === 401) {
     return marketplaceAuthError();
   }
-  logRefusal(raw, response.status);
   const body = refusalBodySchema.safeParse(raw);
   const code = body.success ? (body.data.error ?? null) : null;
   const refusal = code === null ? undefined : SALE_INVOICE_REFUSALS[code];

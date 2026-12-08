@@ -26,7 +26,10 @@ import { SmartDate } from "@/components/data/smart-date";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Button } from "@/components/ui/button";
 import { DisabledHint } from "@/components/ui/hint";
-import { Skeleton } from "@/components/ui/skeleton";
+import {
+  AdminDetailSkeleton,
+  AdminTabsSkeleton,
+} from "@/components/admin-console/admin-detail-skeleton";
 import {
   CUSTOMER_SECTION_LABELS,
   CUSTOMER_SECTIONS,
@@ -219,7 +222,15 @@ function CustomerPage() {
   const { session } = Route.useRouteContext();
   const query = useQuery(customerQueryOptions(userId));
   if (query.isPending) {
-    return <Skeleton className="h-96 rounded-2xl" aria-label="Carregando cliente" />;
+    return (
+      <AdminPage
+        back={{ to: "/admin/clientes", label: "Clientes" }}
+        title="Cliente"
+        tabs={<AdminTabsSkeleton />}
+      >
+        <AdminDetailSkeleton label="Carregando cliente" />
+      </AdminPage>
+    );
   }
   if (query.isError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;

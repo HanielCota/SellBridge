@@ -932,6 +932,76 @@
       "when": 1796307279924,
       "tag": "0132_plan_charges",
       "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1796368909255,
+      "tag": "0133_listing_sync_backoff",
+      "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1796396104216,
+      "tag": "0134_listing_ai_automatic_attempt",
+      "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1796420261413,
+      "tag": "0135_listing_shopee_attribute_answers",
+      "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1796477389242,
+      "tag": "0136_supplier_direct_invoice_kept",
+      "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1796505670017,
+      "tag": "0137_listing_refusal_fixer",
+      "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1796559550344,
+      "tag": "0138_return_claim_held_refund",
+      "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1796667314126,
+      "tag": "0139_listing_target_cover_tries_from",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1796720891304,
+      "tag": "0140_payer_fee",
+      "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1796746499356,
+      "tag": "0141_email_notices_opt_in",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1796751101810,
+      "tag": "0142_free_offer_per_store",
+      "breakpoints": true
     }
   ]
 }

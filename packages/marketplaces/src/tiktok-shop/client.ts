@@ -3,7 +3,7 @@ import { logger } from "@sellbridge/shared/logger";
 import type { z } from "zod";
 import { marketplaceAuthError, marketplaceError } from "../errors.ts";
 import { fetchWithRetry, type FetchLike, type RetryOptions } from "../http.ts";
-import { explainTikTokShopError } from "./error-messages.ts";
+import { explainTikTokShopError, tikTokShopFixedBy } from "./error-messages.ts";
 import type { DownloadFile, DownloadImage } from "./image-download.ts";
 import { envelopeSchema, type TikTokShopEnvelope } from "./schemas.ts";
 import { signRequest } from "./signing.ts";
@@ -99,22 +99,24 @@ function isRetryableRefusal(code: number, status: number, isIdempotent: boolean)
 function refusalError(
   envelope: TikTokShopEnvelope | null,
   status: number,
-  isIdempotent: boolean,
+  request: { readonly isIdempotent: boolean; readonly path: string },
 ): AppError {
-  if (isTokenRefusal(envelope, status)) {
-    return marketplaceAuthError();
-  }
   const code = envelope?.code ?? 0;
   logger.warn("tiktok_shop.refused", {
     status,
+    path: request.path,
     code,
     message: forLog(envelope?.message),
     requestId: forLog(envelope?.request_id),
   });
+  if (isTokenRefusal(envelope, status)) {
+    return marketplaceAuthError();
+  }
   return marketplaceError(explainTikTokShopError(code, status), {
-    retryable: isRetryableRefusal(code, status, isIdempotent),
+    retryable: isRetryableRefusal(code, status, request.isIdempotent),
     status,
     causes: code === 0 ? [] : [String(code)],
+    fixedBy: tikTokShopFixedBy(code),
   });
 }
 
@@ -128,22 +130,35 @@ async function readEnvelope(response: Response): Promise<TikTokShopEnvelope | nu
   }
 }
 
+const UNEXPECTED_RESPONSE = "Resposta inesperada do TikTok Shop";
+
+/** Field names only, never values: support needs to see which field TikTok Shop changed. */
+function unexpectedResponseError(path: string, fieldPath: string): AppError {
+  logger.warn("tiktok_shop.unexpected_response", {
+    path,
+    fieldPath,
+    reason: `Campo "${fieldPath}" fora do formato esperado em ${path}`,
+  });
+  return marketplaceError(UNEXPECTED_RESPONSE, { retryable: false });
+}
+
 /** Reads the `data` of a successful response; anything else becomes a typed error. */
 async function readData<TResponse>(
   response: Response,
   schema: z.ZodType<TResponse>,
-  isIdempotent: boolean,
+  request: { readonly isIdempotent: boolean; readonly path: string },
 ): Promise<TResponse> {
   const envelope = await readEnvelope(response);
   if (!response.ok || envelope === null || envelope.code !== 0) {
     if (response.ok && envelope === null) {
-      throw marketplaceError("Resposta inesperada do TikTok Shop", { retryable: false });
+      throw unexpectedResponseError(request.path, "(não é JSON)");
     }
-    throw refusalError(envelope, response.status, isIdempotent);
+    throw refusalError(envelope, response.status, request);
   }
   const parsed = schema.safeParse(envelope.data);
   if (!parsed.success) {
-    throw marketplaceError("Resposta inesperada do TikTok Shop", { retryable: false });
+    const fieldPath = parsed.error.issues[0]?.path.map(String).join(".") ?? "(desconhecido)";
+    throw unexpectedResponseError(request.path, fieldPath);
   }
   return parsed.data;
 }
@@ -192,7 +207,10 @@ export async function requestShop<TResponse>(
     { method: request.method, headers, body: request.form ?? body },
     context.config.retry,
   );
-  return readData(response, request.schema, request.method === "GET");
+  return readData(response, request.schema, {
+    isIdempotent: request.method === "GET",
+    path: request.path,
+  });
 }
 
 /**
@@ -210,5 +228,5 @@ export async function requestToken<TResponse>(
     { method: "GET", headers: { accept: "application/json" } },
     { ...context.config.retry, retries: 0 },
   );
-  return readData(response, request.schema, false);
+  return readData(response, request.schema, { isIdempotent: false, path: request.path });
 }

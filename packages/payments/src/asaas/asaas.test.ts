@@ -47,6 +47,13 @@ function sentHeader(call: Call | undefined, name: string): string | null {
   return new Headers(call?.init.headers).get(name);
 }
 
+function askToWait(): Response {
+  return new Response(JSON.stringify({ errors: [] }), {
+    status: 429,
+    headers: { "content-type": "application/json", "Retry-After": "1" },
+  });
+}
+
 function payment(overrides: Partial<AsaasPayment> = {}): AsaasPayment {
   return {
     id: "pay_1",
@@ -203,6 +210,7 @@ describe("createAsaasAccountClient", () => {
     externalReference: "shipment-payment-1",
     platformWalletId: "wallet_platform",
     platformFeeCents: 752,
+    payerFeeCents: 0,
     successUrl: "https://sellbridge.test/pedidos/1",
   };
 
@@ -234,6 +242,23 @@ describe("createAsaasAccountClient", () => {
 
     expect(sentBody(calls[0])).toMatchObject({ billingType: "CREDIT_CARD" });
     expect(sentBody(calls[0])).not.toHaveProperty("installmentCount");
+  });
+
+  test("asks the products plus the fee the reseller pays, with the 4% on the products only", async () => {
+    const { calls, http } = recordingFetch(json(200, payment()));
+
+    await createAsaasAccountClient(http, "supplier-key").createCharge({
+      ...charge,
+      payMethod: "CREDIT_CARD",
+      amountCents: 5690,
+      platformFeeCents: 228,
+      payerFeeCents: 166,
+    });
+
+    expect(sentBody(calls[0])).toMatchObject({
+      value: 58.56,
+      split: [{ walletId: "wallet_platform", fixedValue: 2.28 }],
+    });
   });
 
   test("sends no split when SellBridge's fee is zero", async () => {
@@ -306,6 +331,81 @@ describe("createAsaasAccountClient", () => {
 
     await expect(search).rejects.toThrow("Asaas unreachable on /v3/payments:");
     await expect(search).rejects.not.toThrow("parcel-123");
+  });
+
+  test("treats Asaas's 'too many queries' 400 as a wait, not a refusal", async () => {
+    const { http, calls } = recordingFetch(
+      json(400, {
+        errors: [
+          {
+            code: "invalid_action",
+            description:
+              "Serviço temporariamente indisponível devido a excesso de consultas. Tente novamente mais tarde.",
+          },
+        ],
+      }),
+    );
+
+    const search = createAsaasAccountClient(http, "supplier-key").findCharges("parcel-1");
+
+    await expect(search).rejects.toMatchObject({
+      status: 400,
+      rateLimited: true,
+      outcomeUnknown: false,
+      path: "/v3/payments",
+    });
+    expect(calls).toHaveLength(1);
+  });
+
+  test("sends again once after the short wait Asaas announced", async () => {
+    const waits: number[] = [];
+    const limited = new Response(JSON.stringify({ errors: [] }), {
+      status: 429,
+      headers: { "content-type": "application/json", "RateLimit-Reset": "2" },
+    });
+    const { http, calls } = recordingFetch(limited, json(200, payment()));
+
+    const read = await createAsaasAccountClient(
+      {
+        ...http,
+        wait: async (durationInMs) => {
+          waits.push(durationInMs);
+        },
+      },
+      "supplier-key",
+    ).getCharge("pay_1");
+
+    expect(read.id).toBe("pay_1");
+    expect(waits).toEqual([2000]);
+    expect(calls).toHaveLength(2);
+  });
+
+  test("does not send again when Asaas asks for a long wait", async () => {
+    const limited = new Response(JSON.stringify({ errors: [] }), {
+      status: 429,
+      headers: { "content-type": "application/json", "RateLimit-Reset": "60" },
+    });
+    const { http, calls } = recordingFetch(limited);
+
+    const read = createAsaasAccountClient(
+      { ...http, wait: async () => undefined },
+      "supplier-key",
+    ).getCharge("pay_1");
+
+    await expect(read).rejects.toMatchObject({ status: 429, rateLimited: true });
+    expect(calls).toHaveLength(1);
+  });
+
+  test("sends again only once when Asaas still asks to wait", async () => {
+    const { http, calls } = recordingFetch(askToWait(), askToWait());
+
+    const read = createAsaasAccountClient(
+      { ...http, wait: async () => undefined },
+      "supplier-key",
+    ).getCharge("pay_1");
+
+    await expect(read).rejects.toMatchObject({ rateLimited: true });
+    expect(calls).toHaveLength(2);
   });
 
   test("reports a refused key as an access problem", async () => {
@@ -430,6 +530,18 @@ describe("asaasChargeState", () => {
     expect(() => asaasChargeState(undated)).toThrow(RangeError);
   });
 
+  // Regression: a guarantee Asaas listed before giving it a deadline threw and stopped the round.
+  test("reads a guarantee still without a deadline as no guarantee yet", () => {
+    const state = asaasChargeState(
+      payment({
+        status: "RECEIVED",
+        escrow: { id: "esc_1", status: "ACTIVE", expirationDate: null },
+      }),
+    );
+
+    expect(state.escrow).toBeNull();
+  });
+
   test("counts a refund as done only when every refund is done", () => {
     const pending = asaasChargeState(
       payment({ refunds: [{ status: "DONE" }, { status: "PENDING" }] }),
@@ -440,6 +552,36 @@ describe("asaasChargeState", () => {
     expect(pending.refundDone).toBe(false);
     expect(done.refundDone).toBe(true);
     expect(none.refundDone).toBe(false);
+  });
+
+  test("adds up the refunds Asaas keeps until someone authorizes them", () => {
+    const state = asaasChargeState(
+      payment({
+        value: 100,
+        refunds: [
+          { status: "AWAITING_CRITICAL_ACTION_AUTHORIZATION", value: 33 },
+          { status: "DONE", value: 10 },
+          { status: "AWAITING_CRITICAL_ACTION_AUTHORIZATION", value: 0.5 },
+        ],
+      }),
+    );
+
+    expect(state.refundAwaitingAuthorizationCents).toBe(3_350);
+    expect(state.refundInProgress).toBe(true);
+  });
+
+  test("counts a refund awaiting authorization without a value as the whole charge", () => {
+    const state = asaasChargeState(
+      payment({ value: 100, refunds: [{ status: "AWAITING_CRITICAL_ACTION_AUTHORIZATION" }] }),
+    );
+
+    expect(state.refundAwaitingAuthorizationCents).toBe(10_000);
+  });
+
+  test("sees no refund awaiting authorization when none waits for it", () => {
+    const state = asaasChargeState(payment({ refunds: [{ status: "PENDING", value: 100 }] }));
+
+    expect(state.refundAwaitingAuthorizationCents).toBeNull();
   });
 
   test("sees a refund Asaas is still making, by status or by an unfinished refund", () => {

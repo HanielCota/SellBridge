@@ -83,7 +83,20 @@ describe("parseMercadoLivreNotice", () => {
     });
   });
 
+  it.each([
+    ["the documented resource", "/items/MLB1234567890"],
+    ["no leading slash", "items/MLB1234567890"],
+  ])("reads the item of an items notification with %s", (_case, resource) => {
+    expect(parseMercadoLivreNotice("items", { user_id: 123456789, resource })).toEqual({
+      kind: "item",
+      externalShopId: "123456789",
+      itemId: "MLB1234567890",
+    });
+  });
+
   it("ignores other topics and resources that name nothing it reads", () => {
+    expect(parseMercadoLivreNotice("items", stored)).toBeNull();
+    expect(parseMercadoLivreNotice("items", { ...stored, resource: "/items/1234" })).toBeNull();
     expect(parseMercadoLivreNotice("questions", stored)).toBeNull();
     expect(parseMercadoLivreNotice("orders_v2", stored)).toBeNull();
     expect(parseMercadoLivreNotice("shipments", { ...stored, resource: "/orders/1" })).toBeNull();

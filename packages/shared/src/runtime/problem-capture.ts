@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { ProblemArea, ProblemService } from "../domain/problem-areas.ts";
+import { hideAiServiceNames } from "./ai-service-names.ts";
 import { isSensitiveLogKey, type ProblemLogEntry } from "./logger.ts";
 
 /** One occurrence of a problem, ready to be stored: nothing secret or personal is left in it. */
@@ -28,6 +29,21 @@ const FINGERPRINT_TEXT_LENGTH = 200;
 const REDACTED = "[redacted]";
 const LOG_ENVELOPE_KEYS: ReadonlySet<string> = new Set(["level", "event", "time"]);
 
+// The client logs the path with its query string (category, price, package).
+const FEE_QUOTE_PATH =
+  /^\/(?:sites\/MLB\/listing_prices|users\/\d+\/shipping_options\/free)(?:\?|$)/;
+
+function isFeeQuotePath(path: unknown): boolean {
+  return typeof path === "string" && FEE_QUOTE_PATH.test(path);
+}
+
+const CLAIM_SEARCH_PATH = /^\/post-purchase\/v1\/claims\/search(?:\?|$)/;
+
+/** Fee quotes and the nightly claims reading: the refusals the team cannot see any other way. */
+function isRecordedRefusalPath(path: unknown): boolean {
+  return isFeeQuotePath(path) || (typeof path === "string" && CLAIM_SEARCH_PATH.test(path));
+}
+
 /**
  * Warnings that are problems the team must see. A publication that failed for good is the case
  * the reseller found before the team on 12/11/2026; retries and refused requests stay out.
@@ -39,6 +55,8 @@ const RECORDED_WARNINGS: Readonly<Record<string, (fields: Record<string, unknown
   // A buyer's claim on a SellBridge sale: the team sees it open and when the marketplace mediates.
   "claim.opened": () => true,
   "claim.mediation": () => true,
+  // A Bling of another company refused at connection: its notes would go out in that name.
+  "bling.other_company_refused": () => true,
   // A parcel stuck because its supplier has no approved receiving account (rule of 18/11/2026).
   "supplier_payments.receiving_account_missing": () => true,
   // SellBridge's 4% did not reach its Asaas wallet whole, or the hourly check could not read it all.
@@ -54,7 +72,50 @@ const RECORDED_WARNINGS: Readonly<Record<string, (fields: Record<string, unknown
   "store.order_check_without_access": () => true,
   "erp.catalog_read_unconfigured": () => true,
   "erp.catalog_export_unconfigured": () => true,
+  // Failures that leave a reseller stuck with no one told (inventory of 04/12/2026).
+  "listing.shopee_group_failed": (fields) => fields.final === true,
+  "listing.publication_stalled": () => true,
+  "erp.invoice_needs_attention": () => true,
+  "erp.token_refresh_failed": (fields) => fields.expired === true,
+  "reseller_invoice.issue_stopped": () => true,
+  // A cancelled order needs no note; any other skip leaves the sale without our note on Shopee.
+  "shopee.invoice_not_taken": (fields) => fields.orderStatus !== "CANCELLED",
+  "shopee.unexpected_response": () => true,
+  "mercado_livre.unexpected_response": () => true,
+  "tiktok_shop.unexpected_response": () => true,
+  "mercado_livre.fee_quote_failed": () => true,
+  // Mercado Livre's own words on why it refused, beside the fee quote or claims reading that failed.
+  "mercado_livre.refused": (fields) => isRecordedRefusalPath(fields.path),
+  "supplier_panel.mercado_livre_lookup_failed": () => true,
+  "shipment.tracking_failed": () => true,
+  "claim.sweep_claim_failed": () => true,
+  "claim.sweep_store_failed": () => true,
+  // A connected store left out of the claims reading: its token expired and was not renewed.
+  "claim.sweep_store_skipped": () => true,
+  "web.label_refused": (fields) => fields.code === "UNEXPECTED",
+  // An Asaas refusal (4xx) will not pass on a retry: the reseller cannot subscribe until fixed.
+  "billing.asaas_failed": (fields) => isPermanentRefusalStatus(fields.status),
+  // Ended at Asaas but still active here until the next read of the subscription.
+  "billing.cancellation_not_stored": () => true,
+  "asaas.plan_charges_incomplete": () => true,
+  "mercado_pago.payment_refused": () => true,
+  "mercado_pago.payment_mismatch": () => true,
+  // A payment notice refused for its token or signature: every notice after it is lost too.
+  "asaas.notice_unauthorized": () => true,
+  "billing.notice_unauthorized": () => true,
+  "mercado_pago.webhook_rejected": (fields) => fields.reason === "signature",
 };
+
+const TOO_MANY_REQUESTS_STATUS = 429;
+
+function isPermanentRefusalStatus(status: unknown): boolean {
+  return (
+    typeof status === "number" &&
+    status >= 400 &&
+    status < 500 &&
+    status !== TOO_MANY_REQUESTS_STATUS
+  );
+}
 
 interface AreaRule {
   area: ProblemArea;
@@ -121,7 +182,7 @@ export function scrubText(text: string): string {
   for (const scrubber of SCRUBBERS) {
     scrubbed = scrubbed.replace(scrubber.pattern, scrubber.replace);
   }
-  return scrubbed;
+  return hideAiServiceNames(scrubbed);
 }
 
 function truncate(text: string, length: number): string {
@@ -171,6 +232,21 @@ function stringField(fields: Record<string, unknown>, ...keys: string[]): string
     }
   }
   return null;
+}
+
+/** A record id as the tables and Better Auth make them: letters, digits, "-" and "_". */
+const RECORD_ID_PATTERN = /^[\w-]{1,64}$/;
+
+/**
+ * The account id, read before the scrubbers: a Better Auth id is 32 letters and digits, the
+ * shape the token scrubber removes, and the problem would then name no customer.
+ */
+function tenantIdOf(fields: Record<string, unknown>): string | null {
+  const value = fields.tenantId;
+  if (typeof value !== "string" || !RECORD_ID_PATTERN.test(value)) {
+    return null;
+  }
+  return value;
 }
 
 /** The error's own message, from `error`, `diagnostic` or `cause` as the logger wrote them. */
@@ -279,9 +355,10 @@ export function captureProblem(
       service,
       entry.event,
       rawError ?? message,
-      stringField(context, "problemKey"),
+      // Read before the scrubbers too: it is only hashed, and an account id must keep its row.
+      stringField(fields, "problemKey"),
     ),
-    tenantId: stringField(context, "tenantId"),
+    tenantId: tenantIdOf(fields),
     storeConnectionId: stringField(context, "storeConnectionId", "storeId"),
     listingTargetId: stringField(context, "listingTargetId", "targetId"),
     context,

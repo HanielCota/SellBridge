@@ -32,6 +32,8 @@ export interface StatementPayment {
   platformFeeCents: number;
   /** The fee the provider really took, once recorded; null for older payments. */
   providerFeeCents: number | null;
+  /** The payment fee the reseller paid on top of the products (zero before 08/12/2026). */
+  payerFeeCents: number;
   paymentMethod: string | null;
   paidAt: Date;
   refundRequestedAt: Date | null;
@@ -53,10 +55,15 @@ export interface StatementLine {
   soldCents: number;
   /** SellBridge's share; zero once the money goes back, since the split goes back with it. */
   platformFeeCents: number;
-  /** The Asaas fee, or null when there is none to show (money going back, another provider). */
+  /**
+   * The part of the Asaas fee the supplier paid, after what the reseller paid on top; null when
+   * there is none to show (money going back, another provider).
+   */
   asaasFeeCents: number | null;
   /** True when the Asaas fee is Asaas's standard price, not the one it really took. */
   asaasFeeEstimated: boolean;
+  /** The reseller paid the Asaas fee on top of the products. */
+  asaasFeePaidByReseller: boolean;
   /** What the supplier keeps; zero when the money goes back. */
   netCents: number;
 }
@@ -150,12 +157,17 @@ function bucketOf(situation: StatementSituation): StatementBucket {
   return "held";
 }
 
+/** The whole Asaas fee of the payment: the real one once recorded, else an estimate. */
 function asaasFeeOf(payment: StatementPayment): { cents: number | null; estimated: boolean } {
   if (payment.providerFeeCents !== null) {
     return { cents: payment.providerFeeCents, estimated: false };
   }
   if (payment.provider !== "asaas") {
     return { cents: null, estimated: false };
+  }
+  // The reseller paid the fee on top: the estimate is what was asked for it.
+  if (payment.payerFeeCents > 0) {
+    return { cents: payment.payerFeeCents, estimated: true };
   }
   return {
     cents: asaasFeeEstimateCents(payment.amountCents, payMethodOf(payment.paymentMethod)),
@@ -175,18 +187,22 @@ export function statementLineOf(payment: StatementPayment): StatementLine {
       platformFeeCents: 0,
       asaasFeeCents: null,
       asaasFeeEstimated: false,
+      asaasFeePaidByReseller: false,
       netCents: 0,
     };
   }
   const fee = asaasFeeOf(payment);
-  const net = payment.amountCents - payment.platformFeeCents - (fee.cents ?? 0);
+  // A cent Asaas takes beyond what the reseller paid is the supplier's; one it takes less stays too.
+  const net =
+    payment.amountCents + payment.payerFeeCents - payment.platformFeeCents - (fee.cents ?? 0);
   return {
     situation,
     bucket,
     soldCents: payment.amountCents,
     platformFeeCents: payment.platformFeeCents,
-    asaasFeeCents: fee.cents,
+    asaasFeeCents: fee.cents === null ? null : Math.max(fee.cents - payment.payerFeeCents, 0),
     asaasFeeEstimated: fee.estimated,
+    asaasFeePaidByReseller: payment.payerFeeCents > 0,
     netCents: Math.max(net, 0),
   };
 }

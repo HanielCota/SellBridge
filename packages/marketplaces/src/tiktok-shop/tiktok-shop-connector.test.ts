@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { logger } from "@sellbridge/shared/logger";
 import { isAppError } from "@sellbridge/shared/errors";
+import { problemsLoggedBy } from "@sellbridge/shared/problem-capture-testing";
 import {
   hasMarketplaceCause,
   isMarketplaceAuthError,
@@ -311,7 +313,9 @@ describe("TikTok Shop publishing", () => {
 
     const error = await caught(connector.publishProduct(STORE, publishInput(), options));
 
-    expect(isAppError(error) && error.message).toMatch(/atributos obrigatórios/);
+    expect(isAppError(error) && error.message).toBe(
+      "Faltam dados obrigatórios desta categoria no TikTok Shop. Já estamos vendo para completar o cadastro.",
+    );
     expect(isRetryableError(error)).toBe(false);
     expect(options.creationRejected).toHaveBeenCalledOnce();
   });
@@ -467,7 +471,10 @@ describe("TikTok Shop request errors", () => {
     const error = await caught(connector.listOrders(STORE, NOW));
 
     expect(isMarketplaceAuthError(error)).toBe(false);
-    expect(isAppError(error) && error.message).toMatch(/código 36009004/);
+    expect(isAppError(error) && error.message).toBe(
+      "O TikTok Shop não aceitou. Tente de novo daqui a pouco.",
+    );
+    expect(isAppError(error) && error.details).toMatchObject({ causes: ["36009004"] });
   });
 
   it("retries later on the rate limit code", async () => {
@@ -496,7 +503,10 @@ describe("TikTok Shop request errors", () => {
 
     const error = await caught(connector.listOrders(STORE, NOW));
 
-    expect(isAppError(error) && error.message).toMatch(/código 106001/);
+    expect(isAppError(error) && error.message).toBe(
+      "O TikTok Shop não aceitou. Tente de novo daqui a pouco.",
+    );
+    expect(isAppError(error) && error.details).toMatchObject({ causes: ["106001"] });
   });
 });
 
@@ -610,6 +620,22 @@ describe("TikTok Shop orders", () => {
     const error = await caught(connector.fetchOrder(STORE, ORDER_ID));
 
     expect(isAppError(error) && error.message).toMatch(/outra moeda/);
+  });
+
+  it("tells support which field of an unexpected answer TikTok Shop changed", async () => {
+    const { connector } = setup({
+      [`GET ${API}/order/202507/orders`]: () =>
+        jsonResponse({ code: 0, message: "Success", request_id: "r-1", data: { orders: "x" } }),
+    });
+
+    const problems = await problemsLoggedBy(() => caught(connector.fetchOrder(STORE, ORDER_ID)));
+
+    expect(problems).toContainEqual(
+      expect.objectContaining({
+        event: "tiktok_shop.unexpected_response",
+        message: 'Campo "orders" fora do formato esperado em /order/202507/orders',
+      }),
+    );
   });
 
   it("reads the order the webhook named, with its id in the query", async () => {
@@ -767,5 +793,38 @@ describe("TikTok Shop shipping label", () => {
     const error = await caught(getTikTokShopShippingLabel(config, STORE, ORDER_ID));
 
     expect(isRetryableError(error)).toBe(true);
+  });
+});
+
+describe("TikTok Shop failure logs", () => {
+  it("logs the path of a refused token call, without the app secret or the code", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { connector } = setup({
+      [`GET ${AUTH}/api/v2/token/get`]: () => jsonResponse(refusal(36004004, "Invalid auth code.")),
+    });
+
+    await caught(connector.exchangeCode({ code: "TTP_used_code", redirectUri: "https://x" }));
+
+    expect(warn).toHaveBeenCalledWith(
+      "tiktok_shop.refused",
+      expect.objectContaining({ path: "/api/v2/token/get", code: 36004004 }),
+    );
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(APP_SECRET);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("TTP_used_code");
+    warn.mockRestore();
+  });
+
+  it("logs why an authorization without a shop cannot connect", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { connector } = setup({
+      [`GET ${AUTH}/api/v2/token/get`]: () => jsonResponse(TOKEN_RESPONSE),
+      [`GET ${API}/authorization/202309/shops`]: () =>
+        jsonResponse({ ...SHOPS_RESPONSE, data: { shops: [] } }),
+    });
+
+    await caught(connector.exchangeCode({ code: "TTP_code", redirectUri: "https://x" }));
+
+    expect(warn).toHaveBeenCalledWith("tiktok_shop.connect_refused", { reason: "no_shop" });
+    warn.mockRestore();
   });
 });

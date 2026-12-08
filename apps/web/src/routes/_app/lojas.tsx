@@ -244,7 +244,7 @@ function FirstStoreOnboarding({
   return (
     <section
       aria-labelledby="first-store"
-      className="motion-rise surface-card grid gap-8 rounded-3xl bg-card p-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12 lg:p-8"
+      className="motion-rise surface-card grid grid-cols-1 gap-8 rounded-3xl bg-card p-6 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-12 lg:p-8"
     >
       <FirstStoreIntro />
       <ConnectStore

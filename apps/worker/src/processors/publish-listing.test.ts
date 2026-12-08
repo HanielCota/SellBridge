@@ -4,6 +4,9 @@ import { schema } from "@sellbridge/database";
 import { marketplaceError, type MarketplaceConnector } from "@sellbridge/marketplaces";
 import { unavailableMessage } from "@sellbridge/shared/catalog-availability";
 import { STORE_SUPPLIER_CHANGED_MESSAGE } from "@sellbridge/shared/store-supplier";
+import { completeListingAiDraft, failListingAiDraft } from "@sellbridge/database/repositories";
+import { PUBLISH_COVER_RETRY_AFTER_IN_MS } from "@sellbridge/shared/listing-ai";
+import { logger } from "@sellbridge/shared/logger";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
   createTestProduct,
@@ -12,6 +15,7 @@ import {
   createTestTenants,
   createWorkerTestEnvironment,
 } from "../testing/fixtures.ts";
+import { AI_COVER_WAITING_REASON } from "./listing-ai-cover.ts";
 import { createPublishListingProcessor, type PublishDependencies } from "./publish-listing.ts";
 
 const persistence = vi.hoisted(() => ({ failNextPublishedSave: false }));
@@ -109,6 +113,60 @@ afterAll(async () => {
 });
 
 describe("publish-listing processor", () => {
+  it("holds a publication whose AI cover failed and publishes it once a later pass makes it", async () => {
+    const { tenantId, targetId } = await createTarget("Produto esperando a capa da IA");
+    await database
+      .update(schema.supplierProducts)
+      .set({ imageUrls: ["https://media.example.com/capa.png"] })
+      .where(eq(schema.supplierProducts.id, await productOfTarget(targetId)));
+    const runDraft = vi.fn<(draftId: string) => Promise<void>>(async (draftId) => {
+      await failListingAiDraft(database, draftId, { reason: "out_of_credit" });
+    });
+    let now = new Date();
+    const publish = createPublishListingProcessor({
+      ...publishDependencies,
+      aiCover: { database, appUrl: "https://app.example.com", runDraft, now: () => now },
+    });
+    const job = { data: { tenantId, listingTargetId: targetId }, attemptsMade: 0, maxAttempts: 5 };
+    const warnLog = vi.spyOn(logger, "warn");
+    publishProduct.mockClear();
+
+    try {
+      const first = await publish(job);
+      const second = await publish(job);
+
+      expect([first, second]).toEqual(["waiting_for_cover", "waiting_for_cover"]);
+      expect(await targetRow(targetId)).toMatchObject({
+        status: "pending",
+        errorReason: AI_COVER_WAITING_REASON,
+      });
+      expect(publishProduct).not.toHaveBeenCalled();
+      expect(runDraft).toHaveBeenCalledTimes(1);
+      const waitingLogs = warnLog.mock.calls.filter(
+        ([event]) => event === "listing_ai.cover_waiting",
+      );
+      expect(waitingLogs).toEqual([
+        [
+          "listing_ai.cover_waiting",
+          expect.objectContaining({ listingTargetId: targetId, cause: "out_of_credit" }),
+        ],
+      ]);
+    } finally {
+      warnLog.mockRestore();
+    }
+
+    runDraft.mockImplementation(async (draftId) => {
+      await completeListingAiDraft(database, draftId, {
+        image: Buffer.from([1]),
+        imageMimeType: "image/png",
+      });
+    });
+    now = new Date(Date.now() + PUBLISH_COVER_RETRY_AFTER_IN_MS + 1);
+
+    await expect(publish(job)).resolves.toBe("published");
+    expect(publishProduct.mock.lastCall?.[1].imageUrls[0]).toMatch(/fotos-ia/);
+  });
+
   it("sends the gallery the reseller picked with AI photos", async () => {
     const { tenantId, targetId } = await createTarget("Produto com foto da IA");
     const gallery = [
@@ -199,6 +257,20 @@ describe("publish-listing processor", () => {
     expect(await targetRow(targetId)).toMatchObject({
       status: "error",
       errorReason: "Anúncio recusado: o título contém termos não permitidos",
+      errorFixedBy: "title",
+    });
+  });
+
+  it("records that the supplier has to act on a refusal of the product's data", async () => {
+    const { tenantId, targetId } = await createTarget("Batom matte [sem-marca]");
+    const job = { data: { tenantId, listingTargetId: targetId }, attemptsMade: 0, maxAttempts: 5 };
+
+    await expect(processPublish(job)).rejects.toBeInstanceOf(UnrecoverableError);
+
+    expect(await targetRow(targetId)).toMatchObject({
+      status: "error",
+      errorReason: "Falta no cadastro do fornecedor: Marca.",
+      errorFixedBy: "supplier",
     });
   });
 
@@ -385,6 +457,30 @@ describe("publish-listing processor", () => {
         size: input.mercadoLivreAttributes?.SIZE,
       })),
     ).toEqual([{ color: "Azul-marinho", size: "33/34" }]);
+  });
+
+  it("sends the reseller's Shopee answers with the publication", async () => {
+    const { tenantId, targetId } = await createTarget("Luminária de mesa");
+    const [target] = await database
+      .select({ listingId: schema.listingTargets.listingId })
+      .from(schema.listingTargets)
+      .where(eq(schema.listingTargets.id, targetId));
+    const answers = [{ attributeId: 41, valueId: 501, text: null }];
+    await database
+      .update(schema.listings)
+      .set({ shopeeAttributeAnswers: answers })
+      .where(eq(schema.listings.id, target?.listingId ?? ""));
+    publishProduct.mockClear();
+
+    await processPublish({
+      data: { tenantId, listingTargetId: targetId },
+      attemptsMade: 0,
+      maxAttempts: 5,
+    });
+
+    expect(publishProduct.mock.calls.map(([, input]) => input.shopeeAttributeAnswers)).toEqual([
+      answers,
+    ]);
   });
 
   it("persists the remote creation guard and retains it across manual reprocessing", async () => {

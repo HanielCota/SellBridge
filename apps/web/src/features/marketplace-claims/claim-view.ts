@@ -1,4 +1,4 @@
-import { REPORT_TIME_ZONE } from "@sellbridge/shared/period-range";
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import type { StatusTone } from "@/components/data/tone-status";
 
 /** A buyer's claim as the order screens read it (`listOrderClaims`). */
@@ -27,7 +27,7 @@ export type ClaimReader = "reseller" | "supplier";
 const dayMonth = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",
-  timeZone: REPORT_TIME_ZONE,
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /** "19/11". */

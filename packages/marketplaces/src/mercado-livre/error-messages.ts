@@ -1,12 +1,14 @@
 import { formatCents } from "@sellbridge/shared/money";
+import type { RefusalFixer } from "@sellbridge/shared/refusal-fixers";
 import { z } from "zod";
 import { errorBodySchema } from "./schemas.ts";
 
 /**
  * Mercado Livre's refusals in the reseller's words: what happened, then what to do. The codes
  * are the ones of the official "Validações" table (developers.mercadolivre.com.br/pt_br/validacoes,
- * read on 2026-10-15). A code it does not list gets a Portuguese message naming the code for
- * support; the marketplace's own words only go to the log (`client.ts`), decided on 2026-10-25.
+ * read on 2026-10-15). A code it does not list gets a plain sentence without the code; the code and
+ * the marketplace's own words only go to the log (`client.ts`, decided on 2026-10-25), which the
+ * team reads in Problemas and Registros (owner decision of 2026-12-07).
  */
 
 const causeSchema = z.object({
@@ -22,19 +24,15 @@ type MercadoLivreCause = z.infer<typeof causeSchema>;
 /** How many blocking errors one message names: more would bury the first under the rest. */
 const SHOWN_ERRORS = 2;
 
-/** A marketplace code shown to the reseller: a plain identifier, never free text. */
-const SUPPORT_CODE = /^[\w.-]{1,80}$/;
+const UNEXPLAINED_REFUSAL = "O Mercado Livre não aceitou este anúncio. Já estamos vendo o motivo.";
+const GENERIC_REFUSAL = "O Mercado Livre não aceitou. Tente de novo daqui a pouco.";
+const NO_ANSWER = "O Mercado Livre não respondeu. Tente de novo daqui a pouco.";
 
-/** The marketplace code, when it is a plain identifier worth repeating to support; else null. */
-function codeForSupport(code: string | undefined): string | null {
-  if (code === undefined || !SUPPORT_CODE.test(code)) {
-    return null;
-  }
-  return code;
-}
+/** Statuses at or above it are Mercado Livre failing, not refusing what was sent. */
+const SERVER_FAILURE_STATUS = 500;
+const TOO_MANY_REQUESTS_STATUS = 429;
 
 const AGAIN = "e publique de novo.";
-const ASK_SUPPORT = `Fale com o suporte para corrigir o cadastro ${AGAIN}`;
 
 /** "[BRAND, MODEL]" in the marketplace's message, as "BRAND, MODEL". */
 function bracketed(message: string | undefined): string | null {
@@ -44,8 +42,10 @@ function bracketed(message: string | undefined): string | null {
 
 function missingAttributes(cause: MercadoLivreCause): string {
   const attributes = bracketed(cause.message);
-  const named = attributes === null ? "" : `: ${attributes}`;
-  return `Faltam campos da ficha técnica que o Mercado Livre exige nesta categoria${named}. Quem preenche é o fornecedor, no cadastro do produto. Depois, clique em Tentar de novo.`;
+  if (attributes === null) {
+    return "Faltam dados da ficha técnica no cadastro do fornecedor.";
+  }
+  return `Falta no cadastro do fornecedor: ${attributes}.`;
 }
 
 function invalidPrice(cause: MercadoLivreCause): string {
@@ -57,13 +57,20 @@ function invalidPrice(cause: MercadoLivreCause): string {
   return `O Mercado Livre pede preço mínimo de ${formatCents(minimumCents)} nesta categoria. Aumente o preço ${AGAIN}`;
 }
 
-const GTIN_REFUSED = `O código de barras (GTIN) do produto não foi aceito pelo Mercado Livre. ${ASK_SUPPORT}`;
+const GTIN_REFUSED = "O código de barras (GTIN) do cadastro do fornecedor não foi aceito.";
 const PICTURE_UNREACHABLE =
-  "O Mercado Livre não conseguiu baixar uma das fotos do produto. Tente publicar de novo; se continuar, fale com o suporte.";
-const LONG_ATTRIBUTE = `Um campo da ficha técnica passou do tamanho que o Mercado Livre aceita. ${ASK_SUPPORT}`;
+  "O Mercado Livre não conseguiu baixar uma das fotos. Clique em Tentar de novo daqui a pouco.";
+const LONG_ATTRIBUTE = "Um campo da ficha técnica do cadastro do fornecedor é longo demais.";
 
 export const DESCRIPTION_NOT_PLAIN_TEXT =
-  "A descrição tem caracteres que o Mercado Livre não aceita (emojis, HTML ou símbolos especiais). Fale com o suporte para deixar só texto simples na descrição.";
+  "A descrição tem caracteres que o Mercado Livre não aceita (emojis, HTML ou símbolos especiais). Já estamos vendo para deixar só texto.";
+
+/**
+ * A fashion item needs a size chart of the seller's account (see `size-chart.ts`). Until the
+ * supplier can fill the measures, the reseller creates the chart on Mercado Livre.
+ */
+export const SIZE_CHART_MISSING =
+  "Este produto de moda precisa de uma tabela de medidas no Mercado Livre, e sua conta ainda não tem uma que sirva para ele (mesma marca, gênero e tamanho). Crie a tabela de medidas no Mercado Livre e publique de novo.";
 
 /**
  * Package refusals, from the "Atributos de Dimensões do Pacote" section of the official
@@ -71,11 +78,11 @@ export const DESCRIPTION_NOT_PLAIN_TEXT =
  */
 const PACKAGE_EXPLANATIONS: Readonly<Record<string, () => string>> = {
   "item.attribute.missing.seller.package.dimensions": () =>
-    `O Mercado Livre exige o peso e as três medidas da caixa (altura, largura e comprimento) neste anúncio, e falta pelo menos um deles no cadastro do produto. ${ASK_SUPPORT}`,
+    "Faltam o peso ou as medidas da caixa no cadastro do fornecedor.",
   "item.attribute.invalid.format.seller.package.dimensions": () =>
-    `O peso ou as medidas da caixa não estão no formato que o Mercado Livre aceita: números inteiros, em gramas e centímetros. ${ASK_SUPPORT}`,
+    "O peso ou as medidas da caixa estão num formato errado no cadastro do fornecedor.",
   "item.attribute.invalid.seller.package.dimensions": () =>
-    `O Mercado Livre não aceitou o peso ou as medidas da caixa: os valores parecem fora do real para este produto. ${ASK_SUPPORT}`,
+    "O peso ou as medidas da caixa no cadastro do fornecedor parecem errados.",
 };
 
 const EXPLANATIONS: Readonly<Record<string, (cause: MercadoLivreCause) => string>> = {
@@ -83,27 +90,27 @@ const EXPLANATIONS: Readonly<Record<string, (cause: MercadoLivreCause) => string
   "item.attributes.missing_required": missingAttributes,
   "item.attribute.missing_conditional_required": missingAttributes,
   "item.attribute.missing_catalog_required": () =>
-    `Falta um campo da ficha técnica que o catálogo do Mercado Livre exige. ${ASK_SUPPORT}`,
+    "Falta um campo da ficha técnica no cadastro do fornecedor.",
   "item.price.invalid": invalidPrice,
   "item.pictures.invalid_size": () =>
-    `As fotos do produto são pequenas demais para o Mercado Livre (mínimo de 500 pixels em um dos lados). Fale com o suporte para trocar as fotos ${AGAIN}`,
+    "As fotos do cadastro do fornecedor são pequenas demais (mínimo de 500 pixels de lado).",
   "item.pictures.max": () =>
-    `O produto tem mais fotos do que o Mercado Livre aceita nesta categoria. Fale com o suporte para reduzir as fotos ${AGAIN}`,
+    "O cadastro do fornecedor tem mais fotos do que o Mercado Livre aceita nesta categoria.",
   "item.pictures.picture_not_found": () => PICTURE_UNREACHABLE,
   "item.pictures.unavailable": () => PICTURE_UNREACHABLE,
-  "item.listing_type_id.requiresPictures": () =>
-    `O Mercado Livre exige fotos para este anúncio. Fale com o suporte para incluir fotos no produto ${AGAIN}`,
+  "item.listing_type_id.requiresPictures": () => "Faltam fotos no cadastro do fornecedor.",
   "item.title.minimum_length": () =>
     `O título é curto demais para o Mercado Livre. Inclua mais características do produto no título ${AGAIN}`,
   "invalid.title.gender": () =>
     `O título fala de um gênero diferente do informado na ficha do produto. Ajuste o título ${AGAIN}`,
+  "missing.fashion_grid.grid_id.values": () => SIZE_CHART_MISSING,
   "item.description.type.invalid": () => DESCRIPTION_NOT_PLAIN_TEXT,
   "item.descriptions.length_exceeded": () =>
     `A descrição passou do limite de caracteres do Mercado Livre. Encurte a descrição ${AGAIN}`,
   "item.attributes.invalid_length": () => LONG_ATTRIBUTE,
   "item.attribute.values.name.invalid": () => LONG_ATTRIBUTE,
   "item.category_id.invalid": () =>
-    "O Mercado Livre não aceita anúncios na categoria escolhida para este produto. Fale com o suporte para revisar a categoria.",
+    "O Mercado Livre não aceita este produto na categoria escolhida. Já estamos vendo a categoria certa.",
   "moderations.seller.not_authorized": () =>
     `Sua conta do Mercado Livre não está autorizada a vender esta marca nesta categoria. Valide a marca no Mercado Livre (Vendas > Preferências de vendas > Validações) ${AGAIN}`,
   "item.attribute.product_identifier.invalid": () => GTIN_REFUSED,
@@ -113,23 +120,69 @@ const EXPLANATIONS: Readonly<Record<string, (cause: MercadoLivreCause) => string
   "item.attribute.gtin_invalid_brand": () => GTIN_REFUSED,
 };
 
+/** Refusals of the supplier's product data: only the supplier can correct them. */
+const SUPPLIER_CODES: ReadonlySet<string> = new Set([
+  ...Object.keys(PACKAGE_EXPLANATIONS),
+  "item.attributes.missing_required",
+  "item.attribute.missing_conditional_required",
+  "item.attribute.missing_catalog_required",
+  "item.pictures.invalid_size",
+  "item.pictures.max",
+  "item.listing_type_id.requiresPictures",
+  "item.attributes.invalid_length",
+  "item.attribute.values.name.invalid",
+  "item.attribute.product_identifier.invalid",
+  "item.attribute.product_identifier.invalid_format",
+  "item.attribute.invalid_product_identifier",
+  "item.attribute.gtin_invalid_domain",
+  "item.attribute.gtin_invalid_brand",
+]);
+
+/** Refusals of the title the reseller writes. */
+const TITLE_CODES: ReadonlySet<string> = new Set([
+  "item.title.minimum_length",
+  "invalid.title.gender",
+]);
+
+function causeFixedBy(cause: MercadoLivreCause): RefusalFixer | null {
+  const code = cause.code ?? "";
+  if (SUPPLIER_CODES.has(code)) {
+    return "supplier";
+  }
+  if (TITLE_CODES.has(code)) {
+    return "title";
+  }
+  return null;
+}
+
+/** Who has to act on a refusal: the first shown cause that names one, else null. */
+export function mercadoLivreFixedBy(body: unknown): RefusalFixer | null {
+  if (itemStateRefusal(body) !== null) {
+    return null;
+  }
+  const shown = blockingCauses(body).slice(0, SHOWN_ERRORS);
+  return shown.map(causeFixedBy).find((fixer) => fixer !== null) ?? null;
+}
+
 function explainCause(cause: MercadoLivreCause): string {
   const explain = cause.code === undefined ? undefined : EXPLANATIONS[cause.code];
-  if (explain !== undefined) {
-    return explain(cause);
+  if (explain === undefined) {
+    return UNEXPLAINED_REFUSAL;
   }
-  const unexplained =
-    "O Mercado Livre recusou o anúncio por um motivo que ainda não sabemos explicar.";
-  const code = codeForSupport(cause.code);
-  if (code === null) {
-    return `${unexplained} Fale com o suporte.`;
-  }
-  return `${unexplained} Fale com o suporte e informe o código ${code}.`;
+  return explain(cause);
 }
 
 /** Shown when the item was closed or deleted on Mercado Livre: it can never sell again. */
 export const LISTING_ENDED_MESSAGE =
   "Este anúncio foi encerrado ou excluído no Mercado Livre e não vende mais. Para vender de novo, clique em Tentar de novo: o SellBridge cria um anúncio novo.";
+
+/** Shown when the seller (or Mercado Livre) deleted the item: it can never sell again. */
+export const ITEM_DELETED_MESSAGE =
+  "Este anúncio foi excluído no Mercado Livre e saiu do ar. Para vender de novo, clique em Tentar de novo: o SellBridge cria um anúncio novo.";
+
+/** Shown when the item was closed on Mercado Livre without being deleted. */
+export const ITEM_CLOSED_MESSAGE =
+  "Este anúncio foi encerrado no Mercado Livre e saiu do ar. Para vender de novo, clique em Tentar de novo: o SellBridge cria um anúncio novo.";
 
 const ITEM_NOT_OPEN_MESSAGE =
   "O Mercado Livre só aceita mudanças em anúncios ativos ou pausados, e este não está assim agora (pode ter sido encerrado, excluído ou estar em revisão). Confira o anúncio no Mercado Livre.";
@@ -169,18 +222,54 @@ export function blockingCauses(body: unknown): MercadoLivreCause[] {
   return causes.data.filter((cause) => cause.type === "error");
 }
 
+/** "Permissões funcionais", read on 2026-12-07: the app lacks the permission for the resource. */
+const POLICY_REFUSAL_CODE = "PA_UNAUTHORIZED_RESULT_FROM_POLICIES";
+
+// Neutral on purpose: the reseller gets an action, the diagnosis goes to Problemas (07/12/2026).
+const POLICY_REFUSAL_MESSAGE =
+  "O Mercado Livre não autorizou esta consulta para a sua loja. Conecte a loja de novo em Lojas. Se continuar, fale com o Suporte.";
+
+/** Whether Mercado Livre refused for a functional permission the app lacks. */
+export function isMercadoLivrePolicyRefusal(body: unknown): boolean {
+  const parsed = errorBodySchema.safeParse(body);
+  return parsed.success && parsed.data.code === POLICY_REFUSAL_CODE;
+}
+
+/**
+ * Shown when the store's account has no Mercado Envios 2: Mercado Livre enables it per account
+ * (developers.mercadolivre.com.br/pt_br/mercado-envios-2, read 07/12/2026), only the seller can.
+ */
+export const MERCADO_ENVIOS_OFF_MESSAGE =
+  "A sua conta do Mercado Livre está sem o Mercado Envios ativado. Entre no Mercado Livre com a conta desta loja, ative o Mercado Envios em envios.mercadolivre.com.br e volte aqui.";
+
+/** Seen in production on 2026-12-06 on `shipping_options/free`: "user 123 does Not have me2 enabled". */
+const MERCADO_ENVIOS_OFF_REFUSAL = /does not have me2 enabled/i;
+
+function isMercadoEnviosOffRefusal(body: unknown): boolean {
+  const parsed = errorBodySchema.safeParse(body);
+  return parsed.success && MERCADO_ENVIOS_OFF_REFUSAL.test(parsed.data.message ?? "");
+}
+
 /** The message a refusal reaches the reseller with (and the listing card shows). */
 export function explainMercadoLivreError(body: unknown, status: number): string {
+  if (isMercadoLivrePolicyRefusal(body)) {
+    return POLICY_REFUSAL_MESSAGE;
+  }
   const stateRefusal = itemStateRefusal(body);
   if (stateRefusal !== null) {
     return stateRefusal;
   }
+  if (isMercadoEnviosOffRefusal(body)) {
+    return MERCADO_ENVIOS_OFF_MESSAGE;
+  }
   const blocking = blockingCauses(body);
   if (blocking.length > 0) {
-    return blocking.slice(0, SHOWN_ERRORS).map(explainCause).join(" ");
+    // Two unexplained causes give the same sentence; it is said once.
+    const explanations = new Set(blocking.slice(0, SHOWN_ERRORS).map(explainCause));
+    return [...explanations].join(" ");
   }
-  const parsed = errorBodySchema.safeParse(body);
-  const code = codeForSupport(parsed.success ? parsed.data.error : undefined);
-  const named = code === null ? "" : ` (código ${code})`;
-  return `O Mercado Livre respondeu com erro ${status}${named}. Tente de novo; se continuar, fale com o suporte.`;
+  if (status >= SERVER_FAILURE_STATUS || status === TOO_MANY_REQUESTS_STATUS) {
+    return NO_ANSWER;
+  }
+  return GENERIC_REFUSAL;
 }

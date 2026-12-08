@@ -122,6 +122,30 @@ async function inspectWeb() {
   assert.equal(rejected.status, 413);
 }
 
+// A native module copied into the server bundle can no longer find its platform binary, so the
+// web must load the image library from node_modules and turn a real image around with it.
+async function inspectWebImageLibrary() {
+  const assert = (await import("node:assert/strict")).default;
+  const fs = await import("node:fs");
+  const path = await import("node:path");
+  const { createRequire } = await import("node:module");
+  const serverFiles = fs
+    .readdirSync("dist/server", { recursive: true })
+    .filter((name) => name.endsWith(".js"));
+  for (const name of serverFiles) {
+    const source = fs.readFileSync(path.join("dist/server", name), "utf8");
+    assert.equal(source.includes("@img/sharp-"), false, name + " bundles the image library");
+  }
+  const sharp = createRequire(path.resolve("dist/server/server.js"))("sharp");
+  const png = await sharp({
+    create: { width: 8, height: 8, channels: 3, background: "#ffffff" },
+  })
+    .png()
+    .toBuffer();
+  const webp = await sharp(png).webp().toBuffer();
+  assert.equal((await sharp(webp).metadata()).format, "webp");
+}
+
 try {
   await ensureImage("postgres:18-alpine");
   await ensureImage("redis:8-alpine");
@@ -203,6 +227,14 @@ try {
     "--input-type=module",
     "-e",
     "(" + inspectWeb.toString() + ")()",
+  ]);
+  await docker([
+    "exec",
+    names.web,
+    "node",
+    "--input-type=module",
+    "-e",
+    "(" + inspectWebImageLibrary.toString() + ")()",
   ]);
   const expectedQueues = JSON.parse(
     await docker([

@@ -56,6 +56,11 @@ const serverEnvironmentShape = z.object({
     )
     .pipe(z.array(z.url().transform((origin) => new URL(origin).origin))),
   BETTER_AUTH_SECRET: z.string().min(32, "deve ter ao menos 32 caracteres"),
+  /**
+   * Second lock on the admin "Custos de IA" tab, typed before any cost is sent. Unset, the tab
+   * stays locked and says so; the value lives only here because the repository is public.
+   */
+  ADMIN_AI_COSTS_PASSWORD: z.string().trim().min(1).optional(),
   TOKEN_ENCRYPTION_KEY: tokenEncryptionKeyEnvironmentSchema,
   /**
    * Mercado Livre commission the previews estimate before an order reports the real one. Its
@@ -114,6 +119,8 @@ const serverEnvironmentShape = z.object({
     .regex(/^\d{0,10}$/, "deve ser o número do parceiro")
     .optional(),
   SHOPEE_PARTNER_KEY: z.string().optional(),
+  /** Live Push Partner Key from Set Push in the console: Shopee signs live pushes with it. */
+  SHOPEE_PUSH_PARTNER_KEY: z.string().optional(),
   SHOPEE_SANDBOX: booleanFlagEnvironmentSchema,
   /**
    * Colour and size grids (decision of 19/11/2026): off until the whole path, from the supplier's

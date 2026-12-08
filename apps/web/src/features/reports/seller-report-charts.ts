@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import type {
   SellerReportCase,
   SellerReportCaseKind,
@@ -21,7 +22,7 @@ const PRODUCT_BARS = 5;
 const shortDate = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /** Revenue per store, this period against the previous one; a store sold in either shows. */

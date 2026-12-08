@@ -23,6 +23,7 @@ import {
   type ShopeeModelPublishOptions,
   type StoreCredentials,
   marketplaceError,
+  refusalFixedBy,
 } from "@sellbridge/marketplaces";
 import { colorInBlingName } from "@sellbridge/marketplaces/bling";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
@@ -35,6 +36,10 @@ import { hasErrorCode, userMessageOr } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { readProductFiscal } from "@sellbridge/shared/product-fiscal";
 import { shippingWeightGrams } from "@sellbridge/shared/shipping-weight";
+import {
+  readShopeeAttributeAnswers,
+  type ShopeeAttributeAnswer,
+} from "@sellbridge/shared/shopee-attributes";
 import { youtubeVideoId } from "@sellbridge/shared/product-sale-terms";
 import { publishListingJobSchema } from "@sellbridge/shared/queues";
 import { SUPPLIER_WITHOUT_RECEIVING_MESSAGE } from "@sellbridge/shared/receiving-rules";
@@ -45,6 +50,13 @@ import {
   storeRateKey,
 } from "../lib/store-access.ts";
 import type { JobContext } from "../lib/job-context.ts";
+import { createKeyedSerializer } from "../lib/keyed-serializer.ts";
+import {
+  AI_COVER_HELD_REASON,
+  AI_COVER_WAITING_REASON,
+  type AiCoverDependencies,
+  prepareAiCover,
+} from "./listing-ai-cover.ts";
 import { reconcilePublicationStock, unitsToSend } from "./publication-stock.ts";
 
 export interface PublishDependencies {
@@ -57,10 +69,13 @@ export interface PublishDependencies {
   safetyUnits: number;
   /** Units Shopee listings show on top of the real ones (SHOPEE_SHOWCASE_UNITS). */
   showcaseUnits: number;
+  /** Makes the AI cover a listing goes out with; without it, listings keep their photos. */
+  aiCover?: AiCoverDependencies | undefined;
 }
 
 /** `not_pending`: another job owns the target, or it already failed or is paused. */
-export type PublishOutcome = "published" | "paused" | "already_published" | "not_pending";
+export type PublishOutcome =
+  "published" | "paused" | "already_published" | "not_pending" | "waiting_for_cover";
 
 const UNEXPECTED_FAILURE_REASON =
   "A publicação falhou por um erro do SellBridge. Clique em Tentar de novo; se continuar, fale com o suporte.";
@@ -76,6 +91,85 @@ async function loadTarget(dependencies: PublishDependencies, tenantId: string, t
     }
     throw error;
   }
+}
+
+type CoverGate =
+  { readonly kind: "go" } | { readonly kind: "waiting" | "held"; readonly cause: string | null };
+
+const COVER_READY: CoverGate = { kind: "go" };
+
+/** Puts the AI cover on the listing before it goes out, or says why it must wait or stop. */
+async function coverGate(
+  dependencies: PublishDependencies,
+  row: TargetForPublishing,
+): Promise<CoverGate> {
+  if (dependencies.aiCover === undefined) {
+    return COVER_READY;
+  }
+
+  const outcome = await prepareAiCover(dependencies.aiCover, {
+    tenantId: row.listing.tenantId,
+    listingId: row.listing.id,
+    productId: row.product.id,
+    listingImageUrls: row.listing.imageUrls,
+    supplierImageUrls: row.product.imageUrls,
+    coverTriesFrom: row.target.coverTriesFrom,
+  });
+
+  if (outcome.kind === "waiting" || outcome.kind === "held") {
+    return outcome;
+  }
+
+  return COVER_READY;
+}
+
+/** Prepares the AI cover of every product of a Shopee group, which goes out as one item. */
+async function groupCoverGate(
+  dependencies: PublishDependencies,
+  tenantId: string,
+  groupId: string,
+): Promise<CoverGate> {
+  const rows = await getShopeeGroupTargets(dependencies.database, tenantId, groupId);
+  const gates = await Promise.all(rows.map((row) => coverGate(dependencies, row)));
+  return (
+    gates.find(({ kind }) => kind === "held") ??
+    gates.find(({ kind }) => kind === "waiting") ??
+    COVER_READY
+  );
+}
+
+/**
+ * Keeps a publication back until its AI cover exists (decision of 07/12/2026): it stays pending,
+ * so the publish recovery sweep runs it again, and it is logged once when it starts waiting.
+ */
+async function holdForCover(
+  dependencies: PublishDependencies,
+  row: TargetForPublishing,
+  gate: Exclude<CoverGate, { kind: "go" }>,
+): Promise<PublishOutcome> {
+  const context = {
+    tenantId: row.target.tenantId,
+    listingTargetId: row.target.id,
+    listingId: row.listing.id,
+    cause: gate.cause,
+  };
+
+  if (gate.kind === "held") {
+    logger.error("listing_ai.cover_gave_up", {
+      ...context,
+      reason: "A IA falhou várias vezes na foto da capa; o anúncio não foi publicado.",
+    });
+    return failPermanently(dependencies, row.target.id, AI_COVER_HELD_REASON);
+  }
+
+  if (row.target.errorReason !== AI_COVER_WAITING_REASON) {
+    logger.warn("listing_ai.cover_waiting", context);
+  }
+
+  await markTargetFailed(dependencies.database, row.target.id, AI_COVER_WAITING_REASON, {
+    final: false,
+  });
+  return "waiting_for_cover";
 }
 
 async function failPermanently(
@@ -133,6 +227,16 @@ function attributesWithNamedColor(product: TargetForPublishing["product"]): Reco
   return { ...stored, COLOR: color };
 }
 
+/** What the reseller answered for Shopee; unreadable stored answers are logged and dropped. */
+function shopeeAnswers(row: TargetForPublishing): ShopeeAttributeAnswer[] {
+  const answers = readShopeeAttributeAnswers(row.listing.shopeeAttributeAnswers);
+  if (answers === null) {
+    logger.warn("publish_listing.shopee_answers_unreadable", { listingId: row.listing.id });
+    return [];
+  }
+  return answers;
+}
+
 function toPublishProductInput(
   row: TargetForPublishing,
   dependencies: PublishDependencies,
@@ -148,6 +252,7 @@ function toPublishProductInput(
     // The gallery the reseller picked with AI photos wins over the supplier's.
     imageUrls: row.listing.imageUrls ?? row.product.imageUrls,
     mercadoLivreAttributes: attributesWithConfirmedOptions(row),
+    shopeeAttributeAnswers: shopeeAnswers(row),
     mercadoLivreCategoryId: row.product.mercadoLivreCategoryId,
     saleTerms: {
       warrantyType: row.product.warrantyType,
@@ -253,7 +358,10 @@ async function handlePublishFailure(attempt: PublishAttempt, error: unknown): Pr
   const reason = userMessageOr(error, UNEXPECTED_FAILURE_REASON);
   await handleStoreAuthError(dependencies.database, attempt.row.store, error);
   const isFinal = !isRetryableError(error) || job.attemptsMade + 1 >= job.maxAttempts;
-  await markTargetFailed(dependencies.database, listingTargetId, reason, { final: isFinal });
+  await markTargetFailed(dependencies.database, listingTargetId, reason, {
+    final: isFinal,
+    fixedBy: refusalFixedBy(error),
+  });
   logger.warn("listing.publish_failed", { tenantId, listingTargetId, reason, isFinal, error });
   if (isFinal) {
     throw new UnrecoverableError(reason);
@@ -343,11 +451,12 @@ function shopeeGroupOptions(
     variationsStarted: target.shopeeVariationStartedAt !== null,
     beforeCreate: () => setShopeeGroupProgress(database, claim, "creationStartedAt", true),
     creationRejected: () => setShopeeGroupProgress(database, claim, "creationStartedAt", false),
+    // Shopee was searched by the group's SKU in every status after the settle wait: the earlier
+    // creation never took, so the mark is cleared and the item created again, like a single
+    // listing. Keeping the mark failed every retry with the same message forever.
     creationAbsent: async () => {
-      throw marketplaceError(
-        "A Shopee ainda não localizou o anúncio anterior. Confira na Central do Vendedor antes de tentar de novo.",
-        { retryable: false },
-      );
+      logger.warn("listing.shopee_group_creation_absent", { groupId: claim.groupId });
+      await setShopeeGroupProgress(database, claim, "creationStartedAt", false);
     },
     beforeInitVariations: () =>
       setShopeeGroupProgress(database, claim, "shopeeVariationStartedAt", true),
@@ -457,8 +566,8 @@ async function publishClaimedShopeeGroup(
     const reason = userMessageOr(error, UNEXPECTED_FAILURE_REASON);
     await handleStoreAuthError(database, first.store, error);
     const final = !isRetryableError(error) || job.attemptsMade + 1 >= job.maxAttempts;
-    await markShopeeGroupFailed(database, claim, reason, final);
-    logger.warn("listing.shopee_group_failed", { tenantId, groupId, error, final });
+    await markShopeeGroupFailed(database, claim, { reason, final, fixedBy: refusalFixedBy(error) });
+    logger.warn("listing.shopee_group_failed", { tenantId, groupId, reason, error, final });
 
     if (final) {
       throw new UnrecoverableError(reason);
@@ -480,7 +589,27 @@ async function publishClaimedShopeeGroup(
   return "published";
 }
 
+async function publishShopeeGroup(
+  dependencies: PublishDependencies,
+  job: JobContext,
+  group: { readonly tenantId: string; readonly groupId: string; readonly storeKey: string },
+): Promise<PublishOutcome> {
+  const { tenantId, groupId, storeKey } = group;
+  await dependencies.acquireRateLimit(storeKey);
+  const claimed = await claimShopeeGroup(dependencies.database, tenantId, groupId);
+
+  if (!claimed) {
+    return "not_pending";
+  }
+
+  return publishClaimedShopeeGroup(dependencies, job, tenantId, groupId);
+}
+
 export function createPublishListingProcessor(dependencies: PublishDependencies) {
+  const oneGroupPerStore = createKeyedSerializer();
+  // Every target of a group has its own job; one of them publishes the whole group.
+  const groupsInLine = new Set<string>();
+
   return async function processPublishListing(job: JobContext): Promise<PublishOutcome> {
     const { tenantId, listingTargetId } = parsePublishJob(job);
     const row = await loadTarget(dependencies, tenantId, listingTargetId);
@@ -495,23 +624,35 @@ export function createPublishListingProcessor(dependencies: PublishDependencies)
       return skipped;
     }
 
-    if (row.target.shopeeGroupId !== null && row.store.marketplace === "shopee") {
-      await dependencies.acquireRateLimit(storeRateKey(row.store));
-      const claimed = await claimShopeeGroup(
-        dependencies.database,
-        tenantId,
-        row.target.shopeeGroupId,
-      );
-
-      if (!claimed) {
+    const groupId = row.target.shopeeGroupId;
+    if (groupId !== null && row.store.marketplace === "shopee") {
+      if (groupsInLine.has(groupId)) {
         return "not_pending";
       }
 
-      return publishClaimedShopeeGroup(dependencies, job, tenantId, row.target.shopeeGroupId);
+      // Shopee refused items created in a burst on one shop (2026-12-03): one group at a time.
+      const storeKey = storeRateKey(row.store);
+      groupsInLine.add(groupId);
+      try {
+        const gate = await groupCoverGate(dependencies, tenantId, groupId);
+        if (gate.kind !== "go") {
+          return await holdForCover(dependencies, row, gate);
+        }
+
+        return await oneGroupPerStore(storeKey, () =>
+          publishShopeeGroup(dependencies, job, { tenantId, groupId, storeKey }),
+        );
+      } finally {
+        groupsInLine.delete(groupId);
+      }
     }
 
     await requireSellable(dependencies, row);
     await requireCredentials(dependencies, row);
+    const gate = await coverGate(dependencies, row);
+    if (gate.kind !== "go") {
+      return holdForCover(dependencies, row, gate);
+    }
     const claimed = await claimWhenRateAllows(dependencies, row);
     if (!claimed) {
       return "not_pending";

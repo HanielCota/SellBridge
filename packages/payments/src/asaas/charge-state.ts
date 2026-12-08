@@ -18,6 +18,12 @@ const MONEY_TAKEN_STATUSES = new Set([
 
 const REFUNDING_STATUSES = new Set(["REFUND_REQUESTED", "REFUND_IN_PROGRESS"]);
 
+/**
+ * A refund an account with critical-action authorization on keeps until someone approves it in
+ * the Asaas panel (every subaccount refund in the sandbox on 06/12/2026, full or partial).
+ */
+const REFUND_AWAITING_AUTHORIZATION = "AWAITING_CRITICAL_ACTION_AUTHORIZATION";
+
 /** Why a guarantee ended that does not mean the supplier got the money. */
 const ESCROW_ENDINGS_WITHOUT_RELEASE = new Set(["PAYMENT_REFUNDED", "CHARGEBACK"]);
 
@@ -69,8 +75,14 @@ function escrowExpiry(expirationDate: string | null | undefined): Date {
   throw new RangeError(`Asaas escrow expiration date is not a date: ${expirationDate}`);
 }
 
-/** An unknown guarantee status counts as ended: SellBridge never acts twice on the money. */
-function escrowGuarantee(escrow: NonNullable<AsaasPayment["escrow"]>): EscrowGuarantee {
+/**
+ * An unknown guarantee status counts as ended: SellBridge never acts twice on the money. A
+ * guarantee Asaas lists before giving it a deadline is read as none yet; the next reading has it.
+ */
+function escrowGuarantee(escrow: NonNullable<AsaasPayment["escrow"]>): EscrowGuarantee | null {
+  if (escrow.expirationDate === null || escrow.expirationDate === undefined) {
+    return null;
+  }
   return {
     status: escrow.status === "ACTIVE" ? "active" : "done",
     expiresAt: escrowExpiry(escrow.expirationDate),
@@ -90,9 +102,32 @@ export interface AsaasChargeState {
   readonly refundDone: boolean;
   /** Asaas is already giving the money back: asking again would be refused. */
   readonly refundInProgress: boolean;
+  /**
+   * The money of the refunds Asaas keeps until someone authorizes them in its panel, in cents, or
+   * null when none waits for that.
+   */
+  readonly refundAwaitingAuthorizationCents: number | null;
   /** The guarantee ended because the money went back to the buyer, not to the supplier. */
   readonly escrowEndedWithoutRelease: boolean;
   readonly paymentMethod: string | null;
+}
+
+/** A refund listed without its value counts as the whole charge: the team checks it in Asaas. */
+function refundAwaitingAuthorizationCents(payment: AsaasPayment): number | null {
+  const waiting = (payment.refunds ?? []).filter(
+    (refund) => refund.status === REFUND_AWAITING_AUTHORIZATION,
+  );
+  if (waiting.length === 0) {
+    return null;
+  }
+  let totalCents = 0;
+  for (const refund of waiting) {
+    if (refund.value === null || refund.value === undefined) {
+      return centsFromAsaasValue(payment.value);
+    }
+    totalCents += centsFromAsaasValue(refund.value);
+  }
+  return totalCents;
 }
 
 /**
@@ -118,6 +153,7 @@ export function asaasChargeState(payment: AsaasPayment): AsaasChargeState {
     refundInProgress:
       REFUNDING_STATUSES.has(payment.status) ||
       refunds.some((refund) => refund.status !== "DONE" && refund.status !== "CANCELLED"),
+    refundAwaitingAuthorizationCents: refundAwaitingAuthorizationCents(payment),
     escrowEndedWithoutRelease: ESCROW_ENDINGS_WITHOUT_RELEASE.has(
       payment.escrow?.finishReason ?? "",
     ),
@@ -149,6 +185,22 @@ export function directChargeRefusal(charge: AsaasPayment, walletId: string): str
   return null;
 }
 
+/** The id of SellBridge's share in the charge's split, or null when it has none. */
+export function platformSplitId(charge: AsaasPayment, walletId: string): string | null {
+  const share = (charge.split ?? []).find((entry) => entry.walletId === walletId);
+  return share?.id ?? null;
+}
+
+/**
+ * What Asaas lists as given back from the charge, in cents, a refund still in progress included:
+ * it was asked and must not be asked twice. Cancelled refunds do not count.
+ */
+export function refundedCents(charge: AsaasPayment): number {
+  return (charge.refunds ?? [])
+    .filter((refund) => refund.status !== "CANCELLED")
+    .reduce((total, refund) => total + centsFromAsaasValue(refund.value ?? 0), 0);
+}
+
 /** SellBridge's share in the charge's split, in cents (zero when it has none). */
 export function platformShareCents(charge: AsaasPayment, walletId: string): number {
   const share = (charge.split ?? []).find((entry) => entry.walletId === walletId);
@@ -175,11 +227,11 @@ export function asaasFeeCents(charge: AsaasPayment): number | null {
 /** The charge asks for exactly the parcel's amount, with SellBridge's fee in its split. */
 export function chargeMatchesParcel(
   charge: AsaasPayment,
-  parcel: { amountCents: number; platformFeeCents: number },
+  parcel: { amountCents: number; platformFeeCents: number; payerFeeCents: number },
   walletId: string,
 ): boolean {
   return (
-    centsFromAsaasValue(charge.value) === parcel.amountCents &&
+    centsFromAsaasValue(charge.value) === parcel.amountCents + parcel.payerFeeCents &&
     platformShareCents(charge, walletId) === parcel.platformFeeCents
   );
 }

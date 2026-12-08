@@ -6,7 +6,7 @@ import {
 } from "@sellbridge/database/repositories";
 import { readPlanCharges, type AsaasSettings } from "@sellbridge/payments/asaas";
 import { logger } from "@sellbridge/shared/logger";
-import { brazilDateOf } from "@sellbridge/shared/report-period";
+import { brazilDay } from "@sellbridge/shared/brazil-time";
 
 /** The job's name on the supplier payments queue, which already runs one job at a time. */
 export const PLAN_CHARGES_JOB = "read-plan-charges";
@@ -54,7 +54,7 @@ export function createPlanChargesProcessor(dependencies: PlanChargesDependencies
         },
         {
           apiKey: settings.apiKey,
-          createdSince: brazilDateOf(new Date(now.getTime() - LOOKBACK_IN_MS)),
+          createdSince: brazilDay(new Date(now.getTime() - LOOKBACK_IN_MS)),
           maxPages: MAX_CHARGE_PAGES,
         },
       ),

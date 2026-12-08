@@ -5,6 +5,7 @@ export * from "./errors.ts";
 export * from "./http.ts";
 export * from "./registry.ts";
 export { downloadPublicImage } from "./tiktok-shop/image-download.ts";
+export { photoDifference } from "./images/photo-difference.ts";
 export { resolveHostWithDns } from "./tiktok-shop/images.ts";
 export type { MercadoLivreConfig } from "./mercado-livre/client.ts";
 export { createMercadoLivreConnector } from "./mercado-livre/mercado-livre-connector.ts";
@@ -43,10 +44,12 @@ export {
 export {
   createShopeeConnector,
   getShopeeShippingLabel,
+  readShopeeAttributeQuestions,
   readShopeeBuyerBilling,
   readShopeePickupOptions,
   readShopeeSaleInvoice,
   readShopeeSalePayments,
+  type ShopeeAttributeQuestion,
   type ShopeeConfig,
   uploadShopeeSaleInvoice,
 } from "./shopee/shopee-connector.ts";
@@ -62,7 +65,8 @@ export {
   type ShopeePickupOptions,
 } from "./shopee/shipping.ts";
 export { SHOPEE_IGNORED_TOPIC } from "./shopee/webhook.ts";
-export { SHOPEE_ITEM_BLOCKED_MESSAGE } from "./shopee/error-messages.ts";
+export { MERCADO_ENVIOS_OFF_MESSAGE } from "./mercado-livre/error-messages.ts";
+export { explainShopeeError, SHOPEE_ITEM_BLOCKED_MESSAGE } from "./shopee/error-messages.ts";
 export {
   createTikTokShopConnector,
   getTikTokShopShippingLabel,
@@ -87,3 +91,4 @@ export {
   type MarketplaceQuestionStatus,
 } from "./mercado-livre/questions.ts";
 export { parseMercadoLivreNotice, type MercadoLivreNotice } from "./mercado-livre/webhook.ts";
+export { readMercadoLivreItemEnding } from "./mercado-livre/item-state.ts";

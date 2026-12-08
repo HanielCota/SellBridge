@@ -110,10 +110,10 @@ function PublishLink({ store }: { store: StoreWithActivity }) {
       <Link
         to="/catalogo"
         search={{ store: store.id }}
-        aria-label={`Publicar produtos em ${store.shopName}`}
+        aria-label={`Nova publicação em ${store.shopName}`}
       >
         <Icon icon={PublishIcon} weight="bold" aria-hidden="true" />
-        Publicar
+        Nova publicação
       </Link>
     </Button>
   );

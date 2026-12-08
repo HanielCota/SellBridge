@@ -3,10 +3,11 @@ import {
   completeListingAiDraft,
   failListingAiDraft,
   findListingAiDraftJob,
+  listEarlierListingAiPhotos,
   type ListingAiDraftFailure,
   type ListingAiDraftUsage,
 } from "@sellbridge/database/repositories";
-import { downloadPublicImage, resolveHostWithDns } from "@sellbridge/marketplaces";
+import { downloadPublicImage, photoDifference, resolveHostWithDns } from "@sellbridge/marketplaces";
 import { logger } from "@sellbridge/shared/logger";
 import { hostnameWithoutBrackets, isNonPublicAddress } from "@sellbridge/shared/network-address";
 import { listingAiDraftJobSchema } from "@sellbridge/shared/queues";
@@ -19,6 +20,13 @@ import {
   type ListingAiProviderKeys,
   type PhotoRequest,
 } from "../lib/listing-ai-provider.ts";
+import {
+  COVER_RETRY_ANGLES,
+  COVER_TOO_SIMILAR_BELOW,
+  type PhotoReference,
+  photoUnlikeEarlier,
+  SAME_SCENE_TOO_SIMILAR_BELOW,
+} from "./listing-ai-photo-check.ts";
 
 const DESCRIPTION_APPROACHES = [
   "Start with the product's main function and organize the supporting details by topic.",
@@ -43,10 +51,15 @@ type Outcome =
   | { kind: "ready"; result: Parameters<typeof completeListingAiDraft>[2] }
   | { kind: "failed"; reason: ListingAiDraftFailure; usage: ListingAiDraftUsage | null };
 
-/** The cover always goes on white from the front; other photos keep their scene. */
+/**
+ * The cover always goes on white from a turned angle, so it never repeats the supplier's
+ * straight-on photo (decision of 04/12/2026); other photos keep their scene.
+ */
+const COVER_ANGLE: CameraAngle = "threeQuarter";
+
 export function photoRequestFor(position: number, attempt: number): PhotoRequest {
   if (position === 0) {
-    return { angle: "front", whiteBackground: true };
+    return { angle: COVER_ANGLE, whiteBackground: true };
   }
 
   return {
@@ -78,9 +91,14 @@ async function loadSourcePhoto(download: DownloadImage, source: string | null) {
   return catalogPhoto(response.bytes);
 }
 
+/** Attempt 0 (the automatic run) takes the first approach, so each paid attempt tries another. */
+export function descriptionApproachFor(attempt: number): string | undefined {
+  return DESCRIPTION_APPROACHES[attempt % DESCRIPTION_APPROACHES.length];
+}
+
 async function describe(provider: Provider, draft: DraftJob): Promise<Outcome> {
   const source = draft.productDescription.trim();
-  const approach = DESCRIPTION_APPROACHES[(draft.attempt - 1) % DESCRIPTION_APPROACHES.length];
+  const approach = descriptionApproachFor(draft.attempt);
 
   if (source === "" || approach === undefined) {
     return { kind: "failed", reason: "generation_failed", usage: null };
@@ -95,7 +113,42 @@ async function describe(provider: Provider, draft: DraftJob): Promise<Outcome> {
   return { kind: "ready", result: { ...usage, description: value } };
 }
 
+/** A gallery photo that repeats tries the angles its attempts did not ask for, in order. */
+function retryAnglesFor(photo: PhotoRequest): readonly CameraAngle[] {
+  if (photo.whiteBackground) {
+    return COVER_RETRY_ANGLES;
+  }
+
+  return GALLERY_ANGLES.filter((angle) => angle !== photo.angle);
+}
+
+async function referencesFor(
+  database: Database,
+  draft: DraftJob,
+  supplierPhoto: Uint8Array,
+): Promise<PhotoReference[]> {
+  const earlier = await listEarlierListingAiPhotos(database, {
+    tenantId: draft.tenantId,
+    productId: draft.supplierProductId,
+    photoPosition: draft.photoPosition,
+    exceptId: draft.id,
+  });
+  const supplier: PhotoReference = {
+    kind: "supplier",
+    image: supplierPhoto,
+    tooSimilarBelow:
+      draft.photoPosition === 0 ? COVER_TOO_SIMILAR_BELOW : SAME_SCENE_TOO_SIMILAR_BELOW,
+  };
+  const attempts = earlier.flatMap(({ image }): PhotoReference[] =>
+    image === null
+      ? []
+      : [{ kind: "earlier_attempt", image, tooSimilarBelow: SAME_SCENE_TOO_SIMILAR_BELOW }],
+  );
+  return [supplier, ...attempts];
+}
+
 async function photograph(
+  database: Database,
   provider: Provider,
   download: DownloadImage,
   draft: DraftJob,
@@ -107,7 +160,14 @@ async function photograph(
   }
 
   const photo = photoRequestFor(draft.photoPosition, draft.attempt);
-  const { value, usage } = await provider.image(reference, photo);
+  const { value, usage } = await photoUnlikeEarlier({
+    draftId: draft.id,
+    firstAngle: photo.angle,
+    retryAngles: retryAnglesFor(photo),
+    references: await referencesFor(database, draft, reference.bytes),
+    generate: (angle) => provider.image(reference, { ...photo, angle }),
+    difference: photoDifference,
+  });
 
   if (value === null) {
     return { kind: "failed", reason: "generation_failed", usage };
@@ -118,6 +178,12 @@ async function photograph(
 
 async function generate(dependencies: ListingAiDraftDependencies, draft: DraftJob) {
   if (dependencies.keys === null) {
+    logger.error("listing_ai.provider_not_configured", {
+      draftId: draft.id,
+      tenantId: draft.tenantId,
+      kind: draft.kind,
+      reason: "As chaves da IA dos anúncios não estão configuradas no robô.",
+    });
     return { kind: "failed", reason: "not_configured", usage: null } satisfies Outcome;
   }
 
@@ -128,21 +194,39 @@ async function generate(dependencies: ListingAiDraftDependencies, draft: DraftJo
   }
 
   const download = dependencies.downloadImage ?? downloadPublicImage(resolveHostWithDns);
-  return photograph(provider, download, draft);
+  return photograph(dependencies.database, provider, download, draft);
 }
+
+/** The team screens say which AI failed by what it does, never by the service name. */
+const AI_LABELS: Record<ListingAiProviderError["provider"], string> = {
+  DeepSeek: "IA de texto",
+  OpenAI: "IA de imagem",
+};
 
 /**
  * No credit or a refused key stop every reseller until the team acts, so they are logged as
- * errors and land in the admin "Problemas" tab; anything else is a warning.
+ * errors and land in the admin "Problemas" tab; anything else is a warning. The provider's own
+ * error code and type go along, so the team can tell a credit from a rate limit.
  */
 function failureOf(error: unknown, draft: DraftJob): ListingAiDraftFailure {
-  const context = { draftId: draft.id, tenantId: draft.tenantId, kind: draft.kind };
+  const context = {
+    draftId: draft.id,
+    tenantId: draft.tenantId,
+    kind: draft.kind,
+    ...(error instanceof ListingAiProviderError
+      ? {
+          provider: error.provider,
+          status: error.status,
+          providerCode: error.errorCode.code,
+          providerType: error.errorCode.type,
+        }
+      : {}),
+  };
 
   if (error instanceof ListingAiProviderError && error.refusal === "out_of_credit") {
     logger.error("listing_ai.provider_out_of_credit", {
       ...context,
-      provider: error.provider,
-      reason: `A ${error.provider} recusou por falta de crédito. Recarregue a conta da IA.`,
+      reason: `IA sem crédito: a ${AI_LABELS[error.provider]} recusou. Recarregue a conta da ${AI_LABELS[error.provider]}.`,
     });
     return "out_of_credit";
   }
@@ -150,11 +234,14 @@ function failureOf(error: unknown, draft: DraftJob): ListingAiDraftFailure {
   if (error instanceof ListingAiProviderError && error.refusal === "key_refused") {
     logger.error("listing_ai.provider_key_refused", {
       ...context,
-      provider: error.provider,
-      status: error.status,
-      reason: `A ${error.provider} recusou a chave da IA. Confira a chave no robô.`,
+      reason: `A ${AI_LABELS[error.provider]} recusou a chave. Confira a chave no robô.`,
     });
     return "not_configured";
+  }
+
+  if (error instanceof ListingAiProviderError && error.refusal === "rate_limited") {
+    logger.warn("listing_ai.provider_rate_limited", { ...context });
+    return "rate_limited";
   }
 
   logger.warn("listing_ai.draft_failed", {

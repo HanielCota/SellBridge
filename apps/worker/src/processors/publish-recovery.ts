@@ -1,11 +1,13 @@
 import type { Database } from "@sellbridge/database";
 import {
   failStalledPublications,
+  findListingsHeldWithoutAiCredit,
   findStalePendingTargets,
   type StalePendingTarget,
 } from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
 import type { PublishListingJob } from "@sellbridge/shared/queues";
+import { AI_COVER_WAITING_REASON } from "./listing-ai-cover.ts";
 
 /** Longer than every retry backoff of a publish job (5 + 10 + 20 + 40 s), with room to spare. */
 const STALE_PENDING_MILLISECONDS = 10 * 60 * 1000;
@@ -34,6 +36,7 @@ export interface PublishRecoveryDependencies {
 export interface PublishRecoveryResult {
   readonly requeued: number;
   readonly failed: number;
+  readonly heldWithoutCredit: number;
 }
 
 function millisecondsBefore(now: Date, milliseconds: number): Date {
@@ -66,11 +69,49 @@ async function failStalledPublishing(
   dependencies: PublishRecoveryDependencies,
   now: Date,
 ): Promise<number> {
-  return failStalledPublications(
+  const stalled = await failStalledPublications(
     dependencies.database,
     millisecondsBefore(now, STALLED_PUBLISHING_MILLISECONDS),
     STALLED_PUBLISHING_REASON,
   );
+  // One line per target: support must see which listing may exist on the marketplace unsaved.
+  for (const { tenantId, listingTargetId, storeId } of stalled) {
+    logger.warn("listing.publication_stalled", {
+      tenantId,
+      listingTargetId,
+      storeConnectionId: storeId,
+      reason: STALLED_PUBLISHING_REASON,
+    });
+  }
+  return stalled.length;
+}
+
+function heldListings(held: number): string {
+  if (held === 1) {
+    return "1 anúncio parado";
+  }
+
+  return `${held} anúncios parados`;
+}
+
+/**
+ * One loud notice for the team while publications wait for AI covers the credit cannot pay for;
+ * the count is in the message, which Problemas keeps up to date on its single row.
+ */
+async function reportListingsHeldWithoutCredit(database: Database): Promise<number> {
+  const { creditRanOut, held } = await findListingsHeldWithoutAiCredit(
+    database,
+    AI_COVER_WAITING_REASON,
+  );
+
+  if (creditRanOut && held > 0) {
+    logger.error("listing_ai.listings_held_without_credit", {
+      held,
+      reason: `IA sem crédito: ${heldListings(held)} esperando a foto da capa. Recarregue a conta da IA de imagem; eles saem sozinhos depois.`,
+    });
+  }
+
+  return held;
 }
 
 /**
@@ -83,9 +124,10 @@ export function createPublishRecoveryProcessor(dependencies: PublishRecoveryDepe
     const now = dependencies.now?.() ?? new Date();
     const requeued = await requeueStalePending(dependencies, now);
     const failed = await failStalledPublishing(dependencies, now);
+    const heldWithoutCredit = await reportListingsHeldWithoutCredit(dependencies.database);
     if (requeued > 0 || failed > 0) {
       logger.warn("listing.publications_recovered", { requeued, failed });
     }
-    return { requeued, failed };
+    return { requeued, failed, heldWithoutCredit };
   };
 }

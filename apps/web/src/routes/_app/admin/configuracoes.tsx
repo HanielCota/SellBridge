@@ -1,7 +1,6 @@
 import { hasStaffPermission } from "@sellbridge/shared/staff-access";
 import { createFileRoute, redirect } from "@tanstack/react-router";
 import { DispatchCutoffCard } from "@/components/admin-settings/dispatch-cutoff-card";
-import { ListingAiCosts } from "@/components/admin-settings/listing-ai-costs";
 import { ContractSigningCard } from "@/components/admin-settings/contract-signing-card";
 import { RequireReceivingAccountCard } from "@/components/admin-settings/require-receiving-account-card";
 import { ReceivingRulesCard } from "@/components/admin-settings/receiving-rules-card";
@@ -36,10 +35,7 @@ export const Route = createFileRoute("/_app/admin/configuracoes")({
  */
 function SettingsPage() {
   return (
-    <AdminPage
-      title="Configurações"
-      description="Gerencie as regras da plataforma e acompanhe os custos de publicação."
-    >
+    <AdminPage title="Configurações" description="Gerencie as regras da plataforma.">
       <AdminSections>
         <AdminSection
           title="Recebimento"
@@ -63,7 +59,6 @@ function SettingsPage() {
           <ReturnAnswerDaysCard />
         </AdminSection>
       </AdminSections>
-      <ListingAiCosts />
     </AdminPage>
   );
 }

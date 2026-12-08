@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import type {
   OrderFinancialRow,
   SalesSummary,
@@ -18,7 +19,7 @@ const orderTimeFormatter = new Intl.DateTimeFormat("pt-BR", {
   month: "2-digit",
   hour: "2-digit",
   minute: "2-digit",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 function plural(count: number, one: string, many: string): string {
@@ -136,11 +137,11 @@ export function ReportPreview({
 
 function StatementFootnote({ summary }: { summary: SalesSummary }) {
   if (summary.unpaidOrders === 0) {
-    return <>Nenhum pedido aguardando pagamento</>;
+    return <>Nenhum comprador com pagamento pendente</>;
   }
   return (
     <>
-      {plural(summary.unpaidOrders, "pedido aguardando", "pedidos aguardando")} pagamento ·{" "}
+      {plural(summary.unpaidOrders, "pedido esperando", "pedidos esperando")} o comprador pagar ·{" "}
       <span className="tabular-nums">{formatCents(summary.unpaidTotalCents)}</span>
     </>
   );

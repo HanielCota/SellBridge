@@ -4,12 +4,14 @@ import { toast } from "sonner";
 import { errorMessage } from "@/lib/errors";
 import { type CacheSnapshot, restoreQueries, snapshotQueries } from "@/lib/optimistic";
 import {
+  notifySupplierOfRefusalFn,
   resendDescriptions,
   retitleAndRetryListingFn,
   retryListings,
   setListingsPausedFn,
   updateListingPriceFn,
 } from "./listings.functions";
+import { removeListingOffMarketplaceFn } from "./listing-removal.functions";
 import { heldBelowPriceFloor } from "./resume-messages";
 
 function plural(count: number, one: string, many: string): string {
@@ -102,6 +104,24 @@ export function useBulkListingActions(onDone?: () => void) {
   };
 }
 
+/** "Remover publicação": takes a listing out of the stores where it is off the marketplace. */
+export function useRemoveListing(onRemoved: () => void) {
+  const refresh = useRefreshListings();
+  return useMutation({
+    mutationFn: (listingId: string) => removeListingOffMarketplaceFn({ data: { listingId } }),
+    onSuccess: async ({ removedTargets }) => {
+      toast.success(
+        removedTargets > 0
+          ? "Publicação removida. Quando quiser, publique o produto de novo pelo Catálogo."
+          : "Esta publicação já não está fora do ar em nenhuma loja.",
+      );
+      await refresh();
+      onRemoved();
+    },
+    onError: showError,
+  });
+}
+
 /** "Reenviar descrição" of a live listing whose description the marketplace refused (13.b). */
 export function useResendDescription() {
   const refresh = useRefreshListings();
@@ -156,5 +176,20 @@ export function useUpdatePrice(onSaved: () => void) {
       await refresh();
       onSaved();
     },
+  });
+}
+
+/** "Avisar o fornecedor": sends the supplier what its catalog lacks, then shows it was told. */
+export function useNotifySupplier() {
+  const refresh = useRefreshListings();
+  return useMutation({
+    mutationFn: (listingId: string) => notifySupplierOfRefusalFn({ data: { listingId } }),
+    onSuccess: async () => {
+      toast.success(
+        "Fornecedor avisado. Quando ele corrigir o cadastro, clique em Tentar de novo.",
+      );
+      await refresh();
+    },
+    onError: showError,
   });
 }

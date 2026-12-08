@@ -98,7 +98,7 @@ test("the sidebar shows one area at a time and the picker goes to the other's ho
   await gotoHydrated(page, "/admin/clientes");
   await expectPageFits(page);
   const nav = sidebar(page);
-  for (const label of ["Clientes", "Desempenho do suporte", "Auditoria"]) {
+  for (const label of ["Clientes", /^Desempenho/, "Auditoria"]) {
     await expect(administration(page).getByRole("link", { name: label })).toBeVisible();
   }
   await expect(nav.getByRole("link", { name: "Visão geral", exact: true })).toHaveCount(0);
@@ -169,7 +169,7 @@ test("a team page under another one lights only its own item", async ({ page }) 
   await gotoHydrated(page, "/admin/chamados/metricas");
   const nav = administration(page);
   // The item is the open section ("true"); its first entry, Visão geral, is the page itself.
-  await expect(nav.getByRole("link", { name: "Desempenho do suporte" })).toHaveAttribute(
+  await expect(nav.getByRole("link", { name: /^Desempenho/ })).toHaveAttribute(
     "aria-current",
     "true",
   );
@@ -532,4 +532,23 @@ test("the admin ticket table keeps every column in view beside the sidebar", asy
     return box.scrollWidth - box.clientWidth;
   });
   expect(hiddenWidth).toBeLessThanOrEqual(0);
+
+  // A table at its exact minimum width fit on one machine and overflowed by 3px with the CI
+  // fonts: the rows must leave room to spare, not just fit.
+  const spareWidth = await table.evaluate((element) => {
+    const box = element.parentElement ?? element;
+    // A hidden copy squeezed to 1px grows back to the narrowest width its rows allow.
+    const squeezed = element.cloneNode(true);
+    if (squeezed instanceof HTMLElement) {
+      squeezed.style.position = "absolute";
+      squeezed.style.visibility = "hidden";
+      squeezed.style.width = "1px";
+      box.append(squeezed);
+      const minimum = squeezed.getBoundingClientRect().width;
+      squeezed.remove();
+      return box.clientWidth - minimum;
+    }
+    throw new Error("the ticket table could not be copied");
+  });
+  expect(spareWidth).toBeGreaterThanOrEqual(16);
 });

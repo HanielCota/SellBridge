@@ -50,6 +50,11 @@ const database = createTestDatabase();
 const RULES = { transition: null };
 const START = billingPlan("start");
 const DAY = 86_400_000;
+/**
+ * Recording twenty sales one after another took 1.9-3.4 s on this machine and passed 5 s when
+ * the gate ran on a busy Windows machine, so the default per-test budget is not enough here.
+ */
+const TWENTY_SALES_TIMEOUT_IN_MS = 15_000;
 
 /** Takes `amount` plan slots: listings live in one store, as the quota counts them. */
 async function fillLiveSlots(tenantId: string, storeId: string, amount: number) {
@@ -280,47 +285,51 @@ describe("tenant billing persistence", () => {
       }
     });
 
-    it("refuses a new store and a new listing once the free sales are used up", async () => {
-      const account = await accountCreatedAt(new Date());
-      try {
-        const { id: storeId } = await upsertStoreConnection(
-          database,
-          testStoreInput(account.tenantId, "used-up"),
-        );
-        await publishTestProduct(database, catalog.productId, [
-          { tenantId: account.tenantId, storeId },
-        ]);
-        for (const index of Array.from({ length: FREE_SALE_LIMIT }, (_, position) => position)) {
-          await upsertMarketplaceOrder(database, account.tenantId, storeId, {
-            externalOrderId: `used-up-${index}`,
-            status: "paid",
-            buyerName: "Test Buyer",
-            orderedAt: new Date(),
-            marketplaceFeeCents: 0,
-            totalCents: 2500,
-            items: [
-              {
-                externalListingId: `EXT-${catalog.productId}-${account.tenantId}`,
-                title: "Test sale",
-                quantity: 1,
-                unitPriceCents: 2500,
-              },
-            ],
-          });
-        }
-        const mayAdd = (resource: "stores" | "listings") =>
-          assertBillingCapacity(database, { tenantId: account.tenantId, rules: RULES, resource });
+    it(
+      "refuses a new store and a new listing once the free sales are used up",
+      { timeout: TWENTY_SALES_TIMEOUT_IN_MS },
+      async () => {
+        const account = await accountCreatedAt(new Date());
+        try {
+          const { id: storeId } = await upsertStoreConnection(
+            database,
+            testStoreInput(account.tenantId, "used-up"),
+          );
+          await publishTestProduct(database, catalog.productId, [
+            { tenantId: account.tenantId, storeId },
+          ]);
+          for (const index of Array.from({ length: FREE_SALE_LIMIT }, (_, position) => position)) {
+            await upsertMarketplaceOrder(database, account.tenantId, storeId, {
+              externalOrderId: `used-up-${index}`,
+              status: "paid",
+              buyerName: "Test Buyer",
+              orderedAt: new Date(),
+              marketplaceFeeCents: 0,
+              totalCents: 2500,
+              items: [
+                {
+                  externalListingId: `EXT-${catalog.productId}-${account.tenantId}`,
+                  title: "Test sale",
+                  quantity: 1,
+                  unitPriceCents: 2500,
+                },
+              ],
+            });
+          }
+          const mayAdd = (resource: "stores" | "listings") =>
+            assertBillingCapacity(database, { tenantId: account.tenantId, rules: RULES, resource });
 
-        await expect(mayAdd("stores")).rejects.toThrow(
-          "Para conectar lojas, escolha um plano em Assinatura.",
-        );
-        await expect(mayAdd("listings")).rejects.toThrow(
-          "Para publicar anúncios, escolha um plano em Assinatura.",
-        );
-      } finally {
-        await account.cleanup();
-      }
-    });
+          await expect(mayAdd("stores")).rejects.toThrow(
+            "Para conectar lojas, escolha um plano em Assinatura.",
+          );
+          await expect(mayAdd("listings")).rejects.toThrow(
+            "Para publicar anúncios, escolha um plano em Assinatura.",
+          );
+        } finally {
+          await account.cleanup();
+        }
+      },
+    );
 
     it("refuses a new store and a new listing to an account whose paid plan ended", async () => {
       const account = await accountCreatedAt(new Date());
@@ -487,6 +496,49 @@ it("gives the free sale back when a paid sale is cancelled or returned", async (
   }
 });
 
+it("keeps sales made before the store was connected out of the free sales", async () => {
+  const { tenantId, cleanup } = await accountCreatedAt(new Date());
+  try {
+    const { id: storeId } = await upsertStoreConnection(
+      database,
+      testStoreInput(tenantId, "older-sales"),
+    );
+    await publishTestProduct(database, catalog.productId, [{ tenantId, storeId }]);
+    const sale = (externalOrderId: string, status: "pending" | "paid", orderedAt: Date) =>
+      upsertMarketplaceOrder(database, tenantId, storeId, {
+        externalOrderId,
+        status,
+        buyerName: "Test Buyer",
+        orderedAt,
+        marketplaceFeeCents: 0,
+        totalCents: 2500,
+        items: [
+          {
+            externalListingId: `EXT-${catalog.productId}-${tenantId}`,
+            title: "Test sale",
+            quantity: 1,
+            unitPriceCents: 2500,
+          },
+        ],
+      });
+    const beforeConnection = new Date(Date.now() - 2 * DAY);
+
+    await sale("old-paid", "paid", beforeConnection);
+    await sale("old-pending", "pending", beforeConnection);
+    await sale("old-pending", "paid", beforeConnection);
+    const newSale = await sale("new-paid", "paid", new Date());
+
+    expect(await findBillingAccess(database, tenantId, RULES)).toEqual({
+      kind: "free",
+      salesUsed: 1,
+    });
+    const stored = await database.query.orders.findFirst({ where: eq(orders.id, newSale.orderId) });
+    expect(stored?.freeSaleSlot).toBe(1);
+  } finally {
+    await cleanup();
+  }
+});
+
 it("gives the free sale back when the parcels show the sale returned", async () => {
   const { tenantId, cleanup } = await accountCreatedAt(new Date());
   try {
@@ -524,102 +576,108 @@ it("gives the free sale back when the parcels show the sale returned", async () 
   }
 });
 
-it("enforces the 20-sale boundary across manual sales and marketplace orders", async () => {
-  const { tenantId, cleanup } = await accountCreatedAt(new Date());
-  try {
-    const { id: storeId } = await upsertStoreConnection(
-      database,
-      testStoreInput(tenantId, "sales"),
-    );
-    const manualStoreId = await ensureManualStore(database, tenantId, "shopee");
-    await publishTestProduct(database, catalog.productId, [{ tenantId, storeId }]);
-    const order = {
-      externalOrderId: "market-1",
-      buyerName: "Test Buyer",
-      orderedAt: new Date(),
-      marketplaceFeeCents: 0,
-      totalCents: 2500,
-      items: [
-        {
-          externalListingId: `EXT-${catalog.productId}-${tenantId}`,
-          title: "Test sale",
-          quantity: 1,
-          unitPriceCents: 2500,
-        },
-      ],
-    };
-    await upsertMarketplaceOrder(database, tenantId, storeId, { ...order, status: "pending" });
-    expect(await findBillingAccess(database, tenantId, RULES)).toEqual({
-      kind: "free",
-      salesUsed: 0,
-    });
-
-    const firstSale = await upsertMarketplaceOrder(database, tenantId, storeId, {
-      ...order,
-      status: "paid",
-    });
-    // A historical paid order may have received its slot from the status during backfill.
-    await database.update(orders).set({ paidAt: null }).where(eq(orders.id, firstSale.orderId));
-    await upsertMarketplaceOrder(database, tenantId, storeId, { ...order, status: "paid" });
-    expect(await findBillingAccess(database, tenantId, RULES)).toEqual({
-      kind: "free",
-      salesUsed: 1,
-    });
-
-    for (let slot = 2; slot < FREE_SALE_LIMIT; slot++) {
-      await upsertMarketplaceOrder(database, tenantId, storeId, {
-        ...order,
-        externalOrderId: `market-${slot}`,
-        status: "paid",
-      });
-    }
-
-    const record = (externalOrderId: string) =>
-      recordManualOrder(database, tenantId, manualStoreId, {
-        ...order,
-        externalOrderId,
+it(
+  "enforces the 20-sale boundary across manual sales and marketplace orders",
+  { timeout: TWENTY_SALES_TIMEOUT_IN_MS },
+  async () => {
+    const { tenantId, cleanup } = await accountCreatedAt(new Date());
+    try {
+      const { id: storeId } = await upsertStoreConnection(
+        database,
+        testStoreInput(tenantId, "sales"),
+      );
+      const manualStoreId = await ensureManualStore(database, tenantId, "shopee");
+      await publishTestProduct(database, catalog.productId, [{ tenantId, storeId }]);
+      const order = {
+        externalOrderId: "market-1",
+        buyerName: "Test Buyer",
+        orderedAt: new Date(),
+        marketplaceFeeCents: 0,
+        totalCents: 2500,
         items: [
           {
-            supplierProductId: catalog.productId,
+            externalListingId: `EXT-${catalog.productId}-${tenantId}`,
             title: "Test sale",
             quantity: 1,
             unitPriceCents: 2500,
-            costCents: 1000,
           },
         ],
-        billing: RULES,
+      };
+      await upsertMarketplaceOrder(database, tenantId, storeId, { ...order, status: "pending" });
+      expect(await findBillingAccess(database, tenantId, RULES)).toEqual({
+        kind: "free",
+        salesUsed: 0,
       });
-    const attempts = await Promise.allSettled([record("manual-1"), record("manual-2")]);
-    const admitted = attempts.find((attempt) => attempt.status === "fulfilled");
-    const rejected = attempts.find((attempt) => attempt.status === "rejected");
-    expect(rejected?.reason).toMatchObject({ code: "FORBIDDEN" });
-    expect(await findBillingAccess(database, tenantId, RULES)).toEqual({ kind: "none" });
 
-    const { orderId } = await upsertMarketplaceOrder(database, tenantId, storeId, {
-      ...order,
-      externalOrderId: "market-over-limit",
-      status: "paid",
-    });
-    expect(await database.query.orders.findFirst({ where: eq(orders.id, orderId) })).toMatchObject({
-      status: "paid",
-      freeSaleSlot: null,
-    });
-    const forward = (id: string) =>
-      forwardOrder(database, tenantId, { orderId: id, address: testAddress, notes: "" });
-    if (admitted === undefined) {
-      throw new Error("Missing final free order");
+      const firstSale = await upsertMarketplaceOrder(database, tenantId, storeId, {
+        ...order,
+        status: "paid",
+      });
+      // A historical paid order may have received its slot from the status during backfill.
+      await database.update(orders).set({ paidAt: null }).where(eq(orders.id, firstSale.orderId));
+      await upsertMarketplaceOrder(database, tenantId, storeId, { ...order, status: "paid" });
+      expect(await findBillingAccess(database, tenantId, RULES)).toEqual({
+        kind: "free",
+        salesUsed: 1,
+      });
+
+      for (let slot = 2; slot < FREE_SALE_LIMIT; slot++) {
+        await upsertMarketplaceOrder(database, tenantId, storeId, {
+          ...order,
+          externalOrderId: `market-${slot}`,
+          status: "paid",
+        });
+      }
+
+      const record = (externalOrderId: string) =>
+        recordManualOrder(database, tenantId, manualStoreId, {
+          ...order,
+          externalOrderId,
+          items: [
+            {
+              supplierProductId: catalog.productId,
+              title: "Test sale",
+              quantity: 1,
+              unitPriceCents: 2500,
+              costCents: 1000,
+            },
+          ],
+          billing: RULES,
+        });
+      const attempts = await Promise.allSettled([record("manual-1"), record("manual-2")]);
+      const admitted = attempts.find((attempt) => attempt.status === "fulfilled");
+      const rejected = attempts.find((attempt) => attempt.status === "rejected");
+      expect(rejected?.reason).toMatchObject({ code: "FORBIDDEN" });
+      expect(await findBillingAccess(database, tenantId, RULES)).toEqual({ kind: "none" });
+
+      const { orderId } = await upsertMarketplaceOrder(database, tenantId, storeId, {
+        ...order,
+        externalOrderId: "market-over-limit",
+        status: "paid",
+      });
+      expect(
+        await database.query.orders.findFirst({ where: eq(orders.id, orderId) }),
+      ).toMatchObject({
+        status: "paid",
+        freeSaleSlot: null,
+      });
+      const forward = (id: string) =>
+        forwardOrder(database, tenantId, { orderId: id, address: testAddress, notes: "" });
+      if (admitted === undefined) {
+        throw new Error("Missing final free order");
+      }
+
+      await expect(forward(admitted.value.orderId)).resolves.toHaveLength(1);
+      // The buyer already paid: the order reaches the supplier even with no plan left.
+      await expect(forward(orderId)).resolves.toHaveLength(1);
+
+      await grantTestPlan(database, tenantId, "essential");
+      await expect(record("paid-manual")).resolves.toMatchObject({ status: "created" });
+    } finally {
+      await cleanup();
     }
-
-    await expect(forward(admitted.value.orderId)).resolves.toHaveLength(1);
-    // The buyer already paid: the order reaches the supplier even with no plan left.
-    await expect(forward(orderId)).resolves.toHaveLength(1);
-
-    await grantTestPlan(database, tenantId, "essential");
-    await expect(record("paid-manual")).resolves.toMatchObject({ status: "created" });
-  } finally {
-    await cleanup();
-  }
-});
+  },
+);
 
 describe("subscription state from the provider", () => {
   it("applies a notice once and never lets an older read win", async () => {

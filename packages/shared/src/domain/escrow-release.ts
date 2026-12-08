@@ -21,6 +21,17 @@ const DAY_IN_MS = 24 * 60 * 60 * 1000;
 const REFUNDED_SHIPMENT_STATUSES = ["cancelled", "not_delivered", "returned"] as const;
 type RefundedShipmentStatus = (typeof REFUNDED_SHIPMENT_STATUSES)[number];
 
+/**
+ * A return that ended with the supplier owing the reseller, not yet paid back from this parcel's
+ * held money.
+ */
+export interface ReturnCreditHold {
+  /** What the supplier owes: the credited cost plus the return label, in cents. */
+  readonly owedCents: number;
+  /** The gateway refused the automatic refund: the team settles it by hand. */
+  readonly refundRefused: boolean;
+}
+
 /** The guarantee as the gateway reports it; null until the payment is received. */
 export interface EscrowGuarantee {
   readonly status: "active" | "done";
@@ -31,7 +42,10 @@ export interface EscrowHoldState {
   readonly shipmentStatus: FulfillmentStatus;
   /** The first delivery confirmed by the marketplace or the reseller; never by the supplier. */
   readonly deliveredAt: Date | null;
+  /** A return in review, or one closed with the supplier still owing the reseller. */
   readonly hasOpenReturnClaim: boolean;
+  /** The debt of a return closed with the supplier owing, still to come out of the held money. */
+  readonly returnCredit: ReturnCreditHold | null;
   /**
    * The reseller cancelled after the supplier accepted: the supplier may have posted already, so
    * the team decides instead of an automatic refund (Guilherme, 16/11/2026).
@@ -47,6 +61,8 @@ export interface EscrowHoldState {
 export type EscrowAction =
   | { readonly kind: "release" }
   | { readonly kind: "refund"; readonly reason: RefundedShipmentStatus | "team" }
+  /** Gives the reseller back what the supplier owes for a return, from the held money. */
+  | { readonly kind: "return_refund"; readonly owedCents: number }
   | {
       readonly kind: "wait";
       readonly reason: "not_delivered_yet" | "release_delay" | "escrow_not_started";
@@ -55,7 +71,8 @@ export type EscrowAction =
     }
   | {
       readonly kind: "paused";
-      readonly reason: "return_claim" | "chargeback" | "cancelled_after_accept";
+      readonly reason:
+        "return_claim" | "return_refund_refused" | "chargeback" | "cancelled_after_accept";
     }
   | { readonly kind: "finished" };
 
@@ -97,14 +114,28 @@ function deliveryAction(state: EscrowHoldState): EscrowAction {
 }
 
 /**
+ * A return closed with the supplier owing is paid back from the held money as soon as the gateway
+ * holds it (Guilherme, 05/12/2026); a refund the gateway refused waits for the team.
+ */
+function returnCreditAction(state: EscrowHoldState, credit: ReturnCreditHold): EscrowAction {
+  if (credit.refundRefused) {
+    return { kind: "paused", reason: "return_refund_refused" };
+  }
+  if (state.escrow === null) {
+    return { kind: "wait", reason: "escrow_not_started", until: null };
+  }
+  return { kind: "return_refund", owedCents: credit.owedCents };
+}
+
+/**
  * Decides what to do with a paid parcel's held money right now.
  *
  * @remarks
  * Order matters: a guarantee the gateway already ended stays ended; a card dispute stops
  * everything; the team's choice wins over the rules; a parcel the reseller cancelled after the
  * supplier accepted pauses for the team; a cancelled, undelivered or returned parcel is refunded;
- * an open return claim pauses; otherwise the money is released once the delivery
- * is confirmed and the release delay has passed.
+ * a return closed with the supplier owing gives that part back; an open return claim pauses;
+ * otherwise the money is released once the delivery is confirmed and the release delay has passed.
  */
 export function escrowActionFor(state: EscrowHoldState): EscrowAction {
   if (state.escrow?.status === "done") {
@@ -124,6 +155,9 @@ export function escrowActionFor(state: EscrowHoldState): EscrowAction {
   if (refunded !== null) {
     return { kind: "refund", reason: refunded };
   }
+  if (state.returnCredit !== null) {
+    return returnCreditAction(state, state.returnCredit);
+  }
   if (state.hasOpenReturnClaim) {
     return { kind: "paused", reason: "return_claim" };
   }
@@ -139,10 +173,54 @@ export function escrowNeedsAttention(state: EscrowHoldState): boolean {
     return false;
   }
   const action = escrowActionFor(state);
-  if (action.kind === "release" || action.kind === "refund") {
+  if (action.kind === "release" || action.kind === "refund" || action.kind === "return_refund") {
     return false;
   }
   const attentionFrom =
     state.escrow.expiresAt.getTime() - ESCROW_ATTENTION_BEFORE_DEADLINE_IN_DAYS * DAY_IN_MS;
   return state.now.getTime() >= attentionFrom;
+}
+
+/** How a return's debt comes out of a held payment. */
+export interface ReturnRefundShares {
+  /** Given back to the reseller: the debt, up to the whole payment. */
+  readonly refundCents: number;
+  /** The part of SellBridge's fee that goes back with it, so the supplier pays no fee on it. */
+  readonly platformShareCents: number;
+  /** What the payment could not cover: the team settles it with the supplier. */
+  readonly uncoveredCents: number;
+}
+
+/**
+ * Splits a return's debt over the held payment: the reseller gets the debt back up to the whole
+ * payment, and SellBridge's fee goes back in proportion to the part refunded, as marketplaces do
+ * on a return (Guilherme, 06/12/2026: "Devolve a taxa").
+ *
+ * @param input.amountCents - The whole payment, in cents; more than zero.
+ * @param input.platformFeeCents - SellBridge's fee on it, in cents; between zero and the payment.
+ * @param input.owedCents - What the supplier owes for the return, in cents; more than zero.
+ * @throws {RangeError} When an amount is not a whole number of cents in its range.
+ */
+export function returnRefundShares(input: {
+  amountCents: number;
+  platformFeeCents: number;
+  owedCents: number;
+}): ReturnRefundShares {
+  const { amountCents, platformFeeCents, owedCents } = input;
+  if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
+    throw new RangeError(`Held payment amount must be positive cents: ${amountCents}`);
+  }
+  if (
+    !Number.isSafeInteger(platformFeeCents) ||
+    platformFeeCents < 0 ||
+    platformFeeCents > amountCents
+  ) {
+    throw new RangeError(`Platform fee must be cents within the payment: ${platformFeeCents}`);
+  }
+  if (!Number.isSafeInteger(owedCents) || owedCents <= 0) {
+    throw new RangeError(`Return debt must be positive cents: ${owedCents}`);
+  }
+  const refundCents = Math.min(owedCents, amountCents);
+  const platformShareCents = Math.round((platformFeeCents * refundCents) / amountCents);
+  return { refundCents, platformShareCents, uncoveredCents: owedCents - refundCents };
 }

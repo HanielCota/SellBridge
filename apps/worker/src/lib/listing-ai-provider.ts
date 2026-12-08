@@ -144,7 +144,7 @@ function numericFacts(value: string): string {
   return [...new Set(matches.map((match) => match.replaceAll(",", ".")))].toSorted().join("|");
 }
 
-function sumUsage(first: ListingAiUsage | null, second: ListingAiUsage | null) {
+export function sumUsage(first: ListingAiUsage | null, second: ListingAiUsage | null) {
   if (first === null || second === null) {
     return first ?? second;
   }
@@ -174,8 +174,34 @@ function rewrittenDescription(text: string, source: string) {
 
 type ProviderName = "DeepSeek" | "OpenAI";
 
-/** Why a provider refused: no credit and refused key need the team, anything else is transient. */
-export type ProviderRefusal = "out_of_credit" | "key_refused" | "unavailable";
+/**
+ * Why a provider refused: no credit and refused key need the team, a rate limit passes by itself,
+ * anything else is transient.
+ */
+export type ProviderRefusal = "out_of_credit" | "key_refused" | "rate_limited" | "unavailable";
+
+/** The provider's own error code and type, kept for the logs (they never carry a secret). */
+export interface ProviderErrorCode {
+  readonly code: string | null;
+  readonly type: string | null;
+}
+
+/**
+ * OpenAI's codes for a prepaid balance or a spend or usage limit that ran out
+ * (developers.openai.com/api/docs/guides/error-codes, read 07/12/2026); the older answer only said
+ * `insufficient_quota`, which is still the type of all of them.
+ */
+const OUT_OF_CREDIT_CODES = new Set([
+  "credit_balance_exhausted",
+  "organization_spend_limit_exceeded",
+  "project_spend_limit_exceeded",
+  "api_key_spend_limit_exceeded",
+  "organization_usage_limit_exceeded",
+  "insufficient_quota",
+  "billing_hard_limit_reached",
+]);
+const NO_ERROR_CODE: ProviderErrorCode = { code: null, type: null };
+const RATE_LIMIT_STATUS = 429;
 
 const providerErrorBodySchema = z.object({
   error: z.object({ code: z.string().nullish(), type: z.string().nullish() }).nullish(),
@@ -186,31 +212,60 @@ export class ListingAiProviderError extends Error {
   readonly provider: ProviderName;
   readonly status: number;
   readonly refusal: ProviderRefusal;
+  readonly errorCode: ProviderErrorCode;
 
-  constructor(provider: ProviderName, status: number, refusal: ProviderRefusal) {
-    super(`${provider} generation returned HTTP ${status} (${refusal})`);
+  constructor(
+    provider: ProviderName,
+    status: number,
+    refusal: ProviderRefusal,
+    errorCode: ProviderErrorCode = NO_ERROR_CODE,
+  ) {
+    super(
+      `${provider} generation returned HTTP ${status} (${refusal}; code ${errorCode.code ?? "none"}, type ${errorCode.type ?? "none"})`,
+    );
     this.name = "ListingAiProviderError";
     this.provider = provider;
     this.status = status;
     this.refusal = refusal;
+    this.errorCode = errorCode;
   }
 }
 
-async function errorCode(response: Response): Promise<string | null> {
+const ERROR_CODE_MAX_LENGTH = 80;
+
+function shortCode(value: string | null | undefined): string | null {
+  if (value === null || value === undefined || value.trim() === "") {
+    return null;
+  }
+
+  return value.trim().slice(0, ERROR_CODE_MAX_LENGTH);
+}
+
+async function readErrorCode(response: Response): Promise<ProviderErrorCode> {
   try {
     const body = providerErrorBodySchema.safeParse(await response.json());
-    return body.success ? (body.data.error?.code ?? body.data.error?.type ?? null) : null;
+
+    if (body.success) {
+      return { code: shortCode(body.data.error?.code), type: shortCode(body.data.error?.type) };
+    }
+
+    return NO_ERROR_CODE;
   } catch {
-    return null;
+    return NO_ERROR_CODE;
   }
 }
 
 /**
- * OpenAI answers 429 "insufficient_quota" when the credit ran out (a plain 429 is a rate limit);
- * DeepSeek answers 402 "Insufficient Balance". 401 and 403 mean the key itself was refused.
+ * OpenAI answers 429 with a credit or spend limit code when the credit ran out (a 429 without one
+ * is a rate limit); DeepSeek answers 402 "Insufficient Balance". 401 and 403 mean the key itself
+ * was refused.
  */
-export function providerRefusal(status: number, code: string | null): ProviderRefusal {
-  if (status === 402 || code === "insufficient_quota" || code === "billing_hard_limit_reached") {
+export function providerRefusal(status: number, error: ProviderErrorCode): ProviderRefusal {
+  if (
+    status === 402 ||
+    (error.code !== null && OUT_OF_CREDIT_CODES.has(error.code)) ||
+    error.type === "insufficient_quota"
+  ) {
     return "out_of_credit";
   }
 
@@ -218,13 +273,22 @@ export function providerRefusal(status: number, code: string | null): ProviderRe
     return "key_refused";
   }
 
+  if (status === RATE_LIMIT_STATUS) {
+    return "rate_limited";
+  }
+
   return "unavailable";
 }
 
 async function providerResponse(response: Response, provider: ProviderName): Promise<unknown> {
   if (!response.ok) {
-    const refusal = providerRefusal(response.status, await errorCode(response));
-    throw new ListingAiProviderError(provider, response.status, refusal);
+    const code = await readErrorCode(response);
+    throw new ListingAiProviderError(
+      provider,
+      response.status,
+      providerRefusal(response.status, code),
+      code,
+    );
   }
 
   return response.json();

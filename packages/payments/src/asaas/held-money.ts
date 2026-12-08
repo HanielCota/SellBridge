@@ -1,22 +1,31 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import {
   claimEscrowRelease,
+  claimReturnRefund,
   markEscrowReleased,
+  markReturnRefunded,
+  markReturnRefundRefused,
   markShipmentPaymentRefundFailed,
   requestShipmentPaymentRefund,
   type HeldPayment,
+  type HeldReturnCredit,
   type ShipmentPayment,
   type SupplierPaymentAccount,
 } from "@sellbridge/database/repositories";
 import {
+  ESCROW_ATTENTION_BEFORE_DEADLINE_IN_DAYS,
   escrowActionFor,
   escrowNeedsAttention,
+  returnRefundShares,
   type EscrowAction,
+  type ReturnRefundShares,
   type EscrowHoldState,
 } from "@sellbridge/shared/escrow-release";
 import { logger } from "@sellbridge/shared/logger";
 import { formatCents } from "@sellbridge/shared/money";
 import type { ShipmentPaymentRefundReason } from "@sellbridge/shared/shipment-payments";
 import { platformClient, withAsaasAccount } from "./account-access.ts";
+import { platformSplitId, refundedCents } from "./charge-state.ts";
 import type { AsaasContext } from "./context.ts";
 import { isAsaasError } from "./http.ts";
 
@@ -26,10 +35,21 @@ import { isAsaasError } from "./http.ts";
  */
 export const RETRY_UNCONFIRMED_AFTER_IN_MS = 60 * 60 * 1000;
 
+/**
+ * A refund Asaas keeps until someone authorizes it in its panel goes to the team only after this
+ * long: whoever asked for it may be approving it already.
+ */
+export const REFUND_AUTHORIZATION_GRACE_IN_MS = 60 * 60 * 1000;
+
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
+const DEADLINE_CLOSE_WHY =
+  "o prazo de segurança do Asaas está acabando e a entrega não foi confirmada.";
+
 export type HeldMoneyOutcome =
   | { kind: "released" }
   | { kind: "refund_requested"; reason: ShipmentPaymentRefundReason }
   | { kind: "refund_refused" }
+  | { kind: "return_refunded" }
   | { kind: "kept"; action: EscrowAction["kind"] };
 
 function holdState(held: HeldPayment, now: Date): EscrowHoldState {
@@ -38,6 +58,13 @@ function holdState(held: HeldPayment, now: Date): EscrowHoldState {
     shipmentStatus: held.shipmentStatus,
     deliveredAt: held.deliveredAt,
     hasOpenReturnClaim: held.hasOpenReturnClaim,
+    returnCredit:
+      held.returnCredit === null
+        ? null
+        : {
+            owedCents: held.returnCredit.owedCents,
+            refundRefused: held.returnCredit.refundRefusedAt !== null,
+          },
     cancelledByResellerAfterAccept: held.cancelledByResellerAfterAccept,
     hasChargeback: payment.status === "charged_back",
     teamDecision: payment.teamDecision,
@@ -52,7 +79,7 @@ function holdState(held: HeldPayment, now: Date): EscrowHoldState {
 /** Logged for the team's Problemas page, with buttons to release or refund the money by hand. */
 function reportNeedsDecision(held: HeldPayment, why: string): void {
   logger.error("asaas.held_payment_needs_decision", {
-    reason: `Pagamento protegido de ${formatCents(held.payment.amountCents)} precisa de uma decisão: ${why}`,
+    reason: `Pagamento protegido de ${formatCents(held.payment.amountCents + held.payment.payerFeeCents)} precisa de uma decisão: ${why}`,
     problemKey: held.payment.id,
     shipmentPaymentId: held.payment.id,
     shipmentId: held.payment.shipmentId,
@@ -133,7 +160,7 @@ async function refund(
       client.refundCharge(chargeId, "Pagamento devolvido pelo SellBridge"),
     );
   } catch (error) {
-    if (isAsaasError(error) && !error.outcomeUnknown) {
+    if (isAsaasError(error) && !error.outcomeUnknown && !error.rateLimited) {
       await refundRefused(
         context,
         input.held,
@@ -149,11 +176,158 @@ async function refund(
   return { kind: "refund_requested", reason: input.reason };
 }
 
+const RETURN_REFUND_DESCRIPTION = "Devolução do produto pelo SellBridge";
+
+/** What the team reads when the debt of a return must be given back by hand. */
+function returnRefundRefusedText(owedCents: number): string {
+  return `o Asaas não devolveu sozinho os ${formatCents(owedCents)} que o fornecedor deve ao revendedor pela devolução. Devolva esse valor ao revendedor pelo Asaas e depois libere o resto ao fornecedor.`;
+}
+
+async function returnRefundRefused(
+  context: AsaasContext,
+  input: { held: HeldPayment; credit: HeldReturnCredit; why: string; now: Date },
+): Promise<HeldMoneyOutcome> {
+  const first = await markReturnRefundRefused(context.database, {
+    claimId: input.credit.claimId,
+    now: input.now,
+  });
+  if (first) {
+    logger.warn("asaas.return_refund_refused", {
+      shipmentPaymentId: input.held.payment.id,
+      claimId: input.credit.claimId,
+      refusal: input.why,
+    });
+    reportNeedsDecision(input.held, returnRefundRefusedText(input.credit.owedCents));
+  }
+  return { kind: "refund_refused" };
+}
+
+/** The debt is paid; what the payment could not cover goes to the team. */
+async function returnRefundTaken(
+  context: AsaasContext,
+  input: {
+    held: HeldPayment;
+    credit: HeldReturnCredit;
+    refundCents: number;
+    uncoveredCents: number;
+    now: Date;
+  },
+): Promise<HeldMoneyOutcome> {
+  await markReturnRefunded(context.database, { claimId: input.credit.claimId, now: input.now });
+  logger.info("asaas.return_refunded", {
+    shipmentPaymentId: input.held.payment.id,
+    claimId: input.credit.claimId,
+    refundCents: input.refundCents,
+  });
+  if (input.uncoveredCents > 0) {
+    logger.error("asaas.return_refund_uncovered", {
+      reason: `Devolução: ${formatCents(input.refundCents)} voltaram ao revendedor do pagamento guardado, mas o fornecedor ainda deve ${formatCents(input.uncoveredCents)}. Acerte esse valor com o fornecedor.`,
+      problemKey: input.credit.claimId,
+      shipmentPaymentId: input.held.payment.id,
+      shipmentId: input.held.payment.shipmentId,
+      supplierId: input.held.payment.supplierId,
+      tenantId: input.held.tenantId,
+      orderId: input.held.orderId,
+    });
+  }
+  return { kind: "return_refunded" };
+}
+
+/**
+ * Gives the reseller back what the supplier owes for a return, out of the parcel's held money,
+ * with SellBridge's fee going back in proportion (Guilherme, 06/12/2026). Asaas has no
+ * idempotency key: the charge is read first, so a refund whose answer was lost is never asked twice.
+ */
+async function returnRefund(
+  context: AsaasContext,
+  input: {
+    account: SupplierPaymentAccount;
+    held: HeldPayment;
+    credit: HeldReturnCredit;
+    now: Date;
+  },
+): Promise<HeldMoneyOutcome> {
+  const { payment } = input.held;
+  const chargeId = payment.providerPaymentId;
+  if (chargeId === null) {
+    return { kind: "kept", action: "return_refund" };
+  }
+  const shares = returnRefundShares({
+    amountCents: payment.amountCents,
+    platformFeeCents: payment.platformFeeCents,
+    owedCents: input.credit.owedCents,
+  });
+  const taken = {
+    ...input,
+    refundCents: shares.refundCents,
+    uncoveredCents: shares.uncoveredCents,
+  };
+  const charge = await withAsaasAccount(context, input.account, async (client) =>
+    client.getCharge(chargeId),
+  );
+  if (input.credit.refundRequestedAt !== null && refundedCents(charge) >= shares.refundCents) {
+    return returnRefundTaken(context, taken);
+  }
+  const splitId = platformSplitId(charge, context.settings.walletId);
+  if (shares.platformShareCents > 0 && splitId === null) {
+    // Without SellBridge's share named, Asaas would take the whole refund from the supplier.
+    return returnRefundRefused(context, { ...input, why: "platform_split_missing" });
+  }
+  const claimed = await claimReturnRefund(context.database, {
+    claimId: input.credit.claimId,
+    refundCents: shares.refundCents,
+    now: input.now,
+    retryAfterInMs: RETRY_UNCONFIRMED_AFTER_IN_MS,
+  });
+  if (!claimed) {
+    return { kind: "kept", action: "return_refund" };
+  }
+  const platformSplit =
+    splitId === null ? null : { id: splitId, valueCents: shares.platformShareCents };
+  const asked = await askReturnRefund(context, { ...input, chargeId, shares, platformSplit });
+  return asked ?? returnRefundTaken(context, taken);
+}
+
+/** Sends the partial refund; null once Asaas took it, otherwise what this round ends with. */
+async function askReturnRefund(
+  context: AsaasContext,
+  input: {
+    account: SupplierPaymentAccount;
+    held: HeldPayment;
+    credit: HeldReturnCredit;
+    now: Date;
+    chargeId: string;
+    shares: ReturnRefundShares;
+    platformSplit: { id: string; valueCents: number } | null;
+  },
+): Promise<HeldMoneyOutcome | null> {
+  try {
+    await withAsaasAccount(context, input.account, async (client) =>
+      client.refundChargePart(input.chargeId, {
+        valueCents: input.shares.refundCents,
+        description: RETURN_REFUND_DESCRIPTION,
+        platformSplit: input.platformSplit,
+      }),
+    );
+    return null;
+  } catch (error) {
+    if (isAsaasError(error) && !error.outcomeUnknown && !error.rateLimited) {
+      const why = error.issues.join(" ") || `http_${error.status}`;
+      return returnRefundRefused(context, { ...input, why });
+    }
+    logger.warn("asaas.return_refund_unconfirmed", {
+      shipmentPaymentId: input.held.payment.id,
+      error,
+    });
+    return { kind: "kept", action: "return_refund" };
+  }
+}
+
 const DEADLINE_DAY = new Intl.DateTimeFormat("pt-BR", {
   day: "2-digit",
   month: "2-digit",
   year: "numeric",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 const PAID_BY: Readonly<Record<string, string>> = { PIX: " por Pix", CREDIT_CARD: " no cartão" };
 
@@ -173,7 +347,7 @@ export function manualRefundLastMoment(payment: ShipmentPayment): Date | null {
 /** What the team reads on Problemas: this refund is theirs to make by hand, and until when. */
 function manualRefundReason(payment: ShipmentPayment): string {
   const paidBy = PAID_BY[payment.paymentMethod ?? ""] ?? "";
-  const lead = `Devolução manual: o Asaas não devolveu sozinho ${formatCents(payment.amountCents)} pagos${paidBy}.`;
+  const lead = `Devolução manual: o Asaas não devolveu sozinho ${formatCents(payment.amountCents + payment.payerFeeCents)} pagos${paidBy}.`;
   if (payment.directToSupplier) {
     return `${lead} A cobrança é da conta própria do fornecedor no Asaas e o valor não ficou guardado: combine com ele a devolução ao revendedor.`;
   }
@@ -213,7 +387,10 @@ export function reportHeldWithoutAccount(held: HeldPayment, now: Date): void {
   const state = holdState(held, now);
   const action = escrowActionFor(state);
   const needsSomeone =
-    action.kind === "refund" || action.kind === "paused" || escrowNeedsAttention(state);
+    action.kind === "refund" ||
+    action.kind === "return_refund" ||
+    action.kind === "paused" ||
+    escrowNeedsAttention(state);
   if (!needsSomeone) {
     return;
   }
@@ -223,20 +400,84 @@ export function reportHeldWithoutAccount(held: HeldPayment, now: Date): void {
   );
 }
 
+/** The guarantee is still on and Asaas releases the money on its own within a few days. */
+function guaranteeEndsSoon(payment: ShipmentPayment, now: Date): boolean {
+  if (payment.escrowStatus !== "active" || payment.escrowExpiresAt === null) {
+    return false;
+  }
+  const attentionFrom =
+    payment.escrowExpiresAt.getTime() - ESCROW_ATTENTION_BEFORE_DEADLINE_IN_DAYS * DAY_IN_MS;
+  return now.getTime() >= attentionFrom;
+}
+
+/** What the team reads on Problemas: only someone in the Asaas panel can let the refund go. */
+function awaitingAuthorizationReason(payment: ShipmentPayment, amountCents: number): string {
+  const lead = `A devolução de ${formatCents(amountCents)} está esperando autorização no painel do Asaas. Alguém da equipe precisa aprovar lá.`;
+  const lastMoment = manualRefundLastMoment(payment);
+  if (payment.escrowStatus !== "active" || lastMoment === null) {
+    return lead;
+  }
+  return `${lead} Aprove até ${DEADLINE_DAY.format(lastMoment)}; depois disso o valor vai para o fornecedor.`;
+}
+
+/**
+ * For a held payment whose refund Asaas keeps until someone authorizes it in its panel (an account
+ * with critical-action authorization on): nothing more can be done from SellBridge, so the team is
+ * told on Problemas once the grace period is over, or at once when Asaas's deadline is close or
+ * nobody in SellBridge asked for the refund. A deadline warning the rule would give still goes too.
+ *
+ * @param amountCents - The money of the refunds waiting for authorization, in cents.
+ */
+export function reportRefundAwaitingAuthorization(
+  held: HeldPayment,
+  input: { amountCents: number; now: Date },
+): void {
+  const { payment } = held;
+  const askedAt = payment.refundRequestedAt;
+  const graceOver =
+    askedAt === null || input.now.getTime() - askedAt.getTime() >= REFUND_AUTHORIZATION_GRACE_IN_MS;
+  if (graceOver || guaranteeEndsSoon(payment, input.now)) {
+    logger.error("asaas.held_payment_refund_awaiting_authorization", {
+      reason: awaitingAuthorizationReason(payment, input.amountCents),
+      problemKey: payment.id,
+      shipmentPaymentId: payment.id,
+      shipmentId: payment.shipmentId,
+      supplierId: payment.supplierId,
+      tenantId: held.tenantId,
+      orderId: held.orderId,
+    });
+  }
+  const state = holdState(held, input.now);
+  if (escrowActionFor(state).kind !== "paused" && escrowNeedsAttention(state)) {
+    reportNeedsDecision(held, DEADLINE_CLOSE_WHY);
+  }
+}
+
 /**
  * A payment split straight to the supplier's own account never gets a guarantee: where the rule
  * would wait for one, it is done instead. Until then a cancelled or returned parcel is still
- * refunded, which takes the supplier's share back through the split.
+ * refunded, which takes the supplier's share back through the split. A return's debt has no held
+ * money to come from, so the team settles it with the supplier.
  */
-function directPaymentAction(action: EscrowAction, payment: ShipmentPayment): EscrowAction {
+function directPaymentAction(action: EscrowAction, held: HeldPayment): EscrowAction {
   if (
-    payment.directToSupplier &&
-    action.kind === "wait" &&
-    action.reason === "escrow_not_started"
+    !held.payment.directToSupplier ||
+    action.kind !== "wait" ||
+    action.reason !== "escrow_not_started"
   ) {
-    return { kind: "release" };
+    return action;
   }
-  return action;
+  if (held.returnCredit !== null) {
+    return { kind: "paused", reason: "return_claim" };
+  }
+  return { kind: "release" };
+}
+
+function returnClaimText(held: HeldPayment): string {
+  if (held.returnCredit === null) {
+    return "o revendedor abriu uma devolução.";
+  }
+  return `a devolução terminou com o fornecedor devendo ${formatCents(held.returnCredit.owedCents)} ao revendedor, e o pagamento foi direto para a conta do fornecedor. Acerte a devolução com ele.`;
 }
 
 /**
@@ -250,7 +491,7 @@ export async function settleHeldPayment(
   input: { account: SupplierPaymentAccount; held: HeldPayment; now: Date },
 ): Promise<HeldMoneyOutcome> {
   const state = holdState(input.held, input.now);
-  const action = directPaymentAction(escrowActionFor(state), input.held.payment);
+  const action = directPaymentAction(escrowActionFor(state), input.held);
   if (action.kind === "release") {
     return release(context, {
       account: input.account,
@@ -262,6 +503,9 @@ export async function settleHeldPayment(
     const reason = action.reason === "team" ? "team" : action.reason;
     return refund(context, { ...input, reason });
   }
+  if (action.kind === "return_refund" && input.held.returnCredit !== null) {
+    return returnRefund(context, { ...input, credit: input.held.returnCredit });
+  }
   if (action.kind === "paused" && action.reason === "chargeback") {
     reportNeedsDecision(
       input.held,
@@ -269,7 +513,11 @@ export async function settleHeldPayment(
     );
   }
   if (action.kind === "paused" && action.reason === "return_claim") {
-    reportNeedsDecision(input.held, "o revendedor abriu uma devolução.");
+    reportNeedsDecision(input.held, returnClaimText(input.held));
+  }
+  if (action.kind === "paused" && action.reason === "return_refund_refused") {
+    const owedCents = input.held.returnCredit?.owedCents ?? 0;
+    reportNeedsDecision(input.held, returnRefundRefusedText(owedCents));
   }
   if (action.kind === "paused" && action.reason === "cancelled_after_accept") {
     reportNeedsDecision(
@@ -278,10 +526,7 @@ export async function settleHeldPayment(
     );
   }
   if (action.kind !== "paused" && escrowNeedsAttention(state)) {
-    reportNeedsDecision(
-      input.held,
-      "o prazo de segurança do Asaas está acabando e a entrega não foi confirmada.",
-    );
+    reportNeedsDecision(input.held, DEADLINE_CLOSE_WHY);
   }
   return { kind: "kept", action: action.kind };
 }

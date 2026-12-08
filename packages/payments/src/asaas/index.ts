@@ -12,6 +12,7 @@ export {
   type AsaasWebhookTarget,
 } from "./client.ts";
 export { asaasChargeState, chargesWithMoneyTaken, type AsaasChargeState } from "./charge-state.ts";
+export { payerFeeRatesOf } from "./account-fees.ts";
 export {
   ASAAS_PRODUCTION_API_URL,
   ASAAS_SANDBOX_API_URL,
@@ -71,6 +72,7 @@ export {
 export {
   RETRY_UNCONFIRMED_AFTER_IN_MS,
   reportHeldWithoutAccount,
+  reportRefundAwaitingAuthorization,
   manualRefundLastMoment,
   settleHeldPayment,
   type HeldMoneyOutcome,

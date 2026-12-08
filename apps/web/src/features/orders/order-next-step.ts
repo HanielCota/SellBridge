@@ -76,7 +76,7 @@ export function payLaterSentence(items: readonly NextStepItem[]): string | null 
     return null;
   }
   const whom = supplierNamesOf(items).length > 1 ? "aos fornecedores" : "ao fornecedor";
-  return `Depois você paga ${formatCents(cents)} ${whom}, por Pix ou cartão, aqui no pedido.`;
+  return `Depois você paga ${formatCents(cents)} ${whom}, no cartão de crédito ou no Pix, aqui no pedido.`;
 }
 
 /** A marketplace item no one tied to a catalog product yet: no supplier sends it. */

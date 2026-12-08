@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { logger } from "@sellbridge/shared/logger";
-import { hasMarketplaceCause, marketplaceError } from "../errors.ts";
+import { hasMarketplaceCause, isMarketplaceError, marketplaceError } from "../errors.ts";
 import type {
   PublishedShopeeModel,
   PublishProductInput,
@@ -9,15 +9,14 @@ import type {
   StoreCredentials,
 } from "../types.ts";
 import { requestShop, type ShopeeContext } from "./client.ts";
-import { SHOPEE_ITEM_BLOCKED_MESSAGE } from "./error-messages.ts";
-import { uploadOptionImages } from "./images.ts";
 import {
-  creationRefused,
-  priceInReais,
-  publishProduct,
-  shopeeGtin,
-  stockQuantity,
-} from "./listings.ts";
+  SHOPEE_ITEM_BLOCKED_MESSAGE,
+  SHOPEE_ITEM_STILL_BEING_CREATED_MESSAGE,
+} from "./error-messages.ts";
+import { recordUnconfirmedChange } from "./failure-list.ts";
+import { uploadOptionImages } from "./images.ts";
+import { shopeeGtin, type VariationBarcode } from "./listing-limits.ts";
+import { creationRefused, priceInReais, publishProduct, stockQuantity } from "./listings.ts";
 
 const tierSchema = z.object({
   name: z.string(),
@@ -64,10 +63,8 @@ function variationGrid(models: readonly ShopeeListingModel[]) {
 
     if (options.has(null)) {
       throw marketplaceError(
-        "Preencha a cor e o tamanho das variações no catálogo do fornecedor.",
-        {
-          retryable: false,
-        },
+        "Faltam a cor ou o tamanho de uma variação no cadastro do fornecedor.",
+        { retryable: false, fixedBy: "supplier" },
       );
     }
 
@@ -96,10 +93,8 @@ function variationGrid(models: readonly ShopeeListingModel[]) {
 
   if (tiers.length === 0 || combinations.length > 50 || keys.size !== combinations.length) {
     throw marketplaceError(
-      "Confira as cores e tamanhos da grade. A Shopee aceita até 50 combinações diferentes.",
-      {
-        retryable: false,
-      },
+      "A grade do cadastro do fornecedor tem cores e tamanhos repetidos ou passa de 50 combinações.",
+      { retryable: false, fixedBy: "supplier" },
     );
   }
 
@@ -108,6 +103,11 @@ function variationGrid(models: readonly ShopeeListingModel[]) {
     colorImages: colorImages(models, tiers[0]?.field === "color" ? tiers[0].option_list : []),
     combinations,
   };
+}
+
+function variationBarcode(model: ShopeeListingModel): VariationBarcode {
+  const label = [model.color, model.size].filter((part) => part !== null).join(" / ");
+  return { label, gtin: model.gtin };
 }
 
 /**
@@ -187,6 +187,22 @@ const SETTLE_WAITS_IN_MS = [1_000, 2_000, 4_000, 8_000, 15_000] as const;
 const EDITABLE_STATUSES: ReadonlySet<string> = new Set(["NORMAL", "UNLIST"]);
 /** Statuses no wait can change: Shopee banned or deleted the item. */
 const BLOCKED_STATUSES: ReadonlySet<string> = new Set(["BANNED", "SELLER_DELETE", "SHOPEE_DELETE"]);
+/**
+ * The init_tier_variation docs ask to wait at least 5 seconds after creating an item before
+ * creating its variations, as Shopee may still be processing it.
+ */
+const VARIATIONS_AFTER_CREATION_WAIT_IN_MS = 5_000;
+/**
+ * Five seconds were not always enough: in production (2026-12-05) Shopee still refused the
+ * variations with "The item is still being created. Please wait 5 seconds before creating
+ * variation." (product.error_busi). The refused request took no effect, so it is sent again.
+ */
+const STILL_BEING_CREATED_WAITS_IN_MS = [5_000, 10_000] as const;
+/** Shopee refused the activation of every item sent, saying nothing about why. */
+const ACTIVATION_REFUSALS = [
+  "product.error_unlist_item_all_failed",
+  "error_unlist_item_all_failed",
+];
 
 function itemNotReadyError() {
   return marketplaceError(
@@ -195,8 +211,45 @@ function itemNotReadyError() {
   );
 }
 
+function activationPendingError(cause: unknown) {
+  return marketplaceError(
+    "A Shopee ainda não ativou o anúncio com variações. O SellBridge tenta de novo sozinho em instantes.",
+    { retryable: true, cause },
+  );
+}
+
 function isItemStatusRefusal(error: unknown): boolean {
   return ITEM_STATUS_REFUSALS.some((cause) => hasMarketplaceCause(error, cause));
+}
+
+function isStillBeingCreated(error: unknown): boolean {
+  return isMarketplaceError(error) && error.message === SHOPEE_ITEM_STILL_BEING_CREATED_MESSAGE;
+}
+
+/** False when Shopee answered that the new item is still being created; any other error throws. */
+async function sentUnlessStillBeingCreated(send: () => Promise<void>): Promise<boolean> {
+  try {
+    await send();
+    return true;
+  } catch (error) {
+    if (isStillBeingCreated(error)) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+/** Sends again, after a growing pause, while Shopee says the new item is still being created. */
+async function sendWhenItemCreated(context: ShopeeContext, send: () => Promise<void>) {
+  for (const waitInMs of STILL_BEING_CREATED_WAITS_IN_MS) {
+    const sent = await sentUnlessStillBeingCreated(send);
+    if (sent) {
+      return;
+    }
+    logger.warn("shopee.item_still_being_created", { waitInMs });
+    await context.sleep(waitInMs);
+  }
+  await send();
 }
 
 /** Asks `check` again after each pause until it answers; null once the pauses run out. */
@@ -261,55 +314,114 @@ async function editableItemStatus(
   return status;
 }
 
+function comparableOption(option: string): string {
+  return option.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
+}
+
+function sameOption(shown: string, sent: string): boolean {
+  return comparableOption(shown) === comparableOption(sent);
+}
+
+type ShownModels = z.output<typeof modelListSchema>;
+type ShownModel = NonNullable<ShownModels["model"]>[number];
+type ShownTiers = ReturnType<typeof currentTiers>;
+type SentCombination = ReturnType<typeof variationGrid>["combinations"][number];
+
+function hasNoSku(row: ShownModel): boolean {
+  return row.model_sku === null || row.model_sku === undefined || row.model_sku.trim() === "";
+}
+
+function samePositions(row: ShownModel, sent: SentCombination): boolean {
+  return sent.tier_index.every((position, index) => row.tier_index?.[index] === position);
+}
+
+/** Whether the row shows the sent options, by name, ignoring case and repeated spaces only. */
+function sameNames(
+  row: ShownModel,
+  sent: SentCombination,
+  tiers: ShownTiers,
+  expected: ReturnType<typeof variationGrid>,
+): boolean {
+  return expected.tiers.every(({ option_list }, index) => {
+    const shown = tiers[index]?.option_list[row.tier_index?.[index] ?? -1]?.option;
+    const sentOption = option_list[sent.tier_index[index] ?? -1]?.option;
+    return shown !== undefined && sentOption !== undefined && sameOption(shown, sentOption);
+  });
+}
+
+/**
+ * The row Shopee shows for one sent combination, or null. A row carrying our SKU is ours when
+ * it keeps the sent positions (Shopee may show an option under its own standard name) or the
+ * sent names (Shopee may reorder the options). A row without SKU is ours only by name. A row at
+ * another position under another name is another colour or size and never confirms.
+ */
+function shownRowFor(
+  sent: SentCombination,
+  rows: readonly ShownModel[],
+  tiers: ShownTiers,
+  expected: ReturnType<typeof variationGrid>,
+): ShownModel | null {
+  const usable = (row: ShownModel) => row.model_id !== 0 && row.tier_index?.length === tiers.length;
+  const own = rows.find((row) => row.model_sku === sent.model_sku);
+
+  if (own !== undefined) {
+    const matches =
+      usable(own) && (samePositions(own, sent) || sameNames(own, sent, tiers, expected));
+    return matches ? own : null;
+  }
+
+  return (
+    rows.find((row) => hasNoSku(row) && usable(row) && sameNames(row, sent, tiers, expected)) ??
+    null
+  );
+}
+
 /** The variations once Shopee shows them all, or null while some are missing. */
 function matchedModels(
-  actual: z.output<typeof modelListSchema>,
+  actual: ShownModels,
   expected: ReturnType<typeof variationGrid>,
   parent: { externalId: string; externalUrl: string | null },
 ): PublishedShopeeModel[] | null {
   const tiers = currentTiers(actual);
   const rows = actual.model ?? [];
-  const bySku = new Map(rows.map((row) => [row.model_sku, row]));
-  const ids = new Set(rows.map(({ model_id }) => model_id));
-  const confirmed = expected.combinations.flatMap(({ targetId, model_sku, tier_index }) => {
-    const row = bySku.get(model_sku);
 
-    if (!row || row.model_id === 0 || row.tier_index?.length !== tiers.length) {
-      return [];
-    }
-
-    const options = new Map(
-      tiers.map(({ name, option_list }, index) => [
-        name,
-        option_list[row.tier_index?.[index] ?? -1]?.option,
-      ]),
-    );
-    const matches = expected.tiers.every(
-      ({ name, option_list }, index) =>
-        options.get(name) === option_list[tier_index[index] ?? -1]?.option,
-    );
-
-    return matches
-      ? [
-          {
-            targetId,
-            externalId: `${parent.externalId}:${row.model_id}`,
-            externalUrl: parent.externalUrl,
-          },
-        ]
-      : [];
-  });
-
-  if (
-    tiers.length !== expected.tiers.length ||
-    rows.length !== expected.combinations.length ||
-    ids.size !== rows.length ||
-    confirmed.length !== rows.length
-  ) {
+  if (tiers.length !== expected.tiers.length || rows.length !== expected.combinations.length) {
     return null;
   }
 
-  return confirmed;
+  const confirmed = expected.combinations.flatMap((sent) => {
+    const row = shownRowFor(sent, rows, tiers, expected);
+    return row === null ? [] : [{ targetId: sent.targetId, modelId: row.model_id }];
+  });
+  const ids = new Set(confirmed.map(({ modelId }) => modelId));
+
+  if (confirmed.length !== expected.combinations.length || ids.size !== confirmed.length) {
+    return null;
+  }
+
+  return confirmed.map(({ targetId, modelId }) => ({
+    targetId,
+    externalId: `${parent.externalId}:${modelId}`,
+    externalUrl: parent.externalUrl,
+  }));
+}
+
+/** What Shopee showed against what was sent, without product or buyer data beyond option names. */
+function unconfirmedSummary(actual: ShownModels, expected: ReturnType<typeof variationGrid>) {
+  const rows = actual.model ?? [];
+  const sentSkus = new Set(expected.combinations.map(({ model_sku }) => model_sku));
+  return {
+    sentOptions: expected.tiers.map(({ option_list }) => option_list.map(({ option }) => option)),
+    shownOptions: currentTiers(actual).map(({ option_list }) =>
+      option_list.map(({ option }) => option),
+    ),
+    sentModels: expected.combinations.length,
+    shownModels: rows.length,
+    shownWithOurSku: rows.filter(
+      (row) => row.model_sku !== null && row.model_sku !== undefined && sentSkus.has(row.model_sku),
+    ).length,
+    shownWithoutSku: rows.filter(hasNoSku).length,
+  };
 }
 
 async function confirmedModels(
@@ -318,11 +430,20 @@ async function confirmedModels(
   grid: ReturnType<typeof variationGrid>,
   parent: { externalId: string; externalUrl: string | null },
 ): Promise<PublishedShopeeModel[]> {
-  const confirmed = await settled(context, async () =>
-    matchedModels(await readModels(context, store, parent.externalId), grid, parent),
-  );
+  const seen: { last: ShownModels | null } = { last: null };
+  const confirmed = await settled(context, async () => {
+    const shown = await readModels(context, store, parent.externalId);
+    seen.last = shown;
+    return matchedModels(shown, grid, parent);
+  });
 
   if (confirmed === null) {
+    if (seen.last !== null) {
+      logger.warn("shopee.models_unconfirmed", {
+        itemId: parent.externalId,
+        ...unconfirmedSummary(seen.last, grid),
+      });
+    }
     throw marketplaceError(
       "A Shopee ainda não confirmou todas as cores e tamanhos deste anúncio.",
       {
@@ -363,19 +484,31 @@ async function showItem(context: ShopeeContext, store: StoreCredentials, itemId:
     shopId: store.externalShopId,
     method: "POST",
     path: "/api/v2/product/unlist_item",
+    setsFinalValue: true,
     payload: "response",
     schema: availabilitySchema,
     json: { item_list: [{ item_id: itemId, unlist: false }] },
   }).catch((error: unknown) => {
-    throw isItemStatusRefusal(error) ? itemNotReadyError() : error;
+    if (isItemStatusRefusal(error)) {
+      throw itemNotReadyError();
+    }
+    if (ACTIVATION_REFUSALS.some((cause) => hasMarketplaceCause(error, cause))) {
+      throw activationPendingError(error);
+    }
+    throw error;
   });
 
   if (
     result.failure_list?.length ||
     !result.success_list?.some((item) => item.item_id === itemId && !item.unlist)
   ) {
+    const causes = recordUnconfirmedChange(
+      { path: "/api/v2/product/unlist_item", itemId },
+      result.failure_list,
+    );
     throw marketplaceError("A Shopee não confirmou a ativação do anúncio com variações.", {
       retryable: true,
+      ...(causes.length === 0 ? {} : { causes }),
     });
   }
 }
@@ -394,25 +527,27 @@ async function initializeModels(
   const colorImageIds = await uploadOptionImages(context, grid.colorImages);
   await options.beforeInitVariations();
   try {
-    await requestShop(context, {
-      accessToken: store.accessToken,
-      shopId: store.externalShopId,
-      method: "POST",
-      path: "/api/v2/product/init_tier_variation",
-      payload: "response",
-      schema: z.object({}).nullish(),
-      json: {
-        item_id: itemId,
-        standardise_tier_variation: standardisedTiers(grid.tiers, colorImageIds),
-        model: grid.combinations.map(({ targetId: _targetId, ...model }) => model),
-      },
+    await sendWhenItemCreated(context, async () => {
+      await requestShop(context, {
+        accessToken: store.accessToken,
+        shopId: store.externalShopId,
+        method: "POST",
+        path: "/api/v2/product/init_tier_variation",
+        payload: "response",
+        schema: z.object({}).nullish(),
+        json: {
+          item_id: itemId,
+          standardise_tier_variation: standardisedTiers(grid.tiers, colorImageIds),
+          model: grid.combinations.map(({ targetId: _targetId, ...model }) => model),
+        },
+      });
     });
   } catch (error) {
     if (creationRefused(error)) {
       await options.variationsRejected();
     }
 
-    if (isItemStatusRefusal(error)) {
+    if (isItemStatusRefusal(error) || isStillBeingCreated(error)) {
       throw itemNotReadyError();
     }
 
@@ -435,18 +570,29 @@ export async function publishShopeeModels(
     ? {
         externalId: options.knownItemId,
         externalUrl: `https://shopee.com.br/product/${encodeURIComponent(store.externalShopId)}/${options.knownItemId}`,
+        recovered: true as const,
       }
     : await publishProduct(
         context,
         store,
+        { ...input, stock: 0 },
         {
-          ...input,
-          stock: 0,
-          mercadoLivreAttributes: { ...input.mercadoLivreAttributes, GTIN: "" },
+          ...options,
+          itemStatus: "UNLIST",
+          variations: {
+            barcodes: models.map(variationBarcode),
+            options: grid.tiers.flatMap(({ option_list }) =>
+              option_list.map(({ option }) => option),
+            ),
+          },
         },
-        { ...options, itemStatus: "UNLIST" },
       );
   const itemId = Number(parent.externalId);
+
+  if (parent.recovered !== true) {
+    await context.sleep(VARIATIONS_AFTER_CREATION_WAIT_IN_MS);
+  }
+
   const variationsShown = await hasVariations(
     context,
     store,

@@ -4,12 +4,14 @@ import {
   check,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
+import type { ShopeeAttributeAnswer } from "@sellbridge/shared/shopee-attributes";
 import { organization } from "./auth.ts";
 import { listingTargetStatusEnum } from "./enums.ts";
 import { storeConnections } from "./stores.ts";
@@ -72,6 +74,11 @@ export const listings = pgTable(
     variantSize: text(),
     /** The gallery the reseller chose with AI photos at publish time; null = the supplier's photos. */
     imageUrls: text().array(),
+    /**
+     * The reseller's answers to mandatory Shopee attributes the product sheet leaves unanswered;
+     * null when Shopee asked nothing. Validated on read (shopeeAttributeAnswersSchema).
+     */
+    shopeeAttributeAnswers: jsonb().$type<ShopeeAttributeAnswer[]>(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true })
       .defaultNow()
@@ -115,6 +122,13 @@ export const listingTargets = pgTable(
     shopeeGroupId: uuid(),
     shopeeVariationStartedAt: timestamp({ withTimezone: true }),
     errorReason: text(),
+    /**
+     * Who has to act on the refusal in `errorReason` (`REFUSAL_FIXERS`): the supplier's data or
+     * the title. Null for any other failure, and cleared with the reason.
+     */
+    errorFixedBy: text(),
+    /** When the reseller told the supplier about this refusal; cleared with the reason. */
+    supplierNotifiedAt: timestamp({ withTimezone: true }),
     attempts: integer().notNull().default(0),
     idempotencyKey: text().notNull(),
     /** Durable guard against repeating an uncertain non-idempotent item creation. */
@@ -128,6 +142,10 @@ export const listingTargets = pgTable(
     syncAttemptedAt: timestamp({ withTimezone: true }),
     /** Error of the last failed sync attempt, cleared on success. */
     syncError: text(),
+    /** Sync failures in a row that trying again cannot fix; reset on success. */
+    syncPermanentFailures: integer().notNull().default(0),
+    /** The sync leaves the target alone until then (backoff after permanent failures). */
+    syncRetryAfter: timestamp({ withTimezone: true }),
     /**
      * Why the marketplace did not take the description (the listing is live without it); cleared
      * once it goes through. The sync job retries it a few times, then only the reseller's resend.
@@ -137,6 +155,11 @@ export const listingTargets = pgTable(
     publishedDescription: text(),
     descriptionFailedAt: timestamp({ withTimezone: true }),
     descriptionAttempts: integer().notNull().default(0),
+    /**
+     * When the reseller last asked to try again: AI cover failures before it no longer count
+     * towards giving up, so each "Tentar de novo" gets fresh tries. Null counts them all.
+     */
+    coverTriesFrom: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true })
       .defaultNow()

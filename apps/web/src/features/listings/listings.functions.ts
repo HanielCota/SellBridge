@@ -3,7 +3,7 @@ import {
   requestDescriptionResend,
   countRecentUnitsSold,
   getSellableCatalogProduct,
-  listListingOverview,
+  listListingCards,
   listStoreConnections,
   resetListingErrorsForRetry,
   storesListingProduct,
@@ -11,7 +11,6 @@ import {
 } from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
 import {
-  createGridListingSchema,
   createListingSchema,
   listingPriceCentsSchema,
   listingsSearchSchema,
@@ -28,10 +27,10 @@ import {
   setListingsPausedForTenant,
   updateListingPriceForTenant,
 } from "./listing-commands.server";
-import { createGridListingForTenant } from "./grid-listing-commands.server";
 import { resumeReconnectedStoreForTenant } from "./listing-resume.server";
 import { chooseNewListingStores } from "./new-listing-stores";
 import { enqueueTargets } from "./publish-listing.server";
+import { notifySupplierOfRefusal } from "./supplier-refusal-notice.server";
 
 export const getNewListingData = createServerFn({ method: "GET" })
   .middleware([tenantMiddleware])
@@ -63,20 +62,15 @@ export const createListing = createServerFn({ method: "POST" })
       priceCents: data.priceCents,
       storeConnectionIds: data.storeConnectionIds,
       aiPhotos: data.aiPhotos,
+      shopeeAttributeAnswers: data.shopeeAttributeAnswers,
     }),
   );
-
-/** Publishes a colour and size grid: one listing per combination, one page on Mercado Livre. */
-export const createGridListing = createServerFn({ method: "POST" })
-  .middleware([tenantMiddleware])
-  .validator(createGridListingSchema)
-  .handler(async ({ context, data }) => createGridListingForTenant(context.tenantId, data));
 
 export const listListings = createServerFn({ method: "GET" })
   .middleware([tenantMiddleware])
   .validator(listingsSearchSchema)
   .handler(async ({ context, data }) =>
-    listListingOverview(
+    listListingCards(
       database,
       context.tenantId,
       { status: data.status, search: data.query, sort: data.sort },
@@ -165,4 +159,17 @@ export const updateListingPriceFn = createServerFn({ method: "POST" })
   .handler(async ({ context, data }) => {
     await updateListingPriceForTenant(context.tenantId, data.listingId, data.priceCents);
     return { ok: true };
+  });
+
+/** "Avisar o fornecedor": tells the supplier what its catalog lacks for this refused listing. */
+export const notifySupplierOfRefusalFn = createServerFn({ method: "POST" })
+  .middleware([tenantMiddleware])
+  .validator(z.object({ listingId: z.uuid() }))
+  .handler(async ({ context, data }) => {
+    const { notifiedAt } = await notifySupplierOfRefusal({
+      tenantId: context.tenantId,
+      userId: context.userId,
+      listingId: data.listingId,
+    });
+    return { notifiedAt: notifiedAt.toISOString() };
   });

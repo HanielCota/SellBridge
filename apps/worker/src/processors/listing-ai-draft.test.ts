@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { schema } from "@sellbridge/database";
-import { reserveListingAiDraft } from "@sellbridge/database/repositories";
+import { completeListingAiDraft, reserveListingAiDraft } from "@sellbridge/database/repositories";
 import type { downloadPublicImage } from "@sellbridge/marketplaces";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { logger } from "@sellbridge/shared/logger";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -10,7 +10,11 @@ import {
   createTestTenants,
   createWorkerTestEnvironment,
 } from "../testing/fixtures.ts";
-import { createListingAiDraftProcessor, photoRequestFor } from "./listing-ai-draft.ts";
+import {
+  createListingAiDraftProcessor,
+  descriptionApproachFor,
+  photoRequestFor,
+} from "./listing-ai-draft.ts";
 
 const { database } = createWorkerTestEnvironment();
 type PhotoDownload = ReturnType<typeof downloadPublicImage>;
@@ -19,6 +23,19 @@ const COVER = "https://media.example.com/cover.png";
 const SOURCE_DESCRIPTION = "Tênis de corrida com cabedal em tecido respirável. Tamanhos 34 a 44.";
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jK2sAAAAASUVORK5CYII=",
+  "base64",
+);
+/** Real 2x2 photos in one colour each, so the photo comparison can read them. */
+const BLACK_PHOTO = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAAC0lEQVQImWNgQAYAAA4AAbGa6gYAAAAASUVORK5CYII=",
+  "base64",
+);
+const WHITE_PHOTO = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADklEQVQImWP4DwYMEAoAU7oL9W/sIDEAAAAASUVORK5CYII=",
+  "base64",
+);
+const GREY_PHOTO = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADklEQVQImWNoAAMGCAUAKg4GAeLeQoEAAAAASUVORK5CYII=",
   "base64",
 );
 const cleanups: (() => Promise<void>)[] = [];
@@ -88,9 +105,9 @@ function deepSeekAnswer(content: string) {
 }
 
 const generatedPhoto = Buffer.concat([PNG, Buffer.from([7])]);
-const openAiPhoto = () =>
+const openAiPhoto = (photo: Buffer = generatedPhoto) =>
   Response.json({
-    data: [{ b64_json: generatedPhoto.toString("base64") }],
+    data: [{ b64_json: photo.toString("base64") }],
     usage: {
       input_tokens: 300,
       input_tokens_details: { text_tokens: 100, image_tokens: 200 },
@@ -98,10 +115,22 @@ const openAiPhoto = () =>
     },
   });
 
+describe("descriptionApproachFor", () => {
+  it("gives the automatic run an approach and each paid attempt a different one", () => {
+    const approaches = [0, 1, 2].map((attempt) => descriptionApproachFor(attempt));
+
+    expect(approaches.every((approach) => approach !== undefined)).toBe(true);
+    expect(new Set(approaches).size).toBe(3);
+  });
+});
+
 describe("photoRequestFor", () => {
-  it("always puts the cover on white seen from the front", () => {
-    expect(photoRequestFor(0, 1)).toEqual({ angle: "front", whiteBackground: true });
-    expect(photoRequestFor(0, 3)).toEqual({ angle: "front", whiteBackground: true });
+  it("always puts the cover on white from a turned angle, never straight-on", () => {
+    expect([0, 1, 3].map((attempt) => photoRequestFor(0, attempt))).toEqual([
+      { angle: "threeQuarter", whiteBackground: true },
+      { angle: "threeQuarter", whiteBackground: true },
+      { angle: "threeQuarter", whiteBackground: true },
+    ]);
   });
 
   it("tries another angle on each new attempt of a gallery photo, keeping its scene", () => {
@@ -138,6 +167,48 @@ describe("createListingAiDraftProcessor", () => {
       image: generatedPhoto,
       costUsdNanos: 26_820_000,
     });
+  });
+
+  it("makes a gallery photo again inside the same attempt when it repeats an earlier ai try", async () => {
+    const earlier = await reserve("photo", 5);
+    await completeListingAiDraft(database, earlier, {
+      image: GREY_PHOTO,
+      imageMimeType: "image/png",
+    });
+    const id = await reserve("photo", 5);
+    const answers = [openAiPhoto(GREY_PHOTO), openAiPhoto(WHITE_PHOTO)];
+    const fetchImplementation = vi.fn<typeof fetch>(
+      async () => answers.shift() ?? Response.error(),
+    );
+    const downloadImage = vi.fn<PhotoDownload>(async () => ({
+      status: 200,
+      contentType: "image/png",
+      bytes: new Uint8Array(BLACK_PHOTO),
+    }));
+    const process = createListingAiDraftProcessor({
+      database,
+      keys: KEYS,
+      fetchImplementation,
+      downloadImage,
+    });
+
+    const outcome = await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+    expect(outcome).toBe("ready");
+    expect(fetchImplementation).toHaveBeenCalledTimes(2);
+    expect(await draftRow(id)).toMatchObject({ status: "ready", image: WHITE_PHOTO });
+    const attempts = await database
+      .select({ attempt: schema.listingAiDrafts.attempt })
+      .from(schema.listingAiDrafts)
+      .where(
+        and(
+          eq(schema.listingAiDrafts.supplierProductId, productId),
+          eq(schema.listingAiDrafts.photoPosition, 5),
+        ),
+      );
+    expect(attempts.map(({ attempt }) => attempt).toSorted((left, right) => left - right)).toEqual([
+      1, 2,
+    ]);
   });
 
   it("tells the reseller when the supplier photo cannot be downloaded, without paying the AI", async () => {
@@ -225,6 +296,95 @@ describe("createListingAiDraftProcessor", () => {
       expect(errorLog).toHaveBeenCalledWith(
         "listing_ai.provider_out_of_credit",
         expect.objectContaining({ draftId: id, provider: "OpenAI" }),
+      );
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
+  it("records the credit code OpenAI answers today as a credit that ran out", async () => {
+    const id = await reserve("photo", 3);
+    const fetchImplementation = vi.fn<typeof fetch>(async () =>
+      Response.json(
+        { error: { code: "credit_balance_exhausted", type: "insufficient_quota" } },
+        { status: 429 },
+      ),
+    );
+    const downloadImage = vi.fn<PhotoDownload>(async () => ({
+      status: 200,
+      contentType: "image/png",
+      bytes: new Uint8Array(PNG),
+    }));
+    const errorLog = vi.spyOn(logger, "error");
+    const process = createListingAiDraftProcessor({
+      database,
+      keys: KEYS,
+      fetchImplementation,
+      downloadImage,
+    });
+
+    try {
+      await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+      expect(await draftRow(id)).toMatchObject({
+        status: "failed",
+        failureReason: "out_of_credit",
+      });
+      expect(errorLog).toHaveBeenCalledWith(
+        "listing_ai.provider_out_of_credit",
+        expect.objectContaining({ draftId: id, providerCode: "credit_balance_exhausted" }),
+      );
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
+  it("keeps a rate limit apart from a credit that ran out", async () => {
+    const id = await reserve("photo", 3);
+    const fetchImplementation = vi.fn<typeof fetch>(async () =>
+      Response.json({ error: { type: "rate_limit_error" } }, { status: 429 }),
+    );
+    const downloadImage = vi.fn<PhotoDownload>(async () => ({
+      status: 200,
+      contentType: "image/png",
+      bytes: new Uint8Array(PNG),
+    }));
+    const warnLog = vi.spyOn(logger, "warn");
+    const process = createListingAiDraftProcessor({
+      database,
+      keys: KEYS,
+      fetchImplementation,
+      downloadImage,
+    });
+
+    try {
+      await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+      expect(await draftRow(id)).toMatchObject({ status: "failed", failureReason: "rate_limited" });
+      expect(warnLog).toHaveBeenCalledWith(
+        "listing_ai.provider_rate_limited",
+        expect.objectContaining({ draftId: id, status: 429, providerType: "rate_limit_error" }),
+      );
+    } finally {
+      warnLog.mockRestore();
+    }
+  });
+
+  it("tells the team in Problemas when the AI keys are missing", async () => {
+    const id = await reserve("description", 1);
+    const errorLog = vi.spyOn(logger, "error");
+    const process = createListingAiDraftProcessor({ database, keys: null });
+
+    try {
+      await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+      expect(await draftRow(id)).toMatchObject({
+        status: "failed",
+        failureReason: "not_configured",
+      });
+      expect(errorLog).toHaveBeenCalledWith(
+        "listing_ai.provider_not_configured",
+        expect.objectContaining({ draftId: id }),
       );
     } finally {
       errorLog.mockRestore();

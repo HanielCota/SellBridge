@@ -13,13 +13,17 @@ export function judgedValue(row: ReportMetricRow): number | null {
 
 /**
  * Good, bad or neutral at a glance: a goal decides when the row has one (a worse month still in
- * the goal is fine), else whether it moved the right way since the previous period.
+ * the goal is fine), else whether it moved the right way since the previous period. While the
+ * period still runs (`periodRunning`) the change is not a verdict yet: neutral.
  */
-export function indicatorTone(row: ReportMetricRow): ChangeTone {
+export function indicatorTone(row: ReportMetricRow, periodRunning = false): ChangeTone {
   const value = judgedValue(row);
   const goal = targetStatus(value, row.target);
   if (goal !== null) {
     return goal.met ? "good" : "bad";
+  }
+  if (periodRunning) {
+    return "neutral";
   }
   const format = row.rate === null ? row.countFormat : row.rateFormat;
   return reportChange(value, row.previous, format, row.sense)?.tone ?? "neutral";

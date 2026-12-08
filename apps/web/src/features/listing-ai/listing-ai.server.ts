@@ -4,6 +4,7 @@ import {
   getSellableCatalogProduct,
   listListingAiDrafts,
   type ListingAiDraftKind,
+  reserveAutomaticListingAiDraft,
   reserveListingAiDraft,
 } from "@sellbridge/database/repositories";
 import { AppError, conflictError, validationError } from "@sellbridge/shared/errors";
@@ -15,6 +16,7 @@ import { logger } from "@sellbridge/shared/logger";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { enqueueListingAiDraft } from "@/lib/server/queues";
+import { type AutomaticDraft, automaticDraftsFor } from "./automatic-drafts";
 import { summarizeListingAiDrafts } from "./draft-summary";
 import { type ChosenAiPhoto, galleryWithAiPhotos } from "./listing-ai-gallery";
 
@@ -102,6 +104,63 @@ export async function requestListingAiDraftForTenant(
     attempt: reservation.attempt,
   });
   return { draftId: reservation.id };
+}
+
+async function startAutomaticDraft(
+  tenantId: string,
+  productId: string,
+  draft: AutomaticDraft,
+): Promise<boolean> {
+  const reservation = await reserveAutomaticListingAiDraft(database, {
+    tenantId,
+    supplierProductId: productId,
+    kind: draft.kind,
+    photoPosition: draft.position,
+    model: draft.model,
+    sourceImageUrl: draft.sourceImageUrl,
+  });
+
+  if (reservation.outcome !== "reserved") {
+    return false;
+  }
+
+  try {
+    await enqueueListingAiDraft({ draftId: reservation.id });
+  } catch (error) {
+    logger.error("listing_ai.automatic_enqueue_failed", {
+      tenantId,
+      draftId: reservation.id,
+      error,
+    });
+    await failListingAiDraft(database, reservation.id, { reason: "generation_failed" });
+    return false;
+  }
+
+  logger.info("listing_ai.automatic_draft_requested", {
+    tenantId,
+    kind: draft.kind,
+    position: draft.position,
+  });
+  return true;
+}
+
+/**
+ * Starts the free automatic AI runs on a product (the cover and the description, decision of
+ * 04/12/2026), once ever per reseller; opening the screen again finds the earlier runs and starts
+ * nothing.
+ *
+ * @returns How many runs started now.
+ * @throws AppError when the product is not sellable to the tenant.
+ */
+export async function startAutomaticListingAiDraftsForTenant(
+  tenantId: string,
+  productId: string,
+): Promise<{ started: number }> {
+  const product = await getSellableCatalogProduct(database, productId, tenantId);
+  const results = await Promise.all(
+    automaticDraftsFor(product).map((draft) => startAutomaticDraft(tenantId, productId, draft)),
+  );
+  return { started: results.filter(Boolean).length };
 }
 
 /** What the AI made for this reseller on one product, grouped by photo. */

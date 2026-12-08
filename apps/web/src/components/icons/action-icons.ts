@@ -253,6 +253,10 @@ export const ACTION_ICONS = {
     icon: SettingsIcon,
     hint: "A taxa do SellBridge nos pagamentos aos fornecedores",
   },
+  aiCosts: {
+    icon: HandMoneyIcon,
+    hint: "Quanto as descrições e fotos feitas com IA custaram, por revendedor",
+  },
   platformFeeCheck: {
     icon: ChecklistIcon,
     hint: "O que entrou dos planos e dos 4%, os assinantes e quem está perto de assinar",
@@ -294,7 +298,7 @@ export const TERM_HINTS = {
   scoreLevel: "Nota de 0 a 100, pelas avaliações de quem já vendeu os produtos",
   highlightedSupplier: "Nota 90 ou mais, média de 4,7 estrelas ou mais e pelo menos 30 pedidos",
   newSupplier: "Tem menos de 10 avaliações; a nota aparece depois",
-  unitsSold: "Pedidos deste anúncio nos últimos 30 dias",
+  unitsSold: "Peças vendidas por este anúncio nos últimos 30 dias",
   healthyMargin: "Verde: sobra lucro; amarelo: lucro baixo; vermelho: prejuízo",
   marketplaceFee: "Média do que o Mercado Livre cobra por venda; muda conforme a categoria",
   characterLimit: "Limite de caracteres que o Mercado Livre aceita",
@@ -449,5 +453,6 @@ export const NAV_TAB_ICONS: Readonly<Record<string, ActionIconName>> = {
   "/admin/problemas": "problems",
   "/admin/configuracoes": "platformSettings",
   "/admin/conferencia-taxa": "platformFeeCheck",
+  "/admin/custos-ia": "aiCosts",
   "/desenvolvedor": "developerKeys",
 };

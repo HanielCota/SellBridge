@@ -1,4 +1,4 @@
-import { DeliveryIcon } from "@/components/icons/solar";
+import { CloseIcon, DeliveryIcon } from "@/components/icons/solar";
 import type { listStaffShipments } from "@sellbridge/database/repositories";
 import {
   STAFF_SHIPMENT_GROUP_LABELS,
@@ -24,7 +24,9 @@ import type { StatusTone } from "@/components/data/tone-status";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { StaffOnBehalfLabel } from "@/components/admin-shipments/staff-on-behalf-label";
+import { Icon } from "@/components/icons/icon";
 import { TrackingParcel } from "@/components/tracking/tracking-parcel";
+import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   Table,
@@ -39,6 +41,7 @@ import {
   staffShipmentCountsQueryOptions,
   staffShipmentsQueryOptions,
 } from "@/features/admin-shipments/shipments.queries";
+import { toggleChosenShipment } from "@/features/admin-shipments/chosen-shipment";
 import { FULFILLMENT_TONES, shipmentStatusLabel } from "@/features/fulfillment/shipment-timeline";
 import { trackingLine } from "@/features/fulfillment/tracking-line";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
@@ -98,13 +101,23 @@ function groupTabs(
   }));
 }
 
+function TrackingText({ row }: { row: StaffShipmentRow }) {
+  if (row.trackingCode === null) {
+    return <span className="text-muted-foreground">{NO_TRACKING_YET}</span>;
+  }
+  return <>{trackingLine(row.carrier, row.trackingCode)}</>;
+}
+
 function ShipmentRow({
   row,
   selected,
+  compact,
   onSelect,
 }: {
   row: StaffShipmentRow;
   selected: boolean;
+  /** The tracking panel is open beside the list: the tracking goes under the order code. */
+  compact: boolean;
   onSelect: (shipmentId: string) => void;
 }) {
   return (
@@ -113,29 +126,35 @@ function ShipmentRow({
       // The order button stretches over the whole row, so a click anywhere opens the tracking.
       className={cn("relative h-26 cursor-pointer hover:bg-muted/40", selected && "bg-muted/50")}
     >
-      <TableCell className="align-top whitespace-normal">
+      <TableCell className="align-top">
         <button
           type="button"
-          className="rounded text-left font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [overflow-wrap:anywhere] underline-offset-4 after:absolute after:inset-0 after:content-[''] hover:underline"
+          data-shipment-id={row.shipmentId}
+          // The column header already says "Pedido"; screen readers still hear it on the button.
+          className="block max-w-full truncate rounded text-left font-medium underline-offset-4 outline-none after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
           aria-pressed={selected}
           onClick={() => onSelect(row.shipmentId)}
         >
-          Pedido {row.externalOrderId}
+          <span className="sr-only">Pedido </span>
+          {row.externalOrderId}
         </button>
+        {compact ? (
+          <p className="mt-1 text-footnote break-all whitespace-normal">
+            <TrackingText row={row} />
+          </p>
+        ) : null}
       </TableCell>
-      <TableCell className="align-top">
-        <p className="truncate">{row.sellerName}</p>
-        <p className="truncate text-footnote text-muted-foreground">
+      <TableCell className="align-top whitespace-normal">
+        <p className="line-clamp-2 [overflow-wrap:anywhere]">{row.sellerName}</p>
+        <p className="line-clamp-2 text-footnote [overflow-wrap:anywhere] text-muted-foreground">
           {row.catalogKind === "seller" ? "Estoque do revendedor" : row.supplierName}
         </p>
       </TableCell>
-      <TableCell className="align-top text-footnote break-all whitespace-normal">
-        {row.trackingCode === null ? (
-          <span className="text-muted-foreground">{NO_TRACKING_YET}</span>
-        ) : (
-          trackingLine(row.carrier, row.trackingCode)
-        )}
-      </TableCell>
+      {compact ? null : (
+        <TableCell className="align-top text-footnote break-all whitespace-normal">
+          <TrackingText row={row} />
+        </TableCell>
+      )}
       <TableCell className="align-top">
         <div className="flex flex-col items-start gap-1.5">
           <ShipmentStatus row={row} />
@@ -162,6 +181,7 @@ function MobileShipmentRow({
       <div className="flex items-start justify-between gap-3">
         <button
           type="button"
+          data-shipment-id={row.shipmentId}
           className="min-w-0 rounded text-left font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [overflow-wrap:anywhere] underline-offset-4 after:absolute after:inset-0 after:content-[''] hover:underline"
           aria-pressed={selected}
           onClick={() => onSelect(row.shipmentId)}
@@ -261,9 +281,11 @@ function ShipmentsTableBody({
   selectedId: string | undefined;
   onSelect: (shipmentId: string) => void;
 }) {
+  // With the tracking panel open the list is narrower: three columns, tracking under the order.
+  const compact = selectedId !== undefined;
   return (
-    <div className="overflow-x-auto">
-      <ul aria-label="Envios" className="divide-y divide-border md:hidden">
+    <div className="motion-table-rows overflow-x-auto">
+      <ul aria-label="Envios" className="motion-list divide-y divide-border md:hidden">
         {rows.map((row) => (
           <MobileShipmentRow
             key={row.shipmentId}
@@ -276,10 +298,14 @@ function ShipmentsTableBody({
       <Table className="table-fixed max-md:hidden">
         <TableHeader>
           <TableRow>
-            <TableHead className="w-[22%]">Pedido</TableHead>
-            <TableHead className="w-[26%]">Revendedor e fornecedor</TableHead>
-            <TableHead className="w-[25%]">Rastreio</TableHead>
-            <TableHead className="w-[27%]">Situação</TableHead>
+            <TableHead className={compact ? "w-[36%]" : "w-[26%]"}>
+              {compact ? "Pedido e rastreio" : "Pedido"}
+            </TableHead>
+            <TableHead className={compact ? "w-[34%]" : "w-[28%]"}>
+              Revendedor e fornecedor
+            </TableHead>
+            {compact ? null : <TableHead className="w-[22%]">Rastreio</TableHead>}
+            <TableHead className={compact ? "w-[30%]" : "w-[24%]"}>Situação</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -288,6 +314,7 @@ function ShipmentsTableBody({
               key={row.shipmentId}
               row={row}
               selected={row.shipmentId === selectedId}
+              compact={compact}
               onSelect={onSelect}
             />
           ))}
@@ -297,7 +324,7 @@ function ShipmentsTableBody({
   );
 }
 
-/** The side panel before a parcel is chosen, or after it vanished: one line, in a panel. */
+/** The side panel after the chosen parcel vanished: one line, in a panel. */
 function ParcelNote({ children }: { children: string }) {
   return (
     <AdminPanel title="Rastreio">
@@ -306,14 +333,8 @@ function ParcelNote({ children }: { children: string }) {
   );
 }
 
-function ParcelDetail({ shipmentId }: { shipmentId: string | undefined }) {
-  const query = useQuery({
-    ...staffParcelTrackingQueryOptions(shipmentId ?? ""),
-    enabled: shipmentId !== undefined,
-  });
-  if (shipmentId === undefined) {
-    return <ParcelNote>Escolha um pedido na lista para ver o rastreio.</ParcelNote>;
-  }
+function ParcelDetail({ shipmentId }: { shipmentId: string }) {
+  const query = useQuery(staffParcelTrackingQueryOptions(shipmentId));
   if (query.isPending) {
     return <Skeleton className="h-80 rounded-2xl" />;
   }
@@ -332,14 +353,70 @@ function ParcelDetail({ shipmentId }: { shipmentId: string | undefined }) {
 }
 
 /** The chosen parcel in the side column, kept in view while the list scrolls. */
-function ChosenParcel({ shipmentId }: { shipmentId: string | undefined }) {
+function ChosenParcel({ shipmentId, onClose }: { shipmentId: string; onClose: () => void }) {
   return (
     <aside
       aria-label="Envio escolhido"
       className="flex min-w-0 flex-col gap-4 lg:sticky lg:top-[calc(var(--app-header-height,0px)+1rem)]"
     >
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="text-sm font-medium">Rastreio</h2>
+        <Button variant="ghost" size="sm" aria-label="Fechar rastreio" onClick={onClose}>
+          <Icon icon={CloseIcon} aria-hidden="true" />
+          Fechar
+        </Button>
+      </div>
       <ParcelDetail shipmentId={shipmentId} />
     </aside>
+  );
+}
+
+/** After the panel closes, focus goes back to the order that opened it (the visible layout's). */
+function focusOrderButton(shipmentId: string) {
+  const buttons = document.querySelectorAll<HTMLButtonElement>(
+    `button[data-shipment-id="${CSS.escape(shipmentId)}"]`,
+  );
+  const visible = Array.from(buttons).find((button) => button.offsetParent !== null);
+  visible?.focus();
+}
+
+/** The list, and beside it the chosen parcel's tracking; without a choice the list takes it all. */
+function ShipmentsWorkArea({
+  search,
+  onSearchChange,
+}: {
+  search: StaffShipmentSearch;
+  onSearchChange: (patch: Partial<StaffShipmentSearch>) => void;
+}) {
+  const query = useShipments(search);
+  const chosen = search.shipment;
+  return (
+    <div
+      className={cn(
+        "grid grid-cols-1 gap-4 lg:items-start",
+        chosen !== undefined && "lg:grid-cols-[minmax(0,1fr)_24rem]",
+      )}
+    >
+      <AdminPanel label={`Envios: ${STAFF_SHIPMENT_GROUP_LABELS[search.group]}`} flush>
+        <ShipmentsTable
+          query={query}
+          selectedId={chosen}
+          onSelect={(pressed) =>
+            onSearchChange({ shipment: toggleChosenShipment(chosen, pressed) })
+          }
+          onPageChange={(page) => onSearchChange({ page })}
+        />
+      </AdminPanel>
+      {chosen === undefined ? null : (
+        <ChosenParcel
+          shipmentId={chosen}
+          onClose={() => {
+            onSearchChange({ shipment: undefined });
+            focusOrderButton(chosen);
+          }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -355,7 +432,6 @@ export function StaffShipmentsPage({
   onSearchChange: (patch: Partial<StaffShipmentSearch>) => void;
 }) {
   const counts = useQuery(staffShipmentCountsQueryOptions());
-  const query = useShipments(search);
   const { term, setTerm } = useUrlSearchQuery({
     urlQuery: search.query,
     commitQuery: (value) => onSearchChange({ query: value, page: 1 }),
@@ -385,17 +461,7 @@ export function StaffShipmentsPage({
           />
         }
       />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-start">
-        <AdminPanel label={`Envios: ${STAFF_SHIPMENT_GROUP_LABELS[search.group]}`} flush>
-          <ShipmentsTable
-            query={query}
-            selectedId={search.shipment}
-            onSelect={(shipment) => onSearchChange({ shipment })}
-            onPageChange={(page) => onSearchChange({ page })}
-          />
-        </AdminPanel>
-        <ChosenParcel shipmentId={search.shipment} />
-      </div>
+      <ShipmentsWorkArea search={search} onSearchChange={onSearchChange} />
     </AdminPage>
   );
 }

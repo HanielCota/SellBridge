@@ -71,6 +71,11 @@ export const suppliers = pgTable(
      */
     /** As saved, possibly before later fields existed: read it with `readSupplierFiscalProfile`. */
     fiscalProfile: jsonb().$type<SupplierFiscalProfileInput>(),
+    /**
+     * When the supplier chose, on Marca, to keep the direct note instead of venda à ordem (the
+     * model decided on 18/11/2026). Until then a supplier on the direct note is asked to confirm.
+     */
+    directInvoiceKeptAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

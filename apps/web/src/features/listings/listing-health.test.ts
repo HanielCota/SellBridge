@@ -15,8 +15,12 @@ function store(
     errorReason,
     pauseReason: null,
     descriptionError: null,
+    syncError: null,
+    errorFixedBy: null,
+    supplierNotifiedAt: null,
     attempts: 1,
     onMarketplace: false,
+    creationInDoubt: false,
     externalUrl: null,
     publishedAt: null,
     storeName,
@@ -49,6 +53,9 @@ function listing(
     dailySales: [],
     stores,
     unavailable,
+    family: null,
+    variantColor: null,
+    variantSize: null,
   };
 }
 
@@ -132,6 +139,36 @@ describe("listingHealth", () => {
   });
 });
 
+describe("refused stock or price updates", () => {
+  it("tells a live listing the marketplace refused its new stock or price, naming the store", () => {
+    const refused = { ...store("Shopee", "published"), syncError: "A Shopee recusou o preço." };
+    const row = listing([store("Loja A", "published"), refused]);
+
+    expect(listingHealth(row)).toEqual({
+      tone: "live",
+      label: "No ar em 2 lojas",
+      reason: "Shopee: A Shopee recusou o preço.",
+    });
+  });
+
+  it("puts a refused update before the pause reason, since the marketplace may still sell it", () => {
+    const refused = {
+      ...store("Shopee", "paused"),
+      pauseReason: "seller" as const,
+      syncError: "Não deu para atualizar o estoque.",
+    };
+
+    expect(listingHealth(listing([refused])).reason).toBe("Não deu para atualizar o estoque.");
+  });
+
+  it("tells a refused update of a live store while another store is paused", () => {
+    const refused = { ...store("Shopee", "published"), syncError: "A Shopee recusou o preço." };
+    const row = listing([store("Loja A", "paused"), refused]);
+
+    expect(listingHealth(row).reason).toBe("Shopee: A Shopee recusou o preço.");
+  });
+});
+
 describe("listingRunState", () => {
   it("is live, paused or busy by what the stores are doing", () => {
     expect(listingRunState(listing([store("A", "published")]))).toBe("live");
@@ -159,8 +196,12 @@ describe("listingNamedState", () => {
     expect(listingNamedState(failed)).toBe("off");
   });
 
+  it("names a refused listing as not published, never as turned off", () => {
+    expect(listingNamedState(listing([store("A", "error")]))).toBe("failed");
+  });
+
   it("keeps the run state for every other listing", () => {
-    expect(listingNamedState(listing([store("A", "error")]))).toBe("off");
     expect(listingNamedState(listing([store("A", "published")]))).toBe("live");
+    expect(listingNamedState(listing([store("A", "published")], 0))).toBe("off");
   });
 });

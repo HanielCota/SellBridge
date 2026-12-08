@@ -1,3 +1,4 @@
+import { LISTING_AI_AUTOMATIC_ATTEMPT } from "@sellbridge/shared/listing-ai";
 import {
   LISTING_AI_MAX_ATTEMPTS,
   type ListingAiDraftFailure,
@@ -16,6 +17,7 @@ export interface ListingAiDraftRow {
 
 export interface ListingAiVersion {
   draftId: string;
+  /** 0 for the automatic run the screen starts by itself. */
   attempt: number;
   /** Only on description versions. */
   description: string | null;
@@ -40,7 +42,11 @@ function slotFrom(position: number, rows: readonly ListingAiDraftRow[]): Listing
       .filter(({ status }) => status === "ready")
       .map(({ id, attempt, description }) => ({ draftId: id, attempt, description })),
     running: counted.some(({ status }) => status === "pending"),
-    attemptsLeft: Math.max(0, LISTING_AI_MAX_ATTEMPTS - counted.length),
+    attemptsLeft: Math.max(
+      0,
+      LISTING_AI_MAX_ATTEMPTS -
+        counted.filter(({ attempt }) => attempt !== LISTING_AI_AUTOMATIC_ATTEMPT).length,
+    ),
     failure: latest?.status === "failed" ? latest.failureReason : null,
   };
 }

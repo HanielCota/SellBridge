@@ -28,6 +28,7 @@ import { takesSheetValues } from "./category-choice.ts";
 import { brandToSend } from "./generic-brand.ts";
 import { isPackageAttribute, packageAttributeValue } from "./package-measures.ts";
 import { saleTermsFor } from "./sale-terms.ts";
+import { sizeChartAttributes } from "./size-chart.ts";
 import { toMercadoLivrePlainText } from "./plain-text.ts";
 import {
   conditionalAttributesSchema,
@@ -122,7 +123,7 @@ async function predictCategories(
   if (predictions.length === 0) {
     throw marketplaceError(
       "O Mercado Livre não sugeriu uma categoria para este título. Ajuste o título e clique em Tentar de novo.",
-      { retryable: false },
+      { retryable: false, fixedBy: "title" },
     );
   }
   return predictions.map((guess) => guess.category_id);
@@ -418,8 +419,12 @@ function assertRequiredAttributes(
   const missing = required.filter(({ id }) => !provided.has(id));
   if (missing.length) {
     throw marketplaceError(
-      `Faltam campos que o Mercado Livre exige nesta categoria: ${missing.map(({ name }) => name).join(", ")}. Quem preenche é o fornecedor, no cadastro do produto. Depois, clique em Tentar de novo.`,
-      { retryable: false, issues: missing.map(({ id, name }) => `Obrigatório: ${name} (${id})`) },
+      `Falta no cadastro do fornecedor: ${missing.map(({ name }) => name).join(", ")}.`,
+      {
+        retryable: false,
+        issues: missing.map(({ id, name }) => `Obrigatório: ${name} (${id})`),
+        fixedBy: "supplier",
+      },
     );
   }
 }
@@ -547,7 +552,7 @@ async function validateAttributes(
   );
   if (readOnly.length) {
     throw marketplaceError(
-      "O cadastro tem campos que o Mercado Livre não aceita receber. Fale com o suporte para corrigir e publique de novo.",
+      "O cadastro tem campos que o Mercado Livre não aceita receber. Já estamos vendo. Depois é só clicar em Tentar de novo.",
       // The field ids stay in the details, where the team reads which fields to remove.
       { retryable: false, issues: readOnly.map(({ id }) => `Somente leitura: ${id}`) },
     );
@@ -631,7 +636,19 @@ async function checkedItemBody(
     kindAttributes,
   });
   await validateAttributes(context, store, { body, definitions });
-  return body;
+  const sizeChart = await sizeChartAttributes(context, store, {
+    categoryId,
+    definitions,
+    attributes: body.attributes,
+  });
+  if (sizeChart.length === 0) {
+    return body;
+  }
+  const chartIds = new Set<string>(sizeChart.map(({ id }) => id));
+  return {
+    ...body,
+    attributes: [...body.attributes.filter(({ id }) => !chartIds.has(id)), ...sizeChart],
+  };
 }
 
 export async function publishProduct(
@@ -670,7 +687,11 @@ export async function publishProduct(
       },
     });
   } catch (error) {
-    if (creationWasRefused(error)) await options?.creationRejected();
+    if (creationWasRefused(error)) {
+      // The refusal log only has the path; the category tells support which items it hits.
+      logger.warn("mercado_livre.item_refused_in_category", { categoryId: body.category_id });
+      await options?.creationRejected();
+    }
     throw error;
   }
   const descriptionError = await postDescription(context, {

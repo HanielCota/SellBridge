@@ -74,6 +74,7 @@ async function saveCharge(
     checkoutExpiresAt: new Date(now.getTime() + CHARGE_DUE_IN_DAYS * DAY_IN_MS),
     amountCents: payment.amountCents,
     platformFeeCents: payment.platformFeeCents,
+    payerFeeCents: payment.payerFeeCents,
     // A supplier's own Asaas account gets the money at once: no guarantee holds it.
     directToSupplier: input.account.ownAccount,
   });
@@ -85,6 +86,7 @@ async function saveCharge(
  * own Asaas account), with SellBridge's fee in the split; the reseller pays with the method picked
  * on SellBridge. Asaas has no idempotency key, so the parcel's charges are listed first: a paid one
  * is recorded, an open one asking the same is reused, and one for the other method is removed.
+ * A failure before the creation is sent frees the parcel at once, so the reseller can try again.
  */
 export async function openAsaasCharge(
   context: AsaasContext,
@@ -99,42 +101,53 @@ export async function openAsaasCharge(
   },
 ): Promise<ChargeOpening> {
   const { account, payment } = input;
-  return withAsaasAccount(context, account, async (client) => {
-    const existing = await client.findCharges(payment.id);
-    const paid = chargesWithMoneyTaken(existing);
-    if (paid.length > 0) {
-      for (const charge of paid) {
-        await applyAsaasCharge(context, { account, charge });
+  const progress: { creationSent: boolean } = { creationSent: false };
+  try {
+    return await withAsaasAccount(context, account, async (client) => {
+      const existing = await client.findCharges(payment.id);
+      const paid = chargesWithMoneyTaken(existing);
+      if (paid.length > 0) {
+        for (const charge of paid) {
+          await applyAsaasCharge(context, { account, charge });
+        }
+        return { kind: "already_paid" };
       }
-      return { kind: "already_paid" };
-    }
-    const unpaid = unpaidCharges(existing);
-    const reusable = unpaid.find(
-      (charge) =>
-        charge.status === "PENDING" &&
-        charge.billingType === input.payMethod &&
-        hasPaymentPage(charge) &&
-        chargeMatchesParcel(charge, payment, context.settings.walletId),
-    );
-    // Any other open charge (overdue, for the other method, or not asking what the parcel asks)
-    // could still be paid: it goes before the reseller pays, never beside the one that counts.
-    for (const stale of unpaid) {
-      if (stale.id !== reusable?.id) {
-        await client.deleteCharge(stale.id);
+      const unpaid = unpaidCharges(existing);
+      const reusable = unpaid.find(
+        (charge) =>
+          charge.status === "PENDING" &&
+          charge.billingType === input.payMethod &&
+          hasPaymentPage(charge) &&
+          chargeMatchesParcel(charge, payment, context.settings.walletId),
+      );
+      // Any other open charge (overdue, for the other method, or not asking what the parcel asks)
+      // could still be paid: it goes before the reseller pays, never beside the one that counts.
+      for (const stale of unpaid) {
+        if (stale.id !== reusable?.id) {
+          await client.deleteCharge(stale.id);
+        }
       }
-    }
-    if (reusable !== undefined) {
-      return opened(reusable, await saveCharge(context, input, reusable));
-    }
-    const charge = await createCharge(context, client, input);
-    logger.info("asaas.charge_opened", {
-      shipmentPaymentId: payment.id,
-      payMethod: input.payMethod,
-      amountCents: payment.amountCents,
-      platformFeeCents: payment.platformFeeCents,
+      if (reusable !== undefined) {
+        return opened(reusable, await saveCharge(context, input, reusable));
+      }
+      progress.creationSent = true;
+      const charge = await createCharge(context, client, input);
+      logger.info("asaas.charge_opened", {
+        shipmentPaymentId: payment.id,
+        payMethod: input.payMethod,
+        amountCents: payment.amountCents,
+        platformFeeCents: payment.platformFeeCents,
+        payerFeeCents: payment.payerFeeCents,
+      });
+      return opened(charge, await saveCharge(context, input, charge));
     });
-    return opened(charge, await saveCharge(context, input, charge));
-  });
+  } catch (error) {
+    // Nothing new exists on Asaas yet; the next attempt lists the parcel's charges again.
+    if (!progress.creationSent) {
+      await releaseShipmentPaymentReservation(context.database, payment.id);
+    }
+    throw error;
+  }
 }
 
 function opened(charge: AsaasPayment, checkoutUrl: string): ChargeOpening {
@@ -155,6 +168,7 @@ async function createCharge(
       customerId: await customerId(client, input.payer),
       payMethod: input.payMethod,
       amountCents: input.payment.amountCents,
+      payerFeeCents: input.payment.payerFeeCents,
       dueDate: asaasDueDate(input.now, CHARGE_DUE_IN_DAYS),
       description: input.description,
       externalReference: input.payment.id,
@@ -172,8 +186,9 @@ async function createCharge(
 }
 
 /**
- * Before a parcel that started on Asaas is charged elsewhere (the supplier switched): a paid
- * charge is recorded and blocks the switch; unpaid ones are removed, so none can be paid later.
+ * When a parcel's Asaas charges must stop taking money (the supplier switched, or the order may
+ * no longer be paid): a paid charge is recorded and the answer is "paid"; unpaid ones are
+ * removed, so none can be paid later.
  */
 export async function closeAsaasChargesBeforeSwitch(
   context: AsaasContext,

@@ -150,6 +150,29 @@ describe("boardStory", () => {
     expect(story).toBe("128 chamados resolvidos, 9% a mais.");
   });
 
+  it("says the month is still running instead of a drop against the month before", () => {
+    const earlyDecember: SupportPerformanceReport = {
+      ...report({ resolved: { current: 0, previous: 5 } }),
+      period: { preset: "month", fromDate: "2026-12-01", toDate: "2026-12-03", days: 3 },
+      until: "2026-12-03T06:48:00.000Z",
+    };
+
+    const segments = boardStory(earlyDecember);
+
+    expect(text(segments)).toBe("0 chamados resolvidos, mês em andamento.");
+    expect(segments.some((segment) => segment.tone === "bad")).toBe(false);
+  });
+
+  it("compares a month that is over with the month before", () => {
+    const november: SupportPerformanceReport = {
+      ...report({ resolved: { current: 4, previous: 5 } }),
+      period: { preset: "month", fromDate: "2026-11-01", toDate: "2026-11-30", days: 30 },
+      until: "2026-12-01T03:00:00.000Z",
+    };
+
+    expect(text(boardStory(november))).toBe("4 chamados resolvidos, 20% a menos.");
+  });
+
   it("says so when nothing happened", () => {
     const empty = report({
       opened: { current: 0, previous: 0 },

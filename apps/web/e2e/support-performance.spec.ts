@@ -27,7 +27,7 @@ test("a coordenação abre o desempenho pelo menu e navega pelas seções", asyn
   // The queue and the performance screen sit side by side in the team's menu.
   await page
     .getByRole("navigation", { name: "Principal" })
-    .getByRole("link", { name: "Desempenho do suporte" })
+    .getByRole("link", { name: /^Desempenho/ })
     .click();
 
   await expect(page).toHaveURL(/\/admin\/chamados\/metricas/);
@@ -47,7 +47,7 @@ test("a coordenação abre o desempenho pelo menu e navega pelas seções", asyn
   // The picked target opens as a drawer under the four targets, named after it.
   await expect(page.getByRole("region", { name: "Resolvidos sem reabrir" })).toBeVisible();
 
-  // The sections are entries under "Desempenho do suporte" in the menu.
+  // The sections are entries under "Desempenho" in the menu.
   await openSubpage(page, "Equipe");
   await expect(page).toHaveURL(/secao=equipe/);
   await expect(page.getByRole("heading", { name: /^Pessoas/ })).toBeVisible();

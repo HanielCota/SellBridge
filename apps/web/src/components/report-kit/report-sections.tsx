@@ -1,3 +1,4 @@
+import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import { AltArrowDownIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
@@ -185,7 +186,7 @@ export function ReportRules({ rules }: { rules: readonly ReportRule[] }) {
 const stampFormatter = new Intl.DateTimeFormat("pt-BR", {
   dateStyle: "short",
   timeStyle: "short",
-  timeZone: "America/Sao_Paulo",
+  timeZone: BRAZIL_TIME_ZONE,
 });
 
 /** "Dados guardados em…" for a closed month, and who generated the page and when. */

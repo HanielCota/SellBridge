@@ -1,5 +1,6 @@
 import type { ListingSaleTerms } from "@sellbridge/shared/product-sale-terms";
 import type { ProductFiscal } from "@sellbridge/shared/product-fiscal";
+import type { ShopeeAttributeAnswer } from "@sellbridge/shared/shopee-attributes";
 import type { Cents } from "@sellbridge/shared/money";
 import type { MarketplaceShippingAddress, ShippingAddressReading } from "./shipping-address.ts";
 
@@ -42,6 +43,8 @@ export interface PublishProductInput {
   imageUrls: readonly string[];
   /** Category attribute ids (BRAND, MODEL, GTIN...) and their actual values. */
   mercadoLivreAttributes?: Readonly<Record<string, string>>;
+  /** The reseller's answers to mandatory Shopee attributes the sheet leaves unanswered. */
+  shopeeAttributeAnswers?: readonly ShopeeAttributeAnswer[];
   /** The Mercado Livre category the supplier chose (MLB…); predicted from the title when null. */
   mercadoLivreCategoryId?: string | null;
   /** Warranty and made-to-order time; Mercado Livre sends them as `sale_terms`. */
