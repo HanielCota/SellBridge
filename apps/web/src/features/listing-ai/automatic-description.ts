@@ -63,16 +63,32 @@ export function automaticTitleOf(slot: ListingAiSlot): string | null {
 export type DescriptionInUse =
   { source: "supplier" } | { source: "ai"; version: ListingAiVersion } | { source: "edited" };
 
-/** Where the text in the description field came from, so the screen can say it. */
-export function descriptionInUse(
+function textInUse(
   slot: ListingAiSlot,
   field: { current: string; supplier: string },
+  textOf: (version: ListingAiVersion) => string | null,
 ): DescriptionInUse {
-  const version = slot.versions.find(({ description }) => description === field.current);
+  const version = slot.versions.find((candidate) => textOf(candidate) === field.current);
 
   if (version !== undefined) {
     return { source: "ai", version };
   }
 
   return field.current === field.supplier ? { source: "supplier" } : { source: "edited" };
+}
+
+/** Where the text in the description field came from, so the screen can say it. */
+export function descriptionInUse(
+  slot: ListingAiSlot,
+  field: { current: string; supplier: string },
+): DescriptionInUse {
+  return textInUse(slot, field, (version) => version.description);
+}
+
+/** Where the title in the title field came from, so the screen can say it. */
+export function titleInUse(
+  slot: ListingAiSlot,
+  field: { current: string; supplier: string },
+): DescriptionInUse {
+  return textInUse(slot, field, (version) => version.title);
 }

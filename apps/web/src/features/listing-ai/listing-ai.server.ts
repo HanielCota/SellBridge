@@ -22,14 +22,21 @@ import { type ChosenAiPhoto, galleryWithAiPhotos } from "./listing-ai-gallery";
 
 export interface ListingAiDraftRequest {
   productId: string;
-  /** The reseller asks for photos and descriptions; titles are only written automatically. */
-  kind: Exclude<ListingAiDraftKind, "title">;
-  /** The supplier photo to recreate (0 = cover); ignored for the description. */
+  kind: ListingAiDraftKind;
+  /** The supplier photo to recreate (0 = cover); ignored for the description and the title. */
   position: number;
 }
 
 async function sourceOf(tenantId: string, request: ListingAiDraftRequest) {
   const product = await getSellableCatalogProduct(database, request.productId, tenantId);
+
+  if (request.kind === "title") {
+    if (product.title.trim() === "") {
+      throw validationError("Este produto não tem título para a IA reescrever.");
+    }
+
+    return { position: 0, sourceImageUrl: null, model: LISTING_AI_DESCRIPTION_MODEL };
+  }
 
   if (request.kind === "description") {
     if (product.description.trim() === "") {
@@ -54,15 +61,17 @@ const REFUSALS = {
       "Esta foto já foi criada 3 vezes com IA. Escolha uma das versões ou use a do fornecedor.",
     description:
       "A descrição já foi criada 3 vezes com IA. Escolha uma das versões ou use a do fornecedor.",
+    title: "O título já foi criado 3 vezes com IA. Escolha uma das versões ou escreva o seu.",
   },
   already_running: {
     photo: "A IA ainda está criando esta foto. Aguarde alguns segundos.",
     description: "A IA ainda está escrevendo a descrição. Aguarde alguns segundos.",
+    title: "A IA ainda está escrevendo o título. Aguarde alguns segundos.",
   },
 } as const;
 
 /**
- * Reserves the next attempt on one photo (or the description) and hands it to the worker.
+ * Reserves the next attempt on one photo, the description or the title and hands it to the worker.
  *
  * @throws AppError when the product is not sellable to the tenant, the photo is gone, the three
  * attempts are used, one is still running, or the worker queue cannot take it (the attempt is

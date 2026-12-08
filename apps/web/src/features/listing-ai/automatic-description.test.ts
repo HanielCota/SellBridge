@@ -5,6 +5,7 @@ import {
   automaticTextStep,
   automaticTitleOf,
   descriptionInUse,
+  titleInUse,
 } from "./automatic-description";
 import type { ListingAiSlot } from "./draft-summary";
 
@@ -140,5 +141,36 @@ describe("automatic title", () => {
     });
 
     expect(step).toEqual({ state: "settled", text: null });
+  });
+});
+
+describe("titleInUse", () => {
+  const supplierTitle = "Batom hidratante 3,5 g";
+  const aiTitle = "Batom 3,5 g hidratante para lábios";
+  const slot: ListingAiSlot = {
+    position: 0,
+    versions: [{ draftId: "draft-0", attempt: 0, description: null, title: aiTitle }],
+    running: false,
+    attemptsLeft: 3,
+    failure: null,
+  };
+
+  it("says the AI title is in use, with its version", () => {
+    expect(titleInUse(slot, { current: aiTitle, supplier: supplierTitle })).toMatchObject({
+      source: "ai",
+      version: { attempt: 0, title: aiTitle },
+    });
+  });
+
+  it("says the supplier title is still in the field", () => {
+    expect(titleInUse(slot, { current: supplierTitle, supplier: supplierTitle })).toEqual({
+      source: "supplier",
+    });
+  });
+
+  it("says the reseller wrote her own title", () => {
+    expect(titleInUse(slot, { current: "Meu batom", supplier: supplierTitle })).toEqual({
+      source: "edited",
+    });
   });
 });
