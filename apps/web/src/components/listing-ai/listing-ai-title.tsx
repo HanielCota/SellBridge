@@ -2,7 +2,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { LISTING_AI_AUTOMATIC_ATTEMPT } from "@sellbridge/shared/listing-ai";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
-import { Button } from "@/components/ui/button";
 import {
   type AutomaticDescriptionState,
   automaticTextStep,
@@ -15,6 +14,7 @@ import { requestListingAiTitle } from "@/features/listing-ai/listing-ai.function
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
 import {
+  AiVersions,
   CreateButton,
   emptySlot,
   listingAiQueryKey,
@@ -58,43 +58,22 @@ function TitleVersions({
 }: {
   slot: ListingAiSlot;
   current: string;
-  onUse: (title: string) => void;
+  onUse: (text: string) => void;
 }) {
-  const versions = slot.versions.filter(({ title }) => title !== null);
-
-  if (versions.length === 0) {
-    return null;
-  }
+  const versions = slot.versions.flatMap((version) =>
+    version.title === null
+      ? []
+      : [{ key: version.draftId, name: versionName(version), text: version.title }],
+  );
 
   return (
-    <details className="rounded-xl bg-muted/50 p-3 text-sm">
-      <summary className="min-h-11 cursor-pointer content-center font-medium">
-        Ver os títulos da IA ({versions.length})
-      </summary>
-      <ul className="mt-2 space-y-3">
-        {versions.map((version) => {
-          const text = version.title ?? "";
-          const inUse = text === current;
-          return (
-            <li key={version.draftId} className="space-y-2 rounded-lg bg-background p-3">
-              <p className="text-xs font-medium text-muted-foreground first-letter:uppercase">
-                {versionName(version)}
-              </p>
-              <p>{text}</p>
-              <Button
-                type="button"
-                variant={inUse ? "ghost" : "secondary"}
-                size="sm"
-                disabled={inUse}
-                onClick={() => onUse(text)}
-              >
-                {inUse ? "✓ Em uso no título" : "Usar este título"}
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
-    </details>
+    <AiVersions
+      summary="Ver os títulos da IA"
+      versions={versions}
+      current={current}
+      labels={{ use: "Usar este título", inUse: "Em uso no título" }}
+      onUse={onUse}
+    />
   );
 }
 
