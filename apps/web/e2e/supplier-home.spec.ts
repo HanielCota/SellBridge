@@ -141,17 +141,9 @@ test("o Início do fornecedor mostra vendas, mais vendidos e o que precisa dele"
   expect(csv).not.toContain("Paula Ribeiro");
   expect(csv).not.toContain("99,00");
 
-  // Accepting from the home refreshes the operational queue, sales stages and header together.
+  // SellBridge accepts the order once it is paid and released: the supplier has no accept button.
   await queue.getByRole("button", { name: new RegExp(PRODUCT) }).click();
-  await queue.getByRole("button", { name: "Aceitar", exact: true }).click();
-  await expect(page.getByRole("region", { name: "Separar e despachar" })).toContainText(PRODUCT);
-  await expect(acceptCount).toHaveCount(0);
-  await expect(
-    page.getByRole("navigation", { name: "Principal" }).getByRole("link", { name: /^Pedidos/ }),
-  ).toHaveAccessibleName("Pedidos");
-  await expect(sales.getByRole("listitem").filter({ hasText: "Esperando aceite" })).toHaveText(
-    "Esperando aceite0",
-  );
+  await expect(queue.getByRole("button", { name: "Aceitar", exact: true })).toHaveCount(0);
 
   await sales.getByRole("button", { name: "Baixar planilha ou relatório" }).click();
   await page.getByRole("menuitem", { name: /^Relatório com gráficos/ }).click();
