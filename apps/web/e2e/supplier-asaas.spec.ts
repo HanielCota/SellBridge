@@ -77,7 +77,7 @@ async function asaasChargesOf(page: Page, reference: string): Promise<FakeAsaasC
  * fake Asaas receives the Pix and the dialog closes by itself once the notice arrives.
  */
 async function payByPixInDialog(reseller: Page, shipmentId: string): Promise<void> {
-  await reseller.getByRole("button", { name: /^Pagar R$ .+ no Pix$/ }).click();
+  await reseller.getByRole("button", { name: /^Pagar R\$\s.+ no Pix$/ }).click();
   const dialog = reseller.getByRole("dialog", { name: "Pagar com Pix" });
   await expect(dialog.getByRole("img", { name: /QR code do Pix de R\$\s80,99/ })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Copiar código Pix" })).toBeVisible();
@@ -295,10 +295,10 @@ test("o revendedor troca o Pix pelo cartão e o Asaas nunca oferece boleto", asy
   const reseller = await (await browser.newContext({ locale: "pt-BR" })).newPage();
   await signIn(reseller, DEMO_USER);
   await gotoHydrated(reseller, `/pedidos/${sale.orderId}`);
-  await reseller.getByRole("button", { name: /^Pagar R$ .+ no Pix$/ }).click();
+  await reseller.getByRole("button", { name: /^Pagar R\$\s.+ no Pix$/ }).click();
   await expect(reseller.getByRole("dialog", { name: "Pagar com Pix" })).toBeVisible();
   await reseller.keyboard.press("Escape");
-  await reseller.getByRole("button", { name: /^Pagar R$ .+ no cartão$/ }).click();
+  await reseller.getByRole("button", { name: /^Pagar R\$\s.+ no cartão$/ }).click();
   const dialog = reseller.getByRole("dialog", { name: "Pagar com cartão" });
   await expect(dialog.getByText(/boleto|parcela|asaas/i)).toHaveCount(0);
   // The bank's check uses the account's contact: it comes filled and stays editable.
@@ -316,7 +316,7 @@ test("o revendedor troca o Pix pelo cartão e o Asaas nunca oferece boleto", asy
   ).toBeVisible();
   // Closing forgets the typed card: it is not there when the dialog opens again.
   await reseller.keyboard.press("Escape");
-  await reseller.getByRole("button", { name: /^Pagar R$ .+ no cartão$/ }).click();
+  await reseller.getByRole("button", { name: /^Pagar R\$\s.+ no cartão$/ }).click();
   await expect(dialog.getByLabel("Número do cartão")).toHaveValue("");
   await fillCard(dialog, "4111 1111 1111 1111");
   await dialog.getByRole("button", { name: /^Pagar R\$\s82,12 à vista$/ }).click();
