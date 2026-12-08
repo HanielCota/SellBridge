@@ -45,6 +45,7 @@ describe("team navigation", () => {
       "Configurações",
       "Conexões",
       "Receita do SellBridge",
+      "Custos de IA",
       "Acessos da equipe",
       "Auditoria",
       "Avaliações",

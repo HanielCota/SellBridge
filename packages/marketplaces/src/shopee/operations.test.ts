@@ -192,6 +192,40 @@ function activated() {
   return success({ success_list: [{ item_id: ITEM_ID, unlist: false }] });
 }
 
+const RENAMED_COLOR_MODELS = [
+  { targetId: "first", color: "Rosa Bebê", size: null, priceCents: 7990, stock: 3 },
+  { targetId: "second", color: "Verde Água", size: null, priceCents: 7990, stock: 2 },
+];
+
+function modelsShownAs(colors: readonly string[], rows: readonly Record<string, unknown>[]) {
+  let initialized = false;
+  return setup({
+    ...catalogRoutes,
+    "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+    "GET /api/v2/product/get_model_list": () =>
+      success(
+        initialized
+          ? {
+              standardise_tier_variation: [
+                {
+                  variation_name: "Cor",
+                  variation_option_list: colors.map((name) => ({
+                    variation_option_name: name,
+                  })),
+                },
+              ],
+              model: rows,
+            }
+          : { model: [{ model_id: 0 }] },
+      ),
+    "POST /api/v2/product/init_tier_variation": () => {
+      initialized = true;
+      return success({});
+    },
+    "POST /api/v2/product/unlist_item": () => activated(),
+  });
+}
+
 describe("Shopee listing and stock", () => {
   it("publishes one hidden parent, records every variation, then activates the listing", async () => {
     const models = [
@@ -390,6 +424,60 @@ describe("Shopee listing and stock", () => {
     const result = await publishModels(connector, models, groupHooks());
 
     expect(result.map(({ externalId }) => externalId)).toEqual([`${ITEM_ID}:90`, `${ITEM_ID}:91`]);
+  });
+
+  describe("when Shopee shows the variations differently from how they were sent", () => {
+    it("confirms our variations when Shopee shows a colour under its own standard name", async () => {
+      const { connector } = modelsShownAs(
+        ["Rosa claro", "Verde Água"],
+        [
+          { model_id: 90, model_sku: "SB-first", tier_index: [0] },
+          { model_id: 91, model_sku: "SB-second", tier_index: [1] },
+        ],
+      );
+
+      const result = await publishModels(connector, RENAMED_COLOR_MODELS, groupHooks());
+
+      expect(result.map(({ externalId }) => externalId)).toEqual([
+        `${ITEM_ID}:90`,
+        `${ITEM_ID}:91`,
+      ]);
+    });
+
+    it("confirms variations shown without our code when their colours match by name", async () => {
+      const { connector } = modelsShownAs(
+        ["Rosa Bebê", "Verde Água"],
+        [
+          { model_id: 90, model_sku: "", tier_index: [0] },
+          { model_id: 91, tier_index: [1] },
+        ],
+      );
+
+      const result = await publishModels(connector, RENAMED_COLOR_MODELS, groupHooks());
+
+      expect(result.map(({ externalId }) => externalId)).toEqual([
+        `${ITEM_ID}:90`,
+        `${ITEM_ID}:91`,
+      ]);
+    });
+
+    it("does not confirm a variation Shopee shows with another colour", async () => {
+      const { connector, calls } = modelsShownAs(
+        ["Rosa Bebê", "Verde Água", "Preto"],
+        [
+          { model_id: 90, model_sku: "SB-first", tier_index: [0] },
+          { model_id: 91, model_sku: "SB-second", tier_index: [2] },
+        ],
+      );
+      const options = groupHooks();
+
+      await expect(publishModels(connector, RENAMED_COLOR_MODELS, options)).rejects.toThrow(
+        /ainda não confirmou/,
+      );
+
+      expect(options.recordModels).not.toHaveBeenCalled();
+      expect(calls.some(({ path }) => path.endsWith("/unlist_item"))).toBe(false);
+    });
   });
 
   it("sends no colour photo when one colour has none, since Shopee refuses a partial set", async () => {

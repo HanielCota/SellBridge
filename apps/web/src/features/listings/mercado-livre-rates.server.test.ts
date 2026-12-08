@@ -101,6 +101,11 @@ function answerLikeMercadoLivre(input: string | URL | Request): Promise<Response
   return Promise.resolve(Response.json({ coverage: { all_country: { list_cost: listCost } } }));
 }
 
+function isShippingQuote(input: string | URL | Request): boolean {
+  const url = new URL(input instanceof Request ? input.url : String(input));
+  return url.pathname.endsWith("/shipping_options/free");
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.saved.clear();
@@ -146,6 +151,7 @@ describe("readMercadoLivreRates", () => {
       liveCommission: false,
       liveShipping: false,
       readAt: null,
+      mercadoEnviosOff: false,
     });
     expect(mocks.warn).toHaveBeenCalledWith(
       "mercado_livre.fee_quote_failed",
@@ -191,6 +197,44 @@ describe("readMercadoLivreRates", () => {
     await readMercadoLivreRates("tenant", request);
 
     expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+
+  it("stops asking any shipping of a store without Mercado Envios until the seller turns it on", async () => {
+    vi.useFakeTimers({ now: new Date("2026-12-06T19:00:00Z"), toFake: ["Date"] });
+    mocks.access.mockResolvedValue([
+      { storeConnectionId: "store-without-me2", externalShopId: "66", accessTokenEnc: "m" },
+    ]);
+    const shippingCalls = () => mocks.fetch.mock.calls.filter(([input]) => isShippingQuote(input));
+    mocks.fetch.mockImplementation(async (input) => {
+      if (isShippingQuote(input)) {
+        return Response.json(
+          {
+            message: "user 66 does Not have me2 enabled",
+            error: "bad_request",
+            status: 400,
+            cause: [],
+          },
+          { status: 400 },
+        );
+      }
+      return answerLikeMercadoLivre(input);
+    });
+    const first = await readMercadoLivreRates("tenant", request);
+    const askedFirst = shippingCalls().length;
+    vi.setSystemTime(new Date("2026-12-06T19:30:00Z"));
+    mocks.profile.mockResolvedValue({
+      ...packaged,
+      attributes: { ...packaged.attributes, SELLER_PACKAGE_WEIGHT: "900" },
+    });
+
+    const later = await readMercadoLivreRates("tenant", { ...request, productId: "other" });
+
+    vi.useRealTimers();
+    expect(askedFirst).toBeGreaterThan(0);
+    expect(shippingCalls()).toHaveLength(askedFirst);
+    expect(first?.mercadoEnviosOff).toBe(true);
+    expect(later?.mercadoEnviosOff).toBe(true);
+    expect(later?.liveShipping).toBe(false);
   });
 
   it("uses the published table for shipping when the package has no measures", async () => {
