@@ -104,6 +104,7 @@ describe("supplierShipmentsSearchSchema", () => {
       tab: "todo",
       query: "",
       period: "all",
+      sort: "deadline",
       page: 1,
     });
   });
@@ -133,13 +134,20 @@ describe("batchAcceptSchema", () => {
 describe("supplierOrdersUrlSearchSchema", () => {
   it("falls back on a tampered address instead of failing the page", () => {
     expect(
-      supplierOrdersUrlSearchSchema.parse({ tab: "nope", page: "-3", label: "x", channel: "y" }),
+      supplierOrdersUrlSearchSchema.parse({
+        tab: "nope",
+        page: "-3",
+        label: "x",
+        channel: "y",
+        sort: "z",
+      }),
     ).toEqual({
       tab: "todo",
       query: undefined,
       period: "all",
       label: undefined,
       channel: undefined,
+      sort: "deadline",
       page: 1,
     });
   });
