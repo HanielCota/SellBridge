@@ -66,6 +66,7 @@ import type { AdminAction } from "./admin-actions";
 import {
   buildJourney,
   countIssues,
+  countNeedingHelp,
   countQueues,
   filterQueue,
   indexTriage,
@@ -170,7 +171,7 @@ export const adminListCustomers = createServerFn({ method: "GET" })
     return {
       ...page,
       issueCounts: countIssues(customers),
-      needingAttention: customers.filter((customer) => customer.health.issues.length > 0).length,
+      needingAttention: countNeedingHelp(customers),
       customerCount: customers.length,
       /** The cap the list stopped at, or null when it holds every matching account. */
       rankingLimit: truncated ? MAX_CUSTOMERS_RANKED : null,
