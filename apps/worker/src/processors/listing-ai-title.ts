@@ -6,6 +6,7 @@ import {
   type ListingAiDraftResult,
   type ListingAiDraftUsage,
   listOtherResellersTitles,
+  listOwnAiTitles,
 } from "@sellbridge/database/repositories";
 import { aiTitleRefusal } from "@sellbridge/shared/listing-ai-title";
 import { logger } from "@sellbridge/shared/logger";
@@ -60,10 +61,13 @@ export async function writeListingTitle(
     return { kind: "failed", reason: "source_unavailable", usage: null };
   }
 
-  const otherTitles = await listOtherResellersTitles(database, {
-    tenantId: draft.tenantId,
-    supplierProductId: draft.supplierProductId,
-  });
+  const scope = { tenantId: draft.tenantId, supplierProductId: draft.supplierProductId };
+  const [otherResellers, ownEarlier] = await Promise.all([
+    listOtherResellersTitles(database, scope),
+    listOwnAiTitles(database, { ...scope, photoPosition: draft.photoPosition }),
+  ]);
+  // A rewrite she asked for must not come back as one of her earlier AI titles either.
+  const otherTitles = [...otherResellers, ...ownEarlier];
   const brand = draft.productAttributes["BRAND"] ?? null;
   const { value, usage } = await provider.title({
     sourceTitle,

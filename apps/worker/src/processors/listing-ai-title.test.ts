@@ -4,6 +4,7 @@ import {
   createListingWithTargets,
   findListingAiDraftJob,
   reserveAutomaticListingAiRetry,
+  reserveListingAiDraft,
 } from "@sellbridge/database/repositories";
 import { LISTING_AI_DESCRIPTION_MODEL } from "@sellbridge/shared/listing-ai";
 import { eq } from "drizzle-orm";
@@ -146,6 +147,37 @@ describe("writeListingTitle", () => {
   it("refuses a title another reseller already uses for the product", async () => {
     const provider = createListingAiProvider(KEYS, aiAnswering(OTHER_RESELLER_TITLE));
     const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    expect(outcome).toMatchObject({ kind: "failed", reason: "unsupported_claims" });
+  });
+
+  it("does not give back one of her earlier AI titles when she asks for a rewrite", async () => {
+    const earlierTitle = "Panos de Prato Kit com 10 Floral Feminino de Algodão 40x60cm";
+    const automatic = await titleDraft(PRODUCT_TITLE_POSITION);
+    await database
+      .update(schema.listingAiDrafts)
+      .set({ status: "ready", title: earlierTitle })
+      .where(eq(schema.listingAiDrafts.id, automatic.id));
+    const rewrite = await reserveListingAiDraft(database, {
+      tenantId,
+      supplierProductId: productId,
+      kind: "title",
+      photoPosition: PRODUCT_TITLE_POSITION,
+      model: LISTING_AI_DESCRIPTION_MODEL,
+      sourceImageUrl: null,
+    });
+    const draft =
+      rewrite.outcome === "reserved"
+        ? await findListingAiDraftJob(database, rewrite.id)
+        : undefined;
+
+    if (draft === undefined) {
+      throw new Error("rewrite draft not reserved");
+    }
+
+    const provider = createListingAiProvider(KEYS, aiAnswering(earlierTitle));
 
     const outcome = await writeListingTitle(database, provider, draft);
 

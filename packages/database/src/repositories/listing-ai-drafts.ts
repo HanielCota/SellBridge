@@ -397,6 +397,26 @@ export async function listOtherResellersTitles(
   );
 }
 
+/** The AI titles a reseller already has for one title slot, so a rewrite says it another way. */
+export async function listOwnAiTitles(
+  database: Database,
+  scope: { tenantId: string; supplierProductId: string; photoPosition: number },
+): Promise<string[]> {
+  const rows = await database
+    .select({ title: drafts.title })
+    .from(drafts)
+    .where(
+      and(
+        eq(drafts.tenantId, scope.tenantId),
+        eq(drafts.supplierProductId, scope.supplierProductId),
+        eq(drafts.kind, "title"),
+        eq(drafts.photoPosition, scope.photoPosition),
+        isNotNull(drafts.title),
+      ),
+    );
+  return rows.flatMap(({ title }) => (title === null ? [] : [title]));
+}
+
 /** The colour/size group a reseller publishes a product in; undefined for a plain listing. */
 export async function findListingFamilyOfProduct(
   database: Database,
