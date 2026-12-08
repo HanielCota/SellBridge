@@ -9,7 +9,12 @@ const database = createTestDatabase();
 const run = randomUUID().slice(0, 8).toUpperCase();
 const tenants = await createTestTenants(database, 1);
 const tenantId = tenants.ids[0] ?? "";
-const storeIds = { shopee: randomUUID(), mercadoLivre: randomUUID(), neverSold: randomUUID() };
+const storeIds = {
+  shopee: randomUUID(),
+  mercadoLivre: randomUUID(),
+  tiktokShop: randomUUID(),
+  neverSold: randomUUID(),
+};
 // Far in the future, so the shared test database holds no other sale in these windows.
 const SINCE = new Date("2099-01-01T00:00:00Z");
 const at = (day: string, time: string) => new Date(`2099-06-${day}T${time}Z`);
@@ -18,6 +23,7 @@ const orderNumbers = {
   checkOnly: `S${run}B`,
   lateNotice: `S${run}C`,
   mercadoLivre: `9${Date.now()}`,
+  tiktokShop: `57${Date.now()}`,
 };
 const webhookIds: string[] = [];
 
@@ -33,11 +39,28 @@ function order(storeConnectionId: string, externalOrderId: string, createdAt: Da
   };
 }
 
-function notice(marketplace: "shopee" | "mercado_livre", rawPayload: object, receivedAt: Date) {
+type NoticeMarketplace = "shopee" | "mercado_livre" | "tiktok_shop";
+const NOTICE_TOPICS: Record<NoticeMarketplace, string> = {
+  shopee: "order_status",
+  mercado_livre: "orders_v2",
+  tiktok_shop: "order_status_change",
+};
+function store(id: string, marketplace: NoticeMarketplace) {
+  return {
+    id,
+    tenantId,
+    marketplace,
+    externalShopId: `shop-${id}`,
+    shopName: `Loja ${marketplace}`,
+    status: "connected" as const,
+  };
+}
+
+function notice(marketplace: NoticeMarketplace, rawPayload: object, receivedAt: Date) {
   return {
     marketplace,
     externalEventId: `notice-${randomUUID()}`,
-    topic: marketplace === "shopee" ? "order_status" : "orders_v2",
+    topic: NOTICE_TOPICS[marketplace],
     rawPayload,
     signatureValid: true,
     receivedAt,
@@ -47,16 +70,14 @@ function notice(marketplace: "shopee" | "mercado_livre", rawPayload: object, rec
 const shopeeNotice = (ordersn: string) => ({ code: 3, shop_id: 1, data: { ordersn } });
 
 beforeAll(async () => {
-  await database.insert(storeConnections).values(
-    Object.entries(storeIds).map(([key, id]) => ({
-      id,
-      tenantId,
-      marketplace: key === "mercadoLivre" ? ("mercado_livre" as const) : ("shopee" as const),
-      externalShopId: `shop-${id}`,
-      shopName: `Loja ${key}`,
-      status: "connected" as const,
-    })),
-  );
+  await database
+    .insert(storeConnections)
+    .values([
+      store(storeIds.shopee, "shopee"),
+      store(storeIds.mercadoLivre, "mercado_livre"),
+      store(storeIds.tiktokShop, "tiktok_shop"),
+      store(storeIds.neverSold, "shopee"),
+    ]);
   await database
     .insert(orders)
     .values([
@@ -64,6 +85,7 @@ beforeAll(async () => {
       order(storeIds.shopee, orderNumbers.checkOnly, at("02", "10:00:00")),
       order(storeIds.shopee, orderNumbers.lateNotice, at("03", "10:00:00")),
       order(storeIds.mercadoLivre, orderNumbers.mercadoLivre, at("01", "10:00:00")),
+      order(storeIds.tiktokShop, orderNumbers.tiktokShop, at("01", "10:00:00")),
     ]);
   const inserted = await database
     .insert(webhookEvents)
@@ -79,6 +101,15 @@ beforeAll(async () => {
         "mercado_livre",
         { resource: `/orders/${orderNumbers.mercadoLivre}`, user_id: 1 },
         at("01", "09:59:58"),
+      ),
+      notice(
+        "tiktok_shop",
+        {
+          type: 1,
+          shop_id: "1",
+          data: { order_id: orderNumbers.tiktokShop, order_status: "AWAITING_SHIPMENT" },
+        },
+        at("01", "09:59:57"),
       ),
     ])
     .returning({ id: webhookEvents.id });
@@ -120,6 +151,12 @@ describe("storeOrderNoticesOf", () => {
       lastOrderAt: at("01", "10:00:00"),
       lastOrderWithoutNoticeAt: null,
     });
+  });
+
+  it("matches a TikTok Shop notice by its order id", async () => {
+    const counts = await countRecentOrderNotices(database, "tiktok_shop", SINCE);
+
+    expect(counts).toEqual({ orders: 1, withoutNotice: 0 });
   });
 
   it("leaves out a store that never sold", async () => {

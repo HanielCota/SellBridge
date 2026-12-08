@@ -14,7 +14,7 @@ const NOTICE_QUEUE_DELAY = sql`interval '1 minute'`;
 /**
  * Whether a signed notice naming the order arrived before the order was stored: the sale came in
  * by the marketplace's notice, not by the periodic order check. Shopee names the order in
- * `data.ordersn`, Mercado Livre in `resource` (`/orders/{id}`).
+ * `data.ordersn`, TikTok Shop in `data.order_id`, Mercado Livre in `resource` (`/orders/{id}`).
  */
 const orderCameByNotice: SQL<boolean> = sql<boolean>`exists (
   select 1 from webhook_events notice
@@ -23,6 +23,7 @@ const orderCameByNotice: SQL<boolean> = sql<boolean>`exists (
     and notice.received_at >= ${orders.orderedAt} - ${NOTICE_BEFORE_SALE}
     and notice.received_at <= ${orders.createdAt} + ${NOTICE_QUEUE_DELAY}
     and (notice.raw_payload -> 'data' ->> 'ordersn' = ${orders.externalOrderId}
+      or notice.raw_payload -> 'data' ->> 'order_id' = ${orders.externalOrderId}
       or notice.raw_payload ->> 'resource' in (
         '/orders/' || ${orders.externalOrderId}, 'orders/' || ${orders.externalOrderId})))`;
 
