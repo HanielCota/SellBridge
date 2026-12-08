@@ -68,6 +68,7 @@ const parcel: ShipmentPayment = {
   status: "pending",
   amountCents: LATEST_CHECKOUT.amountCents,
   platformFeeCents: LATEST_CHECKOUT.platformFeeCents,
+  payerFeeCents: 0,
   platformFeeBasisPoints: 100,
   preferenceId: LATEST_CHECKOUT.preferenceId,
   checkoutUrl: null,

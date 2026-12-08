@@ -13,8 +13,9 @@ export interface PixCharge {
  */
 export type SupplierCheckout =
   | { readonly kind: "redirect"; readonly checkoutUrl: string }
-  | { readonly kind: "pix"; readonly pix: PixCharge }
-  | { readonly kind: "card" };
+  /** `amountCents`: what the charge asks, the products plus the payment fee, in cents. */
+  | { readonly kind: "pix"; readonly pix: PixCharge; readonly amountCents: number }
+  | { readonly kind: "card"; readonly amountCents: number };
 
 export function redirectCheckout(checkoutUrl: string): SupplierCheckout {
   return { kind: "redirect", checkoutUrl };

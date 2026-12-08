@@ -128,6 +128,7 @@ function parcel(overrides: Partial<ShipmentPayment> = {}): ShipmentPayment {
     status: "approved",
     amountCents: 10_000,
     platformFeeCents: 100,
+    payerFeeCents: 0,
     platformFeeBasisPoints: 100,
     preferenceId: "pay_1",
     checkoutUrl: null,
@@ -194,7 +195,7 @@ beforeEach(() => {
     mock.mockReset();
   }
   mocks.listCheckouts.mockResolvedValue([
-    { preferenceId: "pay_1", amountCents: 10_000, platformFeeCents: 100 },
+    { preferenceId: "pay_1", amountCents: 10_000, platformFeeCents: 100, payerFeeCents: 0 },
   ]);
 });
 
@@ -846,6 +847,36 @@ describe("applyAsaasCharge", () => {
     expect(result).toEqual({ kind: "ignored", reason: "unknown_payment" });
   });
 
+  test("settles a charge asking the products plus the fee the reseller paid on top", async () => {
+    mocks.findPayment.mockResolvedValue(parcel());
+    mocks.listCheckouts.mockResolvedValue([
+      { preferenceId: "pay_1", amountCents: 10_000, platformFeeCents: 100, payerFeeCents: 253 },
+    ]);
+    mocks.apply.mockResolvedValue({ kind: "applied", payment: parcel() });
+
+    const result = await applyAsaasCharge(context, { account, charge: charge({ value: 102.53 }) });
+
+    expect(result.kind).toBe("applied");
+    expect(mocks.apply).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        charged: { amountCents: 10_000, platformFeeCents: 100, payerFeeCents: 253 },
+      }),
+    );
+  });
+
+  test("refuses a charge asking only the products when the checkout added the payer's fee", async () => {
+    mocks.findPayment.mockResolvedValue(parcel());
+    mocks.listCheckouts.mockResolvedValue([
+      { preferenceId: "pay_1", amountCents: 10_000, platformFeeCents: 100, payerFeeCents: 253 },
+    ]);
+    vi.spyOn(logger, "error").mockImplementation(() => {});
+
+    const result = await applyAsaasCharge(context, { account, charge: charge({ value: 100 }) });
+
+    expect(result).toEqual({ kind: "ignored", reason: "amount_mismatch" });
+  });
+
   test("hands the team a paid charge that does not ask what SellBridge opened", async () => {
     mocks.findPayment.mockResolvedValue(parcel());
     const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
@@ -912,8 +943,8 @@ describe("applyAsaasCharge", () => {
   test("reports a second paid charge as a duplicate on Problemas", async () => {
     mocks.findPayment.mockResolvedValue(parcel());
     mocks.listCheckouts.mockResolvedValue([
-      { preferenceId: "pay_1", amountCents: 10_000, platformFeeCents: 100 },
-      { preferenceId: "pay_2", amountCents: 10_000, platformFeeCents: 100 },
+      { preferenceId: "pay_1", amountCents: 10_000, platformFeeCents: 100, payerFeeCents: 0 },
+      { preferenceId: "pay_2", amountCents: 10_000, platformFeeCents: 100, payerFeeCents: 0 },
     ]);
     mocks.apply.mockResolvedValue({ kind: "duplicate", payment: parcel() });
     const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
@@ -932,8 +963,8 @@ describe("applyAsaasCharge", () => {
   test("keeps the guarantee and fee of the parcel's own charge when another charge is read", async () => {
     mocks.findPayment.mockResolvedValue(parcel());
     mocks.listCheckouts.mockResolvedValue([
-      { preferenceId: "pay_1", amountCents: 10_000, platformFeeCents: 100 },
-      { preferenceId: "pay_2", amountCents: 10_000, platformFeeCents: 100 },
+      { preferenceId: "pay_1", amountCents: 10_000, platformFeeCents: 100, payerFeeCents: 0 },
+      { preferenceId: "pay_2", amountCents: 10_000, platformFeeCents: 100, payerFeeCents: 0 },
     ]);
     mocks.apply.mockResolvedValue({ kind: "unchanged", payment: parcel() });
     const other = charge({

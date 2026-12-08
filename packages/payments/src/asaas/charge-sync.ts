@@ -6,6 +6,7 @@ import {
   saveShipmentPaymentEscrow,
   saveShipmentPaymentProviderFee,
   type ShipmentPayment,
+  type ShipmentPaymentCheckout,
   type SupplierPaymentAccount,
 } from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
@@ -53,30 +54,31 @@ function approvedAtOf(paidOn: string | null, chargeId: string, now: Date): Date 
 }
 
 /**
- * Why the charge does not settle the parcel, or null when it does: it must be one SellBridge
- * opened for this parcel, for that amount, with SellBridge's fee in its split; in a supplier's own
- * account it must also have been paid through Asaas with that share still standing.
+ * The checkout the charge settles the parcel through, or why it does not: it must be one
+ * SellBridge opened for this parcel, for that amount (products plus the payer's fee), with
+ * SellBridge's fee in its split; in a supplier's own account it must also have been paid through
+ * Asaas with that share still standing.
  */
-async function chargeRefusal(
+async function chargeCheckout(
   context: AsaasContext,
   local: ShipmentPayment,
   charge: AsaasPayment,
-): Promise<string | null> {
+): Promise<{ checkout: ShipmentPaymentCheckout } | { refusal: string }> {
   const checkouts = await listShipmentPaymentCheckouts(context.database, local.id);
   const checkout = checkouts.find((candidate) => candidate.preferenceId === charge.id);
   if (checkout === undefined) {
-    return "outside_checkout";
+    return { refusal: "outside_checkout" };
   }
-  if (centsFromAsaasValue(charge.value) !== checkout.amountCents) {
-    return "amount_mismatch";
+  if (centsFromAsaasValue(charge.value) !== checkout.amountCents + checkout.payerFeeCents) {
+    return { refusal: "amount_mismatch" };
   }
   if (platformShareCents(charge, context.settings.walletId) !== checkout.platformFeeCents) {
-    return "fee_mismatch";
+    return { refusal: "fee_mismatch" };
   }
-  if (local.directToSupplier) {
-    return directChargeRefusal(charge, context.settings.walletId);
-  }
-  return null;
+  const direct = local.directToSupplier
+    ? directChargeRefusal(charge, context.settings.walletId)
+    : null;
+  return direct === null ? { checkout } : { refusal: direct };
 }
 
 async function parcelOf(
@@ -222,11 +224,12 @@ export async function applyAsaasCharge(
   if ("reason" in parcel) {
     return { kind: "ignored", reason: parcel.reason };
   }
-  const refusal = await chargeRefusal(context, parcel.local, input.charge);
-  if (refusal !== null) {
-    logRefusal(parcel.local, input.charge, refusal);
-    return { kind: "ignored", reason: refusal };
+  const settled = await chargeCheckout(context, parcel.local, input.charge);
+  if ("refusal" in settled) {
+    logRefusal(parcel.local, input.charge, settled.refusal);
+    return { kind: "ignored", reason: settled.refusal };
   }
+  const { checkout } = settled;
   const state = asaasChargeState(input.charge);
   const paidOn = input.charge.confirmedDate ?? input.charge.paymentDate ?? null;
   const outcome = await applyProviderPayment(context.database, {
@@ -235,6 +238,12 @@ export async function applyAsaasCharge(
     status: state.status,
     paymentMethod: state.paymentMethod,
     approvedAt: approvedAtOf(paidOn, input.charge.id, new Date()),
+    // The parcel keeps what this charge asked: the reseller may have switched method since.
+    charged: {
+      amountCents: checkout.amountCents,
+      platformFeeCents: checkout.platformFeeCents,
+      payerFeeCents: checkout.payerFeeCents,
+    },
   });
   if (outcome === null) {
     return { kind: "ignored", reason: "unknown_payment" };
