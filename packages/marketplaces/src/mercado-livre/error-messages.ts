@@ -230,11 +230,45 @@ export function blockingCauses(body: unknown): MercadoLivreCause[] {
   return causes.data.filter((cause) => cause.type === "error");
 }
 
+/** "Permissões funcionais", read on 2026-12-07: the app lacks the permission for the resource. */
+const POLICY_REFUSAL_CODE = "PA_UNAUTHORIZED_RESULT_FROM_POLICIES";
+
+// Neutral on purpose: the reseller gets an action, the diagnosis goes to Problemas (07/12/2026).
+const POLICY_REFUSAL_MESSAGE =
+  "O Mercado Livre não autorizou esta consulta para a sua loja. Conecte a loja de novo em Lojas. Se continuar, fale com o Suporte.";
+
+/** Whether Mercado Livre refused for a functional permission the app lacks. */
+export function isMercadoLivrePolicyRefusal(body: unknown): boolean {
+  const parsed = errorBodySchema.safeParse(body);
+  return parsed.success && parsed.data.code === POLICY_REFUSAL_CODE;
+}
+
+/**
+ * Shown when the store's account has no Mercado Envios 2: Mercado Livre enables it per account
+ * (developers.mercadolivre.com.br/pt_br/mercado-envios-2, read 07/12/2026), only the seller can.
+ */
+export const MERCADO_ENVIOS_OFF_MESSAGE =
+  "A sua conta do Mercado Livre está sem o Mercado Envios ativado. Entre no Mercado Livre com a conta desta loja, ative o Mercado Envios em envios.mercadolivre.com.br e volte aqui.";
+
+/** Seen in production on 2026-12-06 on `shipping_options/free`: "user 123 does Not have me2 enabled". */
+const MERCADO_ENVIOS_OFF_REFUSAL = /does not have me2 enabled/i;
+
+function isMercadoEnviosOffRefusal(body: unknown): boolean {
+  const parsed = errorBodySchema.safeParse(body);
+  return parsed.success && MERCADO_ENVIOS_OFF_REFUSAL.test(parsed.data.message ?? "");
+}
+
 /** The message a refusal reaches the reseller with (and the listing card shows). */
 export function explainMercadoLivreError(body: unknown, status: number): string {
+  if (isMercadoLivrePolicyRefusal(body)) {
+    return POLICY_REFUSAL_MESSAGE;
+  }
   const stateRefusal = itemStateRefusal(body);
   if (stateRefusal !== null) {
     return stateRefusal;
+  }
+  if (isMercadoEnviosOffRefusal(body)) {
+    return MERCADO_ENVIOS_OFF_MESSAGE;
   }
   const blocking = blockingCauses(body);
   if (blocking.length > 0) {

@@ -65,6 +65,7 @@ export {
   type ShopeePickupOptions,
 } from "./shopee/shipping.ts";
 export { SHOPEE_IGNORED_TOPIC } from "./shopee/webhook.ts";
+export { MERCADO_ENVIOS_OFF_MESSAGE } from "./mercado-livre/error-messages.ts";
 export { explainShopeeError, SHOPEE_ITEM_BLOCKED_MESSAGE } from "./shopee/error-messages.ts";
 export {
   createTikTokShopConnector,

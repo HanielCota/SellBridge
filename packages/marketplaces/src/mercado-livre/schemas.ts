@@ -23,6 +23,8 @@ export const errorBodySchema = z
   .object({
     error: z.string().optional(),
     message: z.string().optional(),
+    /** Set by the policy agent instead of `error` (PA_UNAUTHORIZED_RESULT_FROM_POLICIES). */
+    code: z.string().optional(),
     /** Validation details of a refused item; read by error-messages.ts, never trusted as is. */
     cause: z.unknown().optional(),
   })
