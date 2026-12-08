@@ -278,8 +278,7 @@ export function createListingAiDraftProcessor(dependencies: ListingAiDraftDepend
     }
 
     if (outcome.kind === "ready") {
-      await completeListingAiDraft(dependencies.database, draftId, outcome.result);
-      return "ready";
+      return await completeListingAiDraft(dependencies.database, draftId, outcome.result);
     }
 
     logger.info("listing_ai.draft_refused", { draftId, kind: draft.kind, reason: outcome.reason });

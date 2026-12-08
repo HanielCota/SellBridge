@@ -98,10 +98,12 @@ function foldedText(text: string): string {
   return foldedWords(text).join(" ");
 }
 
+export function listingTitleWordKey(title: string): string {
+  return foldedWords(title).toSorted().join(" ");
+}
+
 function sameWords(first: string, second: string): boolean {
-  const firstWords = foldedWords(first).toSorted();
-  const secondWords = foldedWords(second).toSorted();
-  return firstWords.join(" ") === secondWords.join(" ");
+  return listingTitleWordKey(first) === listingTitleWordKey(second);
 }
 
 function numbersIn(text: string): string {

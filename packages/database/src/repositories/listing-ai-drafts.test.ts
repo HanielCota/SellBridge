@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { listings } from "../schema/index.ts";
 import {
   createTestDatabase,
   createTestSupplierProduct,
@@ -11,6 +12,7 @@ import {
   findListingAiDraftImage,
   findReadyListingAiPhotos,
   listListingAiDrafts,
+  listOtherResellersTitles,
   reserveAutomaticListingAiDraft,
   reserveListingAiDraft,
 } from "./listing-ai-drafts.ts";
@@ -106,6 +108,62 @@ describe("reserveListingAiDraft", () => {
     const other = await reserveListingAiDraft(database, coverRequest(tenantA, 3));
 
     expect(other).toMatchObject({ outcome: "reserved", attempt: 1 });
+  });
+});
+
+describe("title draft acceptance", () => {
+  it("accepts only one of two simultaneous titles with the same words", async () => {
+    const request = { ...coverRequest(tenantA), kind: "title" as const, sourceImageUrl: null };
+    const [first, second] = await Promise.all([
+      reserveListingAiDraft(database, request),
+      reserveListingAiDraft(database, { ...request, tenantId: tenantB }),
+    ]);
+    if (first.outcome !== "reserved" || second.outcome !== "reserved") {
+      throw new Error("Expected both title attempts to be reserved");
+    }
+    const outcomes = await Promise.all([
+      completeListingAiDraft(database, first.id, { title: "Tenis para Corrida Leve" }),
+      completeListingAiDraft(database, second.id, { title: "Corrida Leve Tenis para" }),
+    ]);
+
+    expect(outcomes.toSorted()).toEqual(["failed", "ready"]);
+    const attempts = await Promise.all([
+      listListingAiDrafts(database, tenantA, productId),
+      listListingAiDrafts(database, tenantB, productId),
+    ]);
+    expect(
+      attempts.flat().filter(({ kind, status }) => kind === "title" && status === "failed"),
+    ).toEqual([expect.objectContaining({ failureReason: "unsupported_claims", title: null })]);
+  });
+
+  it("checks existing titles outside the bounded prompt sample", async () => {
+    const titles = Array.from({ length: 51 }, (_, index) => "Tenis de Corrida Serie " + index);
+    await database.insert(listings).values(
+      titles.map((title) => ({
+        title,
+        tenantId: tenantB,
+        supplierProductId: productId,
+        description: "Tenis leve para corredores",
+        priceCents: 12_990,
+      })),
+    );
+    const sample = await listOtherResellersTitles(database, {
+      tenantId: tenantA,
+      supplierProductId: productId,
+    });
+    const outsideSample = titles.find((title) => !sample.includes(title));
+    const draft = await reserveListingAiDraft(database, {
+      ...coverRequest(tenantA),
+      kind: "title",
+      sourceImageUrl: null,
+    });
+    if (outsideSample === undefined || draft.outcome !== "reserved") {
+      throw new Error("Expected an unsampled title and a reserved draft");
+    }
+
+    await expect(
+      completeListingAiDraft(database, draft.id, { title: outsideSample }),
+    ).resolves.toBe("failed");
   });
 });
 

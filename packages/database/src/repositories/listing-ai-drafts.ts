@@ -1,6 +1,7 @@
 import { LISTING_AI_AUTOMATIC_ATTEMPT } from "@sellbridge/shared/listing-ai";
 import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
-import type { Database } from "../client.ts";
+import { listingTitleWordKey } from "@sellbridge/shared/listing-ai-title";
+import type { Database, DatabaseExecutor } from "../client.ts";
 import {
   listingAiDrafts as drafts,
   listingFamilies,
@@ -237,15 +238,51 @@ export async function findListingAiDraftJob(database: Database, id: string) {
   return row;
 }
 
+async function saveReadyDraft(
+  database: DatabaseExecutor,
+  id: string,
+  result: ListingAiDraftResult,
+): Promise<"ready" | "gone"> {
+  const [updated] = await database
+    .update(drafts)
+    .set({ ...result, status: "ready" })
+    .where(and(eq(drafts.id, id), eq(drafts.status, "pending")))
+    .returning({ id: drafts.id });
+  return updated === undefined ? "gone" : "ready";
+}
+
+/** Recheck the generated words against existing listings and ready drafts under one lock. */
 export async function completeListingAiDraft(
   database: Database,
   id: string,
   result: ListingAiDraftResult,
-): Promise<void> {
-  await database
-    .update(drafts)
-    .set({ ...result, status: "ready" })
-    .where(and(eq(drafts.id, id), eq(drafts.status, "pending")));
+): Promise<"ready" | "failed" | "gone"> {
+  const { title, ...usage } = result;
+  if (title == null) {
+    return saveReadyDraft(database, id, result);
+  }
+  return database.transaction(async (transaction) => {
+    const [scope] = await transaction
+      .select({ tenantId: drafts.tenantId, supplierProductId: drafts.supplierProductId })
+      .from(drafts)
+      .where(and(eq(drafts.id, id), eq(drafts.kind, "title"), eq(drafts.status, "pending")));
+    if (scope === undefined) {
+      return "gone";
+    }
+
+    const wordKey = listingTitleWordKey(title);
+    const lockKey = JSON.stringify(["listing-ai-title", scope.supplierProductId, wordKey]);
+    await transaction.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
+    if (await hasMatchingListingTitle(transaction, scope, wordKey)) {
+      const [updated] = await transaction
+        .update(drafts)
+        .set({ ...usage, status: "failed", failureReason: "unsupported_claims" })
+        .where(and(eq(drafts.id, id), eq(drafts.status, "pending")))
+        .returning({ id: drafts.id });
+      return updated === undefined ? "gone" : "failed";
+    }
+    return saveReadyDraft(transaction, id, result);
+  });
 }
 
 /** Frees the attempt; the usage is still kept, since a refused text was paid for. */
@@ -373,15 +410,10 @@ export function listingAiDraftCostsByReseller(database: Database, since: Date, t
 
 const MAX_OTHER_TITLES = 50;
 
-/**
- * Titles and group names other resellers already publish a product under, so a new AI title
- * never repeats one of them (decision of 07/12/2026: each reseller's listing is her own).
- */
-export async function listOtherResellersTitles(
-  database: Database,
-  scope: { tenantId: string; supplierProductId: string },
-): Promise<string[]> {
-  const rows = await database
+type TitleScope = { tenantId: string; supplierProductId: string };
+
+function otherResellerTitleRows(database: DatabaseExecutor, scope: TitleScope) {
+  return database
     .select({ title: listings.title, familyName: listingFamilies.name })
     .from(listings)
     .leftJoin(listingFamilies, eq(listingFamilies.id, listings.familyId))
@@ -390,11 +422,43 @@ export async function listOtherResellersTitles(
         eq(listings.supplierProductId, scope.supplierProductId),
         ne(listings.tenantId, scope.tenantId),
       ),
-    )
-    .limit(MAX_OTHER_TITLES);
+    );
+}
+
+/** A bounded sample of existing titles to keep the generation prompt small. */
+export async function listOtherResellersTitles(
+  database: Database,
+  scope: TitleScope,
+): Promise<string[]> {
+  const rows = await otherResellerTitleRows(database, scope).limit(MAX_OTHER_TITLES);
   return rows.flatMap(({ title, familyName }) =>
     familyName === null ? [title] : [title, familyName],
   );
+}
+
+async function hasMatchingListingTitle(
+  database: DatabaseExecutor,
+  scope: TitleScope,
+  wordKey: string,
+): Promise<boolean> {
+  const matches = (title: string | null) =>
+    title !== null && listingTitleWordKey(title) === wordKey;
+  const existing = await otherResellerTitleRows(database, scope);
+  if (existing.some(({ title, familyName }) => matches(title) || matches(familyName))) {
+    return true;
+  }
+
+  const accepted = await database
+    .select({ title: drafts.title })
+    .from(drafts)
+    .where(
+      and(
+        eq(drafts.supplierProductId, scope.supplierProductId),
+        eq(drafts.kind, "title"),
+        eq(drafts.status, "ready"),
+      ),
+    );
+  return accepted.some(({ title }) => matches(title));
 }
 
 /** The AI titles a reseller already has for one title slot, so a rewrite says it another way. */
