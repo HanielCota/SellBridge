@@ -42,6 +42,8 @@ export interface PlatformHealthInput {
   /** Both app credentials are set in the server configuration. */
   configured: boolean;
   lastSuccessfulSyncAt: Date | null;
+  /** The marketplace read a call and refused what it asked: the calls still reach it. */
+  lastRequestRefusedAt: Date | null;
   failureCount: number;
   storesNeedingReconnect: number;
 }
@@ -49,7 +51,9 @@ export interface PlatformHealthInput {
 /**
  * The overall badge of a marketplace card:
  * - "Fora do ar": the app credentials are missing, or calls failed in the window and none
- *   succeeded in it (nothing is getting through);
+ *   succeeded or was even read by the marketplace in it (nothing is getting through). A refusal
+ *   about one seller's account or listing ("does not have me2 enabled") is the marketplace
+ *   answering, and a quiet day has nothing to sync (07/12/2026);
  * - "Com falhas": some call failed in the window, or a store waits to be reconnected;
  * - "Funcionando": otherwise.
  */
@@ -58,9 +62,10 @@ export function assessPlatformHealth(input: PlatformHealthInput, now: Date): Pla
     return "down";
   }
   const windowStart = now.getTime() - PLATFORM_WINDOW_HOURS * HOUR_MILLISECONDS;
-  const succeededInWindow =
-    input.lastSuccessfulSyncAt !== null && input.lastSuccessfulSyncAt.getTime() >= windowStart;
-  if (input.failureCount > 0 && !succeededInWindow) {
+  const nothingReachedInWindow = [input.lastSuccessfulSyncAt, input.lastRequestRefusedAt].every(
+    (date) => date === null || date.getTime() < windowStart,
+  );
+  if (input.failureCount > 0 && nothingReachedInWindow) {
     return "down";
   }
   if (input.failureCount > 0 || input.storesNeedingReconnect > 0) {
@@ -76,7 +81,7 @@ function plural(amount: number, one: string, many: string): string {
 /** Why the card shows its badge, in one line next to it, so the team never asks "why?". */
 export function platformHealthReason(
   health: PlatformHealth,
-  input: Omit<PlatformHealthInput, "lastSuccessfulSyncAt">,
+  input: Omit<PlatformHealthInput, "lastSuccessfulSyncAt" | "lastRequestRefusedAt">,
 ): string {
   if (!input.configured) {
     return "Falta configurar o acesso do SellBridge no servidor.";

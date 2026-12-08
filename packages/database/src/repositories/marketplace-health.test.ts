@@ -26,6 +26,7 @@ const problemFingerprints = [`fp-${run}-a`, `fp-${run}-b`];
 const logEvent = "shopee.refused";
 const logVersion = `test-${run}`;
 const refusalCode = `error_param_${run.slice(0, 8)}`;
+const HOUR_MILLISECONDS = 3_600_000;
 
 function store(id: string, overrides: Partial<typeof storeConnections.$inferInsert>) {
   return {
@@ -35,6 +36,23 @@ function store(id: string, overrides: Partial<typeof storeConnections.$inferInse
     externalShopId: `shop-${id}`,
     shopName: `Loja ${id.slice(0, 6)}`,
     ...overrides,
+  };
+}
+
+function mercadoLivreRefusal(loggedAt: Date, status: number, message: string) {
+  return {
+    loggedAt,
+    service: "web" as const,
+    level: "warn" as const,
+    event: "mercado_livre.refused",
+    version: logVersion,
+    line: JSON.stringify({
+      level: "warn",
+      event: "mercado_livre.refused",
+      status,
+      path: "/x",
+      message,
+    }),
   };
 }
 
@@ -87,6 +105,26 @@ beforeAll(async () => {
       lastSeenAt: new Date(now.getTime() - 3 * 86_400_000),
     },
   ]);
+  // In the future, so no other log of the shared database is later than them.
+  await database
+    .insert(serverLogs)
+    .values([
+      mercadoLivreRefusal(
+        new Date(now.getTime() + 2 * HOUR_MILLISECONDS),
+        400,
+        "user 1 does Not have me2 enabled",
+      ),
+      mercadoLivreRefusal(
+        new Date(now.getTime() + 3 * HOUR_MILLISECONDS),
+        403,
+        "At least one policy returned UNAUTHORIZED.",
+      ),
+      mercadoLivreRefusal(
+        new Date(now.getTime() + 4 * HOUR_MILLISECONDS),
+        429,
+        "Too many requests",
+      ),
+    ]);
   await database.insert(serverLogs).values(
     [1, 2].map(() => ({
       loggedAt: now,
@@ -167,6 +205,24 @@ describe("getMarketplaceHealthFacts", () => {
       expect.objectContaining({ code: refusalCode, message: "Item status error", count: 2 }),
     );
     expect(mercadoLivre.topFailures.some((group) => group.code === refusalCode)).toBe(false);
+  });
+});
+
+describe("lastRequestRefusedAt", () => {
+  it("dates the latest request Mercado Livre read and refused, not the access or pace refusals", async () => {
+    const since = new Date(Date.now() - 86_400_000);
+
+    const facts = await getMarketplaceHealthFacts(database, "mercado_livre", since, since);
+
+    const refusedAt = facts.lastRequestRefusedAt?.getTime() ?? 0;
+    expect(refusedAt).toBeGreaterThan(Date.now() + HOUR_MILLISECONDS);
+    expect(refusedAt).toBeLessThan(Date.now() + 2.5 * HOUR_MILLISECONDS);
+  });
+
+  it("stays empty for Shopee, which refuses with status 200", async () => {
+    const facts = await getMarketplaceHealthFacts(database, "shopee", new Date(0), new Date(0));
+
+    expect(facts.lastRequestRefusedAt).toBeNull();
   });
 });
 

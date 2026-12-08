@@ -235,6 +235,29 @@ describe("payAsaasChargeByCard", () => {
     expect(mocks.apply).not.toHaveBeenCalled();
   });
 
+  test("never tells the payer the bank refused the card when Asaas only asked to wait", async () => {
+    replies = [
+      { status: 200, body: charge("PENDING") },
+      {
+        status: 400,
+        body: {
+          errors: [
+            {
+              code: "invalid_action",
+              description:
+                "Serviço temporariamente indisponível devido a excesso de consultas. Tente novamente mais tarde.",
+            },
+          ],
+        },
+      },
+    ];
+
+    const failure = await payAsaasChargeByCard(context, payment).catch((error: unknown) => error);
+
+    expect(failure).toMatchObject({ name: "AsaasError", status: 400 });
+    expect(mocks.apply).not.toHaveBeenCalled();
+  });
+
   test("passes other refusals on without the descriptions Asaas sent", async () => {
     replies = [
       { status: 200, body: charge("PENDING") },

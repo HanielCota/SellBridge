@@ -49,6 +49,10 @@ function to(name: string): OutgoingEmail {
   return { ...email, to: `${name}@exemplo.com.br` };
 }
 
+function signUpTo(name: string): OutgoingEmail {
+  return { ...to(name), category: "account_sign_up" };
+}
+
 async function outcomeOf(send: Promise<void>): Promise<"sent" | "refused"> {
   try {
     await send;
@@ -121,6 +125,31 @@ describe("createMailer daily allowance", () => {
     expect(eventsLogged(logs.warn, "email.daily_cap_blocked")).toHaveLength(3);
     const logged = JSON.stringify([logs.error.mock.calls, logs.warn.mock.calls]);
     expect(logged).not.toContain("exemplo.com.br");
+  });
+
+  it("tells the team about every person who used up their own allowance, once each", async () => {
+    const { send } = setup({ accountDaily: 100, accountPerRecipientDaily: 1 });
+    await sendAll(send, ["a", "a", "a", "b", "b"].map(signUpTo));
+
+    const alerts = eventsLogged(logs.error, "email.recipient_daily_cap_reached");
+    expect(alerts).toHaveLength(2);
+    expect(alerts[0]?.[1]).toMatchObject({ category: "account_sign_up", scope: "recipient" });
+    expect(eventsLogged(logs.error, "email.daily_cap_reached")).toHaveLength(0);
+  });
+
+  it("names the customer, never the address, when one person used up their allowance", async () => {
+    const { send } = setup({ accountPerRecipientDaily: 1 });
+    const signUp: OutgoingEmail = {
+      ...to("dona"),
+      category: "account_sign_up",
+      account: { userId: "user-1", tenantId: "org-1" },
+    };
+
+    await sendAll(send, [signUp, signUp]);
+
+    const [alert] = eventsLogged(logs.error, "email.recipient_daily_cap_reached");
+    expect(alert?.[1]).toMatchObject({ userId: "user-1", tenantId: "org-1", problemKey: "user-1" });
+    expect(JSON.stringify(alert)).not.toContain("exemplo.com.br");
   });
 
   it("sends again when the day turns in Sao Paulo", async () => {

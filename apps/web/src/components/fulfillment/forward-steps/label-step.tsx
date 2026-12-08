@@ -7,6 +7,9 @@ import { readLabelAddress } from "@/features/fulfillment/label-file";
 import { fetchMarketplaceLabel } from "@/features/fulfillment/label-reader";
 import type { LabelAddress } from "@/features/fulfillment/shipping-label";
 import { useTabProfileLink } from "@/lib/tab-profile";
+import { RefreshCircleIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
+import { LABEL_MARKETPLACE_SUBJECTS, nextLabelWait } from "@/features/fulfillment/label-wait";
 import { labelAddressOutcome } from "@/features/fulfillment/label-address-outcome";
 import { LabelImportButton } from "../label-import";
 
@@ -19,6 +22,8 @@ const FETCH_LABELS: Record<LabelMarketplace, string> = {
 type LabelOutcome =
   | { kind: "read"; message: string; fileUrl: string }
   | { kind: "pickup"; message: string }
+  | { kind: "waiting"; checks: number }
+  | { kind: "slow" }
   | { kind: "failed"; message: string; nextStep: string };
 
 /**
@@ -42,6 +47,7 @@ export function LabelStep({
   const labelUrl = withProfile(`/api/pedidos/${orderId}/etiqueta`);
   const { fetchLabel, outcome } = useLabelFetch(labelUrl, marketplace, onAddress);
   useFetchOnOpen(fetchLabel.mutate, fetchesLabelOnOpen(marketplace, addressFilled));
+  useRetryWhileWaiting(outcome, fetchLabel.mutate);
   const hintId = useId();
   return (
     <div className="space-y-3">
@@ -66,7 +72,7 @@ export function LabelStep({
         </Button>
         <LabelImportButton label="Já tenho a etiqueta: enviar arquivo" onAddress={onAddress} />
       </div>
-      <LabelOutcomeNote outcome={outcome} labelUrl={labelUrl} />
+      <LabelOutcomeNote outcome={outcome} labelUrl={labelUrl} marketplace={marketplace} />
     </div>
   );
 }
@@ -97,10 +103,19 @@ function useLabelFetch(
   onAddress: (address: LabelAddress) => void,
 ) {
   const [outcome, setOutcome] = useState<LabelOutcome | null>(null);
+  const waitChecks = useRef(0);
   useRevokedOnChange(outcome);
   const fetchLabel = useMutation({
     mutationFn: async (): Promise<LabelOutcome> => {
       const label = await fetchMarketplaceLabel(labelUrl, marketplace);
+      if (label.kind === "waiting") {
+        waitChecks.current += 1;
+        const wait = nextLabelWait(waitChecks.current);
+        return wait.kind === "slow"
+          ? { kind: "slow" }
+          : { kind: "waiting", checks: waitChecks.current };
+      }
+      waitChecks.current = 0;
       if (label.kind === "pickup") {
         return label;
       }
@@ -113,6 +128,7 @@ function useLabelFetch(
     },
     onSuccess: setOutcome,
     onError: (error) => {
+      waitChecks.current = 0;
       const failure = labelFailure(error);
       setOutcome({ kind: "failed", message: failure.headline, nextStep: failure.nextStep });
     },
@@ -132,6 +148,22 @@ function useFetchOnOpen(fetchLabel: () => void, wanted: boolean) {
   }, [fetchLabel, wanted]);
 }
 
+/**
+ * While the marketplace is still preparing the label, the window asks again by itself; a click or
+ * a new answer replaces the pending check.
+ */
+function useRetryWhileWaiting(outcome: LabelOutcome | null, fetchLabel: () => void) {
+  useEffect(() => {
+    const wait = outcome?.kind === "waiting" ? nextLabelWait(outcome.checks) : null;
+    const timer = wait?.kind === "retry" ? setTimeout(fetchLabel, wait.delayInMs) : null;
+    return () => {
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
+    };
+  }, [outcome, fetchLabel]);
+}
+
 /** The label's object URL lives while it is shown: a new outcome lets the old file go. */
 function useRevokedOnChange(outcome: LabelOutcome | null) {
   useEffect(() => {
@@ -147,9 +179,11 @@ function useRevokedOnChange(outcome: LabelOutcome | null) {
 function LabelOutcomeNote({
   outcome,
   labelUrl,
+  marketplace,
 }: {
   outcome: LabelOutcome | null;
   labelUrl: string;
+  marketplace: LabelMarketplace;
 }) {
   if (outcome === null) {
     return null;
@@ -171,6 +205,12 @@ function LabelOutcomeNote({
   }
   if (outcome.kind === "pickup") {
     return <PickupConfirmation message={outcome.message} labelUrl={labelUrl} />;
+  }
+  if (outcome.kind === "waiting") {
+    return <LabelWaiting marketplace={marketplace} />;
+  }
+  if (outcome.kind === "slow") {
+    return <LabelSlow marketplace={marketplace} />;
   }
   return (
     <div role="alert" className="space-y-1 rounded-2xl bg-destructive/10 p-3 text-sm">
@@ -202,5 +242,40 @@ function PickupConfirmation({ message, labelUrl }: { message: string; labelUrl: 
         Depois de confirmar na outra aba, volte aqui e toque em Importar etiqueta da Shopee de novo.
       </p>
     </form>
+  );
+}
+
+/** A normal wait, not an error: no alarm color, and nothing for the reseller to do. */
+function LabelWaiting({ marketplace }: { marketplace: LabelMarketplace }) {
+  return (
+    <output className="flex gap-3 rounded-2xl bg-muted p-3 text-sm">
+      <Icon
+        icon={RefreshCircleIcon}
+        className="mt-0.5 size-5 shrink-0 text-primary motion-safe:animate-spin"
+        aria-hidden="true"
+      />
+      <div className="space-y-1">
+        <p className="font-medium">Sua etiqueta está quase pronta</p>
+        <p>
+          {LABEL_MARKETPLACE_SUBJECTS[marketplace]} está terminando de montar a etiqueta. Esta
+          janela confere de novo sozinha a cada 30 segundos: pode esperar aqui.
+        </p>
+      </div>
+    </output>
+  );
+}
+
+/** After 10 minutes of waiting the window stops asking and offers the other ways forward. */
+function LabelSlow({ marketplace }: { marketplace: LabelMarketplace }) {
+  return (
+    <output className="block space-y-1 rounded-2xl bg-amber-500/10 p-3 text-sm text-amber-900 dark:text-amber-200">
+      <p className="font-medium">
+        {LABEL_MARKETPLACE_SUBJECTS[marketplace]} está demorando mais que o normal
+      </p>
+      <p>
+        Toque em {FETCH_LABELS[marketplace]} de novo daqui a meia hora. Se não quiser esperar, envie
+        o arquivo da etiqueta ou toque em Continuar sem a etiqueta e digite o endereço.
+      </p>
+    </output>
   );
 }

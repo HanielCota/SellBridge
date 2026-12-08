@@ -157,6 +157,18 @@ describe("correcting the title of a listing that never went live", () => {
     expect(publishing.target.status).toBe("pending");
   });
 
+  it("marks when the reseller asked to try again, so the AI cover gets fresh tries", async () => {
+    const { listingId, targetId } = await createTarget("Produto sem capa da IA");
+    await claimTargetForPublishing(database, targetId);
+    await markTargetFailed(database, targetId, "A IA não fez a capa", { final: true });
+    const askedAt = new Date(Date.now() - 1000);
+
+    await resetListingErrorsForRetry(database, tenantA, [listingId], { billing: null });
+
+    const publishing = await getTargetForPublishing(database, tenantA, targetId);
+    expect(publishing.target.coverTriesFrom?.getTime()).toBeGreaterThanOrEqual(askedAt.getTime());
+  });
+
   it("keeps the title of a listing the marketplace already holds", async () => {
     const { listingId, targetId } = await createTarget("Anúncio já no ar");
     await claimTargetForPublishing(database, targetId);

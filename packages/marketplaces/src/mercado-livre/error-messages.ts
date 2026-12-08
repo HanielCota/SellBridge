@@ -68,6 +68,13 @@ export const DESCRIPTION_NOT_PLAIN_TEXT =
   "A descrição tem caracteres que o Mercado Livre não aceita (emojis, HTML ou símbolos especiais). Fale com o suporte para deixar só texto simples na descrição.";
 
 /**
+ * A fashion item needs a size chart of the seller's account (see `size-chart.ts`). Until the
+ * supplier can fill the measures, the reseller creates the chart on Mercado Livre.
+ */
+export const SIZE_CHART_MISSING =
+  "Este produto de moda precisa de uma tabela de medidas no Mercado Livre, e sua conta ainda não tem uma que sirva para ele (mesma marca, gênero e tamanho). Crie a tabela de medidas no Mercado Livre e publique de novo.";
+
+/**
  * Package refusals, from the "Atributos de Dimensões do Pacote" section of the official
  * "Atributos" page (developers.mercadolivre.com.br/pt_br/atributos, read on 2026-11-16).
  */
@@ -98,6 +105,7 @@ const EXPLANATIONS: Readonly<Record<string, (cause: MercadoLivreCause) => string
     `O título é curto demais para o Mercado Livre. Inclua mais características do produto no título ${AGAIN}`,
   "invalid.title.gender": () =>
     `O título fala de um gênero diferente do informado na ficha do produto. Ajuste o título ${AGAIN}`,
+  "missing.fashion_grid.grid_id.values": () => SIZE_CHART_MISSING,
   "item.description.type.invalid": () => DESCRIPTION_NOT_PLAIN_TEXT,
   "item.descriptions.length_exceeded": () =>
     `A descrição passou do limite de caracteres do Mercado Livre. Encurte a descrição ${AGAIN}`,
@@ -222,11 +230,29 @@ export function blockingCauses(body: unknown): MercadoLivreCause[] {
   return causes.data.filter((cause) => cause.type === "error");
 }
 
+/**
+ * Shown when the store's account has no Mercado Envios 2: Mercado Livre enables it per account
+ * (developers.mercadolivre.com.br/pt_br/mercado-envios-2, read 07/12/2026), only the seller can.
+ */
+export const MERCADO_ENVIOS_OFF_MESSAGE =
+  "A sua conta do Mercado Livre está sem o Mercado Envios ativado. Entre no Mercado Livre com a conta desta loja, ative o Mercado Envios em envios.mercadolivre.com.br e volte aqui.";
+
+/** Seen in production on 2026-12-06 on `shipping_options/free`: "user 123 does Not have me2 enabled". */
+const MERCADO_ENVIOS_OFF_REFUSAL = /does not have me2 enabled/i;
+
+function isMercadoEnviosOffRefusal(body: unknown): boolean {
+  const parsed = errorBodySchema.safeParse(body);
+  return parsed.success && MERCADO_ENVIOS_OFF_REFUSAL.test(parsed.data.message ?? "");
+}
+
 /** The message a refusal reaches the reseller with (and the listing card shows). */
 export function explainMercadoLivreError(body: unknown, status: number): string {
   const stateRefusal = itemStateRefusal(body);
   if (stateRefusal !== null) {
     return stateRefusal;
+  }
+  if (isMercadoEnviosOffRefusal(body)) {
+    return MERCADO_ENVIOS_OFF_MESSAGE;
   }
   const blocking = blockingCauses(body);
   if (blocking.length > 0) {

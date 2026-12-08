@@ -160,7 +160,7 @@ async function refund(
       client.refundCharge(chargeId, "Pagamento devolvido pelo SellBridge"),
     );
   } catch (error) {
-    if (isAsaasError(error) && !error.outcomeUnknown) {
+    if (isAsaasError(error) && !error.outcomeUnknown && !error.rateLimited) {
       await refundRefused(
         context,
         input.held,
@@ -311,7 +311,7 @@ async function askReturnRefund(
     );
     return null;
   } catch (error) {
-    if (isAsaasError(error) && !error.outcomeUnknown) {
+    if (isAsaasError(error) && !error.outcomeUnknown && !error.rateLimited) {
       const why = error.issues.join(" ") || `http_${error.status}`;
       return returnRefundRefused(context, { ...input, why });
     }

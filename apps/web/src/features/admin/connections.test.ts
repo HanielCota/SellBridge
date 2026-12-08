@@ -16,6 +16,7 @@ const TWO_DAYS_AGO = new Date("2026-12-01T15:00:00Z");
 const healthy: PlatformHealthInput = {
   configured: true,
   lastSuccessfulSyncAt: ONE_HOUR_AGO,
+  lastRequestRefusedAt: null,
   failureCount: 0,
   storesNeedingReconnect: 0,
 };
@@ -37,6 +38,28 @@ describe("assessPlatformHealth", () => {
 
   it("is down when calls failed and nothing ever synced", () => {
     const input = { ...healthy, failureCount: 1, lastSuccessfulSyncAt: null };
+
+    expect(assessPlatformHealth(input, NOW)).toBe("down");
+  });
+
+  it("has failures, not down, when the marketplace refused a seller's request on a day without syncs", () => {
+    const input = {
+      ...healthy,
+      failureCount: 142,
+      lastSuccessfulSyncAt: TWO_DAYS_AGO,
+      lastRequestRefusedAt: ONE_HOUR_AGO,
+    };
+
+    expect(assessPlatformHealth(input, NOW)).toBe("failing");
+  });
+
+  it("is down when the only refusal the marketplace read is older than the window", () => {
+    const input = {
+      ...healthy,
+      failureCount: 3,
+      lastSuccessfulSyncAt: TWO_DAYS_AGO,
+      lastRequestRefusedAt: TWO_DAYS_AGO,
+    };
 
     expect(assessPlatformHealth(input, NOW)).toBe("down");
   });

@@ -302,6 +302,95 @@ describe("createListingAiDraftProcessor", () => {
     }
   });
 
+  it("records the credit code OpenAI answers today as a credit that ran out", async () => {
+    const id = await reserve("photo", 3);
+    const fetchImplementation = vi.fn<typeof fetch>(async () =>
+      Response.json(
+        { error: { code: "credit_balance_exhausted", type: "insufficient_quota" } },
+        { status: 429 },
+      ),
+    );
+    const downloadImage = vi.fn<PhotoDownload>(async () => ({
+      status: 200,
+      contentType: "image/png",
+      bytes: new Uint8Array(PNG),
+    }));
+    const errorLog = vi.spyOn(logger, "error");
+    const process = createListingAiDraftProcessor({
+      database,
+      keys: KEYS,
+      fetchImplementation,
+      downloadImage,
+    });
+
+    try {
+      await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+      expect(await draftRow(id)).toMatchObject({
+        status: "failed",
+        failureReason: "out_of_credit",
+      });
+      expect(errorLog).toHaveBeenCalledWith(
+        "listing_ai.provider_out_of_credit",
+        expect.objectContaining({ draftId: id, providerCode: "credit_balance_exhausted" }),
+      );
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
+  it("keeps a rate limit apart from a credit that ran out", async () => {
+    const id = await reserve("photo", 3);
+    const fetchImplementation = vi.fn<typeof fetch>(async () =>
+      Response.json({ error: { type: "rate_limit_error" } }, { status: 429 }),
+    );
+    const downloadImage = vi.fn<PhotoDownload>(async () => ({
+      status: 200,
+      contentType: "image/png",
+      bytes: new Uint8Array(PNG),
+    }));
+    const warnLog = vi.spyOn(logger, "warn");
+    const process = createListingAiDraftProcessor({
+      database,
+      keys: KEYS,
+      fetchImplementation,
+      downloadImage,
+    });
+
+    try {
+      await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+      expect(await draftRow(id)).toMatchObject({ status: "failed", failureReason: "rate_limited" });
+      expect(warnLog).toHaveBeenCalledWith(
+        "listing_ai.provider_rate_limited",
+        expect.objectContaining({ draftId: id, status: 429, providerType: "rate_limit_error" }),
+      );
+    } finally {
+      warnLog.mockRestore();
+    }
+  });
+
+  it("tells the team in Problemas when the AI keys are missing", async () => {
+    const id = await reserve("description", 1);
+    const errorLog = vi.spyOn(logger, "error");
+    const process = createListingAiDraftProcessor({ database, keys: null });
+
+    try {
+      await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+      expect(await draftRow(id)).toMatchObject({
+        status: "failed",
+        failureReason: "not_configured",
+      });
+      expect(errorLog).toHaveBeenCalledWith(
+        "listing_ai.provider_not_configured",
+        expect.objectContaining({ draftId: id }),
+      );
+    } finally {
+      errorLog.mockRestore();
+    }
+  });
+
   it("does nothing for an attempt that is no longer pending", async () => {
     const id = await reserve("description", 1);
     const process = createListingAiDraftProcessor({ database, keys: null });

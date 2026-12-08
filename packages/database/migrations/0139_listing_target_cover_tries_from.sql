@@ -1,0 +1,1 @@
+ALTER TABLE "listing_targets" ADD COLUMN "cover_tries_from" timestamp with time zone;

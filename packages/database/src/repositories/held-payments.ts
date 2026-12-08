@@ -1,5 +1,5 @@
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
-import { and, asc, eq, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import {
   orderShipments,
@@ -91,12 +91,21 @@ function returnCreditOf(claim: ClaimMoneyRow | null): HeldReturnCredit | null {
 
 /**
  * Asaas payments taken and not yet released, refunded or given up on: the escrow job reads each
- * back from Asaas and decides. The least recently checked come first.
+ * back from Asaas and decides. The least recently checked come first. With `checkedBefore`, one
+ * checked since then waits for a later round, unless the team decided on it after that check.
  */
 export async function listHeldPayments(
   database: Database,
-  input: { limit: number },
+  input: { limit: number; checkedBefore?: Date },
 ): Promise<HeldPayment[]> {
+  const due =
+    input.checkedBefore === undefined
+      ? undefined
+      : or(
+          isNull(shipmentPayments.checkedAt),
+          lt(shipmentPayments.checkedAt, input.checkedBefore),
+          gt(shipmentPayments.teamDecisionAt, shipmentPayments.checkedAt),
+        );
   const rows = await database
     .select({
       payment: shipmentPayments,
@@ -127,6 +136,7 @@ export async function listHeldPayments(
         isNull(shipmentPayments.releasedAt),
         isNull(shipmentPayments.refundFailedAt),
         or(isNull(shipmentPayments.escrowStatus), eq(shipmentPayments.escrowStatus, "active")),
+        due,
       ),
     )
     .orderBy(sql`${shipmentPayments.checkedAt} asc nulls first`, asc(shipmentPayments.id))

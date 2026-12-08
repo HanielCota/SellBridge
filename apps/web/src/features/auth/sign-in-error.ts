@@ -58,6 +58,45 @@ export function isUnconfirmedEmail(failure: SignInFailure): boolean {
   return failure.code === EMAIL_NOT_CONFIRMED_CODE;
 }
 
+/** The code a refused send carries when the address already got today's most confirmation e-mails. */
+export const EMAIL_DAILY_LIMIT_CODE = "EMAIL_DAILY_LIMIT";
+
+/** What became of the link the sign-in tried to send to an account still to be confirmed. */
+export type ConfirmationLinkOutcome = "sent" | "recently_sent" | "daily_limit" | "failed";
+
+const CONFIRMATION_LINK_OUTCOMES: ReadonlySet<string> = new Set<ConfirmationLinkOutcome>([
+  "sent",
+  "recently_sent",
+  "daily_limit",
+  "failed",
+]);
+
+function isConfirmationLinkOutcome(value: unknown): value is ConfirmationLinkOutcome {
+  return typeof value === "string" && CONFIRMATION_LINK_OUTCOMES.has(value);
+}
+
+/** The outcome the server put on the "confirm your e-mail" refusal; without one, a link went. */
+export function confirmationLinkOutcomeOf(failure: object): ConfirmationLinkOutcome {
+  const outcome = "confirmationLink" in failure ? failure.confirmationLink : undefined;
+  if (isConfirmationLinkOutcome(outcome)) {
+    return outcome;
+  }
+  return "sent";
+}
+
+/** "Send again" was refused because the address already got today's most e-mails. */
+export function isEmailDailyLimit(failure: SignInFailure): boolean {
+  return failure.code === EMAIL_DAILY_LIMIT_CODE;
+}
+
+/** Why "send again" did not send, for every case but the daily limit, which has its own notice. */
+export function resendFailureMessage(failure: { readonly status: number }): string {
+  if (failure.status === TOO_MANY_REQUESTS) {
+    return "Você pediu vários links seguidos. Espere 1 minuto e peça de novo.";
+  }
+  return "Não foi possível reenviar o e-mail. Tente de novo em instantes.";
+}
+
 /** Codes Better Auth only returns once the password was right, so naming them reveals nothing. */
 const MESSAGE_BY_CODE: Readonly<Record<string, string>> = {
   BANNED_USER: "Esta conta está bloqueada. Fale com o suporte para entender o motivo.",
