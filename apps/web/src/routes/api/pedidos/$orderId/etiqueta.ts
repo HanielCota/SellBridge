@@ -287,17 +287,22 @@ function labelStillBeingMade(error: unknown): boolean {
 }
 
 /**
- * A label the marketplace is still preparing, asked for from a tab: the tab waits and asks again
- * by itself, instead of telling the requester to come back. The forward window keeps its answer.
+ * A label the marketplace is still making waits instead of telling the requester to come back:
+ * the forward window learns it as data, a tab gets a page that asks again by itself.
  */
 async function labelOrWaitingPage(request: Request, labelOrder: LabelOrder): Promise<Response> {
   try {
     return await labelResponse(request, labelOrder);
   } catch (error) {
+    if (!labelStillBeingMade(error)) {
+      throw error;
+    }
+    if (isLabelReaderRequest(request)) {
+      logger.info("web.label_waiting", { reader: true });
+      return labelReaderResponse({ kind: "waiting" }, 202);
+    }
     const { form } = labelOrder;
-    const waitsInTab =
-      form !== null && !isLabelReaderRequest(request) && labelStillBeingMade(error);
-    if (!waitsInTab) {
+    if (form === null) {
       throw error;
     }
     logger.info("web.label_waiting", { attempt: labelAttemptOf(form) });

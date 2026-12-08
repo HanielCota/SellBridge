@@ -37,6 +37,13 @@ function isFeeQuotePath(path: unknown): boolean {
   return typeof path === "string" && FEE_QUOTE_PATH.test(path);
 }
 
+const CLAIM_SEARCH_PATH = /^\/post-purchase\/v1\/claims\/search(?:\?|$)/;
+
+/** Fee quotes and the nightly claims reading: the refusals the team cannot see any other way. */
+function isRecordedRefusalPath(path: unknown): boolean {
+  return isFeeQuotePath(path) || (typeof path === "string" && CLAIM_SEARCH_PATH.test(path));
+}
+
 /**
  * Warnings that are problems the team must see. A publication that failed for good is the case
  * the reseller found before the team on 12/11/2026; retries and refused requests stay out.
@@ -77,12 +84,14 @@ const RECORDED_WARNINGS: Readonly<Record<string, (fields: Record<string, unknown
   "mercado_livre.unexpected_response": () => true,
   "tiktok_shop.unexpected_response": () => true,
   "mercado_livre.fee_quote_failed": () => true,
-  // Only the fee quotes: Mercado Livre's own words on why it refused, beside the quote that failed.
-  "mercado_livre.refused": (fields) => isFeeQuotePath(fields.path),
+  // Mercado Livre's own words on why it refused, beside the fee quote or claims reading that failed.
+  "mercado_livre.refused": (fields) => isRecordedRefusalPath(fields.path),
   "supplier_panel.mercado_livre_lookup_failed": () => true,
   "shipment.tracking_failed": () => true,
   "claim.sweep_claim_failed": () => true,
   "claim.sweep_store_failed": () => true,
+  // A connected store left out of the claims reading: its token expired and was not renewed.
+  "claim.sweep_store_skipped": () => true,
   "web.label_refused": (fields) => fields.code === "UNEXPECTED",
   // An Asaas refusal (4xx) will not pass on a retry: the reseller cannot subscribe until fixed.
   "billing.asaas_failed": (fields) => isPermanentRefusalStatus(fields.status),

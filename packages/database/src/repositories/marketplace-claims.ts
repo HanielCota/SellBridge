@@ -1,6 +1,6 @@
 import { claimNoticeContent, type ClaimNoticeMoment } from "@sellbridge/shared/notification-events";
 import type { FulfillmentStatus, Marketplace } from "@sellbridge/shared/schemas";
-import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, or } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNotNull, isNull, lte, or } from "drizzle-orm";
 import type { Database, Transaction } from "../client.ts";
 import {
   marketplaceClaims,
@@ -258,6 +258,22 @@ export async function listClaimSweepStores(database: Database) {
         eq(storeConnections.status, "connected"),
         isNotNull(storeConnections.accessTokenEnc),
         or(isNull(storeConnections.expiresAt), gt(storeConnections.expiresAt, new Date())),
+      ),
+    )
+    .orderBy(asc(storeConnections.id));
+}
+
+/** Connected Mercado Livre stores the sweep leaves out because their access token has expired. */
+export async function listExpiredClaimSweepStores(database: Database, now: Date) {
+  return database
+    .select({ id: storeConnections.id, tenantId: storeConnections.tenantId })
+    .from(storeConnections)
+    .where(
+      and(
+        eq(storeConnections.marketplace, "mercado_livre"),
+        eq(storeConnections.status, "connected"),
+        isNotNull(storeConnections.accessTokenEnc),
+        lte(storeConnections.expiresAt, now),
       ),
     )
     .orderBy(asc(storeConnections.id));
