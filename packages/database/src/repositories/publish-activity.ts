@@ -20,6 +20,11 @@ export interface PublishActivity {
 
 /** Finished publications older than this never count in a round, even if one stays stuck. */
 const ROUND_LOOKBACK_IN_MS = 24 * 60 * 60 * 1000;
+/**
+ * A batch is created in one go, but its first listings may finish before the page asks: those
+ * created this long before the oldest one still going out belong to the same round.
+ */
+const SAME_BATCH_WINDOW_IN_MS = 10 * 60 * 1000;
 const IN_PROGRESS_STATUSES = ["pending", "publishing"] as const;
 
 const NO_ACTIVITY: PublishActivity = {
@@ -40,7 +45,10 @@ function earliestDate(first: Date | null, second: Date | null): Date | null {
   return first < second ? first : second;
 }
 
-async function oldestInProgress(database: Database, tenantId: string): Promise<Date | null> {
+async function roundStartFromInProgress(
+  database: Database,
+  tenantId: string,
+): Promise<Date | null> {
   const [row] = await database
     .select({ oldest: min(listingTargets.createdAt) })
     .from(listingTargets)
@@ -50,13 +58,14 @@ async function oldestInProgress(database: Database, tenantId: string): Promise<D
         inArray(listingTargets.status, [...IN_PROGRESS_STATUSES]),
       ),
     );
-  return row?.oldest ?? null;
+  const oldest = row?.oldest ?? null;
+  return oldest === null ? null : new Date(oldest.getTime() - SAME_BATCH_WINDOW_IN_MS);
 }
 
 /**
- * Counts the reseller's publications of the current round. A round starts at its oldest
- * publication still going out (or at `knownStart`, the start the screen already showed) and holds
- * every publication created since, finished or not.
+ * Counts the reseller's publications of the current round. A round starts shortly before its
+ * oldest publication still going out (or at `knownStart`, the start the screen already showed) and
+ * holds every publication created since, finished or not.
  *
  * @param knownStart - The round start the caller kept; null when it knows of none.
  * @param now - Injected clock for the lookback limit.
@@ -67,7 +76,10 @@ export async function getPublishActivity(
   knownStart: Date | null,
   now: Date,
 ): Promise<PublishActivity> {
-  const roundStartedAt = earliestDate(knownStart, await oldestInProgress(database, tenantId));
+  const roundStartedAt = earliestDate(
+    knownStart,
+    await roundStartFromInProgress(database, tenantId),
+  );
   if (roundStartedAt === null) {
     return NO_ACTIVITY;
   }
