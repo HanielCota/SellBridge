@@ -82,7 +82,38 @@ describe("supplierOrderProblems", () => {
   });
 });
 
+describe("out of stock problem", () => {
+  it("flags a parcel short in stock right after a blocked sale would be", () => {
+    expect(
+      supplierOrderProblems({
+        overdue: true,
+        emailFailed: false,
+        orderStatus: "paid",
+        invoiceStopped: false,
+        outOfStock: true,
+      }),
+    ).toEqual(["out_of_stock", "overdue"]);
+  });
+
+  it("leaves out of stock out when the sale is not released", () => {
+    expect(
+      supplierOrderProblems({
+        overdue: false,
+        emailFailed: false,
+        orderStatus: "cancelled",
+        invoiceStopped: false,
+        outOfStock: true,
+      }),
+    ).toEqual(["order_blocked"]);
+  });
+});
+
 describe("tabs", () => {
+  it("keeps a parcel waiting for its accept or on the old separating step in the print stage", () => {
+    expect(SUPPLIER_TAB_STATUSES.accepted).toEqual(["forwarded", "accepted", "picking"]);
+    expect(SUPPLIER_TAB_STATUSES.ready).toEqual(["ready"]);
+  });
+
   it("sorts the queue tabs by deadline and the history tabs by change", () => {
     expect(isQueueTab("todo")).toBe(true);
     expect(isQueueTab("problem")).toBe(true);
@@ -97,13 +128,14 @@ describe("tabs", () => {
 });
 
 describe("supplierShipmentsSearchSchema", () => {
-  it("defaults to the to-do tab, first page, no search", () => {
+  it("defaults to the first stage (print the label), first page, no search", () => {
     const supplierId = randomUUID();
     expect(supplierShipmentsSearchSchema.parse({ supplierId })).toEqual({
       supplierId,
-      tab: "todo",
+      tab: "accepted",
       query: "",
       period: "all",
+      sort: "deadline",
       page: 1,
     });
   });
@@ -135,9 +167,10 @@ describe("supplierOrdersUrlSearchSchema", () => {
     expect(
       supplierOrdersUrlSearchSchema.parse({ tab: "nope", page: "-3", label: "x", channel: "y" }),
     ).toEqual({
-      tab: "todo",
+      tab: "accepted",
       query: undefined,
       period: "all",
+      sort: "deadline",
       label: undefined,
       channel: undefined,
       page: 1,

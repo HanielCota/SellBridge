@@ -42,6 +42,7 @@ export const QUEUE_NAMES = {
   supplierPayments: "supplier-payments",
   /** Checks again the suppliers who signed up alone and still wait for approval. */
   supplierApproval: "supplier-approval",
+  supplierAutoAccept: "supplier-auto-accept",
   /** Checks once a day that each Mercado Livre store does not buy at its supplier's address. */
   buyerAddressCheck: "buyer-address-check",
   /** Zero stock for the listings of a store whose account was deleted, until every one is paused. */
