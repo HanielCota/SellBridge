@@ -14,6 +14,39 @@ export interface RoundStorage {
   removeItem(key: string): void;
 }
 
+/** Keep the round for this page session when the browser denies persistent storage. */
+export function roundStorageWithFallback(getStorage: () => RoundStorage): RoundStorage {
+  const unsaved = new Map<string, string | null>();
+  return {
+    getItem(key) {
+      if (unsaved.has(key)) {
+        return unsaved.get(key) ?? null;
+      }
+      try {
+        return getStorage().getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    setItem(key, value) {
+      try {
+        getStorage().setItem(key, value);
+        unsaved.delete(key);
+      } catch {
+        unsaved.set(key, value);
+      }
+    },
+    removeItem(key) {
+      try {
+        getStorage().removeItem(key);
+        unsaved.delete(key);
+      } catch {
+        unsaved.set(key, null);
+      }
+    },
+  };
+}
+
 export function publishRoundKey(userId: string): string {
   return `sellbridge.publish-round.${userId}`;
 }

@@ -23,6 +23,7 @@ import {
   clearRoundStart,
   nextRoundStart,
   readRoundStart,
+  roundStorageWithFallback,
   writeRoundStart,
 } from "@/features/publish-activity/publish-round-storage";
 import { cn } from "@/lib/utils";
@@ -131,6 +132,8 @@ function ActivityDetail({
 }
 
 /** Same-tab writes; the browser's `storage` event only reaches the other tabs. */
+const roundStorage = roundStorageWithFallback(() => window.localStorage);
+
 const ROUND_CHANGED_EVENT = "sellbridge:publish-round-changed";
 
 function subscribeToRoundStart(onChange: () => void): () => void {
@@ -145,16 +148,16 @@ function subscribeToRoundStart(onChange: () => void): () => void {
 function useRoundStart(userId: string) {
   const since = useSyncExternalStore(
     subscribeToRoundStart,
-    () => readRoundStart(window.localStorage, userId),
+    () => readRoundStart(roundStorage, userId),
     () => null,
   );
   const keep = useCallback(
     (next: string | null) => {
       if (next === null) {
-        clearRoundStart(window.localStorage, userId);
+        clearRoundStart(roundStorage, userId);
       }
       if (next !== null) {
-        writeRoundStart(window.localStorage, userId, next);
+        writeRoundStart(roundStorage, userId, next);
       }
       window.dispatchEvent(new Event(ROUND_CHANGED_EVENT));
     },
@@ -169,7 +172,7 @@ function usePublishActivity(userId: string) {
   const batchDialogPolling = useIsFetching({ queryKey: BATCH_DIALOG_QUERY_KEY }) > 0;
   const { data, refetch } = useQuery(
     publishActivityQueryOptions({
-      readRoundStart: () => readRoundStart(window.localStorage, userId),
+      readRoundStart: () => readRoundStart(roundStorage, userId),
       followBatchDialog: batchDialogPolling,
     }),
   );

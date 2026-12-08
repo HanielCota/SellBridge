@@ -4,6 +4,7 @@ import {
   nextRoundStart,
   publishRoundKey,
   readRoundStart,
+  roundStorageWithFallback,
   type RoundStorage,
   writeRoundStart,
 } from "./publish-round-storage";
@@ -25,6 +26,18 @@ function memoryStorage(): RoundStorage & { values: Map<string, string> } {
 const START = "2026-12-08T12:00:00.000Z";
 
 describe("round start storage", () => {
+  it("keeps and dismisses a round when the browser blocks storage", () => {
+    const storage = roundStorageWithFallback(() => {
+      throw new DOMException("Storage is blocked", "SecurityError");
+    });
+    expect(readRoundStart(storage, "user-a")).toBeNull();
+    writeRoundStart(storage, "user-a", START);
+    expect(readRoundStart(storage, "user-a")).toBe(START);
+    expect(readRoundStart(storage, "user-b")).toBeNull();
+    clearRoundStart(storage, "user-a");
+    expect(readRoundStart(storage, "user-a")).toBeNull();
+  });
+
   it("reads back the start it kept for the same user only", () => {
     const storage = memoryStorage();
 
