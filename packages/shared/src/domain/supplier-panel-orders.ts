@@ -21,33 +21,40 @@ export function isSupplierQueueStatus(status: FulfillmentStatus): status is Supp
 
 /** The one button a queue row shows: the step after the parcel's current one. */
 export interface SupplierNextAction {
-  /** The status the shipment moves to, as `FULFILLMENT_NEXT` says. */
+  /** The status the shipment moves to: `FULFILLMENT_NEXT`, or "ready" straight from the accept. */
   status: FulfillmentStatus;
   label: string;
   /** Shipping asks for the carrier and tracking code, so it opens the shipment panel. */
   needsTracking: boolean;
 }
 
-const NEXT_ACTION_LABELS: Record<SupplierQueueStatus, string> = {
-  forwarded: "Aceitar",
-  accepted: "Separar",
-  picking: "Marcar pronto",
-  ready: "Despachar",
-};
+/** The supplier's "Pronto": straight from the accept, since separating is no step of its own. */
+const READY_ACTION: SupplierNextAction = { status: "ready", label: "Pronto", needsTracking: false };
 
 /**
- * The supplier's next step, or null once the parcel left its hands: the delivery is confirmed by
- * the store or the marketplace tracking, never by the supplier (`DELIVERY_CONFIRMED_BY`).
+ * The supplier's next step, or null when there is none to click:
+ * - waiting for the accept: SellBridge accepts a paid, released parcel by itself;
+ * - accepted, with a marketplace label still to print: printing moves it to "Pronto para envio";
+ * - accepted otherwise (no label, or printed while held): one "Pronto" button;
+ * - ready: "Despachar", with the carrier and tracking code;
+ * - left its hands: the delivery is confirmed by the store or the marketplace tracking, never by
+ *   the supplier (`DELIVERY_CONFIRMED_BY`).
  */
-export function nextSupplierAction(status: FulfillmentStatus): SupplierNextAction | null {
-  if (!isSupplierQueueStatus(status)) {
+export function nextSupplierAction(
+  status: FulfillmentStatus,
+  options: { labelToPrint?: boolean | undefined } = {},
+): SupplierNextAction | null {
+  if (!isSupplierQueueStatus(status) || status === "forwarded") {
     return null;
+  }
+  if (status === "accepted" || status === "picking") {
+    return options.labelToPrint === true ? null : READY_ACTION;
   }
   const next = FULFILLMENT_NEXT[status];
   if (next === null) {
     return null;
   }
-  return { status: next, label: NEXT_ACTION_LABELS[status], needsTracking: next === "shipped" };
+  return { status: next, label: "Despachar", needsTracking: next === "shipped" };
 }
 
 export type QueueUrgency = "overdue" | "danger" | "warning" | "normal";
@@ -138,6 +145,8 @@ export interface QueueSale {
   orderStatus: string;
   /** Waiting for the supplier's receiving account or the reseller's payment. */
   preparationHold?: PreparationHold | null;
+  /** A marketplace label the system emits and was never printed: printing moves the parcel. */
+  labelToPrint?: boolean;
 }
 
 /**
@@ -156,7 +165,7 @@ export function describeQueueEntry(
   const deadline = queueDeadline(timing);
   const remainingMilliseconds = deadline === null ? null : deadline.at.getTime() - now.getTime();
   return {
-    action: nextSupplierAction(timing.status),
+    action: nextSupplierAction(timing.status, { labelToPrint: sale.labelToPrint }),
     deadline,
     remainingMilliseconds,
     urgency: urgencyFor(remainingMilliseconds),

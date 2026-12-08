@@ -1,7 +1,55 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
-import type { Database } from "../client.ts";
-import { orders, orderShipments, storeConnections, suppliers } from "../schema/index.ts";
+import { SHIPMENT_ACTORS } from "@sellbridge/shared/schemas";
+import { BLOCKED_ORDER_STATUSES } from "@sellbridge/shared/supplier-panel-orders";
+import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import type { Database, Transaction } from "../client.ts";
+import {
+  orders,
+  orderShipments,
+  shipmentEvents,
+  storeConnections,
+  suppliers,
+} from "../schema/index.ts";
 import { preparationHold } from "./shipment-timing.ts";
+
+/** What the history says when the printed label moves the parcel on by itself. */
+export const LABEL_PRINTED_READY_NOTE = "Etiqueta impressa: pronto para envio.";
+
+/**
+ * Moves the order's parcels still being prepared to "ready": the label is printed, so the parcel
+ * only waits for the pickup. A held parcel, or one of a sale not released, stays where it is,
+ * as `updateShipment` would refuse it.
+ */
+async function moveLabeledParcelsToReady(transaction: Transaction, orderId: string) {
+  const parcels = await transaction
+    .select({ id: orderShipments.id })
+    .from(orderShipments)
+    .innerJoin(orders, eq(orders.id, orderShipments.orderId))
+    .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
+    .where(
+      and(
+        eq(orderShipments.orderId, orderId),
+        inArray(orderShipments.status, ["accepted", "picking"]),
+        notInArray(orders.status, [...BLOCKED_ORDER_STATUSES]),
+        isNull(preparationHold),
+      ),
+    );
+  if (parcels.length === 0) {
+    return;
+  }
+  const ids = parcels.map((parcel) => parcel.id);
+  await transaction
+    .update(orderShipments)
+    .set({ status: "ready", updatedAt: new Date() })
+    .where(inArray(orderShipments.id, ids));
+  await transaction.insert(shipmentEvents).values(
+    ids.map((shipmentId) => ({
+      shipmentId,
+      status: "ready" as const,
+      actor: SHIPMENT_ACTORS.sellbridge,
+      note: LABEL_PRINTED_READY_NOTE,
+    })),
+  );
+}
 
 /** An order whose marketplace label was emitted, with the shipment id its barcode carries. */
 export interface PrintedLabelRecord {
@@ -12,7 +60,8 @@ export interface PrintedLabelRecord {
 /**
  * Records that the marketplace label of these orders was emitted now: the count goes up, the
  * time and the marketplace's shipment id are kept (the barcode check reads it), and a "not
- * released yet" mark clears. Read back as `supplierLabelState`.
+ * released yet" mark clears. Read back as `supplierLabelState`. Parcels still being prepared
+ * move to "ready" (Pronto para envio) by themselves.
  */
 export async function recordLabelsPrinted(
   database: Database,
@@ -34,6 +83,7 @@ export async function recordLabelsPrinted(
           marketplaceShipmentId: label.marketplaceShipmentId,
         })
         .where(eq(orderShipments.orderId, label.orderId));
+      await moveLabeledParcelsToReady(transaction, label.orderId);
     }
   });
 }

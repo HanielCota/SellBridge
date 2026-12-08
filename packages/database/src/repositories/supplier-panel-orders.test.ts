@@ -172,8 +172,9 @@ describe("listSupplierShipments", () => {
     expect(ids).toEqual([overdue.shipmentId, accepted.shipmentId, fresh.shipmentId]);
     expect(result.items.toSorted(compareQueueUrgency).map((item) => item.id)).toEqual(ids);
     expect(result.items[0]?.urgency).toBe("overdue");
-    expect(result.items[0]?.action?.status).toBe("accepted");
-    expect(result.items[1]?.action?.status).toBe("picking");
+    // SellBridge accepts a paid order by itself: a parcel waiting for it has nothing to click.
+    expect(result.items[0]?.action).toBeNull();
+    expect(result.items[1]?.action?.status).toBe("ready");
   });
 
   it("never shows another supplier's parcels nor the buyer's street", async () => {
@@ -229,7 +230,8 @@ describe("listSupplierShipments", () => {
     expect(counts).toMatchObject({
       todo: 3,
       forwarded: 2,
-      accepted: 1,
+      // "Imprimir etiqueta" holds the parcels not accepted yet too.
+      accepted: 3,
       shipped: 1,
       problem: 2,
       closed: 0,
