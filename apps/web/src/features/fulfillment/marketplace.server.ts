@@ -120,18 +120,18 @@ export interface OrderLabel {
 
 type LabelAccess = Awaited<ReturnType<typeof labelAccess>>;
 
-async function pdfLabel(
-  access: LabelAccess,
-  format: LabelFormat,
-  pickup: ConfirmedPickup | undefined,
-): Promise<OrderLabel> {
+async function pdfLabel(access: LabelAccess, ask: LabelAsk): Promise<OrderLabel> {
+  const { format, pickup, renewDocument } = ask;
   if (format !== "pdf") {
     throw conflictError("Escolha a impressora comum para emitir a etiqueta em PDF.");
   }
 
   const label =
     access.marketplace === "shopee"
-      ? await getShopeeShippingLabel(shopeeApiConfig, access.store, access.externalOrderId, pickup)
+      ? await getShopeeShippingLabel(shopeeApiConfig, access.store, access.externalOrderId, {
+          pickup,
+          renewDocument,
+        })
       : await getTikTokShopShippingLabel(tiktokShopApiConfig, access.store, access.externalOrderId);
   return {
     file: { format: "pdf", bytes: label.bytes },
@@ -146,21 +146,24 @@ export interface LabelAsk {
   readonly allowGeneration: boolean;
   /** The Shopee pickup the requester confirmed (`shopeePickupStep`). */
   readonly pickup?: ConfirmedPickup | undefined;
+  /** Ask Shopee for a new label document over one it left processing. */
+  readonly renewDocument?: boolean;
 }
 
 /** One order's label in the format asked for, with the marketplace's order number. */
 export async function loadMarketplaceLabel(
   tenantId: string,
   orderId: string,
-  { format, allowGeneration, pickup }: LabelAsk,
+  ask: LabelAsk,
 ): Promise<OrderLabel> {
+  const { format, allowGeneration } = ask;
   const access = await labelAccess(tenantId, orderId);
   if (access.marketplace === "shopee" && !allowGeneration) {
     throw conflictError("Gere a etiqueta da Shopee pelo botão da página do pedido.");
   }
 
   if (access.marketplace !== BATCH_LABEL_MARKETPLACE) {
-    return pdfLabel(access, format, pickup);
+    return pdfLabel(access, ask);
   }
 
   const label = await getMercadoLivreLabel(

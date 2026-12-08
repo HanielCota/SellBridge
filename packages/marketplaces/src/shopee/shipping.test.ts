@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { logger } from "@sellbridge/shared/logger";
-import { hasMarketplaceCause, LABEL_NOT_READY_CAUSE } from "../errors.ts";
+import {
+  hasMarketplaceCause,
+  LABEL_NOT_READY_CAUSE,
+  LABEL_WAIT_STEP_CAUSES,
+  marketplaceIssues,
+} from "../errors.ts";
 import { getShopeeShippingLabel, readShopeePickupOptions } from "./shopee-connector.ts";
 import {
   fakeShopee,
@@ -243,11 +248,49 @@ describe("Shopee label of an order whose document was never created", () => {
     );
 
     expect(hasMarketplaceCause(error, LABEL_NOT_READY_CAUSE)).toBe(true);
+    expect(hasMarketplaceCause(error, LABEL_WAIT_STEP_CAUSES.tracking_number)).toBe(true);
+    expect(marketplaceIssues(error)).toEqual(["Tracking number is being generated"]);
     expect(calls.some((call) => call.path.endsWith("/create_shipping_document"))).toBe(false);
     expect(warn).toHaveBeenCalledWith("shopee.label_waiting", {
       step: "tracking_number",
       orderSn: SERIAL,
       shopeeAnswer: "Tracking number is being generated",
     });
+  });
+});
+
+/** A document Shopee left processing: only a new one, created on request, comes out READY. */
+function stuckDocument() {
+  let renewed = false;
+  return {
+    ...newDocument([{ status: "READY" }]),
+    "POST /api/v2/logistics/create_shipping_document": () => {
+      renewed = true;
+      return success({ result_list: [PARCEL] });
+    },
+    "POST /api/v2/logistics/get_shipping_document_result": () =>
+      success({ result_list: [{ ...PARCEL, status: renewed ? "READY" : "PROCESSING" }] }),
+  } satisfies Record<string, Responder>;
+}
+
+describe("Shopee label whose document Shopee left processing", () => {
+  it("keeps waiting on the same document while nobody asks for a new one", async () => {
+    const { config, calls } = setup(stuckDocument());
+
+    const error = await getShopeeShippingLabel(config, STORE, SERIAL).catch(
+      (failure: unknown) => failure,
+    );
+
+    expect(hasMarketplaceCause(error, LABEL_WAIT_STEP_CAUSES.document_processing)).toBe(true);
+    expect(calls.some((call) => call.path.endsWith("/create_shipping_document"))).toBe(false);
+  });
+
+  it("asks Shopee for a new document and opens the label when the reseller asks again", async () => {
+    const { config, calls } = setup(stuckDocument());
+
+    const label = await getShopeeShippingLabel(config, STORE, SERIAL, { renewDocument: true });
+
+    expect(Buffer.from(label.bytes).toString()).toBe("%PDF-1.7\n");
+    expect(calls.filter((call) => call.path.endsWith("/create_shipping_document"))).toHaveLength(1);
   });
 });

@@ -38,6 +38,12 @@ export function marketplaceError(
 /** Why a marketplace refused a label that may print later: it has not released it yet. */
 export const LABEL_NOT_READY_CAUSE = "label_not_ready";
 
+/** The step a label not ready yet waits on, beside `LABEL_NOT_READY_CAUSE`, for support. */
+export const LABEL_WAIT_STEP_CAUSES = {
+  tracking_number: "label_waits_tracking_number",
+  document_processing: "label_waits_document",
+} as const;
+
 /**
  * The marketplace is still deciding a cancellation or return request: the order keeps its last
  * confirmed state, and the marketplace notifies again once it decides.
@@ -112,6 +118,18 @@ export function hasMarketplaceCause(value: unknown, cause: string): boolean {
   }
   const causes: unknown = Reflect.get(value.details, "causes");
   return Array.isArray(causes) && causes.includes(cause);
+}
+
+/** The marketplace's own words on a refusal or a wait (see `marketplaceError`'s `issues`). */
+export function marketplaceIssues(value: unknown): readonly string[] {
+  if (!isMarketplaceError(value)) {
+    return [];
+  }
+  const issues: unknown = Reflect.get(value.details, "issues");
+  if (!Array.isArray(issues)) {
+    return [];
+  }
+  return issues.filter((issue): issue is string => typeof issue === "string");
 }
 
 /** Who has to act on a marketplace refusal (see `marketplaceError`'s `fixedBy`); else null. */

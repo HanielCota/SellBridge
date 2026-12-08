@@ -13,8 +13,8 @@ import {
 import { authorizationUrl, exchangeCode, refreshTokens } from "./oauth.ts";
 import { fetchOrder, listOrders, readShippingAddress } from "./orders.ts";
 import {
-  type ConfirmedPickup,
   getShopeeShippingLabel as readShippingLabel,
+  type ShopeeLabelAsk,
   readShopeePickupOptions as readPickupOptions,
 } from "./shipping.ts";
 import { parseStoredOrderEvent, verifyWebhook } from "./webhook.ts";
@@ -67,9 +67,9 @@ export function getShopeeShippingLabel(
   config: ShopeeConfig,
   store: StoreCredentials,
   orderId: string,
-  pickup?: ConfirmedPickup,
+  ask: ShopeeLabelAsk = {},
 ) {
-  return readShippingLabel(createContext(config), store, orderId, pickup);
+  return readShippingLabel(createContext(config), store, orderId, ask);
 }
 
 /** Where the carrier can pick the order up, or "not needed" for a drop-off or an arranged one. */
