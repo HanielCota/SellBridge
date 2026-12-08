@@ -67,6 +67,8 @@ export const BILLING_PLAN_IDS = [
 export const ENTRY_BILLING_PLAN = BILLING_PLANS[0];
 export const FREE_SALE_LIMIT = 20;
 export const FREE_SALES_EXHAUSTED_MESSAGE = `Você usou as ${FREE_SALE_LIMIT} vendas gratuitas. Escolha um plano em Assinatura para continuar.`;
+export const STORE_FREE_SALES_USED_MESSAGE =
+  "Esta loja já usou as vendas grátis em outra conta do SellBridge. Para continuar vendendo, escolha um plano em Assinatura.";
 
 const PAID_STATUSES: readonly string[] = ["active", "trialing", "past_due"];
 
@@ -205,6 +207,8 @@ export interface BillingAccessInput {
   tenantCreatedAt: Date;
   transition: BillingTransition | null;
   freeSalesUsed?: number;
+  /** Part of `freeSalesUsed` its connected stores took in other accounts (the offer is per store). */
+  freeSalesUsedElsewhere?: number;
   lojaProntaExpiresAt?: Date | null;
 }
 
@@ -267,12 +271,18 @@ export function billingLimits(access: BillingAccess): { stores: number; listings
   return { stores: access.plan.stores, listings: access.plan.listings };
 }
 
+/** The free sales ran out partly because a connected store used them in another account. */
+export function freeSalesEndedByStore(input: BillingAccessInput): boolean {
+  return (input.freeSalesUsedElsewhere ?? 0) > 0;
+}
+
 export type BillingNotice =
   | { kind: "past_due"; accessUntil: Date }
   | { kind: "payment_failed" }
   | { kind: "transition"; until: Date; endingSoon: boolean }
   | { kind: "courtesy_ending"; until: Date }
   | { kind: "free_sales_exhausted" }
+  | { kind: "store_free_sales_used" }
   | { kind: "no_plan" };
 
 /** Days before a courtesy plan ends when the account and the team start hearing about it. */
@@ -320,7 +330,9 @@ export function billingNotice(input: BillingAccessInput, now = new Date()): Bill
   }
 
   if (input.freeSalesUsed === FREE_SALE_LIMIT) {
-    return { kind: "free_sales_exhausted" };
+    return freeSalesEndedByStore(input)
+      ? { kind: "store_free_sales_used" }
+      : { kind: "free_sales_exhausted" };
   }
 
   return { kind: "no_plan" };

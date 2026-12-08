@@ -992,8 +992,22 @@
     {
       "idx": 141,
       "version": "7",
-      "when": 1796747424696,
-      "tag": "0141_ai_listing_title",
+      "when": 1796746499356,
+      "tag": "0141_email_notices_opt_in",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1796751101810,
+      "tag": "0142_free_offer_per_store",
+      "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1796753629755,
+      "tag": "0143_ai_listing_title",
       "breakpoints": true
     }
   ]
