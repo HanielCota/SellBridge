@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { createDatabase } from "@sellbridge/database/client";
 import {
+  acceptReleasedShipments,
   deliverOrderMessageNotice,
   listPendingSupplierIds,
   orderMessageMoments,
@@ -101,6 +102,7 @@ import { createReturnDeadlinesProcessor } from "./processors/return-deadlines.ts
 import { createTicketAutoCloseProcessor } from "./processors/ticket-auto-close.ts";
 import { createServerLogRetentionProcessor } from "./processors/server-log-retention.ts";
 import { createSupplierApprovalProcessor } from "./processors/supplier-approval.ts";
+import { createSupplierAutoAcceptProcessor } from "./processors/supplier-auto-accept.ts";
 import { createBuyerAddressCheckProcessor } from "./processors/buyer-address-check.ts";
 import { createTokenRefreshProcessor } from "./processors/token-refresh.ts";
 import {
@@ -170,6 +172,7 @@ function createQueues(connection: { url: string; maxRetriesPerRequest: null }) {
     erpStock: new Queue(QUEUE_NAMES.erpStockSync, { connection }),
     supplierPayments: new Queue(QUEUE_NAMES.supplierPayments, { connection }),
     supplierApproval: new Queue(QUEUE_NAMES.supplierApproval, { connection }),
+    supplierAutoAccept: new Queue(QUEUE_NAMES.supplierAutoAccept, { connection }),
     buyerAddressCheck: new Queue(QUEUE_NAMES.buyerAddressCheck, { connection }),
     orderCheck: new Queue(QUEUE_NAMES.orderCheck, { connection }),
   };
@@ -778,6 +781,16 @@ function storeAccountWorkers(context: WorkerContext): Worker[] {
   ];
 }
 
+function supplierAutoAcceptWorker({ database, connection }: WorkerContext): Worker {
+  const processAutoAccept = createSupplierAutoAcceptProcessor({
+    acceptReleased: async () => acceptReleasedShipments(database),
+  });
+  return tracedWorker(QUEUE_NAMES.supplierAutoAccept, async () => processAutoAccept(), {
+    connection,
+    concurrency: 1,
+  });
+}
+
 function deliveryWorkers(context: WorkerContext): Worker[] {
   const { database, cipher, sendEmail, connection } = context;
   const processTickets = createTicketAutoCloseProcessor({ database });
@@ -854,6 +867,7 @@ async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {
   await scheduleRecurring(queues.serverLogRetention, "prune-server-logs", 60 * 60 * 1000);
   await scheduleRecurring(queues.ticketClose, RETURN_DEADLINES_JOB_NAME, 15 * 60 * 1000);
   await scheduleRecurring(queues.supplierApproval, "check-pending-suppliers", 15 * 60 * 1000);
+  await scheduleRecurring(queues.supplierAutoAccept, "accept-released-shipments", 60 * 1000);
   await scheduleRecurring(queues.tokenRefresh, "refresh-expiring-tokens", 10 * 60 * 1000);
   // Once: the fixed job id stays in the queue after it runs, so later boots do not add it again.
   await queues.tokenRefresh.add(
@@ -1007,6 +1021,7 @@ export async function startWorker(
     ...orderCheckWorkers(context),
     ...recoveryWorkers(context),
     ...deliveryWorkers(context),
+    supplierAutoAcceptWorker(context),
     ...erpWorkers(context),
     ...paymentWorkers(context),
     ...storeAccountWorkers(context),
