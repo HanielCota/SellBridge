@@ -4,7 +4,9 @@ import {
   type FulfillmentStatus,
   type LabelFormat,
 } from "@sellbridge/shared/schemas";
+import type { PublishBatchCounts } from "@sellbridge/shared/publish-progress";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { toast } from "sonner";
 import { errorMessage } from "@/lib/errors";
 import {
@@ -15,6 +17,8 @@ import {
 } from "./orders.functions";
 import { attentionCountsQueryOptions } from "@/features/navigation/navigation.queries";
 import { supplierOrdersKey } from "./orders.queries";
+import type { BatchLabelsReport } from "./batch-labels";
+import { chunked, LABEL_CHUNK_SIZE, mergedReport } from "./label-print-files";
 
 /** One page of the supplier's queue, as the list function returns it. */
 export type SupplierOrdersPage = Awaited<
@@ -86,14 +90,48 @@ export function useBatchAccept(supplierId: string) {
   });
 }
 
-/** Emits the marketplace labels of several parcels, one file per reseller store. */
+export interface LabelPrintInput {
+  shipmentIds: readonly string[];
+  format: LabelFormat;
+  /** Ask Shopee for new documents over the ones it left processing. */
+  renewDocument: boolean;
+}
+
+/**
+ * Emits the marketplace labels of any number of parcels, a few per server call so each call
+ * stays short and `progress` moves; the answers come back as one report.
+ */
 export function useBatchLabels(supplierId: string) {
   const refresh = useRefreshOrders(supplierId);
-  return useMutation({
-    mutationFn: async (input: { shipmentIds: string[]; format: LabelFormat }) =>
-      await printSupplierLabelsFn({ data: { supplierId, ...input } }),
-    onSettled: async () => await refresh(),
+  const [progress, setProgress] = useState<PublishBatchCounts | null>(null);
+  const mutation = useMutation({
+    mutationFn: async (input: LabelPrintInput) => {
+      const startedAt = new Date();
+      const counts = { total: input.shipmentIds.length, startedAt };
+      setProgress({ ...counts, finished: 0, lastFinishedAt: null });
+      const reports: BatchLabelsReport[] = [];
+      // One call after the other: each one is a run of marketplace calls of its own.
+      for (const shipmentIds of chunked(input.shipmentIds, LABEL_CHUNK_SIZE)) {
+        const report = await printSupplierLabelsFn({
+          data: {
+            supplierId,
+            shipmentIds,
+            format: input.format,
+            renewDocument: input.renewDocument,
+          },
+        });
+        reports.push(report);
+        const finished = reports.reduce((total, done) => total + done.results.length, 0);
+        setProgress({ ...counts, finished, lastFinishedAt: new Date() });
+      }
+      return mergedReport(reports);
+    },
+    onSettled: async () => {
+      setProgress(null);
+      await refresh();
+    },
   });
+  return { ...mutation, progress };
 }
 
 /** "Tentar de novo" on a stopped NF-e: the job takes it up within a couple of minutes. */

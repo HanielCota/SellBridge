@@ -7,12 +7,21 @@ import type { FetchLike, ShopeeConfig } from "@sellbridge/marketplaces";
  * `E2E_SHOPEE_INVOICE_PENDING_PREFIX`, which wait for the note until its XML is uploaded. The
  * shop's pickup addresses are its default one and the supplier's (`E2E_SHOPEE_SUPPLIER_ADDRESS`),
  * except for orders starting with
- * `E2E_SHOPEE_NO_PICKUP_PREFIX`, whose shop only has the default one. Shapes follow the official
+ * `E2E_SHOPEE_NO_PICKUP_PREFIX`, whose shop only has the default one. Orders starting with
+ * `E2E_SHOPEE_DROPOFF_PREFIX` are taken to a drop-off point: no pickup to confirm. Every package
+ * travels with `E2E_SHOPEE_CARRIER`. A drop-off order starting with
+ * `E2E_SHOPEE_SLOW_DOCUMENT_PREFIX` has its label left processing until a new one is created.
+ * Shapes follow the official
  * v2.logistics.get_shipping_parameter and v2.order.get_order_detail pages (read on 2026-11-27).
  */
 export const E2E_SHOPEE_SHOP_ID = "880077001";
 export const E2E_SHOPEE_ORDER_PREFIX = "E2ESHP";
 export const E2E_SHOPEE_NO_PICKUP_PREFIX = "E2ESHPX";
+/** Orders the seller takes to a drop-off point: Shopee asks for no pickup address. */
+export const E2E_SHOPEE_DROPOFF_PREFIX = "E2ESHPD";
+export const E2E_SHOPEE_CARRIER = "Shopee Xpress";
+/** Drop-off orders whose label Shopee leaves processing until it is asked for a new one. */
+export const E2E_SHOPEE_SLOW_DOCUMENT_PREFIX = "E2ESHPDS";
 /** Orders that wait for the reseller's note (INVOICE_PENDING) until its XML is uploaded. */
 export const E2E_SHOPEE_INVOICE_PENDING_PREFIX = "E2ESHPN";
 /** The supplier's fiscal address the tests save, which the shop also has as a pickup address. */
@@ -31,6 +40,8 @@ const API_HOST = "openplatform.shopee.com.br";
 const PICKUP_DATE_IN_SECONDS = 1_795_000_000;
 /** Orders whose pickup was scheduled: their package then reads as arranged. */
 const arranged = new Set<string>();
+/** Slow-document orders whose label was created again: it then reads as ready. */
+const renewed = new Set<string>();
 /** Orders whose note XML was uploaded: they then read as ready to ship. */
 const invoiced = new Set<string>();
 
@@ -110,6 +121,7 @@ function orderDetail(orderNumber: string): Response {
         package_list: [
           {
             package_number: `PKG${orderNumber}`,
+            shipping_carrier: E2E_SHOPEE_CARRIER,
             logistics_status: arranged.has(orderNumber)
               ? "LOGISTICS_REQUEST_CREATED"
               : "LOGISTICS_READY",
@@ -141,37 +153,66 @@ async function uploadInvoice(orderNumber: string, body: unknown): Promise<Respon
   return Response.json({ request_id: "e2e", error: "", message: "" });
 }
 
+function parcelOf(orderNumber: string) {
+  return { order_sn: orderNumber, package_number: `PKG${orderNumber}` };
+}
+
+function documentStatus(orderNumber: string): string {
+  const slow = orderNumber.startsWith(E2E_SHOPEE_SLOW_DOCUMENT_PREFIX) && !renewed.has(orderNumber);
+  return slow ? "PROCESSING" : "READY";
+}
+
 const routes: Record<string, (orderNumber: string) => Response> = {
   "/api/v2/order/get_order_detail": orderDetail,
   "/api/v2/logistics/get_shipping_parameter": (orderNumber) =>
-    success({
-      info_needed: { pickup: ["address_id", "pickup_time_id"] },
-      pickup: { address_list: pickupAddresses(orderNumber) },
-    }),
+    orderNumber.startsWith(E2E_SHOPEE_DROPOFF_PREFIX)
+      ? success({ info_needed: { dropoff: [] } })
+      : success({
+          info_needed: { pickup: ["address_id", "pickup_time_id"] },
+          pickup: { address_list: pickupAddresses(orderNumber) },
+        }),
   "/api/v2/logistics/ship_order": (orderNumber) => {
     arranged.add(orderNumber);
     return Response.json({ request_id: "e2e", error: "" });
   },
   "/api/v2/logistics/get_shipping_document_result": (orderNumber) =>
     success({
+      result_list: [{ ...parcelOf(orderNumber), status: documentStatus(orderNumber) }],
+    }),
+  "/api/v2/logistics/get_tracking_number": () => success({ tracking_number: "BR-E2E-001" }),
+  "/api/v2/logistics/get_shipping_document_parameter": (orderNumber) =>
+    success({
       result_list: [
-        { order_sn: orderNumber, package_number: `PKG${orderNumber}`, status: "READY" },
+        { ...parcelOf(orderNumber), selectable_shipping_document_type: ["NORMAL_AIR_WAYBILL"] },
       ],
     }),
-  "/api/v2/logistics/download_shipping_document": (orderNumber) =>
-    new Response(`%PDF-1.4\n% Etiqueta Shopee ${orderNumber}\n%%EOF`, {
-      headers: { "content-type": "application/pdf" },
-    }),
+  "/api/v2/logistics/create_shipping_document": (orderNumber) => {
+    renewed.add(orderNumber);
+    return success({ result_list: [parcelOf(orderNumber)] });
+  },
 };
 
-function orderOfDownload(body: unknown): string {
+/** The order numbers of a document call's `order_list`, as Shopee takes up to 50 at once. */
+function ordersOfDocumentCall(body: unknown): string[] {
   const json = typeof body === "string" ? (JSON.parse(body) as unknown) : null;
   const list: unknown =
     json !== null && typeof json === "object" ? Reflect.get(json, "order_list") : null;
-  const first: unknown = Array.isArray(list) ? list[0] : null;
-  const sn: unknown =
-    first !== null && typeof first === "object" ? Reflect.get(first, "order_sn") : null;
-  return typeof sn === "string" ? sn : "";
+  if (!Array.isArray(list)) {
+    return [];
+  }
+  return list.flatMap((parcel: unknown) => {
+    const sn: unknown =
+      parcel !== null && typeof parcel === "object" ? Reflect.get(parcel, "order_sn") : null;
+    return typeof sn === "string" ? [sn] : [];
+  });
+}
+
+/** One stand-in PDF with every label asked for, as Shopee answers a batch download. */
+function downloadedLabels(orderNumbers: readonly string[]): Response {
+  const labels = orderNumbers.map((orderNumber) => `% Etiqueta Shopee ${orderNumber}`).join("\n");
+  return new Response(`%PDF-1.4\n${labels}\n%%EOF`, {
+    headers: { "content-type": "application/pdf" },
+  });
 }
 
 /** A title with this word goes to an electronics category, where Shopee's radio question is open. */
@@ -255,20 +296,28 @@ export const shopeeStandIn: FetchLike = async (input, init) => {
   }
   const route = routes[url.pathname];
   const isUpload = url.pathname === "/api/v2/order/upload_invoice_doc";
-  if (url.host !== API_HOST || (route === undefined && !isUpload)) {
+  const isDownload = url.pathname === "/api/v2/logistics/download_shipping_document";
+  if (url.host !== API_HOST || (route === undefined && !isUpload && !isDownload)) {
     return refusal("error_not_found", "Wrong parameters, detail: unknown call.");
   }
   const body = init?.body;
-  const orderNumber =
+  const documentOrders =
     url.pathname.endsWith("/get_shipping_document_result") ||
+    url.pathname.endsWith("/get_shipping_document_parameter") ||
+    url.pathname.endsWith("/create_shipping_document") ||
     url.pathname.endsWith("/download_shipping_document")
-      ? orderOfDownload(body)
-      : orderNumberOf(url, body);
+      ? ordersOfDocumentCall(body)
+      : null;
+  const orderNumber =
+    documentOrders === null ? orderNumberOf(url, body) : (documentOrders[0] ?? "");
   if (!orderNumber.startsWith(E2E_SHOPEE_ORDER_PREFIX)) {
     return refusal("error_not_found", "Wrong parameters, detail: order not found.");
   }
   if (isUpload) {
     return uploadInvoice(orderNumber, body);
+  }
+  if (isDownload) {
+    return downloadedLabels(documentOrders ?? []);
   }
   if (route === undefined) {
     return refusal("error_not_found", "Wrong parameters, detail: unknown call.");
