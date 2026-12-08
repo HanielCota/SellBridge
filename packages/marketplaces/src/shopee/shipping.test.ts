@@ -127,6 +127,31 @@ describe("Shopee label while Shopee asks to try again later", () => {
   });
 });
 
+describe("Shopee pickup offered next to a drop-off", () => {
+  it("offers the pickup addresses when Shopee also lists a drop-off without branches", async () => {
+    const { config } = setup({
+      "GET /api/v2/logistics/get_shipping_parameter": () =>
+        success({
+          info_needed: { dropoff: [], pickup: ["address_id", "pickup_time_id"] },
+          dropoff: { branch_list: null },
+          pickup: {
+            address_list: [
+              {
+                address_id: 1_001,
+                city: "São Paulo",
+                time_slot_list: [{ pickup_time_id: "slot-1", date: 1_795_000_000 }],
+              },
+            ],
+          },
+        }),
+    });
+
+    const options = await readShopeePickupOptions(config, STORE, SERIAL);
+
+    expect(options).toMatchObject({ kind: "pickup", addresses: [{ addressId: 1_001 }] });
+  });
+});
+
 describe("Shopee label of an order whose pickup failed", () => {
   it("arranges the shipment again and downloads the label", async () => {
     const { config, calls } = setup({ "GET /api/v2/order/get_order_detail": retryShip });

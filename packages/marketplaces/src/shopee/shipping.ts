@@ -305,8 +305,8 @@ function arrangement(parameters: z.output<typeof shippingParametersSchema>): Arr
     return { kind: "dropoff" };
   }
 
+  // A drop-off offered next to the pickup (`dropoff: { branch_list: null }`) does not stop it.
   if (
-    parameters.dropoff != null ||
     pickup == null ||
     pickup.some((field) => field !== "address_id" && field !== "pickup_time_id")
   ) {
