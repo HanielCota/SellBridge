@@ -45,6 +45,8 @@ export interface PublishProductInput {
   mercadoLivreAttributes?: Readonly<Record<string, string>>;
   /** The reseller's answers to mandatory Shopee attributes the sheet leaves unanswered. */
   shopeeAttributeAnswers?: readonly ShopeeAttributeAnswer[];
+  /** The Shopee category the reseller picked; Shopee suggests one from the title when absent. */
+  shopeeCategoryId?: number | null;
   /** The Mercado Livre category the supplier chose (MLB…); predicted from the title when null. */
   mercadoLivreCategoryId?: string | null;
   /** Warranty and made-to-order time; Mercado Livre sends them as `sale_terms`. */

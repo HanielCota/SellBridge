@@ -45,6 +45,31 @@ export function shopeeAttributeRefusal(attributeName: string): string {
   return `${SHOPEE_ATTRIBUTE_REFUSAL_START} “${attributeName}” exigido pela Shopee. Toque em “Completar e publicar”.`;
 }
 
+/** Opening words of the refusal, older publications included, that the card offers to pick. */
+const SHOPEE_NO_CATEGORY_REFUSAL_START = "A Shopee não encontrou uma categoria";
+const SHOPEE_CATEGORY_GONE_REFUSAL_START = "A categoria escolhida para este produto";
+
+/** Why the listing could not go to Shopee: Shopee suggested no category for it. */
+export const SHOPEE_NO_CATEGORY_REFUSAL = `${SHOPEE_NO_CATEGORY_REFUSAL_START} para este produto. Toque em “Escolher categoria” e diga onde ele fica na Shopee.`;
+
+/** Why the listing could not go to Shopee: the category the reseller picked left Shopee's list. */
+export const SHOPEE_CATEGORY_GONE_REFUSAL = `${SHOPEE_CATEGORY_GONE_REFUSAL_START} saiu da lista da Shopee. Toque em “Escolher categoria” e escolha outra.`;
+
+/** Whether a failed publication needs the reseller to pick its Shopee category. */
+export function isShopeeCategoryRefusal(reason: string | null): boolean {
+  return (
+    reason !== null &&
+    (reason.startsWith(SHOPEE_NO_CATEGORY_REFUSAL_START) ||
+      reason.startsWith(SHOPEE_CATEGORY_GONE_REFUSAL_START))
+  );
+}
+
+/** A Shopee category the reseller picked: Shopee's own numeric id. */
+export const shopeeCategoryIdSchema = z.number().int().positive();
+
+/** Longest search typed in the category picker; Shopee's longest category path fits easily. */
+export const SHOPEE_CATEGORY_SEARCH_MAX_LENGTH = 80;
+
 /** Whether a failed publication was refused for an unanswered Shopee attribute. */
 export function isShopeeAttributeRefusal(reason: string | null): boolean {
   return reason !== null && reason.startsWith(SHOPEE_ATTRIBUTE_REFUSAL_START);

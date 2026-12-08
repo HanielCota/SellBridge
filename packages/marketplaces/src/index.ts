@@ -49,10 +49,12 @@ export {
   readShopeePickupOptions,
   readShopeeSaleInvoice,
   readShopeeSalePayments,
+  searchShopeeCategories,
   type ShopeeAttributeQuestion,
   type ShopeeConfig,
   uploadShopeeSaleInvoice,
 } from "./shopee/shopee-connector.ts";
+export type { ShopeeCategoryOption } from "./shopee/category-search.ts";
 export {
   SHOPEE_INVOICE_DELAY_IN_MS,
   shopeeInvoiceProblem,
