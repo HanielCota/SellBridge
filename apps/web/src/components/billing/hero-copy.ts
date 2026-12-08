@@ -110,6 +110,9 @@ function chooseTitle(data: BillingData): string {
   if (data.notice?.kind === "free_sales_exhausted") {
     return `Você usou as ${FREE_SALE_LIMIT} vendas grátis`;
   }
+  if (data.notice?.kind === "store_free_sales_used") {
+    return "Esta loja já usou as vendas grátis em outra conta";
+  }
   return "Escolha um plano para continuar vendendo";
 }
 
