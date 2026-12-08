@@ -11,6 +11,9 @@ import {
   saveShopeeGroupModels,
   setShopeeGroupProgress,
   setTargetCreationStarted,
+  reserveMercadoLivreSizeChart,
+  recordMercadoLivreSizeChart,
+  releaseMercadoLivreSizeChart,
   type TargetForPublishing,
   type ShopeeGroupClaim,
 } from "@sellbridge/database/repositories";
@@ -328,6 +331,20 @@ function parsePublishJob(job: JobContext): { tenantId: string; listingTargetId: 
   return parsed.data;
 }
 
+function sizeChartCreationOptions({ dependencies: { database }, row }: PublishAttempt) {
+  if (row.store.marketplace !== "mercado_livre") {
+    return {};
+  }
+  return {
+    sizeChartCreation: {
+      reserve: (key: string) => reserveMercadoLivreSizeChart(database, key),
+      complete: (key: string, chartId: string) =>
+        recordMercadoLivreSizeChart(database, key, chartId),
+      release: (key: string) => releaseMercadoLivreSizeChart(database, key),
+    },
+  };
+}
+
 async function callMarketplace(attempt: PublishAttempt) {
   const { dependencies, row } = attempt;
   // Read right after this run's claim, so `attempts` is the claim this run holds.
@@ -337,6 +354,7 @@ async function callMarketplace(attempt: PublishAttempt) {
   try {
     const connector = dependencies.connectors[row.store.marketplace];
     const result = await connector.publishProduct(attempt.credentials, input, {
+      ...sizeChartCreationOptions(attempt),
       creationStartedAt: row.target.creationStartedAt,
       beforeCreate: () => setTargetCreationStarted(dependencies.database, claim, true),
       creationRejected: () => setTargetCreationStarted(dependencies.database, claim, false),

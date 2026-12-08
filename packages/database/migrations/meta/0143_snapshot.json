@@ -1,5 +1,5 @@
 {
-  "id": "1a1d87d5-49e2-44fa-b752-1076e584fa16",
+  "id": "9c574909-285f-4713-9839-88c2d0a9eefb",
   "prevId": "46e156c5-9696-4cdf-9c40-76f6cb37b32a",
   "version": "7",
   "dialect": "postgresql",
@@ -2350,6 +2350,38 @@
       },
       "isRLSEnabled": false
     },
+    "public.mercado_livre_size_chart_creations": {
+      "name": "mercado_livre_size_chart_creations",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "chart_id": {
+          "name": "chart_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.oauth_states": {
       "name": "oauth_states",
       "schema": "",
@@ -3568,12 +3600,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "image": {
           "name": "image",
           "type": "bytea",
@@ -3747,7 +3773,7 @@
         },
         "listing_ai_draft_kind_check": {
           "name": "listing_ai_draft_kind_check",
-          "value": "\"listing_ai_drafts\".\"kind\" in ('photo', 'description', 'title')"
+          "value": "\"listing_ai_drafts\".\"kind\" in ('photo', 'description')"
         },
         "listing_ai_draft_status_check": {
           "name": "listing_ai_draft_status_check",
