@@ -121,7 +121,7 @@ export interface ConfirmedPickup {
 /** Why a Shopee label waits: the pickup address must be confirmed before it is scheduled. */
 export const PICKUP_CONFIRMATION_CAUSE = "pickup_confirmation_needed";
 
-interface LabelRequest {
+export interface LabelRequest {
   context: ShopeeContext;
   store: StoreCredentials;
   parcel: { order_sn: string; package_number?: string };
@@ -597,14 +597,19 @@ async function requestDocument(request: LabelRequest) {
   }
 }
 
-async function downloadDocument({ context, store, parcel }: LabelRequest) {
+/** One PDF with the READY documents of these parcels: Shopee takes up to 50, of one carrier. */
+export async function downloadDocuments(
+  context: ShopeeContext,
+  store: StoreCredentials,
+  parcels: readonly LabelRequest["parcel"][],
+) {
   try {
     return await requestShopPdf(context, {
       accessToken: store.accessToken,
       shopId: store.externalShopId,
       method: "POST",
       path: "/api/v2/logistics/download_shipping_document",
-      json: { shipping_document_type: PDF_DOCUMENT_TYPE, order_list: [parcel] },
+      json: { shipping_document_type: PDF_DOCUMENT_TYPE, order_list: parcels },
     });
   } catch (error) {
     throw isDownloadBusy(error) ? waitForLabel() : error;
@@ -674,27 +679,43 @@ export interface ShopeeLabelAsk {
   readonly renewDocument?: boolean | undefined;
 }
 
-export async function getShopeeShippingLabel(
+/** A refusal Shopee means as "not yet" becomes the label wait the requester understands. */
+function asLabelWait(error: unknown) {
+  return labelWaitingCodes.some((code) => hasMarketplaceCause(error, code))
+    ? waitForLabel()
+    : error;
+}
+
+/** The order arranged when it must be, and its label document READY to download. */
+export async function preparedLabel(
   context: ShopeeContext,
   store: StoreCredentials,
   orderId: string,
   { pickup, renewDocument = false }: ShopeeLabelAsk = {},
 ) {
-  const { order, item, request, needsArrangement } = await labelOrder(context, store, orderId);
+  const label = await labelOrder(context, store, orderId);
   try {
-    if (needsArrangement) {
-      await arrangeShipping(request, pickup);
+    if (label.needsArrangement) {
+      await arrangeShipping(label.request, pickup);
     }
+    await readyDocument(label.request, renewDocument);
+    return label;
+  } catch (error) {
+    throw asLabelWait(error);
+  }
+}
 
-    await readyDocument(request, renewDocument);
-
-    const bytes = await downloadDocument(request);
+export async function getShopeeShippingLabel(
+  context: ShopeeContext,
+  store: StoreCredentials,
+  orderId: string,
+  ask: ShopeeLabelAsk = {},
+) {
+  const { order, item, request } = await preparedLabel(context, store, orderId, ask);
+  try {
+    const bytes = await downloadDocuments(context, store, [request.parcel]);
     return { bytes, packageId: item?.package_number ?? order.order_sn };
   } catch (error) {
-    if (labelWaitingCodes.some((code) => hasMarketplaceCause(error, code))) {
-      throw waitForLabel();
-    }
-
-    throw error;
+    throw asLabelWait(error);
   }
 }

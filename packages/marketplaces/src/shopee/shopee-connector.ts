@@ -18,6 +18,7 @@ import {
   readShopeePickupOptions as readPickupOptions,
 } from "./shipping.ts";
 import { parseStoredOrderEvent, verifyWebhook } from "./webhook.ts";
+import { getShopeeShippingLabels as readShippingLabels } from "./label-batch.ts";
 
 export type { ShopeeConfig } from "./client.ts";
 export type { ShopeeAttributeQuestion } from "./attributes.ts";
@@ -70,6 +71,19 @@ export function getShopeeShippingLabel(
   ask: ShopeeLabelAsk = {},
 ) {
   return readShippingLabel(createContext(config), store, orderId, ask);
+}
+
+/**
+ * The labels of several orders of one shop, one PDF per carrier; an order that cannot print yet
+ * comes back refused with its reason (pickups to confirm included).
+ */
+export function getShopeeShippingLabels(
+  config: ShopeeConfig,
+  store: StoreCredentials,
+  orderIds: readonly string[],
+  ask: { renewDocument?: boolean | undefined } = {},
+) {
+  return readShippingLabels(createContext(config), store, orderIds, ask);
 }
 
 /** Where the carrier can pick the order up, or "not needed" for a drop-off or an arranged one. */
