@@ -31,7 +31,8 @@ export async function loadHeldPaymentDecision(shipmentPaymentId: string) {
     throw notFoundError("Pagamento não encontrado. Volte a Problemas e abra de novo.");
   }
   return {
-    amountCents: payment.amountCents,
+    // What the reseller paid, the payment fee included: the whole charge is held.
+    amountCents: payment.amountCents + payment.payerFeeCents,
     decidable: isDecidable(payment),
     decision: payment.teamDecision,
     decidedAt: payment.teamDecisionAt?.toISOString() ?? null,
@@ -59,7 +60,8 @@ export async function loadManualRefund(shipmentPaymentId: string) {
     orderId: found.orderId,
   });
   return {
-    amountCents: payment.amountCents,
+    // A full refund gives back the whole charge, the payment fee included.
+    amountCents: payment.amountCents + payment.payerFeeCents,
     platformFeeCents: payment.platformFeeCents,
     paidByPix: payment.paymentMethod === "PIX",
     chargeId: payment.providerPaymentId,

@@ -15,6 +15,7 @@ import {
   suppliers,
 } from "../schema/index.ts";
 import { assertBillingCapacity } from "./billing.ts";
+import { throwWhenModelStoreClosed } from "./catalog-closed-store.ts";
 import { listingIdempotencyKey } from "./listings.ts";
 import { assertPrivateProductPublication } from "./private-product-publication.ts";
 import { availableStock } from "./sql/available-stock.ts";
@@ -123,6 +124,7 @@ export async function getSellableProductModel(
   const rows = await sellableCombinationRows(database, tenantId, modelId);
   const [first] = rows;
   if (first === undefined) {
+    await throwWhenModelStoreClosed(database, modelId, tenantId);
     throw notFoundError("Produto não encontrado no catálogo. Volte ao Catálogo e escolha outro.");
   }
   return {

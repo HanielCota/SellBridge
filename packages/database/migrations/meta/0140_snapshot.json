@@ -1,5 +1,5 @@
 {
-  "id": "d1eed310-d30a-49a7-a0e4-190a12bcfec5",
+  "id": "263e3611-52c9-4856-9b5b-aa44954412e3",
   "prevId": "044cca58-6af2-4dfb-a6fe-853f2c0472f7",
   "version": "7",
   "dialect": "postgresql",
@@ -9100,58 +9100,6 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
-    "public.free_sale_shop_uses": {
-      "name": "free_sale_shop_uses",
-      "schema": "",
-      "columns": {
-        "marketplace": {
-          "name": "marketplace",
-          "type": "marketplace",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "external_shop_id": {
-          "name": "external_shop_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "sales_used": {
-          "name": "sales_used",
-          "type": "smallint",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {
-        "free_sale_shop_uses_marketplace_external_shop_id_pk": {
-          "name": "free_sale_shop_uses_marketplace_external_shop_id_pk",
-          "columns": [
-            "marketplace",
-            "external_shop_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "free_sale_shop_uses_sales_used_check": {
-          "name": "free_sale_shop_uses_sales_used_check",
-          "value": "\"free_sale_shop_uses\".\"sales_used\" > 0"
-        }
-      },
-      "isRLSEnabled": false
-    },
     "public.loja_pronta_links": {
       "name": "loja_pronta_links",
       "schema": "",
@@ -11976,6 +11924,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "payer_fee_cents": {
+          "name": "payer_fee_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -12091,6 +12046,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "payer_fee_cents": {
+          "name": "payer_fee_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "platform_fee_basis_points": {
           "name": "platform_fee_basis_points",
@@ -12436,6 +12398,10 @@
         "shipment_payments_team_decision_check": {
           "name": "shipment_payments_team_decision_check",
           "value": "\"shipment_payments\".\"team_decision\" is null or \"shipment_payments\".\"team_decision\" in ('release','refund')"
+        },
+        "shipment_payments_payer_fee_check": {
+          "name": "shipment_payments_payer_fee_check",
+          "value": "\"shipment_payments\".\"payer_fee_cents\" >= 0"
         },
         "shipment_payments_fee_check": {
           "name": "shipment_payments_fee_check",

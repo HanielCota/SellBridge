@@ -1,5 +1,4 @@
 import {
-  type ProblemDetail,
   countOpenMoneyProblems,
   getProblemEvent,
   listProblemEvents,
@@ -18,23 +17,12 @@ import { database } from "@/lib/server/database";
 import { staffMiddleware } from "@/lib/server/middleware";
 import { decodeProblemCursor, encodeProblemCursor } from "./problem-cursor";
 import { problemRetryOf } from "./problem-retry";
+import { technicalDetailsOf, withScreenMessage } from "./problem-screen-text";
 import { runProblemRetry } from "./problem-retry.server";
 
 const PAGE_SIZE = 25;
 const HOUR_MILLISECONDS = 60 * 60 * 1000;
 const NOT_FOUND_MESSAGE = "Este problema não existe mais: some depois de 30 dias sem acontecer.";
-
-/** The log event, the ids and the stored fields as indented JSON, for the developer to read or copy. */
-function technicalDetailsOf(problem: ProblemDetail, context: Record<string, unknown>): string {
-  const details = {
-    event: problem.event,
-    tenantId: problem.tenantId,
-    storeConnectionId: problem.storeConnectionId,
-    listingTargetId: problem.listingTargetId,
-    context,
-  };
-  return JSON.stringify(details, null, 2);
-}
 
 /**
  * `/admin/problemas`: errors with their context are for the people who fix them, so only roles
@@ -52,7 +40,10 @@ export const adminListProblems = createServerFn({ method: "GET" })
       cursor: decodeProblemCursor(data.cursor),
       limit: PAGE_SIZE,
     });
-    return { items: page.items, nextCursor: encodeProblemCursor(page.nextCursor) };
+    return {
+      items: page.items.map(withScreenMessage),
+      nextCursor: encodeProblemCursor(page.nextCursor),
+    };
   });
 
 /** The "Problemas" tab counter: refunds and held payments still waiting for the team. */
@@ -90,7 +81,7 @@ export const adminGetProblem = createServerFn({ method: "GET" })
     }
     const { context, ...summary } = problem;
     return {
-      ...summary,
+      ...withScreenMessage(summary),
       technicalDetails: technicalDetailsOf(problem, context),
       heldPaymentId: heldPaymentIdOf(problem.event, context),
       manualRefundId: manualRefundIdOf(problem.event, context),

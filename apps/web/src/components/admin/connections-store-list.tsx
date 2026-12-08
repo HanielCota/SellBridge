@@ -8,7 +8,7 @@ import { ShopIcon } from "@/components/icons/solar";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { storeConnectionState } from "@/features/admin/connections";
+import { storeConnectionState, storeNoticeState } from "@/features/admin/connections";
 import { errorMessage } from "@/lib/errors";
 import { ConnectionMoment } from "./connections-moment";
 
@@ -21,6 +21,8 @@ export interface StoreConnectionRow {
   lastError: string | null;
   lastSyncedAt: Date | null;
   lastWebhookAt: Date | null;
+  lastOrderAt: Date | null;
+  lastOrderWithoutNoticeAt: Date | null;
   customerName: string;
   customerUserId: string | null;
 }
@@ -44,6 +46,37 @@ function CustomerLink({ store }: { store: StoreConnectionRow }) {
     >
       {store.customerName}
     </Link>
+  );
+}
+
+/** A store that never sold has had nothing to be told about: that is not a missing notice. */
+function NoticeMoment({ store }: { store: StoreConnectionRow }) {
+  const notice = storeNoticeState(store);
+  if (notice.kind === "no_sales") {
+    return <span className="text-muted-foreground">nenhuma venda ainda</span>;
+  }
+  if (notice.kind === "notice") {
+    return <ConnectionMoment date={notice.at} never="" />;
+  }
+  if (notice.kind === "missed") {
+    return <ConnectionMoment date={notice.lastNoticeAt} never="nenhum até agora" />;
+  }
+  return <span className="text-muted-foreground">ainda não chegou</span>;
+}
+
+function MissedNotice({ store }: { store: StoreConnectionRow }) {
+  const notice = storeNoticeState(store);
+  if (notice.kind !== "missed") {
+    return null;
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-footnote">
+      <AdminStatus tone="warning" label="Venda sem aviso" />
+      <span>
+        Uma venda entrou em <ConnectionMoment date={notice.at} never="" /> pela conferência
+        automática, sem o aviso do marketplace.
+      </span>
+    </div>
   );
 }
 
@@ -74,10 +107,11 @@ function StoreLine({ store }: { store: StoreConnectionRow }) {
           <div className="flex flex-wrap gap-x-1">
             <dt className="text-muted-foreground">Último aviso do marketplace:</dt>
             <dd>
-              <ConnectionMoment date={store.lastWebhookAt} never="ainda não chegou" />
+              <NoticeMoment store={store} />
             </dd>
           </div>
         </dl>
+        <MissedNotice store={store} />
       </div>
     </li>
   );
