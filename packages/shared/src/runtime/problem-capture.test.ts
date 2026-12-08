@@ -147,6 +147,35 @@ describe("captureProblem", () => {
     expect(lookalike).toBeNull();
   });
 
+  it("records Mercado Livre's own words when it refuses a store's claims search", () => {
+    const refusal = {
+      status: 403,
+      error: "access_denied",
+      message: "access to the requested resource is forbidden",
+      causes: [],
+    };
+
+    const search = captureProblem(
+      entry("warn", "mercado_livre.refused", {
+        ...refusal,
+        path: "/post-purchase/v1/claims/search",
+      }),
+      "worker",
+      OCCURRED_AT,
+    );
+    const singleClaim = captureProblem(
+      entry("warn", "mercado_livre.refused", { ...refusal, path: "/post-purchase/v1/claims/5" }),
+      "worker",
+      OCCURRED_AT,
+    );
+
+    expect(search?.context).toMatchObject({
+      status: 403,
+      message: "access to the requested resource is forbidden",
+    });
+    expect(singleClaim).toBeNull();
+  });
+
   it("records each buyer's claim as its own problem, in the claims area", () => {
     const first = claimOpened("5256749420");
     const second = claimOpened("5256749421");
@@ -216,6 +245,7 @@ describe("captureProblem", () => {
     ["shipment.tracking_failed", "orders"],
     ["claim.sweep_claim_failed", "claims"],
     ["claim.sweep_store_failed", "claims"],
+    ["claim.sweep_store_skipped", "claims"],
     ["asaas.plan_charges_incomplete", "other"],
     ["mercado_pago.payment_refused", "payments"],
     ["mercado_pago.payment_mismatch", "payments"],

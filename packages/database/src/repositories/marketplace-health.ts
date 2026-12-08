@@ -1,4 +1,16 @@
-import { and, asc, desc, eq, gte, inArray, max, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  inArray,
+  like,
+  max,
+  notInArray,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import type { Database } from "../client.ts";
 import {
   listingTargets,
@@ -26,6 +38,11 @@ export interface MarketplaceFailureGroup {
 export interface MarketplaceHealthFacts {
   /** Latest stock, price or publication the marketplace accepted, over every store. */
   lastSuccessfulSyncAt: Date | null;
+  /**
+   * Latest call the marketplace read and refused for what was asked (a 4xx other than 401, 403
+   * and 429, such as one seller's account or listing): proof that SellBridge's calls reach it.
+   */
+  lastRequestRefusedAt: Date | null;
   /** Latest notice (webhook or push) the marketplace sent with a valid signature. */
   lastNoticeAt: Date | null;
   /** Integrated (not manual) stores still connected, including the ones in trouble. */
@@ -49,6 +66,19 @@ const REFUSAL_LOG_EVENTS: Readonly<Record<LiveMarketplace, readonly string[]>> =
   mercado_livre: ["mercado_livre.refused"],
   tiktok_shop: [],
 };
+
+/**
+ * Refusals whose status says the marketplace read the request and judged what it asked. Shopee
+ * answers its refusals with 200 and an error name, so only Mercado Livre is read this way.
+ */
+const ANSWERED_REFUSAL_EVENTS: Readonly<Record<LiveMarketplace, readonly string[]>> = {
+  shopee: [],
+  mercado_livre: ["mercado_livre.refused"],
+  tiktok_shop: [],
+};
+
+/** 4xx statuses about SellBridge's own access (401, 403) or pace (429), not about the request. */
+const ACCESS_OR_PACE_STATUSES = ["401", "403", "429"];
 
 /** Statuses that need someone to reconnect the store. */
 const RECONNECT_STATUSES: readonly StoreStatus[] = ["expired", "error"];
@@ -77,6 +107,32 @@ async function lastSuccessfulSyncAt(
     return null;
   }
   return new Date(Math.max(...dates.map((date) => date.getTime())));
+}
+
+async function lastRequestRefusedAt(
+  database: Database,
+  marketplace: LiveMarketplace,
+  since: Date,
+): Promise<Date | null> {
+  const events = ANSWERED_REFUSAL_EVENTS[marketplace];
+  if (events.length === 0) {
+    return null;
+  }
+  const status = sql<string>`substring(${serverLogs.line} from '"status":([0-9]{3})')`;
+  const [row] = await database
+    .select({
+      loggedAt: max(serverLogs.loggedAt).mapWith((value: string | Date) => new Date(value)),
+    })
+    .from(serverLogs)
+    .where(
+      and(
+        inArray(serverLogs.event, [...events]),
+        gte(serverLogs.loggedAt, since),
+        like(status, "4__"),
+        notInArray(status, ACCESS_OR_PACE_STATUSES),
+      ),
+    );
+  return row?.loggedAt ?? null;
 }
 
 async function lastNoticeAt(
@@ -198,8 +254,9 @@ export async function getMarketplaceHealthFacts(
   marketplace: LiveMarketplace,
   since: Date,
 ): Promise<MarketplaceHealthFacts> {
-  const [syncedAt, noticeAt, counts, problems, refusals] = await Promise.all([
+  const [syncedAt, refusedAt, noticeAt, counts, problems, refusals] = await Promise.all([
     lastSuccessfulSyncAt(database, marketplace),
+    lastRequestRefusedAt(database, marketplace, since),
     lastNoticeAt(database, marketplace),
     storeCounts(database, marketplace),
     problemFailures(database, marketplace, since),
@@ -208,6 +265,7 @@ export async function getMarketplaceHealthFacts(
   const failures = mergeFailureGroups([...problems, ...refusals]);
   return {
     lastSuccessfulSyncAt: syncedAt,
+    lastRequestRefusedAt: refusedAt,
     lastNoticeAt: noticeAt,
     activeStores: counts.active,
     storesNeedingReconnect: counts.needingReconnect,
