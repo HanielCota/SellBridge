@@ -4,6 +4,13 @@ import { z } from "zod";
 import type { StoreCredentials } from "../types.ts";
 import type { FichaAttribute } from "./category-ficha.ts";
 import { type MercadoLivreContext, requestJson } from "./client.ts";
+import {
+  type ChartItem,
+  chartRequest,
+  chartSpecQuery,
+  chartSpecSchema,
+} from "./size-chart-creation.ts";
+import { normalizedSize } from "./standard-size-measures.ts";
 
 /**
  * Size charts of fashion items, from the official "Tabelas de medidas" pages
@@ -16,6 +23,7 @@ const SITE_ID = "MLB";
 const SEARCH_PAGE_SIZE = 50;
 /** Charts read for a matching row; past this the search is too broad to trust the pick. */
 const MAX_CHARTS_READ = 5;
+const MAX_LOGGED_REASON_LENGTH = 300;
 /** The seller's own chart first, then the brand's, then Mercado Livre's standard one. */
 const CHART_TYPE_ORDER: readonly string[] = ["SPECIFIC", "BRAND", "STANDARD"];
 
@@ -73,8 +81,9 @@ export function chartsToTry(charts: readonly FoundChart[]): FoundChart[] {
     .slice(0, MAX_CHARTS_READ);
 }
 
-function normalizedSize(value: string): string {
-  return value.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+/** A Brazilian shoe size reads "40 BR" in a chart and "40" on the item. */
+function rowSize(value: string): string {
+  return normalizedSize(value).replace(/ br$/, "");
 }
 
 /**
@@ -82,7 +91,7 @@ function normalizedSize(value: string): string {
  * size column. Null when no row has it.
  */
 export function matchingRowId(chart: Chart, size: string): string | null {
-  const wanted = normalizedSize(size);
+  const wanted = rowSize(size);
   if (wanted === "") {
     return null;
   }
@@ -90,7 +99,7 @@ export function matchingRowId(chart: Chart, size: string): string | null {
   const row = chart.rows.find(({ attributes }) =>
     attributes.some(
       ({ id, values }) =>
-        sizeColumns.has(id) && values.some(({ name }) => normalizedSize(name ?? "") === wanted),
+        sizeColumns.has(id) && values.some(({ name }) => rowSize(name ?? "") === wanted),
     ),
   );
   return row?.id ?? null;
@@ -254,12 +263,82 @@ export async function sizeChartAttributes(
     return [];
   }
   const found = await firstMatchingRow(context, store, { charts, size });
-  if (found === null) {
-    logger.info("mercado_livre.size_chart_not_found", {
-      categoryId: item.categoryId,
-      chartsFound: charts.length,
+  if (found !== null) {
+    return found;
+  }
+  logger.info("mercado_livre.size_chart_not_found", {
+    categoryId: item.categoryId,
+    chartsFound: charts.length,
+  });
+  return createdChartAttributes(context, store, {
+    domainId,
+    gender,
+    brand: valueOf(item.attributes, "BRAND"),
+    size,
+    attributes: item.attributes,
+  });
+}
+
+/**
+ * The chart SellBridge creates in the seller's account from the standard measures, when none of
+ * the account fits. Later items of the same domain, gender and brand find it through the search.
+ * Nothing when Mercado Livre refuses the sheet or the chart, or asks for a measure the standard
+ * tables lack: the item then goes out without a chart, as before.
+ */
+async function createdChartAttributes(
+  context: MercadoLivreContext,
+  store: StoreCredentials,
+  item: ChartItem,
+): Promise<SizeChartAttribute[]> {
+  try {
+    const spec = await requestJson(context, {
+      schema: chartSpecSchema,
+      path: `/domains/${encodeURIComponent(`${SITE_ID}-${item.domainId}`)}/technical_specs?section=grids`,
+      init: {
+        method: "POST",
+        accessToken: store.accessToken,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(chartSpecQuery(item)),
+      },
+    });
+    const request = chartRequest(spec, item);
+    if ("unsupported" in request) {
+      logger.info("mercado_livre.size_chart_not_creatable", {
+        domainId: item.domainId,
+        missing: request.unsupported,
+      });
+      return [];
+    }
+    const chart = await requestJson(context, {
+      schema: chartSchema,
+      path: "/catalog/charts",
+      init: {
+        method: "POST",
+        accessToken: store.accessToken,
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(request),
+      },
+    });
+    const rowId = matchingRowId(chart, item.size);
+    if (rowId === null) {
+      logger.warn("mercado_livre.size_chart_created_without_row", { chartId: String(chart.id) });
+      return [];
+    }
+    logger.info("mercado_livre.size_chart_created", {
+      chartId: String(chart.id),
+      domainId: item.domainId,
+    });
+    return [
+      { id: "SIZE_GRID_ID", value_name: String(chart.id) },
+      { id: "SIZE_GRID_ROW_ID", value_name: rowId },
+    ];
+  } catch (error) {
+    if (!isLookupRefusal(error)) throw error;
+    logger.warn("mercado_livre.size_chart_creation_refused", {
+      domainId: item.domainId,
+      status: isAppError(error) ? error.details.status : undefined,
+      reason: isAppError(error) ? error.message.slice(0, MAX_LOGGED_REASON_LENGTH) : undefined,
     });
     return [];
   }
-  return found;
 }

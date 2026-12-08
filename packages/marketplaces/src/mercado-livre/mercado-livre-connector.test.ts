@@ -993,6 +993,87 @@ describe("Mercado Livre size charts", () => {
     expect(created.attributes).toContainEqual({ id: "SIZE_GRID_ROW_ID", value_name: "526618:2" });
   });
 
+  it("creates a chart from the standard measures when no chart of the account fits", async () => {
+    const pantsSheet = {
+      input: {
+        groups: [
+          {
+            components: [
+              {
+                components: [
+                  { attributes: [{ id: "GENDER", tags: ["grid_filter", "required"] }] },
+                  { attributes: [{ id: "BRAND", tags: ["grid_filter", "required"] }] },
+                  { attributes: [{ id: "SIZE", value_type: "string", tags: ["required"] }] },
+                  {
+                    attributes: [
+                      {
+                        id: "WAIST_CIRCUMFERENCE_FROM",
+                        value_type: "number_unit",
+                        tags: ["required"],
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    };
+    const { ml, calls } = connector({
+      ...pantsRoutes,
+      [`POST ${API}/catalog/charts/search`]: () => json(200, { charts: [] }),
+      [`POST ${API}/domains/MLB-PANTS/technical_specs`]: () => json(200, pantsSheet),
+      [`POST ${API}/catalog/charts`]: () =>
+        json(201, pantsChart("900", ["PP", "P", "M", "G", "GG", "XG", "XGG"])),
+    });
+
+    await ml.publishProduct(store, pants);
+
+    const chart = JSON.parse(
+      calls.find((call) => call.method === "POST" && call.url === `${API}/catalog/charts`)?.body ??
+        "{}",
+    );
+    expect(chart).toMatchObject({
+      domain_id: "PANTS",
+      attributes: [
+        { id: "GENDER", values: [{ name: "Feminino" }] },
+        { id: "BRAND", values: [{ name: "Acme" }] },
+      ],
+    });
+    expect(chart.rows[2]).toEqual({
+      attributes: [
+        { id: "SIZE", values: [{ name: "M" }] },
+        { id: "WAIST_CIRCUMFERENCE_FROM", values: [{ name: "72 cm" }] },
+      ],
+    });
+    const created = JSON.parse(calls.find((call) => call.url === `${API}/items`)?.body ?? "{}");
+    expect(created.attributes).toContainEqual({ id: "SIZE_GRID_ID", value_name: "900" });
+    expect(created.attributes).toContainEqual({ id: "SIZE_GRID_ROW_ID", value_name: "900:3" });
+  });
+
+  it("sends the item without a chart when Mercado Livre refuses the chart SellBridge builds", async () => {
+    const { ml, calls } = connector({
+      ...pantsRoutes,
+      [`POST ${API}/catalog/charts/search`]: () => json(200, { charts: [] }),
+      [`POST ${API}/domains/MLB-PANTS/technical_specs`]: () =>
+        json(200, {
+          input: { groups: [{ components: [{ attributes: [{ id: "SIZE", tags: [] }] }] }] },
+        }),
+      [`POST ${API}/catalog/charts`]: () =>
+        json(400, {
+          error: "chart_validation_error",
+          message: "Chart validation errors found",
+          status: 400,
+        }),
+    });
+
+    await ml.publishProduct(store, pants);
+
+    const created = JSON.parse(calls.find((call) => call.url === `${API}/items`)?.body ?? "{}");
+    expect(created.attributes.some(({ id }: { id: string }) => id === "SIZE_GRID_ID")).toBe(false);
+  });
+
   it("sends the item without a chart when none has its size", async () => {
     const { ml, calls } = connector({
       ...pantsRoutes,
