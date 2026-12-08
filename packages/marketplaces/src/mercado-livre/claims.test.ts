@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { isAppPermissionMissing } from "../errors.ts";
 import type { FetchLike } from "../http.ts";
 import {
   readMercadoLivreClaim,
@@ -146,6 +147,44 @@ describe("searchMercadoLivreClaims", () => {
 
     expect(ids).toHaveLength(101);
     expect(new URL(calledUrl(request, 1)).searchParams.get("offset")).toBe("100");
+  });
+
+  it("stops before offset plus limit reaches the search's ceiling of 10000", async () => {
+    const fullPage = Array.from({ length: 100 }, (_unused, index) => ({ id: index + 1 }));
+    const { request, config } = setup();
+    request.mockImplementation(async () =>
+      Response.json({ paging: { total: 20_000 }, data: fullPage }),
+    );
+
+    await searchMercadoLivreClaims(config, store, { status: "opened" });
+
+    const sums = request.mock.calls.map((_call, index) => {
+      const parameters = new URL(calledUrl(request, index)).searchParams;
+      return Number(parameters.get("offset")) + Number(parameters.get("limit"));
+    });
+    expect(Math.max(...sums)).toBeLessThan(10_000);
+  });
+
+  it("names the missing app permission when the policy agent refuses the search", async () => {
+    const { request, config } = setup();
+    request.mockResolvedValueOnce(
+      Response.json(
+        {
+          code: "PA_UNAUTHORIZED_RESULT_FROM_POLICIES",
+          blocked_by: "PolicyAgent",
+          message: "At least one policy returned UNAUTHORIZED.",
+          status: 403,
+        },
+        { status: 403 },
+      ),
+    );
+
+    const refusal = await searchMercadoLivreClaims(config, store, { status: "opened" }).catch(
+      (error: unknown) => error,
+    );
+
+    expect(isAppPermissionMissing(refusal)).toBe(true);
+    expect(refusal).toHaveProperty("message", expect.stringContaining("não autorizou"));
   });
 
   it("asks for the seller's open claims of any age", async () => {

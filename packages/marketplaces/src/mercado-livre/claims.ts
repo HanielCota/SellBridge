@@ -66,8 +66,8 @@ const shipmentOrdersSchema = z
 const MAX_PROBLEM_LENGTH = 500;
 /** Claims read per search page: the documented maximum. */
 const SEARCH_PAGE_SIZE = 100;
-/** The search refuses offset + limit at 10000 or more. */
-const MAX_SEARCH_OFFSET = 9_900;
+/** The search refuses offset + limit at 10000 or more ("Gerenciar reclamações", 400). */
+const MAX_SEARCH_OFFSET = 10_000 - SEARCH_PAGE_SIZE - 1;
 
 /** Where a claim's money is: held, back with the buyer or released to the seller. */
 export type ClaimMoneyStatus = "retained" | "refunded" | "available";
