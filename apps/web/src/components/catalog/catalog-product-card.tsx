@@ -1,4 +1,4 @@
-import { CheckCircleIcon } from "@/components/icons/solar";
+import { CheckCircleIcon, PaletteIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { StoreCatalogProduct } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
@@ -83,7 +83,8 @@ function OptionsBadge({ options }: { options: string | null }) {
     return null;
   }
   return (
-    <span className="inline-flex w-fit items-center rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-foreground">
+    <span className="inline-flex w-fit items-center gap-1 rounded-full bg-violet-600/12 px-2 py-0.5 text-xs font-medium text-violet-800 dark:bg-violet-500/15 dark:text-violet-300">
+      <Icon icon={PaletteIcon} className="size-3.5 shrink-0" aria-hidden="true" />
       {options}
     </span>
   );
