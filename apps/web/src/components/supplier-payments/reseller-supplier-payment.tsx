@@ -115,16 +115,34 @@ function useCheckoutReturn(shipmentId: string) {
 }
 
 /** Card first (decision of 04/12/2026), Pix as the other way. Never boleto, which Asaas cannot refund. */
-const PAY_CHOICES: readonly { method: SupplierPayMethod; label: string; primary: boolean }[] = [
-  { method: "CREDIT_CARD", label: "Pagar com cartão", primary: true },
-  { method: "PIX", label: "Pagar com Pix", primary: false },
+const PAY_CHOICES: readonly {
+  method: SupplierPayMethod;
+  label: string;
+  /** "no cartão", "no Pix": after the total, when the total is known. */
+  totalLabel: string;
+  primary: boolean;
+}[] = [
+  { method: "CREDIT_CARD", label: "Pagar com cartão", totalLabel: "no cartão", primary: true },
+  { method: "PIX", label: "Pagar com Pix", totalLabel: "no Pix", primary: false },
 ];
+
+type PayOptions = NonNullable<PaymentView["payOptions"]>;
+
+/** "Pagar R$ 58,56 no cartão" once the fee is known, else the plain label. */
+function payLabel(choice: (typeof PAY_CHOICES)[number], options: PayOptions | null): string {
+  if (options === null) {
+    return choice.label;
+  }
+  return `Pagar ${formatCents(options[choice.method].totalCents)} ${choice.totalLabel}`;
+}
 
 function PayButtons({
   shipmentId,
+  options,
   onOpened,
 }: {
   shipmentId: string;
+  options: PayOptions | null;
   onOpened: (checkout: SupplierCheckout) => void;
 }) {
   const queryClient = useQueryClient();
@@ -159,7 +177,9 @@ function PayButtons({
           disabled={busy}
           onClick={() => start.mutate(choice.method)}
         >
-          {busy && start.variables === choice.method ? OPENING_TEXT[choice.method] : choice.label}
+          {busy && start.variables === choice.method
+            ? OPENING_TEXT[choice.method]
+            : payLabel(choice, options)}
         </Button>
       ))}
     </div>
@@ -280,23 +300,46 @@ function ManualRefundAction({ view }: { view: PaymentView }) {
   );
 }
 
+/** "Produtos R$ 56,90 + tarifa do pagamento: R$ 1,66 no cartão ou R$ 0,99 no Pix." */
+function FeeLine({ options }: { options: PayOptions | null }) {
+  if (options === null) {
+    return (
+      <span className="text-sm text-muted-foreground">
+        Cartão de crédito à vista ou Pix. O valor fica guardado e só vai para o fornecedor depois da
+        entrega.
+      </span>
+    );
+  }
+  return (
+    <span className="text-sm text-muted-foreground">
+      Valor dos produtos mais a tarifa do pagamento: {formatCents(options.CREDIT_CARD.feeCents)} no
+      cartão à vista ou {formatCents(options.PIX.feeCents)} no Pix. O valor fica guardado e só vai
+      para o fornecedor depois da entrega.
+    </span>
+  );
+}
+
 function PayNow(props: {
   shipmentId: string;
   amountCents: number;
+  options: PayOptions | null;
   onOpened: (checkout: SupplierCheckout) => void;
 }) {
   return (
     <>
       <p className="flex items-baseline gap-1.5">
-        <span className="sr-only">Valor:</span>
+        <span className={props.options === null ? "sr-only" : "text-sm text-muted-foreground"}>
+          {props.options === null ? "Valor:" : "Produtos"}
+        </span>
         <strong className="text-2xl font-semibold">{formatCents(props.amountCents)}</strong>
       </p>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <PayButtons shipmentId={props.shipmentId} onOpened={props.onOpened} />
-        <span className="text-sm text-muted-foreground">
-          Cartão de crédito à vista ou Pix. O valor fica guardado e só vai para o fornecedor depois
-          da entrega.
-        </span>
+        <PayButtons
+          shipmentId={props.shipmentId}
+          options={props.options}
+          onOpened={props.onOpened}
+        />
+        <FeeLine options={props.options} />
       </div>
     </>
   );
@@ -322,6 +365,8 @@ function useCardPayment(shipmentId: string, close: () => void) {
 /** The Pix and card windows a click on the pay buttons opens, inside SellBridge. */
 function usePaymentDialogs(shipmentId: string, paid: boolean) {
   const [pix, setPix] = useState<PixCharge | null>(null);
+  /** What the open charge asks, the payment fee included. */
+  const [chargedCents, setChargedCents] = useState<number | null>(null);
   const [open, setOpen] = useState<"pix" | "card" | null>(null);
   const close = () => setOpen(null);
   usePixWaiting(shipmentId, open === "pix", paid, close);
@@ -334,6 +379,9 @@ function usePaymentDialogs(shipmentId: string, paid: boolean) {
     gcTime: 0,
   });
   const onOpened = (checkout: SupplierCheckout) => {
+    if (checkout.kind !== "redirect") {
+      setChargedCents(checkout.amountCents);
+    }
     if (checkout.kind === "pix") {
       setPix(checkout.pix);
       setOpen("pix");
@@ -343,29 +391,32 @@ function usePaymentDialogs(shipmentId: string, paid: boolean) {
       setOpen("card");
     }
   };
-  const dialogs = (amountCents: number) => (
-    <>
-      {pix === null ? null : (
-        <PixPaymentDialog
-          open={open === "pix"}
-          onOpenChange={(isOpen) => setOpen(isOpen ? "pix" : null)}
-          amountCents={amountCents}
-          payeeLine={PAYEE_LINE}
-          pix={pix}
-        />
-      )}
-      {open === "card" && contact.data !== undefined ? (
-        <CardPaymentDialog
-          open
-          onOpenChange={(isOpen) => setOpen(isOpen ? "card" : null)}
-          amountCents={amountCents}
-          payeeLine={PAYEE_LINE}
-          contact={contact.data}
-          onPay={payByCard}
-        />
-      ) : null}
-    </>
-  );
+  const dialogs = (productsCents: number) => {
+    const amountCents = chargedCents ?? productsCents;
+    return (
+      <>
+        {pix === null ? null : (
+          <PixPaymentDialog
+            open={open === "pix"}
+            onOpenChange={(isOpen) => setOpen(isOpen ? "pix" : null)}
+            amountCents={amountCents}
+            payeeLine={PAYEE_LINE}
+            pix={pix}
+          />
+        )}
+        {open === "card" && contact.data !== undefined ? (
+          <CardPaymentDialog
+            open
+            onOpenChange={(isOpen) => setOpen(isOpen ? "card" : null)}
+            amountCents={amountCents}
+            payeeLine={PAYEE_LINE}
+            contact={contact.data}
+            onPay={payByCard}
+          />
+        ) : null}
+      </>
+    );
+  };
   return { onOpened, dialogs };
 }
 
@@ -423,6 +474,7 @@ export function ResellerSupplierPayment({ shipmentId }: { shipmentId: string }) 
         <PayNow
           shipmentId={shipmentId}
           amountCents={view.amountCents}
+          options={view.payOptions}
           onOpened={payment.onOpened}
         />
       ) : null}

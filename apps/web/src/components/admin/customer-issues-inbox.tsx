@@ -49,12 +49,14 @@ function withCount(label: string, count: number | undefined): string {
 export function issueKindGroup(
   issue: CustomerIssueKind | undefined,
   counts: IssueCounts | undefined,
+  /** What the screen shows with no kind picked. */
+  allKindsLabel = "Todos os tipos",
 ): FilterGroupSpec {
   return {
     key: "issue",
     label: "Tipo de pendência",
     options: [
-      { value: ALL_KINDS, label: "Todos os tipos" },
+      { value: ALL_KINDS, label: allKindsLabel },
       ...CUSTOMER_ISSUE_KINDS.map((option) => ({
         value: option,
         label: withCount(ISSUE_KIND_LABELS[option], counts?.[option]),

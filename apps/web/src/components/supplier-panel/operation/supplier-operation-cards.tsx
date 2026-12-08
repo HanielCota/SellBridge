@@ -1,7 +1,7 @@
 import { AltArrowRightIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
-import { ASAAS_PIX_FEE_CENTS, supplierNetForOrders } from "@sellbridge/shared/supplier-net-amount";
+import { supplierNetForOrder } from "@sellbridge/shared/supplier-net-amount";
 import { HEALTH_METRIC_LABELS } from "@sellbridge/shared/supplier-panel-health";
 import type { SupplierOrderTab } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import type { SupplierLabelState } from "@sellbridge/shared/supplier-order-labels";
@@ -212,10 +212,10 @@ function MonthlyRevenueCard({ months }: { months: SupplierOperationData["months"
         <>
           <p className="mb-2 text-xs text-muted-foreground">
             <HintedText
-              label={`Estimativa: o valor vendido menos os 4% do SellBridge e a tarifa do Asaas (${formatCents(ASAAS_PIX_FEE_CENTS)} por pedido no Pix). O primeiro e o último mês contam só os dias do período.`}
+              label="O valor vendido menos os 4% do SellBridge; a tarifa do Asaas é paga pelo revendedor. O primeiro e o último mês contam só os dias do período."
               className="cursor-help underline decoration-dotted underline-offset-4"
             >
-              “Você recebe” já desconta as taxas
+              “Você recebe” já desconta os 4%
             </HintedText>
           </p>
           <ol className="-my-1 divide-y text-sm" aria-label="Vendido em cada mês">
@@ -239,9 +239,7 @@ function MonthlyRevenueCard({ months }: { months: SupplierOperationData["months"
                       </span>
                       <span className="block text-xs text-muted-foreground tabular-nums">
                         Você recebe cerca de{" "}
-                        {formatCents(
-                          supplierNetForOrders(month.receivableCents, month.orders).netCents,
-                        )}
+                        {formatCents(supplierNetForOrder(month.receivableCents).netCents)}
                       </span>
                     </span>
                   </RowArrow>
