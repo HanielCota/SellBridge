@@ -23,7 +23,7 @@ const TOPIC_OF_STEP: Partial<Record<SetupStep["key"], SetupReminderTopic>> = {
 /** Where each reminder leads: the step's own page, or the plans. */
 export const SETUP_REMINDER_PATHS: Record<SetupReminderTopic, string> = {
   holder: "/onboarding",
-  supplier: "/onboarding",
+  supplier: "/lojas",
   email: "/dashboard",
   store: "/lojas",
   listing: "/catalogo",

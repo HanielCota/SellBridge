@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { DEMO_USER, gotoHydrated, pickSupplier, signIn } from "./helpers";
+import { DEMO_USER, gotoHydrated, signIn } from "./helpers";
 
 test("the stores page never shows text taken from its URL", async ({ page }) => {
   await signIn(page, DEMO_USER);
@@ -31,10 +31,6 @@ test("on a phone the connect button still says Conectar, not just an arrow", asy
   await page.setViewportSize({ width: 375, height: 812 });
   await signIn(page, DEMO_USER);
   await gotoHydrated(page, "/lojas");
-  await page.getByRole("button", { name: "Escolher", exact: true }).click();
-  const picker = page.getByRole("dialog", { name: "Fornecedor da nova loja" });
-  await pickSupplier(page, "Rio Pet Atacado");
-  await picker.getByRole("button", { name: "Usar este fornecedor" }).click();
   const connect = page.getByRole("link", { name: "Conectar Mercado Livre" });
   await expect(connect.getByText("Conectar", { exact: true })).toBeVisible();
   const name = connect.getByText("Mercado Livre", { exact: true });

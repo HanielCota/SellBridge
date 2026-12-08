@@ -17,6 +17,7 @@ import {
   signUp,
   waitForHydration,
   waitForListingAi,
+  chooseConnectedStoreSupplier,
 } from "./helpers";
 import { e2eDatabase } from "./database";
 
@@ -30,7 +31,7 @@ function cardStatus(page: Page, status: string) {
 
 async function onboardWithBhBeauty(page: Page) {
   await expect(page).toHaveURL(/\/onboarding/);
-  await completeOnboarding(page, "BH Beauty Distribuidora");
+  await completeOnboarding(page);
   // Next setup step: connect a store.
   await expect(page).toHaveURL(/\/lojas/);
 }
@@ -51,6 +52,7 @@ async function connectMockStore(page: Page, shopName: string) {
   await expect(
     page.getByText(`Loja "${shopName}" conectada`).filter({ visible: true }),
   ).toBeVisible({ timeout: STATUS_TIMEOUT });
+  await chooseConnectedStoreSupplier(page, "BH Beauty Distribuidora");
   await expect(page.getByText(shopName, { exact: true }).filter({ visible: true })).toBeVisible();
   await expect(
     page.getByText("Conectada", { exact: true }).filter({ visible: true }),
