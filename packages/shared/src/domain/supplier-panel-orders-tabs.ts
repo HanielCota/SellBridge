@@ -61,6 +61,18 @@ export function shownSupplierOrderTab(tab: SupplierOrderTab): SupplierOrderTab {
   return tab === "forwarded" || tab === "picking" ? DEFAULT_SUPPLIER_ORDER_TAB : tab;
 }
 
+const STAGES_SEARCHED_IN_FULL: readonly SupplierOrderTab[] = ["accepted", "ready"];
+
+/**
+ * The tab a search runs in: from "Imprimir etiqueta" or "Pronto para envio" it looks through
+ * every order still in the supplier's hands ("A fazer"), so a buyer's order is found whichever of
+ * the two stages it is in. Enviados, Com problema and Encerrados keep their own search.
+ */
+export function tabForSearch(tab: SupplierOrderTab, query: string | undefined): SupplierOrderTab {
+  if (query === undefined || query.trim() === "") return tab;
+  return STAGES_SEARCHED_IN_FULL.includes(tab) ? "todo" : tab;
+}
+
 /** Parcels settled for the supplier: nothing more to do, kept for the history. */
 export const SUPPLIER_CLOSED_STATUSES = [
   "delivered",

@@ -8,6 +8,7 @@ import { SUPPLIER_LABEL_STATES } from "./supplier-order-labels.ts";
 import {
   DEFAULT_SUPPLIER_ORDER_TAB,
   shownSupplierOrderTab,
+  tabForSearch,
   SUPPLIER_ORDER_TABS,
 } from "./supplier-panel-orders-tabs.ts";
 
@@ -86,26 +87,28 @@ export const batchLabelsSchema = batchAcceptSchema.extend({ format: labelFormatS
 export type BatchLabelsInput = z.infer<typeof batchLabelsSchema>;
 
 /** The Pedidos screen's address: tab, filters and page survive a reload or a shared link. */
-export const supplierOrdersUrlSearchSchema = z.object({
-  tab: withFallback(
-    z
-      .enum(SUPPLIER_ORDER_TABS)
-      .default(DEFAULT_SUPPLIER_ORDER_TAB)
-      .transform(shownSupplierOrderTab),
-    DEFAULT_SUPPLIER_ORDER_TAB,
-  ),
-  query: optionalParameter(searchQuery()),
-  period: withFallback(z.enum(OPERATION_PERIODS).default("all"), "all"),
-  from: optionalParameter(isoDateSchema),
-  to: optionalParameter(isoDateSchema),
-  channel: optionalParameter(marketplaceSchema),
-  reseller: optionalParameter(resellerIdSchema),
-  store: optionalParameter(z.uuid()),
-  label: optionalParameter(z.enum(SUPPLIER_LABEL_STATES)),
-  payment: optionalParameter(z.enum(SUPPLIER_PAYMENT_FILTERS)),
-  sort: withFallback(z.enum(SUPPLIER_ORDER_SORTS).default("deadline"), "deadline"),
-  page: withFallback(z.coerce.number().int().min(1).max(MAX_PAGE).default(1), 1),
-});
+export const supplierOrdersUrlSearchSchema = z
+  .object({
+    tab: withFallback(
+      z
+        .enum(SUPPLIER_ORDER_TABS)
+        .default(DEFAULT_SUPPLIER_ORDER_TAB)
+        .transform(shownSupplierOrderTab),
+      DEFAULT_SUPPLIER_ORDER_TAB,
+    ),
+    query: optionalParameter(searchQuery()),
+    period: withFallback(z.enum(OPERATION_PERIODS).default("all"), "all"),
+    from: optionalParameter(isoDateSchema),
+    to: optionalParameter(isoDateSchema),
+    channel: optionalParameter(marketplaceSchema),
+    reseller: optionalParameter(resellerIdSchema),
+    store: optionalParameter(z.uuid()),
+    label: optionalParameter(z.enum(SUPPLIER_LABEL_STATES)),
+    payment: optionalParameter(z.enum(SUPPLIER_PAYMENT_FILTERS)),
+    sort: withFallback(z.enum(SUPPLIER_ORDER_SORTS).default("deadline"), "deadline"),
+    page: withFallback(z.coerce.number().int().min(1).max(MAX_PAGE).default(1), 1),
+  })
+  .transform((search) => ({ ...search, tab: tabForSearch(search.tab, search.query) }));
 export type SupplierOrdersUrlSearch = z.infer<typeof supplierOrdersUrlSearchSchema>;
 
 /**

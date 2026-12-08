@@ -184,6 +184,20 @@ describe("supplierOrdersUrlSearchSchema", () => {
     expect(supplierOrdersUrlSearchSchema.parse({ tab: "todo" }).tab).toBe("todo");
   });
 
+  it("searches every open order from the label and ready stages", () => {
+    for (const tab of ["accepted", "ready"]) {
+      expect(supplierOrdersUrlSearchSchema.parse({ tab, query: "Maria" }).tab).toBe("todo");
+    }
+    expect(supplierOrdersUrlSearchSchema.parse({ query: "Maria" }).tab).toBe("todo");
+  });
+
+  it("keeps the stage when the search is empty or the tab has its own search", () => {
+    expect(supplierOrdersUrlSearchSchema.parse({ tab: "ready", query: "  " }).tab).toBe("ready");
+    for (const tab of ["shipped", "problem", "closed"]) {
+      expect(supplierOrdersUrlSearchSchema.parse({ tab, query: "Maria" }).tab).toBe(tab);
+    }
+  });
+
   it("keeps the reseller and the payment filter from the address", () => {
     const search = supplierOrdersUrlSearchSchema.parse({ reseller: "org_abc", payment: "unpaid" });
 
