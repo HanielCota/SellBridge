@@ -35,7 +35,7 @@ describe("titleNote", () => {
 
   it("says the AI is still writing", () => {
     expect(titleNote(slot({ running: true }), { current: SUPPLIER, supplier: SUPPLIER })).toBe(
-      "A IA está escrevendo um título só seu...",
+      "A IA está escrevendo um título só seu…",
     );
   });
 

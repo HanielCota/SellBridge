@@ -18,7 +18,7 @@ export function titleNote(
   }
 
   if (slot.running) {
-    return "A IA está escrevendo um título só seu...";
+    return "A IA está escrevendo um título só seu…";
   }
 
   return "Ao publicar, a IA troca este título por um escrito só para você.";
