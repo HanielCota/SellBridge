@@ -1,8 +1,9 @@
 import { LISTING_AI_AUTOMATIC_ATTEMPT } from "@sellbridge/shared/listing-ai";
-import { and, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import {
   listingAiDrafts as drafts,
+  listingFamilies,
   listingTargets,
   listings,
   organization,
@@ -24,6 +25,7 @@ export type ListingAiDraftKey = Pick<
 export type ListingAiDraftResult = Pick<
   Draft,
   | "description"
+  | "title"
   | "image"
   | "imageMimeType"
   | "inputTokens"
@@ -226,6 +228,8 @@ export async function findListingAiDraftJob(database: Database, id: string) {
       status: drafts.status,
       sourceImageUrl: drafts.sourceImageUrl,
       productDescription: supplierProducts.description,
+      productTitle: supplierProducts.title,
+      productAttributes: supplierProducts.mercadoLivreAttributes,
     })
     .from(drafts)
     .innerJoin(supplierProducts, eq(supplierProducts.id, drafts.supplierProductId))
@@ -268,6 +272,7 @@ export async function listListingAiDrafts(database: Database, tenantId: string, 
       status: drafts.status,
       failureReason: drafts.failureReason,
       description: drafts.description,
+      title: drafts.title,
       createdAt: drafts.createdAt,
     })
     .from(drafts)
@@ -364,4 +369,115 @@ export function listingAiDraftCostsByReseller(database: Database, since: Date, t
     )
     .groupBy(drafts.tenantId, organization.name)
     .orderBy(sql`coalesce(sum(${drafts.costUsdNanos}), 0) desc`, drafts.tenantId);
+}
+
+const MAX_OTHER_TITLES = 50;
+
+/**
+ * Titles and group names other resellers already publish a product under, so a new AI title
+ * never repeats one of them (decision of 07/12/2026: each reseller's listing is her own).
+ */
+export async function listOtherResellersTitles(
+  database: Database,
+  scope: { tenantId: string; supplierProductId: string },
+): Promise<string[]> {
+  const rows = await database
+    .select({ title: listings.title, familyName: listingFamilies.name })
+    .from(listings)
+    .leftJoin(listingFamilies, eq(listingFamilies.id, listings.familyId))
+    .where(
+      and(
+        eq(listings.supplierProductId, scope.supplierProductId),
+        ne(listings.tenantId, scope.tenantId),
+      ),
+    )
+    .limit(MAX_OTHER_TITLES);
+  return rows.flatMap(({ title, familyName }) =>
+    familyName === null ? [title] : [title, familyName],
+  );
+}
+
+/** The colour/size group a reseller publishes a product in; undefined for a plain listing. */
+export async function findListingFamilyOfProduct(
+  database: Database,
+  scope: { tenantId: string; supplierProductId: string },
+) {
+  const [family] = await database
+    .select({ id: listingFamilies.id, name: listingFamilies.name })
+    .from(listings)
+    .innerJoin(listingFamilies, eq(listingFamilies.id, listings.familyId))
+    .where(
+      and(
+        eq(listings.tenantId, scope.tenantId),
+        eq(listings.supplierProductId, scope.supplierProductId),
+      ),
+    )
+    .limit(1);
+  return family;
+}
+
+/** Whether any listing of the group already went out: its marketplace name can no longer change. */
+export async function hasPublishedFamilyMember(
+  database: Database,
+  familyId: string,
+): Promise<boolean> {
+  const [published] = await database
+    .select({ id: listingTargets.id })
+    .from(listingTargets)
+    .innerJoin(listings, eq(listings.id, listingTargets.listingId))
+    .where(and(eq(listings.familyId, familyId), isNotNull(listingTargets.externalId)))
+    .limit(1);
+  return published !== undefined;
+}
+
+/** Puts the AI title and description on a listing before it goes out; undefined keeps a field. */
+export async function putAiTextOnListing(
+  database: Database,
+  scope: { tenantId: string; listingId: string },
+  text: { title?: string | undefined; description?: string | undefined },
+): Promise<void> {
+  const changes = {
+    ...(text.title === undefined ? {} : { title: text.title }),
+    ...(text.description === undefined ? {} : { description: text.description }),
+  };
+
+  if (Object.keys(changes).length === 0) {
+    return;
+  }
+
+  await database
+    .update(listings)
+    .set(changes)
+    .where(and(eq(listings.id, scope.listingId), eq(listings.tenantId, scope.tenantId)));
+}
+
+/** Names a reseller's colour/size group with the AI title before any of it goes out. */
+export async function putAiNameOnListingFamily(
+  database: Database,
+  scope: { tenantId: string; familyId: string },
+  name: string,
+): Promise<void> {
+  await database
+    .update(listingFamilies)
+    .set({ name })
+    .where(
+      and(eq(listingFamilies.id, scope.familyId), eq(listingFamilies.tenantId, scope.tenantId)),
+    );
+}
+
+/**
+ * The product whose AI title names a colour/size group: its first listing, so every member's
+ * publication asks for (and waits on) the same single name.
+ */
+export async function findFamilyNamingProduct(
+  database: Database,
+  familyId: string,
+): Promise<string | undefined> {
+  const [first] = await database
+    .select({ supplierProductId: listings.supplierProductId })
+    .from(listings)
+    .where(eq(listings.familyId, familyId))
+    .orderBy(listings.createdAt, listings.id)
+    .limit(1);
+  return first?.supplierProductId;
 }
