@@ -1009,6 +1009,13 @@
       "when": 1796766314239,
       "tag": "0143_mercado_livre_size_chart_creations",
       "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796766725416,
+      "tag": "0144_ai_listing_family_titles",
+      "breakpoints": true
     }
   ]
 }

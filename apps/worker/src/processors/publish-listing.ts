@@ -60,6 +60,7 @@ import {
   type AiCoverDependencies,
   prepareAiCover,
 } from "./listing-ai-cover.ts";
+import { type AiTextDependencies, holdUntilAiText } from "./listing-ai-text.ts";
 import { reconcilePublicationStock, unitsToSend } from "./publication-stock.ts";
 
 export interface PublishDependencies {
@@ -74,11 +75,18 @@ export interface PublishDependencies {
   showcaseUnits: number;
   /** Makes the AI cover a listing goes out with; without it, listings keep their photos. */
   aiCover?: AiCoverDependencies | undefined;
+  /** Writes the AI title and description a listing goes out with; without it, listings keep their text. */
+  aiText?: AiTextDependencies | undefined;
 }
 
 /** `not_pending`: another job owns the target, or it already failed or is paused. */
 export type PublishOutcome =
-  "published" | "paused" | "already_published" | "not_pending" | "waiting_for_cover";
+  | "published"
+  | "paused"
+  | "already_published"
+  | "not_pending"
+  | "waiting_for_cover"
+  | "waiting_for_text";
 
 const UNEXPECTED_FAILURE_REASON =
   "A publicação falhou por um erro do SellBridge. Clique em Tentar de novo; se continuar, fale com o suporte.";
@@ -173,6 +181,38 @@ async function holdForCover(
     final: false,
   });
   return "waiting_for_cover";
+}
+
+/**
+ * Holds a publication (or a whole Shopee group, which goes out as one item) until the AI wrote
+ * its text and made its cover; null when it may go out.
+ */
+async function holdUntilAiReady(
+  dependencies: PublishDependencies,
+  row: TargetForPublishing,
+  groupId: string | null,
+): Promise<PublishOutcome | null> {
+  const { tenantId } = row.target;
+  const rows =
+    groupId === null
+      ? [row]
+      : await getShopeeGroupTargets(dependencies.database, tenantId, groupId);
+  const textHold = await holdUntilAiText(dependencies.database, dependencies.aiText, rows, row);
+
+  if (textHold !== null) {
+    return textHold;
+  }
+
+  const gate =
+    groupId === null
+      ? await coverGate(dependencies, row)
+      : await groupCoverGate(dependencies, tenantId, groupId);
+
+  if (gate.kind === "go") {
+    return null;
+  }
+
+  return holdForCover(dependencies, row, gate);
 }
 
 async function failPermanently(
@@ -652,9 +692,9 @@ export function createPublishListingProcessor(dependencies: PublishDependencies)
       const storeKey = storeRateKey(row.store);
       groupsInLine.add(groupId);
       try {
-        const gate = await groupCoverGate(dependencies, tenantId, groupId);
-        if (gate.kind !== "go") {
-          return await holdForCover(dependencies, row, gate);
+        const held = await holdUntilAiReady(dependencies, row, groupId);
+        if (held !== null) {
+          return held;
         }
 
         return await oneGroupPerStore(storeKey, () =>
@@ -667,9 +707,9 @@ export function createPublishListingProcessor(dependencies: PublishDependencies)
 
     await requireSellable(dependencies, row);
     await requireCredentials(dependencies, row);
-    const gate = await coverGate(dependencies, row);
-    if (gate.kind !== "go") {
-      return holdForCover(dependencies, row, gate);
+    const held = await holdUntilAiReady(dependencies, row, null);
+    if (held !== null) {
+      return held;
     }
     const claimed = await claimWhenRateAllows(dependencies, row);
     if (!claimed) {
