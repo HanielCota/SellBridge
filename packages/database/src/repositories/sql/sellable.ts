@@ -64,12 +64,23 @@ export function productListableColumn(): SQL<boolean> {
 }
 
 /**
- * A supplier resellers may see and sell: switched on by the team and approved. A supplier who
- * signed up alone stays hidden while its approval is pending or refused (supplier_approvals).
- * Needs `suppliers` in the FROM clause.
+ * A supplier switched on by the team and approved. A supplier who signed up alone stays hidden
+ * while its approval is pending or refused (supplier_approvals). Choosing a supplier for a store
+ * reads this alone: a closed store is a pause, not a reason to pick another supplier. Needs
+ * `suppliers` in the FROM clause.
+ */
+export function supplierActiveForResellers(): SQL {
+  return sql`(${suppliers.active} and ${suppliers.approvalStatus} = 'approved')`;
+}
+
+/**
+ * A supplier whose products resellers may browse and publish: active, approved and with the
+ * store open. While the supplier keeps the store closed its products leave the catalogue and no
+ * new publication starts (decision of 07/12/2026); reopening brings them back by itself. Needs
+ * `suppliers` in the FROM clause.
  */
 export function supplierOpenToResellers(): SQL {
-  return sql`(${suppliers.active} and ${suppliers.approvalStatus} = 'approved')`;
+  return sql`(${supplierActiveForResellers()} and ${supplierOpen()})`;
 }
 
 /** The supplier keeps the store open for sales. Needs `suppliers` in the FROM clause. */
@@ -98,7 +109,7 @@ export function sellableOnMarketplace(): SQL {
  * `suppliers` in the FROM clause.
  */
 export function sellableBySupplier(): SQL {
-  return sql`(${productListable()} and ${supplierOpenToResellers()})`;
+  return sql`(${productListable()} and ${supplierActiveForResellers()})`;
 }
 
 /**

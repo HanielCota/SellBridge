@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildJourney,
   countIssues,
+  countNeedingHelp,
   countQueues,
   filterQueue,
   indexTriage,
@@ -69,12 +70,12 @@ describe("customer ranking", () => {
     });
   });
 
-  it("puts the weakest first and blocked accounts last", () => {
+  it("puts real problems first, then the weakest, and blocked accounts last", () => {
     const page = pageOfCustomers(ranked, { sort: "health", page: 1, pageSize: 10 });
     expect(page.items.map((item) => item.id)).toEqual([
       "broken",
-      "new",
       "ticket",
+      "new",
       "healthy",
       "blocked",
     ]);
@@ -95,14 +96,9 @@ describe("customer ranking", () => {
     expect(second.items).toHaveLength(2);
   });
 
-  it("lists every issue, most urgent kind first", () => {
+  it("lists the problems that stop a sale, most urgent kind first, with no kind picked", () => {
     const entries = listIssueEntries(ranked, { triage: indexTriage([]) });
-    expect(entries.map((entry) => entry.issue.kind)).toEqual([
-      "store",
-      "listings",
-      "ticket",
-      "onboarding",
-    ]);
+    expect(entries.map((entry) => entry.issue.kind)).toEqual(["store", "listings", "ticket"]);
     const onboarding = listIssueEntries(ranked, { kind: "onboarding", triage: indexTriage([]) });
     expect(onboarding.map((entry) => entry.customer.id)).toEqual(["new"]);
   });
@@ -124,8 +120,8 @@ describe("customer ranking", () => {
         snoozedUntil: new Date(NOW.getTime() + DAY),
       },
       {
-        userId: "new",
-        issueKind: "onboarding",
+        userId: "broken",
+        issueKind: "listings",
         assigneeId: "admin",
         assigneeName: "Admin",
         snoozedUntil: new Date(NOW.getTime() - DAY),
@@ -133,10 +129,10 @@ describe("customer ranking", () => {
     ]);
     const entries = listIssueEntries(ranked, { triage });
     // Customers, not issues: a customer with several open issues counts once.
-    expect(countQueues(entries, "admin", NOW)).toEqual({ open: 2, mine: 2, snoozed: 1 });
+    expect(countQueues(entries, "admin", NOW)).toEqual({ open: 1, mine: 1, snoozed: 1 });
     expect(filterQueue(entries, "mine", "admin", NOW).map((entry) => entry.issue.kind)).toEqual([
       "store",
-      "onboarding",
+      "listings",
     ]);
     expect(filterQueue(entries, "snoozed", "admin", NOW)[0]?.customer.id).toBe("ticket");
   });
@@ -163,5 +159,97 @@ describe("customer ranking", () => {
       at_risk: ["broken"],
       cooling: [],
     });
+  });
+});
+
+describe("who needs help", () => {
+  const stalledSignup = customer("stalled-signup", {
+    hasHolder: false,
+    hasSupplier: false,
+    stores: [],
+    publishedListings: 0,
+    recentOrders: 0,
+    previousOrders: 0,
+    recentRevenueCents: 0,
+    createdAt: new Date(NOW.getTime() - 40 * DAY),
+    lastSeenAt: new Date(NOW.getTime() - 40 * DAY),
+  });
+  const inactiveOnly = customer("inactive-only", {
+    lastSeenAt: new Date(NOW.getTime() - 45 * DAY),
+  });
+  const salesDropOnly = customer("sales-drop-only", { recentOrders: 2, previousOrders: 10 });
+  const courtesyOnly = customer("courtesy-only", {
+    courtesyExpiresAt: new Date(NOW.getTime() + DAY),
+  });
+  const disconnected = customer("disconnected", {
+    stores: [{ marketplace: "shopee", shopName: "Loja", status: "expired", supplierName: null }],
+  });
+  const stalledWithTicket = customer("stalled-with-ticket", {
+    publishedListings: 0,
+    createdAt: new Date(NOW.getTime() - 10 * DAY),
+    waitingTickets: 1,
+  });
+  const base = rankCustomers(
+    [stalledSignup, inactiveOnly, salesDropOnly, courtesyOnly, disconnected, stalledWithTicket],
+    NOW,
+  );
+
+  it("counts only customers with a store, listing or ticket problem", () => {
+    expect(countNeedingHelp(base)).toBe(2);
+  });
+
+  it("leaves a stalled sign-up out of the help count but in its own card", () => {
+    const [signup] = rankCustomers([stalledSignup], NOW);
+
+    expect(signup === undefined ? -1 : countNeedingHelp([signup])).toBe(0);
+    expect(countIssues(base).onboarding).toBe(2);
+  });
+
+  it("leaves inactive, falling sales and courtesy ending out of the help count", () => {
+    const quiet = rankCustomers([inactiveOnly, salesDropOnly, courtesyOnly], NOW);
+
+    expect(quiet.every((item) => item.health.issues.length > 0)).toBe(true);
+    expect(countNeedingHelp(quiet)).toBe(0);
+  });
+
+  it("keeps a customer with a real problem and unfinished steps in the help count", () => {
+    const [both] = rankCustomers([stalledWithTicket], NOW);
+
+    expect(both === undefined ? 0 : countNeedingHelp([both])).toBe(1);
+  });
+
+  it("shows real problems before a stalled sign-up with a lower score", () => {
+    const page = pageOfCustomers(base, { sort: "health", page: 1, pageSize: 10 });
+
+    expect(
+      page.items
+        .slice(0, 2)
+        .map((item) => item.id)
+        .toSorted(),
+    ).toEqual(["disconnected", "stalled-with-ticket"]);
+  });
+
+  it("orders stalled sign-ups closest to finishing first, then the newest", () => {
+    const newer = customer("newer-zero", {
+      hasHolder: false,
+      hasSupplier: false,
+      stores: [],
+      publishedListings: 0,
+      createdAt: new Date(NOW.getTime() - 5 * DAY),
+    });
+    const signups = rankCustomers([stalledSignup, newer, stalledWithTicket], NOW);
+
+    const page = pageOfCustomers(signups, {
+      issue: "onboarding",
+      sort: "setup",
+      page: 1,
+      pageSize: 10,
+    });
+
+    expect(page.items.map((item) => item.id)).toEqual([
+      "stalled-with-ticket",
+      "newer-zero",
+      "stalled-signup",
+    ]);
   });
 });

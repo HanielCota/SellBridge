@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { assessCustomerHealth, healthLevel, type CustomerSignals } from "./customer-health.ts";
+import {
+  assessCustomerHealth,
+  healthLevel,
+  needsHelp,
+  type CustomerSignals,
+} from "./customer-health.ts";
 
 const NOW = new Date("2026-10-11T12:00:00Z");
 
@@ -174,5 +179,34 @@ describe("waiting tickets", () => {
       waitingSince: daysAgo(1),
       dueAt: NOW,
     });
+  });
+});
+
+describe("needsHelp", () => {
+  it("does not count first steps, falling sales or a courtesy ending", () => {
+    const health = {
+      score: 30,
+      level: "critical" as const,
+      issues: [
+        {
+          kind: "onboarding" as const,
+          nextStep: "holder" as const,
+          completedSteps: 0,
+          idleDays: 9,
+        },
+        { kind: "cooling" as const, reason: "inactive" as const, idleDays: 40 },
+      ],
+      completedSteps: 0,
+      nextStep: "holder" as const,
+      stage: "setup" as const,
+    };
+
+    expect(needsHelp(health)).toBe(false);
+    expect(
+      needsHelp({
+        ...health,
+        issues: [...health.issues, { kind: "ticket", count: 1, waitingSince: null, dueAt: null }],
+      }),
+    ).toBe(true);
   });
 });

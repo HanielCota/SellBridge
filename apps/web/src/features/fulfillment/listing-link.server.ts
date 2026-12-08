@@ -12,7 +12,9 @@ export async function linkOrderItem(
   tenantId: string,
   input: { orderItemId: string; productId: string },
 ) {
-  const [product] = await getSellableProducts(database, tenantId, [input.productId]);
+  const [product] = await getSellableProducts(database, tenantId, [input.productId], {
+    includeClosedStores: true,
+  });
   if (product === undefined) {
     throw validationError("Este produto não está mais à venda. Escolha outro.");
   }
