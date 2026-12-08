@@ -80,6 +80,7 @@ export * from "./developer-api-keys.ts";
 export * from "./developer-api-reads.ts";
 export * from "./developer-entry-links.ts";
 export * from "./api-idempotency.ts";
+export * from "./mercado-livre-size-charts.ts";
 export * from "./api-events.ts";
 export * from "./order-detail.ts";
 export * from "./order-page.ts";
