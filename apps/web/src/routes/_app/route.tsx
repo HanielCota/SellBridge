@@ -10,6 +10,7 @@ import { AppShell } from "@/components/layout/app-sidebar/app-sidebar";
 import { useAppNavigation } from "@/components/layout/use-app-navigation";
 import { ImpersonationBanner } from "@/components/layout/impersonation-banner";
 import { SupportLauncher } from "@/components/support/support-launcher";
+import { PublishProgressFloating } from "@/components/publish-activity/publish-progress-floating";
 import { planProfileNavigation } from "@/features/auth/profile-navigation";
 import { profileRedirectFor } from "@/features/auth/profile-routes";
 import { type AppSession, getAppSession } from "@/features/auth/session.functions";
@@ -137,6 +138,9 @@ function AppLayout() {
         {/* In admin mode the team is answering tickets, so the support button stays out of the way. */}
         {session.teamOnly || session.adminMode ? null : (
           <SupportLauncher unread={navigation.counts.supportReplies} kind={session.profileKind} />
+        )}
+        {session.adminMode || session.profileKind !== "seller" ? null : (
+          <PublishProgressFloating userId={session.user.id} />
         )}
       </AppShell>
     </div>
