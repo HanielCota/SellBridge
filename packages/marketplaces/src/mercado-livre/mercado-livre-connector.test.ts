@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { logger } from "@sellbridge/shared/logger";
 import { problemsLoggedBy } from "@sellbridge/shared/problem-capture-testing";
+import type { PublishOptions, SizeChartCreationJournal } from "../types.ts";
 import { createMercadoLivreConnector } from "./mercado-livre-connector.ts";
 import { ERROR_FIXTURES } from "./fixtures/errors.ts";
 import { SIZE_CHART_MISSING } from "./error-messages.ts";
@@ -14,7 +15,7 @@ interface Recorded {
   authorization: string | null;
 }
 
-type Responder = (request: Recorded) => Response;
+type Responder = (request: Recorded) => Response | Promise<Response>;
 
 function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -960,6 +961,49 @@ const pantsRoutes: Record<string, Responder> = {
     json(200, { id: "MLB188065", settings: { catalog_domain: "MLB-PANTS" } }),
 };
 
+function deferred() {
+  let done: (() => void) | undefined;
+  const promise = new Promise<void>((resolve) => {
+    done = resolve;
+  });
+  return { promise, resolve: () => done?.() };
+}
+
+function sizeChartPublishOptions(): PublishOptions & {
+  sizeChartCreation: SizeChartCreationJournal;
+} {
+  const entries = new Map<string, string | null>();
+  return {
+    creationStartedAt: null,
+    beforeCreate: async () => {},
+    creationRejected: async () => {},
+    creationAbsent: async () => {},
+    sizeChartCreation: {
+      async reserve(key) {
+        const chartId = entries.get(key);
+        if (chartId === undefined) {
+          entries.set(key, null);
+          return { state: "reserved" };
+        }
+        return chartId === null ? { state: "uncertain" } : { state: "created", chartId };
+      },
+      async complete(key, chartId) {
+        entries.set(key, chartId);
+      },
+      async release(key) {
+        entries.delete(key);
+      },
+    },
+  };
+}
+
+const pantsSheetRoute = {
+  [`POST ${API}/domains/MLB-PANTS/technical_specs`]: () =>
+    json(200, {
+      input: { groups: [{ components: [{ attributes: [{ id: "SIZE", tags: [] }] }] }] },
+    }),
+};
+
 describe("Mercado Livre size charts", () => {
   it("sends the seller's own size chart and the row of the item's size", async () => {
     const { ml, calls } = connector({
@@ -1028,7 +1072,7 @@ describe("Mercado Livre size charts", () => {
         json(201, pantsChart("900", ["PP", "P", "M", "G", "GG", "XG", "XGG"])),
     });
 
-    await ml.publishProduct(store, pants);
+    await ml.publishProduct(store, pants, sizeChartPublishOptions());
 
     const chart = JSON.parse(
       calls.find((call) => call.method === "POST" && call.url === `${API}/catalog/charts`)?.body ??
@@ -1068,10 +1112,16 @@ describe("Mercado Livre size charts", () => {
         }),
     });
 
-    await ml.publishProduct(store, pants);
+    const options = sizeChartPublishOptions();
+    await ml.publishProduct(store, pants, options);
 
     const created = JSON.parse(calls.find((call) => call.url === `${API}/items`)?.body ?? "{}");
     expect(created.attributes.some(({ id }: { id: string }) => id === "SIZE_GRID_ID")).toBe(false);
+    expect(calls.filter(({ url }) => url === `${API}/catalog/charts`)).toHaveLength(1);
+
+    // A definite rejection releases the reservation for a later attempt.
+    await ml.publishProduct(store, pants, options);
+    expect(calls.filter(({ url }) => url === `${API}/catalog/charts`)).toHaveLength(2);
   });
 
   it("does not create a chart when the search returns more charts than it can check", async () => {
@@ -1092,12 +1142,84 @@ describe("Mercado Livre size charts", () => {
       ),
     });
 
-    await ml.publishProduct(store, pants);
+    await ml.publishProduct(store, pants, sizeChartPublishOptions());
 
     expect(calls.some(({ url }) => url.includes("/technical_specs"))).toBe(false);
     expect(
       calls.some(({ url, method }) => url === `${API}/catalog/charts` && method === "POST"),
     ).toBe(false);
+  });
+
+  it("posts once when concurrent publications need different sizes from the same chart", async () => {
+    const started = deferred();
+    const release = deferred();
+    let posts = 0;
+    const options = sizeChartPublishOptions();
+    const chart = pantsChart("900", ["M", "G"]);
+    const { ml, calls } = connector({
+      ...pantsRoutes,
+      ...pantsSheetRoute,
+      [`POST ${API}/catalog/charts/search`]: () => json(200, { charts: [] }),
+      [`POST ${API}/catalog/charts`]: async () => {
+        posts += 1;
+        if (posts === 1) {
+          started.resolve();
+          await release.promise;
+        }
+        return json(201, chart);
+      },
+      [`GET ${API}/catalog/charts/900`]: () => json(200, chart),
+    });
+    const large = {
+      ...pants,
+      idempotencyKey: "other-pants",
+      mercadoLivreAttributes: { ...pants.mercadoLivreAttributes, SIZE: "G" },
+    };
+    const first = ml.publishProduct(store, pants, options);
+    await started.promise;
+    try {
+      await expect(ml.publishProduct(store, large, options)).rejects.toMatchObject({
+        details: { retryable: true },
+      });
+    } finally {
+      release.resolve();
+      await first;
+    }
+    await ml.publishProduct(store, large, options);
+
+    expect(calls.filter(({ url }) => url === `${API}/catalog/charts`)).toHaveLength(1);
+    const publications = calls.filter(({ url }) => url === `${API}/items`);
+    expect(publications).toHaveLength(2);
+    expect(publications[1]?.body).toContain('"id":"SIZE_GRID_ROW_ID","value_name":"900:2"');
+  });
+
+  it("reconciles a lost creation response without another POST while the chart is indexing", async () => {
+    let visible = false;
+    const options = sizeChartPublishOptions();
+    const { ml, calls } = connector({
+      ...pantsRoutes,
+      ...pantsSheetRoute,
+      [`POST ${API}/catalog/charts/search`]: () =>
+        json(200, { charts: visible ? [{ id: "900", type: "SPECIFIC" }] : [] }),
+      [`POST ${API}/catalog/charts`]: () => {
+        throw new TypeError("The response was lost after the remote write");
+      },
+      [`GET ${API}/catalog/charts/900`]: () => json(200, pantsChart("900", ["M"])),
+    });
+
+    for (const _ of [1, 2]) {
+      await expect(ml.publishProduct(store, pants, options)).rejects.toMatchObject({
+        details: { retryable: true },
+      });
+    }
+    expect(calls.some(({ url }) => url === `${API}/items`)).toBe(false);
+    visible = true;
+    await ml.publishProduct(store, pants, options);
+
+    expect(calls.filter(({ url }) => url === `${API}/catalog/charts`)).toHaveLength(1);
+    expect(calls.find(({ url }) => url === `${API}/items`)?.body).toContain(
+      '"id":"SIZE_GRID_ROW_ID","value_name":"900:1"',
+    );
   });
 
   it("sends the item without a chart when none has its size", async () => {

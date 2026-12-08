@@ -64,6 +64,13 @@ export const storeConnections = pgTable(
   ],
 );
 
+/** A reservation outlives the publishing job and survives reconnecting the same seller account. */
+export const mercadoLivreSizeChartCreations = pgTable("mercado_livre_size_chart_creations", {
+  key: text().primaryKey(),
+  chartId: text(),
+  createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
+});
+
 /** Short-lived OAuth state to protect the callback against CSRF and replay. */
 export const oauthStates = pgTable("oauth_states", {
   state: text().primaryKey(),
