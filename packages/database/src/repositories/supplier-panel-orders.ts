@@ -38,7 +38,7 @@ import {
   type SupplierShipmentFilters,
 } from "./supplier-panel-orders-sql.ts";
 import { hasUnreadStoreMessage } from "./supplier-order-messages.ts";
-import { parcelOutOfStock } from "./supplier-auto-accept.ts";
+import { parcelMarkedOutOfStock, parcelOutOfStock } from "./supplier-auto-accept.ts";
 
 export const SUPPLIER_ORDERS_PAGE_SIZE = 25;
 
@@ -91,6 +91,8 @@ const rowColumns = {
   invoiceStatus,
   preparationHold,
   outOfStock: parcelOutOfStock,
+  /** The supplier's own "Sem estoque" mark, which its "O item chegou" clears. */
+  markedOutOfStock: parcelMarkedOutOfStock,
   ...supplierTimingColumns,
 };
 

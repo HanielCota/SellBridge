@@ -19,6 +19,7 @@ import {
 import { forwardOrder, updateShipment } from "./fulfillment.ts";
 import { upsertStoreConnection } from "./stores.ts";
 import { acceptReleasedShipments, AUTO_ACCEPT_NOTE } from "./supplier-auto-accept.ts";
+import { listSupplierShipments } from "./supplier-panel-orders.ts";
 
 const HOUR = 3_600_000;
 const database = createTestDatabase();
@@ -210,5 +211,42 @@ describe("supplier Pronto", () => {
     );
 
     expect(await statusOf(parcel.shipmentId)).toBe("ready");
+  });
+});
+
+async function problemRow(shipmentId: string) {
+  const page = await listSupplierShipments(database, {
+    supplierId: supplier.supplierId,
+    tab: "problem",
+    query: "",
+    page: 1,
+  });
+  return page.items.find((item) => item.id === shipmentId);
+}
+
+describe("Sem estoque in the supplier list", () => {
+  it("lists a parcel the supplier marked out of stock as a problem, with its own mark", async () => {
+    const parcel = await forwardedParcel();
+    await database.insert(shipmentEvents).values({
+      shipmentId: parcel.shipmentId,
+      status: "forwarded",
+      actor: "Fornecedor",
+      note: SUPPLIER_OUT_OF_STOCK_NOTE,
+      createdAt: new Date(Date.now() + 1000),
+    });
+
+    const row = await problemRow(parcel.shipmentId);
+
+    expect(row?.problems).toContain("out_of_stock");
+    expect(row?.markedOutOfStock).toBe(true);
+  });
+
+  it("lists a parcel with an item short in stock as a problem the supplier mark does not clear", async () => {
+    const parcel = await forwardedParcel({ stockState: "short" });
+
+    const row = await problemRow(parcel.shipmentId);
+
+    expect(row?.problems).toContain("out_of_stock");
+    expect(row?.markedOutOfStock).toBe(false);
   });
 });
