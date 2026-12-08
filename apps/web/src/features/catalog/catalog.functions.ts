@@ -48,6 +48,7 @@ import { feeScheduleFrom } from "@/features/reports/fee-schedule";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { tenantMiddleware } from "@/lib/server/middleware";
+import { productGridEnabled } from "@/lib/server/product-grid-switch";
 
 /** One list with every product the tenant can sell, plus what the filters and publishing need. */
 export const getSellableCatalog = createServerFn({ method: "GET" })
@@ -63,6 +64,7 @@ export const getSellableCatalog = createServerFn({ method: "GET" })
         storeId: data.store,
         supplierId: data.supplier,
         filters: {
+          includeModels: productGridEnabled(),
           search: data.query,
           categorySlug: data.category,
           inStockOnly: data.inStock,
@@ -103,9 +105,10 @@ export const getSellableCatalog = createServerFn({ method: "GET" })
 export const getCatalogModelMembers = createServerFn({ method: "GET" })
   .middleware([tenantMiddleware])
   .validator(catalogModelMembersSchema)
-  .handler(
-    async ({ context, data }) =>
-      await getSellableModelMembers(database, context.tenantId, data.modelIds),
+  .handler(async ({ context, data }) =>
+    productGridEnabled()
+      ? await getSellableModelMembers(database, context.tenantId, data.modelIds)
+      : [],
   );
 
 /** The model of each grid combination in the batch, by product. */
@@ -123,7 +126,7 @@ function modelsOfCombinations(combinations: readonly SellableCatalogProduct[]) {
 async function loadBatch(tenantId: string, requestedIds: readonly string[]) {
   const [singles, combinations, listedStores] = await Promise.all([
     getSellableProducts(database, tenantId, requestedIds),
-    getSellableCombinations(database, tenantId, requestedIds),
+    productGridEnabled() ? getSellableCombinations(database, tenantId, requestedIds) : [],
     listStoresListingProducts(database, tenantId, requestedIds),
   ]);
   return { products: [...singles, ...combinations], combinations, listedStores };

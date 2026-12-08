@@ -99,11 +99,11 @@ async function bagModel() {
   return { code, modelTitle, ids: rows.map((row) => row.id) };
 }
 
-async function cardsMatching(search: string) {
+async function cardsMatching(search: string, includeModels = true) {
   const page = await listSellableCatalog(
     database,
     tenant(),
-    { sort: "title", supplierId, search, publishedInStoreId: storeId },
+    { sort: "title", supplierId, search, publishedInStoreId: storeId, includeModels },
     PAGE,
   );
   return page.items;
@@ -126,6 +126,7 @@ describe("catalogue card of a colour grid", () => {
       maxCostCents: 2990,
     });
     expect(cards[0]?.published).toBe(false);
+    expect(await cardsMatching(model.code, false)).toEqual([]);
   });
 
   it("marks the card published when the reseller already lists one colour alone", async () => {

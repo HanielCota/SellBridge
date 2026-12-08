@@ -343,7 +343,7 @@ describe("reseller catalog", () => {
     const catalog = await listSellableCatalog(
       database,
       tenantId,
-      { search: marker, sort: "title" },
+      { search: marker, sort: "title", includeModels: true },
       { page: 1, pageSize: 50 },
     );
 

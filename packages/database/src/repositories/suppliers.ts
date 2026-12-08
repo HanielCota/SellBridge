@@ -436,6 +436,7 @@ export async function getSellableCatalogProduct(
 }
 
 export interface SellableCatalogFilters {
+  includeModels?: boolean;
   search?: string | undefined;
   categorySlug?: string | undefined;
   supplierId?: string | undefined;
@@ -647,9 +648,9 @@ export async function listSellableCatalog(
   filters: SellableCatalogFilters,
   pagination: Pagination,
 ): Promise<Paginated<SellableCatalogProduct>> {
-  const where = and(
-    ...sellableCatalogConditions(tenantId, filters, productOrModelShownInCatalog()),
-  );
+  const offered =
+    filters.includeModels === true ? productOrModelShownInCatalog() : OFFERED_ONE_BY_ONE;
+  const where = and(...sellableCatalogConditions(tenantId, filters, offered));
   // The count and the page are independent reads: run them together.
   const [[totalRow], rows] = await Promise.all([
     database
