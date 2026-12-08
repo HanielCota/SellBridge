@@ -59,7 +59,7 @@ function invalidPrice(cause: MercadoLivreCause): string {
 
 const GTIN_REFUSED = "O código de barras (GTIN) do cadastro do fornecedor não foi aceito.";
 const PICTURE_UNREACHABLE =
-  "O Mercado Livre não conseguiu baixar uma das fotos do produto. Tente publicar de novo; se continuar, fale com o suporte.";
+  "O Mercado Livre não conseguiu baixar uma das fotos. Clique em Tentar de novo daqui a pouco.";
 const LONG_ATTRIBUTE = "Um campo da ficha técnica do cadastro do fornecedor é longo demais.";
 
 export const DESCRIPTION_NOT_PLAIN_TEXT =

@@ -23,6 +23,19 @@ describe("explainMercadoLivreError", () => {
     );
   });
 
+  it("asks to retry when Mercado Livre could not download a picture, without sending to support", () => {
+    const body = {
+      message: "Validation error",
+      error: "validation_error",
+      status: 400,
+      cause: [{ type: "error", code: "item.pictures.unavailable", message: "Picture unavailable" }],
+    };
+
+    expect(explainMercadoLivreError(body, 400)).toBe(
+      "O Mercado Livre não conseguiu baixar uma das fotos. Clique em Tentar de novo daqui a pouco.",
+    );
+  });
+
   it("asks for a more descriptive title", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.shortTitle, 400)).toBe(
       "O título é curto demais para o Mercado Livre. " +
