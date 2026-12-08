@@ -322,7 +322,7 @@ function ShopeeLabelSlow({ renew }: { renew: LabelRenewal }) {
         <p className="font-medium">A Shopee está demorando mais que o normal</p>
         <p>
           Conferimos por 10 minutos e a etiqueta ainda não saiu. O suporte do SellBridge já foi
-          avisado. Peça a etiqueta de novo: a Shopee começa uma nova, e esta janela volta a conferir
+          avisado. Gere a etiqueta de novo: a Shopee faz uma nova, e esta janela volta a conferir
           sozinha.
         </p>
       </output>
@@ -333,7 +333,7 @@ function ShopeeLabelSlow({ renew }: { renew: LabelRenewal }) {
         disabled={renew.pending}
         onClick={renew.ask}
       >
-        {renew.pending ? "Pedindo a etiqueta…" : "Pedir a etiqueta de novo"}
+        {renew.pending ? "Gerando a etiqueta…" : "Gerar a etiqueta de novo"}
       </Button>
       <p>
         Se ainda assim não sair, envie o arquivo da etiqueta ou toque em Continuar sem a etiqueta e

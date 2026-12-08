@@ -22,7 +22,7 @@ describe("labelWaitingPage", () => {
     const page = labelWaitingPage({ form, action: ACTION });
 
     expect(page).toContain("A Shopee está demorando mais que o normal");
-    expect(page).toContain("Pedir a etiqueta de novo");
+    expect(page).toContain("Gerar a etiqueta de novo");
     expect(page).toContain('<input type="hidden" name="tentativa" value="1">');
     expect(page).toContain('<input type="hidden" name="pedir_de_novo" value="1">');
     expect(page).not.toContain("form.submit()");

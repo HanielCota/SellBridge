@@ -67,7 +67,7 @@ const CLOCK_ICON = `<svg ${SVG_ATTRIBUTES} stroke-width="2"><circle cx="12" cy="
 
 const RETRY_SCRIPT = `(function(){var form=document.querySelector("form");var button=form.querySelector("button");var seconds=document.querySelector("[data-seconds]");var left=${LABEL_RETRY_INTERVAL_IN_SECONDS};function send(){if(button.disabled){return;}button.disabled=true;button.textContent="Conferindo…";form.submit();}form.addEventListener("submit",function(event){event.preventDefault();send();});var timer=setInterval(function(){left-=1;if(left<=0){clearInterval(timer);send();return;}seconds.textContent=String(left);},1000);})();`;
 
-const SUBMIT_ONCE = `document.querySelector("form").addEventListener("submit",function(event){var button=event.target.querySelector("button");if(button.disabled){event.preventDefault();return;}button.disabled=true;button.textContent="Pedindo a etiqueta…";});`;
+const SUBMIT_ONCE = `document.querySelector("form").addEventListener("submit",function(event){var button=event.target.querySelector("button");if(button.disabled){event.preventDefault();return;}button.disabled=true;button.textContent="Gerando a etiqueta…";});`;
 
 export interface LabelWaiting {
   /** The fields of the label request, sent again as they were. */
@@ -93,10 +93,10 @@ function slowLabelPage(waiting: LabelWaiting): string {
 <h1>A Shopee está demorando mais que o normal</h1>
 <p>Conferimos por 10 minutos e a etiqueta ainda não saiu. O suporte do SellBridge já foi avisado.</p></div>
 <ol class="steps">
-<li><span class="dot">1</span><span>Toque em Pedir a etiqueta de novo: a Shopee começa uma etiqueta nova, e esta aba volta a conferir sozinha.</span></li>
+<li><span class="dot">1</span><span>Toque em Gerar a etiqueta de novo: a Shopee faz uma etiqueta nova, e esta aba volta a conferir sozinha.</span></li>
 <li><span class="dot">2</span><span>Se ainda assim não sair, imprima a etiqueta pela Central do Vendedor da Shopee, no pedido.</span></li>
 </ol>
-${retryForm(waiting, { attempt: 1, renew: true }, "Pedir a etiqueta de novo")}
+${retryForm(waiting, { attempt: 1, renew: true }, "Gerar a etiqueta de novo")}
 </div>`,
     SUBMIT_ONCE,
     WAITING_STYLE,
