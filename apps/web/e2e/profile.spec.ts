@@ -73,22 +73,27 @@ test("o cartão da conta abre o menu da conta", async ({ page }) => {
   await expect(page).toHaveURL(/\/perfil/);
 });
 
-test("guarda a escolha de aviso no sino entre visitas, sem e-mail para o revendedor", async ({
+test("guarda as escolhas de aviso entre visitas, com o e-mail desligado até a pessoa ligar", async ({
   page,
 }) => {
   await signUp(page, "Revendedor Avisos");
   await expect(page).toHaveURL(/\/onboarding/);
   await gotoHydrated(page, "/configuracoes?secao=notificacoes");
-  // Every reseller notice lives in the bell only, so the e-mail column has no switch.
-  await expect(page.getByRole("switch", { name: "E-mail: Loja desconectada" })).toHaveCount(0);
-  await expect(page.getByRole("switch", { name: "E-mail: Venda paga" })).toHaveCount(0);
+  // Notice e-mail is opt-in: every switch is offered and starts off.
+  const storeEmail = page.getByRole("switch", { name: "E-mail: Loja desconectada" });
+  await expect(storeEmail).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "E-mail: Venda paga" })).not.toBeChecked();
   await expect(page.getByRole("switch", { name: "No app: Pedido entregue" })).toBeChecked();
   const storeInApp = page.getByRole("switch", { name: "No app: Loja desconectada" });
   await expect(storeInApp).toBeChecked();
 
   await storeInApp.click();
   await expect(storeInApp).not.toBeChecked();
+  await storeEmail.click();
+  await expect(storeEmail).toBeChecked();
   await page.waitForLoadState("networkidle");
   await gotoHydrated(page, "/configuracoes?secao=notificacoes");
   await expect(page.getByRole("switch", { name: "No app: Loja desconectada" })).not.toBeChecked();
+  await expect(page.getByRole("switch", { name: "E-mail: Loja desconectada" })).toBeChecked();
+  await expect(page.getByRole("switch", { name: "E-mail: Venda paga" })).not.toBeChecked();
 });

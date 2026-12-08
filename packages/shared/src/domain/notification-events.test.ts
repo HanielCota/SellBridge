@@ -4,6 +4,7 @@ import { notificationContentSchema } from "./notification-content.ts";
 import {
   channelEnabled,
   NOTIFICATION_EVENTS,
+  type NotificationEventName,
   invoiceAttentionContent,
   invoiceAuthorizedContent,
   listingFailedContent,
@@ -24,7 +25,10 @@ const sale = {
   itemCount: 3,
 };
 
-const BELL_ONLY_FOR_TEAM = new Set(["ticket_created", "receiving_account_waiting"]);
+const BELL_ONLY_FOR_TEAM = new Set<NotificationEventName>([
+  "ticket_created",
+  "receiving_account_waiting",
+]);
 
 describe("channelEnabled", () => {
   it("uses the event default when the person never chose", () => {
@@ -41,8 +45,15 @@ describe("channelEnabled", () => {
     expect(channelEnabled("invoice_authorized", "push", true)).toBe(false);
   });
 
-  it.each(NOTIFICATION_EVENTS)("never e-mails %s, even to who had switched it on", (event) => {
-    expect(channelEnabled(event, "email", undefined)).toBe(false);
+  it.each(NOTIFICATION_EVENTS.filter((event) => !BELL_ONLY_FOR_TEAM.has(event)))(
+    "keeps e-mail of %s off until the person turns it on",
+    (event) => {
+      expect(channelEnabled(event, "email", undefined)).toBe(false);
+      expect(channelEnabled(event, "email", true)).toBe(true);
+    },
+  );
+
+  it.each([...BELL_ONLY_FOR_TEAM])("never e-mails the team-only %s", (event) => {
     expect(channelEnabled(event, "email", true)).toBe(false);
   });
 
@@ -103,7 +114,7 @@ describe("every event renders valid content", () => {
 });
 
 describe("invoice authorized notice", () => {
-  it("reaches the reseller in the bell only, opening the order with the note", () => {
+  it("reaches the reseller in the bell, with e-mail off until turned on, opening the order", () => {
     const content = invoiceAuthorizedContent({
       orderId: "o-1",
       shipmentId: "8a6e0804-2bd0-4672-b79a-d4b259a1b2a0",
@@ -120,7 +131,7 @@ describe("invoice authorized notice", () => {
 });
 
 describe("invoice attention notice", () => {
-  it("tells the supplier in the bell only, opening the orders with a problem", () => {
+  it("tells the supplier in the bell, with e-mail off until turned on", () => {
     const content = invoiceAttentionContent({ externalOrderId: "2000001" });
 
     expect(content.subject).toBe("Nota fiscal com problema: pedido #2000001");

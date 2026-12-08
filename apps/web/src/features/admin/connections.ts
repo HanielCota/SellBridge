@@ -137,3 +137,41 @@ export function storeConnectionState(store: {
   }
   return { label: "Precisa reconectar", tone: "danger", problem: true };
 }
+
+/** Days of sales read against their notices, on the platform cards and each store. */
+export const ORDER_NOTICE_WINDOW_DAYS = 7;
+const DAY_MILLISECONDS = 24 * HOUR_MILLISECONDS;
+
+/** The start of the sales window. */
+export function ordersWindowStart(now: Date): Date {
+  return new Date(now.getTime() - ORDER_NOTICE_WINDOW_DAYS * DAY_MILLISECONDS);
+}
+
+/**
+ * What a store's "last notice" line says. A store that never sold gets no notice, so "none yet" is
+ * not a fault; a sale the periodic check brought with no notice after it is.
+ */
+export type StoreNoticeState =
+  | { kind: "notice"; at: Date }
+  | { kind: "missed"; at: Date; lastNoticeAt: Date | null }
+  | { kind: "no_sales" }
+  | { kind: "never" };
+
+export function storeNoticeState(store: {
+  lastWebhookAt: Date | null;
+  lastOrderAt: Date | null;
+  lastOrderWithoutNoticeAt: Date | null;
+}): StoreNoticeState {
+  const missedAt = store.lastOrderWithoutNoticeAt;
+  const noticeAt = store.lastWebhookAt;
+  if (missedAt !== null && (noticeAt === null || noticeAt < missedAt)) {
+    return { kind: "missed", at: missedAt, lastNoticeAt: noticeAt };
+  }
+  if (noticeAt !== null) {
+    return { kind: "notice", at: noticeAt };
+  }
+  if (store.lastOrderAt === null) {
+    return { kind: "no_sales" };
+  }
+  return { kind: "never" };
+}
