@@ -11,6 +11,7 @@ import { countRecentUnitsSold } from "./product-heat.ts";
 import {
   productOfferedInCatalog,
   publicSupplier,
+  supplierActiveForResellers,
   supplierOpenToResellers,
   supplierReceivingRuleMet,
 } from "./sql/sellable.ts";
@@ -64,7 +65,7 @@ async function findStarterSupplierId(database: Database, tenantId: string): Prom
       and(
         eq(suppliers.id, tenantProfile.starterSupplierId),
         publicSupplier(),
-        supplierOpenToResellers(),
+        supplierActiveForResellers(),
         supplierReceivingRuleMet(),
       ),
     )
@@ -85,10 +86,12 @@ async function findScopeSuppliers(
     .select({
       id: suppliers.id,
       name: suppliers.name,
-      // A supplier the receiving rule hides reads as paused, like one the platform turned off.
-      active: sql<boolean>`(${suppliers.active} and ${supplierReceivingRuleMet()})`.mapWith(
-        Boolean,
-      ),
+      // A supplier the receiving rule hides, or one that closed its store, reads as paused, like
+      // one the platform turned off.
+      active:
+        sql<boolean>`(${suppliers.active} and ${suppliers.salesClosedAt} is null and ${supplierReceivingRuleMet()})`.mapWith(
+          Boolean,
+        ),
     })
     .from(suppliers)
     .where(and(inArray(suppliers.id, [...supplierIds]), publicSupplier()));
