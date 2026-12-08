@@ -33,6 +33,8 @@ process.env.BUYER_QUESTIONS_ENABLED = "true";
 // seed the connection and the catalog read instead of going through Bling.
 process.env.BLING_CLIENT_ID = "e2e-bling-client";
 process.env.BLING_CLIENT_SECRET = "e2e-bling-secret";
+// A test-only value for the admin AI costs tab; production sets its own in Coolify.
+process.env.ADMIN_AI_COSTS_PASSWORD = "e2e-ai-costs-password";
 
 process.env.E2E_MARKETPLACE_SECRET ??= randomBytes(32).toString("hex");
 
