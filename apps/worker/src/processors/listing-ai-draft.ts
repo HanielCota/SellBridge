@@ -27,6 +27,7 @@ import {
   photoUnlikeEarlier,
   SAME_SCENE_TOO_SIMILAR_BELOW,
 } from "./listing-ai-photo-check.ts";
+import { writeListingTitle } from "./listing-ai-title.ts";
 
 const DESCRIPTION_APPROACHES = [
   "Start with the product's main function and organize the supporting details by topic.",
@@ -191,6 +192,10 @@ async function generate(dependencies: ListingAiDraftDependencies, draft: DraftJo
 
   if (draft.kind === "description") {
     return describe(provider, draft);
+  }
+
+  if (draft.kind === "title") {
+    return writeListingTitle(dependencies.database, provider, draft);
   }
 
   const download = dependencies.downloadImage ?? downloadPublicImage(resolveHostWithDns);
