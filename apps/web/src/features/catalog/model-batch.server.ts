@@ -1,5 +1,8 @@
 import type { BulkPublishSkip } from "@sellbridge/shared/bulk-publish-plan";
-import { createGridListingForTenant } from "@/features/listings/grid-listing-commands.server";
+import {
+  type GridListingOutcome,
+  prepareGridListingForTenant,
+} from "@/features/listings/grid-listing-commands.server";
 import type { ModelGroup } from "./bulk-listing-groups";
 
 export interface ModelBatchOutcome {
@@ -22,7 +25,7 @@ export async function publishModelGroups(
     storeConnectionIds: readonly string[];
   },
 ): Promise<ModelBatchOutcome> {
-  const outcome: ModelBatchOutcome = { published: 0, skipped: [], targetIds: [] };
+  const prepared: (() => Promise<GridListingOutcome>)[] = [];
   for (const group of input.groups) {
     const combinationPrices = group.productIds.flatMap((supplierProductId) => {
       const priceCents = input.priceOf.get(supplierProductId);
@@ -32,13 +35,19 @@ export async function publishModelGroups(
     if (first === undefined) {
       throw new Error(`Model ${group.modelId} reached publishing without a price`);
     }
-    const created = await createGridListingForTenant(tenantId, {
+    const publish = await prepareGridListingForTenant(tenantId, {
       modelId: group.modelId,
       priceCents: first.priceCents,
       combinationPrices,
       supplierProductIds: group.productIds,
       storeConnectionIds: [...input.storeConnectionIds],
     });
+    prepared.push(publish);
+  }
+
+  const outcome: ModelBatchOutcome = { published: 0, skipped: [], targetIds: [] };
+  for (const publish of prepared) {
+    const created = await publish();
     outcome.published += created.published;
     outcome.targetIds.push(...created.targetIds);
     outcome.skipped.push(
