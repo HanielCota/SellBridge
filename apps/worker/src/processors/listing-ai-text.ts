@@ -18,6 +18,7 @@ import {
 } from "@sellbridge/shared/listing-ai";
 import { isSupplierText } from "@sellbridge/shared/listing-ai-title";
 import { logger } from "@sellbridge/shared/logger";
+import { fitListingTitle } from "@sellbridge/shared/schemas";
 import { UnrecoverableError } from "bullmq";
 import type { ListingAiProviderKeys } from "../lib/listing-ai-provider.ts";
 import { GROUP_TITLE_POSITION, PRODUCT_TITLE_POSITION } from "./listing-ai-title.ts";
@@ -268,7 +269,9 @@ export async function prepareAiText(
   dependencies: AiTextDependencies,
   publication: TextPublication,
 ): Promise<AiTextOutcome> {
-  const needsTitle = isSupplierText(publication.listingTitle, publication.supplierTitle);
+  const needsTitle =
+    isSupplierText(publication.listingTitle, publication.supplierTitle) ||
+    isSupplierText(publication.listingTitle, fitListingTitle(publication.supplierTitle));
   const needsDescription = isSupplierText(
     publication.listingDescription,
     publication.supplierDescription,

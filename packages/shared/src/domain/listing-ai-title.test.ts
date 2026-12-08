@@ -97,8 +97,8 @@ describe("aiTitleRefusal", () => {
 });
 
 describe("isSupplierText", () => {
-  it("treats the supplier's title cut to the limit as the supplier's", () => {
-    expect(isSupplierText("Kit 10 Panos de Prato Algodão Feminino", SOURCE)).toBe(true);
+  it("preserves a deliberate edit that keeps only the beginning of the supplier title", () => {
+    expect(isSupplierText("Kit 10 Panos de Prato Algodão Feminino", SOURCE)).toBe(false);
   });
 
   it("treats the supplier's text without its emojis as the supplier's", () => {

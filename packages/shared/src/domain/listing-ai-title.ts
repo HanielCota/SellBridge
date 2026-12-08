@@ -222,11 +222,7 @@ function comparableText(text: string): string {
   return removeEmojis(text).replace(/\s+/g, " ").trim();
 }
 
-/**
- * Whether a listing still carries the supplier's text: the same text, or its beginning (titles
- * and descriptions are cut to the marketplace limit). Anything else is the AI's or the
- * reseller's own and is kept.
- */
+/** Whether the listing is empty or carries the supplier's text after form normalization. */
 export function isSupplierText(listingText: string, supplierText: string): boolean {
   const listing = comparableText(listingText);
 
@@ -234,5 +230,5 @@ export function isSupplierText(listingText: string, supplierText: string): boole
     return true;
   }
 
-  return comparableText(supplierText).startsWith(listing);
+  return comparableText(supplierText) === listing;
 }
