@@ -5,19 +5,20 @@ import {
   getMercadoLivreLabels,
   getMercadoLivreShipping,
   getShopeeShippingLabel,
+  getShopeeShippingLabels,
   getTikTokShopShippingLabel,
   readShopeePickupOptions,
   sendMercadoLivreSaleInvoice,
   uploadShopeeSaleInvoice,
-  type MercadoLivreLabelFile,
   type PrintedLabel,
   type StoreCredentials,
 } from "@sellbridge/marketplaces";
 import type { LabelFormat } from "@sellbridge/shared/schemas";
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
 import {
-  BATCH_LABEL_MARKETPLACE,
+  ZPL_LABEL_MARKETPLACE,
   individualLabelMessage,
+  isBatchLabelMarketplace,
   isLabelMarketplace,
 } from "@sellbridge/shared/supplier-order-labels";
 import { findOnBehalfLabelParcels, findOrderLabelParcels } from "@sellbridge/database/repositories";
@@ -162,7 +163,7 @@ export async function loadMarketplaceLabel(
     throw conflictError("Gere a etiqueta da Shopee pelo botão da página do pedido.");
   }
 
-  if (access.marketplace !== BATCH_LABEL_MARKETPLACE) {
+  if (access.marketplace !== ZPL_LABEL_MARKETPLACE) {
     return pdfLabel(access, ask);
   }
 
@@ -247,22 +248,37 @@ export async function shopeePickupStep(
   return { kind: "confirm", confirmation: { ...order, choice } };
 }
 
+/** One file of a store's batch: all its labels, or one carrier's for Shopee. */
+export interface StoreLabelFile {
+  /** Shopee prints together only the labels of one carrier; null for Mercado Livre. */
+  carrier: string | null;
+  format: LabelFormat;
+  bytes: Uint8Array<ArrayBuffer>;
+  labelCount: number;
+}
+
 /** What a batch of one store's labels gave, in this system's order ids. */
 export interface StoreLabelBatch {
-  file: MercadoLivreLabelFile | null;
+  files: StoreLabelFile[];
   printed: PrintedLabel[];
   refused: { orderId: string; error: unknown }[];
+}
+
+/** How a batch of labels is asked for. */
+export interface BatchLabelAsk {
+  readonly format: LabelFormat;
+  /** Ask Shopee for new documents over the ones it left processing. */
+  readonly renewDocument: boolean;
 }
 
 type LabelCheck =
   | { kind: "allowed"; orderId: string; access: LabelAccess }
   | { kind: "refused"; orderId: string; error: unknown };
 
-/** Batches are Mercado Livre's: one `shipment_labels` call prints a whole store at once. */
 async function labelCheck(tenantId: string, orderId: string): Promise<LabelCheck> {
   try {
     const access = await labelAccess(tenantId, orderId);
-    if (access.marketplace !== BATCH_LABEL_MARKETPLACE) {
+    if (!isBatchLabelMarketplace(access.marketplace)) {
       return {
         kind: "refused",
         orderId,
@@ -277,14 +293,62 @@ async function labelCheck(tenantId: string, orderId: string): Promise<LabelCheck
   }
 }
 
+type AllowedCheck = Extract<LabelCheck, { kind: "allowed" }>;
+
+async function mercadoLivreBatch(
+  store: StoreCredentials,
+  externalOrderIds: readonly string[],
+  format: LabelFormat,
+): Promise<StoreLabelBatch> {
+  const batch = await getMercadoLivreLabels(mercadoLivreApiConfig, store, externalOrderIds, format);
+  const files =
+    batch.file === null ? [] : [{ carrier: null, ...batch.file, labelCount: batch.printed.length }];
+  return { files, printed: batch.printed, refused: batch.refused };
+}
+
+async function shopeeBatch(
+  store: StoreCredentials,
+  externalOrderIds: readonly string[],
+  ask: BatchLabelAsk,
+): Promise<StoreLabelBatch> {
+  if (ask.format !== "pdf") {
+    const error = conflictError(
+      "A Shopee entrega a etiqueta só em PDF. Para imprimir esta, escolha a impressora comum.",
+    );
+    return {
+      files: [],
+      printed: [],
+      refused: externalOrderIds.map((orderId) => ({ orderId, error })),
+    };
+  }
+  const batch = await getShopeeShippingLabels(shopeeApiConfig, store, externalOrderIds, {
+    renewDocument: ask.renewDocument,
+  });
+  return {
+    files: batch.files.map((file) => ({
+      carrier: file.carrier,
+      format: "pdf",
+      bytes: file.bytes,
+      labelCount: file.parcels.length,
+    })),
+    printed: batch.files.flatMap((file) =>
+      file.parcels.map((parcel) => ({ orderId: parcel.orderId, shipmentId: parcel.packageId })),
+    ),
+    refused: [...batch.refused],
+  };
+}
+
 /**
- * The labels of several orders of one reseller store in a single file. An order that fails a
- * check, or whose label the marketplace refuses, is reported and never fails the others.
+ * The labels of several orders of one reseller store: one file for Mercado Livre, one per carrier
+ * for Shopee. An order that fails a check, or whose label the marketplace refuses, is reported
+ * and never fails the others.
+ *
+ * @throws {AppError} CONFLICT when the orders are not all of one store.
  */
 export async function loadMarketplaceLabels(
   tenantId: string,
   orderIds: readonly string[],
-  format: LabelFormat,
+  ask: BatchLabelAsk,
 ): Promise<StoreLabelBatch> {
   const checks = await Promise.all(
     orderIds.map(async (orderId) => await labelCheck(tenantId, orderId)),
@@ -295,22 +359,17 @@ export async function loadMarketplaceLabels(
   );
   const [first] = allowed;
   if (first === undefined) {
-    return { file: null, printed: [], refused };
+    return { files: [], printed: [], refused };
   }
   if (
     allowed.some((check) => check.access.store.externalShopId !== first.access.store.externalShopId)
   )
     throw conflictError("Imprima juntas só as etiquetas de uma mesma loja");
+  const batch = await storeBatch(first, allowed, ask);
   const orderIdByExternal = new Map(
     allowed.map((check) => [check.access.externalOrderId, check.orderId]),
   );
-  const batch = await getMercadoLivreLabels(
-    mercadoLivreApiConfig,
-    first.access.store,
-    allowed.map((check) => check.access.externalOrderId),
-    format,
-  );
-  // Mercado Livre answers with the ids it was asked for: any other id is a bug, never skipped.
+  // The marketplace answers with the ids it was asked for: any other id is a bug, never skipped.
   const internal = (externalOrderId: string) => {
     const orderId = orderIdByExternal.get(externalOrderId);
     if (orderId === undefined) {
@@ -319,13 +378,25 @@ export async function loadMarketplaceLabels(
     return orderId;
   };
   return {
-    file: batch.file,
+    files: batch.files,
     printed: batch.printed.map((label) => ({ ...label, orderId: internal(label.orderId) })),
     refused: [
       ...refused,
       ...batch.refused.map((item) => ({ orderId: internal(item.orderId), error: item.error })),
     ],
   };
+}
+
+async function storeBatch(
+  first: AllowedCheck,
+  allowed: readonly AllowedCheck[],
+  ask: BatchLabelAsk,
+): Promise<StoreLabelBatch> {
+  const externalOrderIds = allowed.map((check) => check.access.externalOrderId);
+  if (first.access.marketplace === "shopee") {
+    return await shopeeBatch(first.access.store, externalOrderIds, ask);
+  }
+  return await mercadoLivreBatch(first.access.store, externalOrderIds, ask.format);
 }
 
 /**
