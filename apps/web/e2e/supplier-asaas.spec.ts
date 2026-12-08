@@ -77,9 +77,9 @@ async function asaasChargesOf(page: Page, reference: string): Promise<FakeAsaasC
  * fake Asaas receives the Pix and the dialog closes by itself once the notice arrives.
  */
 async function payByPixInDialog(reseller: Page, shipmentId: string): Promise<void> {
-  await reseller.getByRole("button", { name: "Pagar com Pix" }).click();
+  await reseller.getByRole("button", { name: /^Pagar R$ .+ no Pix$/ }).click();
   const dialog = reseller.getByRole("dialog", { name: "Pagar com Pix" });
-  await expect(dialog.getByRole("img", { name: /QR code do Pix de R\$\s80,00/ })).toBeVisible();
+  await expect(dialog.getByRole("img", { name: /QR code do Pix de R\$\s80,99/ })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Copiar código Pix" })).toBeVisible();
   await expect(dialog.getByText(/asaas/i)).toHaveCount(0);
   const [payment] = await database
@@ -235,7 +235,7 @@ test("o fornecedor abre a conta Asaas e o revendedor paga com o dinheiro protegi
   await expect(reseller.getByText(/boleto/i)).toHaveCount(0);
   await payByPixInDialog(reseller, sale.shipmentId);
   await expect(reseller.getByText(/Fornecedor pago ·/)).toBeVisible();
-  await expect(reseller.getByText("R$ 80,00 pagos por Pix.")).toBeVisible();
+  await expect(reseller.getByText("R$ 80,99 pagos por Pix.")).toBeVisible();
   await reseller.context().close();
 
   const [payment] = await database
@@ -295,10 +295,10 @@ test("o revendedor troca o Pix pelo cartão e o Asaas nunca oferece boleto", asy
   const reseller = await (await browser.newContext({ locale: "pt-BR" })).newPage();
   await signIn(reseller, DEMO_USER);
   await gotoHydrated(reseller, `/pedidos/${sale.orderId}`);
-  await reseller.getByRole("button", { name: "Pagar com Pix" }).click();
+  await reseller.getByRole("button", { name: /^Pagar R$ .+ no Pix$/ }).click();
   await expect(reseller.getByRole("dialog", { name: "Pagar com Pix" })).toBeVisible();
   await reseller.keyboard.press("Escape");
-  await reseller.getByRole("button", { name: "Pagar com cartão" }).click();
+  await reseller.getByRole("button", { name: /^Pagar R$ .+ no cartão$/ }).click();
   const dialog = reseller.getByRole("dialog", { name: "Pagar com cartão" });
   await expect(dialog.getByText(/boleto|parcela|asaas/i)).toHaveCount(0);
   // The bank's check uses the account's contact: it comes filled and stays editable.
@@ -307,21 +307,21 @@ test("o revendedor troca o Pix pelo cartão e o Asaas nunca oferece boleto", asy
   await expect(dialog.getByLabel("CEP")).toHaveValue("01001-000");
   await expect(dialog.getByLabel("Número do endereço")).toHaveValue("10");
   await fillCard(dialog, "4111 1111 1111 1112");
-  await dialog.getByRole("button", { name: /^Pagar R\$\s80,00 à vista$/ }).click();
+  await dialog.getByRole("button", { name: /^Pagar R\$\s82,12 à vista$/ }).click();
   await expect(dialog.getByText("Confira o número do cartão")).toBeVisible();
   await fillCard(dialog, ASAAS_FIXTURE_REFUSED_CARD);
-  await dialog.getByRole("button", { name: /^Pagar R\$\s80,00 à vista$/ }).click();
+  await dialog.getByRole("button", { name: /^Pagar R\$\s82,12 à vista$/ }).click();
   await expect(
     dialog.getByText("O banco recusou o cartão. Confira os dados ou use outro cartão."),
   ).toBeVisible();
   // Closing forgets the typed card: it is not there when the dialog opens again.
   await reseller.keyboard.press("Escape");
-  await reseller.getByRole("button", { name: "Pagar com cartão" }).click();
+  await reseller.getByRole("button", { name: /^Pagar R$ .+ no cartão$/ }).click();
   await expect(dialog.getByLabel("Número do cartão")).toHaveValue("");
   await fillCard(dialog, "4111 1111 1111 1111");
-  await dialog.getByRole("button", { name: /^Pagar R\$\s80,00 à vista$/ }).click();
+  await dialog.getByRole("button", { name: /^Pagar R\$\s82,12 à vista$/ }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(reseller.getByText("R$ 80,00 pagos por cartão de crédito.")).toBeVisible();
+  await expect(reseller.getByText("R$ 82,12 pagos por cartão de crédito.")).toBeVisible();
   await reseller.context().close();
   await restoreHolder();
 
@@ -362,8 +362,10 @@ test("a parte do SellBridge sai só do valor dos produtos, nunca do frete", asyn
     platformFeeCents: 320,
     platformFeeBasisPoints: 400,
   });
+  // The reseller pays the Pix fee on top; the 4% stays on the products only.
+  expect(payment?.payerFeeCents).toBe(99);
   expect(charges.map((charge) => [charge.value, charge.split])).toEqual([
-    [80, [{ walletId: expect.any(String), fixedValue: 3.2 }]],
+    [80.99, [{ walletId: expect.any(String), fixedValue: 3.2 }]],
   ]);
 });
 
@@ -485,7 +487,7 @@ test("a devolução de um Pix que o Asaas recusa vai para a equipe e o revendedo
   await signIn(reseller, DEMO_USER);
   await gotoHydrated(reseller, `/pedidos/${sale.orderId}`);
   await payByPixInDialog(reseller, sale.shipmentId);
-  await expect(reseller.getByText("R$ 80,00 pagos por Pix.")).toBeVisible();
+  await expect(reseller.getByText("R$ 80,99 pagos por Pix.")).toBeVisible();
 
   // The parcel is cancelled before the supplier accepts: the rule gives the money back.
   await database
@@ -495,14 +497,14 @@ test("a devolução de um Pix que o Asaas recusa vai para a equipe e o revendedo
   const { outcome, problem } = await settleLikeTheWorker(baseURL ?? "", sale.shipmentId);
   expect(outcome).toEqual({ kind: "refund_refused" });
   expect(problem?.message).toMatch(
-    /^Devolução manual: o Asaas não devolveu sozinho R\$\s80,00 pagos por Pix\. Alguém da equipe devolve ao revendedor pelo Asaas até \d{2}\/\d{2}\/\d{4}/,
+    /^Devolução manual: o Asaas não devolveu sozinho R\$\s80,99 pagos por Pix\. Alguém da equipe devolve ao revendedor pelo Asaas até \d{2}\/\d{2}\/\d{4}/,
   );
 
   const admin = await (await browser.newContext({ locale: "pt-BR" })).newPage();
   await signIn(admin, ADMIN_USER);
   await gotoHydrated(admin, `/admin/problemas/${problem?.id}`);
   await expect(
-    admin.getByRole("heading", { name: "Devolução manual de R$ 80,00", exact: true }),
+    admin.getByRole("heading", { name: "Devolução manual de R$ 80,99", exact: true }),
   ).toBeVisible();
   await expect(
     admin.getByText(/Devolva até \d{2}\/\d{2}\/\d{4}\. Depois dessa data/),
@@ -514,14 +516,14 @@ test("a devolução de um Pix que o Asaas recusa vai para a equipe e o revendedo
   await gotoHydrated(reseller, `/pedidos/${sale.orderId}`);
   await expect(
     reseller.getByText(
-      /O envio foi cancelado\. Quem devolve os R\$\s80,00 é a equipe do SellBridge\./,
+      /O envio foi cancelado\. Quem devolve os R\$\s80,99 é a equipe do SellBridge\./,
     ),
   ).toBeVisible();
   await expect(reseller.getByText(/não aceitou devolver/)).toHaveCount(0);
   await reseller.getByRole("link", { name: "Pedir a devolução à equipe" }).click();
   await expect(reseller.getByRole("heading", { name: "Novo chamado" })).toBeVisible();
   await expect(reseller.getByRole("textbox").first()).toHaveValue(
-    /Quero de volta os R\$\s80,00 que paguei ao fornecedor no pedido E2E-AS-/,
+    /Quero de volta os R\$\s80,99 que paguei ao fornecedor no pedido E2E-AS-/,
   );
   await reseller.getByRole("button", { name: "Enviar chamado" }).click();
   await expect(reseller).toHaveURL(/\/suporte\/[0-9a-f-]{36}/);
@@ -540,7 +542,7 @@ test("a devolução de um Pix que o Asaas recusa vai para a equipe e o revendedo
   // The team's own ticket page, not the reseller's: it opens the conversation the reseller sent.
   await expect(admin).toHaveURL(new RegExp(`/admin/chamados${ticketUrl.replace("/suporte", "")}`));
   await expect(
-    admin.getByText(/Quero de volta os R\$\s80,00 que paguei ao fornecedor/).first(),
+    admin.getByText(/Quero de volta os R\$\s80,99 que paguei ao fornecedor/).first(),
   ).toBeVisible();
   await reseller.context().close();
   await admin.context().close();
