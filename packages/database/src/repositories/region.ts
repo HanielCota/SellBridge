@@ -11,6 +11,7 @@ import type { Database, DatabaseExecutor } from "../client.ts";
 import { isUniqueViolation } from "../postgres-errors.ts";
 import { suppliers, tenantProfile } from "../schema/index.ts";
 import { publicSupplier, supplierActiveForResellers } from "./sql/sellable.ts";
+import { assertSupplierStoreOpen } from "./store-suppliers.ts";
 
 /** Who sells as a company: CNPJ (digits), legal name and the data its NF-e carries. */
 export interface HolderCompany {
@@ -268,6 +269,21 @@ export async function saveStarterSupplier(
   await saveProductSourceChoice(database, tenantId, { mode: "suppliers", supplierId });
 }
 
+/** Keeps an earlier pick of a supplier that closed its store; refuses picking it anew. */
+async function assertPickableWhileClosed(
+  executor: DatabaseExecutor,
+  tenantId: string,
+  supplierId: string,
+): Promise<void> {
+  const [profile] = await executor
+    .select({ starterSupplierId: tenantProfile.starterSupplierId })
+    .from(tenantProfile)
+    .where(eq(tenantProfile.tenantId, tenantId))
+    .limit(1);
+  if (profile?.starterSupplierId === supplierId) return;
+  await assertSupplierStoreOpen(executor, supplierId);
+}
+
 /** Changes future setup defaults without rewriting existing stores, listings, or orders. */
 export async function saveProductSourceChoice(
   database: Database,
@@ -287,6 +303,7 @@ export async function saveProductSourceChoice(
         throw notFoundError(
           "Este fornecedor não está mais ativo. Escolha outro na lista de fornecedores.",
         );
+      await assertPickableWhileClosed(transaction, tenantId, supplierId);
     }
     await upsertTenantProfile(transaction, {
       tenantId,

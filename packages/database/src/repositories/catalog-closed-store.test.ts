@@ -4,8 +4,12 @@ import {
   createTestDatabase,
   createTestSupplierProduct,
   createTestTenants,
+  testStoreInput,
 } from "../testing/fixtures.ts";
 import { SUPPLIER_STORE_CLOSED_MESSAGE } from "./catalog-closed-store.ts";
+import { saveStarterSupplier } from "./region.ts";
+import { addStoreSupplier, SUPPLIER_STORE_CLOSED_PICK_MESSAGE } from "./store-suppliers.ts";
+import { upsertStoreConnection } from "./stores.ts";
 import { setSupplierStoreOpen } from "./supplier-store-open.ts";
 import {
   getDirectorySupplier,
@@ -106,5 +110,30 @@ describe("catalog while the supplier's store is closed", () => {
     });
 
     expect(linked.map((item) => item.id)).toEqual([product.productId]);
+  });
+
+  it("refuses picking a closed supplier anew but keeps the shops that already sell it", async () => {
+    const sold = await newProduct();
+    const fresh = await newProduct();
+    const store = await upsertStoreConnection(
+      database,
+      testStoreInput(tenantId, `shop-closed-${randomUUID().slice(0, 8)}`),
+    );
+    const storeInput = { tenantId, storeConnectionId: store.id };
+    await addStoreSupplier(database, { ...storeInput, supplierId: sold.supplierId });
+    await saveStarterSupplier(database, tenantId, sold.supplierId);
+    await setSupplierStoreOpen(database, { supplierId: sold.supplierId, open: false, now });
+    await setSupplierStoreOpen(database, { supplierId: fresh.supplierId, open: false, now });
+
+    await expect(
+      addStoreSupplier(database, { ...storeInput, supplierId: fresh.supplierId }),
+    ).rejects.toThrow(SUPPLIER_STORE_CLOSED_PICK_MESSAGE);
+    await expect(saveStarterSupplier(database, tenantId, fresh.supplierId)).rejects.toThrow(
+      SUPPLIER_STORE_CLOSED_PICK_MESSAGE,
+    );
+    await expect(
+      addStoreSupplier(database, { ...storeInput, supplierId: sold.supplierId }),
+    ).resolves.toBeUndefined();
+    await expect(saveStarterSupplier(database, tenantId, sold.supplierId)).resolves.toBeUndefined();
   });
 });

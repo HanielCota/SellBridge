@@ -52,6 +52,45 @@ export async function assertActiveSupplier(
   }
 }
 
+/** What a reseller reads picking a supplier whose store is closed. */
+export const SUPPLIER_STORE_CLOSED_PICK_MESSAGE =
+  "Este fornecedor está com a loja fechada por um tempo e não pode ser escolhido agora. Escolha outro fornecedor ou tente de novo quando ele reabrir.";
+
+/**
+ * Refuses a new pick of a supplier whose store is closed.
+ *
+ * @throws {AppError} CONFLICT with `SUPPLIER_STORE_CLOSED_PICK_MESSAGE` when the store is closed.
+ */
+export async function assertSupplierStoreOpen(
+  executor: DatabaseExecutor,
+  supplierId: string,
+): Promise<void> {
+  const [closed] = await executor
+    .select({ id: suppliers.id })
+    .from(suppliers)
+    .where(and(eq(suppliers.id, supplierId), sql`${suppliers.salesClosedAt} is not null`))
+    .limit(1);
+  if (closed !== undefined) {
+    throw conflictError(SUPPLIER_STORE_CLOSED_PICK_MESSAGE);
+  }
+}
+
+/** A shop already selling the supplier keeps it while its store is closed; a new pick is refused. */
+async function assertOpenUnlessSold(executor: DatabaseExecutor, input: AssignStoreSupplierInput) {
+  const [sold] = await executor
+    .select({ supplierId: storeSuppliers.supplierId })
+    .from(storeSuppliers)
+    .where(
+      and(
+        eq(storeSuppliers.storeConnectionId, input.storeConnectionId),
+        eq(storeSuppliers.supplierId, input.supplierId),
+      ),
+    )
+    .limit(1);
+  if (sold !== undefined) return;
+  await assertSupplierStoreOpen(executor, input.supplierId);
+}
+
 /**
  * Makes `supplierId` the one supplier the shop sells, in place of the ones it had. Moving the
  * shop's existing listings off the previous supplier is the caller's job (it shows the impact
@@ -63,6 +102,7 @@ export async function assignStoreSupplier(
 ): Promise<void> {
   await database.transaction(async (executor) => {
     await assertActiveSupplier(executor, input.supplierId);
+    await assertOpenUnlessSold(executor, input);
     await linkStore(executor, input);
   });
 }
@@ -115,6 +155,7 @@ export async function addStoreSupplier(
 ): Promise<void> {
   await database.transaction(async (executor) => {
     await assertActiveSupplier(executor, input.supplierId);
+    await assertOpenUnlessSold(executor, input);
     const store = await lockStore(executor, input);
     await executor
       .insert(storeSuppliers)
@@ -259,6 +300,7 @@ export async function changeStoreSupplier(
 ): Promise<StoreSupplierChangeImpact> {
   return database.transaction(async (executor) => {
     await assertActiveSupplier(executor, input.supplierId);
+    await assertOpenUnlessSold(executor, input);
     await linkStore(executor, input);
     return stopTargets(executor, input, "other");
   });
