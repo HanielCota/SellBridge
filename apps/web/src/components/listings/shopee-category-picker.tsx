@@ -47,7 +47,7 @@ function CategoryOption({
   return (
     <label
       className={cn(
-        "flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl bg-card px-3 py-2.5 transition-shadow duration-150 ease-out motion-reduce:transition-none",
+        "relative flex min-h-11 cursor-pointer items-center gap-3 rounded-2xl bg-card px-3 py-2.5 transition-shadow duration-150 ease-out motion-reduce:transition-none",
         "has-[input:focus-visible]:ring-4 has-[input:focus-visible]:ring-ring/30",
         checked ? "ring-2 ring-brand-mark" : "ring-1 ring-border hover:ring-foreground/30",
       )}
