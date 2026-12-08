@@ -108,9 +108,10 @@ async function pickHeadphones(scope: Page) {
   await scope.getByRole("searchbox", { name: /Que produto é este/ }).fill("fone");
   const choice = scope.getByRole("radio", { name: /Fones de Ouvido/ });
   // The hidden radio is placed by its own card, so keyboard focus never scrolls the page away.
-  expect(await choice.evaluate((radio) => radio.offsetParent === radio.closest("label"))).toBe(
-    true,
+  const placedByCard = await choice.evaluate(
+    (radio) => radio instanceof HTMLElement && radio.offsetParent === radio.closest("label"),
   );
+  expect(placedByCard).toBe(true);
   await scope.getByText("Fones de Ouvido", { exact: true }).click();
   await expect(choice).toBeChecked();
 }
