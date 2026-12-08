@@ -41,11 +41,10 @@ import {
 const NO_OPERATIONS =
   "Escolha em Marca as naturezas de operação da venda à ordem (remessa e venda ao revendedor) e peça para tentar de novo.";
 const NO_RESELLER_COMPANY =
-  "O revendedor deste pedido não tem mais CNPJ no cadastro, e a venda à ordem precisa da empresa dele. Fale com o suporte do SellBridge.";
+  "O revendedor deste pedido não tem mais CNPJ no cadastro, e a venda à ordem precisa da empresa dele. Já estamos vendo com o revendedor.";
 const NO_RESELLER_ADDRESS =
-  "O cadastro da empresa do revendedor está sem endereço, e a nota de venda precisa dele. Fale com o suporte do SellBridge.";
-const NO_CITED_NOTE =
-  "A nota que esta precisa citar não foi encontrada. Fale com o suporte do SellBridge.";
+  "O cadastro da empresa do revendedor está sem endereço, e a nota de venda precisa dele. Já estamos vendo com o revendedor.";
+const NO_CITED_NOTE = "A nota que esta precisa citar não foi encontrada. Já estamos vendo.";
 
 /** Bling takes the operation's date and time in Brazil, "YYYY-MM-DD HH:mm:ss". */
 const DRAFT_NOT_CONFIRMED =

@@ -107,7 +107,7 @@ async function reportListingsHeldWithoutCredit(database: Database): Promise<numb
   if (creditRanOut && held > 0) {
     logger.error("listing_ai.listings_held_without_credit", {
       held,
-      reason: `IA sem crédito: ${heldListings(held)} esperando a foto da capa. Recarregue a conta da OpenAI; eles saem sozinhos depois.`,
+      reason: `IA sem crédito: ${heldListings(held)} esperando a foto da capa. Recarregue a conta da IA de imagem; eles saem sozinhos depois.`,
     });
   }
 
