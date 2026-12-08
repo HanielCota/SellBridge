@@ -5,7 +5,7 @@
 ## O que vale
 
 - O fornecedor recebe o preço dos produtos menos os 4% do SellBridge, tanto no Pix quanto no cartão.
-- A tarifa do Asaas é somada ao valor que o revendedor paga. O revendedor vê o total de cada forma de pagamento antes de pagar, por exemplo "Pagar R$ 58,56 no cartão" ou "Pagar R$ 57,89 no Pix" para R$ 56,90 em produtos.
+- A tarifa do Asaas é somada ao valor que o revendedor paga. O revendedor vê o total de cada forma de pagamento antes de pagar, por exemplo "Pagar R$ 58,55 no cartão" ou "Pagar R$ 57,89 no Pix" para R$ 56,90 em produtos.
 - A tarifa é calculada com a tabela da própria conta Asaas do fornecedor (`GET /v3/myAccount/fees/`), com a promoção enquanto ela vale. A tabela fica guardada por 15 minutos. Se o Asaas não responder, vale a tabela padrão publicada (Pix R$ 1,99; cartão 2,99% + R$ 0,49). Nesse caso o revendedor paga um pouco mais, e o fornecedor nunca recebe menos.
 - No cartão, a cobrança é o menor valor em centavos que, depois da tarifa, deixa ao fornecedor o preço inteiro dos produtos. Os 4% continuam calculados só sobre os produtos.
 - Se o Asaas cobrar um centavo a mais ou a menos que o calculado, a diferença fica com o fornecedor. O extrato mostra o valor real.

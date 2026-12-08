@@ -46,8 +46,8 @@ function assertRates(rates: PaymentFeeRates): void {
 }
 
 /**
- * The fee Asaas takes from a charge of this value, in cents; the card's percentage is rounded
- * half up to the cent, as Asaas did in the sandbox (R$ 102,53 at 1,99% + 0,49 left 100,00).
+ * The fee Asaas takes from a charge of this value, in cents; the card's percentage is cut
+ * down to the cent, as Asaas did in the sandbox (R$ 58,56 at 1,99% + 0,49 took 1,65, 08/12/2026).
  */
 export function asaasChargeFeeCents(
   valueCents: number,
@@ -58,7 +58,7 @@ export function asaasChargeFeeCents(
     return rates.pixFixedCents;
   }
   return (
-    Math.round((valueCents * rates.cardRateMillionths) / MILLIONTHS_PER_WHOLE) +
+    Math.floor((valueCents * rates.cardRateMillionths) / MILLIONTHS_PER_WHOLE) +
     rates.cardFixedCents
   );
 }
@@ -72,7 +72,7 @@ export function asaasChargeFeeCents(
  * @throws {InvalidPayerFeeError} When the amount or a rate is out of range.
  *
  * @example
- * payerFeeCents(5690, "CREDIT_CARD", { pixFixedCents: 99, cardRateMillionths: 19_900, cardFixedCents: 49 }); // 166
+ * payerFeeCents(5690, "CREDIT_CARD", { pixFixedCents: 99, cardRateMillionths: 19_900, cardFixedCents: 49 }); // 165
  */
 export function payerFeeCents(
   amountCents: number,

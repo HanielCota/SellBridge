@@ -36,16 +36,16 @@ describe("payerFeeCents", () => {
     expect(fee).toBe(253);
   });
 
-  test("charges R$ 58,56 by card for a R$ 56,90 product", () => {
+  test("charges R$ 58,55 by card for a R$ 56,90 product", () => {
     const fee = payerFeeCents(5690, "CREDIT_CARD", PROMO_RATES);
 
-    expect(5690 + fee).toBe(5856);
+    expect(5690 + fee).toBe(5855);
   });
 
   test("uses the standard rates when the account has no discount", () => {
     const fee = payerFeeCents(10_000, "CREDIT_CARD", STANDARD_ASAAS_FEE_RATES);
 
-    expect(fee).toBe(359);
+    expect(fee).toBe(358);
   });
 
   test("leaves the supplier exactly the products for every amount up to R$ 50", () => {
@@ -92,5 +92,13 @@ describe("payerFeeCents", () => {
     const rates = { ...PROMO_RATES, pixFixedCents: -1 };
 
     expect(() => payerFeeCents(5690, "PIX", rates)).toThrow(InvalidPayerFeeError);
+  });
+});
+
+describe("asaasChargeFeeCents", () => {
+  test("cuts the card percentage down to the cent, as Asaas took R$ 1,65 from R$ 58,56", () => {
+    const fee = asaasChargeFeeCents(5856, "CREDIT_CARD", PROMO_RATES);
+
+    expect(fee).toBe(165);
   });
 });
