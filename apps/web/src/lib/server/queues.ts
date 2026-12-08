@@ -1,6 +1,9 @@
 import { withTraceIdField } from "@sellbridge/shared/log-trace";
 import {
   DELETED_STORE_PAUSE_JOB_OPTIONS,
+  LISTING_REMOVAL_JOB_OPTIONS,
+  type ListingRemovalJob,
+  listingRemovalJobId,
   LISTING_AI_DRAFT_JOB_OPTIONS,
   type ListingAiDraftJob,
   type DeletedStorePauseJob,
@@ -290,6 +293,28 @@ export async function enqueueDeletedStorePause(job: DeletedStorePauseJob): Promi
     ...DELETED_STORE_PAUSE_JOB_OPTIONS,
     jobId: deletedStorePauseJobId(job),
   });
+}
+
+let listingRemovalQueue: Queue | null = null;
+
+/** Hands deleted publications to the worker, which ends them once the undo window closes. */
+export async function enqueueListingRemovals(
+  jobs: readonly ListingRemovalJob[],
+  requestedAt: Date,
+): Promise<void> {
+  if (jobs.length === 0) {
+    return;
+  }
+  listingRemovalQueue ??= new Queue(QUEUE_NAMES.listingRemoval, {
+    connection: { url: environment.REDIS_URL },
+  });
+  await listingRemovalQueue.addBulk(
+    jobs.map((job) => ({
+      name: "end-listing",
+      data: withTraceIdField(job),
+      opts: { ...LISTING_REMOVAL_JOB_OPTIONS, jobId: listingRemovalJobId(job, requestedAt) },
+    })),
+  );
 }
 
 let listingAiDraftQueue: Queue | null = null;

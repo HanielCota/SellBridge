@@ -1,62 +1,322 @@
-import { notFoundError } from "@sellbridge/shared/errors";
-import { and, count, eq, isNull } from "drizzle-orm";
-import type { Database } from "../client.ts";
-import { listings, listingTargets } from "../schema/index.ts";
+import { conflictError, notFoundError } from "@sellbridge/shared/errors";
+import { LISTING_REMOVAL_UNDO_WINDOW_IN_MS } from "@sellbridge/shared/schemas";
+import { and, count, eq, gt, inArray, isNotNull, isNull, lte, notInArray, or } from "drizzle-orm";
+import type { Database, DatabaseExecutor } from "../client.ts";
+import { listings, listingTargets, orderItems, orders, storeConnections } from "../schema/index.ts";
 
-/** Only a store where the publication is off the marketplace can be removed without touching it. */
-const REMOVABLE_TARGET_STATUS = "error";
+/** Orders still on their way to the buyer: deleting their publication would cut their link. */
+const UNDELIVERED_ORDER_STATUSES = ["pending", "paid", "shipped"] as const;
 
-export interface RemovedListingStores {
-  /** Stores the publication left; empty when none of them was off the marketplace. */
-  removedTargets: number;
-  /** Whether the listing itself went too, because no store was left. */
-  listingRemoved: boolean;
+export const OPEN_ORDER_REFUSAL =
+  "Esta publicação tem venda que o comprador ainda não recebeu. Exclua depois que a venda for entregue.";
+export const CREATION_IN_DOUBT_REFUSAL =
+  "O SellBridge ainda está conferindo se este anúncio chegou à loja. Tente excluir de novo em alguns minutos.";
+export const SHARED_SHOPEE_ITEM_REFUSAL =
+  "Este anúncio tem outras cores na Shopee. Para excluir, selecione o anúncio inteiro, com todas as cores.";
+const UNDO_TOO_LATE =
+  "A exclusão já foi enviada para a loja e não dá mais para desfazer. Atualize a lista de publicações.";
+
+export interface RefusedListingRemoval {
+  listingId: string;
+  reason: string;
+}
+
+export interface ListingRemovalRequest {
+  /** Listings now waiting to be deleted (still undoable for a few seconds). */
+  requested: string[];
+  refused: RefusedListingRemoval[];
+}
+
+interface TargetRow {
+  id: string;
+  listingId: string;
+  status: string;
+  externalId: string | null;
+  creationStartedAt: Date | null;
+  shopeeGroupId: string | null;
+}
+
+async function lockTenantListings(
+  executor: DatabaseExecutor,
+  tenantId: string,
+  listingIds: readonly string[],
+): Promise<void> {
+  const locked = await executor
+    .select({ id: listings.id })
+    .from(listings)
+    .where(and(eq(listings.tenantId, tenantId), inArray(listings.id, [...listingIds])))
+    .for("update");
+  if (locked.length !== new Set(listingIds).size) {
+    throw notFoundError("Publicação não encontrada. Atualize a lista de publicações.");
+  }
+}
+
+/** Listings among `listingIds` with an order the buyer has not received yet. */
+export async function listingsWithOpenOrders(
+  executor: DatabaseExecutor,
+  tenantId: string,
+  listingIds: readonly string[],
+): Promise<Set<string>> {
+  const rows = await executor
+    .selectDistinct({ listingId: listingTargets.listingId })
+    .from(orderItems)
+    .innerJoin(orders, eq(orders.id, orderItems.orderId))
+    .innerJoin(listingTargets, eq(listingTargets.id, orderItems.listingTargetId))
+    .where(
+      and(
+        eq(orderItems.tenantId, tenantId),
+        inArray(listingTargets.listingId, [...listingIds]),
+        inArray(orders.status, [...UNDELIVERED_ORDER_STATUSES]),
+      ),
+    );
+  return new Set(rows.map((row) => row.listingId));
+}
+
+/** A target whose item creation may have reached the marketplace without its id coming back. */
+function isCreationInDoubt(target: TargetRow): boolean {
+  if (target.status === "publishing") {
+    return true;
+  }
+  return target.creationStartedAt !== null && target.externalId === null;
+}
+
+/** Shopee groups (one item, one colour per listing) that also hold listings not asked for. */
+async function groupsSharedOutside(
+  executor: DatabaseExecutor,
+  targets: readonly TargetRow[],
+  listingIds: readonly string[],
+): Promise<Set<string>> {
+  const groupIds = [...new Set(targets.flatMap((target) => target.shopeeGroupId ?? []))];
+  if (groupIds.length === 0) {
+    return new Set();
+  }
+  const rows = await executor
+    .selectDistinct({ groupId: listingTargets.shopeeGroupId })
+    .from(listingTargets)
+    .where(
+      and(
+        inArray(listingTargets.shopeeGroupId, groupIds),
+        notInArray(listingTargets.listingId, [...listingIds]),
+      ),
+    );
+  return new Set(rows.flatMap((row) => row.groupId ?? []));
+}
+
+async function refusalsFor(
+  executor: DatabaseExecutor,
+  tenantId: string,
+  listingIds: readonly string[],
+  targets: readonly TargetRow[],
+): Promise<Map<string, string>> {
+  const [withOrders, sharedGroups] = await Promise.all([
+    listingsWithOpenOrders(executor, tenantId, listingIds),
+    groupsSharedOutside(executor, targets, listingIds),
+  ]);
+  const refusals = new Map<string, string>();
+  for (const target of targets) {
+    if (target.shopeeGroupId !== null && sharedGroups.has(target.shopeeGroupId)) {
+      refusals.set(target.listingId, SHARED_SHOPEE_ITEM_REFUSAL);
+    }
+    if (isCreationInDoubt(target)) {
+      refusals.set(target.listingId, CREATION_IN_DOUBT_REFUSAL);
+    }
+  }
+  for (const listingId of withOrders) {
+    refusals.set(listingId, OPEN_ORDER_REFUSAL);
+  }
+  return refusals;
 }
 
 /**
- * Removes a publication from the stores where it is off the marketplace (failed, or ended there),
- * so the product can be published to them again. Stores where it is live, paused or on its way are
- * kept, and so is a failed store whose item creation is in doubt: the item may be live there, and
- * the target is what lets "Reprocessar" find it instead of creating a second one. Orders it already received keep their history; when no store is left, the listing goes too.
+ * Asks to delete publications in every store they are in. Each listing is refused alone, with the
+ * reason in the reseller's words, while an order is not delivered yet, while its item creation is
+ * still unconfirmed, or when its Shopee item also carries colours not asked for. The others wait
+ * `LISTING_REMOVAL_UNDO_WINDOW_IN_MS` before the worker ends them on the marketplace.
  *
- * @throws {AppError} NOT_FOUND when the listing is not the tenant's.
+ * @throws {AppError} NOT_FOUND when any listing is not the tenant's.
  */
-export async function removeListingOffMarketplace(
+export async function requestListingRemoval(
   database: Database,
   tenantId: string,
-  listingId: string,
-): Promise<RemovedListingStores> {
+  listingIds: readonly string[],
+  now: Date = new Date(),
+): Promise<ListingRemovalRequest> {
   return database.transaction(async (transaction) => {
-    const [listing] = await transaction
-      .select({ id: listings.id })
-      .from(listings)
-      .where(and(eq(listings.id, listingId), eq(listings.tenantId, tenantId)))
+    await lockTenantListings(transaction, tenantId, listingIds);
+    const targets = await transaction
+      .select({
+        id: listingTargets.id,
+        listingId: listingTargets.listingId,
+        status: listingTargets.status,
+        externalId: listingTargets.externalId,
+        creationStartedAt: listingTargets.creationStartedAt,
+        shopeeGroupId: listingTargets.shopeeGroupId,
+      })
+      .from(listingTargets)
+      .where(
+        and(
+          eq(listingTargets.tenantId, tenantId),
+          inArray(listingTargets.listingId, [...listingIds]),
+        ),
+      )
       .for("update");
-    if (listing === undefined) {
-      throw notFoundError("Publicação não encontrada. Atualize a lista de publicações.");
+    const refusals = await refusalsFor(transaction, tenantId, listingIds, targets);
+    const requested = [...new Set(listingIds)].filter((listingId) => !refusals.has(listingId));
+    if (requested.length > 0) {
+      await transaction
+        .update(listingTargets)
+        .set({ removalRequestedAt: now, removalError: null })
+        .where(
+          and(eq(listingTargets.tenantId, tenantId), inArray(listingTargets.listingId, requested)),
+        );
     }
+    return {
+      requested,
+      refused: [...refusals].map(([listingId, reason]) => ({ listingId, reason })),
+    };
+  });
+}
+
+/**
+ * Undoes a deletion that has not reached the marketplace yet. Returns the listings kept.
+ *
+ * @throws {AppError} CONFLICT when the undo window passed for every listing asked.
+ */
+export async function cancelListingRemoval(
+  database: Database,
+  tenantId: string,
+  listingIds: readonly string[],
+  now: Date = new Date(),
+): Promise<string[]> {
+  const undoableSince = new Date(now.getTime() - LISTING_REMOVAL_UNDO_WINDOW_IN_MS);
+  const kept = await database
+    .update(listingTargets)
+    .set({ removalRequestedAt: null })
+    .where(
+      and(
+        eq(listingTargets.tenantId, tenantId),
+        inArray(listingTargets.listingId, [...listingIds]),
+        gt(listingTargets.removalRequestedAt, undoableSince),
+      ),
+    )
+    .returning({ listingId: listingTargets.listingId });
+  if (kept.length === 0) {
+    throw conflictError(UNDO_TOO_LATE);
+  }
+  return [...new Set(kept.map((row) => row.listingId))];
+}
+
+export interface TargetDueForRemoval {
+  targetId: string;
+  listingId: string;
+  tenantId: string;
+  title: string;
+  externalId: string | null;
+  store: {
+    id: string;
+    marketplace: (typeof storeConnections.$inferSelect)["marketplace"];
+    externalShopId: string;
+    accessTokenEnc: string | null;
+  };
+}
+
+/** Targets of a listing whose undo window has passed, with what ending them needs. */
+export async function targetsDueForRemoval(
+  database: DatabaseExecutor,
+  listingId: string,
+  now: Date = new Date(),
+): Promise<TargetDueForRemoval[]> {
+  const dueBefore = new Date(now.getTime() - LISTING_REMOVAL_UNDO_WINDOW_IN_MS);
+  const rows = await database
+    .select({
+      targetId: listingTargets.id,
+      listingId: listingTargets.listingId,
+      tenantId: listingTargets.tenantId,
+      title: listings.title,
+      externalId: listingTargets.externalId,
+      storeId: storeConnections.id,
+      marketplace: storeConnections.marketplace,
+      externalShopId: storeConnections.externalShopId,
+      accessTokenEnc: storeConnections.accessTokenEnc,
+    })
+    .from(listingTargets)
+    .innerJoin(listings, eq(listings.id, listingTargets.listingId))
+    .innerJoin(storeConnections, eq(storeConnections.id, listingTargets.storeConnectionId))
+    .where(
+      and(
+        eq(listingTargets.listingId, listingId),
+        isNotNull(listingTargets.removalRequestedAt),
+        lte(listingTargets.removalRequestedAt, dueBefore),
+      ),
+    );
+  return rows.map((row) => ({
+    targetId: row.targetId,
+    listingId: row.listingId,
+    tenantId: row.tenantId,
+    title: row.title,
+    externalId: row.externalId,
+    store: {
+      id: row.storeId,
+      marketplace: row.marketplace,
+      externalShopId: row.externalShopId,
+      accessTokenEnc: row.accessTokenEnc,
+    },
+  }));
+}
+
+/**
+ * Removes a target whose item is gone from the marketplace, and the listing when no store is left.
+ * Orders it already had keep their history (their link to the target is cleared).
+ */
+export async function finishTargetRemoval(
+  database: Database,
+  target: Pick<TargetDueForRemoval, "targetId" | "listingId">,
+): Promise<{ listingRemoved: boolean }> {
+  return database.transaction(async (transaction) => {
     const removed = await transaction
       .delete(listingTargets)
       .where(
-        and(
-          eq(listingTargets.listingId, listingId),
-          eq(listingTargets.tenantId, tenantId),
-          eq(listingTargets.status, REMOVABLE_TARGET_STATUS),
-          isNull(listingTargets.creationStartedAt),
-        ),
+        and(eq(listingTargets.id, target.targetId), isNotNull(listingTargets.removalRequestedAt)),
       )
       .returning({ id: listingTargets.id });
     if (removed.length === 0) {
-      return { removedTargets: 0, listingRemoved: false };
+      return { listingRemoved: false };
     }
     const [remaining] = await transaction
       .select({ total: count() })
       .from(listingTargets)
-      .where(eq(listingTargets.listingId, listingId));
+      .where(eq(listingTargets.listingId, target.listingId));
     if ((remaining?.total ?? 0) > 0) {
-      return { removedTargets: removed.length, listingRemoved: false };
+      return { listingRemoved: false };
     }
-    await transaction.delete(listings).where(eq(listings.id, listingId));
-    return { removedTargets: removed.length, listingRemoved: true };
+    await transaction.delete(listings).where(eq(listings.id, target.listingId));
+    return { listingRemoved: true };
+  });
+}
+
+/**
+ * The marketplace refused to delete: the publication stays, paused (zero stock), with the reason
+ * the reseller reads on its card. A target that was not live keeps its status.
+ */
+export async function refuseTargetRemoval(
+  database: Database,
+  targetId: string,
+  reason: string,
+): Promise<void> {
+  await database.transaction(async (transaction) => {
+    await transaction
+      .update(listingTargets)
+      .set({ removalRequestedAt: null, removalError: reason })
+      .where(eq(listingTargets.id, targetId));
+    await transaction
+      .update(listingTargets)
+      .set({ status: "paused", pauseRequested: true, pauseReason: "removal_refused" })
+      .where(
+        and(
+          eq(listingTargets.id, targetId),
+          or(eq(listingTargets.status, "published"), eq(listingTargets.status, "paused")),
+          isNull(listingTargets.removalRequestedAt),
+        ),
+      );
   });
 }

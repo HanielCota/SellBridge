@@ -1,10 +1,18 @@
-import { CloseIcon, PauseIcon, PlayIcon, RestartIcon } from "@/components/icons/solar";
+import {
+  CloseIcon,
+  PauseIcon,
+  PlayIcon,
+  RestartIcon,
+  TrashBinTrashIcon,
+} from "@/components/icons/solar";
 import { Icon, type IconData } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import { cn } from "@/lib/utils";
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
+import { isBeingDeleted } from "@/features/listings/listing-health";
 import { useBulkListingActions } from "@/features/listings/use-listing-actions";
+import { DeleteListingsDialog } from "./delete-listings-dialog";
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -24,6 +32,14 @@ function countStores(rows: readonly ListingOverviewRow[]) {
 
 type StoreCounts = ReturnType<typeof countStores>;
 
+function storesCounted(count: number): string {
+  return `em ${plural(count, "loja", "lojas")}`;
+}
+
+function productsCounted(count: number): string {
+  return plural(count, "produto", "produtos");
+}
+
 function ActionButton({
   icon,
   count,
@@ -31,7 +47,10 @@ function ActionButton({
   disabled,
   onClick,
   label,
+  counted = storesCounted,
 }: {
+  /** What the count means, for screen readers: "em 3 lojas" by default. */
+  counted?: (count: number) => string;
   icon: IconData;
   count: number;
   tone?: "danger";
@@ -45,7 +64,7 @@ function ActionButton({
       variant="ghost"
       disabled={disabled}
       onClick={onClick}
-      aria-label={`${label} em ${plural(count, "loja", "lojas")}`}
+      aria-label={`${label} ${counted(count)}`}
       className={cn(
         "pr-1.5",
         tone === "danger" && "text-destructive hover:bg-destructive/10 hover:text-destructive",
@@ -121,6 +140,40 @@ function BulkActions({
   );
 }
 
+/** "Excluir" the selection, after the dialog that names what leaves and where. */
+function BulkDeleteButton({
+  rows,
+  onDone,
+}: {
+  rows: readonly ListingOverviewRow[];
+  onDone: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const deletable = rows.filter((row) => !isBeingDeleted(row));
+  if (deletable.length === 0) {
+    return null;
+  }
+  return (
+    <>
+      <ActionButton
+        icon={TrashBinTrashIcon}
+        count={deletable.length}
+        tone="danger"
+        disabled={open}
+        onClick={() => setOpen(true)}
+        label="Excluir"
+        counted={productsCounted}
+      />
+      <DeleteListingsDialog
+        open={open}
+        onOpenChange={setOpen}
+        listings={deletable}
+        onDeleted={onDone}
+      />
+    </>
+  );
+}
+
 /**
  * Floats while rows are selected. Only offers the actions that would change something,
  * each with the number of stores it affects, so the reseller knows the impact before clicking.
@@ -148,6 +201,7 @@ export function BulkActionsBar({
       </p>
       <span aria-hidden="true" className="mx-2 h-5 w-px bg-border" />
       <BulkActions listingIds={rows.map((row) => row.listingId)} stores={stores} onDone={onClear} />
+      <BulkDeleteButton rows={rows} onDone={onClear} />
       <Button
         size="icon-sm"
         variant="ghost"

@@ -981,6 +981,13 @@
       "when": 1796667314126,
       "tag": "0139_listing_target_cover_tries_from",
       "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1796731149631,
+      "tag": "0140_listing_target_removal",
+      "breakpoints": true
     }
   ]
 }

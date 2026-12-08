@@ -160,6 +160,13 @@ export const listingTargets = pgTable(
      * towards giving up, so each "Tentar de novo" gets fresh tries. Null counts them all.
      */
     coverTriesFrom: timestamp({ withTimezone: true }),
+    /**
+     * When the reseller asked to delete the publication; null otherwise. It can still be undone for
+     * a few seconds, then the worker ends it on the marketplace and removes the row.
+     */
+    removalRequestedAt: timestamp({ withTimezone: true }),
+    /** Why the marketplace refused the last deletion, in the reseller's words; null otherwise. */
+    removalError: text(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true })
       .defaultNow()
@@ -177,5 +184,8 @@ export const listingTargets = pgTable(
     index("listing_targets_shopee_group_idx")
       .on(table.shopeeGroupId)
       .where(sql`${table.shopeeGroupId} is not null`),
+    index("listing_targets_removal_requested_idx")
+      .on(table.removalRequestedAt)
+      .where(sql`${table.removalRequestedAt} is not null`),
   ],
 );

@@ -129,6 +129,7 @@ import type { ResellerSaleIssueDependencies } from "./processors/reseller-sale-i
 import { createNotificationDeliveryProcessor } from "./processors/notification-delivery.ts";
 import { blingInvoiceFileReader, createInvoiceAttachments } from "./lib/invoice-attachments.ts";
 import { createDeletedStorePauseProcessor } from "./processors/deleted-store-pause.ts";
+import { createListingRemovalProcessor } from "./processors/listing-removal.ts";
 import { createOrderMessageFollowUpProcessor } from "./processors/order-message-follow-up.ts";
 import { createWebhookDeliveryProcessor } from "./processors/webhook-delivery.ts";
 import { createShipmentTrackingProcessor } from "./processors/shipment-tracking.ts";
@@ -317,11 +318,28 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
       async (job) => processDeletedStorePause(toJobContext(job)),
       { connection, concurrency: 1 },
     ),
+    listingRemovalWorker(context),
     tracedWorker(QUEUE_NAMES.tokenRefresh, createTokenRefreshJob(context), {
       connection,
       concurrency: 1,
     }),
   ];
+}
+
+/** Ends deleted publications on the marketplace once their undo window is over. */
+function listingRemovalWorker(context: WorkerContext): Worker {
+  const { database, connectors, cipher, acquireRateLimit, connection } = context;
+  const processListingRemoval = createListingRemovalProcessor({
+    database,
+    connectors,
+    cipher,
+    acquireRateLimit,
+  });
+  return tracedWorker(
+    QUEUE_NAMES.listingRemoval,
+    async (job) => processListingRemoval(toJobContext(job)),
+    { connection, concurrency: 2 },
+  );
 }
 
 /** The token queue: the periodic store and ERP renewals, and the one-time expired store recovery. */

@@ -2,6 +2,8 @@ import type { ListingFamilyRef, ListingOverviewRow } from "@sellbridge/database/
 import { formatCents } from "@sellbridge/shared/money";
 import { useState } from "react";
 import { ProductVisual } from "@/components/catalog/product-visual";
+import { Icon } from "@/components/icons/icon";
+import { TrashBinTrashIcon } from "@/components/icons/solar";
 import { Hint } from "@/components/ui/hint";
 import { CONTROL_HINTS } from "@/components/icons/action-icons";
 import { Button } from "@/components/ui/button";
@@ -14,10 +16,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { listingHealth } from "@/features/listings/listing-health";
+import { isBeingDeleted, listingHealth } from "@/features/listings/listing-health";
 import { groupRunAction, storeNamesOf, variantName } from "@/features/listings/listing-groups";
 import { useBulkListingActions } from "@/features/listings/use-listing-actions";
 import { cn } from "@/lib/utils";
+import { DeleteListingsDialog } from "./delete-listings-dialog";
 import { EditPriceDialog } from "./edit-price-dialog";
 import { EditTitleDialog } from "./edit-title-dialog";
 import { ListingMenu } from "./listing-actions";
@@ -154,6 +157,32 @@ function GroupRunButton({ rows }: { rows: readonly ListingOverviewRow[] }) {
   );
 }
 
+/**
+ * Deleting the whole ad: a Shopee item holds every colour, so the colours go together. To stop a
+ * single colour, its own menu pauses it.
+ */
+function GroupDeleteButton({ rows }: { rows: readonly ListingOverviewRow[] }) {
+  const [open, setOpen] = useState(false);
+  if (rows.some(isBeingDeleted)) {
+    return null;
+  }
+  return (
+    <>
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="h-auto min-h-11 w-full py-2 whitespace-normal text-destructive hover:bg-destructive/10 hover:text-destructive sm:min-h-9"
+        onClick={() => setOpen(true)}
+      >
+        <Icon icon={TrashBinTrashIcon} aria-hidden="true" />
+        Excluir o anúncio todo
+      </Button>
+      <DeleteListingsDialog open={open} onOpenChange={setOpen} listings={rows} />
+    </>
+  );
+}
+
 /** Who sells it, the ad's name and its price. */
 function GroupHeading({
   family,
@@ -176,6 +205,22 @@ function GroupHeading({
         {priceText(rows)}
       </p>
     </div>
+  );
+}
+
+function GroupFooterActions({
+  rows,
+  first,
+}: {
+  rows: readonly ListingOverviewRow[];
+  first: ListingOverviewRow;
+}) {
+  return (
+    <>
+      <GroupRunButton rows={rows} />
+      <ListingLinkButton row={first} />
+      <GroupDeleteButton rows={rows} />
+    </>
   );
 }
 
@@ -237,8 +282,7 @@ export function GroupedListingCard({
           ))}
         </ul>
         <SalesTrend row={groupSales(rows)} />
-        <GroupRunButton rows={rows} />
-        <ListingLinkButton row={first} />
+        <GroupFooterActions rows={rows} first={first} />
       </div>
     </article>
   );
