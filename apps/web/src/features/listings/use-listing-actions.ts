@@ -155,7 +155,10 @@ export function useDeleteListings(
       onDone();
       if (requested.length > 0) {
         toast.success(`Excluindo ${plural(requested.length, "publicação", "publicações")}…`, {
-          description: "Elas saem das lojas em alguns segundos.",
+          description:
+            requested.length === 1
+              ? "Ela sai da loja em alguns segundos."
+              : "Elas saem das lojas em alguns segundos.",
           duration: LISTING_REMOVAL_UNDO_WINDOW_IN_MS,
           action: { label: "Desfazer", onClick: () => undo.mutate(requested) },
         });
