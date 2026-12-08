@@ -202,12 +202,12 @@ describe("holdUntilAiText", () => {
   });
 });
 
-async function newGroup() {
+async function newGroup(name = "Panos de Prato Algodão Feminino Floral") {
   const first = await newRow();
   const second = await newRow();
   const [family] = await database
     .insert(schema.listingFamilies)
-    .values({ tenantId, name: "Panos de Prato Algodão Feminino Floral" })
+    .values({ tenantId, name })
     .returning({ id: schema.listingFamilies.id });
 
   if (family === undefined) {
@@ -250,6 +250,43 @@ describe("holdUntilAiText on a colour/size group", () => {
     // A title and a description per product, and one name for the whole group.
     expect(await familyName(familyId)).toBe(AI_GROUP_NAME);
     expect(runDraft).toHaveBeenCalledTimes(5);
+  });
+
+  it("generates independent names for two families sharing the naming product", async () => {
+    const first = await newGroup("Panos Florais da Primeira Loja");
+    const second = await newGroup("Panos de Algodão da Segunda Loja");
+    const names = new Map([
+      [first.familyId, "Panos de Prato Florais Premium"],
+      [second.familyId, "Panos de Algodão para Cozinha"],
+    ]);
+    const productDraft = aiThatWrites();
+    const groupDrafts: string[] = [];
+    const runDraft = async (draftId: string) => {
+      const draft = await findListingAiDraftJob(database, draftId);
+      if (draft?.kind !== "title" || draft.photoPosition !== 1) {
+        return productDraft(draftId);
+      }
+      const familyId = draft.familyId ?? first.familyId;
+      const title = names.get(familyId);
+      if (title === undefined) {
+        throw new Error("unexpected family");
+      }
+      groupDrafts.push(familyId);
+      await completeListingAiDraft(database, draftId, { title });
+    };
+    const dependencies = dependenciesWith(runDraft);
+
+    for (const group of [first, second]) {
+      const [holder] = group.rows;
+      if (holder === undefined) {
+        throw new Error("group without rows");
+      }
+      expect(await holdUntilAiText(database, dependencies, group.rows, holder)).toBeNull();
+    }
+
+    expect(groupDrafts).toEqual([first.familyId, second.familyId]);
+    expect(await familyName(first.familyId)).toBe(names.get(first.familyId));
+    expect(await familyName(second.familyId)).toBe(names.get(second.familyId));
   });
 
   it("keeps the group name once a product of it went out", async () => {

@@ -1,7 +1,7 @@
 import type { Database } from "@sellbridge/database";
 import {
   findListingAiDraftJob,
-  findListingFamilyOfProduct,
+  findListingFamilyName,
   type ListingAiDraftFailure,
   type ListingAiDraftResult,
   type ListingAiDraftUsage,
@@ -38,11 +38,11 @@ async function sourceTitleOf(database: Database, draft: DraftJob): Promise<strin
     return draft.productTitle;
   }
 
-  const family = await findListingFamilyOfProduct(database, {
-    tenantId: draft.tenantId,
-    supplierProductId: draft.supplierProductId,
-  });
-  return family?.name ?? null;
+  if (draft.familyId === null) {
+    return null;
+  }
+
+  return findListingFamilyName(database, { tenantId: draft.tenantId, familyId: draft.familyId });
 }
 
 /**
@@ -64,7 +64,11 @@ export async function writeListingTitle(
   const scope = { tenantId: draft.tenantId, supplierProductId: draft.supplierProductId };
   const [otherResellers, ownEarlier] = await Promise.all([
     listOtherResellersTitles(database, scope),
-    listOwnAiTitles(database, { ...scope, photoPosition: draft.photoPosition }),
+    listOwnAiTitles(database, {
+      ...scope,
+      photoPosition: draft.photoPosition,
+      familyId: draft.familyId,
+    }),
   ]);
   // A rewrite she asked for must not come back as one of her earlier AI titles either.
   const otherTitles = [...otherResellers, ...ownEarlier];

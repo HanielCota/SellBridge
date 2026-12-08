@@ -87,7 +87,7 @@ function aiAnswering(title: string) {
   );
 }
 
-async function titleDraft(position: number) {
+async function titleDraft(position: number, familyId?: string) {
   await database
     .delete(schema.listingAiDrafts)
     .where(eq(schema.listingAiDrafts.supplierProductId, productId));
@@ -96,6 +96,7 @@ async function titleDraft(position: number) {
     supplierProductId: productId,
     kind: "title",
     photoPosition: position,
+    familyId,
     model: LISTING_AI_DESCRIPTION_MODEL,
     sourceImageUrl: null,
   });
@@ -182,6 +183,39 @@ describe("writeListingTitle", () => {
     const outcome = await writeListingTitle(database, provider, draft);
 
     expect(outcome).toMatchObject({ kind: "failed", reason: "unsupported_claims" });
+  });
+
+  it("uses the source name of the reserved family when the same product belongs to two", async () => {
+    const familyNames = ["Toalhas de Banho Algodão", "Panos de Prato Algodão 40x60cm"];
+    const families = await database
+      .insert(schema.listingFamilies)
+      .values(familyNames.map((name) => ({ tenantId, name })))
+      .returning();
+    const second = families[1];
+    if (second === undefined) {
+      throw new Error("expected two families");
+    }
+    await database.insert(schema.listings).values(
+      families.map((family) => ({
+        tenantId,
+        supplierProductId: productId,
+        familyId: family.id,
+        title: family.name,
+        description: "Descrição da família para teste.",
+        priceCents: 4_990,
+      })),
+    );
+
+    const generated = "Panos para Prato de Algodão 40x60cm";
+    const fetchImplementation = aiAnswering(generated);
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const draft = await titleDraft(GROUP_TITLE_POSITION, second.id);
+    const outcome = await writeListingTitle(database, provider, draft);
+    const body = fetchImplementation.mock.calls[0]?.[1]?.body;
+
+    expect(body).toContain(second.name);
+    expect(body).not.toContain(familyNames[0]);
+    expect(outcome).toMatchObject({ kind: "ready", result: { title: generated } });
   });
 
   it("does not name a group the product is not published in", async () => {

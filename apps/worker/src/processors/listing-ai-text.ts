@@ -63,6 +63,7 @@ export type AiTextOutcome =
 interface TextSlot {
   readonly tenantId: string;
   readonly productId: string;
+  readonly familyId: string | null;
   readonly kind: "title" | "description";
   readonly position: number;
   readonly triesFrom: Date | null;
@@ -102,7 +103,12 @@ async function waitFor(durationInMs: number): Promise<void> {
 }
 
 async function slotRows(dependencies: AiTextDependencies, slot: TextSlot): Promise<DraftRow[]> {
-  const rows = await listListingAiDrafts(dependencies.database, slot.tenantId, slot.productId);
+  const rows = await listListingAiDrafts(
+    dependencies.database,
+    slot.tenantId,
+    slot.productId,
+    slot.familyId,
+  );
   return rows.filter(
     ({ kind, photoPosition }) => kind === slot.kind && photoPosition === slot.position,
   );
@@ -153,6 +159,7 @@ async function startAutomaticText(dependencies: AiTextDependencies, slot: TextSl
   const reservation = await reserveAutomaticListingAiRetry(dependencies.database, {
     tenantId: slot.tenantId,
     supplierProductId: slot.productId,
+    familyId: slot.familyId,
     kind: slot.kind,
     photoPosition: slot.position,
     model: LISTING_AI_DESCRIPTION_MODEL,
@@ -206,15 +213,11 @@ function combined(outcomes: readonly SlotOutcome[]): AiTextOutcome {
   return { kind: stopped.kind, cause: stopped.cause };
 }
 
-function slotFor(
-  publication: TextPublication,
-  kind: TextSlot["kind"],
-  position: number,
-  productId = publication.productId,
-): TextSlot {
+function slotFor(publication: TextPublication, kind: TextSlot["kind"], position: number): TextSlot {
   return {
     tenantId: publication.tenantId,
-    productId,
+    productId: publication.productId,
+    familyId: null,
     kind,
     position,
     triesFrom: publication.triesFrom,
@@ -242,10 +245,11 @@ async function prepareGroupName(
     return null;
   }
 
-  const outcome = await prepareSlot(
-    dependencies,
-    slotFor(publication, "title", GROUP_TITLE_POSITION, namingProductId),
-  );
+  const outcome = await prepareSlot(dependencies, {
+    ...slotFor(publication, "title", GROUP_TITLE_POSITION),
+    productId: namingProductId,
+    familyId,
+  });
 
   if (outcome.kind === "ready" && outcome.text !== familyName) {
     await putAiNameOnListingFamily(

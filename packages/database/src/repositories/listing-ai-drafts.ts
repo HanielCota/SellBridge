@@ -1,5 +1,18 @@
 import { LISTING_AI_AUTOMATIC_ATTEMPT } from "@sellbridge/shared/listing-ai";
-import { and, desc, eq, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
 import { listingTitleWordKey } from "@sellbridge/shared/listing-ai-title";
 import type { Database, DatabaseExecutor } from "../client.ts";
 import {
@@ -21,7 +34,7 @@ export type ListingAiDraftKind = NonNullable<Draft["kind"]>;
 export type ListingAiDraftFailure = NonNullable<Draft["failureReason"]>;
 export type ListingAiDraftKey = Pick<
   Draft,
-  "tenantId" | "supplierProductId" | "kind" | "photoPosition"
+  "tenantId" | "supplierProductId" | "kind" | "photoPosition" | "familyId"
 >;
 export type ListingAiDraftResult = Pick<
   Draft,
@@ -47,23 +60,38 @@ export type ListingAiDraftReservation =
 export type ListingAiAutomaticReservation =
   { outcome: "reserved"; id: string } | { outcome: "already_started" };
 
+function draftScope(tenantId: string, productId: string, familyId: string | null | undefined) {
+  const owner = eq(drafts.tenantId, tenantId);
+  return familyId == null
+    ? and(
+        owner,
+        eq(drafts.supplierProductId, productId),
+        isNull(drafts.familyId),
+        or(ne(drafts.kind, "title"), ne(drafts.photoPosition, 1)),
+      )
+    : and(owner, eq(drafts.familyId, familyId));
+}
+
 function sameKey(key: ListingAiDraftKey) {
   return and(
-    eq(drafts.tenantId, key.tenantId),
-    eq(drafts.supplierProductId, key.supplierProductId),
+    draftScope(key.tenantId, key.supplierProductId, key.familyId),
     eq(drafts.kind, key.kind),
     eq(drafts.photoPosition, key.photoPosition),
   );
 }
 
-async function expireStalePending(database: Database, tenantId: string, productId: string) {
+async function expireStalePending(
+  database: Database,
+  tenantId: string,
+  productId: string,
+  familyId?: string | null,
+) {
   await database
     .update(drafts)
     .set({ status: "failed", failureReason: "generation_failed" })
     .where(
       and(
-        eq(drafts.tenantId, tenantId),
-        eq(drafts.supplierProductId, productId),
+        draftScope(tenantId, productId, familyId),
         eq(drafts.status, "pending"),
         lt(drafts.createdAt, new Date(Date.now() - STALE_PENDING_IN_MS)),
       ),
@@ -79,7 +107,7 @@ export async function reserveListingAiDraft(
   database: Database,
   request: ListingAiDraftKey & Pick<Draft, "model" | "sourceImageUrl">,
 ): Promise<ListingAiDraftReservation> {
-  await expireStalePending(database, request.tenantId, request.supplierProductId);
+  await expireStalePending(database, request.tenantId, request.supplierProductId, request.familyId);
   const taken = await database
     .select({ status: drafts.status, attempt: drafts.attempt })
     .from(drafts)
@@ -150,7 +178,7 @@ export async function reserveAutomaticListingAiRetry(
   database: Database,
   request: ListingAiDraftKey & Pick<Draft, "model" | "sourceImageUrl">,
 ): Promise<ListingAiAutomaticReservation> {
-  await expireStalePending(database, request.tenantId, request.supplierProductId);
+  await expireStalePending(database, request.tenantId, request.supplierProductId, request.familyId);
   const [reserved] = await database
     .insert(drafts)
     .values({ ...request, attempt: LISTING_AI_AUTOMATIC_ATTEMPT })
@@ -223,6 +251,7 @@ export async function findListingAiDraftJob(database: Database, id: string) {
       id: drafts.id,
       tenantId: drafts.tenantId,
       supplierProductId: drafts.supplierProductId,
+      familyId: drafts.familyId,
       kind: drafts.kind,
       photoPosition: drafts.photoPosition,
       attempt: drafts.attempt,
@@ -298,8 +327,13 @@ export async function failListingAiDraft(
 }
 
 /** Every attempt of a reseller on one product, oldest first, without the image bytes. */
-export async function listListingAiDrafts(database: Database, tenantId: string, productId: string) {
-  await expireStalePending(database, tenantId, productId);
+export async function listListingAiDrafts(
+  database: Database,
+  tenantId: string,
+  productId: string,
+  familyId?: string | null,
+) {
+  await expireStalePending(database, tenantId, productId, familyId);
   return database
     .select({
       id: drafts.id,
@@ -313,7 +347,7 @@ export async function listListingAiDrafts(database: Database, tenantId: string, 
       createdAt: drafts.createdAt,
     })
     .from(drafts)
-    .where(and(eq(drafts.tenantId, tenantId), eq(drafts.supplierProductId, productId)))
+    .where(draftScope(tenantId, productId, familyId))
     .orderBy(drafts.createdAt, drafts.id);
 }
 
@@ -456,6 +490,7 @@ async function hasMatchingListingTitle(
         eq(drafts.supplierProductId, scope.supplierProductId),
         eq(drafts.kind, "title"),
         eq(drafts.status, "ready"),
+        or(ne(drafts.photoPosition, 1), isNotNull(drafts.familyId)),
       ),
     );
   return accepted.some(({ title }) => matches(title));
@@ -464,15 +499,19 @@ async function hasMatchingListingTitle(
 /** The AI titles a reseller already has for one title slot, so a rewrite says it another way. */
 export async function listOwnAiTitles(
   database: Database,
-  scope: { tenantId: string; supplierProductId: string; photoPosition: number },
+  scope: {
+    tenantId: string;
+    supplierProductId: string;
+    photoPosition: number;
+    familyId: string | null;
+  },
 ): Promise<string[]> {
   const rows = await database
     .select({ title: drafts.title })
     .from(drafts)
     .where(
       and(
-        eq(drafts.tenantId, scope.tenantId),
-        eq(drafts.supplierProductId, scope.supplierProductId),
+        draftScope(scope.tenantId, scope.supplierProductId, scope.familyId),
         eq(drafts.kind, "title"),
         eq(drafts.photoPosition, scope.photoPosition),
         isNotNull(drafts.title),
@@ -481,23 +520,18 @@ export async function listOwnAiTitles(
   return rows.flatMap(({ title }) => (title === null ? [] : [title]));
 }
 
-/** The colour/size group a reseller publishes a product in; undefined for a plain listing. */
-export async function findListingFamilyOfProduct(
+/** Read the exact family recorded when the title was reserved. */
+export async function findListingFamilyName(
   database: Database,
-  scope: { tenantId: string; supplierProductId: string },
-) {
+  scope: { tenantId: string; familyId: string },
+): Promise<string | null> {
   const [family] = await database
-    .select({ id: listingFamilies.id, name: listingFamilies.name })
-    .from(listings)
-    .innerJoin(listingFamilies, eq(listingFamilies.id, listings.familyId))
+    .select({ name: listingFamilies.name })
+    .from(listingFamilies)
     .where(
-      and(
-        eq(listings.tenantId, scope.tenantId),
-        eq(listings.supplierProductId, scope.supplierProductId),
-      ),
-    )
-    .limit(1);
-  return family;
+      and(eq(listingFamilies.tenantId, scope.tenantId), eq(listingFamilies.id, scope.familyId)),
+    );
+  return family?.name ?? null;
 }
 
 /** Whether any listing of the group already went out: its marketplace name can no longer change. */
@@ -545,7 +579,19 @@ export async function putAiNameOnListingFamily(
     .update(listingFamilies)
     .set({ name })
     .where(
-      and(eq(listingFamilies.id, scope.familyId), eq(listingFamilies.tenantId, scope.tenantId)),
+      and(
+        eq(listingFamilies.id, scope.familyId),
+        eq(listingFamilies.tenantId, scope.tenantId),
+        notExists(
+          database
+            .select({ id: listingTargets.id })
+            .from(listingTargets)
+            .innerJoin(listings, eq(listings.id, listingTargets.listingId))
+            .where(
+              and(eq(listings.familyId, scope.familyId), isNotNull(listingTargets.externalId)),
+            ),
+        ),
+      ),
     );
 }
 
