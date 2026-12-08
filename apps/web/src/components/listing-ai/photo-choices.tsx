@@ -46,7 +46,7 @@ function PhotoTile({
   onSelect: () => void;
 }) {
   return (
-    <li className="flex min-w-0 flex-col items-center gap-1.5 text-xs">
+    <li className="flex min-w-0 flex-col items-center gap-1.5 text-xs @xl:w-36">
       <button
         type="button"
         onClick={onOpen}
@@ -200,7 +200,10 @@ export function PhotoChoices({
 
   return (
     <>
-      <ul aria-label={`Escolha a ${name.toLowerCase()}`} className="grid grid-cols-2 gap-2">
+      <ul
+        aria-label={`Escolha a ${name.toLowerCase()}`}
+        className="grid grid-cols-2 gap-2 @xl:flex @xl:flex-wrap"
+      >
         {choices.map((choice, index) => (
           <PhotoTile
             key={choice.draftId ?? "original"}

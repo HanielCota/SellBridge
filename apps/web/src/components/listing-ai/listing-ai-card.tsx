@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { LISTING_AI_AUTOMATIC_ATTEMPT } from "@sellbridge/shared/listing-ai";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Icon } from "@/components/icons/icon";
 import { StarsIcon } from "@/components/icons/solar";
@@ -14,6 +14,7 @@ import {
   useListingAiSummary,
 } from "./listing-ai-parts";
 import { type PhotoChoice, PhotoChoices } from "./photo-choices";
+import { PhotoStrip, type StripPhoto } from "./photo-strip";
 import {
   automaticPhotosToChoose,
   offersOriginalPhoto,
@@ -38,6 +39,16 @@ export function aiPhotoPath(draftId: string): string {
   return `/api/publicacao/fotos-ia/${draftId}`;
 }
 
+function stripPhoto(source: string, slot: ListingAiSlot, chosenDraftId: string | null): StripPhoto {
+  return {
+    position: slot.position,
+    name: photoName(slot.position),
+    src: chosenDraftId === null ? source : aiPhotoPath(chosenDraftId),
+    isAi: chosenDraftId !== null,
+    running: slot.running,
+  };
+}
+
 function photoChoices(source: string, slot: ListingAiSlot): PhotoChoice[] {
   const original = offersOriginalPhoto(slot)
     ? [{ src: source, label: "Original", draftId: null }]
@@ -52,7 +63,12 @@ function photoChoices(source: string, slot: ListingAiSlot): PhotoChoice[] {
   ];
 }
 
-function PhotoRow({
+function photoName(position: number): string {
+  return position === 0 ? "Capa" : `Foto ${position + 1}`;
+}
+
+/** The opened photo of the strip: its versions side by side and the request for a new one. */
+function OpenPhoto({
   source,
   slot,
   chosenDraftId,
@@ -67,29 +83,38 @@ function PhotoRow({
   onCreate: () => void;
   onChoose: (draftId: string | null) => void;
 }) {
-  const name = slot.position === 0 ? "Capa" : `Foto ${slot.position + 1}`;
+  const name = photoName(slot.position);
 
   return (
-    <li className="flex flex-col gap-3 rounded-xl border bg-muted/20 p-3">
-      <h3 className="font-medium">{name}</h3>
-      <PhotoChoices
-        name={name}
-        choices={photoChoices(source, slot)}
-        chosenDraftId={chosenDraftId}
-        onChoose={onChoose}
-      />
-      <div className="mt-auto flex flex-col gap-2">
-        <CreateButton
-          slot={slot}
-          pending={pending}
-          idleLabel="Refazer com IA"
-          againLabel="Refazer de novo"
-          className="sm:w-full"
-          onCreate={onCreate}
-        />
-        <SlotStatus slot={slot} />
+    <section aria-label={name} className="space-y-3 rounded-xl border bg-muted/20 p-4">
+      <div className="space-y-0.5">
+        <h3 className="font-medium">{name}</h3>
+        <p className="text-xs text-muted-foreground">
+          {slot.position === 0
+            ? "A IA refaz esta foto em fundo branco, de outro ângulo"
+            : "A IA refaz esta foto mudando só o ângulo"}
+        </p>
       </div>
-    </li>
+      <div className="flex flex-col gap-4 @2xl:flex-row @2xl:items-center">
+        <PhotoChoices
+          name={name}
+          choices={photoChoices(source, slot)}
+          chosenDraftId={chosenDraftId}
+          onChoose={onChoose}
+        />
+        <div className="flex flex-col gap-2 @2xl:w-60 @2xl:shrink-0">
+          <CreateButton
+            slot={slot}
+            pending={pending}
+            idleLabel="Refazer com IA"
+            againLabel="Refazer de novo"
+            className="sm:w-full"
+            onCreate={onCreate}
+          />
+          <SlotStatus slot={slot} />
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -102,8 +127,8 @@ function ListingAiCardHeader() {
         <span className="text-sm font-normal text-muted-foreground">(opcional)</span>
       </CardTitle>
       <p className="text-sm text-muted-foreground">
-        A IA refaz as fotos para o seu anúncio não ficar igual ao de outros: a capa em fundo branco,
-        de outro ângulo, e as outras mudando só o ângulo. A capa já vem pronta.
+        Estas são as fotos do anúncio, na ordem. Clique numa foto para ver as versões da IA e
+        escolher qual usar. A capa já vem pronta.
       </p>
     </CardHeader>
   );
@@ -192,27 +217,39 @@ export function ListingAiCard({
   const photos = supplierImages.slice(0, MAX_AI_PHOTOS);
   const slots = new Map(query.data?.photos.map((slot) => [slot.position, slot]));
   const chosenByPosition = new Map(chosen.map(({ position, draftId }) => [position, draftId]));
+  const [openPosition, setOpenPosition] = useState(0);
+  const slotAt = (position: number) => slots.get(position) ?? emptySlot(position);
+  const openIndex = openPosition < photos.length ? openPosition : 0;
+  const openSource = photos[openIndex];
+  const openSlot = slotAt(openIndex);
 
   return (
     <Card>
       <ListingAiCardHeader />
-      <CardContent className="@container space-y-4">
+      <CardContent className="@container space-y-3">
         {query.isError ? (
           <p className="text-sm text-destructive">{errorMessage(query.error)}</p>
         ) : null}
-        <ul className="grid gap-3 @xl:grid-cols-2 @4xl:grid-cols-3">
-          {photos.map((source, position) => (
-            <PhotoRow
-              key={source}
-              source={source}
-              slot={slots.get(position) ?? emptySlot(position)}
-              chosenDraftId={chosenByPosition.get(position) ?? null}
-              pending={pendingPosition === position}
-              onCreate={() => request.mutate(position)}
-              onChoose={(draftId) => choose(position, draftId)}
+        {openSource === undefined ? null : (
+          <>
+            <PhotoStrip
+              photos={photos.map((source, position) =>
+                stripPhoto(source, slotAt(position), chosenByPosition.get(position) ?? null),
+              )}
+              openPosition={openSlot.position}
+              onOpen={setOpenPosition}
             />
-          ))}
-        </ul>
+            <OpenPhoto
+              key={openSlot.position}
+              source={openSource}
+              slot={openSlot}
+              chosenDraftId={chosenByPosition.get(openSlot.position) ?? null}
+              pending={pendingPosition === openSlot.position}
+              onCreate={() => request.mutate(openSlot.position)}
+              onChoose={(draftId) => choose(openSlot.position, draftId)}
+            />
+          </>
+        )}
       </CardContent>
     </Card>
   );
