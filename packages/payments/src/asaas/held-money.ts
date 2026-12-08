@@ -79,7 +79,7 @@ function holdState(held: HeldPayment, now: Date): EscrowHoldState {
 /** Logged for the team's Problemas page, with buttons to release or refund the money by hand. */
 function reportNeedsDecision(held: HeldPayment, why: string): void {
   logger.error("asaas.held_payment_needs_decision", {
-    reason: `Pagamento protegido de ${formatCents(held.payment.amountCents)} precisa de uma decisão: ${why}`,
+    reason: `Pagamento protegido de ${formatCents(held.payment.amountCents + held.payment.payerFeeCents)} precisa de uma decisão: ${why}`,
     problemKey: held.payment.id,
     shipmentPaymentId: held.payment.id,
     shipmentId: held.payment.shipmentId,
@@ -347,7 +347,7 @@ export function manualRefundLastMoment(payment: ShipmentPayment): Date | null {
 /** What the team reads on Problemas: this refund is theirs to make by hand, and until when. */
 function manualRefundReason(payment: ShipmentPayment): string {
   const paidBy = PAID_BY[payment.paymentMethod ?? ""] ?? "";
-  const lead = `Devolução manual: o Asaas não devolveu sozinho ${formatCents(payment.amountCents)} pagos${paidBy}.`;
+  const lead = `Devolução manual: o Asaas não devolveu sozinho ${formatCents(payment.amountCents + payment.payerFeeCents)} pagos${paidBy}.`;
   if (payment.directToSupplier) {
     return `${lead} A cobrança é da conta própria do fornecedor no Asaas e o valor não ficou guardado: combine com ele a devolução ao revendedor.`;
   }
