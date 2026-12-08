@@ -3,6 +3,7 @@ import { findNewStoreBlock } from "@/features/billing/billing.server";
 import { randomBytes } from "node:crypto";
 import {
   assertActiveSupplier,
+  assertSupplierStoreOpen,
   consumeOAuthState,
   findOAuthStateProfile,
   createOAuthState,
@@ -188,7 +189,7 @@ function isReconnection(request: Request): boolean {
 /**
  * The supplier the new shop starts with, when the stores page carried one (`?fornecedor=`). Null
  * connects the shop without a supplier, chosen right after on the stores page; undefined means
- * the picked one is gone or inactive.
+ * the picked one is gone, inactive or closed.
  */
 async function supplierForNewShop(request: Request): Promise<string | null | undefined> {
   const query = startQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
@@ -198,8 +199,9 @@ async function supplierForNewShop(request: Request): Promise<string | null | und
   }
   try {
     await assertActiveSupplier(database, picked);
+    await assertSupplierStoreOpen(database, picked);
   } catch (error) {
-    if (isAppError(error) && error.code === "NOT_FOUND") {
+    if (isAppError(error) && (error.code === "NOT_FOUND" || error.code === "CONFLICT")) {
       return undefined;
     }
     throw error;

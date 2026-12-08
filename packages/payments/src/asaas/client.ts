@@ -3,6 +3,7 @@ import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
 import { asaasValueFromCents } from "./money.ts";
 import {
   asaasAccountStatusSchema,
+  asaasAccountFeesSchema,
   asaasCommercialInfoSchema,
   asaasCreatedAccountSchema,
   asaasCustomerListSchema,
@@ -91,7 +92,10 @@ export interface AsaasNewCharge {
    * pick boleto there.
    */
   readonly payMethod: SupplierPayMethod;
+  /** The products' price, in cents; the charge asks for it plus `payerFeeCents`. */
   readonly amountCents: number;
+  /** The payment fee the reseller pays on top of the products, in cents. */
+  readonly payerFeeCents: number;
   /** `YYYY-MM-DD`. */
   readonly dueDate: string;
   readonly description: string;
@@ -158,7 +162,7 @@ function newChargeBody(charge: AsaasNewCharge) {
     // Asaas's page then offers only this method; a card charge without installmentCount is paid
     // in full (sandbox, 18/11/2026).
     billingType: charge.payMethod,
-    value: asaasValueFromCents(charge.amountCents),
+    value: asaasValueFromCents(charge.amountCents + charge.payerFeeCents),
     dueDate: charge.dueDate,
     description: charge.description,
     externalReference: charge.externalReference,
@@ -430,6 +434,11 @@ function accountReviewCalls(call: AccountCall) {
 
     async accountStatus() {
       return call({ path: "/myAccount/status", schema: asaasAccountStatusSchema });
+    },
+
+    /** The account's own fee table: what Asaas takes from each payment it receives. */
+    async accountFees() {
+      return call({ path: "/myAccount/fees/", schema: asaasAccountFeesSchema });
     },
   };
 }

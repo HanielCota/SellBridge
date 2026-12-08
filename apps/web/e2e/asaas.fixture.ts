@@ -577,6 +577,33 @@ function statusEndpoint(request: IncomingMessage, response: ServerResponse): voi
   json(response, 200, { general: account.approval, documentation: account.approval });
 }
 
+/**
+ * The account's fee table, shaped like the sandbox's answer of 07/12/2026: a promotion that never
+ * ends here, so the totals the reseller sees stay the same in every run.
+ */
+function feesEndpoint(request: IncomingMessage, response: ServerResponse): void {
+  if (accountOf(request) === null) {
+    json(response, 401, {});
+    return;
+  }
+  json(response, 200, {
+    payment: {
+      pix: {
+        type: "FIXED",
+        fixedFeeValue: 1.99,
+        fixedFeeValueWithDiscount: 0.99,
+        discountExpiration: "2099-12-31 00:00:00",
+      },
+      creditCard: {
+        operationValue: 0.49,
+        oneInstallmentPercentage: 2.99,
+        discountOneInstallmentPercentage: 1.99,
+        hasValidDiscount: true,
+      },
+    },
+  });
+}
+
 /** Who the account belongs to, its wallet and its webhook, as its own key reads them. */
 async function ownAccountEndpoint(
   request: IncomingMessage,
@@ -798,6 +825,7 @@ async function handleApi(
     return finishEscrow(request, id, response);
   if (path === "/myAccount/documents") return documentsEndpoint(request, response);
   if (path === "/myAccount/status") return statusEndpoint(request, response);
+  if (path === "/myAccount/fees/") return feesEndpoint(request, response);
   if (path === "/myAccount/commercialInfo")
     return ownAccountEndpoint(request, "commercialInfo", response);
   if (path === "/wallets" || path === "/webhooks")

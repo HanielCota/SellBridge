@@ -44,6 +44,7 @@ const paymentColumns = {
   amountCents: shipmentPayments.amountCents,
   platformFeeCents: shipmentPayments.platformFeeCents,
   providerFeeCents: shipmentPayments.providerFeeCents,
+  payerFeeCents: shipmentPayments.payerFeeCents,
   paymentMethod: shipmentPayments.paymentMethod,
   paidAt: sql<Date>`${shipmentPayments.paidAt}`.mapWith(shipmentPayments.paidAt),
   refundRequestedAt: shipmentPayments.refundRequestedAt,

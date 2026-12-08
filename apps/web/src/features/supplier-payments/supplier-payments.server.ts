@@ -57,6 +57,8 @@ import {
   type ReceivingAccounts,
 } from "./asaas.server";
 import {
+  asaasPayOptions,
+  type PayOptions,
   leaveAsaasCharges,
   openAsaasCheckout,
   refreshAsaasParcel,
@@ -301,12 +303,28 @@ const SETTLED_BADGES: ReadonlySet<SupplierPaymentBadge["kind"]> = new Set([
   "refunded",
 ]);
 
-/** What was paid once the payment settled (an older checkout may have charged another amount). */
+/**
+ * What was paid once the payment settled, the payment fee included (an older checkout may have
+ * charged another amount); the products' price before.
+ */
 function shownAmountCents(payable: PayableShipment, badge: SupplierPaymentBadge): number {
   if (payable.payment !== null && SETTLED_BADGES.has(badge.kind)) {
-    return payable.payment.amountCents;
+    return payable.payment.amountCents + payable.payment.payerFeeCents;
   }
   return payable.amountCents;
+}
+
+/** What paying by Pix or card costs now, fee included; null when the reseller cannot pay here. */
+async function payOptionsOf(
+  canPay: boolean,
+  provider: PaymentProviderName | null,
+  account: SupplierPaymentAccount | null,
+  amountCents: number,
+): Promise<PayOptions | null> {
+  if (!canPay || provider !== "asaas" || account === null) {
+    return null;
+  }
+  return asaasPayOptions(account, amountCents);
 }
 
 /** What the reseller sees about paying the supplier of one parcel. */
@@ -330,9 +348,11 @@ export async function loadResellerSupplierPayment(input: { tenantId: string; shi
   const fate = parcelFate(payable);
   const badge = badgeFor(summary, linked, fate);
   const refusal = checkoutRefusal(payable, linked);
-  const [preparationHold, manualRefund] = await Promise.all([
+  const canPay = badge.kind === "waiting" && refusal === null;
+  const [preparationHold, manualRefund, payOptions] = await Promise.all([
     findPreparationHold(database, input.shipmentId),
     manualRefundView(input.tenantId, payable),
+    payOptionsOf(canPay, provider, accounts.asaas, payable.amountCents),
   ]);
   return {
     /** The team gives this payment back by hand; the reseller asks through a ticket. */
@@ -341,7 +361,9 @@ export async function loadResellerSupplierPayment(input: { tenantId: string; shi
     preparationHold,
     amountCents: shownAmountCents(payable, badge),
     badge,
-    canPay: badge.kind === "waiting" && refusal === null,
+    canPay,
+    /** Pix and card each with its fee on top of `amountCents`; null when not paid on Asaas here. */
+    payOptions,
     refusal,
     refund: refundView(payable, badge),
     /** How the reseller paid ("PIX", "CREDIT_CARD"…), which says how the money comes back. */
@@ -588,7 +610,8 @@ async function openNewAsaasCheckout(input: {
   payMethod: SupplierPayMethod;
 }): Promise<SupplierCheckout> {
   refuseBelowAsaasMinimum(input.payable);
-  const payment = await reserveParcel(input.payable, "asaas");
+  const options = await asaasPayOptions(input.account, input.payable.amountCents);
+  const payment = await reserveParcel(input.payable, "asaas", options?.[input.payMethod].feeCents);
   if (payment === null) {
     return refusedCheckout(input.payable.shipmentId);
   }
@@ -608,6 +631,7 @@ async function openNewAsaasCheckout(input: {
 async function reserveParcel(
   payable: PayableShipment,
   provider: PaymentProviderName,
+  payerFeeCents = 0,
 ): Promise<ShipmentPayment | null> {
   const now = new Date();
   return startShipmentPayment(database, {
@@ -617,6 +641,7 @@ async function reserveParcel(
     amountCents: payable.amountCents,
     platformFeeCents: platformFeeCents(payable.amountCents, PAYMENT_FEE_BASIS_POINTS),
     platformFeeBasisPoints: PAYMENT_FEE_BASIS_POINTS,
+    payerFeeCents,
     now,
     reservedUntil: new Date(now.getTime() + CHECKOUT_RESERVATION_IN_MS),
   });
