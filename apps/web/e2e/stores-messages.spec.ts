@@ -33,7 +33,9 @@ test("on a phone the connect button still says Conectar, not just an arrow", asy
   await gotoHydrated(page, "/lojas");
   const connect = page.getByRole("link", { name: "Conectar Mercado Livre" });
   await expect(connect.getByText("Conectar", { exact: true })).toBeVisible();
-  const name = connect.getByText("Mercado Livre", { exact: true });
+  const tile = page.getByRole("listitem").filter({ has: connect });
+  const name = tile.getByText("Mercado Livre", { exact: true }).and(tile.locator(":not(.sr-only)"));
+  await expect(name).toBeVisible();
   const isCut = await name.evaluate((element) => element.scrollWidth > element.clientWidth);
   expect(isCut).toBe(false);
 });
