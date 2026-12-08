@@ -274,6 +274,34 @@ describe("settleHeldPayment", () => {
     expect(requests).toHaveLength(0);
   });
 
+  test("asks the refund again next round when Asaas only asked to wait", async () => {
+    mocks.requestRefund.mockResolvedValue(parcel({ refundRequestedAt: NOW }));
+    replies = [
+      {
+        status: 400,
+        body: {
+          errors: [
+            {
+              code: "invalid_action",
+              description:
+                "Serviço temporariamente indisponível devido a excesso de consultas. Tente novamente mais tarde.",
+            },
+          ],
+        },
+      },
+    ];
+    vi.spyOn(logger, "warn").mockImplementation(() => {});
+
+    const outcome = await settleHeldPayment(context, {
+      account,
+      held: held({ shipmentStatus: "returned" }),
+      now: NOW,
+    });
+
+    expect(outcome).toEqual({ kind: "kept", action: "refund" });
+    expect(mocks.markRefundFailed).not.toHaveBeenCalled();
+  });
+
   test("hands a Pix refund Asaas refuses for lack of free balance to the team, with the deadline", async () => {
     mocks.requestRefund.mockResolvedValue(parcel({ refundRequestedAt: NOW }));
     mocks.markRefundFailed.mockResolvedValue(true);

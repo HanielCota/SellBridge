@@ -104,6 +104,83 @@ export function readGroupedTitle(title: string): GroupedTitle | null {
   return baseName === "" ? null : { baseName, ...envioVeloxOptions(tail) };
 }
 
+/** A name read with the help of its product code, and the code's model part. */
+export interface CodedGroupedTitle extends GroupedTitle {
+  /** The code before the colour and size ("0172"); null when the name alone was read. */
+  readonly modelCode: string | null;
+}
+
+function codeWords(text: string): string[] {
+  return stripAccents(text)
+    .toUpperCase()
+    .split(/[^A-Z0-9]+/)
+    .filter((word) => word !== "");
+}
+
+function sameWords(first: readonly string[], second: readonly string[]): boolean {
+  return first.length === second.length && first.every((word, index) => word === second[index]);
+}
+
+/**
+ * How many of the name's last words spell exactly the code's colour and size words, word by
+ * word: "Marinho c/Dourado P" spells MARINHO-C-DOURADO-P. Zero when they do not.
+ */
+function wordsSpelledByCode(titleWords: readonly string[], optionWords: readonly string[]): number {
+  let remaining = optionWords;
+  let count = 0;
+  for (const word of titleWords.toReversed()) {
+    if (remaining.length === 0) {
+      break;
+    }
+    const spelled = codeWords(word);
+    const tail = remaining.slice(remaining.length - spelled.length);
+    if (spelled.length > remaining.length || !sameWords(spelled, tail)) {
+      return 0;
+    }
+    remaining = remaining.slice(0, remaining.length - spelled.length);
+    count += 1;
+  }
+  return remaining.length === 0 ? count : 0;
+}
+
+/**
+ * "Cropped Com Alca De Renda Marinho c/Dourado P" with code "0172-MARINHO-C-DOURADO-P": a name
+ * with no separator is read only when its end spells the code after the model part. A colour is
+ * required, since a code ending in a bare number ("CAM-001") is as likely a serial as a size.
+ */
+function readByProductCode(title: string, sku: string): CodedGroupedTitle | null {
+  const [modelCode, ...optionWords] = codeWords(sku);
+  if (modelCode === undefined || optionWords.length === 0) {
+    return null;
+  }
+  const titleWords = title.trim().split(/\s+/);
+  const optionCount = wordsSpelledByCode(titleWords, optionWords);
+  if (optionCount === 0 || optionCount >= titleWords.length) {
+    return null;
+  }
+  const options = titleWords.slice(titleWords.length - optionCount);
+  const last = options.at(-1);
+  const size = last !== undefined && isKnownSizeName(last) ? last : null;
+  const color = (size === null ? options : options.slice(0, -1)).join(" ");
+  if (!fitsGrid(color) || (size !== null && !fitsGrid(size))) {
+    return null;
+  }
+  const baseName = titleWords.slice(0, titleWords.length - optionCount).join(" ");
+  return { baseName, color, size, modelCode };
+}
+
+/**
+ * Reads a product's model name, colour and size: from its name first ({@link readGroupedTitle}),
+ * then from its name and code together when the name has no separator. Null when neither works.
+ */
+export function readGroupedProduct(title: string, sku: string): CodedGroupedTitle | null {
+  const fromName = readGroupedTitle(title);
+  if (fromName !== null) {
+    return { ...fromName, modelCode: null };
+  }
+  return readByProductCode(title, sku);
+}
+
 /** What the suggestions need of a product that is not in a grid yet. */
 export interface GroupingCandidate {
   readonly id: string;
@@ -134,13 +211,15 @@ function nameKey(name: string): string {
 
 function groupKey(
   candidate: GroupingCandidate,
-  title: GroupedTitle,
+  title: CodedGroupedTitle,
   options: SuggestionOptions,
 ): string {
+  // A name read through its code only joins products whose codes share the model part.
   return [
     nameKey(title.baseName),
     candidate.categoryId ?? "",
     options.sameSkuStart ? candidate.sku.slice(0, SHARED_SKU_PREFIX_LENGTH).toUpperCase() : "",
+    title.modelCode ?? "",
   ].join("\u0000");
 }
 
@@ -199,7 +278,7 @@ export function suggestGroupings<Candidate extends GroupingCandidate>(
 ): GroupingSuggestion<Candidate>[] {
   const groups = new Map<string, { baseName: string; products: SuggestedProduct<Candidate>[] }>();
   for (const candidate of candidates) {
-    const title = readGroupedTitle(candidate.title);
+    const title = readGroupedProduct(candidate.title, candidate.sku);
     if (title === null) {
       continue;
     }

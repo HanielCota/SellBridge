@@ -774,3 +774,85 @@ describe("open checkouts on orders that may no longer be paid", () => {
     expect(await listedIds()).toContain(paymentId);
   });
 });
+
+const MINUTE_IN_MS = 60_000;
+
+function minutesAgo(minutes: number): Date {
+  return new Date(Date.now() - minutes * MINUTE_IN_MS);
+}
+
+async function heldIdsCheckedBefore(checkedBefore: Date): Promise<string[]> {
+  const held = await listHeldPayments(database, { limit: 1000, checkedBefore });
+  return held.map((row) => row.payment.id);
+}
+
+async function setPayment(
+  paymentId: string,
+  values: Partial<typeof shipmentPayments.$inferInsert>,
+) {
+  await database.update(shipmentPayments).set(values).where(eq(shipmentPayments.id, paymentId));
+}
+
+/** An Asaas parcel whose charge is open and unpaid, created that many minutes ago. */
+async function unpaidParcel(createdMinutesAgo: number): Promise<string> {
+  const { paymentId } = await paidParcel("asaas", false);
+  await setPayment(paymentId, {
+    status: "pending",
+    providerPaymentId: null,
+    createdAt: minutesAgo(createdMinutesAgo),
+  });
+  return paymentId;
+}
+
+async function reconcileIdsSpaced(): Promise<string[]> {
+  const rows = await listShipmentPaymentsToReconcile(database, {
+    provider: "asaas",
+    now: new Date(),
+    recheckForInMs: 3 * 24 * HOUR_IN_MS,
+    limit: 1000,
+    spacing: { checkedBefore: minutesAgo(60), freshSince: minutesAgo(60) },
+  });
+  return rows.map((row) => row.id);
+}
+
+describe("spacing the Asaas re-reads", () => {
+  it("leaves a held payment read in the last hour for a later round", async () => {
+    const recent = await paidParcel("asaas");
+    const stale = await paidParcel("asaas");
+    await setPayment(recent.paymentId, { checkedAt: minutesAgo(10) });
+    await setPayment(stale.paymentId, { checkedAt: minutesAgo(120) });
+
+    const ids = await heldIdsCheckedBefore(minutesAgo(60));
+
+    expect(ids).not.toContain(recent.paymentId);
+    expect(ids).toContain(stale.paymentId);
+  });
+
+  it("reads a held payment again at once when the team decided on it after the last read", async () => {
+    const { paymentId } = await paidParcel("asaas");
+    await setPayment(paymentId, {
+      checkedAt: minutesAgo(10),
+      teamDecision: "release",
+      teamDecisionAt: minutesAgo(5),
+    });
+
+    const ids = await heldIdsCheckedBefore(minutesAgo(60));
+
+    expect(ids).toContain(paymentId);
+  });
+
+  it("reads a recent unpaid charge every round and an older one at most hourly", async () => {
+    const fresh = await unpaidParcel(10);
+    const older = await unpaidParcel(180);
+    const olderUnread = await unpaidParcel(180);
+    await setPayment(fresh, { checkedAt: minutesAgo(1) });
+    await setPayment(older, { checkedAt: minutesAgo(10) });
+    await setPayment(olderUnread, { checkedAt: minutesAgo(90) });
+
+    const ids = await reconcileIdsSpaced();
+
+    expect(ids).toContain(fresh);
+    expect(ids).not.toContain(older);
+    expect(ids).toContain(olderUnread);
+  });
+});

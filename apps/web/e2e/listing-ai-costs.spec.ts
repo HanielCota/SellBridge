@@ -3,12 +3,12 @@ import { expect, test } from "@playwright/test";
 import { listingAiDrafts, organization, supplierProducts } from "@sellbridge/database/schema";
 import { eq } from "drizzle-orm";
 import { e2eDatabase } from "./database";
-import { ADMIN_USER, DEMO_USER, gotoHydrated, signIn } from "./helpers";
+import { ADMIN_USER, DEMO_USER, E2E_AI_COSTS_PASSWORD, gotoHydrated, signIn } from "./helpers";
 
 const database = e2eDatabase();
 test.afterAll(() => database.$client.end());
 
-test("shows the AI cost by reseller to admins and serves the finished photo without a session", async ({
+test("shows the AI cost by reseller to admins after the tab password and serves the finished photo without a session", async ({
   page,
   request,
 }) => {
@@ -74,12 +74,23 @@ test("shows the AI cost by reseller to admins and serves the finished photo with
     expect((await request.get(`/api/publicacao/fotos-ia/${randomUUID()}`)).status()).toBe(404);
 
     await signIn(page, DEMO_USER);
-    await gotoHydrated(page, "/admin/configuracoes");
+    await gotoHydrated(page, "/admin/custos-ia");
     await expect(page.getByRole("heading", { name: "Custos de IA por revendedor" })).toHaveCount(0);
     await page.context().clearCookies();
 
     await signIn(page, ADMIN_USER);
     await gotoHydrated(page, "/admin/configuracoes");
+    await expect(page.getByRole("heading", { name: "Custos de IA por revendedor" })).toHaveCount(0);
+
+    await gotoHydrated(page, "/admin/custos-ia");
+    const password = page.getByLabel("Senha da aba");
+    await password.fill("not-the-password");
+    await page.getByRole("button", { name: "Ver custos" }).click();
+    await expect(page.getByRole("alert")).toContainText("Senha incorreta");
+    await expect(page.getByRole("heading", { name: "Custos de IA por revendedor" })).toHaveCount(0);
+
+    await password.fill(E2E_AI_COSTS_PASSWORD);
+    await page.getByRole("button", { name: "Ver custos" }).click();
     const region = page.getByRole("region", { name: "Custos de IA por revendedor" });
     const row = region.getByRole("row").filter({ hasText: resellerName });
     await expect(row.getByText("1 sem medição")).toBeVisible();

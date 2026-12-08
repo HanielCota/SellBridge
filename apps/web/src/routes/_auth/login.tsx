@@ -11,7 +11,9 @@ import { FloatingPasswordField, FloatingTextField } from "@/components/form/floa
 import { InlineFormError } from "@/components/form/inline-form-error";
 import { UnconfirmedEmailNotice } from "@/components/auth/unconfirmed-email-notice";
 import {
+  type ConfirmationLinkOutcome,
   confirmationLinkNotice,
+  confirmationLinkOutcomeOf,
   isUnconfirmedEmail,
   NO_RESPONSE,
   signInErrorMessage,
@@ -51,12 +53,17 @@ export const Route = createFileRoute("/_auth/login")({
 
 const authLayoutRoute = getRouteApi("/_auth");
 
+interface UnconfirmedEmail {
+  readonly email: string;
+  readonly outcome: ConfirmationLinkOutcome;
+}
+
 function useLoginForm() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const search = Route.useSearch();
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<UnconfirmedEmail | null>(null);
 
   const form = useForm({
     defaultValues: { email: "", password: "" },
@@ -73,8 +80,11 @@ function useLoginForm() {
         return;
       }
       if (result.error && isUnconfirmedEmail(result.error)) {
-        // The server already sent a new link: a notice, not a failure.
-        setUnconfirmedEmail(value.email);
+        // A notice, not a failure: it says whether the server could send the new link.
+        setUnconfirmedEmail({
+          email: value.email,
+          outcome: confirmationLinkOutcomeOf(result.error),
+        });
         return;
       }
       if (result.error) {
@@ -179,7 +189,9 @@ function LoginForm() {
           <AuthSubmitButton isPending={isSubmitting} idleLabel="Entrar" pendingLabel="Entrando…" />
         )}
       </form.Subscribe>
-      {unconfirmedEmail === null ? null : <UnconfirmedEmailNotice email={unconfirmedEmail} />}
+      {unconfirmedEmail === null ? null : (
+        <UnconfirmedEmailNotice email={unconfirmedEmail.email} outcome={unconfirmedEmail.outcome} />
+      )}
     </form>
   );
 }

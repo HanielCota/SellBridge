@@ -114,6 +114,16 @@ export const ERROR_FIXTURES = {
       },
     ],
   },
+  /**
+   * A fashion item sent without a size chart. Only the code was seen in production (06/12/2026,
+   * 184 times); the cause id, references and message are ours.
+   */
+  missingSizeChart: oneError({
+    cause_id: 9001,
+    code: "missing.fashion_grid.grid_id.values",
+    references: ["item.attributes"],
+    message: "Missing size chart for fashion item.",
+  }),
   /** A code the table does not list: the marketplace's own words still reach the reseller. */
   unknownCode: oneError({
     cause_id: 9999,

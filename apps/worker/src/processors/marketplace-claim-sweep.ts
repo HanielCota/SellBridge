@@ -1,9 +1,13 @@
 import type { Database } from "@sellbridge/database";
-import { listClaimSweepStores } from "@sellbridge/database/repositories";
+import {
+  listClaimSweepStores,
+  listExpiredClaimSweepStores,
+} from "@sellbridge/database/repositories";
 import type { ClaimSearchFilter, StoreCredentials } from "@sellbridge/marketplaces";
 import { logger } from "@sellbridge/shared/logger";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
 import { decryptStoreCredentials, handleStoreAuthError } from "../lib/store-access.ts";
+import { claimSweepFailureReason } from "./claim-sweep-failure.ts";
 import { type ClaimSync, type NoticeReaders, syncStoreClaim } from "./marketplace-notice.ts";
 
 export interface ClaimSweepDependencies {
@@ -22,6 +26,9 @@ export interface ClaimSweepDependencies {
 const RECENT_WINDOW_MILLISECONDS = 26 * 60 * 60 * 1000;
 /** Most claims read per store and run: the rest wait for the next run or a notification. */
 const MAX_CLAIMS_PER_STORE = 200;
+
+const EXPIRED_ACCESS_REASON =
+  "A loja ficou de fora da leitura de reclamações porque a chave de acesso do Mercado Livre venceu e não foi renovada. Se continuar, o lojista precisa conectar a loja de novo em Lojas.";
 
 type StoreRow = Awaited<ReturnType<typeof listClaimSweepStores>>[number];
 type ClaimOutcome = ClaimSync | "failed";
@@ -67,7 +74,11 @@ async function sweepStore(
     }
     return outcomes;
   } catch (error) {
-    logger.warn("claim.sweep_store_failed", { storeConnectionId: row.id, error });
+    logger.warn("claim.sweep_store_failed", {
+      storeConnectionId: row.id,
+      reason: claimSweepFailureReason(error),
+      error,
+    });
     await handleStoreAuthError(
       dependencies.database,
       { id: row.id, accessTokenEnc: row.accessTokenEnc },
@@ -85,6 +96,15 @@ export function createClaimSweepProcessor(dependencies: ClaimSweepDependencies) 
   return async function processClaimSweep() {
     const now = (dependencies.now ?? (() => new Date()))();
     const stores = await listClaimSweepStores(dependencies.database);
+    // The token refresh run renews every 10 minutes: an expired token here is a renewal that failed.
+    const skipped = await listExpiredClaimSweepStores(dependencies.database, now);
+    for (const store of skipped) {
+      logger.warn("claim.sweep_store_skipped", {
+        storeConnectionId: store.id,
+        tenantId: store.tenantId,
+        reason: EXPIRED_ACCESS_REASON,
+      });
+    }
     const outcomes: ClaimOutcome[] = [];
     // One store at a time: each claim costs the store a few marketplace calls.
     for (const row of stores) {
@@ -92,6 +112,7 @@ export function createClaimSweepProcessor(dependencies: ClaimSweepDependencies) 
     }
     const summary = {
       stores: stores.length,
+      skipped: skipped.length,
       saved: outcomes.filter((outcome) => outcome === "saved").length,
       outsideSellBridge: outcomes.filter((outcome) => outcome === "outside_sellbridge").length,
       failed: outcomes.filter((outcome) => outcome === "failed").length,
