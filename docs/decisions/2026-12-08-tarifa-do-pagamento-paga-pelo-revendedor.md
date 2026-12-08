@@ -9,7 +9,8 @@
 - A tarifa é calculada com a tabela da própria conta Asaas do fornecedor (`GET /v3/myAccount/fees/`), com a promoção enquanto ela vale. A tabela fica guardada por 15 minutos. Se o Asaas não responder, vale a tabela padrão publicada (Pix R$ 1,99; cartão 2,99% + R$ 0,49). Nesse caso o revendedor paga um pouco mais, e o fornecedor nunca recebe menos.
 - No cartão, a cobrança é o menor valor em centavos que, depois da tarifa, deixa ao fornecedor o preço inteiro dos produtos. Os 4% continuam calculados só sobre os produtos.
 - Se o Asaas cobrar um centavo a mais ou a menos que o calculado, a diferença fica com o fornecedor. O extrato mostra o valor real.
-- Na devolução total, tudo volta para o revendedor, inclusive a tarifa. Na devolução parcial, volta só o valor dos produtos devolvidos, com a parte proporcional dos 4%. Esse é o padrão escolhido, e dá para mudar.
+- Na devolução total, tudo volta para o revendedor, inclusive a tarifa. O Asaas não devolve a tarifa dele, que sai do saldo do fornecedor, como já era antes (Guilherme, 08/12/2026: "então deixa assim ja que o asaas faz assim"). Na devolução parcial, volta só o valor dos produtos devolvidos.
+- O SellBridge devolve os 4%: inteiros na devolução total e a parte proporcional na parcial (Guilherme, 08/12/2026: "Sim, devolve os 4%").
 - Pagamentos abertos antes desta mudança continuam com o valor que já tinham.
 
 ## Por quê
