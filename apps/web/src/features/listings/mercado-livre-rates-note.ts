@@ -6,13 +6,21 @@ export interface RatesSource {
   liveShipping: boolean;
   /** ISO 8601; null when nothing came from Mercado Livre. */
   readAt: string | null;
+  /** A store has no Mercado Envios, so its shipping cannot be read until the seller turns it on. */
+  mercadoEnviosOff?: boolean;
 }
 
 const ESTIMATE_NOTE =
   "Estimativa: a comissão depende da categoria do anúncio, e o frete, do peso do produto e da reputação da loja.";
 
+const MERCADO_ENVIOS_OFF_NOTE =
+  "O frete é estimado pelo peso do produto: a sua conta do Mercado Livre está sem o Mercado Envios ativado. Para ver o frete real, entre no Mercado Livre com a conta da loja e ative o Mercado Envios em envios.mercadolivre.com.br.";
+
 /** The line under a profit preview saying how sure its fees are, in the reseller's words. */
 export function ratesNote(source: RatesSource | null, now: Date = new Date()): string {
+  if (source !== null && source.mercadoEnviosOff === true) {
+    return mercadoEnviosOffNote(source, now);
+  }
   if (source === null || source.readAt === null) {
     return ESTIMATE_NOTE;
   }
@@ -39,4 +47,12 @@ export function missingWeightNote(weightGrams: number | null | undefined): strin
     return null;
   }
   return "O peso do produto não foi informado: o frete foi estimado para um pacote de até 0,5 kg e pode sair mais caro.";
+}
+
+function mercadoEnviosOffNote(source: RatesSource, now: Date): string {
+  if (source.readAt !== null && source.liveCommission) {
+    const when = formatRelativeTime(new Date(source.readAt), now);
+    return `Comissão da sua loja no Mercado Livre, consultada ${when}. ${MERCADO_ENVIOS_OFF_NOTE}`;
+  }
+  return MERCADO_ENVIOS_OFF_NOTE;
 }

@@ -147,6 +147,35 @@ describe("captureProblem", () => {
     expect(lookalike).toBeNull();
   });
 
+  it("records Mercado Livre's own words when it refuses a store's claims search", () => {
+    const refusal = {
+      status: 403,
+      error: "access_denied",
+      message: "access to the requested resource is forbidden",
+      causes: [],
+    };
+
+    const search = captureProblem(
+      entry("warn", "mercado_livre.refused", {
+        ...refusal,
+        path: "/post-purchase/v1/claims/search",
+      }),
+      "worker",
+      OCCURRED_AT,
+    );
+    const singleClaim = captureProblem(
+      entry("warn", "mercado_livre.refused", { ...refusal, path: "/post-purchase/v1/claims/5" }),
+      "worker",
+      OCCURRED_AT,
+    );
+
+    expect(search?.context).toMatchObject({
+      status: 403,
+      message: "access to the requested resource is forbidden",
+    });
+    expect(singleClaim).toBeNull();
+  });
+
   it("records each buyer's claim as its own problem, in the claims area", () => {
     const first = claimOpened("5256749420");
     const second = claimOpened("5256749421");
@@ -216,6 +245,7 @@ describe("captureProblem", () => {
     ["shipment.tracking_failed", "orders"],
     ["claim.sweep_claim_failed", "claims"],
     ["claim.sweep_store_failed", "claims"],
+    ["claim.sweep_store_skipped", "claims"],
     ["asaas.plan_charges_incomplete", "other"],
     ["mercado_pago.payment_refused", "payments"],
     ["mercado_pago.payment_mismatch", "payments"],
@@ -491,5 +521,42 @@ describe("problemAreaOf", () => {
     ["web.server_function_error", null, "other"],
   ] as const)("puts %s (queue %s) under %s", (event, queue, area) => {
     expect(problemAreaOf(event, queue)).toBe(area);
+  });
+});
+
+function capFor(userId: string, tenantId: string) {
+  return captureProblem(
+    entry("error", "email.recipient_daily_cap_reached", {
+      reason: "Este cliente pediu o máximo de e-mails de confirmação de hoje.",
+      userId,
+      tenantId,
+      problemKey: userId,
+    }),
+    "web",
+    OCCURRED_AT,
+  );
+}
+
+describe("captureProblem with Better Auth ids", () => {
+  const accountId = "Xk3mQ9vT2pLw8RzN4bHc7YdF1sGjA6eU";
+  const otherAccountId = "Qe7nB2xR9kLp4TzW8mHc3VdJ6sFgY1aN";
+
+  it("links the problem to the account a Better Auth id names", () => {
+    const problem = capFor(accountId, otherAccountId);
+
+    expect(problem?.tenantId).toBe(otherAccountId);
+  });
+
+  it("keeps each account's case on its own row", () => {
+    const first = capFor(accountId, accountId);
+    const second = capFor(otherAccountId, otherAccountId);
+
+    expect(first?.fingerprint).not.toBe(second?.fingerprint);
+  });
+
+  it("drops a tenant id that is not a record id", () => {
+    const problem = capFor(accountId, "dona@exemplo.com.br");
+
+    expect(problem?.tenantId).toBeNull();
   });
 });

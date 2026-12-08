@@ -178,6 +178,12 @@ async function photograph(
 
 async function generate(dependencies: ListingAiDraftDependencies, draft: DraftJob) {
   if (dependencies.keys === null) {
+    logger.error("listing_ai.provider_not_configured", {
+      draftId: draft.id,
+      tenantId: draft.tenantId,
+      kind: draft.kind,
+      reason: "As chaves da IA dos anúncios não estão configuradas no robô.",
+    });
     return { kind: "failed", reason: "not_configured", usage: null } satisfies Outcome;
   }
 
@@ -193,15 +199,27 @@ async function generate(dependencies: ListingAiDraftDependencies, draft: DraftJo
 
 /**
  * No credit or a refused key stop every reseller until the team acts, so they are logged as
- * errors and land in the admin "Problemas" tab; anything else is a warning.
+ * errors and land in the admin "Problemas" tab; anything else is a warning. The provider's own
+ * error code and type go along, so the team can tell a credit from a rate limit.
  */
 function failureOf(error: unknown, draft: DraftJob): ListingAiDraftFailure {
-  const context = { draftId: draft.id, tenantId: draft.tenantId, kind: draft.kind };
+  const context = {
+    draftId: draft.id,
+    tenantId: draft.tenantId,
+    kind: draft.kind,
+    ...(error instanceof ListingAiProviderError
+      ? {
+          provider: error.provider,
+          status: error.status,
+          providerCode: error.errorCode.code,
+          providerType: error.errorCode.type,
+        }
+      : {}),
+  };
 
   if (error instanceof ListingAiProviderError && error.refusal === "out_of_credit") {
     logger.error("listing_ai.provider_out_of_credit", {
       ...context,
-      provider: error.provider,
       reason: `A ${error.provider} recusou por falta de crédito. Recarregue a conta da IA.`,
     });
     return "out_of_credit";
@@ -210,11 +228,14 @@ function failureOf(error: unknown, draft: DraftJob): ListingAiDraftFailure {
   if (error instanceof ListingAiProviderError && error.refusal === "key_refused") {
     logger.error("listing_ai.provider_key_refused", {
       ...context,
-      provider: error.provider,
-      status: error.status,
       reason: `A ${error.provider} recusou a chave da IA. Confira a chave no robô.`,
     });
     return "not_configured";
+  }
+
+  if (error instanceof ListingAiProviderError && error.refusal === "rate_limited") {
+    logger.warn("listing_ai.provider_rate_limited", { ...context });
+    return "rate_limited";
   }
 
   logger.warn("listing_ai.draft_failed", {

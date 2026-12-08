@@ -137,6 +137,8 @@ export const DEMO_USER = {
   email: "demo@sellbridge.local",
   password: requireEnvironmentVariable("SEED_DEMO_PASSWORD"),
 } as const;
+/** The AI costs tab password the Playwright config gives the test site. */
+export const E2E_AI_COSTS_PASSWORD = "e2e-ai-costs-password";
 export const ADMIN_USER = {
   email: "admin@sellbridge.local",
   password: requireEnvironmentVariable("SEED_ADMIN_PASSWORD"),

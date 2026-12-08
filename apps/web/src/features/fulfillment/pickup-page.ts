@@ -30,8 +30,12 @@ button:focus-visible{outline:3px solid light-dark(#111111,#f5f5f5);outline-offse
 .lines{display:grid;gap:4px}
 `;
 
-function page(title: string, body: string, script = ""): string {
-  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><style>${STYLE}</style></head><body><main>${body}</main>${script === "" ? "" : `<script>${script}</script>`}</body></html>`;
+/**
+ * A page of the label tab, in the shared style plus the page's own `style`; `script` runs inline
+ * after the page.
+ */
+export function labelTabPage(title: string, body: string, script = "", style = ""): string {
+  return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(title)}</title><style>${STYLE}${style}</style></head><body><main>${body}</main>${script === "" ? "" : `<script>${script}</script>`}</body></html>`;
 }
 
 function lines(values: readonly string[], className: string): string {
@@ -74,7 +78,7 @@ export interface PickupConfirmation {
 /** Shows where the carrier will pick the parcel up, before Shopee schedules it. */
 export function pickupConfirmationPage(confirmation: PickupConfirmation): string {
   const { choice } = confirmation;
-  return page(
+  return labelTabPage(
     "Confirme a coleta",
     `<p class="context">Pedido ${escapeHtml(confirmation.externalOrderId)} · Shopee · ${escapeHtml(confirmation.shopName)}</p>
 <h1>Confirme onde a transportadora vai buscar o pacote</h1>
@@ -101,7 +105,7 @@ export function pickupMissingPage(missing: PickupMissing): string {
   const reason = missing.ambiguous
     ? `A loja ${missing.shopName} tem mais de um endereço de coleta igual ao do fornecedor na Shopee. Deixe só um e peça a etiqueta de novo.`
     : `A transportadora busca o pacote no endereço do fornecedor, mas a loja ${missing.shopName} ainda não tem esse endereço como endereço de coleta na Shopee.`;
-  return page(
+  return labelTabPage(
     "Falta o endereço de coleta",
     `<p class="context">Pedido ${escapeHtml(missing.externalOrderId)} · Shopee · ${escapeHtml(missing.shopName)}</p>
 <h1>${missing.ambiguous ? "Endereço de coleta repetido na Shopee" : "Falta o endereço de coleta na Shopee"}</h1>

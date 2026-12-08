@@ -5,6 +5,29 @@ const now = new Date("2026-11-16T15:00:00Z");
 const threeHoursAgo = "2026-11-16T12:00:00.000Z";
 
 describe("ratesNote", () => {
+  it("tells the reseller to turn on Mercado Envios when the store has none", () => {
+    const source = {
+      liveCommission: false,
+      liveShipping: false,
+      readAt: null,
+      mercadoEnviosOff: true,
+    };
+
+    expect(ratesNote(source, now)).toContain(
+      "ative o Mercado Envios em envios.mercadolivre.com.br",
+    );
+  });
+
+  it("keeps the live commission beside the Mercado Envios advice", () => {
+    const readAt = new Date(now.getTime() - 60_000).toISOString();
+    const source = { liveCommission: true, liveShipping: false, readAt, mercadoEnviosOff: true };
+
+    const note = ratesNote(source, now);
+
+    expect(note).toMatch(/^Comissão da sua loja no Mercado Livre, consultada/);
+    expect(note).toContain("sem o Mercado Envios ativado");
+  });
+
   it("says the numbers are an estimate when nothing came from the store", () => {
     expect(ratesNote(null, now)).toMatch(/^Estimativa:/);
     expect(ratesNote({ liveCommission: false, liveShipping: false, readAt: null }, now)).toMatch(

@@ -80,6 +80,7 @@ export const listingAiDrafts = pgTable(
         "unsupported_claims",
         "not_configured",
         "out_of_credit",
+        "rate_limited",
       ],
     }),
     sourceImageUrl: text(),

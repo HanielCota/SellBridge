@@ -28,6 +28,7 @@ import { takesSheetValues } from "./category-choice.ts";
 import { brandToSend } from "./generic-brand.ts";
 import { isPackageAttribute, packageAttributeValue } from "./package-measures.ts";
 import { saleTermsFor } from "./sale-terms.ts";
+import { sizeChartAttributes } from "./size-chart.ts";
 import { toMercadoLivrePlainText } from "./plain-text.ts";
 import {
   conditionalAttributesSchema,
@@ -635,7 +636,19 @@ async function checkedItemBody(
     kindAttributes,
   });
   await validateAttributes(context, store, { body, definitions });
-  return body;
+  const sizeChart = await sizeChartAttributes(context, store, {
+    categoryId,
+    definitions,
+    attributes: body.attributes,
+  });
+  if (sizeChart.length === 0) {
+    return body;
+  }
+  const chartIds = new Set<string>(sizeChart.map(({ id }) => id));
+  return {
+    ...body,
+    attributes: [...body.attributes.filter(({ id }) => !chartIds.has(id)), ...sizeChart],
+  };
 }
 
 export async function publishProduct(
@@ -674,7 +687,11 @@ export async function publishProduct(
       },
     });
   } catch (error) {
-    if (creationWasRefused(error)) await options?.creationRejected();
+    if (creationWasRefused(error)) {
+      // The refusal log only has the path; the category tells support which items it hits.
+      logger.warn("mercado_livre.item_refused_in_category", { categoryId: body.category_id });
+      await options?.creationRejected();
+    }
     throw error;
   }
   const descriptionError = await postDescription(context, {

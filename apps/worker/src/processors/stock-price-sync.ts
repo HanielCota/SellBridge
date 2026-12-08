@@ -63,19 +63,33 @@ function isPassingFailure(error: unknown): boolean {
 }
 
 /**
- * The backoff after a failed sync. A first permanent failure is tried again next run, as
- * before; from the second in a row the target rests 30 min, 1 h, 2 h, 4 h, then 6 h at most.
- * A passing failure keeps the count and never rests, so stock still catches up quickly.
+ * A passing failure that repeats this many runs in a row is not passing for that listing: on
+ * 06/12/2026 Shopee answered "Update price failed, please try later." for 2 h, and each run
+ * (scheduled or on demand) tried again and recorded one more problem, 33 in all.
+ */
+const PASSING_FAILURES_BEFORE_REST = 3;
+/** Short and fixed, so the price or stock still reaches the marketplace soon after it recovers. */
+const PASSING_FAILURE_REST_MILLISECONDS = 30 * 60 * 1000;
+
+/**
+ * The backoff after a failed sync; the count is of failures in a row of any kind. A first
+ * permanent failure is tried again next run; from the second in a row the target rests 30 min,
+ * 1 h, 2 h, 4 h, then 6 h at most. A passing failure is tried again the next two runs, then
+ * rests 30 min each time, so a long marketplace hiccup no longer fails every run.
  */
 export function syncFailureRest(
   previousPermanentFailures: number,
   error: unknown,
   runStartedAt: Date,
 ): SyncFailureRest {
-  if (isPassingFailure(error)) {
-    return { permanentFailures: previousPermanentFailures, retryAfter: null };
-  }
   const permanentFailures = previousPermanentFailures + 1;
+  if (isPassingFailure(error)) {
+    const retryAfter =
+      permanentFailures < PASSING_FAILURES_BEFORE_REST
+        ? null
+        : new Date(runStartedAt.getTime() + PASSING_FAILURE_REST_MILLISECONDS);
+    return { permanentFailures, retryAfter };
+  }
   if (permanentFailures < 2) {
     return { permanentFailures, retryAfter: null };
   }
@@ -86,7 +100,7 @@ export function syncFailureRest(
   return { permanentFailures, retryAfter: new Date(runStartedAt.getTime() + restMilliseconds) };
 }
 
-/** Logs a failure as a problem once per streak; repeats of a permanent one stay informational. */
+/** Logs a failure as a problem once per streak; repeats in a row stay informational. */
 function logSyncFailure(
   target: TargetNeedingSync,
   rest: SyncFailureRest | undefined,

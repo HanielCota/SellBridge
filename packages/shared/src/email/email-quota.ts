@@ -31,7 +31,7 @@ export type EmailQuotaVerdict =
   | {
       allowed: false;
       scope: EmailQuotaScope;
-      /** True for one caller per day, kind and scope: the one that tells the team. */
+      /** True for one caller per day and kind (and per address, for `recipient`): it tells the team. */
       firstToday: boolean;
       /** When the allowance is whole again. */
       resetsAt: Date;
@@ -124,10 +124,11 @@ export function createEmailQuota(options: EmailQuotaOptions): EmailQuota {
     async reserve(email) {
       const now = currentTime();
       const dayPrefix = `${KEY_PREFIX}${brazilDay(now)}:${email.category}`;
+      const recipientKey = `${dayPrefix}:to:${recipientHash(email.to, options.recipientKeySecret)}`;
       const limits = limitsOf(options.limits, email.category);
       const result = await options.store.reserve({
         systemKey: `${dayPrefix}:system`,
-        recipientKey: `${dayPrefix}:to:${recipientHash(email.to, options.recipientKeySecret)}`,
+        recipientKey,
         systemLimit: limits.system,
         recipientLimit: limits.recipient,
         ttlInSeconds: COUNTER_TTL_IN_SECONDS,
@@ -136,7 +137,10 @@ export function createEmailQuota(options: EmailQuotaOptions): EmailQuota {
         return { allowed: true };
       }
       const scope: EmailQuotaScope = result === "system_full" ? "system" : "recipient";
-      const firstToday = await claimAlert(options.store, `${dayPrefix}:alerted:${scope}`);
+      // Each stuck address alerts on its own: a second person stuck the same day is a new case.
+      const alertKey =
+        scope === "system" ? `${dayPrefix}:alerted:system` : `${recipientKey}:alerted`;
+      const firstToday = await claimAlert(options.store, alertKey);
       return { allowed: false, scope, firstToday, resetsAt: nextSaoPauloMidnight(now) };
     },
   };

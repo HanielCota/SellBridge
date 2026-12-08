@@ -21,6 +21,13 @@ export interface OutgoingEmail {
   attachments?: readonly EmailAttachment[];
   /** Which daily allowance pays for it; `general` unless the person needs it to get in. */
   category?: EmailCategory;
+  /** Whose account it is about, so a refusal names the customer on Problemas; never the address. */
+  account?: EmailAccount;
+}
+
+export interface EmailAccount {
+  userId: string;
+  tenantId: string | null;
 }
 
 /** Sends one e-mail; rejects with an `AppError` that says whether a later try may pass. */
@@ -137,21 +144,38 @@ const DAILY_CAP_REASONS: Readonly<Record<EmailCategory, Record<RefusedVerdict["s
       system:
         "O limite diário de e-mails do sistema foi atingido. Os avisos por e-mail voltam a sair amanhã.",
       recipient:
-        "Uma pessoa atingiu o limite diário de e-mails. Os e-mails para ela voltam a sair amanhã.",
+        "Esta pessoa já recebeu o máximo de avisos por e-mail de hoje. Os próximos para ela saem amanhã.",
     },
     account_sign_up: {
       system:
         "O limite diário de e-mails de cadastro (confirmação de e-mail) foi atingido. Eles voltam a sair amanhã.",
       recipient:
-        "Um endereço atingiu o limite diário de e-mails de cadastro. Voltam a sair amanhã.",
+        "Este cliente pediu o máximo de e-mails de confirmação de hoje e os próximos só saem amanhã. Para ele entrar agora, abra a ficha dele e toque em Confirmar e-mail.",
     },
     account_access: {
       system:
         "O limite diário de e-mails de acesso (nova senha e convite da equipe) foi atingido. Eles voltam a sair amanhã.",
       recipient:
-        "Uma pessoa atingiu o limite diário de e-mails de acesso (nova senha). Voltam a sair amanhã.",
+        "Este cliente pediu o máximo de e-mails de nova senha de hoje e os próximos só saem amanhã. Os links que já saíram continuam valendo.",
     },
   };
+
+/** The whole product's allowance and one person's are different cases with different titles. */
+const DAILY_CAP_REACHED_EVENTS: Readonly<Record<RefusedVerdict["scope"], string>> = {
+  system: "email.daily_cap_reached",
+  recipient: "email.recipient_daily_cap_reached",
+};
+
+/** The customer behind the e-mail; `problemKey` keeps each person on a Problemas line of their own. */
+function accountFieldsOf(account: EmailAccount | undefined): Record<string, string> {
+  if (account === undefined) {
+    return {};
+  }
+  if (account.tenantId === null) {
+    return { userId: account.userId, problemKey: account.userId };
+  }
+  return { userId: account.userId, tenantId: account.tenantId, problemKey: account.userId };
+}
 
 /** Whether `error` is the mailer refusing an e-mail because today's allowance is used up. */
 export function emailDailyCapResetsAt(error: unknown): Date | null {
@@ -163,11 +187,16 @@ export function emailDailyCapResetsAt(error: unknown): Date | null {
 
 function refuseOverDailyCap(email: OutgoingEmail, verdict: RefusedVerdict): never {
   const category = email.category ?? "general";
-  const fields = { category, scope: verdict.scope, subject: email.subject };
+  const fields = {
+    category,
+    scope: verdict.scope,
+    subject: email.subject,
+    ...accountFieldsOf(email.account),
+  };
   logger.warn("email.daily_cap_blocked", fields);
   if (verdict.firstToday) {
-    // Once a day per allowance: this is the line the team reads on Problemas and in the alert.
-    logger.error("email.daily_cap_reached", {
+    // Once a day per allowance (per address, for one person): the line the team reads on Problemas.
+    logger.error(DAILY_CAP_REACHED_EVENTS[verdict.scope], {
       ...fields,
       reason: DAILY_CAP_REASONS[category][verdict.scope],
       resetsAt: verdict.resetsAt.toISOString(),
