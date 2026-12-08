@@ -12,6 +12,8 @@ export interface ShopeeBatchParcel {
   /** Shopee's order number, as the label was asked for. */
   readonly orderId: string;
   readonly packageId: string;
+  /** The code the label's barcode carries; null when Shopee did not say it. */
+  readonly trackingNumber: string | null;
 }
 
 /** The labels of one carrier in one PDF, in the order of `parcels`. */
@@ -33,6 +35,7 @@ type Prepared =
       packageId: string;
       carrier: string;
       parcel: LabelRequest["parcel"];
+      trackingNumber: string | null;
     }
   | { kind: "refused"; orderId: string; error: unknown };
 
@@ -45,7 +48,7 @@ async function prepare(
   renewDocument: boolean,
 ): Promise<Prepared> {
   try {
-    const { order, item, request } = await preparedLabel(context, store, orderId, {
+    const { order, item, request, trackingNumber } = await preparedLabel(context, store, orderId, {
       renewDocument,
     });
     const carrier = item?.shipping_carrier?.trim() ?? "";
@@ -55,6 +58,7 @@ async function prepare(
       packageId: item?.package_number ?? order.order_sn,
       carrier: carrier === "" ? UNNAMED_CARRIER : carrier,
       parcel: request.parcel,
+      trackingNumber,
     };
   } catch (error) {
     return { kind: "refused", orderId, error };
@@ -107,7 +111,11 @@ async function carrierFiles(
       files.push({
         carrier: first.carrier,
         bytes,
-        parcels: group.map(({ orderId, packageId }) => ({ orderId, packageId })),
+        parcels: group.map(({ orderId, packageId, trackingNumber }) => ({
+          orderId,
+          packageId,
+          trackingNumber,
+        })),
       });
     } catch (error) {
       refused.push(...group.map((ready) => ({ orderId: ready.orderId, error })));

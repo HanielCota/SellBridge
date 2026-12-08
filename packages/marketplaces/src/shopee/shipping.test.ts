@@ -57,6 +57,7 @@ function setup(routes: Record<string, Responder>) {
     "POST /api/v2/logistics/get_shipping_document_result": () =>
       success({ result_list: [{ ...PARCEL, status: "READY" }] }),
     "POST /api/v2/logistics/download_shipping_document": pdf,
+    "GET /api/v2/logistics/get_tracking_number": () => success({ tracking_number: "BR001" }),
     ...routes,
   });
   const config = {
@@ -292,5 +293,32 @@ describe("Shopee label whose document Shopee left processing", () => {
 
     expect(Buffer.from(label.bytes).toString()).toBe("%PDF-1.7\n");
     expect(calls.filter((call) => call.path.endsWith("/create_shipping_document"))).toHaveLength(1);
+  });
+});
+
+describe("Shopee label tracking number", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("brings the tracking number the label carries, so a scan of the label finds the order", async () => {
+    const { config } = setup({});
+
+    const label = await getShopeeShippingLabel(config, STORE, SERIAL);
+
+    expect(label.trackingNumber).toBe("BR001");
+  });
+
+  it("still prints the label when Shopee does not say the tracking number", async () => {
+    vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { config } = setup({
+      "GET /api/v2/logistics/get_tracking_number": () =>
+        refusal("logistics.package_not_exist", "Package does not exist."),
+    });
+
+    const label = await getShopeeShippingLabel(config, STORE, SERIAL);
+
+    expect(Buffer.from(label.bytes).toString()).toBe("%PDF-1.7\n");
+    expect(label.trackingNumber).toBeNull();
   });
 });

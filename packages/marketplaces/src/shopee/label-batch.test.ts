@@ -129,8 +129,8 @@ describe("Shopee labels printed together", () => {
     expect(downloads).toEqual([["AAA1", "CCC3"], ["BBB2"]]);
     expect(batch.files.map((file) => file.carrier)).toEqual(["Shopee Xpress", "Correios"]);
     expect(batch.files[0]?.parcels).toEqual([
-      { orderId: "AAA1", packageId: "PKGAAA1" },
-      { orderId: "CCC3", packageId: "PKGCCC3" },
+      { orderId: "AAA1", packageId: "PKGAAA1", trackingNumber: "BR001" },
+      { orderId: "CCC3", packageId: "PKGCCC3", trackingNumber: "BR001" },
     ]);
     expect(batch.refused.map((item) => item.orderId)).toEqual(["DDD4"]);
     expect(hasMarketplaceCause(batch.refused[0]?.error, LABEL_NOT_READY_CAUSE)).toBe(true);

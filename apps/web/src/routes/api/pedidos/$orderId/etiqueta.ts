@@ -137,7 +137,9 @@ async function recordedLabel(tenantId: string, orderId: string, ask: LabelAsk) {
   );
   await keepLabelRecord(
     async () =>
-      await recordLabelsPrinted(database, [{ orderId, marketplaceShipmentId: label.shipmentId }]),
+      await recordLabelsPrinted(database, [
+        { orderId, marketplaceShipmentId: label.shipmentId, trackingCode: label.trackingNumber },
+      ]),
   );
   return label;
 }

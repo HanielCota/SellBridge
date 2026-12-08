@@ -522,10 +522,10 @@ async function untilDocumentReady(request: LabelRequest) {
  * Renewing asks for a new one over a document Shopee left processing: the requester's way out
  * when Shopee never finishes it.
  */
-async function readyDocument(request: LabelRequest, renew: boolean) {
+async function readyDocument(request: LabelRequest, renew: boolean): Promise<string | null> {
   const state = await documentState(request);
   if (state.kind === "ready") {
-    return;
+    return null;
   }
   if (state.kind === "processing" && !renew) {
     throw labelStillWaiting("document_processing", request);
@@ -539,11 +539,13 @@ async function readyDocument(request: LabelRequest, renew: boolean) {
       failMessage: shopeeText(state.failMessage),
     });
   }
-  await requestDocument(request);
+  const trackingNumber = await requestDocument(request);
   await untilDocumentReady(request);
+  return trackingNumber;
 }
 
-async function requestDocument(request: LabelRequest) {
+/** The new document's tracking number, the code its barcode carries. */
+async function requestDocument(request: LabelRequest): Promise<string> {
   const tracking = await callLogistics(request, {
     method: "GET",
     path: "/api/v2/logistics/get_tracking_number",
@@ -594,6 +596,28 @@ async function requestDocument(request: LabelRequest) {
   const result = resultForParcel(created, request);
   if (result.fail_error) {
     throw documentError(result.fail_error, result.fail_message);
+  }
+  return tracking.tracking_number;
+}
+
+/**
+ * The tracking number of a parcel whose document is ready, to keep on the order so a scan of the
+ * label finds it. Never fails the label: without it, the label still prints.
+ */
+async function labelTrackingNumber(request: LabelRequest): Promise<string | null> {
+  try {
+    const tracking = await callLogistics(request, {
+      method: "GET",
+      path: "/api/v2/logistics/get_tracking_number",
+      payload: "response",
+      schema: trackingSchema,
+      query: request.parcel,
+    });
+    const code = tracking.tracking_number?.trim() ?? "";
+    return code === "" ? null : code;
+  } catch (error) {
+    logger.warn("shopee.label_tracking_unread", { orderSn: request.parcel.order_sn, error });
+    return null;
   }
 }
 
@@ -698,8 +722,9 @@ export async function preparedLabel(
     if (label.needsArrangement) {
       await arrangeShipping(label.request, pickup);
     }
-    await readyDocument(label.request, renewDocument);
-    return label;
+    const created = await readyDocument(label.request, renewDocument);
+    const trackingNumber = created ?? (await labelTrackingNumber(label.request));
+    return { ...label, trackingNumber };
   } catch (error) {
     throw asLabelWait(error);
   }
@@ -711,10 +736,15 @@ export async function getShopeeShippingLabel(
   orderId: string,
   ask: ShopeeLabelAsk = {},
 ) {
-  const { order, item, request } = await preparedLabel(context, store, orderId, ask);
+  const { order, item, request, trackingNumber } = await preparedLabel(
+    context,
+    store,
+    orderId,
+    ask,
+  );
   try {
     const bytes = await downloadDocuments(context, store, [request.parcel]);
-    return { bytes, packageId: item?.package_number ?? order.order_sn };
+    return { bytes, packageId: item?.package_number ?? order.order_sn, trackingNumber };
   } catch (error) {
     throw asLabelWait(error);
   }

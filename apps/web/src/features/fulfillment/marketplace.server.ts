@@ -10,7 +10,6 @@ import {
   readShopeePickupOptions,
   sendMercadoLivreSaleInvoice,
   uploadShopeeSaleInvoice,
-  type PrintedLabel,
   type StoreCredentials,
 } from "@sellbridge/marketplaces";
 import type { LabelFormat } from "@sellbridge/shared/schemas";
@@ -117,6 +116,15 @@ export interface OrderLabel {
   file: { format: LabelFormat; bytes: Uint8Array<ArrayBuffer> };
   shipmentId: string;
   externalOrderId: string;
+  /** The tracking code the label's barcode carries, when the marketplace says it. */
+  trackingNumber: string | null;
+}
+
+/** A label emitted in a batch, in this system's order id. */
+export interface BatchPrintedLabel {
+  orderId: string;
+  shipmentId: string;
+  trackingNumber: string | null;
 }
 
 type LabelAccess = Awaited<ReturnType<typeof labelAccess>>;
@@ -133,11 +141,19 @@ async function pdfLabel(access: LabelAccess, ask: LabelAsk): Promise<OrderLabel>
           pickup,
           renewDocument,
         })
-      : await getTikTokShopShippingLabel(tiktokShopApiConfig, access.store, access.externalOrderId);
+      : {
+          ...(await getTikTokShopShippingLabel(
+            tiktokShopApiConfig,
+            access.store,
+            access.externalOrderId,
+          )),
+          trackingNumber: null,
+        };
   return {
     file: { format: "pdf", bytes: label.bytes },
     shipmentId: label.packageId,
     externalOrderId: access.externalOrderId,
+    trackingNumber: label.trackingNumber,
   };
 }
 
@@ -173,7 +189,7 @@ export async function loadMarketplaceLabel(
     access.externalOrderId,
     format,
   );
-  return { ...label, externalOrderId: access.externalOrderId };
+  return { ...label, externalOrderId: access.externalOrderId, trackingNumber: null };
 }
 
 /** The address of the one supplier that ships the order; null when it has none on file. */
@@ -260,7 +276,7 @@ export interface StoreLabelFile {
 /** What a batch of one store's labels gave, in this system's order ids. */
 export interface StoreLabelBatch {
   files: StoreLabelFile[];
-  printed: PrintedLabel[];
+  printed: BatchPrintedLabel[];
   refused: { orderId: string; error: unknown }[];
 }
 
@@ -303,7 +319,8 @@ async function mercadoLivreBatch(
   const batch = await getMercadoLivreLabels(mercadoLivreApiConfig, store, externalOrderIds, format);
   const files =
     batch.file === null ? [] : [{ carrier: null, ...batch.file, labelCount: batch.printed.length }];
-  return { files, printed: batch.printed, refused: batch.refused };
+  const printed = batch.printed.map((label) => ({ ...label, trackingNumber: null }));
+  return { files, printed, refused: batch.refused };
 }
 
 async function shopeeBatch(
@@ -332,7 +349,11 @@ async function shopeeBatch(
       labelCount: file.parcels.length,
     })),
     printed: batch.files.flatMap((file) =>
-      file.parcels.map((parcel) => ({ orderId: parcel.orderId, shipmentId: parcel.packageId })),
+      file.parcels.map((parcel) => ({
+        orderId: parcel.orderId,
+        shipmentId: parcel.packageId,
+        trackingNumber: parcel.trackingNumber,
+      })),
     ),
     refused: [...batch.refused],
   };

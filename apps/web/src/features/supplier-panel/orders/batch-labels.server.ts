@@ -50,6 +50,7 @@ async function recordBatch(batch: StoreLabelBatch): Promise<void> {
   const printed = batch.printed.map((label) => ({
     orderId: label.orderId,
     marketplaceShipmentId: label.shipmentId,
+    trackingCode: label.trackingNumber,
   }));
   await Promise.all([
     keepLabelRecord(async () => await recordLabelsPrinted(database, printed)),
