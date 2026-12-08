@@ -9,6 +9,7 @@ import {
 } from "../testing/fixtures.ts";
 import { ensureSellerCatalog } from "./seller-catalog.ts";
 import {
+  addStoreSupplier,
   assertStoresSellSupplier,
   assignStoreSupplier,
   findStoreSuppliers,
@@ -73,6 +74,49 @@ describe("store supplier", () => {
       code: "CONFLICT",
       message: expect.stringMatching(/não vende os produtos deste fornecedor/),
     });
+  });
+
+  it("lets each shop of a seller sell its own suppliers, two on one shop and another on the next", async () => {
+    const supplierThree = await createTestSupplierProduct(database, {
+      sku: `SS3-${tenants.tenantA}`,
+      title: "Produto do fornecedor três",
+      costCents: 1000,
+      suggestedPriceCents: 2000,
+    });
+    const shopeeShop = (
+      await upsertStoreConnection(
+        database,
+        testStoreInput(tenants.tenantA, `shop-two-suppliers-${tenants.tenantA}`),
+      )
+    ).id;
+    const mercadoLivreShop = (
+      await upsertStoreConnection(
+        database,
+        testStoreInput(tenants.tenantA, `shop-third-supplier-${tenants.tenantA}`),
+      )
+    ).id;
+    const link = (storeConnectionId: string, supplierId: string) => ({
+      tenantId: tenants.tenantA,
+      storeConnectionId,
+      supplierId,
+    });
+
+    await assignStoreSupplier(database, link(shopeeShop, supplierOne.supplierId));
+    await addStoreSupplier(database, link(shopeeShop, supplierTwo.supplierId));
+    await assignStoreSupplier(database, link(mercadoLivreShop, supplierThree.supplierId));
+
+    const sells = (storeConnectionId: string, supplierId: string) =>
+      assertStoresSellSupplier(database, tenants.tenantA, [storeConnectionId], supplierId);
+    await expect(sells(shopeeShop, supplierOne.supplierId)).resolves.toBeUndefined();
+    await expect(sells(shopeeShop, supplierTwo.supplierId)).resolves.toBeUndefined();
+    await expect(sells(shopeeShop, supplierThree.supplierId)).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    await expect(sells(mercadoLivreShop, supplierThree.supplierId)).resolves.toBeUndefined();
+    await expect(sells(mercadoLivreShop, supplierOne.supplierId)).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    await supplierThree.cleanup();
   });
 
   it("refuses linking a shop of another tenant", async () => {
