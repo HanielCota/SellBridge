@@ -46,23 +46,23 @@ function PhotoTile({
   onSelect: () => void;
 }) {
   return (
-    <li className="flex w-24 flex-col items-center gap-1 text-xs">
+    <li className="flex min-w-0 flex-col items-center gap-1.5 text-xs">
       <button
         type="button"
         onClick={onOpen}
         aria-label={`Ver ${choice.label} em tela cheia`}
         className={cn(
-          "group relative rounded-xl border-2 p-0.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          "group relative w-full rounded-xl border-2 p-0.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
           selected ? "border-primary" : "border-transparent hover:border-border",
         )}
       >
         <img
           src={choice.src}
           alt=""
-          width={88}
-          height={88}
+          width={160}
+          height={160}
           loading="lazy"
-          className="size-22 cursor-zoom-in rounded-lg bg-muted object-cover"
+          className="aspect-square w-full cursor-zoom-in rounded-lg bg-muted object-cover"
         />
         <span className="absolute right-1.5 bottom-1.5 flex size-6 items-center justify-center rounded-full bg-black/60 text-white">
           <Icon icon={MagniferIcon} className="size-3.5" aria-hidden="true" />
@@ -200,7 +200,7 @@ export function PhotoChoices({
 
   return (
     <>
-      <ul aria-label={`Escolha a ${name.toLowerCase()}`} className="flex flex-wrap gap-2">
+      <ul aria-label={`Escolha a ${name.toLowerCase()}`} className="grid grid-cols-2 gap-2">
         {choices.map((choice, index) => (
           <PhotoTile
             key={choice.draftId ?? "original"}

@@ -70,27 +70,21 @@ function PhotoRow({
   const name = slot.position === 0 ? "Capa" : `Foto ${slot.position + 1}`;
 
   return (
-    <li className="space-y-3 border-t pt-4 first:border-t-0 first:pt-0">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="font-medium">{name}</h3>
-        <span className="text-xs text-muted-foreground">
-          {slot.position === 0
-            ? "A IA refaz esta foto em fundo branco, de outro ângulo"
-            : "A IA refaz esta foto mudando só o ângulo"}
-        </span>
-      </div>
+    <li className="flex flex-col gap-3 rounded-xl border bg-muted/20 p-3">
+      <h3 className="font-medium">{name}</h3>
       <PhotoChoices
         name={name}
         choices={photoChoices(source, slot)}
         chosenDraftId={chosenDraftId}
         onChoose={onChoose}
       />
-      <div className="flex flex-col items-start gap-2">
+      <div className="mt-auto flex flex-col gap-2">
         <CreateButton
           slot={slot}
           pending={pending}
           idleLabel="Refazer com IA"
           againLabel="Refazer de novo"
+          className="sm:w-full"
           onCreate={onCreate}
         />
         <SlotStatus slot={slot} />
@@ -108,7 +102,8 @@ function ListingAiCardHeader() {
         <span className="text-sm font-normal text-muted-foreground">(opcional)</span>
       </CardTitle>
       <p className="text-sm text-muted-foreground">
-        A IA refaz as fotos para o seu anúncio não ficar igual ao de outros. A capa já vem pronta.
+        A IA refaz as fotos para o seu anúncio não ficar igual ao de outros: a capa em fundo branco,
+        de outro ângulo, e as outras mudando só o ângulo. A capa já vem pronta.
       </p>
     </CardHeader>
   );
@@ -201,11 +196,11 @@ export function ListingAiCard({
   return (
     <Card>
       <ListingAiCardHeader />
-      <CardContent className="space-y-4">
+      <CardContent className="@container space-y-4">
         {query.isError ? (
           <p className="text-sm text-destructive">{errorMessage(query.error)}</p>
         ) : null}
-        <ul className="space-y-4">
+        <ul className="grid gap-3 @xl:grid-cols-2 @4xl:grid-cols-3">
           {photos.map((source, position) => (
             <PhotoRow
               key={source}
