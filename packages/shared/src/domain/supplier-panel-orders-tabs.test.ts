@@ -177,6 +177,13 @@ describe("supplierOrdersUrlSearchSchema", () => {
     });
   });
 
+  it("opens the first stage for the old accept and separating addresses", () => {
+    for (const tab of ["forwarded", "picking"]) {
+      expect(supplierOrdersUrlSearchSchema.parse({ tab }).tab).toBe("accepted");
+    }
+    expect(supplierOrdersUrlSearchSchema.parse({ tab: "todo" }).tab).toBe("todo");
+  });
+
   it("keeps the reseller and the payment filter from the address", () => {
     const search = supplierOrdersUrlSearchSchema.parse({ reseller: "org_abc", payment: "unpaid" });
 

@@ -5,7 +5,11 @@ import { labelFormatSchema, OPERATION_PERIODS } from "../schemas/fulfillment.ts"
 import { isoDateSchema } from "../schemas/period.ts";
 import { marketplaceSchema } from "../schemas/stores.ts";
 import { SUPPLIER_LABEL_STATES } from "./supplier-order-labels.ts";
-import { DEFAULT_SUPPLIER_ORDER_TAB, SUPPLIER_ORDER_TABS } from "./supplier-panel-orders-tabs.ts";
+import {
+  DEFAULT_SUPPLIER_ORDER_TAB,
+  shownSupplierOrderTab,
+  SUPPLIER_ORDER_TABS,
+} from "./supplier-panel-orders-tabs.ts";
 
 /**
  * The supplier whose parcels are read or moved. Taken as a parameter, never from the request:
@@ -84,7 +88,10 @@ export type BatchLabelsInput = z.infer<typeof batchLabelsSchema>;
 /** The Pedidos screen's address: tab, filters and page survive a reload or a shared link. */
 export const supplierOrdersUrlSearchSchema = z.object({
   tab: withFallback(
-    z.enum(SUPPLIER_ORDER_TABS).default(DEFAULT_SUPPLIER_ORDER_TAB),
+    z
+      .enum(SUPPLIER_ORDER_TABS)
+      .default(DEFAULT_SUPPLIER_ORDER_TAB)
+      .transform(shownSupplierOrderTab),
     DEFAULT_SUPPLIER_ORDER_TAB,
   ),
   query: optionalParameter(searchQuery()),

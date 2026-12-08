@@ -27,6 +27,7 @@ export function LabelFormatMenu({
   ariaLabel,
   disabled = false,
   size = "sm",
+  variant = "outline",
   className,
   onChoose,
 }: {
@@ -34,6 +35,8 @@ export function LabelFormatMenu({
   ariaLabel?: string | undefined;
   disabled?: boolean;
   size?: "sm" | "default";
+  /** "default" makes it the screen's one green button. */
+  variant?: "outline" | "default";
   className?: string;
   onChoose: (format: LabelFormat) => void;
 }) {
@@ -43,7 +46,7 @@ export function LabelFormatMenu({
         <Button
           type="button"
           size={size}
-          variant="outline"
+          variant={variant}
           className={cn("gap-1", className)}
           aria-label={ariaLabel}
         >

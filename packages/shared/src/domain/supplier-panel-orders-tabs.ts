@@ -52,6 +52,15 @@ export const SUPPLIER_ORDER_SIDE_TABS = [
 /** The first stage, where the list opens when no tab is asked for. */
 export const DEFAULT_SUPPLIER_ORDER_TAB = "accepted" satisfies SupplierOrderTab;
 
+/**
+ * The tab a screen address opens: the old "Aceitar" and "Em separação" open the first stage,
+ * where their parcels now wait for the label. "A fazer" (every queue parcel) stays, for the links
+ * from the home and the reports.
+ */
+export function shownSupplierOrderTab(tab: SupplierOrderTab): SupplierOrderTab {
+  return tab === "forwarded" || tab === "picking" ? DEFAULT_SUPPLIER_ORDER_TAB : tab;
+}
+
 /** Parcels settled for the supplier: nothing more to do, kept for the history. */
 export const SUPPLIER_CLOSED_STATUSES = [
   "delivered",
@@ -113,7 +122,7 @@ export const SUPPLIER_ORDER_PROBLEM_HINTS: Record<SupplierOrderProblem, string> 
   order_blocked: "Não separe nem despache. Fale com o revendedor.",
   receiving_account: "Ligue sua conta em Recebimentos para aceitar o pedido.",
   invoice_stopped: "Abra o pedido para ver o que corrigir na nota.",
-  out_of_stock: "O revendedor vê o aviso no pedido. Registre uma ocorrência quando o item chegar.",
+  out_of_stock: "O revendedor vê o aviso no pedido. Quando o item chegar, avise pelo pedido.",
 };
 
 /**

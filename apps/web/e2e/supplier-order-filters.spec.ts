@@ -168,7 +168,10 @@ test("o fornecedor filtra os pedidos por revendedor e pagamento, e vê as etapas
     status: "forwarded",
   });
 
-  await gotoHydrated(page, `/fornecedor/painel/pedidos?query=${encodeURIComponent(BUYER)}`);
+  await gotoHydrated(
+    page,
+    `/fornecedor/painel/pedidos?tab=todo&query=${encodeURIComponent(BUYER)}`,
+  );
   await expect(orderRow(page, paid.externalOrderId)).toBeVisible();
   await expect(orderRow(page, unpaid.externalOrderId)).toBeVisible();
 
