@@ -17,6 +17,13 @@ export const supplierIdSchema = z.uuid({ error: "Fornecedor inválido" });
 export const SUPPLIER_PAYMENT_FILTERS = ["paid", "unpaid"] as const;
 export type SupplierPaymentFilter = (typeof SUPPLIER_PAYMENT_FILTERS)[number];
 
+/**
+ * The order of a queue tab: the nearest deadline first (late ones on top), or the latest sales
+ * first, for a supplier looking for the sale that just came in.
+ */
+export const SUPPLIER_ORDER_SORTS = ["deadline", "recent"] as const;
+export type SupplierOrderSort = (typeof SUPPLIER_ORDER_SORTS)[number];
+
 /** The reseller's organization id, as the auth library writes it: text, not a uuid. */
 const resellerIdSchema = z.string().trim().min(1).max(200);
 
@@ -44,6 +51,7 @@ export const supplierShipmentsSearchSchema = z.object({
   supplierId: supplierIdSchema,
   tab: z.enum(SUPPLIER_ORDER_TABS).default("todo"),
   ...shipmentFiltersShape,
+  sort: z.enum(SUPPLIER_ORDER_SORTS).default("deadline"),
   page: z.number().int().min(1).max(MAX_PAGE).default(1),
 });
 export type SupplierShipmentsSearch = z.infer<typeof supplierShipmentsSearchSchema>;
@@ -85,6 +93,7 @@ export const supplierOrdersUrlSearchSchema = z.object({
   store: optionalParameter(z.uuid()),
   label: optionalParameter(z.enum(SUPPLIER_LABEL_STATES)),
   payment: optionalParameter(z.enum(SUPPLIER_PAYMENT_FILTERS)),
+  sort: withFallback(z.enum(SUPPLIER_ORDER_SORTS).default("deadline"), "deadline"),
   page: withFallback(z.coerce.number().int().min(1).max(MAX_PAGE).default(1), 1),
 });
 export type SupplierOrdersUrlSearch = z.infer<typeof supplierOrdersUrlSearchSchema>;

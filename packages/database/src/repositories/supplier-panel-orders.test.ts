@@ -530,6 +530,28 @@ describe("finding a parcel", () => {
 
     expect(result.items.map((item) => item.id)).toEqual([fromB.shipmentId]);
   });
+
+  it("lists the latest sale first when the supplier sorts by most recent", async () => {
+    const buyer = `Recente ${randomUUID().slice(0, 6)}`;
+    const late = await forwardedShipment({
+      buyerName: buyer,
+      hoursAgo: 30,
+      orderedAt: new Date(Date.now() - 30 * HOUR),
+    });
+    const today = await forwardedShipment({ buyerName: buyer, hoursAgo: 1 });
+    const filters = {
+      supplierId: supplier.supplierId,
+      tab: "todo" as const,
+      query: buyer,
+      page: 1,
+    };
+
+    const byDeadline = await listSupplierShipments(database, filters);
+    const byRecent = await listSupplierShipments(database, { ...filters, sort: "recent" });
+
+    expect(byDeadline.items.map((item) => item.id)).toEqual([late.shipmentId, today.shipmentId]);
+    expect(byRecent.items.map((item) => item.id)).toEqual([today.shipmentId, late.shipmentId]);
+  });
 });
 
 async function recordPayment(shipmentId: string, status: "approved" | "refunded") {
