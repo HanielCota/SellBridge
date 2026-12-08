@@ -16,7 +16,7 @@ export const SUPPLIER_LABEL_STATES = ["waiting", "pending", "late", "printed"] a
 export type SupplierLabelState = (typeof SUPPLIER_LABEL_STATES)[number];
 
 export const SUPPLIER_LABEL_STATE_LABELS: Record<SupplierLabelState, string> = {
-  waiting: "Aguardando o canal",
+  waiting: "Etiqueta ainda não liberada",
   pending: "Etiqueta pendente",
   late: "Etiqueta em atraso",
   printed: "Etiqueta impressa",
