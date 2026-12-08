@@ -78,7 +78,7 @@ function StateIcon({ view }: { view: VisiblePublishActivity }) {
     );
   }
   if (view.kind === "done") {
-    return <Icon icon={CheckCircleIcon} className="size-6" aria-hidden="true" />;
+    return <Icon icon={CheckCircleIcon} className="size-6 text-brand-text" aria-hidden="true" />;
   }
   return <Icon icon={DangerCircleIcon} className="size-6 text-destructive" aria-hidden="true" />;
 }
@@ -210,7 +210,7 @@ const HIDDEN: PublishActivityView = { kind: "hidden" };
 const PILL_TONE: Record<VisiblePublishActivity["kind"], string> = {
   publishing: "bg-card ring-1 ring-border",
   waiting: "bg-card ring-1 ring-border",
-  done: "bg-brand text-brand-ink",
+  done: "bg-card ring-1 ring-border",
   "needs-attention": "bg-card ring-2 ring-destructive",
 };
 
