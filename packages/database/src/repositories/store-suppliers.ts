@@ -22,7 +22,7 @@ import {
 import {
   catalogVisibleTo,
   publicSupplier,
-  supplierOpenToResellers,
+  supplierActiveForResellers,
   supplierReceivingRuleMet,
 } from "./sql/sellable.ts";
 import { storeSupplierIds } from "./sql/store-supplier-match.ts";
@@ -43,7 +43,7 @@ export async function assertActiveSupplier(
   const [supplier] = await executor
     .select({ id: suppliers.id })
     .from(suppliers)
-    .where(and(eq(suppliers.id, supplierId), supplierOpenToResellers(), publicSupplier()))
+    .where(and(eq(suppliers.id, supplierId), supplierActiveForResellers(), publicSupplier()))
     .limit(1);
   if (supplier === undefined) {
     throw notFoundError(
