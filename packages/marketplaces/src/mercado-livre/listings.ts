@@ -552,7 +552,7 @@ async function validateAttributes(
   );
   if (readOnly.length) {
     throw marketplaceError(
-      "O cadastro tem campos que o Mercado Livre não aceita receber. Fale com o suporte para corrigir e publique de novo.",
+      "O cadastro tem campos que o Mercado Livre não aceita receber. Já estamos vendo. Depois é só clicar em Tentar de novo.",
       // The field ids stay in the details, where the team reads which fields to remove.
       { retryable: false, issues: readOnly.map(({ id }) => `Somente leitura: ${id}`) },
     );

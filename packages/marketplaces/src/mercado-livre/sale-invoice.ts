@@ -119,9 +119,9 @@ const SALE_INVOICE_REFUSALS: Readonly<Record<string, string>> = {
   invalid_sender_cnpj:
     "O Mercado Livre recusou a nota: ela precisa ser da empresa dona da loja, com o mesmo CNPJ.",
   wrong_sender_zipcode:
-    "O Mercado Livre recusou a nota: o CEP de quem emitiu é diferente do CEP de onde o pacote sai. Fale com o suporte do SellBridge.",
+    "O Mercado Livre recusou a nota: o CEP de quem emitiu é diferente do CEP de onde o pacote sai. Já estamos vendo.",
   different_state_nfe_shipment_origin:
-    "O Mercado Livre recusou a nota: o estado de quem emitiu é diferente do estado de onde o pacote sai. Fale com o suporte do SellBridge.",
+    "O Mercado Livre recusou a nota: o estado de quem emitiu é diferente do estado de onde o pacote sai. Já estamos vendo.",
   invalid_nfe_cstat:
     "O Mercado Livre recusou a nota: ela ainda não foi autorizada pela SEFAZ. Envie o XML da nota autorizada.",
   duplicated_fiscal_key:

@@ -3,25 +3,14 @@ import { describe, expect, it } from "vitest";
 import { receivableText } from "./receivable-text";
 
 describe("receivableText", () => {
-  it("shows what is left after the 4% and the Pix fee while the sale stands", () => {
+  it("shows the sale minus only the 4% while the sale stands", () => {
     const text = receivableText({
       status: "accepted",
       orderStatus: "paid",
       receivableCents: 10_000,
     });
 
-    expect(text).toBe(`Cerca de ${formatCents(9401)} (vendido por ${formatCents(10_000)})`);
-  });
-
-  it("estimates the card fee for a parcel paid by card", () => {
-    const text = receivableText({
-      status: "accepted",
-      orderStatus: "paid",
-      receivableCents: 10_000,
-      paidMethod: "CREDIT_CARD",
-    });
-
-    expect(text).toBe(`Cerca de ${formatCents(9252)} (vendido por ${formatCents(10_000)})`);
+    expect(text).toBe(`${formatCents(9600)} (vendido por ${formatCents(10_000)}, menos 4%)`);
   });
 
   it("shows zero for a parcel without a cost", () => {

@@ -74,7 +74,7 @@ describe("postStockExit", () => {
 
     await expect(
       client.postStockExit({ erpProductId: 777, depositId: 14, quantity: 1, note: "x" }),
-    ).rejects.toThrow("O Bling recusou o pedido (HTTP 500)");
+    ).rejects.toThrow("O Bling não aceitou agora. Tente de novo daqui a pouco.");
 
     expect(fetchImplementation).toHaveBeenCalledTimes(1);
   });
@@ -164,5 +164,15 @@ describe("defaultBlingDepositId", () => {
     ]);
 
     expect(await defaultBlingDepositId(client)).toBe(2);
+  });
+
+  it("tells the reseller Bling did not accept, without the HTTP code", async () => {
+    const { client } = clientAnswering(() =>
+      json(400, { error: { type: "VALIDATION_ERROR", message: "erro" } }),
+    );
+
+    await expect(
+      client.postStockExit({ erpProductId: 777, depositId: 14, quantity: 1, note: "x" }),
+    ).rejects.toThrow(/^O Bling não aceitou agora\. Tente de novo daqui a pouco\.$/);
   });
 });
