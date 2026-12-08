@@ -309,6 +309,57 @@ describe("venda à ordem notes", () => {
     expect(await noteOf(shipmentId, "on_behalf_sale")).toBeUndefined();
   });
 
+  it("tells the supplier the team is looking when the reseller has no company", async () => {
+    const { shipmentId, sku, tenantId } = await scenario();
+    await database
+      .update(schema.tenantProfile)
+      .set({ cnpj: null })
+      .where(eq(schema.tenantProfile.tenantId, tenantId));
+
+    await processor(fakeBling({ sku }))();
+
+    expect(await noteOf(shipmentId, "on_behalf_shipment")).toMatchObject({
+      status: "attention",
+      problem:
+        "O revendedor deste pedido não tem mais CNPJ no cadastro, e a venda à ordem precisa da empresa dele. Já estamos vendo com o revendedor.",
+    });
+  });
+
+  it("tells the supplier the team is looking when the reseller company has no address", async () => {
+    const { shipmentId, sku, tenantId } = await scenario();
+    await database
+      .update(schema.tenantProfile)
+      .set({ billingAddress: null })
+      .where(eq(schema.tenantProfile.tenantId, tenantId));
+    const bling = fakeBling({ sku });
+
+    await processor(bling)();
+    await processor(bling, { now: minutesFromNow(3) })();
+    await processor(bling, { now: minutesFromNow(6) })();
+    await processor(bling, { now: minutesFromNow(9) })();
+
+    expect(await noteOf(shipmentId, "on_behalf_sale")).toMatchObject({
+      status: "attention",
+      problem:
+        "O cadastro da empresa do revendedor está sem endereço, e a nota de venda precisa dele. Já estamos vendo com o revendedor.",
+    });
+  });
+
+  it("tells the supplier the team is looking when the cited note cannot be read", async () => {
+    const { shipmentId, sku } = await scenario();
+    await database
+      .update(schema.shipmentResellerInvoices)
+      .set({ accessKey: "1" })
+      .where(eq(schema.shipmentResellerInvoices.shipmentId, shipmentId));
+
+    await processor(fakeBling({ sku }))();
+
+    expect(await noteOf(shipmentId, "on_behalf_shipment")).toMatchObject({
+      status: "attention",
+      problem: "A nota que esta precisa citar não foi encontrada. Já estamos vendo.",
+    });
+  });
+
   it("stops the remessa until the supplier chooses its operations in Bling", async () => {
     const { shipmentId, sku } = await scenario({ operations: false });
     const bling = fakeBling({ sku });

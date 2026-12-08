@@ -197,6 +197,12 @@ async function generate(dependencies: ListingAiDraftDependencies, draft: DraftJo
   return photograph(dependencies.database, provider, download, draft);
 }
 
+/** The team screens say which AI failed by what it does, never by the service name. */
+const AI_LABELS: Record<ListingAiProviderError["provider"], string> = {
+  DeepSeek: "IA de texto",
+  OpenAI: "IA de imagem",
+};
+
 /**
  * No credit or a refused key stop every reseller until the team acts, so they are logged as
  * errors and land in the admin "Problemas" tab; anything else is a warning. The provider's own
@@ -220,7 +226,7 @@ function failureOf(error: unknown, draft: DraftJob): ListingAiDraftFailure {
   if (error instanceof ListingAiProviderError && error.refusal === "out_of_credit") {
     logger.error("listing_ai.provider_out_of_credit", {
       ...context,
-      reason: `A ${error.provider} recusou por falta de crédito. Recarregue a conta da IA.`,
+      reason: `IA sem crédito: a ${AI_LABELS[error.provider]} recusou. Recarregue a conta da ${AI_LABELS[error.provider]}.`,
     });
     return "out_of_credit";
   }
@@ -228,7 +234,7 @@ function failureOf(error: unknown, draft: DraftJob): ListingAiDraftFailure {
   if (error instanceof ListingAiProviderError && error.refusal === "key_refused") {
     logger.error("listing_ai.provider_key_refused", {
       ...context,
-      reason: `A ${error.provider} recusou a chave da IA. Confira a chave no robô.`,
+      reason: `A ${AI_LABELS[error.provider]} recusou a chave. Confira a chave no robô.`,
     });
     return "not_configured";
   }

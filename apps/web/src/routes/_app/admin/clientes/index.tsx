@@ -88,7 +88,8 @@ export const Route = createFileRoute("/_app/admin/clientes/")({
 type CustomersPageData = Awaited<ReturnType<typeof adminListCustomers>>;
 
 const SORT_LABELS: Record<CustomerSort, string> = {
-  health: "Pior nota",
+  health: "Precisa de ajuda",
+  setup: "Cadastro mais adiantado",
   revenue: "Receita",
   name: "Nome",
   recent: "Recentes",
@@ -336,7 +337,7 @@ function IssuesControls({ search }: { search: CustomersSearch }) {
   const updateSearch = useUpdateSearch();
   return (
     <FilterPanel
-      groups={[issueKindGroup(search.issue, query.data?.issueCounts)]}
+      groups={[issueKindGroup(search.issue, query.data?.issueCounts, "Que travam a venda")]}
       onApply={({ groups }) => updateSearch({ issue: appliedIssueKind(groups.issue) })}
     />
   );
