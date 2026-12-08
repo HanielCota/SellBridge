@@ -14,6 +14,7 @@ import {
   isAsaasError,
   openAsaasCharge,
   payAsaasChargeByCard,
+  payerFeeRatesOf,
   type CardPaymentOutcome,
   readAsaasPixCode,
   reconcileAsaasParcel,
@@ -23,6 +24,7 @@ import {
 import { validationError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { formatCents } from "@sellbridge/shared/money";
+import { payerFeeCents, type PaymentFeeRates } from "@sellbridge/shared/payer-fee";
 import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
 import { database } from "@/lib/server/database";
 import { asaasContext } from "./asaas.server";
@@ -89,6 +91,42 @@ function reportRateLimitedCharge(payable: PayableShipment, error: AsaasError): v
     codes: error.codes,
     path: error.path,
   });
+}
+
+/** What the reseller pays for a parcel by one method, in cents: the products plus that fee. */
+export interface PayOption {
+  readonly feeCents: number;
+  readonly totalCents: number;
+}
+
+export type PayOptions = Readonly<Record<SupplierPayMethod, PayOption>>;
+
+function payOptionOf(
+  amountCents: number,
+  method: SupplierPayMethod,
+  rates: PaymentFeeRates,
+): PayOption {
+  const feeCents = payerFeeCents(amountCents, method, rates);
+  return { feeCents, totalCents: amountCents + feeCents };
+}
+
+/**
+ * What the reseller pays by Pix and by card, with the fee of the supplier's Asaas account added
+ * on top of the products (Guilherme, 08/12/2026); null while Asaas is not set up.
+ */
+export async function asaasPayOptions(
+  account: SupplierPaymentAccount,
+  amountCents: number,
+): Promise<PayOptions | null> {
+  const context = asaasContext();
+  if (context === null) {
+    return null;
+  }
+  const rates = await payerFeeRatesOf(context, account, new Date());
+  return {
+    PIX: payOptionOf(amountCents, "PIX", rates),
+    CREDIT_CARD: payOptionOf(amountCents, "CREDIT_CARD", rates),
+  };
 }
 
 /** Who pays, as Asaas registers it: the reseller's company when it has one, else the person. */
@@ -164,6 +202,7 @@ export async function openAsaasCheckout(input: {
     throw validationError("O pagamento protegido pelo Asaas ainda não está disponível.");
   }
   const payer = await payerOf(input.tenantId);
+  const chargedCents = input.payment.amountCents + input.payment.payerFeeCents;
   try {
     const opening = await openAsaasCharge(context, {
       account: input.account,
@@ -179,7 +218,7 @@ export async function openAsaasCheckout(input: {
     }
     if (input.payMethod === "CREDIT_CARD") {
       // The card is typed on SellBridge's own form and charged on this open charge.
-      return { kind: "card" };
+      return { kind: "card", amountCents: chargedCents };
     }
     const code = await readAsaasPixCode(context, {
       account: input.account,
@@ -188,6 +227,7 @@ export async function openAsaasCheckout(input: {
     });
     return {
       kind: "pix",
+      amountCents: chargedCents,
       pix: {
         qrCodePngBase64: code.qrCodePngBase64,
         copyCode: code.copyCode,

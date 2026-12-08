@@ -11,7 +11,7 @@ export const ISSUE_KIND_LABELS: Record<CustomerIssueKind, string> = {
   store: "Lojas desconectadas",
   listings: "Publicações com erro",
   ticket: "Chamados aguardando",
-  onboarding: "Primeiros passos parados",
+  onboarding: "Cadastro parado",
   cooling: "Vendas em queda",
   courtesy: "Cortesia acabando",
 };

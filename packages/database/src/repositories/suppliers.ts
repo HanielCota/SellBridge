@@ -24,6 +24,10 @@ import {
 } from "drizzle-orm";
 import type { PgSelect } from "drizzle-orm/pg-core";
 import type { Database } from "../client.ts";
+import {
+  throwWhenProductStoreClosed,
+  throwWhenSupplierStoreClosed,
+} from "./catalog-closed-store.ts";
 import { containsPattern, matchesEveryWord } from "./sql/search-pattern.ts";
 import {
   categories,
@@ -43,6 +47,7 @@ import {
   productOfferedInCatalog,
   productOrModelShownInCatalog,
   publicSupplier,
+  supplierActiveForResellers,
   supplierFindable,
   supplierOpenToResellers,
   supplierReceivingRuleMet,
@@ -226,6 +231,7 @@ export async function getDirectorySupplier(
     )
     .limit(1);
   if (!supplier) {
+    await throwWhenSupplierStoreClosed(database, supplierId);
     throw notFoundError(
       "Fornecedor não encontrado. Volte à lista de fornecedores e escolha outro.",
     );
@@ -423,6 +429,7 @@ export async function getSellableCatalogProduct(
     )
     .limit(1);
   if (row === undefined) {
+    await throwWhenProductStoreClosed(database, productId, tenantId);
     throw notFoundError("Produto não encontrado no catálogo. Volte ao Catálogo e escolha outro.");
   }
   return { ...row, imageUrl: row.imageUrls.at(0) ?? null };
@@ -504,10 +511,11 @@ function sellableCatalogConditions(
   tenantId: string,
   filters: SellableCatalogFilters,
   offered: SQL = OFFERED_ONE_BY_ONE,
+  supplierRule: SQL = supplierOpenToResellers(),
 ): SQL[] {
   const conditions: SQL[] = [
     offered,
-    supplierOpenToResellers(),
+    supplierRule,
     supplierReceivingRuleMet(),
     catalogVisibleTo(tenantId),
   ];
@@ -687,18 +695,25 @@ export async function listSellableCategories(
     .orderBy(asc(categories.name));
 }
 
-/** The requested products the tenant can sell; unknown or inactive ids are left out. */
+/**
+ * The requested products the tenant can sell; unknown or inactive ids are left out, and so are
+ * the products of a supplier with the store closed unless `includeClosedStores` is set (tying an
+ * order already received to its product, which the closing must not hold).
+ */
 export async function getSellableProducts(
   database: Database,
   tenantId: string,
   productIds: readonly string[],
+  options: { includeClosedStores?: boolean } = {},
 ): Promise<SellableCatalogProduct[]> {
   if (productIds.length === 0) {
     return [];
   }
+  const supplierRule =
+    options.includeClosedStores === true ? supplierActiveForResellers() : supplierOpenToResellers();
   const rows = await selectSellableCatalog(database, tenantId, undefined).where(
     and(
-      ...sellableCatalogConditions(tenantId, { sort: "title" }),
+      ...sellableCatalogConditions(tenantId, { sort: "title" }, OFFERED_ONE_BY_ONE, supplierRule),
       inArray(supplierProducts.id, [...productIds]),
     ),
   );

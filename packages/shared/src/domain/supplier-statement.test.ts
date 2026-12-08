@@ -15,6 +15,7 @@ function payment(overrides: Partial<StatementPayment> = {}): StatementPayment {
     amountCents: 10_000,
     platformFeeCents: 400,
     providerFeeCents: 199,
+    payerFeeCents: 0,
     paymentMethod: "PIX",
     paidAt: PAID_AT,
     refundRequestedAt: null,
@@ -87,6 +88,63 @@ describe("statementSituationOf", () => {
 });
 
 describe("statementLineOf", () => {
+  it("keeps the products minus 4% when the reseller paid the Pix fee on top", () => {
+    const line = statementLineOf(
+      payment({
+        amountCents: 5690,
+        platformFeeCents: 228,
+        providerFeeCents: 99,
+        payerFeeCents: 99,
+      }),
+    );
+
+    expect(line.asaasFeeCents).toBe(0);
+    expect(line.asaasFeePaidByReseller).toBe(true);
+    expect(line.netCents).toBe(5462);
+  });
+
+  it("keeps the products minus 4% when the reseller paid the card fee on top", () => {
+    const line = statementLineOf(
+      payment({
+        amountCents: 5690,
+        platformFeeCents: 228,
+        providerFeeCents: 166,
+        payerFeeCents: 166,
+        paymentMethod: "CREDIT_CARD",
+      }),
+    );
+
+    expect(line.netCents).toBe(5462);
+  });
+
+  it("shows the cent Asaas took beyond what the reseller paid as the supplier's fee", () => {
+    const line = statementLineOf(
+      payment({
+        amountCents: 5690,
+        platformFeeCents: 228,
+        providerFeeCents: 167,
+        payerFeeCents: 166,
+      }),
+    );
+
+    expect(line.asaasFeeCents).toBe(1);
+    expect(line.netCents).toBe(5461);
+  });
+
+  it("estimates the fee as what the reseller paid before Asaas tells the real one", () => {
+    const line = statementLineOf(
+      payment({
+        amountCents: 5690,
+        platformFeeCents: 228,
+        providerFeeCents: null,
+        payerFeeCents: 99,
+      }),
+    );
+
+    expect(line.asaasFeeCents).toBe(0);
+    expect(line.netCents).toBe(5462);
+  });
+
   it("leaves the supplier the price minus SellBridge's share and the real Asaas fee", () => {
     const line = statementLineOf(payment());
 
