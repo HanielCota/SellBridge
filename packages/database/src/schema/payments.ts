@@ -123,10 +123,15 @@ export const shipmentPayments = pgTable(
       .references(() => suppliers.id, { onDelete: "cascade" }),
     provider: paymentProviderEnum().notNull(),
     status: text().$type<ShipmentPaymentStatus>().notNull().default("pending"),
-    /** The amount the reseller pays, in cents. */
+    /** The products' price the reseller pays, in cents, without the payment fee. */
     amountCents: integer().notNull(),
     /** SellBridge's share of it (the marketplace fee), in cents. */
     platformFeeCents: integer().notNull(),
+    /**
+     * The payment fee the reseller pays on top of the products, in cents: the charge asks for
+     * amount plus this. Zero for payments opened before 08/12/2026.
+     */
+    payerFeeCents: integer().notNull().default(0),
     /** The fee rate the share was computed with, in basis points (500 = 5%). */
     platformFeeBasisPoints: integer().notNull(),
     preferenceId: text(),
@@ -234,6 +239,7 @@ export const shipmentPayments = pgTable(
     index("shipment_payments_supplier_paid_idx")
       .on(table.supplierId, table.paidAt.desc(), table.id.desc())
       .where(sql`${table.paidAt} is not null`),
+    check("shipment_payments_payer_fee_check", sql`${table.payerFeeCents} >= 0`),
     check(
       "shipment_payments_fee_check",
       sql`${table.platformFeeCents} >= 0 and ${table.platformFeeCents} <= ${table.amountCents}`,
@@ -254,6 +260,7 @@ export const shipmentPaymentCheckouts = pgTable(
     preferenceId: text().notNull(),
     amountCents: integer().notNull(),
     platformFeeCents: integer().notNull(),
+    payerFeeCents: integer().notNull().default(0),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   leaveAsaasCharges: vi.fn<(...input: unknown[]) => Promise<void>>(),
   openAsaasCheckout: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   refuseBelowAsaasMinimum: vi.fn<(...input: unknown[]) => void>(),
+  asaasPayOptions: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   summaries: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
@@ -50,6 +51,7 @@ vi.mock("@sellbridge/payments/mercado-pago", async (importOriginal) => {
   };
 });
 vi.mock("./asaas-checkout.server", () => ({
+  asaasPayOptions: mocks.asaasPayOptions,
   leaveAsaasCharges: mocks.leaveAsaasCharges,
   openAsaasCheckout: mocks.openAsaasCheckout,
   refuseBelowAsaasMinimum: mocks.refuseBelowAsaasMinimum,
@@ -94,6 +96,7 @@ const earlierPayment = {
   checkoutExpiresAt: new Date(Date.now() - 60_000),
   amountCents: 5990,
   platformFeeCents: 60,
+  payerFeeCents: 0,
 };
 const payable = {
   shipmentId: SHIPMENT_ID,
@@ -134,6 +137,10 @@ const request = {
 const ASAAS_CHECKOUT = "https://asaas.test/i/1";
 
 beforeEach(() => {
+  mocks.asaasPayOptions.mockResolvedValue({
+    PIX: { feeCents: 99, totalCents: 6089 },
+    CREDIT_CARD: { feeCents: 172, totalCents: 6162 },
+  });
   mocks.findPayable.mockResolvedValue(payable);
   mocks.findAccount.mockImplementation(async (_database, query) =>
     query.provider === "asaas" ? asaasAccount : account,
@@ -251,6 +258,18 @@ describe("startSupplierCheckout across providers", () => {
     expect(result.kind === "redirect" ? result.checkoutUrl : null).toBe(ASAAS_CHECKOUT);
     expect(mocks.start).toHaveBeenCalledWith({}, expect.objectContaining({ provider: "asaas" }));
     expect(mocks.createCheckout).not.toHaveBeenCalled();
+  });
+
+  it("adds the fee of the picked method on top of the products, keeping the 4% on the products", async () => {
+    mocks.findChoice.mockResolvedValue("asaas");
+    mocks.findPayable.mockResolvedValue({ ...payable, payment: null });
+
+    await startSupplierCheckout({ ...request, payMethod: "CREDIT_CARD" });
+
+    expect(mocks.start).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ amountCents: 5990, platformFeeCents: 240, payerFeeCents: 172 }),
+    );
   });
 
   it("charges SellBridge's fixed 4% on the products' price", async () => {
@@ -532,6 +551,19 @@ describe("loadResellerSupplierPayment, a paid parcel the reseller cancelled", ()
 
     expect(view.badge).toEqual({ kind: "held" });
     expect(view.amountCents).toBe(4590);
+  });
+
+  it("promises back the whole charge, the payment fee included", async () => {
+    mocks.findPayable.mockResolvedValue(
+      cancelledPaidParcel(true, { amountCents: 5690, payerFeeCents: 166 }),
+    );
+
+    const view = await loadResellerSupplierPayment({
+      tenantId: "tenant-1",
+      shipmentId: SHIPMENT_ID,
+    });
+
+    expect(view.amountCents).toBe(5856);
   });
 });
 

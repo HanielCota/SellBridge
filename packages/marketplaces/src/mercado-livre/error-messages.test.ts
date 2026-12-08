@@ -39,6 +39,19 @@ describe("explainMercadoLivreError", () => {
     );
   });
 
+  it("asks to retry when Mercado Livre could not download a picture, without sending to support", () => {
+    const body = {
+      message: "Validation error",
+      error: "validation_error",
+      status: 400,
+      cause: [{ type: "error", code: "item.pictures.unavailable", message: "Picture unavailable" }],
+    };
+
+    expect(explainMercadoLivreError(body, 400)).toBe(
+      "O Mercado Livre não conseguiu baixar uma das fotos. Clique em Tentar de novo daqui a pouco.",
+    );
+  });
+
   it("asks for a more descriptive title", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.shortTitle, 400)).toBe(
       "O título é curto demais para o Mercado Livre. " +
@@ -67,14 +80,26 @@ describe("explainMercadoLivreError", () => {
 
   // Decided on 2026-10-25: the screen speaks only Portuguese; the marketplace's own words go to
   // the log, and the code lets support find them.
-  it("names an unknown code for support instead of quoting the marketplace", () => {
+  it("answers an unknown code in plain Portuguese, without the code or the marketplace's words", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.unknownCode, 400)).toBe(
-      "O Mercado Livre recusou o anúncio por um motivo que ainda não sabemos explicar. " +
-        "Fale com o suporte e informe o código item.something.new.",
+      "O Mercado Livre não aceitou este anúncio. Já estamos vendo o motivo.",
     );
   });
 
-  it("leaves out a code that is not a plain identifier and never shows the message", () => {
+  it("says the unknown-reason sentence once when two causes are unknown", () => {
+    const twice = {
+      ...ERROR_FIXTURES.unknownCode,
+      cause: [
+        { ...ERROR_FIXTURES.unknownCode.cause[0], code: "item.first.new" },
+        { ...ERROR_FIXTURES.unknownCode.cause[0], code: "item.second.new" },
+      ],
+    };
+    expect(explainMercadoLivreError(twice, 400)).toBe(
+      "O Mercado Livre não aceitou este anúncio. Já estamos vendo o motivo.",
+    );
+  });
+
+  it("never shows an odd code or the marketplace's message", () => {
     const odd = {
       ...ERROR_FIXTURES.unknownCode,
       cause: [
@@ -82,8 +107,7 @@ describe("explainMercadoLivreError", () => {
       ],
     };
     expect(explainMercadoLivreError(odd, 400)).toBe(
-      "O Mercado Livre recusou o anúncio por um motivo que ainda não sabemos explicar. " +
-        "Fale com o suporte.",
+      "O Mercado Livre não aceitou este anúncio. Já estamos vendo o motivo.",
     );
   });
 
@@ -105,10 +129,23 @@ describe("explainMercadoLivreError", () => {
     );
   });
 
+  it("tells the reseller the team is checking a category Mercado Livre refused", () => {
+    const body = {
+      message: "Validation error",
+      error: "validation_error",
+      status: 400,
+      cause: [{ type: "error", code: "item.category_id.invalid", message: "Category not allowed" }],
+    };
+
+    expect(explainMercadoLivreError(body, 400)).toBe(
+      "O Mercado Livre não aceita este produto na categoria escolhida. Já estamos vendo a categoria certa.",
+    );
+  });
+
   it("asks for a plain-text description", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.descriptionNotPlainText, 400)).toBe(
       "A descrição tem caracteres que o Mercado Livre não aceita (emojis, HTML ou símbolos especiais). " +
-        "Fale com o suporte para deixar só texto simples na descrição.",
+        "Já estamos vendo para deixar só texto.",
     );
   });
 
@@ -125,13 +162,15 @@ describe("explainMercadoLivreError", () => {
     );
   });
 
-  it("gives the status and code, in Portuguese, when the body has no cause", () => {
+  it("asks to try again, without the status or code, when a refusal has no cause", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.withoutCause, 400)).toBe(
-      "O Mercado Livre respondeu com erro 400 (código bad_request). " +
-        "Tente de novo; se continuar, fale com o suporte.",
+      "O Mercado Livre não aceitou. Tente de novo daqui a pouco.",
     );
+  });
+
+  it("says Mercado Livre did not answer when it fails on its side", () => {
     expect(explainMercadoLivreError("not json", 502)).toBe(
-      "O Mercado Livre respondeu com erro 502. Tente de novo; se continuar, fale com o suporte.",
+      "O Mercado Livre não respondeu. Tente de novo daqui a pouco.",
     );
   });
 });

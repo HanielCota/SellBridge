@@ -74,6 +74,7 @@ async function saveCharge(
     checkoutExpiresAt: new Date(now.getTime() + CHARGE_DUE_IN_DAYS * DAY_IN_MS),
     amountCents: payment.amountCents,
     platformFeeCents: payment.platformFeeCents,
+    payerFeeCents: payment.payerFeeCents,
     // A supplier's own Asaas account gets the money at once: no guarantee holds it.
     directToSupplier: input.account.ownAccount,
   });
@@ -136,6 +137,7 @@ export async function openAsaasCharge(
         payMethod: input.payMethod,
         amountCents: payment.amountCents,
         platformFeeCents: payment.platformFeeCents,
+        payerFeeCents: payment.payerFeeCents,
       });
       return opened(charge, await saveCharge(context, input, charge));
     });
@@ -166,6 +168,7 @@ async function createCharge(
       customerId: await customerId(client, input.payer),
       payMethod: input.payMethod,
       amountCents: input.payment.amountCents,
+      payerFeeCents: input.payment.payerFeeCents,
       dueDate: asaasDueDate(input.now, CHARGE_DUE_IN_DAYS),
       description: input.description,
       externalReference: input.payment.id,

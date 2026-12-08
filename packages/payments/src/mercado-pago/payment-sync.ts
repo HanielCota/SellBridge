@@ -27,6 +27,7 @@ export type PaymentSyncResult =
 interface Charge {
   amountCents: number;
   platformFeeCents: number;
+  payerFeeCents: number;
 }
 
 const externalReferenceSchema = z.uuid();
@@ -111,7 +112,11 @@ async function newPaymentCharge(
     return refused(input, "fee_mismatch");
   }
   return {
-    charge: { amountCents: checkout.amountCents, platformFeeCents: checkout.platformFeeCents },
+    charge: {
+      amountCents: checkout.amountCents,
+      platformFeeCents: checkout.platformFeeCents,
+      payerFeeCents: checkout.payerFeeCents,
+    },
   };
 }
 

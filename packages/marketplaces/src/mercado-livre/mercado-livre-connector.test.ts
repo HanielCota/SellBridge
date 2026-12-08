@@ -338,8 +338,7 @@ describe("publishing", () => {
     const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     await expect(ml.publishProduct(store, product)).rejects.toMatchObject({
       details: { retryable: false },
-      message:
-        "O Mercado Livre respondeu com erro 400. Tente de novo; se continuar, fale com o suporte.",
+      message: "O Mercado Livre não aceitou. Tente de novo daqui a pouco.",
     });
     // The marketplace's own words stay where support reads them.
     expect(warn).toHaveBeenCalledWith(
@@ -874,7 +873,8 @@ describe("Mercado Livre category requirements", () => {
     const attempt = ml.publishProduct(store, product, publicationGuard());
 
     await expect(attempt).rejects.toMatchObject({
-      message: expect.not.stringContaining("SELLER_SKU"),
+      message:
+        "O cadastro tem campos que o Mercado Livre não aceita receber. Já estamos vendo. Depois é só clicar em Tentar de novo.",
       details: { retryable: false, issues: ["Somente leitura: SELLER_SKU"] },
     });
   });

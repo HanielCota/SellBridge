@@ -2411,7 +2411,9 @@ describe("Shopee listing data checked before add_item", () => {
         "POST /api/v2/product/add_item": () => refusal("error_param", "stop here", 400),
       });
 
-      await expect(publishModels(connector, models, groupHooks())).rejects.toThrow("stop here");
+      await expect(publishModels(connector, models, groupHooks())).rejects.toThrow(
+        "A Shopee não aceitou",
+      );
 
       expect(calls.find(({ path }) => path.endsWith("/add_item"))?.json).toMatchObject({
         gtin_code: "7891234567895",
@@ -2469,7 +2471,9 @@ describe("Shopee refusing a new listing for the shop", () => {
     expect(failure).toMatchObject({
       message: expect.stringContaining("Créditos de Anúncios"),
       details: { retryable: false },
-      cause: { message: expect.stringContaining("Item status error") },
+      cause: {
+        details: { causes: expect.arrayContaining(["product.error_param_item_status"]) },
+      },
     });
     expect(hasMarketplaceCause(failure, "product.error_param_item_status")).toBe(true);
     expect(isRetryableError(failure)).toBe(false);
