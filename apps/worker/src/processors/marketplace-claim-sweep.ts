@@ -33,15 +33,38 @@ const EXPIRED_ACCESS_REASON =
 type StoreRow = Awaited<ReturnType<typeof listClaimSweepStores>>[number];
 type ClaimOutcome = ClaimSync | "failed";
 
-async function claimIdsOf(
+async function reportStoreFailure(
   dependencies: ClaimSweepDependencies,
+  row: StoreRow,
+  error: unknown,
+  step: "credentials" | "open" | "recent",
+): Promise<void> {
+  logger.warn("claim.sweep_store_failed", {
+    tenantId: row.tenantId,
+    storeConnectionId: row.id,
+    step,
+    reason: claimSweepFailureReason(error),
+    error,
+  });
+  await handleStoreAuthError(
+    dependencies.database,
+    { id: row.id, accessTokenEnc: row.accessTokenEnc },
+    error,
+  );
+}
+
+async function searchStoreClaims(
+  dependencies: ClaimSweepDependencies,
+  row: StoreRow,
   credentials: StoreCredentials,
-  now: Date,
-): Promise<string[]> {
-  const updatedAfter = new Date(now.getTime() - RECENT_WINDOW_MILLISECONDS);
-  const open = await dependencies.searchClaims(credentials, { status: "opened" });
-  const recent = await dependencies.searchClaims(credentials, { updatedAfter });
-  return [...new Set([...open, ...recent])].slice(0, MAX_CLAIMS_PER_STORE);
+  filter: ClaimSearchFilter,
+): Promise<string[] | null> {
+  try {
+    return await dependencies.searchClaims(credentials, filter);
+  } catch (error) {
+    await reportStoreFailure(dependencies, row, error, "status" in filter ? "open" : "recent");
+    return null;
+  }
 }
 
 async function sweepStore(
@@ -52,40 +75,39 @@ async function sweepStore(
   if (row.accessTokenEnc === null) {
     return [];
   }
+  let credentials: StoreCredentials;
   try {
-    const credentials = decryptStoreCredentials(dependencies.cipher, {
+    credentials = decryptStoreCredentials(dependencies.cipher, {
       externalShopId: row.externalShopId,
       accessTokenEnc: row.accessTokenEnc,
     });
-    const run = {
-      dependencies,
-      marketplace: "mercado_livre" as const,
-      store: { id: row.id, tenantId: row.tenantId },
-      credentials,
-    };
-    const outcomes: ClaimOutcome[] = [];
-    for (const claimId of await claimIdsOf(dependencies, credentials, now)) {
-      try {
-        outcomes.push(await syncStoreClaim(run, claimId));
-      } catch (error) {
-        logger.warn("claim.sweep_claim_failed", { storeConnectionId: row.id, claimId, error });
-        outcomes.push("failed");
-      }
-    }
-    return outcomes;
   } catch (error) {
-    logger.warn("claim.sweep_store_failed", {
-      storeConnectionId: row.id,
-      reason: claimSweepFailureReason(error),
-      error,
-    });
-    await handleStoreAuthError(
-      dependencies.database,
-      { id: row.id, accessTokenEnc: row.accessTokenEnc },
-      error,
-    );
+    await reportStoreFailure(dependencies, row, error, "credentials");
     return ["failed"];
   }
+  const open = await searchStoreClaims(dependencies, row, credentials, { status: "opened" });
+  if (open === null) {
+    return ["failed"];
+  }
+  const updatedAfter = new Date(now.getTime() - RECENT_WINDOW_MILLISECONDS);
+  const recent = await searchStoreClaims(dependencies, row, credentials, { updatedAfter });
+  const claimIds = [...new Set([...open, ...(recent ?? [])])].slice(0, MAX_CLAIMS_PER_STORE);
+  const run = {
+    dependencies,
+    marketplace: "mercado_livre" as const,
+    store: { id: row.id, tenantId: row.tenantId },
+    credentials,
+  };
+  const outcomes: ClaimOutcome[] = recent === null ? ["failed"] : [];
+  for (const claimId of claimIds) {
+    try {
+      outcomes.push(await syncStoreClaim(run, claimId));
+    } catch (error) {
+      logger.warn("claim.sweep_claim_failed", { storeConnectionId: row.id, claimId, error });
+      outcomes.push("failed");
+    }
+  }
+  return outcomes;
 }
 
 /**

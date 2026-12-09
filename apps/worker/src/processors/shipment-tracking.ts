@@ -4,7 +4,11 @@ import {
   listShipmentsToTrack,
   touchShipmentTracking,
 } from "@sellbridge/database/repositories";
-import type { StoreCredentials } from "@sellbridge/marketplaces";
+import {
+  hasMarketplaceCause,
+  SHIPMENT_NOT_AVAILABLE_CAUSE,
+  type StoreCredentials,
+} from "@sellbridge/marketplaces";
 import { logger } from "@sellbridge/shared/logger";
 import type { MarketplaceTrackingStatus } from "@sellbridge/shared/schemas";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
@@ -36,7 +40,7 @@ export interface ShipmentTrackingDependencies {
 const TRACKING_BATCH_SIZE = 100;
 
 type TrackedRow = Awaited<ReturnType<typeof listShipmentsToTrack>>[number];
-export type TrackOutcome = "changed" | "unchanged" | "failed";
+export type TrackOutcome = "changed" | "unchanged" | "no_shipment" | "failed";
 
 /** Sends the order to the back of the line; a failure here is logged, never fatal to the run. */
 async function moveToBackOfLine(
@@ -57,6 +61,7 @@ async function moveToBackOfLine(
 export async function trackOrderShipment(
   dependencies: Pick<ShipmentTrackingDependencies, "database" | "cipher" | "readShipping">,
   row: TrackedRow,
+  options?: { allowUnassociatedShipment: boolean },
 ): Promise<TrackOutcome> {
   try {
     if (row.accessTokenEnc === null) {
@@ -76,6 +81,14 @@ export async function trackOrderShipment(
     );
     return result.changed ? "changed" : "unchanged";
   } catch (error) {
+    if (
+      options?.allowUnassociatedShipment &&
+      row.marketplaceShipmentId === null &&
+      hasMarketplaceCause(error, SHIPMENT_NOT_AVAILABLE_CAUSE)
+    ) {
+      await moveToBackOfLine(dependencies, row);
+      return "no_shipment";
+    }
     logger.warn("shipment.tracking_failed", {
       tenantId: row.tenantId,
       storeConnectionId: row.storeConnectionId,
@@ -99,11 +112,15 @@ export function createShipmentTrackingProcessor(dependencies: ShipmentTrackingDe
     const outcomes: TrackOutcome[] = [];
     // One at a time: each order costs the store a few marketplace calls.
     for (const row of rows) {
-      outcomes.push(await trackOrderShipment(dependencies, row));
+      outcomes.push(
+        await trackOrderShipment(dependencies, row, { allowUnassociatedShipment: true }),
+      );
     }
     const summary = {
       changed: outcomes.filter((outcome) => outcome === "changed").length,
-      updated: outcomes.filter((outcome) => outcome !== "failed").length,
+      updated: outcomes.filter((outcome) => outcome === "changed" || outcome === "unchanged")
+        .length,
+      withoutShipment: outcomes.filter((outcome) => outcome === "no_shipment").length,
       failed: outcomes.filter((outcome) => outcome === "failed").length,
     };
     if (summary.changed > 0 && dependencies.requestStockSync !== undefined) {
