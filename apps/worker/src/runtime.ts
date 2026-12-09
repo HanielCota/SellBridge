@@ -293,8 +293,8 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
       ? null
       : { deepSeekApiKey, openAiApiKey };
   const processListingAiDraft = createListingAiDraftProcessor({ database, keys });
-  const runDraft = async (draftId: string) =>
-    processListingAiDraft({ data: { draftId }, attemptsMade: 0, maxAttempts: 1 });
+  const runDraft = async (draftId: string, textAttempt?: number) =>
+    processListingAiDraft({ data: { draftId }, attemptsMade: 0, maxAttempts: 1 }, textAttempt);
   const processPublish = createPublishListingProcessor({
     ...options,
     aiCover: aiCoverWhenConfigured(keys, {

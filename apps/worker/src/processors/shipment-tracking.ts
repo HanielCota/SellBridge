@@ -76,7 +76,12 @@ export async function trackOrderShipment(
     );
     return result.changed ? "changed" : "unchanged";
   } catch (error) {
-    logger.warn("shipment.tracking_failed", { orderId: row.orderId, error });
+    logger.warn("shipment.tracking_failed", {
+      tenantId: row.tenantId,
+      storeConnectionId: row.storeConnectionId,
+      orderId: row.orderId,
+      error,
+    });
     await moveToBackOfLine(dependencies, row);
     await handleStoreAuthError(
       dependencies.database,
