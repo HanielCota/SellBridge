@@ -240,4 +240,18 @@ describe("a listing being deleted", () => {
     );
     expect(isBeingDeleted(refused)).toBe(false);
   });
+
+  it("shows a refused deletion while the listing remains live", () => {
+    const refused = listing([
+      {
+        ...store("A", "published"),
+        removalError: "Esta publicação tem venda que o comprador ainda não recebeu.",
+      },
+    ]);
+
+    expect(listingHealth(refused)).toMatchObject({
+      tone: "live",
+      reason: "Não foi excluída: Esta publicação tem venda que o comprador ainda não recebeu.",
+    });
+  });
 });

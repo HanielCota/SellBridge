@@ -66,6 +66,7 @@ function VariantRow({ row }: { row: ListingOverviewRow }) {
   const [isEditingTitle, setIsEditingTitle] = useState(false);
   const name = variantName(row);
   const failed = listingHealth(row).tone === "error";
+  const deletionRefused = row.stores.some((store) => store.removalError !== null);
   return (
     <li className="space-y-2 py-2">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
@@ -88,7 +89,9 @@ function VariantRow({ row }: { row: ListingOverviewRow }) {
           <ListingMenu row={row} name={name} inline onEditPrice={() => setIsEditingPrice(true)} />
         </div>
       </div>
-      {failed ? <StatusFooter row={row} onEditTitle={() => setIsEditingTitle(true)} /> : null}
+      {failed || deletionRefused ? (
+        <StatusFooter row={row} onEditTitle={() => setIsEditingTitle(true)} />
+      ) : null}
       <EditPriceDialog open={isEditingPrice} onOpenChange={setIsEditingPrice} listing={row} />
       <EditTitleDialog open={isEditingTitle} onOpenChange={setIsEditingTitle} listing={row} />
     </li>

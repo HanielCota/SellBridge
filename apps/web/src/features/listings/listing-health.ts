@@ -39,9 +39,6 @@ function pauseReasonLabel(paused: readonly ListingStoreStatus[]): string | null 
     paused.find(({ pauseReason }) => pauseReason === "price_below_floor") ??
     paused.find(({ pauseReason }) => pauseReason !== null);
   const reason = store?.pauseReason ?? null;
-  if (reason === "removal_refused" && store !== undefined && store.removalError !== null) {
-    return `Não foi excluída: ${store.removalError}`;
-  }
   return reason === null ? null : LISTING_PAUSE_REASON_LABELS[reason];
 }
 
@@ -86,6 +83,15 @@ export function listingHealth(row: ListingOverviewRow): ListingHealth {
   if (isBeingDeleted(row)) {
     return { tone: "busy", label: "Excluindo da loja", reason: null };
   }
+  const health = publicationHealth(row);
+  const removalError = row.stores.find((store) => store.removalError !== null)?.removalError;
+  if (removalError) {
+    return { ...health, reason: `Não foi excluída: ${removalError}` };
+  }
+  return health;
+}
+
+function publicationHealth(row: ListingOverviewRow): ListingHealth {
   if (row.unavailable !== null) {
     return {
       tone: "attention",
