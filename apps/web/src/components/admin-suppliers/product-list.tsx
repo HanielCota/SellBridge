@@ -4,7 +4,7 @@ import type { AdminSupplierProduct } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
 import type { AdminSupplierSearch } from "@sellbridge/shared/schemas";
 import { useQuery, type UseQueryResult } from "@tanstack/react-query";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { createServerColumnHelper, DataTable } from "@/components/data/data-table";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import { SearchInput } from "@/components/data/search-input";
@@ -25,6 +25,10 @@ import { useCatalogAction } from "@/features/admin-suppliers/use-catalog-action"
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
 import { ProductForm } from "./product-form";
+import { ProductBatchArea } from "./product-bulk-bar";
+import { ProductPicksValue, SelectPageCheckbox, SelectProductCheckbox } from "./product-picks";
+import type { PickedProduct } from "@/features/admin-suppliers/product-selection";
+import { useProductPicks } from "@/features/admin-suppliers/use-product-picks";
 import { ACTION_ICONS, CONTROL_HINTS } from "@/components/icons/action-icons";
 import { Hint } from "@/components/ui/hint";
 
@@ -109,8 +113,21 @@ function SaleStatus({ product }: { product: ListedProduct }) {
 }
 
 const columnHelper = createServerColumnHelper<ListedProduct>();
+function picked(product: ListedProduct): PickedProduct {
+  return { id: product.id, title: product.title, reviewStatus: product.reviewStatus };
+}
+
 function productColumns(onEdit: (product: AdminSupplierProduct) => void) {
   return columnHelper.columns([
+    columnHelper.display({
+      id: "select",
+      header: (information) => (
+        <SelectPageCheckbox
+          page={information.table.getRowModel().rows.map((row) => picked(row.original))}
+        />
+      ),
+      cell: (information) => <SelectProductCheckbox product={picked(information.row.original)} />,
+    }),
     columnHelper.accessor("sku", { header: "Código" }),
     columnHelper.accessor("title", { header: "Produto" }),
     columnHelper.accessor("costCents", {
@@ -149,7 +166,10 @@ function MobileProductRow({
   return (
     <div className="space-y-3">
       <div className="space-y-1">
-        <p className="font-medium">{row.title}</p>
+        <div className="flex items-start gap-3">
+          <SelectProductCheckbox product={picked(row)} />
+          <p className="font-medium">{row.title}</p>
+        </div>
         <p className="text-sm text-muted-foreground">
           {row.sku} · {formatCents(row.costCents)} · Estoque:{" "}
           {shelfLabel(row.stock, row.reservedStock)}
@@ -170,6 +190,7 @@ function ProductTable({
   onPageChange: (page: number) => void;
   onEdit: (product: AdminSupplierProduct) => void;
 }) {
+  const columns = useMemo(() => productColumns(onEdit), [onEdit]);
   if (query.isPending) {
     return <AdminRowsSkeleton label="Carregando produtos" />;
   }
@@ -192,7 +213,7 @@ function ProductTable({
   }
   return (
     <DataTable
-      columns={productColumns(onEdit)}
+      columns={columns}
       data={query.data.items}
       caption="Produtos do fornecedor"
       getRowId={(row) => row.id}
@@ -231,8 +252,9 @@ export function ProductList({
   const [selected, setSelected] = useState<AdminSupplierProduct | null | undefined>(undefined);
   const query = useQuery(adminProductsQueryOptions(supplierId, search));
   const { term, setTerm } = useUrlSearchQuery({ urlQuery: search.query, commitQuery: onSearch });
+  const picks = useProductPicks();
   return (
-    <>
+    <ProductPicksValue value={picks.context}>
       {selected === undefined ? null : (
         <ProductForm
           key={selected?.id ?? "new"}
@@ -267,10 +289,11 @@ export function ProductList({
             maxLength={100}
           />
         </div>
+        <ProductBatchArea supplierId={supplierId} picks={picks} />
         <div aria-busy={query.isFetching}>
           <ProductTable query={query} onPageChange={onPageChange} onEdit={setSelected} />
         </div>
       </AdminPanel>
-    </>
+    </ProductPicksValue>
   );
 }
