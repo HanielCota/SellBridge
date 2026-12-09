@@ -97,9 +97,13 @@ export function descriptionApproachFor(attempt: number): string | undefined {
   return DESCRIPTION_APPROACHES[attempt % DESCRIPTION_APPROACHES.length];
 }
 
-async function describe(provider: Provider, draft: DraftJob): Promise<Outcome> {
+async function describe(
+  provider: Provider,
+  draft: DraftJob,
+  textAttempt: number,
+): Promise<Outcome> {
   const source = draft.productDescription.trim();
-  const approach = descriptionApproachFor(draft.attempt);
+  const approach = descriptionApproachFor(textAttempt);
 
   if (source === "" || approach === undefined) {
     return { kind: "failed", reason: "generation_failed", usage: null };
@@ -177,7 +181,11 @@ async function photograph(
   return { kind: "ready", result: { ...usage, ...value } };
 }
 
-async function generate(dependencies: ListingAiDraftDependencies, draft: DraftJob) {
+async function generate(
+  dependencies: ListingAiDraftDependencies,
+  draft: DraftJob,
+  textAttempt = draft.attempt,
+) {
   if (dependencies.keys === null) {
     logger.error("listing_ai.provider_not_configured", {
       draftId: draft.id,
@@ -191,11 +199,11 @@ async function generate(dependencies: ListingAiDraftDependencies, draft: DraftJo
   const provider = createListingAiProvider(dependencies.keys, dependencies.fetchImplementation);
 
   if (draft.kind === "description") {
-    return describe(provider, draft);
+    return describe(provider, draft, textAttempt);
   }
 
   if (draft.kind === "title") {
-    return writeListingTitle(dependencies.database, provider, draft);
+    return writeListingTitle(dependencies.database, provider, draft, textAttempt);
   }
 
   const download = dependencies.downloadImage ?? downloadPublicImage(resolveHostWithDns);
@@ -261,7 +269,10 @@ function failureOf(error: unknown, draft: DraftJob): ListingAiDraftFailure {
  * reseller; nothing is retried here, since every retry is paid.
  */
 export function createListingAiDraftProcessor(dependencies: ListingAiDraftDependencies) {
-  return async function processListingAiDraft(job: JobContext): Promise<Outcome["kind"] | "gone"> {
+  return async function processListingAiDraft(
+    job: JobContext,
+    textAttempt?: number,
+  ): Promise<Outcome["kind"] | "gone"> {
     const { draftId } = listingAiDraftJobSchema.parse(job.data);
     const draft = await findListingAiDraftJob(dependencies.database, draftId);
 
@@ -272,7 +283,7 @@ export function createListingAiDraftProcessor(dependencies: ListingAiDraftDepend
     let outcome: Outcome;
 
     try {
-      outcome = await generate(dependencies, draft);
+      outcome = await generate(dependencies, draft, textAttempt);
     } catch (error) {
       outcome = { kind: "failed", reason: failureOf(error, draft), usage: null };
     }

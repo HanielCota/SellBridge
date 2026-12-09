@@ -1,7 +1,11 @@
 import type { FetchLike } from "../http.ts";
 import { describe, expect, it, vi } from "vitest";
 import { SHIPMENT_LEAD_TIME, SHIPMENT_SLA, shipmentBase } from "./fixtures/shipments.ts";
-import { hasMarketplaceCause, LABEL_NOT_READY_CAUSE } from "../errors.ts";
+import {
+  hasMarketplaceCause,
+  LABEL_NOT_READY_CAUSE,
+  SHIPMENT_NOT_AVAILABLE_CAUSE,
+} from "../errors.ts";
 import { zipArchive } from "../testing/zip-archive.ts";
 import {
   getMercadoLivreLabel,
@@ -46,6 +50,7 @@ describe("Mercado Livre shipping", () => {
       address: { recipient: "Maria Silva", state: "SP", postalCode: "01001000" },
     });
     expect(request.mock.calls[1]?.[0]).toBe("https://api.mercadolibre.com/orders/55/shipments");
+    expect(new Headers(request.mock.calls[1]?.[1]?.headers).get("x-new-domain")).toBe("true");
     expect(request.mock.calls[2]?.[0]).toBe("https://api.mercadolibre.com/shipments/123");
     const headers = new Headers(request.mock.calls[2]?.[1]?.headers);
     expect(headers.get("authorization")).toBe("Bearer test-token");
@@ -238,19 +243,35 @@ describe("Mercado Livre shipping", () => {
       expect(request).toHaveBeenCalledTimes(3);
     },
   );
-  it("says when the order has no shipment yet (HTTP 204)", async () => {
+  it.each([
+    [204, () => new Response(null, { status: 204 })],
+    [404, () => Response.json({ error: "not_found_shipping_for_order_id" }, { status: 404 })],
+  ])("identifies an existing order with no shipment (HTTP %i)", async (status, respond) => {
     const request = vi
       .fn<FetchLike>()
       .mockResolvedValueOnce(Response.json(order))
-      .mockResolvedValueOnce(new Response(null, { status: 204 }));
+      .mockResolvedValueOnce(respond());
     await expect(
       getMercadoLivreShipping(
         { clientId: "c", clientSecret: "s", fetchImplementation: request, retry: { retries: 0 } },
         store,
         "55",
       ),
-    ).rejects.toMatchObject({ message: expect.stringContaining("ainda não criou o envio") });
+    ).rejects.toMatchObject({
+      message: expect.stringContaining("ainda não informou um envio"),
+      details: expect.objectContaining({ status, causes: [SHIPMENT_NOT_AVAILABLE_CAUSE] }),
+    });
     expect(request).toHaveBeenCalledTimes(2);
+  });
+  it("keeps an unknown order distinct from an order with no shipment", async () => {
+    const { request, config } = setup();
+    request
+      .mockReset()
+      .mockResolvedValueOnce(Response.json({ error: "order_not_found" }, { status: 404 }));
+    await expect(getMercadoLivreShipping(config, store, "55")).rejects.toMatchObject({
+      details: expect.objectContaining({ status: 404, causes: [] }),
+    });
+    expect(request).toHaveBeenCalledTimes(1);
   });
   it.each([
     [[{ id: 9, type: "return" }]],

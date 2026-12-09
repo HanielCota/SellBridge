@@ -25,6 +25,7 @@ export function createUnavailableConnector(
     publishProduct: async () => notImplemented("Publicação"),
     updateStockPrice: async () => notImplemented("Atualização de estoque e preço"),
     updateDescription: async () => notImplemented("Atualização de descrição"),
+    endListing: async () => notImplemented("Exclusão de anúncio"),
     listOrders: async () => notImplemented("Listagem de pedidos"),
     fetchOrder: async () => notImplemented("Consulta de pedido"),
     verifyWebhook: async (): Promise<WebhookVerification> => ({

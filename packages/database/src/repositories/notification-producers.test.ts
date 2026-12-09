@@ -265,17 +265,21 @@ async function createTarget() {
 }
 
 describe("listing failed", () => {
-  it("notifies only when the last attempt fails, and never by e-mail", async () => {
+  it("queues the full refusal after the last attempt even when it exceeds the preview limit", async () => {
     await database
       .insert(notificationPreferences)
       .values({ userId: ownerA, event: "listing_failed", channel: "push", enabled: true });
     const retrying = await createTarget();
     await markTargetFailed(database, retrying, "Categoria inválida", { final: false });
     const failing = await createTarget();
-    await markTargetFailed(database, failing, "Categoria inválida", { final: true });
-    const keys = (await pushesOf(ownerA, "listing_failed")).map((row) => row.dedupeKey);
-    expect(keys.some((key) => key.startsWith(`listing-target:${retrying}:`))).toBe(false);
-    expect(keys.some((key) => key.startsWith(`listing-target:${failing}:`))).toBe(true);
+    const reason = "A categoria exige informações adicionais. ".repeat(10).trim();
+    await markTargetFailed(database, failing, reason, { final: true });
+    const pushes = await pushesOf(ownerA, "listing_failed");
+    expect(pushes.some((row) => row.dedupeKey.startsWith(`listing-target:${retrying}:`))).toBe(
+      false,
+    );
+    const delivery = pushes.find((row) => row.dedupeKey.startsWith(`listing-target:${failing}:`));
+    expect(delivery?.content).toMatchObject({ paragraphs: expect.arrayContaining([reason]) });
     expect(await emailsOf(ownerA, "listing_failed")).toEqual([]);
     await database
       .delete(notificationPreferences)

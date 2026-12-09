@@ -11,6 +11,7 @@ export const LISTING_PAUSE_REASONS = [
   "product_archived",
   "store_supplier_changed",
   "price_below_floor",
+  "removal_refused",
 ] as const;
 
 export type ListingPauseReason = (typeof LISTING_PAUSE_REASONS)[number];
@@ -26,6 +27,7 @@ export const LISTING_PAUSE_REASON_LABELS: Readonly<Record<ListingPauseReason, st
   store_supplier_changed: "Pausado porque a loja passou a vender outro fornecedor",
   price_below_floor:
     "Pausado porque o preço não cobre o custo e as taxas. Ajuste o preço para reativar.",
+  removal_refused: "Pausado porque a loja não deixou excluir. O motivo está abaixo.",
 };
 
 /** A stored reason, or null when there is none or it is not one this version knows. */

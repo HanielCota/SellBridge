@@ -75,6 +75,24 @@ describe("explainShopeeError", () => {
     expect(explained).toBe(SHOPEE_ITEM_STILL_BEING_CREATED_MESSAGE);
   });
 
+  it("recognizes a registration refusal reported as a product error", () => {
+    const message =
+      "The shop cannot create product because the shop is BR local shop and KYC not pass.";
+    expect(explainShopeeError("product.error_buis", message, 200)).toContain(
+      "Falta terminar seu cadastro de vendedor",
+    );
+  });
+
+  it("points to the category attributes when Shopee rejects their values", () => {
+    const message =
+      "Your attribute info is invalid. Please fill in the category related attributes with correct attribute value";
+    expect(explainShopeeError("product.error_busi", message, 200)).toContain("ficha técnica");
+  });
+
+  it("explains a gateway failure returned inside a successful HTTP response", () => {
+    expect(explainShopeeError("error_bad_gateway", "", 200)).toContain("A Shopee não respondeu");
+  });
+
   it("tells the reseller to fix an item Shopee blocked in the Seller Centre", () => {
     const message =
       "All the fields cannot be updated because the product 22912345678 status is abnormal";
