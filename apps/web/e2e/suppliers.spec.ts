@@ -1,10 +1,13 @@
 import { expect, test } from "@playwright/test";
+import { saveStarterSupplier } from "@sellbridge/database/repositories";
+import { member, suppliers, user } from "@sellbridge/database/schema";
+import { and, eq } from "drizzle-orm";
+import { e2eDatabase } from "./database";
 import {
   completeOnboarding,
   DEMO_USER,
   fillBillingAddress,
   gotoHydrated,
-  pickSupplier,
   setListFilters,
   signIn,
   signUp,
@@ -13,9 +16,32 @@ import {
 
 const PHONE = "(11) 98765-4321";
 
-test("the setup guide advances from saved details to supplier and then to stores", async ({
-  page,
-}) => {
+const database = e2eDatabase();
+
+test.afterAll(async () => {
+  await database.$client.end();
+});
+
+/** What "Meu cadastro" saved before 07/12/2026: the supplier of the account's first store. */
+async function saveStarterSupplierOf(email: string, supplierName: string): Promise<void> {
+  const [account] = await database
+    .select({ tenantId: member.organizationId })
+    .from(user)
+    .innerJoin(member, eq(member.userId, user.id))
+    .where(eq(user.email, email))
+    .limit(1);
+  const [supplier] = await database
+    .select({ id: suppliers.id })
+    .from(suppliers)
+    .where(and(eq(suppliers.name, supplierName), eq(suppliers.catalogKind, "supplier")))
+    .limit(1);
+  if (account === undefined || supplier === undefined) {
+    throw new Error(`Conta ou fornecedor de teste não encontrado: ${supplierName}`);
+  }
+  await saveStarterSupplier(database, account.tenantId, supplier.id);
+}
+
+test("the setup guide goes from saved details straight to connecting a store", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await signUp(page, "Revendedora Guia de Cadastro");
   await gotoHydrated(page, "/dashboard");
@@ -26,37 +52,25 @@ test("the setup guide advances from saved details to supplier and then to stores
   await fillBillingAddress(page);
   await page.getByRole("button", { name: "Salvar dados" }).click();
 
-  await expect(page.getByRole("heading", { name: "Seu fornecedor", exact: true })).toBeVisible();
-  const options = page.getByRole("radiogroup", { name: "Fornecedores" });
-  await expect(options).toBeVisible();
-  await expect(page.getByText("Todo o Brasil", { exact: true })).toHaveCount(0);
-  await expect
-    .poll(() =>
-      options.evaluate(
-        (element) => getComputedStyle(element).gridTemplateColumns.split(" ").length,
-      ),
-    )
-    .toBe(3);
-
-  await pickSupplier(page, "BH Beauty Distribuidora");
-  await page.getByRole("button", { name: "Salvar fornecedor" }).click();
+  // The store comes before its supplier (decision of 07/12/2026): no supplier step here.
   await expect(page).toHaveURL(/\/lojas/);
+  await expect(page.getByRole("heading", { name: "Conecte sua primeira loja" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Conectar Mercado Livre" })).toBeVisible();
 });
 
 test.describe("cadastro do revendedor", () => {
-  test("novo usuário informa nome, CPF e telefone e escolhe o fornecedor", async ({ page }) => {
+  test("novo usuário informa nome, CPF e telefone e segue para as lojas", async ({ page }) => {
     const cpf = testCpf();
     await signUp(page, "Revendedor Onboarding");
     await expect(page).toHaveURL(/\/onboarding/);
-    await expect(page.getByRole("heading", { name: "Seus dados e seu fornecedor" })).toBeVisible();
-    await expect(page.getByText("Etapa 1 de 2 · Seus dados")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Seus dados", exact: true })).toBeVisible();
     await expect(
       page.getByText(
         "Usamos estes dados só para emitir notas fiscais e fazer cobranças. O endereço é o da cobrança: não tem relação com a entrega dos pedidos dos fornecedores. Confira se está tudo certo.",
       ),
     ).toBeVisible();
 
-    // The account name fills the full name; the CPF is checked before the supplier step.
+    // The account name fills the full name; the CPF is checked before saving.
     await expect(page.getByLabel("Nome completo")).toHaveValue("Revendedor Onboarding");
     await page.getByRole("button", { name: "Continuar" }).click();
     await expect(page.getByText("Informe os 11 dígitos do CPF")).toBeVisible();
@@ -70,35 +84,17 @@ test.describe("cadastro do revendedor", () => {
     await fillBillingAddress(page);
     await page.getByRole("button", { name: "Continuar" }).click();
 
-    // The billing address stays in step 1: the second step picks the supplier, from any state.
-    await expect(page.getByText("Etapa 2 de 2 · Fornecedor")).toBeVisible();
-    await expect(page.getByLabel("CEP")).toHaveCount(0);
-    // Saving with nothing chosen says what to do and stays on the step.
-    await page.getByRole("button", { name: "Salvar fornecedor", exact: true }).click();
-    await expect(page.getByText("Escolha um fornecedor na lista para continuar.")).toBeVisible();
-    await expect(page.getByText("Etapa 2 de 2 · Fornecedor")).toBeVisible();
-
-    // Going back keeps the saved data.
-    await page.getByRole("button", { name: "Voltar" }).click();
-    await expect(page.getByLabel("CPF")).toHaveValue(cpf);
-    await expect(page.getByLabel("Telefone com DDD")).toHaveValue(PHONE);
-    // The saved address stays hidden until the eye shows it.
-    await expect(page.getByTestId("billing-address")).toHaveText("•••, ••• · São Paulo/SP");
-    await page.getByRole("button", { name: "Mostrar endereço" }).click();
-    await expect(page.getByTestId("billing-address")).toContainText("Avenida Paulista, 1578");
-    await page.getByRole("button", { name: "Continuar" }).click();
-
-    await pickSupplier(page, "Rio Pet Atacado");
-    await page.getByRole("button", { name: "Salvar fornecedor" }).click();
-
-    // After the profile the guide sends to the next step (stores).
+    // After the details the guide sends to the next step: connecting a store.
     await expect(page).toHaveURL(/\/lojas/);
     await gotoHydrated(page, "/onboarding");
     await expect(page.getByRole("heading", { name: "Meu cadastro" })).toBeVisible();
     await expect(page.getByLabel("Nome completo")).toHaveValue("Revendedor Onboarding");
     await expect(page.getByLabel("CPF")).toHaveValue(cpf);
     await expect(page.getByLabel("Telefone com DDD")).toHaveValue(PHONE);
-    await expect(page.getByText("Rio Pet Atacado", { exact: true })).toBeVisible();
+    // The saved address stays hidden until the eye shows it.
+    await expect(page.getByTestId("billing-address")).toHaveText("•••, ••• · São Paulo/SP");
+    await page.getByRole("button", { name: "Mostrar endereço" }).click();
+    await expect(page.getByTestId("billing-address")).toContainText("Avenida Paulista, 1578");
   });
 
   test("recusa um CPF já usado por outra conta", async ({ page }) => {
@@ -108,7 +104,7 @@ test.describe("cadastro do revendedor", () => {
     await page.getByLabel("Telefone com DDD").fill(PHONE);
     await fillBillingAddress(page);
     await page.getByRole("button", { name: "Continuar" }).click();
-    await expect(page.getByText("Etapa 2 de 2 · Fornecedor")).toBeVisible();
+    await expect(page).toHaveURL(/\/lojas/);
 
     await page.context().clearCookies();
     await signUp(page, "Segunda Conta");
@@ -119,7 +115,7 @@ test.describe("cadastro do revendedor", () => {
     await expect(
       page.getByText("Este CPF já está cadastrado em outra conta do SellBridge.", { exact: false }),
     ).toBeVisible();
-    await expect(page.getByText("Etapa 1 de 2 · Seus dados")).toBeVisible();
+    await expect(page).toHaveURL(/\/onboarding/);
   });
 });
 
@@ -148,7 +144,7 @@ test.describe("busca de fornecedores", () => {
   });
 
   // MVP function 1: the catalog shows only one supplier, the store's (or the starter one).
-  test("sem fornecedor escolhido, o catálogo pede um em vez de mostrar outros", async ({
+  test("sem loja, o catálogo pede para conectar uma em vez de mostrar fornecedores", async ({
     page,
   }) => {
     await signUp(page, "Catálogo Sem Fornecedor");
@@ -156,18 +152,20 @@ test.describe("busca de fornecedores", () => {
     await expect(page).toHaveURL(/\/catalogo/);
     await expect(
       page.getByRole("heading", {
-        name: "Escolha um fornecedor para ver os produtos",
+        name: "Conecte uma loja para ver os produtos",
         exact: true,
       }),
     ).toBeVisible();
     await expect(page.getByRole("article")).toHaveCount(0);
   });
 
-  test("sem loja, mostra só o fornecedor inicial, mesmo com outra loja na URL", async ({
+  // Accounts from before 07/12/2026 picked a supplier in "Meu cadastro"; it still shows.
+  test("conta antiga sem loja mostra só o fornecedor inicial, mesmo com outra loja na URL", async ({
     page,
   }) => {
-    await signUp(page, "Catálogo Fornecedor Inicial");
-    await completeOnboarding(page, "BH Beauty Distribuidora");
+    const email = await signUp(page, "Catálogo Fornecedor Inicial");
+    await completeOnboarding(page);
+    await saveStarterSupplierOf(email, "BH Beauty Distribuidora");
     await gotoHydrated(page, `/catalogo?store=${crypto.randomUUID()}`);
     await expect(
       page.getByText("Produtos de BH Beauty Distribuidora, o fornecedor que você escolheu.", {
@@ -282,8 +280,7 @@ test.describe("fornecedores e catálogo", () => {
     await page.getByRole("link", { name: "Vender os produtos dele" }).click();
     await expect(page).toHaveURL(/\/lojas/);
     const addStore = page.getByRole("region", { name: "Conectar loja" });
-    await expect(addStore.getByText("A nova loja vende")).toBeVisible();
-    await expect(addStore.getByText("Rio Pet Atacado", { exact: true })).toBeVisible();
+    // The supplier rides along to the new store, so it is not asked again after connecting.
     await expect(addStore.getByRole("link", { name: "Conectar Mercado Livre" })).toHaveAttribute(
       "href",
       /fornecedor=/,
