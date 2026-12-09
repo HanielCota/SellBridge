@@ -141,6 +141,8 @@ export interface FamilyListingDraft {
   title: string;
   description: string;
   priceCents: number;
+  shopeeAttributeAnswers?: (typeof listings.$inferInsert)["shopeeAttributeAnswers"];
+  useApprovedContent?: boolean;
   /** Out-of-stock or unselected combinations kept in the complete Shopee model. */
   shopeeOnly?: boolean;
   /** The colour and size the reseller confirmed, for a product she grouped herself. */
@@ -354,6 +356,8 @@ async function insertFamilyListing(
       title: planned.draft.title,
       description: planned.draft.description,
       priceCents: planned.draft.priceCents,
+      shopeeAttributeAnswers: planned.draft.shopeeAttributeAnswers ?? null,
+      useApprovedContent: planned.draft.useApprovedContent ?? false,
       tenantId,
       familyId,
       variantColor: planned.draft.color ?? null,
@@ -588,7 +592,7 @@ async function planModelGrid(
  * targets share a parent and one plan slot. Other stores keep their per-combination behavior.
  */
 export async function createListingFamilyWithListings(
-  database: Database,
+  database: DatabaseExecutor,
   tenantId: string,
   input: NewListingFamilyInput,
   storeConnectionIds: readonly string[],
