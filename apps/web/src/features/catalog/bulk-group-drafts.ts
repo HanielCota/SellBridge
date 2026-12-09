@@ -6,6 +6,7 @@ import {
   planListingGroups,
   type SelectedProduct,
 } from "@sellbridge/shared/listing-grouping";
+import { sortSizeNames } from "@sellbridge/shared/product-grid";
 import { type GroupingProblems, MIN_GROUPING_PRODUCTS } from "@sellbridge/shared/product-grouping";
 
 const PHOTO_POINTS = 3;
@@ -16,6 +17,8 @@ export interface GroupDraft {
   readonly key: string;
   /** False: every product of the suggestion goes out as its own listing, as before. */
   readonly joined: boolean;
+  /** The supplier already made it one product (a model card): nothing for her to confirm. */
+  readonly fromModel: boolean;
   readonly title: string;
   readonly mainProductId: string;
   /** In the suggestion's order. */
@@ -31,6 +34,13 @@ export interface GroupDraftProduct {
 
 const NO_PROBLEMS: GroupingProblems = { general: [], byProduct: {} };
 
+function completenessOf(product: SellableCatalogProduct): number {
+  return (
+    product.imageUrls.length * PHOTO_POINTS +
+    (product.description.trim() === "" ? 0 : DESCRIPTION_POINTS)
+  );
+}
+
 function candidateOf(product: SellableCatalogProduct): SelectedProduct {
   return {
     id: product.id,
@@ -38,17 +48,68 @@ function candidateOf(product: SellableCatalogProduct): SelectedProduct {
     title: product.title,
     supplierId: product.supplierId,
     categoryId: product.categorySlug,
-    completeness:
-      product.imageUrls.length * PHOTO_POINTS +
-      (product.description.trim() === "" ? 0 : DESCRIPTION_POINTS),
+    completeness: completenessOf(product),
   };
 }
 
-/** The listings the system suggests from the selection, each joined, as the screen opens. */
+/** The combinations of one model in colour then size order, the order buyers read them. */
+function inGridOrder(members: readonly SellableCatalogProduct[]): SellableCatalogProduct[] {
+  const sizes = sortSizeNames([...new Set(members.flatMap((member) => member.size ?? []))]);
+  const sizeRank = (member: SellableCatalogProduct) =>
+    member.size === null ? -1 : sizes.indexOf(member.size);
+  return members.toSorted(
+    (first, second) =>
+      (first.color ?? "").localeCompare(second.color ?? "", "pt-BR") ||
+      sizeRank(first) - sizeRank(second),
+  );
+}
+
+function modelGroupDraft(members: readonly SellableCatalogProduct[]): GroupDraft | null {
+  const [first] = members;
+  if (first?.model == null || members.length < MIN_GROUPING_PRODUCTS) {
+    return null;
+  }
+  const ordered = inGridOrder(members);
+  const main = ordered.toSorted((left, right) => completenessOf(right) - completenessOf(left))[0];
+  return {
+    key: `model:${first.model.id}`,
+    joined: true,
+    fromModel: true,
+    title: first.model.title,
+    mainProductId: main?.id ?? first.id,
+    products: ordered.map((member) => ({
+      productId: member.id,
+      checked: true,
+      color: member.color ?? "",
+      size: member.size ?? "",
+    })),
+  };
+}
+
+/**
+ * The listings the batch starts with, each joined: one per model card she picked, then the ones
+ * the system suggests from the names of the other products.
+ */
 export function initialGroupDrafts(products: readonly SellableCatalogProduct[]): GroupDraft[] {
+  const byModel = new Map<string, SellableCatalogProduct[]>();
+  for (const product of products) {
+    if (product.model === null) {
+      continue;
+    }
+    const members = byModel.get(product.model.id) ?? [];
+    members.push(product);
+    byModel.set(product.model.id, members);
+  }
+  const fromModels = [...byModel.values()].flatMap((members) => modelGroupDraft(members) ?? []);
+  const loose = products.filter((product) => product.model === null);
+  return [...fromModels, ...suggestedGroupDrafts(loose)];
+}
+
+function suggestedGroupDrafts(products: readonly SellableCatalogProduct[]): GroupDraft[] {
   return planListingGroups(products.map(candidateOf)).groups.map((group) => ({
     key: group.key,
     joined: true,
+    fromModel: false,
     title: group.title,
     mainProductId: group.mainProductId,
     products: group.products.map(({ product, color, size }) => ({

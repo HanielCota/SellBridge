@@ -134,6 +134,7 @@ function useCustomerSupplierActions(userId: string): StoreSupplierActions {
     refresh: () => queryClient.invalidateQueries({ queryKey: ["customers"] }),
     previewKey: "customers",
     reactivateNote: "se o fornecedor voltar à loja, o cliente pode reativar os anúncios.",
+    catalogLink: null,
   };
 }
 

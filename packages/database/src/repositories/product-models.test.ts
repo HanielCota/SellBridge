@@ -317,7 +317,7 @@ describe("stock of a combination", () => {
 });
 
 describe("reseller catalog", () => {
-  it("offers a model's combinations only through the model, never one by one", async () => {
+  it("offers a model's combinations only through one model card, never one by one", async () => {
     const prefix = randomUUID().slice(0, 8);
     const marker = `Grade oculta ${prefix}`;
     await createProductModel(database, {
@@ -343,11 +343,15 @@ describe("reseller catalog", () => {
     const catalog = await listSellableCatalog(
       database,
       tenantId,
-      { search: marker, sort: "title" },
+      { search: marker, sort: "title", includeModels: true },
       { page: 1, pageSize: 50 },
     );
 
-    expect(catalog.items.map((product) => product.id)).toEqual([single?.id]);
+    const loose = catalog.items.filter((product) => product.model === null);
+    const modelCards = catalog.items.filter((product) => product.model !== null);
+    expect(catalog.items).toHaveLength(2);
+    expect(loose.map((product) => product.id)).toEqual([single?.id]);
+    expect(modelCards.map((product) => product.model?.title)).toEqual([marker]);
     await expect(getSellableCatalogProduct(database, black38.id)).rejects.toMatchObject({
       code: "NOT_FOUND",
     });

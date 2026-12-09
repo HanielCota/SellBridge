@@ -22,7 +22,7 @@ const idle: ListingAiSlot = {
 
 function render(description: ListingAiSlot, current: string) {
   const queryClient = new QueryClient();
-  const summary: ListingAiSummary = { description, photos: [] };
+  const summary: ListingAiSummary = { description, title: idle, photos: [] };
   queryClient.setQueryData(["listing-ai", productId], summary);
   return renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
@@ -41,7 +41,12 @@ describe("ListingAiDescription", () => {
     const slot = {
       ...idle,
       versions: [
-        { draftId: "6a1e2b3c-4d5e-4f60-8a71-92b3c4d5e6f7", attempt: 0, description: AUTOMATIC },
+        {
+          draftId: "6a1e2b3c-4d5e-4f60-8a71-92b3c4d5e6f7",
+          attempt: 0,
+          description: AUTOMATIC,
+          title: null,
+        },
       ],
     };
 
@@ -50,7 +55,34 @@ describe("ListingAiDescription", () => {
     expect(html).toContain("Em uso: texto da IA");
     expect(html).toContain("Restam 3 tentativas");
     expect(html).toContain("Reescrever de novo");
+    expect(html).not.toContain("Ver os textos da IA");
+  });
+
+  it("lists the AI texts to pick from once there are two", () => {
+    const slot = {
+      ...idle,
+      attemptsLeft: 2,
+      versions: [
+        {
+          draftId: "6a1e2b3c-4d5e-4f60-8a71-92b3c4d5e6f7",
+          attempt: 0,
+          description: AUTOMATIC,
+          title: null,
+        },
+        {
+          draftId: "7b2f3c4d-5e6f-4a70-9b82-a3c4d5e6f708",
+          attempt: 1,
+          description: "Outro texto.",
+          title: null,
+        },
+      ],
+    };
+
+    const html = render(slot, AUTOMATIC);
+
+    expect(html).toContain("Ver os textos da IA (2)");
     expect(html).toContain("✓ Em uso na descrição");
+    expect(html).toContain("Usar este texto");
   });
 
   it("says the supplier text is in use while the AI writes", () => {

@@ -1,0 +1,231 @@
+import { randomUUID } from "node:crypto";
+import { schema } from "@sellbridge/database";
+import {
+  createListingWithTargets,
+  findListingAiDraftJob,
+  reserveAutomaticListingAiRetry,
+  reserveListingAiDraft,
+} from "@sellbridge/database/repositories";
+import { LISTING_AI_DESCRIPTION_MODEL } from "@sellbridge/shared/listing-ai";
+import { eq } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  createTestProduct,
+  createTestStore,
+  createTestTenants,
+  createWorkerTestEnvironment,
+} from "../testing/fixtures.ts";
+import { createListingAiProvider } from "../lib/listing-ai-provider.ts";
+import {
+  GROUP_TITLE_POSITION,
+  PRODUCT_TITLE_POSITION,
+  writeListingTitle,
+} from "./listing-ai-title.ts";
+
+const environment = createWorkerTestEnvironment();
+const { database } = environment;
+const SUPPLIER_TITLE = "Kit 10 Panos de Prato Algodão Feminino Floral 40x60cm";
+const OTHER_RESELLER_TITLE = "Jogo com 10 Panos de Prato Floral Feminino Algodão 40x60cm";
+const KEYS = { deepSeekApiKey: "test-key", openAiApiKey: "test-key" };
+const cleanups: (() => Promise<void>)[] = [];
+let tenantId = "";
+let productId = "";
+
+beforeAll(async () => {
+  const tenants = await createTestTenants(database, 2);
+  const product = await createTestProduct(database, {
+    sku: `TITLE-${randomUUID().slice(0, 8)}`,
+    title: SUPPLIER_TITLE,
+    stock: 5,
+  });
+  await database
+    .update(schema.supplierProducts)
+    .set({ description: "Panos de prato de algodão." })
+    .where(eq(schema.supplierProducts.id, product.productId));
+  const [, otherTenantId] = tenants.ids;
+
+  if (otherTenantId === undefined) {
+    throw new Error("second tenant not created");
+  }
+
+  tenantId = tenants.first;
+  productId = product.productId;
+  const otherStore = await createTestStore(environment, otherTenantId);
+  await createListingWithTargets(
+    database,
+    otherTenantId,
+    {
+      supplierProductId: productId,
+      title: OTHER_RESELLER_TITLE,
+      description: "Panos de prato de algodão.",
+      priceCents: 4990,
+    },
+    [otherStore.id],
+  );
+  cleanups.push(tenants.cleanup, product.cleanup);
+});
+
+afterAll(async () => {
+  for (const cleanup of cleanups) {
+    await cleanup();
+  }
+
+  await database.$client.end();
+});
+
+/** A DeepSeek answer with the given title, so no test ever calls the real AI. */
+function aiAnswering(title: string) {
+  return vi.fn<typeof fetch>(
+    async () =>
+      new Response(
+        JSON.stringify({
+          choices: [{ finish_reason: "stop", message: { content: title } }],
+          usage: { prompt_tokens: 120, completion_tokens: 20 },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      ),
+  );
+}
+
+async function titleDraft(position: number, familyId?: string) {
+  await database
+    .delete(schema.listingAiDrafts)
+    .where(eq(schema.listingAiDrafts.supplierProductId, productId));
+  const reservation = await reserveAutomaticListingAiRetry(database, {
+    tenantId,
+    supplierProductId: productId,
+    kind: "title",
+    photoPosition: position,
+    familyId,
+    model: LISTING_AI_DESCRIPTION_MODEL,
+    sourceImageUrl: null,
+  });
+
+  if (reservation.outcome !== "reserved") {
+    throw new Error("title draft not reserved");
+  }
+
+  const draft = await findListingAiDraftJob(database, reservation.id);
+
+  if (draft === undefined) {
+    throw new Error("title draft not found");
+  }
+
+  return draft;
+}
+
+describe("writeListingTitle", () => {
+  it("refuses an AI title that adds a fact the supplier did not write", async () => {
+    const fetchImplementation = aiAnswering(
+      '"Panos de Prato Floral Feminino 100% Algodão Kit 10 40x60cm"',
+    );
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    expect(outcome).toMatchObject({ kind: "failed", reason: "unsupported_claims" });
+  });
+
+  it("writes the reseller's own title, without quotes, telling the AI which titles are taken", async () => {
+    const fetchImplementation = aiAnswering(
+      "“Panos de Prato Kit com 10 Floral Feminino de Algodão 40x60cm”",
+    );
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    const body = fetchImplementation.mock.calls[0]?.[1]?.body;
+    const request = typeof body === "string" ? JSON.parse(body) : null;
+    expect(outcome).toMatchObject({
+      kind: "ready",
+      result: { title: "Panos de Prato Kit com 10 Floral Feminino de Algodão 40x60cm" },
+    });
+    expect(request.messages[1].content).toContain(OTHER_RESELLER_TITLE);
+  });
+
+  it("refuses a title another reseller already uses for the product", async () => {
+    const provider = createListingAiProvider(KEYS, aiAnswering(OTHER_RESELLER_TITLE));
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    expect(outcome).toMatchObject({ kind: "failed", reason: "unsupported_claims" });
+  });
+
+  it("does not give back one of her earlier AI titles when she asks for a rewrite", async () => {
+    const earlierTitle = "Panos de Prato Kit com 10 Floral Feminino de Algodão 40x60cm";
+    const automatic = await titleDraft(PRODUCT_TITLE_POSITION);
+    await database
+      .update(schema.listingAiDrafts)
+      .set({ status: "ready", title: earlierTitle })
+      .where(eq(schema.listingAiDrafts.id, automatic.id));
+    const rewrite = await reserveListingAiDraft(database, {
+      tenantId,
+      supplierProductId: productId,
+      kind: "title",
+      photoPosition: PRODUCT_TITLE_POSITION,
+      model: LISTING_AI_DESCRIPTION_MODEL,
+      sourceImageUrl: null,
+    });
+    const draft =
+      rewrite.outcome === "reserved"
+        ? await findListingAiDraftJob(database, rewrite.id)
+        : undefined;
+
+    if (draft === undefined) {
+      throw new Error("rewrite draft not reserved");
+    }
+
+    const provider = createListingAiProvider(KEYS, aiAnswering(earlierTitle));
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    expect(outcome).toMatchObject({ kind: "failed", reason: "unsupported_claims" });
+  });
+
+  it("uses the source name of the reserved family when the same product belongs to two", async () => {
+    const familyNames = ["Toalhas de Banho Algodão", "Panos de Prato Algodão 40x60cm"];
+    const families = await database
+      .insert(schema.listingFamilies)
+      .values(familyNames.map((name) => ({ tenantId, name })))
+      .returning();
+    const second = families[1];
+    if (second === undefined) {
+      throw new Error("expected two families");
+    }
+    await database.insert(schema.listings).values(
+      families.map((family) => ({
+        tenantId,
+        supplierProductId: productId,
+        familyId: family.id,
+        title: family.name,
+        description: "Descrição da família para teste.",
+        priceCents: 4_990,
+      })),
+    );
+
+    const generated = "Panos para Prato de Algodão 40x60cm";
+    const fetchImplementation = aiAnswering(generated);
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const draft = await titleDraft(GROUP_TITLE_POSITION, second.id);
+    const outcome = await writeListingTitle(database, provider, draft);
+    const body = fetchImplementation.mock.calls[0]?.[1]?.body;
+
+    expect(body).toContain(second.name);
+    expect(body).not.toContain(familyNames[0]);
+    expect(outcome).toMatchObject({ kind: "ready", result: { title: generated } });
+  });
+
+  it("does not name a group the product is not published in", async () => {
+    const fetchImplementation = aiAnswering("Panos de Prato Floral Feminino de Algodão");
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const draft = await titleDraft(GROUP_TITLE_POSITION);
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    expect(outcome).toEqual({ kind: "failed", reason: "source_unavailable", usage: null });
+    expect(fetchImplementation).not.toHaveBeenCalled();
+  });
+});

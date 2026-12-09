@@ -988,6 +988,34 @@
       "when": 1796720891304,
       "tag": "0140_payer_fee",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1796746499356,
+      "tag": "0141_email_notices_opt_in",
+      "breakpoints": true
+    },
+    {
+      "idx": 142,
+      "version": "7",
+      "when": 1796751101810,
+      "tag": "0142_free_offer_per_store",
+      "breakpoints": true
+    },
+    {
+      "idx": 143,
+      "version": "7",
+      "when": 1796766314239,
+      "tag": "0143_mercado_livre_size_chart_creations",
+      "breakpoints": true
+    },
+    {
+      "idx": 144,
+      "version": "7",
+      "when": 1796766725416,
+      "tag": "0144_ai_listing_family_titles",
+      "breakpoints": true
     }
   ]
 }

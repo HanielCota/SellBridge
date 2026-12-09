@@ -58,6 +58,33 @@ export function productOfferedInCatalog(): SQL {
   return sql`(${productListable()} and ${supplierProducts.modelId} is null)`;
 }
 
+/**
+ * The combination whose card stands for its whole model in the catalogue: the cheapest listable
+ * combination in stock (its photo and price lead the card), the cheapest one when none is. Null for a product outside a grid. Needs `supplier_products` in the FROM
+ * clause.
+ */
+function modelCardProductId(): SQL {
+  return sql`(select card.id from ${supplierProducts} card where card.model_id = ${supplierProducts.modelId} and card.active and card.review_status = 'approved' order by (card.stock - card.reserved_stock > 0) desc, card.cost_cents, card.id limit 1)`;
+}
+
+/**
+ * `productOfferedInCatalog` for the catalogue's cards: a grid shows once, as one card for the
+ * whole model, so the reseller publishes every colour and size in one listing (decision of
+ * 07/12/2026). Picking, publishing alone and selling by hand keep `productOfferedInCatalog`.
+ * Needs `supplier_products` in the FROM clause.
+ */
+export function productOrModelShownInCatalog(): SQL {
+  return sql`(${productListable()} and (${supplierProducts.modelId} is null or ${supplierProducts.id} = ${modelCardProductId()}))`;
+}
+
+/**
+ * The listable combinations of the model of the row's product, for the model card's figures.
+ * Needs `supplier_products` in the FROM clause; the members are aliased `member`.
+ */
+export function listableModelMembers(): SQL {
+  return sql`${supplierProducts} member where member.model_id = ${supplierProducts.modelId} and member.active and member.review_status = 'approved'`;
+}
+
 /** `productListable` as a column, for `CatalogAvailability.productActive`. */
 export function productListableColumn(): SQL<boolean> {
   return sql<boolean>`${productListable()}`.mapWith(Boolean);

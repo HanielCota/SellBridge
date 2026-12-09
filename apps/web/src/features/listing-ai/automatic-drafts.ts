@@ -14,7 +14,17 @@ export interface AutomaticDraft {
   sourceImageUrl: string | null;
 }
 
-/** The free automatic runs for a product: its first photos and, when it has one, the description. */
+const TITLE_DRAFT: AutomaticDraft = {
+  kind: "title",
+  position: 0,
+  model: LISTING_AI_DESCRIPTION_MODEL,
+  sourceImageUrl: null,
+};
+
+/**
+ * The free automatic runs for a product: its first photos, its title (decision of 07/12/2026)
+ * and, when it has one, the description.
+ */
 export function automaticDraftsFor(product: {
   imageUrls: readonly string[];
   description: string;
@@ -29,11 +39,12 @@ export function automaticDraftsFor(product: {
     }));
 
   if (product.description.trim() === "") {
-    return photos;
+    return [...photos, TITLE_DRAFT];
   }
 
   return [
     ...photos,
+    TITLE_DRAFT,
     { kind: "description", position: 0, model: LISTING_AI_DESCRIPTION_MODEL, sourceImageUrl: null },
   ];
 }

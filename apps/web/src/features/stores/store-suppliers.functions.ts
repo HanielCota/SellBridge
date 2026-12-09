@@ -7,6 +7,7 @@ import {
   removeStoreSupplier,
   type StoreSupplier,
   type StoreSupplierChangeImpact,
+  type StoreSupplierRemovalPreview,
 } from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
 import type { ProductSourceMode } from "@sellbridge/shared/product-sources";
@@ -76,7 +77,7 @@ export const addStoreSupplierFn = createServerFn({ method: "POST" })
 export const previewStoreSupplierRemovalFn = createServerFn({ method: "GET" })
   .middleware([tenantMiddleware])
   .validator(storeSupplierInputSchema)
-  .handler(async ({ context, data }): Promise<StoreSupplierChangeImpact> =>
+  .handler(async ({ context, data }): Promise<StoreSupplierRemovalPreview> =>
     previewStoreSupplierRemoval(database, { tenantId: context.tenantId, ...data }),
   );
 

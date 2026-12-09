@@ -10,6 +10,7 @@ import { categories, supplierProducts, suppliers, tenantProfile } from "../schem
 import { countRecentUnitsSold } from "./product-heat.ts";
 import {
   productOfferedInCatalog,
+  productOrModelShownInCatalog,
   publicSupplier,
   supplierActiveForResellers,
   supplierOpenToResellers,
@@ -106,6 +107,7 @@ async function findScopeSuppliers(
 async function listSupplierCategories(
   database: Database,
   supplierIds: readonly string[],
+  includeModels: boolean,
 ): Promise<{ name: string; slug: string }[]> {
   return database
     .selectDistinct({ name: categories.name, slug: categories.slug })
@@ -115,7 +117,7 @@ async function listSupplierCategories(
     .where(
       and(
         inArray(suppliers.id, [...supplierIds]),
-        productOfferedInCatalog(),
+        includeModels ? productOrModelShownInCatalog() : productOfferedInCatalog(),
         supplierOpenToResellers(),
         supplierReceivingRuleMet(),
       ),
@@ -207,7 +209,7 @@ export async function listStoreCatalog(
       { supplierIds: shownIds, storeId: scope.storeId, filters: request.filters },
       pagination,
     ),
-    listSupplierCategories(database, shownIds),
+    listSupplierCategories(database, shownIds, request.filters.includeModels === true),
   ]);
   return { ...base, stores, products, categories: shownCategories };
 }

@@ -98,8 +98,6 @@ export const IMPERSONATED_ACTION_COPY: Readonly<Record<string, string>> = {
   clearNotificationsFn: "limpou os avisos",
   closeMyTicket: "encerrou um chamado",
   rateMyTicket: "avaliou um chamado",
-  saveOnboardingSupplier: "escolheu o fornecedor inicial",
-  saveOnboardingProductSources: "alterou o fornecedor do cadastro",
   disconnectStoreFn: "desconectou uma loja",
   createApiKeyFn: "criou uma chave de API",
   revokeApiKeyFn: "revogou uma chave de API",
