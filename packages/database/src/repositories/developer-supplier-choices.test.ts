@@ -59,8 +59,12 @@ it("paginates by model and resolves retired combination IDs to the available gri
     const [retired = "", kept = ""] = combinationIds;
     await database
       .update(supplierProducts)
-      .set({ active: false })
+      .set({ active: false, suggestedPriceCents: 3000 })
       .where(eq(supplierProducts.id, retired));
+    await database
+      .update(supplierProducts)
+      .set({ suggestedPriceCents: 2500 })
+      .where(eq(supplierProducts.id, kept));
 
     const [first, second, resolved] = await Promise.all([
       listDeveloperSupplierChoices(database, supplierId, { page: 1, pageSize: 1 }),
@@ -81,7 +85,13 @@ it("paginates by model and resolves retired combination IDs to the available gri
     expect(resolved).toEqual(
       [retired, kept, modelId].map((requestedId) => ({
         requestedId,
-        product: { id: modelId, title: "Bolsa", hasVariations: true },
+        product: {
+          id: modelId,
+          title: "Bolsa",
+          description: "Bolsa de tecido",
+          hasVariations: true,
+          suggestedPriceCents: 2500,
+        },
       })),
     );
   } finally {

@@ -83,6 +83,7 @@ import { aiCoverWhenConfigured } from "./processors/listing-ai-cover.ts";
 import { aiTextWhenConfigured } from "./processors/listing-ai-text.ts";
 import { createListingAiDraftProcessor } from "./processors/listing-ai-draft.ts";
 import { createPublishRecoveryProcessor, type RecoveryJob } from "./processors/publish-recovery.ts";
+import { processStoreSetupProfiles } from "./processors/store-setup-profiles.ts";
 import { createAutoForwardProcessor } from "./processors/order-auto-forward.ts";
 import { createStockPriceSyncProcessor } from "./processors/stock-price-sync.ts";
 import { createAsaasPaymentProcessor } from "./processors/asaas-payments.ts";
@@ -694,6 +695,7 @@ async function enqueueRecoveredPublications(
 }
 
 const WEBHOOK_EVENT_PRUNE_JOB = "prune-webhook-events";
+const STORE_SETUP_PROFILES_JOB = "publish-store-setup-profiles";
 
 function recoveryWorkers(context: WorkerContext): Worker[] {
   const { database, queues, connection } = context;
@@ -707,10 +709,17 @@ function recoveryWorkers(context: WorkerContext): Worker[] {
   });
   const processPrune = createWebhookEventPruneProcessor({ database });
   return [
-    tracedWorker(QUEUE_NAMES.publishRecovery, async () => processRecovery(), {
-      connection,
-      concurrency: 1,
-    }),
+    tracedWorker(
+      QUEUE_NAMES.publishRecovery,
+      async (job) =>
+        job.name === STORE_SETUP_PROFILES_JOB
+          ? processStoreSetupProfiles(database, context.cipher, context.shopeeConfig)
+          : processRecovery(),
+      {
+        connection,
+        concurrency: 1,
+      },
+    ),
     tracedWorker(
       QUEUE_NAMES.webhookEventSweep,
       async (job) => (job.name === WEBHOOK_EVENT_PRUNE_JOB ? processPrune() : processSweep()),
@@ -851,6 +860,7 @@ async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {
   await scheduleRecurring(queues.webhookDelivery, "deliver-outbound-webhooks", 10 * 1000);
   await scheduleRecurring(queues.notifications, "deliver-notifications", 10 * 1000);
   await scheduleRecurring(queues.publishRecovery, "recover-publications", 5 * 60 * 1000);
+  await scheduleRecurring(queues.publishRecovery, STORE_SETUP_PROFILES_JOB, 60_000);
   await scheduleRecurring(queues.webhookSweep, "sweep-unprocessed-webhook-events", 5 * 60 * 1000);
   await scheduleRecurring(queues.webhookSweep, WEBHOOK_EVENT_PRUNE_JOB, 60 * 60 * 1000);
   await scheduleRecurring(queues.ticketClose, "close-idle-tickets", 60 * 60 * 1000);

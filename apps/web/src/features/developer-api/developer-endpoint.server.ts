@@ -63,8 +63,7 @@ export interface DeveloperEndpoint<
 }
 
 /**
- * One operation of the developer API that takes a JSON body. Developer keys never change an
- * organization's data; the only body operation creates an entry link (decision of 25/11/2026).
+ * One operation of the developer API that proposes work without writing to an organization.
  */
 export interface DeveloperBodyEndpoint<TBody extends z.ZodType, TResponse extends z.ZodType> {
   path: string;
@@ -73,11 +72,14 @@ export interface DeveloperBodyEndpoint<TBody extends z.ZodType, TResponse extend
   summary: string;
   description?: string | undefined;
   scope: DeveloperScope;
+  requiresIdempotencyKey?: boolean;
   body: TBody;
   response: TResponse;
   handle: (input: {
     caller: DeveloperCaller;
     body: z.output<TBody>;
+    idempotencyKey: string | null;
+    rawBody: string;
     requestId: string;
     now: Date;
   }) => Promise<z.input<TResponse>>;
@@ -232,9 +234,28 @@ async function runWithBody<TBody extends z.ZodType, TResponse extends z.ZodType>
   if (!body.ok) {
     return problemResponse(body.problem, base.requestId, rateLimitHeaders);
   }
+  const idempotencyKey = request.headers.get("idempotency-key")?.trim() ?? null;
+  if (endpoint.requiresIdempotencyKey && !/^[\w.:-]{8,255}$/.test(idempotencyKey ?? "")) {
+    return problemResponse(
+      {
+        status: 400,
+        code: "idempotency_key_required",
+        detail: "Envie um valor de 8 a 255 caracteres no cabeçalho Idempotency-Key.",
+      },
+      base.requestId,
+      rateLimitHeaders,
+    );
+  }
   const context = { request, base, admitted, successStatus: 201 };
   return respond(endpoint, context, async () =>
-    endpoint.handle({ caller, body: body.value, requestId: base.requestId, now: base.now }),
+    endpoint.handle({
+      caller,
+      body: body.value,
+      idempotencyKey,
+      rawBody: text.value,
+      requestId: base.requestId,
+      now: base.now,
+    }),
   );
 }
 

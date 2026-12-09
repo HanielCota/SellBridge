@@ -15,6 +15,7 @@ import {
 } from "@sellbridge/marketplaces";
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
+import type { ShopeeAttributeAnswer } from "@sellbridge/shared/shopee-attributes";
 import { database } from "@/lib/server/database";
 import { shopeeApiConfig, tokenCipher } from "@/lib/server/marketplaces";
 
@@ -47,10 +48,15 @@ async function askShopee(source: ShopeeQuestionSource): Promise<ShopeeAttributeQ
 /** What Shopee asks before taking this catalog product on the tenant's Shopee store. */
 export async function productShopeeQuestions(
   tenantId: string,
-  input: { productId: string; storeConnectionId: string; title: string },
+  input: {
+    productId: string;
+    storeConnectionId: string;
+    title: string;
+    answers?: ShopeeAttributeAnswer[] | undefined;
+  },
 ): Promise<ShopeeAttributeQuestion[]> {
   const source = await productSource(tenantId, input);
-  return askShopee({ ...source, title: input.title, answers: [] });
+  return askShopee({ ...source, title: input.title, answers: input.answers ?? [] });
 }
 
 async function productSource(

@@ -193,6 +193,9 @@ async function holdUntilAiReady(
   row: TargetForPublishing,
   groupId: string | null,
 ): Promise<PublishOutcome | null> {
+  if (row.listing.useApprovedContent) {
+    return null;
+  }
   const { tenantId } = row.target;
   const rows =
     groupId === null
@@ -558,7 +561,9 @@ function shopeeGroupInput(
   return {
     ...representative,
     idempotencyKey: claim.groupId,
-    title: first.familyName ?? first.listing.title,
+    title: first.listing.useApprovedContent
+      ? first.listing.title
+      : (first.familyName ?? first.listing.title),
     // One item for the whole grid: the category picked for any of its products.
     shopeeCategoryId: rows.find((row) => row.shopeeCategoryId !== null)?.shopeeCategoryId ?? null,
     imageUrls: [...new Set(inputs.flatMap((input) => input.imageUrls))],

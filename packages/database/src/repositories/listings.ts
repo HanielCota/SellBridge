@@ -52,6 +52,7 @@ export interface NewListingInput {
   imageUrls?: string[] | null;
   /** Answers to mandatory Shopee attributes the product sheet leaves unanswered. */
   shopeeAttributeAnswers?: ShopeeAttributeAnswer[] | null;
+  useApprovedContent?: boolean;
 }
 
 export interface CreatedListing {
@@ -115,7 +116,7 @@ async function assertNotListedYet(
 }
 
 export async function createListingWithTargets(
-  database: Database,
+  database: DatabaseExecutor,
   tenantId: string,
   input: NewListingInput,
   storeConnectionIds: readonly string[],
