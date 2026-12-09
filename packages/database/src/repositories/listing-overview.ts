@@ -74,6 +74,10 @@ export interface ListingStoreStatus {
   onMarketplace: boolean;
   /** An item creation started and was never confirmed or refused: the item may be live there. */
   creationInDoubt: boolean;
+  /** The reseller deleted this publication; the worker is ending it on the marketplace. */
+  removing: boolean;
+  /** Why the marketplace refused the last deletion, in the reseller's words; null otherwise. */
+  removalError: string | null;
   externalUrl: string | null;
   publishedAt: Date | null;
   storeName: string;
@@ -286,6 +290,8 @@ async function selectStoreStatuses(database: Database, ids: string[]) {
       attempts: listingTargets.attempts,
       onMarketplace: sql<boolean>`${listingTargets.externalId} is not null`,
       creationInDoubt: sql<boolean>`${listingTargets.creationStartedAt} is not null`,
+      removing: sql<boolean>`${listingTargets.removalRequestedAt} is not null`,
+      removalError: listingTargets.removalError,
       externalUrl: listingTargets.externalUrl,
       publishedAt: listingTargets.publishedAt,
       updatedAt: listingTargets.updatedAt,

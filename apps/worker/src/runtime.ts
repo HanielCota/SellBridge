@@ -1,5 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { createDatabase } from "@sellbridge/database/client";
+import { findStaleListingRemovals } from "@sellbridge/database/repositories/listing-removal";
 import {
   deliverOrderMessageNotice,
   listPendingSupplierIds,
@@ -56,6 +57,8 @@ import {
   ERP_STOCK_JOB_OPTIONS,
   erpStockCheckJobId,
   erpStockSupplierJobSchema,
+  LISTING_REMOVAL_JOB_OPTIONS,
+  listingRemovalJobId,
   ORDER_CHECK_JOB_OPTIONS,
   type OrderCheckJob,
   orderCheckJobId,
@@ -131,6 +134,7 @@ import type { ResellerSaleIssueDependencies } from "./processors/reseller-sale-i
 import { createNotificationDeliveryProcessor } from "./processors/notification-delivery.ts";
 import { blingInvoiceFileReader, createInvoiceAttachments } from "./lib/invoice-attachments.ts";
 import { createDeletedStorePauseProcessor } from "./processors/deleted-store-pause.ts";
+import { createListingRemovalProcessor } from "./processors/listing-removal.ts";
 import { createOrderMessageFollowUpProcessor } from "./processors/order-message-follow-up.ts";
 import { createWebhookDeliveryProcessor } from "./processors/webhook-delivery.ts";
 import { createShipmentTrackingProcessor } from "./processors/shipment-tracking.ts";
@@ -155,6 +159,7 @@ import {
 function createQueues(connection: { url: string; maxRetriesPerRequest: null }) {
   return {
     publish: new Queue(QUEUE_NAMES.publishListing, { connection }),
+    listingRemoval: new Queue(QUEUE_NAMES.listingRemoval, { connection }),
     stock: new Queue(QUEUE_NAMES.stockPriceSync, { connection }),
     autoForward: new Queue(QUEUE_NAMES.orderAutoForward, { connection }),
     webhookEvents: new Queue(QUEUE_NAMES.webhookEvents, { connection }),
@@ -321,11 +326,28 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
       async (job) => processDeletedStorePause(toJobContext(job)),
       { connection, concurrency: 1 },
     ),
+    listingRemovalWorker(context),
     tracedWorker(QUEUE_NAMES.tokenRefresh, createTokenRefreshJob(context), {
       connection,
       concurrency: 1,
     }),
   ];
+}
+
+/** Ends deleted publications on the marketplace once their undo window is over. */
+function listingRemovalWorker(context: WorkerContext): Worker {
+  const { database, connectors, cipher, acquireRateLimit, connection } = context;
+  const processListingRemoval = createListingRemovalProcessor({
+    database,
+    connectors,
+    cipher,
+    acquireRateLimit,
+  });
+  return tracedWorker(
+    QUEUE_NAMES.listingRemoval,
+    async (job) => processListingRemoval(toJobContext(job)),
+    { connection, concurrency: 2 },
+  );
 }
 
 /** The token queue: the periodic store and ERP renewals, and the one-time expired store recovery. */
@@ -696,6 +718,27 @@ async function enqueueRecoveredPublications(
 
 const WEBHOOK_EVENT_PRUNE_JOB = "prune-webhook-events";
 const STORE_SETUP_PROFILES_JOB = "publish-store-setup-profiles";
+const RECOVER_LISTING_REMOVALS_JOB = "recover-listing-removals";
+
+async function recoverListingRemovals({ database, queues }: WorkerContext): Promise<void> {
+  // Normal removals reach Redis within the undo window. Wait before dispatching a replacement.
+  const staleBefore = new Date(Date.now() - 2 * 60_000);
+  const requests = await findStaleListingRemovals(database, staleBefore);
+  for (const { tenantId, listingId, requestedAt } of requests) {
+    if (requestedAt === null) {
+      continue;
+    }
+    const data = { tenantId, listingId, requestedAt: requestedAt.toISOString() };
+    const jobId = listingRemovalJobId(data);
+    if (await releaseFinishedJob(queues.listingRemoval, jobId)) {
+      await queues.listingRemoval.add("end-listing", data, {
+        ...LISTING_REMOVAL_JOB_OPTIONS,
+        delay: 0,
+        jobId,
+      });
+    }
+  }
+}
 
 function recoveryWorkers(context: WorkerContext): Worker[] {
   const { database, queues, connection } = context;
@@ -711,10 +754,15 @@ function recoveryWorkers(context: WorkerContext): Worker[] {
   return [
     tracedWorker(
       QUEUE_NAMES.publishRecovery,
-      async (job) =>
-        job.name === STORE_SETUP_PROFILES_JOB
-          ? processStoreSetupProfiles(database, context.cipher, context.shopeeConfig)
-          : processRecovery(),
+      async (job) => {
+        if (job.name === STORE_SETUP_PROFILES_JOB) {
+          return processStoreSetupProfiles(database, context.cipher, context.shopeeConfig);
+        }
+        if (job.name === RECOVER_LISTING_REMOVALS_JOB) {
+          return recoverListingRemovals(context);
+        }
+        return processRecovery();
+      },
       {
         connection,
         concurrency: 1,
@@ -861,6 +909,7 @@ async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {
   await scheduleRecurring(queues.notifications, "deliver-notifications", 10 * 1000);
   await scheduleRecurring(queues.publishRecovery, "recover-publications", 5 * 60 * 1000);
   await scheduleRecurring(queues.publishRecovery, STORE_SETUP_PROFILES_JOB, 60_000);
+  await scheduleRecurring(queues.publishRecovery, RECOVER_LISTING_REMOVALS_JOB, 60_000);
   await scheduleRecurring(queues.webhookSweep, "sweep-unprocessed-webhook-events", 5 * 60 * 1000);
   await scheduleRecurring(queues.webhookSweep, WEBHOOK_EVENT_PRUNE_JOB, 60 * 60 * 1000);
   await scheduleRecurring(queues.ticketClose, "close-idle-tickets", 60 * 60 * 1000);

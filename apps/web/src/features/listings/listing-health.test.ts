@@ -1,7 +1,12 @@
 import type { ListingOverviewRow, ListingStoreStatus } from "@sellbridge/database/repositories";
 import { unavailableListingMessage } from "@sellbridge/shared/catalog-availability";
 import { describe, expect, it } from "vitest";
-import { listingHealth, listingNamedState, listingRunState } from "./listing-health";
+import {
+  isBeingDeleted,
+  listingHealth,
+  listingNamedState,
+  listingRunState,
+} from "./listing-health";
 
 function store(
   storeName: string,
@@ -21,6 +26,8 @@ function store(
     attempts: 1,
     onMarketplace: false,
     creationInDoubt: false,
+    removing: false,
+    removalError: null,
     externalUrl: null,
     publishedAt: null,
     storeName,
@@ -203,5 +210,48 @@ describe("listingNamedState", () => {
   it("keeps the run state for every other listing", () => {
     expect(listingNamedState(listing([store("A", "published")]))).toBe("live");
     expect(listingNamedState(listing([store("A", "published")], 0))).toBe("off");
+  });
+});
+
+function deleting(status: ListingStoreStatus["status"]): ListingOverviewRow {
+  return listing([{ ...store("A", status), removing: true }]);
+}
+
+describe("a listing being deleted", () => {
+  it("shows it is leaving the store, whatever its state was", () => {
+    expect(listingHealth(deleting("published")).label).toBe("Excluindo da loja");
+    expect(listingHealth(deleting("error")).label).toBe("Excluindo da loja");
+    expect(listingNamedState(deleting("paused"))).toBe("removing");
+  });
+
+  it("tells why the store refused to delete a listing it kept paused", () => {
+    const refused = listing([
+      {
+        ...store("A", "paused"),
+        pauseReason: "removal_refused",
+        removalError: "A Shopee não deixa apagar um anúncio em promoção.",
+      },
+    ]);
+
+    const health = listingHealth(refused);
+
+    expect(health.reason).toBe(
+      "Não foi excluída: A Shopee não deixa apagar um anúncio em promoção.",
+    );
+    expect(isBeingDeleted(refused)).toBe(false);
+  });
+
+  it("shows a refused deletion while the listing remains live", () => {
+    const refused = listing([
+      {
+        ...store("A", "published"),
+        removalError: "Esta publicação tem venda que o comprador ainda não recebeu.",
+      },
+    ]);
+
+    expect(listingHealth(refused)).toMatchObject({
+      tone: "live",
+      reason: "Não foi excluída: Esta publicação tem venda que o comprador ainda não recebeu.",
+    });
   });
 });

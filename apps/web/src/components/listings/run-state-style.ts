@@ -32,6 +32,7 @@ export const RUN_STATE_LABEL: Record<ListingNamedState, string> = {
   off: "Desativado",
   busy: "Publicando",
   failed: "Não publicado",
+  removing: "Excluindo…",
 };
 
 /** A single store's status in the same palette as the listing as a whole. */
