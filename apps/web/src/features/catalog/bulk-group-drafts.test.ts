@@ -27,6 +27,9 @@ function catalogProduct(id: string, title: string): SellableCatalogProduct {
     supplierId: "stockshopp",
     supplierName: "StockShopp",
     published: false,
+    model: null,
+    color: null,
+    size: null,
   };
 }
 
@@ -56,6 +59,50 @@ describe("initialGroupDrafts", () => {
       { productId: "pink-30", checked: true, color: "ROSA BEBÊ", size: "30/31" },
       { productId: "pink-32", checked: true, color: "ROSA BEBÊ", size: "32/33" },
     ]);
+  });
+});
+
+function bagColour(id: string, color: string): SellableCatalogProduct {
+  return {
+    ...catalogProduct(id, `BOLSA DE MAO - ${color}`),
+    color,
+    model: {
+      id: "bag-model",
+      title: "Bolsa de Mão",
+      options: 3,
+      colors: 3,
+      sizes: 0,
+      stock: 9,
+      minCostCents: 2786,
+      maxCostCents: 2786,
+      imageUrls: [],
+    },
+  };
+}
+
+describe("initialGroupDrafts from a model card", () => {
+  it("joins the model's colours under its name, ready to publish without a question", () => {
+    const products = [
+      bagColour("rose", "ROSÊ"),
+      bagColour("bege", "BEGE"),
+      bagColour("preto", "PRETO"),
+      catalogProduct("sandal", "SANDÁLIA PRAIA ADULTO"),
+    ];
+
+    const drafts = initialGroupDrafts(products);
+
+    expect(drafts).toHaveLength(1);
+    expect(drafts[0]?.fromModel).toBe(true);
+    expect(drafts[0]?.title).toBe("Bolsa de Mão");
+    expect(drafts[0]?.products.map((product) => product.color)).toEqual(["BEGE", "PRETO", "ROSÊ"]);
+  });
+
+  it("orders a model's sizes as buyers read them, not alphabetically", () => {
+    const products = ["G", "P", "M"].map((size) => ({ ...bagColour(size, "PRETO"), size }));
+
+    const [draft] = initialGroupDrafts(products);
+
+    expect(draft?.products.map((product) => product.size)).toEqual(["P", "M", "G"]);
   });
 });
 

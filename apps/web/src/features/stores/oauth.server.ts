@@ -7,7 +7,6 @@ import {
   consumeOAuthState,
   findOAuthStateProfile,
   createOAuthState,
-  findOnboardingProfile,
   findStoreAwaitingReconnection,
   hasLiveStoreConnection,
   isUserEmailVerified,
@@ -188,21 +187,15 @@ function isReconnection(request: Request): boolean {
 }
 
 /**
- * The supplier the new shop sells: the one picked on the stores page (`?fornecedor=`), else the
- * one picked during onboarding. Null leaves the shop pending; undefined means the picked one is
- * gone, inactive or closed.
+ * The supplier the new shop starts with, when the stores page carried one (`?fornecedor=`). Null
+ * connects the shop without a supplier, chosen right after on the stores page; undefined means
+ * the picked one is gone, inactive or closed.
  */
-async function supplierForNewShop(
-  request: Request,
-  tenantId: string,
-): Promise<string | null | undefined> {
+async function supplierForNewShop(request: Request): Promise<string | null | undefined> {
   const query = startQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));
   const picked = query.success ? query.data.fornecedor : undefined;
   if (picked === undefined) {
-    const profile = await findOnboardingProfile(database, tenantId);
-    if (profile.productSourceMode === "own") return null;
-    if (profile.starterSupplier?.active === false) return undefined;
-    return profile.starterSupplier?.id ?? null;
+    return null;
   }
   try {
     await assertActiveSupplier(database, picked);
@@ -237,7 +230,7 @@ export async function handleOAuthStart(request: Request, marketplaceParam: strin
     const reason = block.kind === "choose_plan" ? "plan_required" : "plan_limit";
     return refuseConnect(request, reason, refusal);
   }
-  const supplierId = await supplierForNewShop(request, session.tenantId);
+  const supplierId = await supplierForNewShop(request);
   if (supplierId === undefined) {
     return refuseConnect(request, "supplier_unavailable", refusal);
   }

@@ -16,6 +16,7 @@ import {
   gte,
   ilike,
   inArray,
+  isNotNull,
   lte,
   or,
   sql,
@@ -32,6 +33,7 @@ import {
   categories,
   listings,
   listingTargets,
+  productModels,
   supplierProducts,
   suppliers,
 } from "../schema/index.ts";
@@ -40,7 +42,10 @@ import { availableStock } from "./sql/available-stock.ts";
 import { productWeightGrams } from "./sql/product-weight.ts";
 import {
   catalogVisibleTo,
+  listableModelMembers,
+  productListable,
   productOfferedInCatalog,
+  productOrModelShownInCatalog,
   publicSupplier,
   supplierActiveForResellers,
   supplierFindable,
@@ -431,6 +436,7 @@ export async function getSellableCatalogProduct(
 }
 
 export interface SellableCatalogFilters {
+  includeModels?: boolean;
   search?: string | undefined;
   categorySlug?: string | undefined;
   supplierId?: string | undefined;
@@ -459,22 +465,57 @@ export interface SellableCatalogProduct extends CatalogProduct {
   published: boolean;
   /** Net weight from the NF-e data, in grams; null when the supplier gave none. */
   weightGrams: number | null;
+  /** The grid this product belongs to, for the card that stands for it; null outside a grid. */
+  model: CatalogModelSummary | null;
+  /** The combination's colour and size in its grid; null outside a grid. */
+  color: string | null;
+  size: string | null;
+}
+
+/** A colour and size grid as one catalogue card, counted over its listable combinations. */
+export interface CatalogModelSummary {
+  id: string;
+  /** The model's name, without colour or size. */
+  title: string;
+  options: number;
+  colors: number;
+  sizes: number;
+  /** Units the reseller can sell, summed over the combinations. */
+  stock: number;
+  minCostCents: number;
+  maxCostCents: number;
+  /** The model's own photos, for combinations without their own. */
+  imageUrls: string[];
+}
+
+const modelSummary = sql<CatalogModelSummary | null>`(case when ${supplierProducts.modelId} is null then null else (select json_build_object('id', ${supplierProducts.modelId}, 'title', (select model.title from ${productModels} model where model.id = ${supplierProducts.modelId}), 'options', count(*), 'colors', count(distinct member.color), 'sizes', count(distinct member.size), 'stock', coalesce(sum(greatest(member.stock - member.reserved_stock, 0)), 0), 'minCostCents', min(member.cost_cents), 'maxCostCents', max(member.cost_cents), 'imageUrls', (select model.image_urls from ${productModels} model where model.id = ${supplierProducts.modelId})) from ${listableModelMembers()}) end)`;
+
+/** The units of the card: the whole model's for a grid, the product's own otherwise. */
+const cardStock = sql<number>`coalesce((select sum(greatest(member.stock - member.reserved_stock, 0)) from ${listableModelMembers()}), ${availableStock})`;
+
+/** The card's products: every listable combination of its model, or the product itself. */
+function cardProductIds(): SQL {
+  return sql`(case when ${supplierProducts.modelId} is null then ${supplierProducts.id} = ${listings.supplierProductId} else ${listings.supplierProductId} in (select member.id from ${listableModelMembers()}) end)`;
 }
 
 function isPublishedBy(tenantId: string, storeId: string | undefined): SQL {
   if (storeId === undefined) {
-    return sql`exists (select 1 from ${listings} where ${listings.tenantId} = ${tenantId} and ${listings.supplierProductId} = ${supplierProducts.id})`;
+    return sql`exists (select 1 from ${listings} where ${listings.tenantId} = ${tenantId} and ${cardProductIds()})`;
   }
-  return sql`exists (select 1 from ${listingTargets} inner join ${listings} on ${listings.id} = ${listingTargets.listingId} where ${listingTargets.tenantId} = ${tenantId} and ${listingTargets.storeConnectionId} = ${storeId} and ${listings.supplierProductId} = ${supplierProducts.id})`;
+  return sql`exists (select 1 from ${listingTargets} inner join ${listings} on ${listings.id} = ${listingTargets.listingId} where ${listingTargets.tenantId} = ${tenantId} and ${listingTargets.storeConnectionId} = ${storeId} and ${cardProductIds()})`;
 }
+
+/** Products a reseller picks one by one (cards hide a grid's other combinations). */
+const OFFERED_ONE_BY_ONE: SQL = productOfferedInCatalog();
 
 function sellableCatalogConditions(
   tenantId: string,
   filters: SellableCatalogFilters,
+  offered: SQL = OFFERED_ONE_BY_ONE,
   supplierRule: SQL = supplierOpenToResellers(),
 ): SQL[] {
   const conditions: SQL[] = [
-    productOfferedInCatalog(),
+    offered,
     supplierRule,
     supplierReceivingRuleMet(),
     catalogVisibleTo(tenantId),
@@ -503,7 +544,7 @@ function sellableCatalogConditions(
     );
   }
   if (filters.inStockOnly) {
-    conditions.push(gte(availableStock, 1));
+    conditions.push(gte(cardStock, 1));
   }
   if (filters.unpublishedOnly) {
     conditions.push(sql`not ${isPublishedBy(tenantId, filters.publishedInStoreId)}`);
@@ -533,6 +574,9 @@ function selectSellableCatalog(
       supplierName: suppliers.name,
       catalogKind: suppliers.catalogKind,
       weightGrams: productWeightGrams,
+      model: modelSummary,
+      color: supplierProducts.color,
+      size: supplierProducts.size,
       published: sql<boolean>`${isPublishedBy(tenantId, publishedInStoreId)}`,
     })
     .from(supplierProducts)
@@ -604,7 +648,9 @@ export async function listSellableCatalog(
   filters: SellableCatalogFilters,
   pagination: Pagination,
 ): Promise<Paginated<SellableCatalogProduct>> {
-  const where = and(...sellableCatalogConditions(tenantId, filters));
+  const offered =
+    filters.includeModels === true ? productOrModelShownInCatalog() : OFFERED_ONE_BY_ONE;
+  const where = and(...sellableCatalogConditions(tenantId, filters, offered));
   // The count and the page are independent reads: run them together.
   const [[totalRow], rows] = await Promise.all([
     database
@@ -668,10 +714,64 @@ export async function getSellableProducts(
     options.includeClosedStores === true ? supplierActiveForResellers() : supplierOpenToResellers();
   const rows = await selectSellableCatalog(database, tenantId, undefined).where(
     and(
-      ...sellableCatalogConditions(tenantId, { sort: "title" }, supplierRule),
+      ...sellableCatalogConditions(tenantId, { sort: "title" }, OFFERED_ONE_BY_ONE, supplierRule),
       inArray(supplierProducts.id, [...productIds]),
     ),
   );
+  return rows.map((row) => ({ ...row, imageUrl: row.imageUrls.at(0) ?? null }));
+}
+
+/**
+ * Every listable combination of the tenant's visible grids, by model; the model card publishes
+ * them as one listing. Unknown models yield nothing.
+ */
+export async function getSellableModelMembers(
+  database: Database,
+  tenantId: string,
+  modelIds: readonly string[],
+): Promise<SellableCatalogProduct[]> {
+  if (modelIds.length === 0) {
+    return [];
+  }
+  return await selectGridCombinations(
+    database,
+    tenantId,
+    inArray(supplierProducts.modelId, [...modelIds]),
+  );
+}
+
+/**
+ * The requested products that are listable combinations of a grid; `getSellableProducts` leaves
+ * them out, since they are only published together, through their model.
+ */
+export async function getSellableCombinations(
+  database: Database,
+  tenantId: string,
+  productIds: readonly string[],
+): Promise<SellableCatalogProduct[]> {
+  if (productIds.length === 0) {
+    return [];
+  }
+  return await selectGridCombinations(
+    database,
+    tenantId,
+    and(isNotNull(supplierProducts.modelId), inArray(supplierProducts.id, [...productIds])),
+  );
+}
+
+async function selectGridCombinations(
+  database: Database,
+  tenantId: string,
+  which: SQL | undefined,
+): Promise<SellableCatalogProduct[]> {
+  const rows = await selectSellableCatalog(database, tenantId, undefined)
+    .where(and(...sellableCatalogConditions(tenantId, { sort: "title" }, productListable()), which))
+    .orderBy(
+      asc(supplierProducts.modelId),
+      asc(supplierProducts.color),
+      asc(supplierProducts.size),
+      asc(supplierProducts.id),
+    );
   return rows.map((row) => ({ ...row, imageUrl: row.imageUrls.at(0) ?? null }));
 }
 

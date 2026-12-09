@@ -19,6 +19,7 @@ import {
 } from "@sellbridge/database/repositories";
 import {
   type ConnectorRegistry,
+  finalFailureMessage,
   isRetryableError,
   type PublishedListing,
   type PublishProductInput,
@@ -35,7 +36,7 @@ import {
   STORE_SUPPLIER_CHANGED_MESSAGE,
   storeSupplierRefusal,
 } from "@sellbridge/shared/store-supplier";
-import { hasErrorCode, userMessageOr } from "@sellbridge/shared/errors";
+import { hasErrorCode } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { readProductFiscal } from "@sellbridge/shared/product-fiscal";
 import { shippingWeightGrams } from "@sellbridge/shared/shipping-weight";
@@ -413,9 +414,10 @@ async function publishClaimedTarget(attempt: PublishAttempt): Promise<PublishOut
 
 async function handlePublishFailure(attempt: PublishAttempt, error: unknown): Promise<never> {
   const { dependencies, job, tenantId, listingTargetId } = attempt;
-  const reason = userMessageOr(error, UNEXPECTED_FAILURE_REASON);
   await handleStoreAuthError(dependencies.database, attempt.row.store, error);
-  const isFinal = !isRetryableError(error) || job.attemptsMade + 1 >= job.maxAttempts;
+  const retriesRanOut = isRetryableError(error) && job.attemptsMade + 1 >= job.maxAttempts;
+  const isFinal = !isRetryableError(error) || retriesRanOut;
+  const reason = finalFailureMessage(error, { retriesRanOut, fallback: UNEXPECTED_FAILURE_REASON });
   await markTargetFailed(dependencies.database, listingTargetId, reason, {
     final: isFinal,
     fixedBy: refusalFixedBy(error),
@@ -621,9 +623,13 @@ async function publishClaimedShopeeGroup(
     const mapped = await publishGroupOnShopee(dependencies, claim, rows);
     await markShopeeGroupPublished(database, claim, mapped);
   } catch (error) {
-    const reason = userMessageOr(error, UNEXPECTED_FAILURE_REASON);
     await handleStoreAuthError(database, first.store, error);
-    const final = !isRetryableError(error) || job.attemptsMade + 1 >= job.maxAttempts;
+    const retriesRanOut = isRetryableError(error) && job.attemptsMade + 1 >= job.maxAttempts;
+    const final = !isRetryableError(error) || retriesRanOut;
+    const reason = finalFailureMessage(error, {
+      retriesRanOut,
+      fallback: UNEXPECTED_FAILURE_REASON,
+    });
     await markShopeeGroupFailed(database, claim, { reason, final, fixedBy: refusalFixedBy(error) });
     logger.warn("listing.shopee_group_failed", { tenantId, groupId, reason, error, final });
 

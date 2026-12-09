@@ -48,6 +48,7 @@ export * from "./listing-resume.ts";
 export * from "./reports.ts";
 export * from "./listing-descriptions.ts";
 export * from "./listing-batch-progress.ts";
+export * from "./publish-activity.ts";
 export * from "./webhooks.ts";
 export * from "./orders.ts";
 export * from "./order-check.ts";

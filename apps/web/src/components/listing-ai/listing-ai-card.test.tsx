@@ -14,14 +14,24 @@ const { ListingAiCard } = await import("./listing-ai-card");
 const productId = "0b0f5a52-4d6e-4b8e-9a51-6b1d2f3c4e5a";
 const automaticId = "6a1e2b3c-4d5e-4f60-8a71-92b3c4d5e6f7";
 
-function render(summary: ListingAiSummary, chosen: { position: number; draftId: string }[]) {
+function render(
+  summary: ListingAiSummary,
+  chosen: { position: number; draftId: string }[],
+  photoCount = 1,
+) {
   const queryClient = new QueryClient();
   queryClient.setQueryData(["listing-ai", productId], summary);
   return renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
       <ListingAiCard
         productId={productId}
-        supplierImages={["https://media.example.com/cover.png"]}
+        supplierImages={[
+          "https://media.example.com/cover.png",
+          ...Array.from(
+            { length: photoCount - 1 },
+            (_, index) => `https://media.example.com/photo-${index + 1}.png`,
+          ),
+        ]}
         chosen={chosen}
         onChoose={() => undefined}
         onRunningChange={() => undefined}
@@ -53,6 +63,27 @@ describe("ListingAiCard", () => {
     expect(html).toContain("Restam 3 tentativas");
     expect(html).toContain("Refazer de novo");
     expect(html).not.toContain("Original");
+  });
+
+  it("shows each listing photo in the strip with the version in use and opens the cover", () => {
+    const summary: ListingAiSummary = {
+      description: idle,
+      title: idle,
+      photos: [
+        {
+          ...idle,
+          versions: [{ draftId: automaticId, attempt: 0, description: null, title: null }],
+        },
+      ],
+    };
+
+    const html = render(summary, [{ position: 0, draftId: automaticId }], 2);
+
+    expect(html).toContain('aria-label="Fotos do anúncio"');
+    expect(html).toMatch(/aria-pressed="true" aria-label="Capa: versão da IA"/);
+    expect(html).toMatch(/aria-pressed="false" aria-label="Foto 2: foto original"/);
+    expect(html).toContain('src="https://media.example.com/photo-1.png"');
+    expect(html).toContain('<section aria-label="Capa"');
   });
 
   it("shows the working message while the automatic photo runs", () => {

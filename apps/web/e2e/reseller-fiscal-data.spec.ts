@@ -41,7 +41,7 @@ test("a company saves its state registration, regime and the city's code", async
   await page.getByRole("radio", { name: /Lucro Presumido/ }).check();
   await page.getByRole("button", { name: "Continuar" }).click();
 
-  await expect(page.getByText("Etapa 2 de 2 · Fornecedor")).toBeVisible();
+  await expect(page).toHaveURL(/\/lojas(?:\?|$)/);
   expect(await savedFiscalData(email)).toMatchObject({
     stateRegistration: "110042490114",
     taxRegime: "presumido",
@@ -67,7 +67,7 @@ test("a company without a state registration ticks the box and is saved as ISENT
   await expect(page.getByLabel(STATE_REGISTRATION_LABEL, { exact: true })).toHaveCount(0);
   await expect(page.getByRole("radio", { name: /Simples Nacional/ })).toBeChecked();
   await page.getByRole("button", { name: "Continuar" }).click();
-  await expect(page.getByText("Etapa 2 de 2 · Fornecedor")).toBeVisible();
+  await expect(page).toHaveURL(/\/lojas(?:\?|$)/);
   expect(await savedFiscalData(email)).toMatchObject({
     stateRegistration: "ISENTO",
     taxRegime: "simples",
@@ -87,7 +87,8 @@ test("a company is asked for the state registration before saving", async ({ pag
       "Digite a inscrição estadual só com números. Se a empresa não tem, marque a opção abaixo.",
     ),
   ).toBeVisible();
-  await expect(page.getByText("Etapa 1 de 2", { exact: false })).toBeVisible();
+  await expect(page).toHaveURL(/\/onboarding/);
+  await expect(page.getByRole("heading", { name: "Seus dados" })).toBeVisible();
 });
 
 test("a company must pick its city from the list", async ({ page }) => {
@@ -103,5 +104,6 @@ test("a company must pick its city from the list", async ({ page }) => {
   await expect(
     page.getByText("Escolha a cidade na lista: a nota fiscal precisa do código dela"),
   ).toBeVisible();
-  await expect(page.getByText("Etapa 1 de 2", { exact: false })).toBeVisible();
+  await expect(page).toHaveURL(/\/onboarding/);
+  await expect(page.getByRole("heading", { name: "Seus dados" })).toBeVisible();
 });
