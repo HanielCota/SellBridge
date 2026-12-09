@@ -9,6 +9,7 @@ import {
   signIn,
   signUp,
   waitForHydration,
+  chooseConnectedStoreSupplier,
 } from "./helpers";
 import { e2eDatabase } from "./database";
 
@@ -110,7 +111,7 @@ test("admin comum não desconecta a loja de alguém da equipe", async ({ browser
   const memberContext = await browser.newContext();
   const memberPage = await memberContext.newPage();
   const email = await signUp(memberPage, "Atendente Com Loja");
-  await completeOnboarding(memberPage, "BH Beauty Distribuidora");
+  await completeOnboarding(memberPage);
   await memberPage.getByRole("link", { name: "Conectar Mercado Livre" }).click();
   await waitForHydration(memberPage);
   await memberPage.getByLabel("Nome da loja").fill("Loja da Atendente");
@@ -118,6 +119,7 @@ test("admin comum não desconecta a loja de alguém da equipe", async ({ browser
   await expect(
     memberPage.getByText('Loja "Loja da Atendente" conectada').filter({ visible: true }),
   ).toBeVisible({ timeout: 20_000 });
+  await chooseConnectedStoreSupplier(memberPage, "BH Beauty Distribuidora");
   await memberContext.close();
   const [member] = await database
     .update(user)

@@ -3,6 +3,7 @@ import {
   SERVER_LOG_MAXIMUM_BYTES,
   SERVER_LOG_RETENTION_DAYS,
 } from "@sellbridge/shared/server-logs";
+import { hideAiServiceNames } from "@sellbridge/shared/ai-service-names";
 import { serverLogPageRequestSchema } from "@sellbridge/shared/schemas";
 import { createServerFn } from "@tanstack/react-start";
 import { database } from "@/lib/server/database";
@@ -31,7 +32,11 @@ export const adminListServerLogs = createServerFn({ method: "GET" })
       ...(data.trace === undefined ? {} : { traceId: data.trace }),
       limit: PAGE_SIZE,
     });
-    const items = page.items.map((item) => ({ ...item, loggedAt: item.loggedAt.toISOString() }));
+    const items = page.items.map((item) => ({
+      ...item,
+      line: hideAiServiceNames(item.line),
+      loggedAt: item.loggedAt.toISOString(),
+    }));
     return { items, nextCursor: encodeServerLogCursor(page.nextCursor) };
   });
 

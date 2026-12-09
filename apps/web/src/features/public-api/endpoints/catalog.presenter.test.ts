@@ -19,6 +19,9 @@ const product: SellableCatalogProduct = {
   supplierId: "supplier-1",
   supplierName: "Fornecedor",
   published: true,
+  model: null,
+  color: null,
+  size: null,
 };
 
 describe("presentCatalogProduct", () => {

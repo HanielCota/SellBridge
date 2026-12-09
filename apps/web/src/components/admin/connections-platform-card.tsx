@@ -2,6 +2,7 @@ import { Link } from "@tanstack/react-router";
 import { AdminFacts, AdminStatus, type AdminFact } from "@/components/admin-console";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
 import {
+  ORDER_NOTICE_WINDOW_DAYS,
   PLATFORM_HEALTH_STATUS,
   PLATFORM_WINDOW_HOURS,
   type PlatformHealth,
@@ -22,6 +23,7 @@ export interface PlatformConnection {
   lastNoticeAt: Date | null;
   activeStores: number;
   storesNeedingReconnect: number;
+  recentOrders: { orders: number; withoutNotice: number };
   failureCount: number;
   topFailures: readonly { text: string; count: number; lastSeenAt: Date }[];
 }
@@ -50,6 +52,26 @@ function ReconnectFact({ platform }: { platform: PlatformConnection }) {
   );
 }
 
+/** Sales of the window split by how they came in: a growing second number means notices fail. */
+function RecentOrdersFact({ platform }: { platform: PlatformConnection }) {
+  const { orders, withoutNotice } = platform.recentOrders;
+  if (orders === 0) {
+    return <span className="text-muted-foreground">Nenhuma venda</span>;
+  }
+  const byNotice = orders - withoutNotice;
+  return (
+    <span>
+      {count.format(orders)} {orders === 1 ? "venda" : "vendas"}: {count.format(byNotice)} pelo
+      aviso,{" "}
+      <span
+        className={withoutNotice > 0 ? "font-medium text-amber-700 dark:text-amber-400" : undefined}
+      >
+        {count.format(withoutNotice)} pela conferência automática
+      </span>
+    </span>
+  );
+}
+
 function platformFacts(platform: PlatformConnection): AdminFact[] {
   return [
     {
@@ -75,6 +97,11 @@ function platformFacts(platform: PlatformConnection): AdminFact[] {
       key: "notice",
       label: `Último aviso recebido d${ARTICLE[platform.marketplace]} ${platform.label}`,
       value: <ConnectionMoment date={platform.lastNoticeAt} never="Ainda não chegou" />,
+    },
+    {
+      key: "orders",
+      label: `Vendas nos últimos ${ORDER_NOTICE_WINDOW_DAYS} dias`,
+      value: <RecentOrdersFact platform={platform} />,
     },
     {
       key: "reconnect",

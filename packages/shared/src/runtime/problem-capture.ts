@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import type { ProblemArea, ProblemService } from "../domain/problem-areas.ts";
+import { hideAiServiceNames } from "./ai-service-names.ts";
 import { isSensitiveLogKey, type ProblemLogEntry } from "./logger.ts";
 
 /** One occurrence of a problem, ready to be stored: nothing secret or personal is left in it. */
@@ -181,7 +182,7 @@ export function scrubText(text: string): string {
   for (const scrubber of SCRUBBERS) {
     scrubbed = scrubbed.replace(scrubber.pattern, scrubber.replace);
   }
-  return scrubbed;
+  return hideAiServiceNames(scrubbed);
 }
 
 function truncate(text: string, length: number): string {

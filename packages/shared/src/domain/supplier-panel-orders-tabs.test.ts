@@ -165,7 +165,13 @@ describe("batchAcceptSchema", () => {
 describe("supplierOrdersUrlSearchSchema", () => {
   it("falls back on a tampered address instead of failing the page", () => {
     expect(
-      supplierOrdersUrlSearchSchema.parse({ tab: "nope", page: "-3", label: "x", channel: "y" }),
+      supplierOrdersUrlSearchSchema.parse({
+        tab: "nope",
+        page: "-3",
+        label: "x",
+        channel: "y",
+        sort: "z",
+      }),
     ).toEqual({
       tab: "accepted",
       query: undefined,
@@ -173,6 +179,7 @@ describe("supplierOrdersUrlSearchSchema", () => {
       sort: "deadline",
       label: undefined,
       channel: undefined,
+      sort: "deadline",
       page: 1,
     });
   });

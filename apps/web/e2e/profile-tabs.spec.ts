@@ -2,6 +2,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { tickets, storeConnections } from "@sellbridge/database/schema";
 import { eq } from "drizzle-orm";
 import {
+  chooseConnectedStoreSupplier,
   DEMO_USER,
   signIn,
   completeOnboarding,
@@ -108,7 +109,7 @@ test("clears the previous profile's data when switching", async () => {
 
 test("keeps a second profile throughout store consent and the callback", async () => {
   await gotoHydrated(tabB, `/onboarding?perfil=${profiles.second}`);
-  await completeOnboarding(tabB, "BH Beauty Distribuidora");
+  await completeOnboarding(tabB);
   const shopName = `Profile store ${Date.now()}`;
   await tabB.getByRole("link", { name: "Conectar Mercado Livre" }).click();
   await expect(tabB.getByRole("heading", { name: "Autorizar o SellBridge" })).toBeVisible();
@@ -116,6 +117,7 @@ test("keeps a second profile throughout store consent and the callback", async (
   await tabB.getByLabel("Nome da loja").fill(shopName);
   await tabB.getByRole("button", { name: "Autorizar acesso" }).click();
   await expect(tabB).toHaveURL(/\/lojas/);
+  await chooseConnectedStoreSupplier(tabB);
   expect(profileOf(tabB)).toBe(profiles.second);
   const [store] = await database
     .select({ tenantId: storeConnections.tenantId })

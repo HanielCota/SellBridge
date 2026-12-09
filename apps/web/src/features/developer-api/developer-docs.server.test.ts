@@ -22,7 +22,11 @@ function operationAt(path: string) {
 
 describe("developer API manual", () => {
   it("documents every developer endpoint once", () => {
-    const paths = [...DEVELOPER_ENDPOINTS.map((endpoint) => endpoint.path), "/entry-links"];
+    const paths = [
+      ...DEVELOPER_ENDPOINTS.map((endpoint) => endpoint.path),
+      "/entry-links",
+      "/store-setups",
+    ];
 
     expect(new Set(paths).size).toBe(paths.length);
     expect(Object.keys(document.paths).toSorted()).toEqual(paths.toSorted());
@@ -59,6 +63,13 @@ describe("developer API manual", () => {
 
     expect(operation).toMatchObject({ responses: { "201": expect.any(Object) } });
     expect(JSON.stringify(operation)).not.toContain("Idempotency-Key");
+  });
+
+  it("requires the idempotency header only for the setup POST", () => {
+    expect(document.paths["/store-setups"]?.post).toMatchObject({
+      parameters: [{ name: "Idempotency-Key", in: "header", required: true }],
+      responses: { "201": expect.any(Object), "409": expect.any(Object) },
+    });
   });
 
   it("embeds the document without letting it close the script tag", async () => {

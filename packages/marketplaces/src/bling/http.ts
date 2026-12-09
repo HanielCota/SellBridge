@@ -18,6 +18,7 @@ export interface BlingHttpOptions {
 }
 
 const RECONNECT_MESSAGE = "A conta do Bling precisa ser conectada de novo";
+const BLING_REFUSED_MESSAGE = "O Bling não aceitou agora. Tente de novo daqui a pouco.";
 
 async function readJson(response: Response): Promise<unknown> {
   const text = await response.text();
@@ -79,7 +80,7 @@ function blingFailure(response: Response, body: unknown, path: string): Error {
     });
   }
   const retryable = response.status === 429 || response.status >= 500;
-  return marketplaceError(`O Bling recusou o pedido (HTTP ${response.status})`, {
+  return marketplaceError(BLING_REFUSED_MESSAGE, {
     retryable,
     status: response.status,
     causes: type === null ? [] : [type],

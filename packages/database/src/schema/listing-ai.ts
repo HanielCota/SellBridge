@@ -13,6 +13,7 @@ import {
 } from "drizzle-orm/pg-core";
 import { organization } from "./auth.ts";
 import { marketplaceEnum } from "./enums.ts";
+import { listingFamilies } from "./listings.ts";
 import { supplierProducts } from "./suppliers.ts";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "bytea" });
@@ -66,8 +67,13 @@ export const listingAiDrafts = pgTable(
     supplierProductId: uuid()
       .notNull()
       .references(() => supplierProducts.id, { onDelete: "cascade" }),
-    kind: text({ enum: ["photo", "description"] }).notNull(),
-    /** Position of the supplier photo this one recreates (0 = cover); 0 for the description. */
+    kind: text({ enum: ["photo", "description", "title"] }).notNull(),
+    // Keep generation costs after a family is removed. An orphan cannot name another family.
+    familyId: uuid().references(() => listingFamilies.id, { onDelete: "set null" }),
+    /**
+     * Position of the supplier photo this one recreates (0 = cover); 0 for the description; for a
+     * title, 0 is the product title and 1 the name of the colour/size group it is published in.
+     */
     photoPosition: integer().notNull(),
     attempt: integer().notNull(),
     status: text({ enum: ["pending", "ready", "failed"] })
@@ -85,6 +91,8 @@ export const listingAiDrafts = pgTable(
     }),
     sourceImageUrl: text(),
     description: text(),
+    /** The title the AI wrote (kind "title"). */
+    title: text(),
     image: bytea(),
     imageMimeType: text(),
     model: text().notNull(),
@@ -101,12 +109,22 @@ export const listingAiDrafts = pgTable(
   (table) => [
     uniqueIndex("listing_ai_draft_attempt_idx")
       .on(table.tenantId, table.supplierProductId, table.kind, table.photoPosition, table.attempt)
-      .where(sql`${table.status} <> 'failed'`),
+      .where(
+        sql`${table.status} <> 'failed' and ${table.familyId} is null and not (${table.kind} = 'title' and ${table.photoPosition} = 1)`,
+      ),
+    uniqueIndex("listing_ai_draft_family_attempt_idx")
+      .on(table.familyId, table.attempt)
+      .where(sql`${table.status} <> 'failed' and ${table.familyId} is not null`),
+    index("listing_ai_draft_family_idx").on(table.familyId),
     index("listing_ai_draft_product_idx").on(table.tenantId, table.supplierProductId),
     index("listing_ai_draft_created_idx").on(table.createdAt),
     check("listing_ai_draft_attempt_check", sql`${table.attempt} between 0 and 3`),
-    check("listing_ai_draft_kind_check", sql`${table.kind} in ('photo', 'description')`),
+    check("listing_ai_draft_kind_check", sql`${table.kind} in ('photo', 'description', 'title')`),
     check("listing_ai_draft_status_check", sql`${table.status} in ('pending', 'ready', 'failed')`),
+    check(
+      "listing_ai_draft_family_check",
+      sql`${table.familyId} is null or (${table.kind} = 'title' and ${table.photoPosition} = 1)`,
+    ),
     check("listing_ai_draft_position_check", sql`${table.photoPosition} between 0 and 19`),
   ],
 );

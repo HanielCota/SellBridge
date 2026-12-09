@@ -76,6 +76,7 @@ export async function findLojaProntaLogin(database: DatabaseExecutor, subject: s
   const [link] = await database
     .select({
       userId: lojaProntaLinks.userId,
+      tenantId: lojaProntaLinks.tenantId,
       slug: organization.slug,
       twoFactorEnabled: user.twoFactorEnabled,
       emailVerified: user.emailVerified,

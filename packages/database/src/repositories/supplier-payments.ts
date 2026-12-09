@@ -357,6 +357,8 @@ export async function startShipmentPayment(
     amountCents: number;
     platformFeeCents: number;
     platformFeeBasisPoints: number;
+    /** The payment fee the reseller pays on top of the amount; zero when none. */
+    payerFeeCents?: number;
     now: Date;
     reservedUntil: Date;
   },
@@ -367,6 +369,7 @@ export async function startShipmentPayment(
     amountCents: input.amountCents,
     platformFeeCents: input.platformFeeCents,
     platformFeeBasisPoints: input.platformFeeBasisPoints,
+    payerFeeCents: input.payerFeeCents ?? 0,
     preferenceId: null,
     checkoutUrl: null,
     checkoutExpiresAt: input.reservedUntil,
@@ -421,6 +424,8 @@ export async function savePaymentPreference(
     checkoutExpiresAt: Date;
     amountCents: number;
     platformFeeCents: number;
+    /** The payment fee the checkout asks on top of the amount; zero when none. */
+    payerFeeCents?: number;
     /** Asaas only: the charge splits straight to the supplier's own account, holding nothing. */
     directToSupplier?: boolean;
   },
@@ -444,6 +449,7 @@ export async function savePaymentPreference(
         preferenceId: input.preferenceId,
         amountCents: input.amountCents,
         platformFeeCents: input.platformFeeCents,
+        payerFeeCents: input.payerFeeCents ?? 0,
       })
       .onConflictDoNothing({ target: shipmentPaymentCheckouts.preferenceId });
   });
@@ -535,7 +541,7 @@ export async function applyProviderPayment(
      * What the checkout the payment came through charged, when it is not the parcel's latest:
      * the parcel then records that amount and fee, which is what the reseller paid.
      */
-    charged?: { amountCents: number; platformFeeCents: number };
+    charged?: { amountCents: number; platformFeeCents: number; payerFeeCents: number };
   },
 ): Promise<ProviderPaymentOutcome | null> {
   const current = await findShipmentPaymentById(database, input.paymentId);

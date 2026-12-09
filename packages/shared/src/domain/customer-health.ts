@@ -289,3 +289,25 @@ export function assessCustomerHealth(
 export function issueRank(kind: CustomerIssueKind): number {
   return CUSTOMER_ISSUE_KINDS.indexOf(kind);
 }
+
+/**
+ * The problems that stop a customer from selling: what "Precisam de ajuda" counts. Stalled first
+ * steps, falling sales, inactivity and a courtesy ending are shown but not counted
+ * (decision of 08/12/2026).
+ */
+export const HELP_ISSUE_KINDS = [
+  "store",
+  "listings",
+  "ticket",
+] as const satisfies readonly CustomerIssueKind[];
+
+const HELP_ISSUE_KIND_SET: ReadonlySet<CustomerIssueKind> = new Set(HELP_ISSUE_KINDS);
+
+export function isHelpIssueKind(kind: CustomerIssueKind): boolean {
+  return HELP_ISSUE_KIND_SET.has(kind);
+}
+
+/** The customer has at least one problem that stops them from selling. */
+export function needsHelp(health: CustomerHealth): boolean {
+  return health.issues.some((issue) => isHelpIssueKind(issue.kind));
+}

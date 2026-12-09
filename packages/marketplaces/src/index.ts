@@ -2,6 +2,7 @@ export * from "./types.ts";
 export * from "./shipping-address.ts";
 export { openShippingAddress, sealShippingAddress } from "./shipping-address-seal.ts";
 export * from "./errors.ts";
+export { updateShopeeShopProfile } from "./shopee/shopee-connector.ts";
 export * from "./http.ts";
 export * from "./registry.ts";
 export { downloadPublicImage } from "./tiktok-shop/image-download.ts";

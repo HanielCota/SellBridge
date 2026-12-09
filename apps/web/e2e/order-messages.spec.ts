@@ -25,9 +25,7 @@ const database = e2eDatabase();
 const created: string[] = [];
 
 test.afterAll(async () => {
-  if (created.length > 0) {
-    for (const orderId of created) await database.delete(orders).where(eq(orders.id, orderId));
-  }
+  for (const orderId of created) await database.delete(orders).where(eq(orders.id, orderId));
   await database.$client.end();
 });
 

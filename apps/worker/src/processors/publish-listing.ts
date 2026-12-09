@@ -11,11 +11,15 @@ import {
   saveShopeeGroupModels,
   setShopeeGroupProgress,
   setTargetCreationStarted,
+  reserveMercadoLivreSizeChart,
+  recordMercadoLivreSizeChart,
+  releaseMercadoLivreSizeChart,
   type TargetForPublishing,
   type ShopeeGroupClaim,
 } from "@sellbridge/database/repositories";
 import {
   type ConnectorRegistry,
+  finalFailureMessage,
   isRetryableError,
   type PublishedListing,
   type PublishProductInput,
@@ -32,7 +36,7 @@ import {
   STORE_SUPPLIER_CHANGED_MESSAGE,
   storeSupplierRefusal,
 } from "@sellbridge/shared/store-supplier";
-import { hasErrorCode, userMessageOr } from "@sellbridge/shared/errors";
+import { hasErrorCode } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { readProductFiscal } from "@sellbridge/shared/product-fiscal";
 import { shippingWeightGrams } from "@sellbridge/shared/shipping-weight";
@@ -57,6 +61,7 @@ import {
   type AiCoverDependencies,
   prepareAiCover,
 } from "./listing-ai-cover.ts";
+import { type AiTextDependencies, holdUntilAiText } from "./listing-ai-text.ts";
 import { reconcilePublicationStock, unitsToSend } from "./publication-stock.ts";
 
 export interface PublishDependencies {
@@ -71,11 +76,18 @@ export interface PublishDependencies {
   showcaseUnits: number;
   /** Makes the AI cover a listing goes out with; without it, listings keep their photos. */
   aiCover?: AiCoverDependencies | undefined;
+  /** Writes the AI title and description a listing goes out with; without it, listings keep their text. */
+  aiText?: AiTextDependencies | undefined;
 }
 
 /** `not_pending`: another job owns the target, or it already failed or is paused. */
 export type PublishOutcome =
-  "published" | "paused" | "already_published" | "not_pending" | "waiting_for_cover";
+  | "published"
+  | "paused"
+  | "already_published"
+  | "not_pending"
+  | "waiting_for_cover"
+  | "waiting_for_text";
 
 const UNEXPECTED_FAILURE_REASON =
   "A publicação falhou por um erro do SellBridge. Clique em Tentar de novo; se continuar, fale com o suporte.";
@@ -170,6 +182,41 @@ async function holdForCover(
     final: false,
   });
   return "waiting_for_cover";
+}
+
+/**
+ * Holds a publication (or a whole Shopee group, which goes out as one item) until the AI wrote
+ * its text and made its cover; null when it may go out.
+ */
+async function holdUntilAiReady(
+  dependencies: PublishDependencies,
+  row: TargetForPublishing,
+  groupId: string | null,
+): Promise<PublishOutcome | null> {
+  if (row.listing.useApprovedContent) {
+    return null;
+  }
+  const { tenantId } = row.target;
+  const rows =
+    groupId === null
+      ? [row]
+      : await getShopeeGroupTargets(dependencies.database, tenantId, groupId);
+  const textHold = await holdUntilAiText(dependencies.database, dependencies.aiText, rows, row);
+
+  if (textHold !== null) {
+    return textHold;
+  }
+
+  const gate =
+    groupId === null
+      ? await coverGate(dependencies, row)
+      : await groupCoverGate(dependencies, tenantId, groupId);
+
+  if (gate.kind === "go") {
+    return null;
+  }
+
+  return holdForCover(dependencies, row, gate);
 }
 
 async function failPermanently(
@@ -288,6 +335,20 @@ function parsePublishJob(job: JobContext): { tenantId: string; listingTargetId: 
   return parsed.data;
 }
 
+function sizeChartCreationOptions({ dependencies: { database }, row }: PublishAttempt) {
+  if (row.store.marketplace !== "mercado_livre") {
+    return {};
+  }
+  return {
+    sizeChartCreation: {
+      reserve: (key: string) => reserveMercadoLivreSizeChart(database, key),
+      complete: (key: string, chartId: string) =>
+        recordMercadoLivreSizeChart(database, key, chartId),
+      release: (key: string) => releaseMercadoLivreSizeChart(database, key),
+    },
+  };
+}
+
 async function callMarketplace(attempt: PublishAttempt) {
   const { dependencies, row } = attempt;
   // Read right after this run's claim, so `attempts` is the claim this run holds.
@@ -297,6 +358,7 @@ async function callMarketplace(attempt: PublishAttempt) {
   try {
     const connector = dependencies.connectors[row.store.marketplace];
     const result = await connector.publishProduct(attempt.credentials, input, {
+      ...sizeChartCreationOptions(attempt),
       creationStartedAt: row.target.creationStartedAt,
       beforeCreate: () => setTargetCreationStarted(dependencies.database, claim, true),
       creationRejected: () => setTargetCreationStarted(dependencies.database, claim, false),
@@ -355,9 +417,10 @@ async function publishClaimedTarget(attempt: PublishAttempt): Promise<PublishOut
 
 async function handlePublishFailure(attempt: PublishAttempt, error: unknown): Promise<never> {
   const { dependencies, job, tenantId, listingTargetId } = attempt;
-  const reason = userMessageOr(error, UNEXPECTED_FAILURE_REASON);
   await handleStoreAuthError(dependencies.database, attempt.row.store, error);
-  const isFinal = !isRetryableError(error) || job.attemptsMade + 1 >= job.maxAttempts;
+  const retriesRanOut = isRetryableError(error) && job.attemptsMade + 1 >= job.maxAttempts;
+  const isFinal = !isRetryableError(error) || retriesRanOut;
+  const reason = finalFailureMessage(error, { retriesRanOut, fallback: UNEXPECTED_FAILURE_REASON });
   await markTargetFailed(dependencies.database, listingTargetId, reason, {
     final: isFinal,
     fixedBy: refusalFixedBy(error),
@@ -497,7 +560,9 @@ function shopeeGroupInput(
   return {
     ...representative,
     idempotencyKey: claim.groupId,
-    title: first.familyName ?? first.listing.title,
+    title: first.listing.useApprovedContent
+      ? first.listing.title
+      : (first.familyName ?? first.listing.title),
     imageUrls: [...new Set(inputs.flatMap((input) => input.imageUrls))],
     priceCents: Math.min(...models.map(({ priceCents }) => priceCents)),
   };
@@ -563,9 +628,13 @@ async function publishClaimedShopeeGroup(
     const mapped = await publishGroupOnShopee(dependencies, claim, rows);
     await markShopeeGroupPublished(database, claim, mapped);
   } catch (error) {
-    const reason = userMessageOr(error, UNEXPECTED_FAILURE_REASON);
     await handleStoreAuthError(database, first.store, error);
-    const final = !isRetryableError(error) || job.attemptsMade + 1 >= job.maxAttempts;
+    const retriesRanOut = isRetryableError(error) && job.attemptsMade + 1 >= job.maxAttempts;
+    const final = !isRetryableError(error) || retriesRanOut;
+    const reason = finalFailureMessage(error, {
+      retriesRanOut,
+      fallback: UNEXPECTED_FAILURE_REASON,
+    });
     await markShopeeGroupFailed(database, claim, { reason, final, fixedBy: refusalFixedBy(error) });
     logger.warn("listing.shopee_group_failed", { tenantId, groupId, reason, error, final });
 
@@ -634,9 +703,9 @@ export function createPublishListingProcessor(dependencies: PublishDependencies)
       const storeKey = storeRateKey(row.store);
       groupsInLine.add(groupId);
       try {
-        const gate = await groupCoverGate(dependencies, tenantId, groupId);
-        if (gate.kind !== "go") {
-          return await holdForCover(dependencies, row, gate);
+        const held = await holdUntilAiReady(dependencies, row, groupId);
+        if (held !== null) {
+          return held;
         }
 
         return await oneGroupPerStore(storeKey, () =>
@@ -649,9 +718,9 @@ export function createPublishListingProcessor(dependencies: PublishDependencies)
 
     await requireSellable(dependencies, row);
     await requireCredentials(dependencies, row);
-    const gate = await coverGate(dependencies, row);
-    if (gate.kind !== "go") {
-      return holdForCover(dependencies, row, gate);
+    const held = await holdUntilAiReady(dependencies, row, null);
+    if (held !== null) {
+      return held;
     }
     const claimed = await claimWhenRateAllows(dependencies, row);
     if (!claimed) {

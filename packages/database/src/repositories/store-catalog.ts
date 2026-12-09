@@ -10,7 +10,9 @@ import { categories, supplierProducts, suppliers, tenantProfile } from "../schem
 import { countRecentUnitsSold } from "./product-heat.ts";
 import {
   productOfferedInCatalog,
+  productOrModelShownInCatalog,
   publicSupplier,
+  supplierActiveForResellers,
   supplierOpenToResellers,
   supplierReceivingRuleMet,
 } from "./sql/sellable.ts";
@@ -64,7 +66,7 @@ async function findStarterSupplierId(database: Database, tenantId: string): Prom
       and(
         eq(suppliers.id, tenantProfile.starterSupplierId),
         publicSupplier(),
-        supplierOpenToResellers(),
+        supplierActiveForResellers(),
         supplierReceivingRuleMet(),
       ),
     )
@@ -85,10 +87,12 @@ async function findScopeSuppliers(
     .select({
       id: suppliers.id,
       name: suppliers.name,
-      // A supplier the receiving rule hides reads as paused, like one the platform turned off.
-      active: sql<boolean>`(${suppliers.active} and ${supplierReceivingRuleMet()})`.mapWith(
-        Boolean,
-      ),
+      // A supplier the receiving rule hides, or one that closed its store, reads as paused, like
+      // one the platform turned off.
+      active:
+        sql<boolean>`(${suppliers.active} and ${suppliers.salesClosedAt} is null and ${supplierReceivingRuleMet()})`.mapWith(
+          Boolean,
+        ),
     })
     .from(suppliers)
     .where(and(inArray(suppliers.id, [...supplierIds]), publicSupplier()));
@@ -103,6 +107,7 @@ async function findScopeSuppliers(
 async function listSupplierCategories(
   database: Database,
   supplierIds: readonly string[],
+  includeModels: boolean,
 ): Promise<{ name: string; slug: string }[]> {
   return database
     .selectDistinct({ name: categories.name, slug: categories.slug })
@@ -112,7 +117,7 @@ async function listSupplierCategories(
     .where(
       and(
         inArray(suppliers.id, [...supplierIds]),
-        productOfferedInCatalog(),
+        includeModels ? productOrModelShownInCatalog() : productOfferedInCatalog(),
         supplierOpenToResellers(),
         supplierReceivingRuleMet(),
       ),
@@ -204,7 +209,7 @@ export async function listStoreCatalog(
       { supplierIds: shownIds, storeId: scope.storeId, filters: request.filters },
       pagination,
     ),
-    listSupplierCategories(database, shownIds),
+    listSupplierCategories(database, shownIds, request.filters.includeModels === true),
   ]);
   return { ...base, stores, products, categories: shownCategories };
 }

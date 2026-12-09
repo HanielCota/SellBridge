@@ -11,8 +11,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 
 const DATA_SCOPES = DEVELOPER_SCOPES.filter(
-  (scope) => scope !== PERSONAL_DATA_SCOPE && scope !== ENTRY_LINK_SCOPE,
+  (scope) =>
+    scope !== PERSONAL_DATA_SCOPE &&
+    scope !== ENTRY_LINK_SCOPE &&
+    !scope.startsWith("store-setups:"),
 );
+const SETUP_SCOPES = ["store-setups:create", "store-setups:read"] as const;
 
 interface DeveloperScopeCheckboxesProps {
   value: readonly DeveloperScope[];
@@ -80,8 +84,7 @@ function ScopeOption({
 }
 
 /**
- * What the key may read, with the buyer's personal data and the one thing it may create (entry
- * links) as separate choices.
+ * What the key may read and which handoffs it can initiate.
  */
 export function DeveloperScopeCheckboxes({
   value,
@@ -95,7 +98,7 @@ export function DeveloperScopeCheckboxes({
       className="grid gap-4"
       aria-describedby={message ? "developer-scopes-error" : undefined}
     >
-      <legend className="mb-3 text-sm font-medium">O que a chave pode ler</legend>
+      <legend className="mb-3 text-sm font-medium">Permissões da chave</legend>
       <div className="grid gap-3">
         <p className="text-footnote text-muted-foreground">De todas as organizações</p>
         {DATA_SCOPES.map((scope) => (
@@ -134,8 +137,28 @@ export function DeveloperScopeCheckboxes({
           }
         />
       </div>
+      <StoreSetupScopes value={value} onChange={onChange} />
       <ScopesError message={message} />
     </fieldset>
+  );
+}
+
+function StoreSetupScopes({
+  value,
+  onChange,
+}: Pick<DeveloperScopeCheckboxesProps, "value" | "onChange">) {
+  return (
+    <div className="grid gap-3 rounded-2xl bg-muted/60 p-4">
+      <p className="text-footnote text-muted-foreground">Loja Pronta</p>
+      {SETUP_SCOPES.map((scope) => (
+        <ScopeOption
+          key={scope}
+          scope={scope}
+          checked={value.includes(scope)}
+          onCheckedChange={(checked) => onChange(toggledDeveloperScopes(value, scope, checked))}
+        />
+      ))}
+    </div>
   );
 }
 

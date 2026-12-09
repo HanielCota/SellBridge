@@ -8,6 +8,7 @@ import {
   signIn,
   signUp,
   waitForHydration,
+  chooseConnectedStoreSupplier,
 } from "./helpers";
 
 test("admin vê os fornecedores de cada loja do cliente, adiciona um e tira outro", async ({
@@ -17,7 +18,7 @@ test("admin vê os fornecedores de cada loja do cliente, adiciona um e tira outr
   const customerContext = await browser.newContext();
   const customer = await customerContext.newPage();
   const email = await signUp(customer, "Cliente Fornecedor Admin");
-  await completeOnboarding(customer, "BH Beauty Distribuidora");
+  await completeOnboarding(customer);
   await expect(customer).toHaveURL(/\/lojas/);
   await customer.getByRole("link", { name: "Conectar Mercado Livre" }).click();
   await expect(customer.getByRole("heading", { name: "Autorizar o SellBridge" })).toBeVisible();
@@ -27,6 +28,7 @@ test("admin vê os fornecedores de cada loja do cliente, adiciona um e tira outr
   await expect(
     customer.getByText('Loja "Loja Cliente Admin" conectada').filter({ visible: true }),
   ).toBeVisible({ timeout: 20_000 });
+  await chooseConnectedStoreSupplier(customer, "BH Beauty Distribuidora");
   await customerContext.close();
 
   const page = await browser.newPage();
@@ -68,7 +70,9 @@ test("admin vê os fornecedores de cada loja do cliente, adiciona um e tira outr
 
   // Removing one shows what happens to the customer's listings before it goes.
   await suppliers.getByRole("button", { name: "Tirar BH Beauty Distribuidora" }).click();
-  await expect(suppliers.getByText("Nenhum anúncio desta loja é afetado.")).toBeVisible();
+  await expect(
+    suppliers.getByText("Nenhum anúncio nem pedido desta loja é afetado."),
+  ).toBeVisible();
   await suppliers.getByRole("button", { name: "Tirar fornecedor" }).click();
   await expect(
     page

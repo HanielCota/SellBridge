@@ -80,7 +80,7 @@ function NotificationsSection({ context }: { context: SectionContext }) {
   return (
     <SectionCard
       title="Notificações"
-      description="Escolha quais notificações receber. Elas aparecem no sino, no alto da tela."
+      description="Escolha quais notificações receber. No app, elas aparecem no sino, no alto da tela. Por e-mail, chegam só as que você ligar."
     >
       <NotificationPreferences />
       {context.isSupplier ? (

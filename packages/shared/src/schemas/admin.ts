@@ -30,7 +30,7 @@ export const CUSTOMER_ISSUE_KINDS = [
 export const customerIssueKindSchema = z.enum(CUSTOMER_ISSUE_KINDS);
 export type CustomerIssueKind = z.infer<typeof customerIssueKindSchema>;
 
-export const CUSTOMER_SORTS = ["health", "revenue", "name", "recent"] as const;
+export const CUSTOMER_SORTS = ["health", "setup", "revenue", "name", "recent"] as const;
 export const customerSortSchema = z.enum(CUSTOMER_SORTS);
 export type CustomerSort = z.infer<typeof customerSortSchema>;
 

@@ -12,12 +12,14 @@ import { forwardableProduct } from "./catalog-fixtures";
 import { e2eDatabase } from "./database";
 import {
   ADMIN_USER,
+  chooseConnectedStoreSupplier,
   completeOnboarding,
   DEMO_USER,
   enableAdminMode,
   gotoHydrated,
   signIn,
   signUp,
+  waitForHydration,
 } from "./helpers";
 import { expectSoldOutTagReadable } from "./sold-out-tag";
 import { supplierAccounts } from "./supplier-accounts";
@@ -111,7 +113,16 @@ test("on a phone the first store's page fits once its supplier is chosen", async
   await gotoHydrated(page, "/lojas");
 
   await expect(page.getByRole("heading", { name: "Conecte sua primeira loja" })).toBeVisible();
-  await expect(page.getByText("BH Beauty Distribuidora").filter({ visible: true })).toBeVisible();
+  await page.getByRole("link", { name: "Conectar Mercado Livre", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Autorizar o SellBridge" })).toBeVisible();
+  await waitForHydration(page);
+  await page.getByLabel("Nome da loja").fill("Loja Mobile");
+  await page.getByRole("button", { name: "Autorizar acesso" }).click();
+  await chooseConnectedStoreSupplier(page);
+  const store = page.getByRole("listitem").filter({
+    has: page.getByRole("heading", { name: "Loja Mobile", exact: true }),
+  });
+  await expect(store.getByText("BH Beauty Distribuidora", { exact: true })).toBeVisible();
   expect(await sidewaysScroll(page), await elementsPastTheEdge(page)).toBe(0);
 });
 
@@ -161,11 +172,11 @@ test("a narrow desktop card keeps the sold-out tag clear of the state pill", asy
   await expectSoldOutTagReadable(card);
 });
 
-test("the new store's supplier name never breaks with a hyphen", async ({ page }) => {
+test("a connected store's supplier name never breaks with a hyphen", async ({ page }) => {
   await signIn(page, DEMO_USER);
   await page.setViewportSize(PHONE);
   await gotoHydrated(page, "/lojas");
-  const name = page.getByText("Nenhum fornecedor escolhido");
+  const name = page.getByText("BH Beauty Distribuidora", { exact: true }).first();
   await expect(name).toBeVisible();
 
   // "forne-cedor": the browser hyphenated it in the narrow column.

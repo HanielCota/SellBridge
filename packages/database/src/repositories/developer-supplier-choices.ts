@@ -12,6 +12,7 @@ import {
 
 const choiceId = sql<string>`coalesce(${supplierProducts.modelId}, ${supplierProducts.id})`;
 const choiceTitle = sql<string>`coalesce(${productModels.title}, ${supplierProducts.title})`;
+const choiceDescription = sql<string>`coalesce(${productModels.description}, ${supplierProducts.description}, '')`;
 
 function publicChoices(database: Database) {
   return database
@@ -150,9 +151,24 @@ export async function resolveDeveloperSupplierChoices(
     .where(and(eq(supplierProducts.supplierId, supplierId), inArray(supplierProducts.id, ids)));
   const legacyIds = new Map(legacyRows.map(({ id, modelId }) => [id, modelId ?? id]));
   const resolvedIds = ids.map((id) => legacyIds.get(id) ?? id);
-  const choices = await publicChoices(database)
+  const choices = await database
+    .select({
+      id: choiceId,
+      title: choiceTitle,
+      description: choiceDescription,
+      hasVariations: sql<boolean>`${supplierProducts.modelId} is not null`,
+      suggestedPriceCents: sql<number | null>`max(${supplierProducts.suggestedPriceCents})`,
+    })
+    .from(supplierProducts)
+    .innerJoin(suppliers, eq(supplierProducts.supplierId, suppliers.id))
+    .leftJoin(productModels, eq(productModels.id, supplierProducts.modelId))
     .where(and(offeredBy(supplierId), inArray(choiceId, resolvedIds)))
-    .groupBy(choiceId, choiceTitle, sql`${supplierProducts.modelId} is not null`);
+    .groupBy(
+      choiceId,
+      choiceTitle,
+      choiceDescription,
+      sql`${supplierProducts.modelId} is not null`,
+    );
   const byId = new Map(choices.map((choice) => [choice.id, choice]));
   return ids.flatMap((requestedId) => {
     const product = byId.get(legacyIds.get(requestedId) ?? requestedId);
