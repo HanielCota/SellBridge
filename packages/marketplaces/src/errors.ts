@@ -1,4 +1,4 @@
-import { AppError, hasErrorCode } from "@sellbridge/shared/errors";
+import { AppError, hasErrorCode, userMessageOr } from "@sellbridge/shared/errors";
 import { type RefusalFixer, refusalFixerSchema } from "@sellbridge/shared/refusal-fixers";
 
 /**
@@ -17,12 +17,20 @@ export function marketplaceError(
     issues?: readonly string[];
     /** Who has to act on the refusal, when it is the supplier's data or the title. */
     fixedBy?: RefusalFixer | null;
+    /**
+     * What to tell the person once the queue stops retrying a retryable failure: the main
+     * message may promise a retry that no longer happens.
+     */
+    exhaustedMessage?: string;
   },
 ): AppError {
   return new AppError("EXTERNAL_PROVIDER", message, {
     details: {
       retryable: options.retryable,
       status: options.status ?? null,
+      ...(options.exhaustedMessage === undefined
+        ? {}
+        : { exhaustedMessage: options.exhaustedMessage }),
       ...(options.fixedBy === undefined || options.fixedBy === null
         ? {}
         : { fixedBy: options.fixedBy }),
@@ -122,6 +130,34 @@ export function hasMarketplaceCause(value: unknown, cause: string): boolean {
   }
   const causes: unknown = Reflect.get(value.details, "causes");
   return Array.isArray(causes) && causes.includes(cause);
+}
+
+/** The provider's own words for a refusal (see `marketplaceError`'s `issues`); else empty. */
+export function marketplaceIssues(value: unknown): string[] {
+  if (!isMarketplaceError(value)) {
+    return [];
+  }
+  const issues: unknown = Reflect.get(value.details, "issues");
+  if (!Array.isArray(issues)) {
+    return [];
+  }
+  return issues.filter((issue): issue is string => typeof issue === "string");
+}
+
+/**
+ * The message to store when the queue gives up on a failure: the error's `exhaustedMessage` once
+ * retries ran out, else its own message (or `fallback` for an unknown error).
+ */
+export function finalFailureMessage(
+  value: unknown,
+  options: { retriesRanOut: boolean; fallback: string },
+): string {
+  const message = userMessageOr(value, options.fallback);
+  if (!options.retriesRanOut || !isMarketplaceError(value)) {
+    return message;
+  }
+  const exhausted: unknown = Reflect.get(value.details, "exhaustedMessage");
+  return typeof exhausted === "string" && exhausted.trim() !== "" ? exhausted : message;
 }
 
 /** Who has to act on a marketplace refusal (see `marketplaceError`'s `fixedBy`); else null. */
