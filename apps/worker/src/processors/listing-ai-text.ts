@@ -38,7 +38,7 @@ const CHECK_RUNNING_TEXT_EVERY_IN_MS = 2_000;
 export interface AiTextDependencies {
   readonly database: Database;
   /** Runs one reserved AI draft now (the listing-ai-draft processor). */
-  readonly runDraft: (draftId: string) => Promise<unknown>;
+  readonly runDraft: (draftId: string, textAttempt: number) => Promise<unknown>;
   readonly sleep?: (durationInMs: number) => Promise<void>;
   readonly now?: () => Date;
 }
@@ -155,7 +155,11 @@ function automaticFailures(rows: readonly DraftRow[], triesFrom: Date | null): C
     .map(({ failureReason, createdAt }) => ({ reason: failureReason, failedAt: createdAt }));
 }
 
-async function startAutomaticText(dependencies: AiTextDependencies, slot: TextSlot) {
+async function startAutomaticText(
+  dependencies: AiTextDependencies,
+  slot: TextSlot,
+  textAttempt: number,
+) {
   const reservation = await reserveAutomaticListingAiRetry(dependencies.database, {
     tenantId: slot.tenantId,
     supplierProductId: slot.productId,
@@ -175,20 +179,20 @@ async function startAutomaticText(dependencies: AiTextDependencies, slot: TextSl
     draftId: reservation.id,
     kind: slot.kind,
   });
-  await dependencies.runDraft(reservation.id);
+  await dependencies.runDraft(reservation.id, textAttempt);
 }
 
 /** One AI text: reused when ready, else written now; a failure waits or, after 3, gives up. */
 async function prepareSlot(dependencies: AiTextDependencies, slot: TextSlot): Promise<SlotOutcome> {
   const now = dependencies.now ?? (() => new Date());
   let rows = await settledRows(dependencies, slot);
+  let failures = automaticFailures(rows, slot.triesFrom);
 
-  if (
-    readyText(rows, slot) === undefined &&
-    nextPublishCoverStep(automaticFailures(rows, slot.triesFrom), now()) === "try_now"
-  ) {
-    await startAutomaticText(dependencies, slot);
+  if (readyText(rows, slot) === undefined && nextPublishCoverStep(failures, now()) === "try_now") {
+    // Automatic reservations use attempt 0 for quota accounting. Vary the prompt by retry count.
+    await startAutomaticText(dependencies, slot, failures.length);
     rows = await settledRows(dependencies, slot);
+    failures = automaticFailures(rows, slot.triesFrom);
   }
 
   const text = readyText(rows, slot);
@@ -197,7 +201,6 @@ async function prepareSlot(dependencies: AiTextDependencies, slot: TextSlot): Pr
     return { kind: "ready", text };
   }
 
-  const failures = automaticFailures(rows, slot.triesFrom);
   const kind = nextPublishCoverStep(failures, now()) === "give_up" ? "held" : "waiting";
   return { kind, cause: latestCoverFailure(failures) };
 }
