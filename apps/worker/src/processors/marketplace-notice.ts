@@ -3,16 +3,19 @@ import {
   findStoreOrdersForClaim,
   listLiveTargetsOfMarketplaceItem,
   listTrackableStoreOrders,
+  markTargetHeldByMarketplace,
   markTargetListingEnded,
   markWebhookFailed,
   markWebhookProcessed,
   recordStoreShipmentNotice,
+  releaseTargetHeldByMarketplace,
   saveMarketplaceClaim,
 } from "@sellbridge/database/repositories";
 import {
   isFinalMarketplaceAnswer,
   type MarketplaceClaim,
   type MarketplaceId,
+  type MarketplaceItemState,
   type MercadoLivreNotice,
   type StoreCredentials,
 } from "@sellbridge/marketplaces";
@@ -42,8 +45,8 @@ export interface NoticeReaders {
   readClaim: (store: StoreCredentials, claimId: string) => Promise<MarketplaceClaim>;
   /** Absent while buyer questions are off (BUYER_QUESTIONS_ENABLED): the topic is only stored. */
   readQuestion?: ReadQuestion;
-  /** Why the item ended on the marketplace, or null while it may still sell. */
-  readItemEnding?: (store: StoreCredentials, itemId: string) => Promise<string | null>;
+  /** The item's state on the marketplace, or null when it is not the store's. */
+  readItemState?: (store: StoreCredentials, itemId: string) => Promise<MarketplaceItemState | null>;
 }
 
 export interface NoticeDependencies {
@@ -63,6 +66,7 @@ export type NoticeOutcome =
   | "question_outside_sellbridge"
   | "question_gone"
   | "item_ended"
+  | "item_held"
   | "item_live"
   | "item_outside_sellbridge";
 
@@ -100,6 +104,7 @@ const QUESTION_OUTSIDE_NOTE = "Pergunta de um anúncio publicado fora do SellBri
 const QUESTION_GONE_NOTE = "Pergunta apagada no marketplace";
 const ITEM_OUTSIDE_NOTE = "Anúncio sem publicação no ar no SellBridge";
 const ITEM_LIVE_NOTE = "Anúncio segue no ar no marketplace";
+const ITEM_HELD_NOTE = "Anúncio pausado ou em revisão no marketplace";
 
 /** Notifications are unsigned: each marketplace call spends the store's own quota. */
 async function spendStoreQuota(run: StoreRun): Promise<void> {
@@ -277,16 +282,50 @@ async function handleNoticeFailure(
   throw error;
 }
 
-type ReadItemEnding = NonNullable<NoticeReaders["readItemEnding"]>;
+type ReadItemState = NonNullable<NoticeReaders["readItemState"]>;
+type LiveTarget = { id: string; tenantId: string };
+
+async function endTargets(run: NoticeRun, targets: LiveTarget[], reason: string): Promise<void> {
+  for (const target of targets) {
+    const ended = await markTargetListingEnded(run.dependencies.database, target.id, reason);
+    logger.info("listing.ended_on_marketplace", {
+      tenantId: target.tenantId,
+      listingTargetId: target.id,
+      ended,
+    });
+  }
+}
+
+/** Mirrors a pause or review of the marketplace, and lifts it once the item sells again. */
+async function mirrorHolds(
+  run: NoticeRun,
+  targets: LiveTarget[],
+  state: Exclude<MarketplaceItemState, { kind: "ended" }>,
+): Promise<void> {
+  for (const target of targets) {
+    const changed =
+      state.kind === "held"
+        ? await markTargetHeldByMarketplace(run.dependencies.database, target.id, state.reason)
+        : await releaseTargetHeldByMarketplace(run.dependencies.database, target.id);
+    if (changed) {
+      logger.info("listing.marketplace_hold_changed", {
+        tenantId: target.tenantId,
+        listingTargetId: target.id,
+        held: state.kind === "held",
+      });
+    }
+  }
+}
 
 /**
  * An item notification fires on any change of the item, SellBridge's own updates included: the
  * marketplace is read only when the item is one of the store's publications on the air. A closed
  * or deleted item ends them, so they leave "No ar", lose "Ver anúncio" and can be published again.
+ * A pause or review there shows them paused with that reason until the item sells again.
  */
 async function syncItemNotice(
   run: NoticeRun,
-  readItemEnding: ReadItemEnding,
+  readItemState: ReadItemState,
   itemId: string,
 ): Promise<NoticeOutcome> {
   const { database } = run.dependencies;
@@ -300,29 +339,31 @@ async function syncItemNotice(
     return "item_outside_sellbridge";
   }
   await spendStoreQuota(run);
-  const reason = await readItemEnding(run.credentials, itemId);
-  if (reason === null) {
+  const state = await readItemState(run.credentials, itemId);
+  if (state === null) {
     await markWebhookProcessed(database, webhookEventId, ITEM_LIVE_NOTE);
     return "item_live";
   }
-  for (const target of targets) {
-    const ended = await markTargetListingEnded(database, target.id, reason);
-    logger.info("listing.ended_on_marketplace", {
-      tenantId: target.tenantId,
-      listingTargetId: target.id,
-      ended,
-    });
+  if (state.kind === "ended") {
+    await endTargets(run, targets, state.reason);
+    await markWebhookProcessed(database, webhookEventId);
+    return "item_ended";
   }
-  await markWebhookProcessed(database, webhookEventId);
-  return "item_ended";
+  await mirrorHolds(run, targets, state);
+  if (state.kind === "held") {
+    await markWebhookProcessed(database, webhookEventId, ITEM_HELD_NOTE);
+    return "item_held";
+  }
+  await markWebhookProcessed(database, webhookEventId, ITEM_LIVE_NOTE);
+  return "item_live";
 }
 
 /** The webhook processor only hands over an item notice while items are read. */
-function requireItemReader(dependencies: NoticeDependencies): ReadItemEnding {
-  if (dependencies.readers.readItemEnding === undefined) {
+function requireItemReader(dependencies: NoticeDependencies): ReadItemState {
+  if (dependencies.readers.readItemState === undefined) {
     throw new UnrecoverableError("Leitura de anúncios desligada");
   }
-  return dependencies.readers.readItemEnding;
+  return dependencies.readers.readItemState;
 }
 
 /** The webhook processor only hands over a question notice while questions are on. */

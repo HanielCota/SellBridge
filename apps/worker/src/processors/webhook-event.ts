@@ -212,7 +212,7 @@ async function processNotice(
   if (notice.kind === "question" && dependencies.notices.readQuestion === undefined) {
     return null;
   }
-  if (notice.kind === "item" && dependencies.notices.readItemEnding === undefined) {
+  if (notice.kind === "item" && dependencies.notices.readItemState === undefined) {
     return null;
   }
   const resolution = await resolveEventStore(dependencies, event, notice.externalShopId);

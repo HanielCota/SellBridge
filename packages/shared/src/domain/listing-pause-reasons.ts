@@ -12,6 +12,8 @@ export const LISTING_PAUSE_REASONS = [
   "store_supplier_changed",
   "price_below_floor",
   "removal_refused",
+  "marketplace_paused",
+  "marketplace_review",
 ] as const;
 
 export type ListingPauseReason = (typeof LISTING_PAUSE_REASONS)[number];
@@ -28,7 +30,27 @@ export const LISTING_PAUSE_REASON_LABELS: Readonly<Record<ListingPauseReason, st
   price_below_floor:
     "Pausado porque o preço não cobre o custo e as taxas. Ajuste o preço para reativar.",
   removal_refused: "Pausado porque a loja não deixou excluir. O motivo está abaixo.",
+  marketplace_paused:
+    "Pausado no Mercado Livre. Veja o motivo no anúncio de lá; volta sozinho quando reativar.",
+  marketplace_review:
+    "Pausado pelo Mercado Livre, que está revisando o anúncio. Volta sozinho quando ele liberar.",
 };
+
+/**
+ * Pauses the marketplace itself put on the item. SellBridge only mirrors them: the stock keeps
+ * syncing, so the item comes back with units the moment the marketplace releases it.
+ */
+export const MARKETPLACE_HOLD_REASONS = [
+  "marketplace_paused",
+  "marketplace_review",
+] as const satisfies readonly ListingPauseReason[];
+
+export type MarketplaceHoldReason = (typeof MARKETPLACE_HOLD_REASONS)[number];
+
+/** Whether the pause is one the marketplace holds, not one SellBridge or the reseller set. */
+export function isMarketplaceHold(reason: string | null): boolean {
+  return MARKETPLACE_HOLD_REASONS.some((hold) => hold === reason);
+}
 
 /** A stored reason, or null when there is none or it is not one this version knows. */
 export function readListingPauseReason(

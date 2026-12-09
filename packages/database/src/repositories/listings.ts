@@ -35,6 +35,10 @@ import {
 } from "../schema/index.ts";
 import type { ShopeeAttributeAnswer } from "@sellbridge/shared/shopee-attributes";
 import type { RefusalFixer } from "@sellbridge/shared/refusal-fixers";
+import {
+  MARKETPLACE_HOLD_REASONS,
+  type MarketplaceHoldReason,
+} from "@sellbridge/shared/listing-pause-reasons";
 import { notifyListingFailed } from "./notification-producers.ts";
 import { assertPrivateProductPublication } from "./private-product-publication.ts";
 import { publicationBlockedReason } from "./publication-completion.ts";
@@ -648,6 +652,60 @@ export async function markTargetListingEnded(
       await notifyListingFailed(transaction, row.listingTargetId, new Date());
     }
 
+    return updated.length > 0;
+  });
+}
+
+/**
+ * The marketplace paused the item or put it under review: a publication on the air shows it as
+ * paused with that reason. One SellBridge or the reseller paused keeps its own reason. Returns
+ * whether it changed.
+ */
+export async function markTargetHeldByMarketplace(
+  database: Database,
+  listingTargetId: string,
+  reason: MarketplaceHoldReason,
+): Promise<boolean> {
+  const updated = await database
+    .update(listingTargets)
+    .set({ status: "paused", pauseReason: reason })
+    .where(
+      and(
+        eq(listingTargets.id, listingTargetId),
+        eq(listingTargets.status, "published"),
+        eq(listingTargets.pauseRequested, false),
+      ),
+    )
+    .returning({ id: listingTargets.id });
+  return updated.length > 0;
+}
+
+/**
+ * The marketplace sells the item again: a publication it held goes back on the air, or stays
+ * paused with the reason a SellBridge rule imposes meanwhile. Returns whether it changed.
+ */
+export async function releaseTargetHeldByMarketplace(
+  database: Database,
+  listingTargetId: string,
+): Promise<boolean> {
+  return database.transaction(async (transaction) => {
+    const blockedReason = await publicationBlockedReason(transaction, listingTargetId);
+    const updated = await transaction
+      .update(listingTargets)
+      .set(
+        blockedReason === null
+          ? { status: "published", pauseReason: null }
+          : { status: "paused", pauseReason: blockedReason },
+      )
+      .where(
+        and(
+          eq(listingTargets.id, listingTargetId),
+          eq(listingTargets.status, "paused"),
+          eq(listingTargets.pauseRequested, false),
+          inArray(listingTargets.pauseReason, [...MARKETPLACE_HOLD_REASONS]),
+        ),
+      )
+      .returning({ id: listingTargets.id });
     return updated.length > 0;
   });
 }

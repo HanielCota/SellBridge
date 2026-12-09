@@ -15,7 +15,7 @@ import {
   readMercadoLivreSaleInvoice,
   readMercadoLivreSalePayments,
   readMercadoLivreClaim,
-  readMercadoLivreItemEnding,
+  readMercadoLivreItemState,
   readMercadoLivreQuestion,
   searchMercadoLivreUnansweredQuestions,
   sendMercadoLivreSaleInvoice,
@@ -568,7 +568,7 @@ function mercadoLivreNoticeReaders(config: MercadoLivreConfig): NoticeReaders {
     readShipping: async (store, externalOrderId) =>
       getMercadoLivreShipping(config, store, externalOrderId),
     readClaim: async (store, claimId) => readMercadoLivreClaim(config, store, claimId),
-    readItemEnding: async (store, itemId) => readMercadoLivreItemEnding(config, store, itemId),
+    readItemState: async (store, itemId) => readMercadoLivreItemState(config, store, itemId),
   };
 }
 
