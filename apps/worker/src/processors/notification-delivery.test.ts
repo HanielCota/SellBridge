@@ -160,9 +160,28 @@ describe("notification-delivery processor", () => {
     });
   });
 
-  it("closes a queued e-mail of a bell-only notice without sending it", async () => {
+  it("sends the e-mail of a reseller notice the person turned on", async () => {
     const sent: OutgoingEmail[] = [];
-    await queue("processor:bell-only", "email", "store_expired");
+    await queue("processor:opted-in", "email", "store_expired");
+    const process = createNotificationDeliveryProcessor({
+      database,
+      appUrl: "https://app.sellbridge.test",
+      sendEmail: async (email) => {
+        sent.push(email);
+      },
+      tenantId,
+    });
+
+    const summary = await process();
+
+    expect(summary).toMatchObject({ sent: 1 });
+    expect(sent).toHaveLength(1);
+    expect((await rowOf("processor:opted-in"))?.status).toBe("sent");
+  });
+
+  it("closes a queued e-mail of a team-only notice without sending it", async () => {
+    const sent: OutgoingEmail[] = [];
+    await queue("processor:bell-only", "email", "ticket_created");
     const process = createNotificationDeliveryProcessor({
       database,
       appUrl: "https://app.sellbridge.test",

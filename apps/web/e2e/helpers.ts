@@ -303,7 +303,7 @@ export async function fillBillingHolder(page: Page, fullName = "Revendedor Teste
   await page.getByRole("button", { name: "Continuar" }).click();
 }
 
-/** Picks a supplier in the onboarding picker: search by name, then choose its card. */
+/** Picks a supplier in the supplier picker: search by name, then choose its card. */
 export async function pickSupplier(page: Page, supplierName: string): Promise<void> {
   await page.getByLabel("Buscar fornecedor por nome, nicho ou produto").fill(supplierName);
   await page
@@ -314,17 +314,23 @@ export async function pickSupplier(page: Page, supplierName: string): Promise<vo
 }
 
 /**
- * Fills the first-visit onboarding: holder step (name and a fresh CPF), then the supplier of the
- * first shop, and continues.
+ * Fills the first-visit onboarding (the holder: name and a fresh CPF) and continues. The supplier
+ * is chosen per store, right after connecting it: see `chooseConnectedStoreSupplier`.
  */
-export async function completeOnboarding(
+export async function completeOnboarding(page: Page): Promise<void> {
+  await fillBillingHolder(page);
+}
+
+/** A store just connected without a supplier: the stores page asks it, and this answers. */
+export async function chooseConnectedStoreSupplier(
   page: Page,
   supplierName = "BH Beauty Distribuidora",
 ): Promise<void> {
-  await fillBillingHolder(page);
-  await expect(page.getByText("Etapa 2 de 2 · Fornecedor")).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: /^Escolha o fornecedor de / });
+  await expect(dialog).toBeVisible({ timeout: 20_000 });
   await pickSupplier(page, supplierName);
-  await page.getByRole("button", { name: "Salvar fornecedor" }).click();
+  await dialog.getByRole("button", { name: "Usar este fornecedor", exact: true }).click();
+  await expect(dialog).toBeHidden({ timeout: 20_000 });
 }
 
 /**

@@ -3,10 +3,14 @@ import {
   billingLimits,
   FREE_SALE_LIMIT,
   FREE_SALES_EXHAUSTED_MESSAGE,
+  freeSalesEndedByStore,
+  STORE_FREE_SALES_USED_MESSAGE,
+  type BillingAccessInput,
   type BillingPlanId,
   type BillingRules,
 } from "@sellbridge/shared/billing";
 import { and, eq, count, isNotNull, ne, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { forbiddenError } from "@sellbridge/shared/errors";
 import type { Database, DatabaseExecutor } from "../client.ts";
 import { findLojaProntaBenefit } from "./loja-pronta.ts";
@@ -14,6 +18,7 @@ import {
   billingAccounts,
   billingCourtesies,
   billingEvents,
+  freeSaleShopUses,
   member,
   organization,
   user,
@@ -118,8 +123,105 @@ async function freeSaleSlotsInUse(database: DatabaseExecutor, tenantId: string) 
   return new Set(rows.flatMap((row) => (row.slot === null ? [] : [row.slot])));
 }
 
+/** The tenant's connected marketplace stores; a manual channel carries the tenant id, never shared. */
+function connectedStoresOf(tenantId: string) {
+  return and(
+    eq(storeConnections.tenantId, tenantId),
+    eq(storeConnections.manual, false),
+    ne(storeConnections.status, "disconnected"),
+  );
+}
+
+/** Free sales the tenant's stores took in workspaces that still exist. */
+async function freeSalesOfStoresInOtherTenants(database: DatabaseExecutor, tenantId: string) {
+  const otherStore = alias(storeConnections, "other_store");
+  const [row] = await database
+    .select({ used: count() })
+    .from(storeConnections)
+    .innerJoin(
+      otherStore,
+      and(
+        eq(otherStore.marketplace, storeConnections.marketplace),
+        eq(otherStore.externalShopId, storeConnections.externalShopId),
+        ne(otherStore.tenantId, tenantId),
+      ),
+    )
+    .innerJoin(orders, eq(orders.storeConnectionId, otherStore.id))
+    .where(and(connectedStoresOf(tenantId), isNotNull(orders.freeSaleSlot)));
+  return row?.used ?? 0;
+}
+
+/** Free sales the tenant's stores took in workspaces deleted since (see `freeSaleShopUses`). */
+async function freeSalesOfStoresInDeletedTenants(database: DatabaseExecutor, tenantId: string) {
+  const [row] = await database
+    .select({ used: sql`coalesce(sum(${freeSaleShopUses.salesUsed}), 0)`.mapWith(Number) })
+    .from(storeConnections)
+    .innerJoin(
+      freeSaleShopUses,
+      and(
+        eq(freeSaleShopUses.marketplace, storeConnections.marketplace),
+        eq(freeSaleShopUses.externalShopId, storeConnections.externalShopId),
+      ),
+    )
+    .where(connectedStoresOf(tenantId));
+  return row?.used ?? 0;
+}
+
+/** The free offer is once per store: what the tenant's stores already used in other accounts. */
+async function freeSalesUsedElsewhere(database: DatabaseExecutor, tenantId: string) {
+  const [inOtherTenants, inDeletedTenants] = await Promise.all([
+    freeSalesOfStoresInOtherTenants(database, tenantId),
+    freeSalesOfStoresInDeletedTenants(database, tenantId),
+  ]);
+  return Math.min(FREE_SALE_LIMIT, inOtherTenants + inDeletedTenants);
+}
+
 async function billingFreeSalesUsed(database: DatabaseExecutor, tenantId: string) {
-  return (await freeSaleSlotsInUse(database, tenantId)).size;
+  const [inUse, elsewhere] = await Promise.all([
+    freeSaleSlotsInUse(database, tenantId),
+    freeSalesUsedElsewhere(database, tenantId),
+  ]);
+  return { used: Math.min(FREE_SALE_LIMIT, inUse.size + elsewhere), elsewhere };
+}
+
+/**
+ * Keeps, per marketplace store, the free sales a workspace about to be deleted took, so the
+ * store brings them along to the next workspace that connects it.
+ */
+export async function keepFreeSalesOfDeletedTenantStores(
+  database: DatabaseExecutor,
+  tenantId: string,
+): Promise<void> {
+  const used = await database
+    .select({
+      marketplace: storeConnections.marketplace,
+      externalShopId: storeConnections.externalShopId,
+      salesUsed: count(),
+    })
+    .from(orders)
+    .innerJoin(storeConnections, eq(orders.storeConnectionId, storeConnections.id))
+    .where(
+      and(
+        eq(orders.tenantId, tenantId),
+        eq(storeConnections.manual, false),
+        isNotNull(orders.freeSaleSlot),
+      ),
+    )
+    .groupBy(storeConnections.marketplace, storeConnections.externalShopId);
+  if (used.length === 0) {
+    return;
+  }
+  await database
+    .insert(freeSaleShopUses)
+    .values(
+      used.map((store) => ({ ...store, salesUsed: Math.min(FREE_SALE_LIMIT, store.salesUsed) })),
+    )
+    .onConflictDoUpdate({
+      target: [freeSaleShopUses.marketplace, freeSaleShopUses.externalShopId],
+      set: {
+        salesUsed: sql`least(${FREE_SALE_LIMIT}, ${freeSaleShopUses.salesUsed} + excluded.sales_used)`,
+      },
+    });
 }
 
 /**
@@ -128,8 +230,11 @@ async function billingFreeSalesUsed(database: DatabaseExecutor, tenantId: string
  */
 export async function nextFreeSaleSlot(database: DatabaseExecutor, tenantId: string) {
   await lockBillingTenant(database, tenantId);
-  const inUse = await freeSaleSlotsInUse(database, tenantId);
-  const free = Array.from({ length: FREE_SALE_LIMIT }, (_, index) => index + 1).find(
+  const [inUse, elsewhere] = await Promise.all([
+    freeSaleSlotsInUse(database, tenantId),
+    freeSalesUsedElsewhere(database, tenantId),
+  ]);
+  const free = Array.from({ length: FREE_SALE_LIMIT - elsewhere }, (_, index) => index + 1).find(
     (slot) => !inUse.has(slot),
   );
   return free ?? null;
@@ -141,20 +246,20 @@ export async function findBillingAccessInput(
   rules: BillingRules,
   lockedTenantCreatedAt?: Date,
 ) {
-  const [tenantCreatedAt, account, courtesy, freeSalesUsed, lojaProntaExpiresAt] =
-    await Promise.all([
-      lockedTenantCreatedAt ?? findBillingTenantCreatedAt(database, tenantId),
-      getBillingAccount(database, tenantId),
-      getBillingCourtesy(database, tenantId),
-      billingFreeSalesUsed(database, tenantId),
-      findLojaProntaBenefit(database, tenantId),
-    ]);
+  const [tenantCreatedAt, account, courtesy, freeSales, lojaProntaExpiresAt] = await Promise.all([
+    lockedTenantCreatedAt ?? findBillingTenantCreatedAt(database, tenantId),
+    getBillingAccount(database, tenantId),
+    getBillingCourtesy(database, tenantId),
+    billingFreeSalesUsed(database, tenantId),
+    findLojaProntaBenefit(database, tenantId),
+  ]);
   return {
     subscription: account,
     courtesy,
     tenantCreatedAt,
     transition: rules.transition,
-    freeSalesUsed,
+    freeSalesUsed: freeSales.used,
+    freeSalesUsedElsewhere: freeSales.elsewhere,
     lojaProntaExpiresAt,
   };
 }
@@ -177,11 +282,19 @@ export async function assertBillingSaleAccess(
   const access = billingAccess(input);
   if (access.kind === "none") {
     throw forbiddenError(
-      input.freeSalesUsed === FREE_SALE_LIMIT
-        ? FREE_SALES_EXHAUSTED_MESSAGE
-        : "Para continuar com novas vendas, regularize seu plano em Assinatura.",
+      freeSalesEndedMessage(input) ??
+        "Para continuar com novas vendas, regularize seu plano em Assinatura.",
     );
   }
+}
+
+function freeSalesEndedMessage(input: BillingAccessInput): string | null {
+  if (input.freeSalesUsed !== FREE_SALE_LIMIT) {
+    return null;
+  }
+  return freeSalesEndedByStore(input)
+    ? STORE_FREE_SALES_USED_MESSAGE
+    : FREE_SALES_EXHAUSTED_MESSAGE;
 }
 
 /**

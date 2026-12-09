@@ -87,7 +87,7 @@ function stepStateOf(progress: SetupProgress, step: SetupStep, next: SetupStep):
 }
 
 function ChecklistStep({ step, state }: { step: SetupStep; state: StepState }) {
-  const editable = state === "done" && (step.key === "hasHolder" || step.key === "hasSupplier");
+  const editable = state === "done" && step.key === "hasHolder";
   return (
     <li
       aria-current={state === "now" ? "step" : undefined}

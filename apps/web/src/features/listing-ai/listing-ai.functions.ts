@@ -27,6 +27,13 @@ export const requestListingAiDescription = createServerFn({ method: "POST" })
     requestListingAiDraftForTenant(context.tenantId, { ...data, kind: "description", position: 0 }),
   );
 
+export const requestListingAiTitle = createServerFn({ method: "POST" })
+  .middleware([tenantMiddleware])
+  .validator(z.object({ productId: z.uuid() }))
+  .handler(async ({ context, data }) =>
+    requestListingAiDraftForTenant(context.tenantId, { ...data, kind: "title", position: 0 }),
+  );
+
 export const startAutomaticListingAiDrafts = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware])
   .validator(z.object({ productId: z.uuid() }))

@@ -1,22 +1,13 @@
-import { ArrowRightUpIcon, Buildings2Icon } from "@/components/icons/solar";
+import { ArrowRightUpIcon } from "@/components/icons/solar";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { Icon } from "@/components/icons/icon";
-import { SupplierLogo } from "@/components/suppliers/supplier-logo";
 import { Button } from "@/components/ui/button";
 import { newStoreBlockCopy, type NewStoreBlock } from "@/features/billing/new-store-block";
 import type { MarketplaceOption } from "@/features/stores/stores.functions";
 import { useTabProfileLink } from "@/lib/tab-profile";
 import { cn } from "@/lib/utils";
 import { MarketplaceMark } from "./marketplace-mark";
-
-/** The supplier the shop about to be connected will sell. */
-export interface NewStoreSupplier {
-  id: string;
-  name: string;
-  logoUrl: string | null;
-  place: string;
-}
 
 /**
  * The marketplace signs in with the account already open in the browser and offers no way to
@@ -31,74 +22,13 @@ const DESCRIPTIONS: Readonly<Record<string, string>> = {
   tiktok_shop: "Entre com a conta da sua loja no TikTok Shop.",
 };
 
-function startUrl(marketplace: string, supplier: NewStoreSupplier): string {
-  return `/api/oauth/${marketplace}/start?fornecedor=${supplier.id}`;
-}
-
-function StepHeading({ number, title, done }: { number: number; title: string; done: boolean }) {
-  return (
-    <div className="flex items-center gap-2.5">
-      <span
-        aria-hidden="true"
-        className={cn(
-          "flex size-6 shrink-0 items-center justify-center rounded-full text-footnote font-semibold",
-          done ? "bg-brand text-brand-ink" : "bg-muted text-muted-foreground",
-        )}
-      >
-        {number}
-      </span>
-      <h3 className="text-subhead font-semibold tracking-tight">{title}</h3>
-    </div>
-  );
-}
-
-/** Step one: which supplier the new shop sells, and the way to pick another. */
-function SupplierStep({
-  supplier,
-  onChooseSupplier,
-}: {
-  supplier: NewStoreSupplier | null;
-  onChooseSupplier: () => void;
-}) {
-  return (
-    <div className="space-y-3">
-      <StepHeading number={1} title="Fornecedor" done={supplier !== null} />
-      <div className="flex items-center gap-3.5 rounded-2xl bg-muted/60 p-3.5">
-        {supplier === null ? (
-          // No supplier yet: the supplier's icon in a dashed slot, so the empty state reads as
-          // "pick one here" instead of a blank square.
-          <span
-            className="flex size-11 shrink-0 items-center justify-center rounded-xl border border-dashed border-muted-foreground/40 text-muted-foreground max-sm:hidden"
-            aria-hidden="true"
-          >
-            <Icon icon={Buildings2Icon} className="size-5" />
-          </span>
-        ) : (
-          <SupplierLogo name={supplier.name} logoUrl={supplier.logoUrl} />
-        )}
-        <span className="min-w-0 flex-1">
-          <span className="block text-footnote text-muted-foreground">A nova loja vende</span>
-          <span className="block font-medium break-words">
-            {supplier === null ? "Nenhum fornecedor escolhido" : supplier.name}
-          </span>
-          {supplier === null ? null : (
-            <span className="block truncate text-footnote text-muted-foreground">
-              {supplier.place}
-            </span>
-          )}
-        </span>
-        <Button
-          type="button"
-          size="sm"
-          variant={supplier === null ? "default" : "outline"}
-          onClick={onChooseSupplier}
-          className="shrink-0"
-        >
-          {supplier === null ? "Escolher" : "Trocar"}
-        </Button>
-      </div>
-    </div>
-  );
+/**
+ * The supplier is chosen after the shop is connected; it rides along only when the reseller already
+ * picked one (a supplier's invitation link, or the onboarding choice of an older account).
+ */
+function startUrl(marketplace: string, supplierId: string | null): string {
+  const base = `/api/oauth/${marketplace}/start`;
+  return supplierId === null ? base : `${base}?fornecedor=${supplierId}`;
 }
 
 const TILE = "flex min-h-32 flex-col gap-3 rounded-2xl p-4 ring-1 ring-border ring-inset";
@@ -129,37 +59,38 @@ function TileIdentity({
 /** A marketplace the seller can authorize now: the whole tile is the link. */
 function ConnectTile({
   option,
-  supplier,
+  supplierId,
 }: {
   option: MarketplaceOption;
-  supplier: NewStoreSupplier;
+  supplierId: string | null;
 }) {
   const withProfile = useTabProfileLink();
   return (
-    <li>
+    <li
+      className={cn(
+        TILE,
+        "group relative h-full bg-card transition-[box-shadow,background-color] duration-150 hover:bg-muted/40 hover:ring-foreground/20 has-[a:focus-visible]:ring-3 has-[a:focus-visible]:ring-ring/50 has-[a:active]:scale-[0.99] motion-reduce:has-[a:active]:scale-100",
+      )}
+    >
+      <TileIdentity option={option} note={DESCRIPTIONS[option.id]} />
+      {/* The link's area covers the whole tile; its name keeps the visible "Conectar" first. */}
       <a
-        href={withProfile(startUrl(option.id, supplier))}
-        aria-label={`Conectar ${option.label}`}
-        className={cn(
-          TILE,
-          "group h-full bg-card outline-none transition-[box-shadow,background-color] duration-150 hover:bg-muted/40 hover:ring-foreground/20 focus-visible:ring-3 focus-visible:ring-ring/50 active:scale-[0.99] motion-reduce:active:scale-100",
-        )}
+        href={withProfile(startUrl(option.id, supplierId))}
+        className="mt-auto inline-flex h-9 items-center gap-1.5 self-start rounded-[0.625rem] bg-brand/15 px-3 text-sm font-semibold text-brand-text outline-none transition-colors duration-150 after:absolute after:inset-0 after:rounded-2xl group-hover:bg-brand/25 motion-reduce:transition-none"
       >
-        <TileIdentity option={option} note={DESCRIPTIONS[option.id]} />
-        <span className="mt-auto inline-flex h-9 items-center gap-1.5 self-start rounded-[0.625rem] bg-brand/15 px-3 text-sm font-semibold text-brand-text transition-colors duration-150 group-hover:bg-brand/25 motion-reduce:transition-none">
-          <span>Conectar</span>
-          <Icon
-            icon={ArrowRightUpIcon}
-            className="size-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none"
-            aria-hidden="true"
-          />
-        </span>
+        <span>Conectar</span>
+        <span className="sr-only"> {option.label}</span>
+        <Icon
+          icon={ArrowRightUpIcon}
+          className="size-4 transition-transform duration-150 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none"
+          aria-hidden="true"
+        />
       </a>
     </li>
   );
 }
 
-/** The same tile without the link: waiting for a supplier or coming soon. */
+/** The same tile without the link: coming soon. */
 function QuietTile({ option, note }: { option: MarketplaceOption; note: string }) {
   return (
     <li className={cn(TILE, "bg-muted/30 text-muted-foreground")}>
@@ -170,37 +101,33 @@ function QuietTile({ option, note }: { option: MarketplaceOption; note: string }
 
 function MarketplaceTile({
   option,
-  supplier,
+  supplierId,
 }: {
   option: MarketplaceOption;
-  supplier: NewStoreSupplier | null;
+  supplierId: string | null;
 }) {
   if (!option.available) {
     return <QuietTile option={option} note="Em breve" />;
   }
-  if (supplier === null) {
-    return <QuietTile option={option} note="Escolha o fornecedor primeiro" />;
-  }
-  return <ConnectTile option={option} supplier={supplier} />;
+  return <ConnectTile option={option} supplierId={supplierId} />;
 }
 
-/** Step two: the marketplaces, available ones first. */
-function MarketplaceStep({
+/** The marketplaces, available ones first. */
+function MarketplaceTiles({
   marketplaces,
-  supplier,
+  supplierId,
 }: {
   marketplaces: readonly MarketplaceOption[];
-  supplier: NewStoreSupplier | null;
+  supplierId: string | null;
 }) {
   const ordered = marketplaces.toSorted(
     (left, right) => Number(right.available) - Number(left.available),
   );
   return (
     <div className="space-y-3">
-      <StepHeading number={2} title="Marketplace" done={false} />
       <ul className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] gap-3">
         {ordered.map((option) => (
-          <MarketplaceTile key={option.id} option={option} supplier={supplier} />
+          <MarketplaceTile key={option.id} option={option} supplierId={supplierId} />
         ))}
       </ul>
       <p className="text-footnote text-muted-foreground">{OTHER_ACCOUNT_HINT}</p>
@@ -222,26 +149,16 @@ function PlanRequired({ block }: { block: NewStoreBlock }) {
 
 export interface ConnectStoreProps {
   marketplaces: readonly MarketplaceOption[];
-  supplier: NewStoreSupplier | null;
-  onChooseSupplier: () => void;
+  /** A supplier the reseller already picked, carried to the new shop; null to choose it after. */
+  supplierId: string | null;
   /** Set when the plan holds no new store: the marketplaces give way to the plans. */
   planBlock: NewStoreBlock | null;
 }
 
-/** A new store in two steps: the supplier it sells, then the marketplace account to authorize. */
-export function ConnectStore({
-  marketplaces,
-  supplier,
-  onChooseSupplier,
-  planBlock,
-}: ConnectStoreProps) {
+/** A new store: the marketplace account to authorize. Its supplier is chosen once it is connected. */
+export function ConnectStore({ marketplaces, supplierId, planBlock }: ConnectStoreProps) {
   if (planBlock !== null) {
     return <PlanRequired block={planBlock} />;
   }
-  return (
-    <div className="space-y-6">
-      <SupplierStep supplier={supplier} onChooseSupplier={onChooseSupplier} />
-      <MarketplaceStep marketplaces={marketplaces} supplier={supplier} />
-    </div>
-  );
+  return <MarketplaceTiles marketplaces={marketplaces} supplierId={supplierId} />;
 }

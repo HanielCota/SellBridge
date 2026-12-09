@@ -1,6 +1,9 @@
 import { Icon } from "@/components/icons/icon";
 import { LayersIcon } from "@/components/icons/solar";
-import type { StoreCatalogProduct } from "@sellbridge/database/repositories";
+import type {
+  SellableCatalogProduct,
+  StoreCatalogProduct,
+} from "@sellbridge/database/repositories";
 import {
   DEFAULT_SELLABLE_PRODUCT_SORT,
   SELLABLE_PRODUCT_SORT_LABELS,
@@ -15,6 +18,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { BulkPublishDialog } from "@/components/catalog/bulk-publish-dialog";
 import { initialGroupDrafts } from "@/features/catalog/bulk-group-drafts";
+import { getCatalogModelMembers } from "@/features/catalog/catalog.functions";
 import {
   CatalogStorePicker,
   catalogDescription,
@@ -197,10 +201,12 @@ function ProductGrid({
   data,
   selection,
   loadingNext,
+  onPublishModel,
 }: {
   data: CatalogData;
   selection: Selection<StoreCatalogProduct>;
   loadingNext: boolean;
+  onPublishModel: (product: StoreCatalogProduct) => void;
 }) {
   const channels = catalogChannels(data);
   const search = Route.useSearch();
@@ -231,6 +237,7 @@ function ProductGrid({
               channels={channels}
               selected={selection.isSelected(product.id)}
               onSelectedChange={(isSelected) => select(product, isSelected)}
+              onPublishModel={() => onPublishModel(product)}
             />
           </li>
         ))}
@@ -297,15 +304,23 @@ function NoProducts() {
  * ("Produto 2 de 5"). Sizes and colours of one product still go through the dialog first, where
  * they join into one listing.
  */
-function usePublishSelected(openGroupingDialog: () => void) {
+function usePublishSelected(openGroupingDialog: (products: SellableCatalogProduct[]) => void) {
   const navigate = useNavigate();
-  return (products: readonly StoreCatalogProduct[]) => {
+  return async (products: readonly StoreCatalogProduct[]) => {
     const [first] = products;
     if (first === undefined) {
       return;
     }
+    const modelIds = [
+      ...new Set(products.flatMap((product) => (product.model === null ? [] : product.model.id))),
+    ];
+    if (modelIds.length > 0) {
+      const members = await getCatalogModelMembers({ data: { modelIds } });
+      openGroupingDialog([...products.filter((product) => product.model === null), ...members]);
+      return;
+    }
     if (initialGroupDrafts(products).length > 0) {
-      openGroupingDialog();
+      openGroupingDialog([...products]);
       return;
     }
     void navigate({
@@ -315,6 +330,31 @@ function usePublishSelected(openGroupingDialog: () => void) {
   };
 }
 
+/** The publish dialog's products, loaded (a model card's colours and sizes) before it opens. */
+function usePublishDialog() {
+  const [isPublishing, setIsPublishing] = useState(false);
+  const [dialogProducts, setDialogProducts] = useState<SellableCatalogProduct[]>([]);
+  const [isOpening, setIsOpening] = useState(false);
+  const startPublishing = usePublishSelected((products) => {
+    setDialogProducts(products);
+    setIsPublishing(true);
+  });
+  async function startQueue(products: readonly StoreCatalogProduct[]) {
+    if (isOpening) {
+      return;
+    }
+    setIsOpening(true);
+    try {
+      await startPublishing(products);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setIsOpening(false);
+    }
+  }
+  return { isPublishing, setIsPublishing, dialogProducts, isOpening, startQueue };
+}
+
 /**
  * The selection lives above the grid, so it survives a search with no results and the
  * products picked on other pages can still be published.
@@ -322,8 +362,8 @@ function usePublishSelected(openGroupingDialog: () => void) {
 function CatalogResults({ data, loadingNext }: { data: CatalogData; loadingNext: boolean }) {
   const search = Route.useSearch();
   const selection = useSelection(productId, { limit: MAX_BULK_PUBLISH });
-  const [isPublishing, setIsPublishing] = useState(false);
-  const startQueue = usePublishSelected(() => setIsPublishing(true));
+  const { isPublishing, setIsPublishing, dialogProducts, isOpening, startQueue } =
+    usePublishDialog();
   const { items, total, totalPages } = data.products;
   // A page past the end (old link, products gone) jumps to the last page that has products.
   if (items.length === 0 && total > 0 && search.page > totalPages) {
@@ -342,7 +382,12 @@ function CatalogResults({ data, loadingNext }: { data: CatalogData; loadingNext:
       {items.length === 0 ? (
         <NoProducts />
       ) : (
-        <ProductGrid data={data} selection={selection} loadingNext={loadingNext} />
+        <ProductGrid
+          data={data}
+          selection={selection}
+          loadingNext={loadingNext}
+          onPublishModel={(product) => void startQueue([product])}
+        />
       )}
       <SelectionBar
         label="Produtos selecionados"
@@ -351,9 +396,13 @@ function CatalogResults({ data, loadingNext }: { data: CatalogData; loadingNext:
         onClear={selection.clear}
       >
         <Hint label={ACTION_ICONS.publish.hint} openOnTap={false}>
-          <Button size="sm" onClick={() => startQueue([...selection.selected.values()])}>
+          <Button
+            size="sm"
+            disabled={isOpening}
+            onClick={() => void startQueue([...selection.selected.values()])}
+          >
             <Icon icon={PublishIcon} aria-hidden="true" />
-            Publicar selecionados
+            {isOpening ? "Abrindo..." : "Publicar selecionados"}
           </Button>
         </Hint>
       </SelectionBar>
@@ -361,7 +410,7 @@ function CatalogResults({ data, loadingNext }: { data: CatalogData; loadingNext:
         open={isPublishing}
         onOpenChange={setIsPublishing}
         onBatchDone={selection.clear}
-        products={[...selection.selected.values()]}
+        products={dialogProducts}
         stores={data.stores}
       />
     </>

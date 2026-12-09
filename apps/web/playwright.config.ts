@@ -97,16 +97,17 @@ export default defineConfig({
       testMatch: BILLING_SPECS,
     },
   ],
+  // The test harness intentionally starts two Vite processes with this shared configuration.
   webServer: [
     {
-      command: `pnpm exec vite dev --config e2e/vite.config.ts --port ${port} --strictPort`,
+      command: `pnpm exec vite dev --config e2e/vite.config.ts --port ${port} --strictPort --bypass-lock`,
       url: `${appUrl}/login`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,
       env: { APP_URL: appUrl, BETTER_AUTH_URL: appUrl, REDIS_URL: redisUrl },
     },
     {
-      command: `pnpm exec vite dev --config e2e/vite.config.ts --port ${billingPort} --strictPort`,
+      command: `pnpm exec vite dev --config e2e/vite.config.ts --port ${billingPort} --strictPort --bypass-lock`,
       url: `${billingUrl}/login`,
       reuseExistingServer: !process.env.CI,
       timeout: 120_000,

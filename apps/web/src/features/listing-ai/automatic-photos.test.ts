@@ -11,6 +11,7 @@ function photo(overrides: Partial<ListingAiDraftRow>): ListingAiDraftRow {
     status: "ready",
     failureReason: null,
     description: null,
+    title: null,
     ...overrides,
   };
 }
@@ -67,7 +68,7 @@ describe("offersOriginalPhoto", () => {
   it("stops offering the original cover once the AI made one", () => {
     const offered = offersOriginalPhoto({
       position: 0,
-      versions: [{ draftId: "a", attempt: 0, description: null }],
+      versions: [{ draftId: "a", attempt: 0, description: null, title: null }],
     });
 
     expect(offered).toBe(false);
@@ -82,7 +83,7 @@ describe("offersOriginalPhoto", () => {
   it("keeps the original on the other photos", () => {
     const offered = offersOriginalPhoto({
       position: 1,
-      versions: [{ draftId: "a", attempt: 1, description: null }],
+      versions: [{ draftId: "a", attempt: 1, description: null, title: null }],
     });
 
     expect(offered).toBe(true);

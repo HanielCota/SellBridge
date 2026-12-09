@@ -6,7 +6,7 @@ export interface SetupProgress {
   hasHolder: boolean;
   /** The saved holder sells with a CPF: the dashboard suggests opening an MEI. */
   sellsAsPerson?: boolean;
-  /** A supplier is chosen (the MVP sells only supplier products). */
+  /** A connected store has its supplier (the MVP sells only supplier products). */
   hasSupplier: boolean;
   productSourceMode?: ProductSourceMode | null;
   /** The signed-in person confirmed the e-mail: a new store waits for it (item 26.b). */
@@ -60,14 +60,6 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     estimatedMinutes: 1,
   },
   {
-    key: "hasSupplier",
-    title: "Escolha seu fornecedor",
-    description: "Quem guarda o estoque e envia os produtos aos seus compradores.",
-    to: "/onboarding",
-    cta: "Escolher fornecedor",
-    estimatedMinutes: 2,
-  },
-  {
     key: "hasVerifiedEmail",
     title: "Confirme seu e-mail",
     description: "Abra o link que enviamos. Ele libera a conexão de lojas.",
@@ -82,6 +74,14 @@ export const SETUP_STEPS: readonly SetupStep[] = [
     to: "/lojas",
     cta: "Conectar loja",
     estimatedMinutes: 3,
+  },
+  {
+    key: "hasSupplier",
+    title: "Escolha o fornecedor da loja",
+    description: "Quem guarda o estoque e envia os produtos aos seus compradores.",
+    to: "/lojas",
+    cta: "Escolher fornecedor",
+    estimatedMinutes: 2,
   },
   {
     key: "hasPublishedListing",
@@ -131,7 +131,7 @@ export function setupEtaLabel(progress: SetupProgress): string | null {
 
 /** Where saving a setup step leads: the next profile step, the next step's page, or back. */
 export type SetupStepExit =
-  | { kind: "profileStep"; step: "details" | "supplier" }
+  | { kind: "profileStep"; step: "details" }
   | { kind: "page"; to: SetupStep["to"] }
   | { kind: "origin"; href: string };
 
@@ -144,7 +144,6 @@ export function setupStepExit(
   from: string | undefined,
 ): SetupStepExit {
   if (next?.key === "hasHolder") return { kind: "profileStep", step: "details" };
-  if (next?.key === "hasSupplier") return { kind: "profileStep", step: "supplier" };
   if (next !== undefined) return { kind: "page", to: next.to };
   return { kind: "origin", href: from ?? "/dashboard" };
 }

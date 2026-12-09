@@ -4,6 +4,8 @@ import {
   CUSTOMER_STAGES,
   ISSUE_SEVERITY,
   issueRank,
+  isHelpIssueKind,
+  needsHelp,
   type CustomerHealth,
   type CustomerIssue,
   type CustomerStage,
@@ -80,13 +82,39 @@ export function countIssues(customers: readonly RankedCustomer[]): IssueCounts {
   };
 }
 
+/** Customers with a problem that stops them from selling: the "Precisam de ajuda" card. */
+export function countNeedingHelp(customers: readonly RankedCustomer[]): number {
+  return customers.filter((customer) => needsHelp(customer.health)).length;
+}
+
 /** Blocked accounts have no score and sink to the bottom of the health ranking. */
 function healthKey(customer: RankedCustomer): number {
   return customer.health.score ?? Number.POSITIVE_INFINITY;
 }
 
+function byScore(left: RankedCustomer, right: RankedCustomer): number {
+  return healthKey(left) - healthKey(right);
+}
+
+/**
+ * A missing first step lowers the score more than a broken store does, so the score alone would
+ * put stalled sign-ups above customers who cannot sell: real problems go first.
+ */
+function helpFirst(left: RankedCustomer, right: RankedCustomer): number {
+  return Number(needsHelp(right.health)) - Number(needsHelp(left.health)) || byScore(left, right);
+}
+
+/** Closest to finishing the first steps, then the newest sign-up. */
+function setupProgress(left: RankedCustomer, right: RankedCustomer): number {
+  return (
+    right.health.completedSteps - left.health.completedSteps ||
+    right.createdAt.getTime() - left.createdAt.getTime()
+  );
+}
+
 const COMPARATORS: Record<CustomerSort, (left: RankedCustomer, right: RankedCustomer) => number> = {
-  health: (left, right) => healthKey(left) - healthKey(right),
+  health: helpFirst,
+  setup: setupProgress,
   revenue: (left, right) => right.recentRevenueCents - left.recentRevenueCents,
   name: (left, right) => left.name.localeCompare(right.name, "pt-BR"),
   recent: (left, right) => right.createdAt.getTime() - left.createdAt.getTime(),
@@ -123,7 +151,10 @@ export function listIssueEntries(
     })),
   );
   const { kind } = options;
-  const matching = kind ? entries.filter((entry) => entry.issue.kind === kind) : entries;
+  // With no kind picked, the queue holds what "Precisam de ajuda" counts.
+  const matching = entries.filter((entry) =>
+    kind === undefined ? isHelpIssueKind(entry.issue.kind) : entry.issue.kind === kind,
+  );
   return matching.toSorted(
     (left, right) =>
       issueRank(left.issue.kind) - issueRank(right.issue.kind) ||
@@ -173,7 +204,7 @@ export function buildJourney(customers: readonly RankedCustomer[]): JourneyColum
   return CUSTOMER_STAGES.map((stage) => {
     const inStage = customers
       .filter((customer) => customer.health.stage === stage)
-      .toSorted(COMPARATORS.health);
+      .toSorted(byScore);
     return { stage, total: inStage.length, customers: inStage.slice(0, JOURNEY_COLUMN_LIMIT) };
   });
 }

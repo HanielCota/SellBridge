@@ -33,6 +33,7 @@ import { answersToSend, unansweredQuestions } from "@/features/listings/shopee-a
 import { productShopeeQuestionsQueryOptions } from "@/features/listings/shopee-questions.queries";
 import { aiPhotoPath, ListingAiCard } from "@/components/listing-ai/listing-ai-card";
 import { ListingAiDescription } from "@/components/listing-ai/listing-ai-description";
+import { ListingAiTitle } from "@/components/listing-ai/listing-ai-title";
 import { profitTone } from "@/components/listings/profit-split";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -787,6 +788,12 @@ function ListingTextFields({
             <FieldAside>
               <CharacterCount value={field.state.value} max={LISTING_TITLE_MAX_LENGTH} />
             </FieldAside>
+            <ListingAiTitle
+              productId={product.id}
+              currentTitle={field.state.value}
+              supplierTitle={product.title}
+              onUse={field.handleChange}
+            />
           </div>
         )}
       </form.Field>

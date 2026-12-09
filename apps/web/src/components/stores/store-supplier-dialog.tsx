@@ -1,6 +1,7 @@
 import { AddIcon, DangerTriangleIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { type PickableSupplier, SupplierPicker } from "@/components/onboarding/supplier-picker";
@@ -15,7 +16,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { StoreSupplierChangeImpact } from "@sellbridge/database/repositories";
+import type { StoreSupplierRemovalPreview } from "@sellbridge/database/repositories";
 import {
   addStoreSupplierFn,
   previewStoreSupplierRemovalFn,
@@ -52,13 +53,15 @@ export interface StoreSupplierChange {
 export interface StoreSupplierActions {
   add: (change: StoreSupplierChange) => Promise<unknown>;
   remove: (change: StoreSupplierChange) => Promise<unknown>;
-  previewRemoval: (change: StoreSupplierChange) => Promise<StoreSupplierChangeImpact>;
+  previewRemoval: (change: StoreSupplierChange) => Promise<StoreSupplierRemovalPreview>;
   /** Refreshes the screens that show the shop's suppliers. */
   refresh: () => Promise<unknown>;
   /** The query key root the removal preview lives under, so `refresh` drops it too. */
   previewKey: string;
   /** Who can reactivate the paused listings, after the removal note's "Nada é apagado:". */
   reactivateNote: string;
+  /** Opens the catalog of a shop that just got its first supplier; null where it does not apply. */
+  catalogLink: ((storeId: string) => void) | null;
 }
 
 type DialogView =
@@ -83,6 +86,7 @@ export function useInvalidateStores() {
 /** The seller managing the suppliers of their own shops. */
 export function useSellerSupplierActions(): StoreSupplierActions {
   const invalidate = useInvalidateStores();
+  const navigate = useNavigate();
   return {
     add: (change) => addStoreSupplierFn({ data: change }),
     remove: (change) => removeStoreSupplierFn({ data: change }),
@@ -90,6 +94,7 @@ export function useSellerSupplierActions(): StoreSupplierActions {
     refresh: invalidate,
     previewKey: "stores",
     reactivateNote: "se você adicionar o fornecedor de novo, pode reativar os anúncios.",
+    catalogLink: (storeId) => void navigate({ to: "/catalogo", search: { store: storeId } }),
   };
 }
 
@@ -190,8 +195,21 @@ function useAddSupplier(
     mutationFn: (supplier: PickableSupplier) =>
       actions.add({ storeConnectionId: target.storeId, supplierId: supplier.id }),
     onSuccess: async (_result, supplier) => {
+      const isFirst = target.suppliers.length === 0;
       await actions.refresh();
-      toast.success(`${supplier.name} adicionado a ${target.storeName}`);
+      // The shop's first supplier ends the setup of a new shop: what comes next is publishing.
+      toast.success(
+        `${supplier.name} adicionado a ${target.storeName}`,
+        isFirst && actions.catalogLink !== null
+          ? {
+              description: "Agora escolha os produtos dele para publicar nesta loja.",
+              action: {
+                label: "Abrir catálogo",
+                onClick: () => actions.catalogLink?.(target.storeId),
+              },
+            }
+          : undefined,
+      );
       onDone();
     },
   });
@@ -233,8 +251,9 @@ function AddSupplierView({
             : `Adicionar fornecedor a ${target.storeName}`}
         </DialogTitle>
         <DialogDescription>
-          Os produtos dele passam a poder ser publicados nesta loja. Os anúncios que a loja já tem
-          continuam iguais.
+          {isFirst
+            ? "É ele quem envia os pedidos desta loja aos compradores. Você pode trocar ou adicionar outro depois."
+            : "Os produtos dele passam a poder ser publicados nesta loja. Os anúncios que a loja já tem continuam iguais."}
         </DialogDescription>
       </DialogHeader>
       <SupplierPicker value={picked?.id ?? null} onChange={setPicked} />
@@ -246,7 +265,7 @@ function AddSupplierView({
           </p>
         )}
         <Button type="button" variant="ghost" onClick={onBack}>
-          {isFirst ? "Cancelar" : "Voltar"}
+          {isFirst ? "Escolher depois" : "Voltar"}
         </Button>
         <Button
           type="button"
@@ -257,19 +276,55 @@ function AddSupplierView({
             }
           }}
         >
-          {mutation.isPending ? "Adicionando…" : "Adicionar fornecedor"}
+          {addButtonLabel(isFirst, mutation.isPending)}
         </Button>
       </DialogFooter>
     </>
   );
 }
 
-/** What removing the supplier does to the shop's publications, before the seller confirms. */
+function addButtonLabel(isFirst: boolean, isPending: boolean): string {
+  if (isFirst) {
+    return isPending ? "Salvando…" : "Usar este fornecedor";
+  }
+  return isPending ? "Adicionando…" : "Adicionar fornecedor";
+}
+
+function listingsConsequence({ livePaused, queuedStopped }: StoreSupplierRemovalPreview) {
+  const parts = [
+    livePaused > 0
+      ? countLabel(livePaused, "anúncio no ar será pausado", "anúncios no ar serão pausados")
+      : null,
+    queuedStopped > 0
+      ? countLabel(
+          queuedStopped,
+          "publicação na fila será interrompida",
+          "publicações na fila serão interrompidas",
+        )
+      : null,
+  ].filter((part) => part !== null);
+  return parts.length === 0 ? null : parts.join(" e ");
+}
+
+function ordersConsequence(openOrders: number, supplierName: string): string | null {
+  if (openOrders === 0) {
+    return null;
+  }
+  const orders =
+    openOrders === 1
+      ? "1 pedido com produtos dele ainda não saiu"
+      : `${openOrders.toLocaleString("pt-BR")} pedidos com produtos dele ainda não saíram`;
+  return `${orders}: ${supplierName} continua enviando. Deixe o endereço de coleta dele na loja do marketplace até esses pedidos saírem.`;
+}
+
+/** What removing the supplier does to the shop's publications and orders, before confirming. */
 function RemovalImpact({
   change,
+  supplierName,
   actions,
 }: {
   change: StoreSupplierChange;
+  supplierName: string;
   actions: StoreSupplierActions;
 }) {
   const query = useQuery({
@@ -283,36 +338,30 @@ function RemovalImpact({
   if (query.isError) {
     return <p className="text-sm text-destructive">{errorMessage(query.error)}</p>;
   }
-  const { livePaused, queuedStopped } = query.data;
-  if (livePaused === 0 && queuedStopped === 0) {
+  const listings = listingsConsequence(query.data);
+  const orders = ordersConsequence(query.data.openOrders, supplierName);
+  if (listings === null && orders === null) {
     return (
       <p className="rounded-2xl bg-muted/60 px-4 py-3 text-sm text-muted-foreground">
-        Nenhum anúncio desta loja é afetado.
+        Nenhum anúncio nem pedido desta loja é afetado.
       </p>
     );
   }
-  const parts = [
-    livePaused > 0
-      ? countLabel(livePaused, "anúncio no ar será pausado", "anúncios no ar serão pausados")
-      : null,
-    queuedStopped > 0
-      ? countLabel(
-          queuedStopped,
-          "publicação na fila será interrompida",
-          "publicações na fila serão interrompidas",
-        )
-      : null,
-  ].filter((part) => part !== null);
   return (
-    <p
+    <div
       aria-live="polite"
       className="flex gap-3 rounded-2xl bg-amber-500/10 px-4 py-3 text-sm leading-relaxed text-amber-800 dark:text-amber-300"
     >
       <Icon icon={DangerTriangleIcon} className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-      <span>
-        {parts.join(" e ")}. Nada é apagado: {actions.reactivateNote}
-      </span>
-    </p>
+      <div className="space-y-2">
+        {listings === null ? null : (
+          <p>
+            {listings}. Nada é apagado: {actions.reactivateNote}
+          </p>
+        )}
+        {orders === null ? null : <p>{orders}</p>}
+      </div>
+    </div>
   );
 }
 
@@ -358,6 +407,7 @@ function RemoveSupplierView({
       </DialogHeader>
       <RemovalImpact
         change={{ storeConnectionId: target.storeId, supplierId: supplier.id }}
+        supplierName={supplier.name}
         actions={actions}
       />
       <MutationError error={mutation.error} />
@@ -406,7 +456,8 @@ function SupplierDialogBody({
         target={target}
         actions={actions}
         onBack={isPending ? onClose : showList}
-        onDone={showList}
+        // A new store's first supplier ends the dialog: the toast points to the catalog next.
+        onDone={isPending ? onClose : showList}
       />
     );
   }
@@ -444,51 +495,6 @@ export function StoreSupplierDialog({
             onClose={onClose}
           />
         )}
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-/** Picks the supplier the next shop starts with, before connecting it; open while `open`. */
-export function NewStoreSupplierDialog({
-  open,
-  currentSupplierId,
-  onPicked,
-  onClose,
-}: {
-  open: boolean;
-  currentSupplierId: string | null;
-  onPicked: (supplier: PickableSupplier) => void;
-  onClose: () => void;
-}) {
-  const [picked, setPicked] = useState<PickableSupplier | null>(null);
-  return (
-    <Dialog open={open} onOpenChange={(next) => (next ? undefined : onClose())}>
-      <DialogContent className="max-h-[90svh] grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto rounded-[1.75rem] p-5 sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>Fornecedor da nova loja</DialogTitle>
-          <DialogDescription>
-            A loja que você conectar agora começa vendendo os produtos deste fornecedor. Depois dá
-            para adicionar outros.
-          </DialogDescription>
-        </DialogHeader>
-        <SupplierPicker value={picked?.id ?? currentSupplierId} onChange={setPicked} />
-        <DialogFooter className={FOOTER_CLASS}>
-          <Button type="button" variant="ghost" onClick={onClose}>
-            Cancelar
-          </Button>
-          <Button
-            type="button"
-            disabled={picked === null}
-            onClick={() => {
-              if (picked !== null) {
-                onPicked(picked);
-              }
-            }}
-          >
-            Usar este fornecedor
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

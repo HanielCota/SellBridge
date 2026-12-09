@@ -1,6 +1,17 @@
 import { sql } from "drizzle-orm";
-import { bigint, boolean, check, date, pgTable, text, timestamp } from "drizzle-orm/pg-core";
+import {
+  bigint,
+  boolean,
+  check,
+  date,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+} from "drizzle-orm/pg-core";
 import { organization, user } from "./auth.ts";
+import { marketplaceEnum } from "./enums.ts";
 
 export const billingAccounts = pgTable(
   "billing_accounts",
@@ -101,3 +112,25 @@ export const lojaProntaLinks = pgTable("loja_pronta_links", {
     .references(() => organization.id, { onDelete: "cascade" }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+/**
+ * Free sales a marketplace shop took in workspaces that no longer exist: the free offer counts
+ * once per shop, so a new workspace connecting the shop only gets what is left. Holds no
+ * personal data, only the marketplace's own shop id.
+ */
+export const freeSaleShopUses = pgTable(
+  "free_sale_shop_uses",
+  {
+    marketplace: marketplaceEnum().notNull(),
+    externalShopId: text().notNull(),
+    salesUsed: smallint().notNull(),
+    updatedAt: timestamp({ withTimezone: true })
+      .defaultNow()
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.marketplace, table.externalShopId] }),
+    check("free_sale_shop_uses_sales_used_check", sql`${table.salesUsed} > 0`),
+  ],
+);

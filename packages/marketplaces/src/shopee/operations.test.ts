@@ -3,10 +3,12 @@ import sharp from "sharp";
 import { describe, expect, it, vi } from "vitest";
 import { logger } from "@sellbridge/shared/logger";
 import {
+  finalFailureMessage,
   hasMarketplaceCause,
   isMarketplaceAuthError,
   isRetryableError,
   LABEL_NOT_READY_CAUSE,
+  marketplaceIssues,
 } from "../errors.ts";
 import type {
   MarketplaceConnector,
@@ -710,6 +712,52 @@ describe("Shopee listing and stock", () => {
         "message",
         "A Shopee ainda não ativou o anúncio com variações. O SellBridge tenta de novo sozinho em instantes.",
       );
+    });
+
+    it("stops promising a retry once Shopee keeps refusing the activation", async () => {
+      const { connector } = setup({
+        "GET /api/v2/product/get_item_base_info": () => itemStatus("UNLIST"),
+        "GET /api/v2/product/get_model_list": () => success(SHOWN_GRID),
+        "POST /api/v2/product/unlist_item": () =>
+          refusal("product.error_unlist_item_all_failed", "Unlist item all failed."),
+      });
+
+      const failure: unknown = await publishModels(
+        connector,
+        COLORS,
+        groupHooks({ knownItemId: String(ITEM_ID), variationsStarted: true }),
+      ).catch((error: unknown) => error);
+
+      expect(finalFailureMessage(failure, { retriesRanOut: true, fallback: "fallback" })).toBe(
+        "A Shopee não deixou ativar este anúncio. Confira seus Créditos de Anúncios na Shopee e clique em Tentar de novo.",
+      );
+    });
+
+    it("keeps Shopee's own activation reason for support, out of the reseller's text", async () => {
+      const { connector } = setup({
+        "GET /api/v2/product/get_item_base_info": () => itemStatus("UNLIST"),
+        "GET /api/v2/product/get_model_list": () => success(SHOWN_GRID),
+        "POST /api/v2/product/unlist_item": () =>
+          jsonResponse({
+            request_id: "req-refused",
+            error: "product.error_unlist_item_all_failed",
+            message: "Unlist item all failed.",
+            response: {
+              failure_list: [{ item_id: ITEM_ID, failed_reason: "Item limit reached" }],
+            },
+          }),
+      });
+
+      const failure: unknown = await publishModels(
+        connector,
+        COLORS,
+        groupHooks({ knownItemId: String(ITEM_ID), variationsStarted: true }),
+      ).catch((error: unknown) => error);
+
+      expect(finalFailureMessage(failure, { retriesRanOut: true, fallback: "fallback" })).toBe(
+        "A Shopee não deixou ativar este anúncio. Confira seus Créditos de Anúncios na Shopee e clique em Tentar de novo.",
+      );
+      expect(marketplaceIssues(failure)).toEqual(["Item limit reached"]);
     });
 
     it("tries the activation again when Shopee could not do it for now", async () => {
@@ -2411,7 +2459,9 @@ describe("Shopee listing data checked before add_item", () => {
         "POST /api/v2/product/add_item": () => refusal("error_param", "stop here", 400),
       });
 
-      await expect(publishModels(connector, models, groupHooks())).rejects.toThrow("stop here");
+      await expect(publishModels(connector, models, groupHooks())).rejects.toThrow(
+        "A Shopee não aceitou",
+      );
 
       expect(calls.find(({ path }) => path.endsWith("/add_item"))?.json).toMatchObject({
         gtin_code: "7891234567895",
@@ -2469,7 +2519,9 @@ describe("Shopee refusing a new listing for the shop", () => {
     expect(failure).toMatchObject({
       message: expect.stringContaining("Créditos de Anúncios"),
       details: { retryable: false },
-      cause: { message: expect.stringContaining("Item status error") },
+      cause: {
+        details: { causes: expect.arrayContaining(["product.error_param_item_status"]) },
+      },
     });
     expect(hasMarketplaceCause(failure, "product.error_param_item_status")).toBe(true);
     expect(isRetryableError(failure)).toBe(false);

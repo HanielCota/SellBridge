@@ -4,6 +4,7 @@ import {
   connectionsSearchSchema,
   platformHealthReason,
   storeConnectionState,
+  storeNoticeState,
   type PlatformHealthInput,
 } from "./connections";
 import { failureText } from "./connection-failures";
@@ -161,7 +162,7 @@ describe("failureText", () => {
     const group = { ...seen, code: "error_param", message: "Item status error" };
 
     expect(failureText("shopee", group)).toBe(
-      'A Shopee recusou a operação e disse: "Item status error" (código error_param). Fale com o suporte do SellBridge informando esse código.',
+      'A Shopee não aceitou. Tente de novo daqui a pouco. A Shopee disse: "Item status error" (código error_param).',
     );
   });
 
@@ -171,5 +172,53 @@ describe("failureText", () => {
     expect(failureText("mercado_livre", group)).toBe(
       'O Mercado Livre recusou a operação e disse: "Invalid price" (código validation_error).',
     );
+  });
+});
+
+describe("storeNoticeState", () => {
+  const quiet = { lastWebhookAt: null, lastOrderAt: null, lastOrderWithoutNoticeAt: null };
+
+  it("says no sales yet for a store that never sold, instead of a missing notice", () => {
+    expect(storeNoticeState(quiet)).toEqual({ kind: "no_sales" });
+  });
+
+  it("shows the last notice of a store whose sales came by notice", () => {
+    const store = { ...quiet, lastWebhookAt: ONE_HOUR_AGO, lastOrderAt: ONE_HOUR_AGO };
+
+    expect(storeNoticeState(store)).toEqual({ kind: "notice", at: ONE_HOUR_AGO });
+  });
+
+  it("flags a sale the check brought when no notice came after it", () => {
+    const store = {
+      lastWebhookAt: TWO_DAYS_AGO,
+      lastOrderAt: ONE_HOUR_AGO,
+      lastOrderWithoutNoticeAt: ONE_HOUR_AGO,
+    };
+
+    expect(storeNoticeState(store)).toEqual({
+      kind: "missed",
+      at: ONE_HOUR_AGO,
+      lastNoticeAt: TWO_DAYS_AGO,
+    });
+  });
+
+  it("flags a store that sold but never got any notice", () => {
+    const store = { ...quiet, lastOrderAt: ONE_HOUR_AGO, lastOrderWithoutNoticeAt: ONE_HOUR_AGO };
+
+    expect(storeNoticeState(store)).toMatchObject({ kind: "missed", lastNoticeAt: null });
+  });
+
+  it("shows the notice again once one arrived after the missed sale", () => {
+    const store = {
+      lastWebhookAt: ONE_HOUR_AGO,
+      lastOrderAt: ONE_HOUR_AGO,
+      lastOrderWithoutNoticeAt: TWO_DAYS_AGO,
+    };
+
+    expect(storeNoticeState(store)).toEqual({ kind: "notice", at: ONE_HOUR_AGO });
+  });
+
+  it("keeps saying the notice never came for a store whose sales are older than the window", () => {
+    expect(storeNoticeState({ ...quiet, lastOrderAt: TWO_DAYS_AGO })).toEqual({ kind: "never" });
   });
 });

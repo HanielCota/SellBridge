@@ -90,6 +90,7 @@ const EVENT_TITLES: Readonly<Record<string, string>> = {
   "process.uncaught_exception": "O sistema parou por um erro sem tratamento",
   "process.unhandled_rejection": "Um erro sem tratamento no sistema",
   "worker.error": "Uma tarefa automática falhou",
+  "listing_ai.text_gave_up": "Um anúncio parou porque a IA não escreveu o título ou a descrição",
 };
 
 /** The plain sentence for a problem; the logged message when the event has none. */

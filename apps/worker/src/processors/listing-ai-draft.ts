@@ -27,6 +27,7 @@ import {
   photoUnlikeEarlier,
   SAME_SCENE_TOO_SIMILAR_BELOW,
 } from "./listing-ai-photo-check.ts";
+import { writeListingTitle } from "./listing-ai-title.ts";
 
 const DESCRIPTION_APPROACHES = [
   "Start with the product's main function and organize the supporting details by topic.",
@@ -193,9 +194,19 @@ async function generate(dependencies: ListingAiDraftDependencies, draft: DraftJo
     return describe(provider, draft);
   }
 
+  if (draft.kind === "title") {
+    return writeListingTitle(dependencies.database, provider, draft);
+  }
+
   const download = dependencies.downloadImage ?? downloadPublicImage(resolveHostWithDns);
   return photograph(dependencies.database, provider, download, draft);
 }
+
+/** The team screens say which AI failed by what it does, never by the service name. */
+const AI_LABELS: Record<ListingAiProviderError["provider"], string> = {
+  DeepSeek: "IA de texto",
+  OpenAI: "IA de imagem",
+};
 
 /**
  * No credit or a refused key stop every reseller until the team acts, so they are logged as
@@ -220,7 +231,7 @@ function failureOf(error: unknown, draft: DraftJob): ListingAiDraftFailure {
   if (error instanceof ListingAiProviderError && error.refusal === "out_of_credit") {
     logger.error("listing_ai.provider_out_of_credit", {
       ...context,
-      reason: `A ${error.provider} recusou por falta de crédito. Recarregue a conta da IA.`,
+      reason: `IA sem crédito: a ${AI_LABELS[error.provider]} recusou. Recarregue a conta da ${AI_LABELS[error.provider]}.`,
     });
     return "out_of_credit";
   }
@@ -228,7 +239,7 @@ function failureOf(error: unknown, draft: DraftJob): ListingAiDraftFailure {
   if (error instanceof ListingAiProviderError && error.refusal === "key_refused") {
     logger.error("listing_ai.provider_key_refused", {
       ...context,
-      reason: `A ${error.provider} recusou a chave da IA. Confira a chave no robô.`,
+      reason: `A ${AI_LABELS[error.provider]} recusou a chave. Confira a chave no robô.`,
     });
     return "not_configured";
   }
@@ -267,8 +278,7 @@ export function createListingAiDraftProcessor(dependencies: ListingAiDraftDepend
     }
 
     if (outcome.kind === "ready") {
-      await completeListingAiDraft(dependencies.database, draftId, outcome.result);
-      return "ready";
+      return await completeListingAiDraft(dependencies.database, draftId, outcome.result);
     }
 
     logger.info("listing_ai.draft_refused", { draftId, kind: draft.kind, reason: outcome.reason });

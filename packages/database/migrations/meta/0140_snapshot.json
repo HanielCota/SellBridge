@@ -1,5 +1,5 @@
 {
-  "id": "87199002-71ef-41ea-9cb3-d493b3035f36",
+  "id": "263e3611-52c9-4856-9b5b-aa44954412e3",
   "prevId": "044cca58-6af2-4dfb-a6fe-853f2c0472f7",
   "version": "7",
   "dialect": "postgresql",
@@ -3129,18 +3129,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "removal_requested_at": {
-          "name": "removal_requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "removal_error": {
-          "name": "removal_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3256,22 +3244,6 @@
           ],
           "isUnique": false,
           "where": "\"listing_targets\".\"shopee_group_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "listing_targets_removal_requested_idx": {
-          "name": "listing_targets_removal_requested_idx",
-          "columns": [
-            {
-              "expression": "removal_requested_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"listing_targets\".\"removal_requested_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -11952,6 +11924,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "payer_fee_cents": {
+          "name": "payer_fee_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -12067,6 +12046,13 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "payer_fee_cents": {
+          "name": "payer_fee_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
         },
         "platform_fee_basis_points": {
           "name": "platform_fee_basis_points",
@@ -12412,6 +12398,10 @@
         "shipment_payments_team_decision_check": {
           "name": "shipment_payments_team_decision_check",
           "value": "\"shipment_payments\".\"team_decision\" is null or \"shipment_payments\".\"team_decision\" in ('release','refund')"
+        },
+        "shipment_payments_payer_fee_check": {
+          "name": "shipment_payments_payer_fee_check",
+          "value": "\"shipment_payments\".\"payer_fee_cents\" >= 0"
         },
         "shipment_payments_fee_check": {
           "name": "shipment_payments_fee_check",

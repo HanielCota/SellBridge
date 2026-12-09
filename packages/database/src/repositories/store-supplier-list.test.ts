@@ -159,7 +159,7 @@ describe("a shop selling several suppliers", () => {
     const preview = await previewStoreSupplierRemoval(database, input);
     const impact = await removeStoreSupplier(database, input);
 
-    expect(preview).toEqual({ livePaused: 1, queuedStopped: 1 });
+    expect(preview).toEqual({ livePaused: 1, queuedStopped: 1, openOrders: 0 });
     expect(impact).toEqual({ livePaused: 1, queuedStopped: 1 });
     expect(await supplierIdsOfStore()).toEqual([first.supplierId]);
     expect(await statusOf(secondLive.get(tenants.tenantA) ?? "")).toMatchObject({

@@ -80,6 +80,7 @@ import { recurringJobTemplate } from "./lib/recurring-job.ts";
 import { environment } from "./environment.ts";
 import { createPublishListingProcessor } from "./processors/publish-listing.ts";
 import { aiCoverWhenConfigured } from "./processors/listing-ai-cover.ts";
+import { aiTextWhenConfigured } from "./processors/listing-ai-text.ts";
 import { createListingAiDraftProcessor } from "./processors/listing-ai-draft.ts";
 import { createPublishRecoveryProcessor, type RecoveryJob } from "./processors/publish-recovery.ts";
 import { createAutoForwardProcessor } from "./processors/order-auto-forward.ts";
@@ -287,14 +288,16 @@ function marketplaceWorkers(context: WorkerContext): Worker[] {
       ? null
       : { deepSeekApiKey, openAiApiKey };
   const processListingAiDraft = createListingAiDraftProcessor({ database, keys });
+  const runDraft = async (draftId: string) =>
+    processListingAiDraft({ data: { draftId }, attemptsMade: 0, maxAttempts: 1 });
   const processPublish = createPublishListingProcessor({
     ...options,
     aiCover: aiCoverWhenConfigured(keys, {
       database,
       appUrl: environment.APP_URL,
-      runDraft: async (draftId) =>
-        processListingAiDraft({ data: { draftId }, attemptsMade: 0, maxAttempts: 1 }),
+      runDraft,
     }),
+    aiText: aiTextWhenConfigured(keys, { database, runDraft }),
   });
   const processStock = createStockPriceSyncProcessor(options);
   const processDeletedStorePause = createDeletedStorePauseProcessor({ connectors, cipher });

@@ -21,7 +21,7 @@ export const PREFERENCE_CHANNEL_LABELS: Record<PreferenceChannel, string> = {
 };
 
 export interface PreferenceCell {
-  /** False when the event never goes out on this channel (most notices have no e-mail). */
+  /** False when the event never goes out on this channel (team-only notices have none). */
   available: boolean;
   enabled: boolean;
 }

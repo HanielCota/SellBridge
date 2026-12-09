@@ -227,11 +227,11 @@ export function asaasFeeCents(charge: AsaasPayment): number | null {
 /** The charge asks for exactly the parcel's amount, with SellBridge's fee in its split. */
 export function chargeMatchesParcel(
   charge: AsaasPayment,
-  parcel: { amountCents: number; platformFeeCents: number },
+  parcel: { amountCents: number; platformFeeCents: number; payerFeeCents: number },
   walletId: string,
 ): boolean {
   return (
-    centsFromAsaasValue(charge.value) === parcel.amountCents &&
+    centsFromAsaasValue(charge.value) === parcel.amountCents + parcel.payerFeeCents &&
     platformShareCents(charge, walletId) === parcel.platformFeeCents
   );
 }

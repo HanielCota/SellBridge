@@ -185,13 +185,11 @@ export function NoSupplierState({
   return (
     <EmptyState
       icon={ShopIcon}
-      title="Escolha um fornecedor para ver os produtos"
-      description="O fornecedor guarda o estoque e envia os produtos aos seus compradores."
+      title="Conecte uma loja para ver os produtos"
+      description="Depois de conectar, você escolhe o fornecedor da loja. Os produtos dele aparecem aqui."
       action={
         <Button asChild>
-          <Link to="/onboarding" search={{ step: "supplier" }}>
-            Escolher fornecedor
-          </Link>
+          <Link to="/lojas">Conectar loja</Link>
         </Button>
       }
     />
