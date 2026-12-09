@@ -27,8 +27,15 @@ test.afterAll(async () => {
   await database.$client.end();
 });
 
-/** A paid sale of the demo reseller today: 2 dresses at R$ 40, accepted at the forward. */
-async function sellToday(supplierId: string, productId: string): Promise<void> {
+/**
+ * A paid sale of the demo reseller today: 2 dresses at R$ 40, accepted at the forward. A sale
+ * short in stock is never accepted by SellBridge, so its parcel stays waiting for the accept.
+ */
+async function sellToday(
+  supplierId: string,
+  productId: string,
+  stock: "available" | "short" = "available",
+): Promise<void> {
   const [tenant] = await database
     .select()
     .from(organization)
@@ -63,6 +70,7 @@ async function sellToday(supplierId: string, productId: string): Promise<void> {
       quantity: 2,
       unitPriceCents: 9_900,
       unitCostCents: 4_000,
+      ...(stock === "short" ? { stockState: "short" as const } : {}),
     })
     .returning({ id: orderItems.id });
   if (!item) throw new Error("Order item missing");
@@ -70,7 +78,7 @@ async function sellToday(supplierId: string, productId: string): Promise<void> {
     tenantId: tenant.id,
     orderId: order.id,
     supplierId,
-    status: "accepted",
+    status: stock === "short" ? "forwarded" : "accepted",
     address: {
       recipient: "Paula Ribeiro",
       street: "Rua das Flores",
@@ -154,6 +162,34 @@ test("o Início do fornecedor mostra vendas, mais vendidos e o que precisa dele"
   await page.getByRole("option", { name: "Cancelados e devolvidos" }).click();
   await expect(page).toHaveURL(/situation=lost/);
   await expect(page.getByText("Nenhuma venda no período.").first()).toBeVisible();
+});
+
+test("um pedido sem estoque continua em Aceitar no Início do fornecedor", async ({ page }) => {
+  const email = await accounts.signUp(page, "Ateliê Sem Estoque E2E");
+  const supplierId = await giveTestBrand(database, email, "Ateliê Sem Estoque E2E");
+  const [product] = await database
+    .insert(supplierProducts)
+    .values({
+      supplierId,
+      sku: `VES-${randomUUID().slice(0, 8)}`,
+      title: PRODUCT,
+      costCents: 4_000,
+      suggestedPriceCents: 9_900,
+      stock: 0,
+    })
+    .returning({ id: supplierProducts.id });
+  if (!product) throw new Error("Product missing");
+  await sellToday(supplierId, product.id, "short");
+
+  await gotoHydrated(page, "/fornecedor/painel?period=7d");
+
+  const queue = page.getByRole("region", { name: "Aceitar", exact: true });
+  await expect(queue.getByRole("button", { name: new RegExp(PRODUCT) })).toBeVisible();
+  await expect(
+    page
+      .getByRole("navigation", { name: "Resumo da fila" })
+      .getByRole("link", { name: /^1 Para aceitar/ }),
+  ).toBeVisible();
 });
 
 test("as advertências começam na mesma linha da célula No catálogo", async ({ page }) => {
