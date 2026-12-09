@@ -10,13 +10,16 @@ import {
   testStoreInput,
 } from "../testing/fixtures.ts";
 import {
+  BLOCKED_SHOPEE_ITEM_REFUSAL,
   cancelListingRemoval,
   CREATION_IN_DOUBT_REFUSAL,
+  findStaleListingRemovals,
   finishTargetRemoval,
   OPEN_ORDER_REFUSAL,
   refuseTargetRemoval,
   requestListingRemoval,
   SHARED_SHOPEE_ITEM_REFUSAL,
+  shopeeGroupRemovalRefusal,
   targetsDueForRemoval,
 } from "./listing-removal.ts";
 import {
@@ -222,6 +225,41 @@ describe("asking to delete publications", () => {
     });
   });
 
+  it("keeps every colour when a shared Shopee item has an open order", async () => {
+    const shopeeGroupId = randomUUID();
+    const pink = await publication(["published"], { shopeeGroupId });
+    const blue = await publication(["published"], { shopeeGroupId });
+    await sellFrom(blue.targetIds[0] ?? "", "paid");
+
+    const result = await requestListingRemoval(
+      database,
+      tenantId,
+      [pink.listingId, blue.listingId],
+      REQUESTED_AT,
+    );
+
+    expect(result.requested).toEqual([]);
+    expect(result.refused).toEqual([
+      { listingId: blue.listingId, reason: OPEN_ORDER_REFUSAL },
+      { listingId: pink.listingId, reason: expect.any(String) },
+    ]);
+  });
+
+  it("does not restart an existing removal window", async () => {
+    const { listingId, targetIds } = await publication(["published"]);
+    await requestListingRemoval(database, tenantId, [listingId], REQUESTED_AT);
+
+    const duplicate = await requestListingRemoval(
+      database,
+      tenantId,
+      [listingId],
+      WITHIN_UNDO_WINDOW,
+    );
+
+    expect(duplicate.requested).toEqual([]);
+    expect((await targetRows(targetIds))[0]?.removalRequestedAt).toEqual(REQUESTED_AT);
+  });
+
   it("refuses another tenant's publication with NOT_FOUND", async () => {
     const { listingId } = await publication(["published"]);
 
@@ -245,7 +283,9 @@ describe("undoing a deletion", () => {
     const { listingId, targetIds } = await publication(["published"]);
     await requestListingRemoval(database, tenantId, [listingId], REQUESTED_AT);
 
-    const kept = await cancelListingRemoval(database, tenantId, [listingId], WITHIN_UNDO_WINDOW);
+    const kept = await cancelListingRemoval(database, tenantId, [listingId], {
+      now: WITHIN_UNDO_WINDOW,
+    });
 
     expect(kept).toEqual([listingId]);
     const [row] = await targetRows(targetIds);
@@ -256,23 +296,82 @@ describe("undoing a deletion", () => {
     const { listingId } = await publication(["published"]);
     await requestListingRemoval(database, tenantId, [listingId], REQUESTED_AT);
 
-    const attempt = cancelListingRemoval(database, tenantId, [listingId], AFTER_UNDO_WINDOW);
+    const attempt = cancelListingRemoval(database, tenantId, [listingId], {
+      now: AFTER_UNDO_WINDOW,
+    });
 
     await expect(attempt).rejects.toMatchObject({ code: "CONFLICT" });
   });
 });
 
 describe("ending a deletion", () => {
+  it("recovers one stale request per listing and excludes requests newer than the cutoff", async () => {
+    const stale = await publication(["published", "published"]);
+    const recent = await publication(["published"]);
+    await requestListingRemoval(database, tenantId, [stale.listingId], REQUESTED_AT);
+    await requestListingRemoval(database, tenantId, [recent.listingId], WITHIN_UNDO_WINDOW);
+
+    const requests = await findStaleListingRemovals(database, REQUESTED_AT);
+
+    expect(requests.filter((row) => row.listingId === stale.listingId)).toEqual([
+      { tenantId, listingId: stale.listingId, requestedAt: REQUESTED_AT },
+    ]);
+    expect(requests.some((row) => row.listingId === recent.listingId)).toBe(false);
+  });
+
   it("hands the worker only stores past the undo window", async () => {
     const { listingId } = await publication(["published"]);
     await requestListingRemoval(database, tenantId, [listingId], REQUESTED_AT);
 
-    const early = await targetsDueForRemoval(database, listingId, WITHIN_UNDO_WINDOW);
-    const due = await targetsDueForRemoval(database, listingId, AFTER_UNDO_WINDOW);
+    const early = await targetsDueForRemoval(database, tenantId, listingId, WITHIN_UNDO_WINDOW);
+    const due = await targetsDueForRemoval(database, tenantId, listingId, AFTER_UNDO_WINDOW);
+    const otherTenant = await targetsDueForRemoval(
+      database,
+      tenants.tenantB,
+      listingId,
+      AFTER_UNDO_WINDOW,
+    );
 
     expect(early).toEqual([]);
     expect(due.map((target) => target.title)).toEqual(["Botinha"]);
+    expect(otherTenant).toEqual([]);
   });
+
+  it.each(["sale", "undo"] as const)(
+    "protects the shared item after a sibling %s",
+    async (event) => {
+      const shopeeGroupId = randomUUID();
+      const pink = await publication(["published"], { shopeeGroupId });
+      const blue = await publication(["published"], { shopeeGroupId });
+      await requestListingRemoval(
+        database,
+        tenantId,
+        [pink.listingId, blue.listingId],
+        REQUESTED_AT,
+      );
+      if (event === "sale") {
+        await sellFrom(blue.targetIds[0] ?? "", "paid");
+      }
+      if (event === "undo") {
+        await cancelListingRemoval(database, tenantId, [blue.listingId], {
+          now: WITHIN_UNDO_WINDOW,
+        });
+      }
+
+      const [due] = await targetsDueForRemoval(
+        database,
+        tenantId,
+        pink.listingId,
+        AFTER_UNDO_WINDOW,
+      );
+
+      if (due === undefined) {
+        throw new Error("Expected a target for the other colour");
+      }
+      const expected = event === "sale" ? OPEN_ORDER_REFUSAL : BLOCKED_SHOPEE_ITEM_REFUSAL;
+      expect(await shopeeGroupRemovalRefusal(database, due)).toEqual(expected);
+    },
+  );
 
   it("removes the listing once its last store is gone", async () => {
     const { listingId, targetIds } = await publication(["published", "paused"]);

@@ -9,7 +9,7 @@ import { database } from "@/lib/server/database";
 import { enqueueListingRemovals } from "@/lib/server/queues";
 
 const QUEUE_UNAVAILABLE =
-  "Não deu para excluir agora. Nada foi apagado; tente de novo em alguns instantes.";
+  "Não deu para confirmar o pedido de exclusão. Atualize a lista de publicações antes de tentar de novo.";
 
 /**
  * Deletes publications for good in every store, for the reseller's button or any routine that
@@ -24,13 +24,16 @@ export async function deleteListingsForTenant(
   const result = await requestListingRemoval(database, tenantId, listingIds, requestedAt);
   try {
     await enqueueListingRemovals(
-      result.requested.map((listingId) => ({ tenantId, listingId })),
-      requestedAt,
+      result.requested.map((listingId) => ({
+        tenantId,
+        listingId,
+        requestedAt: requestedAt.toISOString(),
+      })),
     );
   } catch (error) {
     logger.error("listing.removal_enqueue_failed", { tenantId, error });
     if (result.requested.length > 0) {
-      await cancelListingRemoval(database, tenantId, result.requested, requestedAt);
+      await cancelListingRemoval(database, tenantId, result.requested, { requestedAt });
     }
     throw conflictError(QUEUE_UNAVAILABLE);
   }

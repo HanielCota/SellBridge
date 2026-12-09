@@ -404,12 +404,13 @@ export const DELETED_STORE_PAUSE_JOB_OPTIONS = {
 export const listingRemovalJobSchema = z.object({
   tenantId: z.string().min(1),
   listingId: z.uuid(),
+  requestedAt: z.iso.datetime(),
 });
 export type ListingRemovalJob = z.infer<typeof listingRemovalJobSchema>;
 
 /** A new id per request, so asking again after a refusal is not swallowed by the earlier job. */
-export function listingRemovalJobId(job: ListingRemovalJob, requestedAt: Date): string {
-  return `listing-removal-${job.listingId}-${requestedAt.getTime()}`;
+export function listingRemovalJobId(job: ListingRemovalJob): string {
+  return `listing-removal-${job.listingId}-${Date.parse(job.requestedAt)}`;
 }
 
 /**

@@ -13,6 +13,10 @@ export const CREATION_IN_DOUBT_REFUSAL =
   "O SellBridge ainda está conferindo se este anúncio chegou à loja. Tente excluir de novo em alguns minutos.";
 export const SHARED_SHOPEE_ITEM_REFUSAL =
   "Este anúncio tem outras cores na Shopee. Para excluir, selecione o anúncio inteiro, com todas as cores.";
+export const BLOCKED_SHOPEE_ITEM_REFUSAL =
+  "Uma das cores deste anúncio não pode ser excluída. Resolva o impedimento antes de tentar de novo.";
+const REMOVAL_ALREADY_REQUESTED =
+  "A exclusão desta publicação já foi solicitada. Aguarde a atualização da lista.";
 const UNDO_TOO_LATE =
   "A exclusão já foi enviada para a loja e não dá mais para desfazer. Atualize a lista de publicações.";
 
@@ -34,6 +38,7 @@ interface TargetRow {
   externalId: string | null;
   creationStartedAt: Date | null;
   shopeeGroupId: string | null;
+  removalRequestedAt: Date | null;
 }
 
 async function lockTenantListings(
@@ -83,6 +88,7 @@ function isCreationInDoubt(target: TargetRow): boolean {
 /** Shopee groups (one item, one colour per listing) that also hold listings not asked for. */
 async function groupsSharedOutside(
   executor: DatabaseExecutor,
+  tenantId: string,
   targets: readonly TargetRow[],
   listingIds: readonly string[],
 ): Promise<Set<string>> {
@@ -95,6 +101,7 @@ async function groupsSharedOutside(
     .from(listingTargets)
     .where(
       and(
+        eq(listingTargets.tenantId, tenantId),
         inArray(listingTargets.shopeeGroupId, groupIds),
         notInArray(listingTargets.listingId, [...listingIds]),
       ),
@@ -110,7 +117,7 @@ async function refusalsFor(
 ): Promise<Map<string, string>> {
   const [withOrders, sharedGroups] = await Promise.all([
     listingsWithOpenOrders(executor, tenantId, listingIds),
-    groupsSharedOutside(executor, targets, listingIds),
+    groupsSharedOutside(executor, tenantId, targets, listingIds),
   ]);
   const refusals = new Map<string, string>();
   for (const target of targets) {
@@ -120,10 +127,35 @@ async function refusalsFor(
     if (isCreationInDoubt(target)) {
       refusals.set(target.listingId, CREATION_IN_DOUBT_REFUSAL);
     }
+    if (target.removalRequestedAt !== null) {
+      refusals.set(target.listingId, REMOVAL_ALREADY_REQUESTED);
+    }
   }
   for (const listingId of withOrders) {
     refusals.set(listingId, OPEN_ORDER_REFUSAL);
   }
+  // A listing can be part of more than one group. Carry refusals across all linked colours.
+  const listingsByGroup = new Map<string, string[]>();
+  for (const { shopeeGroupId, listingId } of targets) {
+    if (shopeeGroupId === null) {
+      continue;
+    }
+    const members = listingsByGroup.get(shopeeGroupId) ?? [];
+    members.push(listingId);
+    listingsByGroup.set(shopeeGroupId, members);
+  }
+  let previousSize: number;
+  do {
+    previousSize = refusals.size;
+    for (const members of listingsByGroup.values()) {
+      if (!members.some((id) => refusals.has(id))) {
+        continue;
+      }
+      for (const memberId of members.filter((id) => !refusals.has(id))) {
+        refusals.set(memberId, BLOCKED_SHOPEE_ITEM_REFUSAL);
+      }
+    }
+  } while (refusals.size > previousSize);
   return refusals;
 }
 
@@ -151,6 +183,7 @@ export async function requestListingRemoval(
         externalId: listingTargets.externalId,
         creationStartedAt: listingTargets.creationStartedAt,
         shopeeGroupId: listingTargets.shopeeGroupId,
+        removalRequestedAt: listingTargets.removalRequestedAt,
       })
       .from(listingTargets)
       .where(
@@ -186,7 +219,7 @@ export async function cancelListingRemoval(
   database: Database,
   tenantId: string,
   listingIds: readonly string[],
-  now: Date = new Date(),
+  { now = new Date(), requestedAt }: { now?: Date; requestedAt?: Date } = {},
 ): Promise<string[]> {
   const undoableSince = new Date(now.getTime() - LISTING_REMOVAL_UNDO_WINDOW_IN_MS);
   const kept = await database
@@ -197,10 +230,11 @@ export async function cancelListingRemoval(
         eq(listingTargets.tenantId, tenantId),
         inArray(listingTargets.listingId, [...listingIds]),
         gt(listingTargets.removalRequestedAt, undoableSince),
+        requestedAt === undefined ? undefined : eq(listingTargets.removalRequestedAt, requestedAt),
       ),
     )
     .returning({ listingId: listingTargets.listingId });
-  if (kept.length === 0) {
+  if (kept.length === 0 && requestedAt === undefined) {
     throw conflictError(UNDO_TOO_LATE);
   }
   return [...new Set(kept.map((row) => row.listingId))];
@@ -212,6 +246,8 @@ export interface TargetDueForRemoval {
   tenantId: string;
   title: string;
   externalId: string | null;
+  shopeeGroupId: string | null;
+  removalRequestedAt: Date;
   store: {
     id: string;
     marketplace: (typeof storeConnections.$inferSelect)["marketplace"];
@@ -220,9 +256,29 @@ export interface TargetDueForRemoval {
   };
 }
 
+/** Find deletion requests left in the database after a web or Redis interruption. */
+export function findStaleListingRemovals(database: DatabaseExecutor, before: Date) {
+  return database
+    .selectDistinct({
+      tenantId: listingTargets.tenantId,
+      listingId: listingTargets.listingId,
+      requestedAt: listingTargets.removalRequestedAt,
+    })
+    .from(listingTargets)
+    .where(
+      and(
+        isNotNull(listingTargets.removalRequestedAt),
+        lte(listingTargets.removalRequestedAt, before),
+      ),
+    )
+    .orderBy(listingTargets.removalRequestedAt, listingTargets.listingId)
+    .limit(100);
+}
+
 /** Targets of a listing whose undo window has passed, with what ending them needs. */
 export async function targetsDueForRemoval(
   database: DatabaseExecutor,
+  tenantId: string,
   listingId: string,
   now: Date = new Date(),
 ): Promise<TargetDueForRemoval[]> {
@@ -234,6 +290,8 @@ export async function targetsDueForRemoval(
       tenantId: listingTargets.tenantId,
       title: listings.title,
       externalId: listingTargets.externalId,
+      shopeeGroupId: listingTargets.shopeeGroupId,
+      removalRequestedAt: listingTargets.removalRequestedAt,
       storeId: storeConnections.id,
       marketplace: storeConnections.marketplace,
       externalShopId: storeConnections.externalShopId,
@@ -245,23 +303,66 @@ export async function targetsDueForRemoval(
     .where(
       and(
         eq(listingTargets.listingId, listingId),
+        eq(listingTargets.tenantId, tenantId),
         isNotNull(listingTargets.removalRequestedAt),
         lte(listingTargets.removalRequestedAt, dueBefore),
       ),
     );
-  return rows.map((row) => ({
-    targetId: row.targetId,
-    listingId: row.listingId,
-    tenantId: row.tenantId,
-    title: row.title,
-    externalId: row.externalId,
-    store: {
-      id: row.storeId,
-      marketplace: row.marketplace,
-      externalShopId: row.externalShopId,
-      accessTokenEnc: row.accessTokenEnc,
-    },
-  }));
+  return rows.flatMap((row) =>
+    row.removalRequestedAt === null
+      ? []
+      : [
+          {
+            targetId: row.targetId,
+            listingId: row.listingId,
+            tenantId: row.tenantId,
+            title: row.title,
+            externalId: row.externalId,
+            shopeeGroupId: row.shopeeGroupId,
+            removalRequestedAt: row.removalRequestedAt,
+            store: {
+              id: row.storeId,
+              marketplace: row.marketplace,
+              externalShopId: row.externalShopId,
+              accessTokenEnc: row.accessTokenEnc,
+            },
+          },
+        ],
+  );
+}
+
+/** Recheck all colours immediately before deleting their shared marketplace item. */
+export async function shopeeGroupRemovalRefusal(
+  database: DatabaseExecutor,
+  target: TargetDueForRemoval,
+): Promise<string | null> {
+  if (target.shopeeGroupId === null) {
+    return null;
+  }
+  const members = await database
+    .select({
+      listingId: listingTargets.listingId,
+      removalRequestedAt: listingTargets.removalRequestedAt,
+    })
+    .from(listingTargets)
+    .where(
+      and(
+        eq(listingTargets.tenantId, target.tenantId),
+        eq(listingTargets.storeConnectionId, target.store.id),
+        eq(listingTargets.shopeeGroupId, target.shopeeGroupId),
+      ),
+    );
+  if (
+    members.some((row) => row.removalRequestedAt?.getTime() !== target.removalRequestedAt.getTime())
+  ) {
+    return BLOCKED_SHOPEE_ITEM_REFUSAL;
+  }
+  const withOrders = await listingsWithOpenOrders(
+    database,
+    target.tenantId,
+    members.map((row) => row.listingId),
+  );
+  return withOrders.size > 0 ? OPEN_ORDER_REFUSAL : null;
 }
 
 /**
@@ -302,12 +403,16 @@ export async function refuseTargetRemoval(
   database: Database,
   targetId: string,
   reason: string,
+  { pause = true }: { pause?: boolean } = {},
 ): Promise<void> {
   await database.transaction(async (transaction) => {
     await transaction
       .update(listingTargets)
       .set({ removalRequestedAt: null, removalError: reason })
       .where(eq(listingTargets.id, targetId));
+    if (!pause) {
+      return;
+    }
     await transaction
       .update(listingTargets)
       .set({ status: "paused", pauseRequested: true, pauseReason: "removal_refused" })

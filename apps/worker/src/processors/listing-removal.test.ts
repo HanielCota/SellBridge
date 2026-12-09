@@ -11,6 +11,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const repository = vi.hoisted(() => ({
   due: [] as TargetDueForRemoval[],
   withOrders: new Set<string>(),
+  groupRefusal: null as string | null,
   finished: [] as string[],
   refused: [] as Array<{ targetId: string; reason: string }>,
 }));
@@ -27,6 +28,7 @@ vi.mock("@sellbridge/database/repositories/listing-removal", () => ({
   OPEN_ORDER_REFUSAL: "open order",
   targetsDueForRemoval: async () => repository.due,
   listingsWithOpenOrders: async () => repository.withOrders,
+  shopeeGroupRemovalRefusal: async () => repository.groupRefusal,
   finishTargetRemoval: async (_database: unknown, target: { targetId: string }) => {
     repository.finished.push(target.targetId);
     return { listingRemoved: false };
@@ -44,6 +46,7 @@ const database = createDatabase("postgres://unused:unused@localhost:1/unused");
 const cipher = createTokenCipher(Buffer.alloc(32, 7).toString("base64"));
 const TENANT_ID = "tenant-1";
 const LISTING_ID = "5b0d6f6c-3a43-4a3e-9d5b-6d1f7f3c2a10";
+const REQUESTED_AT = new Date("2026-12-09T14:00:00Z");
 
 function dueTarget(targetId: string, externalId: string | null): TargetDueForRemoval {
   return {
@@ -52,6 +55,8 @@ function dueTarget(targetId: string, externalId: string | null): TargetDueForRem
     tenantId: TENANT_ID,
     title: "Botinha infantil rosa",
     externalId,
+    shopeeGroupId: null,
+    removalRequestedAt: REQUESTED_AT,
     store: {
       id: "store-1",
       marketplace: "shopee",
@@ -84,12 +89,17 @@ function setup(endListing: (request: EndListingRequest) => Promise<EndedListing>
 }
 
 function job(attemptsMade = 0) {
-  return { data: { tenantId: TENANT_ID, listingId: LISTING_ID }, attemptsMade, maxAttempts: 7 };
+  return {
+    data: { tenantId: TENANT_ID, listingId: LISTING_ID, requestedAt: REQUESTED_AT.toISOString() },
+    attemptsMade,
+    maxAttempts: 7,
+  };
 }
 
 beforeEach(() => {
   repository.due = [];
   repository.withOrders = new Set();
+  repository.groupRefusal = null;
   repository.finished = [];
   repository.refused = [];
 });
@@ -138,9 +148,31 @@ describe("listing removal", () => {
     expect(repository.finished).toEqual([]);
   });
 
+  it("ignores an obsolete job after the seller undoes and requests deletion again", async () => {
+    const newer = new Date(REQUESTED_AT.getTime() + 1000);
+    repository.due = [{ ...dueTarget("target-1", "3000142341"), removalRequestedAt: newer }];
+    const { calls, process } = setup(async () => "deleted");
+
+    await process(job());
+
+    expect(calls).toEqual([]);
+    expect(repository.finished).toEqual([]);
+  });
+
   it("keeps the publication when a sale arrived during the undo window", async () => {
     repository.due = [dueTarget("target-1", "3000142341")];
     repository.withOrders = new Set([LISTING_ID]);
+    const { calls, process } = setup(async () => "deleted");
+
+    await process(job());
+
+    expect(calls).toEqual([]);
+    expect(repository.refused).toEqual([{ targetId: "target-1", reason: "open order" }]);
+  });
+
+  it("skips the marketplace call when another colour protects the shared Shopee item", async () => {
+    repository.due = [{ ...dueTarget("target-1", "3000142341"), shopeeGroupId: "group-1" }];
+    repository.groupRefusal = "open order";
     const { calls, process } = setup(async () => "deleted");
 
     await process(job());

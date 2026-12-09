@@ -3,6 +3,7 @@ import {
   listingsWithOpenOrders,
   OPEN_ORDER_REFUSAL,
   refuseTargetRemoval,
+  shopeeGroupRemovalRefusal,
   type TargetDueForRemoval,
   targetsDueForRemoval,
 } from "@sellbridge/database/repositories/listing-removal";
@@ -45,6 +46,13 @@ async function endTarget(
     return;
   }
   await dependencies.acquireRateLimit(storeRateKey(target.store));
+  const groupRefusal = await shopeeGroupRemovalRefusal(dependencies.database, target);
+  if (groupRefusal !== null) {
+    await refuseTargetRemoval(dependencies.database, target.targetId, groupRefusal, {
+      pause: false,
+    });
+    return;
+  }
   const ended = await dependencies.connectors[target.store.marketplace].endListing(credentials, {
     externalId: target.externalId,
     title: target.title,
@@ -92,7 +100,9 @@ async function handleFailure(
 export function createListingRemovalProcessor(dependencies: ListingRemovalDependencies) {
   return async function processListingRemoval(job: JobContext): Promise<void> {
     const data = listingRemovalJobSchema.parse(job.data);
-    const targets = await targetsDueForRemoval(dependencies.database, data.listingId);
+    const due = await targetsDueForRemoval(dependencies.database, data.tenantId, data.listingId);
+    const requestedAt = Date.parse(data.requestedAt);
+    const targets = due.filter((target) => target.removalRequestedAt.getTime() === requestedAt);
     if (targets.length === 0) {
       return;
     }
@@ -101,7 +111,9 @@ export function createListingRemovalProcessor(dependencies: ListingRemovalDepend
     ]);
     if (withOrders.has(data.listingId)) {
       for (const target of targets) {
-        await refuseTargetRemoval(dependencies.database, target.targetId, OPEN_ORDER_REFUSAL);
+        await refuseTargetRemoval(dependencies.database, target.targetId, OPEN_ORDER_REFUSAL, {
+          pause: false,
+        });
       }
       return;
     }
