@@ -79,6 +79,8 @@ export const listings = pgTable(
      * null when Shopee asked nothing. Validated on read (shopeeAttributeAnswersSchema).
      */
     shopeeAttributeAnswers: jsonb().$type<ShopeeAttributeAnswer[]>(),
+    /** The seller approved the Loja Pronta content for publication, including the catalog images. */
+    useApprovedContent: boolean().notNull().default(false),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true })
       .defaultNow()

@@ -46,6 +46,11 @@ export async function createListingForTenant(
   tenantId: string,
   command: CreateListingCommand,
 ): Promise<CreatedListing> {
+  const { draft, storeIds } = await prepareListingForTenant(tenantId, command);
+  return publishListing(tenantId, draft, storeIds);
+}
+
+export async function prepareListingForTenant(tenantId: string, command: CreateListingCommand) {
   const product = await getSellableCatalogProduct(database, command.productId, tenantId);
   // The batch and this flow share the rule: nothing is published that the supplier cannot ship.
   if (isOutOfStock(product.stock, environment.STOCK_SAFETY_UNITS)) {
@@ -63,11 +68,10 @@ export async function createListingForTenant(
     channels,
   );
   const imageUrls = await galleryForChosenAiPhotos(tenantId, product, command.aiPhotos ?? []);
-  return publishListing(
-    tenantId,
-    { ...draft, imageUrls, shopeeAttributeAnswers: command.shopeeAttributeAnswers ?? null },
+  return {
+    draft: { ...draft, imageUrls, shopeeAttributeAnswers: command.shopeeAttributeAnswers ?? null },
     storeIds,
-  );
+  };
 }
 
 /** The repository rejects a price under the fee floor, the same rule creation applies. */

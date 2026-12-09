@@ -22,6 +22,7 @@ import {
   listDeveloperSuppliers,
 } from "./suppliers.server";
 import { getDeveloperTicket, listDeveloperTickets } from "./tickets.server";
+import { createDeveloperStoreSetup, getDeveloperStoreSetup } from "./store-setups.server";
 
 /**
  * Every developer operation, in the order another project meets them. A new endpoint must be
@@ -46,6 +47,7 @@ export const DEVELOPER_ENDPOINTS = [
   getDeveloperFinancialSummary,
   listDeveloperTickets,
   getDeveloperTicket,
+  getDeveloperStoreSetup,
 ];
 
 /** The endpoints as the manual describes them: the reads, then the entry link. */
@@ -81,6 +83,23 @@ export const DEVELOPER_OPERATIONS: readonly DocumentedOperation<DeveloperScope>[
     query: noBody,
     body: entryLink.body,
     response: entryLink.response,
+    successStatus: 201,
+  },
+  {
+    method: "POST",
+    path: createDeveloperStoreSetup.path,
+    operationId: createDeveloperStoreSetup.operationId,
+    tag: createDeveloperStoreSetup.tag,
+    summary: createDeveloperStoreSetup.summary,
+    ...(createDeveloperStoreSetup.description
+      ? { description: createDeveloperStoreSetup.description }
+      : {}),
+    scope: createDeveloperStoreSetup.scope,
+    params: noBody,
+    query: noBody,
+    body: createDeveloperStoreSetup.body,
+    response: createDeveloperStoreSetup.response,
+    idempotencyKey: true,
     successStatus: 201,
   },
 ];

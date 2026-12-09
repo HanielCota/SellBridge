@@ -1,5 +1,7 @@
 import { defaultSleep } from "@sellbridge/shared/sleep";
 import type { MarketplaceConnector, StoreCredentials } from "../types.ts";
+import type { StoreSetupProfile } from "@sellbridge/shared/developer-api";
+import { updateShopProfile } from "./shop-profile.ts";
 import { type AttributeQuestionsInput, readAttributeQuestions } from "./attribute-questions.ts";
 import { isShopeeConfigured, type ShopeeConfig, type ShopeeContext } from "./client.ts";
 import { publishProduct, updateDescription, updateStockPrice } from "./listings.ts";
@@ -29,6 +31,14 @@ function createContext(config: ShopeeConfig): ShopeeContext {
     now: config.now ?? (() => new Date()),
     sleep: config.sleep ?? defaultSleep,
   };
+}
+
+export async function updateShopeeShopProfile(
+  config: ShopeeConfig,
+  store: StoreCredentials,
+  profile: StoreSetupProfile,
+) {
+  return updateShopProfile(createContext(config), store, profile);
 }
 
 export function createShopeeConnector(config: ShopeeConfig): MarketplaceConnector {

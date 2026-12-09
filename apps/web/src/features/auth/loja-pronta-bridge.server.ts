@@ -37,8 +37,9 @@ function pendingKey(token: string) {
   return `loja-pronta-claim:${hash(token)}`;
 }
 
-function sellerDestination(slug: string) {
-  return `/dashboard?${new URLSearchParams({ perfil: slug })}`;
+function sellerDestination(slug: string, setup?: string) {
+  const path = setup ? `/aprovar-loja/${setup}` : "/dashboard";
+  return `${path}?${new URLSearchParams({ perfil: slug })}`;
 }
 
 type AuthContext = Parameters<typeof getAuthoritativeSessionFromCtx>[0];
@@ -81,6 +82,7 @@ async function openLinkedAccount(
   ctx: AuthContext,
   linked: LinkedAccount,
   session: Awaited<ReturnType<typeof currentSession>>,
+  setup?: string,
 ) {
   if (session) {
     if (
@@ -90,11 +92,14 @@ async function openLinkedAccount(
       throw ctx.redirect(`${LOJA_PRONTA_CLAIM_PATH}?situacao=outra-conta`);
     }
 
-    throw ctx.redirect(sellerDestination(linked.slug));
+    throw ctx.redirect(sellerDestination(linked.slug, setup));
   }
 
   if (linked.twoFactorEnabled || !linked.emailVerified) {
-    throw ctx.redirect("/login");
+    const destination = sellerDestination(linked.slug, setup);
+    throw ctx.redirect(
+      setup ? `/login?${new URLSearchParams({ redirect: destination })}` : "/login",
+    );
   }
 
   const adapter = ctx.context.internalAdapter;
@@ -105,7 +110,7 @@ async function openLinkedAccount(
 
   const created = await adapter.createSession(linked.userId);
   await setSessionCookie(ctx, { session: created, user: member });
-  throw ctx.redirect(sellerDestination(linked.slug));
+  throw ctx.redirect(sellerDestination(linked.slug, setup));
 }
 
 async function readPendingClaim(ctx: AuthContext) {
@@ -120,26 +125,41 @@ async function readPendingClaim(ctx: AuthContext) {
     return null;
   }
 
-  const parsed = lojaProntaIdentity.safeParse(JSON.parse(record.value));
+  const parsed = lojaProntaIdentity
+    .extend({ setup: z.uuid().optional() })
+    .safeParse(JSON.parse(record.value));
   return parsed.success ? { ...parsed.data, key } : null;
 }
 
-const start = createAuthEndpoint("/loja-pronta/start", { method: "GET" }, async (ctx) => {
-  privateResponse(ctx);
-  const connection = lojaProntaBridgeConfig();
-  if (!connection) {
-    throw ctx.redirect(`${LOJA_PRONTA_CLAIM_PATH}?situacao=indisponivel`);
-  }
+const setupIdSchema = z.uuid();
 
-  const state = generateToken();
-  const verifier = generateToken();
-  const cookie = stateCookie(ctx);
-  ctx.setCookie(cookie.name, `${state}.${verifier}`, cookie.attributes);
-  const authorize = new URL("/api/sellbridge/authorize", connection.origin);
-  authorize.searchParams.set("state", state);
-  authorize.searchParams.set("challenge", hash(verifier));
-  throw ctx.redirect(authorize.href);
-});
+const start = createAuthEndpoint(
+  "/loja-pronta/start",
+  {
+    method: "GET",
+    query: z.object({ pedido: setupIdSchema.optional() }),
+  },
+  async (ctx) => {
+    privateResponse(ctx);
+    const connection = lojaProntaBridgeConfig();
+    if (!connection) {
+      throw ctx.redirect(`${LOJA_PRONTA_CLAIM_PATH}?situacao=indisponivel`);
+    }
+
+    const state = generateToken();
+    const verifier = generateToken();
+    const cookie = stateCookie(ctx);
+    ctx.setCookie(
+      cookie.name,
+      [state, verifier, ctx.query.pedido].filter(Boolean).join("."),
+      cookie.attributes,
+    );
+    const authorize = new URL("/api/sellbridge/authorize", connection.origin);
+    authorize.searchParams.set("state", state);
+    authorize.searchParams.set("challenge", hash(verifier));
+    throw ctx.redirect(authorize.href);
+  },
+);
 
 const callback = createAuthEndpoint(
   "/loja-pronta/callback",
@@ -147,7 +167,8 @@ const callback = createAuthEndpoint(
   async (ctx) => {
     privateResponse(ctx);
     const cookie = stateCookie(ctx);
-    const [state, verifier] = (ctx.getCookie(cookie.name) ?? "").split(".");
+    const [state, verifier, setupParam] = (ctx.getCookie(cookie.name) ?? "").split(".");
+    const setup = setupIdSchema.safeParse(setupParam).data;
     ctx.setCookie(cookie.name, "", { ...cookie.attributes, maxAge: 0 });
     const code = tokenValue.safeParse(ctx.query.code);
     if (
@@ -178,13 +199,13 @@ const callback = createAuthEndpoint(
       currentSession(ctx),
     ]);
     if (linked) {
-      return openLinkedAccount(ctx, linked, session);
+      return openLinkedAccount(ctx, linked, session, setup);
     }
 
     const token = generateToken();
     await ctx.context.internalAdapter.createVerificationValue({
       identifier: pendingKey(token),
-      value: JSON.stringify(identity),
+      value: JSON.stringify({ ...identity, setup }),
       expiresAt: new Date(Date.now() + CLAIM_LIFETIME_SECONDS * 1_000),
     });
     const pending = claimCookie(ctx);
@@ -234,7 +255,7 @@ const claim = createAuthEndpoint(
     await ctx.context.internalAdapter.consumeVerificationValue(pending.key);
     const cookie = claimCookie(ctx);
     ctx.setCookie(cookie.name, "", { ...cookie.attributes, maxAge: 0 });
-    throw ctx.redirect(sellerDestination(workspace.slug));
+    throw ctx.redirect(sellerDestination(workspace.slug, pending.setup));
   },
 );
 
