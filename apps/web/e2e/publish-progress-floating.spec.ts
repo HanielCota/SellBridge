@@ -10,7 +10,13 @@ import {
 } from "@sellbridge/database/schema";
 import { AI_COVER_WAITING_REASON } from "@sellbridge/shared/listing-ai";
 import { and, eq, inArray } from "drizzle-orm";
-import { completeOnboarding, gotoHydrated, signUp, waitForHydration } from "./helpers";
+import {
+  chooseConnectedStoreSupplier,
+  completeOnboarding,
+  gotoHydrated,
+  signUp,
+  waitForHydration,
+} from "./helpers";
 import { e2eDatabase } from "./database";
 
 const database = e2eDatabase();
@@ -84,8 +90,9 @@ test("the floating button follows a publishing round across pages and reloads un
   page,
 }) => {
   const email = await signUp(page, "Revendedora Andamento");
-  await completeOnboarding(page, SUPPLIER);
+  await completeOnboarding(page);
   await connectMockStore(page);
+  await chooseConnectedStoreSupplier(page, SUPPLIER);
   await expect(floatingButton(page)).toHaveCount(0);
 
   const [first, second, third] = await queuedListings(email, 3);
