@@ -46,6 +46,9 @@ export function marketplaceError(
 /** Why a marketplace refused a label that may print later: it has not released it yet. */
 export const LABEL_NOT_READY_CAUSE = "label_not_ready";
 
+/** An existing Mercado Livre order has no shipment associated with it yet. */
+export const SHIPMENT_NOT_AVAILABLE_CAUSE = "shipment_not_available";
+
 /**
  * The marketplace is still deciding a cancellation or return request: the order keeps its last
  * confirmed state, and the marketplace notifies again once it decides.
