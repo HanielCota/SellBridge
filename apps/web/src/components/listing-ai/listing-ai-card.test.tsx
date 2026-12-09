@@ -46,10 +46,11 @@ describe("ListingAiCard", () => {
   it("shows the automatic photo as chosen with the three attempts still left", () => {
     const summary: ListingAiSummary = {
       description: idle,
+      title: idle,
       photos: [
         {
           ...idle,
-          versions: [{ draftId: automaticId, attempt: 0, description: null }],
+          versions: [{ draftId: automaticId, attempt: 0, description: null, title: null }],
         },
       ],
     };
@@ -67,7 +68,13 @@ describe("ListingAiCard", () => {
   it("shows each listing photo in the strip with the version in use and opens the cover", () => {
     const summary: ListingAiSummary = {
       description: idle,
-      photos: [{ ...idle, versions: [{ draftId: automaticId, attempt: 0, description: null }] }],
+      title: idle,
+      photos: [
+        {
+          ...idle,
+          versions: [{ draftId: automaticId, attempt: 0, description: null, title: null }],
+        },
+      ],
     };
 
     const html = render(summary, [{ position: 0, draftId: automaticId }], 2);
@@ -82,6 +89,7 @@ describe("ListingAiCard", () => {
   it("shows the working message while the automatic photo runs", () => {
     const summary: ListingAiSummary = {
       description: idle,
+      title: idle,
       photos: [{ ...idle, running: true }],
     };
 

@@ -9,6 +9,7 @@ export type BillingNoticeView =
   | { kind: "transition"; until: string; endingSoon: boolean }
   | { kind: "courtesy_ending"; until: string }
   | { kind: "free_sales_exhausted" }
+  | { kind: "store_free_sales_used" }
   | { kind: "no_plan" };
 
 export interface BillingNoticeCopy {
@@ -50,6 +51,14 @@ export function billingNoticeCopy(notice: BillingNoticeView): BillingNoticeCopy 
     return {
       title: `Você usou as ${FREE_SALE_LIMIT} vendas gratuitas`,
       description: `Para continuar com novas vendas, assine o ${ENTRY_BILLING_PLAN.name} por ${formatCents(ENTRY_BILLING_PLAN.priceCents)} por mês ou escolha outro plano.`,
+      tone: "info",
+    };
+  }
+
+  if (notice.kind === "store_free_sales_used") {
+    return {
+      title: "Esta loja já usou as vendas grátis em outra conta do SellBridge",
+      description: "Para continuar vendendo, escolha um plano em Assinatura.",
       tone: "info",
     };
   }

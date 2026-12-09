@@ -50,7 +50,7 @@ function suspendTransitions(): () => void {
   document.head.appendChild(style);
   return () => {
     // Reading a computed style forces the new colors to apply while transitions are still off.
-    void window.getComputedStyle(document.body).backgroundColor;
+    void window.getComputedStyle(document.body).getPropertyValue("background-color");
     style.remove();
   };
 }

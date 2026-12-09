@@ -1,18 +1,26 @@
 import {
   getPublishBatchStatus,
+  getSellableCombinations,
+  getSellableModelMembers,
   getSellableProducts,
   listStoreCatalog,
   listStoresListingProducts,
   type SellableCatalogProduct,
 } from "@sellbridge/database/repositories";
 import type { FeeChannel } from "@sellbridge/shared/channel-fees";
-import { type BulkPublishSkip, planBulkPublish } from "@sellbridge/shared/bulk-publish-plan";
+import {
+  type BulkPublishDraft,
+  type BulkPublishSkip,
+  planBulkPublish,
+} from "@sellbridge/shared/bulk-publish-plan";
 import { validationError } from "@sellbridge/shared/errors";
 import { assertBatchKeepsMargin, type FeeSchedule } from "@sellbridge/shared/fee-model";
+import type { ListingGroupInput } from "@sellbridge/shared/listing-grouping";
 import { estimatePublishProgress } from "@sellbridge/shared/publish-progress";
 import {
   bulkPublishProgressSchema,
   bulkPublishSchema,
+  catalogModelMembersSchema,
   listingPriceCentsSchema,
   type PriceRule,
   sellableCatalogSearchSchema,
@@ -26,10 +34,13 @@ import {
 } from "@/features/listings/publish-listing.server";
 import { bulkPriceCents, unreachableMarginMessage } from "@/features/catalog/bulk-price";
 import {
+  assertCombinationsGrouped,
   assertListingGroups,
   sellableGroups,
   splitGroupedDrafts,
+  splitModelGroups,
 } from "@/features/catalog/bulk-listing-groups";
+import { publishModelGroups } from "@/features/catalog/model-batch.server";
 import { publishGroupedBatch } from "@/features/catalog/bulk-listing-groups.server";
 import { BULK_SKIP_REASONS } from "@/features/catalog/bulk-skip-reasons";
 import type { SaleChannels } from "@/features/listings/profit";
@@ -37,6 +48,7 @@ import { feeScheduleFrom } from "@/features/reports/fee-schedule";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { tenantMiddleware } from "@/lib/server/middleware";
+import { productGridEnabled } from "@/lib/server/product-grid-switch";
 
 /** One list with every product the tenant can sell, plus what the filters and publishing need. */
 export const getSellableCatalog = createServerFn({ method: "GET" })
@@ -52,6 +64,7 @@ export const getSellableCatalog = createServerFn({ method: "GET" })
         storeId: data.store,
         supplierId: data.supplier,
         filters: {
+          includeModels: productGridEnabled(),
           search: data.query,
           categorySlug: data.category,
           inStockOnly: data.inStock,
@@ -87,6 +100,105 @@ export const getSellableCatalog = createServerFn({ method: "GET" })
         })),
     };
   });
+
+/** The colours and sizes behind the model cards she picked, published together as one listing. */
+export const getCatalogModelMembers = createServerFn({ method: "GET" })
+  .middleware([tenantMiddleware])
+  .validator(catalogModelMembersSchema)
+  .handler(async ({ context, data }) =>
+    productGridEnabled()
+      ? await getSellableModelMembers(database, context.tenantId, data.modelIds)
+      : [],
+  );
+
+/** The model of each grid combination in the batch, by product. */
+function modelsOfCombinations(combinations: readonly SellableCatalogProduct[]) {
+  return new Map(
+    combinations.flatMap((combination) =>
+      combination.model === null
+        ? []
+        : [[combination.id, { modelId: combination.model.id, title: combination.title }] as const],
+    ),
+  );
+}
+
+/** The batch's products (grid combinations included) and the stores already listing them. */
+async function loadBatch(tenantId: string, requestedIds: readonly string[]) {
+  const [singles, combinations, listedStores] = await Promise.all([
+    getSellableProducts(database, tenantId, requestedIds),
+    productGridEnabled() ? getSellableCombinations(database, tenantId, requestedIds) : [],
+    listStoresListingProducts(database, tenantId, requestedIds),
+  ]);
+  return { products: [...singles, ...combinations], combinations, listedStores };
+}
+
+/**
+ * Checked before anything is written, so one product priced out of range cannot leave the batch
+ * half published.
+ */
+function assertPricesInRange(drafts: readonly { title: string; priceCents: number }[]): void {
+  const outOfRange = drafts.find(
+    (draft) => !listingPriceCentsSchema.safeParse(draft.priceCents).success,
+  );
+  if (outOfRange) {
+    throw validationError(
+      `O preço de "${outOfRange.title}" ficaria acima de R$ 1.000.000,00. Ajuste a regra de preço.`,
+    );
+  }
+}
+
+/**
+ * Prices the batch under its rule: the loose drafts (checked against the profit floor here) and
+ * every combination of the model cards (checked by the grid publish itself).
+ */
+function priceBatch(input: {
+  drafts: readonly BulkPublishDraft[];
+  modelProductIds: readonly string[];
+  productsById: ReadonlyMap<string, SellableCatalogProduct>;
+  rules: { shared: PriceRule; overrides: Readonly<Record<string, PriceRule>> | undefined };
+  channels: readonly FeeChannel[];
+}) {
+  const schedule = feeScheduleFrom(environment);
+  const pricing = { schedule, channels: saleChannelsOfBatch(input.channels) };
+  const drafts = priceDrafts(input.drafts, input.productsById, input.rules, pricing);
+  const modelPrices = priceDrafts(
+    input.modelProductIds.map((productId) => ({
+      supplierProductId: productId,
+      title: input.productsById.get(productId)?.title ?? "",
+    })),
+    input.productsById,
+    input.rules,
+    pricing,
+  );
+  assertPricesInRange([...drafts, ...modelPrices]);
+  // Same floor as one listing at a time: no product of the batch may lose money after fees.
+  assertBatchKeepsMargin(
+    drafts.flatMap((draft) => {
+      const product = input.productsById.get(draft.supplierProductId);
+      return product === undefined
+        ? []
+        : [{ ...draft, costCents: product.costCents, weightGrams: product.weightGrams }];
+    }),
+    schedule,
+    input.channels,
+  );
+  return { drafts, modelPrices };
+}
+
+/** The batch's products outside model cards: one listing each, or joined by name. */
+async function publishLooseDrafts(
+  tenantId: string,
+  drafts: readonly (BulkPublishDraft & { priceCents: number })[],
+  groups: readonly ListingGroupInput[],
+): Promise<string[]> {
+  if (drafts.length === 0) {
+    return [];
+  }
+  if (groups.length === 0) {
+    return await publishListings(tenantId, [...drafts]);
+  }
+  return await publishGroupedBatch(tenantId, splitGroupedDrafts(drafts, groups));
+}
 
 /** Nothing in the batch can go out: the reseller reads why, product by product. */
 function nothingToPublish(skipped: readonly BulkPublishSkip[]): never {
@@ -144,10 +256,10 @@ export const publishProductsInBulk = createServerFn({ method: "POST" })
       data.storeConnectionIds,
     );
     const requestedIds = [...new Set(data.productIds)];
-    const [products, listedStores] = await Promise.all([
-      getSellableProducts(database, context.tenantId, requestedIds),
-      listStoresListingProducts(database, context.tenantId, requestedIds),
-    ]);
+    const { products, combinations, listedStores } = await loadBatch(
+      context.tenantId,
+      requestedIds,
+    );
     await assertStoresSellSuppliers(
       context.tenantId,
       storeIds,
@@ -156,49 +268,41 @@ export const publishProductsInBulk = createServerFn({ method: "POST" })
     const productsById = new Map(products.map((product) => [product.id, product]));
     const groups = sellableGroups(data.groups ?? [], new Set(data.productIds), productsById);
     assertListingGroups(groups, productsById);
+    const modelByProduct = modelsOfCombinations(combinations);
+    assertCombinationsGrouped(groups, modelByProduct);
+    const { modelGroups, otherGroups } = splitModelGroups(groups, modelByProduct);
+    const inModels = new Set(modelGroups.flatMap((group) => group.productIds));
     const plan = planBulkPublish({
-      requestedIds: data.productIds,
-      products,
+      requestedIds: data.productIds.filter((productId) => !inModels.has(productId)),
+      products: products.filter((product) => !inModels.has(product.id)),
       storeIds,
       listedStores,
       safetyUnits: environment.STOCK_SAFETY_UNITS,
     });
-    if (plan.drafts.length === 0) {
+    if (plan.drafts.length === 0 && modelGroups.length === 0) {
       nothingToPublish(plan.skipped);
     }
-    const schedule = feeScheduleFrom(environment);
-    const drafts = priceDrafts(
-      plan.drafts,
+    const { drafts, modelPrices } = priceBatch({
+      drafts: plan.drafts,
+      modelProductIds: [...inModels],
       productsById,
-      { shared: data.priceRule, overrides: data.priceOverrides },
-      { schedule, channels: saleChannelsOfBatch(channels) },
-    );
-    // Checked before anything is written, so one product priced out of range cannot leave
-    // the batch half published.
-    const outOfRange = drafts.find(
-      (draft) => !listingPriceCentsSchema.safeParse(draft.priceCents).success,
-    );
-    if (outOfRange) {
-      throw validationError(
-        `O preço de "${outOfRange.title}" ficaria acima de R$ 1.000.000,00. Ajuste a regra de preço.`,
-      );
-    }
-    // Same floor as one listing at a time: no product of the batch may lose money after fees.
-    assertBatchKeepsMargin(
-      drafts.flatMap((draft) => {
-        const product = productsById.get(draft.supplierProductId);
-        return product === undefined
-          ? []
-          : [{ ...draft, costCents: product.costCents, weightGrams: product.weightGrams }];
-      }),
-      schedule,
+      rules: { shared: data.priceRule, overrides: data.priceOverrides },
       channels,
-    );
-    const targetIds =
-      groups.length === 0
-        ? await publishListings(context.tenantId, drafts)
-        : await publishGroupedBatch(context.tenantId, splitGroupedDrafts(drafts, groups));
-    return { published: drafts.length, skipped: plan.skipped, targetIds };
+    });
+    const fromModels = await publishModelGroups(context.tenantId, {
+      groups: modelGroups,
+      priceOf: new Map(modelPrices.map((entry) => [entry.supplierProductId, entry.priceCents])),
+      storeConnectionIds: data.storeConnectionIds,
+    });
+    const targetIds = [
+      ...fromModels.targetIds,
+      ...(await publishLooseDrafts(context.tenantId, drafts, otherGroups)),
+    ];
+    return {
+      published: drafts.length + fromModels.published,
+      skipped: [...plan.skipped, ...fromModels.skipped],
+      targetIds,
+    };
   });
 
 /** Where the marketplace jobs of a bulk publication stand, with the time left (item 14.b). */

@@ -58,6 +58,7 @@
     "./server-logs": "./src/domain/server-logs.ts",
     "./erp-catalog-export": "./src/domain/erp-catalog-export.ts",
     "./listing-ai": "./src/domain/listing-ai.ts",
+    "./listing-ai-title": "./src/domain/listing-ai-title.ts",
     "./queues": "./src/runtime/queues.ts",
     "./redis-slots": "./src/runtime/redis-slots.ts",
     "./redis-rate-limit-store": "./src/runtime/redis-rate-limit-store.ts",
@@ -179,8 +180,8 @@
   },
   "devDependencies": {
     "@sellbridge/config": "workspace:*",
-    "@types/node": "^26.6.6",
+    "@types/node": "^26.6.11",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }

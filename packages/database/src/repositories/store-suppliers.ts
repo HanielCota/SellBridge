@@ -9,11 +9,13 @@ import {
   STORE_SUPPLIER_CHANGED_MESSAGE,
 } from "@sellbridge/shared/store-supplier";
 import { SUPPLIER_WITHOUT_RECEIVING_MESSAGE } from "@sellbridge/shared/receiving-rules";
-import { and, count, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
+import { and, count, countDistinct, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 import type { Database, DatabaseExecutor } from "../client.ts";
 import {
   listings,
   listingTargets,
+  orderItems,
+  orders,
   storeConnections,
   storeSuppliers,
   supplierProducts,
@@ -306,12 +308,44 @@ export async function changeStoreSupplier(
   });
 }
 
-/** What removing `supplierId` from the shop would pause or stop, without changing anything. */
+/** What removing a supplier from a shop does, as the seller reads it before confirming. */
+export interface StoreSupplierRemovalPreview extends StoreSupplierChangeImpact {
+  /** The shop's orders with this supplier's products not shipped yet: the supplier still ships them. */
+  openOrders: number;
+}
+
+const OPEN_ORDER_STATUSES: readonly (typeof orders.$inferSelect)["status"][] = ["pending", "paid"];
+
+async function countOpenOrders(
+  database: Database,
+  input: AssignStoreSupplierInput,
+): Promise<number> {
+  const [row] = await database
+    .select({ total: countDistinct(orders.id) })
+    .from(orders)
+    .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
+    .innerJoin(supplierProducts, eq(supplierProducts.id, orderItems.supplierProductId))
+    .where(
+      and(
+        eq(orders.tenantId, input.tenantId),
+        eq(orders.storeConnectionId, input.storeConnectionId),
+        inArray(orders.status, [...OPEN_ORDER_STATUSES]),
+        eq(supplierProducts.supplierId, input.supplierId),
+      ),
+    );
+  return row?.total ?? 0;
+}
+
+/** What removing `supplierId` from the shop would pause, stop or leave open, changing nothing. */
 export async function previewStoreSupplierRemoval(
   database: Database,
   input: AssignStoreSupplierInput,
-): Promise<StoreSupplierChangeImpact> {
-  return previewImpact(database, input, "same");
+): Promise<StoreSupplierRemovalPreview> {
+  const [impact, openOrders] = await Promise.all([
+    previewImpact(database, input, "same"),
+    countOpenOrders(database, input),
+  ]);
+  return { ...impact, openOrders };
 }
 
 /**

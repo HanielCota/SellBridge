@@ -25,3 +25,12 @@ Guilherme, em 07/12/2026: "pode fazer A agora e B depois".
 
 - **O revendedor escolher a tabela de cada produto.** É o jeito mais comum no mercado, mas o revendedor é leigo, não tem as medidas e cada um repetiria o mesmo trabalho para o mesmo produto.
 - **Só a tabela pronta do Mercado Livre.** Cobre parte dos calçados e nenhuma roupa.
+
+## Atualização de 08/12/2026: a etapa B fica automática
+
+Guilherme, em 07/12/2026: "Eu falo no sellbridge ele nào vai mexer" e, em seguida, "Coloca o campo novo mas ele ja vem preenchido"; em 08/12/2026: "Faz a B logo".
+
+- **B1 (agora, sem tela):** quando nenhuma tabela da conta serve, o SellBridge cria sozinho uma tabela personalizada (SPECIFIC) na conta do revendedor, com medidas padrão de corpo por gênero e tamanho (letras PP a XGG, numeração e calçados 33 a 46 pelo comprimento do pé). As colunas vêm da ficha da tabela daquele domínio, lida na hora com o token da loja (`technical_specs?section=grids`). Se a ficha pedir uma medida que as tabelas padrão não têm, ou o tamanho não estiver nelas (infantil, "Único"), nada é criado e o anúncio segue como na etapa A. Os anúncios seguintes da mesma categoria, gênero e marca acham essa tabela na busca.
+- **Medidas padrão:** tabela comum do mercado brasileiro, porque a escolha da fonte ficou em aberto e o pedido era de rapidez. Podem ser trocadas pelas normas da ABNT (NBR 16933 e 16060, pagas) depois, sem mexer no resto.
+- **B2 (depois):** o campo de medidas no cadastro do fornecedor, já preenchido com essas medidas padrão, para ele ajustar se quiser.
+- **Ainda não provado numa conta real:** o formato da ficha e da criação segue a documentação oficial; os registros `mercado_livre.size_chart_created`, `size_chart_not_creatable` e `size_chart_creation_refused` mostram em produção o que o Mercado Livre aceitou ou pediu.

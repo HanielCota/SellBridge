@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Icon } from "@/components/icons/icon";
-import { RefreshCircleIcon, StarsIcon } from "@/components/icons/solar";
+import { AltArrowDownIcon, RefreshCircleIcon, StarsIcon } from "@/components/icons/solar";
 import { Button } from "@/components/ui/button";
 import type { ListingAiSlot, ListingAiSummary } from "@/features/listing-ai/draft-summary";
 import { getListingAiDrafts } from "@/features/listing-ai/listing-ai.functions";
@@ -43,7 +43,11 @@ export function isRunning(summary: ListingAiSummary | undefined): boolean {
     return false;
   }
 
-  return summary.description.running || summary.photos.some(({ running }) => running);
+  return (
+    summary.description.running ||
+    summary.title.running ||
+    summary.photos.some(({ running }) => running)
+  );
 }
 
 /** The reseller's AI attempts on one product, polled while one is running. */
@@ -97,5 +101,69 @@ export function SlotStatus({ slot }: { slot: ListingAiSlot }) {
       {slot.failure === null ? null : <p className="text-destructive">{FAILURES[slot.failure]}</p>}
       <p className="text-muted-foreground">{attemptsText(slot)}</p>
     </div>
+  );
+}
+
+/** One AI version as the list shows it: its name ("título da IA 1") and its text. */
+export interface AiVersionItem {
+  key: string;
+  name: string;
+  text: string;
+}
+
+/**
+ * The AI versions to pick from, folded like every list that opens on the site. One version alone
+ * is the one already in the field, so the list only shows once there is a choice to make.
+ */
+export function AiVersions({
+  summary,
+  versions,
+  current,
+  labels,
+  onUse,
+}: {
+  summary: string;
+  versions: readonly AiVersionItem[];
+  current: string;
+  labels: { use: string; inUse: string };
+  onUse: (text: string) => void;
+}) {
+  if (versions.length < 2) {
+    return null;
+  }
+
+  return (
+    <details className="group rounded-xl bg-muted/50 px-3 text-sm">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-lg font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+        {summary} ({versions.length})
+        <Icon
+          icon={AltArrowDownIcon}
+          aria-hidden="true"
+          className="size-4 shrink-0 text-muted-foreground transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+        />
+      </summary>
+      <ul className="space-y-3 pb-3">
+        {versions.map((version) => {
+          const inUse = version.text === current;
+          return (
+            <li key={version.key} className="space-y-2 rounded-lg bg-background p-3">
+              <p className="text-xs font-medium text-muted-foreground first-letter:uppercase">
+                {version.name}
+              </p>
+              <p className="line-clamp-4 whitespace-pre-line">{version.text}</p>
+              <Button
+                type="button"
+                variant={inUse ? "ghost" : "secondary"}
+                size="sm"
+                disabled={inUse}
+                onClick={() => onUse(version.text)}
+              >
+                {inUse ? `✓ ${labels.inUse}` : labels.use}
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+    </details>
   );
 }

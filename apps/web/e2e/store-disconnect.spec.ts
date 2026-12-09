@@ -17,6 +17,7 @@ import {
   signIn,
   signUp,
   waitForHydration,
+  chooseConnectedStoreSupplier,
 } from "./helpers";
 import { e2eDatabase } from "./database";
 
@@ -35,6 +36,7 @@ async function connectMockStore(page: Page, shopName: string) {
   await page.getByLabel("Nome da loja").fill(shopName);
   await page.getByRole("button", { name: "Autorizar acesso" }).click();
   await expect(page).toHaveURL(/\/lojas/);
+  await chooseConnectedStoreSupplier(page, SUPPLIER);
   await expect(page.getByText(shopName, { exact: true }).filter({ visible: true })).toBeVisible();
 }
 
@@ -88,7 +90,7 @@ test("disconnecting pauses the store's live listings on the marketplace by defau
   page,
 }) => {
   const email = await signUp(page, "Revendedora Desconexão");
-  await completeOnboarding(page, SUPPLIER);
+  await completeOnboarding(page);
   const shopName = `Loja pausa ${Date.now()}`;
   await connectMockStore(page, shopName);
   const targetId = await publishedListingOn(email, shopName);
@@ -166,7 +168,7 @@ test("reconnecting asks to reactivate what the disconnection paused, checked by 
   page,
 }) => {
   const email = await signUp(page, "Revendedora Reconexão");
-  await completeOnboarding(page, SUPPLIER);
+  await completeOnboarding(page);
   const shopName = `Loja reconexão ${Date.now()}`;
   await connectMockStore(page, shopName);
   const targetId = await publishedListingOn(email, shopName);
@@ -189,7 +191,7 @@ test("reconnecting without reactivating keeps the listings paused and says where
   page,
 }) => {
   const email = await signUp(page, "Revendedora Reconexão Pausa");
-  await completeOnboarding(page, SUPPLIER);
+  await completeOnboarding(page);
   const shopName = `Loja reconexão pausa ${Date.now()}`;
   await connectMockStore(page, shopName);
   const targetId = await publishedListingOn(email, shopName);
@@ -216,7 +218,7 @@ test("reconnecting keeps paused, with the reason, a listing that would lose mone
   page,
 }) => {
   const email = await signUp(page, "Revendedora Reconexão Prejuízo");
-  await completeOnboarding(page, SUPPLIER);
+  await completeOnboarding(page);
   const shopName = `Loja reconexão prejuízo ${Date.now()}`;
   await connectMockStore(page, shopName);
   const targetId = await publishedListingOn(email, shopName, "losing");
