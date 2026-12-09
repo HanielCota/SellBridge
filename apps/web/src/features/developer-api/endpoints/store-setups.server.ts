@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import sharp from "sharp";
 import { z } from "zod";
 import {
   createStoreSetup,
@@ -18,6 +17,7 @@ import { environment } from "@/lib/server/environment";
 import { productGridEnabled } from "@/lib/server/product-grid-switch";
 import { readStoreSetupStatus } from "@/features/store-setups/store-setup-status.server";
 import { defineDeveloperBodyEndpoint, defineDeveloperEndpoint } from "../developer-endpoint.server";
+import { isValidStoreSetupLogo } from "./store-setup-logo.server";
 
 const TAG = "Loja Pronta";
 const APPROVAL_LIFETIME_MS = 24 * 60 * 60 * 1000;
@@ -70,16 +70,8 @@ export const createDeveloperStoreSetup = defineDeveloperBodyEndpoint({
           );
         }
         const logo = body.profile?.logo;
-        if (logo) {
-          const expected = logo.mime === "image/png" ? "png" : "jpeg";
-          const image = sharp(Buffer.from(logo.base64, "base64"), { limitInputPixels: 4_194_304 });
-          const valid = await image.metadata().then(
-            ({ format, width, height }) => format === expected && width * height <= 4_194_304,
-            () => false,
-          );
-          if (!valid) {
-            throw validationError("Envie um logo válido em formato PNG ou JPEG.");
-          }
+        if (logo && !(await isValidStoreSetupLogo(logo))) {
+          throw validationError("Envie um logo válido em formato PNG ou JPEG.");
         }
       },
     );

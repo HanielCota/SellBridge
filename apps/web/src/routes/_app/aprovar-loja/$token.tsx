@@ -4,6 +4,7 @@ import type { StoreSetupPlan, StoreSetupProfile } from "@sellbridge/shared/devel
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
+import { errorMessage } from "@/lib/errors";
 import {
   approveStoreSetupPlan,
   checkStoreSetupQuestions,
@@ -108,7 +109,7 @@ function ProfilePlan({
           Tentar atualizar o perfil novamente
         </Button>
       )}
-      {retry.error && <p role="alert">{retry.error.message}</p>}
+      {retry.error && <p role="alert">{errorMessage(retry.error)}</p>}
     </section>
   );
 }
@@ -283,14 +284,14 @@ function ApprovalForm({
         }}
       />
       {review.data && <ProductQuestions reviews={review.data} />}
-      {review.error && <p role="alert">{review.error.message}</p>}
+      {review.error && <p role="alert">{errorMessage(review.error)}</p>}
       {review.isSuccess && (
         <p>
           A aprovação autoriza a SellBridge a publicar estes anúncios
           {hasProfile ? " e aplicar as alterações no perfil" : ""} na loja escolhida.
         </p>
       )}
-      {approval.error && <p role="alert">{approval.error.message}</p>}
+      {approval.error && <p role="alert">{errorMessage(approval.error)}</p>}
       <Button type="submit" disabled={busy || stores.length === 0}>
         {actionText}
       </Button>
