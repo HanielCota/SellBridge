@@ -4,6 +4,7 @@ import {
   unavailableListingMessage,
 } from "@sellbridge/shared/catalog-availability";
 import { LISTING_PAUSE_REASON_LABELS } from "@sellbridge/shared/listing-pause-reasons";
+import { currentShopeeRefusal } from "@sellbridge/shared/shopee-attributes";
 
 export type ListingHealthTone = "live" | "error" | "attention" | "busy" | "paused";
 
@@ -97,7 +98,9 @@ export function listingHealth(row: ListingOverviewRow): ListingHealth {
   }
   const failed = storesWith(row.stores, ["error"]);
   if (failed.length > 0) {
-    const reason = failed.find((store) => store.errorReason !== null)?.errorReason ?? null;
+    const reason = currentShopeeRefusal(
+      failed.find((store) => store.errorReason !== null)?.errorReason ?? null,
+    );
     return { tone: "error", label: `Não publicado ${whereLabel(failed)}`, reason };
   }
   if (row.stock <= 0) {

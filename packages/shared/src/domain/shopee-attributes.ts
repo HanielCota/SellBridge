@@ -64,6 +64,17 @@ export function isShopeeCategoryRefusal(reason: string | null): boolean {
   );
 }
 
+/**
+ * The refusal as the card shows it: an older "no category" text, stored before the category
+ * pick existed, reads as today's, which names the button that fixes it.
+ */
+export function currentShopeeRefusal(reason: string | null): string | null {
+  if (reason?.startsWith(SHOPEE_NO_CATEGORY_REFUSAL_START) === true) {
+    return SHOPEE_NO_CATEGORY_REFUSAL;
+  }
+  return reason;
+}
+
 /** A Shopee category the reseller picked: Shopee's own numeric id. */
 export const shopeeCategoryIdSchema = z.number().int().positive();
 
