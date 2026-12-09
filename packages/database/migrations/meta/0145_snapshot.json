@@ -1,5 +1,5 @@
 {
-  "id": "626ffe91-8de8-411f-ba20-8fa21bb6d826",
+  "id": "2029613c-592d-4cbc-82a3-91e834ff9d7d",
   "prevId": "6b9c12df-01c4-4544-ac2c-32ef9edf718f",
   "version": "7",
   "dialect": "postgresql",
@@ -3161,18 +3161,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "removal_requested_at": {
-          "name": "removal_requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "removal_error": {
-          "name": "removal_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3288,22 +3276,6 @@
           ],
           "isUnique": false,
           "where": "\"listing_targets\".\"shopee_group_id\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "listing_targets_removal_requested_idx": {
-          "name": "listing_targets_removal_requested_idx",
-          "columns": [
-            {
-              "expression": "removal_requested_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"listing_targets\".\"removal_requested_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -7437,6 +7409,229 @@
             "id"
           ],
           "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
+    "public.developer_store_setups": {
+      "name": "developer_store_setups",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "approval_token": {
+          "name": "approval_token",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "key_id": {
+          "name": "key_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "fingerprint": {
+          "name": "fingerprint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "plan": {
+          "name": "plan",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "store_id": {
+          "name": "store_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "approved_at": {
+          "name": "approved_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "publications": {
+          "name": "publications",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "profile_state": {
+          "name": "profile_state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "profile_error": {
+          "name": "profile_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "profile_attempts": {
+          "name": "profile_attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "profile_retry_at": {
+          "name": "profile_retry_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "developer_store_setups_key_request_idx": {
+          "name": "developer_store_setups_key_request_idx",
+          "columns": [
+            {
+              "expression": "key_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "idempotency_key",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "developer_store_setups_approval_idx": {
+          "name": "developer_store_setups_approval_idx",
+          "columns": [
+            {
+              "expression": "approval_token",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "developer_store_setups_profile_idx": {
+          "name": "developer_store_setups_profile_idx",
+          "columns": [
+            {
+              "expression": "profile_state",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "profile_retry_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "developer_store_setups_key_id_developer_api_keys_id_fk": {
+          "name": "developer_store_setups_key_id_developer_api_keys_id_fk",
+          "tableFrom": "developer_store_setups",
+          "tableTo": "developer_api_keys",
+          "columnsFrom": [
+            "key_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "developer_store_setups_tenant_id_organization_id_fk": {
+          "name": "developer_store_setups_tenant_id_organization_id_fk",
+          "tableFrom": "developer_store_setups",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "developer_store_setups_store_id_store_connections_id_fk": {
+          "name": "developer_store_setups_store_id_store_connections_id_fk",
+          "tableFrom": "developer_store_setups",
+          "tableTo": "store_connections",
+          "columnsFrom": [
+            "store_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "developer_store_setups_approved_by_user_id_fk": {
+          "name": "developer_store_setups_approved_by_user_id_fk",
+          "tableFrom": "developer_store_setups",
+          "tableTo": "user",
+          "columnsFrom": [
+            "approved_by"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
           "onUpdate": "no action"
         }
       },

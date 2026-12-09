@@ -177,6 +177,7 @@ const serverEnvironmentShape = z.object({
    * "not configured" and the local FAQ answers instead.
    */
   SUPPORT_ASSISTANT_PROVIDER: z.enum(SUPPORT_ASSISTANT_PROVIDERS).default("faq"),
+  DEEPSEEK_API_KEY: z.string().trim().min(1).optional(),
 });
 
 /** SellBridge's Asaas account: the plans' monthly fee is charged there. */

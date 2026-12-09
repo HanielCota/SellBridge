@@ -19,6 +19,7 @@ for (const key of [
   "TIKTOK_SHOP_SERVICE_ID",
   "LISTING_AI_DEEPSEEK_API_KEY",
   "LISTING_AI_OPENAI_API_KEY",
+  "DEEPSEEK_API_KEY",
 ]) {
   process.env[key] = "";
 }
@@ -35,6 +36,7 @@ process.env.BLING_CLIENT_ID = "e2e-bling-client";
 process.env.BLING_CLIENT_SECRET = "e2e-bling-secret";
 // A test-only value for the admin AI costs tab; production sets its own in Coolify.
 process.env.ADMIN_AI_COSTS_PASSWORD = "e2e-ai-costs-password";
+process.env.DEVELOPER_EMAILS = "setup-integration@sellbridge.test";
 
 process.env.E2E_MARKETPLACE_SECRET ??= randomBytes(32).toString("hex");
 

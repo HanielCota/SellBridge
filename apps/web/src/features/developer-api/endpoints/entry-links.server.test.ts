@@ -40,6 +40,8 @@ async function createLink(productIds: string[]) {
     caller: caller(),
     body: { supplierId: SUPPLIER_ID, productIds },
     requestId: "request-1",
+    idempotencyKey: null,
+    rawBody: "",
     now: NOW,
   });
 }
