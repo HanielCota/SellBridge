@@ -195,6 +195,13 @@ function placeOfAddress(address: AccountAddress): Place | null {
   return placeOf(address.zipCode, address.street, address.number);
 }
 
+/** Whether one of the account's addresses is where the supplier ships from. */
+export function isSupplierPlace(address: AccountAddress, supplier: SupplierPlace): boolean {
+  const accountPlace = placeOfAddress(address);
+  const supplierPlace = placeOf(supplier.zipCode, supplier.street, supplier.number);
+  return accountPlace !== null && supplierPlace !== null && samePlace(accountPlace, supplierPlace);
+}
+
 function shipsFrom(address: AccountAddress): boolean {
   return address.types.includes("shipping") || address.types.includes("selling");
 }
