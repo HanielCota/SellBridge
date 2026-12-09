@@ -175,6 +175,15 @@ export async function createGridListingForTenant(
   tenantId: string,
   command: CreateGridListingCommand,
 ): Promise<GridListingOutcome> {
+  const publish = await prepareGridListingForTenant(tenantId, command);
+  return await publish();
+}
+
+/** Validate a grid before a batch starts writing any listing families. */
+export async function prepareGridListingForTenant(
+  tenantId: string,
+  command: CreateGridListingCommand,
+): Promise<() => Promise<GridListingOutcome>> {
   if (!productGridEnabled()) {
     throw notFoundError("Produto não encontrado no catálogo. Volte ao Catálogo e escolha outro.");
   }
@@ -194,32 +203,30 @@ export async function createGridListingForTenant(
     feeScheduleFrom(environment),
     channels,
   );
-  const created = await createListingFamilyWithListings(
-    database,
-    tenantId,
-    {
-      modelId: model.id,
-      familyName: familyNameOf(model, command),
-      listings: drafts,
-      billing: billingRules(),
-    },
-    storeIds,
-  );
-  await enqueueTargets(tenantId, created.targetIds);
-  logger.info("listing.grid_created", {
-    tenantId,
-    familyId: created.familyId,
-    listings: created.listed.length,
-    targets: created.targetIds.length,
-  });
-  return {
-    familyId: created.familyId,
-    published: created.listed.length,
-    skipped: skippedOutcome(
-      combinations,
-      channels.some((channel) => channel !== "shopee") ? outOfStock : [],
-      created.skipped,
-    ),
-    targetIds: created.targetIds,
+  const input = {
+    modelId: model.id,
+    familyName: familyNameOf(model, command),
+    listings: drafts,
+    billing: billingRules(),
+  };
+  return async () => {
+    const created = await createListingFamilyWithListings(database, tenantId, input, storeIds);
+    await enqueueTargets(tenantId, created.targetIds);
+    logger.info("listing.grid_created", {
+      tenantId,
+      familyId: created.familyId,
+      listings: created.listed.length,
+      targets: created.targetIds.length,
+    });
+    return {
+      familyId: created.familyId,
+      published: created.listed.length,
+      skipped: skippedOutcome(
+        combinations,
+        channels.some((channel) => channel !== "shopee") ? outOfStock : [],
+        created.skipped,
+      ),
+      targetIds: created.targetIds,
+    };
   };
 }
