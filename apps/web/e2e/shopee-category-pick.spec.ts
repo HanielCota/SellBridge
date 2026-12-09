@@ -95,7 +95,7 @@ async function pickedCategory(tenantId: string, productId: string) {
 async function signUpWithShopeeStore(page: Page, name: string) {
   const email = await signUp(page, name);
   await expect(page).toHaveURL(/\/onboarding/);
-  await completeOnboarding(page, SUPPLIER);
+  await completeOnboarding(page);
   await expect(page).toHaveURL(/\/lojas/);
   const tenantId = await tenantOf(email);
   const product = await supplierProduct();
