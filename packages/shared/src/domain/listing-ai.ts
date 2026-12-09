@@ -78,3 +78,11 @@ export function latestCoverFailure(failures: readonly CoverFailure[]): string | 
   )[0];
   return newest?.reason ?? null;
 }
+
+/**
+ * Shown to the reseller while the publication waits for its cover; it says nothing about the
+ * AI credit, which only the team hears about (decision of 07/12/2026). The web reads it to tell a
+ * listing waiting for its cover apart from one still going out.
+ */
+export const AI_COVER_WAITING_REASON =
+  "Estamos fazendo a foto da capa deste anúncio. Ele vai ao ar sozinho assim que ela ficar pronta.";

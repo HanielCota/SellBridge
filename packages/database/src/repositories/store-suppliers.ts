@@ -9,11 +9,13 @@ import {
   STORE_SUPPLIER_CHANGED_MESSAGE,
 } from "@sellbridge/shared/store-supplier";
 import { SUPPLIER_WITHOUT_RECEIVING_MESSAGE } from "@sellbridge/shared/receiving-rules";
-import { and, count, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
+import { and, count, countDistinct, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
 import type { Database, DatabaseExecutor } from "../client.ts";
 import {
   listings,
   listingTargets,
+  orderItems,
+  orders,
   storeConnections,
   storeSuppliers,
   supplierProducts,
@@ -22,7 +24,7 @@ import {
 import {
   catalogVisibleTo,
   publicSupplier,
-  supplierOpenToResellers,
+  supplierActiveForResellers,
   supplierReceivingRuleMet,
 } from "./sql/sellable.ts";
 import { storeSupplierIds } from "./sql/store-supplier-match.ts";
@@ -43,13 +45,52 @@ export async function assertActiveSupplier(
   const [supplier] = await executor
     .select({ id: suppliers.id })
     .from(suppliers)
-    .where(and(eq(suppliers.id, supplierId), supplierOpenToResellers(), publicSupplier()))
+    .where(and(eq(suppliers.id, supplierId), supplierActiveForResellers(), publicSupplier()))
     .limit(1);
   if (supplier === undefined) {
     throw notFoundError(
       "Este fornecedor não está mais ativo. Escolha outro na lista de fornecedores.",
     );
   }
+}
+
+/** What a reseller reads picking a supplier whose store is closed. */
+export const SUPPLIER_STORE_CLOSED_PICK_MESSAGE =
+  "Este fornecedor está com a loja fechada por um tempo e não pode ser escolhido agora. Escolha outro fornecedor ou tente de novo quando ele reabrir.";
+
+/**
+ * Refuses a new pick of a supplier whose store is closed.
+ *
+ * @throws {AppError} CONFLICT with `SUPPLIER_STORE_CLOSED_PICK_MESSAGE` when the store is closed.
+ */
+export async function assertSupplierStoreOpen(
+  executor: DatabaseExecutor,
+  supplierId: string,
+): Promise<void> {
+  const [closed] = await executor
+    .select({ id: suppliers.id })
+    .from(suppliers)
+    .where(and(eq(suppliers.id, supplierId), sql`${suppliers.salesClosedAt} is not null`))
+    .limit(1);
+  if (closed !== undefined) {
+    throw conflictError(SUPPLIER_STORE_CLOSED_PICK_MESSAGE);
+  }
+}
+
+/** A shop already selling the supplier keeps it while its store is closed; a new pick is refused. */
+async function assertOpenUnlessSold(executor: DatabaseExecutor, input: AssignStoreSupplierInput) {
+  const [sold] = await executor
+    .select({ supplierId: storeSuppliers.supplierId })
+    .from(storeSuppliers)
+    .where(
+      and(
+        eq(storeSuppliers.storeConnectionId, input.storeConnectionId),
+        eq(storeSuppliers.supplierId, input.supplierId),
+      ),
+    )
+    .limit(1);
+  if (sold !== undefined) return;
+  await assertSupplierStoreOpen(executor, input.supplierId);
 }
 
 /**
@@ -63,6 +104,7 @@ export async function assignStoreSupplier(
 ): Promise<void> {
   await database.transaction(async (executor) => {
     await assertActiveSupplier(executor, input.supplierId);
+    await assertOpenUnlessSold(executor, input);
     await linkStore(executor, input);
   });
 }
@@ -115,6 +157,7 @@ export async function addStoreSupplier(
 ): Promise<void> {
   await database.transaction(async (executor) => {
     await assertActiveSupplier(executor, input.supplierId);
+    await assertOpenUnlessSold(executor, input);
     const store = await lockStore(executor, input);
     await executor
       .insert(storeSuppliers)
@@ -259,17 +302,50 @@ export async function changeStoreSupplier(
 ): Promise<StoreSupplierChangeImpact> {
   return database.transaction(async (executor) => {
     await assertActiveSupplier(executor, input.supplierId);
+    await assertOpenUnlessSold(executor, input);
     await linkStore(executor, input);
     return stopTargets(executor, input, "other");
   });
 }
 
-/** What removing `supplierId` from the shop would pause or stop, without changing anything. */
+/** What removing a supplier from a shop does, as the seller reads it before confirming. */
+export interface StoreSupplierRemovalPreview extends StoreSupplierChangeImpact {
+  /** The shop's orders with this supplier's products not shipped yet: the supplier still ships them. */
+  openOrders: number;
+}
+
+const OPEN_ORDER_STATUSES: readonly (typeof orders.$inferSelect)["status"][] = ["pending", "paid"];
+
+async function countOpenOrders(
+  database: Database,
+  input: AssignStoreSupplierInput,
+): Promise<number> {
+  const [row] = await database
+    .select({ total: countDistinct(orders.id) })
+    .from(orders)
+    .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
+    .innerJoin(supplierProducts, eq(supplierProducts.id, orderItems.supplierProductId))
+    .where(
+      and(
+        eq(orders.tenantId, input.tenantId),
+        eq(orders.storeConnectionId, input.storeConnectionId),
+        inArray(orders.status, [...OPEN_ORDER_STATUSES]),
+        eq(supplierProducts.supplierId, input.supplierId),
+      ),
+    );
+  return row?.total ?? 0;
+}
+
+/** What removing `supplierId` from the shop would pause, stop or leave open, changing nothing. */
 export async function previewStoreSupplierRemoval(
   database: Database,
   input: AssignStoreSupplierInput,
-): Promise<StoreSupplierChangeImpact> {
-  return previewImpact(database, input, "same");
+): Promise<StoreSupplierRemovalPreview> {
+  const [impact, openOrders] = await Promise.all([
+    previewImpact(database, input, "same"),
+    countOpenOrders(database, input),
+  ]);
+  return { ...impact, openOrders };
 }
 
 /**

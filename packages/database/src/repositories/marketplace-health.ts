@@ -20,6 +20,11 @@ import {
   storeConnections,
   webhookEvents,
 } from "../schema/index.ts";
+import {
+  countRecentOrderNotices,
+  type RecentOrderNotices,
+  storeOrderNoticesOf,
+} from "./order-notices.ts";
 import type { Marketplace, StoreStatus } from "./stores.ts";
 
 /** A marketplace SellBridge talks to; the retired "mock" value never shows on the team page. */
@@ -49,6 +54,8 @@ export interface MarketplaceHealthFacts {
   activeStores: number;
   /** Stores whose access expired or failed: someone has to reconnect them. */
   storesNeedingReconnect: number;
+  /** New sales since the sales window start, and how many came without the marketplace notice. */
+  recentOrders: RecentOrderNotices;
   failureCount: number;
   /** The most frequent failures, most frequent first. */
   topFailures: MarketplaceFailureGroup[];
@@ -247,21 +254,24 @@ function mergeFailureGroups(groups: readonly MarketplaceFailureGroup[]): Marketp
 
 /**
  * SellBridge's link with one marketplace as the database already records it: no call to the
- * marketplace is made. Failures are the ones seen since `since`.
+ * marketplace is made. Failures are the ones seen since `since`, sales the ones since `ordersSince`.
  */
 export async function getMarketplaceHealthFacts(
   database: Database,
   marketplace: LiveMarketplace,
   since: Date,
+  ordersSince: Date,
 ): Promise<MarketplaceHealthFacts> {
-  const [syncedAt, refusedAt, noticeAt, counts, problems, refusals] = await Promise.all([
-    lastSuccessfulSyncAt(database, marketplace),
-    lastRequestRefusedAt(database, marketplace, since),
-    lastNoticeAt(database, marketplace),
-    storeCounts(database, marketplace),
-    problemFailures(database, marketplace, since),
-    refusalFailures(database, marketplace, since),
-  ]);
+  const [syncedAt, refusedAt, noticeAt, counts, problems, refusals, recentOrders] =
+    await Promise.all([
+      lastSuccessfulSyncAt(database, marketplace),
+      lastRequestRefusedAt(database, marketplace, since),
+      lastNoticeAt(database, marketplace),
+      storeCounts(database, marketplace),
+      problemFailures(database, marketplace, since),
+      refusalFailures(database, marketplace, since),
+      countRecentOrderNotices(database, marketplace, ordersSince),
+    ]);
   const failures = mergeFailureGroups([...problems, ...refusals]);
   return {
     lastSuccessfulSyncAt: syncedAt,
@@ -269,6 +279,7 @@ export async function getMarketplaceHealthFacts(
     lastNoticeAt: noticeAt,
     activeStores: counts.active,
     storesNeedingReconnect: counts.needingReconnect,
+    recentOrders,
     failureCount: failures.reduce((total, group) => total + group.count, 0),
     topFailures: failures.slice(0, MARKETPLACE_TOP_FAILURES),
   };
@@ -283,6 +294,10 @@ export interface StoreConnectionOverview {
   lastError: string | null;
   lastWebhookAt: Date | null;
   lastSyncedAt: Date | null;
+  /** Newest sale stored for the store; null when it never sold through SellBridge. */
+  lastOrderAt: Date | null;
+  /** Newest sale since `ordersSince` that the periodic check brought instead of a notice. */
+  lastOrderWithoutNoticeAt: Date | null;
   customerName: string;
   /** The account owner, whose page the team opens; null for an account without one. */
   customerUserId: string | null;
@@ -300,6 +315,8 @@ export interface StoreConnectionOverviewQuery {
   /** The id of the previous page's last store. */
   cursor?: string | undefined;
   limit: number;
+  /** Start of the window in which a sale without its notice is shown. */
+  ordersSince: Date;
 }
 
 /** The two columns that tell a store's health, from the table or from the cursor's row. */
@@ -328,7 +345,9 @@ const ownerUserId = sql<string | null>`(select m.user_id from member m
   where m.organization_id = ${storeConnections.tenantId} and m.role = 'owner'
   order by m.created_at, m.id limit 1)`;
 
-function listFilters(query: StoreConnectionOverviewQuery): SQL[] {
+function listFilters(
+  query: Pick<StoreConnectionOverviewQuery, "marketplace" | "onlyProblems">,
+): SQL[] {
   const filters: SQL[] = [eq(storeConnections.manual, false)];
   if (query.marketplace !== undefined) {
     filters.push(eq(storeConnections.marketplace, query.marketplace));
@@ -396,11 +415,17 @@ export async function listStoreConnectionsOverview(
     .orderBy(problemRank(storeConnections), asc(organization.name), asc(storeConnections.id))
     .limit(query.limit + 1);
   const pageRows = rows.slice(0, query.limit);
-  const lastSyncs = await lastSyncsOf(
-    database,
-    pageRows.map((row) => row.id),
-  );
-  const items = pageRows.map((row) => ({ ...row, lastSyncedAt: lastSyncs.get(row.id) ?? null }));
+  const pageIds = pageRows.map((row) => row.id);
+  const [lastSyncs, orderNotices] = await Promise.all([
+    lastSyncsOf(database, pageIds),
+    storeOrderNoticesOf(database, pageIds, query.ordersSince),
+  ]);
+  const items = pageRows.map((row) => ({
+    ...row,
+    lastSyncedAt: lastSyncs.get(row.id) ?? null,
+    lastOrderAt: orderNotices.get(row.id)?.lastOrderAt ?? null,
+    lastOrderWithoutNoticeAt: orderNotices.get(row.id)?.lastOrderWithoutNoticeAt ?? null,
+  }));
   const last = pageRows.at(-1);
   return {
     items,
@@ -416,6 +441,6 @@ export async function countStoreConnectionProblems(
   const [row] = await database
     .select({ total: sql<number>`count(*)`.mapWith(Number) })
     .from(storeConnections)
-    .where(and(...listFilters({ marketplace, onlyProblems: true, limit: 0 })));
+    .where(and(...listFilters({ marketplace, onlyProblems: true })));
   return row?.total ?? 0;
 }

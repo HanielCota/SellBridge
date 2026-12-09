@@ -22,7 +22,6 @@ const mocks = vi.hoisted(() => ({
     vi.fn<(...args: unknown[]) => Promise<{ id: string; connectedAt: Date } | null>>(),
   enqueueStoreOrderCatchUp: vi.fn<(job: unknown) => Promise<void>>(),
   findNewStoreBlock: vi.fn<(tenantId: string) => Promise<unknown>>(),
-  findOnboardingProfile: vi.fn<() => Promise<unknown>>(),
   checkBuyerAddressAfterConnect: vi.fn<(store: unknown, credentials: unknown) => Promise<void>>(),
   recordAdminEvent: vi.fn<(database: unknown, input: unknown) => Promise<void>>(),
 }));
@@ -55,7 +54,6 @@ vi.mock("@/features/billing/billing.server", () => ({
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
   assertActiveSupplier: vi.fn<() => Promise<void>>(),
-  findOnboardingProfile: mocks.findOnboardingProfile,
   consumeOAuthState: mocks.consumeOAuthState,
   findOAuthStateProfile: mocks.findOAuthStateProfile,
   createOAuthState: mocks.createOAuthState,
@@ -104,10 +102,6 @@ beforeEach(() => {
   mocks.enqueueStoreOrderCatchUp.mockResolvedValue(undefined);
   mocks.findNewStoreBlock.mockResolvedValue(null);
   mocks.recordAdminEvent.mockResolvedValue(undefined);
-  mocks.findOnboardingProfile.mockResolvedValue({
-    productSourceMode: "own",
-    starterSupplier: null,
-  });
   mocks.exchangeCode.mockResolvedValue({
     tokens: { accessToken: "access", refreshToken: "refresh", expiresAt: null },
     shop: SHOP,
@@ -296,6 +290,18 @@ describe("plan before a new store", () => {
     expect(mocks.findNewStoreBlock).not.toHaveBeenCalled();
     expect(location.searchParams.get("erro")).toBeNull();
     expect(mocks.createOAuthState).toHaveBeenCalledOnce();
+  });
+});
+
+// The store is connected first and its supplier chosen after, on the stores page (07/12/2026).
+describe("supplier of a new store", () => {
+  it("connects the store without a supplier when the stores page carried none", async () => {
+    await startedAt("https://sellbridge.test/api/oauth/mercado_livre/start");
+
+    expect(mocks.createOAuthState).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ supplierId: null }),
+    );
   });
 });
 

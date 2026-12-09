@@ -1,0 +1,1 @@
+ALTER TABLE "listings" ADD COLUMN "use_approved_content" boolean DEFAULT false NOT NULL;

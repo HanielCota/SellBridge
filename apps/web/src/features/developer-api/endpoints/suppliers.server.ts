@@ -85,7 +85,15 @@ const supplierChoicesSchema = pageEnvelope(
     ),
   }),
 ).extend({
-  selected: z.array(z.object({ requestedId: z.uuid(), product: choiceSchema })),
+  selected: z.array(
+    z.object({
+      requestedId: z.uuid(),
+      product: choiceSchema.extend({
+        description: z.string().optional(),
+        suggestedPriceCents: z.number().int().nullable().optional(),
+      }),
+    }),
+  ),
   groupedShopeePublicationEnabled: z.boolean(),
 });
 

@@ -1,4 +1,7 @@
 import { LISTING_AI_AUTOMATIC_ATTEMPT } from "@sellbridge/shared/listing-ai";
+
+/** Title drafts at this position name the product itself (1 names its colour/size group). */
+const PRODUCT_TITLE_POSITION = 0;
 import {
   LISTING_AI_MAX_ATTEMPTS,
   type ListingAiDraftFailure,
@@ -13,6 +16,7 @@ export interface ListingAiDraftRow {
   status: "pending" | "ready" | "failed";
   failureReason: ListingAiDraftFailure | null;
   description: string | null;
+  title: string | null;
 }
 
 export interface ListingAiVersion {
@@ -21,6 +25,8 @@ export interface ListingAiVersion {
   attempt: number;
   /** Only on description versions. */
   description: string | null;
+  /** Only on title versions. */
+  title: string | null;
 }
 
 /** One supplier photo (or the description) and what the AI made of it so far. */
@@ -40,7 +46,7 @@ function slotFrom(position: number, rows: readonly ListingAiDraftRow[]): Listing
     position,
     versions: rows
       .filter(({ status }) => status === "ready")
-      .map(({ id, attempt, description }) => ({ draftId: id, attempt, description })),
+      .map(({ id, attempt, description, title }) => ({ draftId: id, attempt, description, title })),
     running: counted.some(({ status }) => status === "pending"),
     attemptsLeft: Math.max(
       0,
@@ -57,6 +63,9 @@ function slotFrom(position: number, rows: readonly ListingAiDraftRow[]): Listing
  */
 export function summarizeListingAiDrafts(rows: readonly ListingAiDraftRow[]) {
   const description = rows.filter(({ kind }) => kind === "description");
+  const title = rows.filter(
+    ({ kind, photoPosition }) => kind === "title" && photoPosition === PRODUCT_TITLE_POSITION,
+  );
   const photos = new Map<number, ListingAiDraftRow[]>();
 
   for (const row of rows) {
@@ -69,6 +78,7 @@ export function summarizeListingAiDrafts(rows: readonly ListingAiDraftRow[]) {
 
   return {
     description: slotFrom(0, description),
+    title: slotFrom(PRODUCT_TITLE_POSITION, title),
     photos: Array.from(photos, ([position, photoRows]) => slotFrom(position, photoRows)).toSorted(
       (first, second) => first.position - second.position,
     ),

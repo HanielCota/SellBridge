@@ -9,8 +9,7 @@ import { optionalParameter } from "@sellbridge/shared/schemas";
 import type { StoreSupplier } from "@sellbridge/database/repositories";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
-import type { PickableSupplier } from "@/components/onboarding/supplier-picker";
-import { ConnectStore, type NewStoreSupplier } from "@/components/stores/connect-store";
+import { ConnectStore } from "@/components/stores/connect-store";
 import {
   ReconnectResumeDialog,
   type ReconnectedStore,
@@ -27,7 +26,6 @@ import { StoreBridge } from "@/components/stores/store-bridge";
 import { StoreGrid } from "@/components/stores/store-card";
 import { StoresSummary } from "@/components/stores/stores-summary";
 import {
-  NewStoreSupplierDialog,
   StoreSupplierDialog,
   type StoreSuppliersTarget,
   useSellerSupplierActions,
@@ -55,6 +53,8 @@ const storesSearchSchema = z.object({
   fornecedor: optionalParameter(z.uuid()),
   /** A reconnected store whose listings the disconnection paused: the page asks to resume them. */
   reativar: optionalParameter(z.uuid()),
+  /** A store just connected without a supplier: the page opens the supplier picker for it. */
+  escolherFornecedor: optionalParameter(z.uuid()),
 });
 
 export const Route = createFileRoute("/_app/lojas")({
@@ -86,6 +86,7 @@ function useOAuthResultToast() {
   const connectedName = connected?.shopName;
   const pausedListings = connected?.activity.pausedListings ?? 0;
   const pausedByDisconnection = connected?.activity.pausedByDisconnection ?? 0;
+  const needsSupplier = connected !== undefined && connected.supplierIds.length === 0;
   const navigate = useNavigate({ from: Route.fullPath });
   const shownKey = useRef<string | null>(null);
   useEffect(() => {
@@ -119,6 +120,11 @@ function useOAuthResultToast() {
         return;
       }
       toast.success(title, pausedListings > 0 ? pausedNotice : undefined);
+      // The supplier is chosen after connecting: a new store goes straight to the picker.
+      if (needsSupplier) {
+        void navigate({ search: { escolherFornecedor: search.conectada }, replace: true });
+        return;
+      }
     }
     if (search.erro) {
       toast.error(STORE_CONNECT_ERROR_MESSAGES[search.erro]);
@@ -127,6 +133,7 @@ function useOAuthResultToast() {
   }, [
     connectedName,
     navigate,
+    needsSupplier,
     pausedByDisconnection,
     pausedListings,
     search.conectada,
@@ -187,14 +194,14 @@ function StoresHeader({ hasStores }: { hasStores: boolean }) {
 }
 
 const FIRST_STORE_STEPS = [
-  { title: "Autorize o SellBridge", text: "Entre com a conta da sua loja no marketplace." },
-  { title: "Publique os produtos", text: "Escolha o que vender dos fornecedores da loja." },
-  { title: "Deixe no automático", text: "Pedidos, estoque e preço se atualizam sozinhos." },
+  { title: "Conecte a loja", text: "Entre com a conta da sua loja no marketplace." },
+  { title: "Escolha o fornecedor", text: "Quem guarda o estoque e envia os produtos." },
+  { title: "Publique os produtos", text: "Pedidos, estoque e preço se atualizam sozinhos." },
 ] as const;
 
 interface NewStoreChoice {
-  supplier: NewStoreSupplier | null;
-  onChooseSupplier: () => void;
+  /** A supplier the reseller already picked, carried to the new store; null to choose it after. */
+  supplierId: string | null;
   /** Set when the plan holds no new store: the marketplaces give way to the plans. */
   planBlock: NewStoreBlock | null;
 }
@@ -249,8 +256,7 @@ function FirstStoreOnboarding({
       <FirstStoreIntro />
       <ConnectStore
         marketplaces={marketplaces}
-        supplier={choice.supplier}
-        onChooseSupplier={choice.onChooseSupplier}
+        supplierId={choice.supplierId}
         planBlock={choice.planBlock}
       />
     </section>
@@ -305,51 +311,23 @@ function AddStoreSection({
       )}
       <ConnectStore
         marketplaces={marketplaces}
-        supplier={choice.supplier}
-        onChooseSupplier={choice.onChooseSupplier}
+        supplierId={choice.supplierId}
         planBlock={choice.planBlock}
       />
     </section>
   );
 }
 
-function toNewStoreSupplier(supplier: StoreSupplier | PickableSupplier): NewStoreSupplier {
-  return {
-    id: supplier.id,
-    name: supplier.name,
-    logoUrl: supplier.logoUrl,
-    place: `${supplier.niche} · ${supplier.city} - ${supplier.state}`,
-  };
-}
-
 /**
- * The supplier the next shop sells: the one picked here, else, for a first shop, the one picked
- * during onboarding. Further shops ask which supplier to start with.
+ * The supplier a new store starts with, when the reseller already picked one: a supplier's
+ * invitation link, or the onboarding choice of an older account for its first store. Otherwise
+ * the store is connected first and its supplier chosen right after.
  */
-function useNewStoreChoice(hasStores: boolean) {
+function useNewStoreSupplierId(hasStores: boolean): string | null {
   const { fornecedor } = Route.useSearch();
   const suppliers = useQuery(storeSuppliersQueryOptions(fornecedor));
-  const [picked, setPicked] = useState<NewStoreSupplier | null>(null);
-  const [isPicking, setIsPicking] = useState(false);
-  const starter =
-    suppliers.data?.pickedSupplier ?? (hasStores ? null : suppliers.data?.starterSupplier) ?? null;
-  const fallback = starter === null ? null : toNewStoreSupplier(starter);
-  const choice: Omit<NewStoreChoice, "planBlock"> = {
-    supplier: picked ?? fallback,
-    onChooseSupplier: () => setIsPicking(true),
-  };
-  const dialog = (
-    <NewStoreSupplierDialog
-      open={isPicking}
-      currentSupplierId={choice.supplier?.id ?? null}
-      onPicked={(supplier) => {
-        setPicked(toNewStoreSupplier(supplier));
-        setIsPicking(false);
-      }}
-      onClose={() => setIsPicking(false)}
-    />
-  );
-  return { choice, dialog };
+  const starter = hasStores ? null : (suppliers.data?.starterSupplier ?? null);
+  return suppliers.data?.pickedSupplier?.id ?? starter?.id ?? null;
 }
 
 function supplierLabels(suppliers: readonly StoreSupplier[] | undefined) {
@@ -361,23 +339,44 @@ function supplierLabels(suppliers: readonly StoreSupplier[] | undefined) {
   );
 }
 
-/** Shops connected before suppliers were linked, or whose suppliers were deleted, wait for one. */
-function PendingSupplierNotice({ stores }: { stores: readonly StoreWithActivity[] }) {
+/** Shops connected without a supplier yet, or whose suppliers were deleted, wait for one. */
+function PendingSupplierNotice({
+  stores,
+  onChoose,
+}: {
+  stores: readonly StoreWithActivity[];
+  onChoose: (storeId: string) => void;
+}) {
   const pending = stores.filter(
     (store) => store.supplierIds.length === 0 && store.status !== "disconnected",
-  ).length;
-  if (pending === 0) {
+  );
+  if (pending.length === 0) {
     return null;
   }
   return (
     <Alert className="motion-rise rounded-2xl border-amber-500/30 bg-amber-500/10 text-amber-900 dark:text-amber-200">
       <Icon icon={DangerCircleIcon} aria-hidden="true" />
-      <AlertDescription className="text-current">
-        {pending === 1
-          ? "1 loja ainda não tem fornecedor."
-          : `${pending.toLocaleString("pt-BR")} lojas ainda não têm fornecedor.`}{" "}
-        Escolha o fornecedor de cada uma para publicar os produtos dele. Os anúncios que já estão no
-        ar continuam vendendo.
+      <AlertDescription className="space-y-3 text-current">
+        <p>
+          {pending.length === 1
+            ? "1 loja ainda não tem fornecedor."
+            : `${pending.length.toLocaleString("pt-BR")} lojas ainda não têm fornecedor.`}{" "}
+          Escolha o fornecedor de cada uma para publicar os produtos dele. Os anúncios que já estão
+          no ar continuam vendendo.
+        </p>
+        <div className="flex flex-wrap gap-2">
+          {pending.map((store) => (
+            <Button
+              key={store.id}
+              type="button"
+              variant="outline"
+              className="h-11 bg-background/80"
+              onClick={() => onChoose(store.id)}
+            >
+              Escolher fornecedor de {store.shopName}
+            </Button>
+          ))}
+        </div>
       </AlertDescription>
     </Alert>
   );
@@ -510,7 +509,16 @@ function YourStores({
 }) {
   const suppliers = useQuery(storeSuppliersQueryOptions());
   const [pendingDisconnect, setPendingDisconnect] = useState<StoreToDisconnect | null>(null);
-  const [suppliersStoreId, setSuppliersStoreId] = useState<string | null>(null);
+  const [chosenStoreId, setChosenStoreId] = useState<string | null>(null);
+  const { escolherFornecedor } = Route.useSearch();
+  const navigate = useNavigate({ from: Route.fullPath });
+  const suppliersStoreId = chosenStoreId ?? escolherFornecedor ?? null;
+  const closeSuppliers = () => {
+    setChosenStoreId(null);
+    if (escolherFornecedor !== undefined) {
+      void navigate({ search: {}, replace: true });
+    }
+  };
   const supplierActions = useSellerSupplierActions();
   return (
     <section aria-labelledby="your-stores" className="space-y-4">
@@ -522,19 +530,19 @@ function YourStores({
           {stores.length === 1 ? "1 loja" : `${stores.length.toLocaleString("pt-BR")} lojas`}
         </span>
       </div>
-      <PendingSupplierNotice stores={stores} />
+      <PendingSupplierNotice stores={stores} onChoose={setChosenStoreId} />
       <StoreGrid
         stores={stores}
         labels={labels}
         suppliers={supplierLabels(suppliers.data?.suppliers)}
         onDisconnect={(store) => setPendingDisconnect({ id: store.id, name: store.shopName })}
-        onManageSuppliers={(store) => setSuppliersStoreId(store.id)}
+        onManageSuppliers={(store) => setChosenStoreId(store.id)}
       />
       <DisconnectStoreDialog store={pendingDisconnect} onClose={() => setPendingDisconnect(null)} />
       <StoreSupplierDialog
         target={suppliersTargetOf(stores, suppliersStoreId, suppliers.data?.suppliers)}
         actions={supplierActions}
-        onClose={() => setSuppliersStoreId(null)}
+        onClose={closeSuppliers}
       />
     </section>
   );
@@ -542,17 +550,12 @@ function YourStores({
 
 function StoresBody({ data }: { data: StoresData }) {
   const { stores, marketplaces, newStoreBlock } = data;
-  const newStore = useNewStoreChoice(stores.length > 0);
+  const supplierId = useNewStoreSupplierId(stores.length > 0);
   const labels = new Map(marketplaces.map((option) => [option.id, option.label]));
   const sellInExisting = useSellInExisting(stores, labels);
-  const choice: NewStoreChoice = { ...newStore.choice, planBlock: newStoreBlock };
+  const choice: NewStoreChoice = { supplierId, planBlock: newStoreBlock };
   if (stores.length === 0) {
-    return (
-      <>
-        <FirstStoreOnboarding marketplaces={marketplaces} choice={choice} />
-        {newStore.dialog}
-      </>
-    );
+    return <FirstStoreOnboarding marketplaces={marketplaces} choice={choice} />;
   }
   return (
     <>
@@ -563,7 +566,6 @@ function StoresBody({ data }: { data: StoresData }) {
         choice={choice}
         sellInExisting={sellInExisting}
       />
-      {newStore.dialog}
     </>
   );
 }

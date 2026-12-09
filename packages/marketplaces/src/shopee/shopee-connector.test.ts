@@ -350,20 +350,25 @@ describe("Shopee refusals", () => {
     expect(isMarketplaceAuthError(error)).toBe(true);
   });
 
-  it("names an unknown refusal for support with Shopee's words, without markup", async () => {
+  it("keeps Shopee's words and error name for the team, out of the reseller's text", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     const { connector } = setup({
       "POST /api/v2/auth/token/get": () => jsonResponse(TOKEN_RESPONSE),
       "GET /api/v2/shop/get_shop_info": () =>
-        refusal("error_kyc_auth", "No permission <b>seller</b> registration", 403),
+        refusal("product.error_param_item_status", "Item status error.", 400),
     });
 
     const error = await caught(
       connector.exchangeCode({ code: "c", redirectUri: REDIRECT_URI, externalShopId: SHOP_ID }),
     );
 
-    expect(messageOf(error)).toBe(
-      'A Shopee recusou a operação e disse: "No permission seller registration" (código error_kyc_auth). Fale com o suporte do SellBridge informando esse código.',
-    );
+    expect(messageOf(error)).toBe("A Shopee não aceitou. Tente de novo daqui a pouco.");
+    expect(isAppError(error) && error.details).toMatchObject({
+      causes: expect.arrayContaining(["product.error_param_item_status"]),
+    });
+    expect(loggedText(warn)).toContain("Item status error.");
+    expect(loggedText(warn)).toContain("product.error_param_item_status");
+    warn.mockRestore();
   });
 
   it("explains an undeclared server address in Portuguese", async () => {
@@ -377,7 +382,7 @@ describe("Shopee refusals", () => {
     );
 
     expect(messageOf(error)).toBe(
-      "A Shopee bloqueou o endereço do servidor do SellBridge. Fale com o suporte do SellBridge.",
+      "Problema do nosso lado com a Shopee, já estamos vendo. Depois é só clicar em Tentar de novo.",
     );
   });
 });

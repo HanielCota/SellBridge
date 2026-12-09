@@ -43,6 +43,7 @@ vi.mock("./publish-listing.server", () => ({
 vi.mock("@sellbridge/database/repositories", () => mocks);
 
 const { createGridListingForTenant } = await import("./grid-listing-commands.server");
+const { publishModelGroups } = await import("@/features/catalog/model-batch.server");
 
 const DESCRIPTION = "Tênis casual de couro legítimo, confortável para o dia a dia.";
 
@@ -96,6 +97,29 @@ beforeEach(() => {
     })),
     skipped: [],
   }));
+});
+
+describe("publishModelGroups", () => {
+  it("validates the second grid before creating listings for the first", async () => {
+    const groups = [
+      { modelId: MODEL.id, productIds: ["38", "40"] },
+      { modelId: "model-2", productIds: ["39"] },
+    ];
+
+    await expect(
+      publishModelGroups("tenant-a", {
+        groups,
+        priceOf: new Map([
+          ["38", 14_990],
+          ["40", 14_990],
+          ["39", 14_990],
+        ]),
+        storeConnectionIds: ["store-1"],
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    expect(mocks.createListingFamilyWithListings).not.toHaveBeenCalled();
+    expect(enqueueTargets).not.toHaveBeenCalled();
+  });
 });
 
 describe("createGridListingForTenant", () => {

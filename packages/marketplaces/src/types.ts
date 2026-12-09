@@ -67,7 +67,18 @@ export interface PublishProductInput {
   familyOptional?: boolean;
 }
 
+export type SizeChartCreationReservation =
+  { state: "reserved" | "uncertain" } | { state: "created"; chartId: string };
+
+/** Durable across publication jobs and worker restarts. */
+export interface SizeChartCreationJournal {
+  reserve: (key: string) => Promise<SizeChartCreationReservation>;
+  complete: (key: string, chartId: string) => Promise<void>;
+  release: (key: string) => Promise<void>;
+}
+
 export interface PublishOptions {
+  sizeChartCreation?: SizeChartCreationJournal;
   /** When an earlier attempt began creating the item (it may have landed); null if none did. */
   creationStartedAt: Date | null;
   beforeCreate: () => Promise<void>;

@@ -174,8 +174,8 @@ test("o Início do fornecedor mostra os números da operação e muda com o per�
   await expect(months.getByRole("listitem")).toHaveCount(1);
   await expect(months).toContainText("3 pedidos");
   await expect(months).toContainText(/R\$\s120,00/);
-  // R$ 120,00 minus 4% (R$ 4,80) and three Pix fees (R$ 5,97).
-  await expect(months).toContainText(/Você recebe cerca de R\$\s109,23/);
+  // R$ 120,00 minus 4% (R$ 4,80): the reseller pays the Asaas fee on top.
+  await expect(months).toContainText(/Você recebe cerca de R\$\s115,20/);
 
   const best = page.getByRole("list", { name: "Produtos mais vendidos no período" });
   // The stock follows the forecast on one line: "Acaba em ~13 dias · 6 unidades".

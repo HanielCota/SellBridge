@@ -31,7 +31,7 @@ function developerApiBaseUrl(): string {
 function description(): string {
   const base = developerApiBaseUrl();
   return [
-    "API para os desenvolvedores do SellBridge usarem os dados em outros projetos. Lê os dados de **todas** as organizações e fornecedores, limitada aos tipos de informação marcados na chave. A única coisa que ela cria é o link de entrada (`POST /entry-links`), que leva uma pessoa ao SellBridge com produtos já escolhidos; ela nunca muda os dados de uma organização.",
+    "API para usar dados do SellBridge em outros projetos. As rotas de leitura abrangem as organizações e os fornecedores, conforme os escopos da chave. `POST /entry-links` cria links com produtos pré-selecionados. `POST /store-setups` envia um plano da Loja Pronta que só é executado após a revendedora aprovar o conteúdo e escolher a loja no SellBridge.",
     "## Começando",
     "1. Na tela **Chaves de desenvolvedor**, crie uma chave e marque o que ela pode ler. Ela aparece uma única vez.",
     "2. Envie a chave em todas as requisições: `Authorization: Bearer sb_dev_...`.",

@@ -27,6 +27,9 @@ function asaasFeeText(line: StatementLineView): string {
   if (line.asaasFeeCents === null) {
     return "—";
   }
+  if (line.asaasFeePaidByReseller && line.asaasFeeCents === 0) {
+    return "Paga pelo revendedor";
+  }
   const prefix = line.asaasFeeEstimated ? "cerca de " : "";
   return `− ${prefix}${formatCents(line.asaasFeeCents)}`;
 }

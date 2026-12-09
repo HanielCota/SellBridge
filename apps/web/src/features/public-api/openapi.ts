@@ -9,6 +9,7 @@ type PublicScope = NonNullable<ApiOperation["scope"]>;
 /** An operation as the document needs it; each API brings its own scopes. */
 export type DocumentedOperation<TScope extends string> = Omit<ApiOperation, "scope"> & {
   scope: TScope | null;
+  idempotencyKey?: boolean;
 };
 
 /** What differs between the organizations' API and the developer API in the document. */
@@ -81,11 +82,7 @@ const IDEMPOTENCY_HEADER = {
 
 const problemResponse = { $ref: "#/components/responses/Problem" };
 
-function errorResponses(
-  operation: Pick<ApiOperation, "params" | "method">,
-  idempotentPosts: boolean,
-) {
-  const needsKey = idempotentPosts && requiresIdempotencyKey(operation);
+function errorResponses(operation: Pick<ApiOperation, "params">, needsKey: boolean) {
   return {
     "400": problemResponse,
     "401": problemResponse,
@@ -101,7 +98,8 @@ function operationObject<TScope extends string>(
   operation: DocumentedOperation<TScope>,
   settings: OpenApiSettings<TScope>,
 ) {
-  const needsKey = settings.idempotentPosts && requiresIdempotencyKey(operation);
+  const needsKey =
+    operation.idempotencyKey ?? (settings.idempotentPosts && requiresIdempotencyKey(operation));
   const parameters = [
     ...parametersOf(operation.params, "path"),
     ...parametersOf(operation.query, "query"),
@@ -130,7 +128,7 @@ function operationObject<TScope extends string>(
         description: "Sucesso",
         content: { "application/json": { schema: toSchema(operation.response, "output") } },
       },
-      ...errorResponses(operation, settings.idempotentPosts),
+      ...errorResponses(operation, needsKey),
     },
   };
 }

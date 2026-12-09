@@ -17,6 +17,8 @@ export const DEVELOPER_SCOPES = [
   "catalog:read",
   "support:read",
   "links:create",
+  "store-setups:create",
+  "store-setups:read",
 ] as const;
 
 export const developerScopeSchema = z.enum(DEVELOPER_SCOPES);
@@ -34,6 +36,8 @@ export const DEVELOPER_SCOPE_LABELS: Record<DeveloperScope, string> = {
   "support:read":
     "Chamados de suporte (as mensagens podem ter dados pessoais que o comprador colou)",
   "links:create": "Criar links que levam uma pessoa ao SellBridge com produtos já escolhidos",
+  "store-setups:create": "Enviar planos da Loja Pronta para aprovação",
+  "store-setups:read": "Acompanhar os planos da Loja Pronta desta chave",
 };
 
 /** The one scope that creates something (an entry link); never ticked by default. */
@@ -45,7 +49,10 @@ export const PERSONAL_DATA_REQUIRES: DeveloperScope = "orders:read";
 
 /** Ticked when the form opens: every read but the buyer's personal data, and no entry links. */
 export const DEFAULT_DEVELOPER_SCOPES: readonly DeveloperScope[] = DEVELOPER_SCOPES.filter(
-  (scope) => scope !== PERSONAL_DATA_SCOPE && scope !== ENTRY_LINK_SCOPE,
+  (scope) =>
+    scope !== PERSONAL_DATA_SCOPE &&
+    scope !== ENTRY_LINK_SCOPE &&
+    !scope.startsWith("store-setups:"),
 );
 
 /** The scopes of a key, without repeats; personal data without orders is refused. */

@@ -1,6 +1,7 @@
 import { BRAZIL_TIME_ZONE } from "../domain/brazil-time.ts";
 import type { ProblemService } from "../domain/problem-areas.ts";
 import { addProblemLogListener, logger, type ProblemLogEntry } from "./logger.ts";
+import { hideAiServiceNames } from "./ai-service-names.ts";
 import { captureProblem } from "./problem-capture.ts";
 
 /**
@@ -64,7 +65,7 @@ function asPlainChatText(text: string): string {
 }
 
 function chatMessage(header: string, line: string): string {
-  const text = asPlainChatText(`${header}\n${line}`);
+  const text = asPlainChatText(hideAiServiceNames(`${header}\n${line}`));
   if (text.length <= MAXIMUM_MESSAGE_LENGTH) {
     return text;
   }

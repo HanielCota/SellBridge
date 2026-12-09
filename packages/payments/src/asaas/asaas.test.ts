@@ -210,6 +210,7 @@ describe("createAsaasAccountClient", () => {
     externalReference: "shipment-payment-1",
     platformWalletId: "wallet_platform",
     platformFeeCents: 752,
+    payerFeeCents: 0,
     successUrl: "https://sellbridge.test/pedidos/1",
   };
 
@@ -241,6 +242,23 @@ describe("createAsaasAccountClient", () => {
 
     expect(sentBody(calls[0])).toMatchObject({ billingType: "CREDIT_CARD" });
     expect(sentBody(calls[0])).not.toHaveProperty("installmentCount");
+  });
+
+  test("asks the products plus the fee the reseller pays, with the 4% on the products only", async () => {
+    const { calls, http } = recordingFetch(json(200, payment()));
+
+    await createAsaasAccountClient(http, "supplier-key").createCharge({
+      ...charge,
+      payMethod: "CREDIT_CARD",
+      amountCents: 5690,
+      platformFeeCents: 228,
+      payerFeeCents: 166,
+    });
+
+    expect(sentBody(calls[0])).toMatchObject({
+      value: 58.56,
+      split: [{ walletId: "wallet_platform", fixedValue: 2.28 }],
+    });
   });
 
   test("sends no split when SellBridge's fee is zero", async () => {

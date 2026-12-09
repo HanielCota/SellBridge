@@ -1,6 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { suppliers } from "../schema/index.ts";
+import { orderItems, orders, suppliers } from "../schema/index.ts";
 import {
   createTestDatabase,
   createTestSupplierProduct,
@@ -9,10 +10,12 @@ import {
 } from "../testing/fixtures.ts";
 import { ensureSellerCatalog } from "./seller-catalog.ts";
 import {
+  addStoreSupplier,
   assertStoresSellSupplier,
   assignStoreSupplier,
   findStoreSuppliers,
   findStoreSuppliersVisibleTo,
+  previewStoreSupplierRemoval,
 } from "./store-suppliers.ts";
 import { listStoreConnections, upsertStoreConnection } from "./stores.ts";
 
@@ -73,6 +76,95 @@ describe("store supplier", () => {
       code: "CONFLICT",
       message: expect.stringMatching(/não vende os produtos deste fornecedor/),
     });
+  });
+
+  it("lets each shop of a seller sell its own suppliers, two on one shop and another on the next", async () => {
+    const supplierThree = await createTestSupplierProduct(database, {
+      sku: `SS3-${tenants.tenantA}`,
+      title: "Produto do fornecedor três",
+      costCents: 1000,
+      suggestedPriceCents: 2000,
+    });
+    const shopeeShop = (
+      await upsertStoreConnection(
+        database,
+        testStoreInput(tenants.tenantA, `shop-two-suppliers-${tenants.tenantA}`),
+      )
+    ).id;
+    const mercadoLivreShop = (
+      await upsertStoreConnection(
+        database,
+        testStoreInput(tenants.tenantA, `shop-third-supplier-${tenants.tenantA}`),
+      )
+    ).id;
+    const link = (storeConnectionId: string, supplierId: string) => ({
+      tenantId: tenants.tenantA,
+      storeConnectionId,
+      supplierId,
+    });
+
+    await assignStoreSupplier(database, link(shopeeShop, supplierOne.supplierId));
+    await addStoreSupplier(database, link(shopeeShop, supplierTwo.supplierId));
+    await assignStoreSupplier(database, link(mercadoLivreShop, supplierThree.supplierId));
+
+    const sells = (storeConnectionId: string, supplierId: string) =>
+      assertStoresSellSupplier(database, tenants.tenantA, [storeConnectionId], supplierId);
+    await expect(sells(shopeeShop, supplierOne.supplierId)).resolves.toBeUndefined();
+    await expect(sells(shopeeShop, supplierTwo.supplierId)).resolves.toBeUndefined();
+    await expect(sells(shopeeShop, supplierThree.supplierId)).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    await expect(sells(mercadoLivreShop, supplierThree.supplierId)).resolves.toBeUndefined();
+    await expect(sells(mercadoLivreShop, supplierOne.supplierId)).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    await supplierThree.cleanup();
+  });
+
+  it("counts the shop's orders of a supplier not shipped yet before it is removed", async () => {
+    const shop = (
+      await upsertStoreConnection(
+        database,
+        testStoreInput(tenants.tenantA, `shop-open-orders-${tenants.tenantA}`),
+      )
+    ).id;
+    const sell = async (status: "pending" | "paid" | "shipped", productId: string) => {
+      const [order] = await database
+        .insert(orders)
+        .values({
+          tenantId: tenants.tenantA,
+          storeConnectionId: shop,
+          externalOrderId: `OPEN-${randomUUID()}`,
+          status,
+          totalCents: 2000,
+          orderedAt: new Date(),
+        })
+        .returning({ id: orders.id });
+      if (order === undefined) {
+        throw new Error("pedido não criado");
+      }
+      await database.insert(orderItems).values({
+        tenantId: tenants.tenantA,
+        orderId: order.id,
+        supplierProductId: productId,
+        title: "Produto",
+        quantity: 1,
+        unitPriceCents: 2000,
+        unitCostCents: 1000,
+      });
+    };
+    await sell("pending", supplierOne.productId);
+    await sell("paid", supplierOne.productId);
+    await sell("shipped", supplierOne.productId);
+    await sell("paid", supplierTwo.productId);
+
+    const preview = await previewStoreSupplierRemoval(database, {
+      tenantId: tenants.tenantA,
+      storeConnectionId: shop,
+      supplierId: supplierOne.supplierId,
+    });
+
+    expect(preview.openOrders).toBe(2);
   });
 
   it("refuses linking a shop of another tenant", async () => {

@@ -86,7 +86,7 @@ test("saving as CPF after typing a CNPJ sends no company", async ({ page }) => {
   const save = waitForHolderSave(page);
   await page.getByRole("button", { name: "Continuar" }).click();
   expectNoCompanyIn((await save).postData() ?? "");
-  await expect(page.getByText("Etapa 2 de 2 · Fornecedor")).toBeVisible();
+  await expect(page).toHaveURL(/\/lojas(?:\?|$)/);
 
   await gotoHydrated(page, "/onboarding?step=details");
   await expect(companyBox(page)).not.toBeChecked();
@@ -101,7 +101,7 @@ test("a saved company is removed when the seller switches to CPF", async ({ page
   await fillPerson(page);
   await fillCompany(page);
   await page.getByRole("button", { name: "Continuar" }).click();
-  await expect(page.getByText("Etapa 2 de 2 · Fornecedor")).toBeVisible();
+  await expect(page).toHaveURL(/\/lojas(?:\?|$)/);
 
   await gotoHydrated(page, "/onboarding?step=details");
   await expect(cnpjField(page)).toHaveValue(CNPJ.formatted);
@@ -133,5 +133,6 @@ test("switching back to company after a failed save asks for the CNPJ again", as
   await expect(page.getByText("Confira o CNPJ: os dígitos não batem")).toHaveCount(0);
   await page.getByRole("button", { name: "Continuar" }).click();
   await expect(page.getByText("Informe a razão social")).toBeVisible();
-  await expect(page.getByText("Etapa 1 de 2", { exact: false })).toBeVisible();
+  await expect(page).toHaveURL(/\/onboarding/);
+  await expect(page.getByRole("heading", { name: "Seus dados" })).toBeVisible();
 });

@@ -12,6 +12,7 @@ import {
 } from "@sellbridge/marketplaces";
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
+import type { ShopeeAttributeAnswer } from "@sellbridge/shared/shopee-attributes";
 import { database } from "@/lib/server/database";
 import { shopeeApiConfig, tokenCipher } from "@/lib/server/marketplaces";
 
@@ -43,7 +44,12 @@ async function askShopee(source: ShopeeQuestionSource): Promise<ShopeeAttributeQ
 /** What Shopee asks before taking this catalog product on the tenant's Shopee store. */
 export async function productShopeeQuestions(
   tenantId: string,
-  input: { productId: string; storeConnectionId: string; title: string },
+  input: {
+    productId: string;
+    storeConnectionId: string;
+    title: string;
+    answers?: ShopeeAttributeAnswer[] | undefined;
+  },
 ): Promise<ShopeeAttributeQuestion[]> {
   // The same visibility rule as the publish screen: a product the reseller may not sell throws.
   await getSellableCatalogProduct(database, input.productId, tenantId);
@@ -51,7 +57,7 @@ export async function productShopeeQuestions(
   if (source === null) {
     throw notFoundError("Loja Shopee não encontrada. Atualize a página e escolha a loja de novo.");
   }
-  return askShopee({ ...source, title: input.title, answers: [] });
+  return askShopee({ ...source, title: input.title, answers: input.answers ?? [] });
 }
 
 /** What Shopee still asks for a publication it refused; empty when no Shopee store refused it. */

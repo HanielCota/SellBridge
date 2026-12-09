@@ -58,18 +58,56 @@ export function productOfferedInCatalog(): SQL {
   return sql`(${productListable()} and ${supplierProducts.modelId} is null)`;
 }
 
+/**
+ * The combination whose card stands for its whole model in the catalogue: the cheapest listable
+ * combination in stock (its photo and price lead the card), the cheapest one when none is. Null for a product outside a grid. Needs `supplier_products` in the FROM
+ * clause.
+ */
+function modelCardProductId(): SQL {
+  return sql`(select card.id from ${supplierProducts} card where card.model_id = ${supplierProducts.modelId} and card.active and card.review_status = 'approved' order by (card.stock - card.reserved_stock > 0) desc, card.cost_cents, card.id limit 1)`;
+}
+
+/**
+ * `productOfferedInCatalog` for the catalogue's cards: a grid shows once, as one card for the
+ * whole model, so the reseller publishes every colour and size in one listing (decision of
+ * 07/12/2026). Picking, publishing alone and selling by hand keep `productOfferedInCatalog`.
+ * Needs `supplier_products` in the FROM clause.
+ */
+export function productOrModelShownInCatalog(): SQL {
+  return sql`(${productListable()} and (${supplierProducts.modelId} is null or ${supplierProducts.id} = ${modelCardProductId()}))`;
+}
+
+/**
+ * The listable combinations of the model of the row's product, for the model card's figures.
+ * Needs `supplier_products` in the FROM clause; the members are aliased `member`.
+ */
+export function listableModelMembers(): SQL {
+  return sql`${supplierProducts} member where member.model_id = ${supplierProducts.modelId} and member.active and member.review_status = 'approved'`;
+}
+
 /** `productListable` as a column, for `CatalogAvailability.productActive`. */
 export function productListableColumn(): SQL<boolean> {
   return sql<boolean>`${productListable()}`.mapWith(Boolean);
 }
 
 /**
- * A supplier resellers may see and sell: switched on by the team and approved. A supplier who
- * signed up alone stays hidden while its approval is pending or refused (supplier_approvals).
- * Needs `suppliers` in the FROM clause.
+ * A supplier switched on by the team and approved. A supplier who signed up alone stays hidden
+ * while its approval is pending or refused (supplier_approvals). Choosing a supplier for a store
+ * reads this alone: a closed store is a pause, not a reason to pick another supplier. Needs
+ * `suppliers` in the FROM clause.
+ */
+export function supplierActiveForResellers(): SQL {
+  return sql`(${suppliers.active} and ${suppliers.approvalStatus} = 'approved')`;
+}
+
+/**
+ * A supplier whose products resellers may browse and publish: active, approved and with the
+ * store open. While the supplier keeps the store closed its products leave the catalogue and no
+ * new publication starts (decision of 07/12/2026); reopening brings them back by itself. Needs
+ * `suppliers` in the FROM clause.
  */
 export function supplierOpenToResellers(): SQL {
-  return sql`(${suppliers.active} and ${suppliers.approvalStatus} = 'approved')`;
+  return sql`(${supplierActiveForResellers()} and ${supplierOpen()})`;
 }
 
 /** The supplier keeps the store open for sales. Needs `suppliers` in the FROM clause. */
@@ -98,7 +136,7 @@ export function sellableOnMarketplace(): SQL {
  * `suppliers` in the FROM clause.
  */
 export function sellableBySupplier(): SQL {
-  return sql`(${productListable()} and ${supplierOpenToResellers()})`;
+  return sql`(${productListable()} and ${supplierActiveForResellers()})`;
 }
 
 /**

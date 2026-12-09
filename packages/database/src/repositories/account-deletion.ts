@@ -19,6 +19,7 @@ import {
   tickets,
 } from "../schema/index.ts";
 import { assertWorkspaceCanBeDeleted } from "./account-deletion-blockers.ts";
+import { keepFreeSalesOfDeletedTenantStores } from "./billing.ts";
 
 /** Workspaces where the user is the only owner: they go with the account. */
 export async function findSoleOwnedTenants(database: Database, userId: string): Promise<string[]> {
@@ -138,6 +139,7 @@ async function deleteWorkspace(database: Database, tenantId: string): Promise<vo
         .where(eq(suppliers.organizationId, tenantId))
         .for("update");
       await assertWorkspaceCanBeDeleted(transaction, tenantId);
+      await keepFreeSalesOfDeletedTenantStores(transaction, tenantId);
 
       const ranSupplier = transaction
         .select({ id: suppliers.id })

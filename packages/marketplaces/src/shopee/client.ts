@@ -208,6 +208,7 @@ function refusalError(
     status,
     causes: lock === null ? shopeeErrorCauses(error) : [...shopeeErrorCauses(error), lock],
     fixedBy: shopeeFixedBy(error, message),
+    issues: failedReasonsOfBody(request.body),
   });
 }
 

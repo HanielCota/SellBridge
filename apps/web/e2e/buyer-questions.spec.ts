@@ -10,7 +10,13 @@ import {
 } from "@sellbridge/database/schema";
 import { and, eq } from "drizzle-orm";
 import { e2eDatabase } from "./database";
-import { completeOnboarding, gotoHydrated, signUp, waitForHydration } from "./helpers";
+import {
+  completeOnboarding,
+  gotoHydrated,
+  signUp,
+  waitForHydration,
+  chooseConnectedStoreSupplier,
+} from "./helpers";
 import { STAND_IN_ELSEWHERE_ANSWER, standInQuestionId } from "./mercado-livre.fixture";
 
 /*
@@ -46,6 +52,7 @@ async function connectStore(page: Page, shopName: string): Promise<void> {
   await expect(
     page.getByText(`Loja "${shopName}" conectada`).filter({ visible: true }),
   ).toBeVisible({ timeout: 20_000 });
+  await chooseConnectedStoreSupplier(page);
 }
 
 /** A product of the onboarding supplier, published on the store under `itemId`. */

@@ -552,7 +552,7 @@ async function validateAttributes(
   );
   if (readOnly.length) {
     throw marketplaceError(
-      "O cadastro tem campos que o Mercado Livre não aceita receber. Fale com o suporte para corrigir e publique de novo.",
+      "O cadastro tem campos que o Mercado Livre não aceita receber. Já estamos vendo. Depois é só clicar em Tentar de novo.",
       // The field ids stay in the details, where the team reads which fields to remove.
       { retryable: false, issues: readOnly.map(({ id }) => `Somente leitura: ${id}`) },
     );
@@ -608,6 +608,7 @@ async function checkedItemBody(
   context: MercadoLivreContext,
   store: StoreCredentials,
   input: PublishProductInput,
+  sizeChartCreation: PublishOptions["sizeChartCreation"],
 ) {
   const title = input.title.slice(0, MAX_TITLE_LENGTH);
   const { categoryId, definitions } = await chooseCategory(context, store, { title, input });
@@ -640,6 +641,7 @@ async function checkedItemBody(
     categoryId,
     definitions,
     attributes: body.attributes,
+    creation: sizeChartCreation,
   });
   if (sizeChart.length === 0) {
     return body;
@@ -672,7 +674,7 @@ export async function publishProduct(
     return { ...existing, descriptionError };
   }
   await confirmEarlierCreationAbsent(context, options);
-  const body = await checkedItemBody(context, store, input);
+  const body = await checkedItemBody(context, store, input, options?.sizeChartCreation);
   await options?.beforeCreate();
   let item;
   try {
