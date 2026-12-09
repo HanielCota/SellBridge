@@ -1,5 +1,5 @@
 {
-  "id": "ddf3257f-edbb-4ab1-af64-ef1113bd3943",
+  "id": "8611419e-0a42-4f01-8e06-8a144ca21fea",
   "prevId": "6c714450-59e2-4a1d-9d85-b5de0388b410",
   "version": "7",
   "dialect": "postgresql",
@@ -3161,6 +3161,18 @@
           "primaryKey": false,
           "notNull": false
         },
+        "removal_requested_at": {
+          "name": "removal_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "removal_error": {
+          "name": "removal_error",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -3276,6 +3288,22 @@
           ],
           "isUnique": false,
           "where": "\"listing_targets\".\"shopee_group_id\" is not null",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "listing_targets_removal_requested_idx": {
+          "name": "listing_targets_removal_requested_idx",
+          "columns": [
+            {
+              "expression": "removal_requested_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"listing_targets\".\"removal_requested_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -4023,86 +4051,6 @@
           "value": "\"listing_ai_generations\".\"step\" between 0 and 3"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.shopee_product_categories": {
-      "name": "shopee_product_categories",
-      "schema": "",
-      "columns": {
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "supplier_product_id": {
-          "name": "supplier_product_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "category_id": {
-          "name": "category_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "shopee_product_categories_tenant_id_organization_id_fk": {
-          "name": "shopee_product_categories_tenant_id_organization_id_fk",
-          "tableFrom": "shopee_product_categories",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "shopee_product_categories_product_fk": {
-          "name": "shopee_product_categories_product_fk",
-          "tableFrom": "shopee_product_categories",
-          "tableTo": "supplier_products",
-          "columnsFrom": [
-            "supplier_product_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "shopee_product_categories_pk": {
-          "name": "shopee_product_categories_pk",
-          "columns": [
-            "tenant_id",
-            "supplier_product_id"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.marketplace_listing_links": {

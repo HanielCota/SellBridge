@@ -54,6 +54,7 @@ export async function writeListingTitle(
   database: Database,
   provider: Provider,
   draft: DraftJob,
+  textAttempt = draft.attempt,
 ): Promise<TitleOutcome> {
   const sourceTitle = (await sourceTitleOf(database, draft))?.trim() ?? "";
 
@@ -78,7 +79,7 @@ export async function writeListingTitle(
     brand,
     grouped: draft.photoPosition === GROUP_TITLE_POSITION,
     avoidTitles: otherTitles,
-    approach: titleApproachFor(draft.attempt),
+    approach: titleApproachFor(textAttempt),
   });
 
   if (value === null) {

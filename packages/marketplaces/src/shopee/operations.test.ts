@@ -1263,7 +1263,10 @@ describe("Shopee listing and stock", () => {
       creationAbsent: vi.fn<() => Promise<void>>(),
     });
 
-    await expect(publishing).rejects.toThrow(/A Shopee só sugeriu categorias gerais/);
+    await expect(publishing).rejects.toMatchObject({
+      message: expect.stringContaining("A Shopee só sugeriu categorias gerais"),
+      details: expect.objectContaining({ fixedBy: "title", retryable: false }),
+    });
     expect(calls.some((call) => call.path.endsWith("/add_item"))).toBe(false);
   });
 

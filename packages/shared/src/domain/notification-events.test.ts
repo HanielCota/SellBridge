@@ -113,6 +113,22 @@ describe("every event renders valid content", () => {
   });
 });
 
+describe("listing failure notices", () => {
+  it("keeps a long refusal in the body without exceeding the preview limit", () => {
+    const reason = "A categoria exige informações adicionais. ".repeat(10).trim();
+    const content = listingFailedContent({ listingTitle: "Bolsa", reason });
+
+    expect(notificationContentSchema.parse(content).preview).toMatch(/…$/u);
+    expect(content.paragraphs).toContain(reason);
+  });
+
+  it("accepts a blank refusal reason", () => {
+    const content = listingFailedContent({ listingTitle: "Bolsa", reason: " " });
+
+    expect(notificationContentSchema.parse(content).paragraphs[1]).toContain("ver o motivo");
+  });
+});
+
 describe("invoice authorized notice", () => {
   it("reaches the reseller in the bell, with e-mail off until turned on, opening the order", () => {
     const content = invoiceAuthorizedContent({

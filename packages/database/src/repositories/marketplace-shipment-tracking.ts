@@ -89,6 +89,7 @@ function trackableOrders(database: Database, extra: SQL | undefined) {
     .select({
       tenantId: orderShipments.tenantId,
       orderId: orderShipments.orderId,
+      marketplaceShipmentId: orderShipments.marketplaceShipmentId,
       externalOrderId: orders.externalOrderId,
       storeConnectionId: storeConnections.id,
       externalShopId: storeConnections.externalShopId,

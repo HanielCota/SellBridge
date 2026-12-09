@@ -107,13 +107,13 @@ function aiThatWrites() {
 }
 
 function aiThatFails(reason: ListingAiDraftFailure) {
-  return vi.fn<(draftId: string) => Promise<void>>(async (draftId) => {
+  return vi.fn<AiTextDependencies["runDraft"]>(async (draftId) => {
     await failListingAiDraft(database, draftId, { reason });
   });
 }
 
 function dependenciesWith(
-  runDraft: (draftId: string) => Promise<void>,
+  runDraft: AiTextDependencies["runDraft"],
   now = () => new Date(),
 ): AiTextDependencies {
   return { database, runDraft, now, sleep: async () => undefined };
@@ -178,6 +178,7 @@ describe("holdUntilAiText", () => {
     expect(first).toBe("waiting_for_text");
     expect(waiting).toEqual({ status: "pending", errorReason: AI_TEXT_WAITING_REASON });
     await expect(third).rejects.toBeInstanceOf(UnrecoverableError);
+    expect(runDraft.mock.calls.map(([, attempt]) => attempt)).toEqual([0, 0, 1, 1, 2, 2]);
     expect(await targetState(row.target.id)).toEqual({
       status: "error",
       errorReason: AI_TEXT_HELD_REASON,

@@ -1034,8 +1034,15 @@
     {
       "idx": 147,
       "version": "7",
-      "when": 1796828533069,
-      "tag": "0147_shopee_product_categories",
+      "when": 1796826643116,
+      "tag": "0147_listing_target_removal",
+      "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1796851970195,
+      "tag": "0148_shopee_product_categories",
       "breakpoints": true
     }
   ]

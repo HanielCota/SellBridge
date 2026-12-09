@@ -18,6 +18,8 @@ function store(storeName: string, status: ListingStoreStatus["status"]): Listing
     attempts: 1,
     onMarketplace: true,
     creationInDoubt: false,
+    removing: false,
+    removalError: null,
     externalUrl: null,
     publishedAt: null,
     storeName,

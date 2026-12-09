@@ -7,6 +7,7 @@ import { searchCategories } from "./catalog.ts";
 import { isShopeeConfigured, type ShopeeConfig, type ShopeeContext } from "./client.ts";
 import { publishProduct, updateDescription, updateStockPrice } from "./listings.ts";
 import { publishShopeeModels } from "./variations.ts";
+import { endShopeeListing } from "./end-listing.ts";
 import {
   readShopeeBuyerBilling as readBuyerBilling,
   readShopeeSaleInvoice as readSaleInvoice,
@@ -57,6 +58,7 @@ export function createShopeeConnector(config: ShopeeConfig): MarketplaceConnecto
       publishShopeeModels(context, store, { input, models, options }),
     updateStockPrice: async (store, update) => updateStockPrice(context, store, update),
     updateDescription: async (store, update) => updateDescription(context, store, update),
+    endListing: async (store, request) => endShopeeListing(context, store, request),
     listOrders: async (store, since) => listOrders(context, store, since),
     listUpdatedOrders: async (store, since) => listOrders(context, store, since, "update_time"),
     fetchOrder: async (store, resource) => fetchOrder(context, store, resource),

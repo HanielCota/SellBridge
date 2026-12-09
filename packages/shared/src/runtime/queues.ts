@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MARKETPLACES } from "../schemas/stores.ts";
+import { LISTING_REMOVAL_UNDO_WINDOW_IN_MS, MARKETPLACES } from "../schemas/stores.ts";
 import { withTraceIdField } from "./log-trace.ts";
 
 /** Queue names shared by the web app (producer) and the worker (consumer). */
@@ -50,6 +50,8 @@ export const QUEUE_NAMES = {
   orderCheck: "order-check",
   /** Creates one AI photo or description a reseller asked for on the publish screen. */
   listingAiDraft: "listing-ai-draft",
+  /** Ends on the marketplace the publications a reseller deleted, once undo is no longer offered. */
+  listingRemoval: "listing-removal",
 } as const;
 
 export const publishListingJobSchema = z.object({
@@ -396,6 +398,31 @@ export const DELETED_STORE_PAUSE_JOB_OPTIONS = {
   backoff: { type: "exponential", delay: 60_000 },
   removeOnComplete: true,
   removeOnFail: true,
+} as const;
+
+/** One deletion of one publication; the database says which of its stores are due. */
+export const listingRemovalJobSchema = z.object({
+  tenantId: z.string().min(1),
+  listingId: z.uuid(),
+  requestedAt: z.iso.datetime(),
+});
+export type ListingRemovalJob = z.infer<typeof listingRemovalJobSchema>;
+
+/** A new id per request, so asking again after a refusal is not swallowed by the earlier job. */
+export function listingRemovalJobId(job: ListingRemovalJob): string {
+  return `listing-removal-${job.listingId}-${Date.parse(job.requestedAt)}`;
+}
+
+/**
+ * Runs a little after the undo window closes. A marketplace that does not answer is asked again
+ * for about half an hour (30 s, 1, 2, 4, 8 and 16 minutes apart) before the deletion is given up.
+ */
+export const LISTING_REMOVAL_JOB_OPTIONS = {
+  delay: LISTING_REMOVAL_UNDO_WINDOW_IN_MS + 2_000,
+  attempts: 7,
+  backoff: { type: "exponential", delay: 30_000 },
+  removeOnComplete: 100,
+  removeOnFail: 500,
 } as const;
 
 export const ORDER_MESSAGE_FOLLOW_UP_JOB_OPTIONS = {
