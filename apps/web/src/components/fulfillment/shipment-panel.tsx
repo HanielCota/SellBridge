@@ -6,7 +6,6 @@ import {
 import {
   DELIVERY_CONFIRMED_BY,
   DISPATCHED_FULFILLMENT_STATUSES,
-  FULFILLMENT_NEXT,
   shipmentUpdateSchema,
   type DeliveryAddress,
   type FulfillmentStatus,
@@ -33,6 +32,11 @@ import {
 } from "@/features/fulfillment/dispatch-fields";
 import { printShipment } from "@/features/fulfillment/print-shipment";
 import { resellerStepNote } from "@/features/fulfillment/reseller-step-note";
+import {
+  RESELLER_WAITS_FOR_ACCEPT,
+  resellerWaitsForAccept,
+  shipmentNextStep,
+} from "@/features/fulfillment/shipment-next-step";
 import {
   FULFILLMENT_TONES,
   historyNote,
@@ -78,15 +82,6 @@ export interface ShipmentView {
   events: { id: string; status: FulfillmentStatus; actor: string; note: string; createdAt: Date }[];
 }
 
-/** The supplier's part ends at dispatch: the marketplace or the reseller confirms the delivery. */
-function nextStepFor(
-  status: FulfillmentStatus,
-  actsAs: ShipmentOperator,
-): FulfillmentStatus | null {
-  const next = FULFILLMENT_NEXT[status];
-  return actsAs === "supplier" && next === "delivered" ? null : next;
-}
-
 export function ShipmentPanel({
   shipment,
   externalOrderId,
@@ -116,7 +111,7 @@ export function ShipmentPanel({
   children?: React.ReactNode;
 }) {
   const update = useShipmentUpdate(shipment, onUpdate);
-  const next = nextStepFor(shipment.status, actsAs);
+  const next = shipmentNextStep(shipment.status, actsAs, shipment.catalogKind);
   const closed = SETTLED_FULFILLMENT_STATUSES.includes(shipment.status);
   return (
     <section className="surface-card space-y-4 rounded-2xl bg-card p-5">
@@ -349,10 +344,7 @@ function ShipmentActions({
   const pending = update.mutation.isPending;
   return (
     <div className="space-y-3">
-      {/* Shipped, seen by the supplier: say who confirms the delivery instead of offering it. */}
-      {actsAs === "supplier" && shipment.status === "shipped" ? (
-        <p className="text-sm text-muted-foreground">{DELIVERY_CONFIRMED_BY}</p>
-      ) : null}
+      <WhoActsNext shipment={shipment} actsAs={actsAs} />
       {next === "shipped" ? (
         <DispatchStep update={update} shipment={shipment} check={check} />
       ) : null}
@@ -388,6 +380,17 @@ function ShipmentActions({
       </div>
     </div>
   );
+}
+
+/** A step this viewer does not take: say who takes it instead of offering a button. */
+function WhoActsNext({ shipment, actsAs }: { shipment: ShipmentView; actsAs: ShipmentOperator }) {
+  if (resellerWaitsForAccept(shipment.status, actsAs, shipment.catalogKind)) {
+    return <p className="text-sm text-muted-foreground">{RESELLER_WAITS_FOR_ACCEPT}</p>;
+  }
+  if (actsAs === "supplier" && shipment.status === "shipped") {
+    return <p className="text-sm text-muted-foreground">{DELIVERY_CONFIRMED_BY}</p>;
+  }
+  return null;
 }
 
 /** Only the reseller records a supplier's step on their behalf, so only they get the sentence. */
