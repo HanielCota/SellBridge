@@ -27,7 +27,7 @@ test.afterAll(async () => {
   await database.$client.end();
 });
 
-/** A paid sale of the demo reseller today: 2 dresses at R$ 40, waiting for the accept. */
+/** A paid sale of the demo reseller today: 2 dresses at R$ 40, accepted at the forward. */
 async function sellToday(supplierId: string, productId: string): Promise<void> {
   const [tenant] = await database
     .select()
@@ -70,7 +70,7 @@ async function sellToday(supplierId: string, productId: string): Promise<void> {
     tenantId: tenant.id,
     orderId: order.id,
     supplierId,
-    status: "forwarded",
+    status: "accepted",
     address: {
       recipient: "Paula Ribeiro",
       street: "Rua das Flores",
@@ -113,7 +113,7 @@ test("o Início do fornecedor mostra vendas, mais vendidos e o que precisa dele"
     "80",
   );
 
-  const queue = page.getByRole("region", { name: "Aceitar", exact: true });
+  const queue = page.getByRole("region", { name: "Separar e despachar" });
   const sales = page.getByRole("region", { name: "Vendas do fornecedor" });
   await expect(queue).toBeVisible();
   const queueBox = await queue.boundingBox();
@@ -123,11 +123,11 @@ test("o Início do fornecedor mostra vendas, mais vendidos e o que precisa dele"
   const best = page.getByRole("list", { name: "Produtos mais vendidos no período" });
   await expect(best.getByText(PRODUCT)).toBeVisible();
   await expect(best.getByText("2 unidades")).toBeVisible();
-  // The order to accept is counted once, in the queue summary above the sales.
-  const acceptCount = page
+  // The order to ship is counted once, in the queue summary above the sales.
+  const shipCount = page
     .getByRole("navigation", { name: "Resumo da fila" })
-    .getByRole("link", { name: /^1 Para aceitar/ });
-  await expect(acceptCount).toBeVisible();
+    .getByRole("link", { name: /^1 Para despachar/ });
+  await expect(shipCount).toBeVisible();
 
   // The reseller's store, buyer and sale price never reach the supplier's spreadsheet.
   await sales.getByRole("button", { name: "Baixar planilha ou relatório" }).click();
