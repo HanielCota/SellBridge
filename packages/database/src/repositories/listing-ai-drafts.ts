@@ -1,8 +1,23 @@
 import { LISTING_AI_AUTOMATIC_ATTEMPT } from "@sellbridge/shared/listing-ai";
-import { and, desc, eq, gte, inArray, isNull, lt, ne, sql } from "drizzle-orm";
-import type { Database } from "../client.ts";
+import {
+  and,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  ne,
+  notExists,
+  or,
+  sql,
+} from "drizzle-orm";
+import { listingTitleWordKey } from "@sellbridge/shared/listing-ai-title";
+import type { Database, DatabaseExecutor } from "../client.ts";
 import {
   listingAiDrafts as drafts,
+  listingFamilies,
   listingTargets,
   listings,
   organization,
@@ -19,11 +34,12 @@ export type ListingAiDraftKind = NonNullable<Draft["kind"]>;
 export type ListingAiDraftFailure = NonNullable<Draft["failureReason"]>;
 export type ListingAiDraftKey = Pick<
   Draft,
-  "tenantId" | "supplierProductId" | "kind" | "photoPosition"
+  "tenantId" | "supplierProductId" | "kind" | "photoPosition" | "familyId"
 >;
 export type ListingAiDraftResult = Pick<
   Draft,
   | "description"
+  | "title"
   | "image"
   | "imageMimeType"
   | "inputTokens"
@@ -44,23 +60,38 @@ export type ListingAiDraftReservation =
 export type ListingAiAutomaticReservation =
   { outcome: "reserved"; id: string } | { outcome: "already_started" };
 
+function draftScope(tenantId: string, productId: string, familyId: string | null | undefined) {
+  const owner = eq(drafts.tenantId, tenantId);
+  return familyId == null
+    ? and(
+        owner,
+        eq(drafts.supplierProductId, productId),
+        isNull(drafts.familyId),
+        or(ne(drafts.kind, "title"), ne(drafts.photoPosition, 1)),
+      )
+    : and(owner, eq(drafts.familyId, familyId));
+}
+
 function sameKey(key: ListingAiDraftKey) {
   return and(
-    eq(drafts.tenantId, key.tenantId),
-    eq(drafts.supplierProductId, key.supplierProductId),
+    draftScope(key.tenantId, key.supplierProductId, key.familyId),
     eq(drafts.kind, key.kind),
     eq(drafts.photoPosition, key.photoPosition),
   );
 }
 
-async function expireStalePending(database: Database, tenantId: string, productId: string) {
+async function expireStalePending(
+  database: Database,
+  tenantId: string,
+  productId: string,
+  familyId?: string | null,
+) {
   await database
     .update(drafts)
     .set({ status: "failed", failureReason: "generation_failed" })
     .where(
       and(
-        eq(drafts.tenantId, tenantId),
-        eq(drafts.supplierProductId, productId),
+        draftScope(tenantId, productId, familyId),
         eq(drafts.status, "pending"),
         lt(drafts.createdAt, new Date(Date.now() - STALE_PENDING_IN_MS)),
       ),
@@ -76,7 +107,7 @@ export async function reserveListingAiDraft(
   database: Database,
   request: ListingAiDraftKey & Pick<Draft, "model" | "sourceImageUrl">,
 ): Promise<ListingAiDraftReservation> {
-  await expireStalePending(database, request.tenantId, request.supplierProductId);
+  await expireStalePending(database, request.tenantId, request.supplierProductId, request.familyId);
   const taken = await database
     .select({ status: drafts.status, attempt: drafts.attempt })
     .from(drafts)
@@ -147,7 +178,7 @@ export async function reserveAutomaticListingAiRetry(
   database: Database,
   request: ListingAiDraftKey & Pick<Draft, "model" | "sourceImageUrl">,
 ): Promise<ListingAiAutomaticReservation> {
-  await expireStalePending(database, request.tenantId, request.supplierProductId);
+  await expireStalePending(database, request.tenantId, request.supplierProductId, request.familyId);
   const [reserved] = await database
     .insert(drafts)
     .values({ ...request, attempt: LISTING_AI_AUTOMATIC_ATTEMPT })
@@ -220,12 +251,15 @@ export async function findListingAiDraftJob(database: Database, id: string) {
       id: drafts.id,
       tenantId: drafts.tenantId,
       supplierProductId: drafts.supplierProductId,
+      familyId: drafts.familyId,
       kind: drafts.kind,
       photoPosition: drafts.photoPosition,
       attempt: drafts.attempt,
       status: drafts.status,
       sourceImageUrl: drafts.sourceImageUrl,
       productDescription: supplierProducts.description,
+      productTitle: supplierProducts.title,
+      productAttributes: supplierProducts.mercadoLivreAttributes,
     })
     .from(drafts)
     .innerJoin(supplierProducts, eq(supplierProducts.id, drafts.supplierProductId))
@@ -233,15 +267,51 @@ export async function findListingAiDraftJob(database: Database, id: string) {
   return row;
 }
 
+async function saveReadyDraft(
+  database: DatabaseExecutor,
+  id: string,
+  result: ListingAiDraftResult,
+): Promise<"ready" | "gone"> {
+  const [updated] = await database
+    .update(drafts)
+    .set({ ...result, status: "ready" })
+    .where(and(eq(drafts.id, id), eq(drafts.status, "pending")))
+    .returning({ id: drafts.id });
+  return updated === undefined ? "gone" : "ready";
+}
+
+/** Recheck the generated words against existing listings and ready drafts under one lock. */
 export async function completeListingAiDraft(
   database: Database,
   id: string,
   result: ListingAiDraftResult,
-): Promise<void> {
-  await database
-    .update(drafts)
-    .set({ ...result, status: "ready" })
-    .where(and(eq(drafts.id, id), eq(drafts.status, "pending")));
+): Promise<"ready" | "failed" | "gone"> {
+  const { title, ...usage } = result;
+  if (title == null) {
+    return saveReadyDraft(database, id, result);
+  }
+  return database.transaction(async (transaction) => {
+    const [scope] = await transaction
+      .select({ tenantId: drafts.tenantId, supplierProductId: drafts.supplierProductId })
+      .from(drafts)
+      .where(and(eq(drafts.id, id), eq(drafts.kind, "title"), eq(drafts.status, "pending")));
+    if (scope === undefined) {
+      return "gone";
+    }
+
+    const wordKey = listingTitleWordKey(title);
+    const lockKey = JSON.stringify(["listing-ai-title", scope.supplierProductId, wordKey]);
+    await transaction.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
+    if (await hasMatchingListingTitle(transaction, scope, wordKey)) {
+      const [updated] = await transaction
+        .update(drafts)
+        .set({ ...usage, status: "failed", failureReason: "unsupported_claims" })
+        .where(and(eq(drafts.id, id), eq(drafts.status, "pending")))
+        .returning({ id: drafts.id });
+      return updated === undefined ? "gone" : "failed";
+    }
+    return saveReadyDraft(transaction, id, result);
+  });
 }
 
 /** Frees the attempt; the usage is still kept, since a refused text was paid for. */
@@ -257,8 +327,13 @@ export async function failListingAiDraft(
 }
 
 /** Every attempt of a reseller on one product, oldest first, without the image bytes. */
-export async function listListingAiDrafts(database: Database, tenantId: string, productId: string) {
-  await expireStalePending(database, tenantId, productId);
+export async function listListingAiDrafts(
+  database: Database,
+  tenantId: string,
+  productId: string,
+  familyId?: string | null,
+) {
+  await expireStalePending(database, tenantId, productId, familyId);
   return database
     .select({
       id: drafts.id,
@@ -268,10 +343,11 @@ export async function listListingAiDrafts(database: Database, tenantId: string, 
       status: drafts.status,
       failureReason: drafts.failureReason,
       description: drafts.description,
+      title: drafts.title,
       createdAt: drafts.createdAt,
     })
     .from(drafts)
-    .where(and(eq(drafts.tenantId, tenantId), eq(drafts.supplierProductId, productId)))
+    .where(draftScope(tenantId, productId, familyId))
     .orderBy(drafts.createdAt, drafts.id);
 }
 
@@ -364,4 +440,174 @@ export function listingAiDraftCostsByReseller(database: Database, since: Date, t
     )
     .groupBy(drafts.tenantId, organization.name)
     .orderBy(sql`coalesce(sum(${drafts.costUsdNanos}), 0) desc`, drafts.tenantId);
+}
+
+const MAX_OTHER_TITLES = 50;
+
+type TitleScope = { tenantId: string; supplierProductId: string };
+
+function otherResellerTitleRows(database: DatabaseExecutor, scope: TitleScope) {
+  return database
+    .select({ title: listings.title, familyName: listingFamilies.name })
+    .from(listings)
+    .leftJoin(listingFamilies, eq(listingFamilies.id, listings.familyId))
+    .where(
+      and(
+        eq(listings.supplierProductId, scope.supplierProductId),
+        ne(listings.tenantId, scope.tenantId),
+      ),
+    );
+}
+
+/** A bounded sample of existing titles to keep the generation prompt small. */
+export async function listOtherResellersTitles(
+  database: Database,
+  scope: TitleScope,
+): Promise<string[]> {
+  const rows = await otherResellerTitleRows(database, scope).limit(MAX_OTHER_TITLES);
+  return rows.flatMap(({ title, familyName }) =>
+    familyName === null ? [title] : [title, familyName],
+  );
+}
+
+async function hasMatchingListingTitle(
+  database: DatabaseExecutor,
+  scope: TitleScope,
+  wordKey: string,
+): Promise<boolean> {
+  const matches = (title: string | null) =>
+    title !== null && listingTitleWordKey(title) === wordKey;
+  const existing = await otherResellerTitleRows(database, scope);
+  if (existing.some(({ title, familyName }) => matches(title) || matches(familyName))) {
+    return true;
+  }
+
+  const accepted = await database
+    .select({ title: drafts.title })
+    .from(drafts)
+    .where(
+      and(
+        eq(drafts.supplierProductId, scope.supplierProductId),
+        eq(drafts.kind, "title"),
+        eq(drafts.status, "ready"),
+        or(ne(drafts.photoPosition, 1), isNotNull(drafts.familyId)),
+      ),
+    );
+  return accepted.some(({ title }) => matches(title));
+}
+
+/** The AI titles a reseller already has for one title slot, so a rewrite says it another way. */
+export async function listOwnAiTitles(
+  database: Database,
+  scope: {
+    tenantId: string;
+    supplierProductId: string;
+    photoPosition: number;
+    familyId: string | null;
+  },
+): Promise<string[]> {
+  const rows = await database
+    .select({ title: drafts.title })
+    .from(drafts)
+    .where(
+      and(
+        draftScope(scope.tenantId, scope.supplierProductId, scope.familyId),
+        eq(drafts.kind, "title"),
+        eq(drafts.photoPosition, scope.photoPosition),
+        isNotNull(drafts.title),
+      ),
+    );
+  return rows.flatMap(({ title }) => (title === null ? [] : [title]));
+}
+
+/** Read the exact family recorded when the title was reserved. */
+export async function findListingFamilyName(
+  database: Database,
+  scope: { tenantId: string; familyId: string },
+): Promise<string | null> {
+  const [family] = await database
+    .select({ name: listingFamilies.name })
+    .from(listingFamilies)
+    .where(
+      and(eq(listingFamilies.tenantId, scope.tenantId), eq(listingFamilies.id, scope.familyId)),
+    );
+  return family?.name ?? null;
+}
+
+/** Whether any listing of the group already went out: its marketplace name can no longer change. */
+export async function hasPublishedFamilyMember(
+  database: Database,
+  familyId: string,
+): Promise<boolean> {
+  const [published] = await database
+    .select({ id: listingTargets.id })
+    .from(listingTargets)
+    .innerJoin(listings, eq(listings.id, listingTargets.listingId))
+    .where(and(eq(listings.familyId, familyId), isNotNull(listingTargets.externalId)))
+    .limit(1);
+  return published !== undefined;
+}
+
+/** Puts the AI title and description on a listing before it goes out; undefined keeps a field. */
+export async function putAiTextOnListing(
+  database: Database,
+  scope: { tenantId: string; listingId: string },
+  text: { title?: string | undefined; description?: string | undefined },
+): Promise<void> {
+  const changes = {
+    ...(text.title === undefined ? {} : { title: text.title }),
+    ...(text.description === undefined ? {} : { description: text.description }),
+  };
+
+  if (Object.keys(changes).length === 0) {
+    return;
+  }
+
+  await database
+    .update(listings)
+    .set(changes)
+    .where(and(eq(listings.id, scope.listingId), eq(listings.tenantId, scope.tenantId)));
+}
+
+/** Names a reseller's colour/size group with the AI title before any of it goes out. */
+export async function putAiNameOnListingFamily(
+  database: Database,
+  scope: { tenantId: string; familyId: string },
+  name: string,
+): Promise<void> {
+  await database
+    .update(listingFamilies)
+    .set({ name })
+    .where(
+      and(
+        eq(listingFamilies.id, scope.familyId),
+        eq(listingFamilies.tenantId, scope.tenantId),
+        notExists(
+          database
+            .select({ id: listingTargets.id })
+            .from(listingTargets)
+            .innerJoin(listings, eq(listings.id, listingTargets.listingId))
+            .where(
+              and(eq(listings.familyId, scope.familyId), isNotNull(listingTargets.externalId)),
+            ),
+        ),
+      ),
+    );
+}
+
+/**
+ * The product whose AI title names a colour/size group: its first listing, so every member's
+ * publication asks for (and waits on) the same single name.
+ */
+export async function findFamilyNamingProduct(
+  database: Database,
+  familyId: string,
+): Promise<string | undefined> {
+  const [first] = await database
+    .select({ supplierProductId: listings.supplierProductId })
+    .from(listings)
+    .where(eq(listings.familyId, familyId))
+    .orderBy(listings.createdAt, listings.id)
+    .limit(1);
+  return first?.supplierProductId;
 }

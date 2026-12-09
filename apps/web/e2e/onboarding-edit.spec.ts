@@ -1,11 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import {
-  completeOnboarding,
-  fillBillingHolder,
-  gotoHydrated,
-  pickSupplier,
-  signUp,
-} from "./helpers";
+import { fillBillingHolder, gotoHydrated, signUp } from "./helpers";
 
 async function expectSetupActionsInsideCards(page: Page) {
   const checklist = page.getByRole("region", { name: "Prepare sua loja" });
@@ -37,11 +31,11 @@ async function expectSetupActionsInsideCards(page: Page) {
   }
 }
 
-test("completed details remain editable while supplier setup is unfinished", async ({ page }) => {
+test("completed details remain editable while the store setup is unfinished", async ({ page }) => {
   test.setTimeout(120_000);
   await signUp(page, "Editable Setup Customer");
   await fillBillingHolder(page);
-  await expect(page.getByText("Etapa 2 de 2 · Fornecedor")).toBeVisible();
+  await expect(page).toHaveURL(/\/lojas(?:\?|$)/);
   await gotoHydrated(page, "/dashboard");
   await expectSetupActionsInsideCards(page);
   await page.getByRole("link", { name: "Editar dados", exact: true }).click();
@@ -74,39 +68,8 @@ test("completed details remain editable while supplier setup is unfinished", asy
   await expect(page).toHaveURL(/\/dashboard(?:\?|$)/);
   await page.getByRole("link", { name: "Editar dados", exact: true }).click();
   await expect(name).toHaveValue("Saved Customer Name");
+  // The suppliers live on each store: "Meu cadastro" only points to them.
   await gotoHydrated(page, "/onboarding");
-  await expect(page.getByText("Etapa 2 de 2 · Fornecedor")).toBeVisible();
-});
-
-test("supplier edits can be cancelled and saved without resetting completed details", async ({
-  page,
-}) => {
-  test.setTimeout(120_000);
-  await signUp(page, "Supplier Setup Customer");
-  await completeOnboarding(page);
-  await expect(page).toHaveURL(/\/lojas(?:\?|$)/);
-  await gotoHydrated(page, "/dashboard");
-  await expectSetupActionsInsideCards(page);
-  await page.getByRole("link", { name: "Trocar fornecedor", exact: true }).click();
-  await expect(page).toHaveURL(/step=supplier/);
-  const selected = page.getByRole("radio", { name: /BH Beauty Distribuidora/ });
-  await expect(selected).toBeChecked();
-  const otherName = await page
-    .locator("label")
-    .filter({ has: page.getByRole("radio", { name: /·/ }) })
-    .filter({ hasNotText: "BH Beauty Distribuidora" })
-    .first()
-    .locator(".block.font-semibold")
-    .innerText();
-  await pickSupplier(page, otherName);
-  page.once("dialog", (dialog) => dialog.dismiss());
-  // The supplier step leaves through the action bar's back button.
-  await page.getByRole("button", { name: "Voltar", exact: true }).click();
-  await expect(page).toHaveURL(/step=supplier/);
-  await page.getByRole("button", { name: "Salvar fornecedor" }).click();
-  await expect(page).toHaveURL(/\/dashboard(?:\?|$)/);
-  await page.getByRole("link", { name: "Trocar fornecedor", exact: true }).click();
-  await expect(page.getByRole("radio", { name: new RegExp(otherName) })).toBeChecked();
-  await gotoHydrated(page, "/onboarding?step=details");
-  await expect(page.getByLabel("Nome completo", { exact: true })).not.toHaveValue("");
+  await expect(page.getByRole("heading", { name: "Seus fornecedores", exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Abrir Lojas", exact: true })).toBeVisible();
 });

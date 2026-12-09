@@ -117,7 +117,20 @@ describe("sale paid", () => {
     expect(await pushesOf(ownerB, "sale_paid")).toEqual([]);
   });
 
-  it("never e-mails a sale, even to a person who had switched sale e-mails on", async () => {
+  it("does not e-mail a sale to a person who never turned sale e-mails on", async () => {
+    const { orderId } = await upsertMarketplaceOrder(
+      database,
+      tenants.tenantA,
+      storeA,
+      paidOrder(new Date()),
+    );
+
+    const emails = await emailsOf(ownerA, "sale_paid");
+
+    expect(emails.some((row) => row.dedupeKey === `order:${orderId}:paid`)).toBe(false);
+  });
+
+  it("e-mails a sale to a person who turned sale e-mails on", async () => {
     await database
       .insert(notificationPreferences)
       .values({ userId: ownerA, event: "sale_paid", channel: "email", enabled: true });
@@ -127,8 +140,10 @@ describe("sale paid", () => {
       storeA,
       paidOrder(new Date()),
     );
+
     const emails = await emailsOf(ownerA, "sale_paid");
-    expect(emails.some((row) => row.dedupeKey === `order:${orderId}:paid`)).toBe(false);
+
+    expect(emails.some((row) => row.dedupeKey === `order:${orderId}:paid`)).toBe(true);
     await database
       .delete(notificationPreferences)
       .where(eq(notificationPreferences.userId, ownerA));
@@ -160,7 +175,7 @@ describe("sale paid", () => {
 });
 
 describe("order delivered", () => {
-  it("never e-mails a delivery, even to a person who had switched it on", async () => {
+  it("e-mails a delivery to a person who turned it on", async () => {
     const order = paidOrder(new Date());
     await upsertMarketplaceOrder(database, tenants.tenantA, storeA, order);
     await database
@@ -171,7 +186,7 @@ describe("order delivered", () => {
       status: "delivered",
     });
     const emails = await emailsOf(ownerA, "order_delivered");
-    expect(emails.map((row) => row.dedupeKey)).not.toContain(`order:${orderId}:delivered`);
+    expect(emails.map((row) => row.dedupeKey)).toContain(`order:${orderId}:delivered`);
     await database
       .delete(notificationPreferences)
       .where(eq(notificationPreferences.userId, ownerA));

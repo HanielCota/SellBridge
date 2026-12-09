@@ -40,8 +40,16 @@ describe("setup progress", () => {
 
   it("names the supplier step in plain words", () => {
     const step = SETUP_STEPS.find((candidate) => candidate.key === "hasSupplier");
-    expect(step?.title).toBe("Escolha seu fornecedor");
+    expect(step?.title).toBe("Escolha o fornecedor da loja");
     expect(step?.description).not.toMatch(/próprios/);
+  });
+
+  it("connects the store before choosing its supplier", () => {
+    const keys = SETUP_STEPS.map((step) => step.key);
+    expect(keys.indexOf("hasStore")).toBeLessThan(keys.indexOf("hasSupplier"));
+    expect(findNextStep({ ...NOTHING_DONE, hasHolder: true, hasVerifiedEmail: true })?.key).toBe(
+      "hasStore",
+    );
   });
   it("estimates every step", () => {
     for (const step of SETUP_STEPS) {
@@ -101,10 +109,10 @@ function setupStepByKey(key: string) {
 }
 
 describe("setupStepExit", () => {
-  it("opens the supplier step right after the details are saved", () => {
+  it("chooses the supplier on the stores page, where each store gets its own", () => {
     expect(setupStepExit(setupStepByKey("hasSupplier"), "/pedidos")).toEqual({
-      kind: "profileStep",
-      step: "supplier",
+      kind: "page",
+      to: "/lojas",
     });
   });
 

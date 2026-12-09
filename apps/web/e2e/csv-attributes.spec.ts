@@ -10,6 +10,7 @@ import {
   signUp,
   waitForHydration,
   waitForListingAi,
+  chooseConnectedStoreSupplier,
 } from "./helpers";
 import { e2eDatabase } from "./database";
 
@@ -86,6 +87,7 @@ async function connectMockStore(page: Page, shopName: string) {
   await expect(
     page.getByText(`Loja "${shopName}" conectada`).filter({ visible: true }),
   ).toBeVisible({ timeout: STATUS_TIMEOUT });
+  await chooseConnectedStoreSupplier(page, SUPPLIER);
 }
 
 test("produto importado por CSV com marca, modelo e GTIN vai ao ar sem erro de atributo", async ({
@@ -100,7 +102,7 @@ test("produto importado por CSV com marca, modelo e GTIN vai ao ar sem erro de a
   const reseller = await resellerContext.newPage();
   await signUp(reseller, "Revendedora Atributos");
   await expect(reseller).toHaveURL(/\/onboarding/);
-  await completeOnboarding(reseller, SUPPLIER);
+  await completeOnboarding(reseller);
   await expect(reseller).toHaveURL(/\/lojas/);
   await connectMockStore(reseller, "Loja Atributos");
 

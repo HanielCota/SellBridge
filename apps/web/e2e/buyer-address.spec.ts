@@ -17,6 +17,7 @@ import {
   signIn,
   signUp,
   waitForHydration,
+  chooseConnectedStoreSupplier,
 } from "./helpers";
 import { STAND_IN_BUYS_AT_WAREHOUSE_PREFIX, STAND_IN_WAREHOUSE } from "./mercado-livre.fixture";
 
@@ -101,6 +102,7 @@ async function connectStore(page: Page, shopName: string): Promise<void> {
   await expect(
     page.getByText(`Loja "${shopName}" conectada`).filter({ visible: true }),
   ).toBeVisible({ timeout: 20_000 });
+  await chooseConnectedStoreSupplier(page);
 }
 
 /**

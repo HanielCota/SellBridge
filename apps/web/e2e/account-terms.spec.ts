@@ -8,7 +8,6 @@ import {
   enterNewAccount,
   fillBillingAddressFromCep,
   gotoHydrated,
-  pickSupplier,
   signUp,
   testCpf,
   uniqueEmail,
@@ -93,9 +92,6 @@ test("os dados da conta guardam telefone e, para empresa, CNPJ e razão social",
   await expect(page.getByText("Confira o CNPJ: os dígitos não batem")).toBeVisible();
   await page.getByLabel("CNPJ", { exact: true }).fill("11222333000181");
   await page.getByRole("button", { name: "Continuar" }).click();
-  await expect(page.getByText("Etapa 2 de 2 · Fornecedor")).toBeVisible();
-  await pickSupplier(page, "BH Beauty Distribuidora");
-  await page.getByRole("button", { name: "Salvar fornecedor" }).click();
   await expect(page).toHaveURL(/\/lojas(?:\?|$)/);
 
   await gotoHydrated(page, "/onboarding");

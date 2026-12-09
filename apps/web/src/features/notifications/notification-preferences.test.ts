@@ -9,23 +9,29 @@ describe("buildPreferenceRows", () => {
       label: "Venda paga",
       channels: {
         in_app: { available: true, enabled: true },
-        email: { available: false, enabled: false },
+        email: { available: true, enabled: false },
       },
     });
     const delivered = rows.find((row) => row.event === "order_delivered");
     expect(delivered?.channels.in_app).toEqual({ available: true, enabled: true });
     const expired = rows.find((row) => row.event === "store_expired");
-    expect(expired?.channels.email).toEqual({ available: false, enabled: false });
+    expect(expired?.channels.email).toEqual({ available: true, enabled: false });
   });
 
-  it("offers no e-mail switch for a notice that left e-mail, whatever was saved", () => {
+  it("offers every notice an e-mail switch that starts off", () => {
+    for (const row of buildPreferenceRows([], "seller")) {
+      expect(row.channels.email).toEqual({ available: true, enabled: false });
+    }
+  });
+
+  it("shows the e-mail switch on once the person turned it on", () => {
     const rows = buildPreferenceRows(
       [{ event: "sale_paid", channel: "email", enabled: true }],
       "seller",
     );
     expect(rows.find((row) => row.event === "sale_paid")?.channels.email).toEqual({
-      available: false,
-      enabled: false,
+      available: true,
+      enabled: true,
     });
   });
 

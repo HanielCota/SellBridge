@@ -28,6 +28,13 @@ describe("billingNoticeCopy", () => {
     expect(copy.description).toContain("Essencial por R$ 49,90 por mês");
   });
 
+  it("tells the reseller the store already used the free sales in another account", () => {
+    const copy = billingNoticeCopy({ kind: "store_free_sales_used" });
+
+    expect(copy.title).toBe("Esta loja já usou as vendas grátis em outra conta do SellBridge");
+    expect(copy.description).toBe("Para continuar vendendo, escolha um plano em Assinatura.");
+  });
+
   it("asks an account without a plan to choose one", () => {
     expect(billingNoticeCopy({ kind: "no_plan" })).toMatchObject({
       title: "Escolha seu plano",

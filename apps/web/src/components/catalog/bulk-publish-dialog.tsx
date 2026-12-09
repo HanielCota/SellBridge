@@ -30,6 +30,7 @@ import { errorMessage } from "@/lib/errors";
 import { ListingGroupsStep } from "./bulk-listing-groups";
 import { PriceRulePicker } from "./bulk-price-rule-picker";
 import { BulkPublishResult, type PublishedBatch } from "./bulk-publish-result";
+import { singleModelHeading } from "@/features/catalog/model-card";
 import { pluralize } from "./bulk-publish-parts";
 import { NoStores } from "./bulk-publish-stores";
 import { type PublishStore, StorePicker, storesForProducts } from "./bulk-store-picker";
@@ -317,7 +318,8 @@ function BulkPublishSteps({
   onPublished: (batch: PublishedBatch) => void;
 }) {
   const [drafts, setDrafts] = useState<GroupDraft[]>(() => initialGroupDrafts(products));
-  const [onGroups, setOnGroups] = useState(drafts.length > 0);
+  // A model card is already one product: she lands on stores and price, with nothing to confirm.
+  const [onGroups, setOnGroups] = useState(drafts.some((draft) => !draft.fromModel));
   const hasGroups = drafts.length > 0;
   return (
     <>
@@ -378,6 +380,7 @@ export function BulkPublishDialog({
 }) {
   const [batch, setBatch] = useState<PublishedBatch | null>(null);
   const eligible = storesForProducts(products, stores);
+  const heading = singleModelHeading(products);
   const changeOpen = (next: boolean) => {
     if (!next && batch !== null) {
       setBatch(null);
@@ -401,9 +404,11 @@ export function BulkPublishDialog({
       <DialogContent className="max-h-[90svh] grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto rounded-[1.75rem] p-5 sm:max-w-md">
         <DialogHeader className="gap-1 pr-8">
           <DialogTitle className="text-xl font-semibold tracking-tight">
-            Publicar {pluralize(products.length, "produto", "produtos")}
+            {heading?.title ?? `Publicar ${pluralize(products.length, "produto", "produtos")}`}
           </DialogTitle>
-          <DialogDescription className="truncate">{selectionSummary(products)}</DialogDescription>
+          <DialogDescription className="truncate">
+            {heading?.summary ?? selectionSummary(products)}
+          </DialogDescription>
         </DialogHeader>
         {/* A batch already out keeps its result even if the stores list changes meanwhile. */}
         {eligible.length === 0 && batch === null ? (

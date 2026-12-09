@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import {
+  chooseConnectedStoreSupplier,
   setListFilters,
   completeOnboarding,
   gotoHydrated,
@@ -31,25 +32,44 @@ test("cada loja vende os fornecedores escolhidos, adicionados e tirados depois",
 }) => {
   test.setTimeout(180_000);
   await signUp(page, "Revendedora Duas Lojas");
-  await completeOnboarding(page, "BH Beauty Distribuidora");
+  await completeOnboarding(page);
   await expect(page).toHaveURL(/\/lojas/);
 
-  // The first shop sells the supplier picked during onboarding, without asking again.
-  await expect(page.getByText("A nova loja vende")).toBeVisible();
-  await expect(page.getByText("BH Beauty Distribuidora", { exact: true })).toBeVisible();
+  // The store is connected first; its supplier is asked right after (decision of 07/12/2026).
   await page.getByRole("link", { name: "Conectar Mercado Livre" }).click();
   await authorizeMockStore(page, "Loja Beleza");
+  const firstChoice = page.getByRole("dialog", { name: "Escolha o fornecedor de Loja Beleza" });
+  await expect(firstChoice.getByText("Escolha um fornecedor na lista para continuar.")).toBeVisible(
+    { timeout: SETTLE_TIMEOUT },
+  );
+  await expect(firstChoice.getByRole("button", { name: "Usar este fornecedor" })).toBeDisabled();
+  // Clearing a search that found one supplier must not choose it.
+  const search = firstChoice.getByLabel("Buscar fornecedor por nome, nicho ou produto");
+  const options = firstChoice.getByRole("radiogroup", { name: "Fornecedores" }).getByRole("radio");
+  await search.fill("BH Beauty Distribuidora");
+  await expect(options).toHaveCount(1);
+  await search.fill("");
+  await expect.poll(() => options.count()).toBeGreaterThan(1);
+  await expect(firstChoice.getByRole("radio", { checked: true })).toHaveCount(0);
+  // Choosing later leaves the store waiting, with a button on the page to choose it.
+  await firstChoice.getByRole("button", { name: "Escolher depois" }).click();
+  await expect(firstChoice).toBeHidden();
+  await page.getByRole("button", { name: "Escolher fornecedor de Loja Beleza" }).click();
+  await chooseConnectedStoreSupplier(page, "BH Beauty Distribuidora");
+  await expect(
+    page.getByRole("button", { name: "Escolher fornecedor de Loja Beleza" }),
+  ).toHaveCount(0);
+  await expect(
+    page
+      .getByText("Agora escolha os produtos dele para publicar nesta loja.")
+      .filter({ visible: true }),
+  ).toBeVisible();
   await expect(storeRow(page, "Loja Beleza").getByText("BH Beauty Distribuidora")).toBeVisible();
 
-  // A second shop waits for its own supplier.
-  await expect(page.getByText("Nenhum fornecedor escolhido")).toBeVisible();
-  await expect(page.getByRole("link", { name: "Conectar Mercado Livre" })).toHaveCount(0);
-  await page.getByRole("button", { name: "Escolher", exact: true }).click();
-  const picker = page.getByRole("dialog", { name: "Fornecedor da nova loja" });
-  await pickSupplier(page, "Rio Pet Atacado");
-  await picker.getByRole("button", { name: "Usar este fornecedor" }).click();
+  // A second shop gets its own supplier the same way.
   await page.getByRole("link", { name: "Conectar Mercado Livre" }).click();
   await authorizeMockStore(page, "Loja Pet");
+  await chooseConnectedStoreSupplier(page, "Rio Pet Atacado");
   await expect(storeRow(page, "Loja Pet").getByText("Rio Pet Atacado")).toBeVisible();
 
   // A shop adds a second supplier and keeps the first.
@@ -82,7 +102,9 @@ test("cada loja vende os fornecedores escolhidos, adicionados e tirados depois",
   await expect(
     suppliers.getByRole("heading", { name: "Tirar BH Beauty Distribuidora de Loja Beleza" }),
   ).toBeVisible();
-  await expect(suppliers.getByText("Nenhum anúncio desta loja é afetado.")).toBeVisible();
+  await expect(
+    suppliers.getByText("Nenhum anúncio nem pedido desta loja é afetado."),
+  ).toBeVisible();
   await suppliers.getByRole("button", { name: "Tirar fornecedor" }).click();
   await expect(
     page
@@ -126,8 +148,7 @@ test("cada loja vende os fornecedores escolhidos, adicionados e tirados depois",
     storeRow(page, "Loja Beleza").getByText("Rio Pet Atacado e BH Beauty Distribuidora"),
   ).toBeVisible();
 
-  // A new shop can still start with that supplier picked.
-  await expect(page.getByText("BH Beauty Distribuidora", { exact: true })).toBeVisible();
+  // A new shop connected from the supplier's link starts with it, without asking.
   await page.getByRole("link", { name: "Conectar Mercado Livre" }).click();
 
   // A name the account already uses is refused, ignoring case.

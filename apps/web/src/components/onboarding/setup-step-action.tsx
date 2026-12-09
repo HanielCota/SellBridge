@@ -8,24 +8,22 @@ import type { SetupStep } from "@/features/onboarding/setup-progress";
 const ACTION_CLASS_NAME = "h-auto min-h-9 w-fit max-w-full py-2 text-center whitespace-normal";
 
 /**
- * Opens the details or supplier step inside the setup flow, which remembers the page it was
+ * Opens the details step inside the setup flow, which remembers the page it was
  * opened from and comes back to it once no step is left.
  */
 function ProfileStepAction({ step, done }: { step: SetupStep; done: boolean }) {
   const here = useRouterState({ select: (state) => state.location.href });
-  const holder = step.key === "hasHolder";
-  const label = holder ? "Editar dados" : "Trocar fornecedor";
   return (
     <Button asChild variant={done ? "outline" : "default"} className={ACTION_CLASS_NAME}>
       <Link
         to="/onboarding"
         search={{
-          step: holder ? "details" : "supplier",
+          step: "details",
           flow: done ? undefined : "setup",
           from: done ? undefined : here,
         }}
       >
-        {done ? label : step.cta}
+        {done ? "Editar dados" : step.cta}
         <Icon icon={ArrowRightIcon} aria-hidden="true" />
       </Link>
     </Button>
@@ -37,7 +35,7 @@ export function SetupStepAction({ step, done = false }: { step: SetupStep; done?
   if (step.key === "hasVerifiedEmail") {
     return <ResendVerificationButton label={step.cta} className={ACTION_CLASS_NAME} />;
   }
-  if (step.key === "hasHolder" || step.key === "hasSupplier") {
+  if (step.key === "hasHolder") {
     return <ProfileStepAction step={step} done={done} />;
   }
   return (

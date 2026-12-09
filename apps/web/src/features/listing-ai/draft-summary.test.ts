@@ -10,6 +10,7 @@ function photo(overrides: Partial<ListingAiDraftRow>): ListingAiDraftRow {
     status: "ready",
     failureReason: null,
     description: null,
+    title: null,
     ...overrides,
   };
 }
@@ -25,8 +26,8 @@ describe("summarizeListingAiDrafts", () => {
       {
         position: 0,
         versions: [
-          { draftId: first.id, attempt: 1, description: null },
-          { draftId: second.id, attempt: 2, description: null },
+          { draftId: first.id, attempt: 1, description: null, title: null },
+          { draftId: second.id, attempt: 2, description: null, title: null },
         ],
         running: false,
         attemptsLeft: 1,
@@ -63,12 +64,24 @@ describe("summarizeListingAiDrafts", () => {
     expect(summary.description.versions).toMatchObject([{ description: "Texto novo" }]);
   });
 
+  it("keeps the product title apart from the group name", () => {
+    const summary = summarizeListingAiDrafts([
+      photo({ kind: "title", title: "Título do produto" }),
+      photo({ kind: "title", photoPosition: 1, title: "Nome do grupo" }),
+    ]);
+
+    expect(summary.title.versions).toMatchObject([{ title: "Título do produto" }]);
+    expect(summary.photos).toEqual([]);
+  });
+
   it("keeps all three attempts after the automatic run", () => {
     const automatic = photo({ attempt: 0 });
 
     const { photos } = summarizeListingAiDrafts([automatic]);
 
     expect(photos[0]?.attemptsLeft).toBe(3);
-    expect(photos[0]?.versions).toEqual([{ draftId: automatic.id, attempt: 0, description: null }]);
+    expect(photos[0]?.versions).toEqual([
+      { draftId: automatic.id, attempt: 0, description: null, title: null },
+    ]);
   });
 });

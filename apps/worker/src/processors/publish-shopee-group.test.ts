@@ -545,3 +545,93 @@ it("creates the grouped item again when Shopee never shows the one an earlier at
     await supplier.cleanup();
   }
 });
+
+it("stores a final reason without promising a retry once the group's retries run out", async () => {
+  const tenants = await createTestTenants(database, 1);
+  const supplier = await createTestProduct(database, {
+    sku: randomUUID(),
+    title: "Tênis esportivo 38",
+    stock: 3,
+  });
+  const tenantId = tenants.first;
+
+  try {
+    const [secondSize] = await database
+      .insert(schema.supplierProducts)
+      .values({
+        supplierId: supplier.supplierId,
+        sku: randomUUID(),
+        title: "Tênis esportivo 39",
+        costCents: 6000,
+        suggestedPriceCents: 15990,
+        stock: 2,
+      })
+      .returning({ id: schema.supplierProducts.id });
+    if (!secondSize) {
+      throw new Error("product not created");
+    }
+    const store = await createTestStore(environment, tenantId);
+    await database
+      .update(schema.storeConnections)
+      .set({ marketplace: "shopee" })
+      .where(eq(schema.storeConnections.id, store.id));
+    await database
+      .insert(schema.storeSuppliers)
+      .values({ storeConnectionId: store.id, supplierId: supplier.supplierId });
+    const family = await createListingFamilyWithListings(
+      database,
+      tenantId,
+      {
+        modelId: null,
+        familyName: "Tênis Esportivo",
+        billing: null,
+        listings: [supplier.productId, secondSize.id].map((supplierProductId, index) => ({
+          supplierProductId,
+          title: "Tênis Esportivo",
+          description: "Tênis esportivo leve para o dia a dia.",
+          priceCents: 15990,
+          color: "Preto",
+          size: index === 0 ? "38" : "39",
+        })),
+      },
+      [store.id],
+    );
+    const pendingMessage = "A Shopee ainda não ativou. O SellBridge tenta de novo sozinho.";
+    const finalMessage = "A Shopee não deixou ativar este anúncio. Clique em Tentar de novo.";
+    const publishShopeeModels = vi
+      .fn<NonNullable<MarketplaceConnector["publishShopeeModels"]>>()
+      .mockRejectedValue(
+        marketplaceError(pendingMessage, { retryable: true, exhaustedMessage: finalMessage }),
+      );
+    const publish = createPublishListingProcessor({
+      ...environment,
+      safetyUnits: 0,
+      showcaseUnits: 0,
+      acquireRateLimit: async () => {},
+      connectors: {
+        ...environment.connectors,
+        shopee: { ...environment.connectors.shopee, publishShopeeModels },
+      },
+    });
+    const [targetId] = family.targetIds;
+    if (!targetId) {
+      throw new Error("Publication group was not created");
+    }
+
+    await expect(
+      publish({ data: { tenantId, listingTargetId: targetId }, attemptsMade: 2, maxAttempts: 3 }),
+    ).rejects.toThrow(finalMessage);
+
+    const targets = await database
+      .select({ status: schema.listingTargets.status, reason: schema.listingTargets.errorReason })
+      .from(schema.listingTargets)
+      .where(inArray(schema.listingTargets.id, family.targetIds));
+    expect(targets).toEqual([
+      { status: "error", reason: finalMessage },
+      { status: "error", reason: finalMessage },
+    ]);
+  } finally {
+    await tenants.cleanup();
+    await supplier.cleanup();
+  }
+});

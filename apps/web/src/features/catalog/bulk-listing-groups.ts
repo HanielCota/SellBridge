@@ -172,3 +172,61 @@ export function splitGroupedDrafts<Draft extends PublishDraft>(
     groups: result,
   };
 }
+
+/**
+ * A grid's combinations go out only together, through their model's card: each one must sit in a
+ * group made only of combinations of that same model.
+ *
+ * @param modelByProduct - The model of every requested product that belongs to a grid.
+ * @throws {AppError} VALIDATION when a combination is left alone or joined with another product.
+ */
+export function assertCombinationsGrouped(
+  groups: readonly ListingGroupInput[],
+  modelByProduct: ReadonlyMap<string, { modelId: string; title: string }>,
+): void {
+  const placed = new Set<string>();
+  for (const group of groups) {
+    const models = new Set(
+      group.products.map(({ productId }) => modelByProduct.get(productId)?.modelId ?? null),
+    );
+    if (models.size === 1 && !models.has(null)) {
+      for (const { productId } of group.products) {
+        placed.add(productId);
+      }
+    }
+  }
+  for (const [productId, combination] of modelByProduct) {
+    if (!placed.has(productId)) {
+      throw validationError(
+        `"${combination.title}" é uma cor ou um tamanho de um modelo. Publique pelo card do modelo, que leva todas as opções juntas.`,
+      );
+    }
+  }
+}
+
+/** A model card's combinations, published through the supplier's grid. */
+export interface ModelGroup {
+  modelId: string;
+  productIds: string[];
+}
+
+/**
+ * Splits the confirmed groups into model cards (every product a combination of one model) and
+ * the groups she joined by name. Run after `assertCombinationsGrouped`.
+ */
+export function splitModelGroups(
+  groups: readonly ListingGroupInput[],
+  modelByProduct: ReadonlyMap<string, { modelId: string }>,
+): { modelGroups: ModelGroup[]; otherGroups: ListingGroupInput[] } {
+  const modelGroups: ModelGroup[] = [];
+  const otherGroups: ListingGroupInput[] = [];
+  for (const group of groups) {
+    const modelId = modelByProduct.get(group.products[0]?.productId ?? "")?.modelId;
+    if (modelId === undefined) {
+      otherGroups.push(group);
+      continue;
+    }
+    modelGroups.push({ modelId, productIds: group.products.map(({ productId }) => productId) });
+  }
+  return { modelGroups, otherGroups };
+}

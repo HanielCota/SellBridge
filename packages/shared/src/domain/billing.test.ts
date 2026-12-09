@@ -140,6 +140,34 @@ describe("billing access", () => {
     expect(billingNotice(exhausted, now)).toEqual({ kind: "free_sales_exhausted" });
   });
 
+  it("says the store used the free sales when its use in another account ended them", () => {
+    const input = {
+      subscription: null,
+      courtesy: null,
+      tenantCreatedAt: newTenant,
+      transition,
+      freeSalesUsed: FREE_SALE_LIMIT,
+      freeSalesUsedElsewhere: FREE_SALE_LIMIT,
+    };
+
+    expect(billingAccess(input, now)).toEqual({ kind: "none" });
+    expect(billingNotice(input, now)).toEqual({ kind: "store_free_sales_used" });
+  });
+
+  it("keeps a courtesy plan over free sales a store used in another account", () => {
+    const input = {
+      subscription: null,
+      courtesy: { plan: "start", expiresAt: null },
+      tenantCreatedAt: newTenant,
+      transition,
+      freeSalesUsed: FREE_SALE_LIMIT,
+      freeSalesUsedElsewhere: FREE_SALE_LIMIT,
+    };
+
+    expect(billingAccess(input, now)).toMatchObject({ kind: "plan", source: "courtesy" });
+    expect(billingNotice(input, now)).toBeNull();
+  });
+
   it("ends the free offer for an account that already paid, before its first payment day is stored", () => {
     const base = {
       courtesy: null,

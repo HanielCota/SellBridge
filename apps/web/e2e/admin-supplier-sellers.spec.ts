@@ -7,6 +7,7 @@ import {
   signIn,
   signUp,
   waitForHydration,
+  chooseConnectedStoreSupplier,
 } from "./helpers";
 
 test("admin vê quem vende o fornecedor e o impacto antes de desativar", async ({ browser }) => {
@@ -17,7 +18,7 @@ test("admin vê quem vende o fornecedor e o impacto antes de desativar", async (
   const sellerContext = await browser.newContext();
   const seller = await sellerContext.newPage();
   await signUp(seller, sellerName);
-  await completeOnboarding(seller, "Rio Pet Atacado");
+  await completeOnboarding(seller);
   await expect(seller).toHaveURL(/\/lojas/);
   await seller.getByRole("link", { name: "Conectar Mercado Livre" }).click();
   await expect(seller.getByRole("heading", { name: "Autorizar o SellBridge" })).toBeVisible();
@@ -27,6 +28,7 @@ test("admin vê quem vende o fornecedor e o impacto antes de desativar", async (
   await expect(
     seller.getByText(`Loja "${shopName}" conectada`).filter({ visible: true }),
   ).toBeVisible({ timeout: 20_000 });
+  await chooseConnectedStoreSupplier(seller, "Rio Pet Atacado");
   await sellerContext.close();
 
   const page = await browser.newPage();
