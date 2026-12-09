@@ -23,6 +23,8 @@ function store(
     attempts: 1,
     onMarketplace: false,
     creationInDoubt: false,
+    removing: false,
+    removalError: null,
     externalUrl: null,
     publishedAt: null,
     storeName: "Loja",

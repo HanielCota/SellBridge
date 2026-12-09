@@ -21,9 +21,11 @@ const appPathSchema = z
  * The message itself, rendered when the fact happens and stored with the delivery: the worker
  * only formats it for its channel, so a later change to the data does not change what was said.
  */
+export const NOTIFICATION_PREVIEW_MAX_LENGTH = 200;
+
 export const notificationContentSchema = z.object({
   subject: z.string().min(1).max(160),
-  preview: z.string().max(200),
+  preview: z.string().max(NOTIFICATION_PREVIEW_MAX_LENGTH),
   heading: z.string().min(1).max(160),
   paragraphs: z.array(z.string().min(1).max(1000)).min(1).max(6),
   actionLabel: z.string().min(1).max(60),

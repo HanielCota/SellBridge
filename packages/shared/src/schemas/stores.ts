@@ -83,8 +83,11 @@ export const listingPriceCentsSchema = z
   .positive("Informe o preço de venda")
   .max(LISTING_MAX_PRICE_CENTS, "O preço de venda pode ser de até R$ 1.000.000,00");
 
-/** Listings one pause, resume or retry acts on at once (the bulk actions bar). */
+/** Listings one pause, resume, retry or delete acts on at once (the bulk actions bar). */
 export const MAX_LISTING_BATCH = 100;
+
+/** How long a deleted publication can still be brought back before it reaches the marketplace. */
+export const LISTING_REMOVAL_UNDO_WINDOW_IN_MS = 10_000;
 
 /** One listing goes to at most this many stores at once; far above any tenant's plan. */
 export const MAX_LISTING_STORES = 50;

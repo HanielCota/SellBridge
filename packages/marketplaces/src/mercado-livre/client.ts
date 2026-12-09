@@ -1,7 +1,12 @@
 import type { AppError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import type { z } from "zod";
-import { APP_PERMISSION_MISSING_CAUSE, marketplaceAuthError, marketplaceError } from "../errors.ts";
+import {
+  APP_PERMISSION_MISSING_CAUSE,
+  marketplaceAuthError,
+  marketplaceError,
+  SHIPMENT_NOT_AVAILABLE_CAUSE,
+} from "../errors.ts";
 import { fetchWithRetry, isIdempotentMethod, type FetchLike, type RetryOptions } from "../http.ts";
 import {
   blockingCauses,
@@ -76,6 +81,13 @@ function refusalCauses(raw: unknown): string[] {
   return isMercadoLivrePolicyRefusal(raw) ? [...codes, APP_PERMISSION_MISSING_CAUSE] : codes;
 }
 
+export function mercadoLivreShipmentUnavailable(status: 204 | 404): AppError {
+  return marketplaceError(
+    "O Mercado Livre ainda não informou um envio para este pedido. Confira o envio no Mercado Livre ou tente de novo mais tarde.",
+    { status, retryable: false, causes: [SHIPMENT_NOT_AVAILABLE_CAUSE] },
+  );
+}
+
 /**
  * A 5xx on a POST/PATCH (creating an item, rotating a single-use refresh token) does not say
  * whether it took effect, so it is reported as permanent instead of letting a job repeat it.
@@ -89,6 +101,14 @@ async function readError(
   logRefusal(raw, response.status, request.path);
   if (response.status === 401 || (body.success && body.data.error === "invalid_grant")) {
     return marketplaceAuthError();
+  }
+  if (
+    response.status === 404 &&
+    body.success &&
+    body.data.error === "not_found_shipping_for_order_id" &&
+    /^\/orders\/\d+\/shipments$/.test(request.path)
+  ) {
+    return mercadoLivreShipmentUnavailable(404);
   }
   const retryable = response.status === 429 || (request.isIdempotent && response.status >= 500);
   return marketplaceError(explainMercadoLivreError(raw, response.status), {

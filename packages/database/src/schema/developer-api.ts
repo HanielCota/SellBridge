@@ -3,6 +3,7 @@ import {
   boolean,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -12,6 +13,8 @@ import {
 } from "drizzle-orm/pg-core";
 import { organization, user } from "./auth.ts";
 import { suppliers } from "./suppliers.ts";
+import { storeConnections } from "./stores.ts";
+import type { StoreSetupPlan } from "@sellbridge/shared/developer-api";
 
 /**
  * Keys the SellBridge developers use to read data across every organization from other
@@ -110,5 +113,40 @@ export const developerEntryLinks = pgTable(
     uniqueIndex("developer_entry_links_token_hash_idx").on(table.tokenHash),
     uniqueIndex("developer_entry_links_choice_hash_idx").on(table.choiceHash),
     index("developer_entry_links_key_idx").on(table.keyId, table.createdAt),
+  ],
+);
+
+export interface StoreSetupPublication {
+  productId: string;
+  listingIds: string[];
+  targetIds: string[];
+}
+
+export const developerStoreSetups = pgTable(
+  "developer_store_setups",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    approvalToken: uuid().notNull().defaultRandom(),
+    keyId: uuid()
+      .notNull()
+      .references(() => developerApiKeys.id, { onDelete: "cascade" }),
+    idempotencyKey: text().notNull(),
+    fingerprint: text().notNull(),
+    plan: jsonb().$type<StoreSetupPlan>().notNull(),
+    tenantId: text().references(() => organization.id, { onDelete: "cascade" }),
+    storeId: uuid().references(() => storeConnections.id, { onDelete: "set null" }),
+    approvedBy: text().references(() => user.id, { onDelete: "set null" }),
+    approvedAt: timestamp({ withTimezone: true }),
+    publications: jsonb().$type<StoreSetupPublication[]>(),
+    profileState: text({ enum: ["queued", "completed", "failed"] }),
+    profileError: text(),
+    profileAttempts: integer().notNull().default(0),
+    profileRetryAt: timestamp({ withTimezone: true }),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    uniqueIndex("developer_store_setups_key_request_idx").on(table.keyId, table.idempotencyKey),
+    uniqueIndex("developer_store_setups_approval_idx").on(table.approvalToken),
+    index("developer_store_setups_profile_idx").on(table.profileState, table.profileRetryAt),
   ],
 );

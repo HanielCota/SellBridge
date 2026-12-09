@@ -1,24 +1,23 @@
-import { removeListingOffMarketplace } from "@sellbridge/database/repositories/listing-removal";
-import { logger } from "@sellbridge/shared/logger";
+import { MAX_LISTING_BATCH } from "@sellbridge/shared/schemas";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
-import { database } from "@/lib/server/database";
 import { tenantMiddleware } from "@/lib/server/middleware";
+import { deleteListingsForTenant, undoListingDeletionForTenant } from "./listing-removal.server";
 
-/**
- * "Remover publicação": takes the listing out of the stores where it is off the marketplace, so
- * the product can be published there again. Live stores are kept.
- */
-export const removeListingOffMarketplaceFn = createServerFn({ method: "POST" })
+const listingIdsSchema = z.object({
+  listingIds: z.array(z.uuid()).min(1).max(MAX_LISTING_BATCH),
+});
+
+/** "Excluir": one publication or a selection. */
+export const deleteListingsFn = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware])
-  .validator(z.object({ listingId: z.uuid() }))
-  .handler(async ({ context, data }) => {
-    const result = await removeListingOffMarketplace(database, context.tenantId, data.listingId);
-    logger.info("listing.removed_off_marketplace", {
-      tenantId: context.tenantId,
-      listingId: data.listingId,
-      removedTargets: result.removedTargets,
-      listingRemoved: result.listingRemoved,
-    });
-    return result;
-  });
+  .validator(listingIdsSchema)
+  .handler(async ({ context, data }) => deleteListingsForTenant(context.tenantId, data.listingIds));
+
+/** "Desfazer": brings back publications whose deletion has not reached the marketplace yet. */
+export const undoListingDeletionFn = createServerFn({ method: "POST" })
+  .middleware([tenantMiddleware])
+  .validator(listingIdsSchema)
+  .handler(async ({ context, data }) =>
+    undoListingDeletionForTenant(context.tenantId, data.listingIds),
+  );

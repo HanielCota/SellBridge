@@ -1,9 +1,12 @@
 import { defaultSleep } from "@sellbridge/shared/sleep";
 import type { MarketplaceConnector, StoreCredentials } from "../types.ts";
+import type { StoreSetupProfile } from "@sellbridge/shared/developer-api";
+import { updateShopProfile } from "./shop-profile.ts";
 import { type AttributeQuestionsInput, readAttributeQuestions } from "./attribute-questions.ts";
 import { isShopeeConfigured, type ShopeeConfig, type ShopeeContext } from "./client.ts";
 import { publishProduct, updateDescription, updateStockPrice } from "./listings.ts";
 import { publishShopeeModels } from "./variations.ts";
+import { endShopeeListing } from "./end-listing.ts";
 import {
   readShopeeBuyerBilling as readBuyerBilling,
   readShopeeSaleInvoice as readSaleInvoice,
@@ -32,6 +35,14 @@ function createContext(config: ShopeeConfig): ShopeeContext {
   };
 }
 
+export async function updateShopeeShopProfile(
+  config: ShopeeConfig,
+  store: StoreCredentials,
+  profile: StoreSetupProfile,
+) {
+  return updateShopProfile(createContext(config), store, profile);
+}
+
 export function createShopeeConnector(config: ShopeeConfig): MarketplaceConnector {
   const context = createContext(config);
   return {
@@ -47,6 +58,7 @@ export function createShopeeConnector(config: ShopeeConfig): MarketplaceConnecto
       publishShopeeModels(context, store, { input, models, options }),
     updateStockPrice: async (store, update) => updateStockPrice(context, store, update),
     updateDescription: async (store, update) => updateDescription(context, store, update),
+    endListing: async (store, request) => endShopeeListing(context, store, request),
     listOrders: async (store, since) => listOrders(context, store, since),
     listUpdatedOrders: async (store, since) => listOrders(context, store, since, "update_time"),
     fetchOrder: async (store, resource) => fetchOrder(context, store, resource),

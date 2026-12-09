@@ -7,7 +7,11 @@ import {
   createTestTenantPair,
   testStoreInput,
 } from "../testing/fixtures.ts";
-import { countFailedListingTargets, getListingActivity } from "./active-targets.ts";
+import {
+  countFailedListingTargets,
+  getListingActivity,
+  hasActiveTargets,
+} from "./active-targets.ts";
 import { createListingWithTargets } from "./listings.ts";
 import { upsertStoreConnection } from "./stores.ts";
 
@@ -85,6 +89,16 @@ describe("lightweight listing activity", () => {
       descriptionFailedAt: new Date(Date.now() - 6 * 60 * 1000),
     });
     expect((await getListingActivity(database, tenants.tenantA)).hasActive).toBe(false);
+  });
+
+  it("keeps the list polling while a publication is being deleted, outside the setup flags", async () => {
+    await setTarget({ status: "published", removalRequestedAt: new Date() });
+
+    expect(await hasActiveTargets(database, tenants.tenantA)).toBe(true);
+    expect(await hasActiveTargets(database, tenants.tenantB)).toBe(false);
+    expect((await getListingActivity(database, tenants.tenantA)).hasActive).toBe(false);
+    await setTarget({ removalRequestedAt: null });
+    expect(await hasActiveTargets(database, tenants.tenantA)).toBe(false);
   });
 
   it("counts only failed targets of the requested tenant", async () => {

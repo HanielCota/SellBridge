@@ -52,6 +52,9 @@ export const LABEL_WAIT_STEP_CAUSES = {
   document_processing: "label_waits_document",
 } as const;
 
+/** An existing Mercado Livre order has no shipment associated with it yet. */
+export const SHIPMENT_NOT_AVAILABLE_CAUSE = "shipment_not_available";
+
 /**
  * The marketplace is still deciding a cancellation or return request: the order keeps its last
  * confirmed state, and the marketplace notifies again once it decides.

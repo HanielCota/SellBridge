@@ -1,3 +1,4 @@
+import { marketplaceError } from "../errors.ts";
 import { SHIPPING_ADDRESS_NOT_SUPPORTED } from "../shipping-address.ts";
 import type { MarketplaceConnector, StoreCredentials } from "../types.ts";
 import { isTikTokShopConfigured, type TikTokShopConfig, type TikTokShopContext } from "./client.ts";
@@ -37,6 +38,13 @@ export function createTikTokShopConnector(config: TikTokShopConfig): Marketplace
     publishProduct: async (store, input, options) => publishProduct(context, store, input, options),
     updateStockPrice: async (store, update) => updateStockPrice(context, store, update),
     updateDescription: async (store, update) => updateDescription(context, store, update),
+    // TODO: call TikTok Shop's product delete once its docs are checked; no TikTok store sells yet.
+    endListing: async () => {
+      throw marketplaceError(
+        "O SellBridge ainda não apaga anúncios no TikTok Shop. Apague o anúncio no TikTok Shop.",
+        { retryable: false },
+      );
+    },
     listOrders: async (store, since) => listOrders(context, store, since),
     fetchOrder: async (store, resource) => fetchOrder(context, store, resource),
     verifyWebhook: async (request) => verifyWebhook(config, request),

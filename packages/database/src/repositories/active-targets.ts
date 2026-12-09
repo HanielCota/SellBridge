@@ -27,15 +27,21 @@ function activeTargetConditions(tenantId: string) {
 }
 
 /**
- * True while any of the tenant's targets is still pending or publishing, or has a description
- * resend asked for in the last minutes, so the UI keeps polling.
+ * True while any of the tenant's targets is still pending or publishing, has a description
+ * resend asked for in the last minutes, or is being deleted, so the list keeps polling until the
+ * card shows how it ended. Deletions stay out of the setup flags: they are not publishing.
  */
 export async function hasActiveTargets(database: Database, tenantId: string): Promise<boolean> {
   // One row is enough to answer: no need to count them all on every poll.
   const [row] = await database
     .select({ id: listingTargets.id })
     .from(listingTargets)
-    .where(activeTargetConditions(tenantId))
+    .where(
+      or(
+        activeTargetConditions(tenantId),
+        and(eq(listingTargets.tenantId, tenantId), isNotNull(listingTargets.removalRequestedAt)),
+      ),
+    )
     .limit(1);
   return row !== undefined;
 }

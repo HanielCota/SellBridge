@@ -6,10 +6,10 @@ import {
 
 const FORBIDDEN_STATUS = 403;
 
-// "Permissões funcionais" gives this code one meaning (the app lacks the permission), but two of
-// four stores failing (07/12/2026) leaves a store-side cause open: worded as possibilities.
+// The functional permissions reference places claim search under pre- and post-sale communication.
+// A store may also be using an authorization granted before the app permission was enabled.
 const PERMISSION_MISSING_REASON =
-  'Mercado Livre recusou com 403 PA_UNAUTHORIZED_RESULT_FROM_POLICIES ("At least one policy returned UNAUTHORIZED"). Causas possíveis: o app sem a permissão funcional "Comunicação pré e pós-venda" ou "Vendas e envios" (leitura e escrita) no DevCenter; a autorização desta loja anterior a essa permissão (reconectar resolve); ou um bloqueio na conta da loja no Mercado Livre.';
+  "O Mercado Livre bloqueou o acesso às reclamações (erro 403). Confira no DevCenter se “Comunicação pré e pós-venda” está ativa para o app. Se já estiver ativa, peça ao titular para conectar a loja de novo em Lojas. Se a recusa continuar, confira com o Mercado Livre se há uma restrição na conta.";
 
 const ACCESS_LOST_REASON =
   "O Mercado Livre não aceitou mais o acesso da loja. O SellBridge tenta renovar sozinho; se continuar, o lojista precisa conectar a loja de novo em Lojas.";

@@ -1,4 +1,5 @@
 import { billingRules } from "@/features/billing/billing-config.server";
+import type { ShopeeAttributeAnswer } from "@sellbridge/shared/shopee-attributes";
 import {
   createListingFamilyWithListings,
   getSellableProductModel,
@@ -29,6 +30,7 @@ import {
 
 export type CreateGridListingCommand = Omit<CreateGridListingInput, "combinationPrices"> & {
   combinationPrices?: CreateGridListingInput["combinationPrices"] | undefined;
+  shopeeAttributeAnswers?: ShopeeAttributeAnswer[] | undefined;
 };
 
 /** Why a chosen combination did not get a listing on some store. */
@@ -73,7 +75,10 @@ function combinationDrafts(
       description: command.description,
       priceCents: ownPrice.get(combination.id) ?? command.priceCents,
     };
-    return resolveListingDraft({ ...combination, description: model.description }, overrides);
+    return {
+      ...resolveListingDraft({ ...combination, description: model.description }, overrides),
+      shopeeAttributeAnswers: command.shopeeAttributeAnswers ?? null,
+    };
   });
 }
 
@@ -184,6 +189,33 @@ export async function prepareGridListingForTenant(
   tenantId: string,
   command: CreateGridListingCommand,
 ): Promise<() => Promise<GridListingOutcome>> {
+  const { input, storeIds, channels, combinations, outOfStock } = await prepareGridListingInput(
+    tenantId,
+    command,
+  );
+  return async () => {
+    const created = await createListingFamilyWithListings(database, tenantId, input, storeIds);
+    await enqueueTargets(tenantId, created.targetIds);
+    logger.info("listing.grid_created", {
+      tenantId,
+      familyId: created.familyId,
+      listings: created.listed.length,
+      targets: created.targetIds.length,
+    });
+    return {
+      familyId: created.familyId,
+      published: created.listed.length,
+      skipped: skippedOutcome(
+        combinations,
+        channels.some((channel) => channel !== "shopee") ? outOfStock : [],
+        created.skipped,
+      ),
+      targetIds: created.targetIds,
+    };
+  };
+}
+
+export async function prepareGridListingInput(tenantId: string, command: CreateGridListingCommand) {
   if (!productGridEnabled()) {
     throw notFoundError("Produto não encontrado no catálogo. Volte ao Catálogo e escolha outro.");
   }
@@ -209,24 +241,5 @@ export async function prepareGridListingForTenant(
     listings: drafts,
     billing: billingRules(),
   };
-  return async () => {
-    const created = await createListingFamilyWithListings(database, tenantId, input, storeIds);
-    await enqueueTargets(tenantId, created.targetIds);
-    logger.info("listing.grid_created", {
-      tenantId,
-      familyId: created.familyId,
-      listings: created.listed.length,
-      targets: created.targetIds.length,
-    });
-    return {
-      familyId: created.familyId,
-      published: created.listed.length,
-      skipped: skippedOutcome(
-        combinations,
-        channels.some((channel) => channel !== "shopee") ? outOfStock : [],
-        created.skipped,
-      ),
-      targetIds: created.targetIds,
-    };
-  };
+  return { input, storeIds, channels, combinations, outOfStock };
 }

@@ -78,6 +78,7 @@ export * from "./supplier-invoice-setup.ts";
 export * from "./supplier-approval.ts";
 export * from "./api-keys.ts";
 export * from "./developer-api-keys.ts";
+export * from "./developer-store-setups.ts";
 export * from "./developer-api-reads.ts";
 export * from "./developer-entry-links.ts";
 export * from "./api-idempotency.ts";
