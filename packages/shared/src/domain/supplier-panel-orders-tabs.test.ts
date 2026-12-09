@@ -179,7 +179,6 @@ describe("supplierOrdersUrlSearchSchema", () => {
       sort: "deadline",
       label: undefined,
       channel: undefined,
-      sort: "deadline",
       page: 1,
     });
   });
