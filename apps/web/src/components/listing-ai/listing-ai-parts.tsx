@@ -64,12 +64,14 @@ export function CreateButton({
   pending,
   idleLabel,
   againLabel,
+  className,
   onCreate,
 }: {
   slot: ListingAiSlot;
   pending: boolean;
   idleLabel: string;
   againLabel: string;
+  className?: string;
   onCreate: () => void;
 }) {
   const busy = pending || slot.running;
@@ -79,7 +81,7 @@ export function CreateButton({
     <Button
       type="button"
       variant="outline"
-      className="h-auto min-h-11 w-full whitespace-normal sm:w-auto"
+      className={cn("h-auto min-h-11 w-full whitespace-normal sm:w-auto", className)}
       disabled={busy || slot.attemptsLeft === 0}
       onClick={onCreate}
     >
