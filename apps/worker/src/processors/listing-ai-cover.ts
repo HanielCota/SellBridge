@@ -5,6 +5,7 @@ import {
   reserveAutomaticListingAiRetry,
 } from "@sellbridge/database/repositories";
 import {
+  AI_COVER_WAITING_REASON,
   type CoverFailure,
   LISTING_AI_AUTOMATIC_ATTEMPT,
   LISTING_AI_IMAGE_MODEL,
@@ -15,12 +16,7 @@ import {
 import { logger } from "@sellbridge/shared/logger";
 import type { ListingAiProviderKeys } from "../lib/listing-ai-provider.ts";
 
-/**
- * Shown to the reseller while the publication waits for its cover; it says nothing about the
- * AI credit, which only the team hears about (decision of 07/12/2026).
- */
-export const AI_COVER_WAITING_REASON =
-  "Estamos fazendo a foto da capa deste anúncio. Ele vai ao ar sozinho assim que ela ficar pronta.";
+export { AI_COVER_WAITING_REASON };
 
 export const AI_COVER_HELD_REASON =
   "Não conseguimos fazer a foto da capa deste produto, então o anúncio não foi publicado. A equipe do SellBridge já foi avisada e vai resolver.";
