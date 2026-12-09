@@ -247,11 +247,99 @@ function catalogAnswer(url: URL): Response | null {
   return null;
 }
 
+/**
+ * The shop's address book (v2.logistics.get_address_list and set_address_config, read on
+ * 2026-12-09). `E2E_SHOPEE_SHOP_ID` has its own address, the pickup and return one, and the
+ * supplier's, with no role yet; any other shop only has its own.
+ */
+const shopAddressRoles = new Map<string, Map<number, string[]>>();
+
+function addressBookOf(shopId: string): Map<number, string[]> {
+  const known = shopAddressRoles.get(shopId);
+  if (known !== undefined) {
+    return known;
+  }
+  const book = new Map<number, string[]>([
+    [1_001, ["DEFAULT_ADDRESS", "PICK_UP_ADDRESS", "RETURN_ADDRESS"]],
+  ]);
+  if (shopId === E2E_SHOPEE_SHOP_ID) {
+    book.set(2_002, []);
+  }
+  shopAddressRoles.set(shopId, book);
+  return book;
+}
+
+function addressListOf(shopId: string): Response {
+  const supplier = E2E_SHOPEE_SUPPLIER_ADDRESS;
+  const lines: Record<number, object> = {
+    1_001: {
+      address: "Avenida Paulista, 1000",
+      district: "Bela Vista",
+      city: "São Paulo",
+      state: "SP",
+      zipcode: "01310100",
+    },
+    2_002: {
+      address: `${supplier.street}, ${supplier.number}`,
+      district: supplier.neighborhood,
+      city: supplier.city,
+      state: supplier.state,
+      zipcode: supplier.cep.replace("-", ""),
+    },
+  };
+  const address_list = [...addressBookOf(shopId)].map(([id, roles]) => ({
+    address_id: id,
+    region: "BR",
+    town: "",
+    ...lines[id],
+    address_type: roles,
+  }));
+  return success({ show_pickup_address: false, address_list });
+}
+
+/** One role per address: the roles the call gives move to that address from the others. */
+function setAddressConfig(shopId: string, body: unknown): Response {
+  const json = typeof body === "string" ? (JSON.parse(body) as unknown) : null;
+  const config: unknown =
+    json !== null && typeof json === "object" ? Reflect.get(json, "address_type_config") : null;
+  const id: unknown =
+    config !== null && typeof config === "object" ? Reflect.get(config, "address_id") : null;
+  const types: unknown =
+    config !== null && typeof config === "object" ? Reflect.get(config, "address_type") : null;
+  const book = addressBookOf(shopId);
+  if (typeof id !== "number" || !book.has(id) || !Array.isArray(types)) {
+    return refusal(
+      "logistics.address_not_found",
+      "The address is invalid. Please check the address.",
+    );
+  }
+  const flags = types.map((type) => (type === "PICKUP_ADDRESS" ? "PICK_UP_ADDRESS" : String(type)));
+  for (const [otherId, roles] of book) {
+    book.set(otherId, otherId === id ? flags : roles.filter((role) => !flags.includes(role)));
+  }
+  return Response.json({ request_id: "e2e", error: "", message: "" });
+}
+
+function shopAddressAnswer(url: URL, body: unknown): Response | null {
+  const shopId = url.searchParams.get("shop_id") ?? "";
+  if (url.pathname === "/api/v2/logistics/get_address_list") {
+    return addressListOf(shopId);
+  }
+  if (url.pathname === "/api/v2/logistics/set_address_config") {
+    return setAddressConfig(shopId, body);
+  }
+  return null;
+}
+
 export const shopeeStandIn: FetchLike = async (input, init) => {
   const url = new URL(input);
   const catalog = url.host === API_HOST ? catalogAnswer(url) : null;
   if (catalog !== null) {
     return catalog;
+  }
+  const shopAddresses = url.host === API_HOST ? shopAddressAnswer(url, init?.body) : null;
+  if (shopAddresses !== null) {
+    return shopAddresses;
   }
   const route = routes[url.pathname];
   const isUpload = url.pathname === "/api/v2/order/upload_invoice_doc";
