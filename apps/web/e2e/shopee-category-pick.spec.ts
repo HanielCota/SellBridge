@@ -116,9 +116,8 @@ async function pickHeadphones(scope: Page) {
   await expect(choice).toBeChecked();
 }
 
-test("escolhe a categoria da Shopee num anúncio recusado e publica de novo", async ({ page }) => {
-  test.setTimeout(120_000);
-  const { tenantId, productId, storeId } = await signUpWithShopeeStore(page, "Revenda Categoria");
+/** A publication Shopee refused because it suggested no category. */
+async function insertRefusedListing(tenantId: string, productId: string, storeId: string) {
   const [listing] = await database
     .insert(listings)
     .values({
@@ -139,6 +138,23 @@ test("escolhe a categoria da Shopee num anúncio recusado e publica de novo", as
     errorFixedBy: "title",
     idempotencyKey: randomUUID(),
   });
+}
+
+/** Opens "Escolher categoria", picks "Fones de Ouvido" and answers its one question. */
+async function pickAndAnswerInDialog(page: Page) {
+  await gotoHydrated(page, "/publicacoes");
+  await page.getByRole("button", { name: "Escolher categoria" }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Escolha a categoria na Shopee" });
+  await pickHeadphones(page);
+  await expect(dialog.getByText(/Contém Bluetooth/)).toBeVisible();
+  await dialog.getByRole("radio", { name: "Sim", exact: true }).check();
+  return dialog;
+}
+
+test("escolhe a categoria da Shopee num anúncio recusado e publica de novo", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { tenantId, productId, storeId } = await signUpWithShopeeStore(page, "Revenda Categoria");
+  await insertRefusedListing(tenantId, productId, storeId);
 
   await gotoHydrated(page, "/publicacoes");
   await page.getByRole("button", { name: "Escolher categoria" }).first().click();
@@ -158,6 +174,30 @@ test("escolhe a categoria da Shopee num anúncio recusado e publica de novo", as
     }),
   ).toBeVisible();
   await expect.poll(() => pickedCategory(tenantId, productId)).toBe(AUDIO_LEAF_ID);
+});
+
+test("envia a escolha uma vez só com clique duplo em Publicar de novo", async ({ page }) => {
+  test.setTimeout(120_000);
+  const { tenantId, productId, storeId } = await signUpWithShopeeStore(
+    page,
+    "Revenda Clique Duplo",
+  );
+  await insertRefusedListing(tenantId, productId, storeId);
+  const dialog = await pickAndAnswerInDialog(page);
+  let sends = 0;
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().includes("_serverFn")) sends += 1;
+  });
+
+  await dialog.getByRole("button", { name: "Publicar de novo" }).dblclick();
+
+  await expect(
+    page.getByText("Categoria salva. Estamos publicando na Shopee de novo.").filter({
+      visible: true,
+    }),
+  ).toBeVisible();
+  await expect.poll(() => pickedCategory(tenantId, productId)).toBe(AUDIO_LEAF_ID);
+  expect(sends).toBe(1);
 });
 
 test("escolhe a categoria da Shopee na tela de publicar quando ela não sugere uma", async ({
