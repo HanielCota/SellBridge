@@ -15,7 +15,10 @@ import { isAppError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { TERMS_VERSION } from "@sellbridge/shared/terms";
 import { billingRules } from "@/features/billing/billing-config.server";
-import { requireLinkedStudent } from "@/features/partner-accounts/partner-consents.server";
+import {
+  requireLinkedStudent,
+  type PartnerCaller,
+} from "@/features/partner-accounts/partner-consents.server";
 import { shopeeShopUrl } from "@/features/partner-accounts/partner-account-status.server";
 import { ApiProblemError } from "@/features/public-api/problem";
 import { database } from "@/lib/server/database";
@@ -43,13 +46,14 @@ export type StartedShopeeConnection =
  * she already connected.
  *
  * @throws {ApiProblemError} `return_url_not_allowed`, `subject_not_found`,
- *   `account_needs_support`, `terms_not_accepted`, or `upstream_error` when Shopee is not
+ *   `account_needs_support`, `owner_confirmation_required`, `terms_not_accepted`, or `upstream_error` when Shopee is not
  *   configured here.
  */
 export async function startPartnerShopeeConnection(input: {
   subject: string;
   returnUrl: string;
   developerApiKeyId: string;
+  caller: PartnerCaller;
   now: Date;
 }): Promise<StartedShopeeConnection> {
   if (!isAllowedPartnerAddress(input.returnUrl)) {
@@ -59,7 +63,7 @@ export async function startPartnerShopeeConnection(input: {
       detail: "Use um endereço de retorno no domínio da Loja Pronta liberado na ponte.",
     });
   }
-  const owner = await requireLinkedStudent(input.subject);
+  const owner = await requireLinkedStudent(input.subject, input.caller);
   if ((await findLatestAcceptedTermsVersion(database, owner.userId)) !== TERMS_VERSION) {
     throw new ApiProblemError({
       status: 412,

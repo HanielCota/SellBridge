@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { dataEnvelope } from "@/features/public-api/endpoint";
+import { requireLinkedStudent } from "@/features/partner-accounts/partner-consents.server";
 import { guardPartnerIdempotencyKey } from "@/features/partner-accounts/partner-idempotency.server";
 import { startPartnerShopeeConnection } from "@/features/partner-webhooks/shopee-connection.server";
 import { defineDeveloperBodyEndpoint } from "../developer-endpoint.server";
@@ -42,6 +43,7 @@ export const createDeveloperShopeeConnection = defineDeveloperBodyEndpoint({
   response: dataEnvelope(responseSchema),
   statusOf: (response) => ("status" in response.data ? 200 : 201),
   handle: async ({ caller, body, idempotencyKey, rawBody, now }) => {
+    await requireLinkedStudent(body.subject, caller);
     await guardPartnerIdempotencyKey({
       developerApiKeyId: caller.developerApiKeyId,
       idempotencyKey,
@@ -54,6 +56,7 @@ export const createDeveloperShopeeConnection = defineDeveloperBodyEndpoint({
       subject: body.subject,
       returnUrl: body.returnUrl,
       developerApiKeyId: caller.developerApiKeyId,
+      caller,
       now,
     });
     if ("status" in started) {

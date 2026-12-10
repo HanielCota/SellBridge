@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
     origin: "https://membros.example",
   })),
   findPartnerAccount: vi.fn<() => Promise<unknown>>(),
+  findPartnerAccountKeyOwner: vi.fn<() => Promise<unknown>>(),
   findLinkedOwner: vi.fn<() => Promise<unknown>>(),
   findLatestAcceptedTermsVersion: vi.fn<() => Promise<string | null>>(),
   listConnectedShopeeShops: vi.fn<() => Promise<unknown[]>>(),
@@ -41,11 +42,15 @@ const { completePartnerShopeeConnection, hashConnectionState, startPartnerShopee
 const RETURN_URL = "https://membros.example/minha-loja/shopee/retorno";
 const NOW = new Date("2026-12-10T07:00:00Z");
 
-function start(returnUrl = RETURN_URL) {
+const PARTNER = { createdByUserId: "partner-owner" };
+const OTHER_PARTNER = { createdByUserId: "other-partner-owner" };
+
+function start(returnUrl = RETURN_URL, caller = PARTNER) {
   return startPartnerShopeeConnection({
     subject: "lp_1",
     returnUrl,
     developerApiKeyId: "key-1",
+    caller,
     now: NOW,
   });
 }
@@ -73,7 +78,12 @@ function callbackRequest(query: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.findPartnerAccount.mockResolvedValue({ outcome: "created", organizationId: "org-1" });
+  mocks.findPartnerAccount.mockResolvedValue({
+    outcome: "created",
+    organizationId: "org-1",
+    ownerConfirmed: true,
+  });
+  mocks.findPartnerAccountKeyOwner.mockResolvedValue({ keyOwnerUserId: "partner-owner" });
   mocks.findLinkedOwner.mockResolvedValue({ userId: "user-1", organizationId: "org-1" });
   mocks.findLatestAcceptedTermsVersion.mockResolvedValue(TERMS_VERSION);
   mocks.listConnectedShopeeShops.mockResolvedValue([]);
@@ -91,6 +101,26 @@ describe("startPartnerShopeeConnection", () => {
     await expect(start("https://evil.example/retorno")).rejects.toMatchObject({
       problem: { status: 422, code: "return_url_not_allowed" },
     });
+  });
+
+  it("treats a student linked by another partner as unknown", async () => {
+    await expect(start(RETURN_URL, OTHER_PARTNER)).rejects.toMatchObject({
+      problem: { status: 404, code: "subject_not_found" },
+    });
+    expect(mocks.createPartnerShopeeConnection).not.toHaveBeenCalled();
+  });
+
+  it("waits until the owner of a linked account confirms it", async () => {
+    mocks.findPartnerAccount.mockResolvedValue({
+      outcome: "linked",
+      organizationId: "org-1",
+      ownerConfirmed: false,
+    });
+
+    await expect(start()).rejects.toMatchObject({
+      problem: { status: 409, code: "owner_confirmation_required" },
+    });
+    expect(mocks.createPartnerShopeeConnection).not.toHaveBeenCalled();
   });
 
   it("asks for the current terms first", async () => {

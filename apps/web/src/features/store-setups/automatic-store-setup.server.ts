@@ -20,7 +20,10 @@ import {
   shopeeAttributeAnswersSchema,
   type ShopeeAttributeAnswer,
 } from "@sellbridge/shared/shopee-attributes";
-import { requireLinkedStudent } from "@/features/partner-accounts/partner-consents.server";
+import {
+  requireLinkedStudent,
+  type PartnerCaller,
+} from "@/features/partner-accounts/partner-consents.server";
 import { enqueuePartnerEvent } from "@/features/partner-webhooks/enqueue.server";
 import { ApiProblemError } from "@/features/public-api/problem";
 import { database } from "@/lib/server/database";
@@ -34,6 +37,7 @@ const NO_STOCK = "no_stock";
 export interface AutomaticSetupRequest {
   plan: StoreSetupPlan;
   developerApiKeyId: string;
+  caller: PartnerCaller;
   keyExpiresAt: Date;
   idempotencyKey: string;
   fingerprint: string;
@@ -95,8 +99,8 @@ async function requireOnlyShop(organizationId: string) {
   return shop;
 }
 
-async function requireReady(plan: StoreSetupPlan) {
-  const owner = await requireLinkedStudent(plan.subject);
+async function requireReady(plan: StoreSetupPlan, caller: PartnerCaller) {
+  const owner = await requireLinkedStudent(plan.subject, caller);
   if ((await findLatestAcceptedTermsVersion(database, owner.userId)) !== TERMS_VERSION) {
     throw problem(
       412,
@@ -209,7 +213,8 @@ async function enqueueSkipped(
  * attributes, products without stock skipped. Listing targets are committed with the setup and
  * queued on the existing publish worker. A repeat with the same Idempotency-Key answers the same.
  *
- * @throws {ApiProblemError} `subject_not_found`, `account_needs_support`, `terms_not_accepted`,
+ * @throws {ApiProblemError} `subject_not_found`, `account_needs_support`,
+ *   `owner_confirmation_required`, `terms_not_accepted`,
  *   `publish_authorization_missing`, `no_connected_shop`, `ambiguous_shop`, `setup_in_progress`
  *   or `nothing_to_publish`.
  */
@@ -226,7 +231,7 @@ export async function createAutomaticStoreSetup(
     return resultOf(replay);
   }
   const { plan } = request;
-  const { owner, shop } = await requireReady(plan);
+  const { owner, shop } = await requireReady(plan, request.caller);
   const split = await splitByStock(plan);
   const logo = plan.profile?.logo;
   if (logo !== undefined && !(await steps.isValidLogo(logo))) {

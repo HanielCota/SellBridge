@@ -130,6 +130,7 @@ export const createDeveloperStoreSetup = defineDeveloperBodyEndpoint({
       {
         plan,
         developerApiKeyId: caller.developerApiKeyId,
+        caller,
         keyExpiresAt: caller.expiresAt,
         idempotencyKey,
         fingerprint: fingerprintOf(rawBody),

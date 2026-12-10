@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   findReplayedStoreSetup: vi.fn<() => Promise<unknown>>(),
   findPartnerAccount: vi.fn<() => Promise<unknown>>(),
+  findPartnerAccountKeyOwner: vi.fn<() => Promise<unknown>>(),
   findLinkedOwner: vi.fn<() => Promise<unknown>>(),
   findPublishAuthorizedAt: vi.fn<() => Promise<Date | null>>(),
   findLatestAcceptedTermsVersion: vi.fn<() => Promise<string | null>>(),
@@ -70,11 +71,15 @@ const steps = {
   isValidLogo: vi.fn<() => Promise<boolean>>(async () => true),
 };
 
-function create() {
+const PARTNER = { createdByUserId: "partner-owner" };
+const OTHER_PARTNER = { createdByUserId: "other-partner-owner" };
+
+function create(caller = PARTNER) {
   return createAutomaticStoreSetup(
     {
       plan: PLAN,
       developerApiKeyId: "key-1",
+      caller,
       keyExpiresAt: new Date("2027-01-01T00:00:00Z"),
       idempotencyKey: "auto-setup:lp_1:connection-1",
       fingerprint: "f",
@@ -94,7 +99,12 @@ function choice(productId: string, stock: number) {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.findReplayedStoreSetup.mockResolvedValue(null);
-  mocks.findPartnerAccount.mockResolvedValue({ outcome: "created", organizationId: "org-1" });
+  mocks.findPartnerAccount.mockResolvedValue({
+    outcome: "created",
+    organizationId: "org-1",
+    ownerConfirmed: true,
+  });
+  mocks.findPartnerAccountKeyOwner.mockResolvedValue({ keyOwnerUserId: "partner-owner" });
   mocks.findLinkedOwner.mockResolvedValue({ userId: "user-1", organizationId: "org-1" });
   mocks.findPublishAuthorizedAt.mockResolvedValue(NOW);
   mocks.findLatestAcceptedTermsVersion.mockResolvedValue(TERMS_VERSION);
@@ -120,6 +130,28 @@ beforeEach(() => {
 });
 
 describe("createAutomaticStoreSetup", () => {
+  it("treats a student linked by another partner as unknown", async () => {
+    await expect(create(OTHER_PARTNER)).rejects.toMatchObject({
+      problem: { status: 404, code: "subject_not_found" },
+    });
+    expect(mocks.insertAutomaticStoreSetup).not.toHaveBeenCalled();
+    expect(mocks.persistPublication).not.toHaveBeenCalled();
+  });
+
+  it("waits until the owner of a linked account confirms it", async () => {
+    mocks.findPartnerAccount.mockResolvedValue({
+      outcome: "linked",
+      organizationId: "org-1",
+      ownerConfirmed: false,
+    });
+
+    await expect(create()).rejects.toMatchObject({
+      problem: { status: 409, code: "owner_confirmation_required" },
+    });
+    expect(mocks.insertAutomaticStoreSetup).not.toHaveBeenCalled();
+    expect(mocks.persistPublication).not.toHaveBeenCalled();
+  });
+
   it("refuses a student whose accepted terms are not the current ones", async () => {
     mocks.findLatestAcceptedTermsVersion.mockResolvedValue("2020-01-01");
 
