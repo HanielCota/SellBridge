@@ -1,5 +1,5 @@
 {
-  "id": "fea6e635-16a0-4fd8-b80c-a655faebed46",
+  "id": "479d59da-47bb-496b-958a-35916ca53ca0",
   "prevId": "8611419e-0a42-4f01-8e06-8a144ca21fea",
   "version": "7",
   "dialect": "postgresql",
@@ -14308,8 +14308,8 @@
         }
       },
       "foreignKeys": {
-        "partner_idempotency_keys_developer_api_key_id_developer_api_keys_id_fk": {
-          "name": "partner_idempotency_keys_developer_api_key_id_developer_api_keys_id_fk",
+        "partner_idempotency_keys_developer_api_key_fk": {
+          "name": "partner_idempotency_keys_developer_api_key_fk",
           "tableFrom": "partner_idempotency_keys",
           "tableTo": "developer_api_keys",
           "columnsFrom": [
@@ -14323,8 +14323,8 @@
         }
       },
       "compositePrimaryKeys": {
-        "partner_idempotency_keys_developer_api_key_id_idempotency_key_pk": {
-          "name": "partner_idempotency_keys_developer_api_key_id_idempotency_key_pk",
+        "partner_idempotency_keys_pk": {
+          "name": "partner_idempotency_keys_pk",
           "columns": [
             "developer_api_key_id",
             "idempotency_key"
@@ -14436,8 +14436,8 @@
         }
       },
       "foreignKeys": {
-        "partner_publish_authorizations_organization_id_organization_id_fk": {
-          "name": "partner_publish_authorizations_organization_id_organization_id_fk",
+        "partner_publish_authorizations_organization_fk": {
+          "name": "partner_publish_authorizations_organization_fk",
           "tableFrom": "partner_publish_authorizations",
           "tableTo": "organization",
           "columnsFrom": [
@@ -14449,8 +14449,8 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "partner_publish_authorizations_developer_api_key_id_developer_api_keys_id_fk": {
-          "name": "partner_publish_authorizations_developer_api_key_id_developer_api_keys_id_fk",
+        "partner_publish_authorizations_developer_api_key_fk": {
+          "name": "partner_publish_authorizations_developer_api_key_fk",
           "tableFrom": "partner_publish_authorizations",
           "tableTo": "developer_api_keys",
           "columnsFrom": [
