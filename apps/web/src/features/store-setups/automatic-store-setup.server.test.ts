@@ -14,6 +14,7 @@ const mocks = vi.hoisted(() => ({
   hasRunningAutomaticSetup: vi.fn<() => Promise<boolean>>(),
   resolveDeveloperSupplierChoices: vi.fn<() => Promise<unknown[]>>(),
   addStoreSupplier: vi.fn<() => Promise<void>>(),
+  assertStoresSellSupplier: vi.fn<() => Promise<void>>(),
   getSellableProductModel: vi.fn<() => Promise<unknown>>(),
   insertAutomaticStoreSetup: vi.fn<(database: unknown, values: object) => Promise<unknown>>(),
   findPartnerEndpointForSubject: vi.fn<() => Promise<unknown>>(),
@@ -216,6 +217,15 @@ describe("createAutomaticStoreSetup", () => {
     });
   });
 
+  it("does not change the shop suppliers when publication preparation fails", async () => {
+    const failure = new Error("cannot prepare a publication");
+    mocks.preparePublications.mockRejectedValueOnce(failure);
+
+    await expect(create()).rejects.toBe(failure);
+    expect(mocks.addStoreSupplier).not.toHaveBeenCalled();
+    expect(mocks.persistPublication).not.toHaveBeenCalled();
+  });
+
   it("publishes the products in stock and reports the others as skipped", async () => {
     const result = await create();
 
@@ -228,6 +238,18 @@ describe("createAutomaticStoreSetup", () => {
         { productId: PRODUCT_IDS[2], status: "queued", code: null },
       ],
     });
+    const [transaction] = mocks.insertAutomaticStoreSetup.mock.calls[0] ?? [];
+    expect(mocks.addStoreSupplier).toHaveBeenCalledWith(transaction, {
+      tenantId: "org-1",
+      storeConnectionId: "store-1",
+      supplierId: PLAN.supplierId,
+    });
+    expect(mocks.assertStoresSellSupplier).toHaveBeenCalledWith(
+      transaction,
+      "org-1",
+      ["store-1"],
+      PLAN.supplierId,
+    );
     expect(mocks.enqueueTargets).toHaveBeenCalledWith("org-1", [
       `target-${PRODUCT_IDS[0]}`,
       `target-${PRODUCT_IDS[2]}`,

@@ -1,6 +1,7 @@
 import type { Transaction } from "@sellbridge/database/client";
 import {
   addStoreSupplier,
+  assertStoresSellSupplier,
   findLatestAcceptedTermsVersion,
   findPublishAuthorizedAt,
   findReplayedStoreSetup,
@@ -239,11 +240,6 @@ export async function createAutomaticStoreSetup(
     throw validationError("Envie um logo válido em formato PNG ou JPEG.");
   }
   const tenantId = owner.organizationId;
-  await addStoreSupplier(database, {
-    tenantId,
-    storeConnectionId: shop.storeId,
-    supplierId: plan.supplierId,
-  });
   const products = await withAnswers(steps, { tenantId, storeId: shop.storeId }, split);
   const models = new Map(
     await Promise.all(
@@ -252,7 +248,12 @@ export async function createAutomaticStoreSetup(
         .map(async (id) => [id, await getSellableProductModel(database, tenantId, id)] as const),
     ),
   );
-  const prepared = await preparePublications({ ...plan, products }, tenantId, shop.storeId, models);
+  const prepared = await preparePublications(
+    { ...plan, products },
+    { tenantId, storeId: shop.storeId },
+    models,
+    checkPlannedSupplier(plan.supplierId),
+  );
   const storedPlan = {
     ...plan,
     products: plan.products.map(
@@ -275,6 +276,32 @@ export async function createAutomaticStoreSetup(
   return resultOf(setup);
 }
 
+function checkPlannedSupplier(supplierId: string) {
+  // The shop association is checked after it is added in the setup transaction.
+  return async (
+    _tenantId: string,
+    _storeIds: readonly string[],
+    supplierIds: readonly string[],
+  ) => {
+    if (supplierIds.some((id) => id !== supplierId)) {
+      throw validationError("Selecione apenas produtos do fornecedor escolhido.");
+    }
+  };
+}
+
+async function linkStoreSupplier(
+  transaction: Transaction,
+  input: Parameters<typeof addStoreSupplier>[1],
+): Promise<void> {
+  await addStoreSupplier(transaction, input);
+  await assertStoresSellSupplier(
+    transaction,
+    input.tenantId,
+    [input.storeConnectionId],
+    input.supplierId,
+  );
+}
+
 function setupInProgress() {
   return problem(409, "setup_in_progress", "Já existe uma montagem desta loja em andamento.");
 }
@@ -290,17 +317,32 @@ function replayAutomaticSetup(
   });
 }
 
+interface AutomaticSetupCommit {
+  tenantId: string;
+  userId: string;
+  storeId: string;
+  storedPlan: StoreSetupPlan;
+  prepared: Awaited<ReturnType<typeof preparePublications>>;
+  skippedIds: string[];
+  total: number;
+}
+
+async function persistAutomaticPublications(transaction: Transaction, input: AutomaticSetupCommit) {
+  await linkStoreSupplier(transaction, {
+    tenantId: input.tenantId,
+    storeConnectionId: input.storeId,
+    supplierId: input.storedPlan.supplierId,
+  });
+  const publications = [];
+  for (const item of input.prepared) {
+    publications.push(await persistPublication(transaction, input.tenantId, input.storeId, item));
+  }
+  return publications;
+}
+
 async function commitAutomaticSetup(
   request: AutomaticSetupRequest,
-  input: {
-    tenantId: string;
-    userId: string;
-    storeId: string;
-    storedPlan: StoreSetupPlan;
-    prepared: Awaited<ReturnType<typeof preparePublications>>;
-    skippedIds: string[];
-    total: number;
-  },
+  input: AutomaticSetupCommit,
 ): Promise<{ setup: DeveloperStoreSetup; targetIds: string[] }> {
   try {
     return await database.transaction(async (transaction) => {
@@ -312,12 +354,7 @@ async function commitAutomaticSetup(
       if (await hasRunningAutomaticSetup(transaction, input.tenantId)) {
         throw setupInProgress();
       }
-      const publications = [];
-      for (const item of input.prepared) {
-        publications.push(
-          await persistPublication(transaction, input.tenantId, input.storeId, item),
-        );
-      }
+      const publications = await persistAutomaticPublications(transaction, input);
       const setup = await insertAutomaticStoreSetup(transaction, {
         keyId: request.developerApiKeyId,
         idempotencyKey: request.idempotencyKey,
