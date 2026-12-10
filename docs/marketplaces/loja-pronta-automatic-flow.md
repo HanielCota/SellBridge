@@ -103,7 +103,8 @@ Errors: `400 invalid_body`, `409 subject_conflict` (this e-mail or CPF account i
 to a different subject), `409 idempotency_conflict`.
 
 Events: each outcome also enqueues `account.created`, `account.linked` (with `via: "email" |
-"cpf"`) or `account.needs_support`.
+"cpf"`) or `account.needs_support`. Pending links return a null organization ID.
+The ID becomes available in `account.confirmed` after the owner confirms the link.
 
 ### 2.2 `GET /accounts/{subject}` (scope `accounts:link`, owner A)
 
@@ -250,7 +251,7 @@ Events and `data`:
 | Type                      | `data`                                                                                                                                                                 |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `account.created`         | `{ organizationId }`                                                                                                                                                   |
-| `account.linked`          | `{ organizationId, via: "email" \| "cpf" }`                                                                                                                            |
+| `account.linked`          | `{ organizationId: null, via: "email" \| "cpf" }`                                                                                                                      |
 | `account.confirmed`       | `{ organizationId, confirmedAt }` (the owner of a linked account signed in once)                                                                                       |
 | `account.needs_support`   | `{ reason: "loja_pronta_email_in_other_area" \| "loja_pronta_cpf_ambiguous", supportTicketId }`                                                                        |
 | `store.connected`         | `{ connectionId, storeId, shopId, shopName, shopUrl }`                                                                                                                 |
