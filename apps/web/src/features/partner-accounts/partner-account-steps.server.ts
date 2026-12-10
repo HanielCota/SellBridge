@@ -62,15 +62,6 @@ async function createStudentAccount(student: { email: string; name: string }) {
         { method: "admin" },
       );
     },
-    sharedPassword: environment.LOJA_PRONTA_STUDENT_DEFAULT_PASSWORD,
-    addPassword: async (userId, password) => {
-      await context.internalAdapter.linkAccount({
-        userId,
-        providerId: "credential",
-        accountId: userId,
-        password: await context.password.hash(password),
-      });
-    },
     findOwnedWorkspace: async (userId) => ownedLojaProntaWorkspace(database, userId),
     discardAccount: discardStudentAccount,
   });

@@ -197,7 +197,7 @@ No new endpoint. The "Minhas vendas" button in Loja Pronta links to the existing
 address (`/loja-pronta/start` in `apps/web/src/features/auth/loja-pronta-bridge.server.ts`, under
 the auth route prefix). That round trip already authenticates her on Loja Pronta, exchanges the
 code and opens a session for a linked account (`openLinkedAccount`). Chat A only makes sure that
-accounts created by `POST /accounts` (no password) pass that path and land on the dashboard,
+accounts created by `POST /accounts` enter SellBridge through that authenticated path and land on the dashboard,
 and adds a test for it.
 
 ### 2.7 `PUT /webhook-endpoint` (scope `webhooks:manage`, owner B)

@@ -24,7 +24,6 @@ import {
   tabProfile,
 } from "@/lib/tab-profile";
 import { needsTermsAcceptance } from "@/features/onboarding/terms-gate";
-import { needsOwnPassword } from "@/features/auth/first-password-gate";
 import { ContractReminder } from "@/components/contract-signing/contract-reminder";
 import {
   isContractGateFreePath,
@@ -77,10 +76,6 @@ export const Route = createFileRoute("/_app")({
     // Before the redirects below: the next navigation no longer sees the profile move.
     if (plan.clearCache && !preload) {
       context.queryClient.removeQueries();
-    }
-    // Same as Loja Pronta: a student on the provisional password picks her own before anything.
-    if (needsOwnPassword(session)) {
-      throw redirect({ to: "/criar-senha", search: { redirect: location.href } });
     }
     // Item 26.a (L4): the Google sign-up and a new version of the terms land here too.
     if (needsTermsAcceptance(session)) {

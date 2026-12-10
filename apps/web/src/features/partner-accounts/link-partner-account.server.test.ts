@@ -163,7 +163,6 @@ describe("linkPartnerAccount", () => {
       data: { organizationId: null, via: "email" },
     });
     expect(steps.findSellersByHolderCpf).not.toHaveBeenCalled();
-    // Only a new account gets the provisional password; an existing one keeps its own.
     expect(steps.createStudentAccount).not.toHaveBeenCalled();
   });
 

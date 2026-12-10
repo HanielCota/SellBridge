@@ -34,8 +34,6 @@ function stepsFailingAfterInsert(failure: Error) {
       });
       throw failure;
     },
-    sharedPassword: undefined,
-    addPassword: async () => {},
     findOwnedWorkspace: async () => null,
     discardAccount: async (userId) => discardNewStudentAccount(database, userId),
   };
@@ -44,12 +42,10 @@ function stepsFailingAfterInsert(failure: Error) {
 
 type NewStudentUser = Parameters<CreateStudentAccountSteps["createUser"]>[0];
 
-function succeedingSteps(sharedPassword: string | undefined) {
+function succeedingSteps() {
   return {
     generateUserId: () => "student-id",
     createUser: vi.fn<(newUser: NewStudentUser) => Promise<void>>(async () => {}),
-    sharedPassword,
-    addPassword: vi.fn<(userId: string, password: string) => Promise<void>>(async () => {}),
     findOwnedWorkspace: async () => ({ tenantId: "workspace-id" }),
     discardAccount: async () => {},
   };
@@ -78,26 +74,13 @@ describe("createStudentAccountWith", () => {
     expect([users, workspaces, members]).toEqual([[], [], []]);
   });
 
-  it("starts the account with the provisional password, to be changed on first sign-in", async () => {
-    const sharedPassword = randomUUID();
-    const steps = succeedingSteps(sharedPassword);
+  it("creates the user and workspace for the authenticated Loja Pronta entry", async () => {
+    const steps = succeedingSteps();
 
-    await createStudentAccountWith(student, steps);
-
-    expect(steps.createUser).toHaveBeenCalledWith(
-      expect.objectContaining({ mustChangePassword: true, usesDefaultStudentPassword: true }),
-    );
-    expect(steps.addPassword).toHaveBeenCalledWith("student-id", sharedPassword);
-  });
-
-  it("starts the account without a password when the server has no provisional one", async () => {
-    const steps = succeedingSteps(undefined);
-
-    await createStudentAccountWith(student, steps);
-
-    expect(steps.createUser).toHaveBeenCalledWith(
-      expect.objectContaining({ mustChangePassword: false, usesDefaultStudentPassword: false }),
-    );
-    expect(steps.addPassword).not.toHaveBeenCalled();
+    await expect(createStudentAccountWith(student, steps)).resolves.toEqual({
+      userId: "student-id",
+      organizationId: "workspace-id",
+    });
+    expect(steps.createUser).toHaveBeenCalledExactlyOnceWith({ id: "student-id", ...student });
   });
 });
