@@ -10,7 +10,7 @@ import {
 import type { PartnerSupportReason } from "@sellbridge/database/schema";
 import { renderNoticeEmail } from "@sellbridge/shared/email-layout";
 import { logger } from "@sellbridge/shared/logger";
-import { auth } from "@/lib/server/auth";
+import { auth, isAdminEmail } from "@/lib/server/auth";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { sendEmail } from "@/lib/server/mailer";
@@ -118,6 +118,7 @@ export function partnerAccountSteps(): LinkPartnerAccountSteps {
     findPartnerAccount: async (subject) => findPartnerAccount(database, subject),
     findEmailAccountUse: async (email) => findEmailAccountUse(database, email),
     findSellersByHolderCpf: async (cpf) => findSellersByHolderCpf(database, cpf),
+    isAdminEmail,
     openSupportTicket,
     createStudentAccount,
     saveDecision,

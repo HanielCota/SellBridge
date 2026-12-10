@@ -37,6 +37,8 @@ export interface LinkPartnerAccountSteps {
   findPartnerAccount: (subject: string) => Promise<PartnerAccount | null>;
   findEmailAccountUse: (email: string) => Promise<EmailAccountUse | null>;
   findSellersByHolderCpf: (cpf: string) => Promise<HolderCpfMatch[]>;
+  /** Addresses the sign-up turns into admins: a partner never creates an account with them. */
+  isAdminEmail: (email: string) => boolean;
   /** Opens the support ticket and returns its id. */
   openSupportTicket: (ticket: {
     organizationId: string;
@@ -65,16 +67,17 @@ export function partnerAccountStatus(account: { outcome: PartnerAccount["outcome
 async function decideSupport(
   purchase: StudentPurchase,
   steps: LinkPartnerAccountSteps,
-  holder: { organizationId: string | null; userId: string; reason: PartnerSupportReason },
+  holder: {
+    ticketOn: { organizationId: string | null; userId: string } | null;
+    reason: PartnerSupportReason;
+  },
 ): Promise<PartnerAccountDecision> {
+  const organizationId = holder.ticketOn?.organizationId ?? null;
+  const userId = holder.ticketOn?.userId ?? null;
   const supportTicketId =
-    holder.organizationId === null
+    organizationId === null || userId === null
       ? null
-      : await steps.openSupportTicket({
-          organizationId: holder.organizationId,
-          userId: holder.userId,
-          reason: holder.reason,
-        });
+      : await steps.openSupportTicket({ organizationId, userId, reason: holder.reason });
   if (supportTicketId === null) {
     // A staff member with no workspace: no ticket can be filed, so the team learns it here.
     logger.warn("partner_accounts.support_without_ticket", { reason: holder.reason });
@@ -136,8 +139,10 @@ async function decideByEmail(
   }
   // Also a person with this e-mail who owns no seller workspace: a second account cannot exist.
   return decideSupport(purchase, steps, {
-    organizationId: use.supplierOrganizationId ?? use.anyOrganizationId,
-    userId: use.userId,
+    ticketOn: {
+      organizationId: use.supplierOrganizationId ?? use.anyOrganizationId,
+      userId: use.userId,
+    },
     reason: "loja_pronta_email_in_other_area",
   });
 }
@@ -155,8 +160,7 @@ async function decideByCpf(
   }
   if (organizations.size > 1) {
     return decideSupport(purchase, steps, {
-      organizationId: first.organizationId,
-      userId: first.ownerUserId,
+      ticketOn: { organizationId: first.organizationId, userId: first.ownerUserId },
       reason: "loja_pronta_cpf_ambiguous",
     });
   }
@@ -196,6 +200,12 @@ async function decide(
   const use = await steps.findEmailAccountUse(purchase.email);
   if (use !== null) {
     return decideByEmail(purchase, steps, use);
+  }
+  if (steps.isAdminEmail(purchase.email)) {
+    return decideSupport(purchase, steps, {
+      ticketOn: null,
+      reason: "loja_pronta_email_in_other_area",
+    });
   }
   const matches = purchase.cpf === null ? [] : await steps.findSellersByHolderCpf(purchase.cpf);
   if (matches.length > 0) {

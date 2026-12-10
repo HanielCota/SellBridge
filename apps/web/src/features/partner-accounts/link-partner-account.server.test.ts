@@ -56,6 +56,9 @@ function fakeSteps(world: {
     findSellersByHolderCpf: vi.fn<LinkPartnerAccountSteps["findSellersByHolderCpf"]>(
       async () => world.cpfMatches ?? [],
     ),
+    isAdminEmail: vi.fn<LinkPartnerAccountSteps["isAdminEmail"]>(
+      (email) => email === "dona@sellbridge.test",
+    ),
     openSupportTicket: vi.fn<LinkPartnerAccountSteps["openSupportTicket"]>(async () => "ticket-1"),
     createStudentAccount: vi.fn<LinkPartnerAccountSteps["createStudentAccount"]>(async () => ({
       userId: "user-new",
@@ -204,6 +207,19 @@ describe("linkPartnerAccount", () => {
       developerApiKeyId: "key-1",
       event: { type: "account.created", data: { organizationId: "org-new" } },
     });
+  });
+
+  it("never creates an account with an admin address and sends it to support", async () => {
+    const { steps } = fakeSteps({});
+
+    const account = await linkPartnerAccount({ ...PURCHASE, email: "dona@sellbridge.test" }, steps);
+
+    expect(account).toEqual({
+      outcome: "needs_support",
+      organizationId: null,
+      supportTicketId: null,
+    });
+    expect(steps.createStudentAccount).not.toHaveBeenCalled();
   });
 
   it("does not look up a CPF that was not sent", async () => {

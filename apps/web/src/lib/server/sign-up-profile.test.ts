@@ -2,8 +2,10 @@ import { SIGN_UP_PROFILE_COOKIE } from "@sellbridge/shared/sign-up-profile";
 import { describe, expect, it } from "vitest";
 import {
   type AccountCreationCall,
+  afterUserCreated,
   createProfileForNewUser,
   isSelfSignUpPath,
+  newUserFields,
 } from "./sign-up-profile.ts";
 
 const NEW_USER = { id: "user-1", name: "Ateliê Barro" };
@@ -112,5 +114,61 @@ describe("isSelfSignUpPath", () => {
 
   it("keeps an account made by the team a seller, whatever the team member's browser chose", () => {
     expect(isSelfSignUpPath("/admin/create-user")).toBe(false);
+  });
+});
+
+function isAdminEmail(email: string): boolean {
+  return email === "dona@sellbridge.test";
+}
+
+describe("user creation hooks", () => {
+  it("gives a user created outside any request (a partner account) the plain user fields", () => {
+    const fields = newUserFields(
+      { email: "aluna@example.com", emailVerified: true },
+      undefined,
+      isAdminEmail,
+    );
+
+    expect(fields).toEqual({ role: "user", emailConfirmationRequired: false });
+  });
+
+  it("still makes only a verified admin address an admin", () => {
+    const verified = newUserFields(
+      { email: "dona@sellbridge.test", emailVerified: true },
+      undefined,
+      isAdminEmail,
+    );
+    const unverified = newUserFields(
+      { email: "dona@sellbridge.test", emailVerified: false },
+      null,
+      isAdminEmail,
+    );
+
+    expect([verified.role, unverified.role]).toEqual(["admin", "user"]);
+  });
+
+  it("asks an e-mail sign-up to confirm the address", () => {
+    const fields = newUserFields(
+      { email: "aluna@example.com", emailVerified: false },
+      { path: "/sign-up/email", body: {}, getCookie: () => null },
+      isAdminEmail,
+    );
+
+    expect(fields.emailConfirmationRequired).toBe(true);
+  });
+
+  it("creates the seller workspace of a user created outside any request, with no sign-up terms", async () => {
+    const { calls, steps } = fakeSteps();
+    const terms: string[] = [];
+
+    await afterUserCreated(NEW_USER, undefined, {
+      ...steps,
+      recordSignUpTerms: async (userId) => {
+        terms.push(userId);
+      },
+    });
+
+    expect(calls).toEqual({ created: ["user-1"], marked: [] });
+    expect(terms).toEqual([]);
   });
 });
