@@ -3,13 +3,17 @@ import {
   recordLabelsWaiting,
   supplierLabelShipments,
 } from "@sellbridge/database/repositories";
-import { hasMarketplaceCause, LABEL_NOT_READY_CAUSE } from "@sellbridge/marketplaces";
+import {
+  hasMarketplaceCause,
+  LABEL_NOT_READY_CAUSE,
+  PICKUP_CONFIRMATION_CAUSE,
+} from "@sellbridge/marketplaces";
 import { isAppError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
-import type { LabelFormat } from "@sellbridge/shared/schemas";
 import type { BatchLabelsInput } from "@sellbridge/shared/supplier-panel-orders-schema";
 import { keepLabelRecord } from "@/features/fulfillment/label-records.server";
 import {
+  type BatchLabelAsk,
   loadMarketplaceLabels,
   type StoreLabelBatch,
 } from "@/features/fulfillment/marketplace.server";
@@ -23,9 +27,14 @@ import {
 } from "./batch-labels";
 
 const UNEXPECTED_FAILURE = "Não foi possível gerar a etiqueta. Tente de novo.";
+const PICKUP_TO_CONFIRM =
+  "A transportadora busca este pacote: abra o pedido para confirmar a coleta e imprimir a etiqueta.";
 
 /** The reason shown for a refused label; errors that are not the app's own are logged. */
 function refusalReason(supplierId: string, error: unknown): string {
+  if (hasMarketplaceCause(error, PICKUP_CONFIRMATION_CAUSE)) {
+    return PICKUP_TO_CONFIRM;
+  }
   if (isAppError(error)) {
     return error.userMessage;
   }
@@ -41,6 +50,7 @@ async function recordBatch(batch: StoreLabelBatch): Promise<void> {
   const printed = batch.printed.map((label) => ({
     orderId: label.orderId,
     marketplaceShipmentId: label.shipmentId,
+    trackingCode: label.trackingNumber,
   }));
   await Promise.all([
     keepLabelRecord(async () => await recordLabelsPrinted(database, printed)),
@@ -52,11 +62,11 @@ async function recordBatch(batch: StoreLabelBatch): Promise<void> {
 async function printStoreLabels(
   supplierId: string,
   group: readonly LabelCandidate[],
-  format: LabelFormat,
-): Promise<{ file: LabelFile | null; results: LabelItemResult[] }> {
+  ask: BatchLabelAsk,
+): Promise<{ files: LabelFile[]; results: LabelItemResult[] }> {
   const [first] = group;
   if (first === undefined) {
-    return { file: null, results: [] };
+    return { files: [], results: [] };
   }
   const shipmentIdByOrder = new Map(group.map((candidate) => [candidate.orderId, candidate.id]));
   // The batch answers for the orders of this group only: any other id is a bug, never skipped.
@@ -71,7 +81,7 @@ async function printStoreLabels(
     const batch = await loadMarketplaceLabels(
       first.tenantId,
       group.map((candidate) => candidate.orderId),
-      format,
+      ask,
     );
     await recordBatch(batch);
     const results: LabelItemResult[] = [
@@ -83,22 +93,22 @@ async function printStoreLabels(
         shipmentId: shipmentOf(item.orderId),
         printed: false as const,
         reason: refusalReason(supplierId, item.error),
+        stillPreparing:
+          first.marketplace === "shopee" && hasMarketplaceCause(item.error, LABEL_NOT_READY_CAUSE),
       })),
     ];
-    const file =
-      batch.file === null
-        ? null
-        : {
-            storeName: first.shopName,
-            labelCount: batch.printed.length,
-            format: batch.file.format,
-            contentBase64: Buffer.from(batch.file.bytes).toString("base64"),
-          };
-    return { file, results };
+    const files = batch.files.map((file) => ({
+      storeName: first.shopName,
+      carrier: file.carrier,
+      labelCount: file.labelCount,
+      format: file.format,
+      contentBase64: Buffer.from(file.bytes).toString("base64"),
+    }));
+    return { files, results };
   } catch (error) {
     const reason = refusalReason(supplierId, error);
     return {
-      file: null,
+      files: [],
       results: group.map((candidate) => ({ shipmentId: candidate.id, printed: false, reason })),
     };
   }
@@ -106,20 +116,19 @@ async function printStoreLabels(
 
 /**
  * The marketplace labels of the selected parcels in the format asked for, one file per reseller
- * store (each store has its own Mercado Livre account). Every emitted label is recorded, so the list shows it printed.
+ * store (each store has its own marketplace account), and per carrier for Shopee. Every emitted label is recorded, so the list shows it printed.
  */
 export async function printSupplierLabels(input: BatchLabelsInput): Promise<BatchLabelsReport> {
   const candidates = await supplierLabelShipments(database, input.supplierId, input.shipmentIds);
-  const plan = planLabelBatch(input.shipmentIds, candidates);
+  const plan = planLabelBatch(input.shipmentIds, candidates, input.format);
+  const ask = { format: input.format, renewDocument: input.renewDocument };
   // One store after the other: each one is a run of marketplace calls of its own.
   const files: LabelFile[] = [];
   const results: LabelItemResult[] = [...plan.refused];
   for (const group of plan.stores) {
-    const store = await printStoreLabels(input.supplierId, group, input.format);
+    const store = await printStoreLabels(input.supplierId, group, ask);
     results.push(...store.results);
-    if (store.file !== null) {
-      files.push(store.file);
-    }
+    files.push(...store.files);
   }
   const printedCount = results.filter((result) => result.printed).length;
   logger.info("supplier_panel.batch_labels", {

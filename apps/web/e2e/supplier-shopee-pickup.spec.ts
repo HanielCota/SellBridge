@@ -15,9 +15,12 @@ import { e2eDatabase } from "./database";
 import { gotoHydrated } from "./helpers";
 import { tokenCipher } from "./marketplaces.server";
 import {
+  E2E_SHOPEE_CARRIER,
+  E2E_SHOPEE_DROPOFF_PREFIX,
   E2E_SHOPEE_NO_PICKUP_PREFIX,
   E2E_SHOPEE_ORDER_PREFIX,
   E2E_SHOPEE_SHOP_ID,
+  E2E_SHOPEE_SLOW_DOCUMENT_PREFIX,
   E2E_SHOPEE_SUPPLIER_ADDRESS,
 } from "./shopee.fixture";
 import { giveTestBrand, supplierAccounts } from "./supplier-accounts";
@@ -123,7 +126,7 @@ async function insertSale(
   return externalOrderId;
 }
 
-async function supplierWithSale(page: Page, orderPrefix: string) {
+async function supplierWithSales(page: Page, orderPrefixes: readonly string[]) {
   const email = await accounts.signUp(page, `Ateliê ${RUN}`);
   const supplierId = await giveTestBrand(database, email, `Ateliê ${RUN}`);
   await database
@@ -152,11 +155,19 @@ async function supplierWithSale(page: Page, orderPrefix: string) {
     .returning({ id: supplierProducts.id });
   if (product === undefined) throw new Error("Product missing");
   const store = await resellerStore();
-  const orderNumber = await insertSale(
-    { ...store, supplierId, productId: product.id },
-    orderPrefix,
-  );
+  const orderNumbers: string[] = [];
+  for (const orderPrefix of orderPrefixes) {
+    orderNumbers.push(
+      await insertSale({ ...store, supplierId, productId: product.id }, orderPrefix),
+    );
+  }
   await gotoHydrated(page, `/fornecedor/painel/pedidos?query=${encodeURIComponent(BUYER)}`);
+  return orderNumbers;
+}
+
+async function supplierWithSale(page: Page, orderPrefix: string) {
+  const [orderNumber] = await supplierWithSales(page, [orderPrefix]);
+  if (orderNumber === undefined) throw new Error("Sale missing");
   return orderNumber;
 }
 
@@ -207,4 +218,47 @@ test("sem o endereço do fornecedor na Shopee, nenhuma coleta é agendada e o av
   ).toBeVisible();
   await expect(popup.getByText("CEP 35500-024")).toBeVisible();
   await expect(popup.getByText("Nenhuma coleta foi agendada.", { exact: false })).toBeVisible();
+});
+
+test("o fornecedor imprime juntas as etiquetas da Shopee, gera de novo a que demorou, e a que pede coleta fica de fora com o motivo", async ({
+  page,
+}) => {
+  const [dropOff, pickup, slow] = await supplierWithSales(page, [
+    E2E_SHOPEE_DROPOFF_PREFIX,
+    E2E_SHOPEE_ORDER_PREFIX,
+    E2E_SHOPEE_SLOW_DOCUMENT_PREFIX,
+  ]);
+  if (dropOff === undefined || pickup === undefined || slow === undefined) {
+    throw new Error("Sales missing");
+  }
+
+  for (const orderNumber of [dropOff, pickup, slow]) {
+    await page
+      .getByRole("checkbox", { name: `Selecionar pedido ${orderNumber}` })
+      .filter({ visible: true })
+      .check();
+  }
+  await page.getByRole("button", { name: "Imprimir etiquetas (3)" }).click();
+  const printDialog = page.getByRole("dialog");
+  await expect(printDialog.getByText("ficam como “pronto para envio” na Shopee")).toBeVisible();
+  await printDialog.getByRole("radio", { name: /Um arquivo por transportadora/ }).check();
+  await printDialog.getByRole("button", { name: "Imprimir 3 etiquetas" }).click();
+
+  await expect(page.getByText("1 etiqueta pronta, 2 não vieram")).toBeVisible();
+  await expect(page.getByText(`Pedido ${pickup}:`)).toBeVisible();
+  await expect(page.getByText("abra o pedido para confirmar a coleta")).toBeVisible();
+  const pdf = page.getByRole("link", { name: `Abrir etiquetas · ${E2E_SHOPEE_CARRIER} (1)` });
+  await expect(pdf).toHaveAttribute("href", /^blob:/);
+  const labels = await pdf.evaluate(async (link: HTMLAnchorElement) => {
+    const response = await fetch(link.href);
+    return await response.text();
+  });
+  expect(labels).toContain(`Etiqueta Shopee ${dropOff}`);
+
+  // The label Shopee left processing comes on a new document, without selecting it again.
+  await page.getByRole("button", { name: "Gerar de novo a que a Shopee não terminou" }).click();
+  await expect(page.getByText("2 etiquetas prontas, 1 não veio")).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: `Abrir as geradas de novo · ${E2E_SHOPEE_CARRIER} (1)` }),
+  ).toHaveAttribute("href", /^blob:/);
 });

@@ -2374,8 +2374,7 @@ describe("Shopee pickup confirmation", () => {
     const { config } = setup(routes(shipped));
 
     await getShopeeShippingLabel(config, STORE, SERIAL, {
-      addressId: SUPPLIER_ADDRESS_ID,
-      pickupTimeId: "slot-b",
+      pickup: { addressId: SUPPLIER_ADDRESS_ID, pickupTimeId: "slot-b" },
     }).catch(() => undefined);
 
     expect(shipped).toEqual([
@@ -2389,8 +2388,7 @@ describe("Shopee pickup confirmation", () => {
 
     await expect(
       getShopeeShippingLabel(config, STORE, SERIAL, {
-        addressId: SUPPLIER_ADDRESS_ID,
-        pickupTimeId: "slot-gone",
+        pickup: { addressId: SUPPLIER_ADDRESS_ID, pickupTimeId: "slot-gone" },
       }),
     ).rejects.toThrow(/mudou o endereço ou o horário/);
     expect(shipped).toEqual([]);
