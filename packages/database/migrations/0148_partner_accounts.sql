@@ -31,6 +31,8 @@ CREATE TABLE "partner_publish_authorizations" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+ALTER TABLE "user" ADD COLUMN "must_change_password" boolean DEFAULT false NOT NULL;--> statement-breakpoint
+ALTER TABLE "user" ADD COLUMN "uses_default_student_password" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "partner_accounts" ADD CONSTRAINT "partner_accounts_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "partner_accounts" ADD CONSTRAINT "partner_accounts_support_ticket_id_tickets_id_fk" FOREIGN KEY ("support_ticket_id") REFERENCES "public"."tickets"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "partner_accounts" ADD CONSTRAINT "partner_accounts_developer_api_key_id_developer_api_keys_id_fk" FOREIGN KEY ("developer_api_key_id") REFERENCES "public"."developer_api_keys"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint

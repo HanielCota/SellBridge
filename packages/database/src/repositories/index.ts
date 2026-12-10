@@ -94,6 +94,7 @@ export * from "./developer-supplier-choices.ts";
 export * from "./admin-supplier-options.ts";
 export * from "./billing.ts";
 export * from "./loja-pronta.ts";
+export * from "./student-password.ts";
 export * from "./fulfillment.ts";
 export * from "./order-label-parcels.ts";
 export * from "./shipment-labels.ts";
