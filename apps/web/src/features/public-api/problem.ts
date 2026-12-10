@@ -15,6 +15,19 @@ export const API_ERROR_CODES = [
   "idempotency_in_progress",
   "upstream_error",
   "internal_error",
+  // Partner flow (docs/marketplaces/loja-pronta-automatic-flow.md).
+  "idempotency_conflict",
+  "subject_conflict",
+  "subject_not_found",
+  "terms_version_outdated",
+  "terms_not_accepted",
+  "account_needs_support",
+  "return_url_not_allowed",
+  "publish_authorization_missing",
+  "no_connected_shop",
+  "ambiguous_shop",
+  "setup_in_progress",
+  "nothing_to_publish",
 ] as const;
 
 export type ApiErrorCode = (typeof API_ERROR_CODES)[number];
@@ -29,6 +42,8 @@ export const apiProblemSchema = z.object({
   detail: z.string(),
   issues: z.array(apiIssueSchema).optional(),
   headers: z.record(z.string(), z.string()).optional(),
+  /** Extra top-level members of the problem body (RFC 9457 extensions), e.g. `currentVersion`. */
+  extensions: z.record(z.string(), z.unknown()).optional(),
 });
 export type ApiProblem = z.infer<typeof apiProblemSchema>;
 
@@ -45,7 +60,33 @@ const TITLES: Record<ApiErrorCode, string> = {
   idempotency_in_progress: "A requisição original ainda está em andamento",
   upstream_error: "Falha num serviço externo",
   internal_error: "Erro inesperado",
+  idempotency_conflict: "Idempotency-Key usada com outro corpo",
+  subject_conflict: "A conta já está ligada a outra aluna",
+  subject_not_found: "Aluna não encontrada",
+  terms_version_outdated: "Versão dos termos desatualizada",
+  terms_not_accepted: "Termos ainda não aceitos",
+  account_needs_support: "A conta está com o suporte",
+  return_url_not_allowed: "Endereço de retorno não permitido",
+  publish_authorization_missing: "Falta a autorização de publicação",
+  no_connected_shop: "Nenhuma loja Shopee ligada",
+  ambiguous_shop: "Mais de uma loja Shopee ligada",
+  setup_in_progress: "Já existe uma montagem em andamento",
+  nothing_to_publish: "Nenhum produto para publicar",
 };
+
+/**
+ * A handler error that must reach the caller with its own stable code and status, instead of the
+ * generic code its `AppError` would map to.
+ */
+export class ApiProblemError extends Error {
+  readonly problem: ApiProblem;
+
+  constructor(problem: ApiProblem) {
+    super(`API problem ${problem.code}`);
+    this.name = "ApiProblemError";
+    this.problem = problem;
+  }
+}
 
 /** A pipeline step either produces its value or stops the request with a problem. */
 export type StepResult<TValue> = { ok: true; value: TValue } | { ok: false; problem: ApiProblem };
@@ -72,6 +113,9 @@ const PROBLEM_BY_APP_CODE: Record<AppErrorCode, { status: number; code: ApiError
 
 /** Domain errors keep their user message; unknown errors never leak details. */
 export function problemFromError(error: unknown): ApiProblem {
+  if (error instanceof ApiProblemError) {
+    return error.problem;
+  }
   if (isAppError(error)) {
     const mapped = PROBLEM_BY_APP_CODE[error.code];
     const issues = (error.details.issues ?? []).map((message) => ({ path: "", message }));
@@ -91,6 +135,8 @@ export function problemResponse(
   headers: Readonly<Record<string, string>> = {},
 ): Response {
   const body = {
+    // First, so an extension can never replace a standard member.
+    ...problem.extensions,
     type: `https://sellbridge.dev/docs/api/errors#${problem.code}`,
     title: TITLES[problem.code],
     status: problem.status,
