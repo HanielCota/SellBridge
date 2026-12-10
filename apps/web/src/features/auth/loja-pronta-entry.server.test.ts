@@ -104,6 +104,11 @@ describe("student entry from Loja Pronta", () => {
       );
       expect(callback.status).toBe(302);
       expect(callback.headers.get("location")).toBe(`/dashboard?perfil=${linked.slug}`);
+      const sessionResponse = await auth.handler(
+        new Request(`${authPath}/get-session`, { headers: { cookie: requestCookie(callback) } }),
+      );
+      expect(sessionResponse.status).toBe(200);
+      expect(await sessionResponse.json()).toMatchObject({ user: { id: linked.userId } });
       expect(
         await database
           .select({ bridge: session.openedByPartnerBridge })
