@@ -66,8 +66,12 @@ jobs:
 
   e2e-shards:
     name: Playwright shard ${{ matrix.shard }}/${{ strategy.job-total }}
-    # Pin the OS used by Playwright dependency installation.
+    # Use the same Ubuntu release as the Playwright container.
     runs-on: ubuntu-24.04
+    container:
+      # Match the @playwright/test version in pnpm-lock.yaml.
+      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      options: --ipc=host
     # Each shard provisions its own services, so it can run alongside checks.
     strategy:
       fail-fast: false
@@ -80,18 +84,16 @@ jobs:
           POSTGRES_USER: sellbridge
           POSTGRES_PASSWORD: sellbridge
           POSTGRES_DB: sellbridge_e2e
-        ports: ["5432:5432"]
         options: >-
           --health-cmd "pg_isready -U sellbridge" --health-interval 5s --health-timeout 3s --health-retries 10
       redis:
         image: redis:8-alpine
-        ports: ["6379:6379"]
         options: >-
           --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 10
     env:
-      DATABASE_URL: postgres://sellbridge:sellbridge@localhost:5432/sellbridge_e2e
-      TEST_DATABASE_URL: postgres://sellbridge:sellbridge@localhost:5432/sellbridge_e2e
-      REDIS_URL: redis://localhost:6379
+      DATABASE_URL: postgres://sellbridge:sellbridge@postgres:5432/sellbridge_e2e
+      TEST_DATABASE_URL: postgres://sellbridge:sellbridge@postgres:5432/sellbridge_e2e
+      REDIS_URL: redis://redis:6379
       APP_URL: http://localhost:3000
       BETTER_AUTH_URL: http://localhost:3000
       ADMIN_EMAILS: admin@sellbridge.local
@@ -115,7 +117,6 @@ jobs:
           } >> "$GITHUB_ENV"
       - run: pnpm database:migrate
       - run: NODE_ENV=test pnpm --filter @sellbridge/database seed:test
-      - run: pnpm --filter @sellbridge/web exec playwright install --with-deps --only-shell chromium
       - run: pnpm test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
       - uses: actions/upload-artifact@v7
         if: failure()
