@@ -1,4 +1,5 @@
 import type { FillShopeeAttributes } from "./automatic-store-setup.server";
+import { TERMS_VERSION } from "@sellbridge/shared/terms";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -6,6 +7,7 @@ const mocks = vi.hoisted(() => ({
   findPartnerAccount: vi.fn<() => Promise<unknown>>(),
   findLinkedOwner: vi.fn<() => Promise<unknown>>(),
   findPublishAuthorizedAt: vi.fn<() => Promise<Date | null>>(),
+  findLatestAcceptedTermsVersion: vi.fn<() => Promise<string | null>>(),
   listConnectedShopeeShops: vi.fn<() => Promise<unknown[]>>(),
   hasRunningAutomaticSetup: vi.fn<() => Promise<boolean>>(),
   resolveDeveloperSupplierChoices: vi.fn<() => Promise<unknown[]>>(),
@@ -95,6 +97,7 @@ beforeEach(() => {
   mocks.findPartnerAccount.mockResolvedValue({ outcome: "created", organizationId: "org-1" });
   mocks.findLinkedOwner.mockResolvedValue({ userId: "user-1", organizationId: "org-1" });
   mocks.findPublishAuthorizedAt.mockResolvedValue(NOW);
+  mocks.findLatestAcceptedTermsVersion.mockResolvedValue(TERMS_VERSION);
   mocks.listConnectedShopeeShops.mockResolvedValue([{ storeId: "store-1", shopId: "99" }]);
   mocks.hasRunningAutomaticSetup.mockResolvedValue(false);
   mocks.resolveDeveloperSupplierChoices.mockResolvedValue(
@@ -117,6 +120,16 @@ beforeEach(() => {
 });
 
 describe("createAutomaticStoreSetup", () => {
+  it("refuses a student whose accepted terms are not the current ones", async () => {
+    mocks.findLatestAcceptedTermsVersion.mockResolvedValue("2020-01-01");
+
+    await expect(create()).rejects.toMatchObject({
+      problem: { status: 412, code: "terms_not_accepted" },
+    });
+    expect(mocks.insertAutomaticStoreSetup).not.toHaveBeenCalled();
+    expect(mocks.persistPublication).not.toHaveBeenCalled();
+  });
+
   it("refuses a student who did not authorize the publication", async () => {
     mocks.findPublishAuthorizedAt.mockResolvedValue(null);
 

@@ -1,6 +1,7 @@
 import type { Transaction } from "@sellbridge/database/client";
 import {
   addStoreSupplier,
+  findLatestAcceptedTermsVersion,
   findPublishAuthorizedAt,
   findReplayedStoreSetup,
   getSellableProductModel,
@@ -13,6 +14,7 @@ import {
 import type { StoreSetupPlan } from "@sellbridge/shared/developer-api";
 import { isAppError, validationError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
+import { TERMS_VERSION } from "@sellbridge/shared/terms";
 import {
   mergeShopeeAttributeAnswers,
   shopeeAttributeAnswersSchema,
@@ -95,6 +97,13 @@ async function requireOnlyShop(organizationId: string) {
 
 async function requireReady(plan: StoreSetupPlan) {
   const owner = await requireLinkedStudent(plan.subject);
+  if ((await findLatestAcceptedTermsVersion(database, owner.userId)) !== TERMS_VERSION) {
+    throw problem(
+      412,
+      "terms_not_accepted",
+      "A aluna ainda não aceitou os termos atuais. Chame POST /accounts/{subject}/consents.",
+    );
+  }
   if ((await findPublishAuthorizedAt(database, owner.organizationId)) === null) {
     throw problem(
       412,
@@ -200,7 +209,7 @@ async function enqueueSkipped(
  * attributes, products without stock skipped. Listing targets are committed with the setup and
  * queued on the existing publish worker. A repeat with the same Idempotency-Key answers the same.
  *
- * @throws {ApiProblemError} `subject_not_found`, `account_needs_support`,
+ * @throws {ApiProblemError} `subject_not_found`, `account_needs_support`, `terms_not_accepted`,
  *   `publish_authorization_missing`, `no_connected_shop`, `ambiguous_shop`, `setup_in_progress`
  *   or `nothing_to_publish`.
  */

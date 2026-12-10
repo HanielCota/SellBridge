@@ -59,7 +59,7 @@ The whole flow, with the account and consent steps, is in
    have exactly one connected Shopee shop. Products without stock are skipped (`no_stock`),
    the rest is queued at once, and missing Shopee attributes are filled by the AI. The
    response is `{ setupId, status: "queued", products: [{ productId, status, code }] }`.
-   Errors: `412 publish_authorization_missing`, `412 no_connected_shop`,
+   Errors: `412 terms_not_accepted`, `412 publish_authorization_missing`, `412 no_connected_shop`,
    `409 ambiguous_shop`, `409 setup_in_progress` and `422 nothing_to_publish`.
 4. Follow the events (`setup.product_published`, `setup.product_failed`, then
    `setup.completed` or `setup.failed`) or poll `GET /store-setups/{setupId}`, where a skipped
