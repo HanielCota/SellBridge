@@ -133,7 +133,9 @@ function useRequiredSelectFeedback(name: string, descriptionId: string | undefin
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [invalid, setInvalid] = useState(false);
   const errorId = `${name}-error`;
-  const describedBy = [invalid ? errorId : undefined, descriptionId].filter(Boolean).join(" ");
+  const describedBy = [invalid ? errorId : undefined, descriptionId]
+    .filter((id): id is string => id !== undefined)
+    .join(" ");
 
   function showRequiredError(event: FormEvent<HTMLDivElement>) {
     const field = event.target;
@@ -254,7 +256,7 @@ function AttributeField({ field, question }: { field: string; question: ShopeeAt
           }))}
         />
       )}
-      {descriptionId && (
+      {descriptionId !== undefined && (
         <p id={descriptionId} className="text-sm text-muted-foreground">
           Confira a resposta sugerida antes de publicar.
         </p>
