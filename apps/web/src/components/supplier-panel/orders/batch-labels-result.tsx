@@ -1,16 +1,28 @@
 import { Icon } from "@/components/icons/icon";
 import { CheckCircleIcon, CloseCircleIcon } from "@/components/icons/solar";
-import { useEffect, useMemo } from "react";
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import type { BatchLabelsReport, LabelFile } from "@/features/supplier-panel/orders/batch-labels";
+import type {
+  BatchLabelsReport,
+  LabelFile,
+  LabelItemResult,
+} from "@/features/supplier-panel/orders/batch-labels";
+import {
+  type LabelLayout,
+  type PdfGroup,
+  pdfGroups,
+  stillPreparingShipments,
+} from "@/features/supplier-panel/orders/label-print-files";
+import { mergeLabelPdfs } from "@/features/supplier-panel/orders/merge-label-pdfs";
+import { useBatchLabels } from "@/features/supplier-panel/orders/use-order-actions";
+import { errorMessage } from "@/lib/errors";
 
-const MEDIA_TYPES = { pdf: "application/pdf", zpl: "text/plain" } as const;
-
-/** One store's labels as a local link: the PDF opens to print, the ZPL downloads. */
-function fileUrl(file: LabelFile): string {
+/** One store's ZPL as a local link to save. */
+function zplUrl(file: LabelFile): string {
   const bytes = Uint8Array.from(atob(file.contentBase64), (character) => character.charCodeAt(0));
-  return URL.createObjectURL(new Blob([bytes], { type: MEDIA_TYPES[file.format] }));
+  return URL.createObjectURL(new Blob([bytes], { type: "text/plain" }));
 }
 
 /** "etiquetas-zebra-loja-centro.txt": the store in the name, so two downloads never mix up. */
@@ -29,7 +41,7 @@ const DOWNLOAD_URL_LIFETIME_IN_MS = 60_000;
 
 /** Saves the ZPL from a link made at the click, so a redraw of the result never cancels it. */
 function downloadZpl(file: LabelFile): void {
-  const url = fileUrl(file);
+  const url = zplUrl(file);
   const link = document.createElement("a");
   link.href = url;
   link.download = zplFileName(file.storeName);
@@ -45,37 +57,87 @@ function ZplFileButton({ file }: { file: LabelFile }) {
   );
 }
 
-function PdfFileLink({ file, url }: { file: LabelFile; url: string }) {
+type PdfLink = { group: PdfGroup; url: string | null };
+
+/** Each group merged into one PDF in the browser, its link freed when the result closes. */
+function usePdfLinks(files: readonly LabelFile[], layout: LabelLayout): PdfLink[] {
+  const [links, setLinks] = useState<PdfLink[]>(() =>
+    pdfGroups(files, layout).map((group) => ({ group, url: null })),
+  );
+  useEffect(() => {
+    const groups = pdfGroups(files, layout);
+    const urls: string[] = [];
+    let cancelled = false;
+    const merge = async () => {
+      try {
+        for (const group of groups) {
+          const bytes = await mergeLabelPdfs(group.files);
+          if (cancelled) {
+            return;
+          }
+          urls.push(URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })));
+          setLinks(groups.map((each, index) => ({ group: each, url: urls[index] ?? null })));
+        }
+      } catch {
+        // A file the browser cannot read is the one thing that fails here: the supplier is told.
+        toast.error("Não foi possível juntar as etiquetas. Imprima de novo.", {
+          id: "action-error",
+        });
+      }
+    };
+    void merge();
+    return () => {
+      cancelled = true;
+      for (const url of urls) {
+        URL.revokeObjectURL(url);
+      }
+    };
+  }, [files, layout]);
+  return links;
+}
+
+/** "Abrir as 126 etiquetas", or "Abrir etiquetas · Correios (26)" when each carrier has its own. */
+function pdfLinkName(group: PdfGroup, renewed: boolean): string {
+  const count = group.labelCount;
+  if (group.carrier === null && renewed) {
+    return `Abrir as geradas de novo (${count})`;
+  }
+  if (group.carrier === null) {
+    return count === 1 ? "Abrir a etiqueta" : `Abrir as ${count} etiquetas`;
+  }
+  const what = renewed ? "Abrir as geradas de novo" : "Abrir etiquetas";
+  return `${what} · ${group.carrier} (${count})`;
+}
+
+function PdfFileLink({ link, renewed }: { link: PdfLink; renewed: boolean }) {
+  const name = pdfLinkName(link.group, renewed);
+  if (link.url === null) {
+    return (
+      <Button size="sm" disabled>
+        Juntando as etiquetas…
+      </Button>
+    );
+  }
   return (
     <Button asChild size="sm">
-      <a href={url} target="_blank" rel="noopener noreferrer">
-        Abrir etiquetas · {file.storeName} ({file.labelCount})
+      <a href={link.url} target="_blank" rel="noopener noreferrer">
+        {name}
       </a>
     </Button>
   );
 }
 
-/** One link per reseller store's PDF, freed when the result closes. */
-function usePdfLinks(files: readonly LabelFile[]) {
-  const links = useMemo(
-    () =>
-      files.filter((file) => file.format === "pdf").map((file) => ({ file, url: fileUrl(file) })),
-    [files],
-  );
-  useEffect(
-    () => () => {
-      for (const link of links) {
-        URL.revokeObjectURL(link.url);
-      }
-    },
-    [links],
-  );
-  return links;
-}
-
-/** Each store's file: the PDFs to open, the ZPLs to save, with how to print the ZPL. */
-function LabelFiles({ files }: { files: readonly LabelFile[] }) {
-  const pdfLinks = usePdfLinks(files);
+/** One round's files: the PDFs to open, the ZPLs to save, with how to print the ZPL. */
+function LabelFiles({
+  files,
+  layout,
+  renewed,
+}: {
+  files: readonly LabelFile[];
+  layout: LabelLayout;
+  renewed: boolean;
+}) {
+  const pdfLinks = usePdfLinks(files, layout);
   const zplFiles = files.filter((file) => file.format === "zpl");
   if (files.length === 0) {
     return null;
@@ -84,8 +146,8 @@ function LabelFiles({ files }: { files: readonly LabelFile[] }) {
     <>
       <ul className="flex flex-wrap gap-2">
         {pdfLinks.map((link) => (
-          <li key={link.url}>
-            <PdfFileLink file={link.file} url={link.url} />
+          <li key={link.group.carrier ?? "all"}>
+            <PdfFileLink link={link} renewed={renewed} />
           </li>
         ))}
         {/* One file per store, in a fixed order: the position keeps two equal names apart. */}
@@ -105,50 +167,123 @@ function LabelFiles({ files }: { files: readonly LabelFile[] }) {
   );
 }
 
+/** Each order's latest answer: a label made again replaces the refusal of the round before. */
+function latestResults(rounds: readonly BatchLabelsReport[]): LabelItemResult[] {
+  const latest = new Map<string, LabelItemResult>();
+  for (const round of rounds) {
+    for (const result of round.results) {
+      latest.set(result.shipmentId, result);
+    }
+  }
+  return [...latest.values()];
+}
+
+/** "Gerar de novo as 3 que a Shopee não terminou": only those, asking Shopee for new documents. */
+function RenewButton({
+  supplierId,
+  shipmentIds,
+  onRenewed,
+}: {
+  supplierId: string;
+  shipmentIds: readonly string[];
+  onRenewed: (report: BatchLabelsReport) => void;
+}) {
+  const labels = useBatchLabels(supplierId);
+  if (shipmentIds.length === 0) {
+    return null;
+  }
+  const renew = () =>
+    labels.mutate(
+      { shipmentIds, format: "pdf", renewDocument: true },
+      {
+        onSuccess: onRenewed,
+        onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
+      },
+    );
+  const count = shipmentIds.length;
+  return (
+    <Button size="sm" variant="outline" disabled={labels.isPending} onClick={renew}>
+      {labels.isPending
+        ? "Gerando de novo…"
+        : `Gerar de novo ${count === 1 ? "a que" : `as ${count} que`} a Shopee não terminou`}
+    </Button>
+  );
+}
+
+function FailureList({
+  failures,
+  orderNumbers,
+}: {
+  failures: readonly Extract<LabelItemResult, { printed: false }>[];
+  orderNumbers: ReadonlyMap<string, string>;
+}) {
+  if (failures.length === 0) {
+    return null;
+  }
+  return (
+    <ul className="space-y-1">
+      {failures.map((failure) => (
+        <li key={failure.shipmentId}>
+          <span className="font-medium">
+            Pedido {orderNumbers.get(failure.shipmentId) ?? failure.shipmentId}:
+          </span>{" "}
+          {failure.reason}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
- * After a batch print: one file per reseller store to open or download, and, for each order whose
- * label did not come, the reason ("not released yet" is the most common).
+ * After a batch print: the PDFs to open (one, or one per carrier) and the ZPLs to save; for each
+ * order whose label did not come, the reason; and, when Shopee was still making some, a button
+ * that asks for those again. Each round of "make again" adds its own files.
  */
 export function BatchLabelsResult({
-  report,
+  supplierId,
+  rounds,
+  layout,
   orderNumbers,
+  onRenewed,
   onDismiss,
 }: {
-  report: BatchLabelsReport;
+  supplierId: string;
+  rounds: readonly BatchLabelsReport[];
+  layout: LabelLayout;
   orderNumbers: ReadonlyMap<string, string>;
+  onRenewed: (report: BatchLabelsReport) => void;
   onDismiss: () => void;
 }) {
-  const failures = report.results.flatMap((result) => (result.printed ? [] : [result]));
+  const results = latestResults(rounds);
+  const failures = results.flatMap((result) => (result.printed ? [] : [result]));
+  const printedCount = results.length - failures.length;
   const allPrinted = failures.length === 0;
-  const shownIcon = allPrinted ? CheckCircleIcon : CloseCircleIcon;
   return (
     <output className="block">
       <Alert variant={allPrinted ? "default" : "destructive"}>
-        <Icon icon={shownIcon} aria-hidden="true" />
+        <Icon icon={allPrinted ? CheckCircleIcon : CloseCircleIcon} aria-hidden="true" />
         <AlertTitle>
-          {report.printedCount}{" "}
-          {report.printedCount === 1 ? "etiqueta pronta" : "etiquetas prontas"}
+          {printedCount} {printedCount === 1 ? "etiqueta pronta" : "etiquetas prontas"}
           {allPrinted
             ? ""
-            : `, ${report.failedCount} não ${report.failedCount === 1 ? "veio" : "vieram"}`}
+            : `, ${failures.length} não ${failures.length === 1 ? "veio" : "vieram"}`}
         </AlertTitle>
         <AlertDescription className="space-y-3">
-          <LabelFiles files={report.files} />
-          {failures.length === 0 ? null : (
-            <ul className="space-y-1">
-              {failures.map((failure) => (
-                <li key={failure.shipmentId}>
-                  <span className="font-medium">
-                    Pedido {orderNumbers.get(failure.shipmentId) ?? failure.shipmentId}:
-                  </span>{" "}
-                  {failure.reason}
-                </li>
-              ))}
-            </ul>
-          )}
-          <Button size="sm" variant="outline" onClick={onDismiss}>
-            Fechar
-          </Button>
+          {rounds.map((round, index) => (
+            // Rounds only grow at the end, so the position names each one for good.
+            <LabelFiles key={index} files={round.files} layout={layout} renewed={index > 0} />
+          ))}
+          <FailureList failures={failures} orderNumbers={orderNumbers} />
+          <div className="flex flex-wrap gap-2">
+            <RenewButton
+              supplierId={supplierId}
+              shipmentIds={stillPreparingShipments(failures)}
+              onRenewed={onRenewed}
+            />
+            <Button size="sm" variant="outline" onClick={onDismiss}>
+              Fechar
+            </Button>
+          </div>
         </AlertDescription>
       </Alert>
     </output>
