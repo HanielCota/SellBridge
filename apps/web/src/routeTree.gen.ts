@@ -127,6 +127,7 @@ import { Route as ApiDevV1DocsRouteImport } from './routes/api/dev/v1/docs'
 import { Route as ApiDevV1EntryLinksRouteImport } from './routes/api/dev/v1/entry-links'
 import { Route as ApiDevV1MeRouteImport } from './routes/api/dev/v1/me'
 import { Route as ApiDevV1OpenapiDotjsonRouteImport } from './routes/api/dev/v1/openapi[.]json'
+import { Route as ApiDevV1WebhookEndpointRouteImport } from './routes/api/dev/v1/webhook-endpoint'
 import { Route as ApiDevolucoesClaimIdMotivoRouteImport } from './routes/api/devolucoes/$claimId/motivo'
 import { Route as ApiDevolucoesClaimIdRespostaRouteImport } from './routes/api/devolucoes/$claimId/resposta'
 import { Route as ApiDevolucoesFotosPhotoIdRouteImport } from './routes/api/devolucoes/fotos/$photoId'
@@ -163,6 +164,7 @@ import { Route as AppAdminFornecedoresAprovacaoIndexRouteImport } from './routes
 import { Route as ApiAdminChamadosTicketIdMensagensRouteImport } from './routes/api/admin/chamados/$ticketId/mensagens'
 import { Route as ApiDevV1AccountsIndexRouteImport } from './routes/api/dev/v1/accounts/index'
 import { Route as ApiDevV1OrganizationsIndexRouteImport } from './routes/api/dev/v1/organizations/index'
+import { Route as ApiDevV1ShopeeConnectionsIndexRouteImport } from './routes/api/dev/v1/shopee-connections/index'
 import { Route as ApiDevV1StoreSetupsIndexRouteImport } from './routes/api/dev/v1/store-setups/index'
 import { Route as ApiDevV1StoreSetupsSetupIdRouteImport } from './routes/api/dev/v1/store-setups/$setupId'
 import { Route as ApiDevV1SuppliersIndexRouteImport } from './routes/api/dev/v1/suppliers/index'
@@ -811,6 +813,11 @@ const ApiDevV1OpenapiDotjsonRoute = ApiDevV1OpenapiDotjsonRouteImport.update({
   path: '/api/dev/v1/openapi.json',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiDevV1WebhookEndpointRoute = ApiDevV1WebhookEndpointRouteImport.update({
+  id: '/api/dev/v1/webhook-endpoint',
+  path: '/api/dev/v1/webhook-endpoint',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiDevolucoesClaimIdMotivoRoute =
   ApiDevolucoesClaimIdMotivoRouteImport.update({
     id: '/api/devolucoes/$claimId/motivo',
@@ -1017,6 +1024,12 @@ const ApiDevV1OrganizationsIndexRoute =
   ApiDevV1OrganizationsIndexRouteImport.update({
     id: '/api/dev/v1/organizations/',
     path: '/api/dev/v1/organizations/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiDevV1ShopeeConnectionsIndexRoute =
+  ApiDevV1ShopeeConnectionsIndexRouteImport.update({
+    id: '/api/dev/v1/shopee-connections/',
+    path: '/api/dev/v1/shopee-connections/',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiDevV1StoreSetupsIndexRoute =
@@ -1311,6 +1324,7 @@ export interface FileRoutesByFullPath {
   '/api/dev/v1/entry-links': typeof ApiDevV1EntryLinksRoute
   '/api/dev/v1/me': typeof ApiDevV1MeRoute
   '/api/dev/v1/openapi.json': typeof ApiDevV1OpenapiDotjsonRoute
+  '/api/dev/v1/webhook-endpoint': typeof ApiDevV1WebhookEndpointRoute
   '/api/devolucoes/$claimId/motivo': typeof ApiDevolucoesClaimIdMotivoRoute
   '/api/devolucoes/$claimId/resposta': typeof ApiDevolucoesClaimIdRespostaRoute
   '/api/devolucoes/fotos/$photoId': typeof ApiDevolucoesFotosPhotoIdRoute
@@ -1362,6 +1376,7 @@ export interface FileRoutesByFullPath {
   '/admin/fornecedores/aprovacao/': typeof AppAdminFornecedoresAprovacaoIndexRoute
   '/api/dev/v1/accounts/': typeof ApiDevV1AccountsIndexRoute
   '/api/dev/v1/organizations/': typeof ApiDevV1OrganizationsIndexRoute
+  '/api/dev/v1/shopee-connections/': typeof ApiDevV1ShopeeConnectionsIndexRoute
   '/api/dev/v1/store-setups/': typeof ApiDevV1StoreSetupsIndexRoute
   '/api/dev/v1/suppliers/': typeof ApiDevV1SuppliersIndexRoute
   '/api/v1/catalog/products/': typeof ApiV1CatalogProductsIndexRoute
@@ -1491,6 +1506,7 @@ export interface FileRoutesByTo {
   '/api/dev/v1/entry-links': typeof ApiDevV1EntryLinksRoute
   '/api/dev/v1/me': typeof ApiDevV1MeRoute
   '/api/dev/v1/openapi.json': typeof ApiDevV1OpenapiDotjsonRoute
+  '/api/dev/v1/webhook-endpoint': typeof ApiDevV1WebhookEndpointRoute
   '/api/devolucoes/$claimId/motivo': typeof ApiDevolucoesClaimIdMotivoRoute
   '/api/devolucoes/$claimId/resposta': typeof ApiDevolucoesClaimIdRespostaRoute
   '/api/devolucoes/fotos/$photoId': typeof ApiDevolucoesFotosPhotoIdRoute
@@ -1542,6 +1558,7 @@ export interface FileRoutesByTo {
   '/admin/fornecedores/aprovacao': typeof AppAdminFornecedoresAprovacaoIndexRoute
   '/api/dev/v1/accounts': typeof ApiDevV1AccountsIndexRoute
   '/api/dev/v1/organizations': typeof ApiDevV1OrganizationsIndexRoute
+  '/api/dev/v1/shopee-connections': typeof ApiDevV1ShopeeConnectionsIndexRoute
   '/api/dev/v1/store-setups': typeof ApiDevV1StoreSetupsIndexRoute
   '/api/dev/v1/suppliers': typeof ApiDevV1SuppliersIndexRoute
   '/api/v1/catalog/products': typeof ApiV1CatalogProductsIndexRoute
@@ -1678,6 +1695,7 @@ export interface FileRoutesById {
   '/api/dev/v1/entry-links': typeof ApiDevV1EntryLinksRoute
   '/api/dev/v1/me': typeof ApiDevV1MeRoute
   '/api/dev/v1/openapi.json': typeof ApiDevV1OpenapiDotjsonRoute
+  '/api/dev/v1/webhook-endpoint': typeof ApiDevV1WebhookEndpointRoute
   '/api/devolucoes/$claimId/motivo': typeof ApiDevolucoesClaimIdMotivoRoute
   '/api/devolucoes/$claimId/resposta': typeof ApiDevolucoesClaimIdRespostaRoute
   '/api/devolucoes/fotos/$photoId': typeof ApiDevolucoesFotosPhotoIdRoute
@@ -1729,6 +1747,7 @@ export interface FileRoutesById {
   '/_app/admin/fornecedores/aprovacao/': typeof AppAdminFornecedoresAprovacaoIndexRoute
   '/api/dev/v1/accounts/': typeof ApiDevV1AccountsIndexRoute
   '/api/dev/v1/organizations/': typeof ApiDevV1OrganizationsIndexRoute
+  '/api/dev/v1/shopee-connections/': typeof ApiDevV1ShopeeConnectionsIndexRoute
   '/api/dev/v1/store-setups/': typeof ApiDevV1StoreSetupsIndexRoute
   '/api/dev/v1/suppliers/': typeof ApiDevV1SuppliersIndexRoute
   '/api/v1/catalog/products/': typeof ApiV1CatalogProductsIndexRoute
@@ -1864,6 +1883,7 @@ export interface FileRouteTypes {
     | '/api/dev/v1/entry-links'
     | '/api/dev/v1/me'
     | '/api/dev/v1/openapi.json'
+    | '/api/dev/v1/webhook-endpoint'
     | '/api/devolucoes/$claimId/motivo'
     | '/api/devolucoes/$claimId/resposta'
     | '/api/devolucoes/fotos/$photoId'
@@ -1915,6 +1935,7 @@ export interface FileRouteTypes {
     | '/admin/fornecedores/aprovacao/'
     | '/api/dev/v1/accounts/'
     | '/api/dev/v1/organizations/'
+    | '/api/dev/v1/shopee-connections/'
     | '/api/dev/v1/store-setups/'
     | '/api/dev/v1/suppliers/'
     | '/api/v1/catalog/products/'
@@ -2044,6 +2065,7 @@ export interface FileRouteTypes {
     | '/api/dev/v1/entry-links'
     | '/api/dev/v1/me'
     | '/api/dev/v1/openapi.json'
+    | '/api/dev/v1/webhook-endpoint'
     | '/api/devolucoes/$claimId/motivo'
     | '/api/devolucoes/$claimId/resposta'
     | '/api/devolucoes/fotos/$photoId'
@@ -2095,6 +2117,7 @@ export interface FileRouteTypes {
     | '/admin/fornecedores/aprovacao'
     | '/api/dev/v1/accounts'
     | '/api/dev/v1/organizations'
+    | '/api/dev/v1/shopee-connections'
     | '/api/dev/v1/store-setups'
     | '/api/dev/v1/suppliers'
     | '/api/v1/catalog/products'
@@ -2230,6 +2253,7 @@ export interface FileRouteTypes {
     | '/api/dev/v1/entry-links'
     | '/api/dev/v1/me'
     | '/api/dev/v1/openapi.json'
+    | '/api/dev/v1/webhook-endpoint'
     | '/api/devolucoes/$claimId/motivo'
     | '/api/devolucoes/$claimId/resposta'
     | '/api/devolucoes/fotos/$photoId'
@@ -2281,6 +2305,7 @@ export interface FileRouteTypes {
     | '/_app/admin/fornecedores/aprovacao/'
     | '/api/dev/v1/accounts/'
     | '/api/dev/v1/organizations/'
+    | '/api/dev/v1/shopee-connections/'
     | '/api/dev/v1/store-setups/'
     | '/api/dev/v1/suppliers/'
     | '/api/v1/catalog/products/'
@@ -2348,6 +2373,7 @@ export interface RootRouteChildren {
   ApiDevV1EntryLinksRoute: typeof ApiDevV1EntryLinksRoute
   ApiDevV1MeRoute: typeof ApiDevV1MeRoute
   ApiDevV1OpenapiDotjsonRoute: typeof ApiDevV1OpenapiDotjsonRoute
+  ApiDevV1WebhookEndpointRoute: typeof ApiDevV1WebhookEndpointRoute
   ApiDevolucoesClaimIdMotivoRoute: typeof ApiDevolucoesClaimIdMotivoRoute
   ApiDevolucoesClaimIdRespostaRoute: typeof ApiDevolucoesClaimIdRespostaRoute
   ApiDevolucoesFotosPhotoIdRoute: typeof ApiDevolucoesFotosPhotoIdRoute
@@ -2388,6 +2414,7 @@ export interface RootRouteChildren {
   ApiV1WebhookEndpointsEndpointIdDeliveriesRoute: typeof ApiV1WebhookEndpointsEndpointIdDeliveriesRoute
   ApiDevV1AccountsIndexRoute: typeof ApiDevV1AccountsIndexRoute
   ApiDevV1OrganizationsIndexRoute: typeof ApiDevV1OrganizationsIndexRoute
+  ApiDevV1ShopeeConnectionsIndexRoute: typeof ApiDevV1ShopeeConnectionsIndexRoute
   ApiDevV1StoreSetupsIndexRoute: typeof ApiDevV1StoreSetupsIndexRoute
   ApiDevV1SuppliersIndexRoute: typeof ApiDevV1SuppliersIndexRoute
   ApiV1CatalogProductsIndexRoute: typeof ApiV1CatalogProductsIndexRoute
@@ -3239,6 +3266,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiDevV1OpenapiDotjsonRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/dev/v1/webhook-endpoint': {
+      id: '/api/dev/v1/webhook-endpoint'
+      path: '/api/dev/v1/webhook-endpoint'
+      fullPath: '/api/dev/v1/webhook-endpoint'
+      preLoaderRoute: typeof ApiDevV1WebhookEndpointRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/devolucoes/$claimId/motivo': {
       id: '/api/devolucoes/$claimId/motivo'
       path: '/api/devolucoes/$claimId/motivo'
@@ -3489,6 +3523,13 @@ declare module '@tanstack/react-router' {
       path: '/api/dev/v1/organizations'
       fullPath: '/api/dev/v1/organizations/'
       preLoaderRoute: typeof ApiDevV1OrganizationsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/dev/v1/shopee-connections/': {
+      id: '/api/dev/v1/shopee-connections/'
+      path: '/api/dev/v1/shopee-connections'
+      fullPath: '/api/dev/v1/shopee-connections/'
+      preLoaderRoute: typeof ApiDevV1ShopeeConnectionsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/dev/v1/store-setups/': {
@@ -3995,6 +4036,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiDevV1EntryLinksRoute: ApiDevV1EntryLinksRoute,
   ApiDevV1MeRoute: ApiDevV1MeRoute,
   ApiDevV1OpenapiDotjsonRoute: ApiDevV1OpenapiDotjsonRoute,
+  ApiDevV1WebhookEndpointRoute: ApiDevV1WebhookEndpointRoute,
   ApiDevolucoesClaimIdMotivoRoute: ApiDevolucoesClaimIdMotivoRoute,
   ApiDevolucoesClaimIdRespostaRoute: ApiDevolucoesClaimIdRespostaRoute,
   ApiDevolucoesFotosPhotoIdRoute: ApiDevolucoesFotosPhotoIdRoute,
@@ -4041,6 +4083,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiV1WebhookEndpointsEndpointIdDeliveriesRoute,
   ApiDevV1AccountsIndexRoute: ApiDevV1AccountsIndexRoute,
   ApiDevV1OrganizationsIndexRoute: ApiDevV1OrganizationsIndexRoute,
+  ApiDevV1ShopeeConnectionsIndexRoute: ApiDevV1ShopeeConnectionsIndexRoute,
   ApiDevV1StoreSetupsIndexRoute: ApiDevV1StoreSetupsIndexRoute,
   ApiDevV1SuppliersIndexRoute: ApiDevV1SuppliersIndexRoute,
   ApiV1CatalogProductsIndexRoute: ApiV1CatalogProductsIndexRoute,
