@@ -102,7 +102,7 @@ export function GridFillForm({
       <Button
         type="submit"
         variant="secondary"
-        className="w-full sm:w-auto sm:justify-self-start"
+        className="w-full disabled:pointer-events-auto disabled:hover:bg-muted sm:w-auto sm:justify-self-start"
         disabled={empty || combinationCount === 0}
       >
         {combinationCount === 1

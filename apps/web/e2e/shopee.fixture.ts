@@ -217,6 +217,8 @@ function downloadedLabels(orderNumbers: readonly string[]): Response {
 
 /** A title with this word goes to an electronics category, where Shopee's radio question is open. */
 export const E2E_SHOPEE_ELECTRONIC_WORD = "fone";
+/** A title with this word gets no category suggestion, as the Shopee sandbox answers every title. */
+export const E2E_SHOPEE_NO_CATEGORY_WORD = "semcategoria";
 const HOME_LEAF_ID = 100_021;
 const AUDIO_LEAF_ID = 100_031;
 const RADIO_FREQUENCY_ATTRIBUTE = {
@@ -274,6 +276,10 @@ function catalogAnswer(url: URL): Response | null {
     return success({ image_info: { image_id: "e2e-cover" } });
   }
   if (url.pathname === "/api/v2/product/category_recommend") {
+    const title = (url.searchParams.get("item_name") ?? "").toLowerCase();
+    if (title.includes(E2E_SHOPEE_NO_CATEGORY_WORD)) {
+      return success({ category_id: [] });
+    }
     return success({ category_id: [recommendedLeaf(url)] });
   }
   if (url.pathname === "/api/v2/product/get_category") {

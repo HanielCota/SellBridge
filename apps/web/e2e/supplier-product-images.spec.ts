@@ -2,14 +2,16 @@ import { expect, request, test } from "@playwright/test";
 import { suppliers } from "@sellbridge/database/schema";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { ADMIN_USER, signIn } from "./helpers";
+import { ADMIN_USER, gotoHydrated, signIn } from "./helpers";
 import { e2eDatabase } from "./database";
+import { giveTestBrand, supplierAccounts } from "./supplier-accounts";
 
 /**
  * Product photos sent from the device: stored under the supplier and served on a public link,
  * because the marketplaces fetch a listing's photos without a session.
  */
 const database = e2eDatabase();
+const accounts = supplierAccounts(database);
 let supplierId = "";
 
 /** A valid 1×1 PNG: the server checks the file's signature and dimensions, not its name. */
@@ -35,8 +37,27 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  await accounts.removeAll();
   await database.delete(suppliers).where(eq(suppliers.id, supplierId));
   await database.$client.end();
+});
+
+test("a área tracejada aceita uma foto arrastada", async ({ page }) => {
+  const email = await accounts.signUp(page, "Fornecedor com foto arrastada");
+  await giveTestBrand(database, email, "Marca com foto arrastada");
+  await gotoHydrated(page, "/fornecedor/painel/produtos?product=novo");
+  await page
+    .getByRole("navigation", { name: "Etapas do cadastro" })
+    .getByRole("button", { name: /Imagens/ })
+    .click();
+
+  const preview = page.getByText("As imagens enviadas ou adicionadas por link aparecem aqui.");
+  await preview.drop({ files: { name: "foto.png", mimeType: "image/png", buffer: PIXEL_PNG } });
+
+  const photo = page.getByRole("list", { name: "Imagens do produto" }).getByRole("img");
+  await expect(photo).toHaveAttribute("src", /\/api\/produtos\/imagens\//);
+  await expect(photo).toBeVisible();
+  await expect(preview).toHaveCount(0);
 });
 
 test("a foto enviada do dispositivo ganha um link público", async ({ page }) => {
