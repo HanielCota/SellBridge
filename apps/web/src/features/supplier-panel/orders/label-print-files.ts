@@ -1,3 +1,4 @@
+import { errorMessage } from "@/lib/errors";
 import type { BatchLabelsReport, LabelFile, LabelItemResult } from "./batch-labels";
 
 /**
@@ -40,6 +41,46 @@ export function mergedReport(reports: readonly BatchLabelsReport[]): BatchLabels
   }
   const printedCount = results.filter((result) => result.printed).length;
   return { files, results, printedCount, failedCount: results.length - printedCount };
+}
+
+function unansweredReport(shipmentIds: readonly string[], reason: string): BatchLabelsReport {
+  return {
+    files: [],
+    results: shipmentIds.map((shipmentId) => ({ shipmentId, printed: false, reason })),
+    printedCount: 0,
+    failedCount: shipmentIds.length,
+  };
+}
+
+/**
+ * Sends the orders `LABEL_CHUNK_SIZE` at a time and merges the answers. A failed call stops the
+ * run: its orders and the ones not sent yet come back refused with the reason, so the labels
+ * the earlier calls already emitted (and recorded as printed) still reach the supplier. When
+ * the first call fails nothing was printed, and the error goes up as it is.
+ */
+export async function printLabelsInChunks(
+  shipmentIds: readonly string[],
+  printChunk: (chunk: string[]) => Promise<BatchLabelsReport>,
+  onProgress: (finished: number) => void,
+): Promise<BatchLabelsReport> {
+  const chunks = chunked(shipmentIds, LABEL_CHUNK_SIZE);
+  const reports: BatchLabelsReport[] = [];
+  let finished = 0;
+  for (const [index, chunk] of chunks.entries()) {
+    try {
+      reports.push(await printChunk(chunk));
+    } catch (error) {
+      if (reports.length === 0) {
+        throw error;
+      }
+      reports.push(unansweredReport(chunks.slice(index).flat(), errorMessage(error)));
+      onProgress(shipmentIds.length);
+      break;
+    }
+    finished += chunk.length;
+    onProgress(finished);
+  }
+  return mergedReport(reports);
 }
 
 function carrierOf(file: LabelFile): string {

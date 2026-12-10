@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import type { LabelFile } from "./batch-labels";
-import { chunked, mergedReport, pdfGroups, stillPreparingShipments } from "./label-print-files";
+import type { BatchLabelsReport, LabelFile } from "./batch-labels";
+import {
+  chunked,
+  mergedReport,
+  pdfGroups,
+  printLabelsInChunks,
+  stillPreparingShipments,
+} from "./label-print-files";
 
 function file(overrides: Partial<LabelFile>): LabelFile {
   return {
@@ -103,5 +109,66 @@ describe("stillPreparingShipments", () => {
     ]);
 
     expect(ids).toEqual(["s2"]);
+  });
+});
+
+function printedReport(shipmentIds: readonly string[]): BatchLabelsReport {
+  return {
+    files: [file({ labelCount: shipmentIds.length })],
+    results: shipmentIds.map((shipmentId) => ({ shipmentId, printed: true as const })),
+    printedCount: shipmentIds.length,
+    failedCount: 0,
+  };
+}
+
+describe("printLabelsInChunks", () => {
+  it("keeps the labels of earlier calls when a later call fails", async () => {
+    const ids = Array.from({ length: 25 }, (_, index) => `s${index}`);
+    let calls = 0;
+    const printChunk = async (chunk: string[]) => {
+      calls += 1;
+      if (calls === 2) {
+        throw new Error("A Shopee demorou para responder.");
+      }
+      return printedReport(chunk);
+    };
+
+    const report = await printLabelsInChunks(ids, printChunk, () => undefined);
+
+    expect(calls).toBe(2);
+    expect(report.files).toHaveLength(1);
+    expect(report.printedCount).toBe(10);
+    expect(report.failedCount).toBe(15);
+    expect(report.results.map((result) => result.shipmentId)).toEqual(ids);
+    expect(report.results.at(-1)).toEqual({
+      shipmentId: "s24",
+      printed: false,
+      reason: "A Shopee demorou para responder.",
+    });
+  });
+
+  it("fails as a whole when the first call fails, since nothing was printed", async () => {
+    const failure = new Error("connection reset");
+
+    const run = printLabelsInChunks(
+      ["s1"],
+      async () => await Promise.reject(failure),
+      () => undefined,
+    );
+
+    await expect(run).rejects.toBe(failure);
+  });
+
+  it("reports the orders finished after every call", async () => {
+    const ids = Array.from({ length: 15 }, (_, index) => `s${index}`);
+    const finished: number[] = [];
+
+    await printLabelsInChunks(
+      ids,
+      async (chunk) => printedReport(chunk),
+      (count) => finished.push(count),
+    );
+
+    expect(finished).toEqual([10, 15]);
   });
 });

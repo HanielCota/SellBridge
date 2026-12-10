@@ -17,8 +17,7 @@ import {
 } from "./orders.functions";
 import { attentionCountsQueryOptions } from "@/features/navigation/navigation.queries";
 import { supplierOrdersKey } from "./orders.queries";
-import type { BatchLabelsReport } from "./batch-labels";
-import { chunked, LABEL_CHUNK_SIZE, mergedReport } from "./label-print-files";
+import { printLabelsInChunks } from "./label-print-files";
 
 /** One page of the supplier's queue, as the list function returns it. */
 export type SupplierOrdersPage = Awaited<
@@ -109,22 +108,20 @@ export function useBatchLabels(supplierId: string) {
       const startedAt = new Date();
       const counts = { total: input.shipmentIds.length, startedAt };
       setProgress({ ...counts, finished: 0, lastFinishedAt: null });
-      const reports: BatchLabelsReport[] = [];
       // One call after the other: each one is a run of marketplace calls of its own.
-      for (const shipmentIds of chunked(input.shipmentIds, LABEL_CHUNK_SIZE)) {
-        const report = await printSupplierLabelsFn({
-          data: {
-            supplierId,
-            shipmentIds,
-            format: input.format,
-            renewDocument: input.renewDocument,
-          },
-        });
-        reports.push(report);
-        const finished = reports.reduce((total, done) => total + done.results.length, 0);
-        setProgress({ ...counts, finished, lastFinishedAt: new Date() });
-      }
-      return mergedReport(reports);
+      return await printLabelsInChunks(
+        input.shipmentIds,
+        async (shipmentIds) =>
+          await printSupplierLabelsFn({
+            data: {
+              supplierId,
+              shipmentIds,
+              format: input.format,
+              renewDocument: input.renewDocument,
+            },
+          }),
+        (finished) => setProgress({ ...counts, finished, lastFinishedAt: new Date() }),
+      );
     },
     onSettled: async () => {
       setProgress(null);
