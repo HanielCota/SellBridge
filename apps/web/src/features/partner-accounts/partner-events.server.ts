@@ -1,5 +1,5 @@
 import type { DatabaseExecutor } from "@sellbridge/database/client";
-import { logger } from "@sellbridge/shared/logger";
+import { enqueuePartnerEvent } from "@/features/partner-webhooks/enqueue.server";
 
 /** The account events of the Loja Pronta contract (section 3). */
 export type PartnerAccountEventType =
@@ -18,10 +18,5 @@ export type EnqueuePartnerEvent = (
   event: PartnerAccountEvent,
 ) => Promise<void>;
 
-/**
- * Stands in for `enqueuePartnerEvent` until the partner webhooks feature lands; then this becomes
- * a re-export of it. Logs only the event type, never the subject or data.
- */
-export const enqueuePartnerAccountEvent: EnqueuePartnerEvent = async (_executor, event) => {
-  logger.info("partner_accounts.event_not_delivered", { type: event.type });
-};
+/** Writes the account event to the partner webhook outbox, in the caller's transaction. */
+export const enqueuePartnerAccountEvent: EnqueuePartnerEvent = enqueuePartnerEvent;

@@ -92,6 +92,24 @@ describe("a shop selling several suppliers", () => {
     ).resolves.toBeUndefined();
   });
 
+  it("rolls the new supplier back when the surrounding setup fails", async () => {
+    const extra = await product("extra");
+    const failure = new Error("publication failed");
+
+    await expect(
+      database.transaction(async (transaction) => {
+        await addStoreSupplier(transaction, {
+          tenantId: tenants.tenantA,
+          storeConnectionId: storeId,
+          supplierId: extra.supplierId,
+        });
+        await assertStoresSellSupplier(transaction, tenants.tenantA, [storeId], extra.supplierId);
+        throw failure;
+      }),
+    ).rejects.toBe(failure);
+    expect(await supplierIdsOfStore()).not.toContain(extra.supplierId);
+  });
+
   it("refuses adding a supplier to a shop of another tenant", async () => {
     const third = await product("terceiro");
 

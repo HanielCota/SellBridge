@@ -152,7 +152,7 @@ async function linkStore(executor: DatabaseExecutor, input: AssignStoreSupplierI
  * @throws NOT_FOUND when the supplier is inactive or gone, or the shop is not the tenant's.
  */
 export async function addStoreSupplier(
-  database: Database,
+  database: DatabaseExecutor,
   input: AssignStoreSupplierInput,
 ): Promise<void> {
   await database.transaction(async (executor) => {

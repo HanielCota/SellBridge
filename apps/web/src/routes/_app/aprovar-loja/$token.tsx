@@ -44,6 +44,7 @@ const labels = {
   partial: "Concluído com pendências",
   expired: "Prazo de aprovação vencido",
   failed: "Falhou",
+  skipped: "Sem estoque",
 } as const;
 
 type Setup = Awaited<ReturnType<typeof openStoreSetup>>;

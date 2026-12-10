@@ -91,6 +91,7 @@ it("paginates by model and resolves retired combination IDs to the available gri
           description: "Bolsa de tecido",
           hasVariations: true,
           suggestedPriceCents: 2500,
+          stock: 8,
         },
       })),
     );

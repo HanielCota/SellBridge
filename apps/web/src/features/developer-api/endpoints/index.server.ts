@@ -31,6 +31,11 @@ import {
 import { getDeveloperCurrentTerms } from "./terms.server";
 import { getDeveloperTicket, listDeveloperTickets } from "./tickets.server";
 import { createDeveloperStoreSetup, getDeveloperStoreSetup } from "./store-setups.server";
+import { createDeveloperShopeeConnection } from "./shopee-connections.server";
+import {
+  deleteDeveloperWebhookEndpoint,
+  saveDeveloperWebhookEndpoint,
+} from "./webhook-endpoint.server";
 
 /**
  * Every developer operation, in the order another project meets them. A new endpoint must be
@@ -106,4 +111,7 @@ export const DEVELOPER_OPERATIONS: readonly DocumentedOperation<DeveloperScope>[
   documentBodyOperation(createDeveloperStoreSetup, { idempotencyKey: true }),
   documentBodyOperation(createDeveloperPartnerAccount, { idempotencyKey: true }),
   documentBodyOperation(recordDeveloperPartnerConsents, { idempotencyKey: true }),
+  documentBodyOperation(createDeveloperShopeeConnection, { idempotencyKey: true }),
+  documentBodyOperation(saveDeveloperWebhookEndpoint, { idempotencyKey: false }),
+  documentBodyOperation(deleteDeveloperWebhookEndpoint, { idempotencyKey: false }),
 ];
