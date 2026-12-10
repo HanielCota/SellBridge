@@ -13,8 +13,11 @@ import {
 } from "@sellbridge/shared/supplier-panel-orders-schema";
 import { isQueueTab } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
-import { ListToolbar } from "@/components/data/list-toolbar";
+import { useState, type ReactNode } from "react";
+import { FilterIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
+import { Button } from "@/components/ui/button";
+import { ListToolbar, TOOLBAR_BUTTON_CLASSES } from "@/components/data/list-toolbar";
 import { SearchInput } from "@/components/data/search-input";
 import { PeriodFilters, SEGMENT_LABELS } from "@/components/reports/period-filters";
 import { CHANNEL_LABELS } from "@/features/supplier-panel/orders/channel-labels";
@@ -287,6 +290,100 @@ const CLEARED_FILTERS: Partial<SupplierOrdersUrlSearch> = {
   page: 1,
 };
 
+/** One sliding row on a phone, so the filters never push the orders five rows down. */
+const FILTER_ROW_CLASSES =
+  "-mx-4 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 [&>*]:shrink-0";
+
+/** The menus kept on screen; the rest wait behind "Mais filtros". */
+const SHOWN_MENUS: ReadonlySet<MenuKey> = new Set(["channel"]);
+
+function SpecMenu({
+  spec,
+  search,
+  stores,
+  onChange,
+}: {
+  spec: MenuSpec;
+  search: SupplierOrdersUrlSearch;
+  stores: StoreList;
+  onChange: ChangeSearch;
+}) {
+  return (
+    <FilterMenu
+      label={spec.label}
+      options={spec.options}
+      value={spec.value ?? ALL}
+      defaultValue={ALL}
+      onChange={(picked) => onChange(patchFor(spec.key, picked, { search, stores }))}
+    />
+  );
+}
+
+/**
+ * The period and the channel always on screen, the other menus behind "Mais filtros" (open on
+ * its own when one of them filters), and the page's actions at the end of the row.
+ */
+function FilterRows({
+  specs,
+  search,
+  stores,
+  onChange,
+  action,
+}: {
+  specs: readonly MenuSpec[];
+  search: SupplierOrdersUrlSearch;
+  stores: StoreList;
+  onChange: ChangeSearch;
+  action?: ReactNode;
+}) {
+  const shown = specs.filter((spec) => SHOWN_MENUS.has(spec.key));
+  const more = specs.filter((spec) => !SHOWN_MENUS.has(spec.key));
+  const moreFiltering = more.filter((spec) => spec.value !== undefined).length;
+  const [open, setOpen] = useState(moreFiltering > 0);
+  const moreLabel = moreFiltering > 0 ? `Mais filtros (${moreFiltering})` : "Mais filtros";
+  return (
+    <>
+      <div className={FILTER_ROW_CLASSES}>
+        <ShipmentPeriodFilters search={search} onChange={onChange} />
+        {shown.map((spec) => (
+          <SpecMenu
+            key={spec.key}
+            spec={spec}
+            search={search}
+            stores={stores}
+            onChange={onChange}
+          />
+        ))}
+        <Button
+          variant="secondary"
+          className={TOOLBAR_BUTTON_CLASSES}
+          aria-expanded={open}
+          onClick={() => setOpen((current) => !current)}
+        >
+          <Icon icon={FilterIcon} aria-hidden="true" />
+          {open ? "Menos filtros" : moreLabel}
+        </Button>
+        {action === undefined ? null : (
+          <div className="flex items-center gap-2 md:ms-auto">{action}</div>
+        )}
+      </div>
+      {open ? (
+        <div className={FILTER_ROW_CLASSES}>
+          {more.map((spec) => (
+            <SpecMenu
+              key={spec.key}
+              spec={spec}
+              search={search}
+              stores={stores}
+              onChange={onChange}
+            />
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 /**
  * The top of the orders: the stages as blocks, the next step, then the search and the page's
  * actions, each filter as its own button that filters on the pick with the order last, and the
@@ -317,7 +414,6 @@ export function OrderFilters({
       <Stages supplierId={supplierId} search={search} onChange={onChange} />
       {nextStep}
       <ListToolbar
-        action={action}
         search={
           <SearchInput
             label="Buscar por pedido, rastreio, comprador, loja ou código"
@@ -327,24 +423,16 @@ export function OrderFilters({
             className="w-full"
           />
         }
-      />
-      {/* One sliding row on a phone, so the filters never push the orders five rows down. */}
-      <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 [&>*]:shrink-0">
-        <ShipmentPeriodFilters search={search} onChange={onChange} />
-        {specs.map((spec) => (
-          <FilterMenu
-            key={spec.key}
-            label={spec.label}
-            options={spec.options}
-            value={spec.value ?? ALL}
-            defaultValue={ALL}
-            onChange={(picked) =>
-              onChange(patchFor(spec.key, picked, { search, stores: allStores }))
-            }
-          />
-        ))}
+      >
         <SortChoice search={search} onChange={onChange} />
-      </div>
+      </ListToolbar>
+      <FilterRows
+        specs={specs}
+        search={search}
+        stores={allStores}
+        onChange={onChange}
+        action={action}
+      />
       <ActiveFilterChips
         chips={activeChips({ search, specs, stores: allStores, onChange })}
         onClearAll={() => onChange(CLEARED_FILTERS)}

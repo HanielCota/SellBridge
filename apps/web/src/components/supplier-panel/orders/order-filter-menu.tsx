@@ -137,21 +137,27 @@ export function ActiveFilterChips({
     return null;
   }
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="text-sm text-muted-foreground">Filtrando por:</span>
+    <div className="flex flex-wrap items-center gap-x-1 gap-y-0">
       {chips.map((chip) => (
+        // A 44px target around a small tinted chip, so it stays light to the eye and easy to tap.
         <button
           key={chip.key}
           type="button"
           onClick={chip.onRemove}
           aria-label={`Tirar o filtro ${chip.text}`}
-          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-selected px-3 text-sm font-medium text-selected-foreground transition-opacity outline-none hover:opacity-85 focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="group inline-flex min-h-11 items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          {chip.text}
-          <Icon icon={CloseIcon} aria-hidden="true" className="size-4" />
+          <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-sky-600/12 px-3 text-sm font-medium text-sky-800 transition-colors group-hover:bg-sky-600/20 dark:bg-sky-500/15 dark:text-sky-300 dark:group-hover:bg-sky-500/25">
+            {chip.text}
+            <Icon icon={CloseIcon} aria-hidden="true" className="size-3.5" />
+          </span>
         </button>
       ))}
-      <Button variant="ghost" className="h-11 rounded-xl px-3" onClick={onClearAll}>
+      <Button
+        variant="ghost"
+        className="h-11 rounded-xl px-3 text-muted-foreground"
+        onClick={onClearAll}
+      >
         Limpar filtros
       </Button>
     </div>
