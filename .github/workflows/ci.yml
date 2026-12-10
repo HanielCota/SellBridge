@@ -66,7 +66,8 @@ jobs:
 
   e2e-shards:
     name: Playwright shard ${{ matrix.shard }}/4
-    runs-on: ubuntu-latest
+    # Pin the OS used by Playwright dependency installation.
+    runs-on: ubuntu-24.04
     # Each shard provisions its own services, so it can run alongside checks.
     strategy:
       fail-fast: false
