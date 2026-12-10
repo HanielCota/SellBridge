@@ -1,6 +1,6 @@
 {
   "id": "dc3b7563-d2ae-48f3-a3a8-42a58da13b69",
-  "prevId": "f2016de6-ff41-48f5-98be-77d4089bd753",
+  "prevId": "7d1ab6ff-4a07-4b8b-a26f-e117c0a207fb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -670,20 +670,6 @@
         },
         "email_confirmation_required": {
           "name": "email_confirmation_required",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "must_change_password": {
-          "name": "must_change_password",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "uses_default_student_password": {
-          "name": "uses_default_student_password",
           "type": "boolean",
           "primaryKey": false,
           "notNull": true,

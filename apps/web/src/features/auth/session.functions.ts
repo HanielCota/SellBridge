@@ -79,8 +79,6 @@ export interface AppSession {
   teamOnly: boolean;
   /** Whether this person accepted the terms in force (item 26.a): the app asks first. */
   termsAccepted: boolean;
-  /** Still on Loja Pronta's provisional password: the app asks for her own before anything. */
-  mustChangePassword: boolean;
   /** The tab profile's contract: whether it must sign, and until when (contracts, section 1). */
   contract: SessionContract;
   /** The "Perguntas" page is on (BUYER_QUESTIONS_ENABLED): the menu shows it. */
@@ -126,7 +124,6 @@ export const getAppSession = createServerFn({ method: "GET" }).handler(
         ? new Date(session.session.expiresAt).toISOString()
         : null,
       termsAccepted,
-      mustChangePassword: session.user.mustChangePassword === true,
       contract,
       buyerQuestionsEnabled: buyerQuestionsEnabled(),
       isDeveloper: isDeveloperSession(
