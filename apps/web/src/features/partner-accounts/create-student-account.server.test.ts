@@ -3,7 +3,7 @@ import { discardNewStudentAccount } from "@sellbridge/database/repositories";
 import { member, organization, user } from "@sellbridge/database/schema";
 import { createTestDatabase } from "@sellbridge/database/testing";
 import { eq } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   createStudentAccountWith,
   type CreateStudentAccountSteps,
@@ -34,11 +34,28 @@ function stepsFailingAfterInsert(failure: Error) {
       });
       throw failure;
     },
+    sharedPassword: undefined,
+    addPassword: async () => {},
     findOwnedWorkspace: async () => null,
     discardAccount: async (userId) => discardNewStudentAccount(database, userId),
   };
   return { steps, stored };
 }
+
+type NewStudentUser = Parameters<CreateStudentAccountSteps["createUser"]>[0];
+
+function succeedingSteps(sharedPassword: string | undefined) {
+  return {
+    generateUserId: () => "student-id",
+    createUser: vi.fn<(newUser: NewStudentUser) => Promise<void>>(async () => {}),
+    sharedPassword,
+    addPassword: vi.fn<(userId: string, password: string) => Promise<void>>(async () => {}),
+    findOwnedWorkspace: async () => ({ tenantId: "workspace-id" }),
+    discardAccount: async () => {},
+  };
+}
+
+const student = { email: "aluna@example.com", name: "Maria Silva" };
 
 describe("createStudentAccountWith", () => {
   it("leaves no user and no workspace when a step fails after the user is stored", async () => {
@@ -59,5 +76,28 @@ describe("createStudentAccountWith", () => {
       .from(member)
       .where(eq(member.userId, stored.userId));
     expect([users, workspaces, members]).toEqual([[], [], []]);
+  });
+
+  it("starts the account with the provisional password, to be changed on first sign-in", async () => {
+    const sharedPassword = randomUUID();
+    const steps = succeedingSteps(sharedPassword);
+
+    await createStudentAccountWith(student, steps);
+
+    expect(steps.createUser).toHaveBeenCalledWith(
+      expect.objectContaining({ mustChangePassword: true, usesDefaultStudentPassword: true }),
+    );
+    expect(steps.addPassword).toHaveBeenCalledWith("student-id", sharedPassword);
+  });
+
+  it("starts the account without a password when the server has no provisional one", async () => {
+    const steps = succeedingSteps(undefined);
+
+    await createStudentAccountWith(student, steps);
+
+    expect(steps.createUser).toHaveBeenCalledWith(
+      expect.objectContaining({ mustChangePassword: false, usesDefaultStudentPassword: false }),
+    );
+    expect(steps.addPassword).not.toHaveBeenCalled();
   });
 });

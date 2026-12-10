@@ -155,6 +155,8 @@ describe("linkPartnerAccount", () => {
     expect(saved[0]?.link).toEqual({ userId: "user-existing", organizationId: "org-seller" });
     expect(saved[0]?.event.data).toEqual({ organizationId: "org-seller", via: "email" });
     expect(steps.findSellersByHolderCpf).not.toHaveBeenCalled();
+    // Only a new account gets the provisional password; an existing one keeps its own.
+    expect(steps.createStudentAccount).not.toHaveBeenCalled();
   });
 
   it("links the one seller workspace whose holder has the CPF and tells its owner", async () => {
@@ -168,6 +170,7 @@ describe("linkPartnerAccount", () => {
       userId: "owner-of-org-cpf",
       email: "antiga@x.com",
     });
+    expect(steps.createStudentAccount).not.toHaveBeenCalled();
   });
 
   it("keeps the link when the notice to the old owner fails", async () => {

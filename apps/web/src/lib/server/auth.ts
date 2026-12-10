@@ -2,6 +2,7 @@ import { schema } from "@sellbridge/database";
 import {
   isPendingTeamInvite,
   dropEmailSignUpPassword,
+  findPasswordOwner,
   promoteVerifiedOwner,
   recordTermsAcceptance,
   setOrganizationKind,
@@ -70,6 +71,8 @@ import {
 import { parseSignUpBody } from "./sign-up-body.ts";
 import { isLeakedPasswordCheckOn, leakedPasswordCheck } from "./leaked-password";
 import { lojaProntaBridge } from "../../features/auth/loja-pronta-bridge.server";
+import { verifyAccountPasswordWith } from "../../features/auth/verify-account-password.server";
+import { verifyPassword } from "better-auth/crypto";
 import {
   afterAccountDeletion,
   assertDeletionRequest,
@@ -636,6 +639,14 @@ export const auth = betterAuth({
     // The sign-up opens no session: the person confirms the e-mail first (`refuseUnconfirmedSession`).
     autoSignIn: false,
     onExistingUserSignUp: sendExistingAccountEmail,
+    password: {
+      verify: async (input) =>
+        verifyAccountPasswordWith(input, {
+          matchesHash: verifyPassword,
+          sharedPassword: environment.LOJA_PRONTA_STUDENT_DEFAULT_PASSWORD,
+          findOwner: async (passwordHash) => findPasswordOwner(database, passwordHash),
+        }),
+    },
   },
   emailVerification: {
     sendVerificationEmail,
@@ -655,6 +666,15 @@ export const auth = betterAuth({
         required: false,
         defaultValue: false,
         input: false,
+      },
+      // Loja Pronta student accounts (`student-password.ts`); never set by the client.
+      mustChangePassword: { type: "boolean", required: false, defaultValue: false, input: false },
+      usesDefaultStudentPassword: {
+        type: "boolean",
+        required: false,
+        defaultValue: false,
+        input: false,
+        returned: false,
       },
     },
     deleteUser: {

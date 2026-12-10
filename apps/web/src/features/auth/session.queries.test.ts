@@ -31,6 +31,7 @@ function sessionFor(profileSlug: string | null): AppSession {
     adminMode: false,
     teamOnly: false,
     termsAccepted: true,
+    mustChangePassword: false,
     contract: { standing: "not_required", deadline: null, blocksPanel: false },
     buyerQuestionsEnabled: false,
     isDeveloper: false,
