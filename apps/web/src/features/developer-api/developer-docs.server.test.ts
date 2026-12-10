@@ -28,6 +28,8 @@ describe("developer API manual", () => {
       "/store-setups",
       "/accounts",
       "/accounts/{subject}/consents",
+      "/shopee-connections",
+      "/webhook-endpoint",
     ];
 
     expect(new Set(paths).size).toBe(paths.length);
