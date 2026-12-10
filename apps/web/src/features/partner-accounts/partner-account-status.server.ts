@@ -1,0 +1,55 @@
+import {
+  findConnectedShopeeStore,
+  findLatestAcceptedTermsVersion,
+  findLinkedOwner,
+  findPartnerAccount,
+  findPublishAuthorizedAt,
+  type PartnerAccount,
+} from "@sellbridge/database/repositories";
+import { database } from "@/lib/server/database";
+import { subjectNotFound } from "./partner-consents.server";
+
+/** The public address of a Shopee Brasil shop. */
+export function shopeeShopUrl(shopId: string): string {
+  return `https://shopee.com.br/shop/${encodeURIComponent(shopId)}`;
+}
+
+export interface PartnerAccountStatus extends Omit<PartnerAccount, "supportTicketId"> {
+  termsVersion: string | null;
+  publishAuthorizedAt: Date | null;
+  shopeeStore: { storeId: string; shopId: string; shopUrl: string } | null;
+}
+
+/**
+ * Where a student stands, for Loja Pronta to recover after a missed event.
+ *
+ * @throws {ApiProblemError} `subject_not_found` when no account was decided for the subject.
+ */
+export async function readPartnerAccountStatus(subject: string): Promise<PartnerAccountStatus> {
+  const account = await findPartnerAccount(database, subject);
+  if (account === null) {
+    throw subjectNotFound();
+  }
+  const owner = await findLinkedOwner(database, subject);
+  if (owner === null) {
+    return {
+      outcome: account.outcome,
+      organizationId: account.organizationId,
+      termsVersion: null,
+      publishAuthorizedAt: null,
+      shopeeStore: null,
+    };
+  }
+  const [termsVersion, publishAuthorizedAt, store] = await Promise.all([
+    findLatestAcceptedTermsVersion(database, owner.userId),
+    findPublishAuthorizedAt(database, owner.organizationId),
+    findConnectedShopeeStore(database, owner.organizationId),
+  ]);
+  return {
+    outcome: account.outcome,
+    organizationId: owner.organizationId,
+    termsVersion,
+    publishAuthorizedAt,
+    shopeeStore: store === null ? null : { ...store, shopUrl: shopeeShopUrl(store.shopId) },
+  };
+}

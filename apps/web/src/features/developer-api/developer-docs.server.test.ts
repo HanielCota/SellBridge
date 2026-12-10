@@ -26,10 +26,22 @@ describe("developer API manual", () => {
       ...DEVELOPER_ENDPOINTS.map((endpoint) => endpoint.path),
       "/entry-links",
       "/store-setups",
+      "/accounts",
+      "/accounts/{subject}/consents",
     ];
 
     expect(new Set(paths).size).toBe(paths.length);
     expect(Object.keys(document.paths).toSorted()).toEqual(paths.toSorted());
+  });
+
+  it("documents the student in the path of the consents operation", () => {
+    const operation = document.paths["/accounts/{subject}/consents"]?.post;
+
+    expect(operation).toMatchObject({
+      parameters: expect.arrayContaining([
+        expect.objectContaining({ name: "subject", in: "path" }),
+      ]),
+    });
   });
 
   it("points requests at the developer API with developer keys", () => {

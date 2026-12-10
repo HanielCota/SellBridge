@@ -3,6 +3,11 @@ import type { z } from "zod";
 import { noInput as noBody } from "@/features/public-api/endpoint";
 import type { DocumentedOperation } from "@/features/public-api/openapi";
 import { type DeveloperBodyEndpoint, defaultBodyStatus } from "../developer-endpoint.server";
+import {
+  createDeveloperPartnerAccount,
+  getDeveloperPartnerAccount,
+  recordDeveloperPartnerConsents,
+} from "./accounts.server";
 import { createDeveloperEntryLinkEndpoint } from "./entry-links.server";
 import { getDeveloperMe } from "./me.server";
 import { getDeveloperOrderHistory } from "./order-history.server";
@@ -23,6 +28,7 @@ import {
   listDeveloperSupplierProducts,
   listDeveloperSuppliers,
 } from "./suppliers.server";
+import { getDeveloperCurrentTerms } from "./terms.server";
 import { getDeveloperTicket, listDeveloperTickets } from "./tickets.server";
 import { createDeveloperStoreSetup, getDeveloperStoreSetup } from "./store-setups.server";
 
@@ -50,6 +56,8 @@ export const DEVELOPER_ENDPOINTS = [
   listDeveloperTickets,
   getDeveloperTicket,
   getDeveloperStoreSetup,
+  getDeveloperPartnerAccount,
+  getDeveloperCurrentTerms,
 ];
 
 /** The endpoints as the manual describes them: the reads, then the entry link. */
@@ -96,4 +104,6 @@ export const DEVELOPER_OPERATIONS: readonly DocumentedOperation<DeveloperScope>[
   ...READ_OPERATIONS,
   documentBodyOperation(createDeveloperEntryLinkEndpoint, { idempotencyKey: false }),
   documentBodyOperation(createDeveloperStoreSetup, { idempotencyKey: true }),
+  documentBodyOperation(createDeveloperPartnerAccount, { idempotencyKey: true }),
+  documentBodyOperation(recordDeveloperPartnerConsents, { idempotencyKey: true }),
 ];
