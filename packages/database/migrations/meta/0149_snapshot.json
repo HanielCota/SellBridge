@@ -1,5 +1,5 @@
 {
-  "id": "72c4bec6-5c5e-4985-a96b-2120385e5ca5",
+  "id": "9c6fabd2-180e-4c47-b027-a33ebded45e0",
   "prevId": "fea6e635-16a0-4fd8-b80c-a655faebed46",
   "version": "7",
   "dialect": "postgresql",
@@ -14672,19 +14672,6 @@
         }
       },
       "foreignKeys": {
-        "partner_shopee_connections_developer_api_key_id_developer_api_keys_id_fk": {
-          "name": "partner_shopee_connections_developer_api_key_id_developer_api_keys_id_fk",
-          "tableFrom": "partner_shopee_connections",
-          "tableTo": "developer_api_keys",
-          "columnsFrom": [
-            "developer_api_key_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "partner_shopee_connections_organization_id_organization_id_fk": {
           "name": "partner_shopee_connections_organization_id_organization_id_fk",
           "tableFrom": "partner_shopee_connections",
@@ -14709,6 +14696,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "partner_shopee_connections_key_fk": {
+          "name": "partner_shopee_connections_key_fk",
+          "tableFrom": "partner_shopee_connections",
+          "tableTo": "developer_api_keys",
+          "columnsFrom": [
+            "developer_api_key_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -14866,19 +14866,6 @@
         }
       },
       "foreignKeys": {
-        "partner_webhook_deliveries_endpoint_id_partner_webhook_endpoints_id_fk": {
-          "name": "partner_webhook_deliveries_endpoint_id_partner_webhook_endpoints_id_fk",
-          "tableFrom": "partner_webhook_deliveries",
-          "tableTo": "partner_webhook_endpoints",
-          "columnsFrom": [
-            "endpoint_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
         "partner_webhook_deliveries_organization_id_organization_id_fk": {
           "name": "partner_webhook_deliveries_organization_id_organization_id_fk",
           "tableFrom": "partner_webhook_deliveries",
@@ -14890,6 +14877,19 @@
             "id"
           ],
           "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "partner_webhook_deliveries_endpoint_fk": {
+          "name": "partner_webhook_deliveries_endpoint_fk",
+          "tableFrom": "partner_webhook_deliveries",
+          "tableTo": "partner_webhook_endpoints",
+          "columnsFrom": [
+            "endpoint_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
           "onUpdate": "no action"
         }
       },
@@ -14961,8 +14961,8 @@
         }
       },
       "foreignKeys": {
-        "partner_webhook_endpoints_developer_api_key_id_developer_api_keys_id_fk": {
-          "name": "partner_webhook_endpoints_developer_api_key_id_developer_api_keys_id_fk",
+        "partner_webhook_endpoints_key_fk": {
+          "name": "partner_webhook_endpoints_key_fk",
           "tableFrom": "partner_webhook_endpoints",
           "tableTo": "developer_api_keys",
           "columnsFrom": [

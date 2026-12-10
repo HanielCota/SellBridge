@@ -1,4 +1,5 @@
 import {
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -20,15 +21,21 @@ export const partnerWebhookEndpoints = pgTable(
   "partner_webhook_endpoints",
   {
     id: uuid().primaryKey().defaultRandom(),
-    developerApiKeyId: uuid()
-      .notNull()
-      .references(() => developerApiKeys.id, { onDelete: "cascade" }),
+    developerApiKeyId: uuid().notNull(),
     url: text().notNull(),
     secretEnc: text().notNull(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [uniqueIndex("partner_webhook_endpoints_key_idx").on(table.developerApiKeyId)],
+  (table) => [
+    uniqueIndex("partner_webhook_endpoints_key_idx").on(table.developerApiKeyId),
+    // Named by hand: the generated name passes the 63 characters Postgres keeps.
+    foreignKey({
+      name: "partner_webhook_endpoints_key_fk",
+      columns: [table.developerApiKeyId],
+      foreignColumns: [developerApiKeys.id],
+    }).onDelete("cascade"),
+  ],
 );
 
 export const PARTNER_DELIVERY_STATUSES = ["pending", "delivered", "failed"] as const;
@@ -42,9 +49,7 @@ export const partnerWebhookDeliveries = pgTable(
   "partner_webhook_deliveries",
   {
     id: uuid().primaryKey().defaultRandom(),
-    endpointId: uuid()
-      .notNull()
-      .references(() => partnerWebhookEndpoints.id, { onDelete: "cascade" }),
+    endpointId: uuid().notNull(),
     type: text().notNull(),
     subject: text().notNull(),
     organizationId: text().references(() => organization.id, { onDelete: "set null" }),
@@ -62,6 +67,11 @@ export const partnerWebhookDeliveries = pgTable(
     index("partner_webhook_deliveries_due_idx").on(table.status, table.nextAttemptAt),
     index("partner_webhook_deliveries_endpoint_idx").on(table.endpointId),
     index("partner_webhook_deliveries_organization_idx").on(table.organizationId),
+    foreignKey({
+      name: "partner_webhook_deliveries_endpoint_fk",
+      columns: [table.endpointId],
+      foreignColumns: [partnerWebhookEndpoints.id],
+    }).onDelete("cascade"),
   ],
 );
 
@@ -85,9 +95,7 @@ export const partnerShopeeConnections = pgTable(
   "partner_shopee_connections",
   {
     id: uuid().primaryKey().defaultRandom(),
-    developerApiKeyId: uuid()
-      .notNull()
-      .references(() => developerApiKeys.id, { onDelete: "cascade" }),
+    developerApiKeyId: uuid().notNull(),
     subject: text().notNull(),
     organizationId: text()
       .notNull()
@@ -108,5 +116,10 @@ export const partnerShopeeConnections = pgTable(
     index("partner_shopee_connections_organization_idx").on(table.organizationId),
     index("partner_shopee_connections_key_idx").on(table.developerApiKeyId),
     index("partner_shopee_connections_store_idx").on(table.storeId),
+    foreignKey({
+      name: "partner_shopee_connections_key_fk",
+      columns: [table.developerApiKeyId],
+      foreignColumns: [developerApiKeys.id],
+    }).onDelete("cascade"),
   ],
 );
