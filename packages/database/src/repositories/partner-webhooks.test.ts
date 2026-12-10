@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   developerApiKeys,
   member,
   partnerAccounts,
   partnerWebhookDeliveries,
+  partnerWebhookEndpoints,
 } from "../schema/index.ts";
 import { createTestDatabase, createTestTenants, createTestUsers } from "../testing/fixtures.ts";
 import { createDeveloperApiKey } from "./developer-api-keys.ts";
@@ -37,13 +38,13 @@ function first(ids: readonly string[]): string {
   return id;
 }
 
-async function newKey(): Promise<string> {
+async function newKey(ownerId = first(users.ids)): Promise<string> {
   const key = await createDeveloperApiKey(database, {
     name: "Loja Pronta",
     prefix: `sb_dev_${randomUUID().slice(0, 8)}`,
     secretHash: randomUUID(),
     scopes: ["webhooks:manage"],
-    createdByUserId: first(users.ids),
+    createdByUserId: ownerId,
     expiresAt: new Date("2027-11-25T00:00:00Z"),
   });
   keyIds.push(key.id);
@@ -57,7 +58,7 @@ function newSubject(): string {
 }
 
 beforeAll(async () => {
-  users = await createTestUsers(database, 1);
+  users = await createTestUsers(database, 2);
   tenants = await createTestTenants(database, 1);
   await database.insert(member).values({
     id: randomUUID(),
@@ -164,6 +165,57 @@ describe("findPartnerEndpointForSubject", () => {
 
     expect(bySubject?.id).not.toBe(saved.id);
     expect(byKey?.id).not.toBe(saved.id);
+  });
+
+  it("sends to the endpoint of a newer key of the same partner", async () => {
+    const oldKeyId = await newKey();
+    const newKeyId = await newKey();
+    const subject = newSubject();
+    const saved = await savePartnerWebhookEndpoint(database, {
+      developerApiKeyId: newKeyId,
+      url: "https://rotated.example/events",
+      secretEnc: "secret",
+      now: new Date(),
+    });
+    await database.insert(partnerAccounts).values({
+      subject,
+      outcome: "created",
+      organizationId: first(tenants.ids),
+      developerApiKeyId: oldKeyId,
+    });
+
+    const endpoint = await findPartnerEndpointForSubject(database, subject, null);
+
+    expect(endpoint?.id).toBe(saved.id);
+  });
+
+  it("keeps another partner's student events away from the only endpoint", async () => {
+    await database
+      .delete(partnerWebhookEndpoints)
+      .where(inArray(partnerWebhookEndpoints.developerApiKeyId, keyIds));
+    const firstPartnerKeyId = await newKey();
+    await savePartnerWebhookEndpoint(database, {
+      developerApiKeyId: firstPartnerKeyId,
+      url: "https://first-partner.example/events",
+      secretEnc: "secret",
+      now: new Date(),
+    });
+    const secondOwnerId = users.ids[1];
+    if (secondOwnerId === undefined) {
+      throw new Error("No second test user");
+    }
+    const secondPartnerKeyId = await newKey(secondOwnerId);
+    const subject = newSubject();
+    await database.insert(partnerAccounts).values({
+      subject,
+      outcome: "created",
+      organizationId: first(tenants.ids),
+      developerApiKeyId: secondPartnerKeyId,
+    });
+
+    const endpoint = await findPartnerEndpointForSubject(database, subject, null);
+
+    expect(endpoint).toBeNull();
   });
 });
 

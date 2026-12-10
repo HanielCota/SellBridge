@@ -1,4 +1,5 @@
-import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import type { Database, DatabaseExecutor } from "../client.ts";
 import {
   developerApiKeys,
@@ -82,16 +83,19 @@ export async function deletePartnerWebhookEndpoint(
   return deleted.length > 0;
 }
 
-/**
- * The endpoint that receives a student's events: the one of the key that linked her account,
- * else the only endpoint there is (Loja Pronta is the single partner). Null when none applies.
- */
 // A revoked key's endpoint stops receiving events.
 const activeKeyOfEndpoint = and(
   eq(developerApiKeys.id, partnerWebhookEndpoints.developerApiKeyId),
   isNull(developerApiKeys.revokedAt),
 );
 
+const linkingKeys = alias(developerApiKeys, "linking_keys");
+
+/**
+ * The endpoint that receives a student's events: the caller key's own endpoint, else the
+ * newest endpoint of an active key owned by whoever owns the key that linked her account
+ * (a rotated key keeps receiving). Null when none applies: the event is not sent anywhere else.
+ */
 export async function findPartnerEndpointForSubject(
   database: DatabaseExecutor,
   subject: string,
@@ -110,21 +114,13 @@ export async function findPartnerEndpointForSubject(
   const [linked] = await database
     .select({ id: partnerWebhookEndpoints.id })
     .from(partnerAccounts)
-    .innerJoin(
-      partnerWebhookEndpoints,
-      eq(partnerWebhookEndpoints.developerApiKeyId, partnerAccounts.developerApiKeyId),
-    )
-    .innerJoin(developerApiKeys, activeKeyOfEndpoint)
-    .where(eq(partnerAccounts.subject, subject));
-  if (linked !== undefined) {
-    return linked;
-  }
-  const only = await database
-    .select({ id: partnerWebhookEndpoints.id })
-    .from(partnerWebhookEndpoints)
-    .innerJoin(developerApiKeys, activeKeyOfEndpoint)
-    .limit(2);
-  return only.length === 1 ? (only[0] ?? null) : null;
+    .innerJoin(linkingKeys, eq(linkingKeys.id, partnerAccounts.developerApiKeyId))
+    .innerJoin(developerApiKeys, eq(developerApiKeys.createdByUserId, linkingKeys.createdByUserId))
+    .innerJoin(partnerWebhookEndpoints, activeKeyOfEndpoint)
+    .where(eq(partnerAccounts.subject, subject))
+    .orderBy(desc(partnerWebhookEndpoints.createdAt))
+    .limit(1);
+  return linked ?? null;
 }
 
 export interface PartnerDeliveryValues {
