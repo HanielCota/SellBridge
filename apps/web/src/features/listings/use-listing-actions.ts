@@ -11,7 +11,8 @@ import {
   setListingsPausedFn,
   updateListingPriceFn,
 } from "./listings.functions";
-import { removeListingOffMarketplaceFn } from "./listing-removal.functions";
+import { deleteListingsFn, undoListingDeletionFn } from "./listing-removal.functions";
+import { LISTING_REMOVAL_UNDO_WINDOW_IN_MS } from "@sellbridge/shared/schemas";
 import { heldBelowPriceFloor } from "./resume-messages";
 
 function plural(count: number, one: string, many: string): string {
@@ -104,21 +105,72 @@ export function useBulkListingActions(onDone?: () => void) {
   };
 }
 
-/** "Remover publicação": takes a listing out of the stores where it is off the marketplace. */
-export function useRemoveListing(onRemoved: () => void) {
+function withRemoving(row: ListingOverviewRow, removing: boolean): ListingOverviewRow {
+  return { ...row, stores: row.stores.map((store) => ({ ...store, removing })) };
+}
+
+/** A deleted listing's title for the refusal toast; the id only stands in when it is not shown. */
+function titleOf(rows: readonly Pick<ListingOverviewRow, "listingId" | "title">[], id: string) {
+  return rows.find((row) => row.listingId === id)?.title ?? "Uma publicação";
+}
+
+/** "Desfazer" on the deletion toast: brings the publications back before they reach the store. */
+function useUndoDeletion() {
   const refresh = useRefreshListings();
   return useMutation({
-    mutationFn: (listingId: string) => removeListingOffMarketplaceFn({ data: { listingId } }),
-    onSuccess: async ({ removedTargets }) => {
+    mutationFn: (listingIds: string[]) => undoListingDeletionFn({ data: { listingIds } }),
+    onSuccess: async ({ kept }) => {
       toast.success(
-        removedTargets > 0
-          ? "Publicação removida. Quando quiser, publique o produto de novo pelo Catálogo."
-          : "Esta publicação já não está fora do ar em nenhuma loja.",
+        kept.length === 1
+          ? "Exclusão desfeita. A publicação continua como estava."
+          : `Exclusão desfeita. As ${kept.length} publicações continuam como estavam.`,
       );
       await refresh();
-      onRemoved();
     },
     onError: showError,
+  });
+}
+
+/**
+ * "Excluir" for one publication or a selection: the cards read "Excluindo…" at once, the toast
+ * offers "Desfazer" while the store has not been asked yet, and each refused publication is named
+ * with the reason.
+ */
+export function useDeleteListings(
+  rows: readonly Pick<ListingOverviewRow, "listingId" | "title">[],
+  onDone: () => void,
+) {
+  const refresh = useRefreshListings();
+  const queryClient = useQueryClient();
+  const undo = useUndoDeletion();
+  return useMutation({
+    mutationFn: (listingIds: string[]) => deleteListingsFn({ data: { listingIds } }),
+    onMutate: (listingIds) =>
+      patchListings(queryClient, listingIds, (row) => withRemoving(row, true)),
+    onError: (error, _listingIds, snapshot) => {
+      restoreQueries(queryClient, snapshot);
+      showError(error);
+    },
+    onSuccess: async ({ requested, refused }) => {
+      onDone();
+      if (requested.length > 0) {
+        toast.success(`Excluindo ${plural(requested.length, "publicação", "publicações")}…`, {
+          description:
+            requested.length === 1
+              ? "Ela sai da loja em alguns segundos."
+              : "Elas saem das lojas em alguns segundos.",
+          duration: LISTING_REMOVAL_UNDO_WINDOW_IN_MS,
+          action: { label: "Desfazer", onClick: () => undo.mutate(requested) },
+        });
+      }
+      for (const refusal of refused) {
+        toast.warning(`Não excluída: ${titleOf(rows, refusal.listingId)}`, {
+          description: refusal.reason,
+          duration: 12_000,
+        });
+      }
+      await refresh();
+    },
   });
 }
 

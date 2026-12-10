@@ -18,6 +18,9 @@ const SHOPEE_UNKNOWN_REFUSAL = "A Shopee não aceitou. Tente de novo daqui a pou
 
 const SHOPEE_NO_ANSWER = "A Shopee não respondeu. Tente de novo daqui a pouco.";
 
+const SHOPEE_KYC_REQUIRED =
+  "Falta terminar seu cadastro de vendedor na Shopee. Termine na Central do Vendedor e conecte a loja de novo.";
+
 /** Statuses at or above it are Shopee failing, not refusing what was sent. */
 const SERVER_FAILURE_STATUS = 500;
 
@@ -30,8 +33,8 @@ const KNOWN_MESSAGES: Readonly<Record<string, string>> = {
   source_ip_undeclared: OUR_ACCESS_PROBLEM,
   error_rate_limit: "A Shopee pediu para esperar um pouco. Tentaremos de novo em alguns minutos.",
   error_limit: "A Shopee atingiu o limite de chamadas do dia. Tentaremos de novo mais tarde.",
-  error_kyc_auth:
-    "Falta terminar seu cadastro de vendedor na Shopee. Termine na Central do Vendedor e conecte a loja de novo.",
+  error_kyc_auth: SHOPEE_KYC_REQUIRED,
+  error_bad_gateway: SHOPEE_NO_ANSWER,
   // v2.product.update_price: "Update price failed, please try later." (a Shopee-side failure).
   error_update_price_fail:
     "O preço novo ainda não chegou à Shopee: ela pediu para tentar mais tarde. Até lá, o anúncio na Shopee continua com o preço antigo. O SellBridge tenta de novo sozinho.",
@@ -83,6 +86,17 @@ const KNOWN_TEXTS: readonly {
     pattern: /CEST of NCM/i,
     explanation: "Falta o CEST no cadastro do fornecedor.",
     fixedBy: "supplier",
+  },
+  {
+    pattern: /\bKYC not pass\b/i,
+    explanation: SHOPEE_KYC_REQUIRED,
+    fixedBy: null,
+  },
+  {
+    pattern: /attribute info is invalid.*category related attributes/i,
+    explanation:
+      "A Shopee recusou um valor da ficha técnica. Revise as características do produto exigidas pela categoria e publique de novo.",
+    fixedBy: null,
   },
   {
     // Shopee's duplicate listing rule compares a new item with the items already in the shop.

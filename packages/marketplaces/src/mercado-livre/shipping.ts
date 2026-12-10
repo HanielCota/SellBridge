@@ -11,7 +11,12 @@ import type { StoreCredentials } from "../types.ts";
 import { LABEL_NOT_READY_CAUSE, marketplaceError } from "../errors.ts";
 import { fetchWithRetry } from "../http.ts";
 import { InvalidZipError, isZip, readZipEntries } from "../zip.ts";
-import { requestJson, type MercadoLivreConfig, type MercadoLivreContext } from "./client.ts";
+import {
+  mercadoLivreShipmentUnavailable,
+  requestJson,
+  type MercadoLivreConfig,
+  type MercadoLivreContext,
+} from "./client.ts";
 import { externalIdSchema, presentTextSchema } from "./schemas.ts";
 
 const MAX_LABEL_BYTES = 10 * 1024 * 1024;
@@ -139,13 +144,11 @@ async function loadSaleShipment(
   const refs = await requestJson(context, {
     schema: shipmentRefsSchema,
     path: `/orders/${orderId}/shipments`,
-    init: { accessToken: store.accessToken },
+    init: { accessToken: store.accessToken, headers: { "X-New-Domain": "true" } },
   });
-  if (refs === null)
-    throw marketplaceError(
-      "O Mercado Livre ainda não criou o envio deste pedido. Tente de novo em alguns minutos.",
-      { retryable: false },
-    );
+  if (refs === null) {
+    throw mercadoLivreShipmentUnavailable(204);
+  }
   const forward = refs.filter((ref) => ref.type === "forward");
   const [sale] = forward;
   if (forward.length !== 1 || !sale)

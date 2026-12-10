@@ -1,5 +1,9 @@
 import { formatCents } from "./money.ts";
-import type { NotificationChannelName, NotificationContent } from "./notification-content.ts";
+import {
+  NOTIFICATION_PREVIEW_MAX_LENGTH,
+  type NotificationChannelName,
+  type NotificationContent,
+} from "./notification-content.ts";
 import { SHIPMENT_DELAY_LABELS, type ShipmentDelay } from "./shipment-delay.ts";
 
 /** Facts that notify the reseller's workspace (item 25). Stored as text: append, never rename. */
@@ -376,13 +380,19 @@ export interface ListingFailedNotice {
 }
 
 export function listingFailedContent(listing: ListingFailedNotice): NotificationContent {
+  const reason = listing.reason?.trim();
+  const fullPreview = reason || "O anúncio não foi publicado.";
+  const preview =
+    fullPreview.length <= NOTIFICATION_PREVIEW_MAX_LENGTH
+      ? fullPreview
+      : `${fullPreview.slice(0, NOTIFICATION_PREVIEW_MAX_LENGTH - 1).trimEnd()}…`;
   return {
-    subject: `Publicação recusada: ${listing.listingTitle}`,
-    preview: listing.reason ?? "O marketplace recusou o anúncio.",
+    subject: `Falha na publicação: ${listing.listingTitle}`,
+    preview,
     heading: "Um anúncio não foi publicado",
     paragraphs: [
-      `O marketplace recusou ${listing.listingTitle}.`,
-      listing.reason ?? "Abra o anúncio para ver o motivo e tentar de novo.",
+      `O anúncio ${listing.listingTitle} não foi publicado.`,
+      reason || "Abra o anúncio para ver o motivo e tentar de novo.",
     ],
     actionLabel: "Ver publicações com erro",
     actionPath: "/publicacoes?status=error",

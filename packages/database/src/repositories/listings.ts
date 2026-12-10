@@ -11,6 +11,7 @@ import {
   ilike,
   inArray,
   isNotNull,
+  isNull,
   lt,
   or,
   sql,
@@ -28,6 +29,7 @@ import {
   listingFamilies,
   listings,
   listingTargets,
+  shopeeProductCategories,
   storeConnections,
   supplierProducts,
   suppliers,
@@ -265,6 +267,8 @@ export interface TargetForPublishing {
    * cannot group them publishes each one alone, as before (decision of 02/12/2026).
    */
   familyFromSelection: boolean;
+  /** The Shopee category the reseller picked for the product; null when Shopee suggests it. */
+  shopeeCategoryId: number | null;
 }
 
 async function publicationRows(database: Database, tenantId: string, condition: SQL) {
@@ -284,10 +288,18 @@ async function publicationRows(database: Database, tenantId: string, condition: 
         sql<boolean>`(${listingFamilies.id} is not null and ${listingFamilies.modelId} is null)`.mapWith(
           Boolean,
         ),
+      shopeeCategoryId: shopeeProductCategories.categoryId,
     })
     .from(listingTargets)
     .innerJoin(listings, eq(listings.id, listingTargets.listingId))
     .leftJoin(listingFamilies, eq(listingFamilies.id, listings.familyId))
+    .leftJoin(
+      shopeeProductCategories,
+      and(
+        eq(shopeeProductCategories.tenantId, listings.tenantId),
+        eq(shopeeProductCategories.supplierProductId, listings.supplierProductId),
+      ),
+    )
     .innerJoin(supplierProducts, eq(supplierProducts.id, listings.supplierProductId))
     .innerJoin(suppliers, eq(suppliers.id, supplierProducts.supplierId))
     .innerJoin(storeConnections, eq(storeConnections.id, listingTargets.storeConnectionId))
@@ -334,6 +346,7 @@ function lockShopeeGroup(transaction: Transaction, tenantId: string, groupId: st
       status: listingTargets.status,
       attempts: listingTargets.attempts,
       pauseRequested: listingTargets.pauseRequested,
+      removalRequestedAt: listingTargets.removalRequestedAt,
     })
     .from(listingTargets)
     .where(and(eq(listingTargets.tenantId, tenantId), eq(listingTargets.shopeeGroupId, groupId)))
@@ -345,7 +358,11 @@ export async function claimShopeeGroup(database: Database, tenantId: string, gro
   return database.transaction(async (transaction) => {
     const rows = await lockShopeeGroup(transaction, tenantId, groupId);
 
-    if (rows.length === 0 || rows.some(({ status }) => status !== "pending")) {
+    // A group the reseller asked to delete is never created on Shopee.
+    const blocked = rows.some(
+      ({ status, removalRequestedAt }) => status !== "pending" || removalRequestedAt !== null,
+    );
+    if (rows.length === 0 || blocked) {
       return false;
     }
 
@@ -379,6 +396,7 @@ export async function claimTargetForPublishing(
         eq(listingTargets.id, listingTargetId),
         eq(listingTargets.status, "pending"),
         eq(listingTargets.pauseRequested, false),
+        isNull(listingTargets.removalRequestedAt),
       ),
     )
     .returning({ id: listingTargets.id });

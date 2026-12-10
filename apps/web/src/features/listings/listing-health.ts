@@ -4,6 +4,7 @@ import {
   unavailableListingMessage,
 } from "@sellbridge/shared/catalog-availability";
 import { LISTING_PAUSE_REASON_LABELS } from "@sellbridge/shared/listing-pause-reasons";
+import { currentShopeeRefusal } from "@sellbridge/shared/shopee-attributes";
 
 export type ListingHealthTone = "live" | "error" | "attention" | "busy" | "paused";
 
@@ -80,6 +81,18 @@ export function hasDisconnectedStore(row: ListingOverviewRow): boolean {
  * nothing needs attention does the card say where the product is live.
  */
 export function listingHealth(row: ListingOverviewRow): ListingHealth {
+  if (isBeingDeleted(row)) {
+    return { tone: "busy", label: "Excluindo da loja", reason: null };
+  }
+  const health = publicationHealth(row);
+  const removalError = row.stores.find((store) => store.removalError !== null)?.removalError;
+  if (removalError) {
+    return { ...health, reason: `Não foi excluída: ${removalError}` };
+  }
+  return health;
+}
+
+function publicationHealth(row: ListingOverviewRow): ListingHealth {
   if (row.unavailable !== null) {
     return {
       tone: "attention",
@@ -97,7 +110,9 @@ export function listingHealth(row: ListingOverviewRow): ListingHealth {
   }
   const failed = storesWith(row.stores, ["error"]);
   if (failed.length > 0) {
-    const reason = failed.find((store) => store.errorReason !== null)?.errorReason ?? null;
+    const reason = currentShopeeRefusal(
+      failed.find((store) => store.errorReason !== null)?.errorReason ?? null,
+    );
     return { tone: "error", label: `Não publicado ${whereLabel(failed)}`, reason };
   }
   if (row.stock <= 0) {
@@ -122,6 +137,11 @@ export function listingHealth(row: ListingOverviewRow): ListingHealth {
   };
 }
 
+/** The reseller deleted it: the worker is ending it on the marketplace. */
+export function isBeingDeleted(row: Pick<ListingOverviewRow, "stores">): boolean {
+  return row.stores.some((store) => store.removing);
+}
+
 /** The listing's state as one color: running, paused by the seller, or blocked by a problem. */
 export type ListingRunState = "live" | "paused" | "off" | "busy";
 
@@ -139,7 +159,7 @@ export function listingRunState(row: ListingOverviewRow): ListingRunState {
 }
 
 /** The word a card shows for its state: a listing no store took reads as never published. */
-export type ListingNamedState = ListingRunState | "failed";
+export type ListingNamedState = ListingRunState | "failed" | "removing";
 
 /**
  * The state the card names. A live or paused listing the supplier's catalog stops is paused by
@@ -148,6 +168,9 @@ export type ListingNamedState = ListingRunState | "failed";
  * reseller turned it off); one only queued keeps its run state.
  */
 export function listingNamedState(row: ListingOverviewRow): ListingNamedState {
+  if (isBeingDeleted(row)) {
+    return "removing";
+  }
   const countsAsPaused = storesWith(row.stores, ["published", "paused"]).length > 0;
   if (row.unavailable !== null && countsAsPaused) {
     return "paused";

@@ -1,6 +1,6 @@
 import { schema } from "@sellbridge/database";
 import { applyMarketplaceShipment, forwardOrder } from "@sellbridge/database/repositories";
-import { marketplaceError } from "@sellbridge/marketplaces";
+import { marketplaceError, SHIPMENT_NOT_AVAILABLE_CAUSE } from "@sellbridge/marketplaces";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -168,5 +168,43 @@ describe("shipment tracking", () => {
     await createShipmentTrackingProcessor({ database, cipher, readShipping })();
     const askedFor = readShipping.mock.calls.map(([, externalOrderId]) => externalOrderId);
     expect(askedFor).not.toContain(fine.externalOrderId);
+  });
+
+  it("defers orders without a shipment and still reports a shipment that disappeared", async () => {
+    const waiting = await forwardedOrder(`TRK-WAITING-${Date.now()}`);
+    const known = await forwardedOrder(`TRK-KNOWN-${Date.now()}`);
+    await database
+      .update(schema.orderShipments)
+      .set({ marketplaceShipmentId: "45001" })
+      .where(eq(schema.orderShipments.orderId, known.id));
+    const readShipping: ShipmentTrackingDependencies["readShipping"] = async (
+      _,
+      externalOrderId,
+    ) => {
+      if (
+        externalOrderId === waiting.externalOrderId ||
+        externalOrderId === known.externalOrderId
+      ) {
+        throw marketplaceError("Envio indisponível", {
+          retryable: false,
+          status: 404,
+          causes: [SHIPMENT_NOT_AVAILABLE_CAUSE],
+        });
+      }
+      return shipping({ status: "delivered", trackingStatus: "delivered" });
+    };
+
+    const summary = await createShipmentTrackingProcessor({ database, cipher, readShipping })();
+
+    expect(summary.withoutShipment).toBeGreaterThanOrEqual(1);
+    expect(summary.failed).toBeGreaterThanOrEqual(1);
+    expect(await shipmentOf(waiting.id)).toMatchObject({
+      status: "forwarded",
+      trackedAt: expect.any(Date),
+    });
+    expect(await shipmentOf(known.id)).toMatchObject({
+      status: "forwarded",
+      marketplaceShipmentId: "45001",
+    });
   });
 });

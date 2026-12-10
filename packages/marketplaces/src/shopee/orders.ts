@@ -63,6 +63,7 @@ const packageOrderSchema = z.object({
       z.object({
         package_number: z.string().min(1).max(60),
         logistics_status: z.string().optional(),
+        shipping_carrier: z.string().max(200).nullish(),
       }),
     )
     .optional(),

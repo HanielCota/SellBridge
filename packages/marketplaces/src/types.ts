@@ -45,6 +45,8 @@ export interface PublishProductInput {
   mercadoLivreAttributes?: Readonly<Record<string, string>>;
   /** The reseller's answers to mandatory Shopee attributes the sheet leaves unanswered. */
   shopeeAttributeAnswers?: readonly ShopeeAttributeAnswer[];
+  /** The Shopee category the reseller picked; Shopee suggests one from the title when absent. */
+  shopeeCategoryId?: number | null;
   /** The Mercado Livre category the supplier chose (MLB…); predicted from the title when null. */
   mercadoLivreCategoryId?: string | null;
   /** Warranty and made-to-order time; Mercado Livre sends them as `sale_terms`. */
@@ -127,6 +129,19 @@ export interface DescriptionUpdate {
   externalId: string;
   plainText: string;
 }
+
+/** A listing the reseller deleted, to be ended for good on the marketplace. */
+export interface EndListingRequest {
+  externalId: string;
+  /** For logs and the simulated store's scenarios; never sent to a marketplace. */
+  title: string;
+}
+
+/**
+ * How an end-listing call finished: `deleted` when this call removed the item, `already_gone`
+ * when the marketplace no longer had it (deleted there by hand, for example).
+ */
+export type EndedListing = "deleted" | "already_gone";
 
 export interface StockPriceUpdate {
   externalId: string;
@@ -242,6 +257,11 @@ export interface MarketplaceConnector {
   updateStockPrice(credentials: StoreCredentials, update: StockPriceUpdate): Promise<void>;
   /** Replaces the description of a live listing (the resend of a description that failed). */
   updateDescription(credentials: StoreCredentials, update: DescriptionUpdate): Promise<void>;
+  /**
+   * Deletes a listing on the marketplace for good; it cannot be reopened afterwards. A refusal
+   * (promotion, vacation mode…) throws a marketplace error in the reseller's words.
+   */
+  endListing(credentials: StoreCredentials, request: EndListingRequest): Promise<EndedListing>;
   listOrders(credentials: StoreCredentials, since: Date): Promise<MarketplaceOrderBatch>;
   /** Lists orders changed since a date, including orders created earlier. */
   listUpdatedOrders?(credentials: StoreCredentials, since: Date): Promise<MarketplaceOrderBatch>;

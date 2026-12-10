@@ -1,5 +1,11 @@
 import { marketplaceAuthError, marketplaceError } from "../errors.ts";
-import type { PublishProductInput, StockPriceUpdate, StoreCredentials } from "../types.ts";
+import type {
+  EndedListing,
+  EndListingRequest,
+  PublishProductInput,
+  StockPriceUpdate,
+  StoreCredentials,
+} from "../types.ts";
 
 /**
  * Deterministic rules of the simulated marketplace, so tests can trigger each path:
@@ -9,6 +15,9 @@ import type { PublishProductInput, StockPriceUpdate, StoreCredentials } from "..
  * - title containing "[exige atributos]" → refused without BRAND, MODEL and GTIN, like a
  *   Mercado Livre category that requires them (item 18)
  * - resent description containing "[descricao recusada]" → the resend is refused
+ * - title containing "[exclusao recusada]" → deleting the listing is refused, like an item in
+ *   promotion on Shopee
+ * - title containing "[ja apagado]" → the listing was already deleted on the store
  * - price below R$ 5,00           → permanent rejection
  * - refresh token "mock-refresh-revoked" → store must be reconnected
  */
@@ -99,4 +108,19 @@ export function assertPriceAccepted(update: StockPriceUpdate): void {
       status: 422,
     });
   }
+}
+
+export const MOCK_END_LISTING_REFUSED =
+  "A loja simulada não deixa apagar um anúncio em promoção. Tire o anúncio da promoção e tente de novo.";
+
+/** How the simulated store answers a deletion, by the scenario in the listing's title. */
+export function endListingOutcome(request: EndListingRequest): EndedListing {
+  const title = request.title.toLowerCase();
+  if (title.includes("[exclusao recusada]")) {
+    throw marketplaceError(MOCK_END_LISTING_REFUSED, { retryable: false, status: 422 });
+  }
+  if (title.includes("[ja apagado]")) {
+    return "already_gone";
+  }
+  return "deleted";
 }

@@ -77,8 +77,14 @@ export const batchAcceptSchema = z.object({
 });
 export type BatchAcceptInput = z.infer<typeof batchAcceptSchema>;
 
-/** The parcels whose marketplace labels are printed together, one file per reseller store. */
-export const batchLabelsSchema = batchAcceptSchema.extend({ format: labelFormatSchema });
+/**
+ * The parcels whose marketplace labels are printed together, one file per reseller store (and per
+ * carrier for Shopee). `renewDocument` asks Shopee for new documents over ones left processing.
+ */
+export const batchLabelsSchema = batchAcceptSchema.extend({
+  format: labelFormatSchema,
+  renewDocument: z.boolean().default(false),
+});
 export type BatchLabelsInput = z.infer<typeof batchLabelsSchema>;
 
 /** The Pedidos screen's address: tab, filters and page survive a reload or a shared link. */

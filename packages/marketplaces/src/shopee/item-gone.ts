@@ -54,7 +54,7 @@ function isItemStatusRefusal(error: unknown): boolean {
 }
 
 /** The item's status on Shopee; null when Shopee no longer lists the item at all. */
-async function readItemStatus(lookup: ShopeeItemLookup): Promise<string | null> {
+export async function readItemStatus(lookup: ShopeeItemLookup): Promise<string | null> {
   const result = await requestShop(lookup.context, {
     accessToken: lookup.store.accessToken,
     shopId: lookup.store.externalShopId,
@@ -67,12 +67,17 @@ async function readItemStatus(lookup: ShopeeItemLookup): Promise<string | null> 
   return result.item_list.find((item) => item.item_id === lookup.itemId)?.item_status ?? null;
 }
 
+/** Whether Shopee no longer has the item, or keeps it only as deleted. */
+export function isGoneItemStatus(status: string | null): boolean {
+  return status === null || DELETED_STATUSES.has(status);
+}
+
 /** The reason a publication ends for this status, or null while the item can still sell. */
 export function endedItemReason(status: string | null): string | null {
-  if (status === null || DELETED_STATUSES.has(status)) {
+  if (isGoneItemStatus(status)) {
     return SHOPEE_ITEM_DELETED_MESSAGE;
   }
-  if (BANNED_STATUSES.has(status)) {
+  if (status !== null && BANNED_STATUSES.has(status)) {
     return SHOPEE_ITEM_BANNED_MESSAGE;
   }
   return null;

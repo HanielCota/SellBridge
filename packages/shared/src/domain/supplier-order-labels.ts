@@ -25,8 +25,16 @@ export const SUPPLIER_LABEL_STATE_LABELS: Record<SupplierLabelState, string> = {
 /** The channels whose label the system emits. */
 export const LABEL_MARKETPLACES = ["mercado_livre", "tiktok_shop", "shopee"] as const;
 
-/** The one channel whose labels also print in batches and as ZPL. */
-export const BATCH_LABEL_MARKETPLACE = "mercado_livre";
+/** The channels whose labels print several at once from the order list. */
+export const BATCH_LABEL_MARKETPLACES = ["mercado_livre", "shopee"] as const;
+
+/** The one channel whose labels also print as ZPL, for Zebra printers. */
+export const ZPL_LABEL_MARKETPLACE = "mercado_livre";
+
+export function isBatchLabelMarketplace(marketplace: string): boolean {
+  const marketplaces: readonly string[] = BATCH_LABEL_MARKETPLACES;
+  return marketplaces.includes(marketplace);
+}
 
 export function isLabelMarketplace(
   marketplace: string,
@@ -36,10 +44,6 @@ export function isLabelMarketplace(
 }
 
 export function individualLabelMessage(marketplace: string): string | null {
-  if (marketplace === "shopee") {
-    return "A etiqueta da Shopee sai uma por vez. Abra o pedido para imprimir.";
-  }
-
   if (marketplace === "tiktok_shop") {
     return "A etiqueta do TikTok Shop sai uma por vez: abra o pedido e imprima por lá.";
   }

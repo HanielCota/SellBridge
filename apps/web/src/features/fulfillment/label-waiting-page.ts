@@ -1,8 +1,7 @@
 import { escapeHtml } from "./print-shipment";
 import { labelTabPage } from "./pickup-page";
+import { LABEL_ATTEMPT_FIELD, LABEL_RENEW_FIELD } from "./label-request-fields";
 
-/** Form field counting the requests this tab already sent for the label. */
-export const LABEL_ATTEMPT_FIELD = "tentativa";
 export const LABEL_RETRY_INTERVAL_IN_SECONDS = 30;
 /** 20 tries, 30 seconds apart: Shopee asks to wait up to 5 minutes for the tracking number. */
 export const MAX_LABEL_ATTEMPTS = 20;
@@ -16,9 +15,16 @@ export function labelAttemptOf(form: URLSearchParams): number {
   return Math.min(attempt, MAX_LABEL_ATTEMPTS);
 }
 
-function resentFields(form: URLSearchParams, nextAttempt: number): string {
-  const kept = [...form.entries()].filter(([name]) => name !== LABEL_ATTEMPT_FIELD);
-  return [...kept, [LABEL_ATTEMPT_FIELD, String(nextAttempt)]]
+const REPLACED_FIELDS: ReadonlySet<string> = new Set([LABEL_ATTEMPT_FIELD, LABEL_RENEW_FIELD]);
+
+/** The request's fields for the next try; a renewal is never repeated by the automatic checks. */
+function resentFields(form: URLSearchParams, nextAttempt: number, renew: boolean): string {
+  const kept = [...form.entries()].filter(([name]) => !REPLACED_FIELDS.has(name));
+  const added = [[LABEL_ATTEMPT_FIELD, String(nextAttempt)]];
+  if (renew) {
+    added.push([LABEL_RENEW_FIELD, "1"]);
+  }
+  return [...kept, ...added]
     .map(
       ([name, value]) =>
         `<input type="hidden" name="${escapeHtml(name ?? "")}" value="${escapeHtml(value ?? "")}">`,
@@ -61,7 +67,7 @@ const CLOCK_ICON = `<svg ${SVG_ATTRIBUTES} stroke-width="2"><circle cx="12" cy="
 
 const RETRY_SCRIPT = `(function(){var form=document.querySelector("form");var button=form.querySelector("button");var seconds=document.querySelector("[data-seconds]");var left=${LABEL_RETRY_INTERVAL_IN_SECONDS};function send(){if(button.disabled){return;}button.disabled=true;button.textContent="Conferindo…";form.submit();}form.addEventListener("submit",function(event){event.preventDefault();send();});var timer=setInterval(function(){left-=1;if(left<=0){clearInterval(timer);send();return;}seconds.textContent=String(left);},1000);})();`;
 
-const SUBMIT_ONCE = `document.querySelector("form").addEventListener("submit",function(event){var button=event.target.querySelector("button");if(button.disabled){event.preventDefault();return;}button.disabled=true;button.textContent="Conferindo…";});`;
+const SUBMIT_ONCE = `document.querySelector("form").addEventListener("submit",function(event){var button=event.target.querySelector("button");if(button.disabled){event.preventDefault();return;}button.disabled=true;button.textContent="Gerando a etiqueta…";});`;
 
 export interface LabelWaiting {
   /** The fields of the label request, sent again as they were. */
@@ -70,8 +76,12 @@ export interface LabelWaiting {
   readonly action: string;
 }
 
-function retryForm(waiting: LabelWaiting, nextAttempt: number, label: string): string {
-  return `<form method="post" action="${escapeHtml(waiting.action)}">${resentFields(waiting.form, nextAttempt)}<button type="submit">${label}</button></form>`;
+function retryForm(
+  waiting: LabelWaiting,
+  next: { attempt: number; renew: boolean },
+  label: string,
+): string {
+  return `<form method="post" action="${escapeHtml(waiting.action)}">${resentFields(waiting.form, next.attempt, next.renew)}<button type="submit">${label}</button></form>`;
 }
 
 /** After the last try: the tab stops asking, says it may take longer and what to do. */
@@ -81,12 +91,12 @@ function slowLabelPage(waiting: LabelWaiting): string {
     `<div class="card">
 <div class="head"><span class="icon slow">${CLOCK_ICON}</span>
 <h1>A Shopee está demorando mais que o normal</h1>
-<p>Conferimos por 10 minutos e a etiqueta ainda não saiu. Às vezes a Shopee leva mais tempo para liberar.</p></div>
+<p>Conferimos por 10 minutos e a etiqueta ainda não saiu. O suporte do SellBridge já foi avisado.</p></div>
 <ol class="steps">
-<li><span class="dot">1</span><span>Confira de novo daqui a meia hora, por aqui ou pelo botão do pedido.</span></li>
-<li><span class="dot">2</span><span>Se a etiqueta não sair até amanhã, fale com o suporte do SellBridge: a gente vê com a Shopee o que falta.</span></li>
+<li><span class="dot">1</span><span>Toque em Gerar a etiqueta de novo: a Shopee faz uma etiqueta nova, e esta aba volta a conferir sozinha.</span></li>
+<li><span class="dot">2</span><span>Se ainda assim não sair, imprima a etiqueta pela Central do Vendedor da Shopee, no pedido.</span></li>
 </ol>
-${retryForm(waiting, 1, "Conferir de novo")}
+${retryForm(waiting, { attempt: 1, renew: true }, "Gerar a etiqueta de novo")}
 </div>`,
     SUBMIT_ONCE,
     WAITING_STYLE,
@@ -114,7 +124,7 @@ export function labelWaitingPage(waiting: LabelWaiting): string {
 <li class="later"><span class="dot"></span><span class="step-title">Etiqueta abre aqui para imprimir</span></li>
 </ol>
 <div class="wait"><div class="bar"><span></span></div><p class="note center">Conferindo de novo em <span data-seconds>${LABEL_RETRY_INTERVAL_IN_SECONDS}</span> segundos</p></div>
-${retryForm(waiting, attempt + 1, "Conferir agora")}
+${retryForm(waiting, { attempt: attempt + 1, renew: false }, "Conferir agora")}
 <p class="note center">Pode deixar esta aba aberta e continuar usando o SellBridge em outra.</p>
 </div>`,
     RETRY_SCRIPT,
