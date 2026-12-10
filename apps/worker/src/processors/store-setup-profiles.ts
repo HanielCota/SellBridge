@@ -8,7 +8,10 @@ import {
   isLatestStoreSetupProfile,
   type DeveloperStoreSetup,
 } from "@sellbridge/database/repositories";
-import { storeSetupPlanSchema, type StoreSetupProfile } from "@sellbridge/shared/developer-api";
+import {
+  storedStoreSetupPlanSchema,
+  type StoreSetupProfile,
+} from "@sellbridge/shared/developer-api";
 import { logger } from "@sellbridge/shared/logger";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
 import {
@@ -84,7 +87,7 @@ async function sendProfile(
 
 async function processProfile(dependencies: Dependencies, setup: DeveloperStoreSetup) {
   const { database } = dependencies;
-  const parsed = storeSetupPlanSchema.safeParse(setup.plan);
+  const parsed = storedStoreSetupPlanSchema.safeParse(setup.plan);
   if (!parsed.success || !parsed.data.profile) {
     return fail(database, setup, "invalid_profile");
   }

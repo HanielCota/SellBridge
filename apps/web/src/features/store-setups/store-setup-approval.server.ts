@@ -196,11 +196,11 @@ export async function reviewStoreSetupQuestions(
   return suggestSetupAttributes(reviews);
 }
 
-function preparePublications(
+export function preparePublications(
   plan: StoreSetupPlan,
   tenantId: string,
   storeId: string,
-  models: Awaited<ReturnType<typeof planForStore>>["models"],
+  models: ReadonlyMap<string, Awaited<ReturnType<typeof getSellableProductModel>>>,
 ) {
   return Promise.all(
     plan.products.map(async (product) => {
@@ -240,9 +240,9 @@ function preparePublications(
   );
 }
 
-type Prepared = Awaited<ReturnType<typeof preparePublications>>;
+export type Prepared = Awaited<ReturnType<typeof preparePublications>>;
 
-async function persistPublication(
+export async function persistPublication(
   transaction: Transaction,
   tenantId: string,
   storeId: string,
