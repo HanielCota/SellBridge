@@ -158,6 +158,8 @@ export async function resolveDeveloperSupplierChoices(
       description: choiceDescription,
       hasVariations: sql<boolean>`${supplierProducts.modelId} is not null`,
       suggestedPriceCents: sql<number | null>`max(${supplierProducts.suggestedPriceCents})`,
+      /** Units still sellable across the model combinations. */
+      stock: sql<number>`coalesce(sum(${availableStock}), 0)`.mapWith(Number),
     })
     .from(supplierProducts)
     .innerJoin(suppliers, eq(supplierProducts.supplierId, suppliers.id))
