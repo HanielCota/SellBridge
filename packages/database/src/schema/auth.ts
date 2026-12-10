@@ -43,6 +43,8 @@ export const session = pgTable(
       .references(() => user.id, { onDelete: "cascade" }),
     activeOrganizationId: text("active_organization_id"),
     impersonatedBy: text("impersonated_by"),
+    /** Opened by the Loja Pronta entry without a password; it never confirms a pending link. */
+    openedByPartnerBridge: boolean("opened_by_partner_bridge").default(false).notNull(),
   },
   (table) => [index("session_userId_idx").on(table.userId)],
 );

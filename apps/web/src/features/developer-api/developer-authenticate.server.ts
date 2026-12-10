@@ -2,7 +2,11 @@ import { findActiveDeveloperApiKey, touchDeveloperApiKey } from "@sellbridge/dat
 import { type DeveloperScope, knownDeveloperScopes } from "@sellbridge/shared/developer-api";
 import { proceed, stop, type StepResult } from "@/features/public-api/problem";
 import { database } from "@/lib/server/database";
-import { isDeveloperAccount } from "./developer-access";
+import {
+  grantedDeveloperScopes,
+  isDeveloperAccount,
+  isPartnerOwnerEmail,
+} from "./developer-access";
 import { hashDeveloperKeySecret, readDeveloperBearerSecret } from "./developer-key-secret.server";
 
 /** The developer key behind a request and what it may read. */
@@ -32,12 +36,14 @@ function invalidKey<TValue>(): StepResult<TValue> {
 /**
  * Resolves the `Authorization: Bearer sb_dev_...` key. Revoked, expired or unknown keys get a
  * 401, and so does a key whose creator left `DEVELOPER_EMAILS` or was blocked: removing a
- * developer from the list turns off every key they made.
+ * developer from the list turns off every key they made. The Loja Pronta partner scopes count only
+ * on the keys of `partnerEmail`.
  */
 export async function authenticateDeveloperKey(
   headers: Headers,
   now: Date,
   developerEmails: readonly string[],
+  partnerEmail: string | undefined,
 ): Promise<StepResult<DeveloperCaller>> {
   const secret = readDeveloperBearerSecret(headers);
   if (secret === null) {
@@ -66,7 +72,10 @@ export async function authenticateDeveloperKey(
     createdByUserId: key.createdByUserId,
     name: key.name,
     prefix: key.prefix,
-    scopes: knownDeveloperScopes(key.scopes),
+    scopes: grantedDeveloperScopes(
+      knownDeveloperScopes(key.scopes),
+      isPartnerOwnerEmail(key.creatorEmail, partnerEmail),
+    ),
     expiresAt: key.expiresAt,
   });
 }

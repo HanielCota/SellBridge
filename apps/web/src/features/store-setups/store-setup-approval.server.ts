@@ -29,7 +29,10 @@ import { billingRules } from "@/features/billing/billing-config.server";
 import { isDeveloperAccount } from "@/features/developer-api/developer-access";
 import { prepareGridListingInput } from "@/features/listings/grid-listing-commands.server";
 import { prepareListingForTenant } from "@/features/listings/listing-commands.server";
-import { enqueueTargets } from "@/features/listings/publish-listing.server";
+import {
+  assertStoresSellSuppliers,
+  enqueueTargets,
+} from "@/features/listings/publish-listing.server";
 import { productShopeeQuestions } from "@/features/listings/shopee-questions.server";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
@@ -196,34 +199,42 @@ export async function reviewStoreSetupQuestions(
   return suggestSetupAttributes(reviews);
 }
 
-function preparePublications(
+export function preparePublications(
   plan: StoreSetupPlan,
-  tenantId: string,
-  storeId: string,
-  models: Awaited<ReturnType<typeof planForStore>>["models"],
+  { tenantId, storeId }: { tenantId: string; storeId: string },
+  models: ReadonlyMap<string, Awaited<ReturnType<typeof getSellableProductModel>>>,
+  checkStoreSuppliers = assertStoresSellSuppliers,
 ) {
   return Promise.all(
     plan.products.map(async (product) => {
       const storeConnectionIds = [storeId];
       const model = models.get(product.productId);
       if (!model) {
-        const listing = await prepareListingForTenant(tenantId, {
-          ...product,
-          storeConnectionIds,
-        });
+        const listing = await prepareListingForTenant(
+          tenantId,
+          {
+            ...product,
+            storeConnectionIds,
+          },
+          checkStoreSuppliers,
+        );
         return {
           kind: "listing" as const,
           productId: product.productId,
           draft: { ...listing.draft, useApprovedContent: true },
         };
       }
-      const { input } = await prepareGridListingInput(tenantId, {
-        ...product,
-        modelId: model.id,
-        familyName: product.title,
-        supplierProductIds: model.combinations.map(({ id }) => id),
-        storeConnectionIds,
-      });
+      const { input } = await prepareGridListingInput(
+        tenantId,
+        {
+          ...product,
+          modelId: model.id,
+          familyName: product.title,
+          supplierProductIds: model.combinations.map(({ id }) => id),
+          storeConnectionIds,
+        },
+        checkStoreSuppliers,
+      );
       return {
         kind: "grid" as const,
         productId: product.productId,
@@ -240,9 +251,9 @@ function preparePublications(
   );
 }
 
-type Prepared = Awaited<ReturnType<typeof preparePublications>>;
+export type Prepared = Awaited<ReturnType<typeof preparePublications>>;
 
-async function persistPublication(
+export async function persistPublication(
   transaction: Transaction,
   tenantId: string,
   storeId: string,
@@ -336,7 +347,7 @@ export async function submitStoreSetupApproval(
       ),
     })),
   };
-  const prepared = await preparePublications(plan, session.tenantId, storeId, models);
+  const prepared = await preparePublications(plan, { tenantId: session.tenantId, storeId }, models);
   const targetIds = await database.transaction((transaction) =>
     commitApproval(transaction, session, { token, storeId, plan, prepared }),
   );

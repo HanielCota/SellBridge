@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
+import { findBillingHolder } from "@sellbridge/database/repositories";
 import {
   erpOAuthStates,
   member,
@@ -44,6 +45,8 @@ async function companyReseller(email: string): Promise<string> {
     .innerJoin(member, eq(member.userId, user.id))
     .where(eq(user.email, email));
   if (row === undefined) throw new Error(`conta ${email} sem perfil`);
+  // The onboarding click returns before its billing holder write completes.
+  await expect.poll(async () => findBillingHolder(database, row.tenantId)).not.toBeNull();
   await database
     .update(tenantProfile)
     .set({ cnpj: "11222333000181", companyName: "Revenda Bling Ltda", stateRegistration: "ISENTO" })
