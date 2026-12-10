@@ -55,6 +55,14 @@ const EVENT_TITLES: Readonly<Record<string, string>> = {
   "claim.sweep_store_skipped": "Uma loja do Mercado Livre ficou de fora da leitura de reclamações",
   "web.label_refused": "Uma etiqueta não foi gerada por um erro do SellBridge",
   "web.label_slow": "Uma etiqueta não saiu depois de 10 minutos esperando o marketplace",
+  "partner_accounts.cpf_notice_failed":
+    "Conta ligada pelo CPF, mas o e-mail de aviso ao dono antigo não saiu",
+  "partner_accounts.discard_failed":
+    "Cadastro de uma aluna da Loja Pronta parou no meio e deixou um usuário para apagar",
+  "partner_accounts.holder_cpf_in_use":
+    "O CPF da compra já é titular de outra conta: a aluna preenche Seus dados sozinha",
+  "partner_accounts.support_without_ticket":
+    "Uma aluna da Loja Pronta foi para o suporte, mas o chamado não foi aberto",
   "partner_shopee.connect_failed":
     "A ligação da loja Shopee de uma aluna da Loja Pronta não deu certo",
   "partner_shopee.connect_error": "A loja Shopee de uma aluna da Loja Pronta não foi salva",
