@@ -62,10 +62,6 @@ const serverEnvironmentShape = z.object({
    */
   ADMIN_AI_COSTS_PASSWORD: z.string().trim().min(1).optional(),
   /**
-   * The provisional password Loja Pronta gives its students, set on the accounts its API creates
-   * so the same one works here until she picks her own. Unset, those accounts have no password.
-   */
-  /**
    * The developer account (also in `DEVELOPER_EMAILS`) whose keys may use the Loja Pronta partner
    * scopes. Unset, no key can use them.
    */

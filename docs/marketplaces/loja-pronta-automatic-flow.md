@@ -75,12 +75,12 @@ Matching, in this order (first rule that applies wins):
    `loja_pronta_email_in_other_area` (rule: one area per account,
    `apps/web/src/lib/server/auth-route-policy.ts`, decision
    `docs/decisions/2026-11-18-fornecedor-pelo-painel.md`).
-3. A user with this e-mail owns a seller organization → link it → `linked_by_email`. 2FA and
-   password do not matter: she never logs in with them on this path.
+3. A user with this e-mail owns a seller organization → create a pending link → `linked_by_email`.
+   The owner signs in to SellBridge with her existing credentials and confirms the link.
 4. `cpf` given and exactly one seller organization has an owner whose account holder CPF equals
    it (the holder CPF billing already reads, `BillingHolder.cpf` in
    `apps/web/src/features/billing/subscription-actions.server.ts`) → link it →
-   `linked_by_cpf`. SellBridge e-mails the old account's owner: "Sua conta SellBridge foi ligada
+   `linked_by_cpf`, also pending owner confirmation. SellBridge e-mails the old account's owner: "Sua conta SellBridge foi ligada
    à sua compra da Loja Pronta. Se não foi você, fale com o suporte." More than one match →
    `needs_support` with reason `loja_pronta_cpf_ambiguous`.
 5. Otherwise → create a user (e-mail verified, no password, customer role), a seller
@@ -196,9 +196,8 @@ sends `mode: "automatic"`. Revisit removal after the automatic flow has run in p
 No new endpoint. The "Minhas vendas" button in Loja Pronta links to the existing bridge start
 address (`/loja-pronta/start` in `apps/web/src/features/auth/loja-pronta-bridge.server.ts`, under
 the auth route prefix). That round trip already authenticates her on Loja Pronta, exchanges the
-code and opens a session for a linked account (`openLinkedAccount`). Chat A only makes sure that
-accounts created by `POST /accounts` enter SellBridge through that authenticated path and land on the dashboard,
-and adds a test for it.
+code and opens a session for a confirmed linked account (`openLinkedAccount`). New accounts from
+`POST /accounts` use this authenticated path to reach the dashboard.
 
 ### 2.7 `PUT /webhook-endpoint` (scope `webhooks:manage`, owner B)
 

@@ -114,9 +114,13 @@ async function openLinkedAccount(
     throw ctx.redirect(`${LOJA_PRONTA_CLAIM_PATH}?situacao=indisponivel`);
   }
 
-  const created = await adapter.createSession(linked.userId, false, {
-    openedByPartnerBridge: true,
-  });
+  // Better Auth applies the field default after overrides unless overrideAll is set.
+  const created = await adapter.createSession(
+    linked.userId,
+    false,
+    { openedByPartnerBridge: true },
+    true,
+  );
   await setSessionCookie(ctx, { session: created, user: member });
   throw ctx.redirect(sellerDestination(linked.slug, setup));
 }
