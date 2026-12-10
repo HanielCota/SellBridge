@@ -120,6 +120,9 @@ jobs:
       - run: pnpm database:migrate
       - run: NODE_ENV=test pnpm --filter @sellbridge/database seed:test
       - run: pnpm test:e2e --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        env:
+          # Keep Vite and the server-side fixture requests on the same loopback family.
+          NODE_OPTIONS: --dns-result-order=ipv4first
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
