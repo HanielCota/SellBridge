@@ -1,6 +1,7 @@
 import {
   findLinkedOwner,
   findPartnerAccount,
+  findPartnerAccountKeyOwner,
   recordTermsAcceptance,
   savePublishAuthorization,
 } from "@sellbridge/database/repositories";
@@ -8,9 +9,15 @@ import { TERMS_VERSION } from "@sellbridge/shared/terms";
 import { database } from "@/lib/server/database";
 import { ApiProblemError } from "@/features/public-api/problem";
 
+/** The developer key calling a partner endpoint: only its owner matters, so a new key keeps working. */
+export interface PartnerCaller {
+  createdByUserId: string;
+}
+
 /** The terms acceptance and one-time publish authorization she gave on the Loja Pronta screen. */
 export interface StudentConsents {
   subject: string;
+  caller: PartnerCaller;
   termsVersion: string;
   publishAuthorization: {
     text: string;
@@ -38,8 +45,25 @@ export function accountNeedsSupport(): ApiProblemError {
   });
 }
 
-/** The linked owner of a subject, refusing a subject with no account or one with support. */
-export async function requireLinkedStudent(subject: string) {
+/**
+ * Refuses a subject that another developer's key decided, as if it did not exist. A subject with
+ * no partner decision (linked by the manual claim, or not created yet) passes.
+ *
+ * @throws {ApiProblemError} `subject_not_found` when the subject belongs to another key owner.
+ */
+export async function requirePartnerSubject(subject: string, caller: PartnerCaller): Promise<void> {
+  const decided = await findPartnerAccountKeyOwner(database, subject);
+  if (decided === null) {
+    return;
+  }
+  if (decided.keyOwnerUserId !== caller.createdByUserId) {
+    throw subjectNotFound();
+  }
+}
+
+/** The linked owner of a subject, refusing a subject with no account, one with support, or one of another key owner. */
+export async function requireLinkedStudent(subject: string, caller: PartnerCaller) {
+  await requirePartnerSubject(subject, caller);
   const account = await findPartnerAccount(database, subject);
   if (account === null) {
     throw subjectNotFound();
@@ -63,7 +87,7 @@ export async function requireLinkedStudent(subject: string) {
 export async function recordStudentConsents(
   consents: StudentConsents,
 ): Promise<{ termsVersion: string; publishAuthorizedAt: Date }> {
-  const owner = await requireLinkedStudent(consents.subject);
+  const owner = await requireLinkedStudent(consents.subject, consents.caller);
   if (consents.termsVersion !== TERMS_VERSION) {
     throw new ApiProblemError({
       status: 422,

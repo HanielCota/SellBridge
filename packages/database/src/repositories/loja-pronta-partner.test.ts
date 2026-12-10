@@ -17,6 +17,7 @@ import {
   findLatestAcceptedTermsVersion,
   findLojaProntaLogin,
   findPartnerAccount,
+  findPartnerAccountKeyOwner,
   findPublishAuthorizedAt,
   findSellersByHolderCpf,
   linkLojaProntaPurchase,
@@ -207,6 +208,30 @@ describe("partner account decisions", () => {
     const account = await findPartnerAccount(database, `lp_${randomUUID()}`);
 
     expect(account).toBeNull();
+  });
+});
+
+describe("findPartnerAccountKeyOwner", () => {
+  it("answers the owner of the key that decided the subject", async () => {
+    const subject = newSubject();
+    await recordPartnerAccount(database, {
+      subject,
+      outcome: "created",
+      organizationId: at(tenants.ids, SELLER),
+      supportTicketId: null,
+      supportReason: null,
+      developerApiKeyId: keyId,
+    });
+
+    const found = await findPartnerAccountKeyOwner(database, subject);
+
+    expect(found).toEqual({ keyOwnerUserId: at(users.ids, SELLER) });
+  });
+
+  it("answers null for a subject with no partner decision", async () => {
+    const found = await findPartnerAccountKeyOwner(database, `lp_${randomUUID()}`);
+
+    expect(found).toBeNull();
   });
 });
 

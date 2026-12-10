@@ -3,6 +3,7 @@ import {
   DEVELOPER_SCOPES,
   type DeveloperScope,
   ENTRY_LINK_SCOPE,
+  PARTNER_SCOPES,
   PERSONAL_DATA_REQUIRES,
   PERSONAL_DATA_SCOPE,
 } from "@sellbridge/shared/developer-api";
@@ -14,7 +15,8 @@ const DATA_SCOPES = DEVELOPER_SCOPES.filter(
   (scope) =>
     scope !== PERSONAL_DATA_SCOPE &&
     scope !== ENTRY_LINK_SCOPE &&
-    !scope.startsWith("store-setups:"),
+    !scope.startsWith("store-setups:") &&
+    !PARTNER_SCOPES.includes(scope),
 );
 const SETUP_SCOPES = ["store-setups:create", "store-setups:read"] as const;
 
@@ -22,6 +24,8 @@ interface DeveloperScopeCheckboxesProps {
   value: readonly DeveloperScope[];
   errors: readonly unknown[];
   onChange: (scopes: DeveloperScope[]) => void;
+  /** Only the Loja Pronta partner account sees, and may tick, the partner scopes. */
+  showPartnerScopes: boolean;
 }
 
 /**
@@ -90,6 +94,7 @@ export function DeveloperScopeCheckboxes({
   value,
   errors,
   onChange,
+  showPartnerScopes,
 }: DeveloperScopeCheckboxesProps) {
   const message = firstErrorMessage(errors);
   const hasOrders = value.includes(PERSONAL_DATA_REQUIRES);
@@ -137,7 +142,7 @@ export function DeveloperScopeCheckboxes({
           }
         />
       </div>
-      <StoreSetupScopes value={value} onChange={onChange} />
+      <StoreSetupScopes value={value} onChange={onChange} showPartnerScopes={showPartnerScopes} />
       <ScopesError message={message} />
     </fieldset>
   );
@@ -146,11 +151,13 @@ export function DeveloperScopeCheckboxes({
 function StoreSetupScopes({
   value,
   onChange,
-}: Pick<DeveloperScopeCheckboxesProps, "value" | "onChange">) {
+  showPartnerScopes,
+}: Pick<DeveloperScopeCheckboxesProps, "value" | "onChange" | "showPartnerScopes">) {
+  const scopes = showPartnerScopes ? [...SETUP_SCOPES, ...PARTNER_SCOPES] : SETUP_SCOPES;
   return (
     <div className="grid gap-3 rounded-2xl bg-muted/60 p-4">
       <p className="text-footnote text-muted-foreground">Loja Pronta</p>
-      {SETUP_SCOPES.map((scope) => (
+      {scopes.map((scope) => (
         <ScopeOption
           key={scope}
           scope={scope}

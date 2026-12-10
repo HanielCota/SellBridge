@@ -8,7 +8,10 @@ import {
   partnerAccountStatus,
 } from "@/features/partner-accounts/link-partner-account.server";
 import { readPartnerAccountStatus } from "@/features/partner-accounts/partner-account-status.server";
-import { recordStudentConsents } from "@/features/partner-accounts/partner-consents.server";
+import {
+  recordStudentConsents,
+  requirePartnerSubject,
+} from "@/features/partner-accounts/partner-consents.server";
 import { guardPartnerIdempotencyKey } from "@/features/partner-accounts/partner-idempotency.server";
 import {
   defineDeveloperEndpoint,
@@ -60,6 +63,7 @@ export const createDeveloperPartnerAccount = defineDeveloperBodyEndpoint({
   response: dataEnvelope(accountSchema),
   statusOf: (response) => partnerAccountStatus(response.data),
   handle: async ({ caller, body, idempotencyKey, rawBody, now }) => {
+    await requirePartnerSubject(body.subject, caller);
     await guardPartnerIdempotencyKey({
       developerApiKeyId: caller.developerApiKeyId,
       idempotencyKey,
@@ -102,8 +106,8 @@ export const getDeveloperPartnerAccount = defineDeveloperEndpoint({
       shopeeStore: z.object({ storeId: z.uuid(), shopId: z.string(), shopUrl: z.url() }).nullable(),
     }),
   ),
-  handle: async ({ params }) => {
-    const status = await readPartnerAccountStatus(params.subject);
+  handle: async ({ caller, params }) => {
+    const status = await readPartnerAccountStatus(params.subject, caller);
     return {
       data: {
         ...status,
@@ -140,6 +144,7 @@ export const recordDeveloperPartnerConsents = defineDeveloperParamsBodyEndpoint(
   ),
   statusOf: () => 200,
   handle: async ({ caller, params, body, idempotencyKey, rawBody, now }) => {
+    await requirePartnerSubject(params.subject, caller);
     await guardPartnerIdempotencyKey({
       developerApiKeyId: caller.developerApiKeyId,
       idempotencyKey,
@@ -150,6 +155,7 @@ export const recordDeveloperPartnerConsents = defineDeveloperParamsBodyEndpoint(
     });
     const recorded = await recordStudentConsents({
       subject: params.subject,
+      caller,
       termsVersion: body.termsVersion,
       publishAuthorization: {
         ...body.publishAuthorization,

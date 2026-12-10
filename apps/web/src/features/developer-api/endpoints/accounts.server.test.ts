@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   findPartnerAccount: vi.fn<() => Promise<unknown>>(),
+  findPartnerAccountKeyOwner: vi.fn<() => Promise<unknown>>(),
   findLinkedOwner: vi.fn<() => Promise<unknown>>(),
   recordTermsAcceptance: vi.fn<() => Promise<void>>(),
   savePublishAuthorization: vi.fn<() => Promise<Date>>(),
@@ -17,8 +18,12 @@ vi.mock("@/lib/server/environment", () => ({
 }));
 vi.mock("@sellbridge/database/repositories", () => mocks);
 
-const { createPartnerAccountBodySchema, recordDeveloperPartnerConsents } =
-  await import("./accounts.server");
+const {
+  createDeveloperPartnerAccount,
+  createPartnerAccountBodySchema,
+  getDeveloperPartnerAccount,
+  recordDeveloperPartnerConsents,
+} = await import("./accounts.server");
 
 const CALLER = {
   developerApiKeyId: "key-1",
@@ -57,6 +62,7 @@ beforeEach(() => {
     organizationId: "org-1",
     supportTicketId: null,
   });
+  mocks.findPartnerAccountKeyOwner.mockResolvedValue({ keyOwnerUserId: "dev-1" });
   mocks.findLinkedOwner.mockResolvedValue({ userId: "user-1", organizationId: "org-1" });
   mocks.savePublishAuthorization.mockResolvedValue(new Date("2026-12-10T07:10:00Z"));
   mocks.claimPartnerIdempotencyKey.mockResolvedValue(true);
@@ -155,5 +161,64 @@ describe("recordDeveloperPartnerConsents", () => {
     await expect(attempt).rejects.toMatchObject({
       problem: { status: 409, code: "idempotency_conflict" },
     });
+  });
+});
+
+describe("partner calls from a key of another owner", () => {
+  const OTHER_OWNER = { ...CALLER, developerApiKeyId: "key-9", createdByUserId: "dev-9" };
+  const NOT_FOUND = { problem: { status: 404, code: "subject_not_found" } };
+
+  beforeEach(() => {
+    mocks.findPartnerAccountKeyOwner.mockResolvedValue({ keyOwnerUserId: "dev-1" });
+  });
+
+  it("does not record consents for a student another owner's key linked", async () => {
+    const body = { termsVersion: TERMS_VERSION, publishAuthorization: AUTHORIZATION };
+
+    const attempt = recordDeveloperPartnerConsents.handle({
+      caller: OTHER_OWNER,
+      params: { subject: "lp_user_1" },
+      body,
+      idempotencyKey: "consents:lp_user_1",
+      rawBody: JSON.stringify(body),
+      requestId: "request-1",
+      now: new Date("2026-12-10T08:00:00Z"),
+    });
+
+    await expect(attempt).rejects.toMatchObject(NOT_FOUND);
+    expect(mocks.claimPartnerIdempotencyKey).not.toHaveBeenCalled();
+    expect(mocks.recordTermsAcceptance).not.toHaveBeenCalled();
+    expect(mocks.savePublishAuthorization).not.toHaveBeenCalled();
+  });
+
+  it("does not show the status of a student another owner's key linked", async () => {
+    const attempt = getDeveloperPartnerAccount.handle({
+      caller: OTHER_OWNER,
+      params: { subject: "lp_user_1" },
+      query: {},
+      requestId: "request-1",
+      now: new Date("2026-12-10T08:00:00Z"),
+    });
+
+    await expect(attempt).rejects.toMatchObject(NOT_FOUND);
+    expect(mocks.findPartnerAccount).not.toHaveBeenCalled();
+  });
+
+  it("does not answer for a student another owner's key linked when creating", async () => {
+    const body = { subject: "lp_user_1", email: "aluna@example.com", name: "Ana Souza" };
+
+    const attempt = createDeveloperPartnerAccount.handle({
+      caller: OTHER_OWNER,
+      params: {},
+      body,
+      idempotencyKey: "accounts:lp_user_1",
+      rawBody: JSON.stringify(body),
+      requestId: "request-1",
+      now: new Date("2026-12-10T08:00:00Z"),
+    });
+
+    await expect(attempt).rejects.toMatchObject(NOT_FOUND);
+    expect(mocks.claimPartnerIdempotencyKey).not.toHaveBeenCalled();
+    expect(mocks.findPartnerAccount).not.toHaveBeenCalled();
   });
 });

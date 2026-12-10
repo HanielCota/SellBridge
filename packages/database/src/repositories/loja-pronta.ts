@@ -4,6 +4,7 @@ import { isStaffRole } from "@sellbridge/shared/staff-access";
 import { z } from "zod";
 import type { Database, DatabaseExecutor } from "../client.ts";
 import {
+  developerApiKeys,
   lojaProntaLinks,
   member,
   organization,
@@ -298,6 +299,25 @@ export async function findSellersByHolderCpf(
 }
 
 /** The person who owns the linked workspace of a subject. */
+/**
+ * Who owns the developer key that decided a subject. Null when no partner decision exists (a
+ * subject linked by the manual claim has none); `keyOwnerUserId` is null when that key is gone.
+ */
+export async function findPartnerAccountKeyOwner(
+  database: DatabaseExecutor,
+  subject: string,
+): Promise<{ keyOwnerUserId: string | null } | null> {
+  const [row] = await database
+    .select({ keyOwnerUserId: developerApiKeys.createdByUserId })
+    .from(partnerAccounts)
+    .leftJoin(developerApiKeys, eq(developerApiKeys.id, partnerAccounts.developerApiKeyId))
+    .where(eq(partnerAccounts.subject, subject));
+  if (row === undefined) {
+    return null;
+  }
+  return { keyOwnerUserId: row.keyOwnerUserId };
+}
+
 export async function findLinkedOwner(
   database: DatabaseExecutor,
   subject: string,
