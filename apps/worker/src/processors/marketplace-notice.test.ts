@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { schema } from "@sellbridge/database";
 import { forwardOrder, recordWebhookEvent } from "@sellbridge/database/repositories";
 import {
+  APP_PERMISSION_MISSING_CAUSE,
   marketplaceError,
   type MarketplaceClaim,
   parseMercadoLivreNotice,
@@ -428,6 +429,51 @@ describe("daily claim search", () => {
       }),
     );
     warn.mockRestore();
+  });
+
+  it("keeps open claims when the recent search is forbidden and preserves the store connection", async () => {
+    const order = await forwardedOrder();
+    const reading = claim({ resourceId: order.externalOrderId });
+    const searchClaims: ClaimSweepDependencies["searchClaims"] = async (store, filter) => {
+      if (store.externalShopId !== shopId) {
+        return [];
+      }
+      if ("updatedAfter" in filter) {
+        throw marketplaceError("O Mercado Livre bloqueou o acesso.", {
+          retryable: false,
+          status: 403,
+          causes: [APP_PERMISSION_MISSING_CAUSE],
+        });
+      }
+      return [reading.externalClaimId];
+    };
+    readClaim.mockResolvedValue(reading);
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    try {
+      const summary = await createClaimSweepProcessor({
+        database,
+        cipher,
+        acquireRateLimit,
+        readers,
+        searchClaims,
+      })();
+
+      expect(summary.failed).toBeGreaterThanOrEqual(1);
+      expect(await claimsOf(order.id)).toEqual([
+        expect.objectContaining({ externalClaimId: reading.externalClaimId }),
+      ]);
+      const [store] = await database
+        .select({ status: schema.storeConnections.status })
+        .from(schema.storeConnections)
+        .where(eq(schema.storeConnections.id, storeId));
+      expect(store?.status).toBe("connected");
+      expect(warn).toHaveBeenCalledWith(
+        "claim.sweep_store_failed",
+        expect.objectContaining({ storeConnectionId: storeId, step: "recent" }),
+      );
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it("records a connected store left out because its access token expired", async () => {

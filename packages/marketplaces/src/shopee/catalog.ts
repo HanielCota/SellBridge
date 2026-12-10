@@ -273,7 +273,10 @@ async function firstLeafCategory(
     return listingCategory(tree, choice.categoryId);
   }
   logger.warn("shopee.category_general_only", { recommended, options: choice.options.length });
-  throw marketplaceError(generalOnlyMessage(choice.options), { retryable: false });
+  throw marketplaceError(generalOnlyMessage(choice.options), {
+    retryable: false,
+    fixedBy: "title",
+  });
 }
 
 /** The attributes Shopee knows for one leaf category, in Portuguese. */
