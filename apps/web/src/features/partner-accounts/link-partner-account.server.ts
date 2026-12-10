@@ -99,7 +99,12 @@ async function decideSupport(
   return {
     subject: purchase.subject,
     developerApiKeyId: purchase.developerApiKeyId,
-    account: { outcome: "needs_support", organizationId: null, supportTicketId },
+    account: {
+      outcome: "needs_support",
+      organizationId: null,
+      supportTicketId,
+      ownerConfirmed: false,
+    },
     supportReason: holder.reason,
     link: null,
     event: {
@@ -125,6 +130,8 @@ function decideLink(
       outcome: via === "email" ? "linked_by_email" : "linked_by_cpf",
       organizationId: link.organizationId,
       supportTicketId: null,
+      // An existing account opens to the partner only after its owner signs in once.
+      ownerConfirmed: false,
     },
     supportReason: null,
     link,
@@ -196,7 +203,12 @@ async function decideCreate(
   return {
     subject: purchase.subject,
     developerApiKeyId: purchase.developerApiKeyId,
-    account: { outcome: "created", organizationId: created.organizationId, supportTicketId: null },
+    account: {
+      outcome: "created",
+      organizationId: created.organizationId,
+      supportTicketId: null,
+      ownerConfirmed: true,
+    },
     supportReason: null,
     link: created,
     event: {

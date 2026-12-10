@@ -61,6 +61,7 @@ beforeEach(() => {
     outcome: "created",
     organizationId: "org-1",
     supportTicketId: null,
+    ownerConfirmed: true,
   });
   mocks.findPartnerAccountKeyOwner.mockResolvedValue({ keyOwnerUserId: "dev-1" });
   mocks.findLinkedOwner.mockResolvedValue({ userId: "user-1", organizationId: "org-1" });
@@ -134,6 +135,7 @@ describe("recordDeveloperPartnerConsents", () => {
       outcome: "needs_support",
       organizationId: null,
       supportTicketId: "ticket-1",
+      ownerConfirmed: false,
     });
 
     const attempt = recordConsents(TERMS_VERSION);
@@ -161,6 +163,48 @@ describe("recordDeveloperPartnerConsents", () => {
     await expect(attempt).rejects.toMatchObject({
       problem: { status: 409, code: "idempotency_conflict" },
     });
+  });
+});
+
+describe("a linked account its owner has not confirmed", () => {
+  beforeEach(() => {
+    mocks.findPartnerAccount.mockResolvedValue({
+      outcome: "linked_by_cpf",
+      organizationId: "org-1",
+      supportTicketId: null,
+      ownerConfirmed: false,
+    });
+  });
+
+  it("refuses consents before writing anything", async () => {
+    const attempt = recordConsents(TERMS_VERSION, "consents:lp_user_1");
+
+    await expect(attempt).rejects.toMatchObject({
+      problem: { status: 409, code: "owner_confirmation_required" },
+    });
+    expect(mocks.claimPartnerIdempotencyKey).not.toHaveBeenCalled();
+    expect(mocks.recordTermsAcceptance).not.toHaveBeenCalled();
+    expect(mocks.savePublishAuthorization).not.toHaveBeenCalled();
+  });
+
+  it("shows only that it is pending, with no organization or shop", async () => {
+    const response = await getDeveloperPartnerAccount.handle({
+      caller: CALLER,
+      params: { subject: "lp_user_1" },
+      query: {},
+      requestId: "request-1",
+      now: new Date("2026-12-10T08:00:00Z"),
+    });
+
+    expect(response.data).toEqual({
+      outcome: "linked_by_cpf",
+      ownerConfirmed: false,
+      organizationId: null,
+      termsVersion: null,
+      publishAuthorizedAt: null,
+      shopeeStore: null,
+    });
+    expect(mocks.findLinkedOwner).not.toHaveBeenCalled();
   });
 });
 

@@ -5,6 +5,7 @@ CREATE TABLE "partner_accounts" (
 	"support_reason" text,
 	"support_ticket_id" uuid,
 	"developer_api_key_id" uuid,
+	"owner_confirmed_at" timestamp with time zone,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "partner_accounts_outcome_check" CHECK ("partner_accounts"."outcome" in ('created', 'linked_by_email', 'linked_by_cpf', 'needs_support'))
 );
@@ -31,6 +32,7 @@ CREATE TABLE "partner_publish_authorizations" (
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
+ALTER TABLE "session" ADD COLUMN "opened_by_partner_bridge" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "user" ADD COLUMN "must_change_password" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "user" ADD COLUMN "uses_default_student_password" boolean DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE "partner_accounts" ADD CONSTRAINT "partner_accounts_organization_id_organization_id_fk" FOREIGN KEY ("organization_id") REFERENCES "public"."organization"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint

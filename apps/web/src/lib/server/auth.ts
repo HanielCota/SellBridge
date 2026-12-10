@@ -684,6 +684,17 @@ export const auth = betterAuth({
       afterDelete: async (user) => afterAccountDeletion(user),
     },
   },
+  session: {
+    additionalFields: {
+      // Marks sessions the Loja Pronta entry opened (`loja-pronta-bridge.server.ts`).
+      openedByPartnerBridge: {
+        type: "boolean",
+        required: false,
+        defaultValue: false,
+        input: false,
+      },
+    },
+  },
   hooks: { before: guardAccountRoutes, after: recordVisitEvents },
   databaseHooks: {
     user: {

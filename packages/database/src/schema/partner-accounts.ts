@@ -42,6 +42,12 @@ export const partnerAccounts = pgTable(
     supportReason: text({ enum: PARTNER_SUPPORT_REASONS }),
     supportTicketId: uuid().references(() => tickets.id, { onDelete: "set null" }),
     developerApiKeyId: uuid().references(() => developerApiKeys.id, { onDelete: "set null" }),
+    /**
+     * When the owner of a linked account signed in to SellBridge and confirmed the link. Set at
+     * creation for a new account; null keeps a linked account pending (no bridge entry, no
+     * consents, no publishing).
+     */
+    ownerConfirmedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

@@ -3,7 +3,7 @@ import { logger } from "@sellbridge/shared/logger";
 
 /** The account events of the Loja Pronta contract (section 3). */
 export type PartnerAccountEventType =
-  "account.created" | "account.linked" | "account.needs_support";
+  "account.created" | "account.linked" | "account.confirmed" | "account.needs_support";
 
 export interface PartnerAccountEvent {
   type: PartnerAccountEventType;

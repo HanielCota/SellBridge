@@ -37,6 +37,15 @@ export function subjectNotFound(): ApiProblemError {
   });
 }
 
+export function ownerConfirmationRequired(): ApiProblemError {
+  return new ApiProblemError({
+    status: 409,
+    code: "owner_confirmation_required",
+    detail:
+      "Esta conta do SellBridge já existia. A dona precisa entrar no SellBridge uma vez, pelo botão da Loja Pronta, para confirmar.",
+  });
+}
+
 export function accountNeedsSupport(): ApiProblemError {
   return new ApiProblemError({
     status: 409,
@@ -61,7 +70,13 @@ export async function requirePartnerSubject(subject: string, caller: PartnerCall
   }
 }
 
-/** The linked owner of a subject, refusing a subject with no account, one with support, or one of another key owner. */
+/**
+ * The linked owner of a subject, refusing a subject with no account, one with support, one of
+ * another key owner, or one whose owner has not confirmed the link yet.
+ *
+ * @throws {ApiProblemError} `subject_not_found`, `account_needs_support` or
+ *   `owner_confirmation_required`.
+ */
 export async function requireLinkedStudent(subject: string, caller: PartnerCaller) {
   await requirePartnerSubject(subject, caller);
   const account = await findPartnerAccount(database, subject);
@@ -70,6 +85,9 @@ export async function requireLinkedStudent(subject: string, caller: PartnerCalle
   }
   if (account.outcome === "needs_support") {
     throw accountNeedsSupport();
+  }
+  if (!account.ownerConfirmed) {
+    throw ownerConfirmationRequired();
   }
   const owner = await findLinkedOwner(database, subject);
   if (owner === null) {

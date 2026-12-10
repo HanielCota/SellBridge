@@ -10,6 +10,7 @@ import {
 import { readPartnerAccountStatus } from "@/features/partner-accounts/partner-account-status.server";
 import {
   recordStudentConsents,
+  requireLinkedStudent,
   requirePartnerSubject,
 } from "@/features/partner-accounts/partner-consents.server";
 import { guardPartnerIdempotencyKey } from "@/features/partner-accounts/partner-idempotency.server";
@@ -49,6 +50,7 @@ const accountSchema = z.object({
   outcome: z.enum(PARTNER_ACCOUNT_OUTCOMES),
   organizationId: z.string().nullable(),
   supportTicketId: z.uuid().nullable(),
+  ownerConfirmed: z.boolean(),
 });
 
 export const createDeveloperPartnerAccount = defineDeveloperBodyEndpoint({
@@ -85,7 +87,9 @@ export const createDeveloperPartnerAccount = defineDeveloperBodyEndpoint({
       },
       partnerAccountSteps(),
     );
-    return { data: account };
+    // A pending link shows only that it is pending, until its owner confirms it.
+    const organizationId = account.ownerConfirmed ? account.organizationId : null;
+    return { data: { ...account, organizationId } };
   },
 });
 
@@ -100,6 +104,7 @@ export const getDeveloperPartnerAccount = defineDeveloperEndpoint({
   response: dataEnvelope(
     z.object({
       outcome: z.enum(PARTNER_ACCOUNT_OUTCOMES),
+      ownerConfirmed: z.boolean(),
       organizationId: z.string().nullable(),
       termsVersion: z.string().nullable(),
       publishAuthorizedAt: z.iso.datetime().nullable(),
@@ -144,7 +149,7 @@ export const recordDeveloperPartnerConsents = defineDeveloperParamsBodyEndpoint(
   ),
   statusOf: () => 200,
   handle: async ({ caller, params, body, idempotencyKey, rawBody, now }) => {
-    await requirePartnerSubject(params.subject, caller);
+    await requireLinkedStudent(params.subject, caller);
     await guardPartnerIdempotencyKey({
       developerApiKeyId: caller.developerApiKeyId,
       idempotencyKey,

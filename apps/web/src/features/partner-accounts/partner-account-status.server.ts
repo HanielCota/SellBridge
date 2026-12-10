@@ -39,11 +39,12 @@ export async function readPartnerAccountStatus(
   if (account === null) {
     throw subjectNotFound();
   }
-  const owner = await findLinkedOwner(database, subject);
+  const owner = account.ownerConfirmed ? await findLinkedOwner(database, subject) : null;
   if (owner === null) {
     return {
       outcome: account.outcome,
-      organizationId: account.organizationId,
+      ownerConfirmed: account.ownerConfirmed,
+      organizationId: account.ownerConfirmed ? account.organizationId : null,
       termsVersion: null,
       publishAuthorizedAt: null,
       shopeeStore: null,
@@ -56,6 +57,7 @@ export async function readPartnerAccountStatus(
   ]);
   return {
     outcome: account.outcome,
+    ownerConfirmed: true,
     organizationId: owner.organizationId,
     termsVersion,
     publishAuthorizedAt,

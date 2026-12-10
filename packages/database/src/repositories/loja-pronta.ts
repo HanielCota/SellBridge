@@ -96,11 +96,16 @@ export async function findLojaProntaLogin(database: DatabaseExecutor, subject: s
       slug: organization.slug,
       twoFactorEnabled: user.twoFactorEnabled,
       emailVerified: user.emailVerified,
+      ownerConfirmed:
+        sql<boolean>`(${partnerAccounts.subject} is null or ${partnerAccounts.ownerConfirmedAt} is not null)`.mapWith(
+          Boolean,
+        ),
     })
     .from(lojaProntaLinks)
     .innerJoin(member, eq(member.userId, lojaProntaLinks.userId))
     .innerJoin(organization, eq(organization.id, lojaProntaLinks.tenantId))
     .innerJoin(user, eq(user.id, lojaProntaLinks.userId))
+    .leftJoin(partnerAccounts, eq(partnerAccounts.subject, lojaProntaLinks.subject))
     .where(and(eq(lojaProntaLinks.subject, subject), validLink));
   return link ?? null;
 }
@@ -174,6 +179,8 @@ export interface PartnerAccount {
   outcome: PartnerAccountOutcome;
   organizationId: string | null;
   supportTicketId: string | null;
+  /** False for a linked account until its owner signs in and confirms the link. */
+  ownerConfirmed: boolean;
 }
 
 /**
@@ -189,11 +196,13 @@ export async function findPartnerAccount(
       outcome: partnerAccounts.outcome,
       organizationId: partnerAccounts.organizationId,
       supportTicketId: partnerAccounts.supportTicketId,
+      ownerConfirmedAt: partnerAccounts.ownerConfirmedAt,
     })
     .from(partnerAccounts)
     .where(eq(partnerAccounts.subject, subject));
   if (decided !== undefined) {
-    return decided;
+    const { ownerConfirmedAt, ...account } = decided;
+    return { ...account, ownerConfirmed: ownerConfirmedAt !== null };
   }
   const [linked] = await database
     .select({ organizationId: lojaProntaLinks.tenantId })
@@ -206,6 +215,7 @@ export async function findPartnerAccount(
     outcome: "linked_by_email",
     organizationId: linked.organizationId,
     supportTicketId: null,
+    ownerConfirmed: true,
   };
 }
 
@@ -218,12 +228,39 @@ export async function recordPartnerAccount(
     developerApiKeyId: string;
   },
 ): Promise<PartnerAccount> {
-  await database.insert(partnerAccounts).values(decision).onConflictDoNothing();
+  const { ownerConfirmed, ...row } = decision;
+  await database
+    .insert(partnerAccounts)
+    .values({ ...row, ownerConfirmedAt: ownerConfirmed ? new Date() : null })
+    .onConflictDoNothing();
   const stored = await findPartnerAccount(database, decision.subject);
   if (stored === null) {
     throw new Error("Partner account decision was not stored");
   }
   return stored;
+}
+
+/**
+ * Marks a pending linked account as confirmed by its owner. Null when the subject has no pending
+ * decision (unknown, needs support, or already confirmed), so a repeat changes nothing.
+ */
+export async function confirmPartnerAccountOwner(
+  database: DatabaseExecutor,
+  subject: string,
+  now: Date,
+): Promise<{ organizationId: string | null } | null> {
+  const [confirmed] = await database
+    .update(partnerAccounts)
+    .set({ ownerConfirmedAt: now })
+    .where(
+      and(
+        eq(partnerAccounts.subject, subject),
+        isNull(partnerAccounts.ownerConfirmedAt),
+        ne(partnerAccounts.outcome, "needs_support"),
+      ),
+    )
+    .returning({ organizationId: partnerAccounts.organizationId });
+  return confirmed ?? null;
 }
 
 /** Who already uses an e-mail, and in which area of SellBridge. */
