@@ -1,7 +1,7 @@
 import { SUPPLIER_HOLD_LABELS } from "@sellbridge/shared/receiving-rules";
 import { INVOICE_STATUS_LABELS, type InvoiceStatus } from "@sellbridge/shared/supplier-invoice";
 import {
-  BATCH_LABEL_MARKETPLACE,
+  isBatchLabelMarketplace,
   SUPPLIER_LABEL_STATE_LABELS,
   type SupplierLabelState,
 } from "@sellbridge/shared/supplier-order-labels";
@@ -240,13 +240,13 @@ export function isBatchAcceptable(row: SupplierOrderRow): boolean {
 }
 
 /**
- * Parcels whose marketplace label can still be emitted can join a batch print. Only Mercado
- * Livre prints in batches; a TikTok Shop label prints from its order.
+ * Parcels whose marketplace label can still be emitted can join a batch print: Mercado Livre and
+ * Shopee print in batches; a TikTok Shop label prints from its order.
  */
 export function isLabelPrintable(row: SupplierOrderRow): boolean {
   return (
     row.labelState !== null &&
-    row.marketplace === BATCH_LABEL_MARKETPLACE &&
+    isBatchLabelMarketplace(row.marketplace) &&
     !isPreparationStopped(row)
   );
 }

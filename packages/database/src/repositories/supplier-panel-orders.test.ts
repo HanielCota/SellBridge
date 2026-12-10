@@ -824,6 +824,36 @@ describe("findSupplierShipmentsByCode", () => {
     expect(found.map((row) => row.id)).toEqual([shipmentId]);
   });
 
+  it("finds a Shopee parcel by the tracking code its label carries", async () => {
+    const { shipmentId, order } = await forwardedShipment();
+    await setStatus(shipmentId, "accepted");
+    const trackingCode = `BR${Date.now()}`;
+    await recordLabelsPrinted(database, [
+      { orderId: order.id, marketplaceShipmentId: `PKG${order.externalOrderId}`, trackingCode },
+    ]);
+
+    const found = await findSupplierShipmentsByCode(database, supplier.supplierId, trackingCode);
+
+    expect(found.map((row) => row.id)).toEqual([shipmentId]);
+  });
+
+  it("keeps the tracking code already on the parcel when a label brings another", async () => {
+    const { shipmentId, order } = await forwardedShipment();
+    await setStatus(shipmentId, "accepted");
+    const typed = `TY${Date.now()}`;
+    await database
+      .update(orderShipments)
+      .set({ trackingCode: typed })
+      .where(eq(orderShipments.id, shipmentId));
+    await recordLabelsPrinted(database, [
+      { orderId: order.id, marketplaceShipmentId: "PKG-2", trackingCode: `BR${Date.now()}` },
+    ]);
+
+    const found = await findSupplierShipmentsByCode(database, supplier.supplierId, typed);
+
+    expect(found.map((row) => row.trackingCode)).toEqual([typed]);
+  });
+
   it("finds nothing for an empty scan", async () => {
     expect(await findSupplierShipmentsByCode(database, supplier.supplierId, "   ")).toEqual([]);
   });

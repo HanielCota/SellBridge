@@ -16,6 +16,7 @@ export function FormErrorAlert({ message }: { message: string | null }) {
 
 interface PendingSubmitButtonProps {
   isPending: boolean;
+  disabled?: boolean;
   idleLabel: string;
   pendingLabel: string;
   /** The sign-in flow uses the large size; every other form keeps the default. */
@@ -26,6 +27,7 @@ interface PendingSubmitButtonProps {
 /** Submit button that disables itself and swaps its label while the form is submitting. */
 export function PendingSubmitButton({
   isPending,
+  disabled,
   idleLabel,
   pendingLabel,
   size = "default",
@@ -35,7 +37,7 @@ export function PendingSubmitButton({
     <Button
       type="submit"
       size={size}
-      disabled={isPending}
+      disabled={isPending || disabled}
       aria-busy={isPending}
       className={className}
     >

@@ -6,7 +6,7 @@ import type { LabelFormat } from "@sellbridge/shared/schemas";
 import { type ReactNode, useEffect, useRef } from "react";
 import { DISPATCHED_FULFILLMENT_STATUSES } from "@sellbridge/shared/schemas";
 import {
-  BATCH_LABEL_MARKETPLACE,
+  ZPL_LABEL_MARKETPLACE,
   isLabelMarketplace,
 } from "@sellbridge/shared/supplier-order-labels";
 import { ShipmentPanel } from "@/components/fulfillment/shipment-panel";
@@ -376,7 +376,7 @@ function PanelBody({ supplierId, shipmentId }: { supplierId: string; shipmentId:
             shipmentId={shipmentId}
             orderId={query.data.orderId}
             printed={query.data.labelPrintCount > 0}
-            pdfOnly={query.data.marketplace !== BATCH_LABEL_MARKETPLACE}
+            pdfOnly={query.data.marketplace !== ZPL_LABEL_MARKETPLACE}
           />
         )}
       </ShipmentPanel>

@@ -31,10 +31,18 @@ describe("waitsForBatchLabel", () => {
   });
 });
 
+describe("waitsForBatchLabel by channel", () => {
+  it("takes Mercado Livre and Shopee parcels into the batch print", () => {
+    expect(waitsForBatchLabel(row())).toBe(true);
+    expect(waitsForBatchLabel(row({ marketplace: "shopee" }))).toBe(true);
+    expect(waitsForBatchLabel(row({ marketplace: "tiktok_shop" }))).toBe(false);
+  });
+});
+
 describe("waitsForSingleLabel", () => {
-  it("takes a Shopee or TikTok Shop parcel, never a Mercado Livre one", () => {
-    expect(waitsForSingleLabel(row({ marketplace: "shopee" }))).toBe(true);
+  it("takes a TikTok Shop parcel, never a Mercado Livre or Shopee one", () => {
     expect(waitsForSingleLabel(row({ marketplace: "tiktok_shop" }))).toBe(true);
+    expect(waitsForSingleLabel(row({ marketplace: "shopee" }))).toBe(false);
     expect(waitsForSingleLabel(row())).toBe(false);
   });
 });

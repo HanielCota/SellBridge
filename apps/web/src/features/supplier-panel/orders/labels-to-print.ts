@@ -1,7 +1,7 @@
 import type { PreparationHold } from "@sellbridge/shared/receiving-rules";
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
 import {
-  BATCH_LABEL_MARKETPLACE,
+  isBatchLabelMarketplace,
   type SupplierLabelState,
 } from "@sellbridge/shared/supplier-order-labels";
 import { isPreparationStopped } from "@/features/fulfillment/shipping-block";
@@ -24,12 +24,12 @@ function waitsForLabel(row: LabelWaitRow): boolean {
   );
 }
 
-/** Accepted and not printed yet, on Mercado Livre: it joins the one-click batch print. */
+/** Accepted and not printed yet, on a channel that prints in batches: it joins the one-click print. */
 export function waitsForBatchLabel(row: LabelWaitRow): boolean {
-  return waitsForLabel(row) && row.marketplace === BATCH_LABEL_MARKETPLACE;
+  return waitsForLabel(row) && isBatchLabelMarketplace(row.marketplace);
 }
 
-/** Accepted and not printed yet, on Shopee or TikTok Shop: it prints one at a time. */
+/** Accepted and not printed yet, on TikTok Shop: it prints one at a time. */
 export function waitsForSingleLabel(row: LabelWaitRow): boolean {
-  return waitsForLabel(row) && row.marketplace !== BATCH_LABEL_MARKETPLACE;
+  return waitsForLabel(row) && !isBatchLabelMarketplace(row.marketplace);
 }

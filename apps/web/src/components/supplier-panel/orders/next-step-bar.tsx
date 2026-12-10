@@ -1,7 +1,7 @@
-import type { LabelFormat } from "@sellbridge/shared/schemas";
 import type { SupplierOrderTab } from "@sellbridge/shared/supplier-panel-orders-tabs";
+import { useState } from "react";
 import { toast } from "sonner";
-import type { BatchLabelsReport } from "@/features/supplier-panel/orders/batch-labels";
+import { Button } from "@/components/ui/button";
 import {
   type SupplierOrderRow,
   useBatchLabels,
@@ -11,7 +11,8 @@ import {
   waitsForSingleLabel,
 } from "@/features/supplier-panel/orders/labels-to-print";
 import { errorMessage } from "@/lib/errors";
-import { LabelFormatMenu } from "./label-format-menu";
+import type { LabelsDone } from "./batch-accept-bar";
+import { type LabelPrintChoice, PrintLabelsDialog } from "./print-labels-dialog";
 
 function plural(count: number, one: string, other: string): string {
   return count === 1 ? `1 ${one}` : `${count} ${other}`;
@@ -28,29 +29,37 @@ function PrintAllButton({
 }: {
   supplierId: string;
   rows: readonly SupplierOrderRow[];
-  onDone: (report: BatchLabelsReport, orderNumbers: ReadonlyMap<string, string>) => void;
+  onDone: LabelsDone;
 }) {
+  const [choosing, setChoosing] = useState(false);
   const labels = useBatchLabels(supplierId);
-  const print = (format: LabelFormat) => {
+  const print = (choice: LabelPrintChoice) => {
     const orderNumbers = new Map(rows.map((row) => [row.id, row.externalOrderId]));
     labels.mutate(
-      { shipmentIds: rows.map((row) => row.id), format },
+      { shipmentIds: rows.map((row) => row.id), format: choice.format, renewDocument: false },
       {
-        onSuccess: (report) => onDone(report, orderNumbers),
+        onSuccess: (report) => {
+          setChoosing(false);
+          onDone(report, orderNumbers, choice);
+        },
         onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
       },
     );
   };
   return (
-    <LabelFormatMenu
-      size="default"
-      variant="default"
-      disabled={labels.isPending}
-      className="w-full sm:w-auto"
-      onChoose={print}
-    >
-      {labels.isPending ? "Gerando…" : printLabel(rows.length)}
-    </LabelFormatMenu>
+    <>
+      <Button className="w-full sm:w-auto" onClick={() => setChoosing(true)}>
+        {printLabel(rows.length)}
+      </Button>
+      <PrintLabelsDialog
+        open={choosing}
+        onOpenChange={setChoosing}
+        count={rows.length}
+        shopeeCount={rows.filter((row) => row.marketplace === "shopee").length}
+        labels={labels}
+        onPrint={print}
+      />
+    </>
   );
 }
 
@@ -70,7 +79,7 @@ function PrintStageText({ batch, single }: { batch: number; single: number }) {
       <b>{plural(batch + single, "pedido espera a etiqueta.", "pedidos esperam a etiqueta.")}</b>{" "}
       <span className="text-muted-foreground">
         Ao imprimir, passam sozinhos para "Pronto para envio".
-        {single > 0 ? " Shopee e TikTok Shop: uma por vez, pelo pedido." : ""}
+        {single > 0 ? " TikTok Shop: uma por vez, pelo pedido." : ""}
       </span>
     </p>
   );
@@ -78,7 +87,7 @@ function PrintStageText({ batch, single }: { batch: number; single: number }) {
 
 /**
  * What to do next in the stage, in one sentence, with the screen's only green button when there
- * is one click that does it: printing every Mercado Livre label of the page. Shown on the two
+ * is one click that does it: printing every Mercado Livre and Shopee label of the page. Shown on the two
  * stages the supplier works; the others have nothing to push.
  */
 export function NextStepBar({
@@ -90,7 +99,7 @@ export function NextStepBar({
   supplierId: string;
   tab: SupplierOrderTab;
   rows: readonly SupplierOrderRow[] | undefined;
-  onLabelsDone: (report: BatchLabelsReport, orderNumbers: ReadonlyMap<string, string>) => void;
+  onLabelsDone: LabelsDone;
 }) {
   if (rows === undefined || rows.length === 0) {
     return null;

@@ -6,6 +6,7 @@ import {
   createProductModel,
   markTargetListingEnded,
   resetListingErrorsForRetry,
+  saveShopeeProductCategory,
   upsertMarketplaceOrder,
 } from "@sellbridge/database/repositories";
 import { marketplaceError, type MarketplaceConnector } from "@sellbridge/marketplaces";
@@ -107,6 +108,15 @@ it("publishes one item for all variants, retries the group, and maps a sale to t
       throw new Error("Publication group was not created");
     }
     expect(new Set((await readTargets()).map(({ shopeeGroupId }) => shopeeGroupId)).size).toBe(1);
+    // The reseller picked the Shopee category on the second size only: the one item still uses it.
+    const [, secondSizeId] = combinationIds;
+    if (secondSizeId === undefined) {
+      throw new Error("Second size was not created");
+    }
+    await saveShopeeProductCategory(database, tenantId, {
+      supplierProductId: secondSizeId,
+      categoryId: 100_021,
+    });
 
     const publishShopeeModels = vi
       .fn<NonNullable<MarketplaceConnector["publishShopeeModels"]>>()
@@ -119,6 +129,7 @@ it("publishes one item for all variants, retries the group, and maps a sale to t
         expect(options.creationStartedAt).toBeInstanceOf(Date);
         expect(options.variationsStarted).toBe(true);
         expect(input.title).toBe("Tênis Casual");
+        expect(input.shopeeCategoryId).toBe(100_021);
         const stockBySize = new Map(models.map(({ size, stock }) => [size, stock]));
         expect(stockBySize.get("38")).toBe(0);
         expect(stockBySize.get("39")).toBe(4);

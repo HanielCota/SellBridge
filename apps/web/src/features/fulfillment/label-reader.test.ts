@@ -26,7 +26,19 @@ describe("labelRequestInit", () => {
 
     expect(init.method).toBe("POST");
     expect(init.body instanceof URLSearchParams ? init.body.toString() : null).toBe(
-      "solicitar=revenda",
+      "solicitar=revenda&tentativa=1",
+    );
+  });
+
+  it("counts the check and asks Shopee for a new label only when the reseller asked", () => {
+    const check = labelRequestInit("shopee", { attempt: 20, renew: false });
+    const renew = labelRequestInit("shopee", { attempt: 1, renew: true });
+
+    expect(check.body instanceof URLSearchParams ? check.body.toString() : null).toBe(
+      "solicitar=revenda&tentativa=20",
+    );
+    expect(renew.body instanceof URLSearchParams ? renew.body.toString() : null).toBe(
+      "solicitar=revenda&tentativa=1&pedir_de_novo=1",
     );
   });
 

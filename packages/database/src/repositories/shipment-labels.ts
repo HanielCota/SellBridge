@@ -55,13 +55,24 @@ async function moveLabeledParcelsToReady(transaction: Transaction, orderId: stri
 export interface PrintedLabelRecord {
   orderId: string;
   marketplaceShipmentId: string;
+  /** The tracking code printed on the label (Shopee's barcode), when the marketplace gave one. */
+  trackingCode?: string | null | undefined;
+}
+
+/** The label's tracking code fills an empty one; a code already on the parcel stays. */
+function trackingCodeUpdate(label: PrintedLabelRecord) {
+  const code = label.trackingCode?.trim() ?? "";
+  if (code === "") {
+    return {};
+  }
+  return { trackingCode: sql`coalesce(${orderShipments.trackingCode}, ${code})` };
 }
 
 /**
  * Records that the marketplace label of these orders was emitted now: the count goes up, the
- * time and the marketplace's shipment id are kept (the barcode check reads it), and a "not
- * released yet" mark clears. Read back as `supplierLabelState`. Parcels still being prepared
- * move to "ready" (Pronto para envio) by themselves.
+ * time, the marketplace's shipment id and the label's tracking code are kept (the barcode check
+ * reads them), and a "not released yet" mark clears. Read back as `supplierLabelState`. Parcels
+ * still being prepared move to "ready" (Pronto para envio) by themselves.
  */
 export async function recordLabelsPrinted(
   database: Database,
@@ -81,6 +92,7 @@ export async function recordLabelsPrinted(
           labelPrintCount: sql`${orderShipments.labelPrintCount} + 1`,
           labelWaitingSince: null,
           marketplaceShipmentId: label.marketplaceShipmentId,
+          ...trackingCodeUpdate(label),
         })
         .where(eq(orderShipments.orderId, label.orderId));
       await moveLabeledParcelsToReady(transaction, label.orderId);
