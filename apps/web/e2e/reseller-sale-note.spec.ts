@@ -127,16 +127,26 @@ async function insertOrder(tenantId: string, channel: OrderChannel = "mock") {
   return order.id;
 }
 
+async function signUpCompanyReseller(page: Page, name: string): Promise<string> {
+  const email = await signUp(page, name);
+  await completeOnboarding(page);
+  // The onboarding save creates the profile row that the sale-note fixture updates.
+  await expect(page).toHaveURL(/\/lojas/);
+  return email;
+}
+
 /** A company reseller's forwarded parcel whose sale note the job is still looking for. */
 async function seedParcelWaitingForNote(
   email: string,
   channel: OrderChannel = "mock",
 ): Promise<string> {
   const tenantId = await tenantOf(email);
-  await database
+  const [profile] = await database
     .update(tenantProfile)
     .set({ cnpj: RESELLER_CNPJ, companyName: "Revenda Ordem Ltda", stateRegistration: "ISENTO" })
-    .where(eq(tenantProfile.tenantId, tenantId));
+    .where(eq(tenantProfile.tenantId, tenantId))
+    .returning({ tenantId: tenantProfile.tenantId });
+  if (profile === undefined) throw new Error("Missing billing profile for the sale-note fixture");
   const product = await forwardableProduct(database);
   if (product === undefined) throw new Error("Seed demo missing");
   const orderId = await insertOrder(tenantId, channel);
@@ -202,8 +212,7 @@ test.afterAll(async () => {
 
 test("a company reseller pastes the key of its own sale note on the order", async ({ page }) => {
   test.setTimeout(120_000);
-  const email = await signUp(page, "Revenda Venda Ordem");
-  await completeOnboarding(page);
+  const email = await signUpCompanyReseller(page, "Revenda Venda Ordem");
   const orderId = await seedParcelWaitingForNote(email);
   await gotoHydrated(page, `/pedidos/${orderId}`);
   const card = noteCard(page);
@@ -245,30 +254,23 @@ test("on Mercado Livre the reseller sends its note's XML and SellBridge passes i
   page,
 }) => {
   test.setTimeout(120_000);
-  const email = await signUp(page, "Revenda XML Ordem");
-  await completeOnboarding(page);
+  const email = await signUpCompanyReseller(page, "Revenda XML Ordem");
   const orderId = await seedParcelWaitingForNote(email, "mercado_livre");
   await gotoHydrated(page, `/pedidos/${orderId}`);
   const card = noteCard(page);
-  const uploadButton = card.getByRole("button", { name: "Enviar o XML da nota" });
+  const file = card.getByLabel("Arquivo XML da nota (.xml)");
   const labelBefore = await page.request.get(`/api/pedidos/${orderId}/etiqueta`);
   expect(labelBefore.status()).toBe(409);
   expect(await labelBefore.text()).toContain("espera a nota de venda do revendedor");
-  const [invalidFileChooser] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    uploadButton.click(),
-  ]);
-  await invalidFileChooser.setFiles({
+  await expect(card.getByRole("button", { name: "Enviar o XML da nota" })).toBeVisible();
+
+  await file.setInputFiles({
     name: "danfe.pdf.xml",
     mimeType: "application/xml",
     buffer: Buffer.from("<html>danfe</html>"),
   });
   await expect(card.getByText(/não é o XML de uma NF-e autorizada/)).toBeVisible();
-  const [validFileChooser] = await Promise.all([
-    page.waitForEvent("filechooser"),
-    uploadButton.click(),
-  ]);
-  await validFileChooser.setFiles({
+  await file.setInputFiles({
     name: "nota-4821.xml",
     mimeType: "application/xml",
     buffer: Buffer.from(authorizedNfeXml()),
@@ -293,8 +295,7 @@ test("on Shopee the reseller sends its note's XML and SellBridge attaches it to 
   page,
 }) => {
   test.setTimeout(120_000);
-  const email = await signUp(page, "Revenda XML Shopee");
-  await completeOnboarding(page);
+  const email = await signUpCompanyReseller(page, "Revenda XML Shopee");
   const orderId = await seedParcelWaitingForNote(email, "shopee");
   await gotoHydrated(page, `/pedidos/${orderId}`);
   const card = noteCard(page);
@@ -315,8 +316,7 @@ test("a supervisor releases a stuck venda à ordem label with a reason, and it c
   browser,
 }) => {
   test.setTimeout(150_000);
-  const email = await signUp(page, "Revenda Etiqueta Presa");
-  await completeOnboarding(page);
+  const email = await signUpCompanyReseller(page, "Revenda Etiqueta Presa");
   const orderId = await seedParcelWaitingForNote(email, "mercado_livre_own_shop");
   const [parcel] = await database
     .select({ id: orderShipments.id })
