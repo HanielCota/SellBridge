@@ -36,6 +36,49 @@ retry a failed listing from **Publicações**. Profile updates run in the worker
 retried from the approved plan. A newer profile approval supersedes older pending profile work
 for the same shop.
 
+## Automatic mode (no approval link)
+
+The whole flow, with the account and consent steps, is in
+`loja-pronta-automatic-flow.md`. Automatic mode needs the extra scopes `stores:connect`,
+`store-setups:auto` and `webhooks:manage` on the same key.
+
+1. Register where events go with `PUT /api/dev/v1/webhook-endpoint` and
+   `{ "url": "https://.../api/sellbridge/events" }`. The address must be on the Loja Pronta
+   origin of the benefits bridge (https; plain http only on `localhost` or `127.0.0.1`
+   outside production). The response shows the signing secret (`whsec_...`) once, on
+   creation. Send `"rotate": true` to get a new one. `DELETE` removes the endpoint.
+2. Connect the student's Shopee shop with `POST /api/dev/v1/shopee-connections`,
+   `{ subject, returnUrl }` and an `Idempotency-Key`. It needs the current terms and a linked
+   student. The `201` response carries `connectionId`, `authorizationUrl` (valid 15 minutes)
+   and `expiresAt`; a `200` with `status: "already_connected"` means the shop is already
+   there. After Shopee, the student lands on `returnUrl?connection=&result=connected|failed`
+   (with `reason` on failure: `denied`, `expired`, `not_brazil`, `shop_in_other_account`
+   or `error`). The `store.connected` or `store.connection_failed` event says the same.
+3. Send `POST /api/dev/v1/store-setups` with `"mode": "automatic"` and one to five distinct
+   products (no `approvalUrl` is issued). The student must have authorized the publication and
+   have exactly one connected Shopee shop. Products without stock are skipped (`no_stock`),
+   the rest is queued at once, and missing Shopee attributes are filled by the AI. The
+   response is `{ setupId, status: "queued", products: [{ productId, status, code }] }`.
+   Errors: `412 publish_authorization_missing`, `412 no_connected_shop`,
+   `409 ambiguous_shop`, `409 setup_in_progress` and `422 nothing_to_publish`.
+4. Follow the events (`setup.product_published`, `setup.product_failed`, then
+   `setup.completed` or `setup.failed`) or poll `GET /store-setups/{setupId}`, where a skipped
+   product has status `skipped`.
+
+Events are `POST`ed as `{ id, type, createdAt, subject, data }` with the headers
+`SellBridge-Event-Id`, `SellBridge-Timestamp` (seconds) and `SellBridge-Signature`:
+`v1=` and the hex HMAC-SHA256 of `{id}.{timestamp}.{raw body}` with the endpoint secret.
+Answer any `2xx` within 5 seconds. Other answers are retried after 1 minute, 5 minutes,
+30 minutes, 2 hours and 6 hours; the same event can arrive twice, so deduplicate by `id`.
+
+### Local demo
+
+`SELLBRIDGE_DEMO_MARKETPLACES=mock` with `pnpm --filter @sellbridge/web dev:demo` and
+`pnpm --filter @sellbridge/worker start:demo` replaces Shopee with a local stand-in: the
+authorization URL opens `/demo/shopee-authorize` (Autorizar / Recusar), listings "publish"
+after a few seconds, direct Shopee calls are refused and the AI answers are skipped. Both
+entry points refuse to start in production.
+
 ## Environment and rollout
 
 Apply the SellBridge migration before starting the updated web and worker processes. Enable
