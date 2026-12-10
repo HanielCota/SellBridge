@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, type Page, test } from "@playwright/test";
 import { createListingWithTargets } from "@sellbridge/database/repositories";
 import {
@@ -23,6 +24,7 @@ import { e2eDatabase } from "./database";
 
 const database = e2eDatabase();
 const SUPPLIER = "BH Beauty Distribuidora";
+const LISTING_TITLE = "Anúncio desconexão";
 
 test.afterAll(async () => {
   await database.$client.end();
@@ -55,23 +57,35 @@ async function publishedListingOn(
     .innerJoin(member, eq(member.organizationId, storeConnections.tenantId))
     .innerJoin(user, eq(user.id, member.userId))
     .where(and(eq(user.email, email), eq(storeConnections.shopName, shopName)));
-  const [product] = await database
-    .select({ id: supplierProducts.id, costCents: supplierProducts.costCents })
-    .from(supplierProducts)
-    .innerJoin(suppliers, eq(suppliers.id, supplierProducts.supplierId))
-    .where(eq(suppliers.name, SUPPLIER))
-    .limit(1);
-  if (store === undefined || product === undefined) {
-    throw new Error("Loja ou produto do fornecedor ausente no banco de teste");
+  const [supplier] = await database
+    .select({ id: suppliers.id })
+    .from(suppliers)
+    .where(eq(suppliers.name, SUPPLIER));
+  if (store === undefined || supplier === undefined) {
+    throw new Error("Missing store or supplier in the test database");
   }
+  // A shared catalog product can run out of stock and hide the listing's price warning.
+  const costCents = 2_000;
+  const [product] = await database
+    .insert(supplierProducts)
+    .values({
+      supplierId: supplier.id,
+      sku: `E2E-RECONNECT-${randomUUID()}`,
+      title: "Produto da reconexão",
+      costCents,
+      suggestedPriceCents: costCents * 4,
+      stock: 50,
+    })
+    .returning({ id: supplierProducts.id });
+  if (product === undefined) throw new Error("Missing product for the reconnection fixture");
   const created = await createListingWithTargets(
     database,
     store.tenantId,
     {
       supplierProductId: product.id,
-      title: "Anúncio desconexão",
+      title: LISTING_TITLE,
       description: "",
-      priceCents: price === "paying" ? product.costCents * 4 : product.costCents + 100,
+      priceCents: price === "paying" ? costCents * 4 : costCents + 100,
     },
     [store.storeId],
   );
@@ -238,9 +252,8 @@ test("reconnecting keeps paused, with the reason, a listing that would lose mone
     pauseReason: "price_below_floor",
   });
   await gotoHydrated(page, "/publicacoes?status=paused");
+  const listing = page.getByRole("article", { name: LISTING_TITLE, exact: true });
   await expect(
-    page
-      .getByText("Pausado porque o preço não cobre o custo e as taxas.", { exact: false })
-      .filter({ visible: true }),
+    listing.getByText("Pausado porque o preço não cobre o custo e as taxas.", { exact: false }),
   ).toBeVisible();
 });
