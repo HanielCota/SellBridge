@@ -1,4 +1,3 @@
-import { setTimeout as delay } from "node:timers/promises";
 import {
   createTicket,
   discardNewStudentAccount,
@@ -15,7 +14,9 @@ import { environment } from "@/lib/server/environment";
 import { sendEmail } from "@/lib/server/mailer";
 import { createStudentAccountWith } from "./create-student-account.server";
 import type { LinkPartnerAccountSteps } from "./link-partner-account.server";
+import { withPartnerAccountLock } from "./partner-account-lock.server";
 import { saveDecision } from "./partner-account-save.server";
+import { requirePartnerSubject, type PartnerCaller } from "./partner-consents.server";
 
 const SUPPORT_SUBJECT = "Compra da Loja Pronta precisa do suporte";
 
@@ -90,8 +91,13 @@ async function notifyLinkedByCpf(owner: { userId: string; email: string }) {
 }
 
 /** The steps against the database, the sign-up, support and e-mail. */
-export function partnerAccountSteps(): LinkPartnerAccountSteps {
+export function partnerAccountSteps(caller: PartnerCaller): LinkPartnerAccountSteps {
   return {
+    withDecisionLock: async (purchase, decide) =>
+      withPartnerAccountLock(purchase, async () => {
+        await requirePartnerSubject(purchase.subject, caller);
+        return decide();
+      }),
     findPartnerAccount: async (subject) => findPartnerAccount(database, subject),
     findEmailAccountUse: async (email) => findEmailAccountUse(database, email),
     findSellersByHolderCpf: async (cpf) => findSellersByHolderCpf(database, cpf),
@@ -101,8 +107,5 @@ export function partnerAccountSteps(): LinkPartnerAccountSteps {
     saveDecision,
     discardStudentAccount,
     notifyLinkedByCpf,
-    pause: async (milliseconds) => {
-      await delay(milliseconds);
-    },
   };
 }

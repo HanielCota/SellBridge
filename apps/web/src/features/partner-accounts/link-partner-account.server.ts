@@ -6,7 +6,6 @@ import type {
 import type { PartnerSupportReason } from "@sellbridge/database/schema";
 import { logger } from "@sellbridge/shared/logger";
 import { fullNameSchema } from "@sellbridge/shared/schemas";
-import { ApiProblemError } from "@/features/public-api/problem";
 import type { PartnerAccountEvent } from "./partner-events.server";
 
 /** The student as Loja Pronta sends her at purchase time. */
@@ -47,6 +46,11 @@ export interface PartnerAccountDecision {
 
 /** Everything the matching reads or writes, so the rules can be tested without a database. */
 export interface LinkPartnerAccountSteps {
+  /** Serializes matching and saving for the subject and purchase email. */
+  withDecisionLock: <Result>(
+    purchase: StudentPurchase,
+    decide: () => Promise<Result>,
+  ) => Promise<Result>;
   findPartnerAccount: (subject: string) => Promise<PartnerAccount | null>;
   findEmailAccountUse: (email: string) => Promise<EmailAccountUse | null>;
   findSellersByHolderCpf: (cpf: string) => Promise<HolderCpfMatch[]>;
@@ -72,12 +76,7 @@ export interface LinkPartnerAccountSteps {
   discardStudentAccount: (userId: string) => Promise<void>;
   /** Tells the owner of a workspace linked by CPF; never fails the request. */
   notifyLinkedByCpf: (owner: { userId: string; email: string }) => Promise<void>;
-  /** Waits before looking again for the decision of a concurrent request. */
-  pause: (milliseconds: number) => Promise<void>;
 }
-
-const CONCURRENT_DECISION_CHECKS = 10;
-const CONCURRENT_DECISION_INTERVAL_IN_MS = 300;
 
 /** The answer of POST /accounts: 201 only when the account was created. */
 export function partnerAccountStatus(account: { outcome: PartnerAccount["outcome"] }): number {
@@ -305,63 +304,17 @@ export async function linkPartnerAccount(
   purchase: StudentPurchase,
   steps: LinkPartnerAccountSteps,
 ): Promise<PartnerAccount> {
-  const existing = await steps.findPartnerAccount(purchase.subject);
-  if (existing !== null) {
-    return existing;
-  }
-  try {
-    return await decideAndSave(purchase, steps);
-  } catch (error) {
-    const decided = await decisionOfConcurrentRequest(purchase.subject, steps, error);
-    if (decided === null) {
-      throw error;
+  const { account, notifyOwner } = await steps.withDecisionLock(purchase, async () => {
+    const existing = await steps.findPartnerAccount(purchase.subject);
+    if (existing !== null) {
+      return { account: existing, notifyOwner: null };
     }
-    logger.info("partner_accounts.answered_from_concurrent_request", {});
-    return decided;
+    const decision = await decide(purchase, steps);
+    const saved = await saveOrDiscard(decision, steps);
+    return { account: saved, notifyOwner: decision.notifyOwner };
+  });
+  if (notifyOwner !== null) {
+    await notifyQuietly(steps, notifyOwner);
   }
-}
-
-async function decideAndSave(
-  purchase: StudentPurchase,
-  steps: LinkPartnerAccountSteps,
-): Promise<PartnerAccount> {
-  const decision = await decide(purchase, steps);
-  const saved = await saveOrDiscard(decision, steps);
-  if (decision.notifyOwner !== null) {
-    await notifyQuietly(steps, decision.notifyOwner);
-  }
-  return saved;
-}
-
-/**
- * When requests for the same subject arrive together, only one can create or link her account;
- * the others fail on the rows it wrote. Its stored decision is the answer a retry would get. A
- * deliberate refusal is checked once; any other failure waits a moment for the first request
- * to finish saving.
- */
-async function decisionOfConcurrentRequest(
-  subject: string,
-  steps: LinkPartnerAccountSteps,
-  error: unknown,
-): Promise<PartnerAccount | null> {
-  const checks = error instanceof ApiProblemError ? 1 : CONCURRENT_DECISION_CHECKS;
-  for (let check = 0; check < checks; check += 1) {
-    if (check > 0) {
-      await steps.pause(CONCURRENT_DECISION_INTERVAL_IN_MS);
-    }
-    const decided = await findQuietly(steps, subject);
-    if (decided !== null) {
-      return decided;
-    }
-  }
-  return null;
-}
-
-async function findQuietly(steps: LinkPartnerAccountSteps, subject: string) {
-  try {
-    return await steps.findPartnerAccount(subject);
-  } catch (error) {
-    logger.error("partner_accounts.concurrent_check_failed", { error });
-    return null;
-  }
+  return account;
 }

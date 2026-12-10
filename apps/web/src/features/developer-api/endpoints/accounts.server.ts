@@ -85,7 +85,7 @@ export const createDeveloperPartnerAccount = defineDeveloperBodyEndpoint({
         cpf: body.cpf ?? null,
         developerApiKeyId: caller.developerApiKeyId,
       },
-      partnerAccountSteps(),
+      partnerAccountSteps(caller),
     );
     // A pending link shows only that it is pending, until its owner confirms it.
     const organizationId = account.ownerConfirmed ? account.organizationId : null;
