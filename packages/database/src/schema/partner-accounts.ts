@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import {
   check,
+  foreignKey,
   index,
   pgTable,
   primaryKey,
@@ -63,19 +64,27 @@ export const partnerPublishAuthorizations = pgTable(
   "partner_publish_authorizations",
   {
     id: uuid().primaryKey().defaultRandom(),
-    organizationId: text()
-      .notNull()
-      .references(() => organization.id, { onDelete: "cascade" }),
+    organizationId: text().notNull(),
     subject: text().notNull(),
     text: text().notNull(),
     textVersion: text().notNull(),
     acceptedAt: timestamp({ withTimezone: true }).notNull(),
     ip: text().notNull(),
     userAgent: text().notNull(),
-    developerApiKeyId: uuid().references(() => developerApiKeys.id, { onDelete: "set null" }),
+    developerApiKeyId: uuid(),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
+    foreignKey({
+      name: "partner_publish_authorizations_organization_fk",
+      columns: [table.organizationId],
+      foreignColumns: [organization.id],
+    }).onDelete("cascade"),
+    foreignKey({
+      name: "partner_publish_authorizations_developer_api_key_fk",
+      columns: [table.developerApiKeyId],
+      foreignColumns: [developerApiKeys.id],
+    }).onDelete("set null"),
     uniqueIndex("partner_publish_authorizations_organization_idx").on(table.organizationId),
     index("partner_publish_authorizations_developer_api_key_idx").on(table.developerApiKeyId),
   ],
@@ -89,9 +98,7 @@ export const partnerPublishAuthorizations = pgTable(
 export const partnerIdempotencyKeys = pgTable(
   "partner_idempotency_keys",
   {
-    developerApiKeyId: uuid()
-      .notNull()
-      .references(() => developerApiKeys.id, { onDelete: "cascade" }),
+    developerApiKeyId: uuid().notNull(),
     idempotencyKey: text().notNull(),
     operation: text().notNull(),
     fingerprint: text().notNull(),
@@ -102,6 +109,11 @@ export const partnerIdempotencyKeys = pgTable(
       name: "partner_idempotency_keys_pk",
       columns: [table.developerApiKeyId, table.idempotencyKey],
     }),
+    foreignKey({
+      name: "partner_idempotency_keys_developer_api_key_fk",
+      columns: [table.developerApiKeyId],
+      foreignColumns: [developerApiKeys.id],
+    }).onDelete("cascade"),
     index("partner_idempotency_keys_created_idx").on(table.createdAt),
   ],
 );
