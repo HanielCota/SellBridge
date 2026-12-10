@@ -4,6 +4,7 @@ import type {
   PartnerAccount,
 } from "@sellbridge/database/repositories";
 import { describe, expect, it, vi } from "vitest";
+import { ApiProblemError } from "@/features/public-api/problem";
 import {
   type LinkPartnerAccountSteps,
   linkPartnerAccount,
@@ -75,6 +76,7 @@ function fakeSteps(world: {
       async () => undefined,
     ),
     notifyLinkedByCpf: vi.fn<LinkPartnerAccountSteps["notifyLinkedByCpf"]>(async () => undefined),
+    pause: vi.fn<LinkPartnerAccountSteps["pause"]>(async () => undefined),
   };
   return { steps, saved };
 }
@@ -285,6 +287,72 @@ describe("linkPartnerAccount", () => {
     await linkPartnerAccount({ ...PURCHASE, cpf: null }, steps);
 
     expect(steps.findSellersByHolderCpf).not.toHaveBeenCalled();
+  });
+
+  it("gives concurrent requests for the same student the account the first one created", async () => {
+    const { steps } = fakeSteps({});
+    let decided: PartnerAccount | null = null;
+    let created = false;
+    steps.findPartnerAccount.mockImplementation(async () => decided);
+    steps.createStudentAccount.mockImplementation(async () => {
+      if (created) {
+        throw new Error("duplicate key value violates unique constraint");
+      }
+      created = true;
+      return { userId: "user-new", organizationId: "org-new" };
+    });
+    steps.saveDecision.mockImplementation(async (decision) => {
+      await new Promise((resolve) => setTimeout(resolve, 15));
+      decided = decision.account;
+      return decision.account;
+    });
+    steps.pause.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+
+    const accounts = await Promise.all([
+      linkPartnerAccount(PURCHASE, steps),
+      linkPartnerAccount(PURCHASE, steps),
+      linkPartnerAccount(PURCHASE, steps),
+    ]);
+
+    expect(accounts).toEqual([
+      {
+        outcome: "created",
+        organizationId: "org-new",
+        supportTicketId: null,
+        ownerConfirmed: true,
+      },
+      {
+        outcome: "created",
+        organizationId: "org-new",
+        supportTicketId: null,
+        ownerConfirmed: true,
+      },
+      {
+        outcome: "created",
+        organizationId: "org-new",
+        supportTicketId: null,
+        ownerConfirmed: true,
+      },
+    ]);
+    expect(steps.saveDecision).toHaveBeenCalledTimes(1);
+  });
+
+  it("answers a deliberate refusal at once when no other request decided the student", async () => {
+    const conflict = new ApiProblemError({
+      status: 409,
+      code: "subject_conflict",
+      detail: "Esta conta do SellBridge já está ligada a outra compra da Loja Pronta.",
+    });
+    const { steps } = fakeSteps({
+      use: emailUse({ sellerOrganizationId: "org-seller" }),
+      saveFails: conflict,
+    });
+
+    await expect(linkPartnerAccount(PURCHASE, steps)).rejects.toBe(conflict);
+
+    expect(steps.pause).not.toHaveBeenCalled();
   });
 
   it("lets a subject conflict from saving reach the caller", async () => {

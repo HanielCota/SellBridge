@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import {
   createTicket,
   discardNewStudentAccount,
@@ -100,5 +101,8 @@ export function partnerAccountSteps(): LinkPartnerAccountSteps {
     saveDecision,
     discardStudentAccount,
     notifyLinkedByCpf,
+    pause: async (milliseconds) => {
+      await delay(milliseconds);
+    },
   };
 }
