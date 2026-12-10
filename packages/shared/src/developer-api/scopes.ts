@@ -19,6 +19,10 @@ export const DEVELOPER_SCOPES = [
   "links:create",
   "store-setups:create",
   "store-setups:read",
+  "accounts:link",
+  "stores:connect",
+  "store-setups:auto",
+  "webhooks:manage",
 ] as const;
 
 export const developerScopeSchema = z.enum(DEVELOPER_SCOPES);
@@ -38,7 +42,23 @@ export const DEVELOPER_SCOPE_LABELS: Record<DeveloperScope, string> = {
   "links:create": "Criar links que levam uma pessoa ao SellBridge com produtos já escolhidos",
   "store-setups:create": "Enviar planos da Loja Pronta para aprovação",
   "store-setups:read": "Acompanhar os planos da Loja Pronta desta chave",
+  "accounts:link": "Criar ou ligar contas de alunas da Loja Pronta e registrar o aceite dos termos",
+  "stores:connect": "Ligar a loja Shopee de uma aluna da Loja Pronta",
+  "store-setups:auto":
+    "Montar e publicar a loja de uma aluna sem aprovação, com a autorização dela",
+  "webhooks:manage": "Receber avisos do SellBridge num endereço do parceiro",
 };
+
+/**
+ * What only the Loja Pronta partner key needs: it creates accounts and publishes for them, so it
+ * is never ticked by default (contract docs/marketplaces/loja-pronta-automatic-flow.md).
+ */
+export const PARTNER_SCOPES: readonly DeveloperScope[] = [
+  "accounts:link",
+  "stores:connect",
+  "store-setups:auto",
+  "webhooks:manage",
+];
 
 /** The one scope that creates something (an entry link); never ticked by default. */
 export const ENTRY_LINK_SCOPE: DeveloperScope = "links:create";
@@ -52,7 +72,8 @@ export const DEFAULT_DEVELOPER_SCOPES: readonly DeveloperScope[] = DEVELOPER_SCO
   (scope) =>
     scope !== PERSONAL_DATA_SCOPE &&
     scope !== ENTRY_LINK_SCOPE &&
-    !scope.startsWith("store-setups:"),
+    !scope.startsWith("store-setups:") &&
+    !PARTNER_SCOPES.includes(scope),
 );
 
 /** The scopes of a key, without repeats; personal data without orders is refused. */

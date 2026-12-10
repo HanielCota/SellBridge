@@ -5,7 +5,7 @@ import {
 import type { DeveloperScope } from "@sellbridge/shared/developer-api";
 import { logger } from "@sellbridge/shared/logger";
 import { randomUUID } from "node:crypto";
-import type { z } from "zod";
+import { z } from "zod";
 import {
   problemFromError,
   problemResponse,
@@ -62,10 +62,21 @@ export interface DeveloperEndpoint<
   }) => Promise<z.input<TResponse>>;
 }
 
+export type DeveloperBodyMethod = "POST" | "PUT" | "DELETE";
+
+const noParams = z.object({});
+
 /**
- * One operation of the developer API that proposes work without writing to an organization.
+ * One developer operation that takes a body (POST, PUT, or DELETE with an empty body). It
+ * answers 201 for POST and 200 otherwise, unless `statusOf` picks another success status.
  */
-export interface DeveloperBodyEndpoint<TBody extends z.ZodType, TResponse extends z.ZodType> {
+export interface DeveloperBodyEndpoint<
+  TBody extends z.ZodType,
+  TResponse extends z.ZodType,
+  TParams extends z.ZodType = typeof noParams,
+> {
+  /** Defaults to POST. */
+  method?: DeveloperBodyMethod;
   path: string;
   operationId: string;
   tag: string;
@@ -73,10 +84,15 @@ export interface DeveloperBodyEndpoint<TBody extends z.ZodType, TResponse extend
   description?: string | undefined;
   scope: DeveloperScope;
   requiresIdempotencyKey?: boolean;
+  /** Path parameters, as in `/accounts/{subject}/consents`; none when left out. */
+  params: TParams;
   body: TBody;
   response: TResponse;
+  /** The success status for this answer, e.g. 200 when the thing already existed. */
+  statusOf?: (response: z.output<TResponse>) => number;
   handle: (input: {
     caller: DeveloperCaller;
+    params: z.output<TParams>;
     body: z.output<TBody>;
     idempotencyKey: string | null;
     rawBody: string;
@@ -85,10 +101,27 @@ export interface DeveloperBodyEndpoint<TBody extends z.ZodType, TResponse extend
   }) => Promise<z.input<TResponse>>;
 }
 
+/** A body endpoint without path parameters. */
 export function defineDeveloperBodyEndpoint<TBody extends z.ZodType, TResponse extends z.ZodType>(
-  endpoint: DeveloperBodyEndpoint<TBody, TResponse>,
+  endpoint: Omit<DeveloperBodyEndpoint<TBody, TResponse>, "params">,
 ): DeveloperBodyEndpoint<TBody, TResponse> {
+  return { ...endpoint, params: noParams };
+}
+
+/** A body endpoint with path parameters, as in `/accounts/{subject}/consents`. */
+export function defineDeveloperParamsBodyEndpoint<
+  TParams extends z.ZodType,
+  TBody extends z.ZodType,
+  TResponse extends z.ZodType,
+>(
+  endpoint: DeveloperBodyEndpoint<TBody, TResponse, TParams>,
+): DeveloperBodyEndpoint<TBody, TResponse, TParams> {
   return endpoint;
+}
+
+/** The status a body endpoint answers when the handler does not choose one. */
+export function defaultBodyStatus(endpoint: { method?: DeveloperBodyMethod }): number {
+  return (endpoint.method ?? "POST") === "POST" ? 201 : 200;
 }
 
 export function defineDeveloperEndpoint<
@@ -135,6 +168,7 @@ async function admit(
     request.headers,
     now,
     environment.DEVELOPER_EMAILS,
+    environment.LOJA_PRONTA_PARTNER_EMAIL,
   );
   if (!authenticated.ok) {
     return { step: authenticated, caller: null };
@@ -152,8 +186,12 @@ async function admit(
 }
 
 /** Runs the handler and turns its result, or its error, into the response. */
-async function respond(
-  operation: { operationId: string; response: z.ZodType },
+async function respond<TResponse extends z.ZodType>(
+  operation: {
+    operationId: string;
+    response: TResponse;
+    statusOf?: ((response: z.output<TResponse>) => number) | undefined;
+  },
   context: { request: Request; base: RequestBase; admitted: Admitted; successStatus: number },
   execute: () => Promise<unknown>,
 ): Promise<Response> {
@@ -177,7 +215,8 @@ async function respond(
     }
     const path = new URL(request.url).pathname;
     const state = { ...base, path, rateLimitHeaders: admitted.rateLimitHeaders };
-    return jsonResponse(state, successStatus, parsed.data);
+    const status = operation.statusOf?.(parsed.data) ?? successStatus;
+    return jsonResponse(state, status, parsed.data);
   } catch (error) {
     const problem = problemFromError(error);
     if (problem.status >= 500) {
@@ -215,13 +254,22 @@ async function run<TParams extends z.ZodType, TQuery extends z.ZodType>(
   );
 }
 
-async function runWithBody<TBody extends z.ZodType, TResponse extends z.ZodType>(
-  endpoint: DeveloperBodyEndpoint<TBody, TResponse>,
-  request: Request,
+async function runWithBody<
+  TBody extends z.ZodType,
+  TResponse extends z.ZodType,
+  TParams extends z.ZodType,
+>(
+  endpoint: DeveloperBodyEndpoint<TBody, TResponse, TParams>,
+  input: RouteInput,
   base: RequestBase,
   admitted: Admitted,
 ): Promise<Response> {
+  const { request } = input;
   const { caller, rateLimitHeaders } = admitted;
+  const params = parsePart(endpoint.params, input.params, "params");
+  if (!params.ok) {
+    return problemResponse(params.problem, base.requestId, rateLimitHeaders);
+  }
   const text = await readBody(request);
   if (!text.ok) {
     return problemResponse(text.problem, base.requestId, rateLimitHeaders);
@@ -246,10 +294,11 @@ async function runWithBody<TBody extends z.ZodType, TResponse extends z.ZodType>
       rateLimitHeaders,
     );
   }
-  const context = { request, base, admitted, successStatus: 201 };
+  const context = { request, base, admitted, successStatus: defaultBodyStatus(endpoint) };
   return respond(endpoint, context, async () =>
     endpoint.handle({
       caller,
+      params: params.value,
       body: body.value,
       idempotencyKey,
       rawBody: text.value,
@@ -338,14 +387,19 @@ export function developerRouteHandler<TParams extends z.ZodType, TQuery extends 
     );
 }
 
-/** Turns a developer body endpoint into a POST server route handler. */
-export function developerPostRouteHandler<TBody extends z.ZodType, TResponse extends z.ZodType>(
-  endpoint: DeveloperBodyEndpoint<TBody, TResponse>,
-) {
-  return async (input: { request: Request }): Promise<Response> =>
-    handleDeveloperRequest(
-      endpoint,
-      { request: input.request, params: {} },
-      async (base, admitted) => runWithBody(endpoint, input.request, base, admitted),
+/** Turns a developer body endpoint into a POST, PUT or DELETE server route handler. */
+export function developerPostRouteHandler<
+  TBody extends z.ZodType,
+  TResponse extends z.ZodType,
+  TParams extends z.ZodType,
+>(endpoint: DeveloperBodyEndpoint<TBody, TResponse, TParams>) {
+  return async (input: {
+    request: Request;
+    params?: Record<string, string>;
+  }): Promise<Response> => {
+    const routeInput = { request: input.request, params: input.params ?? {} };
+    return handleDeveloperRequest(endpoint, routeInput, async (base, admitted) =>
+      runWithBody(endpoint, routeInput, base, admitted),
     );
+  };
 }

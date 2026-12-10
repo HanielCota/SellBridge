@@ -161,10 +161,12 @@ import { Route as AppAdminFornecedoresAnaliseIndexRouteImport } from './routes/_
 import { Route as AppAdminFornecedoresAnaliseProductIdRouteImport } from './routes/_app/admin/fornecedores/analise/$productId'
 import { Route as AppAdminFornecedoresAprovacaoIndexRouteImport } from './routes/_app/admin/fornecedores/aprovacao/index'
 import { Route as ApiAdminChamadosTicketIdMensagensRouteImport } from './routes/api/admin/chamados/$ticketId/mensagens'
+import { Route as ApiDevV1AccountsIndexRouteImport } from './routes/api/dev/v1/accounts/index'
 import { Route as ApiDevV1OrganizationsIndexRouteImport } from './routes/api/dev/v1/organizations/index'
 import { Route as ApiDevV1StoreSetupsIndexRouteImport } from './routes/api/dev/v1/store-setups/index'
 import { Route as ApiDevV1StoreSetupsSetupIdRouteImport } from './routes/api/dev/v1/store-setups/$setupId'
 import { Route as ApiDevV1SuppliersIndexRouteImport } from './routes/api/dev/v1/suppliers/index'
+import { Route as ApiDevV1TermsCurrentRouteImport } from './routes/api/dev/v1/terms/current'
 import { Route as ApiMarcasLogosSupplierIdFileNameRouteImport } from './routes/api/marcas/logos/$supplierId/$fileName'
 import { Route as ApiPerfilFotoUserIdFileNameRouteImport } from './routes/api/perfil/foto/$userId/$fileName'
 import { Route as ApiProdutosImagensSupplierIdFileNameRouteImport } from './routes/api/produtos/imagens/$supplierId/$fileName'
@@ -174,6 +176,8 @@ import { Route as ApiV1CatalogProductsIndexRouteImport } from './routes/api/v1/c
 import { Route as ApiV1CatalogProductsProductIdRouteImport } from './routes/api/v1/catalog/products/$productId'
 import { Route as ApiV1WebhookEndpointsEndpointIdIndexRouteImport } from './routes/api/v1/webhook-endpoints/$endpointId/index'
 import { Route as ApiV1WebhookEndpointsEndpointIdDeliveriesRouteImport } from './routes/api/v1/webhook-endpoints/$endpointId/deliveries'
+import { Route as ApiDevV1AccountsSubjectIndexRouteImport } from './routes/api/dev/v1/accounts/$subject/index'
+import { Route as ApiDevV1AccountsSubjectConsentsRouteImport } from './routes/api/dev/v1/accounts/$subject/consents'
 import { Route as ApiDevV1OrganizationsOrganizationIdIndexRouteImport } from './routes/api/dev/v1/organizations/$organizationId/index'
 import { Route as ApiDevV1OrganizationsOrganizationIdPlanUsageRouteImport } from './routes/api/dev/v1/organizations/$organizationId/plan-usage'
 import { Route as ApiDevV1OrganizationsOrganizationIdStoresRouteImport } from './routes/api/dev/v1/organizations/$organizationId/stores'
@@ -1004,6 +1008,11 @@ const ApiAdminChamadosTicketIdMensagensRoute =
     path: '/api/admin/chamados/$ticketId/mensagens',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiDevV1AccountsIndexRoute = ApiDevV1AccountsIndexRouteImport.update({
+  id: '/api/dev/v1/accounts/',
+  path: '/api/dev/v1/accounts/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiDevV1OrganizationsIndexRoute =
   ApiDevV1OrganizationsIndexRouteImport.update({
     id: '/api/dev/v1/organizations/',
@@ -1025,6 +1034,11 @@ const ApiDevV1StoreSetupsSetupIdRoute =
 const ApiDevV1SuppliersIndexRoute = ApiDevV1SuppliersIndexRouteImport.update({
   id: '/api/dev/v1/suppliers/',
   path: '/api/dev/v1/suppliers/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiDevV1TermsCurrentRoute = ApiDevV1TermsCurrentRouteImport.update({
+  id: '/api/dev/v1/terms/current',
+  path: '/api/dev/v1/terms/current',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiMarcasLogosSupplierIdFileNameRoute =
@@ -1079,6 +1093,18 @@ const ApiV1WebhookEndpointsEndpointIdDeliveriesRoute =
   ApiV1WebhookEndpointsEndpointIdDeliveriesRouteImport.update({
     id: '/api/v1/webhook-endpoints/$endpointId/deliveries',
     path: '/api/v1/webhook-endpoints/$endpointId/deliveries',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiDevV1AccountsSubjectIndexRoute =
+  ApiDevV1AccountsSubjectIndexRouteImport.update({
+    id: '/api/dev/v1/accounts/$subject/',
+    path: '/api/dev/v1/accounts/$subject/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiDevV1AccountsSubjectConsentsRoute =
+  ApiDevV1AccountsSubjectConsentsRouteImport.update({
+    id: '/api/dev/v1/accounts/$subject/consents',
+    path: '/api/dev/v1/accounts/$subject/consents',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiDevV1OrganizationsOrganizationIdIndexRoute =
@@ -1324,6 +1350,7 @@ export interface FileRoutesByFullPath {
   '/admin/fornecedores/analise/$productId': typeof AppAdminFornecedoresAnaliseProductIdRoute
   '/api/admin/chamados/$ticketId/mensagens': typeof ApiAdminChamadosTicketIdMensagensRoute
   '/api/dev/v1/store-setups/$setupId': typeof ApiDevV1StoreSetupsSetupIdRoute
+  '/api/dev/v1/terms/current': typeof ApiDevV1TermsCurrentRoute
   '/api/marcas/logos/$supplierId/$fileName': typeof ApiMarcasLogosSupplierIdFileNameRoute
   '/api/perfil/foto/$userId/$fileName': typeof ApiPerfilFotoUserIdFileNameRoute
   '/api/produtos/imagens/$supplierId/$fileName': typeof ApiProdutosImagensSupplierIdFileNameRoute
@@ -1333,15 +1360,18 @@ export interface FileRoutesByFullPath {
   '/api/v1/webhook-endpoints/$endpointId/deliveries': typeof ApiV1WebhookEndpointsEndpointIdDeliveriesRoute
   '/admin/fornecedores/analise/': typeof AppAdminFornecedoresAnaliseIndexRoute
   '/admin/fornecedores/aprovacao/': typeof AppAdminFornecedoresAprovacaoIndexRoute
+  '/api/dev/v1/accounts/': typeof ApiDevV1AccountsIndexRoute
   '/api/dev/v1/organizations/': typeof ApiDevV1OrganizationsIndexRoute
   '/api/dev/v1/store-setups/': typeof ApiDevV1StoreSetupsIndexRoute
   '/api/dev/v1/suppliers/': typeof ApiDevV1SuppliersIndexRoute
   '/api/v1/catalog/products/': typeof ApiV1CatalogProductsIndexRoute
   '/api/v1/webhook-endpoints/$endpointId/': typeof ApiV1WebhookEndpointsEndpointIdIndexRoute
+  '/api/dev/v1/accounts/$subject/consents': typeof ApiDevV1AccountsSubjectConsentsRoute
   '/api/dev/v1/organizations/$organizationId/plan-usage': typeof ApiDevV1OrganizationsOrganizationIdPlanUsageRoute
   '/api/dev/v1/organizations/$organizationId/stores': typeof ApiDevV1OrganizationsOrganizationIdStoresRoute
   '/api/dev/v1/suppliers/$supplierId/choices': typeof ApiDevV1SuppliersSupplierIdChoicesRoute
   '/api/dev/v1/suppliers/$supplierId/products': typeof ApiDevV1SuppliersSupplierIdProductsRoute
+  '/api/dev/v1/accounts/$subject/': typeof ApiDevV1AccountsSubjectIndexRoute
   '/api/dev/v1/organizations/$organizationId/': typeof ApiDevV1OrganizationsOrganizationIdIndexRoute
   '/api/dev/v1/organizations/$organizationId/financials/summary': typeof ApiDevV1OrganizationsOrganizationIdFinancialsSummaryRoute
   '/api/dev/v1/organizations/$organizationId/listings/$listingId': typeof ApiDevV1OrganizationsOrganizationIdListingsListingIdRoute
@@ -1500,6 +1530,7 @@ export interface FileRoutesByTo {
   '/admin/fornecedores/analise/$productId': typeof AppAdminFornecedoresAnaliseProductIdRoute
   '/api/admin/chamados/$ticketId/mensagens': typeof ApiAdminChamadosTicketIdMensagensRoute
   '/api/dev/v1/store-setups/$setupId': typeof ApiDevV1StoreSetupsSetupIdRoute
+  '/api/dev/v1/terms/current': typeof ApiDevV1TermsCurrentRoute
   '/api/marcas/logos/$supplierId/$fileName': typeof ApiMarcasLogosSupplierIdFileNameRoute
   '/api/perfil/foto/$userId/$fileName': typeof ApiPerfilFotoUserIdFileNameRoute
   '/api/produtos/imagens/$supplierId/$fileName': typeof ApiProdutosImagensSupplierIdFileNameRoute
@@ -1509,15 +1540,18 @@ export interface FileRoutesByTo {
   '/api/v1/webhook-endpoints/$endpointId/deliveries': typeof ApiV1WebhookEndpointsEndpointIdDeliveriesRoute
   '/admin/fornecedores/analise': typeof AppAdminFornecedoresAnaliseIndexRoute
   '/admin/fornecedores/aprovacao': typeof AppAdminFornecedoresAprovacaoIndexRoute
+  '/api/dev/v1/accounts': typeof ApiDevV1AccountsIndexRoute
   '/api/dev/v1/organizations': typeof ApiDevV1OrganizationsIndexRoute
   '/api/dev/v1/store-setups': typeof ApiDevV1StoreSetupsIndexRoute
   '/api/dev/v1/suppliers': typeof ApiDevV1SuppliersIndexRoute
   '/api/v1/catalog/products': typeof ApiV1CatalogProductsIndexRoute
   '/api/v1/webhook-endpoints/$endpointId': typeof ApiV1WebhookEndpointsEndpointIdIndexRoute
+  '/api/dev/v1/accounts/$subject/consents': typeof ApiDevV1AccountsSubjectConsentsRoute
   '/api/dev/v1/organizations/$organizationId/plan-usage': typeof ApiDevV1OrganizationsOrganizationIdPlanUsageRoute
   '/api/dev/v1/organizations/$organizationId/stores': typeof ApiDevV1OrganizationsOrganizationIdStoresRoute
   '/api/dev/v1/suppliers/$supplierId/choices': typeof ApiDevV1SuppliersSupplierIdChoicesRoute
   '/api/dev/v1/suppliers/$supplierId/products': typeof ApiDevV1SuppliersSupplierIdProductsRoute
+  '/api/dev/v1/accounts/$subject': typeof ApiDevV1AccountsSubjectIndexRoute
   '/api/dev/v1/organizations/$organizationId': typeof ApiDevV1OrganizationsOrganizationIdIndexRoute
   '/api/dev/v1/organizations/$organizationId/financials/summary': typeof ApiDevV1OrganizationsOrganizationIdFinancialsSummaryRoute
   '/api/dev/v1/organizations/$organizationId/listings/$listingId': typeof ApiDevV1OrganizationsOrganizationIdListingsListingIdRoute
@@ -1683,6 +1717,7 @@ export interface FileRoutesById {
   '/_app/admin/fornecedores/analise/$productId': typeof AppAdminFornecedoresAnaliseProductIdRoute
   '/api/admin/chamados/$ticketId/mensagens': typeof ApiAdminChamadosTicketIdMensagensRoute
   '/api/dev/v1/store-setups/$setupId': typeof ApiDevV1StoreSetupsSetupIdRoute
+  '/api/dev/v1/terms/current': typeof ApiDevV1TermsCurrentRoute
   '/api/marcas/logos/$supplierId/$fileName': typeof ApiMarcasLogosSupplierIdFileNameRoute
   '/api/perfil/foto/$userId/$fileName': typeof ApiPerfilFotoUserIdFileNameRoute
   '/api/produtos/imagens/$supplierId/$fileName': typeof ApiProdutosImagensSupplierIdFileNameRoute
@@ -1692,15 +1727,18 @@ export interface FileRoutesById {
   '/api/v1/webhook-endpoints/$endpointId/deliveries': typeof ApiV1WebhookEndpointsEndpointIdDeliveriesRoute
   '/_app/admin/fornecedores/analise/': typeof AppAdminFornecedoresAnaliseIndexRoute
   '/_app/admin/fornecedores/aprovacao/': typeof AppAdminFornecedoresAprovacaoIndexRoute
+  '/api/dev/v1/accounts/': typeof ApiDevV1AccountsIndexRoute
   '/api/dev/v1/organizations/': typeof ApiDevV1OrganizationsIndexRoute
   '/api/dev/v1/store-setups/': typeof ApiDevV1StoreSetupsIndexRoute
   '/api/dev/v1/suppliers/': typeof ApiDevV1SuppliersIndexRoute
   '/api/v1/catalog/products/': typeof ApiV1CatalogProductsIndexRoute
   '/api/v1/webhook-endpoints/$endpointId/': typeof ApiV1WebhookEndpointsEndpointIdIndexRoute
+  '/api/dev/v1/accounts/$subject/consents': typeof ApiDevV1AccountsSubjectConsentsRoute
   '/api/dev/v1/organizations/$organizationId/plan-usage': typeof ApiDevV1OrganizationsOrganizationIdPlanUsageRoute
   '/api/dev/v1/organizations/$organizationId/stores': typeof ApiDevV1OrganizationsOrganizationIdStoresRoute
   '/api/dev/v1/suppliers/$supplierId/choices': typeof ApiDevV1SuppliersSupplierIdChoicesRoute
   '/api/dev/v1/suppliers/$supplierId/products': typeof ApiDevV1SuppliersSupplierIdProductsRoute
+  '/api/dev/v1/accounts/$subject/': typeof ApiDevV1AccountsSubjectIndexRoute
   '/api/dev/v1/organizations/$organizationId/': typeof ApiDevV1OrganizationsOrganizationIdIndexRoute
   '/api/dev/v1/organizations/$organizationId/financials/summary': typeof ApiDevV1OrganizationsOrganizationIdFinancialsSummaryRoute
   '/api/dev/v1/organizations/$organizationId/listings/$listingId': typeof ApiDevV1OrganizationsOrganizationIdListingsListingIdRoute
@@ -1865,6 +1903,7 @@ export interface FileRouteTypes {
     | '/admin/fornecedores/analise/$productId'
     | '/api/admin/chamados/$ticketId/mensagens'
     | '/api/dev/v1/store-setups/$setupId'
+    | '/api/dev/v1/terms/current'
     | '/api/marcas/logos/$supplierId/$fileName'
     | '/api/perfil/foto/$userId/$fileName'
     | '/api/produtos/imagens/$supplierId/$fileName'
@@ -1874,15 +1913,18 @@ export interface FileRouteTypes {
     | '/api/v1/webhook-endpoints/$endpointId/deliveries'
     | '/admin/fornecedores/analise/'
     | '/admin/fornecedores/aprovacao/'
+    | '/api/dev/v1/accounts/'
     | '/api/dev/v1/organizations/'
     | '/api/dev/v1/store-setups/'
     | '/api/dev/v1/suppliers/'
     | '/api/v1/catalog/products/'
     | '/api/v1/webhook-endpoints/$endpointId/'
+    | '/api/dev/v1/accounts/$subject/consents'
     | '/api/dev/v1/organizations/$organizationId/plan-usage'
     | '/api/dev/v1/organizations/$organizationId/stores'
     | '/api/dev/v1/suppliers/$supplierId/choices'
     | '/api/dev/v1/suppliers/$supplierId/products'
+    | '/api/dev/v1/accounts/$subject/'
     | '/api/dev/v1/organizations/$organizationId/'
     | '/api/dev/v1/organizations/$organizationId/financials/summary'
     | '/api/dev/v1/organizations/$organizationId/listings/$listingId'
@@ -2041,6 +2083,7 @@ export interface FileRouteTypes {
     | '/admin/fornecedores/analise/$productId'
     | '/api/admin/chamados/$ticketId/mensagens'
     | '/api/dev/v1/store-setups/$setupId'
+    | '/api/dev/v1/terms/current'
     | '/api/marcas/logos/$supplierId/$fileName'
     | '/api/perfil/foto/$userId/$fileName'
     | '/api/produtos/imagens/$supplierId/$fileName'
@@ -2050,15 +2093,18 @@ export interface FileRouteTypes {
     | '/api/v1/webhook-endpoints/$endpointId/deliveries'
     | '/admin/fornecedores/analise'
     | '/admin/fornecedores/aprovacao'
+    | '/api/dev/v1/accounts'
     | '/api/dev/v1/organizations'
     | '/api/dev/v1/store-setups'
     | '/api/dev/v1/suppliers'
     | '/api/v1/catalog/products'
     | '/api/v1/webhook-endpoints/$endpointId'
+    | '/api/dev/v1/accounts/$subject/consents'
     | '/api/dev/v1/organizations/$organizationId/plan-usage'
     | '/api/dev/v1/organizations/$organizationId/stores'
     | '/api/dev/v1/suppliers/$supplierId/choices'
     | '/api/dev/v1/suppliers/$supplierId/products'
+    | '/api/dev/v1/accounts/$subject'
     | '/api/dev/v1/organizations/$organizationId'
     | '/api/dev/v1/organizations/$organizationId/financials/summary'
     | '/api/dev/v1/organizations/$organizationId/listings/$listingId'
@@ -2223,6 +2269,7 @@ export interface FileRouteTypes {
     | '/_app/admin/fornecedores/analise/$productId'
     | '/api/admin/chamados/$ticketId/mensagens'
     | '/api/dev/v1/store-setups/$setupId'
+    | '/api/dev/v1/terms/current'
     | '/api/marcas/logos/$supplierId/$fileName'
     | '/api/perfil/foto/$userId/$fileName'
     | '/api/produtos/imagens/$supplierId/$fileName'
@@ -2232,15 +2279,18 @@ export interface FileRouteTypes {
     | '/api/v1/webhook-endpoints/$endpointId/deliveries'
     | '/_app/admin/fornecedores/analise/'
     | '/_app/admin/fornecedores/aprovacao/'
+    | '/api/dev/v1/accounts/'
     | '/api/dev/v1/organizations/'
     | '/api/dev/v1/store-setups/'
     | '/api/dev/v1/suppliers/'
     | '/api/v1/catalog/products/'
     | '/api/v1/webhook-endpoints/$endpointId/'
+    | '/api/dev/v1/accounts/$subject/consents'
     | '/api/dev/v1/organizations/$organizationId/plan-usage'
     | '/api/dev/v1/organizations/$organizationId/stores'
     | '/api/dev/v1/suppliers/$supplierId/choices'
     | '/api/dev/v1/suppliers/$supplierId/products'
+    | '/api/dev/v1/accounts/$subject/'
     | '/api/dev/v1/organizations/$organizationId/'
     | '/api/dev/v1/organizations/$organizationId/financials/summary'
     | '/api/dev/v1/organizations/$organizationId/listings/$listingId'
@@ -2329,21 +2379,25 @@ export interface RootRouteChildren {
   ApiV1WebhookEndpointsIndexRoute: typeof ApiV1WebhookEndpointsIndexRoute
   ApiAdminChamadosTicketIdMensagensRoute: typeof ApiAdminChamadosTicketIdMensagensRoute
   ApiDevV1StoreSetupsSetupIdRoute: typeof ApiDevV1StoreSetupsSetupIdRoute
+  ApiDevV1TermsCurrentRoute: typeof ApiDevV1TermsCurrentRoute
   ApiMarcasLogosSupplierIdFileNameRoute: typeof ApiMarcasLogosSupplierIdFileNameRoute
   ApiProdutosImagensSupplierIdFileNameRoute: typeof ApiProdutosImagensSupplierIdFileNameRoute
   ApiSuporteChamadosTicketIdMensagensRoute: typeof ApiSuporteChamadosTicketIdMensagensRoute
   ApiSuporteConversasTicketIdMensagensRoute: typeof ApiSuporteConversasTicketIdMensagensRoute
   ApiV1CatalogProductsProductIdRoute: typeof ApiV1CatalogProductsProductIdRoute
   ApiV1WebhookEndpointsEndpointIdDeliveriesRoute: typeof ApiV1WebhookEndpointsEndpointIdDeliveriesRoute
+  ApiDevV1AccountsIndexRoute: typeof ApiDevV1AccountsIndexRoute
   ApiDevV1OrganizationsIndexRoute: typeof ApiDevV1OrganizationsIndexRoute
   ApiDevV1StoreSetupsIndexRoute: typeof ApiDevV1StoreSetupsIndexRoute
   ApiDevV1SuppliersIndexRoute: typeof ApiDevV1SuppliersIndexRoute
   ApiV1CatalogProductsIndexRoute: typeof ApiV1CatalogProductsIndexRoute
   ApiV1WebhookEndpointsEndpointIdIndexRoute: typeof ApiV1WebhookEndpointsEndpointIdIndexRoute
+  ApiDevV1AccountsSubjectConsentsRoute: typeof ApiDevV1AccountsSubjectConsentsRoute
   ApiDevV1OrganizationsOrganizationIdPlanUsageRoute: typeof ApiDevV1OrganizationsOrganizationIdPlanUsageRoute
   ApiDevV1OrganizationsOrganizationIdStoresRoute: typeof ApiDevV1OrganizationsOrganizationIdStoresRoute
   ApiDevV1SuppliersSupplierIdChoicesRoute: typeof ApiDevV1SuppliersSupplierIdChoicesRoute
   ApiDevV1SuppliersSupplierIdProductsRoute: typeof ApiDevV1SuppliersSupplierIdProductsRoute
+  ApiDevV1AccountsSubjectIndexRoute: typeof ApiDevV1AccountsSubjectIndexRoute
   ApiDevV1OrganizationsOrganizationIdIndexRoute: typeof ApiDevV1OrganizationsOrganizationIdIndexRoute
   ApiDevV1OrganizationsOrganizationIdFinancialsSummaryRoute: typeof ApiDevV1OrganizationsOrganizationIdFinancialsSummaryRoute
   ApiDevV1OrganizationsOrganizationIdListingsListingIdRoute: typeof ApiDevV1OrganizationsOrganizationIdListingsListingIdRoute
@@ -3423,6 +3477,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminChamadosTicketIdMensagensRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/dev/v1/accounts/': {
+      id: '/api/dev/v1/accounts/'
+      path: '/api/dev/v1/accounts'
+      fullPath: '/api/dev/v1/accounts/'
+      preLoaderRoute: typeof ApiDevV1AccountsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/dev/v1/organizations/': {
       id: '/api/dev/v1/organizations/'
       path: '/api/dev/v1/organizations'
@@ -3449,6 +3510,13 @@ declare module '@tanstack/react-router' {
       path: '/api/dev/v1/suppliers'
       fullPath: '/api/dev/v1/suppliers/'
       preLoaderRoute: typeof ApiDevV1SuppliersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/dev/v1/terms/current': {
+      id: '/api/dev/v1/terms/current'
+      path: '/api/dev/v1/terms/current'
+      fullPath: '/api/dev/v1/terms/current'
+      preLoaderRoute: typeof ApiDevV1TermsCurrentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/marcas/logos/$supplierId/$fileName': {
@@ -3512,6 +3580,20 @@ declare module '@tanstack/react-router' {
       path: '/api/v1/webhook-endpoints/$endpointId/deliveries'
       fullPath: '/api/v1/webhook-endpoints/$endpointId/deliveries'
       preLoaderRoute: typeof ApiV1WebhookEndpointsEndpointIdDeliveriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/dev/v1/accounts/$subject/': {
+      id: '/api/dev/v1/accounts/$subject/'
+      path: '/api/dev/v1/accounts/$subject'
+      fullPath: '/api/dev/v1/accounts/$subject/'
+      preLoaderRoute: typeof ApiDevV1AccountsSubjectIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/dev/v1/accounts/$subject/consents': {
+      id: '/api/dev/v1/accounts/$subject/consents'
+      path: '/api/dev/v1/accounts/$subject/consents'
+      fullPath: '/api/dev/v1/accounts/$subject/consents'
+      preLoaderRoute: typeof ApiDevV1AccountsSubjectConsentsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/dev/v1/organizations/$organizationId/': {
@@ -3946,6 +4028,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminChamadosTicketIdMensagensRoute:
     ApiAdminChamadosTicketIdMensagensRoute,
   ApiDevV1StoreSetupsSetupIdRoute: ApiDevV1StoreSetupsSetupIdRoute,
+  ApiDevV1TermsCurrentRoute: ApiDevV1TermsCurrentRoute,
   ApiMarcasLogosSupplierIdFileNameRoute: ApiMarcasLogosSupplierIdFileNameRoute,
   ApiProdutosImagensSupplierIdFileNameRoute:
     ApiProdutosImagensSupplierIdFileNameRoute,
@@ -3956,12 +4039,14 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1CatalogProductsProductIdRoute: ApiV1CatalogProductsProductIdRoute,
   ApiV1WebhookEndpointsEndpointIdDeliveriesRoute:
     ApiV1WebhookEndpointsEndpointIdDeliveriesRoute,
+  ApiDevV1AccountsIndexRoute: ApiDevV1AccountsIndexRoute,
   ApiDevV1OrganizationsIndexRoute: ApiDevV1OrganizationsIndexRoute,
   ApiDevV1StoreSetupsIndexRoute: ApiDevV1StoreSetupsIndexRoute,
   ApiDevV1SuppliersIndexRoute: ApiDevV1SuppliersIndexRoute,
   ApiV1CatalogProductsIndexRoute: ApiV1CatalogProductsIndexRoute,
   ApiV1WebhookEndpointsEndpointIdIndexRoute:
     ApiV1WebhookEndpointsEndpointIdIndexRoute,
+  ApiDevV1AccountsSubjectConsentsRoute: ApiDevV1AccountsSubjectConsentsRoute,
   ApiDevV1OrganizationsOrganizationIdPlanUsageRoute:
     ApiDevV1OrganizationsOrganizationIdPlanUsageRoute,
   ApiDevV1OrganizationsOrganizationIdStoresRoute:
@@ -3970,6 +4055,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiDevV1SuppliersSupplierIdChoicesRoute,
   ApiDevV1SuppliersSupplierIdProductsRoute:
     ApiDevV1SuppliersSupplierIdProductsRoute,
+  ApiDevV1AccountsSubjectIndexRoute: ApiDevV1AccountsSubjectIndexRoute,
   ApiDevV1OrganizationsOrganizationIdIndexRoute:
     ApiDevV1OrganizationsOrganizationIdIndexRoute,
   ApiDevV1OrganizationsOrganizationIdFinancialsSummaryRoute:

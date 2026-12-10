@@ -35,6 +35,47 @@ interface NewUser {
   readonly name: string;
 }
 
+/** The Better Auth endpoint context a database hook receives. */
+export interface UserCreationContext {
+  readonly path: string;
+  readonly body: unknown;
+  readonly getCookie: (name: string) => string | null | undefined;
+}
+
+/**
+ * The call creating the user, or null when the server creates it outside any Better Auth
+ * endpoint (a Loja Pronta partner account): Better Auth then passes no context at all.
+ */
+export function accountCreationCallOf(
+  context: UserCreationContext | null | undefined,
+): AccountCreationCall | null {
+  if (context === null || context === undefined) {
+    return null;
+  }
+  return {
+    path: context.path,
+    body: context.body,
+    getCookie: (name) => context.getCookie(name) ?? undefined,
+  };
+}
+
+/**
+ * The fields every new user gets (the `user.create.before` hook): admin only for a verified
+ * admin address, never from the caller; a confirmation link only for an e-mail sign-up.
+ */
+export function newUserFields(
+  user: { readonly email: string; readonly emailVerified: boolean },
+  context: UserCreationContext | null | undefined,
+  isAdminEmail: (email: string) => boolean,
+): { role: "admin" | "user"; emailConfirmationRequired: boolean } {
+  const call = accountCreationCallOf(context);
+  const isAdmin = user.emailVerified && isAdminEmail(user.email);
+  return {
+    role: isAdmin ? "admin" : "user",
+    emailConfirmationRequired: call !== null && call.path === E_MAIL_SIGN_UP_PATH,
+  };
+}
+
 interface CreateProfileSteps {
   readonly createOrganization: (input: { userId: string; name: string }) => Promise<{
     id: string;
@@ -89,4 +130,19 @@ export async function createProfileForNewUser(
     );
   }
   logger.info("organization.marked_as_supplier", { userId: user.id });
+}
+
+/** The `user.create.after` hook: the terms of an e-mail sign-up, then the new workspace. */
+export async function afterUserCreated(
+  user: NewUser,
+  context: UserCreationContext | null | undefined,
+  steps: CreateProfileSteps & {
+    readonly recordSignUpTerms: (userId: string, body: unknown) => Promise<void>;
+  },
+): Promise<void> {
+  const call = accountCreationCallOf(context);
+  if (call !== null && call.path === E_MAIL_SIGN_UP_PATH) {
+    await steps.recordSignUpTerms(user.id, call.body);
+  }
+  await createProfileForNewUser(user, call, steps);
 }

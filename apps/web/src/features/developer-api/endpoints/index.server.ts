@@ -1,6 +1,13 @@
 import type { DeveloperScope } from "@sellbridge/shared/developer-api";
+import type { z } from "zod";
 import { noInput as noBody } from "@/features/public-api/endpoint";
 import type { DocumentedOperation } from "@/features/public-api/openapi";
+import { type DeveloperBodyEndpoint, defaultBodyStatus } from "../developer-endpoint.server";
+import {
+  createDeveloperPartnerAccount,
+  getDeveloperPartnerAccount,
+  recordDeveloperPartnerConsents,
+} from "./accounts.server";
 import { createDeveloperEntryLinkEndpoint } from "./entry-links.server";
 import { getDeveloperMe } from "./me.server";
 import { getDeveloperOrderHistory } from "./order-history.server";
@@ -21,6 +28,7 @@ import {
   listDeveloperSupplierProducts,
   listDeveloperSuppliers,
 } from "./suppliers.server";
+import { getDeveloperCurrentTerms } from "./terms.server";
 import { getDeveloperTicket, listDeveloperTickets } from "./tickets.server";
 import { createDeveloperStoreSetup, getDeveloperStoreSetup } from "./store-setups.server";
 
@@ -48,6 +56,8 @@ export const DEVELOPER_ENDPOINTS = [
   listDeveloperTickets,
   getDeveloperTicket,
   getDeveloperStoreSetup,
+  getDeveloperPartnerAccount,
+  getDeveloperCurrentTerms,
 ];
 
 /** The endpoints as the manual describes them: the reads, then the entry link. */
@@ -67,39 +77,33 @@ const READ_OPERATIONS: DocumentedOperation<DeveloperScope>[] = DEVELOPER_ENDPOIN
   }),
 );
 
-const entryLink = createDeveloperEntryLinkEndpoint;
+/** A body endpoint as the manual describes it. */
+function documentBodyOperation(
+  endpoint: DeveloperBodyEndpoint<z.ZodType, z.ZodType, z.ZodType>,
+  options: { idempotencyKey: boolean },
+): DocumentedOperation<DeveloperScope> {
+  const successStatus = defaultBodyStatus(endpoint) === 201 ? 201 : 200;
+  return {
+    method: endpoint.method ?? "POST",
+    path: endpoint.path,
+    operationId: endpoint.operationId,
+    tag: endpoint.tag,
+    summary: endpoint.summary,
+    ...(endpoint.description === undefined ? {} : { description: endpoint.description }),
+    scope: endpoint.scope,
+    params: endpoint.params,
+    query: noBody,
+    body: endpoint.body,
+    response: endpoint.response,
+    ...(options.idempotencyKey ? { idempotencyKey: true } : {}),
+    successStatus,
+  };
+}
 
 export const DEVELOPER_OPERATIONS: readonly DocumentedOperation<DeveloperScope>[] = [
   ...READ_OPERATIONS,
-  {
-    method: "POST",
-    path: entryLink.path,
-    operationId: entryLink.operationId,
-    tag: entryLink.tag,
-    summary: entryLink.summary,
-    ...(entryLink.description === undefined ? {} : { description: entryLink.description }),
-    scope: entryLink.scope,
-    params: noBody,
-    query: noBody,
-    body: entryLink.body,
-    response: entryLink.response,
-    successStatus: 201,
-  },
-  {
-    method: "POST",
-    path: createDeveloperStoreSetup.path,
-    operationId: createDeveloperStoreSetup.operationId,
-    tag: createDeveloperStoreSetup.tag,
-    summary: createDeveloperStoreSetup.summary,
-    ...(createDeveloperStoreSetup.description
-      ? { description: createDeveloperStoreSetup.description }
-      : {}),
-    scope: createDeveloperStoreSetup.scope,
-    params: noBody,
-    query: noBody,
-    body: createDeveloperStoreSetup.body,
-    response: createDeveloperStoreSetup.response,
-    idempotencyKey: true,
-    successStatus: 201,
-  },
+  documentBodyOperation(createDeveloperEntryLinkEndpoint, { idempotencyKey: false }),
+  documentBodyOperation(createDeveloperStoreSetup, { idempotencyKey: true }),
+  documentBodyOperation(createDeveloperPartnerAccount, { idempotencyKey: true }),
+  documentBodyOperation(recordDeveloperPartnerConsents, { idempotencyKey: true }),
 ];

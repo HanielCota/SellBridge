@@ -2,7 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { z } from "zod";
 import { developerMiddleware } from "@/lib/server/middleware";
-import { findDeveloperUserId } from "./developer-session.server";
+import { findDeveloperAccess } from "./developer-session.server";
 import { createDeveloperKeyInputSchema } from "./developer-keys";
 import {
   issueDeveloperKey,
@@ -12,8 +12,8 @@ import {
 
 /** Whether the hidden page exists for this session; never says why not. */
 export const getDeveloperAccess = createServerFn({ method: "GET" }).handler(async () => {
-  const userId = await findDeveloperUserId(getRequestHeaders());
-  return { allowed: userId !== null };
+  const access = await findDeveloperAccess(getRequestHeaders());
+  return { allowed: access !== null, partnerScopes: access?.isPartnerOwner === true };
 });
 
 /** The developer's own keys, revoked and expired ones included; secrets are never returned. */
@@ -26,7 +26,12 @@ export const createDeveloperKeyFn = createServerFn({ method: "POST" })
   .middleware([developerMiddleware])
   .validator(createDeveloperKeyInputSchema)
   .handler(async ({ context, data }) =>
-    issueDeveloperKey({ userId: context.userId, request: data, now: new Date() }),
+    issueDeveloperKey({
+      userId: context.userId,
+      isPartnerOwner: context.isPartnerOwner,
+      request: data,
+      now: new Date(),
+    }),
   );
 
 export const revokeDeveloperKeyFn = createServerFn({ method: "POST" })
