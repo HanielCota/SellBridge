@@ -1,12 +1,13 @@
 import type { Database } from "@sellbridge/database";
+import type { Transaction } from "@sellbridge/database/client";
 import {
   findAuthorizedSetupStore,
   findPartnerEndpointForSubject,
   findRunningAutomaticSetups,
   getStoreSetupTargets,
   insertPartnerDelivery,
+  lockRunningAutomaticSetup,
   recordSetupProgressNotified,
-  type DeveloperStoreSetup,
 } from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
 
@@ -125,19 +126,20 @@ function outcomeOf(
   return { productId, state: "queued" };
 }
 
-async function trackSetup(database: Database, setup: DeveloperStoreSetup): Promise<void> {
-  if (setup.tenantId === null) {
+async function trackSetup(transaction: Transaction, setupId: string): Promise<void> {
+  const setup = await lockRunningAutomaticSetup(transaction, setupId);
+  if (setup === null || setup.tenantId === null) {
     return;
   }
   const targets = new Map(
-    (await getStoreSetupTargets(database, setup)).map((target) => [target.id, target]),
+    (await getStoreSetupTargets(transaction, setup)).map((target) => [target.id, target]),
   );
   const publications = new Map(setup.publications?.map((item) => [item.productId, item]));
   const skipped = new Set(setup.skippedProductIds);
   const outcomes = setup.plan.products
     .filter(({ productId }) => !skipped.has(productId))
     .map(({ productId }) => outcomeOf(productId, publications.get(productId), targets));
-  const store = await findAuthorizedSetupStore(database, setup);
+  const store = await findAuthorizedSetupStore(transaction, setup);
   const progress = planSetupProgress({
     setupId: setup.id,
     outcomes,
@@ -148,28 +150,25 @@ async function trackSetup(database: Database, setup: DeveloperStoreSetup): Promi
   if (progress.events.length === 0) {
     return;
   }
-  const organizationId = setup.tenantId;
-  await database.transaction(async (transaction) => {
-    const endpoint = await findPartnerEndpointForSubject(
-      transaction,
-      setup.plan.subject,
-      setup.keyId,
-    );
+  const endpoint = await findPartnerEndpointForSubject(
+    transaction,
+    setup.plan.subject,
+    setup.keyId,
+  );
+  if (endpoint !== null) {
     for (const event of progress.events) {
-      if (endpoint !== null) {
-        await insertPartnerDelivery(transaction, {
-          endpointId: endpoint.id,
-          type: event.type,
-          subject: setup.plan.subject,
-          organizationId,
-          data: event.data,
-        });
-      }
+      await insertPartnerDelivery(transaction, {
+        endpointId: endpoint.id,
+        type: event.type,
+        subject: setup.plan.subject,
+        organizationId: setup.tenantId,
+        data: event.data,
+      });
     }
-    await recordSetupProgressNotified(transaction, setup.id, {
-      productIds: progress.notifiedIds,
-      finishedAt: progress.finished ? new Date() : null,
-    });
+  }
+  await recordSetupProgressNotified(transaction, setup.id, {
+    productIds: progress.notifiedIds,
+    finishedAt: progress.finished ? new Date() : null,
   });
 }
 
@@ -178,7 +177,7 @@ export async function trackStoreSetupProgress(database: Database): Promise<void>
   const running = await findRunningAutomaticSetups(database, SETUPS_PER_RUN);
   for (const setup of running) {
     try {
-      await trackSetup(database, setup);
+      await database.transaction(async (transaction) => trackSetup(transaction, setup.id));
     } catch (error) {
       logger.error("store_setup.progress_failed", { setupId: setup.id, error });
     }

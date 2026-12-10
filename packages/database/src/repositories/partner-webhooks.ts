@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Database, DatabaseExecutor } from "../client.ts";
 import {
@@ -83,10 +83,11 @@ export async function deletePartnerWebhookEndpoint(
   return deleted.length > 0;
 }
 
-// A revoked key's endpoint stops receiving events.
+// Only endpoints of active keys receive new or queued events.
 const activeKeyOfEndpoint = and(
   eq(developerApiKeys.id, partnerWebhookEndpoints.developerApiKeyId),
   isNull(developerApiKeys.revokedAt),
+  gt(developerApiKeys.expiresAt, sql`now()`),
 );
 
 const linkingKeys = alias(developerApiKeys, "linking_keys");
@@ -181,6 +182,7 @@ export async function claimDuePartnerDeliveries(
         partnerWebhookEndpoints,
         eq(partnerWebhookEndpoints.id, partnerWebhookDeliveries.endpointId),
       )
+      .innerJoin(developerApiKeys, activeKeyOfEndpoint)
       .where(
         and(
           eq(partnerWebhookDeliveries.status, "pending"),

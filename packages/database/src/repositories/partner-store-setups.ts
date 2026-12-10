@@ -1,6 +1,6 @@
 import { and, asc, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { conflictError } from "@sellbridge/shared/errors";
-import type { DatabaseExecutor } from "../client.ts";
+import type { DatabaseExecutor, Transaction } from "../client.ts";
 import { developerStoreSetups } from "../schema/index.ts";
 import type { DeveloperStoreSetup } from "./developer-store-setups.ts";
 
@@ -25,6 +25,16 @@ export async function findReplayedStoreSetup(
     throw conflictError("Esta Idempotency-Key já foi usada em outro pedido.");
   }
   return previous;
+}
+
+/** Serializes creation of automatic setups for the organization until commit. */
+export async function lockAutomaticStoreSetup(
+  transaction: Transaction,
+  tenantId: string,
+): Promise<void> {
+  await transaction.execute(
+    sql`select pg_advisory_xact_lock(hashtext('automatic-store-setup'), hashtext(${tenantId}))`,
+  );
 }
 
 /** Whether the organization has an automatic setup whose final event was not sent yet. */
@@ -94,6 +104,25 @@ export async function findRunningAutomaticSetups(
     )
     .orderBy(asc(developerStoreSetups.approvedAt))
     .limit(limit);
+}
+
+/** Claims unfinished progress for this transaction. Another worker may already be processing it. */
+export async function lockRunningAutomaticSetup(
+  transaction: Transaction,
+  setupId: string,
+): Promise<DeveloperStoreSetup | null> {
+  const [setup] = await transaction
+    .select()
+    .from(developerStoreSetups)
+    .where(
+      and(
+        eq(developerStoreSetups.id, setupId),
+        eq(developerStoreSetups.mode, "automatic"),
+        isNull(developerStoreSetups.finishedAt),
+      ),
+    )
+    .for("update", { skipLocked: true });
+  return setup ?? null;
 }
 
 /** Remembers which products already had their partner event, and whether the setup is done. */

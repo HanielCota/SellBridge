@@ -8,6 +8,7 @@ import {
   hasRunningAutomaticSetup,
   insertAutomaticStoreSetup,
   listConnectedShopeeShops,
+  lockAutomaticStoreSetup,
   resolveDeveloperSupplierChoices,
   type DeveloperStoreSetup,
 } from "@sellbridge/database/repositories";
@@ -116,9 +117,6 @@ async function requireReady(plan: StoreSetupPlan, caller: PartnerCaller) {
     );
   }
   const shop = await requireOnlyShop(owner.organizationId);
-  if (await hasRunningAutomaticSetup(database, owner.organizationId)) {
-    throw problem(409, "setup_in_progress", "Já existe uma montagem desta loja em andamento.");
-  }
   return { owner, shop };
 }
 
@@ -222,16 +220,19 @@ export async function createAutomaticStoreSetup(
   request: AutomaticSetupRequest,
   steps: AutomaticSetupSteps,
 ): Promise<AutomaticSetupResult> {
-  const replay = await findReplayedStoreSetup(database, {
-    keyId: request.developerApiKeyId,
-    idempotencyKey: request.idempotencyKey,
-    fingerprint: request.fingerprint,
-  });
+  const replay = await replayAutomaticSetup(database, request);
   if (replay !== null) {
     return resultOf(replay);
   }
   const { plan } = request;
   const { owner, shop } = await requireReady(plan, request.caller);
+  if (await hasRunningAutomaticSetup(database, owner.organizationId)) {
+    const concurrentReplay = await replayAutomaticSetup(database, request);
+    if (concurrentReplay !== null) {
+      return resultOf(concurrentReplay);
+    }
+    throw setupInProgress();
+  }
   const split = await splitByStock(plan);
   const logo = plan.profile?.logo;
   if (logo !== undefined && !(await steps.isValidLogo(logo))) {
@@ -274,6 +275,21 @@ export async function createAutomaticStoreSetup(
   return resultOf(setup);
 }
 
+function setupInProgress() {
+  return problem(409, "setup_in_progress", "Já existe uma montagem desta loja em andamento.");
+}
+
+function replayAutomaticSetup(
+  executor: Parameters<typeof findReplayedStoreSetup>[0],
+  request: AutomaticSetupRequest,
+) {
+  return findReplayedStoreSetup(executor, {
+    keyId: request.developerApiKeyId,
+    idempotencyKey: request.idempotencyKey,
+    fingerprint: request.fingerprint,
+  });
+}
+
 async function commitAutomaticSetup(
   request: AutomaticSetupRequest,
   input: {
@@ -288,8 +304,13 @@ async function commitAutomaticSetup(
 ): Promise<{ setup: DeveloperStoreSetup; targetIds: string[] }> {
   try {
     return await database.transaction(async (transaction) => {
+      await lockAutomaticStoreSetup(transaction, input.tenantId);
+      const replay = await replayAutomaticSetup(transaction, request);
+      if (replay !== null) {
+        return { setup: replay, targetIds: [] };
+      }
       if (await hasRunningAutomaticSetup(transaction, input.tenantId)) {
-        throw problem(409, "setup_in_progress", "Já existe uma montagem desta loja em andamento.");
+        throw setupInProgress();
       }
       const publications = [];
       for (const item of input.prepared) {
@@ -322,11 +343,7 @@ async function commitAutomaticSetup(
     });
   } catch (error) {
     // Two identical requests at once: the second reads the first one's setup.
-    const replay = await findReplayedStoreSetup(database, {
-      keyId: request.developerApiKeyId,
-      idempotencyKey: request.idempotencyKey,
-      fingerprint: request.fingerprint,
-    });
+    const replay = await replayAutomaticSetup(database, request);
     if (replay !== null && !isAppError(error)) {
       return { setup: replay, targetIds: [] };
     }

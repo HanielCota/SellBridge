@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   findPublishAuthorizedAt: vi.fn<() => Promise<Date | null>>(),
   findLatestAcceptedTermsVersion: vi.fn<() => Promise<string | null>>(),
   listConnectedShopeeShops: vi.fn<() => Promise<unknown[]>>(),
+  lockAutomaticStoreSetup: vi.fn<() => Promise<void>>(async () => undefined),
   hasRunningAutomaticSetup: vi.fn<() => Promise<boolean>>(),
   resolveDeveloperSupplierChoices: vi.fn<() => Promise<unknown[]>>(),
   addStoreSupplier: vi.fn<() => Promise<void>>(),
@@ -130,6 +131,17 @@ beforeEach(() => {
 });
 
 describe("createAutomaticStoreSetup", () => {
+  it("returns the stored result when an identical request commits first", async () => {
+    mocks.findReplayedStoreSetup
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: "first-setup", plan: PLAN, skippedProductIds: [] });
+
+    await expect(create()).resolves.toMatchObject({ setupId: "first-setup" });
+    expect(mocks.lockAutomaticStoreSetup).toHaveBeenCalledWith(expect.any(Object), "org-1");
+    expect(mocks.persistPublication).not.toHaveBeenCalled();
+    expect(mocks.enqueueTargets).not.toHaveBeenCalled();
+  });
+
   it("treats a student linked by another partner as unknown", async () => {
     await expect(create(OTHER_PARTNER)).rejects.toMatchObject({
       problem: { status: 404, code: "subject_not_found" },

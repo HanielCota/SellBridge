@@ -3,6 +3,7 @@ import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   developerApiKeys,
+  developerStoreSetups,
   member,
   partnerAccounts,
   partnerWebhookDeliveries,
@@ -14,6 +15,7 @@ import {
   claimPartnerShopeeConnection,
   createPartnerShopeeConnection,
 } from "./partner-shopee-connections.ts";
+import { lockRunningAutomaticSetup, recordSetupProgressNotified } from "./partner-store-setups.ts";
 import {
   claimDuePartnerDeliveries,
   deletePartnerWebhookEndpoint,
@@ -45,7 +47,7 @@ async function newKey(ownerId = first(users.ids)): Promise<string> {
     secretHash: randomUUID(),
     scopes: ["webhooks:manage"],
     createdByUserId: ownerId,
-    expiresAt: new Date("2027-11-25T00:00:00Z"),
+    expiresAt: new Date(Date.now() + 86_400_000),
   });
   keyIds.push(key.id);
   return key.id;
@@ -220,6 +222,36 @@ describe("findPartnerEndpointForSubject", () => {
 });
 
 describe("partner deliveries", () => {
+  it.each([{ revokedAt: new Date() }, { expiresAt: new Date() }])(
+    "does not route or claim deliveries for an inactive key (%j)",
+    async (disabled) => {
+      const keyId = await newKey();
+      const subject = newSubject();
+      const endpoint = await savePartnerWebhookEndpoint(database, {
+        developerApiKeyId: keyId,
+        url: "https://a.example/events",
+        secretEnc: "secret",
+        now: new Date(),
+      });
+      const id = await insertPartnerDelivery(database, {
+        endpointId: endpoint.id,
+        type: "account.confirmed",
+        subject,
+        organizationId: null,
+        data: {},
+      });
+      await database.update(developerApiKeys).set(disabled).where(eq(developerApiKeys.id, keyId));
+
+      await expect(findPartnerEndpointForSubject(database, subject, keyId)).resolves.toBeNull();
+      const due = await claimDuePartnerDeliveries(database, {
+        now: new Date(Date.now() + 1_000),
+        limit: 1_000,
+        leaseMilliseconds: 60_000,
+      });
+      expect(due.map((delivery) => delivery.id)).not.toContain(id);
+    },
+  );
+
   it("leases a due delivery once and retries it after a failure", async () => {
     const keyId = await newKey();
     const endpoint = await savePartnerWebhookEndpoint(database, {
@@ -324,6 +356,38 @@ describe("partner deliveries", () => {
       .where(eq(partnerWebhookDeliveries.id, id));
     expect(removed).toBe(true);
     expect(rows).toEqual([]);
+  });
+});
+
+describe("lockRunningAutomaticSetup", () => {
+  it("lets one worker record progress and skips a finished setup", async () => {
+    const setupId = randomUUID();
+    const now = new Date();
+    await database.insert(developerStoreSetups).values({
+      id: setupId,
+      keyId: await newKey(),
+      idempotencyKey: setupId,
+      fingerprint: setupId,
+      plan: { subject: newSubject(), supplierId: randomUUID(), products: [] },
+      tenantId: first(tenants.ids),
+      mode: "automatic",
+      approvedAt: now,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+
+    await database.transaction(async (transaction) => {
+      await expect(lockRunningAutomaticSetup(transaction, setupId)).resolves.toMatchObject({
+        id: setupId,
+      });
+      await expect(
+        database.transaction(async (other) => lockRunningAutomaticSetup(other, setupId)),
+      ).resolves.toBeNull();
+      await recordSetupProgressNotified(transaction, setupId, { productIds: [], finishedAt: now });
+    });
+
+    await expect(
+      database.transaction(async (transaction) => lockRunningAutomaticSetup(transaction, setupId)),
+    ).resolves.toBeNull();
   });
 });
 
