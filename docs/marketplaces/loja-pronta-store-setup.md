@@ -76,8 +76,12 @@ Answer any `2xx` within 5 seconds. Other answers are retried after 1 minute, 5 m
 `SELLBRIDGE_DEMO_MARKETPLACES=mock` with `pnpm --filter @sellbridge/web dev:demo` and
 `pnpm --filter @sellbridge/worker start:demo` replaces Shopee with a local stand-in: the
 authorization URL opens `/demo/shopee-authorize` (Autorizar / Recusar), listings "publish"
-after a few seconds, direct Shopee calls are refused and the AI answers are skipped. Both
-entry points refuse to start in production.
+after a few seconds and the AI answers are skipped. Both entry points refuse to start in
+production and refuse every outbound call that is not to this machine (`fetch`, `http` and
+`https`): marketplaces, payments, ERP, AI and e-mail all fail locally, only `localhost` and
+`127.0.0.1` (Loja Pronta, Postgres, Redis) are reached. `seed:test` needs `NODE_ENV=test` and a
+database whose name contains `test`. The creator of the developer key must be listed in
+`DEVELOPER_EMAILS`.
 
 ## Environment and rollout
 

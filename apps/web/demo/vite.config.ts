@@ -4,6 +4,7 @@ import { defineConfig, mergeConfig, type Plugin } from "vite";
 import {
   answerDemoShopeeConsent,
   DEMO_SHOPEE_AUTHORIZE_PATH,
+  installDemoNetworkGuard,
 } from "@sellbridge/marketplaces/testing";
 import base from "../vite.config.ts";
 
@@ -57,6 +58,8 @@ export default defineConfig(({ command }) => {
   if (process.env.SELLBRIDGE_DEMO_MARKETPLACES !== "mock") {
     throw new Error("Set SELLBRIDGE_DEMO_MARKETPLACES=mock to start the demo server.");
   }
+  // The app runs in this process: nothing in the demo may leave this machine.
+  installDemoNetworkGuard();
   return mergeConfig(base, {
     resolve: {
       alias: {

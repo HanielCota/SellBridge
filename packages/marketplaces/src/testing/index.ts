@@ -15,3 +15,8 @@ export {
   createDemoShopeeConnector,
   DEMO_SHOPEE_AUTHORIZE_PATH,
 } from "./demo-shopee.ts";
+export {
+  DemoNetworkRefusedError,
+  installDemoNetworkGuard,
+  isDemoAllowedHost,
+} from "./demo-network-guard.ts";

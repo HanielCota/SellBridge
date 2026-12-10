@@ -1,6 +1,9 @@
 import { randomBytes } from "node:crypto";
 import { createConnectorRegistry } from "@sellbridge/marketplaces";
-import { createDemoShopeeConnector } from "@sellbridge/marketplaces/testing";
+import {
+  createDemoShopeeConnector,
+  installDemoNetworkGuard,
+} from "@sellbridge/marketplaces/testing";
 
 if (process.env.NODE_ENV === "production") {
   throw new Error("The demo adapters cannot start in production.");
@@ -8,6 +11,8 @@ if (process.env.NODE_ENV === "production") {
 if (process.env.SELLBRIDGE_DEMO_MARKETPLACES !== "mock") {
   throw new Error("Set SELLBRIDGE_DEMO_MARKETPLACES=mock to start the demo worker.");
 }
+// Before anything else runs: nothing in the demo may leave this machine.
+installDemoNetworkGuard();
 const { environment } = await import("../environment.ts");
 const { startWorker } = await import("../runtime.ts");
 
