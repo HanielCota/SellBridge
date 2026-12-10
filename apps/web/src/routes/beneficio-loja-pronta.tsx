@@ -54,7 +54,7 @@ function ConfirmExistingAccount({
           title={CONFIRM_TITLE}
           description="Você entrou numa conta diferente da que a Loja Pronta encontrou. Saia desta conta e entre na conta que usa o seu e-mail ou o seu CPF da compra."
         />
-        <Button asChild size="lg">
+        <Button asChild size="lg" className="mt-6 min-h-12 w-full">
           <Link to="/perfil">Abrir meu perfil</Link>
         </Button>
       </AuthShell>
@@ -67,7 +67,7 @@ function ConfirmExistingAccount({
           title={CONFIRM_TITLE}
           description="A Loja Pronta encontrou uma conta do SellBridge com o seu e-mail ou o seu CPF. Entre com a sua senha para confirmar. É só desta vez."
         />
-        <Button asChild size="lg" className="mt-6">
+        <Button asChild size="lg" className="mt-6 min-h-12 w-full">
           <Link to="/login" search={{ redirect: LOJA_PRONTA_CLAIM_PATH }}>
             Entrar na minha conta
           </Link>
