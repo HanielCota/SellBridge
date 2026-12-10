@@ -39,6 +39,7 @@ import {
   type SupplierPanelProduct,
   type SupplierPanelProductRow,
 } from "./supplier-panel-catalog.ts";
+import { notRemoved } from "./sql/removed-products.ts";
 
 const STOCK_MOVED_MESSAGE =
   "O estoque mudou depois que você abriu o produto, recarregue para conferir.";
@@ -68,7 +69,11 @@ async function lockProduct(
     .select()
     .from(supplierProducts)
     .where(
-      and(eq(supplierProducts.id, ref.productId), eq(supplierProducts.supplierId, ref.supplierId)),
+      and(
+        eq(supplierProducts.id, ref.productId),
+        eq(supplierProducts.supplierId, ref.supplierId),
+        notRemoved(),
+      ),
     )
     .for("update");
   return product;

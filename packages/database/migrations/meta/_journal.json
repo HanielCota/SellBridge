@@ -1037,6 +1037,13 @@
       "when": 1796826643116,
       "tag": "0147_listing_target_removal",
       "breakpoints": true
+    },
+    {
+      "idx": 148,
+      "version": "7",
+      "when": 1796860795061,
+      "tag": "0148_supplier_product_removal",
+      "breakpoints": true
     }
   ]
 }

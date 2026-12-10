@@ -33,10 +33,12 @@ import {
 import type { ProductExportSource } from "@sellbridge/shared/supplier-panel-export";
 import { matchesEveryWord } from "./sql/search-pattern.ts";
 import { getSupplierFiscalFallback } from "./supplier-brand.ts";
+import { notRemoved } from "./sql/removed-products.ts";
 
 /** The columns the list filters read, on the products table or an alias of it. */
 interface ProductTable {
   readonly supplierId: AnyColumn;
+  readonly removedAt: AnyColumn;
   readonly reviewStatus: AnyColumn;
   readonly sku: AnyColumn;
   readonly title: AnyColumn;
@@ -107,7 +109,9 @@ async function countMissingFiscal(
       value: sql<number>`count(distinct coalesce(${supplierProducts.modelId}, ${supplierProducts.id}))::int`,
     })
     .from(supplierProducts)
-    .where(and(eq(supplierProducts.supplierId, supplierId), missingFiscalData(fallback)));
+    .where(
+      and(eq(supplierProducts.supplierId, supplierId), notRemoved(), missingFiscalData(fallback)),
+    );
   return row?.value ?? 0;
 }
 
@@ -164,6 +168,7 @@ async function countByStatus(
   const { query, onlyMissingFiscal, fiscalFallback } = filters;
   const condition = and(
     eq(supplierProducts.supplierId, supplierId),
+    notRemoved(),
     query === undefined
       ? undefined
       : matchesEveryWord(query, [supplierProducts.sku, supplierProducts.title]),
@@ -212,6 +217,7 @@ function panelListCondition(
 ) {
   return and(
     eq(products.supplierId, input.supplierId),
+    notRemoved(products),
     input.status === "all" ? undefined : eq(products.reviewStatus, input.status),
     input.query === undefined
       ? undefined
@@ -345,6 +351,7 @@ export async function getSupplierPanelProduct(
         and(
           eq(supplierProducts.id, ref.productId),
           eq(supplierProducts.supplierId, ref.supplierId),
+          notRemoved(),
         ),
       ),
     getSupplierFiscalFallback(database, ref.supplierId),

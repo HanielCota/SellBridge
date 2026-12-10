@@ -27,6 +27,7 @@ import {
 } from "./seller-catalog.ts";
 import { setListingsPaused } from "./listing-actions.ts";
 import { matchesEveryWord } from "./sql/search-pattern.ts";
+import { notRemoved } from "./sql/removed-products.ts";
 
 export interface AdminSellerAction {
   adminId: string;
@@ -213,6 +214,7 @@ export async function listAdminCatalogProducts(
     },
 ) {
   const condition = and(
+    notRemoved(),
     input.origin === "all" ? undefined : eq(suppliers.catalogKind, input.origin),
     input.tenantId === undefined ? undefined : eq(suppliers.ownerTenantId, input.tenantId),
     ...catalogFilterConditions(input),

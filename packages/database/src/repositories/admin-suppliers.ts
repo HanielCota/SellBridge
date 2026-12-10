@@ -65,6 +65,7 @@ import {
   type PlannedGrid,
 } from "./supplier-grid-import.ts";
 import { publicSupplier, receivingAccountApproved } from "./sql/sellable.ts";
+import { notRemoved } from "./sql/removed-products.ts";
 
 export type AdminSupplier = typeof suppliers.$inferSelect;
 export type AdminSupplierProduct = typeof supplierProducts.$inferSelect;
@@ -274,7 +275,7 @@ export async function saveAdminSupplier(
  * supplier inactive), for every reseller; returns how many. Paused listings sync zero stock, and
  * coming back does not resume them: each reseller decides. Never touches a paused listing.
  */
-async function pauseUnsellableListings(
+export async function pauseUnsellableListings(
   transaction: DatabaseExecutor,
   supplierId: string,
 ): Promise<number> {
@@ -327,6 +328,7 @@ export async function listAdminSupplierProducts(
   await getAdminSupplier(database, supplierId);
   const condition = and(
     eq(supplierProducts.supplierId, supplierId),
+    notRemoved(),
     search ? matchesEveryWord(search, [supplierProducts.sku, supplierProducts.title]) : undefined,
   );
   const [total] = await database.select({ value: count() }).from(supplierProducts).where(condition);
@@ -566,6 +568,7 @@ export async function setAdminSupplierProductActive(
         and(
           eq(supplierProducts.id, input.productId),
           eq(supplierProducts.supplierId, input.supplierId),
+          notRemoved(),
         ),
       )
       .returning();
@@ -790,10 +793,11 @@ export async function previewSupplierProductImport(
           .from(supplierProducts)
           .where(and(eq(supplierProducts.supplierId, supplierId), importedSkusCondition(rows)))
           .orderBy(asc(supplierProducts.sku));
+  const { kept, refused } = withoutRemovedSkus(rows, existing);
   const availableCategories = await listAdminCategories(database);
   const gridPlan = planGridImport({
-    rows,
-    ...(await loadGridImportContext(database, supplierId, rows)),
+    rows: kept,
+    ...(await loadGridImportContext(database, supplierId, kept)),
   });
   const plan = planImportRows({
     supplierId,
@@ -802,7 +806,39 @@ export async function previewSupplierProductImport(
     availableCategories,
     regime: supplier.fiscalProfile?.regime ?? null,
   });
-  return withGrids(plan, gridPlan, availableCategories);
+  const withGridRows = withGrids(plan, gridPlan, availableCategories);
+  return {
+    ...withGridRows,
+    errors: [...withGridRows.errors, ...refused].toSorted(
+      (first, second) => first.line - second.line,
+    ),
+  };
+}
+
+/**
+ * A line naming a product the team deleted is refused: importing it would put back on sale a
+ * product the team took out (166 defective pieces, for example).
+ */
+export function withoutRemovedSkus<TRow extends { line: number; product: { sku: string } }>(
+  rows: readonly TRow[],
+  existing: readonly { sku: string; removedAt: Date | null }[],
+): { kept: TRow[]; refused: ProductCsvError[] } {
+  const removedSkus = new Set(
+    existing.filter((product) => product.removedAt !== null).map((product) => product.sku),
+  );
+  const kept: TRow[] = [];
+  const refused: ProductCsvError[] = [];
+  for (const row of rows) {
+    if (removedSkus.has(row.product.sku)) {
+      refused.push({
+        line: row.line,
+        reason: `O código ${row.product.sku} é de um produto que a equipe excluiu. Tire esta linha da planilha ou peça à equipe para restaurar o produto.`,
+      });
+      continue;
+    }
+    kept.push(row);
+  }
+  return { kept, refused };
 }
 
 // A new grid counts as one new product and a grown one as one updated product, as the
