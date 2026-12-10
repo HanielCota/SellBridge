@@ -5,6 +5,7 @@ import type {
 } from "@sellbridge/database/repositories";
 import type { PartnerSupportReason } from "@sellbridge/database/schema";
 import { logger } from "@sellbridge/shared/logger";
+import { fullNameSchema } from "@sellbridge/shared/schemas";
 import type { PartnerAccountEvent } from "./partner-events.server";
 
 /** The student as Loja Pronta sends her at purchase time. */
@@ -13,10 +14,19 @@ export interface StudentPurchase {
   /** Trimmed and lowercased. */
   email: string;
   name: string;
-  /** 11 valid digits, or null when Hotmart sent none. Used only to match, never stored. */
+  /**
+   * 11 valid digits, or null when Hotmart sent none. Matches existing accounts, and becomes the
+   * holder CPF of an account created here.
+   */
   cpf: string | null;
   /** The partner key that sent it. */
   developerApiKeyId: string;
+}
+
+/** The holder data a new account gets from the purchase, as the onboarding step saves it. */
+export interface StudentHolder {
+  fullName: string;
+  cpf: string;
 }
 
 /** What to persist for a first decision, in one transaction. */
@@ -30,6 +40,8 @@ export interface PartnerAccountDecision {
   event: PartnerAccountEvent;
   /** The owner to tell after a link by CPF. */
   notifyOwner: { userId: string; email: string } | null;
+  /** Saved as the holder of a created account; null otherwise or when the purchase lacks it. */
+  holder: StudentHolder | null;
 }
 
 /** Everything the matching reads or writes, so the rules can be tested without a database. */
@@ -55,6 +67,8 @@ export interface LinkPartnerAccountSteps {
    * conflict when the workspace already belongs to another subject.
    */
   saveDecision: (decision: PartnerAccountDecision) => Promise<PartnerAccount>;
+  /** Removes an account `createStudentAccount` made when saving its decision failed. */
+  discardStudentAccount: (userId: string) => Promise<void>;
   /** Tells the owner of a workspace linked by CPF; never fails the request. */
   notifyLinkedByCpf: (owner: { userId: string; email: string }) => Promise<void>;
 }
@@ -95,6 +109,7 @@ async function decideSupport(
       data: { reason: holder.reason, supportTicketId },
     },
     notifyOwner: null,
+    holder: null,
   };
 }
 
@@ -120,6 +135,7 @@ function decideLink(
       data: { organizationId: link.organizationId, via },
     },
     notifyOwner: null,
+    holder: null,
   };
 }
 
@@ -190,7 +206,20 @@ async function decideCreate(
       data: { organizationId: created.organizationId },
     },
     notifyOwner: null,
+    holder: holderOf(purchase),
   };
+}
+
+/** Only a CPF and a full name the onboarding step would accept become the holder. */
+function holderOf(purchase: StudentPurchase): StudentHolder | null {
+  if (purchase.cpf === null) {
+    return null;
+  }
+  const fullName = fullNameSchema.safeParse(purchase.name);
+  if (!fullName.success) {
+    return null;
+  }
+  return { fullName: fullName.data, cpf: purchase.cpf };
 }
 
 async function decide(
@@ -212,6 +241,30 @@ async function decide(
     return decideByCpf(purchase, steps, matches);
   }
   return decideCreate(purchase, steps);
+}
+
+/** A created account is all or nothing: when its decision cannot be saved, it is removed. */
+async function saveOrDiscard(
+  decision: PartnerAccountDecision,
+  steps: LinkPartnerAccountSteps,
+): Promise<PartnerAccount> {
+  if (decision.account.outcome !== "created" || decision.link === null) {
+    return steps.saveDecision(decision);
+  }
+  try {
+    return await steps.saveDecision(decision);
+  } catch (error) {
+    await discardQuietly(steps, decision.link.userId);
+    throw error;
+  }
+}
+
+async function discardQuietly(steps: LinkPartnerAccountSteps, userId: string) {
+  try {
+    await steps.discardStudentAccount(userId);
+  } catch (error) {
+    logger.error("partner_accounts.discard_failed", { userId, error });
+  }
 }
 
 async function notifyQuietly(
@@ -239,7 +292,7 @@ export async function linkPartnerAccount(
     return existing;
   }
   const decision = await decide(purchase, steps);
-  const saved = await steps.saveDecision(decision);
+  const saved = await saveOrDiscard(decision, steps);
   if (decision.notifyOwner !== null) {
     await notifyQuietly(steps, decision.notifyOwner);
   }

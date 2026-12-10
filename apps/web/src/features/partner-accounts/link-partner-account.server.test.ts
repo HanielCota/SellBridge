@@ -71,6 +71,9 @@ function fakeSteps(world: {
       saved.push(decision);
       return decision.account;
     }),
+    discardStudentAccount: vi.fn<LinkPartnerAccountSteps["discardStudentAccount"]>(
+      async () => undefined,
+    ),
     notifyLinkedByCpf: vi.fn<LinkPartnerAccountSteps["notifyLinkedByCpf"]>(async () => undefined),
   };
   return { steps, saved };
@@ -207,6 +210,43 @@ describe("linkPartnerAccount", () => {
       developerApiKeyId: "key-1",
       event: { type: "account.created", data: { organizationId: "org-new" } },
     });
+  });
+
+  it("gives a created account the purchase name and CPF as its holder", async () => {
+    const { steps, saved } = fakeSteps({});
+
+    await linkPartnerAccount(PURCHASE, steps);
+
+    expect(saved[0]?.holder).toEqual({ fullName: "Maria Silva", cpf: "52998224725" });
+  });
+
+  it("leaves the holder for onboarding when the name lacks a surname", async () => {
+    const { steps, saved } = fakeSteps({});
+
+    await linkPartnerAccount({ ...PURCHASE, name: "Maria" }, steps);
+
+    expect(saved[0]?.holder).toBeNull();
+  });
+
+  it("removes the created account when its decision cannot be saved", async () => {
+    const failure = new Error("database down");
+    const { steps } = fakeSteps({ saveFails: failure });
+
+    const attempt = linkPartnerAccount(PURCHASE, steps);
+
+    await expect(attempt).rejects.toBe(failure);
+    expect(steps.discardStudentAccount).toHaveBeenCalledWith("user-new");
+  });
+
+  it("never removes an existing account when linking it fails", async () => {
+    const { steps } = fakeSteps({
+      use: emailUse({ sellerOrganizationId: "org-old" }),
+      saveFails: new Error("database down"),
+    });
+
+    await expect(linkPartnerAccount(PURCHASE, steps)).rejects.toThrow("database down");
+
+    expect(steps.discardStudentAccount).not.toHaveBeenCalled();
   });
 
   it("never creates an account with an admin address and sends it to support", async () => {

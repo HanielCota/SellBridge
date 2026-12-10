@@ -1,25 +1,20 @@
 import {
   createTicket,
+  discardNewStudentAccount,
   findEmailAccountUse,
   findPartnerAccount,
   findSellersByHolderCpf,
-  linkLojaProntaPurchase,
   ownedLojaProntaWorkspace,
-  recordPartnerAccount,
 } from "@sellbridge/database/repositories";
 import type { PartnerSupportReason } from "@sellbridge/database/schema";
 import { renderNoticeEmail } from "@sellbridge/shared/email-layout";
-import { logger } from "@sellbridge/shared/logger";
 import { auth, isAdminEmail } from "@/lib/server/auth";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { sendEmail } from "@/lib/server/mailer";
-import { ApiProblemError } from "@/features/public-api/problem";
-import type {
-  LinkPartnerAccountSteps,
-  PartnerAccountDecision,
-} from "./link-partner-account.server";
-import { enqueuePartnerAccountEvent } from "./partner-events.server";
+import { createStudentAccountWith } from "./create-student-account.server";
+import type { LinkPartnerAccountSteps } from "./link-partner-account.server";
+import { saveDecision } from "./partner-account-save.server";
 
 const SUPPORT_SUBJECT = "Compra da Loja Pronta precisa do suporte";
 
@@ -46,48 +41,29 @@ async function openSupportTicket(ticket: {
   return ticketId;
 }
 
+async function discardStudentAccount(userId: string) {
+  await discardNewStudentAccount(database, userId);
+}
+
 /**
  * Creates the student's user with the e-mail already verified (the purchase proved it to Loja
  * Pronta) and no password; the sign-up hook gives her a seller workspace she owns.
  */
 async function createStudentAccount(student: { email: string; name: string }) {
   const context = await auth.$context;
-  const created = await context.internalAdapter.createUser(
-    { email: student.email, name: student.name, emailVerified: true },
-    { method: "admin" },
-  );
-  const workspace = await ownedLojaProntaWorkspace(database, created.id);
-  if (workspace === null) {
-    throw new Error("The new student account has no seller workspace");
-  }
-  logger.info("partner_accounts.student_created", { userId: created.id });
-  return { userId: created.id, organizationId: workspace.tenantId };
-}
-
-async function saveDecision(decision: PartnerAccountDecision) {
-  return database.transaction(async (transaction) => {
-    if (decision.link !== null) {
-      const linked = await linkLojaProntaPurchase(transaction, {
-        subject: decision.subject,
-        userId: decision.link.userId,
-        tenantId: decision.link.organizationId,
-      });
-      if (!linked) {
-        throw new ApiProblemError({
-          status: 409,
-          code: "subject_conflict",
-          detail: "Esta conta do SellBridge já está ligada a outra compra da Loja Pronta.",
-        });
-      }
-    }
-    const saved = await recordPartnerAccount(transaction, {
-      subject: decision.subject,
-      ...decision.account,
-      supportReason: decision.supportReason,
-      developerApiKeyId: decision.developerApiKeyId,
-    });
-    await enqueuePartnerAccountEvent(transaction, decision.event);
-    return saved;
+  return createStudentAccountWith(student, {
+    generateUserId: () => {
+      const id = context.generateId({ model: "user" });
+      return id === false ? crypto.randomUUID() : id;
+    },
+    createUser: async (user) => {
+      await context.internalAdapter.createUser(
+        { ...user, emailVerified: true },
+        { method: "admin" },
+      );
+    },
+    findOwnedWorkspace: async (userId) => ownedLojaProntaWorkspace(database, userId),
+    discardAccount: discardStudentAccount,
   });
 }
 
@@ -122,6 +98,7 @@ export function partnerAccountSteps(): LinkPartnerAccountSteps {
     openSupportTicket,
     createStudentAccount,
     saveDecision,
+    discardStudentAccount,
     notifyLinkedByCpf,
   };
 }

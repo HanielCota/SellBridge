@@ -1,7 +1,8 @@
-import { and, desc, eq, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, lte, ne, notExists, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { isStaffRole } from "@sellbridge/shared/staff-access";
 import { z } from "zod";
-import type { DatabaseExecutor } from "../client.ts";
+import type { Database, DatabaseExecutor } from "../client.ts";
 import {
   lojaProntaLinks,
   member,
@@ -439,4 +440,40 @@ export async function findConnectedShopeeStore(
     .orderBy(storeConnections.connectedAt, storeConnections.id)
     .limit(1);
   return store ?? null;
+}
+
+const otherMember = alias(member, "other_member");
+
+/**
+ * Removes a student account the partner flow has just created when a later step failed: the
+ * user and the workspaces she owns alone. A workspace with any other member is never removed.
+ */
+export async function discardNewStudentAccount(database: Database, userId: string): Promise<void> {
+  await database.transaction(async (transaction) => {
+    const owned = await transaction
+      .select({ organizationId: member.organizationId })
+      .from(member)
+      .where(
+        and(
+          eq(member.userId, userId),
+          eq(member.role, "owner"),
+          notExists(
+            transaction
+              .select({ id: otherMember.id })
+              .from(otherMember)
+              .where(
+                and(
+                  eq(otherMember.organizationId, member.organizationId),
+                  ne(otherMember.userId, userId),
+                ),
+              ),
+          ),
+        ),
+      );
+    const organizationIds = owned.map((row) => row.organizationId);
+    if (organizationIds.length > 0) {
+      await transaction.delete(organization).where(inArray(organization.id, organizationIds));
+    }
+    await transaction.delete(user).where(eq(user.id, userId));
+  });
 }

@@ -125,7 +125,7 @@ function profileValuesOf(holder: BillingHolderValues) {
 
 /** Saves who invoices and charges go to. A CPF already used by another account is refused. */
 export async function saveBillingHolder(
-  database: Database,
+  database: DatabaseExecutor,
   tenantId: string,
   holder: BillingHolderValues,
 ): Promise<BillingHolder> {
