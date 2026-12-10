@@ -7,6 +7,7 @@ export * from "./store-buyer-address.ts";
 export * from "./store-pickup-address.ts";
 export * from "./listings.ts";
 export * from "./listing-ai.ts";
+export * from "./shopee-product-categories.ts";
 export * from "./orders.ts";
 export * from "./webhooks.ts";
 export * from "./support.ts";

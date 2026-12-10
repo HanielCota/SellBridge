@@ -91,8 +91,8 @@ function TappableTooltip({ label, children }: { label: string; children: ReactEl
 }
 
 /**
- * Explains why a control is disabled. A disabled button gets no pointer or focus events, so the
- * tooltip hangs on a focusable wrapper instead; while enabled, the button renders alone.
+ * Explains why a control is disabled. The focusable wrapper receives pointer events from the
+ * disabled control, so it owns both the tooltip and the cursor.
  */
 export function DisabledHint({
   reason,
@@ -113,7 +113,7 @@ export function DisabledHint({
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a disabled button takes no focus, so its reason hangs on a focusable wrapper keyboard users can reach
         tabIndex={0}
         className={cn(
-          "inline-flex w-fit rounded-full outline-none focus-visible:ring-4 focus-visible:ring-ring/30",
+          "inline-flex w-fit cursor-not-allowed rounded-full outline-none focus-visible:ring-4 focus-visible:ring-ring/30",
           className,
         )}
       >

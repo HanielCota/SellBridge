@@ -1,7 +1,6 @@
 import { Icon } from "@/components/icons/icon";
 import { CheckCircleIcon, CloseCircleIcon } from "@/components/icons/solar";
 import { useState } from "react";
-import type { LabelFormat } from "@sellbridge/shared/schemas";
 import { toast } from "sonner";
 import { SelectionBar } from "@/components/data/selection-bar";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
@@ -15,7 +14,7 @@ import {
   useBatchLabels,
 } from "@/features/supplier-panel/orders/use-order-actions";
 import { errorMessage } from "@/lib/errors";
-import { LabelFormatMenu } from "./label-format-menu";
+import { type LabelPrintChoice, PrintLabelsDialog } from "./print-labels-dialog";
 import { isBatchAcceptable, isLabelPrintable } from "./order-row-parts";
 
 type Selected = Pick<SupplierOrderRow, "id" | "externalOrderId">;
@@ -82,9 +81,16 @@ export function BatchAcceptResult({
   );
 }
 
+/** What a batch print gave, with the choices it was made with. */
+export type LabelsDone = (
+  report: BatchLabelsReport,
+  orderNumbers: ReadonlyMap<string, string>,
+  choice: LabelPrintChoice,
+) => void;
+
 /**
- * Prints the labels of the selected orders that have one, in the file the supplier's printer
- * takes: no confirmation, nothing is moved.
+ * Prints the labels of the selected orders that have one, after the supplier picks the printer
+ * and, for PDFs, how the files come out.
  */
 function PrintLabelsButton({
   supplierId,
@@ -92,41 +98,50 @@ function PrintLabelsButton({
   onDone,
 }: {
   supplierId: string;
-  printable: readonly Selected[];
-  onDone: (report: BatchLabelsReport, orderNumbers: ReadonlyMap<string, string>) => void;
+  printable: readonly SupplierOrderRow[];
+  onDone: LabelsDone;
 }) {
+  const [choosing, setChoosing] = useState(false);
   const labels = useBatchLabels(supplierId);
   if (printable.length === 0) {
     return null;
   }
-  const print = (format: LabelFormat) => {
+  const print = (choice: LabelPrintChoice) => {
     const orderNumbers = orderNumbersOf(printable);
     labels.mutate(
-      { shipmentIds: printable.map((row) => row.id), format },
+      { shipmentIds: printable.map((row) => row.id), format: choice.format, renewDocument: false },
       {
-        onSuccess: (report) => onDone(report, orderNumbers),
+        onSuccess: (report) => {
+          setChoosing(false);
+          onDone(report, orderNumbers, choice);
+        },
         onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
       },
     );
   };
   return (
-    <LabelFormatMenu
-      disabled={labels.isPending}
-      // The phone shows the short word; the name stays whole for screen readers.
-      ariaLabel={labels.isPending ? undefined : `Imprimir etiquetas (${printable.length})`}
-      onChoose={print}
-    >
-      {labels.isPending ? (
-        "Gerando…"
-      ) : (
-        <>
-          <span aria-hidden="true" className="sm:hidden">{`Etiquetas (${printable.length})`}</span>
-          <span aria-hidden="true" className="hidden sm:inline">
-            {`Imprimir etiquetas (${printable.length})`}
-          </span>
-        </>
-      )}
-    </LabelFormatMenu>
+    <>
+      <Button
+        size="sm"
+        variant="outline"
+        // The phone shows the short word; the name stays whole for screen readers.
+        aria-label={`Imprimir etiquetas (${printable.length})`}
+        onClick={() => setChoosing(true)}
+      >
+        <span aria-hidden="true" className="sm:hidden">{`Etiquetas (${printable.length})`}</span>
+        <span aria-hidden="true" className="hidden sm:inline">
+          {`Imprimir etiquetas (${printable.length})`}
+        </span>
+      </Button>
+      <PrintLabelsDialog
+        open={choosing}
+        onOpenChange={setChoosing}
+        count={printable.length}
+        shopeeCount={printable.filter((row) => row.marketplace === "shopee").length}
+        labels={labels}
+        onPrint={print}
+      />
+    </>
   );
 }
 
@@ -199,7 +214,7 @@ export function BatchAcceptBar({
   selected: readonly SupplierOrderRow[];
   onClear: () => void;
   onDone: (report: BatchAcceptReport, orderNumbers: ReadonlyMap<string, string>) => void;
-  onLabelsDone: (report: BatchLabelsReport, orderNumbers: ReadonlyMap<string, string>) => void;
+  onLabelsDone: LabelsDone;
 }) {
   return (
     <SelectionBar

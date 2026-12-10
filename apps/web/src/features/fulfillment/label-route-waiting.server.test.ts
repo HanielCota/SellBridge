@@ -1,11 +1,17 @@
-import { LABEL_NOT_READY_CAUSE, marketplaceError } from "@sellbridge/marketplaces";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  LABEL_NOT_READY_CAUSE,
+  LABEL_WAIT_STEP_CAUSES,
+  marketplaceError,
+} from "@sellbridge/marketplaces";
+import { logger } from "@sellbridge/shared/logger";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORDER_ID = "0b6f7c1e-3f1a-4c55-9a51-6a2f8d2c9e10";
 
 const mocks = vi.hoisted(() => ({
   recordLabelsWaiting: vi.fn<(...input: unknown[]) => Promise<void>>(),
   shopeePickupStep: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  loadMarketplaceLabel: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
   getSupplierShipment: vi.fn<() => Promise<void>>(),
@@ -23,14 +29,17 @@ vi.mock("@/lib/server/panel-label-access", () => ({
   panelLabelShipmentId: vi.fn<() => Promise<string>>(),
 }));
 vi.mock("@/features/fulfillment/marketplace.server", () => ({
-  loadMarketplaceLabel: vi.fn<() => Promise<void>>(),
+  loadMarketplaceLabel: mocks.loadMarketplaceLabel,
   shopeePickupStep: mocks.shopeePickupStep,
 }));
 
 import { LABEL_READER_HEADER } from "@/features/fulfillment/label-reader";
 import { Route } from "@/routes/api/pedidos/$orderId/etiqueta";
 
-function resellerLabelRequest(extraHeaders: Record<string, string> = {}): Request {
+function resellerLabelRequest(
+  extraHeaders: Record<string, string> = {},
+  body = "solicitar=revenda",
+): Request {
   return new Request(`https://app.example.test/api/pedidos/${ORDER_ID}/etiqueta`, {
     method: "POST",
     headers: {
@@ -38,13 +47,25 @@ function resellerLabelRequest(extraHeaders: Record<string, string> = {}): Reques
       "sec-fetch-site": "same-origin",
       ...extraHeaders,
     },
-    body: "solicitar=revenda",
+    body,
+  });
+}
+
+function shopeeStillMakingTheDocument() {
+  return marketplaceError("A Shopee ainda está preparando a etiqueta.", {
+    retryable: true,
+    causes: [LABEL_NOT_READY_CAUSE, LABEL_WAIT_STEP_CAUSES.document_processing],
   });
 }
 
 beforeEach(() => {
   mocks.recordLabelsWaiting.mockReset();
   mocks.shopeePickupStep.mockReset();
+  mocks.loadMarketplaceLabel.mockReset();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
 });
 
 describe("label route", () => {
@@ -149,6 +170,70 @@ describe("label route", () => {
 
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ kind: "pickup" });
+  });
+});
+
+describe("label that never comes out", () => {
+  it("tells support in Problemas when the label is still not out at the last automatic check", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    mocks.shopeePickupStep.mockRejectedValue(shopeeStillMakingTheDocument());
+
+    await postLabel(resellerLabelRequest({}, "solicitar=revenda&tentativa=20"));
+
+    expect(warn).toHaveBeenCalledWith(
+      "web.label_slow",
+      expect.objectContaining({
+        tenantId: "tenant",
+        orderId: ORDER_ID,
+        problemKey: ORDER_ID,
+        reader: false,
+        reason: expect.stringContaining("não terminou de montar o arquivo da etiqueta"),
+      }),
+    );
+  });
+
+  it("tells support when the forward window reaches its last check too", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    mocks.shopeePickupStep.mockRejectedValue(shopeeStillMakingTheDocument());
+
+    await postLabel(
+      resellerLabelRequest({ [LABEL_READER_HEADER]: "1" }, "solicitar=revenda&tentativa=20"),
+    );
+
+    expect(warn).toHaveBeenCalledWith(
+      "web.label_slow",
+      expect.objectContaining({ orderId: ORDER_ID, reader: true }),
+    );
+  });
+
+  it("does not bother support while the automatic checks are still running", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    mocks.shopeePickupStep.mockRejectedValue(shopeeStillMakingTheDocument());
+
+    await postLabel(resellerLabelRequest({}, "solicitar=revenda&tentativa=5"));
+
+    expect(warn).not.toHaveBeenCalledWith("web.label_slow", expect.anything());
+  });
+
+  it("asks Shopee for a new label document only when the reseller asked for it", async () => {
+    mocks.shopeePickupStep.mockResolvedValue({ kind: "proceed", pickup: undefined });
+    mocks.loadMarketplaceLabel.mockRejectedValue(shopeeStillMakingTheDocument());
+
+    await postLabel(resellerLabelRequest({}, "solicitar=revenda&tentativa=1&pedir_de_novo=1"));
+    await postLabel(resellerLabelRequest({}, "solicitar=revenda&tentativa=2"));
+
+    expect(mocks.loadMarketplaceLabel).toHaveBeenNthCalledWith(
+      1,
+      "tenant",
+      ORDER_ID,
+      expect.objectContaining({ renewDocument: true }),
+    );
+    expect(mocks.loadMarketplaceLabel).toHaveBeenNthCalledWith(
+      2,
+      "tenant",
+      ORDER_ID,
+      expect.objectContaining({ renewDocument: false }),
+    );
   });
 });
 

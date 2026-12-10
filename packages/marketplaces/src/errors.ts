@@ -46,6 +46,12 @@ export function marketplaceError(
 /** Why a marketplace refused a label that may print later: it has not released it yet. */
 export const LABEL_NOT_READY_CAUSE = "label_not_ready";
 
+/** The step a label not ready yet waits on, beside `LABEL_NOT_READY_CAUSE`, for support. */
+export const LABEL_WAIT_STEP_CAUSES = {
+  tracking_number: "label_waits_tracking_number",
+  document_processing: "label_waits_document",
+} as const;
+
 /** An existing Mercado Livre order has no shipment associated with it yet. */
 export const SHIPMENT_NOT_AVAILABLE_CAUSE = "shipment_not_available";
 
