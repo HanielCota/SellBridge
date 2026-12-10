@@ -41,7 +41,7 @@ function testCount(suite) {
   );
 }
 
-// Slowest total per spec across runs 48648681453, 48652452331, 48658799284 and 48662265601.
+// Slowest observed total per spec from CI runs through main run 48671383926.
 // Use the high end to avoid grouping files with large runtime swings.
 const timings = JSON.parse(
   readFileSync(new URL("./e2e-spec-seconds.json", import.meta.url), "utf8"),
