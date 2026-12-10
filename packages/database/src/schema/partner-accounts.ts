@@ -98,7 +98,10 @@ export const partnerIdempotencyKeys = pgTable(
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    primaryKey({ columns: [table.developerApiKeyId, table.idempotencyKey] }),
+    primaryKey({
+      name: "partner_idempotency_keys_pk",
+      columns: [table.developerApiKeyId, table.idempotencyKey],
+    }),
     index("partner_idempotency_keys_created_idx").on(table.createdAt),
   ],
 );

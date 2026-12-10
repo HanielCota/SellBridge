@@ -15,7 +15,7 @@ CREATE TABLE "partner_idempotency_keys" (
 	"operation" text NOT NULL,
 	"fingerprint" text NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "partner_idempotency_keys_developer_api_key_id_idempotency_key_pk" PRIMARY KEY("developer_api_key_id","idempotency_key")
+	CONSTRAINT "partner_idempotency_keys_pk" PRIMARY KEY("developer_api_key_id","idempotency_key")
 );
 --> statement-breakpoint
 CREATE TABLE "partner_publish_authorizations" (
