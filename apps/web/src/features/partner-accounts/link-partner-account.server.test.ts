@@ -157,7 +157,11 @@ describe("linkPartnerAccount", () => {
       ownerConfirmed: false,
     });
     expect(saved[0]?.link).toEqual({ userId: "user-existing", organizationId: "org-seller" });
-    expect(saved[0]?.event.data).toEqual({ organizationId: "org-seller", via: "email" });
+    expect(saved[0]?.event).toMatchObject({
+      type: "account.linked",
+      organizationId: null,
+      data: { organizationId: null, via: "email" },
+    });
     expect(steps.findSellersByHolderCpf).not.toHaveBeenCalled();
     // Only a new account gets the provisional password; an existing one keeps its own.
     expect(steps.createStudentAccount).not.toHaveBeenCalled();
@@ -170,7 +174,11 @@ describe("linkPartnerAccount", () => {
 
     expect(account.outcome).toBe("linked_by_cpf");
     expect(account.ownerConfirmed).toBe(false);
-    expect(saved[0]?.event.data).toEqual({ organizationId: "org-cpf", via: "cpf" });
+    expect(saved[0]?.event).toMatchObject({
+      type: "account.linked",
+      organizationId: null,
+      data: { organizationId: null, via: "cpf" },
+    });
     expect(steps.notifyLinkedByCpf).toHaveBeenCalledWith({
       userId: "owner-of-org-cpf",
       email: "antiga@x.com",

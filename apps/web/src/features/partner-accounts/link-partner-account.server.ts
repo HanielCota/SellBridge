@@ -138,8 +138,8 @@ function decideLink(
     event: {
       type: "account.linked",
       subject: purchase.subject,
-      organizationId: link.organizationId,
-      data: { organizationId: link.organizationId, via },
+      organizationId: null,
+      data: { organizationId: null, via },
     },
     notifyOwner: null,
     holder: null,
