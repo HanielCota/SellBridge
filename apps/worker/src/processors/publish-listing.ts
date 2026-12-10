@@ -300,6 +300,7 @@ function toPublishProductInput(
     imageUrls: row.listing.imageUrls ?? row.product.imageUrls,
     mercadoLivreAttributes: attributesWithConfirmedOptions(row),
     shopeeAttributeAnswers: shopeeAnswers(row),
+    shopeeCategoryId: row.shopeeCategoryId,
     mercadoLivreCategoryId: row.product.mercadoLivreCategoryId,
     saleTerms: {
       warrantyType: row.product.warrantyType,
@@ -563,6 +564,8 @@ function shopeeGroupInput(
     title: first.listing.useApprovedContent
       ? first.listing.title
       : (first.familyName ?? first.listing.title),
+    // One item for the whole grid: the category picked for any of its products.
+    shopeeCategoryId: rows.find((row) => row.shopeeCategoryId !== null)?.shopeeCategoryId ?? null,
     imageUrls: [...new Set(inputs.flatMap((input) => input.imageUrls))],
     priceCents: Math.min(...models.map(({ priceCents }) => priceCents)),
   };
