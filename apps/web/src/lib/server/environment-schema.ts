@@ -65,7 +65,12 @@ const serverEnvironmentShape = z.object({
    * The provisional password Loja Pronta gives its students, set on the accounts its API creates
    * so the same one works here until she picks her own. Unset, those accounts have no password.
    */
-  LOJA_PRONTA_STUDENT_DEFAULT_PASSWORD: z.string().trim().min(1).optional(),
+  LOJA_PRONTA_STUDENT_DEFAULT_PASSWORD: z.string().trim().min(12).optional(),
+  /**
+   * The developer account (also in `DEVELOPER_EMAILS`) whose keys may use the Loja Pronta partner
+   * scopes. Unset, no key can use them.
+   */
+  LOJA_PRONTA_PARTNER_EMAIL: z.string().trim().toLowerCase().pipe(z.email()).optional(),
   TOKEN_ENCRYPTION_KEY: tokenEncryptionKeyEnvironmentSchema,
   /**
    * Mercado Livre commission the previews estimate before an order reports the real one. Its

@@ -37,7 +37,7 @@ function createdDecision(index: number, cpf: string): PartnerAccountDecision {
   return {
     subject,
     developerApiKeyId: keyId,
-    account: { outcome: "created", organizationId, supportTicketId: null },
+    account: { outcome: "created", organizationId, supportTicketId: null, ownerConfirmed: true },
     supportReason: null,
     link: { userId: at(users.ids, index), organizationId },
     event: { type: "account.created", subject, organizationId, data: { organizationId } },

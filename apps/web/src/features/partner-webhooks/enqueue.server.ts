@@ -9,6 +9,7 @@ import { logger } from "@sellbridge/shared/logger";
 export const PARTNER_EVENT_TYPES = [
   "account.created",
   "account.linked",
+  "account.confirmed",
   "account.needs_support",
   "store.connected",
   "store.connection_failed",

@@ -13,10 +13,12 @@ import { createTestDatabase, createTestTenants, createTestUsers } from "../testi
 import { createDeveloperApiKey } from "./developer-api-keys.ts";
 import {
   claimPartnerIdempotencyKey,
+  confirmPartnerAccountOwner,
   findEmailAccountUse,
   findLatestAcceptedTermsVersion,
   findLojaProntaLogin,
   findPartnerAccount,
+  findPartnerAccountKeyOwner,
   findPublishAuthorizedAt,
   findSellersByHolderCpf,
   linkLojaProntaPurchase,
@@ -161,6 +163,7 @@ describe("partner account decisions", () => {
       supportTicketId: null,
       supportReason: "loja_pronta_cpf_ambiguous" as const,
       developerApiKeyId: keyId,
+      ownerConfirmed: false,
     };
 
     await recordPartnerAccount(database, first);
@@ -187,6 +190,7 @@ describe("partner account decisions", () => {
       outcome: "linked_by_email",
       organizationId: at(tenants.ids, 2),
       supportTicketId: null,
+      ownerConfirmed: true,
     });
   });
 
@@ -200,13 +204,106 @@ describe("partner account decisions", () => {
 
     const login = await findLojaProntaLogin(database, subject);
 
-    expect(login).toMatchObject({ emailVerified: true, twoFactorEnabled: false });
+    expect(login).toMatchObject({
+      emailVerified: true,
+      twoFactorEnabled: false,
+      ownerConfirmed: true,
+    });
   });
 
   it("answers null for an unknown subject", async () => {
     const account = await findPartnerAccount(database, `lp_${randomUUID()}`);
 
     expect(account).toBeNull();
+  });
+});
+
+describe("owner confirmation of a linked account", () => {
+  it("keeps a linked account pending, closed to the bridge, until its owner confirms it", async () => {
+    const subject = newSubject();
+    await linkLojaProntaPurchase(database, {
+      subject,
+      userId: at(users.ids, SELLER),
+      tenantId: at(tenants.ids, SELLER),
+    });
+    await recordPartnerAccount(database, {
+      subject,
+      outcome: "linked_by_cpf",
+      organizationId: at(tenants.ids, SELLER),
+      supportTicketId: null,
+      supportReason: null,
+      developerApiKeyId: keyId,
+      ownerConfirmed: false,
+    });
+
+    const pending = await findLojaProntaLogin(database, subject);
+    const confirmed = await confirmPartnerAccountOwner(database, subject, new Date());
+    const after = await findLojaProntaLogin(database, subject);
+    const repeat = await confirmPartnerAccountOwner(database, subject, new Date());
+
+    expect(pending?.ownerConfirmed).toBe(false);
+    expect(confirmed).toEqual({ organizationId: at(tenants.ids, SELLER) });
+    expect(after?.ownerConfirmed).toBe(true);
+    expect((await findPartnerAccount(database, subject))?.ownerConfirmed).toBe(true);
+    expect(repeat).toBeNull();
+  });
+
+  it("starts a created account confirmed", async () => {
+    const subject = newSubject();
+
+    const stored = await recordPartnerAccount(database, {
+      subject,
+      outcome: "created",
+      organizationId: at(tenants.ids, SELLER),
+      supportTicketId: null,
+      supportReason: null,
+      developerApiKeyId: keyId,
+      ownerConfirmed: true,
+    });
+
+    expect(stored.ownerConfirmed).toBe(true);
+  });
+
+  it("never confirms a decision that went to support", async () => {
+    const subject = newSubject();
+    await recordPartnerAccount(database, {
+      subject,
+      outcome: "needs_support",
+      organizationId: null,
+      supportTicketId: null,
+      supportReason: "loja_pronta_cpf_ambiguous",
+      developerApiKeyId: keyId,
+      ownerConfirmed: false,
+    });
+
+    const confirmed = await confirmPartnerAccountOwner(database, subject, new Date());
+
+    expect(confirmed).toBeNull();
+  });
+});
+
+describe("findPartnerAccountKeyOwner", () => {
+  it("answers the owner of the key that decided the subject", async () => {
+    const subject = newSubject();
+    await recordPartnerAccount(database, {
+      subject,
+      outcome: "created",
+      organizationId: at(tenants.ids, SELLER),
+      supportTicketId: null,
+      supportReason: null,
+      developerApiKeyId: keyId,
+      ownerConfirmed: true,
+    });
+
+    const found = await findPartnerAccountKeyOwner(database, subject);
+
+    expect(found).toEqual({ keyOwnerUserId: at(users.ids, SELLER) });
+  });
+
+  it("answers null for a subject with no partner decision", async () => {
+    const found = await findPartnerAccountKeyOwner(database, `lp_${randomUUID()}`);
+
+    expect(found).toBeNull();
   });
 });
 

@@ -645,6 +645,7 @@ export const auth = betterAuth({
           matchesHash: verifyPassword,
           sharedPassword: environment.LOJA_PRONTA_STUDENT_DEFAULT_PASSWORD,
           findOwner: async (passwordHash) => findPasswordOwner(database, passwordHash),
+          now: new Date(),
         }),
     },
   },
@@ -681,6 +682,17 @@ export const auth = betterAuth({
       enabled: true,
       beforeDelete: async (user) => beforeAccountDeletion(user),
       afterDelete: async (user) => afterAccountDeletion(user),
+    },
+  },
+  session: {
+    additionalFields: {
+      // Marks sessions the Loja Pronta entry opened (`loja-pronta-bridge.server.ts`).
+      openedByPartnerBridge: {
+        type: "boolean",
+        required: false,
+        defaultValue: false,
+        input: false,
+      },
     },
   },
   hooks: { before: guardAccountRoutes, after: recordVisitEvents },

@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 import {
+  confirmPartnerAccountOwner,
   findLojaProntaLogin,
   linkLojaProntaPurchase,
   lojaProntaBridgeConfig,
@@ -18,7 +19,12 @@ import { setSessionCookie } from "better-auth/cookies";
 import { z } from "zod";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
-import { LOJA_PRONTA_CLAIM_PATH } from "./loja-pronta-bridge";
+import { enqueuePartnerAccountEvent } from "@/features/partner-accounts/partner-events.server";
+import {
+  bridgeEntryFor,
+  LOJA_PRONTA_CLAIM_PATH,
+  mayConfirmPendingLink,
+} from "./loja-pronta-bridge";
 
 const STATE_LIFETIME_SECONDS = 5 * 60;
 const CLAIM_LIFETIME_SECONDS = 60 * 60;
@@ -108,7 +114,9 @@ async function openLinkedAccount(
     throw ctx.redirect(`${LOJA_PRONTA_CLAIM_PATH}?situacao=indisponivel`);
   }
 
-  const created = await adapter.createSession(linked.userId);
+  const created = await adapter.createSession(linked.userId, false, {
+    openedByPartnerBridge: true,
+  });
   await setSessionCookie(ctx, { session: created, user: member });
   throw ctx.redirect(sellerDestination(linked.slug, setup));
 }
@@ -126,12 +134,83 @@ async function readPendingClaim(ctx: AuthContext) {
   }
 
   const parsed = lojaProntaIdentity
-    .extend({ setup: z.uuid().optional() })
+    .extend({ setup: z.uuid().optional(), confirm: z.boolean().optional() })
     .safeParse(JSON.parse(record.value));
   return parsed.success ? { ...parsed.data, key } : null;
 }
 
 const setupIdSchema = z.uuid();
+
+type PendingClaim = NonNullable<Awaited<ReturnType<typeof readPendingClaim>>>;
+
+function confirmingSession(session: Awaited<ReturnType<typeof currentSession>>) {
+  if (!session) {
+    return null;
+  }
+  const impersonatedBy =
+    "impersonatedBy" in session.session ? session.session.impersonatedBy : null;
+  const openedByPartnerBridge =
+    "openedByPartnerBridge" in session.session && session.session.openedByPartnerBridge === true;
+  return {
+    userId: session.user.id,
+    isCustomer: isCustomer(session.user),
+    impersonated: typeof impersonatedBy === "string" && impersonatedBy.length > 0,
+    openedByPartnerBridge,
+  };
+}
+
+async function confirmationStatus(
+  subject: string,
+  session: Awaited<ReturnType<typeof currentSession>>,
+) {
+  const signedIn = confirmingSession(session);
+  if (signedIn === null) {
+    return "confirm_sign_in" as const;
+  }
+  const linked = await findLojaProntaLogin(database, subject);
+  if (linked === null) {
+    return "unavailable" as const;
+  }
+  return mayConfirmPendingLink(signedIn, linked.userId)
+    ? ("confirm" as const)
+    : ("confirm_wrong_account" as const);
+}
+
+/** Where Loja Pronta takes the student back after she confirms her existing account. */
+const LOJA_PRONTA_CONFIRMED_PATH = "/minha-loja";
+
+async function confirmPendingLink(
+  ctx: AuthContext,
+  pending: PendingClaim,
+  session: Awaited<ReturnType<typeof currentSession>>,
+) {
+  const signedIn = confirmingSession(session);
+  const linked = await findLojaProntaLogin(database, pending.subject);
+  if (signedIn === null || linked === null || !mayConfirmPendingLink(signedIn, linked.userId)) {
+    throw ctx.redirect(`${LOJA_PRONTA_CLAIM_PATH}?situacao=outra-conta`);
+  }
+  const connection = lojaProntaBridgeConfig();
+  if (!connection) {
+    throw ctx.redirect(`${LOJA_PRONTA_CLAIM_PATH}?situacao=indisponivel`);
+  }
+  const now = new Date();
+  await database.transaction(async (transaction) => {
+    const confirmed = await confirmPartnerAccountOwner(transaction, pending.subject, now);
+    if (confirmed === null) {
+      return;
+    }
+    await enqueuePartnerAccountEvent(transaction, {
+      type: "account.confirmed",
+      subject: pending.subject,
+      organizationId: confirmed.organizationId,
+      data: { organizationId: confirmed.organizationId, confirmedAt: now.toISOString() },
+    });
+  });
+  await ctx.context.internalAdapter.consumeVerificationValue(pending.key);
+  const cookie = claimCookie(ctx);
+  ctx.setCookie(cookie.name, "", { ...cookie.attributes, maxAge: 0 });
+  throw ctx.redirect(new URL(LOJA_PRONTA_CONFIRMED_PATH, connection.origin).href);
+}
 
 const start = createAuthEndpoint(
   "/loja-pronta/start",
@@ -198,14 +277,16 @@ const callback = createAuthEndpoint(
       findLojaProntaLogin(database, identity.subject),
       currentSession(ctx),
     ]);
-    if (linked) {
+    if (linked !== null && bridgeEntryFor(linked) === "open") {
       return openLinkedAccount(ctx, linked, session, setup);
     }
 
+    // A pending link never opens a session here: its owner signs in and confirms it.
+    const confirm = linked !== null;
     const token = generateToken();
     await ctx.context.internalAdapter.createVerificationValue({
       identifier: pendingKey(token),
-      value: JSON.stringify({ ...identity, setup }),
+      value: JSON.stringify({ ...identity, setup, confirm }),
       expiresAt: new Date(Date.now() + CLAIM_LIFETIME_SECONDS * 1_000),
     });
     const pending = claimCookie(ctx);
@@ -229,6 +310,9 @@ const claim = createAuthEndpoint(
     }
 
     const [pending, session] = await Promise.all([readPendingClaim(ctx), currentSession(ctx)]);
+    if (pending?.confirm === true) {
+      return confirmPendingLink(ctx, pending, session);
+    }
     if (!pending || !session || !canClaimLojaPronta(session, pending.email)) {
       throw ctx.redirect(`${LOJA_PRONTA_CLAIM_PATH}?situacao=outra-conta`);
     }
@@ -269,6 +353,9 @@ const status = createAuthEndpoint(
     }
 
     const session = await currentSession(ctx);
+    if (pending.confirm === true) {
+      return confirmationStatus(pending.subject, session);
+    }
     if (!session) {
       return "sign_in" as const;
     }

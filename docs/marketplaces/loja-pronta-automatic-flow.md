@@ -251,6 +251,7 @@ Events and `data`:
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `account.created`         | `{ organizationId }`                                                                                                                                                   |
 | `account.linked`          | `{ organizationId, via: "email" \| "cpf" }`                                                                                                                            |
+| `account.confirmed`       | `{ organizationId, confirmedAt }` (the owner of a linked account signed in once)                                                                                       |
 | `account.needs_support`   | `{ reason: "loja_pronta_email_in_other_area" \| "loja_pronta_cpf_ambiguous", supportTicketId }`                                                                        |
 | `store.connected`         | `{ connectionId, storeId, shopId, shopName, shopUrl }`                                                                                                                 |
 | `store.connection_failed` | `{ connectionId, reason: "denied" \| "expired" \| "shop_in_other_account" \| "not_brazil" \| "error" }`                                                                |

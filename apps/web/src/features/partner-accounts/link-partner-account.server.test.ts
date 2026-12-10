@@ -85,6 +85,7 @@ describe("linkPartnerAccount", () => {
       outcome: "linked_by_email",
       organizationId: "org-1",
       supportTicketId: null,
+      ownerConfirmed: true,
     };
     const { steps } = fakeSteps({ existing });
 
@@ -106,6 +107,7 @@ describe("linkPartnerAccount", () => {
       outcome: "needs_support",
       organizationId: null,
       supportTicketId: "ticket-1",
+      ownerConfirmed: false,
     });
     expect(steps.openSupportTicket).toHaveBeenCalledWith({
       organizationId: "org-supplier",
@@ -138,6 +140,7 @@ describe("linkPartnerAccount", () => {
       outcome: "needs_support",
       organizationId: null,
       supportTicketId: null,
+      ownerConfirmed: false,
     });
     expect(steps.openSupportTicket).not.toHaveBeenCalled();
   });
@@ -151,6 +154,7 @@ describe("linkPartnerAccount", () => {
       outcome: "linked_by_email",
       organizationId: "org-seller",
       supportTicketId: null,
+      ownerConfirmed: false,
     });
     expect(saved[0]?.link).toEqual({ userId: "user-existing", organizationId: "org-seller" });
     expect(saved[0]?.event.data).toEqual({ organizationId: "org-seller", via: "email" });
@@ -165,6 +169,7 @@ describe("linkPartnerAccount", () => {
     const account = await linkPartnerAccount(PURCHASE, steps);
 
     expect(account.outcome).toBe("linked_by_cpf");
+    expect(account.ownerConfirmed).toBe(false);
     expect(saved[0]?.event.data).toEqual({ organizationId: "org-cpf", via: "cpf" });
     expect(steps.notifyLinkedByCpf).toHaveBeenCalledWith({
       userId: "owner-of-org-cpf",
@@ -203,6 +208,7 @@ describe("linkPartnerAccount", () => {
       outcome: "created",
       organizationId: "org-new",
       supportTicketId: null,
+      ownerConfirmed: true,
     });
     expect(steps.createStudentAccount).toHaveBeenCalledWith({
       email: "aluna@example.com",
@@ -261,6 +267,7 @@ describe("linkPartnerAccount", () => {
       outcome: "needs_support",
       organizationId: null,
       supportTicketId: null,
+      ownerConfirmed: false,
     });
     expect(steps.createStudentAccount).not.toHaveBeenCalled();
   });

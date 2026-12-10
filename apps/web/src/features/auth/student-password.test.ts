@@ -4,11 +4,18 @@ import { describe, expect, it, vi } from "vitest";
 import {
   isSharedStudentPassword,
   maySignInWithSharedPassword,
+  PROVISIONAL_PASSWORD_LIFETIME_IN_DAYS,
   provisionalStudentPassword,
 } from "./student-password";
 import { verifyAccountPasswordWith } from "./verify-account-password.server";
 
 const sharedPassword = randomUUID();
+const NOW = new Date("2026-12-10T12:00:00Z");
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
+
+function daysBefore(days: number): Date {
+  return new Date(NOW.getTime() - days * DAY_IN_MS);
+}
 
 const waitingStudent: PasswordOwner = {
   role: "user",
@@ -17,6 +24,7 @@ const waitingStudent: PasswordOwner = {
   mustChangePassword: true,
   usesDefaultStudentPassword: true,
   hasSupplierProfile: false,
+  createdAt: daysBefore(1),
 };
 
 function stepsFor(owner: PasswordOwner | null, matches = true) {
@@ -26,6 +34,7 @@ function stepsFor(owner: PasswordOwner | null, matches = true) {
     ),
     sharedPassword,
     findOwner: vi.fn<(hash: string) => Promise<PasswordOwner | null>>(async () => owner),
+    now: NOW,
   };
 }
 
@@ -59,7 +68,25 @@ describe("isSharedStudentPassword", () => {
 
 describe("maySignInWithSharedPassword", () => {
   it("lets a plain seller waiting for her own password in", () => {
-    expect(maySignInWithSharedPassword(waitingStudent)).toBe(true);
+    expect(maySignInWithSharedPassword(waitingStudent, NOW)).toBe(true);
+  });
+
+  it("still lets her in on the last day of the window", () => {
+    const lastDay = {
+      ...waitingStudent,
+      createdAt: daysBefore(PROVISIONAL_PASSWORD_LIFETIME_IN_DAYS),
+    };
+
+    expect(maySignInWithSharedPassword(lastDay, NOW)).toBe(true);
+  });
+
+  it("refuses an account created before the window", () => {
+    const older = {
+      ...waitingStudent,
+      createdAt: daysBefore(PROVISIONAL_PASSWORD_LIFETIME_IN_DAYS + 1),
+    };
+
+    expect(maySignInWithSharedPassword(older, NOW)).toBe(false);
   });
 
   it.each([
@@ -71,7 +98,7 @@ describe("maySignInWithSharedPassword", () => {
     ["an account whose password is not the provisional one", { usesDefaultStudentPassword: false }],
     ["an account with a supplier profile", { hasSupplierProfile: true }],
   ])("refuses %s", (_case, change) => {
-    expect(maySignInWithSharedPassword({ ...waitingStudent, ...change })).toBe(false);
+    expect(maySignInWithSharedPassword({ ...waitingStudent, ...change }, NOW)).toBe(false);
   });
 });
 

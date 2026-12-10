@@ -1,6 +1,6 @@
 {
-  "id": "f3f09c36-aad5-466e-9cc3-288ccd7a6c05",
-  "prevId": "9ca5a00f-8c7c-4fbf-82b8-02baeacef476",
+  "id": "dc3b7563-d2ae-48f3-a3a8-42a58da13b69",
+  "prevId": "f2016de6-ff41-48f5-98be-77d4089bd753",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -482,6 +482,13 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
+        },
+        "opened_by_partner_bridge": {
+          "name": "opened_by_partner_bridge",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
         }
       },
       "indexes": {
@@ -14286,6 +14293,12 @@
         "developer_api_key_id": {
           "name": "developer_api_key_id",
           "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "owner_confirmed_at": {
+          "name": "owner_confirmed_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },

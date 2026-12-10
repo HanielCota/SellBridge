@@ -168,6 +168,7 @@ async function admit(
     request.headers,
     now,
     environment.DEVELOPER_EMAILS,
+    environment.LOJA_PRONTA_PARTNER_EMAIL,
   );
   if (!authenticated.ok) {
     return { step: authenticated, caller: null };

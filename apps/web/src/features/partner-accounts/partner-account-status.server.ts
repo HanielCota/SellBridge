@@ -7,7 +7,11 @@ import {
   type PartnerAccount,
 } from "@sellbridge/database/repositories";
 import { database } from "@/lib/server/database";
-import { subjectNotFound } from "./partner-consents.server";
+import {
+  type PartnerCaller,
+  requirePartnerSubject,
+  subjectNotFound,
+} from "./partner-consents.server";
 
 /** The public address of a Shopee Brasil shop. */
 export function shopeeShopUrl(shopId: string): string {
@@ -23,18 +27,24 @@ export interface PartnerAccountStatus extends Omit<PartnerAccount, "supportTicke
 /**
  * Where a student stands, for Loja Pronta to recover after a missed event.
  *
- * @throws {ApiProblemError} `subject_not_found` when no account was decided for the subject.
+ * @throws {ApiProblemError} `subject_not_found` when no account was decided for the subject, or
+ *   another developer's key decided it.
  */
-export async function readPartnerAccountStatus(subject: string): Promise<PartnerAccountStatus> {
+export async function readPartnerAccountStatus(
+  subject: string,
+  caller: PartnerCaller,
+): Promise<PartnerAccountStatus> {
+  await requirePartnerSubject(subject, caller);
   const account = await findPartnerAccount(database, subject);
   if (account === null) {
     throw subjectNotFound();
   }
-  const owner = await findLinkedOwner(database, subject);
+  const owner = account.ownerConfirmed ? await findLinkedOwner(database, subject) : null;
   if (owner === null) {
     return {
       outcome: account.outcome,
-      organizationId: account.organizationId,
+      ownerConfirmed: account.ownerConfirmed,
+      organizationId: account.ownerConfirmed ? account.organizationId : null,
       termsVersion: null,
       publishAuthorizedAt: null,
       shopeeStore: null,
@@ -47,6 +57,7 @@ export async function readPartnerAccountStatus(subject: string): Promise<Partner
   ]);
   return {
     outcome: account.outcome,
+    ownerConfirmed: true,
     organizationId: owner.organizationId,
     termsVersion,
     publishAuthorizedAt,

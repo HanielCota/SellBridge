@@ -6,6 +6,7 @@ export interface VerifyAccountPasswordSteps {
   matchesHash: (input: { hash: string; password: string }) => Promise<boolean>;
   sharedPassword: string | undefined;
   findOwner: (passwordHash: string) => Promise<PasswordOwner | null>;
+  now: Date;
 }
 
 /**
@@ -24,5 +25,5 @@ export async function verifyAccountPasswordWith(
     return true;
   }
   const owner = await steps.findOwner(input.hash);
-  return owner !== null && maySignInWithSharedPassword(owner);
+  return owner !== null && maySignInWithSharedPassword(owner, steps.now);
 }

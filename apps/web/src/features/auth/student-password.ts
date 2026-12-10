@@ -47,12 +47,24 @@ export function isSharedStudentPassword(
   return timingSafeEqual(digest(typed), digest(sharedPassword));
 }
 
+/** How long after the account is created the provisional password still opens it. */
+export const PROVISIONAL_PASSWORD_LIFETIME_IN_DAYS = 14;
+
+const DAY_IN_MS = 24 * 60 * 60 * 1000;
+
+function isWithinProvisionalWindow(createdAt: Date, now: Date): boolean {
+  const ageInMs = now.getTime() - createdAt.getTime();
+  return ageInMs <= PROVISIONAL_PASSWORD_LIFETIME_IN_DAYS * DAY_IN_MS;
+}
+
 /**
  * The provisional password opens only a plain seller account that still waits for its own
- * password, with a confirmed e-mail and not banned; never a team or supplier account.
+ * password, created in the last `PROVISIONAL_PASSWORD_LIFETIME_IN_DAYS` days, with a confirmed
+ * e-mail and not banned; never a team or supplier account.
  */
-export function maySignInWithSharedPassword(owner: PasswordOwner): boolean {
+export function maySignInWithSharedPassword(owner: PasswordOwner, now: Date): boolean {
   return (
+    isWithinProvisionalWindow(owner.createdAt, now) &&
     owner.role === "user" &&
     !owner.banned &&
     owner.emailVerified &&
