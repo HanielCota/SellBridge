@@ -1,6 +1,7 @@
 import {
   getSupplierApprovalState,
   isSupplierActive,
+  removeSupplierProduct,
   reserveShortItems,
   submitSupplierPanelProduct,
 } from "@sellbridge/database/repositories";
@@ -90,4 +91,40 @@ export async function publishSupplierDrafts(
     ...outcome,
     synchronizationQueued: await requestStockSync("admin.catalog_sync_deferred"),
   };
+}
+
+export interface RemovalBatchOutcome extends ProductBatchOutcome {
+  /** Gone for good: nobody listed or sold them. */
+  deleted: string[];
+  /** Kept off sale and out of the lists, for the orders and listings that point to them. */
+  hidden: string[];
+  pausedTargets: number;
+}
+
+/**
+ * The team's "Excluir" on several products: each one nobody listed or sold is deleted for good,
+ * each one a reseller listed or sold is hidden and its live listings paused. Allowed whatever
+ * the supplier's state: taking products out never puts anything on sale.
+ */
+export async function removeSupplierProducts(
+  batch: AdminSupplierProductBatch,
+): Promise<RemovalBatchOutcome> {
+  const deleted: string[] = [];
+  const hidden: string[] = [];
+  let pausedTargets = 0;
+  const outcome = await eachProduct(batch.productIds, async (productId) => {
+    const result = await removeSupplierProduct(database, {
+      supplierId: batch.supplierId,
+      productId,
+    });
+    pausedTargets += result.pausedTargets;
+    if (result.outcome === "deleted") {
+      deleted.push(productId);
+      return;
+    }
+    hidden.push(productId);
+  });
+  const synchronizationQueued =
+    pausedTargets === 0 ? true : await requestStockSync("admin.catalog_sync_deferred");
+  return { ...outcome, deleted, hidden, pausedTargets, synchronizationQueued };
 }

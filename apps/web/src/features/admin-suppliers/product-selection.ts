@@ -70,3 +70,40 @@ export function refusedWithTitles(
     reason: item.reason,
   }));
 }
+
+/** The notice after "Excluir": what is gone for good, what was kept, and the paused listings. */
+export function removalOutcomeMessage(result: {
+  deleted: number;
+  hidden: number;
+  pausedTargets: number;
+  refused: number;
+}): string {
+  const parts: string[] = [];
+  if (result.deleted > 0) {
+    parts.push(
+      `${products(result.deleted)} ${result.deleted === 1 ? "apagado" : "apagados"} de vez`,
+    );
+  }
+  if (result.hidden > 0) {
+    parts.push(`${products(result.hidden)} em Excluídos`);
+  }
+  if (result.pausedTargets > 0) {
+    parts.push(
+      result.pausedTargets === 1
+        ? "1 anúncio pausado"
+        : `${result.pausedTargets} anúncios pausados`,
+    );
+  }
+  if (result.refused > 0) {
+    parts.push(`${products(result.refused)} sem mudança, veja o motivo abaixo`);
+  }
+  return parts.length === 0 ? "Nada foi excluído" : parts.join(" · ");
+}
+
+/** What "Excluir" does, written before the team confirms. */
+export function removalConsequence(count: number): string {
+  if (count === 1) {
+    return 'O produto sai do catálogo do fornecedor e dos revendedores. Se nenhum revendedor anunciou nem vendeu, ele é apagado de vez, sem volta. Se já foi anunciado ou vendido, fica desativado, os anúncios dele são pausados e os pedidos continuam como estão; ele vai para "Excluídos", onde dá para restaurar.';
+  }
+  return `Os ${count} produtos saem do catálogo do fornecedor e dos revendedores. Os que nenhum revendedor anunciou nem vendeu são apagados de vez, sem volta. Os que já foram anunciados ou vendidos ficam desativados, os anúncios deles são pausados e os pedidos continuam como estão; esses vão para "Excluídos", onde dá para restaurar.`;
+}

@@ -7,6 +7,13 @@ import { validationError } from "@sellbridge/shared/errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  remove:
+    vi.fn<
+      (
+        database: unknown,
+        ref: { supplierId: string; productId: string },
+      ) => Promise<{ outcome: "deleted" | "hidden"; pausedTargets: number }>
+    >(),
   submit:
     vi.fn<(database: unknown, ref: { supplierId: string; productId: string }) => Promise<void>>(),
   active: vi.fn<typeof isSupplierActive>(),
@@ -17,6 +24,7 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
   submitSupplierPanelProduct: mocks.submit,
+  removeSupplierProduct: mocks.remove,
   isSupplierActive: mocks.active,
   getSupplierApprovalState: mocks.approval,
   reserveShortItems: mocks.reserveShort,
@@ -24,7 +32,11 @@ vi.mock("@sellbridge/database/repositories", () => ({
 vi.mock("@/lib/server/database", () => ({ database: {} }));
 vi.mock("@/lib/server/stock-sync", () => ({ requestStockSync: mocks.sync }));
 vi.mock("@sellbridge/shared/logger", () => ({ logger: { error: mocks.error } }));
-import { publishSupplierDrafts, SUPPLIER_CLOSED_TO_PUBLISHING } from "./product-batch.server";
+import {
+  publishSupplierDrafts,
+  removeSupplierProducts,
+  SUPPLIER_CLOSED_TO_PUBLISHING,
+} from "./product-batch.server";
 
 const supplierId = "b90fe97c-fd21-4ce8-ab70-908f233c7038";
 const ready = "0b6c7f55-6f0e-4a59-9a8e-0f4a2a8b4c11";
@@ -106,5 +118,51 @@ describe("publishSupplierDrafts", () => {
       error: expect.any(Error),
     });
     expect(mocks.sync).not.toHaveBeenCalled();
+  });
+});
+
+describe("removeSupplierProducts", () => {
+  const sold = "2d8e9177-8b2a-4c7b-9caf-2b6c4cad6e33";
+
+  it("tells apart what was deleted for good from what was hidden, and syncs the paused listings", async () => {
+    mocks.remove.mockImplementation(async (_database, ref) =>
+      ref.productId === sold
+        ? { outcome: "hidden", pausedTargets: 3 }
+        : { outcome: "deleted", pausedTargets: 0 },
+    );
+
+    const outcome = await removeSupplierProducts({ supplierId, productIds: [ready, sold] });
+
+    expect(outcome).toEqual({
+      done: [ready, sold],
+      refused: [],
+      deleted: [ready],
+      hidden: [sold],
+      pausedTargets: 3,
+      synchronizationQueued: true,
+    });
+    expect(mocks.sync).toHaveBeenCalledOnce();
+  });
+
+  it("removes even for a switched-off supplier, and skips the sync when nothing was paused", async () => {
+    mocks.active.mockResolvedValue(false);
+    mocks.remove.mockResolvedValue({ outcome: "deleted", pausedTargets: 0 });
+
+    const outcome = await removeSupplierProducts({ supplierId, productIds: [ready] });
+
+    expect(outcome.deleted).toEqual([ready]);
+    expect(mocks.sync).not.toHaveBeenCalled();
+  });
+
+  it("keeps a product already deleted meanwhile among the refused, with its reason", async () => {
+    mocks.remove.mockRejectedValue(
+      validationError("Este produto já foi excluído. Atualize a lista de produtos."),
+    );
+
+    const outcome = await removeSupplierProducts({ supplierId, productIds: [ready] });
+
+    expect(outcome.refused).toEqual([
+      { productId: ready, reason: "Este produto já foi excluído. Atualize a lista de produtos." },
+    ]);
   });
 });

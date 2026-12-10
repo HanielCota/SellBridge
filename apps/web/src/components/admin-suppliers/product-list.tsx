@@ -26,6 +26,7 @@ import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
 import { ProductForm } from "./product-form";
 import { ProductBatchArea } from "./product-bulk-bar";
+import { RemovedProducts } from "./removed-products";
 import { ProductPicksValue, SelectPageCheckbox, SelectProductCheckbox } from "./product-picks";
 import type { PickedProduct } from "@/features/admin-suppliers/product-selection";
 import { useProductPicks } from "@/features/admin-suppliers/use-product-picks";
@@ -294,6 +295,7 @@ export function ProductList({
           <ProductTable query={query} onPageChange={onPageChange} onEdit={setSelected} />
         </div>
       </AdminPanel>
+      <RemovedProducts supplierId={supplierId} />
     </ProductPicksValue>
   );
 }

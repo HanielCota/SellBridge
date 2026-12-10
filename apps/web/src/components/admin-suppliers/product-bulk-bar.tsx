@@ -1,17 +1,78 @@
+import { useState } from "react";
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import {
   pickedDrafts,
   publishOutcomeMessage,
+  removalConsequence,
+  removalOutcomeMessage,
   type BatchResult,
   type ProductPicks,
 } from "@/features/admin-suppliers/product-selection";
-import { adminPublishSupplierDrafts } from "@/features/admin-suppliers/suppliers.functions";
+import {
+  adminPublishSupplierDrafts,
+  adminRemoveSupplierProducts,
+} from "@/features/admin-suppliers/suppliers.functions";
 import { useCatalogAction } from "@/features/admin-suppliers/use-catalog-action";
 import type { useProductPicks } from "@/features/admin-suppliers/use-product-picks";
 import { RefusedProducts } from "./product-picks";
 
 function selectedLabel(count: number): string {
   return count === 1 ? "1 produto selecionado" : `${count} produtos selecionados`;
+}
+
+function productsLabel(count: number): string {
+  return count === 1 ? "1 produto" : `${count} produtos`;
+}
+
+/** "Excluir": the consequence is written in the dialog before anything is deleted. */
+function RemoveButton({
+  supplierId,
+  picks,
+  onRemoved,
+}: {
+  supplierId: string;
+  picks: ProductPicks;
+  onRemoved: (result: BatchResult) => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const remove = useCatalogAction(
+    adminRemoveSupplierProducts,
+    (result) =>
+      removalOutcomeMessage({
+        deleted: result.deleted.length,
+        hidden: result.hidden.length,
+        pausedTargets: result.pausedTargets,
+        refused: result.refused.length,
+      }),
+    (result) => {
+      setConfirming(false);
+      onRemoved(result);
+    },
+  );
+  return (
+    <>
+      <Button
+        variant="destructive"
+        size="sm"
+        disabled={remove.isPending}
+        onClick={() => setConfirming(true)}
+      >
+        {`Excluir (${picks.size})`}
+      </Button>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={`Excluir ${productsLabel(picks.size)}?`}
+        description={removalConsequence(picks.size)}
+        confirmLabel={`Excluir ${productsLabel(picks.size)}`}
+        pendingLabel="Excluindo…"
+        isPending={remove.isPending}
+        destructive
+        onConfirm={() => remove.mutate({ data: { supplierId, productIds: [...picks.keys()] } })}
+      />
+    </>
+  );
 }
 
 /**
@@ -22,17 +83,18 @@ function ProductBulkBar({
   supplierId,
   picks,
   onClear,
-  onPublished,
+  onDone,
 }: {
   supplierId: string;
   picks: ProductPicks;
   onClear: () => void;
-  onPublished: (result: BatchResult) => void;
+  /** After any bulk action: only what stayed as it was keeps its pick. */
+  onDone: (result: BatchResult) => void;
 }) {
   const publish = useCatalogAction(
     adminPublishSupplierDrafts,
     (result) => publishOutcomeMessage(result.done.length, result.refused.length),
-    onPublished,
+    onDone,
   );
   if (picks.size === 0) {
     return null;
@@ -58,6 +120,7 @@ function ProductBulkBar({
       >
         {publish.isPending ? "Publicando…" : `Publicar rascunhos (${drafts.length})`}
       </Button>
+      <RemoveButton supplierId={supplierId} picks={picks} onRemoved={onDone} />
       <Button variant="ghost" size="sm" onClick={onClear}>
         Limpar seleção
       </Button>
@@ -79,7 +142,7 @@ export function ProductBatchArea({
         supplierId={supplierId}
         picks={picks.context.picks}
         onClear={picks.clearPicks}
-        onPublished={picks.afterBatch}
+        onDone={picks.afterBatch}
       />
       <RefusedProducts
         title="Ficaram como estavam"
