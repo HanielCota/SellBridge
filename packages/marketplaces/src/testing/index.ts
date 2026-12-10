@@ -10,3 +10,8 @@ export { MOCK_END_LISTING_REFUSED, MOCK_REVOKED_REFRESH_TOKEN } from "./scenario
 export { createTestConnectorRegistry } from "./registry.ts";
 export { createTestMercadoLivreCatalog } from "./mercado-livre-catalog.ts";
 export { zipArchive } from "./zip-archive.ts";
+export {
+  answerDemoShopeeConsent,
+  createDemoShopeeConnector,
+  DEMO_SHOPEE_AUTHORIZE_PATH,
+} from "./demo-shopee.ts";

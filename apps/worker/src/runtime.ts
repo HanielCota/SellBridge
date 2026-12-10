@@ -200,6 +200,8 @@ export interface WorkerOptions {
   accountAddressFetch?: FetchLike;
   /** Where the Bling stock sync calls Bling instead of the real API (the browser tests). */
   erpStockFetch?: FetchLike;
+  /** Where the direct Shopee calls go instead of the real API (the local demo). */
+  shopeeFetch?: FetchLike;
 }
 
 function createContext(connectors: ConnectorRegistry, options: WorkerOptions) {
@@ -248,6 +250,7 @@ function createContext(connectors: ConnectorRegistry, options: WorkerOptions) {
       partnerId: environment.SHOPEE_PARTNER_ID,
       partnerKey: environment.SHOPEE_PARTNER_KEY,
       sandbox: environment.SHOPEE_SANDBOX,
+      ...(options.shopeeFetch === undefined ? {} : { fetchImplementation: options.shopeeFetch }),
     } satisfies ShopeeConfig,
     accountAddressFetch: options.accountAddressFetch,
     erpStockFetch: options.erpStockFetch,
