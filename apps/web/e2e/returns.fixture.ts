@@ -1,7 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
-import type { Browser, Page } from "@playwright/test";
-import { createDatabase } from "@sellbridge/database/client";
+import { test as base, type Browser, type Page } from "@playwright/test";
 import {
   applyMarketplaceShipment,
   forwardOrder,
@@ -17,10 +16,25 @@ import {
   user,
 } from "@sellbridge/database/schema";
 import { eq } from "drizzle-orm";
-import { requireEnvironmentVariable } from "./environment";
+import { e2eDatabase } from "./database";
 
 /** Shared by the return specs: a supplier with its own profile, a reseller, a returned sale. */
-export const database = createDatabase(requireEnvironmentVariable("DATABASE_URL"));
+export const database = e2eDatabase();
+
+export const test = base.extend<object, { returnsDatabase: void }>({
+  returnsDatabase: [
+    // eslint-disable-next-line no-empty-pattern -- Playwright requires a destructured dependency list.
+    async ({}, provide) => {
+      try {
+        await provide();
+      } finally {
+        // Both return specs may run in the same worker and share this pool.
+        await database.$client.end();
+      }
+    },
+    { scope: "worker", auto: true },
+  ],
+});
 export const PHOTO_FIXTURE = fileURLToPath(new URL("./fixtures/avatar.png", import.meta.url));
 export const UNIT_COST_CENTS = 3500;
 

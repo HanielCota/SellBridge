@@ -250,19 +250,25 @@ test("on Mercado Livre the reseller sends its note's XML and SellBridge passes i
   const orderId = await seedParcelWaitingForNote(email, "mercado_livre");
   await gotoHydrated(page, `/pedidos/${orderId}`);
   const card = noteCard(page);
-  const file = card.getByLabel("Arquivo XML da nota (.xml)");
+  const uploadButton = card.getByRole("button", { name: "Enviar o XML da nota" });
   const labelBefore = await page.request.get(`/api/pedidos/${orderId}/etiqueta`);
   expect(labelBefore.status()).toBe(409);
   expect(await labelBefore.text()).toContain("espera a nota de venda do revendedor");
-  await expect(card.getByRole("button", { name: "Enviar o XML da nota" })).toBeVisible();
-
-  await file.setInputFiles({
+  const [invalidFileChooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    uploadButton.click(),
+  ]);
+  await invalidFileChooser.setFiles({
     name: "danfe.pdf.xml",
     mimeType: "application/xml",
     buffer: Buffer.from("<html>danfe</html>"),
   });
   await expect(card.getByText(/não é o XML de uma NF-e autorizada/)).toBeVisible();
-  await file.setInputFiles({
+  const [validFileChooser] = await Promise.all([
+    page.waitForEvent("filechooser"),
+    uploadButton.click(),
+  ]);
+  await validFileChooser.setFiles({
     name: "nota-4821.xml",
     mimeType: "application/xml",
     buffer: Buffer.from(authorizedNfeXml()),
