@@ -38,13 +38,15 @@ function RemoveButton({
   const [confirming, setConfirming] = useState(false);
   const remove = useCatalogAction(
     adminRemoveSupplierProducts,
-    (result) =>
-      removalOutcomeMessage({
+    (result) => ({
+      text: removalOutcomeMessage({
         deleted: result.deleted.length,
         hidden: result.hidden.length,
         pausedTargets: result.pausedTargets,
         refused: result.refused.length,
       }),
+      partial: result.refused.length > 0,
+    }),
     (result) => {
       setConfirming(false);
       onRemoved(result);
@@ -93,7 +95,10 @@ function ProductBulkBar({
 }) {
   const publish = useCatalogAction(
     adminPublishSupplierDrafts,
-    (result) => publishOutcomeMessage(result.done.length, result.refused.length),
+    (result) => ({
+      text: publishOutcomeMessage(result.done.length, result.refused.length),
+      partial: result.refused.length > 0,
+    }),
     onDone,
   );
   if (picks.size === 0) {
