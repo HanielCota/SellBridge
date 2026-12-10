@@ -105,6 +105,8 @@ jobs:
         with:
           node-version: 26
           cache: pnpm
+      - name: Trust the runner-mounted workspace for Lefthook
+        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
       - run: pnpm install --frozen-lockfile
       - name: Generate ephemeral secrets
         run: |
