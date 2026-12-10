@@ -645,6 +645,7 @@ export const auth = betterAuth({
           matchesHash: verifyPassword,
           sharedPassword: environment.LOJA_PRONTA_STUDENT_DEFAULT_PASSWORD,
           findOwner: async (passwordHash) => findPasswordOwner(database, passwordHash),
+          now: new Date(),
         }),
     },
   },

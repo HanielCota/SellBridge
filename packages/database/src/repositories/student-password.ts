@@ -10,6 +10,7 @@ export interface PasswordOwner {
   readonly mustChangePassword: boolean;
   readonly usesDefaultStudentPassword: boolean;
   readonly hasSupplierProfile: boolean;
+  readonly createdAt: Date;
 }
 
 /** The owner of the e-mail and password sign-in whose stored hash is this one, if any. */
@@ -24,6 +25,7 @@ export async function findPasswordOwner(
       emailVerified: user.emailVerified,
       mustChangePassword: user.mustChangePassword,
       usesDefaultStudentPassword: user.usesDefaultStudentPassword,
+      createdAt: user.createdAt,
       hasSupplierProfile: exists(
         database
           .select({ id: member.id })

@@ -113,6 +113,7 @@ describe("findPasswordOwner", () => {
       mustChangePassword: true,
       usesDefaultStudentPassword: true,
       hasSupplierProfile: false,
+      createdAt: expect.any(Date),
     });
   });
 
