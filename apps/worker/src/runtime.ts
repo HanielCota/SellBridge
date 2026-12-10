@@ -87,6 +87,8 @@ import { aiTextWhenConfigured } from "./processors/listing-ai-text.ts";
 import { createListingAiDraftProcessor } from "./processors/listing-ai-draft.ts";
 import { createPublishRecoveryProcessor, type RecoveryJob } from "./processors/publish-recovery.ts";
 import { processStoreSetupProfiles } from "./processors/store-setup-profiles.ts";
+import { trackStoreSetupProgress } from "./processors/store-setup-progress.ts";
+import { createPartnerWebhookProcessor } from "./processors/partner-webhooks.ts";
 import { createAutoForwardProcessor } from "./processors/order-auto-forward.ts";
 import { createStockPriceSyncProcessor } from "./processors/stock-price-sync.ts";
 import { createAsaasPaymentProcessor } from "./processors/asaas-payments.ts";
@@ -718,6 +720,8 @@ async function enqueueRecoveredPublications(
 
 const WEBHOOK_EVENT_PRUNE_JOB = "prune-webhook-events";
 const STORE_SETUP_PROFILES_JOB = "publish-store-setup-profiles";
+const STORE_SETUP_PROGRESS_JOB = "track-store-setup-progress";
+const PARTNER_WEBHOOKS_JOB = "deliver-partner-webhooks";
 const RECOVER_LISTING_REMOVALS_JOB = "recover-listing-removals";
 
 async function recoverListingRemovals({ database, queues }: WorkerContext): Promise<void> {
@@ -751,6 +755,11 @@ function recoveryWorkers(context: WorkerContext): Worker[] {
     enqueue: async (id) => enqueueWebhookEventJob(queues.webhookEvents, id),
   });
   const processPrune = createWebhookEventPruneProcessor({ database });
+  const processPartnerWebhooks = createPartnerWebhookProcessor({
+    database,
+    cipher: context.cipher,
+    allowPrivateUrls: environment.WEBHOOK_ALLOW_PRIVATE_URLS,
+  });
   return [
     tracedWorker(
       QUEUE_NAMES.publishRecovery,
@@ -760,6 +769,12 @@ function recoveryWorkers(context: WorkerContext): Worker[] {
         }
         if (job.name === RECOVER_LISTING_REMOVALS_JOB) {
           return recoverListingRemovals(context);
+        }
+        if (job.name === STORE_SETUP_PROGRESS_JOB) {
+          return trackStoreSetupProgress(database);
+        }
+        if (job.name === PARTNER_WEBHOOKS_JOB) {
+          return processPartnerWebhooks();
         }
         return processRecovery();
       },
@@ -910,6 +925,8 @@ async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {
   await scheduleRecurring(queues.publishRecovery, "recover-publications", 5 * 60 * 1000);
   await scheduleRecurring(queues.publishRecovery, STORE_SETUP_PROFILES_JOB, 60_000);
   await scheduleRecurring(queues.publishRecovery, RECOVER_LISTING_REMOVALS_JOB, 60_000);
+  await scheduleRecurring(queues.publishRecovery, STORE_SETUP_PROGRESS_JOB, 10_000);
+  await scheduleRecurring(queues.publishRecovery, PARTNER_WEBHOOKS_JOB, 5_000);
   await scheduleRecurring(queues.webhookSweep, "sweep-unprocessed-webhook-events", 5 * 60 * 1000);
   await scheduleRecurring(queues.webhookSweep, WEBHOOK_EVENT_PRUNE_JOB, 60 * 60 * 1000);
   await scheduleRecurring(queues.ticketClose, "close-idle-tickets", 60 * 60 * 1000);
