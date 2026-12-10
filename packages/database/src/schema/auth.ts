@@ -12,6 +12,13 @@ export const user = pgTable("user", {
    * before this rule, Google and the team keep false and sign in as they always did.
    */
   emailConfirmationRequired: boolean("email_confirmation_required").default(false).notNull(),
+  /** The next session must set a new password before using the app. */
+  mustChangePassword: boolean("must_change_password").default(false).notNull(),
+  /**
+   * The password is still the provisional one Loja Pronta gives its students: it signs in only
+   * while the account is a plain seller waiting for its own password (`student-password-rule`).
+   */
+  usesDefaultStudentPassword: boolean("uses_default_student_password").default(false).notNull(),
   image: text("image"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at")

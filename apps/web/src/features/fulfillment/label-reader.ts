@@ -1,6 +1,7 @@
 import { validationError } from "@sellbridge/shared/errors";
 import { z } from "zod";
 import type { LabelMarketplace } from "./forward-steps";
+import { LABEL_ATTEMPT_FIELD, LABEL_RENEW_FIELD } from "./label-request-fields";
 
 /**
  * Sent by the "Mande ao fornecedor" window when it fetches the marketplace label to read the
@@ -33,16 +34,34 @@ export type FetchedLabel =
 
 const UNREADABLE_ANSWER = "Não conseguimos buscar a etiqueta agora. Tente de novo em instantes.";
 
+/** Which check of a label this is, and whether it asks Shopee for a new label document. */
+export interface LabelCheck {
+  readonly attempt: number;
+  readonly renew: boolean;
+}
+
+const FIRST_CHECK: LabelCheck = { attempt: 1, renew: false };
+
 /**
  * Shopee labels are generated with a POST (the route may arrange the shipment); the others are
  * read with a GET, as the order page's own buttons do.
  */
-export function labelRequestInit(marketplace: LabelMarketplace): RequestInit {
+export function labelRequestInit(
+  marketplace: LabelMarketplace,
+  check: LabelCheck = FIRST_CHECK,
+): RequestInit {
   const headers = { [LABEL_READER_HEADER]: "1" };
-  if (marketplace === "shopee") {
-    return { method: "POST", headers, body: new URLSearchParams({ solicitar: "revenda" }) };
+  if (marketplace !== "shopee") {
+    return { method: "GET", headers };
   }
-  return { method: "GET", headers };
+  const body = new URLSearchParams({
+    solicitar: "revenda",
+    [LABEL_ATTEMPT_FIELD]: String(check.attempt),
+  });
+  if (check.renew) {
+    body.set(LABEL_RENEW_FIELD, "1");
+  }
+  return { method: "POST", headers, body };
 }
 
 /**
@@ -54,8 +73,9 @@ export function labelRequestInit(marketplace: LabelMarketplace): RequestInit {
 export async function fetchMarketplaceLabel(
   url: string,
   marketplace: LabelMarketplace,
+  check: LabelCheck = FIRST_CHECK,
 ): Promise<FetchedLabel> {
-  const response = await fetch(url, labelRequestInit(marketplace));
+  const response = await fetch(url, labelRequestInit(marketplace, check));
   const type = response.headers.get("content-type") ?? "";
   if (response.ok && type.startsWith("application/pdf")) {
     const blob = await response.blob();

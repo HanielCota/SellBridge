@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { activeOrderFilterCount } from "@/features/supplier-panel/orders/active-filters";
 import type { BatchAcceptReport } from "@/features/supplier-panel/orders/batch-accept";
 import type { BatchLabelsReport } from "@/features/supplier-panel/orders/batch-labels";
+import type { LabelLayout } from "@/features/supplier-panel/orders/label-print-files";
 import {
   shipmentFiltersOf,
   supplierShipmentsQueryOptions,
@@ -90,24 +91,35 @@ function useSelection() {
 
 type BatchOutcome =
   | { kind: "accept"; report: BatchAcceptReport; orderNumbers: ReadonlyMap<string, string> }
-  | { kind: "labels"; report: BatchLabelsReport; orderNumbers: ReadonlyMap<string, string> };
+  | {
+      kind: "labels";
+      rounds: readonly BatchLabelsReport[];
+      layout: LabelLayout;
+      orderNumbers: ReadonlyMap<string, string>;
+    };
 
 /** What the last batch did, above the list until it is closed. */
 function BatchOutcomeAlert({
+  supplierId,
   outcome,
-  onDismiss,
+  onChange,
 }: {
+  supplierId: string;
   outcome: BatchOutcome | null;
-  onDismiss: () => void;
+  onChange: (outcome: BatchOutcome | null) => void;
 }) {
+  const onDismiss = () => onChange(null);
   if (outcome === null) {
     return null;
   }
   if (outcome.kind === "labels") {
     return (
       <BatchLabelsResult
-        report={outcome.report}
+        supplierId={supplierId}
+        rounds={outcome.rounds}
+        layout={outcome.layout}
         orderNumbers={outcome.orderNumbers}
+        onRenewed={(report) => onChange({ ...outcome, rounds: [...outcome.rounds, report] })}
         onDismiss={onDismiss}
       />
     );
@@ -190,7 +202,7 @@ export function SupplierOrdersInbox({
         onChange={changeSearch}
         action={toolbarAction}
       />
-      <BatchOutcomeAlert outcome={outcome} onDismiss={() => setOutcome(null)} />
+      <BatchOutcomeAlert supplierId={supplierId} outcome={outcome} onChange={setOutcome} />
       <OrdersBody
         query={query}
         tab={search.tab}
@@ -206,9 +218,9 @@ export function SupplierOrdersInbox({
           selection.clear();
           setOutcome({ kind: "accept", report, orderNumbers });
         }}
-        onLabelsDone={(report, orderNumbers) => {
+        onLabelsDone={(report, orderNumbers, choice) => {
           selection.clear();
-          setOutcome({ kind: "labels", report, orderNumbers });
+          setOutcome({ kind: "labels", rounds: [report], layout: choice.layout, orderNumbers });
         }}
       />
       <ShipmentPanelDialog

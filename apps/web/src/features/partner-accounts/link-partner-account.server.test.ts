@@ -56,6 +56,9 @@ function fakeSteps(world: {
     findSellersByHolderCpf: vi.fn<LinkPartnerAccountSteps["findSellersByHolderCpf"]>(
       async () => world.cpfMatches ?? [],
     ),
+    isAdminEmail: vi.fn<LinkPartnerAccountSteps["isAdminEmail"]>(
+      (email) => email === "dona@sellbridge.test",
+    ),
     openSupportTicket: vi.fn<LinkPartnerAccountSteps["openSupportTicket"]>(async () => "ticket-1"),
     createStudentAccount: vi.fn<LinkPartnerAccountSteps["createStudentAccount"]>(async () => ({
       userId: "user-new",
@@ -68,6 +71,9 @@ function fakeSteps(world: {
       saved.push(decision);
       return decision.account;
     }),
+    discardStudentAccount: vi.fn<LinkPartnerAccountSteps["discardStudentAccount"]>(
+      async () => undefined,
+    ),
     notifyLinkedByCpf: vi.fn<LinkPartnerAccountSteps["notifyLinkedByCpf"]>(async () => undefined),
   };
   return { steps, saved };
@@ -149,6 +155,8 @@ describe("linkPartnerAccount", () => {
     expect(saved[0]?.link).toEqual({ userId: "user-existing", organizationId: "org-seller" });
     expect(saved[0]?.event.data).toEqual({ organizationId: "org-seller", via: "email" });
     expect(steps.findSellersByHolderCpf).not.toHaveBeenCalled();
+    // Only a new account gets the provisional password; an existing one keeps its own.
+    expect(steps.createStudentAccount).not.toHaveBeenCalled();
   });
 
   it("links the one seller workspace whose holder has the CPF and tells its owner", async () => {
@@ -162,6 +170,7 @@ describe("linkPartnerAccount", () => {
       userId: "owner-of-org-cpf",
       email: "antiga@x.com",
     });
+    expect(steps.createStudentAccount).not.toHaveBeenCalled();
   });
 
   it("keeps the link when the notice to the old owner fails", async () => {
@@ -204,6 +213,56 @@ describe("linkPartnerAccount", () => {
       developerApiKeyId: "key-1",
       event: { type: "account.created", data: { organizationId: "org-new" } },
     });
+  });
+
+  it("gives a created account the purchase name and CPF as its holder", async () => {
+    const { steps, saved } = fakeSteps({});
+
+    await linkPartnerAccount(PURCHASE, steps);
+
+    expect(saved[0]?.holder).toEqual({ fullName: "Maria Silva", cpf: "52998224725" });
+  });
+
+  it("leaves the holder for onboarding when the name lacks a surname", async () => {
+    const { steps, saved } = fakeSteps({});
+
+    await linkPartnerAccount({ ...PURCHASE, name: "Maria" }, steps);
+
+    expect(saved[0]?.holder).toBeNull();
+  });
+
+  it("removes the created account when its decision cannot be saved", async () => {
+    const failure = new Error("database down");
+    const { steps } = fakeSteps({ saveFails: failure });
+
+    const attempt = linkPartnerAccount(PURCHASE, steps);
+
+    await expect(attempt).rejects.toBe(failure);
+    expect(steps.discardStudentAccount).toHaveBeenCalledWith("user-new");
+  });
+
+  it("never removes an existing account when linking it fails", async () => {
+    const { steps } = fakeSteps({
+      use: emailUse({ sellerOrganizationId: "org-old" }),
+      saveFails: new Error("database down"),
+    });
+
+    await expect(linkPartnerAccount(PURCHASE, steps)).rejects.toThrow("database down");
+
+    expect(steps.discardStudentAccount).not.toHaveBeenCalled();
+  });
+
+  it("never creates an account with an admin address and sends it to support", async () => {
+    const { steps } = fakeSteps({});
+
+    const account = await linkPartnerAccount({ ...PURCHASE, email: "dona@sellbridge.test" }, steps);
+
+    expect(account).toEqual({
+      outcome: "needs_support",
+      organizationId: null,
+      supportTicketId: null,
+    });
+    expect(steps.createStudentAccount).not.toHaveBeenCalled();
   });
 
   it("does not look up a CPF that was not sent", async () => {

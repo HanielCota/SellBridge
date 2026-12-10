@@ -1,5 +1,15 @@
+import {
+  SHOPEE_CATEGORY_GONE_REFUSAL,
+  SHOPEE_NO_CATEGORY_REFUSAL,
+} from "@sellbridge/shared/shopee-attributes";
 import { describe, expect, it } from "vitest";
-import { readCategoryAttributes, readListingBrand, recommendCategory } from "./catalog.ts";
+import {
+  chosenCategory,
+  readCategoryAttributes,
+  readListingBrand,
+  recommendCategory,
+  searchCategories,
+} from "./catalog.ts";
 import type { ShopeeContext } from "./client.ts";
 import {
   fakeShopee,
@@ -14,8 +24,6 @@ import {
 const STORE = { accessToken: "test-token", externalShopId: "727720655" };
 const OTHER_STORE = { accessToken: "other-token", externalShopId: "818830766" };
 const TITLE = "Bolsa feminina baguete";
-const NO_CATEGORY_FOUND =
-  "A Shopee não encontrou uma categoria. Use um título que identifique o produto.";
 const ONE_HOUR_IN_MS = 60 * 60 * 1000;
 const NOON = new Date("2026-12-06T12:00:00Z");
 
@@ -98,14 +106,17 @@ describe("recommendCategory", () => {
     ["no list at all", { request_id: "req-1", error: "", response: {} }],
     ["a null list", { request_id: "req-1", error: "", response: { category_id: null } }],
     ["no response body", { request_id: "req-1", error: "" }],
-  ])("asks for a clearer title when Shopee suggests %s", async (_case, body) => {
+  ])("asks the reseller to pick the category when Shopee suggests %s", async (_case, body) => {
     const { context, calls } = setup({
       [RECOMMEND]: () => jsonResponse(body),
     });
 
     const recommendation = recommendCategory(context, STORE, TITLE, "");
 
-    await expect(recommendation).rejects.toMatchObject({ message: NO_CATEGORY_FOUND });
+    await expect(recommendation).rejects.toMatchObject({
+      message: SHOPEE_NO_CATEGORY_REFUSAL,
+      details: { retryable: false },
+    });
     expect(calls).toHaveLength(1);
   });
 
@@ -254,5 +265,57 @@ describe("readListingBrand", () => {
     await readListingBrand(context, STORE, BACKPACKS, "Acme");
 
     expect(callsTo(BRANDS)).toBe(2);
+  });
+});
+
+describe("chosenCategory", () => {
+  it("places the picked category in the tree without asking Shopee to suggest one", async () => {
+    const { context, callsTo } = setup({ [TREE]: treeOf(BAGS_PARENT, SHOULDER_BAGS_LEAF) });
+
+    const category = await chosenCategory(context, STORE, SHOULDER_BAGS);
+
+    expect(category).toEqual({
+      categoryId: SHOULDER_BAGS,
+      path: ["Bolsas de Ombro", "Bolsas Femininas"],
+    });
+    expect(callsTo(RECOMMEND)).toBe(0);
+  });
+
+  it("reads the tree again when the kept one does not have the picked category yet", async () => {
+    const { context, routes, callsTo } = setup({ [TREE]: treeOf(BAGS_PARENT, SHOULDER_BAGS_LEAF) });
+    await chosenCategory(context, STORE, SHOULDER_BAGS);
+    routes[TREE] = treeOf(BAGS_PARENT, SHOULDER_BAGS_LEAF, BACKPACKS_LEAF);
+
+    const category = await chosenCategory(context, STORE, BACKPACKS);
+
+    expect(category.categoryId).toBe(BACKPACKS);
+    expect(callsTo(TREE)).toBe(2);
+  });
+
+  it.each([
+    ["is no longer in the tree", BACKPACKS],
+    ["now has subcategories", BAGS],
+  ])("asks for another pick when the category %s", async (_case, categoryId) => {
+    const { context, callsTo } = setup({ [TREE]: treeOf(BAGS_PARENT, SHOULDER_BAGS_LEAF) });
+
+    const category = chosenCategory(context, STORE, categoryId);
+
+    await expect(category).rejects.toMatchObject({
+      message: SHOPEE_CATEGORY_GONE_REFUSAL,
+      details: { retryable: false },
+    });
+    expect(callsTo(TREE)).toBe(2);
+  });
+});
+
+describe("searchCategories", () => {
+  it("lists the leaf categories whose names have the words typed, from the top down", async () => {
+    const { context } = setup({
+      [TREE]: treeOf(BAGS_PARENT, SHOULDER_BAGS_LEAF, BACKPACKS_LEAF),
+    });
+
+    const options = await searchCategories(context, STORE, "mochila");
+
+    expect(options).toEqual([{ categoryId: BACKPACKS, path: ["Bolsas Femininas", "Mochilas"] }]);
   });
 });

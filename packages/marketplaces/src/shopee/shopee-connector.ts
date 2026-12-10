@@ -3,6 +3,7 @@ import type { MarketplaceConnector, StoreCredentials } from "../types.ts";
 import type { StoreSetupProfile } from "@sellbridge/shared/developer-api";
 import { updateShopProfile } from "./shop-profile.ts";
 import { type AttributeQuestionsInput, readAttributeQuestions } from "./attribute-questions.ts";
+import { searchCategories } from "./catalog.ts";
 import { isShopeeConfigured, type ShopeeConfig, type ShopeeContext } from "./client.ts";
 import { publishProduct, updateDescription, updateStockPrice } from "./listings.ts";
 import { publishShopeeModels } from "./variations.ts";
@@ -16,11 +17,12 @@ import {
 import { authorizationUrl, exchangeCode, refreshTokens } from "./oauth.ts";
 import { fetchOrder, listOrders, readShippingAddress } from "./orders.ts";
 import {
-  type ConfirmedPickup,
   getShopeeShippingLabel as readShippingLabel,
+  type ShopeeLabelAsk,
   readShopeePickupOptions as readPickupOptions,
 } from "./shipping.ts";
 import { parseStoredOrderEvent, verifyWebhook } from "./webhook.ts";
+import { getShopeeShippingLabels as readShippingLabels } from "./label-batch.ts";
 
 export type { ShopeeConfig } from "./client.ts";
 export type { ShopeeAttributeQuestion } from "./attributes.ts";
@@ -79,9 +81,22 @@ export function getShopeeShippingLabel(
   config: ShopeeConfig,
   store: StoreCredentials,
   orderId: string,
-  pickup?: ConfirmedPickup,
+  ask: ShopeeLabelAsk = {},
 ) {
-  return readShippingLabel(createContext(config), store, orderId, pickup);
+  return readShippingLabel(createContext(config), store, orderId, ask);
+}
+
+/**
+ * The labels of several orders of one shop, one PDF per carrier; an order that cannot print yet
+ * comes back refused with its reason (pickups to confirm included).
+ */
+export function getShopeeShippingLabels(
+  config: ShopeeConfig,
+  store: StoreCredentials,
+  orderIds: readonly string[],
+  ask: { renewDocument?: boolean | undefined } = {},
+) {
+  return readShippingLabels(createContext(config), store, orderIds, ask);
 }
 
 /** Where the carrier can pick the order up, or "not needed" for a drop-off or an arranged one. */
@@ -103,6 +118,15 @@ export function readShopeeAttributeQuestions(
   input: AttributeQuestionsInput,
 ) {
   return readAttributeQuestions(createContext(config), store, input);
+}
+
+/** The leaf Shopee categories matching what the reseller typed, for her to pick one. */
+export function searchShopeeCategories(
+  config: ShopeeConfig,
+  store: StoreCredentials,
+  text: string,
+) {
+  return searchCategories(createContext(config), store, text);
 }
 
 /** The reseller's sale note attached to the order, or null while there is none. */

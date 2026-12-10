@@ -205,6 +205,7 @@
   background: var(--brand);
   color: var(--brand-ink);
   box-shadow: 0 5px 16px rgb(0 0 0 / 18%);
+  cursor: grab;
   touch-action: none;
   user-select: none;
 }

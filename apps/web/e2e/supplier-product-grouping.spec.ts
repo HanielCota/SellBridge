@@ -169,8 +169,15 @@ test("o fornecedor junta três tamanhos que já vendia, desfaz e depois separa d
   await groupFromSuggestions(page);
   const modelId = (await rows(ids))[0]?.modelId ?? "";
   await gotoHydrated(page, `/fornecedor/painel/produtos?grade=${modelId}`);
-  await page.getByRole("button", { name: "Separar de novo" }).click();
-  await page.getByRole("button", { name: "Separar 3 produtos" }).click();
+  const opener = page.getByRole("button", { name: "Separar de novo" });
+  const dialog = page.getByRole("dialog", { name: "Separar os 3 produtos?" });
+  await opener.press("Enter");
+  await expect(dialog.getByRole("button", { name: "Manter juntos" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await expect(opener).toBeFocused();
+  await page.keyboard.press("Enter");
+  await dialog.getByRole("button", { name: "Separar 3 produtos" }).click();
   await expect(page.getByText("3 produtos separados de novo")).toBeVisible();
   await expect.poll(async () => await rows(ids)).toEqual(before);
 });

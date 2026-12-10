@@ -1041,15 +1041,22 @@
     {
       "idx": 148,
       "version": "7",
-      "when": 1796893311204,
-      "tag": "0148_partner_accounts",
+      "when": 1796851970195,
+      "tag": "0148_shopee_product_categories",
       "breakpoints": true
     },
     {
       "idx": 149,
       "version": "7",
-      "when": 1796895444530,
-      "tag": "0149_partner_webhooks",
+      "when": 1796917615494,
+      "tag": "0149_partner_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1796918071239,
+      "tag": "0150_partner_webhooks",
       "breakpoints": true
     }
   ]

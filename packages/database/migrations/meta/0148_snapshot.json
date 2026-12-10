@@ -1,5 +1,5 @@
 {
-  "id": "479d59da-47bb-496b-958a-35916ca53ca0",
+  "id": "8e7a528b-858a-4488-a45c-da31f8a328e6",
   "prevId": "8611419e-0a42-4f01-8e06-8a144ca21fea",
   "version": "7",
   "dialect": "postgresql",
@@ -4051,6 +4051,86 @@
           "value": "\"listing_ai_generations\".\"step\" between 0 and 3"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.shopee_product_categories": {
+      "name": "shopee_product_categories",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "supplier_product_id": {
+          "name": "supplier_product_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "category_id": {
+          "name": "category_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "shopee_product_categories_tenant_id_organization_id_fk": {
+          "name": "shopee_product_categories_tenant_id_organization_id_fk",
+          "tableFrom": "shopee_product_categories",
+          "tableTo": "organization",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "shopee_product_categories_product_fk": {
+          "name": "shopee_product_categories_product_fk",
+          "tableFrom": "shopee_product_categories",
+          "tableTo": "supplier_products",
+          "columnsFrom": [
+            "supplier_product_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "shopee_product_categories_pk": {
+          "name": "shopee_product_categories_pk",
+          "columns": [
+            "tenant_id",
+            "supplier_product_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.marketplace_listing_links": {
@@ -14105,368 +14185,6 @@
           "value": "\"buyer_questions\".\"status\" in ('unanswered','answered','closed','under_review','removed')"
         }
       },
-      "isRLSEnabled": false
-    },
-    "public.partner_accounts": {
-      "name": "partner_accounts",
-      "schema": "",
-      "columns": {
-        "subject": {
-          "name": "subject",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "outcome": {
-          "name": "outcome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "support_reason": {
-          "name": "support_reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "support_ticket_id": {
-          "name": "support_ticket_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "developer_api_key_id": {
-          "name": "developer_api_key_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "partner_accounts_organization_idx": {
-          "name": "partner_accounts_organization_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "partner_accounts_support_ticket_idx": {
-          "name": "partner_accounts_support_ticket_idx",
-          "columns": [
-            {
-              "expression": "support_ticket_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "partner_accounts_developer_api_key_idx": {
-          "name": "partner_accounts_developer_api_key_idx",
-          "columns": [
-            {
-              "expression": "developer_api_key_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "partner_accounts_organization_id_organization_id_fk": {
-          "name": "partner_accounts_organization_id_organization_id_fk",
-          "tableFrom": "partner_accounts",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "partner_accounts_support_ticket_id_tickets_id_fk": {
-          "name": "partner_accounts_support_ticket_id_tickets_id_fk",
-          "tableFrom": "partner_accounts",
-          "tableTo": "tickets",
-          "columnsFrom": [
-            "support_ticket_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        },
-        "partner_accounts_developer_api_key_id_developer_api_keys_id_fk": {
-          "name": "partner_accounts_developer_api_key_id_developer_api_keys_id_fk",
-          "tableFrom": "partner_accounts",
-          "tableTo": "developer_api_keys",
-          "columnsFrom": [
-            "developer_api_key_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "partner_accounts_outcome_check": {
-          "name": "partner_accounts_outcome_check",
-          "value": "\"partner_accounts\".\"outcome\" in ('created', 'linked_by_email', 'linked_by_cpf', 'needs_support')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.partner_idempotency_keys": {
-      "name": "partner_idempotency_keys",
-      "schema": "",
-      "columns": {
-        "developer_api_key_id": {
-          "name": "developer_api_key_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "idempotency_key": {
-          "name": "idempotency_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "operation": {
-          "name": "operation",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "fingerprint": {
-          "name": "fingerprint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "partner_idempotency_keys_created_idx": {
-          "name": "partner_idempotency_keys_created_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "partner_idempotency_keys_developer_api_key_fk": {
-          "name": "partner_idempotency_keys_developer_api_key_fk",
-          "tableFrom": "partner_idempotency_keys",
-          "tableTo": "developer_api_keys",
-          "columnsFrom": [
-            "developer_api_key_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "partner_idempotency_keys_pk": {
-          "name": "partner_idempotency_keys_pk",
-          "columns": [
-            "developer_api_key_id",
-            "idempotency_key"
-          ]
-        }
-      },
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.partner_publish_authorizations": {
-      "name": "partner_publish_authorizations",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "organization_id": {
-          "name": "organization_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "subject": {
-          "name": "subject",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text": {
-          "name": "text",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "text_version": {
-          "name": "text_version",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "accepted_at": {
-          "name": "accepted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ip": {
-          "name": "ip",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_agent": {
-          "name": "user_agent",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "developer_api_key_id": {
-          "name": "developer_api_key_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "partner_publish_authorizations_organization_idx": {
-          "name": "partner_publish_authorizations_organization_idx",
-          "columns": [
-            {
-              "expression": "organization_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "partner_publish_authorizations_developer_api_key_idx": {
-          "name": "partner_publish_authorizations_developer_api_key_idx",
-          "columns": [
-            {
-              "expression": "developer_api_key_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "partner_publish_authorizations_organization_fk": {
-          "name": "partner_publish_authorizations_organization_fk",
-          "tableFrom": "partner_publish_authorizations",
-          "tableTo": "organization",
-          "columnsFrom": [
-            "organization_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "partner_publish_authorizations_developer_api_key_fk": {
-          "name": "partner_publish_authorizations_developer_api_key_fk",
-          "tableFrom": "partner_publish_authorizations",
-          "tableTo": "developer_api_keys",
-          "columnsFrom": [
-            "developer_api_key_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
       "isRLSEnabled": false
     }
   },

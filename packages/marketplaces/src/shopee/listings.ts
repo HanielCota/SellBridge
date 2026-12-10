@@ -20,6 +20,7 @@ import {
   readListingAttributes,
   readListingBrand,
   readListingChannels,
+  chosenCategory,
   recommendCategory,
 } from "./catalog.ts";
 import { requestShop, type ShopeeContext } from "./client.ts";
@@ -239,7 +240,11 @@ async function listingBody(
   const dimensions = packageDimensions(input);
   const logisticInfo = await readListingChannels(context, store, weight, dimensions);
   const images = await uploadImages(context, input.imageUrls);
-  const category = await recommendCategory(context, store, input.title, images[0] ?? "");
+  // A category the reseller picked wins: she only picks where Shopee suggested none.
+  const category =
+    input.shopeeCategoryId === undefined || input.shopeeCategoryId === null
+      ? await recommendCategory(context, store, input.title, images[0] ?? "")
+      : await chosenCategory(context, store, input.shopeeCategoryId);
   const [attributes, brand, limits] = await Promise.all([
     readListingAttributes(context, store, category, input),
     readListingBrand(context, store, category.categoryId, input.mercadoLivreAttributes?.BRAND),
