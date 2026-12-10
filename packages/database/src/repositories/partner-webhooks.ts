@@ -1,6 +1,7 @@
-import { and, asc, eq, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
 import type { Database, DatabaseExecutor } from "../client.ts";
 import {
+  developerApiKeys,
   partnerAccounts,
   partnerWebhookDeliveries,
   partnerWebhookEndpoints,
@@ -85,6 +86,12 @@ export async function deletePartnerWebhookEndpoint(
  * The endpoint that receives a student's events: the one of the key that linked her account,
  * else the only endpoint there is (Loja Pronta is the single partner). Null when none applies.
  */
+// A revoked key's endpoint stops receiving events.
+const activeKeyOfEndpoint = and(
+  eq(developerApiKeys.id, partnerWebhookEndpoints.developerApiKeyId),
+  isNull(developerApiKeys.revokedAt),
+);
+
 export async function findPartnerEndpointForSubject(
   database: DatabaseExecutor,
   subject: string,
@@ -94,6 +101,7 @@ export async function findPartnerEndpointForSubject(
     const [own] = await database
       .select({ id: partnerWebhookEndpoints.id })
       .from(partnerWebhookEndpoints)
+      .innerJoin(developerApiKeys, activeKeyOfEndpoint)
       .where(eq(partnerWebhookEndpoints.developerApiKeyId, developerApiKeyId));
     if (own !== undefined) {
       return own;
@@ -106,6 +114,7 @@ export async function findPartnerEndpointForSubject(
       partnerWebhookEndpoints,
       eq(partnerWebhookEndpoints.developerApiKeyId, partnerAccounts.developerApiKeyId),
     )
+    .innerJoin(developerApiKeys, activeKeyOfEndpoint)
     .where(eq(partnerAccounts.subject, subject));
   if (linked !== undefined) {
     return linked;
@@ -113,6 +122,7 @@ export async function findPartnerEndpointForSubject(
   const only = await database
     .select({ id: partnerWebhookEndpoints.id })
     .from(partnerWebhookEndpoints)
+    .innerJoin(developerApiKeys, activeKeyOfEndpoint)
     .limit(2);
   return only.length === 1 ? (only[0] ?? null) : null;
 }

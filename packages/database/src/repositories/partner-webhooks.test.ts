@@ -138,6 +138,33 @@ describe("findPartnerEndpointForSubject", () => {
 
     expect(endpoint?.id).toBe(saved.id);
   });
+
+  it("stops sending to the endpoint of a revoked key", async () => {
+    const keyId = await newKey();
+    const subject = newSubject();
+    const saved = await savePartnerWebhookEndpoint(database, {
+      developerApiKeyId: keyId,
+      url: "https://revoked.example/events",
+      secretEnc: "secret",
+      now: new Date(),
+    });
+    await database.insert(partnerAccounts).values({
+      subject,
+      outcome: "created",
+      organizationId: first(tenants.ids),
+      developerApiKeyId: keyId,
+    });
+    await database
+      .update(developerApiKeys)
+      .set({ revokedAt: new Date() })
+      .where(eq(developerApiKeys.id, keyId));
+
+    const bySubject = await findPartnerEndpointForSubject(database, subject, null);
+    const byKey = await findPartnerEndpointForSubject(database, subject, keyId);
+
+    expect(bySubject?.id).not.toBe(saved.id);
+    expect(byKey?.id).not.toBe(saved.id);
+  });
 });
 
 describe("partner deliveries", () => {
