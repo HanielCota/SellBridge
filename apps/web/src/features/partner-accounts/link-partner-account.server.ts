@@ -46,6 +46,11 @@ export interface PartnerAccountDecision {
 
 /** Everything the matching reads or writes, so the rules can be tested without a database. */
 export interface LinkPartnerAccountSteps {
+  /** Serializes matching and saving for the subject and purchase email. */
+  withDecisionLock: <Result>(
+    purchase: StudentPurchase,
+    decide: () => Promise<Result>,
+  ) => Promise<Result>;
   findPartnerAccount: (subject: string) => Promise<PartnerAccount | null>;
   findEmailAccountUse: (email: string) => Promise<EmailAccountUse | null>;
   findSellersByHolderCpf: (cpf: string) => Promise<HolderCpfMatch[]>;
@@ -299,14 +304,17 @@ export async function linkPartnerAccount(
   purchase: StudentPurchase,
   steps: LinkPartnerAccountSteps,
 ): Promise<PartnerAccount> {
-  const existing = await steps.findPartnerAccount(purchase.subject);
-  if (existing !== null) {
-    return existing;
+  const { account, notifyOwner } = await steps.withDecisionLock(purchase, async () => {
+    const existing = await steps.findPartnerAccount(purchase.subject);
+    if (existing !== null) {
+      return { account: existing, notifyOwner: null };
+    }
+    const decision = await decide(purchase, steps);
+    const saved = await saveOrDiscard(decision, steps);
+    return { account: saved, notifyOwner: decision.notifyOwner };
+  });
+  if (notifyOwner !== null) {
+    await notifyQuietly(steps, notifyOwner);
   }
-  const decision = await decide(purchase, steps);
-  const saved = await saveOrDiscard(decision, steps);
-  if (decision.notifyOwner !== null) {
-    await notifyQuietly(steps, decision.notifyOwner);
-  }
-  return saved;
+  return account;
 }

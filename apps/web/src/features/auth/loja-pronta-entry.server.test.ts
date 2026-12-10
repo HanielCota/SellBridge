@@ -17,7 +17,12 @@ const appUrl = "http://localhost:3000";
 const partnerUrl = "http://127.0.0.1:3100";
 const authPath = `${appUrl}/api/auth`;
 
-async function provisionStudent(student: { email: string; subject: string; keyId: string }) {
+async function provisionStudent(student: {
+  email: string;
+  subject: string;
+  keyId: string;
+  partnerId: string;
+}) {
   const { partnerAccountSteps } =
     await import("@/features/partner-accounts/partner-account-steps.server");
   return linkPartnerAccount(
@@ -28,7 +33,7 @@ async function provisionStudent(student: { email: string; subject: string; keyId
       cpf: null,
       developerApiKeyId: student.keyId,
     },
-    partnerAccountSteps(),
+    partnerAccountSteps({ createdByUserId: student.partnerId }),
   );
 }
 
@@ -44,6 +49,7 @@ describe("student entry from Loja Pronta", () => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     await database.$client.end();
+    await globalThis.sellbridgePartnerAccountLockDatabase?.$client.end();
   });
 
   it("provisions no password and opens a session through the authenticated bridge", async () => {
@@ -68,10 +74,14 @@ describe("student entry from Loja Pronta", () => {
         createdByUserId: partnerId,
         expiresAt: new Date(Date.now() + 60_000),
       });
-      await expect(provisionStudent({ email, subject, keyId: key.id })).resolves.toMatchObject({
-        outcome: "created",
-        ownerConfirmed: true,
-      });
+      const purchase = { email, subject, keyId: key.id, partnerId };
+      const [first, second, third] = await Promise.all([
+        provisionStudent(purchase),
+        provisionStudent(purchase),
+        provisionStudent(purchase),
+      ]);
+      expect(first).toMatchObject({ outcome: "created", ownerConfirmed: true });
+      expect([second, third]).toEqual([first, first]);
       const linked = await findLojaProntaLogin(database, subject);
       if (linked === null) throw new Error("The student's workspace was not linked");
       expect(
