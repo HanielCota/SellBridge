@@ -82,20 +82,36 @@ describe("supplierOrderProblems", () => {
   });
 });
 
-describe("tabs", () => {
-  it.each(["accepted", "ready"] as const)("searches all open parcels from the %s tab", (tab) => {
-    const query = "Pedido 123";
-    expect(supplierOrdersUrlSearchSchema.parse({ tab, query })).toMatchObject({
-      tab: "todo",
-      query,
-    });
-    expect(supplierOrdersUrlSearchSchema.parse({ tab, query: " " }).tab).toBe(tab);
+describe("out of stock problem", () => {
+  it("flags a parcel short in stock right after a blocked sale would be", () => {
+    expect(
+      supplierOrderProblems({
+        overdue: true,
+        emailFailed: false,
+        orderStatus: "paid",
+        invoiceStopped: false,
+        outOfStock: true,
+      }),
+    ).toEqual(["out_of_stock", "overdue"]);
   });
 
-  it("keeps text search in the selected history tab", () => {
-    expect(supplierOrdersUrlSearchSchema.parse({ tab: "shipped", query: "Pedido 123" }).tab).toBe(
-      "shipped",
-    );
+  it("leaves out of stock out when the sale is not released", () => {
+    expect(
+      supplierOrderProblems({
+        overdue: false,
+        emailFailed: false,
+        orderStatus: "cancelled",
+        invoiceStopped: false,
+        outOfStock: true,
+      }),
+    ).toEqual(["order_blocked"]);
+  });
+});
+
+describe("tabs", () => {
+  it("keeps a parcel waiting for its accept or on the old separating step in the print stage", () => {
+    expect(SUPPLIER_TAB_STATUSES.accepted).toEqual(["forwarded", "accepted", "picking"]);
+    expect(SUPPLIER_TAB_STATUSES.ready).toEqual(["ready"]);
   });
 
   it("sorts the queue tabs by deadline and the history tabs by change", () => {
@@ -112,11 +128,11 @@ describe("tabs", () => {
 });
 
 describe("supplierShipmentsSearchSchema", () => {
-  it("defaults to the to-do tab, first page, no search", () => {
+  it("defaults to the first stage (print the label), first page, no search", () => {
     const supplierId = randomUUID();
     expect(supplierShipmentsSearchSchema.parse({ supplierId })).toEqual({
       supplierId,
-      tab: "todo",
+      tab: "accepted",
       query: "",
       period: "all",
       sort: "deadline",
@@ -157,14 +173,35 @@ describe("supplierOrdersUrlSearchSchema", () => {
         sort: "z",
       }),
     ).toEqual({
-      tab: "todo",
+      tab: "accepted",
       query: undefined,
       period: "all",
+      sort: "deadline",
       label: undefined,
       channel: undefined,
-      sort: "deadline",
       page: 1,
     });
+  });
+
+  it("opens the first stage for the old accept and separating addresses", () => {
+    for (const tab of ["forwarded", "picking"]) {
+      expect(supplierOrdersUrlSearchSchema.parse({ tab }).tab).toBe("accepted");
+    }
+    expect(supplierOrdersUrlSearchSchema.parse({ tab: "todo" }).tab).toBe("todo");
+  });
+
+  it("searches every open order from the label and ready stages", () => {
+    for (const tab of ["accepted", "ready"]) {
+      expect(supplierOrdersUrlSearchSchema.parse({ tab, query: "Maria" }).tab).toBe("todo");
+    }
+    expect(supplierOrdersUrlSearchSchema.parse({ query: "Maria" }).tab).toBe("todo");
+  });
+
+  it("keeps the stage when the search is empty or the tab has its own search", () => {
+    expect(supplierOrdersUrlSearchSchema.parse({ tab: "ready", query: "  " }).tab).toBe("ready");
+    for (const tab of ["shipped", "problem", "closed"]) {
+      expect(supplierOrdersUrlSearchSchema.parse({ tab, query: "Maria" }).tab).toBe(tab);
+    }
   });
 
   it("keeps the reseller and the payment filter from the address", () => {

@@ -28,14 +28,21 @@ function timing(status: FulfillmentStatus, overrides: { dispatchDeadlineAt?: Dat
 }
 
 describe("nextSupplierAction", () => {
-  it("offers one step per queue status, following FULFILLMENT_NEXT", () => {
-    expect(nextSupplierAction("forwarded")).toEqual({
-      status: "accepted",
-      label: "Aceitar",
-      needsTracking: false,
-    });
-    expect(nextSupplierAction("accepted")?.status).toBe("picking");
-    expect(nextSupplierAction("picking")?.status).toBe("ready");
+  it("offers no accept, since SellBridge accepts every paid order", () => {
+    expect(nextSupplierAction("forwarded")).toBeNull();
+  });
+
+  it("offers one Pronto straight to ready for an accepted parcel without a label to print", () => {
+    const ready = { status: "ready", label: "Pronto", needsTracking: false };
+    expect(nextSupplierAction("accepted")).toEqual(ready);
+    expect(nextSupplierAction("picking")).toEqual(ready);
+  });
+
+  it("offers nothing while the label is still to print, since printing moves the parcel", () => {
+    expect(nextSupplierAction("accepted", { labelToPrint: true })).toBeNull();
+  });
+
+  it("offers the dispatch with the tracking code once the parcel is ready", () => {
     expect(nextSupplierAction("ready")).toEqual({
       status: "shipped",
       label: "Despachar",
@@ -110,7 +117,7 @@ describe("describeQueueEntry", () => {
   it("puts the action, the time left and the tone together", () => {
     const now = new Date(forwardedAt.getTime() + 23 * HOUR);
     const entry = describeQueueEntry(timing("forwarded"), now);
-    expect(entry.action?.status).toBe("accepted");
+    expect(entry.action).toBeNull();
     expect(entry.remainingMilliseconds).toBe(HOUR);
     expect(entry.urgency).toBe("danger");
   });
@@ -237,6 +244,6 @@ describe("describeQueueEntry for a sale not released for shipping", () => {
   it("keeps the deadline of a paid sale", () => {
     const entry = describeQueueEntry(timing("forwarded"), forwardedAt, { orderStatus: "paid" });
     expect(entry.deadline?.kind).toBe("accept");
-    expect(entry.action?.status).toBe("accepted");
+    expect(entry.action).toBeNull();
   });
 });

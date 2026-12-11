@@ -24,8 +24,9 @@ import { toggled, withAll } from "@/features/supplier-panel/orders/selection";
 import { useNow } from "@/hooks/use-now";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
-import { BatchAcceptBar, BatchAcceptResult } from "./batch-accept-bar";
+import { BatchAcceptBar, BatchAcceptResult, type LabelsDone } from "./batch-accept-bar";
 import { BatchLabelsResult } from "./batch-labels-result";
+import { NextStepBar } from "./next-step-bar";
 import { OrderFilters } from "./order-filters";
 import { OrderQueueTable, type QueueRowContext } from "./order-queue-table";
 import { ShipmentPanelDialog } from "./shipment-panel-dialog";
@@ -40,6 +41,22 @@ const SELECTABLE_TABS: ReadonlySet<SupplierOrderTab> = new Set([
   "problem",
 ]);
 
+/** The stages whose empty list is good news, with what shows up there. */
+const EMPTY_DONE: Partial<Record<SupplierOrderTab, { title: string; description: string }>> = {
+  accepted: {
+    title: "Nenhuma etiqueta para imprimir",
+    description: "Pedidos pagos chegam aqui já aceitos, com o prazo de envio.",
+  },
+  ready: {
+    title: "Nenhum pedido esperando a coleta",
+    description: "Ao imprimir a etiqueta, o pedido aparece aqui sozinho.",
+  },
+  problem: {
+    title: "Nenhum pedido com problema",
+    description: "Pedidos atrasados, bloqueados ou sem estoque aparecem aqui.",
+  },
+};
+
 function EmptyOrders({ tab, searching }: { tab: SupplierOrderTab; searching: boolean }) {
   if (searching) {
     return (
@@ -50,18 +67,9 @@ function EmptyOrders({ tab, searching }: { tab: SupplierOrderTab; searching: boo
       />
     );
   }
-  if (tab === "todo" || tab === "problem") {
-    return (
-      <EmptyState
-        icon={CheckCircleIcon}
-        title={tab === "todo" ? "Nenhum pedido a fazer" : "Nenhum pedido com problema"}
-        description={
-          tab === "todo"
-            ? "Pedidos encaminhados aparecem aqui com o prazo de aceite."
-            : "Pedidos atrasados ou bloqueados aparecem aqui."
-        }
-      />
-    );
+  const done = EMPTY_DONE[tab];
+  if (done !== undefined) {
+    return <EmptyState icon={CheckCircleIcon} title={done.title} description={done.description} />;
   }
   return (
     <EmptyState
@@ -168,8 +176,9 @@ type SupplierOrdersInboxProps = {
 };
 
 /**
- * The supplier's Pedidos: a deadline-first queue across every reseller, one action per row,
- * batch accept with a per-order report, and the shipment panel for everything else.
+ * The supplier's Pedidos: the stages as a trail, the next step with the one green button, then a
+ * deadline-first queue across every reseller, one action per row, batch label printing with a
+ * per-order report, and the shipment panel for everything else.
  */
 export function SupplierOrdersInbox({
   supplierId,
@@ -181,16 +190,13 @@ export function SupplierOrdersInbox({
   const [opened, setOpened] = useState<SupplierOrderRow | null>(null);
   const [outcome, setOutcome] = useState<BatchOutcome | null>(null);
   const context = useQueueContext({ supplierId, tab: search.tab, selection, onOpen: setOpened });
-  // The old rows stay, dimmed, while a new tab, filter or page loads.
-  const query = useQuery({
-    ...supplierShipmentsQueryOptions({
-      ...shipmentFiltersOf(supplierId, search),
-      tab: search.tab,
-      sort: search.sort,
-      page: search.page,
-    }),
-    placeholderData: keepPreviousData,
-  });
+  const query = useSupplierOrdersPage(supplierId, search);
+  const afterBatch = (next: BatchOutcome) => {
+    selection.clear();
+    setOutcome(next);
+  };
+  const labelsDone: LabelsDone = (report, orderNumbers, choice) =>
+    afterBatch({ kind: "labels", rounds: [report], layout: choice.layout, orderNumbers });
   const changeSearch = (patch: Partial<SupplierOrdersUrlSearch>) => {
     selection.clear();
     onSearchChange(patch);
@@ -202,6 +208,14 @@ export function SupplierOrdersInbox({
         search={search}
         onChange={changeSearch}
         action={toolbarAction}
+        nextStep={
+          <NextStepBar
+            supplierId={supplierId}
+            tab={search.tab}
+            rows={query.data?.items}
+            onLabelsDone={labelsDone}
+          />
+        }
       />
       <BatchOutcomeAlert supplierId={supplierId} outcome={outcome} onChange={setOutcome} />
       <OrdersBody
@@ -215,14 +229,8 @@ export function SupplierOrdersInbox({
         supplierId={supplierId}
         selected={[...selection.selected.values()]}
         onClear={selection.clear}
-        onDone={(report, orderNumbers) => {
-          selection.clear();
-          setOutcome({ kind: "accept", report, orderNumbers });
-        }}
-        onLabelsDone={(report, orderNumbers, choice) => {
-          selection.clear();
-          setOutcome({ kind: "labels", rounds: [report], layout: choice.layout, orderNumbers });
-        }}
+        onDone={(report, orderNumbers) => afterBatch({ kind: "accept", report, orderNumbers })}
+        onLabelsDone={labelsDone}
       />
       <ShipmentPanelDialog
         supplierId={supplierId}
@@ -231,6 +239,19 @@ export function SupplierOrdersInbox({
       />
     </section>
   );
+}
+
+function useSupplierOrdersPage(supplierId: string, search: SupplierOrdersUrlSearch) {
+  // The old rows stay, dimmed, while a new tab, filter or page loads.
+  return useQuery({
+    ...supplierShipmentsQueryOptions({
+      ...shipmentFiltersOf(supplierId, search),
+      tab: search.tab,
+      sort: search.sort,
+      page: search.page,
+    }),
+    placeholderData: keepPreviousData,
+  });
 }
 
 const SKELETON_ROWS = ["a", "b", "c", "d"];

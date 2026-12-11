@@ -102,8 +102,9 @@ test("reseller forwards an order and an unauthenticated supplier completes prepa
   await expect(link).toHaveCount(0);
   await dialog.getByRole("button", { name: "Enviar pedido ao fornecedor" }).click();
   await expect(link).toBeVisible();
-  // The step is the supplier's: the reseller records it only after the supplier confirmed it.
-  const resellerStepNote = "Use só se o fornecedor já te confirmou que aceitou o pedido";
+  // A paid, released order is accepted at the forward; the next step is the supplier's, and the
+  // reseller records it only after the supplier confirmed it.
+  const resellerStepNote = "Use só se o fornecedor já te confirmou que começou a separar";
   await expect(dialog.getByText(resellerStepNote)).toBeVisible();
   const supplierUrl = await link.inputValue();
   const supplierContext = await browser.newContext();
@@ -111,11 +112,10 @@ test("reseller forwards an order and an unauthenticated supplier completes prepa
   await gotoHydrated(supplier, supplierUrl);
   await expect(supplier.getByRole("heading", { level: 1 })).toHaveText(/^Pedido /);
   await expect(supplier.getByText(resellerStepNote)).toHaveCount(0);
-  for (const status of [
-    "Marcar como aceito",
-    "Marcar como em separação",
-    "Marcar como pronto para envio",
-  ])
+  await expect(
+    supplier.getByRole("button", { name: "Marcar como aceito", exact: true }),
+  ).toHaveCount(0);
+  for (const status of ["Marcar como em separação", "Marcar como pronto para envio"])
     await supplier.getByRole("button", { name: status, exact: true }).click();
   await supplier.screenshot({ path: test.info().outputPath("supplier-order.png"), fullPage: true });
   await supplier.setViewportSize({ width: 390, height: 844 });

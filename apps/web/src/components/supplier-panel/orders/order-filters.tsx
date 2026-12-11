@@ -11,16 +11,13 @@ import {
   type SupplierOrdersUrlSearch,
   type SupplierPaymentFilter,
 } from "@sellbridge/shared/supplier-panel-orders-schema";
-import {
-  isQueueTab,
-  SUPPLIER_ORDER_TAB_LABELS,
-  SUPPLIER_ORDER_TABS,
-  type SupplierOrderTab,
-} from "@sellbridge/shared/supplier-panel-orders-tabs";
+import { isQueueTab } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { useQuery } from "@tanstack/react-query";
-import type { ReactNode } from "react";
-import { FilterTabs } from "@/components/data/filter-tabs";
-import { ListToolbar } from "@/components/data/list-toolbar";
+import { useState, type ReactNode } from "react";
+import { FilterIcon } from "@/components/icons/solar";
+import { Icon } from "@/components/icons/icon";
+import { Button } from "@/components/ui/button";
+import { ListToolbar, TOOLBAR_BUTTON_CLASSES } from "@/components/data/list-toolbar";
 import { SearchInput } from "@/components/data/search-input";
 import { PeriodFilters, SEGMENT_LABELS } from "@/components/reports/period-filters";
 import { CHANNEL_LABELS } from "@/features/supplier-panel/orders/channel-labels";
@@ -42,6 +39,7 @@ import {
   FilterMenu,
   type FilterMenuOption,
 } from "./order-filter-menu";
+import { StageBlocks } from "./stage-blocks";
 
 /** A menu's "no filter" choice; it maps back to undefined in the address. */
 const ALL = "all";
@@ -203,11 +201,8 @@ function ShipmentPeriodFilters({
   );
 }
 
-/**
- * The stages as tabs always on screen, each with how many orders it holds under the filters.
- * "Aceitar" leaves the row while it is empty, so an empty step never asks for a click.
- */
-function StageTabs({
+/** The stages as blocks always on screen, each with how many orders it holds under the filters. */
+function Stages({
   supplierId,
   search,
   onChange,
@@ -219,18 +214,10 @@ function StageTabs({
   const counts = useQuery(
     supplierShipmentCountsQueryOptions(shipmentFiltersOf(supplierId, search)),
   );
-  const shown = SUPPLIER_ORDER_TABS.filter(
-    (stage) => stage !== "forwarded" || search.tab === stage || counts.data?.[stage] !== 0,
-  );
   return (
-    <FilterTabs<SupplierOrderTab>
-      legend="Etapa"
-      tabs={shown.map((stage) => ({
-        value: stage,
-        label: SUPPLIER_ORDER_TAB_LABELS[stage],
-        count: counts.data?.[stage],
-      }))}
+    <StageBlocks
       value={search.tab}
+      counts={counts.data}
       onChange={(tab) => onChange({ tab, page: 1 })}
     />
   );
@@ -303,21 +290,119 @@ const CLEARED_FILTERS: Partial<SupplierOrdersUrlSearch> = {
   page: 1,
 };
 
+/** One sliding row on a phone, so the filters never push the orders five rows down. */
+const FILTER_ROW_CLASSES =
+  "-mx-4 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 [&>*]:shrink-0";
+
+/** The menus kept on screen; the rest wait behind "Mais filtros". */
+const SHOWN_MENUS: ReadonlySet<MenuKey> = new Set(["channel"]);
+
+function SpecMenu({
+  spec,
+  search,
+  stores,
+  onChange,
+}: {
+  spec: MenuSpec;
+  search: SupplierOrdersUrlSearch;
+  stores: StoreList;
+  onChange: ChangeSearch;
+}) {
+  return (
+    <FilterMenu
+      label={spec.label}
+      options={spec.options}
+      value={spec.value ?? ALL}
+      defaultValue={ALL}
+      onChange={(picked) => onChange(patchFor(spec.key, picked, { search, stores }))}
+    />
+  );
+}
+
 /**
- * The bar above the orders: the search and the page's actions; the stages as tabs; each filter
- * as its own button that filters on the pick; then the filters on, each with its ✕.
+ * The period and the channel always on screen, the other menus behind "Mais filtros" (open on
+ * its own when one of them filters), and the page's actions at the end of the row.
+ */
+function FilterRows({
+  specs,
+  search,
+  stores,
+  onChange,
+  action,
+}: {
+  specs: readonly MenuSpec[];
+  search: SupplierOrdersUrlSearch;
+  stores: StoreList;
+  onChange: ChangeSearch;
+  action?: ReactNode;
+}) {
+  const shown = specs.filter((spec) => SHOWN_MENUS.has(spec.key));
+  const more = specs.filter((spec) => !SHOWN_MENUS.has(spec.key));
+  const moreFiltering = more.filter((spec) => spec.value !== undefined).length;
+  const [open, setOpen] = useState(moreFiltering > 0);
+  const moreLabel = moreFiltering > 0 ? `Mais filtros (${moreFiltering})` : "Mais filtros";
+  return (
+    <>
+      <div className={FILTER_ROW_CLASSES}>
+        <ShipmentPeriodFilters search={search} onChange={onChange} />
+        {shown.map((spec) => (
+          <SpecMenu
+            key={spec.key}
+            spec={spec}
+            search={search}
+            stores={stores}
+            onChange={onChange}
+          />
+        ))}
+        <Button
+          variant="secondary"
+          className={TOOLBAR_BUTTON_CLASSES}
+          aria-expanded={open}
+          onClick={() => setOpen((current) => !current)}
+        >
+          <Icon icon={FilterIcon} aria-hidden="true" />
+          {open ? "Menos filtros" : moreLabel}
+        </Button>
+        {action === undefined ? null : (
+          <div className="flex items-center gap-2 md:ms-auto">{action}</div>
+        )}
+      </div>
+      {open ? (
+        <div className={FILTER_ROW_CLASSES}>
+          {more.map((spec) => (
+            <SpecMenu
+              key={spec.key}
+              spec={spec}
+              search={search}
+              stores={stores}
+              onChange={onChange}
+            />
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * The top of the orders: the stages as blocks, the next step, then the search and the page's
+ * actions, each filter as its own button that filters on the pick with the order last, and the
+ * filters on, each with its ✕.
  */
 export function OrderFilters({
   supplierId,
   search,
   onChange,
   action,
+  nextStep,
 }: {
   supplierId: string;
   search: SupplierOrdersUrlSearch;
   onChange: ChangeSearch;
   /** The page's actions ("Baixar", "Conferir com leitor"), last in the search row. */
   action?: ReactNode;
+  /** What to do next in the stage, right under the stages. */
+  nextStep?: ReactNode;
 }) {
   const { term, setTerm } = useUrlSearchQuery({
     urlQuery: search.query,
@@ -326,8 +411,9 @@ export function OrderFilters({
   const { specs, allStores } = useMenuSpecs(supplierId, search);
   return (
     <div className="flex flex-col gap-3">
+      <Stages supplierId={supplierId} search={search} onChange={onChange} />
+      {nextStep}
       <ListToolbar
-        action={action}
         search={
           <SearchInput
             label="Buscar por pedido, rastreio, comprador, loja ou código"
@@ -337,33 +423,20 @@ export function OrderFilters({
             className="w-full"
           />
         }
+      >
+        <SortChoice search={search} onChange={onChange} />
+      </ListToolbar>
+      <FilterRows
+        specs={specs}
+        search={search}
+        stores={allStores}
+        onChange={onChange}
+        action={action}
       />
-      <StageTabs supplierId={supplierId} search={search} onChange={onChange} />
-      {/* One sliding row on a phone, so the filters never push the orders five rows down. */}
-      <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 [&>*]:shrink-0">
-        <ShipmentPeriodFilters search={search} onChange={onChange} />
-        {specs.map((spec) => (
-          <FilterMenu
-            key={spec.key}
-            label={spec.label}
-            options={spec.options}
-            value={spec.value ?? ALL}
-            defaultValue={ALL}
-            onChange={(picked) =>
-              onChange(patchFor(spec.key, picked, { search, stores: allStores }))
-            }
-          />
-        ))}
-      </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <ActiveFilterChips
-          chips={activeChips({ search, specs, stores: allStores, onChange })}
-          onClearAll={() => onChange(CLEARED_FILTERS)}
-        />
-        <div className="ms-auto">
-          <SortChoice search={search} onChange={onChange} />
-        </div>
-      </div>
+      <ActiveFilterChips
+        chips={activeChips({ search, specs, stores: allStores, onChange })}
+        onClearAll={() => onChange(CLEARED_FILTERS)}
+      />
     </div>
   );
 }

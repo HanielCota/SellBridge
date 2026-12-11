@@ -5,7 +5,12 @@ import { labelFormatSchema, OPERATION_PERIODS } from "../schemas/fulfillment.ts"
 import { isoDateSchema } from "../schemas/period.ts";
 import { marketplaceSchema } from "../schemas/stores.ts";
 import { SUPPLIER_LABEL_STATES } from "./supplier-order-labels.ts";
-import { SUPPLIER_ORDER_TABS } from "./supplier-panel-orders-tabs.ts";
+import {
+  DEFAULT_SUPPLIER_ORDER_TAB,
+  shownSupplierOrderTab,
+  tabForSearch,
+  SUPPLIER_ORDER_TABS,
+} from "./supplier-panel-orders-tabs.ts";
 
 /**
  * The supplier whose parcels are read or moved. Taken as a parameter, never from the request:
@@ -49,7 +54,7 @@ const shipmentFiltersShape = {
 
 export const supplierShipmentsSearchSchema = z.object({
   supplierId: supplierIdSchema,
-  tab: z.enum(SUPPLIER_ORDER_TABS).default("todo"),
+  tab: z.enum(SUPPLIER_ORDER_TABS).default(DEFAULT_SUPPLIER_ORDER_TAB),
   ...shipmentFiltersShape,
   sort: z.enum(SUPPLIER_ORDER_SORTS).default("deadline"),
   page: z.number().int().min(1).max(MAX_PAGE).default(1),
@@ -90,7 +95,13 @@ export type BatchLabelsInput = z.infer<typeof batchLabelsSchema>;
 /** The Pedidos screen's address: tab, filters and page survive a reload or a shared link. */
 export const supplierOrdersUrlSearchSchema = z
   .object({
-    tab: withFallback(z.enum(SUPPLIER_ORDER_TABS).default("todo"), "todo"),
+    tab: withFallback(
+      z
+        .enum(SUPPLIER_ORDER_TABS)
+        .default(DEFAULT_SUPPLIER_ORDER_TAB)
+        .transform(shownSupplierOrderTab),
+      DEFAULT_SUPPLIER_ORDER_TAB,
+    ),
     query: optionalParameter(searchQuery()),
     period: withFallback(z.enum(OPERATION_PERIODS).default("all"), "all"),
     from: optionalParameter(isoDateSchema),
@@ -103,13 +114,7 @@ export const supplierOrdersUrlSearchSchema = z
     sort: withFallback(z.enum(SUPPLIER_ORDER_SORTS).default("deadline"), "deadline"),
     page: withFallback(z.coerce.number().int().min(1).max(MAX_PAGE).default(1), 1),
   })
-  .transform((search) => ({
-    ...search,
-    tab:
-      (search.query ?? "") !== "" && (search.tab === "accepted" || search.tab === "ready")
-        ? ("todo" as const)
-        : search.tab,
-  }));
+  .transform((search) => ({ ...search, tab: tabForSearch(search.tab, search.query) }));
 export type SupplierOrdersUrlSearch = z.infer<typeof supplierOrdersUrlSearchSchema>;
 
 /**

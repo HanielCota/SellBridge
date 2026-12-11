@@ -171,10 +171,16 @@ test("o fornecedor filtra os pedidos por revendedor e pagamento, e vê as etapas
     status: "forwarded",
   });
 
-  await gotoHydrated(page, `/fornecedor/painel/pedidos?query=${encodeURIComponent(BUYER)}`);
+  await gotoHydrated(
+    page,
+    `/fornecedor/painel/pedidos?tab=todo&query=${encodeURIComponent(BUYER)}`,
+  );
   await expect(orderRow(page, paid.externalOrderId)).toBeVisible();
   await expect(orderRow(page, unpaid.externalOrderId)).toBeVisible();
 
+  // Only the period and the channel show at first; the other menus wait behind "Mais filtros".
+  await expect(page.getByRole("button", { name: /^Revendedor: / })).toBeHidden();
+  await page.getByRole("button", { name: "Mais filtros", exact: true }).click();
   await pickFilter(page, "Revendedor", bruno.name);
   await expect(page).toHaveURL(new RegExp(`reseller=${bruno.id}`));
   await expect(orderRow(page, paid.externalOrderId)).toBeHidden();
@@ -193,9 +199,11 @@ test("o fornecedor filtra os pedidos por revendedor e pagamento, e vê as etapas
   await expect(orderRow(page, unpaid.externalOrderId)).toBeHidden();
   await expect(orderRow(page, paid.externalOrderId)).toBeVisible();
 
-  // The address keeps the filters: a reload or a shared link shows the same list.
+  // The address keeps the filters: a reload or a shared link shows the same list, with the
+  // hidden menus open because one of them filters.
   await page.reload();
   await waitForHydration(page);
+  await expect(page.getByRole("button", { name: "Menos filtros", exact: true })).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Pagamento: Pagos pelo revendedor", exact: true }),
   ).toBeVisible();
