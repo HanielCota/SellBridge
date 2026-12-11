@@ -7,6 +7,7 @@ import {
 } from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
+import { partnerFailureText } from "../lib/partner-webhook-failure-text.ts";
 import { nextPartnerAttemptAt, signPartnerEvent } from "../lib/partner-webhook-signature.ts";
 import { sendWebhookRequest, type SendWebhookRequest } from "../lib/webhook-http.ts";
 
@@ -104,14 +105,23 @@ async function deliverOne(
     error: result.error,
     nextAttemptAt,
   });
-  const log = nextAttemptAt === null ? logger.error : logger.warn;
+  const gaveUp = nextAttemptAt === null;
+  const log = gaveUp ? logger.error : logger.warn;
   log("partner_webhooks.attempt_failed", {
     deliveryId: delivery.id,
     type: delivery.type,
     attempts,
     statusCode: result.statusCode,
-    reason: result.error,
-    gaveUp: nextAttemptAt === null,
+    error: result.error,
+    gaveUp,
+    reason: partnerFailureText({
+      partnerName: delivery.partnerName,
+      type: delivery.type,
+      statusCode: result.statusCode,
+      error: result.error,
+      attempts,
+      gaveUp,
+    }),
   });
   return false;
 }
