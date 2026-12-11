@@ -2,6 +2,7 @@ import type { ListingPauseReason } from "@sellbridge/shared/listing-pause-reason
 import { and, eq, inArray, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import { listings, listingTargets, storeConnections, supplierProducts } from "../schema/index.ts";
+import { noMarketplaceHold } from "./sql/marketplace-hold.ts";
 import { productWeightGrams } from "./sql/product-weight.ts";
 
 /**
@@ -65,7 +66,7 @@ export async function findPausedListings(
   return candidatesWithPaused(
     database,
     tenantId,
-    inArray(listingTargets.listingId, [...listingIds]),
+    and(inArray(listingTargets.listingId, [...listingIds]), noMarketplaceHold()),
   );
 }
 
@@ -114,6 +115,7 @@ export async function holdListingsBelowPriceFloor(
         eq(listingTargets.tenantId, tenantId),
         inArray(listingTargets.listingId, [...listingIds]),
         eq(listingTargets.status, "paused"),
+        noMarketplaceHold(),
         storePauseScope,
       ),
     )
