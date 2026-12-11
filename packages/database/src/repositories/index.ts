@@ -168,6 +168,7 @@ export * from "./fee-quotes.ts";
 export * from "./marketplace-claims.ts";
 export * from "./buyer-questions.ts";
 export * from "./store-buyer-address.ts";
+export * from "./store-pickup-address.ts";
 export { findPreparationHold } from "./shipment-timing.ts";
 export {
   findModelGrouping,

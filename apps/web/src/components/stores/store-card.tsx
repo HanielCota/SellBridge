@@ -9,6 +9,7 @@ import { sortStoresByUrgency, type StoreWithActivity } from "@/features/stores/s
 import { formatAbsoluteTime, formatRelativeTime } from "@/lib/relative-time";
 import { MarketplaceMark } from "./marketplace-mark";
 import { StoreBuyerAddressNotice } from "./store-buyer-address";
+import { StorePickupAddressNotice } from "./store-pickup-address";
 import {
   ListingAlerts,
   StoreFigures,
@@ -148,6 +149,7 @@ function StoreCard({
         <ListingAlerts store={store} />
         <StoreSuppliers suppliers={suppliers} onManageSuppliers={actions.onManageSuppliers} />
         <StoreBuyerAddressNotice store={store} storeName={store.shopName} />
+        <StorePickupAddressNotice store={store} />
       </div>
       <StoreCardFooter store={store} />
     </li>

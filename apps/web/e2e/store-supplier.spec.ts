@@ -64,13 +64,17 @@ test("cada loja vende os fornecedores escolhidos, adicionados e tirados depois",
       .getByText("Agora escolha os produtos dele para publicar nesta loja.")
       .filter({ visible: true }),
   ).toBeVisible();
-  await expect(storeRow(page, "Loja Beleza").getByText("BH Beauty Distribuidora")).toBeVisible();
+  await expect(
+    storeRow(page, "Loja Beleza").getByText("BH Beauty Distribuidora", { exact: true }),
+  ).toBeVisible();
 
   // A second shop gets its own supplier the same way.
   await page.getByRole("link", { name: "Conectar Mercado Livre" }).click();
   await authorizeMockStore(page, "Loja Pet");
   await chooseConnectedStoreSupplier(page, "Rio Pet Atacado");
-  await expect(storeRow(page, "Loja Pet").getByText("Rio Pet Atacado")).toBeVisible();
+  await expect(
+    storeRow(page, "Loja Pet").getByText("Rio Pet Atacado", { exact: true }),
+  ).toBeVisible();
 
   // A shop adds a second supplier and keeps the first.
   await page.getByRole("button", { name: "Opções de Loja Beleza" }).click();
@@ -92,7 +96,9 @@ test("cada loja vende os fornecedores escolhidos, adicionados e tirados depois",
   await expect(suppliers.getByRole("button", { name: "Tirar Rio Pet Atacado" })).toBeVisible();
   await suppliers.getByRole("button", { name: "Pronto" }).click();
   await expect(
-    storeRow(page, "Loja Beleza").getByText("BH Beauty Distribuidora e Rio Pet Atacado"),
+    storeRow(page, "Loja Beleza").getByText("BH Beauty Distribuidora e Rio Pet Atacado", {
+      exact: true,
+    }),
   ).toBeVisible();
 
   // Removing one shows what happens to its listings before it goes.
@@ -113,7 +119,9 @@ test("cada loja vende os fornecedores escolhidos, adicionados e tirados depois",
   ).toBeVisible();
   await expect(suppliers.getByRole("button", { name: /^Tirar/ })).toHaveCount(0);
   await suppliers.getByRole("button", { name: "Pronto" }).click();
-  await expect(storeRow(page, "Loja Beleza").getByText("Rio Pet Atacado")).toBeVisible();
+  await expect(
+    storeRow(page, "Loja Beleza").getByText("Rio Pet Atacado", { exact: true }),
+  ).toBeVisible();
 
   // No shop sells BH Beauty anymore: its products can't be published until one does.
   await gotoHydrated(page, "/fornecedores");
@@ -145,7 +153,9 @@ test("cada loja vende os fornecedores escolhidos, adicionados e tirados depois",
     addStore.getByRole("listitem").filter({ hasText: "Loja Beleza" }).getByText("Já vende"),
   ).toBeVisible();
   await expect(
-    storeRow(page, "Loja Beleza").getByText("Rio Pet Atacado e BH Beauty Distribuidora"),
+    storeRow(page, "Loja Beleza").getByText("Rio Pet Atacado e BH Beauty Distribuidora", {
+      exact: true,
+    }),
   ).toBeVisible();
 
   // A new shop connected from the supplier's link starts with it, without asking.
@@ -163,7 +173,7 @@ test("cada loja vende os fornecedores escolhidos, adicionados e tirados depois",
 
   await authorizeMockStore(page, "Loja Beleza Nova");
   await expect(
-    storeRow(page, "Loja Beleza Nova").getByText("BH Beauty Distribuidora"),
+    storeRow(page, "Loja Beleza Nova").getByText("BH Beauty Distribuidora", { exact: true }),
   ).toBeVisible();
 
   // The catalog of a shop with two suppliers shows both, and filters by one of them.

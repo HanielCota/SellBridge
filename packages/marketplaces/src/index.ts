@@ -3,6 +3,11 @@ export * from "./shipping-address.ts";
 export { openShippingAddress, sealShippingAddress } from "./shipping-address-seal.ts";
 export * from "./errors.ts";
 export { updateShopeeShopProfile } from "./shopee/shopee-connector.ts";
+export type {
+  PickupAndReturnResult,
+  ShopAddressRole,
+  ShopeeShopAddress,
+} from "./shopee/shop-addresses.ts";
 export * from "./http.ts";
 export * from "./registry.ts";
 export { downloadPublicImage } from "./tiktok-shop/image-download.ts";
@@ -51,7 +56,9 @@ export {
   readShopeePickupOptions,
   readShopeeSaleInvoice,
   readShopeeSalePayments,
+  readShopeeShopAddresses,
   searchShopeeCategories,
+  setShopeePickupAndReturnAddress,
   type ShopeeAttributeQuestion,
   type ShopeeConfig,
   uploadShopeeSaleInvoice,
