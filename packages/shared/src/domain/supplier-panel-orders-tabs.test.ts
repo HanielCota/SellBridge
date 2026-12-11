@@ -83,6 +83,21 @@ describe("supplierOrderProblems", () => {
 });
 
 describe("tabs", () => {
+  it.each(["accepted", "ready"] as const)("searches all open parcels from the %s tab", (tab) => {
+    const query = "Pedido 123";
+    expect(supplierOrdersUrlSearchSchema.parse({ tab, query })).toMatchObject({
+      tab: "todo",
+      query,
+    });
+    expect(supplierOrdersUrlSearchSchema.parse({ tab, query: " " }).tab).toBe(tab);
+  });
+
+  it("keeps text search in the selected history tab", () => {
+    expect(supplierOrdersUrlSearchSchema.parse({ tab: "shipped", query: "Pedido 123" }).tab).toBe(
+      "shipped",
+    );
+  });
+
   it("sorts the queue tabs by deadline and the history tabs by change", () => {
     expect(isQueueTab("todo")).toBe(true);
     expect(isQueueTab("problem")).toBe(true);

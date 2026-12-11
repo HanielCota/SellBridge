@@ -88,20 +88,28 @@ export const batchLabelsSchema = batchAcceptSchema.extend({
 export type BatchLabelsInput = z.infer<typeof batchLabelsSchema>;
 
 /** The Pedidos screen's address: tab, filters and page survive a reload or a shared link. */
-export const supplierOrdersUrlSearchSchema = z.object({
-  tab: withFallback(z.enum(SUPPLIER_ORDER_TABS).default("todo"), "todo"),
-  query: optionalParameter(searchQuery()),
-  period: withFallback(z.enum(OPERATION_PERIODS).default("all"), "all"),
-  from: optionalParameter(isoDateSchema),
-  to: optionalParameter(isoDateSchema),
-  channel: optionalParameter(marketplaceSchema),
-  reseller: optionalParameter(resellerIdSchema),
-  store: optionalParameter(z.uuid()),
-  label: optionalParameter(z.enum(SUPPLIER_LABEL_STATES)),
-  payment: optionalParameter(z.enum(SUPPLIER_PAYMENT_FILTERS)),
-  sort: withFallback(z.enum(SUPPLIER_ORDER_SORTS).default("deadline"), "deadline"),
-  page: withFallback(z.coerce.number().int().min(1).max(MAX_PAGE).default(1), 1),
-});
+export const supplierOrdersUrlSearchSchema = z
+  .object({
+    tab: withFallback(z.enum(SUPPLIER_ORDER_TABS).default("todo"), "todo"),
+    query: optionalParameter(searchQuery()),
+    period: withFallback(z.enum(OPERATION_PERIODS).default("all"), "all"),
+    from: optionalParameter(isoDateSchema),
+    to: optionalParameter(isoDateSchema),
+    channel: optionalParameter(marketplaceSchema),
+    reseller: optionalParameter(resellerIdSchema),
+    store: optionalParameter(z.uuid()),
+    label: optionalParameter(z.enum(SUPPLIER_LABEL_STATES)),
+    payment: optionalParameter(z.enum(SUPPLIER_PAYMENT_FILTERS)),
+    sort: withFallback(z.enum(SUPPLIER_ORDER_SORTS).default("deadline"), "deadline"),
+    page: withFallback(z.coerce.number().int().min(1).max(MAX_PAGE).default(1), 1),
+  })
+  .transform((search) => ({
+    ...search,
+    tab:
+      (search.query ?? "") !== "" && (search.tab === "accepted" || search.tab === "ready")
+        ? ("todo" as const)
+        : search.tab,
+  }));
 export type SupplierOrdersUrlSearch = z.infer<typeof supplierOrdersUrlSearchSchema>;
 
 /**
