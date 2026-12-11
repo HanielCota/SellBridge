@@ -22,7 +22,14 @@ import {
 import { eq } from "drizzle-orm";
 import { afterAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import { database } from "@/lib/server/database";
-import { readStoreSetupApproval, submitStoreSetupApproval } from "./store-setup-approval.server";
+import { listLooseSupplierProducts } from "@sellbridge/database/repositories";
+import { planLooseSetupGroups } from "./loose-setup-groups";
+import {
+  persistPublication,
+  preparePublications,
+  readStoreSetupApproval,
+  submitStoreSetupApproval,
+} from "./store-setup-approval.server";
 import { readStoreSetupStatus } from "./store-setup-status.server";
 
 const mocks = vi.hoisted(() => ({
@@ -144,7 +151,7 @@ async function fixture() {
     role: "user",
     impersonatedBy: null,
   };
-  return { input, session, storeId: store.id };
+  return { input, session, storeId: store.id, tenantId, supplierId: supplier.id };
 }
 
 describe("Loja Pronta approval", () => {
@@ -244,5 +251,60 @@ describe("Loja Pronta approval", () => {
       .from(listingTargets)
       .where(eq(listingTargets.tenantId, session.tenantId));
     expect(targets).toHaveLength(1);
+  });
+
+  it("publishes a planned loose size with its siblings as one Shopee item", async () => {
+    const { tenantId, storeId, supplierId } = await fixture();
+    const sizes = await database
+      .insert(supplierProducts)
+      .values(
+        ["36", "37", "38"].map((size) => ({
+          supplierId,
+          sku: `017-CHI-SLI-AZU-${size}`,
+          title: `CHINELO KN SLIN - AZUL ${size}`,
+          costCents: 1500,
+          suggestedPriceCents: 8900,
+          stock: 25,
+          description: "Chinelo confortável para o dia a dia.",
+        })),
+      )
+      .returning();
+    const [first] = sizes;
+    if (!first) throw new Error("Sizes missing");
+    const loose = planLooseSetupGroups(
+      [first.id],
+      await listLooseSupplierProducts(database, supplierId),
+      0,
+    );
+    const plan = {
+      subject: randomUUID(),
+      supplierId,
+      products: [
+        {
+          productId: first.id,
+          title: first.title,
+          description: first.description,
+          priceCents: 8900,
+        },
+      ],
+    };
+
+    const prepared = await preparePublications(plan, { tenantId, storeId }, new Map(), {
+      looseGroups: loose.groups,
+    });
+    const [publication] = await database.transaction(async (transaction) =>
+      Promise.all(prepared.map((item) => persistPublication(transaction, tenantId, storeId, item))),
+    );
+
+    expect(publication?.productId).toBe(first.id);
+    const created = await database
+      .select({ familyId: listings.familyId, title: listings.title })
+      .from(listings)
+      .where(eq(listings.tenantId, tenantId));
+    expect(created).toHaveLength(3);
+    expect(new Set(created.map(({ familyId }) => familyId)).size).toBe(1);
+    expect(created[0]?.familyId).not.toBeNull();
+    expect(created.every(({ title }) => title === "CHINELO KN SLIN")).toBe(true);
+    expect(publication?.listingIds).toHaveLength(3);
   });
 });

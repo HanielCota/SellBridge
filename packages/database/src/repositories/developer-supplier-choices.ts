@@ -1,5 +1,5 @@
 import { toPaginated, type Pagination } from "@sellbridge/shared/schemas";
-import { and, asc, countDistinct, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, countDistinct, eq, inArray, isNull, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import { productModels, supplierProducts, suppliers } from "../schema/index.ts";
 import { availableStock } from "./sql/available-stock.ts";
@@ -158,6 +158,8 @@ export async function resolveDeveloperSupplierChoices(
       description: choiceDescription,
       hasVariations: sql<boolean>`${supplierProducts.modelId} is not null`,
       suggestedPriceCents: sql<number | null>`max(${supplierProducts.suggestedPriceCents})`,
+      /** Units still sellable across the model combinations. */
+      stock: sql<number>`coalesce(sum(${availableStock}), 0)`.mapWith(Number),
     })
     .from(supplierProducts)
     .innerJoin(suppliers, eq(supplierProducts.supplierId, suppliers.id))
@@ -174,4 +176,28 @@ export async function resolveDeveloperSupplierChoices(
     const product = byId.get(legacyIds.get(requestedId) ?? requestedId);
     return product ? [{ requestedId, product }] : [];
   });
+}
+
+/** How many loose products an automatic setup reads to find the sizes and colours of one item. */
+export const MAX_LOOSE_SETUP_CANDIDATES = 5000;
+
+/**
+ * The supplier's products outside any grid that a reseller may sell now, with what the grouping
+ * suggestions read. A supplier that registered each size and colour as its own product is
+ * grouped from these when a Loja Pronta store is set up.
+ */
+export async function listLooseSupplierProducts(database: Database, supplierId: string) {
+  return database
+    .select({
+      id: supplierProducts.id,
+      sku: supplierProducts.sku,
+      title: supplierProducts.title,
+      categoryId: supplierProducts.categoryId,
+      stock: availableStock,
+    })
+    .from(supplierProducts)
+    .innerJoin(suppliers, eq(supplierProducts.supplierId, suppliers.id))
+    .where(and(offeredBy(supplierId), isNull(supplierProducts.modelId)))
+    .orderBy(asc(supplierProducts.sku), asc(supplierProducts.id))
+    .limit(MAX_LOOSE_SETUP_CANDIDATES);
 }

@@ -30,6 +30,7 @@ export const Route = createFileRoute("/_app/desenvolvedor")({
     if (!access.allowed) {
       throw notFound();
     }
+    return { partnerScopes: access.partnerScopes };
   },
   loader: ({ context }) => prefetchOnServer(context.queryClient, developerKeysQueryOptions()),
   head: () => ({ meta: [{ title: "Chaves de desenvolvedor | SellBridge" }] }),
@@ -95,6 +96,7 @@ function DeveloperKeysPage() {
   const [isCreating, setIsCreating] = useState(false);
   const [pendingRevoke, setPendingRevoke] = useState<DeveloperKeyToRevoke | null>(null);
   const keyCount = useQuery(developerKeysQueryOptions()).data?.length ?? 0;
+  const { partnerScopes } = Route.useRouteContext();
   return (
     <div className="mx-auto grid w-full max-w-3xl gap-6">
       <PageHeader
@@ -114,7 +116,11 @@ function DeveloperKeysPage() {
         }
       />
       <DeveloperKeysContent onCreate={() => setIsCreating(true)} onRevoke={setPendingRevoke} />
-      <CreateDeveloperKeyDialog open={isCreating} onOpenChange={setIsCreating} />
+      <CreateDeveloperKeyDialog
+        open={isCreating}
+        onOpenChange={setIsCreating}
+        showPartnerScopes={partnerScopes}
+      />
       <RevokeDeveloperKeyDialog
         developerKey={pendingRevoke}
         onClose={() => setPendingRevoke(null)}

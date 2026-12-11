@@ -55,6 +55,35 @@ export const storeSetupPlanSchema = z
   .strict();
 
 export type StoreSetupPlan = z.infer<typeof storeSetupPlanSchema>;
+
+/** Templates hold up to five products; the automatic mode publishes the ones in stock. */
+export const AUTOMATIC_SETUP_MAX_PRODUCTS = 5;
+
+/**
+ * A plan as stored: an automatic setup may hold 1 to 5 products, an approval setup always 5.
+ * Readers of stored plans (the profile worker) parse with this one.
+ */
+export const storedStoreSetupPlanSchema = storeSetupPlanSchema.extend({
+  products: z
+    .array(productSchema)
+    .min(1, "Escolha ao menos um produto.")
+    .max(AUTOMATIC_SETUP_MAX_PRODUCTS, "Escolha no máximo cinco produtos.")
+    .refine(
+      (products) => new Set(products.map(({ productId }) => productId)).size === products.length,
+      { message: "Escolha produtos diferentes." },
+    ),
+});
+
+/**
+ * `POST /store-setups` body: today's approval plan (`mode` left out or "approval"), or an
+ * automatic plan that publishes with no approval page under the partner publish authorization.
+ */
+export const storeSetupRequestSchema = z.union([
+  storeSetupPlanSchema.extend({ mode: z.literal("approval").optional() }),
+  storedStoreSetupPlanSchema.extend({ mode: z.literal("automatic") }),
+]);
+
+export type StoreSetupRequest = z.infer<typeof storeSetupRequestSchema>;
 export type StoreSetupProfile = z.infer<typeof storeSetupProfileSchema>;
 
 export const storeSetupStatusSchema = z.enum([
@@ -71,4 +100,5 @@ export const storeSetupResultStatusSchema = z.enum([
   "queued",
   "completed",
   "failed",
+  "skipped",
 ]);

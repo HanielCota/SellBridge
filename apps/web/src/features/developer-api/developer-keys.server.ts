@@ -4,7 +4,8 @@ import {
   listDeveloperApiKeys,
   revokeDeveloperApiKey,
 } from "@sellbridge/database/repositories";
-import { conflictError } from "@sellbridge/shared/errors";
+import { PARTNER_SCOPES } from "@sellbridge/shared/developer-api";
+import { conflictError, validationError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { database } from "@/lib/server/database";
 import { generateDeveloperKeySecret } from "./developer-key-secret.server";
@@ -29,10 +30,18 @@ export async function listOwnDeveloperKeys(userId: string, now: Date): Promise<D
 
 export async function issueDeveloperKey(input: {
   userId: string;
+  /** Only the Loja Pronta partner's keys may carry the partner scopes. */
+  isPartnerOwner: boolean;
   request: CreateDeveloperKeyRequest;
   now: Date;
 }): Promise<IssuedDeveloperKey> {
   const { userId, request, now } = input;
+  const hasPartnerScope = request.scopes.some((scope) => PARTNER_SCOPES.includes(scope));
+  if (hasPartnerScope && !input.isPartnerOwner) {
+    throw validationError(
+      "As permissões da Loja Pronta são só da conta parceira. Desmarque essas opções e crie a chave de novo.",
+    );
+  }
   const existing = await listOwnDeveloperKeys(userId, now);
   const active = existing.filter((key) => key.status === "active").length;
   if (active >= MAX_ACTIVE_DEVELOPER_KEYS) {

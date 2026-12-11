@@ -113,7 +113,7 @@ async function pickHeadphones(scope: Page) {
   );
   expect(placedByCard).toBe(true);
   await scope.getByText("Fones de Ouvido", { exact: true }).click();
-  await expect(choice).toBeChecked();
+  return choice;
 }
 
 /** A publication Shopee refused because it suggested no category. */
@@ -145,7 +145,7 @@ async function pickAndAnswerInDialog(page: Page) {
   await gotoHydrated(page, "/publicacoes");
   await page.getByRole("button", { name: "Escolher categoria" }).first().click();
   const dialog = page.getByRole("dialog", { name: "Escolha a categoria na Shopee" });
-  await pickHeadphones(page);
+  await expect(await pickHeadphones(page)).toBeChecked();
   await expect(dialog.getByText(/Contém Bluetooth/)).toBeVisible();
   await dialog.getByRole("radio", { name: "Sim", exact: true }).check();
   return dialog;
@@ -162,7 +162,7 @@ test("escolhe a categoria da Shopee num anúncio recusado e publica de novo", as
   await dialog.getByRole("button", { name: "Publicar de novo" }).click();
   await expect(dialog.getByText("Escolha uma categoria da lista antes de publicar.")).toBeVisible();
 
-  await pickHeadphones(page);
+  await expect(await pickHeadphones(page)).toBeChecked();
   // The chosen category's own questions load before the publication goes out again.
   await expect(dialog.getByText(/Contém Bluetooth/)).toBeVisible();
   await dialog.getByRole("radio", { name: "Sim", exact: true }).check();
@@ -216,7 +216,10 @@ test("escolhe a categoria da Shopee na tela de publicar quando ela não sugere u
   });
   await pickHeadphones(page);
 
-  await expect(page.getByText("Categoria na Shopee:")).toBeVisible({ timeout: 20_000 });
+  // Choosing a category here replaces the picker with the saved category.
+  await expect(page.getByText(/Categoria na Shopee:\s*Fones de Ouvido/)).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(page.getByText(/Contém Bluetooth/)).toBeVisible();
   await expect.poll(() => pickedCategory(tenantId, productId)).toBe(AUDIO_LEAF_ID);
 });

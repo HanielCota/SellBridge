@@ -215,7 +215,11 @@ export async function prepareGridListingForTenant(
   };
 }
 
-export async function prepareGridListingInput(tenantId: string, command: CreateGridListingCommand) {
+export async function prepareGridListingInput(
+  tenantId: string,
+  command: CreateGridListingCommand,
+  checkStoreSuppliers = assertStoresSellSuppliers,
+) {
   if (!productGridEnabled()) {
     throw notFoundError("Produto não encontrado no catálogo. Volte ao Catálogo e escolha outro.");
   }
@@ -223,7 +227,7 @@ export async function prepareGridListingInput(tenantId: string, command: CreateG
   const model = await getSellableProductModel(database, tenantId, command.modelId);
   const { storeIds, channels } = await assertConnectedStores(tenantId, command.storeConnectionIds);
   const { drafts, outOfStock } = prepareDrafts(model, command, channels.includes("shopee"));
-  await assertStoresSellSuppliers(tenantId, storeIds, [model.supplierId]);
+  await checkStoreSuppliers(tenantId, storeIds, [model.supplierId]);
   const combinations = new Map(
     model.combinations.map((combination) => [combination.id, combination]),
   );

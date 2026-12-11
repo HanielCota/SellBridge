@@ -1,6 +1,6 @@
 import { conflictError, notFoundError, validationError } from "@sellbridge/shared/errors";
 import { describe, expect, it } from "vitest";
-import { problemFromError, problemResponse } from "./problem";
+import { ApiProblemError, problemFromError, problemResponse } from "./problem";
 
 describe("problemFromError", () => {
   it("keeps the message of domain errors and maps their status", () => {
@@ -48,6 +48,26 @@ describe("problemResponse", () => {
       code: "rate_limited",
       detail: "Calma",
       requestId: "request-1",
+    });
+  });
+});
+
+describe("ApiProblemError", () => {
+  it("reaches the caller with its own code, status and extra members", async () => {
+    const error = new ApiProblemError({
+      status: 422,
+      code: "terms_version_outdated",
+      detail: "Mostre os termos atuais.",
+      extensions: { currentVersion: "2026-10-16", code: "ignored" },
+    });
+
+    const response = problemResponse(problemFromError(error), "request-2");
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({
+      code: "terms_version_outdated",
+      currentVersion: "2026-10-16",
+      requestId: "request-2",
     });
   });
 });

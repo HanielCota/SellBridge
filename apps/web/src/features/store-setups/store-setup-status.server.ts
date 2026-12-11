@@ -43,7 +43,11 @@ export async function readStoreSetupStatus(setup: DeveloperStoreSetup, now: Date
   const publications = new Map(
     setup.publications?.map((publication) => [publication.productId, publication]),
   );
+  const skipped = new Set(setup.skippedProductIds);
   const products = setup.plan.products.map(({ productId }) => {
+    if (skipped.has(productId)) {
+      return { productId, listingIds: [], status: "skipped" as const, code: "no_stock" };
+    }
     const publication = publications.get(productId);
     const result = publication?.targetIds.map((id) => targetResult(targets.get(id))) ?? [];
     const failed = result.find(({ status }) => status === "failed");
@@ -74,7 +78,7 @@ export async function readStoreSetupStatus(setup: DeveloperStoreSetup, now: Date
         ? "expired"
         : "awaiting_approval"
       : aggregate([
-          ...products.map((product) => product.status),
+          ...products.map((product) => product.status).filter((state) => state !== "skipped"),
           ...(profile ? [profile.status] : []),
         ]);
 
