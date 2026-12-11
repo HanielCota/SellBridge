@@ -186,6 +186,7 @@ export function SupplierOrdersInbox({
     ...supplierShipmentsQueryOptions({
       ...shipmentFiltersOf(supplierId, search),
       tab: search.tab,
+      sort: search.sort,
       page: search.page,
     }),
     placeholderData: keepPreviousData,

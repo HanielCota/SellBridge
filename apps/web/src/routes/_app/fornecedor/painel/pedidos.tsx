@@ -24,7 +24,7 @@ function SupplierOrdersPage() {
     <div className="space-y-8">
       <PageHeader
         title="Pedidos"
-        description="Os pedidos dos revendedores, do mais atrasado ao prazo mais próximo."
+        description="Os pedidos que os revendedores encaminharam para você, por etapa."
       />
       <PanelNotice />
       <SupplierOrdersInbox

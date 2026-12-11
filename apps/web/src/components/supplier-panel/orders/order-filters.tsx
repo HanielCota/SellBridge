@@ -5,7 +5,9 @@ import {
   SUPPLIER_LABEL_STATES,
 } from "@sellbridge/shared/supplier-order-labels";
 import {
+  SUPPLIER_ORDER_SORTS,
   SUPPLIER_PAYMENT_FILTERS,
+  type SupplierOrderSort,
   type SupplierOrdersUrlSearch,
   type SupplierPaymentFilter,
 } from "@sellbridge/shared/supplier-panel-orders-schema";
@@ -17,15 +19,10 @@ import {
 } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { useQuery } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import {
-  FilterPanel,
-  ListToolbar,
-  type FilterGroupSpec,
-  type FilterSelection,
-  type ToolbarOption,
-} from "@/components/data/list-toolbar";
+import { FilterTabs } from "@/components/data/filter-tabs";
+import { ListToolbar } from "@/components/data/list-toolbar";
 import { SearchInput } from "@/components/data/search-input";
-import { PeriodFilters } from "@/components/reports/period-filters";
+import { PeriodFilters, SEGMENT_LABELS } from "@/components/reports/period-filters";
 import { CHANNEL_LABELS } from "@/features/supplier-panel/orders/channel-labels";
 import {
   shipmentFiltersOf,
@@ -39,20 +36,28 @@ import {
 } from "@/features/supplier-panel/orders/reseller-stores";
 import { useNow } from "@/hooks/use-now";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
+import {
+  ActiveFilterChips,
+  type ActiveFilterChip,
+  FilterMenu,
+  type FilterMenuOption,
+} from "./order-filter-menu";
 
-/** The filter panel's "no filter" choice; it maps back to undefined in the address. */
+/** A menu's "no filter" choice; it maps back to undefined in the address. */
 const ALL = "all";
-const DEFAULT_TAB: SupplierOrderTab = "todo";
 
 type ChangeSearch = (patch: Partial<SupplierOrdersUrlSearch>) => void;
+type MenuKey = "channel" | "reseller" | "store" | "label" | "payment";
 
-/** Said above the list, so the order of the rows is never a guess. */
-function sortDescription(tab: SupplierOrderTab): string {
-  if (isQueueTab(tab)) {
-    return "Atrasados primeiro, depois o prazo mais próximo.";
-  }
-  return "Mais recentes primeiro.";
+interface MenuSpec {
+  key: MenuKey;
+  label: string;
+  options: readonly FilterMenuOption[];
+  /** Undefined when the menu does not filter. */
+  value: string | undefined;
 }
+
+type StoreList = readonly { id: string; name: string; resellerId: string }[];
 
 const CHANNEL_OPTIONS = MARKETPLACES.map((channel) => ({
   value: channel,
@@ -70,156 +75,111 @@ const PAYMENT_OPTIONS = SUPPLIER_PAYMENT_FILTERS.map((payment) => ({
   value: payment,
   label: PAYMENT_FILTER_LABELS[payment],
 }));
-
-/** A single-choice group with "Todos…" first; the URL's undefined is the "all" option. */
-function groupWithAll(input: {
-  key: string;
-  label: string;
-  everyLabel: string;
-  options: readonly ToolbarOption[];
-  value: string | undefined;
-}): FilterGroupSpec {
-  return {
-    key: input.key,
-    label: input.label,
-    options: [{ value: ALL, label: input.everyLabel }, ...input.options],
-    value: input.value ?? ALL,
-    defaultValue: ALL,
-  };
-}
+const SORT_LABELS: Record<SupplierOrderSort, string> = {
+  deadline: "Prazo mais próximo",
+  recent: "Mais recentes",
+};
+const SORT_OPTIONS = SUPPLIER_ORDER_SORTS.map((sort) => ({
+  value: sort,
+  label: SORT_LABELS[sort],
+}));
 
 /** One of `options`, or undefined for "all" and anything unknown. */
 function pickedOf<TValue extends string>(
   options: readonly TValue[],
-  value: string | undefined,
+  value: string,
 ): TValue | undefined {
   return options.find((option) => option === value);
 }
 
 /** A free id (reseller, store), or undefined for "all". */
-function idOf(value: string | undefined): string | undefined {
-  if (value === undefined || value === ALL) {
+function idOf(value: string): string | undefined {
+  if (value === ALL) {
     return undefined;
   }
   return value;
 }
 
-/** The stage group: each stage with how many orders it holds, filters applied ("Aceitar · 3"). */
-function stageGroup(
-  tab: SupplierOrderTab,
-  counts: Partial<Record<SupplierOrderTab, number>> | undefined,
-): FilterGroupSpec {
-  return {
-    key: "tab",
-    label: "Etapa",
-    options: SUPPLIER_ORDER_TABS.map((stage) => {
-      const count = counts?.[stage];
-      const label = SUPPLIER_ORDER_TAB_LABELS[stage];
-      return { value: stage, label: count === undefined ? label : `${label} · ${count}` };
-    }),
-    value: tab,
-    defaultValue: DEFAULT_TAB,
-  };
+/** The address change for one menu's pick; a store not of the chosen reseller is dropped. */
+function patchFor(
+  key: MenuKey,
+  value: string,
+  context: { search: SupplierOrdersUrlSearch; stores: StoreList },
+): Partial<SupplierOrdersUrlSearch> {
+  if (key === "reseller") {
+    const reseller = idOf(value);
+    return {
+      reseller,
+      store: storeAfterResellerChange(context.stores, context.search.store, reseller),
+      page: 1,
+    };
+  }
+  if (key === "store") {
+    return { store: idOf(value), page: 1 };
+  }
+  if (key === "channel") {
+    return { channel: pickedOf(MARKETPLACES, value), page: 1 };
+  }
+  if (key === "label") {
+    return { label: pickedOf(SUPPLIER_LABEL_STATES, value), page: 1 };
+  }
+  return { payment: pickedOf(SUPPLIER_PAYMENT_FILTERS, value), page: 1 };
 }
 
-/** Reseller and store groups; the store list keeps to the chosen reseller's stores. */
-function useResellerGroups(supplierId: string, search: SupplierOrdersUrlSearch) {
+function withEvery(everyLabel: string, options: readonly FilterMenuOption[]) {
+  return [{ value: ALL, label: everyLabel }, ...options];
+}
+
+/** The five menus beside the period, in the order a supplier narrows a sale down. */
+function useMenuSpecs(supplierId: string, search: SupplierOrdersUrlSearch) {
   const resellers = useQuery(supplierResellersQueryOptions(supplierId));
   const stores = useQuery(supplierResellerStoresQueryOptions(supplierId));
   const allStores = stores.data ?? [];
-  const resellerGroup = groupWithAll({
-    key: "reseller",
-    label: "Revendedor",
-    everyLabel: "Todos os revendedores",
-    options: (resellers.data ?? []).map((reseller) => ({
-      value: reseller.id,
-      label: reseller.name,
-    })),
-    value: search.reseller,
-  });
-  const storeGroup = groupWithAll({
-    key: "store",
-    label: "Loja",
-    everyLabel: "Todas as lojas",
-    options: storesOfReseller(allStores, search.reseller).map((store) => ({
-      value: store.id,
-      label: store.name,
-    })),
-    value: search.store,
-  });
-  return { allStores, groups: [resellerGroup, storeGroup] };
-}
-
-function otherGroups(search: SupplierOrdersUrlSearch): FilterGroupSpec[] {
-  return [
-    groupWithAll({
+  const specs: MenuSpec[] = [
+    {
       key: "channel",
       label: "Canal",
-      everyLabel: "Todos os canais",
-      options: CHANNEL_OPTIONS,
+      options: withEvery("Todos", CHANNEL_OPTIONS),
       value: search.channel,
-    }),
-    groupWithAll({
+    },
+    {
+      key: "reseller",
+      label: "Revendedor",
+      options: withEvery(
+        "Todos",
+        (resellers.data ?? []).map((reseller) => ({ value: reseller.id, label: reseller.name })),
+      ),
+      value: search.reseller,
+    },
+    {
+      key: "store",
+      label: "Loja",
+      options: withEvery(
+        "Todas",
+        storesOfReseller(allStores, search.reseller).map((store) => ({
+          value: store.id,
+          label: store.name,
+        })),
+      ),
+      value: search.store,
+    },
+    {
       key: "label",
       label: "Etiqueta",
-      everyLabel: "Todas as etiquetas",
-      options: LABEL_OPTIONS,
+      options: withEvery("Todas", LABEL_OPTIONS),
       value: search.label,
-    }),
-    groupWithAll({
+    },
+    {
       key: "payment",
       label: "Pagamento",
-      everyLabel: "Todos os pagamentos",
-      options: PAYMENT_OPTIONS,
+      options: withEvery("Todos", PAYMENT_OPTIONS),
       value: search.payment,
-    }),
+    },
   ];
+  return { specs, allStores };
 }
 
-/** The panel's choices as one address change; a store not of the chosen reseller is dropped. */
-function patchOf(
-  { groups }: FilterSelection,
-  allStores: readonly { id: string; resellerId: string }[],
-): Partial<SupplierOrdersUrlSearch> {
-  const reseller = idOf(groups.reseller);
-  return {
-    tab: pickedOf(SUPPLIER_ORDER_TABS, groups.tab) ?? DEFAULT_TAB,
-    reseller,
-    store: storeAfterResellerChange(allStores, idOf(groups.store), reseller),
-    channel: pickedOf(MARKETPLACES, groups.channel),
-    label: pickedOf(SUPPLIER_LABEL_STATES, groups.label),
-    payment: pickedOf(SUPPLIER_PAYMENT_FILTERS, groups.payment),
-    page: 1,
-  };
-}
-
-/** "Filtros": stage, reseller, store, channel, label and payment, applied together. */
-function OrderFilterPanel({
-  supplierId,
-  search,
-  onChange,
-}: {
-  supplierId: string;
-  search: SupplierOrdersUrlSearch;
-  onChange: ChangeSearch;
-}) {
-  const counts = useQuery(
-    supplierShipmentCountsQueryOptions(shipmentFiltersOf(supplierId, search)),
-  );
-  const resellerGroups = useResellerGroups(supplierId, search);
-  return (
-    <FilterPanel
-      groups={[
-        stageGroup(search.tab, counts.data),
-        ...resellerGroups.groups,
-        ...otherGroups(search),
-      ]}
-      onApply={(selection) => onChange(patchOf(selection, resellerGroups.allStores))}
-    />
-  );
-}
-
-/** The sale date: the one control kept on screen, since a custom range needs its calendar. */
+/** The sale date: a custom range opens on the last 30 days; "Tudo" has no dates of its own. */
 function ShipmentPeriodFilters({
   search,
   onChange,
@@ -228,7 +188,6 @@ function ShipmentPeriodFilters({
   onChange: ChangeSearch;
 }) {
   const now = useNow();
-  // A custom range opens on the last 30 days; "Tudo" has no dates of its own.
   const shown = resolvePeriod(
     { period: search.period === "all" ? "30d" : search.period, from: search.from, to: search.to },
     now,
@@ -245,8 +204,108 @@ function ShipmentPeriodFilters({
 }
 
 /**
- * One row: the search, the sale period, "Filtros" and the page's actions; then how the list is
- * sorted.
+ * The stages as tabs always on screen, each with how many orders it holds under the filters.
+ * "Aceitar" leaves the row while it is empty, so an empty step never asks for a click.
+ */
+function StageTabs({
+  supplierId,
+  search,
+  onChange,
+}: {
+  supplierId: string;
+  search: SupplierOrdersUrlSearch;
+  onChange: ChangeSearch;
+}) {
+  const counts = useQuery(
+    supplierShipmentCountsQueryOptions(shipmentFiltersOf(supplierId, search)),
+  );
+  const shown = SUPPLIER_ORDER_TABS.filter(
+    (stage) => stage !== "forwarded" || search.tab === stage || counts.data?.[stage] !== 0,
+  );
+  return (
+    <FilterTabs<SupplierOrderTab>
+      legend="Etapa"
+      tabs={shown.map((stage) => ({
+        value: stage,
+        label: SUPPLIER_ORDER_TAB_LABELS[stage],
+        count: counts.data?.[stage],
+      }))}
+      value={search.tab}
+      onChange={(tab) => onChange({ tab, page: 1 })}
+    />
+  );
+}
+
+/** The list's order: a choice on queue tabs, a plain sentence on the history ones. */
+function SortChoice({
+  search,
+  onChange,
+}: {
+  search: SupplierOrdersUrlSearch;
+  onChange: ChangeSearch;
+}) {
+  if (isQueueTab(search.tab)) {
+    return (
+      <FilterMenu
+        label="Ordenar"
+        options={SORT_OPTIONS}
+        value={search.sort}
+        defaultValue={search.sort}
+        onChange={(picked) => {
+          const sort = pickedOf(SUPPLIER_ORDER_SORTS, picked);
+          if (sort === undefined) return;
+          onChange({ sort, page: 1 });
+        }}
+      />
+    );
+  }
+  return <p className="text-footnote text-muted-foreground">Mais recentes primeiro.</p>;
+}
+
+/** The period and the menus that filter, as chips that each undo their own filter. */
+function activeChips(input: {
+  search: SupplierOrdersUrlSearch;
+  specs: readonly MenuSpec[];
+  stores: StoreList;
+  onChange: ChangeSearch;
+}): ActiveFilterChip[] {
+  const { search, specs, stores, onChange } = input;
+  const chips: ActiveFilterChip[] = [];
+  if (search.period !== "all") {
+    const label = search.period === "custom" ? "datas escolhidas" : SEGMENT_LABELS[search.period];
+    chips.push({
+      key: "period",
+      text: `Período: ${label}`,
+      onRemove: () => onChange({ period: "all", from: undefined, to: undefined, page: 1 }),
+    });
+  }
+  for (const spec of specs) {
+    if (spec.value === undefined) continue;
+    const option = spec.options.find((candidate) => candidate.value === spec.value);
+    chips.push({
+      key: spec.key,
+      text: `${spec.label}: ${option?.label ?? "escolhido"}`,
+      onRemove: () => onChange(patchFor(spec.key, ALL, { search, stores })),
+    });
+  }
+  return chips;
+}
+
+const CLEARED_FILTERS: Partial<SupplierOrdersUrlSearch> = {
+  period: "all",
+  from: undefined,
+  to: undefined,
+  channel: undefined,
+  reseller: undefined,
+  store: undefined,
+  label: undefined,
+  payment: undefined,
+  page: 1,
+};
+
+/**
+ * The bar above the orders: the search and the page's actions; the stages as tabs; each filter
+ * as its own button that filters on the pick; then the filters on, each with its ✕.
  */
 export function OrderFilters({
   supplierId,
@@ -257,13 +316,14 @@ export function OrderFilters({
   supplierId: string;
   search: SupplierOrdersUrlSearch;
   onChange: ChangeSearch;
-  /** The page's actions ("Baixar", "Conferir com leitor"), last in the row. */
+  /** The page's actions ("Baixar", "Conferir com leitor"), last in the search row. */
   action?: ReactNode;
 }) {
   const { term, setTerm } = useUrlSearchQuery({
     urlQuery: search.query,
     commitQuery: (query) => onChange({ query, page: 1 }),
   });
+  const { specs, allStores } = useMenuSpecs(supplierId, search);
   return (
     <div className="flex flex-col gap-3">
       <ListToolbar
@@ -277,11 +337,33 @@ export function OrderFilters({
             className="w-full"
           />
         }
-      >
+      />
+      <StageTabs supplierId={supplierId} search={search} onChange={onChange} />
+      {/* One sliding row on a phone, so the filters never push the orders five rows down. */}
+      <div className="-mx-4 flex items-center gap-2 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:flex-wrap md:overflow-visible md:px-0 [&>*]:shrink-0">
         <ShipmentPeriodFilters search={search} onChange={onChange} />
-        <OrderFilterPanel supplierId={supplierId} search={search} onChange={onChange} />
-      </ListToolbar>
-      <p className="text-footnote text-muted-foreground">{sortDescription(search.tab)}</p>
+        {specs.map((spec) => (
+          <FilterMenu
+            key={spec.key}
+            label={spec.label}
+            options={spec.options}
+            value={spec.value ?? ALL}
+            defaultValue={ALL}
+            onChange={(picked) =>
+              onChange(patchFor(spec.key, picked, { search, stores: allStores }))
+            }
+          />
+        ))}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <ActiveFilterChips
+          chips={activeChips({ search, specs, stores: allStores, onChange })}
+          onClearAll={() => onChange(CLEARED_FILTERS)}
+        />
+        <div className="ms-auto">
+          <SortChoice search={search} onChange={onChange} />
+        </div>
+      </div>
     </div>
   );
 }

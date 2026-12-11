@@ -2,6 +2,7 @@ import type { PreparationHold } from "@sellbridge/shared/receiving-rules";
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
 import { supplierLabelState } from "@sellbridge/shared/supplier-order-labels";
 import { describeQueueEntry } from "@sellbridge/shared/supplier-panel-orders";
+import type { SupplierOrderSort } from "@sellbridge/shared/supplier-panel-orders-schema";
 import {
   isQueueTab,
   SUPPLIER_ORDER_TABS,
@@ -44,6 +45,8 @@ export interface SupplierShipmentsQuery extends SupplierShipmentFilters {
   supplierId: string;
   tab: SupplierOrderTab;
   page: number;
+  /** Queue tabs only; history tabs always show the latest change first. */
+  sort?: SupplierOrderSort | undefined;
 }
 
 function tabFilter(tab: SupplierOrderTab, now: Date): SQL | undefined {
@@ -98,7 +101,10 @@ function shipmentsFrom(database: Database) {
     .innerJoin(storeConnections, eq(storeConnections.id, orders.storeConnectionId));
 }
 
-function orderFor(tab: SupplierOrderTab) {
+function orderFor(tab: SupplierOrderTab, sort: SupplierOrderSort = "deadline") {
+  if (isQueueTab(tab) && sort === "recent") {
+    return [desc(orders.orderedAt), asc(orderShipments.id)];
+  }
   if (isQueueTab(tab)) {
     return [
       sql`${queueDueAt} asc nulls last`,
@@ -157,7 +163,7 @@ export async function listSupplierShipments(
   const page = Math.min(input.page, Math.max(1, totalPages));
   const rows = await shipmentsFrom(database)
     .where(filter)
-    .orderBy(...orderFor(input.tab))
+    .orderBy(...orderFor(input.tab, input.sort))
     .limit(SUPPLIER_ORDERS_PAGE_SIZE)
     .offset((page - 1) * SUPPLIER_ORDERS_PAGE_SIZE);
   return {
