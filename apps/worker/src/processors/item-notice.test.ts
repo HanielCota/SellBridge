@@ -41,6 +41,8 @@ const processWebhook = webhookProcessor({ ...readers, readItemState });
 
 let tenants: Awaited<ReturnType<typeof createTestTenants>>;
 let catalog: Awaited<ReturnType<typeof createTestProduct>>;
+/** A product its supplier stops offering, apart so the other tests keep selling `catalog`. */
+let offCatalog: Awaited<ReturnType<typeof createTestProduct>>;
 let storeId = "";
 /** Numeric like a Mercado Livre seller id, unique per run. */
 const shopId = String(Date.now() + 11);
@@ -50,6 +52,7 @@ const eventIds: string[] = [];
 beforeAll(async () => {
   tenants = await createTestTenants(database, 1);
   catalog = await createTestProduct(database, { sku: "ITM-1", title: "Capa", stock: 9 });
+  offCatalog = await createTestProduct(database, { sku: "ITM-OFF", title: "Capa", stock: 9 });
   const [store] = await database
     .insert(schema.storeConnections)
     .values({
@@ -71,6 +74,7 @@ afterAll(async () => {
   await database.delete(schema.webhookEvents).where(inArray(schema.webhookEvents.id, eventIds));
   await tenants.cleanup();
   await catalog.cleanup();
+  await offCatalog.cleanup();
   await database.$client.end();
 });
 
@@ -202,6 +206,38 @@ describe("items notification", () => {
 
     expect(outcome).toBe("item_live");
     expect(await pause(targetId)).toEqual({ status: "published", pauseReason: null });
+  });
+
+  it("keeps the item paused with the SellBridge rule that blocks it when Mercado Livre releases it", async () => {
+    const itemId = newItemId();
+    const targetId = await createPublishedTestTarget(database, {
+      tenantId: tenants.first,
+      productId: offCatalog.productId,
+      storeId,
+      title: "Capa sem fornecedor",
+      externalId: itemId,
+    });
+    readItemState.mockResolvedValue({ kind: "held", reason: "marketplace_review" });
+    await processWebhook(job(await itemNotice(itemId)));
+    const [listed] = await database
+      .select({ productId: schema.listings.supplierProductId })
+      .from(schema.listingTargets)
+      .innerJoin(schema.listings, eq(schema.listings.id, schema.listingTargets.listingId))
+      .where(eq(schema.listingTargets.id, targetId));
+    if (listed === undefined) throw new Error("publicação de teste");
+    await database
+      .update(schema.supplierProducts)
+      .set({ active: false })
+      .where(eq(schema.supplierProducts.id, listed.productId));
+    readItemState.mockResolvedValue({ kind: "live" });
+
+    const outcome = await processWebhook(job(await itemNotice(itemId)));
+
+    expect(outcome).toBe("item_live");
+    expect(await pause(targetId)).toEqual({
+      status: "paused",
+      pauseReason: "supplier_unavailable",
+    });
   });
 
   it("keeps the reseller's own pause when Mercado Livre pauses or releases the item", async () => {
