@@ -1079,6 +1079,13 @@
       "when": 1796988423069,
       "tag": "0153_supplier_product_removal",
       "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1797023955116,
+      "tag": "0154_recover_marketplace_work_and_order_api_events",
+      "breakpoints": true
     }
   ]
 }

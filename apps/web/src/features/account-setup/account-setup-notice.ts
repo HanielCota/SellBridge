@@ -30,6 +30,7 @@ export interface SupplierSetupFacts {
   /** The supplier whose Bling lost its authorization, or null. */
   readonly blingToReconnect: string | null;
   readonly products: number;
+  readonly canAddProducts: boolean;
   /** Products sent past the draft (under review, approved or refused). */
   readonly submittedProducts: number;
   /** Venda à ordem is chosen, but no connected Bling issues its notes. */
@@ -179,10 +180,10 @@ export function nextSupplierSetupNotice(facts: SupplierSetupFacts): SetupNotice 
   if (facts.blingToReconnect !== null) {
     return blingReconnectNotice(facts.blingToReconnect);
   }
-  if (facts.products === 0) {
+  if (facts.canAddProducts && facts.products === 0) {
     return NO_PRODUCTS;
   }
-  if (facts.submittedProducts === 0) {
+  if (facts.canAddProducts && facts.submittedProducts === 0) {
     return PRODUCTS_IN_DRAFT;
   }
   return facts.onBehalfInvoiceOff ? ON_BEHALF_INVOICE_OFF : null;

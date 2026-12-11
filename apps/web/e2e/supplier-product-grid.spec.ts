@@ -93,12 +93,23 @@ test("o fornecedor cadastra um tênis em duas cores e três tamanhos e vê uma l
     `Tênis Grade ${stamp} - Preto 38`,
   );
 
+  const modelId = new URL(page.url()).searchParams.get("grade");
+  if (modelId === null || modelId === "novo") throw new Error("Missing saved grid id");
   await page.getByRole("button", { name: "Produtos" }).first().click();
   const row = page.getByText(`Tênis Grade ${stamp}`).filter({ visible: true });
   await expect(row).toHaveCount(1);
   await expect(
     page.getByText("2 cores · 3 tamanhos", { exact: false }).filter({ visible: true }),
   ).toHaveCount(1);
+
+  const updatedTitle = `Tênis atualizado ${stamp}`;
+  await database
+    .update(productModels)
+    .set({ title: updatedTitle })
+    .where(eq(productModels.id, modelId));
+  await row.click();
+  await openStep(page, /Dados do produto/);
+  await expect(page.getByLabel("Título")).toHaveValue(updatedTitle);
 });
 
 test("o fornecedor importa uma planilha com cores e tamanhos e vê o produto numa linha só", async ({

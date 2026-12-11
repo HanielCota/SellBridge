@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { type QueryClient, queryOptions } from "@tanstack/react-query";
 import { supplierPanelCatalogKey } from "../catalog.queries";
 import { supplierPanelGetModelForm } from "./grid.functions";
 
@@ -8,4 +8,18 @@ export const supplierPanelModelFormQueryOptions = (supplierId: string, modelId?:
     queryKey: [...supplierPanelCatalogKey(supplierId), "model-form", modelId ?? "new"],
     queryFn: () => supplierPanelGetModelForm({ data: { supplierId, modelId } }),
     staleTime: Number.POSITIVE_INFINITY,
+    gcTime: modelId === undefined ? 5 * 60_000 : 0,
   });
+
+/** Autosave may have populated this entry before the saved address began observing it. */
+export function dropClosedModelForm(
+  client: QueryClient,
+  supplierId: string,
+  modelId: string,
+): void {
+  client.removeQueries({
+    queryKey: supplierPanelModelFormQueryOptions(supplierId, modelId).queryKey,
+    exact: true,
+    predicate: (query) => query.getObserversCount() === 0,
+  });
+}

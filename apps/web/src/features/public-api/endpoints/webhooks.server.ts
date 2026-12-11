@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { dataEnvelope, defineApiEndpoint, noInput } from "../endpoint";
 import { createWebhookEndpointInputSchema } from "../webhooks";
+import { authorizedWebhookEvents } from "../webhook-subscription-scopes";
 import {
   createOrganizationWebhookEndpoint,
   deleteOrganizationWebhookEndpoint,
@@ -48,11 +49,17 @@ export const createWebhookEndpoint = defineApiEndpoint({
   description:
     "Cadastra uma URL https que receberá os eventos por POST, assinados no header `SellBridge-Signature` " +
     '(`t=<unix>,v1=<HMAC-SHA256 hex de "<t>.<corpo>">`). O `secret` (`whsec_...`) vem só nesta resposta: guarde-o. ' +
-    "Responda 2xx em até 10 s; falhas são tentadas de novo até 8 vezes ao longo de cerca de 11 horas. Exige `Idempotency-Key`.",
+    "Responda 2xx em até 10 s; falhas são tentadas de novo até 8 vezes ao longo de cerca de 11 horas. " +
+    "Exige `Idempotency-Key`, `events:read` e o escopo de leitura de cada tipo de evento escolhido. " +
+    "Uma lista vazia seleciona todos os tipos disponíveis hoje.",
   scope: "webhooks:manage",
   params: noInput,
   query: noInput,
   body: createWebhookEndpointInputSchema,
+  authorizeBody: (body, scopes) => ({
+    ...body,
+    eventTypes: authorizedWebhookEvents(body.eventTypes, scopes),
+  }),
   response: dataEnvelope(
     webhookEndpointSchema.extend({
       secret: z.string().describe("Segredo de assinatura. Mostrado só uma vez."),

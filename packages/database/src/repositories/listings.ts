@@ -464,7 +464,9 @@ export async function failStalledPublications(
       .set({ status: "error", errorReason: reason, errorFixedBy: null })
       .where(and(publishing, or(age, inArray(listingTargets.shopeeGroupId, groupIds))))
       .returning(listingEventColumns);
-    for (const row of stalled) {
+    for (const row of stalled.toSorted((first, second) =>
+      first.tenantId.localeCompare(second.tenantId),
+    )) {
       await recordListingEvent(transaction, "listing.failed", row);
     }
     return stalled.map(({ tenantId, listingTargetId, storeId }) => ({

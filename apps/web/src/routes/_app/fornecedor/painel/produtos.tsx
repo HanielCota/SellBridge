@@ -61,8 +61,15 @@ function GridPage({
 /** The page's views live in the address: a product, a grid, or the grouping suggestions. */
 function useProductsNavigation() {
   const navigate = useNavigate({ from: Route.fullPath });
+  const replaceDraftAddress = (field: "product" | "grade", id: string) =>
+    void navigate({
+      search: (previous) => ({ ...previous, [field]: id }),
+      replace: true,
+      ignoreBlocker: true,
+    });
   return {
     navigate,
+    replaceDraftAddress,
     openProduct: (next: string | undefined, focus?: string) =>
       void navigate({
         search: (previous) => ({ ...previous, product: next, grade: undefined, field: focus }),
@@ -113,7 +120,8 @@ function usePrefetchOtherNewForm(
 function SupplierProductsPage() {
   const supplierId = usePanelSupplierId();
   const { product, grade, field, sugestoes, ...listSearch } = Route.useSearch();
-  const { navigate, openProduct, openGrid, openGrouping, switchNewForm } = useProductsNavigation();
+  const { navigate, replaceDraftAddress, openProduct, openGrid, openGrouping, switchNewForm } =
+    useProductsNavigation();
   usePrefetchOtherNewForm(supplierId, product, grade);
   if (sugestoes !== undefined) {
     return <GroupingSuggestions supplierId={supplierId} onBack={() => openGrouping(false)} />;
@@ -125,9 +133,7 @@ function SupplierProductsPage() {
         grade={grade}
         onBack={() => openGrid(undefined)}
         onChooseSingle={() => switchNewForm(false)}
-        onCreated={(modelId) => {
-          void navigate({ search: (previous) => ({ ...previous, grade: modelId }), replace: true });
-        }}
+        onCreated={(modelId) => replaceDraftAddress("grade", modelId)}
       />
     );
   }
@@ -139,16 +145,7 @@ function SupplierProductsPage() {
         focusField={field}
         onBack={() => openProduct(undefined)}
         onChooseGrid={() => switchNewForm(true)}
-        onCreated={
-          product === NEW_PRODUCT
-            ? (productId) => {
-                void navigate({
-                  search: (previous) => ({ ...previous, product: productId }),
-                  replace: true,
-                });
-              }
-            : undefined
-        }
+        onCreated={product === NEW_PRODUCT ? (id) => replaceDraftAddress("product", id) : undefined}
       />
     );
   }
