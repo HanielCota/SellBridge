@@ -44,7 +44,9 @@ function requestCookie(response: Response): string {
     .join("; ");
 }
 
-describe("student entry from Loja Pronta", () => {
+// A cold import of auth plus three parallel real-database provisions runs past the default
+// 5 s when the whole suite shares the machine.
+describe("student entry from Loja Pronta", { timeout: 30_000 }, () => {
   afterEach(async () => {
     vi.unstubAllEnvs();
     vi.unstubAllGlobals();
