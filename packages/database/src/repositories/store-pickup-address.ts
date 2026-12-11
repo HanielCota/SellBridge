@@ -1,7 +1,7 @@
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import type { StorePickupAddressResult } from "@sellbridge/shared/store-pickup-address";
-import type { Database } from "../client.ts";
+import type { Database, DatabaseExecutor, Transaction } from "../client.ts";
 import {
   storeConnections,
   storePickupAddressChecks,
@@ -79,7 +79,7 @@ export interface PickupAddressCheckTarget {
 }
 
 async function findPickupAddressSuppliers(
-  database: Database,
+  database: DatabaseExecutor,
   storeConnectionId: string,
 ): Promise<PickupAddressSupplier[]> {
   const rows = await database
@@ -99,7 +99,7 @@ async function findPickupAddressSuppliers(
  * only a store of that tenant is found.
  */
 export async function findPickupAddressCheckTarget(
-  database: Database,
+  database: DatabaseExecutor,
   storeConnectionId: string,
   tenantId: string | null,
 ): Promise<PickupAddressCheckTarget | null> {
@@ -150,6 +150,34 @@ export async function findPickupAddressCheckTarget(
     suppliers: storeSupplierList,
     lastCheck,
   };
+}
+
+/** Serialize marketplace writes with other checks and changes to the store's suppliers. */
+export async function withPickupAddressCheckTarget<Result>(
+  database: Database,
+  storeConnectionId: string,
+  tenantId: string,
+  check: (transaction: Transaction, target: PickupAddressCheckTarget) => Promise<Result>,
+): Promise<Result | null> {
+  return await database.transaction(async (transaction) => {
+    const [store] = await transaction
+      .select({ id: storeConnections.id })
+      .from(storeConnections)
+      .where(
+        and(
+          eq(storeConnections.id, storeConnectionId),
+          eq(storeConnections.tenantId, tenantId),
+          eq(storeConnections.status, "connected"),
+          eq(storeConnections.manual, false),
+        ),
+      )
+      .for("update");
+    if (store === undefined) return null;
+
+    // Read the supplier list and the last check after the locked row is ours.
+    const target = await findPickupAddressCheckTarget(transaction, store.id, tenantId);
+    return target === null ? null : await check(transaction, target);
+  });
 }
 
 export interface PickupAddressCheckRecord {
@@ -203,7 +231,7 @@ export function nextPickupAddressCheck(
 
 /** Saves the check and returns the verdict the store now shows. */
 export async function recordPickupAddressCheck(
-  database: Database,
+  database: DatabaseExecutor,
   record: PickupAddressCheckRecord,
 ): Promise<StorePickupAddressResult> {
   return database.transaction(async (transaction) => {
@@ -228,7 +256,7 @@ export async function recordPickupAddressCheck(
 
 /** A store that sells no supplier yet has nothing to check: its old verdict goes. */
 export async function clearPickupAddressCheck(
-  database: Database,
+  database: DatabaseExecutor,
   storeConnectionId: string,
 ): Promise<void> {
   await database

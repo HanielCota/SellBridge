@@ -1,8 +1,9 @@
+import type { Transaction } from "@sellbridge/database";
 import {
   clearPickupAddressCheck,
-  findPickupAddressCheckTarget,
   type PickupAddressCheckTarget,
   recordPickupAddressCheck,
+  withPickupAddressCheckTarget,
 } from "@sellbridge/database/repositories";
 import {
   readMercadoLivreAccountAddresses,
@@ -31,21 +32,27 @@ const CHECK_DEADLINE_MILLISECONDS = 5000;
 /** A store checked this recently answers with its verdict: repeated taps spend no marketplace quota. */
 const RECHECK_INTERVAL_MILLISECONDS = 15_000;
 
+/** Keep the store lock short when a marketplace is slow. A later check may try again. */
+const pickupRetry = { timeoutMilliseconds: 3_000, retries: 0 };
+const pickupShopeeConfig = { ...shopeeApiConfig, retry: pickupRetry };
+const pickupMercadoLivreConfig = { ...mercadoLivreApiConfig, retry: pickupRetry };
+
 function callsFor(credentials: StoreCredentials): PickupAddressCalls {
   return {
-    readShopeeAddresses: async () => readShopeeShopAddresses(shopeeApiConfig, credentials),
+    readShopeeAddresses: async () => readShopeeShopAddresses(pickupShopeeConfig, credentials),
     makeShopeePickupAndReturn: async (addressId) =>
-      setShopeePickupAndReturnAddress(shopeeApiConfig, credentials, addressId),
+      setShopeePickupAndReturnAddress(pickupShopeeConfig, credentials, addressId),
     readMercadoLivreAddresses: async () =>
-      readMercadoLivreAccountAddresses(mercadoLivreApiConfig, credentials),
+      readMercadoLivreAccountAddresses(pickupMercadoLivreConfig, credentials),
   };
 }
 
 async function checkTarget(
+  transaction: Transaction,
   target: PickupAddressCheckTarget,
 ): Promise<StorePickupAddressResult | null> {
   if (target.suppliers.length === 0) {
-    await clearPickupAddressCheck(database, target.id);
+    await clearPickupAddressCheck(transaction, target.id);
     return null;
   }
   const verdict = await judgeStorePickupAddress(
@@ -55,7 +62,7 @@ async function checkTarget(
       accessToken: tokenCipher.decrypt(target.accessTokenEnc),
     }),
   );
-  const result = await recordPickupAddressCheck(database, {
+  const result = await recordPickupAddressCheck(transaction, {
     storeConnectionId: target.id,
     ...verdict,
     now: new Date(),
@@ -75,14 +82,20 @@ async function checkTarget(
  */
 export async function checkPickupAddressAfterChange(
   storeConnectionId: string,
-  tenantId: string | null,
+  tenantId: string,
 ): Promise<void> {
   try {
-    const target = await findPickupAddressCheckTarget(database, storeConnectionId, tenantId);
-    if (target === null || !checksPickupAddress(target.marketplace)) {
-      return;
-    }
-    await withDeadline(checkTarget(target), CHECK_DEADLINE_MILLISECONDS, "Endereço de coleta");
+    await withDeadline(
+      withPickupAddressCheckTarget(
+        database,
+        storeConnectionId,
+        tenantId,
+        async (transaction, target) =>
+          checksPickupAddress(target.marketplace) ? await checkTarget(transaction, target) : null,
+      ),
+      CHECK_DEADLINE_MILLISECONDS,
+      "Endereço de coleta",
+    );
   } catch (error) {
     logger.warn("store.pickup_address_after_change_failed", { storeConnectionId, error });
   }
@@ -98,17 +111,30 @@ export async function recheckPickupAddressForTenant(
   tenantId: string,
   storeConnectionId: string,
 ): Promise<StorePickupAddressResult> {
-  const target = await findPickupAddressCheckTarget(database, storeConnectionId, tenantId);
-  if (target === null || !checksPickupAddress(target.marketplace)) {
+  const checked = await withPickupAddressCheckTarget(
+    database,
+    storeConnectionId,
+    tenantId,
+    async (transaction, target) => {
+      if (!checksPickupAddress(target.marketplace)) return null;
+      const last = target.lastCheck;
+      const supplierId = target.suppliers.length === 1 ? target.suppliers[0]?.id : null;
+      if (
+        last !== null &&
+        target.suppliers.length > 0 &&
+        last.supplierId === supplierId &&
+        Date.now() - last.checkedAt.getTime() < RECHECK_INTERVAL_MILLISECONDS
+      ) {
+        return { result: last.result };
+      }
+      return { result: await checkTarget(transaction, target) };
+    },
+  );
+  if (checked === null) {
     throw notFoundError("Esta loja está desconectada. Vá em Lojas e toque em Reconectar.");
   }
-  const last = target.lastCheck;
-  if (last !== null && Date.now() - last.checkedAt.getTime() < RECHECK_INTERVAL_MILLISECONDS) {
-    return last.result;
-  }
-  const result = await checkTarget(target);
-  if (result === null) {
+  if (checked.result === null) {
     throw notFoundError("Esta loja ainda não tem fornecedor. Escolha um fornecedor para ela.");
   }
-  return result;
+  return checked.result;
 }

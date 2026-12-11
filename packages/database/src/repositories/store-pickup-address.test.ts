@@ -14,6 +14,7 @@ import {
   nextPickupAddressCheck,
   type PickupAddressLastCheck,
   recordPickupAddressCheck,
+  withPickupAddressCheckTarget,
 } from "./store-pickup-address.ts";
 import { upsertStoreConnection } from "./stores.ts";
 
@@ -127,6 +128,24 @@ async function createStore() {
 }
 
 describe("pickup address checks", () => {
+  it("holds the store row lock while the marketplace check uses its supplier list", async () => {
+    const storeId = await createStore();
+    const checked = await withPickupAddressCheckTarget(
+      database,
+      storeId,
+      tenants.tenantA,
+      async (_transaction, target) => {
+        await expect(
+          database.execute(
+            sql`select id from store_connections where id = ${storeId} for update nowait`,
+          ),
+        ).rejects.toMatchObject({ cause: { code: "55P03" } });
+        return target.suppliers.map(({ id }) => id);
+      },
+    );
+    expect(checked).toEqual([supplier.supplierId]);
+  });
+
   it("finds the store with its supplier's address, only for its own tenant", async () => {
     const storeId = await createStore();
 

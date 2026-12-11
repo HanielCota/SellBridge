@@ -85,6 +85,39 @@ describe("judgeStorePickupAddress on Shopee", () => {
     expect(verdict.result).toBe("missing");
   });
 
+  it("does not change another street or unit with the same CEP and number", async () => {
+    const makeShopeePickupAndReturn = vi.fn<PickupAddressCalls["makeShopeePickupAndReturn"]>(
+      async () => "changed",
+    );
+    const verdict = await judgeStorePickupAddress(
+      { marketplace: "shopee", suppliers: [supplier] },
+      calls({
+        readShopeeAddresses: async () => [
+          { ...warehouse, address: "Rua das Flores, 1500" },
+          { ...warehouse, address: "Avenida Afonso Pena, 1500 - Sala 12" },
+        ],
+        makeShopeePickupAndReturn,
+      }),
+    );
+    expect(verdict.result).toBe("missing");
+    expect(makeShopeePickupAndReturn).not.toHaveBeenCalled();
+  });
+
+  it("leaves duplicate address records for the reseller to mark", async () => {
+    const makeShopeePickupAndReturn = vi.fn<PickupAddressCalls["makeShopeePickupAndReturn"]>(
+      async () => "changed",
+    );
+    const verdict = await judgeStorePickupAddress(
+      { marketplace: "shopee", suppliers: [supplier] },
+      calls({
+        readShopeeAddresses: async () => [warehouse, { ...warehouse, addressId: 3 }],
+        makeShopeePickupAndReturn,
+      }),
+    );
+    expect(verdict.result).toBe("not_marked");
+    expect(makeShopeePickupAndReturn).not.toHaveBeenCalled();
+  });
+
   it("tells the reseller to flag it by hand when Shopee refuses the change", async () => {
     const verdict = await judgeStorePickupAddress(
       { marketplace: "shopee", suppliers: [supplier] },

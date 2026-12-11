@@ -10,7 +10,6 @@ import {
   judgeSellingAddress,
   type StorePickupAddressResult,
 } from "@sellbridge/shared/store-pickup-address";
-import { isSupplierAddress } from "@/features/fulfillment/shopee-pickup";
 
 /** The marketplace calls the check makes, so a test can answer them. */
 export interface PickupAddressCalls {
@@ -38,29 +37,62 @@ function servesPickupAndReturn(address: ShopeeShopAddress): boolean {
   return address.roles.includes("pickup") && address.roles.includes("return");
 }
 
-/** The supplier's address among the shop's, the one already serving pickup and return first. */
-function supplierShopAddress(
-  addresses: readonly ShopeeShopAddress[],
-  supplierAddress: NonNullable<PickupAddressSupplier["address"]>,
-): ShopeeShopAddress | null {
-  const matches = addresses.filter((address) => isSupplierAddress(address, supplierAddress));
-  return matches.find(servesPickupAndReturn) ?? matches[0] ?? null;
+function normalizedAddressText(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function normalizedStreet(street: string): string {
+  return normalizedAddressText(street)
+    .replace(/^av /, "avenida ")
+    .replace(/^r /, "rua ")
+    .replace(/^rod /, "rodovia ");
+}
+
+/** Only select an address whose street, number, CEP and complement can all be confirmed. */
+function matchesSupplierAddress(
+  place: ShopeeShopAddress,
+  supplier: NonNullable<PickupAddressSupplier["address"]>,
+): boolean {
+  const [street, numberAndComplement, ...rest] = place.address.split(",");
+  const [number, ...inlineComplement] = (numberAndComplement ?? "").split(/\s+-\s+/);
+  const zip = supplier.cep.replace(/\D/g, "");
+  const expectedNumber = normalizedAddressText(supplier.number);
+  return (
+    zip.length === 8 &&
+    zip === place.zipcode.replace(/\D/g, "") &&
+    street !== undefined &&
+    normalizedStreet(street) === normalizedStreet(supplier.street) &&
+    expectedNumber !== "" &&
+    normalizedAddressText(number ?? "") === expectedNumber &&
+    normalizedAddressText([...inlineComplement, ...rest].join(" ")) ===
+      normalizedAddressText(supplier.complement)
+  );
 }
 
 async function shopeeVerdict(
   supplier: PickupAddressSupplier & { address: NonNullable<PickupAddressSupplier["address"]> },
   calls: PickupAddressCalls,
 ): Promise<PickupAddressVerdict> {
-  const found = supplierShopAddress(await calls.readShopeeAddresses(), supplier.address);
-  if (found === null) {
+  const addresses = await calls.readShopeeAddresses();
+  const matches = addresses.filter((address) => matchesSupplierAddress(address, supplier.address));
+  const [found] = matches;
+  if (found === undefined) {
     return { result: "missing", supplierId: supplier.id, applied: false };
   }
-  if (servesPickupAndReturn(found)) {
+  if (matches.some(servesPickupAndReturn)) {
     return { result: "ready", supplierId: supplier.id, applied: false };
   }
+  if (matches.length > 1) {
+    return { result: "not_marked", supplierId: supplier.id, applied: false };
+  }
   try {
-    await calls.makeShopeePickupAndReturn(found.addressId);
-    return { result: "ready", supplierId: supplier.id, applied: true };
+    const result = await calls.makeShopeePickupAndReturn(found.addressId);
+    return { result: "ready", supplierId: supplier.id, applied: result === "changed" };
   } catch (error) {
     if (isRetryableError(error)) {
       throw error;
