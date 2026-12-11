@@ -230,6 +230,59 @@ describe("completePartnerShopeeConnection", () => {
     expect(response.headers.get("location")).toContain("reason=shop_in_other_account");
   });
 
+  it("tells the partner to finish the Shopee seller registration when Shopee asks for it", async () => {
+    const { marketplaceError } = await import("@sellbridge/marketplaces");
+    mocks.exchangeCode.mockRejectedValue(
+      marketplaceError("Falta terminar seu cadastro de vendedor na Shopee", {
+        retryable: false,
+        status: 403,
+        causes: ["error_kyc_auth"],
+      }),
+    );
+
+    const response = await completePartnerShopeeConnection(
+      callbackRequest("code=c&shop_id=99&state=state-1"),
+      PENDING,
+    );
+
+    expect(response.headers.get("location")).toContain("reason=seller_registration");
+    expect(mocks.insertPartnerDelivery).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        type: "store.connection_failed",
+        data: expect.objectContaining({ reason: "seller_registration" }),
+      }),
+    );
+  });
+
+  it("tells the partner the shop is banned when Shopee says so", async () => {
+    const { marketplaceError } = await import("@sellbridge/marketplaces");
+    mocks.exchangeCode.mockRejectedValue(
+      marketplaceError("shop banned", { retryable: false, status: 403, causes: ["shop_banned"] }),
+    );
+
+    const response = await completePartnerShopeeConnection(
+      callbackRequest("code=c&shop_id=99&state=state-1"),
+      PENDING,
+    );
+
+    expect(response.headers.get("location")).toContain("reason=shop_banned");
+  });
+
+  it("keeps the generic reason for a Shopee refusal it does not know", async () => {
+    const { marketplaceError } = await import("@sellbridge/marketplaces");
+    mocks.exchangeCode.mockRejectedValue(
+      marketplaceError("refused", { retryable: false, status: 403, causes: ["error_unknown"] }),
+    );
+
+    const response = await completePartnerShopeeConnection(
+      callbackRequest("code=c&shop_id=99&state=state-1"),
+      PENDING,
+    );
+
+    expect(response.headers.get("location")).toContain("reason=error");
+  });
+
   it("never connects twice with the same state", async () => {
     mocks.claimPartnerShopeeConnection.mockResolvedValue(null);
 

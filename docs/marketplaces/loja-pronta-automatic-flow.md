@@ -162,7 +162,8 @@ Loja Pronta screen.
   (`packages/marketplaces/src/shopee/oauth.ts`), and redirects to
   `returnUrl?connection=<connectionId>&result=connected` or `&result=failed&reason=<code>`.
   It never renders a SellBridge page. Reasons: `denied`, `expired`, `shop_in_other_account`,
-  `not_brazil`, `error`.
+  `not_brazil`, `seller_registration` (the student has not finished her seller registration in
+  the Shopee Seller Center), `shop_banned` (Shopee banned the shop), `error` (anything else).
 - Emits `store.connected` or `store.connection_failed`.
 - Errors: `404 subject_not_found`, `409 account_needs_support`.
 
@@ -254,7 +255,7 @@ Events and `data`:
 | `account.confirmed`       | `{ organizationId, confirmedAt }` (the owner of a linked account signed in once)                                                                                       |
 | `account.needs_support`   | `{ reason: "loja_pronta_email_in_other_area" \| "loja_pronta_cpf_ambiguous", supportTicketId }`                                                                        |
 | `store.connected`         | `{ connectionId, storeId, shopId, shopName, shopUrl }`                                                                                                                 |
-| `store.connection_failed` | `{ connectionId, reason: "denied" \| "expired" \| "shop_in_other_account" \| "not_brazil" \| "error" }`                                                                |
+| `store.connection_failed` | `{ connectionId, reason: "denied" \| "expired" \| "shop_in_other_account" \| "not_brazil" \| "seller_registration" \| "shop_banned" \| "error" }`                      |
 | `setup.product_published` | `{ setupId, productId, listingId, listingUrl, published: n, total: n }`                                                                                                |
 | `setup.product_failed`    | `{ setupId, productId, code, published: n, failed: n, total: n }` (`code` includes `no_stock`, `missing_attribute`, `marketplace_rejected`, `image_rejected`, `error`) |
 | `setup.completed`         | `{ setupId, published: n, failed: n, skipped: n, shopUrl }` (at least one product live)                                                                                |

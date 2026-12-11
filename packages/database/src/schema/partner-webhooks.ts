@@ -83,6 +83,8 @@ export const PARTNER_CONNECTION_FAILURES = [
   "expired",
   "shop_in_other_account",
   "not_brazil",
+  "seller_registration",
+  "shop_banned",
   "error",
 ] as const;
 export type PartnerConnectionFailure = (typeof PARTNER_CONNECTION_FAILURES)[number];
