@@ -10,17 +10,21 @@ import {
   suppliers,
 } from "../schema/index.ts";
 import { preparationHold } from "./shipment-timing.ts";
+import { parcelOutOfStock } from "./supplier-auto-accept.ts";
 
 /** What the history says when the printed label moves the parcel on by itself. */
 export const LABEL_PRINTED_READY_NOTE = "Etiqueta impressa: pronto para envio.";
 
 /**
- * Moves the order's parcels still being prepared to "ready": the label is printed, so the parcel
- * only waits for the pickup. A held parcel, or one of a sale not released, stays where it is,
- * as `updateShipment` would refuse it.
+ * Moves the supplier's labeled parcel to "ready" if it is still eligible for preparation.
  */
-async function moveLabeledParcelsToReady(transaction: Transaction, orderId: string) {
-  const parcels = await transaction
+async function moveLabeledParcelToReady(
+  transaction: Transaction,
+  orderId: string,
+  shipmentId: string,
+  now: Date,
+) {
+  const [parcel] = await transaction
     .select({ id: orderShipments.id })
     .from(orderShipments)
     .innerJoin(orders, eq(orders.id, orderShipments.orderId))
@@ -28,33 +32,34 @@ async function moveLabeledParcelsToReady(transaction: Transaction, orderId: stri
     .where(
       and(
         eq(orderShipments.orderId, orderId),
+        eq(orderShipments.id, shipmentId),
         inArray(orderShipments.status, ["accepted", "picking"]),
         notInArray(orders.status, [...BLOCKED_ORDER_STATUSES]),
         isNull(preparationHold),
+        sql`not ${parcelOutOfStock}`,
       ),
     );
-  if (parcels.length === 0) {
+  if (parcel === undefined) {
     return;
   }
-  const ids = parcels.map((parcel) => parcel.id);
   await transaction
     .update(orderShipments)
-    .set({ status: "ready", updatedAt: new Date() })
-    .where(inArray(orderShipments.id, ids));
-  await transaction.insert(shipmentEvents).values(
-    ids.map((shipmentId) => ({
-      shipmentId,
-      status: "ready" as const,
-      actor: SHIPMENT_ACTORS.sellbridge,
-      note: LABEL_PRINTED_READY_NOTE,
-    })),
-  );
+    .set({ status: "ready", updatedAt: now })
+    .where(eq(orderShipments.id, parcel.id));
+  await transaction.insert(shipmentEvents).values({
+    shipmentId: parcel.id,
+    status: "ready",
+    actor: SHIPMENT_ACTORS.sellbridge,
+    note: LABEL_PRINTED_READY_NOTE,
+  });
 }
 
 /** An order whose marketplace label was emitted, with the shipment id its barcode carries. */
 export interface PrintedLabelRecord {
   orderId: string;
   marketplaceShipmentId: string;
+  /** The authorized parcel when the supplier prints its label. */
+  supplierShipmentId?: string | undefined;
   /** The tracking code printed on the label (Shopee's barcode), when the marketplace gave one. */
   trackingCode?: string | null | undefined;
 }
@@ -71,8 +76,8 @@ function trackingCodeUpdate(label: PrintedLabelRecord) {
 /**
  * Records that the marketplace label of these orders was emitted now: the count goes up, the
  * time, the marketplace's shipment id and the label's tracking code are kept (the barcode check
- * reads them), and a "not released yet" mark clears. Read back as `supplierLabelState`. Parcels
- * still being prepared move to "ready" (Pronto para envio) by themselves.
+ * reads them), and a "not released yet" mark clears. Read back as `supplierLabelState`.
+ * Printing as a supplier also advances the authorized parcel to "ready" when eligible.
  */
 export async function recordLabelsPrinted(
   database: Database,
@@ -83,6 +88,18 @@ export async function recordLabelsPrinted(
     return;
   }
   await database.transaction(async (transaction) => {
+    // Lock orders before shipment rows, in a consistent order for concurrent batches.
+    await transaction
+      .select({ id: orders.id })
+      .from(orders)
+      .where(
+        inArray(
+          orders.id,
+          labels.map((label) => label.orderId),
+        ),
+      )
+      .orderBy(orders.id)
+      .for("update");
     // One order after the other: each one keeps its own marketplace shipment id.
     for (const label of labels) {
       await transaction
@@ -94,8 +111,17 @@ export async function recordLabelsPrinted(
           marketplaceShipmentId: label.marketplaceShipmentId,
           ...trackingCodeUpdate(label),
         })
-        .where(eq(orderShipments.orderId, label.orderId));
-      await moveLabeledParcelsToReady(transaction, label.orderId);
+        .where(
+          and(
+            eq(orderShipments.orderId, label.orderId),
+            label.supplierShipmentId === undefined
+              ? undefined
+              : eq(orderShipments.id, label.supplierShipmentId),
+          ),
+        );
+      if (label.supplierShipmentId !== undefined) {
+        await moveLabeledParcelToReady(transaction, label.orderId, label.supplierShipmentId, now);
+      }
     }
   });
 }
