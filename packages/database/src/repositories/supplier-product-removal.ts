@@ -114,7 +114,12 @@ export async function listRemovedSupplierProducts(
   pagination: Pagination,
 ) {
   const condition = and(eq(supplierProducts.supplierId, supplierId), isRemoved());
-  const [total] = await database.select({ value: count() }).from(supplierProducts).where(condition);
+  const [result] = await database
+    .select({ value: count() })
+    .from(supplierProducts)
+    .where(condition);
+  const total = result?.value ?? 0;
+  const page = Math.min(pagination.page, Math.max(1, Math.ceil(total / pagination.pageSize)));
   const items = await database
     .select({
       id: supplierProducts.id,
@@ -126,6 +131,6 @@ export async function listRemovedSupplierProducts(
     .where(condition)
     .orderBy(desc(supplierProducts.removedAt), asc(supplierProducts.id))
     .limit(pagination.pageSize)
-    .offset((pagination.page - 1) * pagination.pageSize);
-  return toPaginated(items, total?.value ?? 0, pagination);
+    .offset((page - 1) * pagination.pageSize);
+  return toPaginated(items, total, { ...pagination, page });
 }

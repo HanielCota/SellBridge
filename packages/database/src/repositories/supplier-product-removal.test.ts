@@ -186,6 +186,28 @@ describe("removeSupplierProduct", () => {
 });
 
 describe("restoreSupplierProduct", () => {
+  it("returns the previous page after restoring the only product on the last page", async () => {
+    const supplierId = await newSupplier();
+    const first = { supplierId, productId: await newProduct(supplierId) };
+    const last = { supplierId, productId: await newProduct(supplierId) };
+    await publishTestProduct(database, first.productId, [reseller]);
+    await publishTestProduct(database, last.productId, [reseller]);
+    await removeSupplierProduct(database, last, new Date("2026-12-09T12:00:00Z"));
+    await removeSupplierProduct(database, first, new Date("2026-12-10T12:00:00Z"));
+    const pagination = { page: 2, pageSize: 1 };
+    expect((await listRemovedSupplierProducts(database, supplierId, pagination)).items).toEqual([
+      expect.objectContaining({ id: last.productId }),
+    ]);
+
+    await restoreSupplierProduct(database, last);
+
+    expect(await listRemovedSupplierProducts(database, supplierId, pagination)).toMatchObject({
+      page: 1,
+      totalPages: 1,
+      items: [expect.objectContaining({ id: first.productId })],
+    });
+  });
+
   it("brings a deleted product back to the lists, still off sale", async () => {
     const supplierId = await newSupplier();
     const productId = await newProduct(supplierId);
