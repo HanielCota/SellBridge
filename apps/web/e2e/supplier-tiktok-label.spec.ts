@@ -194,5 +194,7 @@ test("um pedido do TikTok Shop sem envio organizado fica aguardando o canal", as
   await popup.close();
   await page.keyboard.press("Escape");
   await gotoHydrated(page, `/fornecedor/painel/pedidos?query=${encodeURIComponent(BUYER)}`);
-  await expect(page.getByText("Aguardando o canal").filter({ visible: true })).toBeVisible();
+  await expect(
+    page.getByText("Etiqueta ainda não liberada").filter({ visible: true }),
+  ).toBeVisible();
 });

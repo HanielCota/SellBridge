@@ -1,3 +1,4 @@
+import { MARKETPLACE_HOLD_REASONS } from "@sellbridge/shared/listing-pause-reasons";
 import { MAX_SENT_UNITS, showcaseMargin } from "@sellbridge/shared/marketplace-units";
 import { safetyMargin } from "@sellbridge/shared/stock-reservation";
 import { and, asc, eq, isNull, lt, lte, or, sql } from "drizzle-orm";
@@ -27,7 +28,7 @@ export interface TargetNeedingSync {
 }
 
 /**
- * Stock to show on the marketplace: zero while the reseller has the listing paused or the
+ * Stock to show on the marketplace: zero while the listing is paused in SellBridge or the
  * product can no longer be sold (inactive product or supplier), and never
  * the last `safetyUnits` sellable units (a buffer against counts that lag behind the shelf).
  * Shopee listings get `showcaseUnits` on top while real units remain (`marketplaceUnits`).
@@ -35,12 +36,24 @@ export interface TargetNeedingSync {
  * CASE would reach Postgres as text. The sum runs in bigint and stops at `MAX_SENT_UNITS`: in
  * integer, a huge shelf count overflowed and failed the whole batch.
  */
+/**
+ * A pause the marketplace holds keeps the units: zero would leave the item out of stock there
+ * once the marketplace releases it.
+ */
+function pausedInSellBridge() {
+  const holds = sql.join(
+    MARKETPLACE_HOLD_REASONS.map((reason) => sql`${reason}`),
+    sql`, `,
+  );
+  return sql`(${listingTargets.status} = 'paused' and coalesce(${listingTargets.pauseReason}, '') not in (${holds}))`;
+}
+
 function liveStock(units: SentStockUnits) {
   const margin = sql.raw(String(safetyMargin(units.safetyUnits)));
   const showcase = sql.raw(String(showcaseMargin(units.showcaseUnits)));
   const maxSent = sql.raw(String(MAX_SENT_UNITS));
   const realUnits = sql`greatest(${availableStock} - ${margin}, 0)`;
-  return sql<number>`case when ${listingTargets.status} = 'paused' or ${listingTargets.pauseRequested} or not ${listingSellable()} or not ${targetMatchesStoreSupplier()} then 0 when ${storeConnections.marketplace} = 'shopee' and ${realUnits} > 0 then least(${realUnits}::bigint + ${showcase}, ${maxSent})::integer else ${realUnits} end`.mapWith(
+  return sql<number>`case when ${pausedInSellBridge()} or ${listingTargets.pauseRequested} or not ${listingSellable()} or not ${targetMatchesStoreSupplier()} then 0 when ${storeConnections.marketplace} = 'shopee' and ${realUnits} > 0 then least(${realUnits}::bigint + ${showcase}, ${maxSent})::integer else ${realUnits} end`.mapWith(
     Number,
   );
 }

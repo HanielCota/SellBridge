@@ -272,6 +272,11 @@ export const supplierProducts = pgTable(
     reviewedAt: timestamp({ withTimezone: true }),
     /** User id of the admin who approved or rejected the product; no FK so audit outlives it. */
     reviewedBy: text(),
+    /**
+     * Set when the team deletes a product a reseller already listed or sold: it leaves every
+     * list but stays for the orders and listings that point to it, and the team can restore it.
+     */
+    removedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
     updatedAt: timestamp({ withTimezone: true })
       .defaultNow()
@@ -283,6 +288,11 @@ export const supplierProducts = pgTable(
     check(
       "supplier_products_rejection_reasons_check",
       sql`${table.reviewStatus} <> 'rejected' or jsonb_array_length(${table.rejectionReasons}) > 0`,
+    ),
+    /** A deleted product never sells: it stays off sale until the team restores it. */
+    check(
+      "supplier_products_removed_inactive_check",
+      sql`${table.removedAt} is null or ${table.active} = false`,
     ),
     uniqueIndex("supplier_products_sku_idx").on(table.supplierId, table.sku),
     index("supplier_products_supplier_idx").on(table.supplierId),

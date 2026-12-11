@@ -1,17 +1,27 @@
 import { randomUUID } from "node:crypto";
 import {
   createDeveloperApiKey,
+  createTicket,
   findOnboardingProfile,
   findPartnerAccount,
 } from "@sellbridge/database/repositories";
-import { member, tenantProfile } from "@sellbridge/database/schema";
+import { member, tenantProfile, tickets } from "@sellbridge/database/schema";
 import { createTestTenants, createTestUsers } from "@sellbridge/database/testing";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/server/database", () => import("@/testing/real-database"));
+vi.mock("@/lib/server/environment", () => ({
+  environment: { DATABASE_URL: process.env.DATABASE_URL, NODE_ENV: "test" },
+}));
 
 import { database } from "@/lib/server/database";
-import type { PartnerAccountDecision } from "./link-partner-account.server";
+import {
+  type LinkPartnerAccountSteps,
+  linkPartnerAccount,
+  type PartnerAccountDecision,
+} from "./link-partner-account.server";
+import { withPartnerAccountLock } from "./partner-account-lock.server";
 import { saveDecision } from "./partner-account-save.server";
 
 let users: Awaited<ReturnType<typeof createTestUsers>>;
@@ -49,11 +59,12 @@ function createdDecision(index: number, cpf: string): PartnerAccountDecision {
 const NEW_STUDENT = 0;
 const CPF_TAKEN = 1;
 const OTHER_ACCOUNT = 2;
+const SUPPLIER = 3;
 
 beforeAll(async () => {
-  users = await createTestUsers(database, 3);
-  tenants = await createTestTenants(database, 3);
-  for (const index of [NEW_STUDENT, CPF_TAKEN, OTHER_ACCOUNT]) {
+  users = await createTestUsers(database, 4);
+  tenants = await createTestTenants(database, 4);
+  for (const index of [NEW_STUDENT, CPF_TAKEN, OTHER_ACCOUNT, SUPPLIER]) {
     await database.insert(member).values({
       id: randomUUID(),
       organizationId: at(tenants.ids, index),
@@ -100,5 +111,62 @@ describe("saveDecision", () => {
     const account = await findPartnerAccount(database, decision.subject);
     expect(profile.holder).toBeNull();
     expect(account?.outcome).toBe("created");
+  });
+  it("opens one support ticket when requests for the same supplier e-mail arrive together", async () => {
+    const supplierOrganizationId = at(tenants.ids, SUPPLIER);
+    const steps: LinkPartnerAccountSteps = {
+      findPartnerAccount: async (subject) => findPartnerAccount(database, subject),
+      findEmailAccountUse: async () => ({
+        userId: at(users.ids, SUPPLIER),
+        isStaff: false,
+        supplierOrganizationId,
+        sellerOrganizationId: null,
+        anyOrganizationId: supplierOrganizationId,
+      }),
+      findSellersByHolderCpf: async () => [],
+      isAdminEmail: () => false,
+      createStudentAccount: async () => {
+        throw new Error("A supplier e-mail never creates an account");
+      },
+      saveDecision,
+      discardStudentAccount: async () => undefined,
+      notifyLinkedByCpf: async () => undefined,
+      withDecisionLock: async (student, decide) => withPartnerAccountLock(student, decide),
+      openSupportTicket: async (ticket) => {
+        const { ticketId } = await createTicket(database, {
+          tenantId: ticket.organizationId,
+          userId: ticket.userId,
+          category: "account",
+          subject: "Compra da Loja Pronta precisa do suporte",
+          body: "Teste",
+          attachments: [],
+        });
+        return ticketId;
+      },
+    };
+    const purchase = {
+      subject: `lp_${randomUUID()}`,
+      email: "fornecedor@example.com",
+      name: "Maria Silva",
+      cpf: null,
+      developerApiKeyId: keyId,
+    };
+
+    const accounts = await Promise.all([
+      linkPartnerAccount(purchase, steps),
+      linkPartnerAccount(purchase, steps),
+      linkPartnerAccount(purchase, steps),
+    ]);
+
+    const opened = await database
+      .select({ id: tickets.id })
+      .from(tickets)
+      .where(eq(tickets.tenantId, supplierOrganizationId));
+    expect(opened).toHaveLength(1);
+    expect(accounts.map((account) => account.supportTicketId)).toEqual([
+      opened[0]?.id,
+      opened[0]?.id,
+      opened[0]?.id,
+    ]);
   });
 });

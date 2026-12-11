@@ -91,6 +91,7 @@ const EXPECTED_SCHEDULES = [
   [QUEUE_NAMES.ticketAutoClose, RETURN_DEADLINES_JOB_NAME, 15 * MINUTE_IN_MS],
   [QUEUE_NAMES.serverLogRetention, "prune-server-logs", HOUR_IN_MS],
   [QUEUE_NAMES.supplierApproval, "check-pending-suppliers", 15 * MINUTE_IN_MS],
+  [QUEUE_NAMES.supplierAutoAccept, "accept-released-shipments", MINUTE_IN_MS],
   [QUEUE_NAMES.tokenRefresh, "refresh-expiring-tokens", 10 * MINUTE_IN_MS],
   [QUEUE_NAMES.shipmentTracking, "track-shipments", 30 * MINUTE_IN_MS],
   [QUEUE_NAMES.orderCheck, ORDER_CHECK_DISPATCH_JOB, ORDER_CHECK_DISPATCH_INTERVAL_IN_MS],

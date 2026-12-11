@@ -51,11 +51,12 @@ export function shipmentStatusLabel(
 }
 
 /**
- * The status as the supplier reads it on its own screens: a forwarded parcel waits for them, so
- * "Aguardando fornecedor" would point at themselves.
+ * The status as the supplier reads it on its own screens. SellBridge accepts a paid, released
+ * parcel by itself, so one still forwarded waits for its release (payment, account or stock),
+ * not for the supplier.
  */
 export function supplierShipmentStatusLabel(status: FulfillmentStatus): string {
-  return status === "forwarded" ? "Aguardando seu aceite" : FULFILLMENT_LABELS[status];
+  return status === "forwarded" ? "Aguardando liberação" : FULFILLMENT_LABELS[status];
 }
 
 /** The status the order list stresses: a paid order nobody sent to the supplier yet. */

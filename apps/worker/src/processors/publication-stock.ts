@@ -7,6 +7,7 @@ import {
 } from "@sellbridge/database/repositories";
 import { isMarketplaceListingEndedError } from "@sellbridge/marketplaces";
 import { unavailableReason } from "@sellbridge/shared/catalog-availability";
+import { isMarketplaceHold } from "@sellbridge/shared/listing-pause-reasons";
 import { userMessageOr } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { marketplaceUnits } from "@sellbridge/shared/marketplace-units";
@@ -43,9 +44,17 @@ export function unitsToSend(row: TargetForPublishing, settings: SentUnitsSetting
   });
 }
 
+/** On the air, or paused only by the marketplace itself, which keeps its units. */
+function sellsOnMarketplace(target: TargetForPublishing["target"]): boolean {
+  if (target.status === "published") {
+    return true;
+  }
+  return target.status === "paused" && isMarketplaceHold(target.pauseReason);
+}
+
 function liveUnits(row: TargetForPublishing, settings: SentUnitsSettings) {
   if (
-    row.target.status !== "published" ||
+    !sellsOnMarketplace(row.target) ||
     row.target.pauseRequested ||
     row.store.status !== "connected"
   )

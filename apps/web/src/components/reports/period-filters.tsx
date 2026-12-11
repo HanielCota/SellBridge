@@ -39,7 +39,7 @@ import {
 const ALL_STORES = "__all__";
 
 /** The periods' names, as the menu and its button show them. */
-const SEGMENT_LABELS: Record<PeriodChoice, string> = {
+export const SEGMENT_LABELS: Record<PeriodChoice, string> = {
   all: "Tudo",
   today: "Hoje",
   "7d": "7 dias",

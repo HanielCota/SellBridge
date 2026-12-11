@@ -104,8 +104,8 @@ describe("waitsToBeForwarded", () => {
 });
 
 describe("supplierShipmentStatusLabel", () => {
-  it("tells the supplier a forwarded parcel waits for its own acceptance", () => {
-    expect(supplierShipmentStatusLabel("forwarded")).toBe("Aguardando seu aceite");
+  it("tells the supplier a forwarded parcel waits for its release, not for an accept", () => {
+    expect(supplierShipmentStatusLabel("forwarded")).toBe("Aguardando liberação");
   });
 
   it("keeps the shared word for the later steps", () => {

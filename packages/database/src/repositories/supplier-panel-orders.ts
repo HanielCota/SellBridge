@@ -1,7 +1,8 @@
 import type { PreparationHold } from "@sellbridge/shared/receiving-rules";
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
-import { supplierLabelState } from "@sellbridge/shared/supplier-order-labels";
+import { isLabelMarketplace, supplierLabelState } from "@sellbridge/shared/supplier-order-labels";
 import { describeQueueEntry } from "@sellbridge/shared/supplier-panel-orders";
+import type { SupplierOrderSort } from "@sellbridge/shared/supplier-panel-orders-schema";
 import {
   isQueueTab,
   SUPPLIER_ORDER_TABS,
@@ -37,6 +38,7 @@ import {
   type SupplierShipmentFilters,
 } from "./supplier-panel-orders-sql.ts";
 import { hasUnreadStoreMessage } from "./supplier-order-messages.ts";
+import { parcelMarkedOutOfStock, parcelOutOfStock } from "./supplier-auto-accept.ts";
 
 export const SUPPLIER_ORDERS_PAGE_SIZE = 25;
 
@@ -44,6 +46,8 @@ export interface SupplierShipmentsQuery extends SupplierShipmentFilters {
   supplierId: string;
   tab: SupplierOrderTab;
   page: number;
+  /** Queue tabs only; history tabs always show the latest change first. */
+  sort?: SupplierOrderSort | undefined;
 }
 
 function tabFilter(tab: SupplierOrderTab, now: Date): SQL | undefined {
@@ -86,6 +90,9 @@ const rowColumns = {
   emailFailed,
   invoiceStatus,
   preparationHold,
+  outOfStock: parcelOutOfStock,
+  /** The supplier's own "Sem estoque" mark, which its "O item chegou" clears. */
+  markedOutOfStock: parcelMarkedOutOfStock,
   ...supplierTimingColumns,
 };
 
@@ -98,7 +105,10 @@ function shipmentsFrom(database: Database) {
     .innerJoin(storeConnections, eq(storeConnections.id, orders.storeConnectionId));
 }
 
-function orderFor(tab: SupplierOrderTab) {
+function orderFor(tab: SupplierOrderTab, sort: SupplierOrderSort = "deadline") {
+  if (isQueueTab(tab) && sort === "recent") {
+    return [desc(orders.orderedAt), asc(orderShipments.id)];
+  }
   if (isQueueTab(tab)) {
     return [
       sql`${queueDueAt} asc nulls last`,
@@ -111,15 +121,21 @@ function orderFor(tab: SupplierOrderTab) {
 
 type ShipmentRow = Awaited<ReturnType<ReturnType<typeof shipmentsFrom>["where"]>>[number];
 
+/** A marketplace label the system emits for this parcel and nobody printed yet. */
+function labelToPrint(row: { marketplace: string; splitOrder: boolean; labelPrintCount: number }) {
+  return isLabelMarketplace(row.marketplace) && !row.splitOrder && row.labelPrintCount === 0;
+}
+
 /** The row with its deadline-first reading and its problems, both from the shared domain. */
 function presentRow(row: ShipmentRow, now: Date) {
-  const entry = describeQueueEntry(row, now, row);
+  const entry = describeQueueEntry(row, now, { ...row, labelToPrint: labelToPrint(row) });
   const problems = supplierOrderProblems({
     overdue: entry.urgency === "overdue",
     emailFailed: row.emailFailed,
     orderStatus: row.orderStatus,
     invoiceStopped: row.invoiceStatus === "attention",
     preparationHold: row.preparationHold,
+    outOfStock: row.outOfStock,
   });
   const items = row.items.map(({ title, sku, quantity }) => ({ title, sku, quantity }));
   const labelState = supplierLabelState({ ...row, overdue: entry.urgency === "overdue" });
@@ -157,7 +173,7 @@ export async function listSupplierShipments(
   const page = Math.min(input.page, Math.max(1, totalPages));
   const rows = await shipmentsFrom(database)
     .where(filter)
-    .orderBy(...orderFor(input.tab))
+    .orderBy(...orderFor(input.tab, input.sort))
     .limit(SUPPLIER_ORDERS_PAGE_SIZE)
     .offset((page - 1) * SUPPLIER_ORDERS_PAGE_SIZE);
   return {

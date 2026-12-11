@@ -77,6 +77,7 @@ const reviewColumns = {
   submittedAt: null,
   reviewedAt: null,
   reviewedBy: null,
+  removedAt: null,
   fiscal: {},
   fiscalRequired: false,
   weightRequired: false,

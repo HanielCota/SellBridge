@@ -185,11 +185,11 @@ test("mixed parcels separate access and let the owner stop, restart and ship the
   );
   const [order] = await database.select().from(orders).where(eq(orders.id, orderId));
   expect(order?.status).toBe("paid");
-  for (const label of [
-    "Marcar como aceito",
-    "Marcar como em separação",
-    "Marcar como pronto para envio",
-  ]) {
+  // Forwarding the paid external parcel already accepted it for the supplier.
+  await expect(
+    supplier.getByRole("button", { name: "Marcar como aceito", exact: true }),
+  ).toHaveCount(0);
+  for (const label of ["Marcar como em separação", "Marcar como pronto para envio"]) {
     await supplier.getByRole("button", { name: label, exact: true }).click();
   }
   await supplier.getByLabel("Transportadora", { exact: true }).fill("External Carrier");

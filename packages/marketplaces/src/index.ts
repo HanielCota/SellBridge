@@ -96,4 +96,7 @@ export {
   type MarketplaceQuestionStatus,
 } from "./mercado-livre/questions.ts";
 export { parseMercadoLivreNotice, type MercadoLivreNotice } from "./mercado-livre/webhook.ts";
-export { readMercadoLivreItemEnding } from "./mercado-livre/item-state.ts";
+export {
+  readMercadoLivreItemState,
+  type MarketplaceItemState,
+} from "./mercado-livre/item-state.ts";

@@ -23,13 +23,55 @@ export type SupplierOrderTab = (typeof SUPPLIER_ORDER_TABS)[number];
 export const SUPPLIER_ORDER_TAB_LABELS: Record<SupplierOrderTab, string> = {
   todo: "A fazer",
   forwarded: "Aceitar",
-  accepted: "Separar",
+  accepted: "Imprimir etiqueta",
   picking: "Em separação",
-  ready: "Despachar",
+  ready: "Pronto para envio",
   problem: "Com problema",
   shipped: "Enviados",
   closed: "Encerrados",
 };
+
+/**
+ * The stages the supplier works through, shown as blocks: SellBridge accepts every paid order,
+ * so the first one is printing the label. "todo", "forwarded" and "picking" stay valid for old
+ * links but are not shown.
+ */
+export const SUPPLIER_ORDER_STAGES = [
+  "accepted",
+  "ready",
+  "shipped",
+] as const satisfies readonly SupplierOrderTab[];
+export type SupplierOrderStage = (typeof SUPPLIER_ORDER_STAGES)[number];
+
+/** Reachable from the stage row as smaller links: what needs a look, and the history. */
+export const SUPPLIER_ORDER_SIDE_TABS = [
+  "problem",
+  "closed",
+] as const satisfies readonly SupplierOrderTab[];
+
+/** The first stage, where the list opens when no tab is asked for. */
+export const DEFAULT_SUPPLIER_ORDER_TAB = "accepted" satisfies SupplierOrderTab;
+
+/**
+ * The tab a screen address opens: the old "Aceitar" and "Em separação" open the first stage,
+ * where their parcels now wait for the label. "A fazer" (every queue parcel) stays, for the links
+ * from the home and the reports.
+ */
+export function shownSupplierOrderTab(tab: SupplierOrderTab): SupplierOrderTab {
+  return tab === "forwarded" || tab === "picking" ? DEFAULT_SUPPLIER_ORDER_TAB : tab;
+}
+
+const STAGES_SEARCHED_IN_FULL: readonly SupplierOrderTab[] = ["accepted", "ready"];
+
+/**
+ * The tab a search runs in: from "Imprimir etiqueta" or "Pronto para envio" it looks through
+ * every order still in the supplier's hands ("A fazer"), so a buyer's order is found whichever of
+ * the two stages it is in. Enviados, Com problema and Encerrados keep their own search.
+ */
+export function tabForSearch(tab: SupplierOrderTab, query: string | undefined): SupplierOrderTab {
+  if (query === undefined || query.trim() === "") return tab;
+  return STAGES_SEARCHED_IN_FULL.includes(tab) ? "todo" : tab;
+}
 
 /** Parcels settled for the supplier: nothing more to do, kept for the history. */
 export const SUPPLIER_CLOSED_STATUSES = [
@@ -43,7 +85,8 @@ export const SUPPLIER_CLOSED_STATUSES = [
 export const SUPPLIER_TAB_STATUSES: Record<SupplierOrderTab, readonly FulfillmentStatus[]> = {
   todo: SUPPLIER_QUEUE_STATUSES,
   forwarded: ["forwarded"],
-  accepted: ["accepted"],
+  // A parcel waiting for its payment, or one on the old separating step, still needs its label.
+  accepted: ["forwarded", "accepted", "picking"],
   picking: ["picking"],
   ready: ["ready"],
   problem: SUPPLIER_QUEUE_STATUSES,
@@ -62,7 +105,8 @@ export function isQueueTab(tab: SupplierOrderTab): boolean {
  * - `email_failed`: the order e-mail never reached the supplier (`noteSupplierEmailFailed`);
  * - `order_blocked`: the sale is not released for shipping (pending, cancelled or returned);
  * - `receiving_account`: the supplier must connect its receiving account before accepting;
- * - `invoice_stopped`: the NF-e stopped in the ERP and waits for the supplier.
+ * - `invoice_stopped`: the NF-e stopped in the ERP and waits for the supplier;
+ * - `out_of_stock`: an item is short in stock, or the supplier marked the parcel "Sem estoque".
  */
 export const SUPPLIER_ORDER_PROBLEMS = [
   "overdue",
@@ -70,6 +114,7 @@ export const SUPPLIER_ORDER_PROBLEMS = [
   "order_blocked",
   "receiving_account",
   "invoice_stopped",
+  "out_of_stock",
 ] as const;
 export type SupplierOrderProblem = (typeof SUPPLIER_ORDER_PROBLEMS)[number];
 
@@ -79,6 +124,7 @@ export const SUPPLIER_ORDER_PROBLEM_LABELS: Record<SupplierOrderProblem, string>
   order_blocked: "Venda não liberada",
   receiving_account: "Conta de recebimento não ligada",
   invoice_stopped: "Nota fiscal com problema",
+  out_of_stock: "Sem estoque",
 };
 
 /** What to do about each problem, said next to it instead of a bare red badge. */
@@ -88,7 +134,15 @@ export const SUPPLIER_ORDER_PROBLEM_HINTS: Record<SupplierOrderProblem, string> 
   order_blocked: "Não separe nem despache. Fale com o revendedor.",
   receiving_account: "Ligue sua conta em Recebimentos para aceitar o pedido.",
   invoice_stopped: "Abra o pedido para ver o que corrigir na nota.",
+  out_of_stock: "O revendedor vê o aviso no pedido. Quando o item chegar, avise pelo pedido.",
 };
+
+/**
+ * The note of the supplier's "Sem estoque" mark. The mark holds while it is the parcel's latest
+ * history entry: any later step or occurrence (the item arrived) clears it.
+ */
+export const SUPPLIER_OUT_OF_STOCK_NOTE =
+  "Sem estoque: o fornecedor avisou que não tem o item para enviar agora.";
 
 export interface ProblemSignals {
   overdue: boolean;
@@ -96,6 +150,8 @@ export interface ProblemSignals {
   orderStatus: string;
   invoiceStopped: boolean;
   preparationHold?: PreparationHold | null;
+  /** An item is short in stock, or the supplier marked the parcel "Sem estoque". */
+  outOfStock?: boolean;
 }
 
 /** Every problem a queue parcel has, the most serious first. */
@@ -108,8 +164,16 @@ export function supplierOrderProblems(signals: ProblemSignals): SupplierOrderPro
     // A sale not released needs no note: "Venda não liberada" already says what to do.
     invoice_stopped: signals.invoiceStopped && !blocked,
     email_failed: signals.emailFailed,
+    out_of_stock: signals.outOfStock === true && !blocked,
   };
   return (
-    ["order_blocked", "receiving_account", "overdue", "invoice_stopped", "email_failed"] as const
+    [
+      "order_blocked",
+      "out_of_stock",
+      "receiving_account",
+      "overdue",
+      "invoice_stopped",
+      "email_failed",
+    ] as const
   ).filter((problem) => found[problem]);
 }

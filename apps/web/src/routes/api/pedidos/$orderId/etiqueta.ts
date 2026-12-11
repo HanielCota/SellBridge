@@ -94,7 +94,7 @@ function formatOf(form: URLSearchParams | null): LabelFormat {
 async function labelRequest(
   request: Request,
   orderId: string,
-): Promise<{ tenantId: string; format: LabelFormat; form: URLSearchParams | null }> {
+): Promise<Omit<LabelOrder, "orderId">> {
   if (hasTokenInUrl(request)) {
     throw validationError("Abra a etiqueta pelo botão da página do pedido.");
   }
@@ -107,7 +107,12 @@ async function labelRequest(
   const token = tokenOf(form);
   if (token !== null) {
     const shipmentId = await tokenLabelShipmentId(token, orderId);
-    return { tenantId: await shipmentTenantId(shipmentId), format, form };
+    return {
+      tenantId: await shipmentTenantId(shipmentId),
+      supplierShipmentId: shipmentId,
+      format,
+      form,
+    };
   }
 
   // Private forms can suppress Origin. Fetch Metadata still identifies same-origin submissions.
@@ -118,7 +123,12 @@ async function labelRequest(
   const panelIds = panelLabelIds(form);
   if (panelIds !== null) {
     const shipmentId = await panelLabelShipmentId(request, orderId, panelIds);
-    return { tenantId: await shipmentTenantId(shipmentId), format, form };
+    return {
+      tenantId: await shipmentTenantId(shipmentId),
+      supplierShipmentId: shipmentId,
+      format,
+      form,
+    };
   }
 
   if (form?.get("solicitar") === "revenda") {
@@ -131,14 +141,19 @@ async function labelRequest(
  * The label of an order allowed to see it, recorded on its parcel: emitted, or not released by
  * the marketplace yet. The supplier's list reads these records as the label's state.
  */
-async function recordedLabel(tenantId: string, orderId: string, ask: LabelAsk) {
+async function recordedLabel({ tenantId, orderId, supplierShipmentId }: LabelOrder, ask: LabelAsk) {
   const label = await recordingLabelWait(orderId, async () =>
     loadMarketplaceLabel(tenantId, orderId, ask),
   );
   await keepLabelRecord(
     async () =>
       await recordLabelsPrinted(database, [
-        { orderId, marketplaceShipmentId: label.shipmentId, trackingCode: label.trackingNumber },
+        {
+          orderId,
+          supplierShipmentId,
+          marketplaceShipmentId: label.shipmentId,
+          trackingCode: label.trackingNumber,
+        },
       ]),
   );
   return label;
@@ -264,15 +279,16 @@ interface LabelOrder {
   readonly orderId: string;
   readonly format: LabelFormat;
   readonly form: URLSearchParams | null;
+  readonly supplierShipmentId?: string;
 }
 
 async function labelResponse(request: Request, labelOrder: LabelOrder): Promise<Response> {
-  const { tenantId, orderId, format, form } = labelOrder;
+  const { format, form } = labelOrder;
   const step = await pickupOrPage(request, labelOrder);
   if (step instanceof Response) {
     return step;
   }
-  const label = await recordedLabel(tenantId, orderId, {
+  const label = await recordedLabel(labelOrder, {
     format,
     allowGeneration: request.method === "POST",
     pickup: step.pickup,
@@ -345,8 +361,8 @@ async function labelOrWaitingPage(request: Request, labelOrder: LabelOrder): Pro
 async function handleLabel(request: Request, orderId: string) {
   try {
     const validOrderId = z.uuid().parse(orderId);
-    const { tenantId, format, form } = await labelRequest(request, validOrderId);
-    return await labelOrWaitingPage(request, { tenantId, orderId: validOrderId, format, form });
+    const input = await labelRequest(request, validOrderId);
+    return await labelOrWaitingPage(request, { ...input, orderId: validOrderId });
   } catch (error) {
     const statuses: Partial<Record<string, number>> = {
       UNAUTHORIZED: 401,

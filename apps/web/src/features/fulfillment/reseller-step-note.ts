@@ -2,7 +2,6 @@ import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
 
 /** The supplier's steps a reseller may record for them, when the supplier did not mark it here. */
 const RESELLER_STEP_NOTES: Partial<Record<FulfillmentStatus, string>> = {
-  accepted: "Use só se o fornecedor já te confirmou que aceitou o pedido e não marcou aqui.",
   picking: "Use só se o fornecedor já te confirmou que começou a separar e não marcou aqui.",
   ready: "Use só se o fornecedor já te confirmou que o pedido está embalado e não marcou aqui.",
   shipped: "Use só se o fornecedor já te confirmou que despachou o pedido e não marcou aqui.",

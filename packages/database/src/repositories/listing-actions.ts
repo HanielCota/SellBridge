@@ -28,6 +28,7 @@ import {
 import type { BillingRules } from "@sellbridge/shared/billing";
 import { assertBillingCapacity } from "./billing.ts";
 import { availabilityColumns } from "./listing-overview.ts";
+import { noMarketplaceHold } from "./sql/marketplace-hold.ts";
 import { productWeightGrams } from "./sql/product-weight.ts";
 import { targetMatchesStoreSupplier } from "./sql/store-supplier-match.ts";
 import { shareLockListingSources } from "./lock-product-source.ts";
@@ -140,6 +141,7 @@ export async function setListingsPaused(
           eq(listingTargets.status, transition.from),
           // A shop moved to another supplier keeps those listings paused.
           paused ? undefined : targetMatchesStoreSupplier(),
+          paused ? undefined : noMarketplaceHold(),
           targetOnLinkedStore(),
         ),
       )

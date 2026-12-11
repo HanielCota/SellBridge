@@ -29,6 +29,7 @@ import {
   DISPATCHED_FULFILLMENT_STATUSES,
   DELIVERY_CONFIRMED_BY,
   FULFILLMENT_NEXT,
+  type FulfillmentStatus,
   type forwardOrderSchema,
   SETTLED_FULFILLMENT_STATUSES,
   SHIPMENT_ACTORS,
@@ -571,6 +572,11 @@ async function assertRoomForNote(transaction: Transaction, shipmentId: string) {
   }
 }
 
+/** The supplier's "Pronto" skips separating: since auto-accept it is no step of its own. */
+function isReadyFromAccept(current: FulfillmentStatus, next: FulfillmentStatus): boolean {
+  return current === "accepted" && next === "ready";
+}
+
 async function writeShipmentStatus(
   transaction: Transaction,
   shipment: typeof orderShipments.$inferSelect,
@@ -583,6 +589,7 @@ async function writeShipmentStatus(
   if (
     input.status !== shipment.status &&
     FULFILLMENT_NEXT[shipment.status] !== input.status &&
+    !isReadyFromAccept(shipment.status, input.status) &&
     !(
       input.status === "cancelled" &&
       !DISPATCHED_FULFILLMENT_STATUSES.includes(shipment.status) &&

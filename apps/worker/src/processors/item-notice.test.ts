@@ -18,7 +18,7 @@ const DELETED_REASON = "Este anúncio foi excluído no Mercado Livre e saiu do a
 const environment = createWorkerTestEnvironment();
 const { database, cipher } = environment;
 const acquireRateLimit = vi.fn<(key: string) => Promise<void>>();
-const readItemEnding = vi.fn<NonNullable<NoticeReaders["readItemEnding"]>>();
+const readItemState = vi.fn<NonNullable<NoticeReaders["readItemState"]>>();
 const readers: NoticeReaders = {
   parseNotice: (_marketplace, topic, rawPayload) => parseMercadoLivreNotice(topic, rawPayload),
   readShipmentOrders: vi.fn<NoticeReaders["readShipmentOrders"]>(),
@@ -37,7 +37,7 @@ function webhookProcessor(noticeReaders: NoticeReaders) {
   });
 }
 
-const processWebhook = webhookProcessor({ ...readers, readItemEnding });
+const processWebhook = webhookProcessor({ ...readers, readItemState });
 
 let tenants: Awaited<ReturnType<typeof createTestTenants>>;
 let catalog: Awaited<ReturnType<typeof createTestProduct>>;
@@ -76,7 +76,7 @@ afterAll(async () => {
 
 beforeEach(() => {
   acquireRateLimit.mockReset();
-  readItemEnding.mockReset();
+  readItemState.mockReset();
   acquireRateLimit.mockResolvedValue(undefined);
 });
 
@@ -130,16 +130,27 @@ async function target(targetId: string) {
   return row;
 }
 
+async function pause(targetId: string) {
+  const [row] = await database
+    .select({
+      status: schema.listingTargets.status,
+      pauseReason: schema.listingTargets.pauseReason,
+    })
+    .from(schema.listingTargets)
+    .where(eq(schema.listingTargets.id, targetId));
+  return row;
+}
+
 describe("items notification", () => {
   it("takes an item deleted on Mercado Livre off the air", async () => {
     const itemId = newItemId();
     const targetId = await publishedItem(itemId);
-    readItemEnding.mockResolvedValue(DELETED_REASON);
+    readItemState.mockResolvedValue({ kind: "ended", reason: DELETED_REASON });
 
     const outcome = await processWebhook(job(await itemNotice(itemId)));
 
     expect(outcome).toBe("item_ended");
-    expect(readItemEnding).toHaveBeenCalledWith(
+    expect(readItemState).toHaveBeenCalledWith(
       { externalShopId: shopId, accessToken: "ml-access-token" },
       itemId,
     );
@@ -149,7 +160,7 @@ describe("items notification", () => {
   it("keeps an item that is still selling on the air", async () => {
     const itemId = newItemId();
     const targetId = await publishedItem(itemId);
-    readItemEnding.mockResolvedValue(null);
+    readItemState.mockResolvedValue({ kind: "live" });
 
     const outcome = await processWebhook(job(await itemNotice(itemId)));
 
@@ -157,10 +168,62 @@ describe("items notification", () => {
     expect((await target(targetId))?.status).toBe("published");
   });
 
+  it("shows an item Mercado Livre put under review as paused with that reason", async () => {
+    const itemId = newItemId();
+    const targetId = await publishedItem(itemId);
+    readItemState.mockResolvedValue({ kind: "held", reason: "marketplace_review" });
+
+    const outcome = await processWebhook(job(await itemNotice(itemId)));
+
+    expect(outcome).toBe("item_held");
+    expect(await pause(targetId)).toEqual({ status: "paused", pauseReason: "marketplace_review" });
+  });
+
+  it("updates the hold reason and keeps it if the next state is unrecognized", async () => {
+    const itemId = newItemId();
+    const targetId = await publishedItem(itemId);
+    readItemState.mockResolvedValue({ kind: "held", reason: "marketplace_paused" });
+    await processWebhook(job(await itemNotice(itemId)));
+    readItemState.mockResolvedValue({ kind: "held", reason: "marketplace_review" });
+    await processWebhook(job(await itemNotice(itemId)));
+    readItemState.mockResolvedValue({ kind: "unchanged" });
+    expect(await processWebhook(job(await itemNotice(itemId)))).toBe("item_unchanged");
+    expect(await pause(targetId)).toEqual({ status: "paused", pauseReason: "marketplace_review" });
+  });
+
+  it("puts the item back on the air once Mercado Livre sells it again", async () => {
+    const itemId = newItemId();
+    const targetId = await publishedItem(itemId);
+    readItemState.mockResolvedValue({ kind: "held", reason: "marketplace_paused" });
+    await processWebhook(job(await itemNotice(itemId)));
+    readItemState.mockResolvedValue({ kind: "live" });
+
+    const outcome = await processWebhook(job(await itemNotice(itemId)));
+
+    expect(outcome).toBe("item_live");
+    expect(await pause(targetId)).toEqual({ status: "published", pauseReason: null });
+  });
+
+  it("keeps the reseller's own pause when Mercado Livre pauses or releases the item", async () => {
+    const itemId = newItemId();
+    const targetId = await publishedItem(itemId);
+    await database
+      .update(schema.listingTargets)
+      .set({ status: "paused", pauseRequested: true, pauseReason: "seller" })
+      .where(eq(schema.listingTargets.id, targetId));
+    readItemState.mockResolvedValue({ kind: "held", reason: "marketplace_paused" });
+    await processWebhook(job(await itemNotice(itemId)));
+    readItemState.mockResolvedValue({ kind: "live" });
+
+    await processWebhook(job(await itemNotice(itemId)));
+
+    expect(await pause(targetId)).toEqual({ status: "paused", pauseReason: "seller" });
+  });
+
   it("keeps the item on the air when Mercado Livre cannot be read now", async () => {
     const itemId = newItemId();
     const targetId = await publishedItem(itemId);
-    readItemEnding.mockRejectedValue(
+    readItemState.mockRejectedValue(
       marketplaceError("Mercado Livre fora do ar", { retryable: true, status: 503 }),
     );
 
@@ -175,7 +238,7 @@ describe("items notification", () => {
     const outcome = await processWebhook(job(await itemNotice(newItemId())));
 
     expect(outcome).toBe("item_outside_sellbridge");
-    expect(readItemEnding).not.toHaveBeenCalled();
+    expect(readItemState).not.toHaveBeenCalled();
   });
 
   it("only stores item notifications while items are not read", async () => {

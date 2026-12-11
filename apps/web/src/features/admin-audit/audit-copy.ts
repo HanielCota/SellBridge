@@ -38,6 +38,10 @@ const CATALOG_COPY: Readonly<Record<string, string>> = {
   "product.updated": "Editou o produto",
   "product.activated": "Ativou o produto",
   "product.deactivated": "Desativou o produto",
+  "product.published": "Publicou o rascunho do fornecedor",
+  "product.deleted": "Excluiu o produto de vez",
+  "product.removed": "Excluiu o produto (guardado por ter anúncios ou vendas)",
+  "product.restored": "Restaurou o produto excluído",
   "supplier.flag_applied": "Aplicou uma advertência ao fornecedor",
   "supplier.flag_revoked": "Retirou uma advertência do fornecedor",
 };

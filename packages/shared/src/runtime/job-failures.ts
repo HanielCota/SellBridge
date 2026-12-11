@@ -85,6 +85,8 @@ const FAILURE_REASONS: Readonly<Record<QueueName, string>> = {
     "A conferência das perguntas dos compradores no Mercado Livre falhou: perguntas novas podem não ter aparecido.",
   [QUEUE_NAMES.supplierApproval]:
     "A nova conferência dos fornecedores que esperam aprovação falhou: confira a fila de aprovação.",
+  [QUEUE_NAMES.supplierAutoAccept]:
+    "O aceite automático dos pedidos pagos falhou: pedidos podem ter ficado esperando o aceite.",
   [QUEUE_NAMES.buyerAddressCheck]:
     "A conferência do endereço de compra das lojas do Mercado Livre falhou.",
   [QUEUE_NAMES.deletedStorePause]:

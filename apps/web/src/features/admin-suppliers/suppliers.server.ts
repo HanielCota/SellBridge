@@ -9,7 +9,9 @@ import {
   listAdminSuppliers,
   listSupplierSellers,
   previewSupplierProductImport,
+  listRemovedSupplierProducts,
   reserveShortItems,
+  restoreSupplierProduct,
   saveAdminSupplier,
   saveAdminSupplierProduct,
   setAdminSupplierActive,
@@ -61,6 +63,15 @@ export async function loadAdminSupplier(supplierId: string) {
 
 export async function loadAdminProducts(input: AdminSupplierSearch & { supplierId: string }) {
   return await listAdminSupplierProducts(database, input.supplierId, input.query, input);
+}
+
+/** The supplier's products the team deleted but kept, for the "Excluídos" list. */
+export async function loadRemovedProducts(input: AdminSupplierSearch & { supplierId: string }) {
+  return await listRemovedSupplierProducts(database, input.supplierId, input);
+}
+
+export async function writeProductRestore(ref: { supplierId: string; productId: string }) {
+  await catalogWrite(async () => await restoreSupplierProduct(database, ref));
 }
 
 async function catalogWrite<TResult>(write: () => Promise<TResult>): Promise<TResult> {

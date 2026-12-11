@@ -89,7 +89,12 @@ export function useBulkListingActions(onDone?: () => void) {
     },
     onSuccess: async ({ changed, held }, { paused }) => {
       const stores = plural(changed, "loja", "lojas");
-      toast.success(paused ? `Pausado em ${stores}` : `Reativado em ${stores}`);
+      if (changed > 0) {
+        toast.success(paused ? `Pausado em ${stores}` : `Reativado em ${stores}`);
+      }
+      if (changed === 0 && held === 0) {
+        toast.info("Nenhuma publicação mudou de status.");
+      }
       if (held > 0) {
         toast.warning(heldBelowPriceFloor(held));
       }

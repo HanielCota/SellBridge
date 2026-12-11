@@ -187,8 +187,8 @@ export function ProblemList({ row }: { row: SupplierOrderRow }) {
 }
 
 /**
- * The row's one primary action. Accept, picking and ready are one click; shipping asks for the
- * tracking, so it opens the panel. A sale not released for shipping, or a parcel waiting for the
+ * The row's one action, outlined so the next-step bar keeps the screen's only green button.
+ * "Pronto" is one click; shipping asks for the tracking, so it opens the panel. A sale not released for shipping, or a parcel waiting for the
  * receiving account or the payment, offers none: its reason says why, and the order number still
  * opens the panel.
  */
@@ -219,7 +219,7 @@ export function RowAction({
   if (action.needsTracking) {
     return (
       <Hint label={SUPPLIER_NEXT_STEP_HINTS[action.status]} openOnTap={false}>
-        <Button size="sm" onClick={() => onOpen(row)}>
+        <Button size="sm" variant="outline" onClick={() => onOpen(row)}>
           {action.label}
         </Button>
       </Hint>
@@ -227,7 +227,7 @@ export function RowAction({
   }
   return (
     <Hint label={SUPPLIER_NEXT_STEP_HINTS[action.status]} openOnTap={false}>
-      <Button size="sm" disabled={pending} onClick={() => onAdvance(row)}>
+      <Button size="sm" variant="outline" disabled={pending} onClick={() => onAdvance(row)}>
         {pending ? "Salvando…" : action.label}
       </Button>
     </Hint>

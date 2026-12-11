@@ -43,12 +43,16 @@ function refusalReason(supplierId: string, error: unknown): string {
 }
 
 /** Keeps what the marketplace said of each order: label emitted, or not released yet. */
-async function recordBatch(batch: StoreLabelBatch): Promise<void> {
+async function recordBatch(
+  batch: StoreLabelBatch,
+  shipmentOf: (orderId: string) => string,
+): Promise<void> {
   const notReady = batch.refused
     .filter((item) => hasMarketplaceCause(item.error, LABEL_NOT_READY_CAUSE))
     .map((item) => item.orderId);
   const printed = batch.printed.map((label) => ({
     orderId: label.orderId,
+    supplierShipmentId: shipmentOf(label.orderId),
     marketplaceShipmentId: label.shipmentId,
     trackingCode: label.trackingNumber,
   }));
@@ -83,7 +87,7 @@ async function printStoreLabels(
       group.map((candidate) => candidate.orderId),
       ask,
     );
-    await recordBatch(batch);
+    await recordBatch(batch, shipmentOf);
     const results: LabelItemResult[] = [
       ...batch.printed.map((label) => ({
         shipmentId: shipmentOf(label.orderId),

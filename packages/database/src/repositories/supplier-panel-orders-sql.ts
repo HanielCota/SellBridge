@@ -39,6 +39,7 @@ import {
   supplierClockStartedAt,
 } from "./shipment-timing.ts";
 import { containsPattern } from "./sql/search-pattern.ts";
+import { parcelOutOfStock } from "./supplier-auto-accept.ts";
 
 /**
  * SQL twins of `shared/domain/supplier-panel-orders.ts`, so the queue can be sorted and paged by
@@ -104,12 +105,19 @@ export const invoiceStopped = sql<boolean>`exists (
 
 /**
  * A queue parcel past its time, not released for shipping, waiting for the supplier's receiving
- * account, whose e-mail never arrived or whose note stopped.
+ * account, whose e-mail never arrived, whose note stopped, or short in stock.
  */
 export function problemFilter(now: Date): SQL | undefined {
   return and(
     inArray(orderShipments.status, [...SUPPLIER_QUEUE_STATUSES]),
-    or(overdueAt(now), orderBlocked, emailFailed, invoiceStopped, waitsForReceivingAccount),
+    or(
+      overdueAt(now),
+      orderBlocked,
+      emailFailed,
+      invoiceStopped,
+      waitsForReceivingAccount,
+      parcelOutOfStock,
+    ),
   );
 }
 

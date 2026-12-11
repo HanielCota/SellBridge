@@ -370,7 +370,7 @@ export const SHIPMENT_DELAY_HINTS: Readonly<Record<string, string>> = {
 export const SUPPLIER_NEXT_STEP_HINTS: Readonly<Record<string, string>> = {
   accepted: "Confirma que você vai atender este pedido",
   picking: "Marca que você começou a separar o pedido",
-  ready: "Marca que o pedido está embalado e pronto para despachar",
+  ready: "Marca que o pedido está embalado e pronto para envio",
   shipped: "Abre o pedido para informar a transportadora e o rastreio",
 };
 

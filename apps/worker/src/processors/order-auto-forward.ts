@@ -1,5 +1,6 @@
 import type { Database } from "@sellbridge/database";
 import {
+  acceptReleasedShipments,
   autoForwardCandidate,
   type AutoForwardCandidate,
   forwardOrder,
@@ -131,6 +132,15 @@ async function notifySuppliers(
   });
 }
 
+/** A failed auto-accept never undoes the forward: the sweep accepts the parcel a minute later. */
+async function acceptForSuppliers(dependencies: AutoForwardDependencies, orderId: string) {
+  try {
+    await acceptReleasedShipments(dependencies.database, { orderId });
+  } catch (error) {
+    logger.error("order.auto_accept_failed", { orderId, error });
+  }
+}
+
 /** A failed notice never undoes the forward: it is logged for Problemas. */
 async function noticeReceivingAccountWaits(
   dependencies: AutoForwardDependencies,
@@ -177,6 +187,7 @@ export function createAutoForwardProcessor(dependencies: AutoForwardDependencies
     if (links === null) {
       return "not_eligible";
     }
+    await acceptForSuppliers(dependencies, orderId);
     await notifySuppliers(dependencies, candidate, links);
     await noticeReceivingAccountWaits(dependencies, links);
     logger.info("order.auto_forwarded", {

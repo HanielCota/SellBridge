@@ -44,16 +44,15 @@ function inHours(hours: number): string {
   return `${hours} ${hours === 1 ? "hora" : "horas"}`;
 }
 
-/**
- * Both deadlines in one unit, so they read side by side: days when both are whole days
- * ("1 dia", "3 dias"), hours otherwise ("12 horas" and "48 horas", not "12 horas" and "2 dias").
- */
-function deadlineSentence(acceptWithinHours: number, dispatchWithinHours: number): string {
-  const wholeDays =
-    acceptWithinHours % HOURS_PER_DAY === 0 && dispatchWithinHours % HOURS_PER_DAY === 0;
-  const format = wholeDays ? inDays : inHours;
-  return `Prazos: aceite em até ${format(acceptWithinHours)} e despache em até ${format(dispatchWithinHours)}, contados a partir deste e-mail.`;
+/** The dispatch time in days when it is a whole number of days ("2 dias"), in hours otherwise. */
+function deadlineSentence(dispatchWithinHours: number): string {
+  const format = dispatchWithinHours % HOURS_PER_DAY === 0 ? inDays : inHours;
+  return `Prazo: despache em até ${format(dispatchWithinHours)}, contado a partir deste e-mail.`;
 }
+
+/** SellBridge accepts a paid, released order for the supplier: there is no accept to do. */
+const AUTO_ACCEPT_SENTENCE =
+  "Você não precisa aceitar: o SellBridge aceita por você todo pedido pago e liberado para envio.";
 
 function itemLine(item: SupplierOrderItem): string {
   const sku = item.sku ? ` (${item.sku})` : "";
@@ -62,7 +61,7 @@ function itemLine(item: SupplierOrderItem): string {
 
 const PANEL_COPY = {
   where:
-    "O endereço de entrega e o pedido completo estão no seu painel. Lá você aceita, separa e informa o envio.",
+    "O endereço de entrega e o pedido completo estão no seu painel. Lá você imprime a etiqueta e informa o envio.",
   actionLabel: "Abrir no painel",
   footnote:
     "Este endereço foi cadastrado para receber os pedidos dos seus produtos no SellBridge. Entre com a conta do seu painel para ver o pedido.",
@@ -70,7 +69,7 @@ const PANEL_COPY = {
 
 const LINK_COPY = {
   where:
-    "O endereço de entrega está no link, junto com o pedido completo. Por ele você aceita, separa e informa o envio.",
+    "O endereço de entrega está no link, junto com o pedido completo. Por ele você separa e informa o envio.",
   invite:
     'Os pedidos vão passar a ficar só no painel do fornecedor. Abra o pedido e toque em "Criar meu acesso ao painel" para ver todos num lugar só.',
   actionLabel: "Abrir o pedido",
@@ -89,12 +88,13 @@ export function supplierOrderEmail(order: SupplierOrderEmailInput, appUrl: strin
   return renderActionEmail(
     {
       subject: `Novo pedido #${order.externalOrderId} para separar`,
-      preview: "Abra o pedido para aceitar e separar os itens.",
+      preview: "Abra o pedido para separar os itens e preparar o envio.",
       heading: `Pedido #${order.externalOrderId} para separar`,
       paragraphs: [
         "Uma loja que vende seus produtos pelo SellBridge recebeu este pedido:",
         ...order.items.map(itemLine),
-        deadlineSentence(order.acceptWithinHours, order.dispatchWithinHours),
+        AUTO_ACCEPT_SENTENCE,
+        deadlineSentence(order.dispatchWithinHours),
         ...where,
       ],
       actionLabel: copy.actionLabel,

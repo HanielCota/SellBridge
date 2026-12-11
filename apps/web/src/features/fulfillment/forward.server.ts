@@ -1,4 +1,5 @@
 import {
+  acceptReleasedShipments,
   forwardOrder,
   forwardRecipients,
   noteSupplierEmailFailed,
@@ -29,6 +30,15 @@ async function noticeReceivingAccountWaits(shipmentIds: readonly string[]): Prom
   }
 }
 
+/** A failed auto-accept never undoes the forward: the worker's sweep accepts it a minute later. */
+async function acceptForSuppliers(orderId: string): Promise<void> {
+  try {
+    await acceptReleasedShipments(database, { orderId });
+  } catch (error) {
+    logger.error("fulfillment.auto_accept_failed", { orderId, error });
+  }
+}
+
 /**
  * The reseller's forward, plus an e-mail with the link to every supplier that has an order
  * e-mail (item 21.b). The e-mail never undoes the forward: a failed one is noted in the parcel's
@@ -39,6 +49,7 @@ export async function forwardAndNotify(
   input: z.infer<typeof forwardOrderSchema>,
 ): Promise<ForwardedLink[]> {
   const links = await forwardOrder(database, tenantId, input);
+  await acceptForSuppliers(input.orderId);
   await noticeReceivingAccountWaits(links.map((link) => link.shipmentId));
   const recipients = await forwardRecipients(
     database,

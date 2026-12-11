@@ -1072,6 +1072,13 @@
       "when": 1796925554471,
       "tag": "0152_revoke_shared_passwords_on_existing_webhook_previews",
       "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1796988423069,
+      "tag": "0153_supplier_product_removal",
+      "breakpoints": true
     }
   ]
 }
