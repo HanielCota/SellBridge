@@ -96,7 +96,9 @@ test("cada loja vende os fornecedores escolhidos, adicionados e tirados depois",
   await expect(suppliers.getByRole("button", { name: "Tirar Rio Pet Atacado" })).toBeVisible();
   await suppliers.getByRole("button", { name: "Pronto" }).click();
   await expect(
-    storeRow(page, "Loja Beleza").getByText("BH Beauty Distribuidora e Rio Pet Atacado"),
+    storeRow(page, "Loja Beleza").getByText("BH Beauty Distribuidora e Rio Pet Atacado", {
+      exact: true,
+    }),
   ).toBeVisible();
 
   // Removing one shows what happens to its listings before it goes.
@@ -151,7 +153,9 @@ test("cada loja vende os fornecedores escolhidos, adicionados e tirados depois",
     addStore.getByRole("listitem").filter({ hasText: "Loja Beleza" }).getByText("Já vende"),
   ).toBeVisible();
   await expect(
-    storeRow(page, "Loja Beleza").getByText("Rio Pet Atacado e BH Beauty Distribuidora"),
+    storeRow(page, "Loja Beleza").getByText("Rio Pet Atacado e BH Beauty Distribuidora", {
+      exact: true,
+    }),
   ).toBeVisible();
 
   // A new shop connected from the supplier's link starts with it, without asking.
@@ -169,7 +173,7 @@ test("cada loja vende os fornecedores escolhidos, adicionados e tirados depois",
 
   await authorizeMockStore(page, "Loja Beleza Nova");
   await expect(
-    storeRow(page, "Loja Beleza Nova").getByText("BH Beauty Distribuidora"),
+    storeRow(page, "Loja Beleza Nova").getByText("BH Beauty Distribuidora", { exact: true }),
   ).toBeVisible();
 
   // The catalog of a shop with two suppliers shows both, and filters by one of them.
