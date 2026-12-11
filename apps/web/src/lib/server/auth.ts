@@ -46,7 +46,7 @@ import { type EmailAccount, emailDailyCapResetsAt } from "@sellbridge/shared/mai
 import { sendEmail } from "./mailer.ts";
 import { findFirstOrganizationId } from "./membership.ts";
 import { findVisitingStaff } from "./visiting-staff.ts";
-import { createProfileForNewUser, E_MAIL_SIGN_UP_PATH } from "./sign-up-profile.ts";
+import { afterUserCreated, E_MAIL_SIGN_UP_PATH, newUserFields } from "./sign-up-profile.ts";
 import { logger } from "@sellbridge/shared/logger";
 import { AppError, hasErrorCode } from "@sellbridge/shared/errors";
 import { teamInviteEmail } from "../../features/admin/team-invite-email.ts";
@@ -663,34 +663,27 @@ export const auth = betterAuth({
       afterDelete: async (user) => afterAccountDeletion(user),
     },
   },
+  session: {
+    additionalFields: {
+      // Marks sessions the Loja Pronta entry opened (`loja-pronta-bridge.server.ts`).
+      openedByPartnerBridge: {
+        type: "boolean",
+        required: false,
+        defaultValue: false,
+        input: false,
+      },
+    },
+  },
   hooks: { before: guardAccountRoutes, after: recordVisitEvents },
   databaseHooks: {
     user: {
       create: {
-        before: async (user, context) => {
-          const isAdmin = user.emailVerified && isAdminEmail(user.email);
-          const isEmailSignUp = context !== null && context.path === E_MAIL_SIGN_UP_PATH;
-          return {
-            data: {
-              ...user,
-              role: isAdmin ? "admin" : "user",
-              emailConfirmationRequired: isEmailSignUp,
-            },
-          };
-        },
+        before: async (user, context) => ({
+          data: { ...user, ...newUserFields(user, context, isAdminEmail) },
+        }),
         after: async (user, context) => {
-          if (context !== null && context.path === E_MAIL_SIGN_UP_PATH) {
-            await recordSignUpTerms(user.id, context.body);
-          }
-          const call =
-            context === null
-              ? null
-              : {
-                  path: context.path,
-                  body: context.body,
-                  getCookie: (name: string) => context.getCookie(name) ?? undefined,
-                };
-          await createProfileForNewUser(user, call, {
+          await afterUserCreated(user, context, {
+            recordSignUpTerms,
             createOrganization: createOrganizationForUser,
             setOrganizationKind: async (organizationId, kind) =>
               setOrganizationKind(database, organizationId, kind),

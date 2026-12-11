@@ -7,7 +7,14 @@ import {
 } from "@sellbridge/shared/shopee-attributes";
 import { and, asc, eq } from "drizzle-orm";
 import type { Database } from "../client.ts";
-import { listings, listingTargets, storeConnections, supplierProducts } from "../schema/index.ts";
+import {
+  listings,
+  listingTargets,
+  shopeeProductCategories,
+  storeConnections,
+  supplierProducts,
+} from "../schema/index.ts";
+import { findShopeeProductCategory } from "./shopee-product-categories.ts";
 
 /** The Shopee store a question is asked through, with the sealed token the caller opens. */
 export interface ShopeeQuestionStore {
@@ -23,6 +30,8 @@ export interface ShopeeQuestionSource {
   readonly imageUrls: readonly string[];
   readonly sheet: Readonly<Record<string, string>>;
   readonly answers: readonly ShopeeAttributeAnswer[];
+  /** The Shopee category the reseller picked for the product; null when Shopee suggests it. */
+  readonly categoryId: number | null;
   readonly store: ShopeeQuestionStore;
 }
 
@@ -59,10 +68,18 @@ export async function findListingShopeeQuestionSource(
       answers: listings.shopeeAttributeAnswers,
       productImageUrls: supplierProducts.imageUrls,
       sheet: supplierProducts.mercadoLivreAttributes,
+      categoryId: shopeeProductCategories.categoryId,
       store: storeColumns,
     })
     .from(listings)
     .innerJoin(supplierProducts, eq(supplierProducts.id, listings.supplierProductId))
+    .leftJoin(
+      shopeeProductCategories,
+      and(
+        eq(shopeeProductCategories.tenantId, listings.tenantId),
+        eq(shopeeProductCategories.supplierProductId, listings.supplierProductId),
+      ),
+    )
     .innerJoin(listingTargets, eq(listingTargets.listingId, listings.id))
     .innerJoin(storeConnections, eq(storeConnections.id, listingTargets.storeConnectionId))
     .where(
@@ -83,6 +100,7 @@ export async function findListingShopeeQuestionSource(
     imageUrls: row.listingImageUrls ?? row.productImageUrls,
     sheet: row.sheet,
     answers: storedAnswers(listingId, row.answers),
+    categoryId: row.categoryId,
     store: row.store,
   };
 }
@@ -115,7 +133,8 @@ export async function findProductShopeeQuestionSource(
   if (store === undefined || product === undefined) {
     return null;
   }
-  return { imageUrls: product.imageUrls, sheet: product.sheet, store };
+  const categoryId = await findShopeeProductCategory(database, tenantId, input.productId);
+  return { imageUrls: product.imageUrls, sheet: product.sheet, categoryId, store };
 }
 
 /** Keeps the reseller's answers on the listing, replacing earlier answers to the same attribute. */

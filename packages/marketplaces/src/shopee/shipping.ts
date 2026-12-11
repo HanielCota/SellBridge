@@ -1,6 +1,11 @@
 import { z } from "zod";
 import { logger } from "@sellbridge/shared/logger";
-import { LABEL_NOT_READY_CAUSE, hasMarketplaceCause, marketplaceError } from "../errors.ts";
+import {
+  LABEL_NOT_READY_CAUSE,
+  LABEL_WAIT_STEP_CAUSES,
+  hasMarketplaceCause,
+  marketplaceError,
+} from "../errors.ts";
 import type { StoreCredentials } from "../types.ts";
 import { requestShop, requestShopPdf, type ShopeeContext, type ShopRequest } from "./client.ts";
 import type { ShopeeEnvelope } from "./schemas.ts";
@@ -116,18 +121,24 @@ export interface ConfirmedPickup {
 /** Why a Shopee label waits: the pickup address must be confirmed before it is scheduled. */
 export const PICKUP_CONFIRMATION_CAUSE = "pickup_confirmation_needed";
 
-interface LabelRequest {
+export interface LabelRequest {
   context: ShopeeContext;
   store: StoreCredentials;
   parcel: { order_sn: string; package_number?: string };
 }
 
-function waitForLabel() {
+type LabelWaitStep = keyof typeof LABEL_WAIT_STEP_CAUSES;
+
+function waitForLabel(step: LabelWaitStep | null = null, shopeeAnswer?: string) {
   return marketplaceError(
     "A Shopee ainda está preparando a etiqueta. Tente de novo em instantes.",
     {
       retryable: true,
-      causes: [LABEL_NOT_READY_CAUSE],
+      causes:
+        step === null
+          ? [LABEL_NOT_READY_CAUSE]
+          : [LABEL_NOT_READY_CAUSE, LABEL_WAIT_STEP_CAUSES[step]],
+      issues: shopeeAnswer === undefined || shopeeAnswer.trim() === "" ? [] : [shopeeAnswer],
     },
   );
 }
@@ -141,13 +152,18 @@ function shopeeText(text: string | null | undefined) {
  * A wait Shopee reported without refusing anything (no tracking number yet, document still
  * processing): logged, since no refusal log tells support which step the label waits on.
  */
-function labelStillWaiting(step: string, request: LabelRequest, shopeeAnswer?: string | null) {
+function labelStillWaiting(
+  step: LabelWaitStep,
+  request: LabelRequest,
+  shopeeAnswer?: string | null,
+) {
+  const answer = shopeeText(shopeeAnswer);
   logger.warn("shopee.label_waiting", {
     step,
     orderSn: request.parcel.order_sn,
-    shopeeAnswer: shopeeText(shopeeAnswer),
+    shopeeAnswer: answer,
   });
-  return waitForLabel();
+  return waitForLabel(step, answer);
 }
 
 function documentFailed(request: LabelRequest, failMessage: string | null | undefined) {
@@ -289,8 +305,8 @@ function arrangement(parameters: z.output<typeof shippingParametersSchema>): Arr
     return { kind: "dropoff" };
   }
 
+  // A drop-off offered next to the pickup (`dropoff: { branch_list: null }`) does not stop it.
   if (
-    parameters.dropoff != null ||
     pickup == null ||
     pickup.some((field) => field !== "address_id" && field !== "pickup_time_id")
   ) {
@@ -501,14 +517,21 @@ async function untilDocumentReady(request: LabelRequest) {
   throw labelStillWaiting("document_processing", request);
 }
 
-/** A document READY to download: an earlier one, or a new one when none exists or it failed. */
-async function readyDocument(request: LabelRequest) {
+/**
+ * A document READY to download: an earlier one, or a new one when none exists or it failed.
+ * Renewing asks for a new one over a document Shopee left processing: the requester's way out
+ * when Shopee never finishes it.
+ */
+async function readyDocument(request: LabelRequest, renew: boolean): Promise<string | null> {
   const state = await documentState(request);
   if (state.kind === "ready") {
-    return;
+    return null;
+  }
+  if (state.kind === "processing" && !renew) {
+    throw labelStillWaiting("document_processing", request);
   }
   if (state.kind === "processing") {
-    throw labelStillWaiting("document_processing", request);
+    logger.warn("shopee.label_document_renewed", { orderSn: request.parcel.order_sn });
   }
   if (state.kind === "failed") {
     logger.warn("shopee.label_document_recreated", {
@@ -516,11 +539,13 @@ async function readyDocument(request: LabelRequest) {
       failMessage: shopeeText(state.failMessage),
     });
   }
-  await requestDocument(request);
+  const trackingNumber = await requestDocument(request);
   await untilDocumentReady(request);
+  return trackingNumber;
 }
 
-async function requestDocument(request: LabelRequest) {
+/** The new document's tracking number, the code its barcode carries. */
+async function requestDocument(request: LabelRequest): Promise<string> {
   const tracking = await callLogistics(request, {
     method: "GET",
     path: "/api/v2/logistics/get_tracking_number",
@@ -572,16 +597,43 @@ async function requestDocument(request: LabelRequest) {
   if (result.fail_error) {
     throw documentError(result.fail_error, result.fail_message);
   }
+  return tracking.tracking_number;
 }
 
-async function downloadDocument({ context, store, parcel }: LabelRequest) {
+/**
+ * The tracking number of a parcel whose document is ready, to keep on the order so a scan of the
+ * label finds it. Never fails the label: without it, the label still prints.
+ */
+async function labelTrackingNumber(request: LabelRequest): Promise<string | null> {
+  try {
+    const tracking = await callLogistics(request, {
+      method: "GET",
+      path: "/api/v2/logistics/get_tracking_number",
+      payload: "response",
+      schema: trackingSchema,
+      query: request.parcel,
+    });
+    const code = tracking.tracking_number?.trim() ?? "";
+    return code === "" ? null : code;
+  } catch (error) {
+    logger.warn("shopee.label_tracking_unread", { orderSn: request.parcel.order_sn, error });
+    return null;
+  }
+}
+
+/** One PDF with the READY documents of these parcels: Shopee takes up to 50, of one carrier. */
+export async function downloadDocuments(
+  context: ShopeeContext,
+  store: StoreCredentials,
+  parcels: readonly LabelRequest["parcel"][],
+) {
   try {
     return await requestShopPdf(context, {
       accessToken: store.accessToken,
       shopId: store.externalShopId,
       method: "POST",
       path: "/api/v2/logistics/download_shipping_document",
-      json: { shipping_document_type: PDF_DOCUMENT_TYPE, order_list: [parcel] },
+      json: { shipping_document_type: PDF_DOCUMENT_TYPE, order_list: parcels },
     });
   } catch (error) {
     throw isDownloadBusy(error) ? waitForLabel() : error;
@@ -645,27 +697,55 @@ export async function readShopeePickupOptions(
   return choice.kind === "pickup" ? choice : { kind: "not_needed" };
 }
 
+/** How a Shopee label is asked for: the pickup confirmed, and whether to renew its document. */
+export interface ShopeeLabelAsk {
+  readonly pickup?: ConfirmedPickup | undefined;
+  readonly renewDocument?: boolean | undefined;
+}
+
+/** A refusal Shopee means as "not yet" becomes the label wait the requester understands. */
+function asLabelWait(error: unknown) {
+  return labelWaitingCodes.some((code) => hasMarketplaceCause(error, code))
+    ? waitForLabel()
+    : error;
+}
+
+/** The order arranged when it must be, and its label document READY to download. */
+export async function preparedLabel(
+  context: ShopeeContext,
+  store: StoreCredentials,
+  orderId: string,
+  { pickup, renewDocument = false }: ShopeeLabelAsk = {},
+) {
+  const label = await labelOrder(context, store, orderId);
+  try {
+    if (label.needsArrangement) {
+      await arrangeShipping(label.request, pickup);
+    }
+    const created = await readyDocument(label.request, renewDocument);
+    const trackingNumber = created ?? (await labelTrackingNumber(label.request));
+    return { ...label, trackingNumber };
+  } catch (error) {
+    throw asLabelWait(error);
+  }
+}
+
 export async function getShopeeShippingLabel(
   context: ShopeeContext,
   store: StoreCredentials,
   orderId: string,
-  pickup?: ConfirmedPickup,
+  ask: ShopeeLabelAsk = {},
 ) {
-  const { order, item, request, needsArrangement } = await labelOrder(context, store, orderId);
+  const { order, item, request, trackingNumber } = await preparedLabel(
+    context,
+    store,
+    orderId,
+    ask,
+  );
   try {
-    if (needsArrangement) {
-      await arrangeShipping(request, pickup);
-    }
-
-    await readyDocument(request);
-
-    const bytes = await downloadDocument(request);
-    return { bytes, packageId: item?.package_number ?? order.order_sn };
+    const bytes = await downloadDocuments(context, store, [request.parcel]);
+    return { bytes, packageId: item?.package_number ?? order.order_sn, trackingNumber };
   } catch (error) {
-    if (labelWaitingCodes.some((code) => hasMarketplaceCause(error, code))) {
-      throw waitForLabel();
-    }
-
-    throw error;
+    throw asLabelWait(error);
   }
 }

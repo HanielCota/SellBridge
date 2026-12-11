@@ -4,6 +4,7 @@ import {
   DEVELOPER_SCOPE_LABELS,
   developerScopesSchema,
   knownDeveloperScopes,
+  PARTNER_SCOPES,
 } from "./scopes.ts";
 
 describe("developerScopesSchema", () => {
@@ -57,5 +58,11 @@ describe("DEFAULT_DEVELOPER_SCOPES", () => {
     expect(DEFAULT_DEVELOPER_SCOPES).not.toContain("links:create");
     expect(DEFAULT_DEVELOPER_SCOPES).not.toContain("buyers:personal");
     expect(DEFAULT_DEVELOPER_SCOPES).toContain("orders:read");
+  });
+
+  it("leaves every partner scope unticked", () => {
+    const ticked = DEFAULT_DEVELOPER_SCOPES.filter((scope) => PARTNER_SCOPES.includes(scope));
+
+    expect(ticked).toEqual([]);
   });
 });

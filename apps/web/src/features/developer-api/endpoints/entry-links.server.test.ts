@@ -37,6 +37,7 @@ function caller() {
 
 async function createLink(productIds: string[]) {
   return createDeveloperEntryLinkEndpoint.handle({
+    params: {},
     caller: caller(),
     body: { supplierId: SUPPLIER_ID, productIds },
     requestId: "request-1",

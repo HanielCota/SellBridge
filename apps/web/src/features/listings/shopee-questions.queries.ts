@@ -16,9 +16,10 @@ export const productShopeeQuestionsQueryOptions = (input: {
     retry: false,
   });
 
-export const listingShopeeQuestionsQueryOptions = (listingId: string) =>
+/** What Shopee asks for the refused publication, in the category being picked when given. */
+export const listingShopeeQuestionsQueryOptions = (listingId: string, categoryId?: number) =>
   queryOptions({
-    queryKey: ["shopee-questions", "listing", listingId],
-    queryFn: () => getListingShopeeQuestions({ data: { listingId } }),
+    queryKey: ["shopee-questions", "listing", listingId, categoryId ?? null],
+    queryFn: () => getListingShopeeQuestions({ data: { listingId, categoryId } }),
     retry: false,
   });

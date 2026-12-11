@@ -1,6 +1,10 @@
 import { logger } from "@sellbridge/shared/logger";
 import { isNoBrand, normalizedBrandWords } from "@sellbridge/shared/product-brand";
 import { readPackageMeasure } from "@sellbridge/shared/shipping-weight";
+import {
+  SHOPEE_CATEGORY_GONE_REFUSAL,
+  SHOPEE_NO_CATEGORY_REFUSAL,
+} from "@sellbridge/shared/shopee-attributes";
 import { z } from "zod";
 import { marketplaceError } from "../errors.ts";
 import {
@@ -11,6 +15,7 @@ import {
 } from "./attributes.ts";
 import type { PublishProductInput, StoreCredentials } from "../types.ts";
 import { chooseLeafBelow, type ShopeeCategory } from "./category-match.ts";
+import { searchLeafCategories, type ShopeeCategoryOption } from "./category-search.ts";
 import { requestShop, type ShopeeConfig, type ShopeeContext } from "./client.ts";
 import { createExpiringCache, type ExpiringCache } from "./expiring-cache.ts";
 
@@ -153,10 +158,7 @@ export async function recommendCategory(
   });
   const recommended = result?.category_id ?? [];
   if (recommended.length === 0) {
-    throw marketplaceError(
-      "A Shopee não encontrou uma categoria. Use um título que identifique o produto.",
-      { retryable: false, fixedBy: "title" },
-    );
+    throw marketplaceError(SHOPEE_NO_CATEGORY_REFUSAL, { retryable: false, fixedBy: "title" });
   }
 
   return firstLeafCategory(context, store, recommended, title);
@@ -277,6 +279,43 @@ async function firstLeafCategory(
     retryable: false,
     fixedBy: "title",
   });
+}
+
+function isLeaf(tree: CategoryTree, categoryId: number): boolean {
+  return tree.byId.get(categoryId)?.hasChildren === false;
+}
+
+/**
+ * The category the reseller picked, as publishing uses it. A category the kept tree lacks, or no
+ * longer has as a leaf, is checked once more against a fresh tree before the listing is refused.
+ */
+export async function chosenCategory(
+  context: ShopeeContext,
+  store: StoreCredentials,
+  categoryId: number,
+): Promise<ListingCategory> {
+  const kept = await readCategoryTree(context, store);
+  if (isLeaf(kept, categoryId)) {
+    return listingCategory(kept, categoryId);
+  }
+
+  catalogCacheOf(context).categoryTrees.forget(store.externalShopId);
+  const fresh = await readCategoryTree(context, store);
+  if (isLeaf(fresh, categoryId)) {
+    return listingCategory(fresh, categoryId);
+  }
+  logger.warn("shopee.chosen_category_gone", { categoryId });
+  throw marketplaceError(SHOPEE_CATEGORY_GONE_REFUSAL, { retryable: false });
+}
+
+/** The leaf categories whose names have every word the reseller typed. */
+export async function searchCategories(
+  context: ShopeeContext,
+  store: StoreCredentials,
+  text: string,
+): Promise<ShopeeCategoryOption[]> {
+  const tree = await readCategoryTree(context, store);
+  return searchLeafCategories(tree.categories, text);
 }
 
 /** The attributes Shopee knows for one leaf category, in Portuguese. */

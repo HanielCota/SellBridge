@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { EditPriceDialog } from "./edit-price-dialog";
 import { EditTitleDialog } from "./edit-title-dialog";
 import { needsShopeeAnswers, ShopeeAnswersButton } from "./shopee-answers-dialog";
+import { needsShopeeCategory, ShopeeCategoryButton } from "./shopee-category-dialog";
 import { FailedNotice } from "./failed-notice";
 import { ListingMenu } from "./listing-actions";
 import { ListingLinkButton } from "./listing-link-button";
@@ -166,7 +167,8 @@ function SupplierNotified({ notifiedAt }: { notifiedAt: Date }) {
 /**
  * The retry, plus what fixes the refusal: telling the supplier when its data is missing, or
  * "Corrigir título" when the title was refused. A Shopee question nothing answered gets
- * "Completar e publicar", which publishes again itself.
+ * "Completar e publicar", and a product Shopee found no category for gets "Escolher categoria";
+ * both publish again themselves.
  */
 function FailedActions({
   row,
@@ -178,6 +180,9 @@ function FailedActions({
   inNotice?: boolean;
 }) {
   const noticeButton = inNotice ? NOTICE_BUTTON : "";
+  if (needsShopeeCategory(row)) {
+    return <ShopeeCategoryButton listing={row} className={cn(NARROW_CARD_BUTTON, noticeButton)} />;
+  }
   if (needsShopeeAnswers(row)) {
     return <ShopeeAnswersButton listing={row} className={cn(NARROW_CARD_BUTTON, noticeButton)} />;
   }

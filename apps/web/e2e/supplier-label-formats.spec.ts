@@ -217,7 +217,9 @@ test("o fornecedor baixa a etiqueta em ZPL, de um pedido e em lote", async ({ pa
     .filter({ visible: true })
     .check();
   await page.getByRole("button", { name: "Imprimir etiquetas (1)" }).click();
-  await page.getByRole("menuitem", { name: /Em ZPL/ }).click();
+  const printDialog = page.getByRole("dialog");
+  await printDialog.getByRole("radio", { name: /Impressora Zebra/ }).check();
+  await printDialog.getByRole("button", { name: "Imprimir 1 etiqueta" }).click();
   await expect(page.getByText("1 etiqueta pronta")).toBeVisible();
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: `Baixar etiquetas Zebra · ${STORE_NAME} (1)` }).click();

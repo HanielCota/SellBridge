@@ -50,7 +50,11 @@ export async function createListingForTenant(
   return publishListing(tenantId, draft, storeIds);
 }
 
-export async function prepareListingForTenant(tenantId: string, command: CreateListingCommand) {
+export async function prepareListingForTenant(
+  tenantId: string,
+  command: CreateListingCommand,
+  checkStoreSuppliers = assertStoresSellSuppliers,
+) {
   const product = await getSellableCatalogProduct(database, command.productId, tenantId);
   // The batch and this flow share the rule: nothing is published that the supplier cannot ship.
   if (isOutOfStock(product.stock, environment.STOCK_SAFETY_UNITS)) {
@@ -58,7 +62,7 @@ export async function prepareListingForTenant(tenantId: string, command: CreateL
   }
   const draft = resolveListingDraft(product, command);
   const { storeIds, channels } = await assertConnectedStores(tenantId, command.storeConnectionIds);
-  await assertStoresSellSuppliers(tenantId, storeIds, [product.supplierId]);
+  await checkStoreSuppliers(tenantId, storeIds, [product.supplierId]);
   // Only a sale the stores may make is worth asking Mercado Livre about.
   const live = await readMercadoLivreRates(tenantId, { productId: product.id, storeIds });
   assertPriceKeepsMargin(

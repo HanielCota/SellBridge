@@ -8,3 +8,6 @@ allowBuilds:
   msgpackr-extract: false
   # Its postinstall only prints a donation message.
   tesseract.js: false
+overrides:
+  # 0.8.4 (07/12/2026) is younger than the 14 days a new version waits; @cantoo/pdf-lib takes ^0.8.2.
+  fflate: 0.8.3

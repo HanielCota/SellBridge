@@ -85,9 +85,11 @@ function ValidityField({
 function DeveloperKeyForm({
   onCreated,
   onCancel,
+  showPartnerScopes,
 }: {
   onCreated: (secret: string) => void;
   onCancel: () => void;
+  showPartnerScopes: boolean;
 }) {
   const { form, submitError } = useDeveloperKeyForm(onCreated);
   return (
@@ -111,6 +113,7 @@ function DeveloperKeyForm({
             value={field.state.value}
             errors={field.state.meta.errors}
             onChange={field.handleChange}
+            showPartnerScopes={showPartnerScopes}
           />
         )}
       </form.Field>
@@ -166,9 +169,11 @@ function SecretReveal({ secret }: { secret: string }) {
 export function CreateDeveloperKeyDialog({
   open,
   onOpenChange,
+  showPartnerScopes,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  showPartnerScopes: boolean;
 }) {
   const [secret, setSecret] = useState<string | null>(null);
   function handleOpenChange(next: boolean) {
@@ -198,7 +203,11 @@ export function CreateDeveloperKeyDialog({
           </DialogDescription>
         </DialogHeader>
         {secret === null ? (
-          <DeveloperKeyForm onCreated={setSecret} onCancel={() => handleOpenChange(false)} />
+          <DeveloperKeyForm
+            onCreated={setSecret}
+            onCancel={() => handleOpenChange(false)}
+            showPartnerScopes={showPartnerScopes}
+          />
         ) : (
           <>
             <SecretReveal secret={secret} />
