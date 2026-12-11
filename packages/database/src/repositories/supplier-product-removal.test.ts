@@ -213,6 +213,17 @@ function csvRow(line: number, sku: string) {
 }
 
 describe("withoutRemovedSkus", () => {
+  it("refuses a removed numeric SKU when the spreadsheet dropped the leading zeros", () => {
+    const result = withoutRemovedSkus(
+      [csvRow(2, "123")],
+      [{ sku: "00123", removedAt: new Date("2026-12-09T12:00:00Z") }],
+    );
+    expect(result.kept).toEqual([]);
+    expect(result.refused).toEqual([
+      expect.objectContaining({ line: 2, reason: expect.stringContaining("00123") }),
+    ]);
+  });
+
   it("refuses the spreadsheet lines that name a deleted product", () => {
     const existing = [
       { sku: "KEEP", removedAt: null },
