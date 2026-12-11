@@ -1,9 +1,22 @@
 import type { FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import type { ShopeeAttributeQuestion } from "@sellbridge/marketplaces";
 import type { StoreSetupPlan, StoreSetupProfile } from "@sellbridge/shared/developer-api";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { useMutation } from "@tanstack/react-query";
+import { FormErrorAlert, PendingSubmitButton } from "@/components/form/form-feedback";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { errorMessage } from "@/lib/errors";
 import {
   approveStoreSetupPlan,
@@ -31,6 +44,7 @@ const labels = {
   partial: "Concluído com pendências",
   expired: "Prazo de aprovação vencido",
   failed: "Falhou",
+  skipped: "Sem estoque",
 } as const;
 
 type Setup = Awaited<ReturnType<typeof openStoreSetup>>;
@@ -103,53 +117,152 @@ function ProfilePlan({
         <Button
           type="button"
           disabled={retry.isPending}
+          aria-busy={retry.isPending}
           variant="outline"
+          className="disabled:pointer-events-auto"
           onClick={() => retry.mutate()}
         >
-          Tentar atualizar o perfil novamente
+          {retry.isPending ? "Atualizando perfil…" : "Tentar atualizar o perfil novamente"}
         </Button>
       )}
-      {retry.error && <p role="alert">{errorMessage(retry.error)}</p>}
+      <FormErrorAlert message={retry.error ? errorMessage(retry.error) : null} />
     </section>
   );
 }
 
-function AttributeField({ field, question }: { field: string; question: ShopeeAttributeQuestion }) {
-  const className = "h-10 rounded-md border bg-background px-3";
+function useRequiredSelectFeedback(name: string, descriptionId: string | undefined) {
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const [invalid, setInvalid] = useState(false);
+  const errorId = `${name}-error`;
+  const describedBy = [invalid ? errorId : undefined, descriptionId]
+    .filter((id): id is string => id !== undefined)
+    .join(" ");
+
+  function showRequiredError(event: FormEvent<HTMLDivElement>) {
+    const field = event.target;
+    if (!(field instanceof HTMLSelectElement) || !field.validity.valueMissing) return;
+
+    // Radix uses a hidden select for form validation. Focus its visible trigger instead.
+    event.preventDefault();
+    if (field.form?.querySelector(":is(input, select):invalid") === field) {
+      flushSync(() => setInvalid(true));
+      triggerRef.current?.focus();
+      return;
+    }
+    setInvalid(true);
+  }
+
+  return {
+    triggerRef,
+    invalid,
+    errorId,
+    describedBy,
+    showRequiredError,
+    clearRequiredError: () => setInvalid(false),
+  };
+}
+
+type SetupSelectProps = {
+  name: string;
+  placeholder: string;
+  options: readonly { value: string; label: string }[];
+  defaultValue: string;
+  descriptionId?: string | undefined;
+  disabled?: boolean;
+  onValueChange?: (value: string) => void;
+};
+
+function SetupSelect({
+  name,
+  placeholder,
+  options,
+  defaultValue,
+  descriptionId,
+  disabled = false,
+  onValueChange,
+}: SetupSelectProps) {
+  const { triggerRef, invalid, errorId, describedBy, showRequiredError, clearRequiredError } =
+    useRequiredSelectFeedback(name, descriptionId);
+
   return (
-    <label className="grid gap-1">
-      {question.label}
+    <div className="grid min-w-0 gap-2" onInvalid={showRequiredError}>
+      <Select
+        name={name}
+        defaultValue={defaultValue}
+        required
+        disabled={disabled}
+        onValueChange={(value) => {
+          clearRequiredError();
+          onValueChange?.(value);
+        }}
+      >
+        <SelectTrigger
+          ref={triggerRef}
+          id={name}
+          className="w-full min-w-0"
+          aria-invalid={invalid}
+          aria-describedby={describedBy || undefined}
+        >
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent
+          position="popper"
+          align="start"
+          className="max-h-[min(20rem,var(--radix-select-content-available-height))] w-(--radix-select-trigger-width)"
+        >
+          <SelectGroup>
+            {options.map(({ value, label }) => (
+              <SelectItem key={value} value={value}>
+                {label}
+              </SelectItem>
+            ))}
+          </SelectGroup>
+        </SelectContent>
+      </Select>
+      {invalid && (
+        <p id={errorId} className="text-footnote text-destructive">
+          {placeholder}.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function AttributeField({ field, question }: { field: string; question: ShopeeAttributeQuestion }) {
+  const hasSuggestion = question.suggestedText !== null || question.suggestedValueId !== null;
+  const descriptionId = hasSuggestion ? `${field}-suggestion` : undefined;
+  return (
+    <div className="grid min-w-0 gap-2">
+      <Label htmlFor={field} className="w-fit">
+        {question.label}
+      </Label>
       {question.kind === "text" ? (
-        <input
+        <Input
+          id={field}
           name={field}
           required
           maxLength={100}
-          className={className}
+          aria-describedby={descriptionId}
           defaultValue={question.suggestedText ?? ""}
         />
       ) : (
-        <select
+        <SetupSelect
           name={field}
-          required
-          defaultValue={question.suggestedValueId ?? ""}
-          className={className}
-        >
-          <option value="" disabled>
-            Escolha uma opção
-          </option>
-          {question.options.map(({ valueId, label }) => (
-            <option key={valueId} value={valueId}>
-              {label}
-            </option>
-          ))}
-        </select>
+          placeholder="Escolha uma opção"
+          defaultValue={String(question.suggestedValueId ?? "")}
+          descriptionId={descriptionId}
+          options={question.options.map(({ valueId, label }) => ({
+            value: String(valueId),
+            label,
+          }))}
+        />
       )}
-      {(question.suggestedText !== null || question.suggestedValueId !== null) && (
-        <span className="text-sm text-muted-foreground">
+      {descriptionId !== undefined && (
+        <p id={descriptionId} className="text-sm text-muted-foreground">
           Confira a resposta sugerida antes de publicar.
-        </span>
+        </p>
       )}
-    </label>
+    </div>
   );
 }
 
@@ -157,7 +270,7 @@ function ProductQuestions({ reviews }: { reviews: QuestionReview }) {
   return reviews
     .filter(({ questions }) => questions.length > 0)
     .map(({ productId, title, questions }) => (
-      <fieldset key={productId} className="grid gap-3 rounded-md border p-3">
+      <fieldset key={productId} className="grid min-w-0 gap-3 rounded-md border p-3">
         <legend className="px-2">Atributos da Shopee · {title}</legend>
         {questions.map((question) => (
           <AttributeField
@@ -206,26 +319,23 @@ function ShopPicker({
     );
   }
   return (
-    <label className="grid gap-1 font-medium">
-      Loja Shopee
-      <select
+    <div className="grid min-w-0 gap-2">
+      <Label
+        htmlFor="storeId"
+        data-disabled={disabled || undefined}
+        className="w-fit data-disabled:cursor-not-allowed"
+      >
+        Loja Shopee
+      </Label>
+      <SetupSelect
         name="storeId"
-        className="h-10 rounded-md border bg-background px-3"
-        required
+        placeholder="Escolha a loja"
         defaultValue=""
         disabled={disabled}
-        onChange={onChange}
-      >
-        <option value="" disabled>
-          Escolha a loja
-        </option>
-        {stores.map(({ id, shopName }) => (
-          <option key={id} value={id}>
-            {shopName}
-          </option>
-        ))}
-      </select>
-    </label>
+        onValueChange={onChange}
+        options={stores.map(({ id, shopName }) => ({ value: id, label: shopName }))}
+      />
+    </div>
   );
 }
 
@@ -235,6 +345,22 @@ function useSetupApproval(token: string) {
     mutationFn: async (data: ApprovalData) => approveStoreSetupPlan({ data: { ...data, token } }),
     onSuccess: async () => router.invalidate(),
   });
+}
+
+function useReviewFocus(reviewed: boolean) {
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    const form = formRef.current;
+    const active = document.activeElement;
+    if (reviewed && (active === document.body || form?.contains(active))) {
+      form
+        ?.querySelector<HTMLElement>(
+          'fieldset input, fieldset [role="combobox"], button[type="submit"]',
+        )
+        ?.focus();
+    }
+  }, [reviewed]);
+  return formRef;
 }
 
 function ApprovalForm({
@@ -251,13 +377,7 @@ function ApprovalForm({
   });
   const approval = useSetupApproval(token);
   const busy = review.isPending || approval.isPending;
-  const actionText = approval.isPending
-    ? "Enviando aprovação…"
-    : review.isPending
-      ? "Consultando a Shopee…"
-      : review.isSuccess
-        ? "Aprovar e publicar"
-        : "Conferir atributos da Shopee";
+  const formRef = useReviewFocus(review.isSuccess);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -274,7 +394,7 @@ function ApprovalForm({
   }
 
   return (
-    <form className="grid gap-3" onSubmit={submit}>
+    <form ref={formRef} method="post" className="grid gap-3" onSubmit={submit}>
       <ShopPicker
         stores={stores}
         disabled={busy}
@@ -284,17 +404,21 @@ function ApprovalForm({
         }}
       />
       {review.data && <ProductQuestions reviews={review.data} />}
-      {review.error && <p role="alert">{errorMessage(review.error)}</p>}
+      <FormErrorAlert message={review.error ? errorMessage(review.error) : null} />
       {review.isSuccess && (
         <p>
           A aprovação autoriza a SellBridge a publicar estes anúncios
           {hasProfile ? " e aplicar as alterações no perfil" : ""} na loja escolhida.
         </p>
       )}
-      {approval.error && <p role="alert">{errorMessage(approval.error)}</p>}
-      <Button type="submit" disabled={busy || stores.length === 0}>
-        {actionText}
-      </Button>
+      <FormErrorAlert message={approval.error ? errorMessage(approval.error) : null} />
+      <PendingSubmitButton
+        isPending={busy}
+        disabled={stores.length === 0}
+        className="disabled:pointer-events-auto"
+        idleLabel={review.isSuccess ? "Aprovar e publicar" : "Conferir atributos da Shopee"}
+        pendingLabel={approval.isPending ? "Enviando aprovação…" : "Consultando a Shopee…"}
+      />
     </form>
   );
 }
@@ -303,13 +427,31 @@ function StoreSetupPage() {
   const { plan, stores, result, approved } = Route.useLoaderData();
   const { token } = Route.useParams();
   const router = useRouter();
+  const statusRef = useRef<HTMLOutputElement>(null);
+  const wasApproved = useRef(approved);
+
+  useEffect(() => {
+    const justApproved = approved && !wasApproved.current;
+    wasApproved.current = approved;
+    if (justApproved && document.activeElement === document.body) statusRef.current?.focus();
+  }, [approved]);
+
   return (
     <section className="mx-auto grid w-full max-w-3xl gap-6">
-      <header>
-        <h1 className="text-2xl font-semibold">Aprovar plano da Loja Pronta</h1>
-        <output className="text-muted-foreground">
-          {approved ? labels[result.status] : "Confira os cinco anúncios e escolha onde publicar."}
-        </output>
+      <header className="grid gap-1.5">
+        <h1 className="page-title">Aprovar plano da Loja Pronta</h1>
+        {approved ? (
+          <output
+            ref={statusRef}
+            tabIndex={-1}
+            aria-label="Andamento da publicação"
+            className="page-description"
+          >
+            {labels[result.status]}
+          </output>
+        ) : (
+          <p className="page-description">Confira os cinco anúncios e escolha onde publicar.</p>
+        )}
       </header>
       <ul className="grid gap-3">
         {plan.products.map((product, index) => {

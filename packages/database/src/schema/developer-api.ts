@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import {
   bigserial,
   boolean,
@@ -143,10 +144,27 @@ export const developerStoreSetups = pgTable(
     profileAttempts: integer().notNull().default(0),
     profileRetryAt: timestamp({ withTimezone: true }),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
+    /** "automatic": published with no approval page, under the partner publish authorization. */
+    mode: text({ enum: ["approval", "automatic"] })
+      .notNull()
+      .default("approval"),
+    /** Products left out at creation because the supplier had no stock. */
+    skippedProductIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    /** Products whose partner event (published or failed) was already enqueued. */
+    notifiedProductIds: uuid()
+      .array()
+      .notNull()
+      .default(sql`'{}'::uuid[]`),
+    /** When the final partner event of an automatic setup was enqueued. */
+    finishedAt: timestamp({ withTimezone: true }),
   },
   (table) => [
     uniqueIndex("developer_store_setups_key_request_idx").on(table.keyId, table.idempotencyKey),
     uniqueIndex("developer_store_setups_approval_idx").on(table.approvalToken),
     index("developer_store_setups_profile_idx").on(table.profileState, table.profileRetryAt),
+    index("developer_store_setups_running_idx").on(table.mode, table.finishedAt),
   ],
 );

@@ -29,6 +29,26 @@ describe("problemTitle", () => {
 });
 
 describe("isKnownProblemEvent", () => {
+  it("knows every warning of the Loja Pronta automatic flow", () => {
+    const events = [
+      "partner_accounts.cpf_notice_failed",
+      "partner_accounts.discard_failed",
+      "partner_accounts.holder_cpf_in_use",
+      "partner_accounts.support_without_ticket",
+      "partner_shopee.connect_failed",
+      "partner_shopee.connect_error",
+      "partner_webhooks.bookkeeping_failed",
+      "store_setup.automatic_attributes_failed",
+      "store_setup.automatic_questions_failed",
+      "store_setup.progress_failed",
+      "partner_demo.refused_in_production",
+    ];
+
+    const known = events.filter((event) => isKnownProblemEvent(event));
+
+    expect(known).toEqual(events);
+  });
+
   it("does not treat inherited object keys as known events", () => {
     expect(isKnownProblemEvent("toString")).toBe(false);
     expect(isKnownProblemEvent("worker.error")).toBe(true);

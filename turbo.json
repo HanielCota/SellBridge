@@ -17,12 +17,26 @@
       "env": ["DATABASE_URL", "REDIS_URL"],
       "outputs": ["coverage/**"]
     },
+    // These suites exercise services provisioned by CI and must run on every revision.
+    "@sellbridge/database#test": {
+      "dependsOn": ["^typecheck", "^test"],
+      "env": ["DATABASE_URL", "REDIS_URL"],
+      "outputs": ["coverage/**"],
+      "cache": false
+    },
+    "@sellbridge/web#test": {
+      "dependsOn": ["^typecheck", "^test"],
+      "env": ["DATABASE_URL", "REDIS_URL"],
+      "outputs": ["coverage/**"],
+      "cache": false
+    },
     // The worker's processors read every open row of the shared test database, so they must
     // not run while the web tests have rows of their own (encrypted with another key) there.
     "@sellbridge/worker#test": {
       "dependsOn": ["^typecheck", "^test", "@sellbridge/web#test"],
       "env": ["DATABASE_URL", "REDIS_URL"],
-      "outputs": ["coverage/**"]
+      "outputs": ["coverage/**"],
+      "cache": false
     }
   }
 }

@@ -15,39 +15,47 @@ const candidate: LabelCandidate = {
 
 describe("labelRefusal", () => {
   it("asks the marketplace for a Mercado Livre parcel still in the supplier's hands", () => {
-    expect(labelRefusal(candidate)).toBeNull();
+    expect(labelRefusal(candidate, "pdf")).toBeNull();
   });
 
   it("refuses a parcel of another channel", () => {
-    expect(labelRefusal({ ...candidate, marketplace: "manual" })).toMatch(/própria/);
+    expect(labelRefusal({ ...candidate, marketplace: "manual" }, "pdf")).toMatch(/própria/);
   });
 
-  it("sends a Shopee parcel to the individual label flow", () => {
-    expect(labelRefusal({ ...candidate, marketplace: "shopee" })).toMatch(/Abra o pedido/);
+  it("asks the marketplace for a Shopee parcel printed on a common printer", () => {
+    expect(labelRefusal({ ...candidate, marketplace: "shopee" }, "pdf")).toBeNull();
+  });
+
+  it("refuses a Shopee parcel when the Zebra printer is chosen, since Shopee prints PDF only", () => {
+    expect(labelRefusal({ ...candidate, marketplace: "shopee" }, "zpl")).toMatch(/só em PDF/);
+  });
+
+  it("prints a Mercado Livre parcel on the Zebra printer", () => {
+    expect(labelRefusal(candidate, "zpl")).toBeNull();
   });
 
   it("sends a TikTok Shop parcel to its own order, since its label prints one at a time", () => {
-    expect(labelRefusal({ ...candidate, marketplace: "tiktok_shop" })).toBe(
+    expect(labelRefusal({ ...candidate, marketplace: "tiktok_shop" }, "pdf")).toBe(
       "A etiqueta do TikTok Shop sai uma por vez: abra o pedido e imprima por lá.",
     );
   });
 
   it("refuses a parcel that already left", () => {
-    expect(labelRefusal({ ...candidate, status: "shipped" })).toMatch(/já saiu/);
+    expect(labelRefusal({ ...candidate, status: "shipped" }, "pdf")).toMatch(/já saiu/);
   });
 
   it("refuses a sale not released for shipping", () => {
-    expect(labelRefusal({ ...candidate, orderStatus: "cancelled" })).toMatch(/liberação/);
+    expect(labelRefusal({ ...candidate, orderStatus: "cancelled" }, "pdf")).toMatch(/liberação/);
   });
 
   it("refuses a parcel still waiting for the reseller's payment", () => {
-    expect(labelRefusal({ ...candidate, status: "forwarded", preparationHold: "payment" })).toBe(
-      "Aguardando pagamento do revendedor.",
-    );
+    expect(
+      labelRefusal({ ...candidate, status: "forwarded", preparationHold: "payment" }, "pdf"),
+    ).toBe("Aguardando pagamento do revendedor.");
   });
 
   it("refuses a parcel that is not the supplier's", () => {
-    expect(labelRefusal(undefined)).toMatch(/fora da sua lista/);
+    expect(labelRefusal(undefined, "pdf")).toMatch(/fora da sua lista/);
   });
 });
 
@@ -56,7 +64,7 @@ describe("planLabelBatch", () => {
     const other = { ...candidate, id: "s2", orderId: "o2", storeId: "store-b" };
     const same = { ...candidate, id: "s3", orderId: "o3" };
 
-    const plan = planLabelBatch(["s1", "s2", "s3", "missing"], [candidate, other, same]);
+    const plan = planLabelBatch(["s1", "s2", "s3", "missing"], [candidate, other, same], "pdf");
 
     expect(plan.stores.map((group) => group.map((item) => item.id))).toEqual([
       ["s1", "s3"],

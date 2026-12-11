@@ -4,7 +4,11 @@ import { schema } from "@sellbridge/database";
 import { marketplaceError, type MarketplaceConnector } from "@sellbridge/marketplaces";
 import { unavailableMessage } from "@sellbridge/shared/catalog-availability";
 import { STORE_SUPPLIER_CHANGED_MESSAGE } from "@sellbridge/shared/store-supplier";
-import { completeListingAiDraft, failListingAiDraft } from "@sellbridge/database/repositories";
+import {
+  completeListingAiDraft,
+  failListingAiDraft,
+  saveShopeeProductCategory,
+} from "@sellbridge/database/repositories";
 import { PUBLISH_COVER_RETRY_AFTER_IN_MS } from "@sellbridge/shared/listing-ai";
 import { logger } from "@sellbridge/shared/logger";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
@@ -481,6 +485,26 @@ describe("publish-listing processor", () => {
     expect(publishProduct.mock.calls.map(([, input]) => input.shopeeAttributeAnswers)).toEqual([
       answers,
     ]);
+  });
+
+  it("sends the Shopee category the reseller picked for the product, and only hers", async () => {
+    const { tenantId, targetId } = await createTarget("Produto sem categoria sugerida");
+    const supplierProductId = await productOfTarget(targetId);
+    const [, otherTenantId] = tenants.ids;
+    if (otherTenantId === undefined) {
+      throw new Error("second test tenant missing");
+    }
+    await saveShopeeProductCategory(database, otherTenantId, { supplierProductId, categoryId: 7 });
+    await saveShopeeProductCategory(database, tenantId, { supplierProductId, categoryId: 100_021 });
+    publishProduct.mockClear();
+
+    await processPublish({
+      data: { tenantId, listingTargetId: targetId },
+      attemptsMade: 0,
+      maxAttempts: 5,
+    });
+
+    expect(publishProduct.mock.calls.map(([, input]) => input.shopeeCategoryId)).toEqual([100_021]);
   });
 
   it("persists the remote creation guard and retains it across manual reprocessing", async () => {

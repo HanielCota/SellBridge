@@ -9,6 +9,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogTrigger,
 } from "@/components/ui/dialog";
 import { supplierPanelCatalogKey } from "@/features/supplier-panel/catalog/catalog.queries";
 import { supplierPanelSeparateModel } from "@/features/supplier-panel/catalog/grouping/grouping.functions";
@@ -16,50 +17,46 @@ import { errorMessage } from "@/lib/errors";
 import { formatSmartDate } from "@/lib/relative-time";
 
 /** Says what comes back and what does not before separating. */
-function SeparateDialog({
-  open,
+function SeparateDialogContent({
   products,
   isPending,
   error,
-  onOpenChange,
+  onCancel,
   onConfirm,
 }: {
-  open: boolean;
   products: number;
   isPending: boolean;
   error: string | null;
-  onOpenChange: (open: boolean) => void;
+  onCancel: () => void;
   onConfirm: () => void;
 }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>Separar os {products} produtos?</DialogTitle>
-          <DialogDescription>
-            Cada um volta a aparecer sozinho na sua lista, com o nome, as fotos e a ficha que tinha
-            antes de juntar. Estoque, custo e preço continuam os de agora. Os anúncios no ar
-            continuam iguais e vendendo.
-          </DialogDescription>
-        </DialogHeader>
-        <p className="text-sm">
-          As mudanças de nome, fotos e ficha feitas na grade depois de juntar não voltam.
+    <DialogContent className="sm:max-w-md">
+      <DialogHeader>
+        <DialogTitle>Separar os {products} produtos?</DialogTitle>
+        <DialogDescription>
+          Cada um volta a aparecer sozinho na sua lista, com o nome, as fotos e a ficha que tinha
+          antes de juntar. Estoque, custo e preço continuam os de agora. Os anúncios no ar continuam
+          iguais e vendendo.
+        </DialogDescription>
+      </DialogHeader>
+      <p className="text-sm">
+        As mudanças de nome, fotos e ficha feitas na grade depois de juntar não voltam.
+      </p>
+      {error === null ? null : (
+        <p className="text-sm text-destructive" role="alert">
+          {error}
         </p>
-        {error === null ? null : (
-          <p className="text-sm text-destructive" role="alert">
-            {error}
-          </p>
-        )}
-        <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)}>
-            Manter juntos
-          </Button>
-          <Button disabled={isPending} onClick={onConfirm}>
-            {isPending ? "Separando…" : `Separar ${products} produtos`}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      )}
+      <DialogFooter>
+        <Button variant="outline" onClick={onCancel}>
+          Manter juntos
+        </Button>
+        <Button disabled={isPending} onClick={onConfirm}>
+          {isPending ? "Separando…" : `Separar ${products} produtos`}
+        </Button>
+      </DialogFooter>
+    </DialogContent>
   );
 }
 
@@ -99,17 +96,20 @@ export function SeparateGridCard({
           {`Juntada ${formatSmartDate(new Date(groupedAt))}. Se preferir, os produtos voltam a ser separados.`}
         </p>
       </div>
-      <Button variant="outline" className="shrink-0" onClick={() => setOpen(true)}>
-        Separar de novo
-      </Button>
-      <SeparateDialog
-        open={open}
-        products={products}
-        isPending={separate.isPending}
-        error={separate.isError ? errorMessage(separate.error) : null}
-        onOpenChange={setOpen}
-        onConfirm={() => separate.mutate()}
-      />
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogTrigger asChild>
+          <Button variant="outline" className="shrink-0">
+            Separar de novo
+          </Button>
+        </DialogTrigger>
+        <SeparateDialogContent
+          products={products}
+          isPending={separate.isPending}
+          error={separate.isError ? errorMessage(separate.error) : null}
+          onCancel={() => setOpen(false)}
+          onConfirm={() => separate.mutate()}
+        />
+      </Dialog>
     </section>
   );
 }

@@ -118,18 +118,63 @@ test("approves five listings after reviewing the Shopee shop and attributes", as
     const { data } = await response.json();
     const path = new URL(data.approvalUrl).pathname;
     await gotoHydrated(page, path);
-    await expect(page.getByRole("heading", { name: "Aprovar plano da Loja Pronta" })).toBeVisible();
-    await page.getByLabel("Loja Shopee").selectOption(store.id);
-    await page.getByRole("button", { name: "Conferir atributos da Shopee" }).click();
-    const attributes = page.getByLabel(/Contém Bluetooth/);
-    await expect(attributes).toHaveCount(5);
-    for (const attribute of await attributes.all()) {
-      await attribute.selectOption("502");
+    const title = page.getByRole("heading", { name: "Aprovar plano da Loja Pronta" });
+    const shop = page.getByRole("combobox", { name: "Loja Shopee" });
+    await expect(title).toBeVisible();
+    await expect(page.locator("main form")).toHaveAttribute("method", "post");
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(title).toHaveCSS("font-size", "28px");
+      await expect(shop).toHaveCSS("height", "44px");
     }
-    await page.getByRole("button", { name: "Aprovar e publicar" }).click();
+    const reviewButton = page.getByRole("button", { name: "Conferir atributos da Shopee" });
+    await expect(shop).toHaveAttribute("aria-invalid", "false");
+    await reviewButton.press("Enter");
+    await expect(shop).toBeFocused();
+    await expect(shop).toHaveAttribute("aria-invalid", "true");
+    await expect(shop).toHaveAccessibleDescription("Escolha a loja.");
+
+    await page.setViewportSize({ width: 390, height: 320 });
+    await shop.scrollIntoViewIfNeeded();
+    await shop.press("Enter");
+    const shopMenu = page.getByRole("listbox");
+    await expect
+      .poll(() =>
+        shopMenu.evaluate(
+          (menu) => {
+            const style = getComputedStyle(menu);
+            const available = Number.parseFloat(
+              style.getPropertyValue("--radix-select-content-available-height"),
+            );
+            return Number.parseFloat(style.maxHeight) <= available + 0.5;
+          },
+          undefined,
+          { timeout: 1_000 },
+        ),
+      )
+      .toBe(true);
+    await page.getByRole("option", { name: store.shopName }).click({ timeout: 10_000 });
+    await expect(shop).toHaveAttribute("aria-invalid", "false");
+    await expect(shop).toHaveAccessibleDescription("");
+    await page.setViewportSize({ width: 390, height: 900 });
+    await reviewButton.press("Enter");
+    const attributes = page.getByRole("combobox", { name: /Contém Bluetooth/ });
+    await expect(attributes).toHaveCount(5);
+    await expect(attributes.first()).toBeFocused();
+    await page.keyboard.press("Tab");
+    await expect(attributes.nth(1)).toBeFocused();
+    for (const attribute of await attributes.all()) {
+      await expect(attribute).toHaveCSS("height", "44px");
+      await attribute.click();
+      await page.getByRole("option", { name: "Não", exact: true }).click();
+    }
+    await page.getByRole("button", { name: "Aprovar e publicar" }).press("Enter");
+    const publicationStatus = page.getByRole("status", { name: "Andamento da publicação" });
+    await expect(publicationStatus).toBeFocused();
     await expect(page.getByRole("link", { name: "Ver publicações" })).toBeVisible();
     await page.reload();
     await expect(page.getByRole("link", { name: "Ver publicações" })).toBeVisible();
+    await expect(publicationStatus).not.toBeFocused();
     const status = await request.get(`/api/dev/v1/store-setups/${data.setupId}`, { headers });
     expect(status.status()).toBe(200);
     const result = await status.json();

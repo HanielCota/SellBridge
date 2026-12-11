@@ -1041,8 +1041,43 @@
     {
       "idx": 148,
       "version": "7",
-      "when": 1796860795061,
-      "tag": "0148_supplier_product_removal",
+      "when": 1796851970195,
+      "tag": "0148_shopee_product_categories",
+      "breakpoints": true
+    },
+    {
+      "idx": 149,
+      "version": "7",
+      "when": 1796919442290,
+      "tag": "0149_partner_accounts",
+      "breakpoints": true
+    },
+    {
+      "idx": 150,
+      "version": "7",
+      "when": 1796920492284,
+      "tag": "0150_revoke_shared_student_passwords",
+      "breakpoints": true
+    },
+    {
+      "idx": 151,
+      "version": "7",
+      "when": 1796920492285,
+      "tag": "0151_partner_webhooks",
+      "breakpoints": true
+    },
+    {
+      "idx": 152,
+      "version": "7",
+      "when": 1796925554471,
+      "tag": "0152_revoke_shared_passwords_on_existing_webhook_previews",
+      "breakpoints": true
+    },
+    {
+      "idx": 153,
+      "version": "7",
+      "when": 1796988423069,
+      "tag": "0153_supplier_product_removal",
       "breakpoints": true
     }
   ]

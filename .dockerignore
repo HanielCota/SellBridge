@@ -14,6 +14,8 @@ coverage
 # Keep test adapters and synthetic datasets out of runtime images.
 **/testing
 apps/web/e2e
+scripts/run-e2e-shard.mjs
+scripts/e2e-spec-seconds.json
 **/*.test.ts
 **/*.test.tsx
 **/fixtures

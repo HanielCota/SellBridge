@@ -995,6 +995,7 @@ describe("Shopee listing and stock", () => {
         imageUrls: PRODUCT.imageUrls,
         sheet: {},
         answers: [],
+        categoryId: null,
       });
 
       expect(questions).toEqual([
@@ -1020,6 +1021,7 @@ describe("Shopee listing and stock", () => {
         imageUrls: PRODUCT.imageUrls,
         sheet: {},
         answers: [],
+        categoryId: null,
       });
 
       expect(questions).toMatchObject([{ attributeId: 41, suggestedValueId: 502 }]);
@@ -1033,9 +1035,29 @@ describe("Shopee listing and stock", () => {
         imageUrls: [],
         sheet: {},
         answers: [],
+        categoryId: null,
       });
 
       expect(questions).toMatchObject([{ attributeId: 41, suggestedValueId: 502 }]);
+    });
+
+    it("reads the questions of the picked category without asking Shopee for one", async () => {
+      const { config, calls } = setup({
+        ...routesFor(["Áudio", "Fones de Ouvido"]),
+        "GET /api/v2/product/category_recommend": () => success({ category_id: [] }),
+      });
+
+      const questions = await readShopeeAttributeQuestions(config, STORE, {
+        title: PRODUCT.title,
+        imageUrls: PRODUCT.imageUrls,
+        sheet: {},
+        answers: [],
+        categoryId: 100_021,
+      });
+
+      expect(questions).toMatchObject([{ attributeId: 41, suggestedValueId: null }]);
+      expect(calls.some((call) => call.path.endsWith("/category_recommend"))).toBe(false);
+      expect(calls.some((call) => call.path.endsWith("/upload_image"))).toBe(false);
     });
 
     it("still asks the seller to answer when Shopee lists no option meaning no", async () => {
@@ -1246,6 +1268,50 @@ describe("Shopee listing and stock", () => {
       details: expect.objectContaining({ fixedBy: "title", retryable: false }),
     });
     expect(calls.some((call) => call.path.endsWith("/add_item"))).toBe(false);
+  });
+
+  describe("when the reseller picked the category", () => {
+    const noSuggestion = {
+      ...catalogRoutes,
+      "GET /api/v2/product/category_recommend": () => success({ category_id: [] }),
+      "POST /api/v2/product/add_item": () => success({ item_id: ITEM_ID }),
+    };
+
+    it("publishes in the picked category, which Shopee could not suggest", async () => {
+      const { connector, calls } = setup(noSuggestion);
+
+      await connector.publishProduct(
+        STORE,
+        { ...PRODUCT, shopeeCategoryId: 100_021 },
+        publishHooks(),
+      );
+
+      expect(calls.some((call) => call.path.endsWith("/category_recommend"))).toBe(false);
+      expect(calls.at(-1)?.json).toMatchObject({ category_id: 100_021 });
+    });
+
+    it("still sends what the picked category requires", async () => {
+      const { connector, calls } = setup(noSuggestion);
+
+      await connector.publishProduct(
+        STORE,
+        { ...PRODUCT, shopeeCategoryId: 100_021 },
+        publishHooks(),
+      );
+
+      const tree = calls.find((call) => call.path.endsWith("/get_attribute_tree"));
+      expect(tree?.query.get("category_id_list")).toBe("100021");
+    });
+
+    it("asks for the pick when there is none and Shopee suggests nothing", async () => {
+      const { connector, calls } = setup(noSuggestion);
+
+      await expect(connector.publishProduct(STORE, PRODUCT, publishHooks())).rejects.toMatchObject({
+        message: expect.stringContaining("Escolher categoria"),
+        details: { retryable: false },
+      });
+      expect(calls.some((call) => call.path.endsWith("/add_item"))).toBe(false);
+    });
   });
 
   describe("when Shopee suggests only a general category", () => {
@@ -2308,8 +2374,7 @@ describe("Shopee pickup confirmation", () => {
     const { config } = setup(routes(shipped));
 
     await getShopeeShippingLabel(config, STORE, SERIAL, {
-      addressId: SUPPLIER_ADDRESS_ID,
-      pickupTimeId: "slot-b",
+      pickup: { addressId: SUPPLIER_ADDRESS_ID, pickupTimeId: "slot-b" },
     }).catch(() => undefined);
 
     expect(shipped).toEqual([
@@ -2323,8 +2388,7 @@ describe("Shopee pickup confirmation", () => {
 
     await expect(
       getShopeeShippingLabel(config, STORE, SERIAL, {
-        addressId: SUPPLIER_ADDRESS_ID,
-        pickupTimeId: "slot-gone",
+        pickup: { addressId: SUPPLIER_ADDRESS_ID, pickupTimeId: "slot-gone" },
       }),
     ).rejects.toThrow(/mudou o endereço ou o horário/);
     expect(shipped).toEqual([]);

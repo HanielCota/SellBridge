@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
   isShopeeAttributeRefusal,
+  isShopeeCategoryRefusal,
+  SHOPEE_CATEGORY_GONE_REFUSAL,
+  SHOPEE_NO_CATEGORY_REFUSAL,
   mergeShopeeAttributeAnswers,
   shopeeAttributeAnswersSchema,
   shopeeAttributeRefusal,
@@ -66,6 +69,29 @@ describe("isShopeeAttributeRefusal", () => {
     "does not take %j for an attribute refusal",
     (reason) => {
       expect(isShopeeAttributeRefusal(reason)).toBe(false);
+    },
+  );
+});
+
+describe("isShopeeCategoryRefusal", () => {
+  it("recognises the refusal publishing now saves", () => {
+    expect(isShopeeCategoryRefusal(SHOPEE_NO_CATEGORY_REFUSAL)).toBe(true);
+  });
+
+  it("recognises the refusal for a picked category Shopee no longer lists", () => {
+    expect(isShopeeCategoryRefusal(SHOPEE_CATEGORY_GONE_REFUSAL)).toBe(true);
+  });
+
+  it("recognises the refusal publications got before the category could be picked", () => {
+    const older = "A Shopee não encontrou uma categoria. Use um título que identifique o produto.";
+
+    expect(isShopeeCategoryRefusal(older)).toBe(true);
+  });
+
+  it.each([null, "A Shopee só sugeriu categorias gerais para este produto."])(
+    "does not take %j for a missing category",
+    (reason) => {
+      expect(isShopeeCategoryRefusal(reason)).toBe(false);
     },
   );
 });

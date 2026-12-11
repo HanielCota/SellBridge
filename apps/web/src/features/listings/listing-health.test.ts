@@ -1,5 +1,6 @@
 import type { ListingOverviewRow, ListingStoreStatus } from "@sellbridge/database/repositories";
 import { unavailableListingMessage } from "@sellbridge/shared/catalog-availability";
+import { SHOPEE_NO_CATEGORY_REFUSAL } from "@sellbridge/shared/shopee-attributes";
 import { describe, expect, it } from "vitest";
 import {
   isBeingDeleted,
@@ -116,6 +117,16 @@ describe("listingHealth", () => {
       label: "Não publicado na Shopee",
       reason: "Falta a marca",
     });
+  });
+
+  it("shows an older Shopee no-category refusal with the text that names its button", () => {
+    const olderText =
+      "A Shopee não encontrou uma categoria. Use um título que identifique o produto.";
+    const row = listing([store("Shopee", "error", olderText)], 0);
+
+    const health = listingHealth(row);
+
+    expect(health.reason).toBe(SHOPEE_NO_CATEGORY_REFUSAL);
   });
 
   it("warns about missing stock before work in progress or pauses", () => {

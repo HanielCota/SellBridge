@@ -10,6 +10,9 @@ import {
   waitForHydration,
 } from "./helpers";
 
+// Each scenario creates its own accounts and tickets. Allow both CI workers to share this file.
+test.describe.configure({ mode: "parallel" });
+
 const AVATAR_FIXTURE = fileURLToPath(new URL("./fixtures/avatar.png", import.meta.url));
 
 /** The image is on screen and its file actually loaded (a broken link keeps width 0). */

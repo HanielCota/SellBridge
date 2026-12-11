@@ -36,7 +36,12 @@ beforeEach(() => {
 
 describe("issueDeveloperKey", () => {
   it("stores the hash and an expiration, and returns the secret only to the caller", async () => {
-    const issued = await issueDeveloperKey({ userId: "dev-1", request, now: NOW });
+    const issued = await issueDeveloperKey({
+      userId: "dev-1",
+      isPartnerOwner: false,
+      request,
+      now: NOW,
+    });
 
     const stored = mocks.createDeveloperApiKey.mock.calls[0]?.[1];
     expect(issued.secret.startsWith("sb_dev_")).toBe(true);
@@ -46,12 +51,50 @@ describe("issueDeveloperKey", () => {
     expect(stored?.createdByUserId).toBe("dev-1");
   });
 
+  it("refuses the Loja Pronta partner scopes to a developer who is not the partner", async () => {
+    const partnerRequest = {
+      ...request,
+      scopes: ["orders:read" as const, "accounts:link" as const],
+    };
+
+    const attempt = issueDeveloperKey({
+      userId: "dev-1",
+      isPartnerOwner: false,
+      request: partnerRequest,
+      now: NOW,
+    });
+
+    await expect(attempt).rejects.toMatchObject({ code: "VALIDATION" });
+    expect(mocks.createDeveloperApiKey).not.toHaveBeenCalled();
+  });
+
+  it("gives the partner scopes to the partner's own key", async () => {
+    const partnerRequest = {
+      ...request,
+      scopes: ["accounts:link" as const, "webhooks:manage" as const],
+    };
+
+    await issueDeveloperKey({
+      userId: "dev-1",
+      isPartnerOwner: true,
+      request: partnerRequest,
+      now: NOW,
+    });
+
+    expect(mocks.createDeveloperApiKey.mock.calls[0]?.[1]?.scopes).toEqual([
+      "accounts:link",
+      "webhooks:manage",
+    ]);
+  });
+
   it("refuses a new key past the limit of active keys", async () => {
     mocks.listDeveloperApiKeys.mockResolvedValue(
       Array.from({ length: 20 }, (_, index) => storedKey({ id: `key-${index}` })),
     );
 
-    await expect(issueDeveloperKey({ userId: "dev-1", request, now: NOW })).rejects.toMatchObject({
+    await expect(
+      issueDeveloperKey({ userId: "dev-1", isPartnerOwner: false, request, now: NOW }),
+    ).rejects.toMatchObject({
       code: "CONFLICT",
     });
     expect(mocks.createDeveloperApiKey).not.toHaveBeenCalled();
@@ -62,7 +105,7 @@ describe("issueDeveloperKey", () => {
       Array.from({ length: 20 }, (_, index) => storedKey({ id: `key-${index}`, revokedAt: NOW })),
     );
 
-    await issueDeveloperKey({ userId: "dev-1", request, now: NOW });
+    await issueDeveloperKey({ userId: "dev-1", isPartnerOwner: false, request, now: NOW });
 
     expect(mocks.createDeveloperApiKey).toHaveBeenCalledOnce();
   });

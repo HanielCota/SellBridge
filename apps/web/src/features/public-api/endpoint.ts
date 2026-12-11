@@ -2,7 +2,7 @@ import type { ApiScope } from "@sellbridge/shared/public-api";
 import { MAX_PAGE, pageNumberSchema } from "@sellbridge/shared/schemas";
 import { z } from "zod";
 
-export type ApiMethod = "GET" | "POST" | "PATCH" | "DELETE";
+export type ApiMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
 /** The caller as handlers see it: always one organization, already authorized. */
 export interface ApiHandlerContext {
@@ -78,9 +78,9 @@ export interface ApiOperation {
   successStatus?: 200 | 201 | 202;
 }
 
-/** Only POST and PATCH read a JSON body. */
+/** Only POST, PUT and PATCH read a JSON body. */
 export function acceptsBody(operation: { method: ApiMethod }): boolean {
-  return operation.method === "POST" || operation.method === "PATCH";
+  return operation.method === "POST" || operation.method === "PUT" || operation.method === "PATCH";
 }
 
 /** POST creates things, so it is the only method that needs an Idempotency-Key. */

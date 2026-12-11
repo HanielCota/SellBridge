@@ -16,9 +16,12 @@ import type { StoreSetupPlan } from "@sellbridge/shared/developer-api";
 import {
   conflictError,
   forbiddenError,
+  isAppError,
   notFoundError,
   validationError,
 } from "@sellbridge/shared/errors";
+import { logger } from "@sellbridge/shared/logger";
+import { MIN_GROUPING_PRODUCTS } from "@sellbridge/shared/product-grouping";
 import { isStaffRole } from "@sellbridge/shared/staff-access";
 import {
   mergeShopeeAttributeAnswers,
@@ -29,12 +32,16 @@ import { billingRules } from "@/features/billing/billing-config.server";
 import { isDeveloperAccount } from "@/features/developer-api/developer-access";
 import { prepareGridListingInput } from "@/features/listings/grid-listing-commands.server";
 import { prepareListingForTenant } from "@/features/listings/listing-commands.server";
-import { enqueueTargets } from "@/features/listings/publish-listing.server";
+import {
+  assertStoresSellSuppliers,
+  enqueueTargets,
+} from "@/features/listings/publish-listing.server";
 import { productShopeeQuestions } from "@/features/listings/shopee-questions.server";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import type { TenantSession } from "@/lib/server/tenant-session";
 import { readStoreSetupStatus } from "./store-setup-status.server";
+import type { LooseSetupGroup } from "./loose-setup-groups";
 import { suggestSetupAttributes } from "./setup-attribute-suggestions.server";
 
 type Approval = NonNullable<Awaited<ReturnType<typeof findStoreSetupApproval>>>;
@@ -196,53 +203,135 @@ export async function reviewStoreSetupQuestions(
   return suggestSetupAttributes(reviews);
 }
 
-function preparePublications(
-  plan: StoreSetupPlan,
-  tenantId: string,
-  storeId: string,
-  models: Awaited<ReturnType<typeof planForStore>>["models"],
+type PlannedProduct = StoreSetupPlan["products"][number];
+
+interface PrepareContext {
+  tenantId: string;
+  storeConnectionIds: string[];
+  checkStoreSuppliers: typeof assertStoresSellSuppliers;
+}
+
+/**
+ * One listing family for a planned product and its loose siblings (see `planLooseSetupGroups`).
+ * A sibling that cannot go out now (stock gone meanwhile, price under its own cost) stays out;
+ * with fewer than two left, the planned product goes out alone.
+ */
+async function prepareLooseGroup(
+  context: PrepareContext,
+  product: PlannedProduct,
+  group: LooseSetupGroup,
 ) {
-  return Promise.all(
-    plan.products.map(async (product) => {
-      const storeConnectionIds = [storeId];
-      const model = models.get(product.productId);
-      if (!model) {
-        const listing = await prepareListingForTenant(tenantId, {
+  const listings = [];
+  for (const member of group.members) {
+    try {
+      const { draft } = await prepareListingForTenant(
+        context.tenantId,
+        {
           ...product,
-          storeConnectionIds,
-        });
-        return {
-          kind: "listing" as const,
-          productId: product.productId,
-          draft: { ...listing.draft, useApprovedContent: true },
-        };
-      }
-      const { input } = await prepareGridListingInput(tenantId, {
-        ...product,
-        modelId: model.id,
-        familyName: product.title,
-        supplierProductIds: model.combinations.map(({ id }) => id),
-        storeConnectionIds,
+          productId: member.productId,
+          storeConnectionIds: context.storeConnectionIds,
+        },
+        context.checkStoreSuppliers,
+      );
+      listings.push({
+        supplierProductId: draft.supplierProductId,
+        title: group.title,
+        description: draft.description,
+        priceCents: draft.priceCents,
+        shopeeAttributeAnswers: draft.shopeeAttributeAnswers,
+        useApprovedContent: true,
+        color: member.color,
+        size: member.size,
       });
-      return {
+    } catch (error) {
+      if (member.productId === product.productId || !isAppError(error)) {
+        throw error;
+      }
+      logger.info("store_setup.loose_sibling_left_out", { productId: member.productId });
+    }
+  }
+  return listings.length < MIN_GROUPING_PRODUCTS
+    ? null
+    : {
         kind: "grid" as const,
         productId: product.productId,
-        input: {
-          ...input,
-          listings: input.listings.map((listing) => ({
-            ...listing,
-            title: product.title,
-            useApprovedContent: true,
-          })),
-        },
+        input: { modelId: null, familyName: group.title, billing: billingRules(), listings },
       };
+}
+
+async function prepareSingle(context: PrepareContext, product: PlannedProduct) {
+  const listing = await prepareListingForTenant(
+    context.tenantId,
+    { ...product, storeConnectionIds: context.storeConnectionIds },
+    context.checkStoreSuppliers,
+  );
+  return {
+    kind: "listing" as const,
+    productId: product.productId,
+    draft: { ...listing.draft, useApprovedContent: true },
+  };
+}
+
+async function prepareModel(
+  context: PrepareContext,
+  product: PlannedProduct,
+  model: Awaited<ReturnType<typeof getSellableProductModel>>,
+) {
+  const { input } = await prepareGridListingInput(
+    context.tenantId,
+    {
+      ...product,
+      modelId: model.id,
+      familyName: product.title,
+      supplierProductIds: model.combinations.map(({ id }) => id),
+      storeConnectionIds: context.storeConnectionIds,
+    },
+    context.checkStoreSuppliers,
+  );
+  return {
+    kind: "grid" as const,
+    productId: product.productId,
+    input: {
+      ...input,
+      listings: input.listings.map((listing) => ({
+        ...listing,
+        title: product.title,
+        useApprovedContent: true,
+      })),
+    },
+  };
+}
+
+export function preparePublications(
+  plan: StoreSetupPlan,
+  { tenantId, storeId }: { tenantId: string; storeId: string },
+  models: ReadonlyMap<string, Awaited<ReturnType<typeof getSellableProductModel>>>,
+  {
+    checkStoreSuppliers = assertStoresSellSuppliers,
+    looseGroups = new Map(),
+  }: {
+    checkStoreSuppliers?: typeof assertStoresSellSuppliers;
+    /** Loose sizes and colours of a planned product to publish with it as one item. */
+    looseGroups?: ReadonlyMap<string, LooseSetupGroup>;
+  } = {},
+) {
+  const context = { tenantId, storeConnectionIds: [storeId], checkStoreSuppliers };
+  return Promise.all(
+    plan.products.map(async (product) => {
+      const model = models.get(product.productId);
+      if (model) {
+        return await prepareModel(context, product, model);
+      }
+      const group = looseGroups.get(product.productId);
+      const grouped = group ? await prepareLooseGroup(context, product, group) : null;
+      return grouped ?? (await prepareSingle(context, product));
     }),
   );
 }
 
-type Prepared = Awaited<ReturnType<typeof preparePublications>>;
+export type Prepared = Awaited<ReturnType<typeof preparePublications>>;
 
-async function persistPublication(
+export async function persistPublication(
   transaction: Transaction,
   tenantId: string,
   storeId: string,
@@ -336,7 +425,7 @@ export async function submitStoreSetupApproval(
       ),
     })),
   };
-  const prepared = await preparePublications(plan, session.tenantId, storeId, models);
+  const prepared = await preparePublications(plan, { tenantId: session.tenantId, storeId }, models);
   const targetIds = await database.transaction((transaction) =>
     commitApproval(transaction, session, { token, storeId, plan, prepared }),
   );
