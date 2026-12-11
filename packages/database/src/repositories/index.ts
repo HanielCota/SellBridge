@@ -187,3 +187,6 @@ export * from "./listing-ai.ts";
 export * from "./listing-ai-drafts.ts";
 export * from "./marketplace-health.ts";
 export * from "./supplier-auto-accept.ts";
+export * from "./partner-webhooks.ts";
+export * from "./partner-shopee-connections.ts";
+export * from "./partner-store-setups.ts";

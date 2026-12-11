@@ -1,7 +1,7 @@
 import { notFoundError } from "@sellbridge/shared/errors";
 import { findLiveSession } from "@/lib/server/tenant-session";
 import { environment } from "@/lib/server/environment";
-import { isDeveloperSession } from "./developer-access";
+import { isDeveloperSession, isPartnerOwnerEmail } from "./developer-access";
 
 function impersonatorOf(session: object): string | null {
   if (!("impersonatedBy" in session)) {
@@ -11,8 +11,20 @@ function impersonatorOf(session: object): string | null {
   return typeof impersonatedBy === "string" && impersonatedBy.length > 0 ? impersonatedBy : null;
 }
 
+/** The signed-in developer, and whether her keys may use the Loja Pronta partner scopes. */
+export interface DeveloperAccess {
+  userId: string;
+  isPartnerOwner: boolean;
+}
+
 /** The signed-in developer's user id, or null for anyone else (signed out included). */
 export async function findDeveloperUserId(headers: Headers): Promise<string | null> {
+  const access = await findDeveloperAccess(headers);
+  return access?.userId ?? null;
+}
+
+/** The signed-in developer's access, or null for anyone else (signed out included). */
+export async function findDeveloperAccess(headers: Headers): Promise<DeveloperAccess | null> {
   const session = await findLiveSession(headers);
   if (session === null) {
     return null;
@@ -25,17 +37,23 @@ export async function findDeveloperUserId(headers: Headers): Promise<string | nu
     },
     environment.DEVELOPER_EMAILS,
   );
-  return allowed ? id : null;
+  if (!allowed) {
+    return null;
+  }
+  return {
+    userId: id,
+    isPartnerOwner: isPartnerOwnerEmail(email, environment.LOJA_PRONTA_PARTNER_EMAIL),
+  };
 }
 
 /**
  * Requires a developer; anyone else gets "not found", so the feature's existence is not
  * revealed to admins or customers.
  */
-export async function requireDeveloperSession(headers: Headers): Promise<{ userId: string }> {
-  const userId = await findDeveloperUserId(headers);
-  if (userId === null) {
+export async function requireDeveloperSession(headers: Headers): Promise<DeveloperAccess> {
+  const access = await findDeveloperAccess(headers);
+  if (access === null) {
     throw notFoundError("Página não encontrada");
   }
-  return { userId };
+  return access;
 }

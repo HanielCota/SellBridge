@@ -40,9 +40,62 @@ function BenefitAccountLinks() {
   );
 }
 
+const CONFIRM_TITLE = "Confirme que esta conta é sua";
+
+function ConfirmExistingAccount({
+  status,
+}: {
+  status: "confirm" | "confirm_sign_in" | "confirm_wrong_account";
+}) {
+  if (status === "confirm_wrong_account") {
+    return (
+      <AuthShell>
+        <AuthPageHeader
+          title={CONFIRM_TITLE}
+          description="Você entrou numa conta diferente da que a Loja Pronta encontrou. Saia desta conta e entre na conta que usa o seu e-mail ou o seu CPF da compra."
+        />
+        <Button asChild size="lg" className="mt-6 min-h-12 w-full">
+          <Link to="/perfil">Abrir meu perfil</Link>
+        </Button>
+      </AuthShell>
+    );
+  }
+  if (status === "confirm_sign_in") {
+    return (
+      <AuthShell>
+        <AuthPageHeader
+          title={CONFIRM_TITLE}
+          description="A Loja Pronta encontrou uma conta do SellBridge com o seu e-mail ou o seu CPF. Entre com a sua senha para confirmar. É só desta vez."
+        />
+        <Button asChild size="lg" className="mt-6 min-h-12 w-full">
+          <Link to="/login" search={{ redirect: LOJA_PRONTA_CLAIM_PATH }}>
+            Entrar na minha conta
+          </Link>
+        </Button>
+      </AuthShell>
+    );
+  }
+  return (
+    <AuthShell>
+      <AuthPageHeader
+        title={CONFIRM_TITLE}
+        description="Confirme para ligar esta conta à sua compra da Loja Pronta. Depois, você volta para a Loja Pronta."
+      />
+      <form method="post" action={LOJA_PRONTA_CLAIM_ACTION} className="mt-6">
+        <Button type="submit" size="lg" className="min-h-12 w-full">
+          Confirmar e voltar à Loja Pronta
+        </Button>
+      </form>
+    </AuthShell>
+  );
+}
+
 function LojaProntaBenefitPage() {
   const status = Route.useLoaderData();
   const { situacao } = Route.useSearch();
+  if (status === "confirm" || status === "confirm_sign_in" || status === "confirm_wrong_account") {
+    return <ConfirmExistingAccount status={status} />;
+  }
   if (situacao === "outra-conta" || status === "wrong_account") {
     return (
       <AuthShell>
