@@ -27,6 +27,7 @@ import {
 } from "../schema/index.ts";
 import { latestForwardedAt, shipmentTimingColumns } from "./shipment-timing.ts";
 import { timestampOf } from "./sql/raw-values.ts";
+import { notRemoved } from "./sql/removed-products.ts";
 
 /**
  * Reads behind the supplier panel's home ("Início") and performance ("Desempenho") pages. Every
@@ -213,6 +214,7 @@ export async function listSupplierRejectedProducts(
     .where(
       and(
         eq(supplierProducts.supplierId, supplierId),
+        notRemoved(),
         eq(supplierProducts.reviewStatus, "rejected"),
       ),
     )

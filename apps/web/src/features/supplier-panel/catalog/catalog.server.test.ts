@@ -86,6 +86,7 @@ function stored(reviewStatus: Stored["reviewStatus"]): Stored {
     submittedAt: null,
     reviewedAt: null,
     reviewedBy: null,
+    removedAt: null,
     createdAt: now,
     updatedAt: now,
     categoryName: null,

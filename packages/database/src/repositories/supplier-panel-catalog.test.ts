@@ -396,6 +396,7 @@ describe("review flow", () => {
       "VALIDATION",
     );
     expect(String(error)).toContain("Corrija 1 pendência");
+    expect(String(error)).toContain("Adicione pelo menos 1 imagem");
   });
 
   it("refuses to publish a new product without NCM, origin and unit", async () => {

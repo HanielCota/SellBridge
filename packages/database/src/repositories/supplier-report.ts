@@ -20,6 +20,7 @@ import {
 import { firstShippedAt, shipmentTimingColumns } from "./shipment-timing.ts";
 import { cancelledBySupplier, firstAcceptedAt, roundStartedAt } from "./supplier-panel-home.ts";
 import { timestampOf } from "./sql/raw-values.ts";
+import { notRemoved } from "./sql/removed-products.ts";
 
 /**
  * Reads behind the supplier's monthly report and its two spreadsheets. Scoped by `supplierId`
@@ -178,7 +179,7 @@ export async function summarizeSupplierCatalog(database: Database, supplierId: s
       approved: sql<number>`(count(*) filter (where ${supplierProducts.active} and ${supplierProducts.reviewStatus} = 'approved'))::int`,
     })
     .from(supplierProducts)
-    .where(eq(supplierProducts.supplierId, supplierId));
+    .where(and(eq(supplierProducts.supplierId, supplierId), notRemoved()));
   return { products: row?.products ?? 0, approved: row?.approved ?? 0 };
 }
 

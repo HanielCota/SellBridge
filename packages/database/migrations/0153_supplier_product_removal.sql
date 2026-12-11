@@ -1,0 +1,2 @@
+ALTER TABLE "supplier_products" ADD COLUMN "removed_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "supplier_products" ADD CONSTRAINT "supplier_products_removed_inactive_check" CHECK ("supplier_products"."removed_at" is null or "supplier_products"."active" = false);
