@@ -15,7 +15,12 @@ import {
 } from "./listing-resume.ts";
 import { getStoreActivity } from "./store-activity.ts";
 import { markStoreTargetsPaused } from "./store-disconnect.ts";
-import { createListingWithTargets, markTargetPublished } from "./listings.ts";
+import {
+  createListingWithTargets,
+  markTargetHeldByMarketplace,
+  markTargetPublished,
+  releaseTargetHeldByMarketplace,
+} from "./listings.ts";
 import { stopProductPublications } from "./stop-product-publications.ts";
 import { upsertStoreConnection } from "./stores.ts";
 
@@ -94,6 +99,25 @@ async function removeListing(targetId: string) {
 }
 
 describe("the reason a publication is paused", () => {
+  it("keeps a marketplace hold until the marketplace releases it", async () => {
+    const { listingId, targetId } = await listing("published");
+    await markTargetHeldByMarketplace(database, targetId, "marketplace_review");
+
+    expect(await findPausedListings(database, tenantId, [listingId])).toEqual([]);
+    expect(await holdListingsBelowPriceFloor(database, tenantId, { listingIds: [listingId] })).toBe(
+      0,
+    );
+    expect(await setListingsPaused(database, tenantId, [listingId], false)).toBe(0);
+    expect(await stateOf(targetId)).toEqual({
+      status: "paused",
+      pauseReason: "marketplace_review",
+    });
+
+    expect(await releaseTargetHeldByMarketplace(database, targetId)).toBe(true);
+    expect(await stateOf(targetId)).toEqual({ status: "published", pauseReason: null });
+    await removeListing(targetId);
+  });
+
   it("records the reseller's own pause and clears it on resume", async () => {
     const { listingId, targetId } = await listing("published");
 
