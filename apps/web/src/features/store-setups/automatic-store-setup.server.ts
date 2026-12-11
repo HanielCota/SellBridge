@@ -31,6 +31,7 @@ import { ApiProblemError } from "@/features/public-api/problem";
 import { database } from "@/lib/server/database";
 import { productGridEnabled } from "@/lib/server/product-grid-switch";
 import { enqueueTargets } from "@/features/listings/publish-listing.server";
+import type { LooseSetupPlan } from "./loose-setup-groups";
 import { persistPublication, preparePublications } from "./store-setup-approval.server";
 
 const SETUP_LIFETIME_MS = 24 * 60 * 60 * 1000;
@@ -70,6 +71,11 @@ export interface AutomaticSetupSteps {
   isValidLogo: (
     logo: NonNullable<NonNullable<StoreSetupPlan["profile"]>["logo"]>,
   ) => Promise<boolean>;
+  /** Groups the planned loose products with their sizes and colours in stock. */
+  groupLooseProducts: (
+    supplierId: string,
+    plannedIds: readonly string[],
+  ) => Promise<LooseSetupPlan>;
 }
 
 function problem(status: number, code: ApiProblemError["problem"]["code"], detail: string) {
@@ -149,6 +155,22 @@ async function splitByStock(plan: StoreSetupPlan) {
       .filter(({ product }) => product.hasVariations)
       .map(({ requestedId }) => requestedId),
   };
+}
+
+/** Loose sizes and colours of the planned products, joined into one item each. */
+async function looseGroupsOf(
+  steps: AutomaticSetupSteps,
+  supplierId: string,
+  split: Awaited<ReturnType<typeof splitByStock>>,
+): Promise<LooseSetupPlan> {
+  const variations = new Set(split.variationIds);
+  const loose = split.published
+    .map(({ productId }) => productId)
+    .filter((productId) => !variations.has(productId));
+  if (loose.length === 0) {
+    return { groups: new Map(), followers: new Map() };
+  }
+  return await steps.groupLooseProducts(supplierId, loose);
 }
 
 async function withAnswers(
@@ -248,11 +270,13 @@ export async function createAutomaticStoreSetup(
         .map(async (id) => [id, await getSellableProductModel(database, tenantId, id)] as const),
     ),
   );
+  const loose = await looseGroupsOf(steps, plan.supplierId, split);
+  // Two planned sizes of one item: the item is published once and both report its listing.
   const prepared = await preparePublications(
-    { ...plan, products },
+    { ...plan, products: products.filter(({ productId }) => !loose.followers.has(productId)) },
     { tenantId, storeId: shop.storeId },
     models,
-    checkPlannedSupplier(plan.supplierId),
+    { checkStoreSuppliers: checkPlannedSupplier(plan.supplierId), looseGroups: loose.groups },
   );
   const storedPlan = {
     ...plan,
@@ -267,6 +291,7 @@ export async function createAutomaticStoreSetup(
     storeId: shop.storeId,
     storedPlan,
     prepared,
+    followers: loose.followers,
     skippedIds: split.skippedIds,
     total: products.length,
   });
@@ -323,6 +348,8 @@ interface AutomaticSetupCommit {
   storeId: string;
   storedPlan: StoreSetupPlan;
   prepared: Awaited<ReturnType<typeof preparePublications>>;
+  /** Planned products published inside another planned product's item. */
+  followers: ReadonlyMap<string, string>;
   skippedIds: string[];
   total: number;
 }
@@ -333,9 +360,15 @@ async function persistAutomaticPublications(transaction: Transaction, input: Aut
     storeConnectionId: input.storeId,
     supplierId: input.storedPlan.supplierId,
   });
-  const publications = [];
+  const publications: Awaited<ReturnType<typeof persistPublication>>[] = [];
   for (const item of input.prepared) {
     publications.push(await persistPublication(transaction, input.tenantId, input.storeId, item));
+  }
+  for (const [productId, leaderId] of input.followers) {
+    const leader = publications.find((publication) => publication.productId === leaderId);
+    if (leader !== undefined) {
+      publications.push({ ...leader, productId });
+    }
   }
   return publications;
 }
@@ -376,7 +409,10 @@ async function commitAutomaticSetup(
         developerApiKeyId: request.developerApiKeyId,
         total: input.total,
       });
-      return { setup, targetIds: publications.flatMap(({ targetIds }) => targetIds) };
+      return {
+        setup,
+        targetIds: [...new Set(publications.flatMap(({ targetIds }) => targetIds))],
+      };
     });
   } catch (error) {
     // Two identical requests at once: the second reads the first one's setup.

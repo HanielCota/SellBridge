@@ -1,10 +1,14 @@
 import type { ShopeeAttributeQuestion } from "@sellbridge/marketplaces";
+import { listLooseSupplierProducts } from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
 import type { ShopeeAttributeAnswer } from "@sellbridge/shared/shopee-attributes";
 import { isValidStoreSetupLogo } from "@/features/developer-api/endpoints/store-setup-logo.server";
 import { productShopeeQuestions } from "@/features/listings/shopee-questions.server";
 import { isDemoMarketplaces } from "@/features/partner-webhooks/demo-marketplaces.server";
+import { database } from "@/lib/server/database";
+import { environment } from "@/lib/server/environment";
 import type { AutomaticSetupSteps, FillShopeeAttributes } from "./automatic-store-setup.server";
+import { planLooseSetupGroups } from "./loose-setup-groups";
 import { suggestSetupAttributes } from "./setup-attribute-suggestions.server";
 
 /** The answer a filled question carries; null while it is still open. */
@@ -57,5 +61,11 @@ export function automaticSetupSteps(): AutomaticSetupSteps {
   return {
     fillAttributes: isDemoMarketplaces() ? fillForDemo : fillFromShopee,
     isValidLogo: isValidStoreSetupLogo,
+    groupLooseProducts: async (supplierId, plannedIds) =>
+      planLooseSetupGroups(
+        plannedIds,
+        await listLooseSupplierProducts(database, supplierId),
+        environment.STOCK_SAFETY_UNITS,
+      ),
   };
 }
