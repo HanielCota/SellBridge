@@ -133,7 +133,10 @@ async function workedAndPaid(shipmentId: string, supplierId: string) {
 /** Opens one filter's button ("Pagamento: Todos") and picks a choice, which filters right away. */
 async function pickFilter(page: Page, label: string, option: string) {
   await page.getByRole("button", { name: new RegExp(`^${label}: `) }).click();
-  await page.getByRole("option", { name: option, exact: true }).click();
+  await page
+    .getByRole("option", { name: option, exact: true })
+    .or(page.getByRole("menuitemradio", { name: option, exact: true }))
+    .click();
 }
 
 function orderRow(page: Page, externalOrderId: string) {
@@ -184,7 +187,14 @@ test("o fornecedor filtra os pedidos por revendedor e pagamento, e vê as etapas
   await expect(orderRow(page, unpaid.externalOrderId)).toBeVisible();
 
   await pickFilter(page, "Revendedor", "Todos");
-  await pickFilter(page, "Pagamento", "Pagos pelo revendedor");
+  const paymentFilter = page.getByRole("button", { name: "Pagamento: Todos", exact: true });
+  await paymentFilter.press("Enter");
+  await expect(page.getByRole("menuitemradio", { name: "Todos", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    page.getByRole("menuitemradio", { name: "Pagos pelo revendedor", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/payment=paid/);
   await expect(orderRow(page, unpaid.externalOrderId)).toBeHidden();
   await expect(orderRow(page, paid.externalOrderId)).toBeVisible();
