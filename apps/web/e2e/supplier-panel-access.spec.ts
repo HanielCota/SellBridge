@@ -134,6 +134,48 @@ test("supplier keeps unsaved input when leaving the draft is cancelled", async (
   );
 });
 
+test("the first save gives the draft an address even with a newer unsaved edit", async ({
+  page,
+}) => {
+  const name = "Supplier draft address fixture";
+  await giveBrand(await accounts.signUp(page, name), name);
+  await gotoHydrated(page, "/fornecedor/painel/produtos?product=novo");
+  const details = page.getByRole("button", { name: /2\..*Dados do produto/ });
+  await details.click();
+  const sku = `FIRST-SAVE-${Date.now()}`;
+  const signals = { posted: () => {}, release: () => {} };
+  const posted = new Promise<void>((resolve) => {
+    signals.posted = resolve;
+  });
+  const release = new Promise<void>((resolve) => {
+    signals.release = resolve;
+  });
+  await page.route("**/_serverFn/**", async (route) => {
+    const request = route.request();
+    if (request.method() === "POST" && request.postData()?.includes(sku)) {
+      signals.posted();
+      await release;
+    }
+    await route.continue();
+  });
+  const code = page.getByLabel("Código", { exact: true });
+  await code.fill(sku);
+  try {
+    await posted;
+    await code.fill("");
+  } finally {
+    signals.release();
+  }
+  await expect(page).toHaveURL(/[?&]product=[a-f0-9-]{36}(?:&|$)/);
+  await expect(code).toHaveValue("");
+  await expect(page.getByText("Ainda não salvo: falta o código do produto")).toBeVisible();
+
+  page.once("dialog", async (dialog) => await dialog.accept());
+  await gotoHydrated(page, page.url());
+  await details.click();
+  await expect(code).toHaveValue(sku);
+});
+
 test("fornecedor não usa as rotas de revendedor", async ({ page }) => {
   await accounts.signUp(page, "Ateliê Sem Acesso");
 

@@ -202,7 +202,7 @@ Repita até a resposta vir vazia e então espere alguns segundos antes da próxi
 
 ### Webhooks
 
-Com o escopo `webhooks:manage`, cadastre uma URL HTTPS que recebe um `POST` a cada evento. Ao criar o endpoint você recebe um segredo (`whsec_...`), mostrado uma única vez, usado para assinar as entregas.
+To register an HTTPS webhook through the API, grant the key `webhooks:manage`, `events:read`, and the read scope for each selected event type (`orders:read` or `listings:read`). An empty selection registers all current event types and requires both resource scopes. The creation response includes the delivery signing secret (`whsec_...`).
 
 Cada entrega tem o corpo:
 

@@ -44,8 +44,7 @@ export const listEvents = defineApiEndpoint({
   summary: "Listar eventos",
   description:
     "Eventos da organização em ordem (`sequence` crescente), mantidos por 30 dias. Para acompanhar sem webhooks, " +
-    "chame periodicamente com `after` igual ao `nextAfter` da resposta anterior. Use o `id` para ignorar repetições. " +
-    "Um evento aparece aqui alguns segundos depois de acontecer, para que nenhum seja pulado.",
+    "chame periodicamente com `after` igual ao `nextAfter` da resposta anterior. Use o `id` para ignorar repetições.",
   scope: "events:read",
   params: noInput,
   query: listEventsQuerySchema,

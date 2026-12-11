@@ -250,6 +250,7 @@ export async function listClaimSweepStores(database: Database) {
       tenantId: storeConnections.tenantId,
       externalShopId: storeConnections.externalShopId,
       accessTokenEnc: storeConnections.accessTokenEnc,
+      claimSweepSearchedAt: storeConnections.claimSweepSearchedAt,
     })
     .from(storeConnections)
     .where(

@@ -12,6 +12,7 @@ const SUPPLIER_READY: SupplierSetupFacts = {
   receivingAccount: "approved",
   blingToReconnect: null,
   products: 12,
+  canAddProducts: true,
   submittedProducts: 10,
   onBehalfInvoiceOff: false,
 };
@@ -47,12 +48,18 @@ describe("receivingAccountState", () => {
 });
 
 describe("nextSupplierSetupNotice", () => {
+  it("leaves out catalogue actions when the supplier cannot add products", () => {
+    expect(supplierNotice({ canAddProducts: false, products: 0, submittedProducts: 0 })).toBeNull();
+    expect(supplierNotice({ canAddProducts: false, submittedProducts: 0 })).toBeNull();
+  });
+
   it("shows nothing once the supplier is set up", () => {
     expect(supplierNotice({})).toBeNull();
   });
 
   it("asks to open the receiving account before anything else", () => {
     const notice = nextSupplierSetupNotice({
+      ...SUPPLIER_READY,
       receivingAccount: "closed",
       blingToReconnect: "supplier-1",
       products: 0,

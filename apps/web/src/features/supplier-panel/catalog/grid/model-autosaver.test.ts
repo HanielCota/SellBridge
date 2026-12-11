@@ -43,6 +43,26 @@ function autosaver(save: Save, initialVersion: Date | null = null) {
 }
 
 describe("ModelAutosaver", () => {
+  it("protects a reverted title until the in-flight save and its replacement settle", async () => {
+    const stored = { saved: true as const, model: { updatedAt: storedAt } };
+    const save = vi.fn<Save>().mockResolvedValue(stored);
+    const { saver } = autosaver(save);
+    saver.update(titled);
+    await saver.flush();
+
+    const response = deferredSave();
+    save.mockReturnValueOnce(response.promise);
+    saver.update({ ...titled, values: { ...titled.values, title: "Intermediário" } });
+    const saving = saver.flush();
+    saver.update(titled);
+    expect(saver.hasUnsavedChanges()).toBe(true);
+
+    response.resolve(stored);
+    await saving;
+    expect(save.mock.lastCall?.[0].values.title).toBe(titled.values.title);
+    expect(saver.hasUnsavedChanges()).toBe(false);
+  });
+
   it("stores nothing for a new grid until it has a name", async () => {
     const save = vi.fn<Save>(async () => ({
       saved: true as const,

@@ -40,6 +40,7 @@ export function useDraftAutosave({
   );
   useEffect(() => {
     autosaver.setOnSaved(onSaved);
+    return () => autosaver.setOnSaved(() => {});
   }, [autosaver, onSaved]);
   useEffect(() => {
     autosaver.update(values);

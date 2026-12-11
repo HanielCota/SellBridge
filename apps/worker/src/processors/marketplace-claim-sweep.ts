@@ -1,9 +1,18 @@
 import type { Database } from "@sellbridge/database";
 import {
+  listClaimSweepWork,
+  queueClaimSweepWork,
+  settleClaimSweepWork,
+} from "@sellbridge/database/repositories/marketplace-claim-sweep";
+import {
   listClaimSweepStores,
   listExpiredClaimSweepStores,
 } from "@sellbridge/database/repositories";
-import type { ClaimSearchFilter, StoreCredentials } from "@sellbridge/marketplaces";
+import {
+  isFinalMarketplaceAnswer,
+  type ClaimSearchFilter,
+  type StoreCredentials,
+} from "@sellbridge/marketplaces";
 import { logger } from "@sellbridge/shared/logger";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
 import { decryptStoreCredentials, handleStoreAuthError } from "../lib/store-access.ts";
@@ -20,11 +29,13 @@ export interface ClaimSweepDependencies {
 }
 
 /**
- * The run is daily; a little more than a day back covers a run that started late. Open claims
- * are read whatever their age, so the first run also picks up claims of orders already sold.
+ * A new store starts with a little more than a day of changes. Later runs start from the
+ * previous successful search, overlapping to cover updates still becoming visible.
  */
 const RECENT_WINDOW_MILLISECONDS = 26 * 60 * 60 * 1000;
-/** Most claims read per store and run: the rest wait for the next run or a notification. */
+const RECENT_OVERLAP_MILLISECONDS = 2 * 60 * 60 * 1000;
+const CLAIM_RETRY_MILLISECONDS = 60 * 60 * 1000;
+/** Most claim details read per store and run: discovery keeps the rest in the database. */
 const MAX_CLAIMS_PER_STORE = 200;
 
 const EXPIRED_ACCESS_REASON =
@@ -67,6 +78,61 @@ async function searchStoreClaims(
   }
 }
 
+async function discoverStoreClaims(
+  dependencies: ClaimSweepDependencies,
+  row: StoreRow,
+  credentials: StoreCredentials,
+  now: Date,
+): Promise<boolean> {
+  const updatedAfter = new Date(
+    row.claimSweepSearchedAt === null
+      ? now.getTime() - RECENT_WINDOW_MILLISECONDS
+      : row.claimSweepSearchedAt.getTime() - RECENT_OVERLAP_MILLISECONDS,
+  );
+  const recent = await searchStoreClaims(dependencies, row, credentials, { updatedAfter });
+  const open = await searchStoreClaims(dependencies, row, credentials, { status: "opened" });
+  await queueClaimSweepWork(dependencies.database, {
+    storeId: row.id,
+    claimIds: [...new Set([...(recent ?? []), ...(open ?? [])])],
+    now,
+    recentSearchSucceeded: recent !== null,
+  });
+  return recent !== null && open !== null;
+}
+
+async function readQueuedClaims(
+  run: Parameters<typeof syncStoreClaim>[0],
+  now: Date,
+): Promise<ClaimOutcome[]> {
+  const { database } = run.dependencies;
+  const work = await listClaimSweepWork(database, {
+    storeId: run.store.id,
+    now,
+    limit: MAX_CLAIMS_PER_STORE,
+  });
+  const outcomes: ClaimOutcome[] = [];
+  for (const item of work) {
+    let outcome: ClaimOutcome;
+    let retryAt: Date | null = null;
+    try {
+      outcome = await syncStoreClaim(run, item.externalClaimId);
+    } catch (error) {
+      logger.warn("claim.sweep_claim_failed", {
+        storeConnectionId: run.store.id,
+        claimId: item.externalClaimId,
+        error,
+      });
+      outcome = "failed";
+      if (!isFinalMarketplaceAnswer(error)) {
+        retryAt = new Date(now.getTime() + CLAIM_RETRY_MILLISECONDS);
+      }
+    }
+    await settleClaimSweepWork(database, item, retryAt);
+    outcomes.push(outcome);
+  }
+  return outcomes;
+}
+
 async function sweepStore(
   dependencies: ClaimSweepDependencies,
   row: StoreRow,
@@ -85,29 +151,17 @@ async function sweepStore(
     await reportStoreFailure(dependencies, row, error, "credentials");
     return ["failed"];
   }
-  const open = await searchStoreClaims(dependencies, row, credentials, { status: "opened" });
-  if (open === null) {
-    return ["failed"];
-  }
-  const updatedAfter = new Date(now.getTime() - RECENT_WINDOW_MILLISECONDS);
-  const recent = await searchStoreClaims(dependencies, row, credentials, { updatedAfter });
-  const claimIds = [...new Set([...open, ...(recent ?? [])])].slice(0, MAX_CLAIMS_PER_STORE);
-  const run = {
-    dependencies,
-    marketplace: "mercado_livre" as const,
-    store: { id: row.id, tenantId: row.tenantId },
-    credentials,
-  };
-  const outcomes: ClaimOutcome[] = recent === null ? ["failed"] : [];
-  for (const claimId of claimIds) {
-    try {
-      outcomes.push(await syncStoreClaim(run, claimId));
-    } catch (error) {
-      logger.warn("claim.sweep_claim_failed", { storeConnectionId: row.id, claimId, error });
-      outcomes.push("failed");
-    }
-  }
-  return outcomes;
+  const discovered = await discoverStoreClaims(dependencies, row, credentials, now);
+  const outcomes = await readQueuedClaims(
+    {
+      dependencies,
+      marketplace: "mercado_livre",
+      store: { id: row.id, tenantId: row.tenantId },
+      credentials,
+    },
+    now,
+  );
+  return discovered ? outcomes : ["failed", ...outcomes];
 }
 
 /**

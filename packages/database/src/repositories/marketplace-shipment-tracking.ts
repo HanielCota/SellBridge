@@ -70,7 +70,7 @@ function trackedValues(
  * Parcels on their way, written as constants (not parameters) so the query matches the partial
  * index `order_shipments_tracking_idx`.
  */
-const ON_THE_WAY = sql.raw("('forwarded','accepted','picking','ready','shipped')");
+const ON_THE_WAY = sql.raw("('forwarded','accepted','picking','ready','shipped','not_delivered')");
 const otherShipments = alias(orderShipments, "other_shipments");
 
 /**
@@ -110,7 +110,10 @@ function trackableOrders(database: Database, extra: SQL | undefined) {
         // A sale cancelled after its parcel left is still followed: the parcel comes back.
         or(
           inArray(orders.status, ["paid", "shipped"]),
-          and(eq(orders.status, "cancelled"), eq(orderShipments.status, "shipped")),
+          and(
+            eq(orders.status, "cancelled"),
+            inArray(orderShipments.status, ["shipped", "not_delivered"]),
+          ),
         ),
         eq(storeConnections.marketplace, "mercado_livre"),
         eq(storeConnections.status, "connected"),

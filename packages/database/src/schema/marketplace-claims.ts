@@ -1,5 +1,15 @@
 import { sql } from "drizzle-orm";
-import { check, index, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import {
+  check,
+  foreignKey,
+  index,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
 import { organization } from "./auth.ts";
 import { marketplaceEnum } from "./enums.ts";
 import { orders } from "./orders.ts";
@@ -52,5 +62,31 @@ export const marketplaceClaims = pgTable(
       .on(table.tenantId, table.orderId)
       .where(sql`${table.status} = 'opened'`),
     check("marketplace_claims_status_check", sql`${table.status} in ('opened','closed')`),
+  ],
+);
+
+/** Claims discovered by the periodic search that still need their details read. */
+export const marketplaceClaimSweepWork = pgTable(
+  "marketplace_claim_sweep_work",
+  {
+    storeConnectionId: uuid().notNull(),
+    externalClaimId: text().notNull(),
+    queuedAt: timestamp({ withTimezone: true }).notNull(),
+    retryAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: "claim_sweep_work_pk",
+      columns: [table.storeConnectionId, table.externalClaimId],
+    }),
+    foreignKey({
+      name: "claim_sweep_work_store_fk",
+      columns: [table.storeConnectionId],
+      foreignColumns: [storeConnections.id],
+    }).onDelete("cascade"),
+    index("marketplace_claim_sweep_work_store_queue_idx").on(
+      table.storeConnectionId,
+      table.queuedAt,
+    ),
   ],
 );

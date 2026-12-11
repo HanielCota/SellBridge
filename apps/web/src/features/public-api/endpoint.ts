@@ -39,6 +39,8 @@ export interface ApiEndpoint<
   params: TParams;
   query: TQuery;
   body: TBody;
+  /** Restrict and normalize validated body fields using the calling key, before replay. */
+  authorizeBody?: (body: z.output<TBody>, scopes: readonly ApiScope[]) => z.output<TBody>;
   /** The whole response body (`{ data, ... }`), used for types and the docs. */
   response: TResponse;
   successStatus?: 200 | 201 | 202;

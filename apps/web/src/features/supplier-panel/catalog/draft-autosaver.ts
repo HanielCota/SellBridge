@@ -71,7 +71,7 @@ export class DraftAutosaver<TProduct extends StoredVersion> {
 
   /** Compare exact typed values, rather than reformatted money or server-side stock counts. */
   hasUnsavedChanges(values: PanelFormValues = this.#latest): boolean {
-    return JSON.stringify(values) !== this.#lastSent;
+    return this.#inFlight || JSON.stringify(values) !== this.#lastSent;
   }
 
   async flush(): Promise<void> {
@@ -84,46 +84,46 @@ export class DraftAutosaver<TProduct extends StoredVersion> {
       this.#options.onState({ kind: "needs-sku" });
       return;
     }
-    this.#inFlight = true;
-    let saved = false;
     try {
-      saved = await this.#send(values, serialized);
+      await this.#send(values, serialized);
     } catch (error) {
       this.#options.onState({ kind: "error", message: this.#options.describeError(error) });
-    } finally {
-      this.#inFlight = false;
     }
     // Edits typed while the request was out are saved right after it.
-    if (saved && JSON.stringify(this.#latest) !== this.#lastSent) {
+    if (JSON.stringify(this.#latest) !== serialized) {
       await this.flush();
     }
   }
 
-  /** One request; true when the values were stored. */
-  async #send(values: PanelFormValues, serialized: string): Promise<boolean> {
+  async #send(values: PanelFormValues, serialized: string): Promise<void> {
     const options = this.#options;
     const parsed = parseDraft(values, this.#expectedStock);
     if (!parsed.ok) {
       options.onState({ kind: "invalid", errors: parsed.errors });
-      return false;
+      return;
     }
-    options.onState({ kind: "saving" });
-    const result = await options.saveDraft({
-      ...options.base,
-      values: parsed.values,
-      expectedUpdatedAt: this.#version,
-      expectedStock: this.#expectedStock,
-    });
+    let result: SaveDraftResult<TProduct>;
+    this.#inFlight = true;
+    try {
+      options.onState({ kind: "saving" });
+      result = await options.saveDraft({
+        ...options.base,
+        values: parsed.values,
+        expectedUpdatedAt: this.#version,
+        expectedStock: this.#expectedStock,
+      });
+    } finally {
+      this.#inFlight = false;
+    }
     if (!result.saved) {
       this.#stopped = true;
       options.onState({ kind: "conflict", message: result.conflict });
-      return false;
+      return;
     }
     this.#lastSent = serialized;
     this.#version = result.product.updatedAt.toISOString();
     this.#expectedStock = result.product.stock;
     options.onState({ kind: "saved", at: (options.now ?? (() => new Date()))() });
     this.#onSaved(result.product, parsed.values.stock);
-    return true;
   }
 }

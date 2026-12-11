@@ -1,6 +1,6 @@
 import type { ApiEventData, ApiEventType } from "@sellbridge/shared/public-api";
 import { and, asc, eq, gt, inArray, lt, sql } from "drizzle-orm";
-import type { Database, DatabaseExecutor } from "../client.ts";
+import type { Database, DatabaseExecutor, Transaction } from "../client.ts";
 import { apiEvents, webhookDeliveries, webhookEndpoints } from "../schema/index.ts";
 
 export interface ApiEventRecord {
@@ -11,15 +11,11 @@ export interface ApiEventRecord {
   createdAt: Date;
 }
 
-/**
- * Events younger than this are held back. Sequences are taken when a transaction inserts but
- * become visible when it commits, so a slow transaction can surface a lower sequence after a
- * higher one was read; a client polling with `after` would skip it. Transactions here take
- * milliseconds, so a few seconds of delay closes that gap.
- */
-const EVENT_SETTLE_SECONDS = 5;
-/** Longest lock wait after an event is written; kept below `EVENT_SETTLE_SECONDS`. */
-const EVENT_LOCK_TIMEOUT_SECONDS = 3;
+type ApiEventInput<TType extends ApiEventType> = {
+  tenantId: string;
+  type: TType;
+  data: ApiEventData<TType>;
+};
 
 /**
  * Records an event and queues one delivery per webhook endpoint subscribed to it. Pass the
@@ -27,10 +23,19 @@ const EVENT_LOCK_TIMEOUT_SECONDS = 3;
  */
 export async function recordApiEvent<TType extends ApiEventType>(
   executor: DatabaseExecutor,
-  event: { tenantId: string; type: TType; data: ApiEventData<TType> },
+  event: ApiEventInput<TType>,
 ): Promise<string> {
-  // Dated when the sequence is taken, not when the transaction began (`now()`): a transaction
-  // that waited on a lock before this insert would otherwise look settled the moment it commits.
+  if ("$client" in executor) {
+    return await executor.transaction((transaction) => insertApiEvent(transaction, event));
+  }
+  return await insertApiEvent(executor, event);
+}
+
+async function insertApiEvent<TType extends ApiEventType>(
+  executor: Transaction,
+  event: ApiEventInput<TType>,
+): Promise<string> {
+  // The insert trigger serializes sequence assignment through commit within each tenant.
   const [created] = await executor
     .insert(apiEvents)
     .values({
@@ -43,9 +48,6 @@ export async function recordApiEvent<TType extends ApiEventType>(
   if (!created) {
     throw new Error("Não foi possível gravar o evento");
   }
-  // From here to the commit the sequence is taken but invisible. A lock wait longer than the
-  // settle window would let a client read a higher sequence first and skip this one for good.
-  await executor.execute(sql.raw(`set local lock_timeout = '${EVENT_LOCK_TIMEOUT_SECONDS}s'`));
   await executor.execute(sql`
     insert into ${webhookDeliveries} (tenant_id, endpoint_id, event_id)
     select ${webhookEndpoints.tenantId}, ${webhookEndpoints.id}, ${created.id}::uuid
@@ -68,7 +70,6 @@ export async function listApiEvents(
   const conditions = [
     eq(apiEvents.tenantId, tenantId),
     gt(apiEvents.sequence, query.afterSequence),
-    sql`${apiEvents.createdAt} < now() - make_interval(secs => ${EVENT_SETTLE_SECONDS})`,
   ];
   if (query.types && query.types.length > 0) {
     conditions.push(inArray(apiEvents.type, [...query.types]));

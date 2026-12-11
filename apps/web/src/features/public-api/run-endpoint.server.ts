@@ -169,10 +169,19 @@ async function runEndpoint<
   if (!parsed.ok) {
     return problemResponse(parsed.problem, state.requestId, rateLimitHeaders);
   }
-  if (!requiresIdempotencyKey(endpoint)) {
-    return respond(state, await execute(endpoint, caller, state, parsed.value));
+  let authorized = parsed.value;
+  try {
+    if (endpoint.authorizeBody) {
+      const authorizedBody = endpoint.authorizeBody(authorized.body, caller.scopes);
+      authorized = { ...authorized, body: authorizedBody };
+    }
+  } catch (error) {
+    return problemResponse(problemFromError(error), state.requestId, rateLimitHeaders);
   }
-  return runIdempotent({ endpoint, caller, state, input, bodyText, parsed: parsed.value });
+  if (!requiresIdempotencyKey(endpoint)) {
+    return respond(state, await execute(endpoint, caller, state, authorized));
+  }
+  return runIdempotent({ endpoint, caller, state, input, bodyText, parsed: authorized });
 }
 
 async function runIdempotent<

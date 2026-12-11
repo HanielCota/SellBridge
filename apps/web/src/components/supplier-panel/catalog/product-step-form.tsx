@@ -22,6 +22,7 @@ import {
 import { isStockFromBling } from "@/features/supplier-panel/catalog/stock-from-bling";
 import { isReadyToPublish } from "@/features/supplier-panel/catalog/publish-readiness";
 import { useProductForm } from "@/features/supplier-panel/catalog/use-product-form";
+import { useDraftFormId } from "@/features/supplier-panel/catalog/use-draft-form-id";
 import { errorMessage } from "@/lib/errors";
 import { prefersReducedMotion } from "@/lib/rewind";
 import { AutosaveIndicator } from "./autosave-indicator";
@@ -90,20 +91,14 @@ function BackButton({ onBack }: { onBack: () => void }) {
 
 type ProductForm = ReturnType<typeof useProductForm>;
 
-/** Canonicalize a saved draft only after its latest edits have reached the server. */
+/** Give the stored draft its permanent address without discarding newer edits. */
 function useDraftAddress(form: ProductForm, onCreated: ProductStepFormProps["onCreated"]) {
   const notified = useRef(false);
   useEffect(() => {
-    if (
-      notified.current ||
-      form.saved === null ||
-      onCreated === undefined ||
-      form.autosave.hasUnsavedChanges()
-    )
-      return;
+    if (notified.current || form.saved === null || onCreated === undefined) return;
     notified.current = true;
     onCreated(form.saved.id);
-  }, [form.saved, form.autosave, onCreated]);
+  }, [form.saved, onCreated]);
 }
 
 function StepNavigation({
@@ -365,7 +360,7 @@ export function ProductStepForm({
   onCreated,
   onChooseGrid,
 }: ProductStepFormProps) {
-  const [draftId] = useState(() => productId ?? crypto.randomUUID());
+  const editingId = useDraftFormId(productId);
   const queryClient = useQueryClient();
   const query = useQuery(supplierPanelProductFormQueryOptions(supplierId, productId));
   useEffect(() => {
@@ -383,8 +378,9 @@ export function ProductStepForm({
   }
   return (
     <LoadedForm
+      key={`${supplierId}/${editingId}`}
       supplierId={supplierId}
-      productId={draftId}
+      productId={editingId}
       data={query.data}
       focusField={focusField}
       onBack={onBack}
