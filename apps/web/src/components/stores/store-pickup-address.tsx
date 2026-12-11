@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { toast } from "sonner";
-import { RestartIcon } from "@/components/icons/solar";
+import { CopyIcon, RestartIcon, SquareArrowRightUpIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { Link } from "@tanstack/react-router";
 import { TonePill } from "@/components/data/tone-status";
 import { Button } from "@/components/ui/button";
 import {
+  type PickupAddressGuide,
   type PickupAddressNoticeCopy,
   pickupAddressNoticeCopy,
 } from "@/features/stores/pickup-address-copy";
@@ -19,23 +20,13 @@ const NOTICE_TONES = {
   muted: "bg-foreground/[0.03] ring-border",
 } as const;
 
-/** How long the copy button says "Copiado" before it reads "Copiar endereço" again. */
+/** How long the copy button says "Copiado" before it reads "Copiar" again. */
 const COPIED_FEEDBACK_MILLISECONDS = 2000;
 
 function SupplierAddress({ lines }: { lines: readonly string[] }) {
-  const [copied, setCopied] = useState(false);
   if (lines.length === 0) {
     return null;
   }
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(lines.join("\n"));
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), COPIED_FEEDBACK_MILLISECONDS);
-    } catch {
-      toast.error("Não deu para copiar. Selecione o endereço e copie à mão.");
-    }
-  };
   return (
     <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl bg-background p-3 ring-1 ring-border">
       <p className="text-sm leading-relaxed">
@@ -46,10 +37,108 @@ function SupplierAddress({ lines }: { lines: readonly string[] }) {
           </span>
         ))}
       </p>
-      <Button type="button" variant="outline" onClick={copy}>
-        {copied ? "Copiado" : "Copiar endereço"}
-      </Button>
+      <CopyAddressButton lines={lines} />
     </div>
+  );
+}
+
+function CopyAddressButton({ lines }: { lines: readonly string[] }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), COPIED_FEEDBACK_MILLISECONDS);
+    } catch {
+      toast.error("Não deu para copiar. Selecione o endereço e copie à mão.");
+    }
+  };
+  return (
+    <Button type="button" variant="outline" className="min-h-11 bg-background" onClick={copy}>
+      <Icon icon={CopyIcon} weight="bold" aria-hidden="true" />
+      {copied ? "Copiado" : "Copiar"}
+    </Button>
+  );
+}
+
+function GuideStep({
+  number,
+  title,
+  last = false,
+  children,
+}: {
+  number: number;
+  title: string;
+  last?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <li className="relative flex gap-3 pb-4 last:pb-0">
+      {last ? null : (
+        <span aria-hidden="true" className="absolute top-7 bottom-1 left-3 w-px bg-amber-500/30" />
+      )}
+      <span
+        aria-hidden="true"
+        className="flex size-6 shrink-0 items-center justify-center rounded-full bg-amber-500 text-footnote font-semibold text-white"
+      >
+        {number}
+      </span>
+      <div className="min-w-0 flex-1 space-y-2">
+        <p className="pt-0.5 text-sm font-semibold">{title}</p>
+        {children}
+      </div>
+    </li>
+  );
+}
+
+function Guide({
+  guide,
+  copy,
+  storeId,
+}: {
+  guide: PickupAddressGuide;
+  copy: PickupAddressNoticeCopy;
+  storeId: string;
+}) {
+  const recheck = useRecheckPickupAddress();
+  return (
+    <ol>
+      <GuideStep number={1} title={guide.addressStep}>
+        <p className="text-sm leading-relaxed text-muted-foreground">
+          {copy.addressLines.map((line) => (
+            <span key={line} className="block select-all">
+              {line}
+            </span>
+          ))}
+        </p>
+        <CopyAddressButton lines={copy.addressLines} />
+      </GuideStep>
+      <GuideStep number={2} title={guide.linkStep}>
+        {copy.link === null ? null : (
+          <a
+            href={copy.link.href}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-4 hover:decoration-2"
+          >
+            {copy.link.label}
+            <Icon icon={SquareArrowRightUpIcon} weight="bold" aria-hidden="true" />
+            <span className="sr-only"> (abre em outra aba)</span>
+          </a>
+        )}
+      </GuideStep>
+      <GuideStep number={3} title={guide.confirmStep} last>
+        <Button
+          type="button"
+          className="h-auto min-h-11 w-full whitespace-normal"
+          disabled={recheck.isPending}
+          onClick={() => recheck.mutate(storeId)}
+        >
+          <Icon icon={RestartIcon} weight="bold" aria-hidden="true" />
+          {recheck.isPending ? "Conferindo…" : copy.actionLabel}
+        </Button>
+      </GuideStep>
+    </ol>
   );
 }
 
@@ -139,9 +228,15 @@ export function StorePickupAddressNotice({ store }: { store: StoreWithActivity }
           {paragraph}
         </p>
       ))}
-      <SupplierAddress lines={copy.addressLines} />
-      <Steps steps={copy.steps} />
-      <Actions copy={copy} storeId={store.id} />
+      {copy.guide === null ? (
+        <>
+          <SupplierAddress lines={copy.addressLines} />
+          <Steps steps={copy.steps} />
+          <Actions copy={copy} storeId={store.id} />
+        </>
+      ) : (
+        <Guide guide={copy.guide} copy={copy} storeId={store.id} />
+      )}
     </section>
   );
 }

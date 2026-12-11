@@ -25,6 +25,15 @@ export interface PickupAddressNoticeCopy {
   actionLabel: string | null;
   /** Where the fix is made on the marketplace, opened in a new tab; null when there is none. */
   link: { label: string; href: string } | null;
+  /** The three numbered steps, each next to its own action; null for the plain layout. */
+  guide: PickupAddressGuide | null;
+}
+
+/** Titles of the guided steps: copy the address, fix it on the marketplace, come back. */
+export interface PickupAddressGuide {
+  addressStep: string;
+  linkStep: string;
+  confirmStep: string;
 }
 
 /** For this long after SellBridge changed the address, the card says so. */
@@ -34,7 +43,7 @@ const ADDED = "Já cadastrei";
 
 /** The Seller Centre page that lists the shop addresses. */
 const SHOPEE_ADDRESSES_LINK = {
-  label: "Abrir endereços da Shopee",
+  label: "Abrir endereços na Shopee",
   href: "https://seller.shopee.com.br/portal/settings/shop/address",
 } as const;
 const FIXED = "Já arrumei";
@@ -66,6 +75,7 @@ function appliedCopy(check: PickupAddressNoticeInput): PickupAddressNoticeCopy {
     steps: [],
     actionLabel: null,
     link: null,
+    guide: null,
   };
 }
 
@@ -73,14 +83,17 @@ function shopeeMissingCopy(check: PickupAddressNoticeInput): PickupAddressNotice
   const supplier = supplierOf(check);
   return {
     tone: "warning",
-    label: "Falta o endereço do fornecedor",
-    paragraphs: [
-      `Para a Shopee coletar em ${supplier}, copie o endereço, adicione na sua loja da Shopee e volte aqui. É uma vez só.`,
-    ],
+    label: "Falta um passo na Shopee",
+    paragraphs: [`Faça uma vez só e a Shopee passa a coletar em ${supplier}.`],
     addressLines: linesOf(check),
     steps: [],
     actionLabel: ADDED,
     link: SHOPEE_ADDRESSES_LINK,
+    guide: {
+      addressStep: "Copie o endereço",
+      linkStep: "Cadastre na Shopee",
+      confirmStep: "Volte e confirme",
+    },
   };
 }
 
@@ -89,15 +102,17 @@ function notMarkedCopy(check: PickupAddressNoticeInput): PickupAddressNoticeCopy
     tone: "warning",
     label: "Marque o endereço do fornecedor",
     paragraphs: [
-      `O endereço de ${supplierOf(check)} já está na sua loja, mas a Shopee não deixou a gente marcá-lo para coleta e devolução.`,
+      `O endereço de ${supplierOf(check)} já está na sua loja da Shopee. Falta marcar como de coleta e devolução.`,
     ],
     addressLines: linesOf(check),
-    steps: [
-      "Na Shopee, abra este endereço e marque como de coleta e de devolução.",
-      "Volte e toque em “Já arrumei”.",
-    ],
+    steps: [],
     actionLabel: FIXED,
     link: SHOPEE_ADDRESSES_LINK,
+    guide: {
+      addressStep: "Ache este endereço",
+      linkStep: "Marque como coleta e devolução",
+      confirmStep: "Volte e confirme",
+    },
   };
 }
 
@@ -119,6 +134,7 @@ function mercadoLivreMissingCopy(check: PickupAddressNoticeInput): PickupAddress
     ],
     actionLabel: FIXED,
     link: null,
+    guide: null,
   };
 }
 
@@ -165,6 +181,7 @@ export function pickupAddressNoticeCopy(
         steps: [],
         actionLabel: null,
         link: null,
+        guide: null,
       };
     case "no_supplier_address":
       return {
@@ -177,6 +194,7 @@ export function pickupAddressNoticeCopy(
         steps: [],
         actionLabel: "Conferir agora",
         link: null,
+        guide: null,
       };
     default:
       return {
@@ -187,6 +205,7 @@ export function pickupAddressNoticeCopy(
         steps: [],
         actionLabel: "Conferir agora",
         link: null,
+        guide: null,
       };
   }
 }

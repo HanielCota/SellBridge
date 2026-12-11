@@ -65,6 +65,22 @@ describe("pickupAddressNoticeCopy", () => {
     expect(copy?.link?.href).toBe("https://seller.shopee.com.br/portal/settings/shop/address");
   });
 
+  it("splits the Shopee fix into copy, register and confirm steps", () => {
+    const copy = pickupAddressNoticeCopy(check({}), "shopee", now);
+
+    expect(copy?.guide).toEqual({
+      addressStep: "Copie o endereço",
+      linkStep: "Cadastre na Shopee",
+      confirmStep: "Volte e confirme",
+    });
+  });
+
+  it("keeps the plain steps on Mercado Livre, which has no address link", () => {
+    const copy = pickupAddressNoticeCopy(check({}), "mercado_livre", now);
+
+    expect(copy?.guide).toBeNull();
+  });
+
   it("guides the change on Mercado Livre, which only the seller can make", () => {
     const copy = pickupAddressNoticeCopy(check({}), "mercado_livre", now);
 
