@@ -192,7 +192,7 @@ export function pickupAddressNoticeCopy(
         ],
         addressLines: [],
         steps: [],
-        actionLabel: "Conferir agora",
+        actionLabel: "Conferir endereço de coleta",
         link: null,
         guide: null,
       };
@@ -203,7 +203,7 @@ export function pickupAddressNoticeCopy(
         paragraphs: [`Não conseguimos ler os endereços desta loja ${words.at} agora.`],
         addressLines: [],
         steps: [],
-        actionLabel: "Conferir agora",
+        actionLabel: "Conferir endereço de coleta",
         link: null,
         guide: null,
       };
