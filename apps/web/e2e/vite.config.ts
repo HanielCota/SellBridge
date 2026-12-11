@@ -119,6 +119,7 @@ export default defineConfig(({ command }) => {
         "@/features/supplier-panel/bling/bling-access.server": fileURLToPath(
           new URL("./bling-access.server.ts", import.meta.url),
         ),
+        "./ibge-cities.server": fileURLToPath(new URL("./ibge-cities.fixture.ts", import.meta.url)),
       },
     },
     plugins: [consentFixture(), mercadoPagoFixture(), asaasFixture(), cnpjFixture()],
