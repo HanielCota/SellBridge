@@ -1076,8 +1076,15 @@
     {
       "idx": 153,
       "version": "7",
-      "when": 1796935719987,
-      "tag": "0153_store_pickup_address_checks",
+      "when": 1796988423069,
+      "tag": "0153_supplier_product_removal",
+      "breakpoints": true
+    },
+    {
+      "idx": 154,
+      "version": "7",
+      "when": 1797024968329,
+      "tag": "0154_store_pickup_address_checks",
       "breakpoints": true
     }
   ]

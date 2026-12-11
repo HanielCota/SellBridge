@@ -61,6 +61,14 @@ The whole flow, with the account and consent steps, is in
    response is `{ setupId, status: "queued", products: [{ productId, status, code }] }`.
    Errors: `412 terms_not_accepted`, `412 publish_authorization_missing`, `412 no_connected_shop`,
    `409 ambiguous_shop`, `409 setup_in_progress` and `422 nothing_to_publish`.
+   A supplier that registered each size or colour as its own product ("Chinelo - Azul 36",
+   "Chinelo - Azul 37") gets one Shopee item with variations: a planned product outside any
+   grid joins its siblings in stock that share the name before the colour and size, the
+   category and the start of the SKU, the same reading as the supplier's grouping screen.
+   The item's title is the shared name, and every option uses the planned price. A sibling
+   that cannot be sold at that price stays out. A group that breaks a listing rule, such as
+   more than 20 options, is not formed, and the product is published alone. When two planned
+   products are sizes of one item, the item is published once and both report its listings.
 4. Follow the events (`setup.product_published`, `setup.product_failed`, then
    `setup.completed` or `setup.failed`) or poll `GET /store-setups/{setupId}`, where a skipped
    product has status `skipped`.

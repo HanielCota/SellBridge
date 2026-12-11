@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect } from "@playwright/test";
 import { user } from "@sellbridge/database/schema";
 import { eq } from "drizzle-orm";
 import {
@@ -17,11 +17,8 @@ import {
   profileOf,
   returnedOrder,
   supplierWithProduct,
+  test,
 } from "./returns.fixture";
-
-test.afterAll(async () => {
-  await database.$client.end();
-});
 
 test("a return the supplier disputes reaches the team, which credits the reseller", async ({
   browser,

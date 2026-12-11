@@ -21,13 +21,14 @@ const order = {
 const APP_URL = "https://app.sellbridge.com.br";
 
 describe("supplierOrderEmail", () => {
-  it("names the order, lists the items and states both deadlines", () => {
+  it("names the order, lists the items, states the dispatch time and that there is no accept", () => {
     const email = supplierOrderEmail(order, "https://app.sellbridge.com.br");
     expect(email.subject).toBe("Novo pedido #2000012345 para separar");
     expect(email.text).toContain("2 × Vestido midi (VM-01)");
     expect(email.text).toContain("1 × Blusa <b>linho</b>");
-    expect(email.text).toContain("aceite em até 12 horas");
-    expect(email.text).toContain("despache em até 48 horas");
+    expect(email.text).toContain("Você não precisa aceitar");
+    expect(email.text).not.toContain("aceite em até");
+    expect(email.text).toContain("despache em até 2 dias");
     expect(email.text).toContain(order.link);
   });
 
@@ -38,13 +39,12 @@ describe("supplierOrderEmail", () => {
     expect(email.html).not.toContain("<b>linho</b>");
   });
 
-  it("speaks of days when a deadline is a whole number of days", () => {
+  it("speaks of hours when the dispatch time is not a whole number of days", () => {
     const email = supplierOrderEmail(
-      { ...order, acceptWithinHours: 24, dispatchWithinHours: 72 },
+      { ...order, dispatchWithinHours: 30 },
       "https://app.sellbridge.com.br",
     );
-    expect(email.text).toContain("aceite em até 1 dia");
-    expect(email.text).toContain("despache em até 3 dias");
+    expect(email.text).toContain("despache em até 30 horas");
   });
 
   it("never carries the buyer's address: the supplier reads it behind the link", () => {

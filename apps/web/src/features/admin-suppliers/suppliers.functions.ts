@@ -7,6 +7,7 @@ import {
   adminSetSupplierActiveSchema,
   adminSupplierIdSchema,
   adminSupplierListSearchSchema,
+  adminSupplierProductBatchSchema,
   adminSupplierProductsSchema,
 } from "@sellbridge/shared/schemas";
 import { createServerFn } from "@tanstack/react-start";
@@ -21,12 +22,16 @@ import {
   loadAdminProducts,
   loadAdminSupplier,
   loadAdminSuppliers,
+  loadRemovedProducts,
   previewAdminProductCsv,
   writeAdminProduct,
   writeAdminSupplier,
   writeProductActive,
+  writeProductRestore,
   writeSupplierActive,
 } from "./suppliers.server";
+import { publishSupplierDrafts, removeSupplierProducts } from "./product-batch.server";
+import { catalogProductRefSchema } from "@sellbridge/shared/supplier-panel-catalog-schemas";
 
 export const adminListSuppliers = createServerFn({ method: "GET" })
   .middleware([adminMiddleware])
@@ -89,6 +94,56 @@ export const adminSetProductActive = createServerFn({ method: "POST" })
       details: { pausedTargets: product.pausedTargets },
     });
     return product;
+  });
+/** The team puts a supplier's drafts on sale with the supplier's own checks; each one is audited. */
+export const adminPublishSupplierDrafts = createServerFn({ method: "POST" })
+  .middleware([adminMiddleware])
+  .validator(adminSupplierProductBatchSchema)
+  .handler(async ({ context, data }) => {
+    const outcome = await publishSupplierDrafts(data);
+    for (const productId of outcome.done) {
+      await recordCatalogWrite(context.userId, {
+        entityType: "product",
+        entityId: productId,
+        action: "product.published",
+      });
+    }
+    return outcome;
+  });
+/** "Excluir" on the picks: deleted for good or hidden, each one audited with what happened. */
+export const adminRemoveSupplierProducts = createServerFn({ method: "POST" })
+  .middleware([adminMiddleware])
+  .validator(adminSupplierProductBatchSchema)
+  .handler(async ({ context, data }) => {
+    const outcome = await removeSupplierProducts(data);
+    const audited = [
+      ...outcome.deleted.map((productId) => ({ productId, action: "product.deleted" })),
+      ...outcome.hidden.map((productId) => ({ productId, action: "product.removed" })),
+    ];
+    for (const { productId, action } of audited) {
+      await recordCatalogWrite(context.userId, {
+        entityType: "product",
+        entityId: productId,
+        action,
+      });
+    }
+    return outcome;
+  });
+export const adminListRemovedProducts = createServerFn({ method: "GET" })
+  .middleware([adminMiddleware])
+  .validator(adminSupplierProductsSchema)
+  .handler(async ({ data }) => await loadRemovedProducts(data));
+export const adminRestoreSupplierProduct = createServerFn({ method: "POST" })
+  .middleware([adminMiddleware])
+  .validator(catalogProductRefSchema)
+  .handler(async ({ context, data }) => {
+    await writeProductRestore(data);
+    await recordCatalogWrite(context.userId, {
+      entityType: "product",
+      entityId: data.productId,
+      action: "product.restored",
+    });
+    return { id: data.productId };
   });
 export const adminPreviewProductCsv = createServerFn({ method: "POST" })
   .middleware([adminMiddleware])

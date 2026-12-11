@@ -251,6 +251,18 @@ export const adminSetProductActiveSchema = z.object({
   productId: z.uuid(),
   active: z.boolean(),
 });
+/** The most products one team action takes at once: a whole supplier lot (166 pieces) fits. */
+export const MAX_ADMIN_PRODUCT_BATCH = 200;
+/** Several of one supplier's products picked on the team's list, for one bulk action. */
+export const adminSupplierProductBatchSchema = z.object({
+  supplierId: z.uuid(),
+  productIds: z
+    .array(z.uuid())
+    .min(1, "Escolha pelo menos um produto")
+    .max(MAX_ADMIN_PRODUCT_BATCH, `Escolha até ${MAX_ADMIN_PRODUCT_BATCH} produtos por vez`)
+    .refine((ids) => new Set(ids).size === ids.length, "O mesmo produto veio repetido"),
+});
+export type AdminSupplierProductBatch = z.infer<typeof adminSupplierProductBatchSchema>;
 export const adminProductCsvSchema = adminSupplierIdSchema.extend({
   content: z.string().min(1).max(MAX_PRODUCT_CSV_BYTES),
 });

@@ -11,7 +11,7 @@ import {
   supplierProducts,
 } from "@sellbridge/database/schema";
 import { and, eq } from "drizzle-orm";
-import { gotoHydrated, setListFilters, waitForHydration } from "./helpers";
+import { gotoHydrated, waitForHydration } from "./helpers";
 import { e2eDatabase } from "./database";
 import { giveTestBrand, supplierAccounts } from "./supplier-accounts";
 
@@ -130,6 +130,15 @@ async function workedAndPaid(shipmentId: string, supplierId: string) {
   });
 }
 
+/** Opens one filter's button ("Pagamento: Todos") and picks a choice, which filters right away. */
+async function pickFilter(page: Page, label: string, option: string) {
+  await page.getByRole("button", { name: new RegExp(`^${label}: `) }).click();
+  await page
+    .getByRole("option", { name: option, exact: true })
+    .or(page.getByRole("menuitemradio", { name: option, exact: true }))
+    .click();
+}
+
 function orderRow(page: Page, externalOrderId: string) {
   return page.getByRole("button", { name: `Pedido ${externalOrderId}` }).filter({ visible: true });
 }
@@ -162,33 +171,53 @@ test("o fornecedor filtra os pedidos por revendedor e pagamento, e vê as etapas
     status: "forwarded",
   });
 
-  await gotoHydrated(page, `/fornecedor/painel/pedidos?query=${encodeURIComponent(BUYER)}`);
+  await gotoHydrated(
+    page,
+    `/fornecedor/painel/pedidos?tab=todo&query=${encodeURIComponent(BUYER)}`,
+  );
   await expect(orderRow(page, paid.externalOrderId)).toBeVisible();
   await expect(orderRow(page, unpaid.externalOrderId)).toBeVisible();
 
-  await setListFilters(page, { choose: { Revendedor: bruno.name } });
+  // Only the period and the channel show at first; the other menus wait behind "Mais filtros".
+  await expect(page.getByRole("button", { name: /^Revendedor: / })).toBeHidden();
+  await page.getByRole("button", { name: "Mais filtros", exact: true }).click();
+  await pickFilter(page, "Revendedor", bruno.name);
   await expect(page).toHaveURL(new RegExp(`reseller=${bruno.id}`));
   await expect(orderRow(page, paid.externalOrderId)).toBeHidden();
   await expect(orderRow(page, unpaid.externalOrderId)).toBeVisible();
 
-  await setListFilters(page, {
-    choose: { Revendedor: "Todos os revendedores", Pagamento: "Pagos pelo revendedor" },
-  });
+  await pickFilter(page, "Revendedor", "Todos");
+  const paymentFilter = page.getByRole("button", { name: "Pagamento: Todos", exact: true });
+  await paymentFilter.press("Enter");
+  await expect(page.getByRole("menuitemradio", { name: "Todos", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(
+    page.getByRole("menuitemradio", { name: "Pagos pelo revendedor", exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/payment=paid/);
   await expect(orderRow(page, unpaid.externalOrderId)).toBeHidden();
   await expect(orderRow(page, paid.externalOrderId)).toBeVisible();
 
-  // The address keeps the filters: a reload or a shared link shows the same list.
+  // The address keeps the filters: a reload or a shared link shows the same list, with the
+  // hidden menus open because one of them filters.
   await page.reload();
   await waitForHydration(page);
-  await page.getByRole("button", { name: /^Filtros/ }).click();
+  await expect(page.getByRole("button", { name: "Menos filtros", exact: true })).toBeVisible();
   await expect(
-    page
-      .getByRole("group", { name: "Pagamento" })
-      .getByRole("button", { name: "Pagos pelo revendedor", exact: true }),
-  ).toHaveAttribute("aria-pressed", "true");
-  await page.keyboard.press("Escape");
+    page.getByRole("button", { name: "Pagamento: Pagos pelo revendedor", exact: true }),
+  ).toBeVisible();
+  const chip = page.getByRole("button", {
+    name: "Tirar o filtro Pagamento: Pagos pelo revendedor",
+  });
+  await expect(chip).toBeVisible();
   await expect(orderRow(page, unpaid.externalOrderId)).toBeHidden();
+
+  // Each filter on screen undoes itself.
+  await chip.click();
+  await expect(page).not.toHaveURL(/payment=/);
+  await expect(orderRow(page, unpaid.externalOrderId)).toBeVisible();
+  await pickFilter(page, "Pagamento", "Pagos pelo revendedor");
 
   await orderRow(page, paid.externalOrderId).click();
   const dialog = page.getByRole("dialog");

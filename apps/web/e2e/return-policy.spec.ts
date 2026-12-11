@@ -1,4 +1,4 @@
-import { expect, test, type Browser } from "@playwright/test";
+import { expect, type Browser } from "@playwright/test";
 import { supplierProducts } from "@sellbridge/database/schema";
 import { eq } from "drizzle-orm";
 import { gotoHydrated, signUp, signUpAsSupplier } from "./helpers";
@@ -9,14 +9,11 @@ import {
   profileOf,
   returnedOrder,
   supplierWithProduct,
+  test,
 } from "./returns.fixture";
 
 /** What `supplierWithProduct` puts on the shelf before the sale. */
 const SHELF_UNITS = 10;
-
-test.afterAll(async () => {
-  await database.$client.end();
-});
 
 async function shelfUnits(productId: string): Promise<number> {
   const [row] = await database

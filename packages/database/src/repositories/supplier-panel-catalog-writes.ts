@@ -39,6 +39,7 @@ import {
   type SupplierPanelProduct,
   type SupplierPanelProductRow,
 } from "./supplier-panel-catalog.ts";
+import { notRemoved } from "./sql/removed-products.ts";
 
 const STOCK_MOVED_MESSAGE =
   "O estoque mudou depois que você abriu o produto, recarregue para conferir.";
@@ -68,7 +69,11 @@ async function lockProduct(
     .select()
     .from(supplierProducts)
     .where(
-      and(eq(supplierProducts.id, ref.productId), eq(supplierProducts.supplierId, ref.supplierId)),
+      and(
+        eq(supplierProducts.id, ref.productId),
+        eq(supplierProducts.supplierId, ref.supplierId),
+        notRemoved(),
+      ),
     )
     .for("update");
   return product;
@@ -150,11 +155,11 @@ interface FiscalState {
   readonly weightRequired: boolean;
 }
 
-function blockingCount(
+function blockingIssues(
   values: Omit<CatalogDraftValues, "fiscal">,
   categorySlug: string | null,
   fiscalState: FiscalState,
-): number {
+): string[] {
   return evaluateCompleteness(
     {
       ...values,
@@ -162,7 +167,15 @@ function blockingCount(
       ...fiscalState,
     },
     requiredAttributesFor(categorySlug),
-  ).blocking.length;
+  ).blocking.map((issue) => issue.message);
+}
+
+function blockingCount(
+  values: Omit<CatalogDraftValues, "fiscal">,
+  categorySlug: string | null,
+  fiscalState: FiscalState,
+): number {
+  return blockingIssues(values, categorySlug, fiscalState).length;
 }
 
 /**
@@ -345,12 +358,13 @@ export async function submitSupplierPanelProduct(
     assertTextsWithoutContact(stored);
     const categorySlug = await categorySlugOf(transaction, stored.categoryId);
     const fiscalFallback = await getSupplierFiscalFallback(transaction, ref.supplierId);
-    const transition = submitTransition(
-      stored.reviewStatus,
-      blockingCount(stored, categorySlug, storedFiscalState(stored, fiscalFallback)),
-    );
+    const issues = blockingIssues(stored, categorySlug, storedFiscalState(stored, fiscalFallback));
+    const transition = submitTransition(stored.reviewStatus, issues.length);
     if (!transition.allowed) {
-      throw validationError(transition.message);
+      // Named here too, for the team publishing from the admin, who does not see the form.
+      const detail =
+        stored.reviewStatus === "draft" && issues.length > 0 ? `: ${issues.join("; ")}` : "";
+      throw validationError(`${transition.message}${detail}`);
     }
     await transaction
       .update(supplierProducts)

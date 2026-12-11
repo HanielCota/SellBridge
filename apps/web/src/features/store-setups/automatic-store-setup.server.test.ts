@@ -1,4 +1,4 @@
-import type { FillShopeeAttributes } from "./automatic-store-setup.server";
+import type { AutomaticSetupSteps, FillShopeeAttributes } from "./automatic-store-setup.server";
 import { TERMS_VERSION } from "@sellbridge/shared/terms";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,7 +19,10 @@ const mocks = vi.hoisted(() => ({
   insertAutomaticStoreSetup: vi.fn<(database: unknown, values: object) => Promise<unknown>>(),
   findPartnerEndpointForSubject: vi.fn<() => Promise<unknown>>(),
   insertPartnerDelivery: vi.fn<(database: unknown, values: object) => Promise<string>>(),
-  preparePublications: vi.fn<(plan: { products: { productId: string }[] }) => Promise<unknown[]>>(),
+  preparePublications:
+    vi.fn<
+      (plan: { products: { productId: string }[] }, ...rest: unknown[]) => Promise<unknown[]>
+    >(),
   persistPublication:
     vi.fn<
       (
@@ -71,6 +74,10 @@ const steps = {
     async () => new Map([[PRODUCT_IDS[0] ?? "", [{ attributeId: 1, valueId: 2, text: null }]]]),
   ),
   isValidLogo: vi.fn<() => Promise<boolean>>(async () => true),
+  groupLooseProducts: vi.fn<AutomaticSetupSteps["groupLooseProducts"]>(async () => ({
+    groups: new Map(),
+    followers: new Map(),
+  })),
 };
 
 const PARTNER = { createdByUserId: "partner-owner" };
@@ -303,5 +310,43 @@ describe("createAutomaticStoreSetup", () => {
 
     expect(result.setupId).toBe("setup-1");
     expect(mocks.insertAutomaticStoreSetup).not.toHaveBeenCalled();
+  });
+
+  it("publishes loose sizes of one item once and reports it for each planned size", async () => {
+    const [first = "", , third = ""] = PRODUCT_IDS;
+    const group = {
+      leaderId: first,
+      title: "Chinelo Slin",
+      members: [
+        { productId: first, color: "Azul", size: "36" },
+        { productId: third, color: "Azul", size: "37" },
+      ],
+    };
+    steps.groupLooseProducts.mockResolvedValueOnce({
+      groups: new Map([[first, group]]),
+      followers: new Map([[third, first]]),
+    });
+
+    const result = await create();
+
+    expect(steps.groupLooseProducts).toHaveBeenCalledWith(PLAN.supplierId, [first, third]);
+    const [prepared, , , options] = mocks.preparePublications.mock.calls[0] ?? [];
+    expect(prepared?.products.map(({ productId }) => productId)).toEqual([first]);
+    expect(options).toMatchObject({ looseGroups: new Map([[first, group]]) });
+    expect(result.products).toEqual([
+      { productId: first, status: "queued", code: null },
+      { productId: PRODUCT_IDS[1], status: "skipped", code: "no_stock" },
+      { productId: third, status: "queued", code: null },
+    ]);
+    expect(mocks.insertAutomaticStoreSetup).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        publications: [
+          { productId: first, listingIds: [`listing-${first}`], targetIds: [`target-${first}`] },
+          { productId: third, listingIds: [`listing-${first}`], targetIds: [`target-${first}`] },
+        ],
+      }),
+    );
+    expect(mocks.enqueueTargets).toHaveBeenCalledWith("org-1", [`target-${first}`]);
   });
 });

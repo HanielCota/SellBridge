@@ -24,6 +24,10 @@ export function DeadlineCell({ row, now }: { row: SupplierOrderRow; now: Date })
   if (isPreparationStopped(row)) {
     return null;
   }
+  // SellBridge accepts a paid, released parcel by itself: an accept time is nobody's to meet.
+  if (row.deadline?.kind === "accept") {
+    return null;
+  }
   if (row.deadline === null) {
     return <SmartDate date={row.updatedAt} className="text-footnote text-muted-foreground" />;
   }

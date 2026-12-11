@@ -47,6 +47,8 @@ function fakeSteps(world: {
 }) {
   const saved: PartnerAccountDecision[] = [];
   const steps = {
+    withDecisionLock: async <Result>(_purchase: StudentPurchase, decide: () => Promise<Result>) =>
+      decide(),
     findPartnerAccount: vi.fn<LinkPartnerAccountSteps["findPartnerAccount"]>(
       async () => world.existing ?? null,
     ),

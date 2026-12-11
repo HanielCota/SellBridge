@@ -53,6 +53,11 @@ import { LabelFormatMenu } from "./label-format-menu";
 import { LabelStatus, PostingDeadlineStatus } from "./order-row-parts";
 import { SupplierParcelNotes } from "./supplier-parcel-notes";
 import { SupplierParcelTracking } from "./supplier-parcel-tracking";
+import { OutOfStockMark } from "./out-of-stock-mark";
+import {
+  canMarkOutOfStock,
+  isMarkedOutOfStock,
+} from "@/features/supplier-panel/orders/out-of-stock";
 
 type PanelShipment = Awaited<
   ReturnType<
@@ -299,6 +304,28 @@ function StopAlert({
   return <DispatchInvoiceAlert shipment={shipment} />;
 }
 
+function StockMark({
+  supplierId,
+  shipmentId,
+  shipment,
+}: {
+  supplierId: string;
+  shipmentId: string;
+  shipment: PanelShipment;
+}) {
+  if (canMarkOutOfStock(shipment.status)) {
+    return (
+      <OutOfStockMark
+        supplierId={supplierId}
+        shipmentId={shipmentId}
+        status={shipment.status}
+        marked={isMarkedOutOfStock(shipment.events)}
+      />
+    );
+  }
+  return null;
+}
+
 function PanelBody({ supplierId, shipmentId }: { supplierId: string; shipmentId: string }) {
   const query = useQuery(supplierPanelShipmentQueryOptions(supplierId, shipmentId));
   const onUpdate = useSupplierShipmentUpdate(supplierId);
@@ -331,6 +358,9 @@ function PanelBody({ supplierId, shipmentId }: { supplierId: string; shipmentId:
       />
       <StopAlert saleStop={saleStop} hold={hold} shipment={query.data} />
       {query.data.splitOrder ? <SplitLabelNotice /> : null}
+      {saleStop === null ? (
+        <StockMark supplierId={supplierId} shipmentId={shipmentId} shipment={query.data} />
+      ) : null}
       {tracked ? <SupplierParcelTracking supplierId={supplierId} shipmentId={shipmentId} /> : null}
       <ShipmentPanel
         shipment={{ ...query.data, ...fromChannel }}

@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { supplierProducts, suppliers } from "../schema/index.ts";
+import { listingTargets, supplierProducts, suppliers } from "../schema/index.ts";
 import {
   createTestDatabase,
   createTestSupplierProduct,
@@ -119,6 +119,40 @@ describe("sync of products the reseller can no longer sell", () => {
     await markTargetSynced(database, targetId, { stock: 0, priceCents: 3990 });
 
     expect(await stockQueued(product)).toEqual({ [sellerTwo.tenantId]: undefined });
+  });
+});
+
+/** A product published by the first seller, its publication paused as given. */
+async function pausedWith(pause: { pauseReason: string | null; pauseRequested: boolean }) {
+  const product = await publishedBy([sellerOne]);
+  const targetId = product.targets.get(sellerOne.tenantId);
+  if (targetId === undefined) {
+    throw new Error("destino não criado");
+  }
+  await database
+    .update(listingTargets)
+    .set({ status: "paused", ...pause })
+    .where(eq(listingTargets.id, targetId));
+  return product;
+}
+
+describe("sync of paused publications", () => {
+  it("sends zero while the reseller has the listing paused", async () => {
+    const product = await pausedWith({ pauseReason: "seller", pauseRequested: true });
+
+    expect(await stockQueued(product)).toEqual({ [sellerOne.tenantId]: 0 });
+  });
+
+  it("keeps sending the stock while Mercado Livre holds the item under review", async () => {
+    const product = await pausedWith({ pauseReason: "marketplace_review", pauseRequested: false });
+
+    expect(await stockQueued(product)).toEqual({ [sellerOne.tenantId]: 5 });
+  });
+
+  it("sends zero for a SellBridge pause that has no reason", async () => {
+    const product = await pausedWith({ pauseReason: null, pauseRequested: false });
+
+    expect(await stockQueued(product)).toEqual({ [sellerOne.tenantId]: 0 });
   });
 });
 
