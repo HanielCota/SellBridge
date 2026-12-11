@@ -13,6 +13,7 @@ import {
   isNotNull,
   isNull,
   lt,
+  ne,
   or,
   sql,
   type SQL,
@@ -683,7 +684,14 @@ export async function markTargetHeldByMarketplace(
     .where(
       and(
         eq(listingTargets.id, listingTargetId),
-        eq(listingTargets.status, "published"),
+        or(
+          eq(listingTargets.status, "published"),
+          and(
+            eq(listingTargets.status, "paused"),
+            inArray(listingTargets.pauseReason, [...MARKETPLACE_HOLD_REASONS]),
+            ne(listingTargets.pauseReason, reason),
+          ),
+        ),
         eq(listingTargets.pauseRequested, false),
       ),
     )

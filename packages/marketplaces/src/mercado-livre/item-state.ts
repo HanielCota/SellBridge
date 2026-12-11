@@ -22,7 +22,8 @@ const OUT_OF_STOCK_SUB_STATUS = "out_of_stock";
 export type MarketplaceItemState =
   | { kind: "ended"; reason: string }
   | { kind: "held"; reason: MarketplaceHoldReason }
-  | { kind: "live" };
+  | { kind: "live" }
+  | { kind: "unchanged" };
 
 interface ItemStatus {
   status: string;
@@ -40,12 +41,19 @@ export function endedItemReason(state: ItemStatus): string | null {
   return ITEM_CLOSED_MESSAGE;
 }
 
+function isReviewWarning(state: ItemStatus): boolean {
+  return state.subStatus.length === 1 && state.subStatus.includes("warning");
+}
+
 /** The hold Mercado Livre put on the item (moderation or a pause there), or null while it sells. */
 export function heldItemReason(state: ItemStatus): MarketplaceHoldReason | null {
-  if (state.status === "under_review") {
+  if (state.status === "inactive" || (state.status === "under_review" && !isReviewWarning(state))) {
     return "marketplace_review";
   }
-  if (state.status === "paused" && !state.subStatus.includes(OUT_OF_STOCK_SUB_STATUS)) {
+  if (
+    state.status === "payment_required" ||
+    (state.status === "paused" && !state.subStatus.includes(OUT_OF_STOCK_SUB_STATUS))
+  ) {
     return "marketplace_paused";
   }
   return null;
@@ -61,7 +69,12 @@ export function itemStateOf(state: ItemStatus): MarketplaceItemState {
   if (heldReason !== null) {
     return { kind: "held", reason: heldReason };
   }
-  return { kind: "live" };
+  // Stock pauses clear on replenishment. Unknown states are not evidence that a hold ended.
+  const canSell =
+    state.status === "active" ||
+    (state.status === "paused" && state.subStatus.includes(OUT_OF_STOCK_SUB_STATUS)) ||
+    (state.status === "under_review" && isReviewWarning(state));
+  return canSell ? { kind: "live" } : { kind: "unchanged" };
 }
 
 function itemContext(config: MercadoLivreConfig): MercadoLivreContext {

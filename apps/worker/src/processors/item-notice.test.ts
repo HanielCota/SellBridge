@@ -179,6 +179,18 @@ describe("items notification", () => {
     expect(await pause(targetId)).toEqual({ status: "paused", pauseReason: "marketplace_review" });
   });
 
+  it("updates the hold reason and keeps it if the next state is unrecognized", async () => {
+    const itemId = newItemId();
+    const targetId = await publishedItem(itemId);
+    readItemState.mockResolvedValue({ kind: "held", reason: "marketplace_paused" });
+    await processWebhook(job(await itemNotice(itemId)));
+    readItemState.mockResolvedValue({ kind: "held", reason: "marketplace_review" });
+    await processWebhook(job(await itemNotice(itemId)));
+    readItemState.mockResolvedValue({ kind: "unchanged" });
+    expect(await processWebhook(job(await itemNotice(itemId)))).toBe("item_unchanged");
+    expect(await pause(targetId)).toEqual({ status: "paused", pauseReason: "marketplace_review" });
+  });
+
   it("puts the item back on the air once Mercado Livre sells it again", async () => {
     const itemId = newItemId();
     const targetId = await publishedItem(itemId);

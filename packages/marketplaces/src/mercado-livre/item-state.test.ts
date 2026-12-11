@@ -33,6 +33,7 @@ describe("endedItemReason", () => {
     ["under_review", ["waiting_for_patch"], null],
     ["inactive", [], null],
     ["payment_required", [], null],
+    ["payment_required", [], null],
   ])("%s %j → %s", (status, subStatus, expected) => {
     expect(endedItemReason({ status, subStatus })).toBe(expected);
   });
@@ -47,7 +48,9 @@ describe("heldItemReason", () => {
     ["paused", ["out_of_stock"], null],
     ["active", [], null],
     ["closed", ["deleted"], null],
-    ["inactive", [], null],
+    ["inactive", [], "marketplace_review"],
+    ["payment_required", [], "marketplace_paused"],
+    ["under_review", ["warning"], null],
   ])("%s %j → %s", (status, subStatus, expected) => {
     expect(heldItemReason({ status, subStatus })).toBe(expected);
   });
@@ -70,6 +73,13 @@ describe("readMercadoLivreItemState", () => {
 
     await expect(readMercadoLivreItemState(config, store, ITEM_ID)).resolves.toEqual({
       kind: "live",
+    });
+  });
+
+  it("does not release a hold when the marketplace returns an unrecognized status", async () => {
+    const { config } = setup(Response.json(item("not_yet_active", [])));
+    await expect(readMercadoLivreItemState(config, store, ITEM_ID)).resolves.toEqual({
+      kind: "unchanged",
     });
   });
 

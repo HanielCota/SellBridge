@@ -68,6 +68,7 @@ export type NoticeOutcome =
   | "item_ended"
   | "item_held"
   | "item_live"
+  | "item_unchanged"
   | "item_outside_sellbridge";
 
 /** The event and the connected store it names, already checked by the webhook processor. */
@@ -300,7 +301,7 @@ async function endTargets(run: NoticeRun, targets: LiveTarget[], reason: string)
 async function mirrorHolds(
   run: NoticeRun,
   targets: LiveTarget[],
-  state: Exclude<MarketplaceItemState, { kind: "ended" }>,
+  state: Extract<MarketplaceItemState, { kind: "held" | "live" }>,
 ): Promise<void> {
   for (const target of targets) {
     const changed =
@@ -348,6 +349,10 @@ async function syncItemNotice(
     await endTargets(run, targets, state.reason);
     await markWebhookProcessed(database, webhookEventId);
     return "item_ended";
+  }
+  if (state.kind === "unchanged") {
+    await markWebhookProcessed(database, webhookEventId, "Estado do anúncio mantido");
+    return "item_unchanged";
   }
   await mirrorHolds(run, targets, state);
   if (state.kind === "held") {
