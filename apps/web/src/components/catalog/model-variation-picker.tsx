@@ -157,14 +157,17 @@ function ModelCardHeader({
             ? "Todas as opções vão no anúncio"
             : `${keptCount} de ${pluralize(members.length, "opção vai", "opções vão")} no anúncio`}
         </span>
-      </span>
-      <span className="inline-flex shrink-0 items-center gap-1 pt-0.5 text-sm font-medium text-primary">
-        {open ? "Fechar" : "Escolher"}
-        <Icon
-          icon={AltArrowDownIcon}
-          aria-hidden="true"
-          className={cn("size-4 transition-transform duration-200 ease-out", open && "rotate-180")}
-        />
+        <span className="inline-flex min-h-6 items-center gap-1 pt-1 text-sm font-medium text-primary">
+          {open ? "Fechar" : "Escolher cores e tamanhos"}
+          <Icon
+            icon={AltArrowDownIcon}
+            aria-hidden="true"
+            className={cn(
+              "size-4 transition-transform duration-200 ease-out",
+              open && "rotate-180",
+            )}
+          />
+        </span>
       </span>
     </button>
   );
