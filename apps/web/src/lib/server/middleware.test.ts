@@ -29,7 +29,7 @@ vi.mock("@sellbridge/database/repositories", () => ({
   findSupplierOfProfile: async (_database: unknown, organizationId: string) =>
     organizationId === "org-3" ? { id: mocks.supplierId } : null,
 }));
-vi.mock("./auth.ts", () => ({ auth: { api: { getSession: mocks.getSession } } }));
+vi.mock("@/server/auth", () => ({ auth: { api: { getSession: mocks.getSession } } }));
 vi.mock("./membership.ts", () => ({
   listMemberships: async () => [
     { organizationId: "org-1", slug: "loja-1", kind: "seller" },

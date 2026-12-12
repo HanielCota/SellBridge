@@ -24,7 +24,7 @@ import { z } from "zod";
 import {
   CARRIER_TRACKING_PROVIDERS,
   type CarrierTrackingProviderName,
-} from "@/features/tracking/carrier-tracking";
+} from "@/lib/carrier-provider";
 
 /** The value .env.example ships with: fine locally, never in production. */
 const PLACEHOLDER_SECRET_PREFIX = "troque-por-";

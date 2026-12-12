@@ -1,3 +1,4 @@
+import { accountContact } from "@sellbridge/database/repositories/auth-identity";
 import {
   createSupplierBrand,
   getSupplierBrand,
@@ -33,10 +34,7 @@ export const getOwnBrandFn = createServerFn({ method: "GET" })
   });
 
 async function accountOf(userId: string): Promise<{ email: string; name: string }> {
-  const account = await database.query.user.findFirst({
-    where: (user, { eq }) => eq(user.id, userId),
-    columns: { email: true, name: true },
-  });
+  const account = await accountContact(database, userId);
   return { email: account?.email ?? "", name: account?.name ?? "" };
 }
 

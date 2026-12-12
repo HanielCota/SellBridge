@@ -1,4 +1,4 @@
-import type { MarketplaceConnector } from "../types.ts";
+import type { MarketplaceListingRemoval, MarketplaceConnector } from "../types.ts";
 import type { MercadoLivreConfig, MercadoLivreContext } from "./client.ts";
 import { endMercadoLivreListing } from "./end-listing.ts";
 import { publishProduct, updateDescription, updateStockPrice } from "./listings.ts";
@@ -15,7 +15,9 @@ export { mapMercadoLivreOrder } from "./orders.ts";
  * Every endpoint and field used is documented in docs/marketplaces/mercado-livre.md (official
  * docs, checked on 2026-10-08).
  */
-export function createMercadoLivreConnector(config: MercadoLivreConfig): MarketplaceConnector {
+export function createMercadoLivreConnector(
+  config: MercadoLivreConfig,
+): MarketplaceConnector & MarketplaceListingRemoval {
   const context: MercadoLivreContext = {
     config,
     fetchImplementation: config.fetchImplementation ?? fetch,

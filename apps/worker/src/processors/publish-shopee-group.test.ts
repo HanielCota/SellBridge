@@ -18,6 +18,10 @@ import {
   createTestTenants,
   createWorkerTestEnvironment,
 } from "../testing/fixtures.ts";
+import {
+  getShopeeGroupTargets,
+  recordPreparationFailure,
+} from "@sellbridge/database/repositories/listings";
 import { createPublishListingProcessor } from "./publish-listing.ts";
 
 const environment = createWorkerTestEnvironment();
@@ -108,6 +112,45 @@ it("publishes one item for all variants, retries the group, and maps a sale to t
       throw new Error("Publication group was not created");
     }
     expect(new Set((await readTargets()).map(({ shopeeGroupId }) => shopeeGroupId)).size).toBe(1);
+    const groupId = (await readTargets())[0]?.shopeeGroupId;
+    if (!groupId) throw new Error("Missing publication group");
+    const snapshot = await getShopeeGroupTargets(database, tenantId, groupId);
+    expect(await recordPreparationFailure(database, snapshot, "Aguardando capa", false)).toBe(true);
+    expect(
+      (await readTargets()).every(
+        (row) => row.status === "pending" && row.errorReason === "Aguardando capa",
+      ),
+    ).toBe(true);
+    expect(await recordPreparationFailure(database, snapshot, "Falha de capa", true)).toBe(true);
+    expect((await readTargets()).map((row) => row.status)).toEqual(["error", "error"]);
+    await resetListingErrorsForRetry(database, tenantId, [firstListing.listingId], {
+      billing: null,
+    });
+    expect((await readTargets()).map((row) => row.status)).toEqual(["pending", "pending"]);
+    // A previous version could leave one variant in error while its siblings kept retrying.
+    const remainingId = created.targetIds[1];
+    if (!remainingId) throw new Error("Missing sibling");
+    await database
+      .update(schema.listingTargets)
+      .set({ status: "error", errorReason: "Falha de capa" })
+      .where(eq(schema.listingTargets.id, firstTargetId));
+    const recover = createPublishListingProcessor({
+      ...environment,
+      safetyUnits: 0,
+      showcaseUnits: 0,
+      acquireRateLimit: async () => {},
+    });
+    expect(
+      await recover({
+        data: { tenantId, listingTargetId: remainingId },
+        attemptsMade: 0,
+        maxAttempts: 3,
+      }),
+    ).toBe("not_pending");
+    expect((await readTargets()).map(({ status }) => status)).toEqual(["error", "error"]);
+    await resetListingErrorsForRetry(database, tenantId, [firstListing.listingId], {
+      billing: null,
+    });
     // The reseller picked the Shopee category on the second size only: the one item still uses it.
     const [, secondSizeId] = combinationIds;
     if (secondSizeId === undefined) {
@@ -121,6 +164,9 @@ it("publishes one item for all variants, retries the group, and maps a sale to t
     const publishShopeeModels = vi
       .fn<NonNullable<MarketplaceConnector["publishShopeeModels"]>>()
       .mockImplementationOnce(async (_store, _input, _models, options) => {
+        expect(await recordPreparationFailure(database, snapshot, "Resultado atrasado", true)).toBe(
+          false,
+        );
         await options.beforeCreate();
         await options.beforeInitVariations();
         throw marketplaceError("Resposta temporariamente indisponível", { retryable: true });

@@ -1,3 +1,4 @@
+import { findSupplierNiche } from "@sellbridge/database/repositories/suppliers";
 import {
   deleteUnsoldProductModel,
   findModelGrouping,
@@ -64,10 +65,7 @@ async function loadAvailableModelForm(input: { supplierId: string; modelId?: str
       : findModelGrouping(database, { supplierId: input.supplierId, modelId: input.modelId }),
     loadProductCategories(),
     getSupplierTaxDefaults(database, input.supplierId),
-    database.query.suppliers.findFirst({
-      where: (supplier, { eq }) => eq(supplier.id, input.supplierId),
-      columns: { niche: true },
-    }),
+    findSupplierNiche(database, input.supplierId),
   ]);
   if (input.modelId !== undefined && model === null) {
     throw notFoundError(

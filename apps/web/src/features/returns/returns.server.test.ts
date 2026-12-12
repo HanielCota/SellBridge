@@ -18,7 +18,7 @@ vi.mock("@/lib/server/stock-sync", () => ({ requestStockSync: vi.fn<() => Promis
 vi.mock("@/lib/server/impersonation", () => ({
   recordImpersonatedCall: vi.fn<() => Promise<void>>(),
 }));
-vi.mock("@/lib/server/auth", () => ({ auth: { api: { getSession: mocks.getSession } } }));
+vi.mock("@/server/auth", () => ({ auth: { api: { getSession: mocks.getSession } } }));
 vi.mock("@/lib/server/membership", () => ({
   listMemberships: async () => [{ organizationId: "org-1", slug: "loja-1", kind: "seller" }],
 }));

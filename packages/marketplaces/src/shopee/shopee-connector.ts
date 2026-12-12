@@ -1,5 +1,9 @@
 import { defaultSleep } from "@sellbridge/shared/sleep";
-import type { MarketplaceConnector, StoreCredentials } from "../types.ts";
+import type {
+  MarketplaceListingRemoval,
+  MarketplaceConnector,
+  StoreCredentials,
+} from "../types.ts";
 import type { StoreSetupProfile } from "@sellbridge/shared/developer-api";
 import { updateShopProfile } from "./shop-profile.ts";
 import {
@@ -49,7 +53,9 @@ export async function updateShopeeShopProfile(
   return updateShopProfile(createContext(config), store, profile);
 }
 
-export function createShopeeConnector(config: ShopeeConfig): MarketplaceConnector {
+export function createShopeeConnector(
+  config: ShopeeConfig,
+): MarketplaceConnector & MarketplaceListingRemoval {
   const context = createContext(config);
   return {
     id: "shopee",

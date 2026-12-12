@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   record: vi.fn<() => Promise<void>>(),
 }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
-vi.mock("@/lib/server/auth", () => ({
+vi.mock("@/server/auth", () => ({
   auth: {
     api: {
       getSession: async () => ({

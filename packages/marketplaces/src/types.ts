@@ -234,34 +234,45 @@ export interface StoreCredentials {
  * Single contract every marketplace integration implements. The web app and the
  * worker only talk to marketplaces through this interface.
  */
-export interface MarketplaceConnector {
-  readonly id: MarketplaceId;
-  readonly displayName: string;
-  /** False when required credentials are missing; the UI shows "em breve". */
-  isConfigured(): boolean;
+export interface MarketplaceAuthorization {
   getAuthorizationUrl(request: AuthorizationRequest): string;
   exchangeCode(exchange: CodeExchange): Promise<{ tokens: OAuthTokens; shop: ConnectedShop }>;
   /** `store` names the shop the token belongs to; Shopee refreshes per shop. */
   refreshTokens(refreshToken: string, store: { externalShopId: string }): Promise<OAuthTokens>;
+}
+
+export interface MarketplacePublishing {
   publishProduct(
     credentials: StoreCredentials,
     input: PublishProductInput,
     options?: PublishOptions,
   ): Promise<PublishedListing>;
-  publishShopeeModels?(
+}
+
+export interface ShopeeModelPublisher {
+  publishShopeeModels(
     credentials: StoreCredentials,
     input: PublishProductInput,
     models: readonly ShopeeListingModel[],
     options: ShopeeModelPublishOptions,
   ): Promise<PublishedShopeeModel[]>;
+}
+
+export interface MarketplaceListingUpdates {
   updateStockPrice(credentials: StoreCredentials, update: StockPriceUpdate): Promise<void>;
   /** Replaces the description of a live listing (the resend of a description that failed). */
   updateDescription(credentials: StoreCredentials, update: DescriptionUpdate): Promise<void>;
+}
+
+export interface MarketplaceListingRemoval {
   /**
    * Deletes a listing on the marketplace for good; it cannot be reopened afterwards. A refusal
    * (promotion, vacation mode…) throws a marketplace error in the reseller's words.
    */
   endListing(credentials: StoreCredentials, request: EndListingRequest): Promise<EndedListing>;
+}
+
+export interface MarketplaceOrders {
   listOrders(credentials: StoreCredentials, since: Date): Promise<MarketplaceOrderBatch>;
   /** Lists orders changed since a date, including orders created earlier. */
   listUpdatedOrders?(credentials: StoreCredentials, since: Date): Promise<MarketplaceOrderBatch>;
@@ -272,9 +283,7 @@ export interface MarketplaceConnector {
    * order check reads it the way a notification does. Absent means the check skips the marketplace.
    */
   orderResource?: (externalOrderId: string) => string;
-  verifyWebhook(request: WebhookRequest): Promise<WebhookVerification>;
-  /** Reads the order reference of a stored webhook event; null when the topic is not about orders. */
-  parseStoredOrderEvent(topic: string, rawPayload: unknown): StoredOrderEvent | null;
+
   /**
    * Optional: reads an order's shipping address with its own call, for marketplaces that do not
    * send it with the order. Absent means "unavailable" (docs/marketplaces/order-shipping-address.md).
@@ -283,4 +292,25 @@ export interface MarketplaceConnector {
     credentials: StoreCredentials,
     externalOrderId: string,
   ): Promise<ShippingAddressReading>;
+}
+
+export interface MarketplaceWebhooks {
+  verifyWebhook(request: WebhookRequest): Promise<WebhookVerification>;
+  /** Reads the order reference of a stored webhook event; null when the topic is not about orders. */
+  parseStoredOrderEvent(topic: string, rawPayload: unknown): StoredOrderEvent | null;
+}
+
+export interface MarketplaceConnector
+  extends
+    MarketplaceAuthorization,
+    MarketplacePublishing,
+    MarketplaceListingUpdates,
+    MarketplaceOrders,
+    MarketplaceWebhooks,
+    Partial<MarketplaceListingRemoval>,
+    Partial<ShopeeModelPublisher> {
+  readonly id: MarketplaceId;
+  readonly displayName: string;
+  /** False when required credentials are missing; the UI shows "em breve". */
+  isConfigured(): boolean;
 }

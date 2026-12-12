@@ -5,7 +5,7 @@ import {
   markTargetSyncFailed,
   type TargetForPublishing,
 } from "@sellbridge/database/repositories";
-import { isMarketplaceListingEndedError } from "@sellbridge/marketplaces";
+import { type ConnectorRegistry, isMarketplaceListingEndedError } from "@sellbridge/marketplaces";
 import { unavailableReason } from "@sellbridge/shared/catalog-availability";
 import { isMarketplaceHold } from "@sellbridge/shared/listing-pause-reasons";
 import { userMessageOr } from "@sellbridge/shared/errors";
@@ -18,8 +18,8 @@ import type { StockPriceSyncDependencies } from "./stock-price-sync.ts";
 
 type Dependencies = Pick<
   StockPriceSyncDependencies,
-  "database" | "connectors" | "cipher" | "acquireRateLimit" | "safetyUnits" | "showcaseUnits"
->;
+  "database" | "cipher" | "acquireRateLimit" | "safetyUnits" | "showcaseUnits"
+> & { connectors: ConnectorRegistry<"updateStockPrice"> };
 type SentUnitsSettings = Pick<Dependencies, "safetyUnits" | "showcaseUnits">;
 interface StockValues {
   stock: number;

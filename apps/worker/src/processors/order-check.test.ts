@@ -284,7 +284,7 @@ describe("periodic order check of one store", () => {
         ...dependencies,
         connectors: {
           ...connectors,
-          shopee: { ...connectors.mock, id: "shopee", listUpdatedOrders },
+          shopee: { ...connectors.mock, listUpdatedOrders },
         },
       },
       job(connected.id),

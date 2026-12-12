@@ -8,7 +8,7 @@ import {
 } from "@sellbridge/database/repositories";
 import type { PartnerSupportReason } from "@sellbridge/database/schema";
 import { renderNoticeEmail } from "@sellbridge/shared/email-layout";
-import { auth, isAdminEmail } from "@/lib/server/auth";
+import { auth, isAdminEmail } from "@/server/auth";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { sendEmail } from "@/lib/server/mailer";

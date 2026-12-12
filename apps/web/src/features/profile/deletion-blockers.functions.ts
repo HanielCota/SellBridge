@@ -1,7 +1,7 @@
 import { findSoleOwnedTenants } from "@sellbridge/database/repositories";
 import { createServerFn } from "@tanstack/react-start";
 import type { DeletionBlockerLine } from "@/features/profile/deletion-blockers";
-import { listDeletionBlockers } from "@/lib/server/account-deletion-blockers.server";
+import { listDeletionBlockers } from "@/features/profile/account-deletion-blockers.server";
 import { database } from "@/lib/server/database";
 import { signedInMiddleware } from "@/lib/server/middleware";
 

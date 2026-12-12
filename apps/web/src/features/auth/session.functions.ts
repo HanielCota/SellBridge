@@ -9,7 +9,7 @@ import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import { isTeamModeOn, isTeamOnlyAccount } from "@/features/auth/team-mode";
 import { isDeveloperSession } from "@/features/developer-api/developer-access";
 import { TERMS_VERSION } from "@sellbridge/shared/terms";
-import { auth, isGoogleSignInEnabled } from "@/lib/server/auth";
+import { auth, isGoogleSignInEnabled } from "@/server/auth";
 import { buyerQuestionsEnabled } from "@/lib/server/buyer-questions-switch";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";

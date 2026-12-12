@@ -22,7 +22,7 @@ import { reconcilePublicationStock } from "./publication-stock.ts";
 
 export interface StockPriceSyncDependencies {
   database: Database;
-  connectors: ConnectorRegistry;
+  connectors: ConnectorRegistry<"updateStockPrice" | "updateDescription">;
   cipher: TokenCipher;
   acquireRateLimit: (key: string) => Promise<void>;
   /** Sellable units never offered on marketplaces (STOCK_SAFETY_UNITS). */

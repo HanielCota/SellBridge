@@ -6,7 +6,7 @@ import {
   SIGN_UP_PROFILE_COOKIE,
 } from "@sellbridge/shared/sign-up-profile";
 import { z } from "zod";
-import { isTeamModeOn } from "../../features/auth/team-mode.ts";
+import { isTeamModeOn } from "./team-mode.ts";
 
 /** What the sign-up hook reads from the Better Auth call that created the account. */
 export interface AccountCreationCall {

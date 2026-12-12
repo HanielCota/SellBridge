@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ensureSellerCatalog } from "@sellbridge/database/repositories";
-import { adminAuditEvents } from "@sellbridge/database/schema";
+import { recordSellerImageUpload } from "@sellbridge/database/repositories/admin-audit";
 import { forbiddenError, validationError } from "@sellbridge/shared/errors";
 import { readFormDataWithin } from "@sellbridge/shared/http-body";
 import {
@@ -68,12 +68,12 @@ export function handleSellerProductImage(request: Request, admin: boolean) {
     await fileStorage.put(key, bytes);
     try {
       if (admin)
-        await database.insert(adminAuditEvents).values({
+        await recordSellerImageUpload(database, {
           adminId: session.userId,
-          entityType: "supplier",
-          entityId: source.id,
-          action: "product.seller_image_uploaded",
-          details: { tenantId, reason, bytes: bytes.byteLength },
+          supplierId: source.id,
+          tenantId,
+          reason,
+          bytes: bytes.byteLength,
         });
     } catch (error) {
       await fileStorage.delete(key);

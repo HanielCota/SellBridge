@@ -1,6 +1,6 @@
 import { runHealthChecks } from "@sellbridge/shared/health";
 import { createFileRoute } from "@tanstack/react-router";
-import { sql } from "drizzle-orm";
+import { pingDatabase } from "@sellbridge/database/repositories/health";
 import { database } from "@/lib/server/database";
 import { pingRedis } from "@/lib/server/queues";
 
@@ -13,10 +13,7 @@ async function handleHealth(): Promise<Response> {
     {
       name: "database",
       critical: true,
-      run: async () => {
-        await database.execute(sql`select 1`);
-        return true;
-      },
+      run: () => pingDatabase(database),
     },
     { name: "redis", critical: false, run: pingRedis },
   ]);

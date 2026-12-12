@@ -20,7 +20,7 @@ vi.mock("@/lib/server/marketplaces", () => ({
 }));
 vi.mock("@/lib/server/membership", () => ({ listMemberships: mocks.listMemberships }));
 vi.mock("@/lib/server/app-origin", () => ({ appOriginFor: (url: string) => new URL(url).origin }));
-vi.mock("@/lib/server/auth", () => ({ auth: { api: { getSession: mocks.getSession } } }));
+vi.mock("@/server/auth", () => ({ auth: { api: { getSession: mocks.getSession } } }));
 // The team member behind the visits below may still visit: only the hour can end them.
 vi.mock("@/lib/server/visiting-staff", () => ({
   findVisitingStaff: async () => ({ role: "admin", banned: false }),

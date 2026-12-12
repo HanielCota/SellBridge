@@ -18,8 +18,7 @@ import {
   supplierTokenSchema,
 } from "@sellbridge/shared/schemas";
 import { z } from "zod";
-import { orderShipments } from "@sellbridge/database/schema";
-import { eq } from "drizzle-orm";
+import { authorizedParcelTenant } from "@sellbridge/database/repositories/marketplace-access";
 import { database } from "@/lib/server/database";
 import { appOriginFor } from "@/lib/server/app-origin";
 import { assertSameOrigin } from "@/lib/server/http";
@@ -52,15 +51,6 @@ import {
   panelLabelShipmentId,
 } from "@/lib/server/panel-label-access";
 import { hasTokenInUrl, readLabelForm, tokenOf } from "@/lib/server/supplier-link-token";
-
-async function shipmentTenantId(shipmentId: string): Promise<string> {
-  const [row] = await database
-    .select({ tenantId: orderShipments.tenantId })
-    .from(orderShipments)
-    .where(eq(orderShipments.id, shipmentId));
-  if (!row) throw new Error("Acesso inválido");
-  return row.tenantId;
-}
 
 async function tokenLabelShipmentId(token: string, orderId: string): Promise<string> {
   const shipment = await getSupplierShipment(database, supplierTokenSchema.parse(token));
@@ -108,7 +98,7 @@ async function labelRequest(
   if (token !== null) {
     const shipmentId = await tokenLabelShipmentId(token, orderId);
     return {
-      tenantId: await shipmentTenantId(shipmentId),
+      tenantId: await authorizedParcelTenant(database, shipmentId, orderId),
       supplierShipmentId: shipmentId,
       format,
       form,
@@ -124,7 +114,7 @@ async function labelRequest(
   if (panelIds !== null) {
     const shipmentId = await panelLabelShipmentId(request, orderId, panelIds);
     return {
-      tenantId: await shipmentTenantId(shipmentId),
+      tenantId: await authorizedParcelTenant(database, shipmentId, orderId),
       supplierShipmentId: shipmentId,
       format,
       form,

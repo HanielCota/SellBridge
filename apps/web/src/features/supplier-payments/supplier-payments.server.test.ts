@@ -380,6 +380,29 @@ describe("startSupplierCheckout across providers", () => {
     expect(result.kind === "redirect" ? result.checkoutUrl : null).toBe(ASAAS_CHECKOUT);
   });
 
+  it("settles a disabled Asaas account before switching an open charge to Mercado Pago", async () => {
+    mocks.findChoice.mockResolvedValue("mercado_pago");
+    const disabled = { ...asaasAccount, ownAccount: true };
+    mocks.findAccount.mockImplementation(async (_database, query) =>
+      query.provider === "asaas" ? disabled : account,
+    );
+    const payment = {
+      ...earlierPayment,
+      provider: "asaas",
+      checkoutUrl: ASAAS_CHECKOUT,
+      checkoutExpiresAt: new Date(Date.now() + 60_000),
+    };
+    mocks.findPayable.mockResolvedValue({ ...payable, payment });
+    const result = await startSupplierCheckout(request);
+    expect(result).toEqual({
+      kind: "redirect",
+      checkoutUrl: expect.stringContaining("pref_id=second"),
+    });
+    expect(mocks.leaveAsaasCharges).toHaveBeenCalledWith({ account: disabled, payment });
+    expect(mocks.leaveAsaasCharges).toHaveBeenCalledBefore(mocks.reopen);
+    expect(mocks.reopen).toHaveBeenCalledBefore(mocks.start);
+  });
+
   it("never reopens an open Asaas charge once the own-account option is off", async () => {
     mocks.findChoice.mockResolvedValue("asaas");
     mocks.findAccount.mockImplementation(async (_database, query) =>
