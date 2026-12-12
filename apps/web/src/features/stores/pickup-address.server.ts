@@ -40,8 +40,8 @@ const pickupMercadoLivreConfig = { ...mercadoLivreApiConfig, retry: pickupRetry 
 function callsFor(credentials: StoreCredentials): PickupAddressCalls {
   return {
     readShopeeAddresses: async () => readShopeeShopAddresses(pickupShopeeConfig, credentials),
-    makeShopeePickupAndReturn: async (addressId) =>
-      setShopeePickupAndReturnAddress(pickupShopeeConfig, credentials, addressId),
+    makeShopeePickupAndReturn: async (selected) =>
+      setShopeePickupAndReturnAddress(pickupShopeeConfig, credentials, selected),
     readMercadoLivreAddresses: async () =>
       readMercadoLivreAccountAddresses(pickupMercadoLivreConfig, credentials),
   };

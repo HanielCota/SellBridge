@@ -14,7 +14,7 @@ function contextWith(fetchImplementation: FetchLike): ShopeeContext {
   };
 }
 
-function addressList(entries: { id: number; flags: string[] }[]): Response {
+function addressList(entries: { id: number; flags: string[]; address?: string }[]): Response {
   return Response.json({
     error: "",
     message: "",
@@ -28,7 +28,7 @@ function addressList(entries: { id: number; flags: string[] }[]): Response {
         city: "São Paulo",
         district: "Centro",
         town: "",
-        address: `Rua das Flores, ${entry.id}`,
+        address: entry.address ?? `Rua das Flores, ${entry.id}`,
         zipcode: "01001000",
         address_type: entry.flags,
       })),
@@ -65,6 +65,44 @@ describe("readShopAddresses", () => {
 });
 
 describe("makePickupAndReturnAddress", () => {
+  const selected = {
+    addressId: 2,
+    state: "SP",
+    city: "São Paulo",
+    district: "Centro",
+    address: "Rua das Flores, 2",
+    zipcode: "01001000",
+    roles: [],
+  };
+
+  it("does not change a location edited under the same id after selection", async () => {
+    const fetchImplementation = vi
+      .fn<FetchLike>()
+      .mockResolvedValueOnce(
+        addressList([{ id: 2, flags: [], address: "Rua das Flores, 2 - Sala 5" }]),
+      );
+    await expect(
+      makePickupAndReturnAddress(contextWith(fetchImplementation), shop, selected),
+    ).resolves.toBe("address_changed");
+    expect(fetchImplementation).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not confirm pickup at an address edited during the update", async () => {
+    const fetchImplementation = vi
+      .fn<FetchLike>()
+      .mockResolvedValueOnce(addressList([{ id: 2, flags: [] }]))
+      .mockResolvedValueOnce(accepted())
+      .mockResolvedValueOnce(
+        addressList([
+          { id: 2, flags: ["PICK_UP_ADDRESS", "RETURN_ADDRESS"], address: "Rua das Flores, 7" },
+        ]),
+      );
+    await expect(
+      makePickupAndReturnAddress(contextWith(fetchImplementation), shop, selected),
+    ).resolves.toBe("address_changed");
+    expect(fetchImplementation).toHaveBeenCalledTimes(3);
+  });
+
   it("keeps the address's own roles and adds pickup and return", async () => {
     const fetchImplementation = vi
       .fn<FetchLike>()
@@ -82,7 +120,11 @@ describe("makePickupAndReturnAddress", () => {
         ]),
       );
 
-    const result = await makePickupAndReturnAddress(contextWith(fetchImplementation), shop, 2);
+    const result = await makePickupAndReturnAddress(
+      contextWith(fetchImplementation),
+      shop,
+      selected,
+    );
 
     expect(result).toBe("changed");
     expect(new URL(String(fetchImplementation.mock.calls[1]?.[0])).pathname).toBe(
@@ -103,7 +145,11 @@ describe("makePickupAndReturnAddress", () => {
         addressList([{ id: 2, flags: ["PICK_UP_ADDRESS", "RETURN_ADDRESS"] }]),
       );
 
-    const result = await makePickupAndReturnAddress(contextWith(fetchImplementation), shop, 2);
+    const result = await makePickupAndReturnAddress(
+      contextWith(fetchImplementation),
+      shop,
+      selected,
+    );
 
     expect(result).toBe("already");
     expect(fetchImplementation).toHaveBeenCalledTimes(1);
@@ -116,7 +162,7 @@ describe("makePickupAndReturnAddress", () => {
       .mockResolvedValueOnce(accepted())
       .mockResolvedValueOnce(addressList([{ id: 2, flags: ["PICK_UP_ADDRESS"] }]));
 
-    const change = makePickupAndReturnAddress(contextWith(fetchImplementation), shop, 2);
+    const change = makePickupAndReturnAddress(contextWith(fetchImplementation), shop, selected);
 
     await expect(change).rejects.toThrow("não confirmou");
   });
@@ -126,7 +172,7 @@ describe("makePickupAndReturnAddress", () => {
       .fn<FetchLike>()
       .mockResolvedValueOnce(addressList([{ id: 1, flags: [] }]));
 
-    const change = makePickupAndReturnAddress(contextWith(fetchImplementation), shop, 2);
+    const change = makePickupAndReturnAddress(contextWith(fetchImplementation), shop, selected);
 
     await expect(change).rejects.toThrow("não está mais na sua loja");
     expect(fetchImplementation).toHaveBeenCalledTimes(1);

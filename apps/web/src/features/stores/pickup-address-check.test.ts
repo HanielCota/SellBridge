@@ -56,7 +56,18 @@ describe("judgeStorePickupAddress on Shopee", () => {
     );
 
     expect(verdict).toEqual({ result: "ready", supplierId: "supplier-1", applied: true });
-    expect(makeShopeePickupAndReturn).toHaveBeenCalledWith(2);
+    expect(makeShopeePickupAndReturn).toHaveBeenCalledWith(warehouse);
+  });
+
+  it("does not report success when the shop edits the selected location", async () => {
+    const verdict = await judgeStorePickupAddress(
+      { marketplace: "shopee", suppliers: [supplier] },
+      calls({
+        readShopeeAddresses: async () => [warehouse],
+        makeShopeePickupAndReturn: async () => "address_changed",
+      }),
+    );
+    expect(verdict).toEqual({ result: "missing", supplierId: supplier.id, applied: false });
   });
 
   it("changes nothing when the supplier's address already serves pickup and return", async () => {

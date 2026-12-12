@@ -14,7 +14,7 @@ import {
 /** The marketplace calls the check makes, so a test can answer them. */
 export interface PickupAddressCalls {
   readShopeeAddresses: () => Promise<ShopeeShopAddress[]>;
-  makeShopeePickupAndReturn: (addressId: number) => Promise<PickupAndReturnResult>;
+  makeShopeePickupAndReturn: (selected: ShopeeShopAddress) => Promise<PickupAndReturnResult>;
   readMercadoLivreAddresses: () => Promise<AccountAddress[]>;
 }
 
@@ -91,7 +91,10 @@ async function shopeeVerdict(
     return { result: "not_marked", supplierId: supplier.id, applied: false };
   }
   try {
-    const result = await calls.makeShopeePickupAndReturn(found.addressId);
+    const result = await calls.makeShopeePickupAndReturn(found);
+    if (result === "address_changed") {
+      return { result: "missing", supplierId: supplier.id, applied: false };
+    }
     return { result: "ready", supplierId: supplier.id, applied: result === "changed" };
   } catch (error) {
     if (isRetryableError(error)) {

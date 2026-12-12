@@ -2,7 +2,11 @@ import { defaultSleep } from "@sellbridge/shared/sleep";
 import type { MarketplaceConnector, StoreCredentials } from "../types.ts";
 import type { StoreSetupProfile } from "@sellbridge/shared/developer-api";
 import { updateShopProfile } from "./shop-profile.ts";
-import { makePickupAndReturnAddress, readShopAddresses } from "./shop-addresses.ts";
+import {
+  makePickupAndReturnAddress,
+  readShopAddresses,
+  type ShopeeShopAddress,
+} from "./shop-addresses.ts";
 import { type AttributeQuestionsInput, readAttributeQuestions } from "./attribute-questions.ts";
 import { searchCategories } from "./catalog.ts";
 import { isShopeeConfigured, type ShopeeConfig, type ShopeeContext } from "./client.ts";
@@ -190,7 +194,7 @@ export function readShopeeShopAddresses(config: ShopeeConfig, store: StoreCreden
 export function setShopeePickupAndReturnAddress(
   config: ShopeeConfig,
   store: StoreCredentials,
-  addressId: number,
+  selected: ShopeeShopAddress,
 ) {
-  return makePickupAndReturnAddress(createContext(config), store, addressId);
+  return makePickupAndReturnAddress(createContext(config), store, selected);
 }

@@ -98,8 +98,18 @@ function servesPickupAndReturn(address: ShopeeShopAddress): boolean {
   return address.roles.includes("pickup") && address.roles.includes("return");
 }
 
-/** What flagging the address did: "already" when it was the pickup and return address before. */
-export type PickupAndReturnResult = "changed" | "already";
+export type PickupAndReturnResult = "changed" | "already" | "address_changed";
+
+/** A seller can edit the location without changing its ID. Roles can change independently. */
+function sameLocation(current: ShopeeShopAddress, selected: ShopeeShopAddress): boolean {
+  return (
+    current.address === selected.address &&
+    current.zipcode === selected.zipcode &&
+    current.district === selected.district &&
+    current.city === selected.city &&
+    current.state === selected.state
+  );
+}
 
 /**
  * Makes one of the shop's addresses the one the carrier picks up at and returns to. The roles the
@@ -109,8 +119,9 @@ export type PickupAndReturnResult = "changed" | "already";
 export async function makePickupAndReturnAddress(
   context: ShopeeContext,
   store: StoreCredentials,
-  addressId: number,
+  selected: ShopeeShopAddress,
 ): Promise<PickupAndReturnResult> {
+  const { addressId } = selected;
   const before = await readShopAddresses(context, store);
   const target = before.find((address) => address.addressId === addressId);
   if (target === undefined) {
@@ -119,6 +130,7 @@ export async function makePickupAndReturnAddress(
       { retryable: false },
     );
   }
+  if (!sameLocation(target, selected)) return "address_changed";
   if (servesPickupAndReturn(target)) {
     return "already";
   }
@@ -140,6 +152,7 @@ export async function makePickupAndReturnAddress(
   });
   const after = await readShopAddresses(context, store);
   const changed = after.find((address) => address.addressId === addressId);
+  if (changed !== undefined && !sameLocation(changed, selected)) return "address_changed";
   if (changed === undefined || !servesPickupAndReturn(changed)) {
     throw marketplaceError(
       "A Shopee não confirmou a troca do endereço de coleta e devolução. Tente de novo em alguns minutos.",

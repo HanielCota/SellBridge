@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import type { StorePickupAddressResult } from "@sellbridge/shared/store-pickup-address";
 import type { Database, DatabaseExecutor, Transaction } from "../client.ts";
@@ -292,7 +292,18 @@ export async function listPickupAddressChecks(
       eq(storeConnections.id, storePickupAddressChecks.storeConnectionId),
     )
     .leftJoin(suppliers, eq(suppliers.id, storePickupAddressChecks.supplierId))
-    .where(eq(storeConnections.tenantId, tenantId));
+    .where(
+      and(
+        eq(storeConnections.tenantId, tenantId),
+        // Supplier changes commit before their marketplace check finishes.
+        sql`exists (
+          select 1 from ${storeSuppliers}
+          where ${storeSuppliers.storeConnectionId} = ${storeConnections.id}
+          having (count(*) = 1 and bool_and(${storeSuppliers.supplierId} = ${storePickupAddressChecks.supplierId}))
+            or (count(*) > 1 and ${storePickupAddressChecks.result} = 'several_suppliers')
+        )`,
+      ),
+    );
   return new Map(
     rows.map(({ storeConnectionId, supplierFiscalProfile, ...check }) => [
       storeConnectionId,

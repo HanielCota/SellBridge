@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { storeSuppliers } from "../schema/index.ts";
 import {
@@ -156,6 +156,20 @@ describe("pickup address checks", () => {
       { id: supplier.supplierId, name: expect.any(String), address: WAREHOUSE },
     ]);
     expect(other).toBeNull();
+  });
+
+  it("hides a previous supplier's address while the replacement check is pending", async () => {
+    const storeId = await createStore();
+    await recordPickupAddressCheck(database, {
+      storeConnectionId: storeId,
+      result: "ready",
+      supplierId: supplier.supplierId,
+      now,
+      applied: true,
+    });
+    await database.delete(storeSuppliers).where(eq(storeSuppliers.storeConnectionId, storeId));
+    const checks = await listPickupAddressChecks(database, tenants.tenantA);
+    expect(checks.has(storeId)).toBe(false);
   });
 
   it("lists the saved verdict with the supplier's address for the stores page", async () => {
