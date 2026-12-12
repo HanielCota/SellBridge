@@ -38,6 +38,7 @@ import {
   type TenantSession,
 } from "@/lib/server/tenant-session";
 import { checkBuyerAddressAfterConnect } from "./buyer-address.server";
+import { checkPickupAddressAfterChange } from "./pickup-address.server";
 import type { StoreConnectErrorCode } from "./store-connect-errors";
 
 const STATE_TTL_MILLISECONDS = 10 * 60 * 1000;
@@ -333,6 +334,7 @@ async function connectStore(input: ConnectStoreInput) {
     externalShopId: shop.externalShopId,
     accessToken: tokens.accessToken,
   });
+  await checkPickupAddressAfterChange(store.id, input.tenantId);
   return store;
 }
 

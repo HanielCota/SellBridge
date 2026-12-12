@@ -78,6 +78,7 @@ import {
 import { customerContactForStaff, NO_CUSTOMER_CONTACT } from "./customer-contact";
 import { emailConfirmationRefusal } from "./email-confirmation-release";
 import { presentCustomerStores } from "./customer-stores.server";
+import { checkPickupAddressAfterChange } from "@/features/stores/pickup-address.server";
 import { type ProfileSaveSteps, saveCustomerProfile } from "./email-change.server";
 
 /** Weeks of orders behind the sparkline in a customer's quick view. */
@@ -461,6 +462,7 @@ export const adminAddStoreSupplier = createServerFn({ method: "POST" })
       storeConnectionId: data.storeConnectionId,
       supplierName: await supplierNameOf(data.supplierId),
     });
+    await checkPickupAddressAfterChange(data.storeConnectionId, tenantId);
     return { ok: true };
   });
 
@@ -493,6 +495,7 @@ export const adminRemoveStoreSupplier = createServerFn({ method: "POST" })
       supplierName: await supplierNameOf(data.supplierId),
       livePaused: impact.livePaused,
     });
+    await checkPickupAddressAfterChange(data.storeConnectionId, tenantId);
     if (impact.livePaused > 0) {
       await requestStockSync("admin.store_supplier_sync_deferred");
     }
