@@ -41,7 +41,8 @@ function completenessOf(product: SellableCatalogProduct): number {
   );
 }
 
-function candidateOf(product: SellableCatalogProduct): SelectedProduct {
+/** A catalogue product as the name grouping reads it. */
+export function groupingCandidateOf(product: SellableCatalogProduct): SelectedProduct {
   return {
     id: product.id,
     sku: product.sku,
@@ -106,7 +107,7 @@ export function initialGroupDrafts(products: readonly SellableCatalogProduct[]):
 }
 
 function suggestedGroupDrafts(products: readonly SellableCatalogProduct[]): GroupDraft[] {
-  return planListingGroups(products.map(candidateOf)).groups.map((group) => ({
+  return planListingGroups(products.map(groupingCandidateOf)).groups.map((group) => ({
     key: group.key,
     joined: true,
     fromModel: false,

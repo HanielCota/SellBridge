@@ -383,7 +383,6 @@ export const STAFF_ROLE_HINTS: Readonly<Record<StaffRole, string>> = {
 
 /** Legends for controls whose name alone does not say what happens. */
 export const CONTROL_HINTS = {
-  selectForBulk: "Marque para publicar vários produtos de uma vez",
   selectListings: "Marque para pausar ou reativar vários anúncios de uma vez",
   inStockOnly: "Mostra só produtos que o fornecedor tem em estoque",
   hidePublished: "Esconde os produtos que você já publicou",

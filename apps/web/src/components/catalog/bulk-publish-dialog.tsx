@@ -371,21 +371,19 @@ function selectionSummary(products: SellableCatalogProduct[]): string {
 }
 
 /**
- * Publishes the selected catalog products to the chosen stores with one price rule, then stays
- * on the batch's progress and result. Closing after a batch went out calls `onBatchDone` (the
- * catalog clears its selection) and the next opening starts on the form again.
+ * Publishes the chosen catalog products to the chosen stores with one price rule, then stays on
+ * the batch's progress and result. Closing after a batch went out starts the next opening on the
+ * form again.
  */
 export function BulkPublishDialog({
   open,
   onOpenChange,
-  onBatchDone,
   products,
   stores,
   start,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  onBatchDone?: () => void;
   products: SellableCatalogProduct[];
   stores: PublishStore[];
   start?: BulkPublishStart;
@@ -396,7 +394,6 @@ export function BulkPublishDialog({
   const changeOpen = (next: boolean) => {
     if (!next && batch !== null) {
       setBatch(null);
-      onBatchDone?.();
     }
     onOpenChange(next);
   };

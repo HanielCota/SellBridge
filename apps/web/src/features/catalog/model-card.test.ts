@@ -34,6 +34,7 @@ const MODEL = {
   minCostCents: 2786,
   maxCostCents: 2786,
   imageUrls: ["https://cdn.example.com/bolsa.jpg"],
+  colorNames: ["Bege", "Preto", "Rosê"],
 };
 
 describe("cardView", () => {
@@ -54,6 +55,7 @@ describe("cardView", () => {
       imageUrl: null,
       options: "3 cores",
       pricesVary: false,
+      colorNames: "BEGE, PRETO, ROSÊ",
     });
   });
 
@@ -80,6 +82,7 @@ describe("cardView", () => {
       imageUrl: null,
       options: null,
       pricesVary: false,
+      colorNames: null,
     });
   });
 
@@ -90,6 +93,7 @@ describe("cardView", () => {
       imageUrl: "https://cdn.example.com/bolsa.jpg",
       options: "3 cores",
       pricesVary: false,
+      colorNames: "Bege, Preto, Rosê",
     });
   });
 
@@ -101,6 +105,14 @@ describe("cardView", () => {
 
     expect(view.options).toBe("3 cores · 2 tamanhos");
     expect(view.pricesVary).toBe(true);
+  });
+
+  it("names the first three colours and counts the rest", () => {
+    const colorNames = ["Azul", "Bege", "Preto", "Rosê", "Verde"];
+
+    const view = cardView({ ...BAG, model: { ...MODEL, colors: 5, colorNames } });
+
+    expect(view.colorNames).toBe("Azul, Bege, Preto e mais 2");
   });
 });
 

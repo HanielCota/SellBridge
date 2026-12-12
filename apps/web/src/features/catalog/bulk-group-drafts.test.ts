@@ -76,6 +76,7 @@ function bagColour(id: string, color: string): SellableCatalogProduct {
       minCostCents: 2786,
       maxCostCents: 2786,
       imageUrls: [],
+      colorNames: ["Bege", "Preto", "Rosê"],
     },
   };
 }

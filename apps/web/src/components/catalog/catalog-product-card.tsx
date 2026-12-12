@@ -5,10 +5,9 @@ import { formatCents } from "@sellbridge/shared/money";
 import { Link } from "@tanstack/react-router";
 import { SmartDate } from "@/components/data/smart-date";
 import { cn } from "@/lib/utils";
-import { ACTION_ICONS, CONTROL_HINTS, TERM_HINTS } from "@/components/icons/action-icons";
+import { ACTION_ICONS, TERM_HINTS } from "@/components/icons/action-icons";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   estimateProfit,
   isThinMargin,
@@ -111,6 +110,9 @@ function CardBody({ product, channels }: { product: StoreCatalogProduct; channel
           {view.title}
         </h2>
         <OptionsBadge options={view.options} />
+        {view.colorNames === null ? null : (
+          <p className="line-clamp-1 text-xs text-muted-foreground">{view.colorNames}</p>
+        )}
       </div>
       <ProductHeatTag unitsSold={product.recentUnitsSold} />
       <PriceLines product={product} soldOut={soldOut} channels={channels} />
@@ -135,21 +137,23 @@ function SoldOutLine({ updatedAt }: { updatedAt: Date | undefined }) {
 }
 
 /**
- * A model card, or one joining loose colours and sizes, publishes them all together, so it opens
- * the batch screen.
+ * A model card, or one joining loose colours and sizes, opens the window where she picks the
+ * colours and sizes of its one listing.
  */
 function PublishButton({
   product,
+  opening,
   onPublishModel,
 }: {
   product: StoreCatalogProduct;
+  opening: boolean;
   onPublishModel: () => void;
 }) {
   if (product.model !== null || product.looseGroup != null) {
     return (
-      <Button variant="secondary" size="sm" onClick={onPublishModel}>
+      <Button variant="secondary" size="sm" disabled={opening} onClick={onPublishModel}>
         <Icon icon={PublishIcon} weight="bold" aria-hidden="true" />
-        Publicar
+        {opening ? "Abrindo..." : "Publicar"}
       </Button>
     );
   }
@@ -165,9 +169,11 @@ function PublishButton({
 
 function StockFooter({
   product,
+  opening,
   onPublishModel,
 }: {
   product: StoreCatalogProduct;
+  opening: boolean;
   onPublishModel: () => void;
 }) {
   const stock = cardView(product).stock;
@@ -184,7 +190,7 @@ function StockFooter({
       </span>
       {product.published || soldOut ? null : (
         <Hint label={ACTION_ICONS.publish.hint} openOnTap={false}>
-          <PublishButton product={product} onPublishModel={onPublishModel} />
+          <PublishButton product={product} opening={opening} onPublishModel={onPublishModel} />
         </Hint>
       )}
     </div>
@@ -207,73 +213,41 @@ function PublishedBadge() {
   );
 }
 
-/** One product of the region catalog; selectable for bulk publishing. */
+/** One card of the catalog: a product, or the whole model its colours and sizes make. */
 export function CatalogProductCard({
   product,
   channels,
-  selected,
-  onSelectedChange,
+  opening,
   onPublishModel,
 }: {
   product: StoreCatalogProduct;
   /** The channels of the store the catalog is for: the margin is the one they leave. */
   channels: SaleChannels;
-  selected: boolean;
-  onSelectedChange: (selected: boolean) => void;
-  /** Opens the batch screen with every colour and size of a model card. */
+  /** Its colours and sizes are loading for the publish window. */
+  opening: boolean;
+  /** Opens the publish window with every colour and size of the card. */
   onPublishModel: () => void;
 }) {
   const view = cardView(product);
   const soldOut = view.stock <= 0;
-  const canSelect = !soldOut && !product.published;
-
-  /** The whole card toggles selection; its own controls (checkbox, "Publicar") keep their behavior. */
-  function handleCardClick(event: React.MouseEvent<HTMLElement>) {
-    if (!canSelect) return;
-    if (!(event.target instanceof Element)) return;
-    // A focusable element in the card (a legend's text) is its own control: tapping it never
-    // toggles the card. Ancestors outside it (the focusable <main>) do not count.
-    const control = event.target.closest("a, button, input, label, [tabindex]");
-    if (control !== null && event.currentTarget.contains(control)) return;
-    onSelectedChange(!selected);
-  }
-
   return (
-    // Pointer shortcut only; the checkbox stays the keyboard and screen-reader control.
-    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
-    <article
-      onClick={handleCardClick}
-      className={cn(
-        // Two rows shared with the other cards of the grid row (the list item is a subgrid too), so
-        // the stock footer starts at the same height and has the same size in every card.
-        "surface-card row-span-2 grid grid-cols-1 grid-rows-subgrid gap-y-0 overflow-hidden rounded-3xl bg-card",
-        canSelect && "cursor-pointer",
-        selected && "ring-2 ring-brand-mark",
-      )}
-    >
+    // Two rows shared with the other cards of the grid row (the list item is a subgrid too), so
+    // the stock footer starts at the same height and has the same size in every card.
+    <article className="surface-card relative row-span-2 grid grid-cols-1 grid-rows-subgrid gap-y-0 overflow-hidden rounded-3xl bg-card">
       <div className="flex flex-col">
+        {/* Square, like the supplier's photos: the whole product shows, handles and soles included. */}
         <ProductVisual
           imageUrl={view.imageUrl}
           title={view.title}
           categoryName={product.categoryName}
           soldOut={soldOut}
-          className="aspect-[16/10]"
+          className="aspect-square"
         />
         <CardBody product={product} channels={channels} />
       </div>
       {soldOut ? <SoldOutRibbon /> : null}
-      {canSelect ? (
-        <Hint label={CONTROL_HINTS.selectForBulk} openOnTap={false}>
-          <Checkbox
-            aria-label={`Selecionar ${view.title}`}
-            checked={selected}
-            onCheckedChange={(checked) => onSelectedChange(checked === true)}
-            className="absolute top-3 left-3 size-5 bg-background"
-          />
-        </Hint>
-      ) : null}
       {product.published ? <PublishedBadge /> : null}
-      <StockFooter product={product} onPublishModel={onPublishModel} />
+      <StockFooter product={product} opening={opening} onPublishModel={onPublishModel} />
     </article>
   );
 }

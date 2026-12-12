@@ -14,6 +14,19 @@ export interface CardView {
   options: string | null;
   /** The model's colours cost differently, so its price starts at the card's one. */
   pricesVary: boolean;
+  /** "Bege, Preto, Rosê e mais 2": the colours she can pick, before opening the card. */
+  colorNames: string | null;
+}
+
+const SHOWN_COLOR_NAMES = 3;
+
+function colorNamesWords(names: readonly string[]): string | null {
+  if (names.length === 0) {
+    return null;
+  }
+  const shown = names.slice(0, SHOWN_COLOR_NAMES).join(", ");
+  const rest = names.length - SHOWN_COLOR_NAMES;
+  return rest > 0 ? `${shown} e mais ${rest}` : shown;
 }
 
 interface OptionCounts {
@@ -45,6 +58,18 @@ function looseOptionCounts(group: CatalogLooseGroupSummary): OptionCounts {
   };
 }
 
+/** The colours the members' names spell, each once, in the order the names come. */
+function looseColorNames(group: CatalogLooseGroupSummary): string[] {
+  const byKey = new Map<string, string>();
+  for (const title of group.titles) {
+    const color = readGroupedTitle(title)?.color?.trim() ?? null;
+    if (color !== null && !byKey.has(color.toLowerCase())) {
+      byKey.set(color.toLowerCase(), color);
+    }
+  }
+  return [...byKey.values()];
+}
+
 function looseGroupView(
   product: SellableCatalogProduct,
   group: CatalogLooseGroupSummary,
@@ -55,6 +80,7 @@ function looseGroupView(
     imageUrl: product.imageUrl,
     options: optionsWords(looseOptionCounts(group)),
     pricesVary: group.minCostCents !== group.maxCostCents,
+    colorNames: colorNamesWords(looseColorNames(group)),
   };
 }
 
@@ -70,6 +96,7 @@ export function cardView(product: SellableCatalogProduct): CardView {
       imageUrl: ownImage,
       options: null,
       pricesVary: false,
+      colorNames: null,
     };
   }
   return {
@@ -78,6 +105,7 @@ export function cardView(product: SellableCatalogProduct): CardView {
     imageUrl: ownImage ?? product.model.imageUrls.at(0) ?? null,
     options: optionsWords(product.model),
     pricesVary: product.model.minCostCents !== product.model.maxCostCents,
+    colorNames: colorNamesWords(product.model.colorNames),
   };
 }
 

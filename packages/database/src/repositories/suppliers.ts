@@ -509,9 +509,11 @@ export interface CatalogModelSummary {
   maxCostCents: number;
   /** The model's own photos, for combinations without their own. */
   imageUrls: string[];
+  /** The colours it comes in, in alphabetical order; empty for a grid of sizes only. */
+  colorNames: string[];
 }
 
-const modelSummary = sql<CatalogModelSummary | null>`(case when ${supplierProducts.modelId} is null then null else (select json_build_object('id', ${supplierProducts.modelId}, 'title', (select model.title from ${productModels} model where model.id = ${supplierProducts.modelId}), 'options', count(*), 'colors', count(distinct member.color), 'sizes', count(distinct member.size), 'stock', coalesce(sum(greatest(member.stock - member.reserved_stock, 0)), 0), 'minCostCents', min(member.cost_cents), 'maxCostCents', max(member.cost_cents), 'imageUrls', (select model.image_urls from ${productModels} model where model.id = ${supplierProducts.modelId})) from ${listableModelMembers()}) end)`;
+const modelSummary = sql<CatalogModelSummary | null>`(case when ${supplierProducts.modelId} is null then null else (select json_build_object('id', ${supplierProducts.modelId}, 'title', (select model.title from ${productModels} model where model.id = ${supplierProducts.modelId}), 'options', count(*), 'colors', count(distinct member.color), 'sizes', count(distinct member.size), 'stock', coalesce(sum(greatest(member.stock - member.reserved_stock, 0)), 0), 'minCostCents', min(member.cost_cents), 'maxCostCents', max(member.cost_cents), 'colorNames', coalesce(json_agg(distinct member.color) filter (where member.color is not null), '[]'::json), 'imageUrls', (select model.image_urls from ${productModels} model where model.id = ${supplierProducts.modelId})) from ${listableModelMembers()}) end)`;
 
 const looseGroupSummary = sql<CatalogLooseGroupSummary | null>`(case when ${supplierProducts.modelId} is null then (select case when count(*) < 2 or not (${looseGroupIsModel()}) then null else json_build_object('productIds', json_agg(member.id order by member.title, member.id), 'titles', json_agg(member.title order by member.title, member.id), 'stock', coalesce(sum(greatest(member.stock - member.reserved_stock, 0)), 0), 'minCostCents', min(member.cost_cents), 'maxCostCents', max(member.cost_cents)) end from ${looseGroupMembers()}) end)`;
 

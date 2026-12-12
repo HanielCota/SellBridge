@@ -426,13 +426,21 @@ test("desconecta uma loja após confirmação", async ({ page }) => {
 });
 
 async function startQueueOfTwo(page: Page) {
-  // The store sells BH Beauty only: pick two of its products.
+  // The store sells BH Beauty only: two of its products, queued as the full publish screen does.
   await gotoHydrated(page, "/catalogo?query=BH%20Beauty");
   await expect(page.getByRole("heading", { name: "Catálogo" })).toBeVisible();
-  const boxes = page.getByRole("checkbox", { name: /^Selecionar / });
-  await boxes.nth(0).click();
-  await boxes.nth(1).click();
-  await page.getByRole("button", { name: "Publicar selecionados" }).click();
+  const links = page.locator('a[href*="/publicacoes/nova?productId="]');
+  const productIds = await Promise.all(
+    [0, 1].map(async (index) => {
+      const href = await links.nth(index).getAttribute("href");
+      return new URL(href ?? "", "http://localhost").searchParams.get("productId") ?? "";
+    }),
+  );
+  const queue = new URLSearchParams({
+    productId: productIds[0] ?? "",
+    fila: JSON.stringify(productIds),
+  });
+  await gotoHydrated(page, `/publicacoes/nova?${queue.toString()}`);
 
   await expect(page).toHaveURL(/\/publicacoes\/nova/);
   await expect(page.getByText("Produto 1 de 2", { exact: true })).toBeVisible();
