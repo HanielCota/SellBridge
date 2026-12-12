@@ -50,18 +50,22 @@ async function openStep(page: Page, label: RegExp) {
     .click();
 }
 
+async function openNewGridDetails(page: Page) {
+  await gotoHydrated(page, "/fornecedor/painel/produtos?product=novo");
+  await page.getByText("Sim, tem cores ou tamanhos").click();
+  // Both editors have a details step. Wait until the grid owns the controls.
+  await expect(
+    page.getByRole("heading", { name: "Novo produto com cores e tamanhos" }),
+  ).toBeVisible();
+  await openStep(page, /Dados do produto/);
+}
+
 test("o fornecedor cadastra um tênis em duas cores e três tamanhos e vê uma linha só", async ({
   page,
 }) => {
   const email = await accounts.signUp(page, `Fornecedor grade ${stamp}`);
   const supplierId = await giveTestBrand(database, email, `Calçados grade ${stamp}`);
-
-  await gotoHydrated(page, "/fornecedor/painel/produtos?product=novo");
-  await page.getByText("Sim, tem cores ou tamanhos").click();
-  await expect(
-    page.getByRole("heading", { name: "Novo produto com cores e tamanhos" }),
-  ).toBeVisible();
-  await openStep(page, /Dados do produto/);
+  await openNewGridDetails(page);
   await page.getByLabel("Título").fill(`Tênis Grade ${stamp}`);
   await expect(page.getByText(/Salvo às/)).toBeVisible();
   await openStep(page, /Cores e tamanhos/);
@@ -180,25 +184,28 @@ test("uma grade nova recebe a categoria do Mercado Livre mesmo quando o palpite 
 }) => {
   const email = await accounts.signUp(page, `Fornecedor palpite ${stamp}`);
   await giveTestBrand(database, email, `Calçados palpite ${stamp}`);
-  const title = `Tênis Palpite ${stamp}`;
-  // Mercado Livre answers late: the first autosave gives the grid its id before the guess lands.
+  await openNewGridDetails(page);
+  const reference = `MLGRID${stamp}`;
+  // Hold only the category lookup until the first autosave gives the grid its own URL.
+  const guess = { requested: false, release: () => {} };
+  const saved = new Promise<void>((resolve) => {
+    guess.release = resolve;
+  });
   await page.route("**/_serverFn/**", async (route) => {
     const request = route.request();
-    if (request.method() === "GET" && request.url().includes(String(stamp))) {
-      await new Promise((resolve) => setTimeout(resolve, 4000));
+    if (request.method() === "GET" && request.url().includes(reference)) {
+      guess.requested = true;
+      await saved;
     }
     await route.continue();
   });
-  const delayed = page.waitForRequest(
-    (request) => request.method() === "GET" && request.url().includes(String(stamp)),
-  );
-
-  await gotoHydrated(page, "/fornecedor/painel/produtos?product=novo");
-  await page.getByText("Sim, tem cores ou tamanhos").click();
-  await openStep(page, /Dados do produto/);
-  await page.getByLabel("Título").fill(title);
-  await delayed;
-  await expect(page).toHaveURL(/grade=[0-9a-f-]{36}/);
+  try {
+    await page.getByLabel("Título").fill(`Tênis Palpite ${reference}`);
+    await expect.poll(() => guess.requested).toBe(true);
+    await expect(page).toHaveURL(/grade=[0-9a-f-]{36}/);
+  } finally {
+    guess.release();
+  }
 
   await expect(page.getByText("Categoria no Mercado Livre:")).toBeVisible({ timeout: 15_000 });
   await expect(page.getByText("Categoria sugerida no Mercado Livre:")).toHaveCount(0);
