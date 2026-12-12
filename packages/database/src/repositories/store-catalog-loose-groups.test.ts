@@ -20,13 +20,18 @@ let storeId = "";
 let supplier: Awaited<ReturnType<typeof createTestSupplierProduct>>;
 const bagIds: string[] = [];
 
-async function addBag(suffix: string, colour: string, costCents: number): Promise<string> {
+async function addBag(
+  suffix: string,
+  colour: string,
+  costCents: number,
+  model = "BOLSA DE MAO",
+): Promise<string> {
   const [bag] = await database
     .insert(supplierProducts)
     .values({
       supplierId: supplier.supplierId,
-      sku: `BOLSAMAO-${colour}-${suffix}`,
-      title: `BOLSA DE MAO - ${colour}`,
+      sku: `${model.replaceAll(" ", "")}-${colour}-${costCents}-${suffix}`,
+      title: `${model} - ${colour}`,
       costCents,
       suggestedPriceCents: 4190,
       stock: 10,
@@ -75,6 +80,9 @@ beforeAll(async () => {
     await addBag(suffix, "PRETO", 2786),
     await addBag(suffix, "ROSÊ", 2786),
   );
+  // The same colour twice: two different bags that happen to share a name.
+  await addBag(suffix, "BEGE", 3000, "MOCHILA");
+  await addBag(suffix, "bege ", 3100, "MOCHILA");
   ({ id: storeId } = await upsertStoreConnection(
     database,
     testStoreInput(tenantId, `loose-${suffix}`),
@@ -93,9 +101,9 @@ afterAll(async () => {
 
 describe("listStoreCatalog with loose colours of one model", () => {
   it("shows the loose colours of one model as one card", async () => {
-    const items = await catalog();
+    const items = await catalog({ search: "bolsa" });
 
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(1);
     const bag = items.find((item) => item.looseGroup != null);
     expect(bag?.looseGroup?.productIds.toSorted()).toEqual(bagIds.toSorted());
     expect(bag?.looseGroup?.titles).toEqual([
@@ -109,7 +117,14 @@ describe("listStoreCatalog with loose colours of one model", () => {
   it("keeps one card per product while grids are off", async () => {
     const items = await catalog({ includeModels: false });
 
-    expect(items).toHaveLength(4);
+    expect(items).toHaveLength(6);
+    expect(items.every((item) => item.looseGroup == null)).toBe(true);
+  });
+
+  it("keeps a card per product when a name repeats the same colour", async () => {
+    const items = await catalog({ search: "mochila" });
+
+    expect(items).toHaveLength(2);
     expect(items.every((item) => item.looseGroup == null)).toBe(true);
   });
 

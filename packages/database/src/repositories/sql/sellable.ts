@@ -101,6 +101,16 @@ export function looseGroupName(title: SQL): SQL {
   return sql`(case when ${title} ~* ${BLING_OPTIONS_PATTERN} then nullif(lower(trim(regexp_replace(${title}, ${BLING_OPTIONS_TAIL_PATTERN}, '', 'i'))), '') when strpos(${title}, ' - ') > 0 then nullif(lower(trim(regexp_replace(${title}, ${BEFORE_LAST_SEPARATOR_PATTERN}, ${FIRST_CAPTURE}))), '') end)`;
 }
 
+const SPACES_PATTERN = String.raw`\s+`;
+
+/**
+ * The whole title, spaced and cased alike: two members of one group with the same one are the
+ * same colour and size twice, which is two products rather than one model's options.
+ */
+function looseOptionTitle(title: SQL): SQL {
+  return sql`lower(trim(regexp_replace(${title}, ${SPACES_PATTERN}, ' ', 'g')))`;
+}
+
 /**
  * The loose products of the row's group: same supplier, category and model name, listable and
  * outside any grid. Needs `supplier_products` in the FROM clause; the members are aliased `member`.
@@ -109,16 +119,24 @@ export function looseGroupMembers(): SQL {
   return sql`${supplierProducts} member where member.supplier_id = ${supplierProducts.supplierId} and member.model_id is null and member.active and member.review_status = 'approved' and member.category_id is not distinct from ${supplierProducts.categoryId} and ${looseGroupName(sql`member.title`)} = ${looseGroupName(sql`${supplierProducts.title}`)}`;
 }
 
+/** A group whose members repeat a colour and size is no model: each member keeps its own card. */
+export function looseGroupIsModel(): SQL {
+  return sql`count(*) = count(distinct ${looseOptionTitle(sql`member.title`)})`;
+}
+
 /**
  * The card of each loose group (decision of 12/12/2026): the colours and sizes a supplier
  * registered as separate products ("Bolsa de mão - Bege", "- Preto") show as one card, like a
  * grid. The card is the member that matches `preferred` (the search), then the cheapest in stock.
- * `groupListed` is true when every member is listed (`listed`, read per member). A product
- * without a group name is its own card. Uncorrelated, so Postgres runs it once per query.
+ * `group_listed` is true when every member is listed (`listed`, read per member). A product
+ * without a group name, or in a group repeating a colour and size, is its own card. Uncorrelated,
+ * so Postgres runs it once per query.
  */
 export function looseGroupCards(input: { listed: SQL; preferred: SQL }): SQL {
-  const groupKey = sql`${supplierProducts.supplierId}, ${supplierProducts.categoryId}, coalesce(${looseGroupName(sql`${supplierProducts.title}`)}, ${supplierProducts.id}::text)`;
-  return sql`(select ranked.id, ranked.group_listed from (select ${supplierProducts.id} as id, bool_and(${input.listed}) over (partition by ${groupKey}) as group_listed, row_number() over (partition by ${groupKey} order by (${input.preferred}) desc, (${supplierProducts.stock} - ${supplierProducts.reservedStock} > 0) desc, ${supplierProducts.costCents}, ${supplierProducts.id}) as position from ${supplierProducts} inner join ${suppliers} on ${suppliers.id} = ${supplierProducts.supplierId} where ${productOfferedInCatalog()}) ranked where ranked.position = 1)`;
+  const rows = sql`select ${supplierProducts.id} as id, ${supplierProducts.supplierId} as supplier_id, ${supplierProducts.categoryId} as category_id, ${looseGroupName(sql`${supplierProducts.title}`)} as group_name, (${input.listed}) as listed, (${input.preferred}) as preferred, (${supplierProducts.stock} - ${supplierProducts.reservedStock} > 0) as in_stock, ${supplierProducts.costCents} as cost_cents, count(*) over (partition by ${supplierProducts.supplierId}, ${supplierProducts.categoryId}, ${looseGroupName(sql`${supplierProducts.title}`)}, ${looseOptionTitle(sql`${supplierProducts.title}`)}) as same_option from ${supplierProducts} inner join ${suppliers} on ${suppliers.id} = ${supplierProducts.supplierId} where ${productOfferedInCatalog()}`;
+  const keyed = sql`select loose_rows.*, case when loose_rows.group_name is null or max(loose_rows.same_option) over (partition by loose_rows.supplier_id, loose_rows.category_id, loose_rows.group_name) > 1 then loose_rows.id::text else loose_rows.group_name end as card_key from (${rows}) loose_rows`;
+  const ranked = sql`select keyed.id, bool_and(keyed.listed) over card as group_listed, row_number() over (card order by keyed.preferred desc, keyed.in_stock desc, keyed.cost_cents, keyed.id) as position from (${keyed}) keyed window card as (partition by keyed.supplier_id, keyed.category_id, keyed.card_key)`;
+  return sql`(select ranked.id, ranked.group_listed from (${ranked}) ranked where ranked.position = 1)`;
 }
 
 /**

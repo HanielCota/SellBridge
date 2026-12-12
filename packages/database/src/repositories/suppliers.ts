@@ -44,6 +44,7 @@ import {
   catalogVisibleTo,
   listableModelMembers,
   looseGroupCards,
+  looseGroupIsModel,
   looseGroupMembers,
   productListable,
   productOfferedInCatalog,
@@ -512,7 +513,7 @@ export interface CatalogModelSummary {
 
 const modelSummary = sql<CatalogModelSummary | null>`(case when ${supplierProducts.modelId} is null then null else (select json_build_object('id', ${supplierProducts.modelId}, 'title', (select model.title from ${productModels} model where model.id = ${supplierProducts.modelId}), 'options', count(*), 'colors', count(distinct member.color), 'sizes', count(distinct member.size), 'stock', coalesce(sum(greatest(member.stock - member.reserved_stock, 0)), 0), 'minCostCents', min(member.cost_cents), 'maxCostCents', max(member.cost_cents), 'imageUrls', (select model.image_urls from ${productModels} model where model.id = ${supplierProducts.modelId})) from ${listableModelMembers()}) end)`;
 
-const looseGroupSummary = sql<CatalogLooseGroupSummary | null>`(case when ${supplierProducts.modelId} is null then (select case when count(*) < 2 then null else json_build_object('productIds', json_agg(member.id order by member.title, member.id), 'titles', json_agg(member.title order by member.title, member.id), 'stock', coalesce(sum(greatest(member.stock - member.reserved_stock, 0)), 0), 'minCostCents', min(member.cost_cents), 'maxCostCents', max(member.cost_cents)) end from ${looseGroupMembers()}) end)`;
+const looseGroupSummary = sql<CatalogLooseGroupSummary | null>`(case when ${supplierProducts.modelId} is null then (select case when count(*) < 2 or not (${looseGroupIsModel()}) then null else json_build_object('productIds', json_agg(member.id order by member.title, member.id), 'titles', json_agg(member.title order by member.title, member.id), 'stock', coalesce(sum(greatest(member.stock - member.reserved_stock, 0)), 0), 'minCostCents', min(member.cost_cents), 'maxCostCents', max(member.cost_cents)) end from ${looseGroupMembers()}) end)`;
 
 /** The units of the card: the whole model's for a grid, the product's own otherwise. */
 const cardStock = sql<number>`coalesce((select sum(greatest(member.stock - member.reserved_stock, 0)) from ${listableModelMembers()}), ${availableStock})`;
