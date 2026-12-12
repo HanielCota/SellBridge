@@ -146,6 +146,50 @@ describe("getSellableProductModel", () => {
 });
 
 describe("createListingFamilyWithListings", () => {
+  it.each([1, 2])("publishes only the %i selected model combinations on Shopee", async (count) => {
+    const store = await shopeeStore(`Shopee Selection ${count}`);
+    const { modelId, combinationIds } = await grid();
+    const selected = combinationIds.slice(0, count);
+    const created = await createListingFamilyWithListings(
+      database,
+      tenantId,
+      { modelId, familyName: "Tênis Casual", listings: drafts(selected), billing: null },
+      [store],
+    );
+
+    expect(created.listed.map(({ supplierProductId }) => supplierProductId)).toEqual(selected);
+    expect(created.targetIds).toHaveLength(count);
+    const rows = await database
+      .select({ groupId: listingTargets.shopeeGroupId })
+      .from(listingTargets)
+      .where(inArray(listingTargets.id, created.targetIds));
+    expect([...new Set(rows.map(({ groupId }) => groupId))]).toEqual([expect.any(String)]);
+  });
+
+  it("rejects the Shopee selection if a selected combination is no longer sellable", async () => {
+    const store = await shopeeStore("Shopee Unavailable Selection");
+    const { modelId, combinationIds } = await grid();
+    const selected = combinationIds.slice(0, 2);
+    await database
+      .update(supplierProducts)
+      .set({ active: false })
+      .where(eq(supplierProducts.id, selected[0] ?? ""));
+
+    await expect(
+      createListingFamilyWithListings(
+        database,
+        tenantId,
+        { modelId, familyName: "Tênis Casual", listings: drafts(selected), billing: null },
+        [store],
+      ),
+    ).rejects.toMatchObject({ code: "VALIDATION" });
+    const rows = await database
+      .select({ id: listings.id })
+      .from(listings)
+      .where(inArray(listings.supplierProductId, selected));
+    expect(rows).toEqual([]);
+  });
+
   it("creates one listing per combination and store, all in one family", async () => {
     const { modelId, combinationIds } = await grid();
 
