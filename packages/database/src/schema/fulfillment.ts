@@ -85,7 +85,9 @@ export const orderShipments = pgTable(
     // The tracking job reads parcels still on their way, the least recently read first.
     index("order_shipments_tracking_idx")
       .on(table.trackedAt.asc().nullsFirst())
-      .where(sql`${table.status} in ('forwarded','accepted','picking','ready','shipped')`),
+      .where(
+        sql`${table.status} in ('forwarded','accepted','picking','ready','shipped','not_delivered')`,
+      ),
     check(
       "order_shipments_status_check",
       sql`${table.status} in ('forwarded','accepted','picking','ready','shipped','delivered','cancelled','not_delivered','returned')`,

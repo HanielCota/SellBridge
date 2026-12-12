@@ -84,6 +84,30 @@ describe("DraftAutosaver", () => {
     expect(saveDraft.mock.calls[1]?.[0].values.title).toBe("Digitado durante");
   });
 
+  it("protects a reverted value while the previous edit is being saved", async () => {
+    const { autosaver, saveDraft } = setup();
+    const stored = { saved: true as const, product: { updatedAt: SAVED_AT, stock: 0 } };
+    saveDraft.mockResolvedValue(stored);
+    autosaver.update(typed({ title: "Original" }));
+    await autosaver.flush();
+
+    const response = { resolve: (_stored: typeof stored) => {} };
+    saveDraft.mockReturnValueOnce(
+      new Promise((resolve) => {
+        response.resolve = resolve;
+      }),
+    );
+    autosaver.update(typed({ title: "Intermediário" }));
+    const saving = autosaver.flush();
+    autosaver.update(typed({ title: "Original" }));
+    expect(autosaver.hasUnsavedChanges()).toBe(true);
+
+    response.resolve(stored);
+    await saving;
+    expect(saveDraft.mock.lastCall?.[0].values.title).toBe("Original");
+    expect(autosaver.hasUnsavedChanges()).toBe(false);
+  });
+
   it("stops after a conflict instead of overwriting", async () => {
     const { autosaver, saveDraft, states } = setup();
     saveDraft.mockResolvedValue({ saved: false, conflict: "Alterado em outra janela" });

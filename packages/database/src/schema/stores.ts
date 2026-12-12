@@ -36,6 +36,8 @@ export const storeConnections = pgTable(
      * the periodic tracking job reads the shop's parcels much less often.
      */
     lastShipmentNoticeAt: timestamp({ withTimezone: true }),
+    /** Start time of the latest successful search for recently changed claims. */
+    claimSweepSearchedAt: timestamp({ withTimezone: true }),
     /**
      * A channel with no integration (Shopee, TikTok Shop) where the reseller registers sales by
      * hand: no tokens, never synced, not counted as a store on the plan and not listed on /lojas.

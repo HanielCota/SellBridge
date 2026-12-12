@@ -2,12 +2,14 @@ import {
   findOnboardingProfile,
   findSupplierOfProfile,
   findSupplierPaymentAccount,
+  getSupplierApprovalState,
   getSupplierSetupState,
   isOnBehalfInvoiceOff,
 } from "@sellbridge/database/repositories";
 import type { ProfileKind } from "@sellbridge/shared/profile-kind";
 import { database } from "@/lib/server/database";
 import { findOwnBlingToReconnect } from "@/features/supplier-panel/bling/bling-import.server";
+import { canAddProducts } from "@/features/supplier-panel/can-add-products";
 import { asaasContext } from "@/features/supplier-payments/asaas.server";
 import {
   nextResellerSetupNotice,
@@ -37,16 +39,18 @@ async function loadSupplierFacts(context: SetupContext): Promise<SupplierSetupFa
   if (supplier === null) {
     return null;
   }
-  const [receivingAccount, setup, onBehalfInvoiceOff, toReconnect] = await Promise.all([
+  const [receivingAccount, setup, onBehalfInvoiceOff, toReconnect, approval] = await Promise.all([
     receivingAccountOf(supplier.id),
     getSupplierSetupState(database, supplier.id),
     isOnBehalfInvoiceOff(database, supplier.id),
     findOwnBlingToReconnect(context),
+    getSupplierApprovalState(database, supplier.id),
   ]);
   return {
     receivingAccount,
     blingToReconnect: toReconnect?.supplierId ?? null,
     products: setup.products,
+    canAddProducts: canAddProducts({ active: supplier.active, approvalStatus: approval.status }),
     submittedProducts: setup.submitted,
     onBehalfInvoiceOff,
   };

@@ -101,7 +101,7 @@ export class ModelAutosaver<TModel extends StoredModelVersion> {
   }
 
   hasUnsavedChanges(snapshot: ModelFormSnapshot = this.#latest): boolean {
-    return typedContent(snapshot) !== this.#lastSent;
+    return this.#inFlight || typedContent(snapshot) !== this.#lastSent;
   }
 
   async flush(): Promise<void> {
@@ -115,14 +115,11 @@ export class ModelAutosaver<TModel extends StoredModelVersion> {
       this.#options.onState({ kind: "needs-title" });
       return;
     }
-    this.#inFlight = true;
     let goesOn = true;
     try {
       goesOn = await this.#send(snapshot, serialized);
     } catch (error) {
       this.#options.onState({ kind: "error", message: this.#options.describeError(error) });
-    } finally {
-      this.#inFlight = false;
     }
     // Typed while this request was out (a SKU fixed while its refusal was on the way): send that
     // now, as the change itself found a request in flight and sent nothing.
@@ -139,13 +136,19 @@ export class ModelAutosaver<TModel extends StoredModelVersion> {
       options.onState({ kind: "invalid", errors: parsed.errors });
       return true;
     }
-    options.onState({ kind: "saving" });
-    const result = await options.save({
-      ...options.base,
-      values: parsed.values,
-      grid: parsed.grid,
-      expectedUpdatedAt: this.#version,
-    });
+    let result: SaveModelResult<TModel>;
+    this.#inFlight = true;
+    try {
+      options.onState({ kind: "saving" });
+      result = await options.save({
+        ...options.base,
+        values: parsed.values,
+        grid: parsed.grid,
+        expectedUpdatedAt: this.#version,
+      });
+    } finally {
+      this.#inFlight = false;
+    }
     if ("takenSkus" in result) {
       options.onState({ kind: "invalid", errors: takenSkuErrors(snapshot, result.takenSkus) });
       return true;

@@ -446,9 +446,8 @@ async function writeOrder(write: OrderWrite): Promise<UpsertOrderResult> {
 }
 
 /**
- * The API event of an order write. Runs last in the transaction: recording it caps every later
- * lock wait at a few seconds (see recordApiEvent), and the stock moves before it may wait longer
- * on a supplier import.
+ * The API event of an order write. Runs after stock moves so they never hold the event sequence
+ * lock while waiting on a supplier import.
  */
 async function announceOrderChange(
   write: OrderWrite,
