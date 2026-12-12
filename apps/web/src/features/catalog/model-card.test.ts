@@ -37,6 +37,42 @@ const MODEL = {
 };
 
 describe("cardView", () => {
+  it("shows loose colours of one model as one card with the model's name", () => {
+    const looseGroup = {
+      productIds: ["bege", "preto", "rose"],
+      titles: ["BOLSA DE MAO - BEGE", "BOLSA DE MAO - PRETO", "BOLSA DE MAO - ROSÊ"],
+      stock: 292,
+      minCostCents: 2786,
+      maxCostCents: 2786,
+    };
+
+    const view = cardView({ ...BAG, looseGroup });
+
+    expect(view).toEqual({
+      title: "BOLSA DE MAO",
+      stock: 292,
+      imageUrl: null,
+      options: "3 cores",
+      pricesVary: false,
+    });
+  });
+
+  it("names the sizes of loose products and flags sizes that cost differently", () => {
+    const looseGroup = {
+      productIds: ["a", "b"],
+      titles: ["BOTINHA INFANTIL - PINK 26/27", "BOTINHA INFANTIL - PINK 28/29"],
+      stock: 5,
+      minCostCents: 4000,
+      maxCostCents: 4500,
+    };
+
+    const view = cardView({ ...BAG, title: "BOTINHA INFANTIL - PINK 26/27", looseGroup });
+
+    expect(view.title).toBe("BOTINHA INFANTIL");
+    expect(view.options).toBe("1 cor · 2 tamanhos");
+    expect(view.pricesVary).toBe(true);
+  });
+
   it("shows a product outside a grid as itself", () => {
     expect(cardView(BAG)).toEqual({
       title: "BOLSA DE MAO - BEGE",

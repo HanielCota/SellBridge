@@ -43,9 +43,11 @@ import { productWeightGrams } from "./sql/product-weight.ts";
 import {
   catalogVisibleTo,
   listableModelMembers,
+  looseGroupCards,
+  looseGroupMembers,
   productListable,
   productOfferedInCatalog,
-  productOrModelShownInCatalog,
+  productOrGroupShownInCatalog,
   publicSupplier,
   supplierActiveForResellers,
   supplierFindable,
@@ -470,6 +472,26 @@ export interface SellableCatalogProduct extends CatalogProduct {
   /** The combination's colour and size in its grid; null outside a grid. */
   color: string | null;
   size: string | null;
+  /**
+   * The loose products this card stands for, when the catalogue joins them by name; null or
+   * absent for a card of its own (reads other than the reseller catalogue never join).
+   */
+  looseGroup?: CatalogLooseGroupSummary | null;
+}
+
+/**
+ * Loose products of one supplier that spell one model's colours and sizes ("Bolsa de mão - Bege",
+ * "- Preto"), shown as one card (decision of 12/12/2026), counted over the listable ones.
+ */
+export interface CatalogLooseGroupSummary {
+  /** Every member, the card's own product included; published together as one listing. */
+  productIds: string[];
+  /** The members' names, where the card reads the colours and sizes. */
+  titles: string[];
+  /** Units the reseller can sell, summed over the members. */
+  stock: number;
+  minCostCents: number;
+  maxCostCents: number;
 }
 
 /** A colour and size grid as one catalogue card, counted over its listable combinations. */
@@ -489,6 +511,8 @@ export interface CatalogModelSummary {
 }
 
 const modelSummary = sql<CatalogModelSummary | null>`(case when ${supplierProducts.modelId} is null then null else (select json_build_object('id', ${supplierProducts.modelId}, 'title', (select model.title from ${productModels} model where model.id = ${supplierProducts.modelId}), 'options', count(*), 'colors', count(distinct member.color), 'sizes', count(distinct member.size), 'stock', coalesce(sum(greatest(member.stock - member.reserved_stock, 0)), 0), 'minCostCents', min(member.cost_cents), 'maxCostCents', max(member.cost_cents), 'imageUrls', (select model.image_urls from ${productModels} model where model.id = ${supplierProducts.modelId})) from ${listableModelMembers()}) end)`;
+
+const looseGroupSummary = sql<CatalogLooseGroupSummary | null>`(case when ${supplierProducts.modelId} is null then (select case when count(*) < 2 then null else json_build_object('productIds', json_agg(member.id order by member.title, member.id), 'titles', json_agg(member.title order by member.title, member.id), 'stock', coalesce(sum(greatest(member.stock - member.reserved_stock, 0)), 0), 'minCostCents', min(member.cost_cents), 'maxCostCents', max(member.cost_cents)) end from ${looseGroupMembers()}) end)`;
 
 /** The units of the card: the whole model's for a grid, the product's own otherwise. */
 const cardStock = sql<number>`coalesce((select sum(greatest(member.stock - member.reserved_stock, 0)) from ${listableModelMembers()}), ${availableStock})`;
@@ -552,10 +576,19 @@ function sellableCatalogConditions(
   return conditions;
 }
 
+/**
+ * How a catalogue that joins loose colours and sizes (`looseGroupCards`) marks a card published:
+ * once every member is listed. Absent, each product reads its own listings.
+ */
+interface LooseGroupColumns {
+  published: SQL;
+}
+
 function selectSellableCatalog(
   database: Database,
   tenantId: string,
   publishedInStoreId: string | undefined,
+  looseGroups?: LooseGroupColumns,
 ) {
   return database
     .select({
@@ -577,7 +610,9 @@ function selectSellableCatalog(
       model: modelSummary,
       color: supplierProducts.color,
       size: supplierProducts.size,
-      published: sql<boolean>`${isPublishedBy(tenantId, publishedInStoreId)}`,
+      looseGroup:
+        looseGroups === undefined ? sql<CatalogLooseGroupSummary | null>`null` : looseGroupSummary,
+      published: sql<boolean>`${looseGroups?.published ?? isPublishedBy(tenantId, publishedInStoreId)}`,
     })
     .from(supplierProducts)
     .innerJoin(suppliers, eq(suppliers.id, supplierProducts.supplierId))
@@ -608,8 +643,9 @@ function selectSellableCatalogPage(
   database: Database,
   tenantId: string,
   publishedInStoreId: string | undefined,
+  looseGroups: LooseGroupColumns | undefined,
 ) {
-  return selectSellableCatalog(database, tenantId, publishedInStoreId).$dynamic();
+  return selectSellableCatalog(database, tenantId, publishedInStoreId, looseGroups).$dynamic();
 }
 
 function onePage<TQuery extends PgSelect>(
@@ -631,14 +667,46 @@ function listSellablePage(
     sort: SellableProductSort;
     now: Date;
     publishedInStoreId: string | undefined;
+    looseGroups: LooseGroupColumns | undefined;
   },
   pagination: Pagination,
 ) {
-  const page = selectSellableCatalogPage(database, tenantId, query.publishedInStoreId);
+  const page = selectSellableCatalogPage(
+    database,
+    tenantId,
+    query.publishedInStoreId,
+    query.looseGroups,
+  );
   if (query.sort === "best_sellers") {
     return onePage(sortByBestSellers(page, database, query.now), query.where, pagination);
   }
   return onePage(page.orderBy(...PRODUCT_ORDER[query.sort]), query.where, pagination);
+}
+
+/**
+ * The catalogue's cards when grids are on: one card per model, and one per group of loose
+ * colours and sizes of one model; a group is published once every member is listed.
+ */
+function catalogCards(
+  tenantId: string,
+  filters: SellableCatalogFilters,
+): { offered: SQL; looseGroups: LooseGroupColumns } {
+  const publishedOne = isPublishedBy(tenantId, filters.publishedInStoreId);
+  const searched =
+    filters.search === undefined
+      ? undefined
+      : matchesEveryWord(filters.search, [
+          supplierProducts.title,
+          supplierProducts.sku,
+          suppliers.name,
+        ]);
+  const looseCards = looseGroupCards({ listed: publishedOne, preferred: searched ?? sql`false` });
+  return {
+    offered: productOrGroupShownInCatalog(looseCards),
+    looseGroups: {
+      published: sql`(case when ${supplierProducts.modelId} is null then ${supplierProducts.id} in (select cards.id from ${looseCards} cards where cards.group_listed) else ${publishedOne} end)`,
+    },
+  };
 }
 
 /** Every active product of every active supplier, in one list, marking what the tenant sells. */
@@ -648,9 +716,17 @@ export async function listSellableCatalog(
   filters: SellableCatalogFilters,
   pagination: Pagination,
 ): Promise<Paginated<SellableCatalogProduct>> {
-  const offered =
-    filters.includeModels === true ? productOrModelShownInCatalog() : OFFERED_ONE_BY_ONE;
-  const where = and(...sellableCatalogConditions(tenantId, filters, offered));
+  const cards = filters.includeModels === true ? catalogCards(tenantId, filters) : undefined;
+  const where = and(
+    ...sellableCatalogConditions(
+      tenantId,
+      { ...filters, unpublishedOnly: cards === undefined ? filters.unpublishedOnly : false },
+      cards?.offered ?? OFFERED_ONE_BY_ONE,
+    ),
+    ...(cards !== undefined && filters.unpublishedOnly === true
+      ? [sql`not ${cards.looseGroups.published}`]
+      : []),
+  );
   // The count and the page are independent reads: run them together.
   const [[totalRow], rows] = await Promise.all([
     database
@@ -667,6 +743,7 @@ export async function listSellableCatalog(
         sort: filters.sort,
         now: filters.now ?? new Date(),
         publishedInStoreId: filters.publishedInStoreId,
+        looseGroups: cards?.looseGroups,
       },
       pagination,
     ),

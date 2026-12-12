@@ -134,7 +134,10 @@ function SoldOutLine({ updatedAt }: { updatedAt: Date | undefined }) {
   );
 }
 
-/** A model card publishes every colour and size together, so it opens the batch screen. */
+/**
+ * A model card, or one joining loose colours and sizes, publishes them all together, so it opens
+ * the batch screen.
+ */
 function PublishButton({
   product,
   onPublishModel,
@@ -142,7 +145,7 @@ function PublishButton({
   product: StoreCatalogProduct;
   onPublishModel: () => void;
 }) {
-  if (product.model !== null) {
+  if (product.model !== null || product.looseGroup != null) {
     return (
       <Button variant="secondary" size="sm" onClick={onPublishModel}>
         <Icon icon={PublishIcon} weight="bold" aria-hidden="true" />

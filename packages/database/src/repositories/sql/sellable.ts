@@ -78,6 +78,50 @@ export function productOrModelShownInCatalog(): SQL {
 }
 
 /**
+ * `productOrModelShownInCatalog` with the loose colours and sizes of one model joined too: a
+ * loose product shows only when it is its group's card (`looseGroupCards`).
+ */
+export function productOrGroupShownInCatalog(looseCards: SQL): SQL {
+  return sql`(${productListable()} and (case when ${supplierProducts.modelId} is null then ${supplierProducts.id} in (select cards.id from ${looseCards} cards) else ${supplierProducts.id} = ${modelCardProductId()} end))`;
+}
+
+/** Bling's variation names: "BABUCHE NUVEM Cor:MARINHO;Tamanho:33/34" (`readGroupedTitle`). */
+const BLING_OPTIONS_PATTERN = String.raw`(^|\s)(cor|tamanho|numera[cç][aã]o)\s*:`;
+const BLING_OPTIONS_TAIL_PATTERN = String.raw`\s*(^|\s)(cor|tamanho|numera[cç][aã]o)\s*:.*$`;
+/** Everything before the last " - ": "Bolsa de mão - Bege" is the "Bolsa de mão" model. */
+const BEFORE_LAST_SEPARATOR_PATTERN = "^(.*) - .*$";
+const FIRST_CAPTURE = String.raw`\1`;
+
+/**
+ * The model name a loose product's title spells, lowercased: the SQL twin of `readGroupedTitle`'s
+ * base name ("Bolsa de mão - Bege", "Babuche Cor:Marinho;Tamanho:33"). Null when the title has
+ * neither format, so the product keeps a card of its own.
+ */
+export function looseGroupName(title: SQL): SQL {
+  return sql`(case when ${title} ~* ${BLING_OPTIONS_PATTERN} then nullif(lower(trim(regexp_replace(${title}, ${BLING_OPTIONS_TAIL_PATTERN}, '', 'i'))), '') when strpos(${title}, ' - ') > 0 then nullif(lower(trim(regexp_replace(${title}, ${BEFORE_LAST_SEPARATOR_PATTERN}, ${FIRST_CAPTURE}))), '') end)`;
+}
+
+/**
+ * The loose products of the row's group: same supplier, category and model name, listable and
+ * outside any grid. Needs `supplier_products` in the FROM clause; the members are aliased `member`.
+ */
+export function looseGroupMembers(): SQL {
+  return sql`${supplierProducts} member where member.supplier_id = ${supplierProducts.supplierId} and member.model_id is null and member.active and member.review_status = 'approved' and member.category_id is not distinct from ${supplierProducts.categoryId} and ${looseGroupName(sql`member.title`)} = ${looseGroupName(sql`${supplierProducts.title}`)}`;
+}
+
+/**
+ * The card of each loose group (decision of 12/12/2026): the colours and sizes a supplier
+ * registered as separate products ("Bolsa de mão - Bege", "- Preto") show as one card, like a
+ * grid. The card is the member that matches `preferred` (the search), then the cheapest in stock.
+ * `groupListed` is true when every member is listed (`listed`, read per member). A product
+ * without a group name is its own card. Uncorrelated, so Postgres runs it once per query.
+ */
+export function looseGroupCards(input: { listed: SQL; preferred: SQL }): SQL {
+  const groupKey = sql`${supplierProducts.supplierId}, ${supplierProducts.categoryId}, coalesce(${looseGroupName(sql`${supplierProducts.title}`)}, ${supplierProducts.id}::text)`;
+  return sql`(select ranked.id, ranked.group_listed from (select ${supplierProducts.id} as id, bool_and(${input.listed}) over (partition by ${groupKey}) as group_listed, row_number() over (partition by ${groupKey} order by (${input.preferred}) desc, (${supplierProducts.stock} - ${supplierProducts.reservedStock} > 0) desc, ${supplierProducts.costCents}, ${supplierProducts.id}) as position from ${supplierProducts} inner join ${suppliers} on ${suppliers.id} = ${supplierProducts.supplierId} where ${productOfferedInCatalog()}) ranked where ranked.position = 1)`;
+}
+
+/**
  * The listable combinations of the model of the row's product, for the model card's figures.
  * Needs `supplier_products` in the FROM clause; the members are aliased `member`.
  */

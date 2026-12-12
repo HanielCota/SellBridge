@@ -18,7 +18,10 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { BulkPublishDialog } from "@/components/catalog/bulk-publish-dialog";
 import { initialGroupDrafts } from "@/features/catalog/bulk-group-drafts";
-import { getCatalogModelMembers } from "@/features/catalog/catalog.functions";
+import {
+  getCatalogLooseGroupMembers,
+  getCatalogModelMembers,
+} from "@/features/catalog/catalog.functions";
 import {
   CatalogStorePicker,
   catalogDescription,
@@ -314,9 +317,18 @@ function usePublishSelected(openGroupingDialog: (products: SellableCatalogProduc
     const modelIds = [
       ...new Set(products.flatMap((product) => (product.model === null ? [] : product.model.id))),
     ];
-    if (modelIds.length > 0) {
-      const members = await getCatalogModelMembers({ data: { modelIds } });
-      openGroupingDialog([...products.filter((product) => product.model === null), ...members]);
+    const looseIds = [
+      ...new Set(products.flatMap((product) => product.looseGroup?.productIds ?? [])),
+    ];
+    if (modelIds.length > 0 || looseIds.length > 0) {
+      const [models, loose] = await Promise.all([
+        modelIds.length > 0 ? getCatalogModelMembers({ data: { modelIds } }) : [],
+        looseIds.length > 0 ? getCatalogLooseGroupMembers({ data: { productIds: looseIds } }) : [],
+      ]);
+      const plain = products.filter(
+        (product) => product.model === null && product.looseGroup == null,
+      );
+      openGroupingDialog([...plain, ...loose, ...models]);
       return;
     }
     if (initialGroupDrafts(products).length > 0) {
