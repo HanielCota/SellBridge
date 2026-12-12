@@ -3,7 +3,7 @@ import { forbiddenError, unauthorizedError } from "@sellbridge/shared/errors";
 import { createServerFn } from "@tanstack/react-start";
 import { getCookie, getRequestHeaders, setCookie } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { auth } from "@/lib/server/auth";
+import { auth } from "@/server/auth";
 import {
   createAuthRateLimitStorage,
   createMemoryRateLimitStore,

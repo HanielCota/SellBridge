@@ -809,3 +809,10 @@ export async function listStoresListingProducts(
   }
   return byProduct;
 }
+
+export function findSupplierNiche(database: Database, supplierId: string) {
+  return database.query.suppliers.findFirst({
+    where: (supplier) => eq(supplier.id, supplierId),
+    columns: { niche: true },
+  });
+}

@@ -19,7 +19,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { APIError } from "better-auth/api";
 import { z } from "zod";
-import { auth } from "@/lib/server/auth";
+import { auth } from "@/server/auth";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { adminMiddleware } from "@/lib/server/middleware";

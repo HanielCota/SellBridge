@@ -15,7 +15,7 @@ vi.mock("@/lib/server/environment", () => ({
   environment: { BETTER_AUTH_SECRET: "test-secret-with-enough-length-for-hmac" },
 }));
 vi.mock("@/lib/server/mailer", () => ({ sendEmail: vi.fn<() => Promise<void>>() }));
-vi.mock("@/lib/server/auth", () => ({ auth: { api: { getSession: mocks.getSession } } }));
+vi.mock("@/server/auth", () => ({ auth: { api: { getSession: mocks.getSession } } }));
 vi.mock("@/lib/server/membership", () => ({ listMemberships: async () => [] }));
 // The team member behind the visits below may still visit: only the hour can end them.
 vi.mock("@/lib/server/visiting-staff", () => ({

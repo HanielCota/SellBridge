@@ -7,6 +7,7 @@ import type {
   MarketplaceOrder,
   MarketplaceOrderBatch,
   CodeExchange,
+  MarketplaceListingRemoval,
   MarketplaceConnector,
   OAuthTokens,
   PublishedListing,
@@ -205,7 +206,9 @@ function parseStoredOrderEvent(topic: string, rawPayload: unknown): StoredOrderE
  * Fully functional simulated marketplace, used in development, tests and demos.
  * Behaviour is deterministic so tests can trigger each path (see scenarios.ts).
  */
-export function createMockConnector(config: MockConnectorConfig): MarketplaceConnector {
+export function createMockConnector(
+  config: MockConnectorConfig,
+): MarketplaceConnector & MarketplaceListingRemoval {
   const context: MockContext = {
     config,
     now: config.now ?? (() => new Date()),

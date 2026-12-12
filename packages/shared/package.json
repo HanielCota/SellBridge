@@ -77,6 +77,7 @@
     "./bulk-publish-plan": "./src/domain/bulk-publish-plan.ts",
     "./listing-grouping": "./src/domain/listing-grouping.ts",
     "./publish-progress": "./src/domain/publish-progress.ts",
+    "./listing-removal": "./src/domain/listing-removal.ts",
     "./listing-pause-reasons": "./src/domain/listing-pause-reasons.ts",
     "./refusal-fixers": "./src/domain/refusal-fixers.ts",
     "./listing-rules": "./src/domain/listing-rules.ts",

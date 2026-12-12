@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { leavingSentence } from "@/features/listings/listing-deletion";
+import { deletionRefusal, leavingSentence } from "@/features/listings/listing-deletion";
 import { useDeleteListings } from "@/features/listings/use-listing-actions";
 
 type DeletedListing = Pick<ListingOverviewRow, "listingId" | "title" | "stores">;
@@ -48,6 +48,13 @@ function ListingsNamed({ listings }: { listings: readonly DeletedListing[] }) {
 
 function Consequences({ listings }: { listings: readonly DeletedListing[] }) {
   const leaving = leavingSentence(listings);
+  const refusal = listings.map(deletionRefusal).find((reason) => reason !== null);
+  if (refusal)
+    return (
+      <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
+        {refusal}
+      </p>
+    );
   return (
     <div className="grid gap-4 text-sm">
       <p className="rounded-xl bg-destructive/10 px-3 py-2 font-medium text-destructive">
@@ -85,6 +92,7 @@ export function DeleteListingsDialog({
     close();
     onDeleted?.();
   });
+  const blocked = listings.some((listing) => deletionRefusal(listing) !== null);
   const action = `Excluir ${plural(listings.length, "publicação", "publicações")}`;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -92,8 +100,18 @@ export function DeleteListingsDialog({
         <DialogHeader>
           <DialogTitle className="text-lg">{action}</DialogTitle>
           <DialogDescription>
-            O anúncio é apagado da loja. Isso não dá para desfazer depois dos {UNDO_SECONDS}{" "}
-            segundos.
+            {blocked ? (
+              listings.length === 1 ? (
+                "Esta publicação precisa ser excluída diretamente na loja."
+              ) : (
+                "Retire da seleção as publicações que não permitem exclusão automática."
+              )
+            ) : (
+              <>
+                O anúncio é apagado da loja. Isso não dá para desfazer depois dos {UNDO_SECONDS}{" "}
+                segundos.
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
         {open ? <Consequences listings={listings} /> : null}
@@ -105,7 +123,7 @@ export function DeleteListingsDialog({
             type="button"
             variant="destructive"
             className="min-h-11 sm:min-h-9"
-            disabled={mutation.isPending || listings.length === 0}
+            disabled={blocked || mutation.isPending || listings.length === 0}
             onClick={() => mutation.mutate(listings.map((listing) => listing.listingId))}
           >
             {mutation.isPending ? "Excluindo…" : action}

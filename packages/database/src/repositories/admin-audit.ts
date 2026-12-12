@@ -257,3 +257,23 @@ export async function listAuditActors(database: Database): Promise<AuditActor[]>
   `);
   return z.array(z.object({ id: z.string(), name: z.string() })).parse([...result]);
 }
+
+export async function recordSellerImageUpload(
+  database: Database,
+  input: {
+    adminId: string;
+    supplierId: string;
+    tenantId: string;
+    reason: string | null;
+    bytes: number;
+  },
+) {
+  const { adminId, supplierId, ...details } = input;
+  await database.insert(adminAuditEvents).values({
+    adminId,
+    entityType: "supplier",
+    entityId: supplierId,
+    action: "product.seller_image_uploaded",
+    details,
+  });
+}

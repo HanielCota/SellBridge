@@ -26,7 +26,7 @@ import {
 } from "@/features/billing/pending-reference";
 import { avatarStorageKey } from "@/features/profile/avatar-key";
 import { disconnectStoreForTenant } from "@/features/stores/disconnect-store.server";
-import { assertNothingLeftToResolve } from "@/lib/server/account-deletion-blockers.server";
+import { assertNothingLeftToResolve } from "@/features/profile/account-deletion-blockers.server";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { enqueueDeletedStorePause } from "@/lib/server/queues";

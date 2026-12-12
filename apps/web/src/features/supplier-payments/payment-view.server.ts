@@ -1,0 +1,246 @@
+import {
+  findOpenSupportTicketForOrder,
+  findPayableShipment,
+  findPreparationHold,
+  listShipmentPaymentSummaries,
+  type PayableShipment,
+  type ShipmentPaymentSummary,
+  type SupplierPaymentAccount,
+} from "@sellbridge/database/repositories";
+import { notFoundError } from "@sellbridge/shared/errors";
+import {
+  reforwardBlockFor,
+  supplierPaymentBadge,
+  type PaidParcelFate,
+  type SupplierPaymentBadge,
+} from "@sellbridge/shared/shipment-payments";
+import { database } from "@/lib/server/database";
+import { manualRefundLastMoment } from "@sellbridge/payments/asaas";
+import type { PaymentProviderName } from "@sellbridge/shared/payment-accounts";
+import { asaasContext, receivingAccountsOf } from "./asaas.server";
+import { asaasPayOptions, type PayOptions } from "./asaas-checkout.server";
+import { providerOfParcel, checkoutRefusal } from "./payment-policy.server";
+
+function badgeFor(
+  summary: Omit<ShipmentPaymentSummary, "fate"> | undefined,
+  supplierReceivesHere: boolean,
+  parcel?: PaidParcelFate,
+): SupplierPaymentBadge {
+  const paymentsOffered = asaasContext() !== null;
+  return supplierPaymentBadge({
+    payment:
+      summary === undefined
+        ? null
+        : {
+            status: summary.status,
+            paidAt: summary.paidAt?.toISOString() ?? null,
+            method: summary.paymentMethod,
+            refundRequestedAt: summary.refundRequestedAt?.toISOString() ?? null,
+          },
+    supplierReceivesHere,
+    paymentsOffered,
+    ...(parcel === undefined ? {} : { parcel }),
+  });
+}
+
+/** Parcels whose money is owed back to the reseller: cancelled, or back with the supplier. */
+const ENDED_WITHOUT_DELIVERY: ReadonlySet<string> = new Set(["cancelled", "returned"]);
+
+/**
+ * What happened to the paid parcel: ended without a delivery, and whether the team settles it
+ * (the reseller cancelled after the supplier accepted and no refund was asked for yet).
+ */
+function parcelFate(payable: PayableShipment): PaidParcelFate {
+  return fateOf({
+    shipmentStatus: payable.status,
+    cancelledByResellerAfterAccept: payable.cancelledByResellerAfterAccept,
+    refundRequestedAt: payable.payment?.refundRequestedAt ?? null,
+    refundHeldAt: payable.payment?.refundHeldAt ?? null,
+    releasedAt: payable.payment?.releasedAt ?? null,
+    escrowStatus: payable.payment?.escrowStatus ?? null,
+    teamDecision: payable.payment?.teamDecision ?? null,
+  });
+}
+
+/** The same fate for the supplier's list and order window, read from the payment summary. */
+function summaryFate(summary: ShipmentPaymentSummary): PaidParcelFate {
+  return fateOf({ ...summary.fate, refundRequestedAt: summary.refundRequestedAt });
+}
+
+function fateOf(parcel: {
+  shipmentStatus: string;
+  cancelledByResellerAfterAccept: boolean;
+  refundRequestedAt: Date | null;
+  refundHeldAt: Date | null;
+  releasedAt: Date | null;
+  escrowStatus: string | null;
+  teamDecision: string | null;
+}): PaidParcelFate {
+  const refundAsked = parcel.refundRequestedAt !== null;
+  return {
+    endedWithoutDelivery: ENDED_WITHOUT_DELIVERY.has(parcel.shipmentStatus),
+    heldForTeam:
+      parcel.refundHeldAt !== null || (parcel.cancelledByResellerAfterAccept && !refundAsked),
+    moneyReleased:
+      parcel.releasedAt !== null ||
+      parcel.escrowStatus === "done" ||
+      parcel.teamDecision === "release",
+  };
+}
+
+/** The payment badge of each parcel of one supplier, for its order list. */
+export async function supplierPaymentBadges(input: {
+  supplierId: string;
+  shipmentIds: readonly string[];
+}): Promise<Map<string, SupplierPaymentBadge>> {
+  const [summaries, accounts] = await Promise.all([
+    listShipmentPaymentSummaries(database, input.shipmentIds),
+    receivingAccountsOf(input.supplierId),
+  ]);
+  const linked = accounts.receiving.provider !== null;
+  return new Map(
+    input.shipmentIds.map((id) => {
+      const summary = summaries.get(id);
+      return [
+        id,
+        badgeFor(summary, linked, summary === undefined ? undefined : summaryFate(summary)),
+      ];
+    }),
+  );
+}
+
+/**
+ * A refund Asaas refused is made by the team by hand, and the reseller asks for it through a
+ * support ticket: the order to open it about, the ticket already open on it, and the day Asaas
+ * stops holding the money. Null for every other payment.
+ */
+async function manualRefundView(tenantId: string, payable: PayableShipment) {
+  const { payment } = payable;
+  if (payment?.provider !== "asaas" || payment.status !== "approved") {
+    return null;
+  }
+  if (payment.refundFailedAt === null) {
+    return null;
+  }
+  const ticketId = await findOpenSupportTicketForOrder(database, {
+    tenantId,
+    orderId: payable.orderId,
+  });
+  const now = new Date();
+  const askUntil = manualRefundLastMoment(payment);
+  return {
+    orderId: payable.orderId,
+    orderName: payable.externalOrderId,
+    ticketId,
+    // Only a guarantee Asaas reported has a day the money leaves; without one there is no date.
+    askUntil: askUntil?.toISOString() ?? null,
+    /** Asaas already released the money to the supplier: it is no longer protected. */
+    releasedToSupplier: askUntil !== null && now.getTime() > askUntil.getTime(),
+  };
+}
+
+/**
+ * Why SellBridge gave (or is giving) the reseller's money back, and whether the provider refused.
+ * A paid parcel that was cancelled or came back is owed back even before the refund round asks.
+ */
+function refundView(payable: PayableShipment, badge: SupplierPaymentBadge) {
+  const { payment } = payable;
+  if (payment?.refundRequestedAt != null) {
+    return { reason: payment.refundReason, failed: payment.refundFailedAt !== null };
+  }
+  if (badge.kind !== "refunding") {
+    return null;
+  }
+  return {
+    reason: payable.status === "returned" ? "returned" : "cancelled",
+    failed: false,
+  } as const;
+}
+
+const SETTLED_BADGES: ReadonlySet<SupplierPaymentBadge["kind"]> = new Set([
+  "paid",
+  "held",
+  "refunding",
+  "refunded",
+]);
+
+/**
+ * What was paid once the payment settled, the payment fee included (an older checkout may have
+ * charged another amount); the products' price before.
+ */
+function shownAmountCents(payable: PayableShipment, badge: SupplierPaymentBadge): number {
+  if (payable.payment !== null && SETTLED_BADGES.has(badge.kind)) {
+    return payable.payment.amountCents + payable.payment.payerFeeCents;
+  }
+  return payable.amountCents;
+}
+
+/** What paying by Pix or card costs now, fee included; null when the reseller cannot pay here. */
+async function payOptionsOf(
+  canPay: boolean,
+  provider: PaymentProviderName | null,
+  account: SupplierPaymentAccount | null,
+  amountCents: number,
+): Promise<PayOptions | null> {
+  if (!canPay || provider !== "asaas" || account === null) {
+    return null;
+  }
+  return asaasPayOptions(account, amountCents);
+}
+
+/** What the reseller sees about paying the supplier of one parcel. */
+export async function loadResellerSupplierPayment(input: { tenantId: string; shipmentId: string }) {
+  const payable = await findPayableShipment(database, input);
+  if (payable === null) {
+    throw notFoundError("Envio não encontrado. Atualize a página do pedido e tente de novo.");
+  }
+  const accounts = await receivingAccountsOf(payable.supplierId);
+  const provider = providerOfParcel(payable, accounts);
+  const linked = provider !== null;
+  const summary =
+    payable.payment === null
+      ? undefined
+      : {
+          status: payable.payment.status,
+          paidAt: payable.payment.paidAt,
+          paymentMethod: payable.payment.paymentMethod,
+          refundRequestedAt: payable.payment.refundRequestedAt,
+        };
+  const fate = parcelFate(payable);
+  const badge = badgeFor(summary, linked, fate);
+  const refusal = checkoutRefusal(payable, linked);
+  const canPay = badge.kind === "waiting" && refusal === null;
+  const [preparationHold, manualRefund, payOptions] = await Promise.all([
+    findPreparationHold(database, input.shipmentId),
+    manualRefundView(input.tenantId, payable),
+    payOptionsOf(canPay, provider, accounts.asaas, payable.amountCents),
+  ]);
+  return {
+    /** The team gives this payment back by hand; the reseller asks through a ticket. */
+    manualRefund,
+    /** Why the supplier may not prepare the parcel yet; null when it may. */
+    preparationHold,
+    amountCents: shownAmountCents(payable, badge),
+    badge,
+    canPay,
+    /** Pix and card each with its fee on top of `amountCents`; null when not paid on Asaas here. */
+    payOptions,
+    refusal,
+    refund: refundView(payable, badge),
+    /** How the reseller paid ("PIX", "CREDIT_CARD"…), which says how the money comes back. */
+    paymentMethod: payable.payment?.paymentMethod ?? null,
+    /** The money already went to the supplier: nothing is held for the reseller any more. */
+    moneyReleased: fate.moneyReleased,
+    /**
+     * Held until delivery (Asaas): the reseller sees the protection seal. Never for a supplier's
+     * own Asaas account, paid straight by split.
+     */
+    protectedPayment:
+      provider === "asaas" &&
+      payable.payment?.directToSupplier !== true &&
+      accounts.asaas?.ownAccount !== true,
+    provider,
+    /** Why the cancelled parcel cannot go back to its supplier; null when it can, or is not cancelled. */
+    reforwardBlock: payable.status === "cancelled" ? reforwardBlockFor(payable.payment) : null,
+  };
+}

@@ -1,3 +1,5 @@
+import { shopeeQuestionFieldId } from "@/features/listings/shopee-answers";
+export { shopeeQuestionFieldId };
 import type { ShopeeAttributeQuestion, ShopeeCategoryOption } from "@sellbridge/marketplaces";
 import {
   isShopeeCategoryRefusal,
@@ -41,11 +43,6 @@ const TITLE_PAUSE_IN_MS = 800;
 
 const MISSING_CHOICE = "Escolha uma resposta. Sem ela a Shopee recusa o anúncio.";
 const MISSING_TEXT = "Escreva a resposta. Sem ela a Shopee recusa o anúncio.";
-
-/** The id of the first question's field, to take the reseller there when one is unanswered. */
-export function shopeeQuestionFieldId(idPrefix: string, attributeId: number): string {
-  return `${idPrefix}-${attributeId}`;
-}
 
 function ChoiceOptions({
   id,

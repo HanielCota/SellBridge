@@ -350,6 +350,7 @@ function lockShopeeGroup(transaction: Transaction, tenantId: string, groupId: st
       id: listingTargets.id,
       status: listingTargets.status,
       attempts: listingTargets.attempts,
+      coverTriesFrom: listingTargets.coverTriesFrom,
       pauseRequested: listingTargets.pauseRequested,
       removalRequestedAt: listingTargets.removalRequestedAt,
     })
@@ -357,6 +358,50 @@ function lockShopeeGroup(transaction: Transaction, tenantId: string, groupId: st
     .where(and(eq(listingTargets.tenantId, tenantId), eq(listingTargets.shopeeGroupId, groupId)))
     .orderBy(asc(listingTargets.id))
     .for("update");
+}
+
+/** AI runs before the claim. A late result must not undo a claim, removal or retry. */
+export async function recordPreparationFailure(
+  database: Database,
+  snapshot: readonly TargetForPublishing[],
+  reason: string,
+  final: boolean,
+): Promise<boolean> {
+  const first = snapshot[0]?.target;
+  if (!first) return false;
+  const { tenantId, shopeeGroupId } = first;
+  return database.transaction(async (transaction) => {
+    const current =
+      shopeeGroupId === null
+        ? await transaction
+            .select()
+            .from(listingTargets)
+            .where(and(eq(listingTargets.tenantId, tenantId), eq(listingTargets.id, first.id)))
+            .for("update")
+        : await lockShopeeGroup(transaction, tenantId, shopeeGroupId);
+    const expected = new Map(snapshot.map(({ target }) => [target.id, target]));
+    if (
+      current.length !== expected.size ||
+      current.some((row) => {
+        const previous = expected.get(row.id);
+        return (
+          (row.status !== "pending" && !(final && row.status === "error")) ||
+          row.removalRequestedAt !== null ||
+          previous?.status !== row.status ||
+          previous.attempts !== row.attempts ||
+          previous.coverTriesFrom?.getTime() !== row.coverTriesFrom?.getTime()
+        );
+      })
+    )
+      return false;
+
+    const ended = final || current.some((row) => row.pauseRequested);
+    for (const row of current) {
+      if (row.status === "pending")
+        await persistTargetFailed(transaction, row.id, reason, { final: ended });
+    }
+    return true;
+  });
 }
 
 export async function claimShopeeGroup(database: Database, tenantId: string, groupId: string) {
@@ -841,7 +886,10 @@ export async function markShopeeGroupFailed(
 
     if (
       rows.length !== claim.attempts.size ||
-      rows.some(({ id, attempts }) => claim.attempts.get(id) !== attempts)
+      rows.some(
+        ({ id, attempts, status }) =>
+          status !== "publishing" || claim.attempts.get(id) !== attempts,
+      )
     ) {
       return;
     }

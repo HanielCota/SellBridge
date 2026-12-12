@@ -61,7 +61,7 @@ describe("student entry from Loja Pronta", { timeout: 30_000 }, () => {
     vi.stubEnv("TOKEN_ENCRYPTION_KEY", randomBytes(32).toString("base64"));
     vi.stubEnv("SELLBRIDGE_BRIDGE_SECRET", randomBytes(32).toString("hex"));
     vi.stubEnv("LOJA_PRONTA_BRIDGE_ORIGIN", partnerUrl);
-    const { auth } = await import("@/lib/server/auth");
+    const { auth } = await import("@/server/auth");
     const partner = await createTestUsers(database, 1);
     const [partnerId] = partner.ids;
     if (partnerId === undefined) throw new Error("Missing test partner");

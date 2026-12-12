@@ -14,7 +14,9 @@ export interface ConnectorRegistryConfig {
   };
 }
 
-export type ConnectorRegistry = Record<MarketplaceId, MarketplaceConnector>;
+export type ConnectorRegistry<
+  Operation extends keyof MarketplaceConnector = keyof MarketplaceConnector,
+> = Record<MarketplaceId, Pick<MarketplaceConnector, Operation>>;
 
 export const MARKETPLACE_LABELS: Record<MarketplaceId, string> = {
   mock: "Loja simulada (desativada)",

@@ -1,3 +1,4 @@
+import { remoteRemovalRefusal } from "@sellbridge/shared/listing-removal";
 import {
   finishTargetRemoval,
   listingsWithOpenOrders,
@@ -40,6 +41,17 @@ async function endTarget(
     await finishTargetRemoval(dependencies.database, target);
     return;
   }
+  const connector = dependencies.connectors[target.store.marketplace];
+  const refusal = remoteRemovalRefusal(target.store.marketplace);
+  if (refusal !== null || !connector.endListing) {
+    await refuseTargetRemoval(
+      dependencies.database,
+      target.targetId,
+      refusal ?? "Esta loja não permite excluir anúncios automaticamente.",
+      { pause: false },
+    );
+    return;
+  }
   const credentials = resolveStoreCredentials(dependencies.cipher, target.store);
   if (credentials === null) {
     await refuseTargetRemoval(dependencies.database, target.targetId, STORE_DISCONNECTED_REFUSAL);
@@ -53,7 +65,7 @@ async function endTarget(
     });
     return;
   }
-  const ended = await dependencies.connectors[target.store.marketplace].endListing(credentials, {
+  const ended = await connector.endListing(credentials, {
     externalId: target.externalId,
     title: target.title,
   });

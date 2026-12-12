@@ -52,7 +52,7 @@ import {
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { PROTECTED_ACCOUNT_MESSAGE } from "@/lib/server/account-protection";
-import { auth, isAdminEmail } from "@/lib/server/auth";
+import { auth, isAdminEmail } from "@/server/auth";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { renderActionEmail } from "@sellbridge/shared/email-layout";

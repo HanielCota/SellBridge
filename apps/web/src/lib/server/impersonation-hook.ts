@@ -1,3 +1,4 @@
+import { staffAccessOf } from "@sellbridge/database/repositories/auth-identity";
 import { findImpersonationTarget, recordAdminEvent } from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
 import { APIError, getSessionFromCtx } from "better-auth/api";
@@ -42,10 +43,7 @@ export async function guardImpersonation(context: HookContext): Promise<void> {
 async function startedVisitDetails(impersonatorId: string, userId: string) {
   const [target, impersonator] = await Promise.all([
     findImpersonationTarget(database, userId),
-    database.query.user.findFirst({
-      where: (account, { eq }) => eq(account.id, impersonatorId),
-      columns: { role: true },
-    }),
+    staffAccessOf(database, impersonatorId),
   ]);
   const impersonatorRole = impersonator === undefined ? null : roleOf(impersonator);
   return visitDetails({ impersonatorRole, target });

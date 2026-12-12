@@ -35,7 +35,7 @@ import {
 } from "./store-order-catch-up.ts";
 
 export interface WebhookDependencies extends OrderIntakeDependencies {
-  connectors: ConnectorRegistry;
+  connectors: ConnectorRegistry<"parseStoredOrderEvent" | "fetchOrder" | "listOrders">;
   /** The per-store quota the other store jobs spend too (`storeRateKey`). */
   acquireRateLimit: (key: string) => Promise<void>;
   /** Schedules the next round of a reconnection catch-up that stopped at a limit. */

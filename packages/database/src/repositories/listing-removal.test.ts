@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { LISTING_REMOVAL_UNDO_WINDOW_IN_MS } from "@sellbridge/shared/schemas";
-import { listings, listingTargets, orderItems, orders } from "../schema/index.ts";
+import { listings, listingTargets, orderItems, orders, storeConnections } from "../schema/index.ts";
 import {
   createTestDatabase,
   createTestSupplierProduct,
@@ -469,4 +469,28 @@ describe("publishing a product again after its publication is deleted", () => {
 
     expect(again.targetIds).toHaveLength(1);
   });
+});
+
+it("refuses live TikTok items before queueing but permits local drafts", async () => {
+  const live = await publication(["published"]);
+  const local = await publication(["error"], { externalId: null });
+  await database
+    .update(storeConnections)
+    .set({ marketplace: "tiktok_shop" })
+    .where(eq(storeConnections.id, firstStoreId));
+  try {
+    const result = await requestListingRemoval(database, tenantId, [
+      live.listingId,
+      local.listingId,
+    ]);
+    expect(result.requested).toEqual([local.listingId]);
+    expect(result.refused).toEqual([
+      { listingId: live.listingId, reason: expect.stringContaining("TikTok Shop") },
+    ]);
+  } finally {
+    await database
+      .update(storeConnections)
+      .set({ marketplace: "mock" })
+      .where(eq(storeConnections.id, firstStoreId));
+  }
 });

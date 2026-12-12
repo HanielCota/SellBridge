@@ -1,8 +1,16 @@
+import { remoteRemovalRefusal } from "@sellbridge/shared/listing-removal";
 import { describe, expect, it } from "vitest";
 import { createConnectorRegistry } from "./registry.ts";
 
 /** Legacy database identifiers must never reactivate an executable simulated adapter. */
 describe("createConnectorRegistry", () => {
+  it("advertises remote removal only where a live connector implements it", () => {
+    const connectors = createConnectorRegistry({});
+    const live = Object.values(connectors).filter(({ id }) => id !== "mock");
+    expect(live.map((connector) => typeof connector.endListing === "function")).toEqual(
+      live.map(({ id }) => remoteRemovalRefusal(id) === null),
+    );
+  });
   it("keeps the retired marketplace unavailable regardless of old settings", async () => {
     const settings = { appUrl: "http://localhost:3000", mockWebhookSecret: "old-secret" };
     const registry = createConnectorRegistry({

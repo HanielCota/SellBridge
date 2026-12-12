@@ -16,7 +16,7 @@ import { logger } from "@sellbridge/shared/logger";
 
 export interface TokenRefreshDependencies {
   database: Database;
-  connectors: ConnectorRegistry;
+  connectors: ConnectorRegistry<"refreshTokens">;
   cipher: TokenCipher;
 }
 

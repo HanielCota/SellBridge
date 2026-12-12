@@ -24,7 +24,7 @@ const ORDER_CATCH_UP_WINDOW_IN_MS = 30 * 24 * 60 * 60 * 1000;
 
 export interface ExpiredStoreRecoveryDependencies {
   database: Database;
-  connectors: ConnectorRegistry;
+  connectors: ConnectorRegistry<"refreshTokens">;
   cipher: TokenCipher;
   requestCatchUp: (job: StoreOrderCatchUpJob) => Promise<void>;
   now?: () => Date;
