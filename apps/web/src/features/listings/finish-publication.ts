@@ -6,8 +6,8 @@ export async function finishPublication(
   navigate: () => Promise<void>,
 ) {
   const results = await Promise.allSettled([
-    queryClient.invalidateQueries({ queryKey: ["listings"] }),
-    queryClient.invalidateQueries({ queryKey: ["setup-progress"] }),
+    queryClient.invalidateQueries({ queryKey: ["listings"] }, { throwOnError: true }),
+    queryClient.invalidateQueries({ queryKey: ["setup-progress"] }, { throwOnError: true }),
   ]);
   try {
     await navigate();

@@ -31,6 +31,7 @@ const STORE_NAME = `Loja Exclusão ${stamp}`;
 const TITLES = {
   live: `Vestido no ar E2E ${stamp}`,
   paused: `Saia pausada E2E ${stamp}`,
+  manual: `Regata manual E2E ${stamp}`,
   failed: `Blusa com erro E2E ${stamp}`,
   undone: `Calça desfeita E2E ${stamp}`,
   refused: `Bolsa recusada E2E ${stamp} [exclusao recusada]`,
@@ -41,6 +42,7 @@ const REMOVAL_TIMEOUT_IN_MS = 45_000;
 
 let supplierId = "";
 let storeId = "";
+let manualStoreId = "";
 const productIds: string[] = [];
 
 async function demoTenant(): Promise<string> {
@@ -56,12 +58,15 @@ async function demoTenant(): Promise<string> {
   return account.tenantId;
 }
 
-async function testStore(tenantId: string): Promise<string> {
+async function testStore(
+  tenantId: string,
+  marketplace: "mercado_livre" | "tiktok_shop",
+): Promise<string> {
   const cipher = createTokenCipher(requireEnvironmentVariable("TOKEN_ENCRYPTION_KEY"));
   const store = await upsertStoreConnection(database, {
-    ...testStoreInput(tenantId, `removal-e2e-${stamp}`),
-    shopName: STORE_NAME,
-    marketplace: "mercado_livre",
+    ...testStoreInput(tenantId, `removal-e2e-${marketplace}-${stamp}`),
+    shopName: marketplace === "tiktok_shop" ? `Loja TikTok ${stamp}` : STORE_NAME,
+    marketplace,
     accessTokenEnc: cipher.encrypt("mock-access-token"),
     refreshTokenEnc: cipher.encrypt("mock-refresh-token"),
     supplierId,
@@ -71,7 +76,7 @@ async function testStore(tenantId: string): Promise<string> {
 
 type Setup = "live" | "paused" | "failed";
 
-async function listingOnStore(tenantId: string, title: string, setup: Setup) {
+async function listingOnStore(tenantId: string, title: string, setup: Setup, shopId = storeId) {
   const [product] = await database
     .insert(supplierProducts)
     .values({
@@ -91,7 +96,7 @@ async function listingOnStore(tenantId: string, title: string, setup: Setup) {
     database,
     tenantId,
     { supplierProductId: product.id, title, description: "Produto de teste", priceCents: 4990 },
-    [storeId],
+    [shopId],
   );
   const [targetId] = created.targetIds;
   if (targetId === undefined) {
@@ -174,7 +179,9 @@ test.beforeAll(async () => {
     throw new Error("fornecedor de teste não criado");
   }
   supplierId = supplier.id;
-  storeId = await testStore(tenantId);
+  storeId = await testStore(tenantId, "mercado_livre");
+  manualStoreId = await testStore(tenantId, "tiktok_shop");
+  await listingOnStore(tenantId, TITLES.manual, "live", manualStoreId);
   await listingOnStore(tenantId, TITLES.live, "live");
   await listingOnStore(tenantId, TITLES.paused, "paused");
   await listingOnStore(tenantId, TITLES.failed, "failed");
@@ -186,7 +193,9 @@ test.beforeAll(async () => {
 test.afterAll(async () => {
   await database.delete(orders).where(eq(orders.storeConnectionId, storeId));
   await database.delete(listings).where(inArray(listings.supplierProductId, productIds));
-  await database.delete(storeConnections).where(eq(storeConnections.id, storeId));
+  await database
+    .delete(storeConnections)
+    .where(inArray(storeConnections.id, [storeId, manualStoreId]));
   await database.delete(supplierProducts).where(inArray(supplierProducts.id, productIds));
   await database.delete(suppliers).where(eq(suppliers.id, supplierId));
   await database.$client.end();
@@ -213,7 +222,7 @@ test("deletes a live listing from its menu and it leaves the store", async ({ pa
     .toBe(false);
 });
 
-test("deletes a paused listing and one with an error together from the selection bar", async ({
+test("deletes eligible listings together while keeping the live TikTok listing", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -221,8 +230,11 @@ test("deletes a paused listing and one with an error together from the selection
 
   await page.getByRole("checkbox", { name: `Selecionar ${TITLES.paused}` }).check();
   await page.getByRole("checkbox", { name: `Selecionar ${TITLES.failed}` }).check();
-  await page.getByRole("button", { name: "Excluir 2 produtos" }).click();
+  await page.getByRole("checkbox", { name: `Selecionar ${TITLES.manual}` }).check();
+  await page.getByRole("button", { name: "Excluir 3 produtos" }).click();
   const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText(/1 publicação fica de fora.*TikTok Shop/)).toBeVisible();
+  await expect(dialog.getByText(TITLES.manual)).toHaveCount(0);
   await expect(dialog.getByText(TITLES.paused)).toBeVisible();
   await expect(dialog.getByText(TITLES.failed)).toBeVisible();
   await dialog.getByRole("button", { name: "Excluir 2 publicações" }).click();
@@ -236,6 +248,7 @@ test("deletes a paused listing and one with an error together from the selection
       },
     )
     .toBe(false);
+  expect(await listingExists(TITLES.manual)).toBe(true);
 });
 
 test("keeps the listing when the reseller undoes the deletion", async ({ page }) => {

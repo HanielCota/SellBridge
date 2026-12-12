@@ -1,15 +1,27 @@
+import { QueryClient, QueryObserver } from "@tanstack/react-query";
 import { expect, it, vi } from "vitest";
 import { finishPublication } from "./finish-publication";
 
-it("advances after creation even when the listing cache did not refresh", async () => {
-  const invalidateQueries = vi
-    .fn<() => Promise<void>>()
-    .mockRejectedValueOnce(new Error("Cache"))
-    .mockResolvedValue(undefined);
+it.each(["listings", "setup-progress"])("advances and reports a failed %s refresh", async (key) => {
+  const client = new QueryClient();
+  const observer = new QueryObserver(client, {
+    queryKey: [key],
+    initialData: ["previous"],
+    staleTime: Infinity,
+    retry: false,
+    queryFn: async () => {
+      throw new Error("Cache");
+    },
+  });
+  const unsubscribe = observer.subscribe(() => {});
   const navigate = vi.fn<() => Promise<void>>(async () => {});
-  expect(await finishPublication({ invalidateQueries }, navigate)).toBe("refresh_failed");
-  expect(invalidateQueries).toHaveBeenCalledTimes(2);
-  expect(navigate).toHaveBeenCalledOnce();
+  try {
+    expect(await finishPublication(client, navigate)).toBe("refresh_failed");
+    expect(navigate).toHaveBeenCalledOnce();
+  } finally {
+    unsubscribe();
+    client.clear();
+  }
 });
 
 it("distinguishes navigation failure after a successful creation", async () => {

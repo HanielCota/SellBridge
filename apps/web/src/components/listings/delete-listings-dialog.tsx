@@ -48,13 +48,6 @@ function ListingsNamed({ listings }: { listings: readonly DeletedListing[] }) {
 
 function Consequences({ listings }: { listings: readonly DeletedListing[] }) {
   const leaving = leavingSentence(listings);
-  const refusal = listings.map(deletionRefusal).find((reason) => reason !== null);
-  if (refusal)
-    return (
-      <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
-        {refusal}
-      </p>
-    );
   return (
     <div className="grid gap-4 text-sm">
       <p className="rounded-xl bg-destructive/10 px-3 py-2 font-medium text-destructive">
@@ -71,50 +64,57 @@ function Consequences({ listings }: { listings: readonly DeletedListing[] }) {
   );
 }
 
-/**
- * "Excluir" for one publication or a selection: names what leaves and where, says it does not
- * come back, and confirms with the action's own name.
- */
+function DeletionHeader({ action, blocked }: { action: string; blocked: boolean }) {
+  return (
+    <DialogHeader>
+      <DialogTitle className="text-lg">{action}</DialogTitle>
+      <DialogDescription>
+        {blocked
+          ? "A exclusão automática não está disponível para esta seleção."
+          : `Depois de ${UNDO_SECONDS} segundos, a exclusão é definitiva.`}
+      </DialogDescription>
+    </DialogHeader>
+  );
+}
+
+/** Name the publications that can leave and explain which ones will stay. */
 export function DeleteListingsDialog({
   open,
   onOpenChange,
   listings,
+  allowPartial = false,
   onDeleted,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   listings: readonly DeletedListing[];
+  /** Only the selection bar can omit listings. A grouped ad must stay together. */
+  allowPartial?: boolean;
   /** Runs once the deletion was accepted (to clear a selection, for one). */
   onDeleted?: () => void;
 }) {
   const close = () => onOpenChange(false);
-  const mutation = useDeleteListings(listings, () => {
+  const eligible = listings.filter((listing) => deletionRefusal(listing) === null);
+  const excluded = listings.length - eligible.length;
+  const blocked = eligible.length === 0 || (!allowPartial && excluded > 0);
+  const mutation = useDeleteListings(eligible, () => {
     close();
     onDeleted?.();
   });
-  const blocked = listings.some((listing) => deletionRefusal(listing) !== null);
-  const action = `Excluir ${plural(listings.length, "publicação", "publicações")}`;
+  const action = `Excluir ${plural(blocked ? listings.length : eligible.length, "publicação", "publicações")}`;
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-5 sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="text-lg">{action}</DialogTitle>
-          <DialogDescription>
-            {blocked ? (
-              listings.length === 1 ? (
-                "Esta publicação precisa ser excluída diretamente na loja."
-              ) : (
-                "Retire da seleção as publicações que não permitem exclusão automática."
-              )
-            ) : (
-              <>
-                O anúncio é apagado da loja. Isso não dá para desfazer depois dos {UNDO_SECONDS}{" "}
-                segundos.
-              </>
-            )}
-          </DialogDescription>
-        </DialogHeader>
-        {open ? <Consequences listings={listings} /> : null}
+        <DeletionHeader action={action} blocked={blocked} />
+        {excluded > 0 ? (
+          <p className="rounded-xl bg-destructive/10 px-3 py-2 text-sm font-medium text-destructive">
+            {blocked
+              ? null
+              : `${plural(excluded, "publicação fica de fora", "publicações ficam de fora")}. `}
+            {listings.map(deletionRefusal).find((reason) => reason !== null)}
+          </p>
+        ) : null}
+        {open && !blocked ? <Consequences listings={eligible} /> : null}
         <DialogFooter>
           <Button type="button" variant="outline" className="min-h-11 sm:min-h-9" onClick={close}>
             Cancelar
@@ -123,8 +123,8 @@ export function DeleteListingsDialog({
             type="button"
             variant="destructive"
             className="min-h-11 sm:min-h-9"
-            disabled={blocked || mutation.isPending || listings.length === 0}
-            onClick={() => mutation.mutate(listings.map((listing) => listing.listingId))}
+            disabled={blocked || mutation.isPending}
+            onClick={() => mutation.mutate(eligible.map((listing) => listing.listingId))}
           >
             {mutation.isPending ? "Excluindo…" : action}
           </Button>

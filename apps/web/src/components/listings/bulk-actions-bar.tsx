@@ -165,6 +165,7 @@ function BulkDeleteButton({
         counted={productsCounted}
       />
       <DeleteListingsDialog
+        allowPartial
         open={open}
         onOpenChange={setOpen}
         listings={deletable}
