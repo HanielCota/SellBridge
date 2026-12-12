@@ -4,6 +4,7 @@ export * from "./region.ts";
 export * from "./suppliers.ts";
 export * from "./stores.ts";
 export * from "./store-buyer-address.ts";
+export * from "./store-pickup-address.ts";
 export * from "./listings.ts";
 export * from "./listing-ai.ts";
 export * from "./shopee-product-categories.ts";
