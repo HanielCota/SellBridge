@@ -28,15 +28,6 @@ export interface TargetNeedingSync {
 }
 
 /**
- * Stock to show on the marketplace: zero while the listing is paused in SellBridge or the
- * product can no longer be sold (inactive product or supplier), and never
- * the last `safetyUnits` sellable units (a buffer against counts that lag behind the shelf).
- * Shopee listings get `showcaseUnits` on top while real units remain (`marketplaceUnits`).
- * Both numbers are validated integers from the environment, inlined because a parameter inside
- * CASE would reach Postgres as text. The sum runs in bigint and stops at `MAX_SENT_UNITS`: in
- * integer, a huge shelf count overflowed and failed the whole batch.
- */
-/**
  * A pause the marketplace holds keeps the units: zero would leave the item out of stock there
  * once the marketplace releases it.
  */
@@ -48,6 +39,15 @@ function pausedInSellBridge() {
   return sql`(${listingTargets.status} = 'paused' and coalesce(${listingTargets.pauseReason}, '') not in (${holds}))`;
 }
 
+/**
+ * Stock to show on the marketplace: zero while the listing is paused in SellBridge or the
+ * product can no longer be sold (inactive product or supplier), and never
+ * the last `safetyUnits` sellable units (a buffer against counts that lag behind the shelf).
+ * Shopee listings get `showcaseUnits` on top while real units remain (`marketplaceUnits`).
+ * Both numbers are validated integers from the environment, inlined because a parameter inside
+ * CASE would reach Postgres as text. The sum runs in bigint and stops at `MAX_SENT_UNITS`: in
+ * integer, a huge shelf count overflowed and failed the whole batch.
+ */
 function liveStock(units: SentStockUnits) {
   const margin = sql.raw(String(safetyMargin(units.safetyUnits)));
   const showcase = sql.raw(String(showcaseMargin(units.showcaseUnits)));
