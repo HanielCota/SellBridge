@@ -12,6 +12,7 @@ beforeAll(async () => {
   server = createServer((request, response) => {
     received += 1;
     request.resume();
+    if (request.url === "/pending") return;
     if (request.url !== "/trickle") {
       response.writeHead(204).end();
       return;
@@ -48,6 +49,16 @@ function webhookTo(allowPrivateUrls: boolean) {
 describe("sendWebhookRequest", () => {
   it("delivers when private addresses are allowed (local development)", async () => {
     expect(await sendWebhookRequest(webhookTo(true))).toBe(204);
+  });
+
+  it("identifies an elapsed request deadline as a timeout", async () => {
+    await expect(
+      sendWebhookRequest({
+        ...webhookTo(true),
+        url: `http://localhost:${port}/pending`,
+        timeoutMilliseconds: 100,
+      }),
+    ).rejects.toMatchObject({ name: "TimeoutError" });
   });
 
   it("closes the connection once the status arrives, even if the body never ends", async () => {

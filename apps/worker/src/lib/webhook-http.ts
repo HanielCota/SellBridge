@@ -83,7 +83,9 @@ export const sendWebhookRequest: SendWebhookRequest = async (webhook) => {
       },
     );
     const deadline = setTimeout(() => {
-      outgoing.destroy(new Error(`Sem resposta em ${webhook.timeoutMilliseconds} ms`));
+      outgoing.destroy(
+        new DOMException(`Sem resposta em ${webhook.timeoutMilliseconds} ms`, "TimeoutError"),
+      );
     }, webhook.timeoutMilliseconds);
     outgoing.on("error", (error) => {
       clearTimeout(deadline);
