@@ -39,10 +39,10 @@ function entry(productId: string) {
 }
 
 describe("variationRows", () => {
-  it("lists each colour once with its sizes in size order", () => {
+  it("lists each colour once with its sizes in size order, marking the sold out ones", () => {
     const rows = variationRows([
       boot("pink-28", "Pink", "28/29"),
-      boot("black-26", "Preto", "26/27"),
+      { ...boot("black-26", "Preto", "26/27"), stock: 0 },
       boot("pink-26", "Pink", "26/27"),
     ]);
 
@@ -50,18 +50,20 @@ describe("variationRows", () => {
       {
         color: "Pink",
         options: [
-          { productId: "pink-26", size: "26/27" },
-          { productId: "pink-28", size: "28/29" },
+          { productId: "pink-26", size: "26/27", soldOut: false },
+          { productId: "pink-28", size: "28/29", soldOut: false },
         ],
       },
-      { color: "Preto", options: [{ productId: "black-26", size: "26/27" }] },
+      { color: "Preto", options: [{ productId: "black-26", size: "26/27", soldOut: true }] },
     ]);
   });
 
   it("keeps a grid of colours only in one row per colour without sizes", () => {
     const rows = variationRows([boot("bege", "Bege", null)]);
 
-    expect(rows).toEqual([{ color: "Bege", options: [{ productId: "bege", size: null }] }]);
+    expect(rows).toEqual([
+      { color: "Bege", options: [{ productId: "bege", size: null, soldOut: false }] },
+    ]);
   });
 });
 

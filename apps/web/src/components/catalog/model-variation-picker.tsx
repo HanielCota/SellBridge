@@ -15,10 +15,12 @@ import { ProductVisual } from "./product-visual";
 
 function OptionChip({
   label,
+  soldOut,
   kept,
   onToggle,
 }: {
   label: string;
+  soldOut: boolean;
   kept: boolean;
   onToggle: () => void;
 }) {
@@ -38,6 +40,9 @@ function OptionChip({
     >
       {kept ? <Icon icon={CheckIcon} aria-hidden="true" className="size-4" /> : null}
       {label}
+      {soldOut ? (
+        <span className="font-normal text-muted-foreground no-underline">· sem estoque</span>
+      ) : null}
     </button>
   );
 }
@@ -47,19 +52,28 @@ function chipGroups(rows: readonly VariationRow[]): { heading: string | null; ch
   const colorsOnly = rows.every((row) => row.options.every(({ size }) => size === null));
   if (colorsOnly) {
     const chips = rows.flatMap((row) =>
-      row.options.map(({ productId }) => ({ productId, label: row.color ?? "Única" })),
+      row.options.map(({ productId, soldOut }) => ({
+        productId,
+        soldOut,
+        label: row.color ?? "Única",
+      })),
     );
     return [{ heading: null, chips }];
   }
   return rows.map((row) => ({
     heading: row.color,
-    chips: row.options.map(({ productId, size }) => ({ productId, label: size ?? "Única" })),
+    chips: row.options.map(({ productId, size, soldOut }) => ({
+      productId,
+      soldOut,
+      label: size ?? "Única",
+    })),
   }));
 }
 
 interface Chip {
   productId: string;
   label: string;
+  soldOut: boolean;
 }
 
 function VariationRows({
@@ -77,10 +91,11 @@ function VariationRows({
         <div key={heading ?? "sem-cor"} className="grid gap-2">
           {heading === null ? null : <p className="text-sm font-semibold">{heading}</p>}
           <div className="flex flex-wrap gap-2">
-            {chips.map(({ productId, label }) => (
+            {chips.map(({ productId, label, soldOut }) => (
               <OptionChip
                 key={productId}
                 label={label}
+                soldOut={soldOut}
                 kept={!deselected.has(productId)}
                 onToggle={() => onToggle(productId)}
               />
@@ -191,6 +206,10 @@ function ModelVariationCard({
           Toque para tirar ou voltar uma opção. Só as marcadas vão para o anúncio.
         </p>
         <VariationRows rows={variationRows(members)} deselected={deselected} onToggle={toggle} />
+        <p className="text-sm text-muted-foreground">
+          Sem estoque: no Mercado Livre fica de fora; na Shopee aparece como esgotada. Na Shopee,
+          para incluir outra cor ou tamanho depois, é preciso apagar o anúncio e publicar de novo.
+        </p>
         <p aria-live="polite" className="text-sm font-medium text-destructive">
           {refused ? "Deixe pelo menos uma cor ou tamanho marcado para publicar." : ""}
         </p>

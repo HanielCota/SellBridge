@@ -1,18 +1,24 @@
 import type { SellableCatalogProduct } from "@sellbridge/database/repositories";
 import { type GroupDraft, inGridOrder } from "./bulk-group-drafts";
 
+export interface VariationOption {
+  readonly productId: string;
+  readonly size: string | null;
+  readonly soldOut: boolean;
+}
+
 /** One colour of a model card and its sizes; null colour or size when the grid has none. */
 export interface VariationRow {
   readonly color: string | null;
-  readonly options: readonly { readonly productId: string; readonly size: string | null }[];
+  readonly options: readonly VariationOption[];
 }
 
 /** The model's combinations as the picker shows them: a row per colour, sizes in order. */
 export function variationRows(members: readonly SellableCatalogProduct[]): VariationRow[] {
-  const rows = new Map<string | null, { productId: string; size: string | null }[]>();
+  const rows = new Map<string | null, VariationOption[]>();
   for (const member of inGridOrder(members)) {
     const options = rows.get(member.color) ?? [];
-    options.push({ productId: member.id, size: member.size });
+    options.push({ productId: member.id, size: member.size, soldOut: member.stock <= 0 });
     rows.set(member.color, options);
   }
   return [...rows].map(([color, options]) => ({ color, options }));
