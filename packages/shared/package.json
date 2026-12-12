@@ -97,6 +97,7 @@
     "./store-supplier": "./src/domain/store-supplier.ts",
     "./store-attention": "./src/domain/store-attention.ts",
     "./buyer-address": "./src/domain/buyer-address.ts",
+    "./store-pickup-address": "./src/domain/store-pickup-address.ts",
     "./staff-access": "./src/domain/staff-access.ts",
     "./supplier-flags": "./src/domain/supplier-flags.ts",
     "./supplier-approval": "./src/domain/supplier-approval.ts",

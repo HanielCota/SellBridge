@@ -41,15 +41,23 @@ function isPickupAddress(choice: ShopeePickupChoice): boolean {
   return choice.flags.some((flag) => flag.toLowerCase() === "pickup_address");
 }
 
+/** Whether a Shopee address line and CEP are the supplier's: the same CEP and street number. */
+export function isSupplierAddress(
+  place: { zipcode: string; address: string },
+  supplier: Pick<SupplierAddress, "cep" | "number">,
+): boolean {
+  return (
+    digits(place.zipcode) === digits(supplier.cep) &&
+    hasStreetNumber(place.address, supplier.number)
+  );
+}
+
 /** The shop's pickup address that is the supplier's: the same CEP and the same street number. */
 export function supplierPickup(
   choices: readonly ShopeePickupChoice[],
   supplier: SupplierAddress,
 ): SupplierPickup {
-  const cep = digits(supplier.cep);
-  const matches = choices.filter(
-    (choice) => digits(choice.zipcode) === cep && hasStreetNumber(choice.address, supplier.number),
-  );
+  const matches = choices.filter((choice) => isSupplierAddress(choice, supplier));
   const [only] = matches;
   if (only === undefined) {
     return { kind: "missing" };
@@ -70,7 +78,9 @@ function formattedCep(cep: string): string {
 }
 
 /** The supplier's address in lines, as the person reads it and types it into Shopee. */
-export function supplierAddressLines(address: SupplierAddress): string[] {
+export function supplierAddressLines(
+  address: Omit<SupplierAddress, "state"> & { state: string },
+): string[] {
   const complement = address.complement.trim();
   return [
     `${address.street}, ${address.number}${complement === "" ? "" : ` - ${complement}`}`,
