@@ -12,8 +12,8 @@ export interface ModelBatchOutcome {
 }
 
 /**
- * Publishes each model card through the supplier's grid: one Shopee item with every colour and
- * size (an empty one keeps stock zero), one listing per colour and size elsewhere.
+ * Publishes each model card through the supplier's grid: one Shopee item with the colours and
+ * sizes she chose (an empty one keeps stock zero), one listing per colour and size elsewhere.
  *
  * @param priceOf - Each combination's price in cents under the batch's rule.
  */

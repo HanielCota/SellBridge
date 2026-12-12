@@ -123,7 +123,7 @@ describe("publishModelGroups", () => {
 });
 
 describe("createGridListingForTenant", () => {
-  it("sends the entire grid to Shopee, including the size that is out of stock", async () => {
+  it("sends every chosen size to Shopee, including the one that is out of stock", async () => {
     switches.channel = "shopee";
 
     const outcome = await createGridListingForTenant("tenant-a", command());
@@ -134,9 +134,15 @@ describe("createGridListingForTenant", () => {
       expect.objectContaining({ supplierProductId: "40" }),
     ]);
     expect(outcome.skipped).toEqual([]);
-    await expect(
-      createGridListingForTenant("tenant-a", command({ supplierProductIds: ["38"] })),
-    ).rejects.toMatchObject({ code: "VALIDATION" });
+  });
+
+  it("sends Shopee only the sizes the reseller kept", async () => {
+    switches.channel = "shopee";
+
+    await createGridListingForTenant("tenant-a", command({ supplierProductIds: ["38", "40"] }));
+
+    const listings = mocks.createListingFamilyWithListings.mock.calls[0]?.[2].listings ?? [];
+    expect(listings.map(({ supplierProductId }) => supplierProductId)).toEqual(["38", "40"]);
   });
   it("answers as missing while grids are off", async () => {
     switches.gridEnabled = false;
