@@ -354,6 +354,54 @@ describe("claim notifications", () => {
 });
 
 describe("daily claim search", () => {
+  it("carries an overflowing queue forward and reads recently changed claims", async () => {
+    const order = await forwardedOrder();
+    const reading = claim({ resourceId: order.externalOrderId });
+    const openIds = Array.from({ length: 201 }, (_, index) => String(index + 100_000));
+    const recentId = "200001";
+    readClaim.mockImplementation(async (_store, claimId) => ({
+      ...reading,
+      externalClaimId: claimId,
+      resourceId: claimId === recentId ? order.externalOrderId : "unassociated",
+    }));
+    const searchClaims: ClaimSweepDependencies["searchClaims"] = async (store, filter) => {
+      if (store.externalShopId !== shopId) return [];
+      return "updatedAfter" in filter ? [recentId] : openIds;
+    };
+    const firstRun = new Date();
+    let now = firstRun;
+    const sweep = createClaimSweepProcessor({
+      database,
+      cipher,
+      acquireRateLimit,
+      readers,
+      searchClaims,
+      now: () => now,
+    });
+    const info = vi.spyOn(logger, "info").mockImplementation(() => undefined);
+    try {
+      await sweep();
+      expect(readClaim).toHaveBeenCalledWith(expect.anything(), recentId);
+      expect(readClaim).not.toHaveBeenCalledWith(expect.anything(), openIds.at(-1));
+      readClaim.mockClear();
+      now = new Date(firstRun.getTime() + 24 * 60 * 60 * 1000);
+      await sweep();
+      expect(readClaim).toHaveBeenCalledWith(expect.anything(), openIds.at(-1));
+      expect(await claimsOf(order.id)).toEqual([
+        expect.objectContaining({ externalClaimId: recentId }),
+      ]);
+    } finally {
+      info.mockRestore();
+      await database
+        .delete(schema.marketplaceClaimSweepWork)
+        .where(eq(schema.marketplaceClaimSweepWork.storeConnectionId, storeId));
+      await database
+        .update(schema.storeConnections)
+        .set({ claimSweepSearchedAt: null })
+        .where(eq(schema.storeConnections.id, storeId));
+    }
+  });
+
   it("stores the store's open and recent claims on their orders", async () => {
     const order = await forwardedOrder();
     const reading = claim({ resourceId: order.externalOrderId });

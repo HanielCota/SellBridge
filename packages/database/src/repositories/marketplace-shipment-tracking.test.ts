@@ -171,6 +171,33 @@ describe("listShipmentsToTrack with shipment notifications", () => {
 });
 
 describe("listTrackableStoreOrders", () => {
+  it("keeps a failed delivery eligible until the marketplace confirms its return", async () => {
+    const storeId = await mercadoLivreStore(tenants.tenantA);
+    const shipmentId = "8123456";
+    const parcel = await parcelOnItsWay({
+      storeConnectionId: storeId,
+      tenantId: tenants.tenantA,
+      trackedAt: null,
+      marketplaceShipmentId: shipmentId,
+    });
+    const shipping = { carrier: null, trackingCode: null, buyerReturnDelivered: false };
+    await applyMarketplaceShipment(database, tenants.tenantA, parcel.orderId, {
+      ...shipping,
+      status: "not_delivered",
+      trackingStatus: "not_delivered",
+    });
+    const options = { storeConnectionId: storeId, match: { marketplaceShipmentId: shipmentId } };
+    expect(await listTrackableStoreOrders(database, options)).toHaveLength(1);
+    expect(await trackedOrderIds(new Date())).toContain(parcel.orderId);
+    await applyMarketplaceShipment(database, tenants.tenantA, parcel.orderId, {
+      ...shipping,
+      status: "not_delivered",
+      trackingStatus: "returned",
+    });
+    expect(await listTrackableStoreOrders(database, options)).toHaveLength(0);
+    expect(await trackedOrderIds(new Date())).not.toContain(parcel.orderId);
+  });
+
   it("finds the order by the shipment id stored on its parcel", async () => {
     const storeId = await mercadoLivreStore(tenants.tenantA);
     const shipmentId = `${Date.now()}`;

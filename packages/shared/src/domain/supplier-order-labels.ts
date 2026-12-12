@@ -31,7 +31,9 @@ export const BATCH_LABEL_MARKETPLACES = ["mercado_livre", "shopee"] as const;
 /** The one channel whose labels also print as ZPL, for Zebra printers. */
 export const ZPL_LABEL_MARKETPLACE = "mercado_livre";
 
-export function isBatchLabelMarketplace(marketplace: string): boolean {
+export function isBatchLabelMarketplace(
+  marketplace: string,
+): marketplace is (typeof BATCH_LABEL_MARKETPLACES)[number] {
   const marketplaces: readonly string[] = BATCH_LABEL_MARKETPLACES;
   return marketplaces.includes(marketplace);
 }

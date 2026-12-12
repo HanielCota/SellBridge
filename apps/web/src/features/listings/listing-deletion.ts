@@ -1,3 +1,4 @@
+import { remoteRemovalRefusal } from "@sellbridge/shared/listing-removal";
 import type { ListingOverviewRow, ListingStoreStatus } from "@sellbridge/database/repositories";
 
 type Marketplace = ListingStoreStatus["marketplace"];
@@ -17,13 +18,21 @@ function joinedWithAnd(parts: readonly string[]): string {
   return `${parts.slice(0, -1).join(", ")} e ${parts.at(-1) ?? ""}`;
 }
 
+export function deletionRefusal(listing: Pick<ListingOverviewRow, "stores">) {
+  for (const store of listing.stores) {
+    const reason = remoteRemovalRefusal(store.marketplace);
+    if (store.onMarketplace && reason !== null) return reason;
+  }
+  return null;
+}
+
 /** "Sai do ar na Shopee (2) e no Mercado Livre (1) e não volta.", or null when none is live. */
 export function leavingSentence(
   listings: readonly Pick<ListingOverviewRow, "stores">[],
 ): string | null {
-  const onMarketplace = listings.flatMap((listing) =>
-    listing.stores.filter((store) => store.onMarketplace),
-  );
+  const onMarketplace = listings
+    .filter((listing) => deletionRefusal(listing) === null)
+    .flatMap((listing) => listing.stores.filter((store) => store.onMarketplace));
   if (onMarketplace.length === 0) {
     return null;
   }

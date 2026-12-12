@@ -147,12 +147,6 @@ function prepareDrafts(
 ) {
   const chosen = chosenCombinations(model, command.supplierProductIds);
 
-  if (hasShopee && chosen.length !== model.combinations.length) {
-    throw validationError(
-      "A Shopee precisa de todas as variações deste produto. Atualize a seleção e tente de novo.",
-    );
-  }
-
   const outOfStock = chosen.filter((combination) =>
     isOutOfStock(combination.stock, environment.STOCK_SAFETY_UNITS),
   );
@@ -164,7 +158,8 @@ function prepareDrafts(
     );
   }
 
-  const combinations = hasShopee ? model.combinations : inStock;
+  // Shopee also takes a chosen size without stock (it shows as sold out); the others skip it.
+  const combinations = hasShopee ? chosen : inStock;
   const otherProductIds = new Set(inStock.map(({ id }) => id));
   const drafts = combinationDrafts(model, combinations, command).map((draft) =>
     otherProductIds.has(draft.supplierProductId) ? draft : { ...draft, shopeeOnly: true },
@@ -173,8 +168,9 @@ function prepareDrafts(
 }
 
 /**
- * Shopee receives every published combination of the supplier model as one listing.
- * Other destinations retain individually selected, sellable combinations.
+ * Shopee receives the chosen combinations of the supplier model as one listing (decision of
+ * 11/12/2026: the reseller picks the colours and sizes). Other destinations keep the chosen
+ * combinations in stock, one listing each.
  */
 export async function createGridListingForTenant(
   tenantId: string,

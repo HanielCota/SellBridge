@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import {
-  bigserial,
+  bigint,
   check,
   index,
   integer,
@@ -86,7 +86,8 @@ export const apiEvents = pgTable(
   "api_events",
   {
     id: uuid().primaryKey().defaultRandom(),
-    sequence: bigserial({ mode: "number" }).notNull(),
+    // The insert trigger assigns this from the sequence under the tenant's transaction lock.
+    sequence: bigint({ mode: "number" }).notNull().default(0),
     tenantId: text()
       .notNull()
       .references(() => organization.id, { onDelete: "cascade" }),

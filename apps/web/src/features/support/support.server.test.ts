@@ -29,7 +29,7 @@ vi.mock("@/features/billing/billing.server", () => ({
 vi.mock("@/lib/server/environment", () => ({
   environment: { APP_URL: "https://sellbridge.test" },
 }));
-vi.mock("@/lib/server/auth", () => ({ auth: { api: { getSession: vi.fn<() => null>() } } }));
+vi.mock("@/server/auth", () => ({ auth: { api: { getSession: vi.fn<() => null>() } } }));
 vi.mock("@/lib/server/impersonation", () => ({
   recordImpersonatedCall: vi.fn<() => Promise<void>>(),
 }));

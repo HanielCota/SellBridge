@@ -32,7 +32,7 @@ function setRefusalStatus(error: unknown): void {
  * Wraps every server function behind the tenant, admin and staff middlewares: an unexpected
  * error is logged with its stack here and reaches the browser only as a generic message.
  */
-const userFacingErrors = createMiddleware({ type: "function" }).server(async ({ next }) => {
+export const userFacingErrors = createMiddleware({ type: "function" }).server(async ({ next }) => {
   try {
     return await next();
   } catch (error) {
@@ -144,18 +144,6 @@ export const adminMiddleware = createMiddleware({ type: "function" })
   .middleware([userFacingErrors])
   .server(async ({ next }) => {
     const context = await requireAdminSession(getRequestHeaders());
-    return next({ context });
-  });
-
-/** Requires an account listed in `DEVELOPER_EMAILS`; anyone else gets "not found". */
-export const developerMiddleware = createMiddleware({ type: "function" })
-  .middleware([userFacingErrors])
-  .server(async ({ next }) => {
-    // Imported on use: it reads the server environment, which this shared module and its many
-    // importers must not need just to load.
-    const { requireDeveloperSession } =
-      await import("@/features/developer-api/developer-session.server");
-    const context = await requireDeveloperSession(getRequestHeaders());
     return next({ context });
   });
 

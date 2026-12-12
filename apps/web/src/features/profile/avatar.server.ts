@@ -3,7 +3,7 @@ import { validationError } from "@sellbridge/shared/errors";
 import { detectAttachmentType, hasAcceptableImageSize } from "@sellbridge/shared/file-signature";
 import { readFormDataWithin } from "@sellbridge/shared/http-body";
 import { logger } from "@sellbridge/shared/logger";
-import { auth } from "@/lib/server/auth";
+import { auth } from "@/server/auth";
 import { environment } from "@/lib/server/environment";
 import { assertSameOrigin, handleApi, jsonResponse } from "@/lib/server/http";
 import { requireLiveSession } from "@/lib/server/tenant-session";

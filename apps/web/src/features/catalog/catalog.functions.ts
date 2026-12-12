@@ -34,7 +34,7 @@ import {
 } from "@/features/listings/publish-listing.server";
 import { bulkPriceCents, unreachableMarginMessage } from "@/features/catalog/bulk-price";
 import {
-  assertCombinationsGrouped,
+  assertCombinationsNotMixed,
   assertListingGroups,
   sellableGroups,
   splitGroupedDrafts,
@@ -269,7 +269,7 @@ export const publishProductsInBulk = createServerFn({ method: "POST" })
     const groups = sellableGroups(data.groups ?? [], new Set(data.productIds), productsById);
     assertListingGroups(groups, productsById);
     const modelByProduct = modelsOfCombinations(combinations);
-    assertCombinationsGrouped(groups, modelByProduct);
+    assertCombinationsNotMixed(groups, modelByProduct);
     const { modelGroups, otherGroups } = splitModelGroups(groups, modelByProduct);
     const inModels = new Set(modelGroups.flatMap((group) => group.productIds));
     const plan = planBulkPublish({

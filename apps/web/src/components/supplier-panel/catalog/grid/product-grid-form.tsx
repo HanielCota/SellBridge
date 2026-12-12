@@ -1,6 +1,6 @@
 import { ArrowLeftIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
@@ -12,9 +12,13 @@ import {
   gridStepOfField,
   type GridFormStepId,
 } from "@/features/supplier-panel/catalog/grid/grid-form-steps";
-import { supplierPanelModelFormQueryOptions } from "@/features/supplier-panel/catalog/grid/grid.queries";
+import {
+  dropClosedModelForm,
+  supplierPanelModelFormQueryOptions,
+} from "@/features/supplier-panel/catalog/grid/grid.queries";
 import { isFormSwitchFresh } from "@/features/supplier-panel/catalog/form-switch";
 import { useGridForm } from "@/features/supplier-panel/catalog/grid/use-grid-form";
+import { useDraftFormId } from "@/features/supplier-panel/catalog/use-draft-form-id";
 import { isReadyToPublish } from "@/features/supplier-panel/catalog/publish-readiness";
 import { errorMessage } from "@/lib/errors";
 import { AutosaveIndicator } from "../autosave-indicator";
@@ -234,20 +238,14 @@ function StepNavigation({
   );
 }
 
-/** Replaces "novo" in the address with the saved grid's id once its edits reached the server. */
+/** Give the stored grid its permanent address without discarding newer edits. */
 function useSavedAddress(form: GridForm, onCreated: ProductGridFormProps["onCreated"]) {
   const notified = useRef(false);
   useEffect(() => {
-    if (
-      notified.current ||
-      form.saved === null ||
-      onCreated === undefined ||
-      form.autosave.hasUnsavedChanges()
-    )
-      return;
+    if (notified.current || form.saved === null || onCreated === undefined) return;
     notified.current = true;
     onCreated(form.saved.id);
-  }, [form.saved, form.autosave, onCreated]);
+  }, [form.saved, onCreated]);
 }
 
 function GridFormHeader({ form, onBack }: { form: GridForm; onBack: () => void }) {
@@ -378,8 +376,14 @@ function GridsUnavailable({ onBack }: { onBack: () => void }) {
  * per combination, published all at once.
  */
 export function ProductGridForm(props: ProductGridFormProps) {
-  const [draftId] = useState(() => props.modelId ?? crypto.randomUUID());
-  const query = useQuery(supplierPanelModelFormQueryOptions(props.supplierId, props.modelId));
+  const { supplierId, modelId } = props;
+  const editingId = useDraftFormId(modelId);
+  const client = useQueryClient();
+  const query = useQuery(supplierPanelModelFormQueryOptions(supplierId, modelId));
+  useEffect(() => {
+    if (modelId === undefined) return undefined;
+    return () => queueMicrotask(() => dropClosedModelForm(client, supplierId, modelId));
+  }, [client, supplierId, modelId]);
   if (query.isPending) {
     return <Skeleton className="h-[32rem] rounded-3xl" aria-label="Carregando produto" />;
   }
@@ -387,7 +391,14 @@ export function ProductGridForm(props: ProductGridFormProps) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
   if (query.data.available) {
-    return <LoadedForm {...props} modelId={draftId} data={query.data} />;
+    return (
+      <LoadedForm
+        key={`${supplierId}/${editingId}`}
+        {...props}
+        modelId={editingId}
+        data={query.data}
+      />
+    );
   }
   return <GridsUnavailable onBack={props.onBack} />;
 }

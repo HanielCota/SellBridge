@@ -16,6 +16,7 @@ import { z } from "zod";
 import { database } from "@/lib/server/database";
 import { tenantMiddleware } from "@/lib/server/middleware";
 import { requestStockSync } from "@/lib/server/stock-sync";
+import { checkPickupAddressAfterChange } from "./pickup-address.server";
 
 export interface StoreSuppliersOverview {
   productSourceMode: ProductSourceMode | null;
@@ -71,6 +72,7 @@ export const addStoreSupplierFn = createServerFn({ method: "POST" })
       storeConnectionId: data.storeConnectionId,
       supplierId: data.supplierId,
     });
+    await checkPickupAddressAfterChange(data.storeConnectionId, context.tenantId);
   });
 
 /** What removing a supplier from a shop would pause or stop, without changing anything. */
@@ -94,6 +96,7 @@ export const removeStoreSupplierFn = createServerFn({ method: "POST" })
       livePaused: impact.livePaused,
       queuedStopped: impact.queuedStopped,
     });
+    await checkPickupAddressAfterChange(data.storeConnectionId, context.tenantId);
     if (impact.livePaused > 0) {
       await requestStockSync("store.supplier_sync_deferred");
     }

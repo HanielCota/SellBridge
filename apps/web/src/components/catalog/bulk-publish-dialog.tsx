@@ -27,7 +27,9 @@ import { bulkPriceCents, unreachableMarginMessage } from "@/features/catalog/bul
 import { publishProductsInBulk } from "@/features/catalog/catalog.functions";
 import { usePriceOverrides, usePriceRuleDraft } from "@/features/catalog/use-price-rule-draft";
 import { errorMessage } from "@/lib/errors";
+import { draftsWithPicks, keptProducts } from "@/features/catalog/model-variation-picks";
 import { ListingGroupsStep } from "./bulk-listing-groups";
+import { ModelVariationPicker } from "./model-variation-picker";
 import { PriceRulePicker } from "./bulk-price-rule-picker";
 import { BulkPublishResult, type PublishedBatch } from "./bulk-publish-result";
 import { singleModelHeading } from "@/features/catalog/model-card";
@@ -320,26 +322,36 @@ function BulkPublishSteps({
   const [drafts, setDrafts] = useState<GroupDraft[]>(() => initialGroupDrafts(products));
   // A model card is already one product: she lands on stores and price, with nothing to confirm.
   const [onGroups, setOnGroups] = useState(drafts.some((draft) => !draft.fromModel));
-  const hasGroups = drafts.length > 0;
+  const [deselected, setDeselected] = useState<ReadonlySet<string>>(() => new Set());
+  // Model cards are picked by colour and size on the stores step; step 1 is for name groups.
+  const modelDrafts = drafts.filter((draft) => draft.fromModel);
+  const nameDrafts = drafts.filter((draft) => !draft.fromModel);
+  const hasGroups = nameDrafts.length > 0;
   return (
     <>
       {hasGroups ? (
         <div hidden={!onGroups}>
           <ListingGroupsStep
-            products={products}
-            drafts={drafts}
-            onChange={setDrafts}
+            products={products.filter((product) => product.model === null)}
+            drafts={nameDrafts}
+            onChange={(next) => setDrafts([...modelDrafts, ...next])}
             onContinue={() => setOnGroups(false)}
             sellsOnMercadoLivre={stores.some((store) => store.marketplace === "mercado_livre")}
           />
         </div>
       ) : null}
-      <div hidden={onGroups}>
-        <BulkPublishForm
+      <div hidden={onGroups} className="space-y-5">
+        <ModelVariationPicker
           products={products}
+          deselected={deselected}
+          onChange={setDeselected}
+        />
+        {/* The colours and sizes she unmarked are left out of everything the form sends. */}
+        <BulkPublishForm
+          products={keptProducts(products, deselected)}
           stores={stores}
           start={start}
-          groups={confirmedGroups(drafts)}
+          groups={confirmedGroups(draftsWithPicks(drafts, deselected))}
           onBack={hasGroups ? () => setOnGroups(true) : null}
           onPublished={onPublished}
         />

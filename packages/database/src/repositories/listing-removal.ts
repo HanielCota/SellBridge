@@ -1,3 +1,4 @@
+import { remoteRemovalRefusal } from "@sellbridge/shared/listing-removal";
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
 import { LISTING_REMOVAL_UNDO_WINDOW_IN_MS } from "@sellbridge/shared/schemas";
 import { and, count, eq, gt, inArray, isNotNull, isNull, lte, notInArray, or } from "drizzle-orm";
@@ -32,6 +33,7 @@ export interface ListingRemovalRequest {
 }
 
 interface TargetRow {
+  marketplace: typeof storeConnections.$inferSelect.marketplace;
   id: string;
   listingId: string;
   status: string;
@@ -121,6 +123,10 @@ async function refusalsFor(
   ]);
   const refusals = new Map<string, string>();
   for (const target of targets) {
+    const unsupported = remoteRemovalRefusal(target.marketplace);
+    if (target.externalId !== null && unsupported !== null) {
+      refusals.set(target.listingId, unsupported);
+    }
     if (target.shopeeGroupId !== null && sharedGroups.has(target.shopeeGroupId)) {
       refusals.set(target.listingId, SHARED_SHOPEE_ITEM_REFUSAL);
     }
@@ -177,6 +183,7 @@ export async function requestListingRemoval(
     await lockTenantListings(transaction, tenantId, listingIds);
     const targets = await transaction
       .select({
+        marketplace: storeConnections.marketplace,
         id: listingTargets.id,
         listingId: listingTargets.listingId,
         status: listingTargets.status,
@@ -186,13 +193,15 @@ export async function requestListingRemoval(
         removalRequestedAt: listingTargets.removalRequestedAt,
       })
       .from(listingTargets)
+      .innerJoin(storeConnections, eq(storeConnections.id, listingTargets.storeConnectionId))
       .where(
         and(
           eq(listingTargets.tenantId, tenantId),
+          eq(storeConnections.tenantId, tenantId),
           inArray(listingTargets.listingId, [...listingIds]),
         ),
       )
-      .for("update");
+      .for("update", { of: listingTargets });
     const refusals = await refusalsFor(transaction, tenantId, listingIds, targets);
     const requested = [...new Set(listingIds)].filter((listingId) => !refusals.has(listingId));
     if (requested.length > 0) {

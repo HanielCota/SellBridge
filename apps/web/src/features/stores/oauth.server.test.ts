@@ -23,6 +23,7 @@ const mocks = vi.hoisted(() => ({
   enqueueStoreOrderCatchUp: vi.fn<(job: unknown) => Promise<void>>(),
   findNewStoreBlock: vi.fn<(tenantId: string) => Promise<unknown>>(),
   checkBuyerAddressAfterConnect: vi.fn<(store: unknown, credentials: unknown) => Promise<void>>(),
+  checkPickupAddressAfterChange: vi.fn<(storeId: string, tenantId: string) => Promise<void>>(),
   recordAdminEvent: vi.fn<(database: unknown, input: unknown) => Promise<void>>(),
 }));
 
@@ -65,6 +66,9 @@ vi.mock("@sellbridge/database/repositories", () => ({
 }));
 vi.mock("./buyer-address.server", () => ({
   checkBuyerAddressAfterConnect: mocks.checkBuyerAddressAfterConnect,
+}));
+vi.mock("./pickup-address.server", () => ({
+  checkPickupAddressAfterChange: mocks.checkPickupAddressAfterChange,
 }));
 vi.mock("@/lib/server/queues", () => ({
   enqueueStoreOrderCatchUp: mocks.enqueueStoreOrderCatchUp,
@@ -109,7 +113,7 @@ beforeEach(() => {
 });
 
 describe("OAuth callback", () => {
-  it("checks the new store's purchase address with the token it just received", async () => {
+  it("checks the new store's purchase and pickup addresses", async () => {
     mocks.upsertStoreConnection.mockResolvedValue({ id: "store-1", marketplace: "mercado_livre" });
 
     const location = await redirectedTo();
@@ -119,6 +123,7 @@ describe("OAuth callback", () => {
       { id: "store-1", marketplace: "mercado_livre" },
       { externalShopId: "ml-123", accessToken: "access" },
     );
+    expect(mocks.checkPickupAddressAfterChange).toHaveBeenCalledWith("store-1", "tenant-b");
   });
 
   it("hands Shopee's shop_id to the code exchange, which needs it", async () => {

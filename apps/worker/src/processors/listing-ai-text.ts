@@ -1,10 +1,10 @@
+import { recordPreparationFailure } from "@sellbridge/database/repositories/listings";
 import type { Database } from "@sellbridge/database";
 import {
   findFamilyNamingProduct,
   type TargetForPublishing,
   hasPublishedFamilyMember,
   listListingAiDrafts,
-  markTargetFailed,
   putAiNameOnListingFamily,
   putAiTextOnListing,
   reserveAutomaticListingAiRetry,
@@ -359,7 +359,7 @@ export async function holdUntilAiText(
       ...context,
       reason: "A IA falhou várias vezes no título ou na descrição; o anúncio não foi publicado.",
     });
-    await markTargetFailed(database, holder.target.id, AI_TEXT_HELD_REASON, { final: true });
+    await recordPreparationFailure(database, rows, AI_TEXT_HELD_REASON, true);
     throw new UnrecoverableError(AI_TEXT_HELD_REASON);
   }
 
@@ -367,6 +367,6 @@ export async function holdUntilAiText(
     logger.warn("listing_ai.text_waiting", context);
   }
 
-  await markTargetFailed(database, holder.target.id, AI_TEXT_WAITING_REASON, { final: false });
+  await recordPreparationFailure(database, rows, AI_TEXT_WAITING_REASON, false);
   return "waiting_for_text";
 }

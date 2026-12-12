@@ -17,7 +17,7 @@ const mocks = vi.hoisted(() => ({
   listMemberships: vi.fn<(userId: string) => Promise<Membership[]>>(),
   findVisitingStaff: vi.fn<(userId: string) => Promise<VisitingStaff | null>>(),
 }));
-vi.mock("./auth.ts", () => ({
+vi.mock("@/server/auth", () => ({
   auth: {
     api: { getSession: mocks.getSession, setActiveOrganization: mocks.setActiveOrganization },
   },

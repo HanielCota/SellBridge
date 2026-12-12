@@ -1,6 +1,6 @@
 import type { ListingStoreStatus } from "@sellbridge/database/repositories";
 import { describe, expect, it } from "vitest";
-import { leavingSentence } from "./listing-deletion";
+import { deletionRefusal, leavingSentence } from "./listing-deletion";
 
 function store(
   marketplace: ListingStoreStatus["marketplace"],
@@ -34,6 +34,12 @@ function deleted(...stores: ListingStoreStatus[]) {
 }
 
 describe("leavingSentence", () => {
+  it("keeps TikTok local drafts removable without promising remote deletion", () => {
+    const live = deleted(store("tiktok_shop", true), store("shopee", true));
+    expect(deletionRefusal(live)).toContain("TikTok Shop");
+    expect(leavingSentence([live])).toBeNull();
+    expect(deletionRefusal(deleted(store("tiktok_shop", false)))).toBeNull();
+  });
   it("names the one store a single live ad leaves", () => {
     expect(leavingSentence([deleted(store("shopee", true))])).toBe(
       "Sai do ar na Shopee e não volta.",

@@ -1,7 +1,16 @@
 import { defaultSleep } from "@sellbridge/shared/sleep";
-import type { MarketplaceConnector, StoreCredentials } from "../types.ts";
+import type {
+  MarketplaceListingRemoval,
+  MarketplaceConnector,
+  StoreCredentials,
+} from "../types.ts";
 import type { StoreSetupProfile } from "@sellbridge/shared/developer-api";
 import { updateShopProfile } from "./shop-profile.ts";
+import {
+  makePickupAndReturnAddress,
+  readShopAddresses,
+  type ShopeeShopAddress,
+} from "./shop-addresses.ts";
 import { type AttributeQuestionsInput, readAttributeQuestions } from "./attribute-questions.ts";
 import { searchCategories } from "./catalog.ts";
 import { isShopeeConfigured, type ShopeeConfig, type ShopeeContext } from "./client.ts";
@@ -44,7 +53,9 @@ export async function updateShopeeShopProfile(
   return updateShopProfile(createContext(config), store, profile);
 }
 
-export function createShopeeConnector(config: ShopeeConfig): MarketplaceConnector {
+export function createShopeeConnector(
+  config: ShopeeConfig,
+): MarketplaceConnector & MarketplaceListingRemoval {
   const context = createContext(config);
   return {
     id: "shopee",
@@ -172,4 +183,24 @@ export function uploadShopeeSaleInvoice(
   input: { orderId: string; accessKey: string; xml: string },
 ) {
   return uploadSaleInvoice(createContext(config), store, input);
+}
+
+/** The shop's addresses and which serve pickup and return; no Shopee call creates one. */
+export function readShopeeShopAddresses(config: ShopeeConfig, store: StoreCredentials) {
+  return readShopAddresses(createContext(config), store);
+}
+
+/**
+ * Makes one of the shop's addresses the carrier's pickup and return address, keeping its other
+ * roles, and confirms it by reading the list again.
+ *
+ * @throws {AppError} EXTERNAL_PROVIDER, not retryable, when the shop no longer has the address or
+ * Shopee refuses it; retryable when Shopee does not confirm the change.
+ */
+export function setShopeePickupAndReturnAddress(
+  config: ShopeeConfig,
+  store: StoreCredentials,
+  selected: ShopeeShopAddress,
+) {
+  return makePickupAndReturnAddress(createContext(config), store, selected);
 }

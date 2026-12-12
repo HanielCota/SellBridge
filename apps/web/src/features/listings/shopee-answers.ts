@@ -127,3 +127,8 @@ export function answerQuestion(
     { ...answer, suggested: false },
   ];
 }
+
+/** The id of the first question's field, to take the reseller there when one is unanswered. */
+export function shopeeQuestionFieldId(idPrefix: string, attributeId: number): string {
+  return `${idPrefix}-${attributeId}`;
+}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  assertCombinationsGrouped,
+  assertCombinationsNotMixed,
   assertListingGroups,
   type GroupableProduct,
   sellableGroups,
@@ -144,7 +144,7 @@ describe("splitGroupedDrafts", () => {
   });
 });
 
-describe("assertCombinationsGrouped", () => {
+describe("assertCombinationsNotMixed", () => {
   const BOOT_MODEL = { modelId: "boot-model", title: "Botinha Rosa Bebê 30/31" };
 
   it("accepts a model's combinations sent together as one group", () => {
@@ -154,15 +154,7 @@ describe("assertCombinationsGrouped", () => {
       [BLACK_30, BOOT_MODEL],
     ]);
 
-    expect(() => assertCombinationsGrouped([BOOT_GROUP], models)).not.toThrow();
-  });
-
-  it("refuses a combination sent alone, naming it", () => {
-    const models = new Map([[PINK_30, BOOT_MODEL]]);
-
-    expect(() => assertCombinationsGrouped([], models)).toThrow(
-      '"Botinha Rosa Bebê 30/31" é uma cor ou um tamanho de um modelo',
-    );
+    expect(() => assertCombinationsNotMixed([BOOT_GROUP], models)).not.toThrow();
   });
 
   it("refuses a combination joined with a product outside its model", () => {
@@ -171,7 +163,9 @@ describe("assertCombinationsGrouped", () => {
       [PINK_32, BOOT_MODEL],
     ]);
 
-    expect(() => assertCombinationsGrouped([BOOT_GROUP], models)).toThrow(/Publique pelo card/);
+    expect(() => assertCombinationsNotMixed([BOOT_GROUP], models)).toThrow(
+      '"Botinha Rosa Bebê 30/31" é uma cor ou um tamanho de um modelo',
+    );
   });
 });
 
@@ -194,5 +188,14 @@ describe("splitModelGroups", () => {
       { modelId: "boot-model", productIds: [PINK_30, PINK_32, BLACK_30] },
     ]);
     expect(split.otherGroups).toEqual([byName]);
+  });
+
+  it("sends the only size she kept of a model through that model's grid", () => {
+    const models = new Map([[PINK_30, { modelId: "boot-model" }]]);
+
+    const split = splitModelGroups([], models);
+
+    expect(split.modelGroups).toEqual([{ modelId: "boot-model", productIds: [PINK_30] }]);
+    expect(split.otherGroups).toEqual([]);
   });
 });

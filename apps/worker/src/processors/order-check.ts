@@ -52,9 +52,13 @@ export const ORDER_CHECK_DISPATCH_JOB = "check-store-orders";
 /** How often the run that spreads the stores' checks repeats. */
 export const ORDER_CHECK_DISPATCH_INTERVAL_IN_MS = 15 * 60 * 1000;
 
+type OrderReader = Pick<
+  MarketplaceConnector,
+  "displayName" | "fetchOrder" | "orderResource" | "listOrders" | "listUpdatedOrders"
+>;
 export interface OrderCheckDispatchDependencies {
   database: OrderIntakeDependencies["database"];
-  connectors: ConnectorRegistry;
+  connectors: ConnectorRegistry<"orderResource" | "displayName">;
   /** Marketplaces the check visits; one whose connector cannot read an order by number is skipped. */
   marketplaces: readonly MarketplaceId[];
   /** Queues one store's check after a delay; a check of the store still pending is kept instead. */
@@ -63,7 +67,7 @@ export interface OrderCheckDispatchDependencies {
 }
 
 export interface OrderCheckDependencies extends OrderIntakeDependencies {
-  connectors: ConnectorRegistry;
+  connectors: ConnectorRegistry<keyof OrderReader>;
   /** The per-store quota every store job spends (`storeRateKey`). */
   acquireRateLimit: (key: string) => Promise<void>;
   unchangedReads: UnchangedReads;
@@ -81,7 +85,7 @@ function checkableMarketplaces(
 }
 
 function reportStoreWithoutAccess(
-  connector: MarketplaceConnector,
+  connector: Pick<OrderReader, "displayName">,
   store: Pick<OrderCheckStore, "id" | "tenantId" | "shopName">,
 ): void {
   logger.warn("store.order_check_without_access", {
@@ -155,7 +159,7 @@ type CheckedStore = NonNullable<Awaited<ReturnType<typeof findConnectedStoreById
 interface StoreRun {
   readonly dependencies: OrderCheckDependencies;
   readonly store: CheckedStore;
-  readonly connector: MarketplaceConnector;
+  readonly connector: OrderReader;
   readonly orderResource: (externalOrderId: string) => string;
   readonly credentials: StoreCredentials;
 }

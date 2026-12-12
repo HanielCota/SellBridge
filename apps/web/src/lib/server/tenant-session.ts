@@ -8,7 +8,7 @@ import {
   type StaffPermission,
   type StaffRole,
 } from "@sellbridge/shared/staff-access";
-import { auth } from "./auth.ts";
+import { auth } from "@/server/auth";
 import {
   assertVisitNotOver,
   hasVisitEnded,

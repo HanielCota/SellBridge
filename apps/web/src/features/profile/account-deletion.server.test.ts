@@ -53,7 +53,7 @@ vi.mock("@/lib/server/database", () => ({ database: {} }));
 vi.mock("@/lib/server/environment", () => ({
   environment: { ADMIN_EMAILS: ["dono@sellbridge.test"] },
 }));
-vi.mock("@/lib/server/account-deletion-blockers.server", () => ({
+vi.mock("@/features/profile/account-deletion-blockers.server", () => ({
   assertNothingLeftToResolve: mocks.assertNothingLeftToResolve,
 }));
 vi.mock("@/lib/server/queues", () => ({
@@ -67,6 +67,7 @@ const cleanupClient = {
   deleteSubscription: mocks.deleteSubscription,
   deleteCharge: mocks.deleteCharge,
 };
+
 /** Null stands for a server without the Asaas keys, as production is before the launch. */
 const asaasCleanup = vi.hoisted(() => ({ configured: true }));
 vi.mock("@/features/billing/billing-config.server", () => ({

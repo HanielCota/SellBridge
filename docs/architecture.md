@@ -40,6 +40,14 @@ Regras de dependência:
 - Acesso a dados passa por repositórios (`packages/database/src/repositories`), que recebem o `tenantId` explicitamente. Rotas e processadores não montam SQL.
 - Código novo importa o repositório pelo arquivo (`@sellbridge/database/repositories/<arquivo>`), não pelo `index.ts`; repositório novo não entra no `index.ts`, que fica só para o código antigo.
 
+## Application boundaries
+
+- `apps/web/src/server/auth.ts` wires Better Auth to account guards, mail, registration, session activity and promotion. Profile deletion lives with the profile use cases. Keep the existing order of checks before session creation and cleanup before account deletion.
+- Web and worker code use database repositories for queries, including identity lookups before tenant selection. Supplier label requests resolve a tenant only after the supplier has been authorized for that parcel and order. Oxlint checks direct Drizzle imports and dependencies from generic web utilities to feature and UI modules.
+- Worker processors request the connector methods they consume through `ConnectorRegistry<Operation>`. Keep the remote removal policy in `shared/listing-removal` consistent with the connector registry. An item with no remote ID can be removed locally once creation is known to be complete or absent.
+- A Shopee variation group publishes as one item. Before claiming it, record AI preparation failures under a lock across the whole group. After claiming it, check the attempt numbers before saving results. Never repeat a remote creation just because a local write failed.
+- Supplier checkout selects the provider once and reconciles any previous charge with its original provider before switching. Only a reusable Mercado Pago checkout may redirect the browser. Asaas checkout stays inside the application.
+
 ## Responsabilidade única (SRP)
 
 Cada módulo tem um motivo para mudar:

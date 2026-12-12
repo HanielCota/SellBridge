@@ -53,7 +53,7 @@ function candidateOf(product: SellableCatalogProduct): SelectedProduct {
 }
 
 /** The combinations of one model in colour then size order, the order buyers read them. */
-function inGridOrder(members: readonly SellableCatalogProduct[]): SellableCatalogProduct[] {
+export function inGridOrder(members: readonly SellableCatalogProduct[]): SellableCatalogProduct[] {
   const sizes = sortSizeNames([...new Set(members.flatMap((member) => member.size ?? []))]);
   const sizeRank = (member: SellableCatalogProduct) =>
     member.size === null ? -1 : sizes.indexOf(member.size);

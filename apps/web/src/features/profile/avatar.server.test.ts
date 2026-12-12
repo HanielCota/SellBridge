@@ -23,7 +23,7 @@ vi.mock("@/lib/server/storage", () => ({
 vi.mock("@/lib/server/environment", () => ({
   environment: { APP_URL: "https://sellbridge.test" },
 }));
-vi.mock("@/lib/server/auth", () => ({
+vi.mock("@/server/auth", () => ({
   auth: { api: { getSession: mocks.getSession, updateUser: mocks.updateUser } },
 }));
 vi.mock("@/lib/server/membership", () => ({ listMemberships: vi.fn<() => Promise<[]>>() }));

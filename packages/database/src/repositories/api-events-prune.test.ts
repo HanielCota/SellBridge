@@ -2,7 +2,7 @@ import { eq, inArray, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { apiEvents } from "../schema/index.ts";
 import { createTestDatabase, createTestTenants } from "../testing/fixtures.ts";
-import { pruneApiEvents, recordApiEvent } from "./api-events.ts";
+import { listApiEvents, pruneApiEvents, recordApiEvent } from "./api-events.ts";
 
 const database = createTestDatabase();
 let tenants: Awaited<ReturnType<typeof createTestTenants>>;
@@ -62,8 +62,7 @@ describe("recordApiEvent timing", () => {
     orderedAt: "2026-01-01T00:00:00.000Z",
   };
 
-  // Regression: an event was dated at the start of its transaction, so one that waited on a lock
-  // before the insert looked settled the moment it committed, and /events could skip it.
+  // A transaction may wait on a supplier import before it records its event.
   it("dates the event when it is written, not when its transaction began", async () => {
     const { createdAt, began } = await database.transaction(async (transaction) => {
       await transaction.execute(sql`select pg_sleep(0.3)`);
@@ -78,12 +77,38 @@ describe("recordApiEvent timing", () => {
     expect(createdAt.getTime() - began.getTime()).toBeGreaterThanOrEqual(250);
   });
 
-  it("caps the lock wait of the rest of the transaction below the settle window", async () => {
-    const timeout = await database.transaction(async (transaction) => {
-      await recordApiEvent(transaction, { tenantId, type: "order.created", data });
-      const [row] = await transaction.execute(sql`show lock_timeout`);
-      return row?.["lock_timeout"];
+  it("keeps same-tenant cursor order across concurrent transactions", async () => {
+    const observer = createTestDatabase();
+    const events = await listApiEvents(observer, tenantId, { afterSequence: 0, limit: 100 });
+    const afterSequence = events.at(-1)?.sequence ?? 0;
+    const signals = { inserted: (_id: string) => {}, release: () => {} };
+    const inserted = new Promise<string>((resolve) => {
+      signals.inserted = resolve;
     });
-    expect(timeout).toBe("3s");
+    const release = new Promise<void>((resolve) => {
+      signals.release = resolve;
+    });
+    const event = { tenantId, type: "order.created" as const, data };
+    const first = database.transaction(async (transaction) => {
+      signals.inserted(await recordApiEvent(transaction, event));
+      await release;
+    });
+    const firstId = await inserted;
+    const second = recordApiEvent(database, event);
+    try {
+      await observer.execute(sql`select pg_sleep(0.1)`);
+      expect(await listApiEvents(observer, tenantId, { afterSequence, limit: 1 })).toEqual([]);
+    } finally {
+      signals.release();
+      await Promise.allSettled([first, second]);
+      await observer.$client.end();
+    }
+    const [earliest] = await listApiEvents(database, tenantId, { afterSequence, limit: 1 });
+    expect(earliest?.id).toBe(firstId);
+    const [latest] = await listApiEvents(database, tenantId, {
+      afterSequence: earliest?.sequence ?? afterSequence,
+      limit: 1,
+    });
+    expect(latest?.id).toBe(await second);
   });
 });

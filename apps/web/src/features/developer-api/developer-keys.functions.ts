@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { getRequestHeaders } from "@tanstack/react-start/server";
 import { z } from "zod";
-import { developerMiddleware } from "@/lib/server/middleware";
+import { developerMiddleware } from "./developer-middleware";
 import { findDeveloperAccess } from "./developer-session.server";
 import { createDeveloperKeyInputSchema } from "./developer-keys";
 import {

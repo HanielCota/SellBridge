@@ -229,13 +229,13 @@ async function assertCombinationsOfModel(
   transaction: Transaction,
   modelId: string,
   productIds: readonly string[],
-  requireAll: boolean,
+  includesShopee: boolean,
 ): Promise<void> {
   const [model] = await transaction
     .select({ id: productModels.id })
     .from(productModels)
     .where(eq(productModels.id, modelId))
-    .for(requireAll ? "share" : "key share");
+    .for(includesShopee ? "share" : "key share");
   if (model === undefined) {
     throw notFoundError("Produto não encontrado no catálogo. Volte ao Catálogo e escolha outro.");
   }
@@ -245,7 +245,8 @@ async function assertCombinationsOfModel(
     .where(
       and(
         eq(supplierProducts.modelId, modelId),
-        requireAll ? productListable() : inArray(supplierProducts.id, [...productIds]),
+        inArray(supplierProducts.id, [...productIds]),
+        includesShopee ? productListable() : undefined,
       ),
     );
   const selected = new Set(productIds);

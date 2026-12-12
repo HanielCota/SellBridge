@@ -5,11 +5,10 @@ import {
   finishBuyerQuestionAnswer,
   releaseBuyerQuestionAnswer,
 } from "@sellbridge/database/repositories";
-import { storeConnections } from "@sellbridge/database/schema";
+import { findQuestionStore } from "@sellbridge/database/repositories/marketplace-access";
 import type { MarketplaceQuestion, StoreCredentials } from "@sellbridge/marketplaces";
 import { conflictError, notFoundError, userMessageOr } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
-import { and, eq } from "drizzle-orm";
 
 /** The marketplace calls an answer needs; injected so tests never reach Mercado Livre. */
 export interface AnswerQuestionDependencies {
@@ -69,19 +68,11 @@ async function storeCredentialsOf(
   dependencies: AnswerQuestionDependencies,
   input: { tenantId: string; question: Claimed },
 ): Promise<StoreCredentials> {
-  const [store] = await dependencies.database
-    .select({
-      status: storeConnections.status,
-      accessTokenEnc: storeConnections.accessTokenEnc,
-      externalShopId: storeConnections.externalShopId,
-    })
-    .from(storeConnections)
-    .where(
-      and(
-        eq(storeConnections.id, input.question.storeConnectionId),
-        eq(storeConnections.tenantId, input.tenantId),
-      ),
-    );
+  const store = await findQuestionStore(
+    dependencies.database,
+    input.tenantId,
+    input.question.storeConnectionId,
+  );
   if (store === undefined || store.status !== "connected" || store.accessTokenEnc === null) {
     throw conflictError("Reconecte a loja em Lojas para responder esta pergunta.");
   }

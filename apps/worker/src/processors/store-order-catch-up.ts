@@ -20,7 +20,7 @@ const HELD_EVENT_CHECK_FAILED_REASON =
   "Uma venda feita enquanto a loja estava desconectada não foi trazida: o marketplace recusou a consulta. Confira as vendas no marketplace e lance à mão a que faltar.";
 
 export type CatchUpDependencies = OrderIntakeDependencies & {
-  connectors: ConnectorRegistry;
+  connectors: ConnectorRegistry<"listOrders" | "parseStoredOrderEvent" | "fetchOrder">;
   /** Schedules the next round of a catch-up that stopped at a limit. */
   requestCatchUp: (job: StoreOrderCatchUpJob) => Promise<void>;
 };

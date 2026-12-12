@@ -1,3 +1,4 @@
+import { findSupplierNiche } from "@sellbridge/database/repositories/suppliers";
 import { loadProductCategories } from "@/lib/server/reference-data";
 import {
   approveSupplierPanelProduct,
@@ -49,10 +50,7 @@ export async function loadPanelProductForm(input: {
         }),
     loadProductCategories(),
     getSupplierTaxDefaults(database, input.supplierId),
-    database.query.suppliers.findFirst({
-      where: (supplier, { eq }) => eq(supplier.id, input.supplierId),
-      columns: { niche: true },
-    }),
+    findSupplierNiche(database, input.supplierId),
   ]);
   return {
     product,
