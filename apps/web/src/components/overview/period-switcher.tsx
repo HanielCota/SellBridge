@@ -34,7 +34,7 @@ type PeriodPatch = Partial<Pick<PeriodSearch, "period" | "from" | "to" | "store"
  * paint), the chosen segment paints its own background; then the pill takes over.
  */
 const SEGMENT_CLASS_NAME =
-  "relative z-10 h-9 rounded-lg px-3 text-footnote font-medium whitespace-nowrap text-muted-foreground transition-[color,transform] duration-100 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96] motion-reduce:active:scale-100 aria-pressed:text-selected-foreground group-data-[pill=off]/periods:aria-pressed:bg-selected group-data-[pill=off]/periods:aria-pressed:shadow-sm";
+  "relative z-10 h-9 pointer-coarse:h-11 rounded-lg px-3 text-footnote font-medium whitespace-nowrap text-muted-foreground transition-[color,transform] duration-100 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.96] motion-reduce:active:scale-100 aria-pressed:text-selected-foreground group-data-[pill=off]/periods:aria-pressed:bg-selected group-data-[pill=off]/periods:aria-pressed:shadow-sm";
 
 interface PillPlace {
   left: number;

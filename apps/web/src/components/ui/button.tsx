@@ -26,12 +26,13 @@ const buttonVariants = cva(
         // 44px, the height of the search box and the fields, so a toolbar row lines up.
         default:
           "h-11 gap-2 px-4 has-data-[icon=inline-end]:pr-3.5 has-data-[icon=inline-start]:pl-3.5",
-        xs: "h-7 gap-1 rounded-lg px-2.5 text-xs has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3",
-        sm: "h-9 gap-1.5 rounded-[0.625rem] px-3 text-sm has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 [&_svg:not([class*='size-'])]:size-3.5",
+        xs: "h-7 pointer-coarse:h-11 gap-1 rounded-lg px-2.5 text-xs has-data-[icon=inline-end]:pr-2 has-data-[icon=inline-start]:pl-2 [&_svg:not([class*='size-'])]:size-3",
+        sm: "h-9 pointer-coarse:h-11 gap-1.5 rounded-[0.625rem] px-3 text-sm has-data-[icon=inline-end]:pr-2.5 has-data-[icon=inline-start]:pl-2.5 [&_svg:not([class*='size-'])]:size-3.5",
         lg: "h-12 gap-2 px-5 text-base has-data-[icon=inline-end]:pr-4 has-data-[icon=inline-start]:pl-4",
         icon: "size-11",
-        "icon-xs": "size-7 rounded-lg [&_svg:not([class*='size-'])]:size-3.5",
-        "icon-sm": "size-9 rounded-[0.625rem]",
+        "icon-xs":
+          "size-7 pointer-coarse:size-11 rounded-lg [&_svg:not([class*='size-'])]:size-3.5",
+        "icon-sm": "size-9 pointer-coarse:size-11 rounded-[0.625rem]",
         "icon-lg": "size-12",
       },
     },

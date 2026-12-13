@@ -59,7 +59,7 @@ export function BreakdownSection({
               "-mr-1.5 flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-[0.625rem] px-3 text-sm font-medium text-muted-foreground transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
               wholeCardLinks
                 ? "group-hover:bg-selected group-hover:text-selected-foreground after:absolute after:inset-0"
-                : "hover:bg-selected hover:text-selected-foreground",
+                : "relative before:absolute before:inset-x-0 before:-inset-y-1.5 hover:bg-selected hover:text-selected-foreground",
             )}
           >
             <span aria-hidden="true">Ver tudo</span>
