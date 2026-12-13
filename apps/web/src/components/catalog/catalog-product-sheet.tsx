@@ -191,7 +191,7 @@ function SheetContent({
   const soldOut = view.stock <= 0;
   const description = product.description.trim();
   return (
-    <DialogContent className="max-h-[90svh] grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto rounded-[1.75rem] p-5 sm:max-w-xl">
+    <DialogContent className="max-h-[90svh] grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto rounded-[1.75rem] p-5 sm:max-w-3xl">
       <DialogHeader className="gap-1 pr-8">
         <DialogTitle className="text-xl font-semibold tracking-tight break-words">
           {view.title}
@@ -201,24 +201,29 @@ function SheetContent({
           {view.options === null ? null : ` · ${view.options}`}
         </DialogDescription>
       </DialogHeader>
-      <PhotoGallery key={product.id} product={product} title={view.title} />
-      <PriceLines product={product} soldOut={soldOut} channels={channels} />
-      <section className="grid gap-1.5" aria-labelledby={`${product.id}-options`}>
-        <h3 id={`${product.id}-options`} className="px-3.5 text-xs text-muted-foreground">
-          {view.options === null ? "Estoque no fornecedor" : "Cores e tamanhos no fornecedor"}
-        </h3>
-        <OptionStock product={product} />
-      </section>
-      {description === "" ? null : (
-        <section className="grid gap-1.5" aria-labelledby={`${product.id}-description`}>
-          <h3 id={`${product.id}-description`} className="px-3.5 text-xs text-muted-foreground">
-            Descrição do fornecedor
-          </h3>
-          <p className="rounded-2xl bg-muted/60 px-3.5 py-3 text-sm whitespace-pre-line">
-            {description}
-          </p>
-        </section>
-      )}
+      {/* Photo beside the facts on the computer, so the colours show without scrolling. */}
+      <div className="grid gap-5 sm:grid-cols-2 sm:items-start">
+        <PhotoGallery key={product.id} product={product} title={view.title} />
+        <div className="grid gap-5">
+          <PriceLines product={product} soldOut={soldOut} channels={channels} />
+          <section className="grid gap-1.5" aria-labelledby={`${product.id}-options`}>
+            <h3 id={`${product.id}-options`} className="px-3.5 text-xs text-muted-foreground">
+              {view.options === null ? "Estoque no fornecedor" : "Cores e tamanhos no fornecedor"}
+            </h3>
+            <OptionStock product={product} />
+          </section>
+          {description === "" ? null : (
+            <section className="grid gap-1.5" aria-labelledby={`${product.id}-description`}>
+              <h3 id={`${product.id}-description`} className="px-3.5 text-xs text-muted-foreground">
+                Descrição do fornecedor
+              </h3>
+              <p className="rounded-2xl bg-muted/60 px-3.5 py-3 text-sm whitespace-pre-line">
+                {description}
+              </p>
+            </section>
+          )}
+        </div>
+      </div>
       <DialogFooter className="sticky -bottom-5 -mx-5 -mb-5 bg-background/90 px-5 pt-3 pb-5 backdrop-blur">
         <SheetAction
           product={product}
