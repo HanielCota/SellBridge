@@ -230,7 +230,7 @@ function DrillRow({
       <Link
         to="/admin/chamados/$ticketId"
         params={{ ticketId: item.ticketId }}
-        className="flex min-h-11 items-center justify-between gap-3 rounded-xl px-2 py-2.5 outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex min-h-11 items-center justify-between gap-3 rounded-xl px-2 py-2.5 outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium">{subjectFullLabel(item)}</span>

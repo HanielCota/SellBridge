@@ -288,7 +288,7 @@ function OperationRow({
             to="/pedidos/$orderId"
             params={{ orderId: row.id }}
             search={{ back: "operations" }}
-            className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="rounded-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
           >
             {row.externalOrderId}
           </Link>

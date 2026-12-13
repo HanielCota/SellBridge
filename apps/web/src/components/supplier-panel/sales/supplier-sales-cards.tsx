@@ -20,7 +20,7 @@ import { HomePhoto } from "../home/home-list";
 const count = new Intl.NumberFormat("pt-BR");
 
 export const ROW_LINK_CLASSES =
-  "flex min-h-11 items-center justify-between gap-3 rounded-md py-1 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50";
+  "flex min-h-11 items-center justify-between gap-3 rounded-md py-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring";
 
 /** The arrow that says a row opens something, after its number. */
 export function RowArrow({ children, className }: { children: ReactNode; className?: string }) {
@@ -97,7 +97,7 @@ function TopProductRow({ product }: { product: TopProduct }) {
       <Link
         to="/fornecedor/painel/produtos"
         search={{ product: product.productId }}
-        className="flex items-center gap-3 rounded-md py-2.5 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex items-center gap-3 rounded-md py-2.5 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <HomePhoto imageUrl={product.imageUrl} title={product.title} />
         <span className="min-w-0 flex-1 space-y-1">

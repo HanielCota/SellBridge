@@ -81,7 +81,7 @@ function ProblemWhere({ item }: { item: ProblemListItem }) {
 function TechnicalDetails({ item }: { item: ProblemListItem }) {
   return (
     <details className="text-footnote text-muted-foreground">
-      <summary className="w-fit cursor-pointer rounded-sm outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50">
+      <summary className="w-fit cursor-pointer rounded-sm outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
         Ver detalhes técnicos
       </summary>
       <p className="mt-1 max-w-2xl font-mono break-words whitespace-pre-wrap">{item.message}</p>

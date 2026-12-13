@@ -40,7 +40,7 @@ export function Missing({ field, onFix }: { field: string; onFix: (field: string
     <button
       type="button"
       onClick={() => onFix(field)}
-      className="font-medium text-amber-700 underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 dark:text-amber-400"
+      className="font-medium text-amber-700 underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-400"
     >
       Não informado · Preencher
     </button>

@@ -175,7 +175,7 @@ function OperationNowCard({ now }: { now: SupplierOperationData["now"] }) {
             <Link
               to="/fornecedor/painel/pedidos"
               search={row.search}
-              className="flex min-h-11 items-center justify-between gap-3 rounded-md py-1 outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+              className="flex min-h-11 items-center justify-between gap-3 rounded-md py-1 outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
             >
               {row.late && row.value > 0 ? (
                 <ToneStatus tone="danger" label={row.label} />

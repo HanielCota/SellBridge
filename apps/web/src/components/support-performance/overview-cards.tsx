@@ -135,7 +135,7 @@ function TeamRow({ agent }: { agent: AgentPerformance }) {
         from="/admin/chamados/metricas"
         to="/admin/chamados/metricas"
         search={(previous) => ({ ...previous, pessoa: agent.id })}
-        className="flex items-start gap-3 rounded-xl px-2 py-2.5 transition-[background-color,box-shadow] duration-100 outline-none hover:row-lift focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex items-start gap-3 rounded-xl px-2 py-2.5 transition-[background-color,box-shadow] duration-100 outline-none hover:row-lift focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span
           aria-hidden="true"

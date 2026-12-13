@@ -385,7 +385,7 @@ function RegimeChoice({ form }: { form: HolderFormApi }) {
                 className={cn(
                   "flex min-h-11 cursor-pointer items-center gap-3 rounded-xl border border-field-border bg-field px-4 py-2 text-sm transition-[border-color,box-shadow] duration-150",
                   "has-checked:border-foreground/70 has-checked:bg-muted/60",
-                  "has-focus-visible:ring-4 has-focus-visible:ring-brand/20",
+                  "has-focus-visible:ring-2 has-focus-visible:ring-ring",
                 )}
               >
                 <input

@@ -33,7 +33,7 @@ function SeeAll({ total, href }: { total: number; href: string }) {
   return (
     <a
       href={href}
-      className="block border-t border-border/60 px-5 py-3 text-footnote font-medium text-brand-text outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+      className="block border-t border-border/60 px-5 py-3 text-footnote font-medium text-brand-text outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
     >
       Ver todos os {total}
     </a>

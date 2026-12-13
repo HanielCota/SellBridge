@@ -112,7 +112,7 @@ function IssueChoice(props: { value: boolean; onChange: (value: boolean) => void
         return (
           <label
             key={String(choice.value)}
-            className="grid cursor-pointer grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-2xl border p-4 has-checked:border-2 has-checked:border-brand has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+            className="grid cursor-pointer grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-2xl border p-4 has-checked:border-2 has-checked:border-brand has-focus-visible:ring-2 has-focus-visible:ring-ring"
           >
             <input
               type="radio"

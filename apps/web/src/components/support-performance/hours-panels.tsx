@@ -186,7 +186,7 @@ function PickedTicketRow({ ticket, agent }: { ticket: HeatTicket; agent: string 
       <Link
         to="/admin/chamados/$ticketId"
         params={{ ticketId: ticket.ticketId }}
-        className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-card px-3 py-2 outline-none hover:ring-1 hover:ring-border focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="flex min-h-11 items-center justify-between gap-3 rounded-xl bg-card px-3 py-2 outline-none hover:ring-1 hover:ring-border focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="min-w-0">
           <span className="block truncate text-sm font-medium">{subjectFullLabel(ticket)}</span>

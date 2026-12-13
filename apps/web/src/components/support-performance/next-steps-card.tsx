@@ -30,7 +30,7 @@ import { cn } from "@/lib/utils";
 const QUEUE_ROWS = 5;
 
 const ROW =
-  "flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-[background-color,box-shadow] duration-100 outline-none hover:row-lift focus-visible:ring-3 focus-visible:ring-ring/50";
+  "flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-[background-color,box-shadow] duration-100 outline-none hover:row-lift focus-visible:ring-2 focus-visible:ring-ring";
 
 /** A step's number, as a step counter (round, like every counter in the app). */
 const STEP_BADGE: Record<HealthAction["tone"], string> = {

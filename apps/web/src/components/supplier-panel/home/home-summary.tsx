@@ -64,7 +64,7 @@ export function HomeSummary({ items }: { items: readonly HomeSummaryItem[] }) {
             href={`#${item.anchor}`}
             className={cn(
               CELL_CLASS_NAME,
-              "outline-none transition-colors duration-100 hover:bg-foreground/[0.03] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+              "outline-none transition-colors duration-100 hover:bg-foreground/[0.03] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
             )}
           >
             <span className="flex items-center gap-1 sm:gap-2">

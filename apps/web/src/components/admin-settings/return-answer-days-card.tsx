@@ -40,7 +40,7 @@ function DaysForm({ saved }: { saved: number }) {
           {DAY_CHOICES.map((choice) => (
             <label
               key={choice}
-              className="flex h-11 min-w-24 cursor-pointer items-center justify-center rounded-xl bg-muted px-3 text-sm text-foreground transition-colors has-checked:bg-selected has-checked:font-medium has-checked:text-selected-foreground has-focus-visible:ring-4 has-focus-visible:ring-ring/30"
+              className="flex h-11 min-w-24 cursor-pointer items-center justify-center rounded-xl bg-muted px-3 text-sm text-foreground transition-colors has-checked:bg-selected has-checked:font-medium has-checked:text-selected-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring"
             >
               <input
                 type="radio"

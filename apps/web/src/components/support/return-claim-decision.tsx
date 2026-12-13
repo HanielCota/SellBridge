@@ -64,9 +64,9 @@ function CreditAmountField({
       </label>
       <div
         className={cn(
-          "flex h-11 items-center gap-2 rounded-xl border border-field-border bg-field px-3.5 sm:max-w-xs focus-within:border-brand-strong focus-within:ring-4 focus-within:ring-brand/20",
+          "flex h-11 items-center gap-2 rounded-xl border border-field-border bg-field px-3.5 sm:max-w-xs focus-within:border-brand-strong focus-within:ring-2 focus-within:ring-ring",
           problem !== null &&
-            "border-destructive focus-within:border-destructive focus-within:ring-destructive/15",
+            "border-destructive focus-within:border-destructive focus-within:ring-destructive",
         )}
       >
         <span className="text-body text-muted-foreground sm:text-subhead">R$</span>

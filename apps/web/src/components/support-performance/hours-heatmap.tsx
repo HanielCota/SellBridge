@@ -130,7 +130,7 @@ function HeatButton({
       onMouseLeave={() => props.onHover(null)}
       onBlur={() => props.onHover(null)}
       className={cn(
-        "grid h-8 w-full place-items-center rounded-lg text-caption font-medium tabular-nums outline-none transition-opacity duration-150 focus-visible:ring-3 focus-visible:ring-ring/50",
+        "grid h-8 w-full place-items-center rounded-lg text-caption font-medium tabular-nums outline-none transition-opacity duration-150 focus-visible:ring-2 focus-visible:ring-ring",
         strength >= 60 && !outside ? "text-card" : "text-muted-foreground",
         lit && "ring-2 ring-foreground",
         dim && "opacity-40",

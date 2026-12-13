@@ -194,7 +194,7 @@ function PersonRow({ agent }: { agent: AgentPerformance }) {
         from="/admin/chamados/metricas"
         to="/admin/chamados/metricas"
         search={(previous) => ({ ...previous, pessoa: agent.id })}
-        className="grid w-full gap-4 rounded-2xl bg-muted/70 p-4 transition-colors hover:bg-muted outline-none focus-visible:ring-3 focus-visible:ring-ring/50 lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-5"
+        className="grid w-full gap-4 rounded-2xl bg-muted/70 p-4 transition-colors hover:bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-5"
       >
         <div className="min-w-0">
           <div className="flex items-start gap-3">

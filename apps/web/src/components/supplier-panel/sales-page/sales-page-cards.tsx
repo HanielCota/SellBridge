@@ -122,7 +122,7 @@ export function BestSellersCard({ data }: { data: SupplierSalesPageData }) {
             aria-pressed={sort === option}
             onClick={() => setSort(option)}
             className={cn(
-              "h-9 cursor-pointer rounded-[0.625rem] px-3.5 text-sm font-medium outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
+              "h-9 cursor-pointer rounded-[0.625rem] px-3.5 text-sm font-medium outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring",
               sort === option
                 ? "bg-selected text-selected-foreground"
                 : "bg-muted text-foreground hover:bg-[color-mix(in_oklch,var(--muted),var(--foreground)_8%)]",
@@ -204,7 +204,7 @@ export function IdleCard({ data }: { data: SupplierSalesPageData }) {
               <Link
                 to="/fornecedor/painel/produtos"
                 search={{ product: product.productId }}
-                className="flex items-center gap-3 rounded-xl py-2.5 outline-none transition-colors hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50"
+                className="flex items-center gap-3 rounded-xl py-2.5 outline-none transition-colors hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <HomePhoto imageUrl={product.imageUrl} title={product.title} />
                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{product.title}</span>

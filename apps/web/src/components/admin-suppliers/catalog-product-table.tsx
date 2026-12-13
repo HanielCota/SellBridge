@@ -77,7 +77,7 @@ function ManageAction({ row, onOpen }: { row: CatalogRow; onOpen: OpenProduct })
         params={{ supplierId: row.sourceId }}
         search={{ secao: "produtos" }}
         aria-label={`Abrir catálogo de ${row.sourceName}`}
-        className="inline-flex min-h-6 items-center rounded-sm text-sm font-medium text-muted-foreground underline decoration-foreground/30 underline-offset-4 outline-none hover:text-foreground hover:decoration-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="inline-flex min-h-6 items-center rounded-sm text-sm font-medium text-muted-foreground underline decoration-foreground/30 underline-offset-4 outline-none hover:text-foreground hover:decoration-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         Abrir catálogo
       </Link>

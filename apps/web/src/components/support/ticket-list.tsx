@@ -41,7 +41,7 @@ function TicketRow({ ticket, kind }: { ticket: TicketSummary; kind: ProfileKind 
       <Link
         to="/suporte/$ticketId"
         params={{ ticketId: ticket.id }}
-        className="flex items-center gap-4 px-5 py-4 outline-none hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:ring-inset"
+        className="flex items-center gap-4 px-5 py-4 outline-none hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <span className="min-w-0 flex-1 space-y-1">
           <span

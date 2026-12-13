@@ -195,7 +195,7 @@ export function UserMenu({
           openedWithPointer.current = false;
         }}
         className={cn(
-          "group flex items-center gap-3 text-left select-none transition-[scale] duration-150 outline-none focus-visible:ring-4 focus-visible:ring-ring/30 active:scale-[0.98] active:duration-100 motion-reduce:active:scale-100",
+          "group flex items-center gap-3 text-left select-none transition-[scale] duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] active:duration-100 motion-reduce:active:scale-100",
           className,
         )}
       >

@@ -33,7 +33,7 @@ export function StarInput({
           return (
             <label
               key={label}
-              className="relative cursor-pointer rounded-lg p-1 transition-transform duration-100 ease-out has-focus-visible:ring-3 has-focus-visible:ring-ring/50 active:scale-90 motion-reduce:transition-none"
+              className="relative cursor-pointer rounded-lg p-1 transition-transform duration-100 ease-out has-focus-visible:ring-2 has-focus-visible:ring-ring active:scale-90 motion-reduce:transition-none"
               onPointerEnter={() => setHovered(rating)}
             >
               <input

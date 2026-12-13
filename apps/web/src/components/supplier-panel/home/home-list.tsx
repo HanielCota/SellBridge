@@ -160,7 +160,7 @@ export function HomeListRow({
         aria-expanded={expanded}
         aria-controls={panelId}
         onClick={onToggle}
-        className="grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_1rem] sm:grid-cols-[auto_minmax(0,1fr)_auto_1rem] items-center gap-3.5 px-5 py-2.5 text-left outline-none select-none transition-[background-color,box-shadow] duration-100 hover:row-lift focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+        className="grid w-full cursor-pointer grid-cols-[auto_minmax(0,1fr)_1rem] sm:grid-cols-[auto_minmax(0,1fr)_auto_1rem] items-center gap-3.5 px-5 py-2.5 text-left outline-none select-none transition-[background-color,box-shadow] duration-100 hover:row-lift focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         {photo}
         <span className="min-w-0">

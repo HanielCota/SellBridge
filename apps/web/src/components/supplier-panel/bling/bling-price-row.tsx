@@ -70,7 +70,7 @@ export function BlingPriceRow(props: {
         </label>
         <div
           className={cn(
-            "flex h-11 max-w-64 items-center gap-1.5 rounded-xl border bg-card px-3 focus-within:ring-2 focus-within:ring-ring/40",
+            "flex h-11 max-w-64 items-center gap-1.5 rounded-xl border bg-card px-3 focus-within:ring-2 focus-within:ring-ring",
             priced && warning === null ? "border-field-border" : "border-amber-700",
           )}
         >

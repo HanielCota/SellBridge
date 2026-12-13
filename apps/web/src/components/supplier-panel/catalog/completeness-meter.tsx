@@ -54,7 +54,7 @@ function IssueList({
             <button
               type="button"
               onClick={() => onFix(issue.field)}
-              className="w-full rounded-lg px-2 py-1.5 text-left text-sm transition-colors select-none hover:bg-muted active:bg-muted outline-none focus-visible:ring-4 focus-visible:ring-ring/30"
+              className="w-full rounded-lg px-2 py-1.5 text-left text-sm transition-colors select-none hover:bg-muted active:bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
               {issue.message}
             </button>
@@ -65,7 +65,7 @@ function IssueList({
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="px-2 text-footnote font-medium text-brand-text outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="px-2 text-footnote font-medium text-brand-text outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         >
           Mostrar mais {hidden}
         </button>

@@ -63,7 +63,7 @@ function Hint({ label, children }: { label: string; children: string }) {
         type="button"
         aria-label={label}
         // Drawn at the icon's size so it hugs the word; the invisible ::after keeps a fair touch target.
-        className="relative ml-1 inline-flex size-3 items-center justify-center rounded-full align-[-1px] text-muted-foreground/70 outline-none after:absolute after:-inset-2 hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50"
+        className="relative ml-1 inline-flex size-3 items-center justify-center rounded-full align-[-1px] text-muted-foreground/70 outline-none after:absolute after:-inset-2 hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Icon icon={InfoCircleIcon} aria-hidden="true" className="size-3" weight="bold" />
       </button>

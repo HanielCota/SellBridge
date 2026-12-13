@@ -273,7 +273,7 @@ function TabTrigger({
   return (
     <Tabs.Trigger
       value={value}
-      className="relative flex flex-col items-center gap-1 rounded-lg pt-2 pb-2.5 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring/30 data-[state=active]:text-foreground"
+      className="relative flex flex-col items-center gap-1 rounded-lg pt-2 pb-2.5 text-xs font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring data-[state=active]:text-foreground"
     >
       <Icon icon={TabIcon} className="size-5" aria-hidden="true" />
       {label}
@@ -394,7 +394,7 @@ function BellTrigger({ unread, arrivals }: { unread: number; arrivals: number })
         aria-label={
           unread > 0 ? `${PANEL_TITLE}: ${badgeCount(unread)} ${unreadSuffix}` : PANEL_TITLE
         }
-        className="notification-bell-trigger relative flex size-11 shrink-0 items-center justify-center rounded-xl bg-card text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-4 focus-visible:ring-ring/30"
+        className="notification-bell-trigger relative flex size-11 shrink-0 items-center justify-center rounded-xl bg-card text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-solid focus-visible:outline-ring"
       >
         <span key={`bell-${arrivals}`} className={cn("flex", hasArrived && "bell-swing")}>
           <Icon icon={NotificationsIcon} className="size-[1.125rem]" aria-hidden="true" />

@@ -25,7 +25,7 @@ function TaskRow({ item }: { item: AttentionItem }) {
     <Link
       to={item.to}
       {...(item.search === undefined ? {} : { search: item.search })}
-      className="flex min-h-14 items-center gap-3 rounded-2xl px-3 py-2.5 outline-none transition-colors duration-100 hover:bg-muted/70 focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="flex min-h-14 items-center gap-3 rounded-2xl px-3 py-2.5 outline-none transition-colors duration-100 hover:bg-muted/70 focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span
         className={cn(

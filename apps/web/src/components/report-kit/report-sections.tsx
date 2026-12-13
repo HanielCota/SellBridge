@@ -120,7 +120,7 @@ export function ReportCases({
             aria-selected={tab.key === current}
             aria-controls={`report-panel-${tab.key}`}
             onClick={() => setCurrent(tab.key)}
-            className="flex h-11 items-center gap-1.5 rounded-xl whitespace-nowrap bg-muted px-4 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-selected:bg-selected aria-selected:font-medium aria-selected:text-selected-foreground"
+            className="flex h-11 items-center gap-1.5 rounded-xl whitespace-nowrap bg-muted px-4 text-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-selected:bg-selected aria-selected:font-medium aria-selected:text-selected-foreground"
           >
             {tab.label}
             <span className="tabular-nums">{caseCount(tab)}</span>
@@ -155,7 +155,7 @@ export function ReportRules({ rules }: { rules: readonly ReportRule[] }) {
           aria-expanded={open}
           aria-controls="report-rules"
           onClick={() => setOpen((previous) => !previous)}
-          className="flex min-h-14 w-full items-center justify-between gap-3 text-left text-subhead font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="flex min-h-14 w-full items-center justify-between gap-3 text-left text-subhead font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           Como contamos
           <Icon
