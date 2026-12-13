@@ -10,15 +10,13 @@ import {
   SELLABLE_PRODUCT_SORTS,
   sellableCatalogSearchSchema,
   type SellableCatalogSearch,
-  MAX_BULK_PUBLISH,
 } from "@sellbridge/shared/schemas";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { BulkPublishDialog } from "@/components/catalog/bulk-publish-dialog";
-import { initialGroupDrafts } from "@/features/catalog/bulk-group-drafts";
-import { getCatalogModelMembers } from "@/features/catalog/catalog.functions";
+import { cardMembersQueryOptions } from "@/features/catalog/card-members.queries";
 import {
   CatalogStorePicker,
   catalogDescription,
@@ -27,6 +25,7 @@ import {
   PausedSuppliersNotice,
 } from "@/components/catalog/catalog-store-scope";
 import { CatalogProductCard } from "@/components/catalog/catalog-product-card";
+import { CatalogProductSheet } from "@/components/catalog/catalog-product-sheet";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import {
   FilterPanel,
@@ -36,7 +35,6 @@ import {
   type FilterToggleSpec,
 } from "@/components/data/list-toolbar";
 import { SearchInput } from "@/components/data/search-input";
-import { SelectionBar } from "@/components/data/selection-bar";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { Hint } from "@/components/ui/hint";
 import { EmptyState } from "@/components/feedback/empty-state";
@@ -47,7 +45,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import { sellableCatalogQueryOptions } from "@/features/catalog/catalog.queries";
 import { saleChannelsOf, type SaleChannels } from "@/features/listings/profit";
-import { useSelection, type Selection } from "@/hooks/use-selection";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
 import { feeScheduleQueryOptions } from "@/features/reports/fee-schedule.queries";
@@ -66,7 +63,6 @@ export const Route = createFileRoute("/_app/catalogo")({
   component: CatalogPage,
 });
 
-const PublishIcon = ACTION_ICONS.publish.icon;
 const SuppliersIcon = ACTION_ICONS.suppliers.icon;
 
 function useCatalogQuery() {
@@ -185,12 +181,6 @@ function CatalogFilters({ data }: { data: CatalogData }) {
   );
 }
 
-function productId(product: StoreCatalogProduct): string {
-  return product.id;
-}
-
-const SELECTION_LIMIT_MESSAGE = `Dá para publicar até ${MAX_BULK_PUBLISH} produtos por vez`;
-
 /** The channel of the store the catalog is for; Mercado Livre before a store is picked. */
 function catalogChannels(data: CatalogData): SaleChannels {
   const store = data.scopeStores.find((option) => option.id === data.scope.storeId);
@@ -199,25 +189,21 @@ function catalogChannels(data: CatalogData): SaleChannels {
 
 function ProductGrid({
   data,
-  selection,
   loadingNext,
+  openingId,
+  onOpen,
   onPublishModel,
 }: {
   data: CatalogData;
-  selection: Selection<StoreCatalogProduct>;
   loadingNext: boolean;
+  onOpen: (product: StoreCatalogProduct) => void;
+  /** The card whose colours and sizes are loading for the publish window. */
+  openingId: string | null;
   onPublishModel: (product: StoreCatalogProduct) => void;
 }) {
   const channels = catalogChannels(data);
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
-  function select(product: StoreCatalogProduct, isSelected: boolean) {
-    if (isSelected && selection.selected.size >= MAX_BULK_PUBLISH) {
-      toast.info(SELECTION_LIMIT_MESSAGE, { id: "selection-limit" });
-      return;
-    }
-    selection.toggle(product, isSelected);
-  }
   return (
     <>
       {/* A new set of cards (filter, page) settles in again; the same cards refreshed stay still,
@@ -235,8 +221,8 @@ function ProductGrid({
             <CatalogProductCard
               product={product}
               channels={channels}
-              selected={selection.isSelected(product.id)}
-              onSelectedChange={(isSelected) => select(product, isSelected)}
+              opening={openingId === product.id}
+              onOpen={() => onOpen(product)}
               onPublishModel={() => onPublishModel(product)}
             />
           </li>
@@ -299,71 +285,36 @@ function NoProducts() {
   );
 }
 
-/**
- * Decision of 04/12/2026: the picked products open the full publish screen one at a time
- * ("Produto 2 de 5"). Sizes and colours of one product still go through the dialog first, where
- * they join into one listing.
- */
-function usePublishSelected(openGroupingDialog: (products: SellableCatalogProduct[]) => void) {
-  const navigate = useNavigate();
-  return async (products: readonly StoreCatalogProduct[]) => {
-    const [first] = products;
-    if (first === undefined) {
-      return;
-    }
-    const modelIds = [
-      ...new Set(products.flatMap((product) => (product.model === null ? [] : product.model.id))),
-    ];
-    if (modelIds.length > 0) {
-      const members = await getCatalogModelMembers({ data: { modelIds } });
-      openGroupingDialog([...products.filter((product) => product.model === null), ...members]);
-      return;
-    }
-    if (initialGroupDrafts(products).length > 0) {
-      openGroupingDialog([...products]);
-      return;
-    }
-    void navigate({
-      to: "/publicacoes/nova",
-      search: { productId: first.id, fila: products.map((product) => product.id) },
-    });
-  };
-}
-
 /** The publish dialog's products, loaded (a model card's colours and sizes) before it opens. */
 function usePublishDialog() {
+  const queryClient = useQueryClient();
   const [isPublishing, setIsPublishing] = useState(false);
   const [dialogProducts, setDialogProducts] = useState<SellableCatalogProduct[]>([]);
-  const [isOpening, setIsOpening] = useState(false);
-  const startPublishing = usePublishSelected((products) => {
-    setDialogProducts(products);
-    setIsPublishing(true);
-  });
-  async function startQueue(products: readonly StoreCatalogProduct[]) {
-    if (isOpening) {
+  const [openingId, setOpeningId] = useState<string | null>(null);
+  /** `onOpened` closes whatever opened it (the product sheet) once the window is ready. */
+  async function startPublishing(product: StoreCatalogProduct, onOpened?: () => void) {
+    if (openingId !== null) {
       return;
     }
-    setIsOpening(true);
+    setOpeningId(product.id);
     try {
-      await startPublishing(products);
+      setDialogProducts(await queryClient.fetchQuery(cardMembersQueryOptions(product)));
+      onOpened?.();
+      setIsPublishing(true);
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
-      setIsOpening(false);
+      setOpeningId(null);
     }
   }
-  return { isPublishing, setIsPublishing, dialogProducts, isOpening, startQueue };
+  return { isPublishing, setIsPublishing, dialogProducts, openingId, startPublishing };
 }
 
-/**
- * The selection lives above the grid, so it survives a search with no results and the
- * products picked on other pages can still be published.
- */
 function CatalogResults({ data, loadingNext }: { data: CatalogData; loadingNext: boolean }) {
   const search = Route.useSearch();
-  const selection = useSelection(productId, { limit: MAX_BULK_PUBLISH });
-  const { isPublishing, setIsPublishing, dialogProducts, isOpening, startQueue } =
+  const { isPublishing, setIsPublishing, dialogProducts, openingId, startPublishing } =
     usePublishDialog();
+  const [sheetProduct, setSheetProduct] = useState<StoreCatalogProduct | null>(null);
   const { items, total, totalPages } = data.products;
   // A page past the end (old link, products gone) jumps to the last page that has products.
   if (items.length === 0 && total > 0 && search.page > totalPages) {
@@ -384,32 +335,22 @@ function CatalogResults({ data, loadingNext }: { data: CatalogData; loadingNext:
       ) : (
         <ProductGrid
           data={data}
-          selection={selection}
           loadingNext={loadingNext}
-          onPublishModel={(product) => void startQueue([product])}
+          openingId={openingId}
+          onOpen={setSheetProduct}
+          onPublishModel={(product) => void startPublishing(product)}
         />
       )}
-      <SelectionBar
-        label="Produtos selecionados"
-        count={selection.selected.size}
-        countLabel={{ one: "selecionado", other: "selecionados" }}
-        onClear={selection.clear}
-      >
-        <Hint label={ACTION_ICONS.publish.hint} openOnTap={false}>
-          <Button
-            size="sm"
-            disabled={isOpening}
-            onClick={() => void startQueue([...selection.selected.values()])}
-          >
-            <Icon icon={PublishIcon} aria-hidden="true" />
-            {isOpening ? "Abrindo..." : "Publicar selecionados"}
-          </Button>
-        </Hint>
-      </SelectionBar>
+      <CatalogProductSheet
+        product={sheetProduct}
+        channels={catalogChannels(data)}
+        opening={sheetProduct !== null && openingId === sheetProduct.id}
+        onOpenChange={(open) => setSheetProduct((current) => (open ? current : null))}
+        onPublishModel={(product) => void startPublishing(product, () => setSheetProduct(null))}
+      />
       <BulkPublishDialog
         open={isPublishing}
         onOpenChange={setIsPublishing}
-        onBatchDone={selection.clear}
         products={dialogProducts}
         stores={data.stores}
       />
@@ -474,7 +415,7 @@ function SupplierPageLink({ data }: { data: CatalogData | undefined }) {
 
 function headerDescription(data: CatalogData | undefined): string {
   if (data === undefined) {
-    return "Marque vários produtos e publique de uma vez.";
+    return "Escolha um produto e publique nas suas lojas.";
   }
   const store = data.scopeStores.find((option) => option.id === data.scope.storeId);
   const names = shownSuppliers(data).map((supplier) => supplier.name);
@@ -501,7 +442,6 @@ function CatalogPage() {
       {query.isSuccess ? (
         <>
           <CatalogFilters data={query.data} />
-          {/* Keyed by store: a selection made for another store's supplier never carries over. */}
           <CatalogResults
             key={query.data.scope.storeId ?? "starter"}
             data={query.data}

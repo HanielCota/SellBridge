@@ -5,10 +5,9 @@ import { formatCents } from "@sellbridge/shared/money";
 import { Link } from "@tanstack/react-router";
 import { SmartDate } from "@/components/data/smart-date";
 import { cn } from "@/lib/utils";
-import { ACTION_ICONS, CONTROL_HINTS, TERM_HINTS } from "@/components/icons/action-icons";
+import { ACTION_ICONS, TERM_HINTS } from "@/components/icons/action-icons";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
   estimateProfit,
   isThinMargin,
@@ -39,7 +38,7 @@ function MarginWords({ margin }: { margin: number | undefined }) {
 }
 
 /** Suggested price as the headline; cost and the margin it leaves on the store's channel. */
-function PriceLines({
+export function PriceLines({
   product,
   soldOut,
   channels,
@@ -90,7 +89,15 @@ function OptionsBadge({ options }: { options: string | null }) {
   );
 }
 
-function CardBody({ product, channels }: { product: StoreCatalogProduct; channels: SaleChannels }) {
+function CardBody({
+  product,
+  channels,
+  onOpen,
+}: {
+  product: StoreCatalogProduct;
+  channels: SaleChannels;
+  onOpen: () => void;
+}) {
   const view = cardView(product);
   const soldOut = view.stock <= 0;
   return (
@@ -108,11 +115,24 @@ function CardBody({ product, channels }: { product: StoreCatalogProduct; channel
             soldOut && "text-muted-foreground",
           )}
         >
-          {view.title}
+          {/* Its tap area covers the whole card (the article is relative): a tap anywhere opens the
+              sheet, and the card's own controls sit above it. */}
+          <button
+            type="button"
+            onClick={onOpen}
+            className="text-left outline-none after:absolute after:inset-0 after:rounded-3xl after:content-[''] focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+          >
+            {view.title}
+          </button>
         </h2>
         <OptionsBadge options={view.options} />
+        {view.colorNames === null ? null : (
+          <p className="line-clamp-1 text-xs text-muted-foreground">{view.colorNames}</p>
+        )}
       </div>
-      <ProductHeatTag unitsSold={product.recentUnitsSold} />
+      <span className="relative z-10 w-fit">
+        <ProductHeatTag unitsSold={product.recentUnitsSold} />
+      </span>
       <PriceLines product={product} soldOut={soldOut} channels={channels} />
     </div>
   );
@@ -134,19 +154,24 @@ function SoldOutLine({ updatedAt }: { updatedAt: Date | undefined }) {
   );
 }
 
-/** A model card publishes every colour and size together, so it opens the batch screen. */
+/**
+ * A model card, or one joining loose colours and sizes, opens the window where she picks the
+ * colours and sizes of its one listing.
+ */
 function PublishButton({
   product,
+  opening,
   onPublishModel,
 }: {
   product: StoreCatalogProduct;
+  opening: boolean;
   onPublishModel: () => void;
 }) {
-  if (product.model !== null) {
+  if (product.model !== null || product.looseGroup != null) {
     return (
-      <Button variant="secondary" size="sm" onClick={onPublishModel}>
+      <Button variant="secondary" size="sm" disabled={opening} onClick={onPublishModel}>
         <Icon icon={PublishIcon} weight="bold" aria-hidden="true" />
-        Publicar
+        {opening ? "Abrindo..." : "Publicar"}
       </Button>
     );
   }
@@ -162,15 +187,17 @@ function PublishButton({
 
 function StockFooter({
   product,
+  opening,
   onPublishModel,
 }: {
   product: StoreCatalogProduct;
+  opening: boolean;
   onPublishModel: () => void;
 }) {
   const stock = cardView(product).stock;
   const soldOut = stock <= 0;
   return (
-    <div className="mx-4 mb-4 flex flex-wrap items-center justify-between gap-2 self-start border-t border-border pt-3">
+    <div className="relative z-10 mx-4 mb-4 flex flex-wrap items-center justify-between gap-2 self-start border-t border-border pt-3">
       {/* As tall as the publish button, so published cards keep the price row level. */}
       <span className="flex min-h-8 items-center">
         {soldOut ? (
@@ -181,7 +208,7 @@ function StockFooter({
       </span>
       {product.published || soldOut ? null : (
         <Hint label={ACTION_ICONS.publish.hint} openOnTap={false}>
-          <PublishButton product={product} onPublishModel={onPublishModel} />
+          <PublishButton product={product} opening={opening} onPublishModel={onPublishModel} />
         </Hint>
       )}
     </div>
@@ -195,7 +222,7 @@ function PublishedBadge() {
       <span
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the badge's legend must be reachable by keyboard too
         tabIndex={0}
-        className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-background px-2 py-1 text-xs font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="absolute top-3 left-3 z-10 inline-flex items-center gap-1 rounded-full bg-background px-2 py-1 text-xs font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <Icon icon={CheckCircleIcon} className="size-3.5 text-brand-text" aria-hidden="true" />
         Publicado
@@ -204,73 +231,44 @@ function PublishedBadge() {
   );
 }
 
-/** One product of the region catalog; selectable for bulk publishing. */
+/** One card of the catalog: a product, or the whole model its colours and sizes make. */
 export function CatalogProductCard({
   product,
   channels,
-  selected,
-  onSelectedChange,
+  opening,
+  onOpen,
   onPublishModel,
 }: {
   product: StoreCatalogProduct;
   /** The channels of the store the catalog is for: the margin is the one they leave. */
   channels: SaleChannels;
-  selected: boolean;
-  onSelectedChange: (selected: boolean) => void;
-  /** Opens the batch screen with every colour and size of a model card. */
+  /** Opens the product sheet: a tap anywhere on the card outside its own controls. */
+  onOpen: () => void;
+  /** Its colours and sizes are loading for the publish window. */
+  opening: boolean;
+  /** Opens the publish window with every colour and size of the card. */
   onPublishModel: () => void;
 }) {
   const view = cardView(product);
   const soldOut = view.stock <= 0;
-  const canSelect = !soldOut && !product.published;
-
-  /** The whole card toggles selection; its own controls (checkbox, "Publicar") keep their behavior. */
-  function handleCardClick(event: React.MouseEvent<HTMLElement>) {
-    if (!canSelect) return;
-    if (!(event.target instanceof Element)) return;
-    // A focusable element in the card (a legend's text) is its own control: tapping it never
-    // toggles the card. Ancestors outside it (the focusable <main>) do not count.
-    const control = event.target.closest("a, button, input, label, [tabindex]");
-    if (control !== null && event.currentTarget.contains(control)) return;
-    onSelectedChange(!selected);
-  }
-
   return (
-    // Pointer shortcut only; the checkbox stays the keyboard and screen-reader control.
-    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions
-    <article
-      onClick={handleCardClick}
-      className={cn(
-        // Two rows shared with the other cards of the grid row (the list item is a subgrid too), so
-        // the stock footer starts at the same height and has the same size in every card.
-        "surface-card row-span-2 grid grid-cols-1 grid-rows-subgrid gap-y-0 overflow-hidden rounded-3xl bg-card",
-        canSelect && "cursor-pointer",
-        selected && "ring-2 ring-brand-mark",
-      )}
-    >
+    // Two rows shared with the other cards of the grid row (the list item is a subgrid too), so
+    // the stock footer starts at the same height and has the same size in every card.
+    <article className="surface-card relative row-span-2 grid grid-cols-1 grid-rows-subgrid gap-y-0 overflow-hidden rounded-3xl bg-card">
       <div className="flex flex-col">
+        {/* Square, like the supplier's photos: the whole product shows, handles and soles included. */}
         <ProductVisual
           imageUrl={view.imageUrl}
           title={view.title}
           categoryName={product.categoryName}
           soldOut={soldOut}
-          className="aspect-[16/10]"
+          className="aspect-square"
         />
-        <CardBody product={product} channels={channels} />
+        <CardBody product={product} channels={channels} onOpen={onOpen} />
       </div>
       {soldOut ? <SoldOutRibbon /> : null}
-      {canSelect ? (
-        <Hint label={CONTROL_HINTS.selectForBulk} openOnTap={false}>
-          <Checkbox
-            aria-label={`Selecionar ${view.title}`}
-            checked={selected}
-            onCheckedChange={(checked) => onSelectedChange(checked === true)}
-            className="absolute top-3 left-3 size-5 bg-background"
-          />
-        </Hint>
-      ) : null}
       {product.published ? <PublishedBadge /> : null}
-      <StockFooter product={product} onPublishModel={onPublishModel} />
+      <StockFooter product={product} opening={opening} onPublishModel={onPublishModel} />
     </article>
   );
 }

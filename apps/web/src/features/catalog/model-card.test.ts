@@ -34,9 +34,47 @@ const MODEL = {
   minCostCents: 2786,
   maxCostCents: 2786,
   imageUrls: ["https://cdn.example.com/bolsa.jpg"],
+  colorNames: ["Bege", "Preto", "Rosê"],
 };
 
 describe("cardView", () => {
+  it("shows loose colours of one model as one card with the model's name", () => {
+    const looseGroup = {
+      productIds: ["bege", "preto", "rose"],
+      titles: ["BOLSA DE MAO - BEGE", "BOLSA DE MAO - PRETO", "BOLSA DE MAO - ROSÊ"],
+      stock: 292,
+      minCostCents: 2786,
+      maxCostCents: 2786,
+    };
+
+    const view = cardView({ ...BAG, looseGroup });
+
+    expect(view).toEqual({
+      title: "BOLSA DE MAO",
+      stock: 292,
+      imageUrl: null,
+      options: "3 cores",
+      pricesVary: false,
+      colorNames: "BEGE, PRETO, ROSÊ",
+    });
+  });
+
+  it("names the sizes of loose products and flags sizes that cost differently", () => {
+    const looseGroup = {
+      productIds: ["a", "b"],
+      titles: ["BOTINHA INFANTIL - PINK 26/27", "BOTINHA INFANTIL - PINK 28/29"],
+      stock: 5,
+      minCostCents: 4000,
+      maxCostCents: 4500,
+    };
+
+    const view = cardView({ ...BAG, title: "BOTINHA INFANTIL - PINK 26/27", looseGroup });
+
+    expect(view.title).toBe("BOTINHA INFANTIL");
+    expect(view.options).toBe("1 cor · 2 tamanhos");
+    expect(view.pricesVary).toBe(true);
+  });
+
   it("shows a product outside a grid as itself", () => {
     expect(cardView(BAG)).toEqual({
       title: "BOLSA DE MAO - BEGE",
@@ -44,6 +82,7 @@ describe("cardView", () => {
       imageUrl: null,
       options: null,
       pricesVary: false,
+      colorNames: null,
     });
   });
 
@@ -54,6 +93,7 @@ describe("cardView", () => {
       imageUrl: "https://cdn.example.com/bolsa.jpg",
       options: "3 cores",
       pricesVary: false,
+      colorNames: "Bege, Preto, Rosê",
     });
   });
 
@@ -65,6 +105,14 @@ describe("cardView", () => {
 
     expect(view.options).toBe("3 cores · 2 tamanhos");
     expect(view.pricesVary).toBe(true);
+  });
+
+  it("names the first three colours and counts the rest", () => {
+    const colorNames = ["Azul", "Bege", "Preto", "Rosê", "Verde"];
+
+    const view = cardView({ ...BAG, model: { ...MODEL, colors: 5, colorNames } });
+
+    expect(view.colorNames).toBe("Azul, Bege, Preto e mais 2");
   });
 });
 

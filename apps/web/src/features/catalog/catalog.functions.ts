@@ -20,6 +20,7 @@ import { estimatePublishProgress } from "@sellbridge/shared/publish-progress";
 import {
   bulkPublishProgressSchema,
   bulkPublishSchema,
+  catalogLooseGroupMembersSchema,
   catalogModelMembersSchema,
   listingPriceCentsSchema,
   type PriceRule,
@@ -108,6 +109,16 @@ export const getCatalogModelMembers = createServerFn({ method: "GET" })
   .handler(async ({ context, data }) =>
     productGridEnabled()
       ? await getSellableModelMembers(database, context.tenantId, data.modelIds)
+      : [],
+  );
+
+/** The loose colours and sizes behind the cards she picked that join them, as one listing each. */
+export const getCatalogLooseGroupMembers = createServerFn({ method: "GET" })
+  .middleware([tenantMiddleware])
+  .validator(catalogLooseGroupMembersSchema)
+  .handler(async ({ context, data }) =>
+    productGridEnabled()
+      ? await getSellableProducts(database, context.tenantId, data.productIds)
       : [],
   );
 

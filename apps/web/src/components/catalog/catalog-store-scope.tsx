@@ -90,9 +90,9 @@ export function catalogDescription(
   }
   const names = NAME_LIST_FORMAT.format(supplierNames);
   if (scope.kind === "store" && storeName !== null) {
-    return `Produtos de ${names} para a loja ${storeName}. Marque vários para publicar de uma vez.`;
+    return `Produtos de ${names} para a loja ${storeName}.`;
   }
-  return `Produtos de ${names}, o fornecedor que você escolheu. Marque vários para publicar de uma vez.`;
+  return `Produtos de ${names}, o fornecedor que você escolheu.`;
 }
 
 /** "X está pausado" or "X e Y estão pausados", for the suppliers the platform deactivated. */

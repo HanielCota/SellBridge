@@ -125,6 +125,7 @@ describe("catalogue card of a colour grid", () => {
       minCostCents: 2786,
       maxCostCents: 2990,
     });
+    expect(cards[0]?.model?.colorNames).toHaveLength(3);
     expect(cards[0]?.published).toBe(false);
     expect(await cardsMatching(model.code, false)).toEqual([]);
   });

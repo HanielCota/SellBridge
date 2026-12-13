@@ -17,9 +17,7 @@ describe("catalog description", () => {
         ["BH Beauty Distribuidora"],
         "Ana Moda",
       ),
-    ).toBe(
-      "Produtos de BH Beauty Distribuidora para a loja Ana Moda. Marque vários para publicar de uma vez.",
-    );
+    ).toBe("Produtos de BH Beauty Distribuidora para a loja Ana Moda.");
   });
 
   it("names the starter supplier while there is no store", () => {
@@ -29,9 +27,7 @@ describe("catalog description", () => {
         ["Rio Pet Atacado"],
         null,
       ),
-    ).toBe(
-      "Produtos de Rio Pet Atacado, o fornecedor que você escolheu. Marque vários para publicar de uma vez.",
-    );
+    ).toBe("Produtos de Rio Pet Atacado, o fornecedor que você escolheu.");
   });
 
   it("names every supplier of a store that sells several", () => {
@@ -41,9 +37,7 @@ describe("catalog description", () => {
         ["BH Beauty Distribuidora", "Rio Pet Atacado"],
         "Ana Moda",
       ),
-    ).toBe(
-      "Produtos de BH Beauty Distribuidora e Rio Pet Atacado para a loja Ana Moda. Marque vários para publicar de uma vez.",
-    );
+    ).toBe("Produtos de BH Beauty Distribuidora e Rio Pet Atacado para a loja Ana Moda.");
   });
 
   it("explains where the products come from when there is no supplier to show", () => {

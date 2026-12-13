@@ -178,6 +178,11 @@ export const catalogModelMembersSchema = z.object({
   modelIds: z.array(z.uuid()).min(1).max(MAX_BULK_PUBLISH),
 });
 
+/** The loose colours and sizes behind the cards that join them, by product. */
+export const catalogLooseGroupMembersSchema = z.object({
+  productIds: z.array(z.uuid()).min(1).max(MAX_BULK_PUBLISH),
+});
+
 export const bulkPublishProgressSchema = z.object({
   targetIds: z
     .array(z.uuid())
