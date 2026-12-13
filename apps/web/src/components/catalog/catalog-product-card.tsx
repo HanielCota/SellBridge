@@ -38,7 +38,7 @@ function MarginWords({ margin }: { margin: number | undefined }) {
 }
 
 /** Suggested price as the headline; cost and the margin it leaves on the store's channel. */
-function PriceLines({
+export function PriceLines({
   product,
   soldOut,
   channels,
@@ -89,7 +89,15 @@ function OptionsBadge({ options }: { options: string | null }) {
   );
 }
 
-function CardBody({ product, channels }: { product: StoreCatalogProduct; channels: SaleChannels }) {
+function CardBody({
+  product,
+  channels,
+  onOpen,
+}: {
+  product: StoreCatalogProduct;
+  channels: SaleChannels;
+  onOpen: () => void;
+}) {
   const view = cardView(product);
   const soldOut = view.stock <= 0;
   return (
@@ -107,14 +115,24 @@ function CardBody({ product, channels }: { product: StoreCatalogProduct; channel
             soldOut && "text-muted-foreground",
           )}
         >
-          {view.title}
+          {/* Its tap area covers the whole card (the article is relative): a tap anywhere opens the
+              sheet, and the card's own controls sit above it. */}
+          <button
+            type="button"
+            onClick={onOpen}
+            className="text-left outline-none after:absolute after:inset-0 after:rounded-3xl after:content-[''] focus-visible:after:ring-3 focus-visible:after:ring-ring/50"
+          >
+            {view.title}
+          </button>
         </h2>
         <OptionsBadge options={view.options} />
         {view.colorNames === null ? null : (
           <p className="line-clamp-1 text-xs text-muted-foreground">{view.colorNames}</p>
         )}
       </div>
-      <ProductHeatTag unitsSold={product.recentUnitsSold} />
+      <span className="relative z-10 w-fit">
+        <ProductHeatTag unitsSold={product.recentUnitsSold} />
+      </span>
       <PriceLines product={product} soldOut={soldOut} channels={channels} />
     </div>
   );
@@ -179,7 +197,7 @@ function StockFooter({
   const stock = cardView(product).stock;
   const soldOut = stock <= 0;
   return (
-    <div className="mx-4 mb-4 flex flex-wrap items-center justify-between gap-2 self-start border-t border-border pt-3">
+    <div className="relative z-10 mx-4 mb-4 flex flex-wrap items-center justify-between gap-2 self-start border-t border-border pt-3">
       {/* As tall as the publish button, so published cards keep the price row level. */}
       <span className="flex min-h-8 items-center">
         {soldOut ? (
@@ -204,7 +222,7 @@ function PublishedBadge() {
       <span
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the badge's legend must be reachable by keyboard too
         tabIndex={0}
-        className="absolute top-3 left-3 inline-flex items-center gap-1 rounded-full bg-background px-2 py-1 text-xs font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="absolute top-3 left-3 z-10 inline-flex items-center gap-1 rounded-full bg-background px-2 py-1 text-xs font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         <Icon icon={CheckCircleIcon} className="size-3.5 text-brand-text" aria-hidden="true" />
         Publicado
@@ -218,11 +236,14 @@ export function CatalogProductCard({
   product,
   channels,
   opening,
+  onOpen,
   onPublishModel,
 }: {
   product: StoreCatalogProduct;
   /** The channels of the store the catalog is for: the margin is the one they leave. */
   channels: SaleChannels;
+  /** Opens the product sheet: a tap anywhere on the card outside its own controls. */
+  onOpen: () => void;
   /** Its colours and sizes are loading for the publish window. */
   opening: boolean;
   /** Opens the publish window with every colour and size of the card. */
@@ -243,7 +264,7 @@ export function CatalogProductCard({
           soldOut={soldOut}
           className="aspect-square"
         />
-        <CardBody product={product} channels={channels} />
+        <CardBody product={product} channels={channels} onOpen={onOpen} />
       </div>
       {soldOut ? <SoldOutRibbon /> : null}
       {product.published ? <PublishedBadge /> : null}

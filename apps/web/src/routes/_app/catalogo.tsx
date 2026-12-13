@@ -11,16 +11,12 @@ import {
   sellableCatalogSearchSchema,
   type SellableCatalogSearch,
 } from "@sellbridge/shared/schemas";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { BulkPublishDialog } from "@/components/catalog/bulk-publish-dialog";
-import {
-  getCatalogLooseGroupMembers,
-  getCatalogModelMembers,
-} from "@/features/catalog/catalog.functions";
-import { looseMembersAsModel } from "@/features/catalog/loose-group-card";
+import { cardMembersQueryOptions } from "@/features/catalog/card-members.queries";
 import {
   CatalogStorePicker,
   catalogDescription,
@@ -29,6 +25,7 @@ import {
   PausedSuppliersNotice,
 } from "@/components/catalog/catalog-store-scope";
 import { CatalogProductCard } from "@/components/catalog/catalog-product-card";
+import { CatalogProductSheet } from "@/components/catalog/catalog-product-sheet";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import {
   FilterPanel,
@@ -194,10 +191,12 @@ function ProductGrid({
   data,
   loadingNext,
   openingId,
+  onOpen,
   onPublishModel,
 }: {
   data: CatalogData;
   loadingNext: boolean;
+  onOpen: (product: StoreCatalogProduct) => void;
   /** The card whose colours and sizes are loading for the publish window. */
   openingId: string | null;
   onPublishModel: (product: StoreCatalogProduct) => void;
@@ -223,6 +222,7 @@ function ProductGrid({
               product={product}
               channels={channels}
               opening={openingId === product.id}
+              onOpen={() => onOpen(product)}
               onPublishModel={() => onPublishModel(product)}
             />
           </li>
@@ -285,34 +285,21 @@ function NoProducts() {
   );
 }
 
-/**
- * The colours and sizes behind a card that joins them: a model's combinations, or loose products
- * dressed as one model. The Catálogo publishes one card at a time (decision of 12/12/2026).
- */
-async function cardMembers(product: StoreCatalogProduct): Promise<SellableCatalogProduct[]> {
-  if (product.model !== null) {
-    return await getCatalogModelMembers({ data: { modelIds: [product.model.id] } });
-  }
-  const productIds = product.looseGroup?.productIds ?? [];
-  if (productIds.length === 0) {
-    return [product];
-  }
-  const members = await getCatalogLooseGroupMembers({ data: { productIds } });
-  return looseMembersAsModel(product, members);
-}
-
 /** The publish dialog's products, loaded (a model card's colours and sizes) before it opens. */
 function usePublishDialog() {
+  const queryClient = useQueryClient();
   const [isPublishing, setIsPublishing] = useState(false);
   const [dialogProducts, setDialogProducts] = useState<SellableCatalogProduct[]>([]);
   const [openingId, setOpeningId] = useState<string | null>(null);
-  async function startPublishing(product: StoreCatalogProduct) {
+  /** `onOpened` closes whatever opened it (the product sheet) once the window is ready. */
+  async function startPublishing(product: StoreCatalogProduct, onOpened?: () => void) {
     if (openingId !== null) {
       return;
     }
     setOpeningId(product.id);
     try {
-      setDialogProducts(await cardMembers(product));
+      setDialogProducts(await queryClient.fetchQuery(cardMembersQueryOptions(product)));
+      onOpened?.();
       setIsPublishing(true);
     } catch (error) {
       toast.error(errorMessage(error));
@@ -327,6 +314,7 @@ function CatalogResults({ data, loadingNext }: { data: CatalogData; loadingNext:
   const search = Route.useSearch();
   const { isPublishing, setIsPublishing, dialogProducts, openingId, startPublishing } =
     usePublishDialog();
+  const [sheetProduct, setSheetProduct] = useState<StoreCatalogProduct | null>(null);
   const { items, total, totalPages } = data.products;
   // A page past the end (old link, products gone) jumps to the last page that has products.
   if (items.length === 0 && total > 0 && search.page > totalPages) {
@@ -349,9 +337,17 @@ function CatalogResults({ data, loadingNext }: { data: CatalogData; loadingNext:
           data={data}
           loadingNext={loadingNext}
           openingId={openingId}
+          onOpen={setSheetProduct}
           onPublishModel={(product) => void startPublishing(product)}
         />
       )}
+      <CatalogProductSheet
+        product={sheetProduct}
+        channels={catalogChannels(data)}
+        opening={sheetProduct !== null && openingId === sheetProduct.id}
+        onOpenChange={(open) => setSheetProduct((current) => (open ? current : null))}
+        onPublishModel={(product) => void startPublishing(product, () => setSheetProduct(null))}
+      />
       <BulkPublishDialog
         open={isPublishing}
         onOpenChange={setIsPublishing}

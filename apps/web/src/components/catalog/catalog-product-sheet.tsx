@@ -1,0 +1,232 @@
+import type {
+  SellableCatalogProduct,
+  StoreCatalogProduct,
+} from "@sellbridge/database/repositories";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "@tanstack/react-router";
+import { useState } from "react";
+import { Icon } from "@/components/icons/icon";
+import { ACTION_ICONS } from "@/components/icons/action-icons";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cardMembersQueryOptions } from "@/features/catalog/card-members.queries";
+import { cardView } from "@/features/catalog/model-card";
+import { optionStockRows, sheetPhotos } from "@/features/catalog/product-sheet";
+import type { SaleChannels } from "@/features/listings/profit";
+import { errorMessage } from "@/lib/errors";
+import { cn } from "@/lib/utils";
+import { PriceLines } from "./catalog-product-card";
+import { ProductVisual } from "./product-visual";
+
+const PublishIcon = ACTION_ICONS.publish.icon;
+const OPTION_SKELETONS = 3;
+
+function stockWords(stock: number): string {
+  return stock > 0 ? `${stock.toLocaleString("pt-BR")} em estoque` : "Esgotado";
+}
+
+/** The big photo and, when there are more, a row of thumbnails to switch it. */
+function PhotoGallery({ product, title }: { product: SellableCatalogProduct; title: string }) {
+  const photos = sheetPhotos(product);
+  const [shownIndex, setShownIndex] = useState(0);
+  const shown = photos[shownIndex] ?? photos[0] ?? null;
+  return (
+    <div className="grid gap-2">
+      <ProductVisual
+        imageUrl={shown}
+        title={title}
+        categoryName={product.categoryName}
+        className="aspect-square rounded-2xl"
+      />
+      {photos.length > 1 ? (
+        <div className="flex gap-2 overflow-x-auto">
+          {photos.map((url, index) => (
+            <button
+              key={url}
+              type="button"
+              aria-label={`Ver foto ${index + 1} de ${photos.length}`}
+              aria-pressed={index === shownIndex}
+              onClick={() => setShownIndex(index)}
+              className={cn(
+                "size-14 shrink-0 overflow-hidden rounded-xl ring-2 ring-transparent focus-visible:ring-ring focus-visible:outline-none",
+                index === shownIndex && "ring-foreground",
+              )}
+            >
+              <img src={url} alt="" loading="lazy" className="size-full object-cover" />
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Each colour and size with the supplier's stock, so she knows what sells before publishing. */
+function OptionStock({ product }: { product: StoreCatalogProduct }) {
+  const members = useQuery(cardMembersQueryOptions(product));
+  if (members.isError) {
+    return <p className="text-sm text-destructive">{errorMessage(members.error)}</p>;
+  }
+  if (members.data === undefined) {
+    return (
+      <ul className="grid gap-2" aria-label="Carregando cores e tamanhos">
+        {Array.from({ length: OPTION_SKELETONS }, (_, index) => (
+          <li key={index}>
+            <Skeleton className="h-11 rounded-xl" />
+          </li>
+        ))}
+      </ul>
+    );
+  }
+  return (
+    <ul className="divide-y divide-border overflow-hidden rounded-2xl bg-muted/60">
+      {optionStockRows(members.data).map((row) => (
+        <li
+          key={row.productId}
+          className="flex min-h-11 items-center justify-between gap-3 px-3.5 py-2 text-sm"
+        >
+          <span className="min-w-0 font-medium break-words">{row.label}</span>
+          <span
+            className={cn(
+              "shrink-0 tabular-nums",
+              row.stock > 0 ? "text-muted-foreground" : "font-medium text-destructive",
+            )}
+          >
+            {stockWords(row.stock)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function SheetAction({
+  product,
+  soldOut,
+  opening,
+  onPublishModel,
+}: {
+  product: StoreCatalogProduct;
+  soldOut: boolean;
+  opening: boolean;
+  onPublishModel: () => void;
+}) {
+  if (product.published) {
+    return <p className="text-sm text-muted-foreground">Você já publicou este produto.</p>;
+  }
+  if (soldOut) {
+    return <p className="text-sm font-medium text-destructive">Sem estoque no fornecedor.</p>;
+  }
+  if (product.model !== null || product.looseGroup != null) {
+    return (
+      <Button className="w-full sm:w-auto" disabled={opening} onClick={onPublishModel}>
+        <Icon icon={PublishIcon} weight="bold" aria-hidden="true" />
+        {opening ? "Abrindo..." : "Publicar"}
+      </Button>
+    );
+  }
+  return (
+    <Button asChild className="w-full sm:w-auto">
+      <Link to="/publicacoes/nova" search={{ productId: product.id }}>
+        <Icon icon={PublishIcon} weight="bold" aria-hidden="true" />
+        Publicar
+      </Link>
+    </Button>
+  );
+}
+
+/**
+ * The product sheet a catalog card opens: photos, each colour and size with its stock, price,
+ * cost and margin, and the supplier's description, with "Publicar" at the bottom. She sees the
+ * whole product before deciding (decision of 12/12/2026).
+ */
+export function CatalogProductSheet({
+  product,
+  channels,
+  opening,
+  onOpenChange,
+  onPublishModel,
+}: {
+  /** The card whose sheet is open; null keeps it closed. */
+  product: StoreCatalogProduct | null;
+  channels: SaleChannels;
+  opening: boolean;
+  onOpenChange: (open: boolean) => void;
+  onPublishModel: (product: StoreCatalogProduct) => void;
+}) {
+  return (
+    <Dialog open={product !== null} onOpenChange={onOpenChange}>
+      {product === null ? null : (
+        <SheetContent
+          product={product}
+          channels={channels}
+          opening={opening}
+          onPublishModel={onPublishModel}
+        />
+      )}
+    </Dialog>
+  );
+}
+
+function SheetContent({
+  product,
+  channels,
+  opening,
+  onPublishModel,
+}: {
+  product: StoreCatalogProduct;
+  channels: SaleChannels;
+  opening: boolean;
+  onPublishModel: (product: StoreCatalogProduct) => void;
+}) {
+  const view = cardView(product);
+  const soldOut = view.stock <= 0;
+  const description = product.description.trim();
+  return (
+    <DialogContent className="max-h-[90svh] grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto rounded-[1.75rem] p-5 sm:max-w-xl">
+      <DialogHeader className="gap-1 pr-8">
+        <DialogTitle className="text-xl font-semibold tracking-tight break-words">
+          {view.title}
+        </DialogTitle>
+        <DialogDescription>
+          {product.catalogKind === "seller" ? "Seu produto" : product.supplierName}
+          {view.options === null ? null : ` · ${view.options}`}
+        </DialogDescription>
+      </DialogHeader>
+      <PhotoGallery key={product.id} product={product} title={view.title} />
+      <PriceLines product={product} soldOut={soldOut} channels={channels} />
+      <section className="grid gap-1.5" aria-labelledby={`${product.id}-options`}>
+        <h3 id={`${product.id}-options`} className="px-3.5 text-xs text-muted-foreground">
+          {view.options === null ? "Estoque no fornecedor" : "Cores e tamanhos no fornecedor"}
+        </h3>
+        <OptionStock product={product} />
+      </section>
+      {description === "" ? null : (
+        <section className="grid gap-1.5" aria-labelledby={`${product.id}-description`}>
+          <h3 id={`${product.id}-description`} className="px-3.5 text-xs text-muted-foreground">
+            Descrição do fornecedor
+          </h3>
+          <p className="rounded-2xl bg-muted/60 px-3.5 py-3 text-sm whitespace-pre-line">
+            {description}
+          </p>
+        </section>
+      )}
+      <DialogFooter className="sticky -bottom-5 -mx-5 -mb-5 bg-background/90 px-5 pt-3 pb-5 backdrop-blur">
+        <SheetAction
+          product={product}
+          soldOut={soldOut}
+          opening={opening}
+          onPublishModel={() => onPublishModel(product)}
+        />
+      </DialogFooter>
+    </DialogContent>
+  );
+}
