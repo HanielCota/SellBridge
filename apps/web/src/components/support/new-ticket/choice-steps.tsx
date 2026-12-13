@@ -37,7 +37,7 @@ export function topicIcon(kind: ProfileKind, category: TicketCategory): IconData
  * firmer gray on hover, a visible focus ring and a small press.
  */
 export const OPTION_CLASS =
-  "cursor-pointer text-left transition-[background-color,scale] duration-150 select-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/40 focus-visible:outline-none active:scale-[0.98] active:duration-100 motion-reduce:active:scale-100";
+  "cursor-pointer text-left transition-[background-color,scale] duration-150 select-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:scale-[0.98] active:duration-100 motion-reduce:active:scale-100";
 
 export function TopicStep({
   kind,

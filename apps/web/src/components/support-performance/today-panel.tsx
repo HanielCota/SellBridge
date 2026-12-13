@@ -165,7 +165,7 @@ function Timeline({ report, today }: { report: SupportPerformanceReport; today: 
           <Link
             to="/admin/chamados/$ticketId"
             params={{ ticketId: event.ticketId }}
-            className="flex min-h-11 items-start gap-3 rounded-lg py-2.5 outline-none hover:bg-muted/40 focus-visible:ring-3 focus-visible:ring-ring/50"
+            className="flex min-h-11 items-start gap-3 rounded-lg py-2.5 outline-none hover:bg-muted/40 focus-visible:ring-2 focus-visible:ring-ring"
           >
             <span className="w-11 shrink-0 pt-0.5 text-xs text-muted-foreground tabular-nums">
               {clock.format(new Date(event.at))}

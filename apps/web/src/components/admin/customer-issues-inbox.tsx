@@ -94,7 +94,7 @@ export function QueueTabs({
           type="button"
           aria-pressed={option === queue}
           onClick={() => onChange(option)}
-          className="flex h-11 items-center gap-1.5 rounded-xl bg-muted px-4 text-sm whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:bg-selected aria-pressed:font-medium aria-pressed:text-selected-foreground"
+          className="flex h-11 items-center gap-1.5 rounded-xl bg-muted px-4 text-sm whitespace-nowrap text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring aria-pressed:bg-selected aria-pressed:font-medium aria-pressed:text-selected-foreground"
         >
           {QUEUE_LABELS[option]}
           {counts === undefined ? null : <span className="tabular-nums">{counts[option]}</span>}

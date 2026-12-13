@@ -167,7 +167,7 @@ function PageInput({ page, totalPages, onPageChange }: PageControlProps) {
         }}
         onFocus={(event) => event.target.select()}
         aria-label={`Página, de 1 a ${totalPages}`}
-        className="h-9 w-14 rounded-[0.625rem] bg-muted px-2 text-center text-sm font-semibold text-foreground tabular-nums outline-none focus-visible:ring-4 focus-visible:ring-ring/30"
+        className="h-9 w-14 rounded-[0.625rem] bg-muted px-2 text-center text-sm font-semibold text-foreground tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring"
       />
       de {totalPages}
     </label>

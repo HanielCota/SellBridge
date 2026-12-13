@@ -38,7 +38,7 @@ function ColumnRows({ columns }: { columns: readonly ImportColumnGuide[] }) {
 function Disclosure(props: { title: string; amount: ReactNode; children: ReactNode }) {
   return (
     <details className="group border-t border-border">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-md text-sm select-none outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 rounded-md text-sm select-none outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         <span>
           <span className="font-medium">{props.title}</span>{" "}
           <span className="text-muted-foreground">{props.amount}</span>

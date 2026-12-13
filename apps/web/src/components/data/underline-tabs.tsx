@@ -38,7 +38,7 @@ export function UnderlineTabs<TValue>({
               onChange(tab.value);
             }}
             className={cn(
-              "relative inline-flex shrink-0 items-center gap-1.5 border-b-2 pt-1 pb-2.5 text-[0.9375rem] font-medium whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+              "relative inline-flex shrink-0 items-center gap-1.5 border-b-2 pt-1 pb-2.5 text-[0.9375rem] font-medium whitespace-nowrap transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
               active
                 ? "border-foreground text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground",

@@ -45,7 +45,7 @@ function SeriesPills({
       {SERIES.map((series) => (
         <label
           key={series.key}
-          className="flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-muted px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground has-checked:border-selected has-checked:bg-selected has-checked:font-medium has-checked:text-selected-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/40 sm:px-4"
+          className="flex h-10 cursor-pointer items-center gap-2 rounded-xl bg-muted px-3 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground has-checked:border-selected has-checked:bg-selected has-checked:font-medium has-checked:text-selected-foreground has-focus-visible:ring-2 has-focus-visible:ring-ring sm:px-4"
         >
           <input
             type="radio"

@@ -37,7 +37,7 @@ export type AttentionRow = Pick<AttentionItem, "key" | "icon" | "tone" | "title"
   );
 
 const ROW_CLASSES =
-  "flex items-center gap-3 rounded-xl px-2 py-2.5 transition-[background-color,box-shadow] duration-100 outline-none hover:row-lift focus-visible:ring-3 focus-visible:ring-ring/50";
+  "flex items-center gap-3 rounded-xl px-2 py-2.5 transition-[background-color,box-shadow] duration-100 outline-none hover:row-lift focus-visible:ring-2 focus-visible:ring-ring";
 
 function RowContent({ item }: { item: AttentionRow }) {
   return (

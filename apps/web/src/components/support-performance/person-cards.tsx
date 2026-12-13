@@ -29,7 +29,7 @@ import { cn } from "@/lib/utils";
 
 const count = new Intl.NumberFormat("pt-BR");
 const ROW_CLASSES =
-  "flex items-center gap-3 rounded-xl px-2 py-2.5 transition-[background-color,box-shadow] duration-100 outline-none hover:row-lift focus-visible:ring-3 focus-visible:ring-ring/50";
+  "flex items-center gap-3 rounded-xl px-2 py-2.5 transition-[background-color,box-shadow] duration-100 outline-none hover:row-lift focus-visible:ring-2 focus-visible:ring-ring";
 
 /** A panel of the person's sheet: same height as its neighbours in the row. */
 function PersonPanel({ title, children }: { title: string; children: ReactNode }) {

@@ -54,8 +54,8 @@ function StateTrigger({
         aria-describedby={message ? `${id}-footnote` : undefined}
         className={cn(
           "relative flex h-14 w-full cursor-pointer items-end gap-2 rounded-xl border border-field-border bg-field pr-9 pb-2 pl-4 text-left text-body tracking-tight text-foreground transition-[border-color,box-shadow] duration-150 outline-none",
-          "focus-visible:border-brand-strong focus-visible:ring-4 focus-visible:ring-brand/20 data-[state=open]:border-brand-strong data-[state=open]:ring-4 data-[state=open]:ring-brand/20",
-          "aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive/15",
+          "focus-visible:border-brand-strong focus-visible:ring-2 focus-visible:ring-ring data-[state=open]:border-brand-strong data-[state=open]:ring-4 data-[state=open]:ring-brand/20",
+          "aria-invalid:border-destructive aria-invalid:focus-visible:ring-destructive",
         )}
       >
         {state === null ? null : (

@@ -333,7 +333,7 @@ function InvoiceModelChoice({ values, onChange }: BrandFiscalCardProps) {
           <label
             key={model}
             className={cn(
-              "grid grid-cols-[auto_1fr] content-start gap-x-3 gap-y-1 rounded-2xl border p-4 has-checked:border-brand has-checked:ring-1 has-checked:ring-brand has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+              "grid grid-cols-[auto_1fr] content-start gap-x-3 gap-y-1 rounded-2xl border p-4 has-checked:border-brand has-checked:ring-1 has-checked:ring-brand has-focus-visible:ring-2 has-focus-visible:ring-ring",
               available ? "cursor-pointer" : "cursor-not-allowed text-muted-foreground",
             )}
           >

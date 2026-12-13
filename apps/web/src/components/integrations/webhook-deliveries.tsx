@@ -28,7 +28,7 @@ function LastError({ message }: { message: string }) {
         <button
           type="button"
           aria-label={`Último erro: ${message}`}
-          className="inline-flex size-6 items-center justify-center rounded-full text-destructive outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="inline-flex size-6 items-center justify-center rounded-full text-destructive outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <Icon icon={DangerCircleIcon} className="size-4" aria-hidden="true" />
         </button>

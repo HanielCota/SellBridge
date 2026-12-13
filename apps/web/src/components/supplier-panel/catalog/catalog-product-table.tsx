@@ -194,7 +194,7 @@ function ProductCellText({
       <button
         type="button"
         onClick={() => onOpen(product.id, fieldToFix(product))}
-        className="line-clamp-2 cursor-pointer rounded-sm text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="line-clamp-2 cursor-pointer rounded-sm text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
       >
         {productName(product)}
       </button>

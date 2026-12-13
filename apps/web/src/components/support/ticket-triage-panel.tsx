@@ -94,7 +94,7 @@ function AssigneePerformanceLink({ ticket, role }: { ticket: Ticket; role: strin
     <Link
       to="/admin/chamados/metricas"
       search={{ pessoa: ticket.assigneeId }}
-      className="block w-fit rounded text-xs text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="block w-fit rounded text-xs text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
     >
       Ver desempenho de {ticket.assigneeName?.split(" ")[0] ?? "quem responde"}
     </Link>

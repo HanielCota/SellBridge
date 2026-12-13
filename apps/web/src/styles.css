@@ -229,7 +229,7 @@
   --sidebar-item-active: #242424;
   --sidebar-item-foreground: var(--muted-foreground);
   --field: oklch(0.245 0 0);
-  --field-border: oklch(1 0 0 / 8%);
+  --field-border: oklch(1 0 0 / 36%);
   --chart-brand: oklch(0.76 0.17 150);
   --chart-compare: oklch(0.5 0.02 152);
   --chart-revenue: oklch(0.72 0.02 152);
@@ -294,7 +294,7 @@
    * Links have their own rule below.
    */
   :where(button, summary, [role="button"]):focus-visible {
-    outline: 2px solid color-mix(in oklch, var(--ring) 70%, transparent);
+    outline: 2px solid var(--ring);
     outline-offset: 2px;
   }
   /*
@@ -355,7 +355,7 @@
   }
   /* Links get the same focus ring as buttons, not the browser's thin outline. */
   a:focus-visible {
-    @apply rounded-sm outline-none ring-3 ring-ring/50;
+    @apply rounded-sm outline-none ring-2 ring-ring;
   }
 }
 /*
@@ -550,7 +550,7 @@
    */
   &:focus-visible {
     outline: none;
-    box-shadow: 0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent);
+    box-shadow: 0 0 0 2px var(--ring);
   }
 
   /* Feedback on press, not on release. */

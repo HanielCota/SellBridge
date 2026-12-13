@@ -65,7 +65,7 @@ function FilterTabButton<TValue>({
       onClick={onPick}
       className={cn(
         TRACK_OPTION_CLASSES,
-        "px-3.5 focus-visible:ring-3 focus-visible:ring-ring/50",
+        "px-3.5 focus-visible:ring-2 focus-visible:ring-ring",
         active ? ACTIVE_TAB_CLASSES : "hover:bg-foreground/[0.06]",
         active && noIndicator && TRACK_FALLBACK_PILL_CLASSES,
       )}

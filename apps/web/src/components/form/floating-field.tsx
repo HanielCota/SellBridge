@@ -99,8 +99,8 @@ function FloatingInput({
           aria-describedby={message || hint ? footnoteId : undefined}
           className={cn(
             "peer h-14 w-full rounded-xl border border-field-border bg-field px-4 pt-6 pb-2 text-body tracking-tight text-foreground transition-[border-color,box-shadow] duration-150 outline-none",
-            "focus:border-brand-strong focus:ring-4 focus:ring-brand/20",
-            "aria-invalid:border-destructive aria-invalid:focus:ring-destructive/15",
+            "focus:border-brand-strong focus:ring-2 focus:ring-ring",
+            "aria-invalid:border-destructive aria-invalid:focus:ring-destructive",
             leading ? "pl-11" : null,
             trailing ? "pr-12" : null,
             className,
@@ -193,7 +193,7 @@ export function FloatingPasswordField({
       onClick={state.toggleVisibility}
       aria-label={state.isVisible ? "Ocultar senha" : "Mostrar senha"}
       aria-pressed={state.isVisible}
-      className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+      className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
     >
       <span className="relative size-[18px]">
         <SwapIcon icon={EyeIcon} shown={!state.isVisible} />

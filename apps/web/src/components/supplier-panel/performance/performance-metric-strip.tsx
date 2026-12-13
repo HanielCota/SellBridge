@@ -36,7 +36,7 @@ function MetricCell({
       onClick={onSelect}
       className={cn(
         // The fifth cell fills the last row on two and three columns, so no gray hole is left.
-        "flex min-w-0 cursor-pointer flex-col gap-0.5 px-5 py-4 text-left outline-none transition-colors duration-100 select-none last:col-span-2 lg:last:col-span-1 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset",
+        "flex min-w-0 cursor-pointer flex-col gap-0.5 px-5 py-4 text-left outline-none transition-colors duration-100 select-none last:col-span-2 lg:last:col-span-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
         selected
           ? "bg-[color-mix(in_oklch,var(--foreground)_5%,var(--card))] shadow-[inset_0_-2px_0_var(--foreground)]"
           : "bg-card hover:bg-[color-mix(in_oklch,var(--foreground)_4%,var(--card))]",

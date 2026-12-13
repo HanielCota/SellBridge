@@ -172,7 +172,7 @@ const ROW_DIVIDER =
 
 /** Highlights on press, not on release, so the row answers the instant it's touched. */
 const ROW_BUTTON =
-  "flex w-full items-center gap-3 px-4 py-3 text-left outline-none hover:bg-foreground/[0.03] focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset active:bg-foreground/[0.06] sm:gap-3.5 sm:px-5";
+  "flex w-full items-center gap-3 px-4 py-3 text-left outline-none hover:bg-foreground/[0.03] focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:bg-foreground/[0.06] sm:gap-3.5 sm:px-5";
 
 function RowThumb({ row }: { row: OrderFinancialRow }) {
   return (
@@ -268,7 +268,7 @@ function GroupedOrder({ row }: { row: OrderFinancialRow }) {
         <PopoverTrigger asChild>
           <button
             type="button"
-            className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-xs outline-none hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-ring/50 active:bg-foreground/[0.07] data-[state=open]:bg-foreground/[0.05]"
+            className="flex w-full items-center justify-between gap-3 rounded-xl px-3 py-2 text-left text-xs outline-none hover:bg-foreground/[0.04] focus-visible:ring-2 focus-visible:ring-ring active:bg-foreground/[0.07] data-[state=open]:bg-foreground/[0.05]"
           >
             <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground">
               <time

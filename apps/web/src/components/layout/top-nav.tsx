@@ -20,7 +20,7 @@ function HomeLink({ isSupplier }: { isSupplier: boolean }) {
     <Link
       to={isSupplier ? SUPPLIER_PANEL_PATH : SELLER_HOME_PATH}
       aria-label={isSupplier ? "SellBridge, painel do fornecedor" : "SellBridge, visão geral"}
-      className="shrink-0 rounded-xl outline-none focus-visible:ring-3 focus-visible:ring-ring/40 lg:hidden"
+      className="flex size-11 shrink-0 items-center justify-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden"
     >
       <BrandIcon className="size-10" />
     </Link>

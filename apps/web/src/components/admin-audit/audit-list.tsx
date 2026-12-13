@@ -89,7 +89,7 @@ function WhoName({
       onClick={() => filter.onPick(actorId)}
       aria-label={hint}
       title={hint}
-      className="truncate rounded-sm text-left underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="truncate rounded-sm text-left underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
     >
       {name}
     </button>
@@ -130,7 +130,7 @@ function What({ row, showArea, onOpen }: { row: AuditRow; showArea: boolean; onO
         type="button"
         onClick={onOpen}
         title={title}
-        className="block max-w-full truncate rounded-sm text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="block max-w-full truncate rounded-sm text-left font-medium underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
       >
         {title}
       </button>
@@ -172,7 +172,7 @@ function AuditLine({
         type="button"
         onClick={onOpen}
         aria-label="Ver detalhes"
-        className="hidden size-6 place-items-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 md:grid"
+        className="hidden size-6 place-items-center rounded-sm text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring md:grid"
       >
         <Icon icon={AltArrowRightIcon} aria-hidden="true" />
       </button>

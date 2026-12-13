@@ -80,7 +80,7 @@ function TopicLink({ kind, topic }: { kind: ProfileKind; topic: SupportTopic }) 
       <Link
         to="/suporte/novo"
         search={{ categoria: topic.category }}
-        className="-mx-2 flex min-h-11 items-center gap-3 rounded-xl px-2 py-2 outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="-mx-2 flex min-h-11 items-center gap-3 rounded-xl px-2 py-2 outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="flex size-9 shrink-0 items-center justify-center rounded-[0.625rem] bg-muted">
           <Icon

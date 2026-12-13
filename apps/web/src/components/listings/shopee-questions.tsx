@@ -82,7 +82,7 @@ function ChoiceOptions({
           className={cn(
             "flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-field-border bg-field px-3 py-2 text-sm font-medium transition-[border-color,background-color] duration-200",
             "has-checked:border-brand-strong has-checked:bg-brand/5 dark:has-checked:border-brand",
-            "has-focus-visible:ring-3 has-focus-visible:ring-ring/50",
+            "has-focus-visible:ring-2 has-focus-visible:ring-ring",
           )}
         >
           <input

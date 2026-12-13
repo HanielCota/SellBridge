@@ -166,7 +166,7 @@ function TemplateDownload() {
 function Folded({ summary, children }: { summary: string; children: ReactNode }) {
   return (
     <details className="group text-sm">
-      <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-lg font-medium outline-none focus-visible:ring-4 focus-visible:ring-ring/30 [&::-webkit-details-marker]:hidden">
+      <summary className="flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-lg font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         {summary}
         <Icon
           icon={AltArrowDownIcon}

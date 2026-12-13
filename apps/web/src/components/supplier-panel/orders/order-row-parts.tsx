@@ -59,7 +59,7 @@ export function OrderSummary({
       <button
         type="button"
         onClick={() => onOpen(row)}
-        className="max-w-full rounded-sm text-left font-semibold break-all underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="max-w-full rounded-sm text-left font-semibold break-all underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
       >
         Pedido {row.externalOrderId}
       </button>

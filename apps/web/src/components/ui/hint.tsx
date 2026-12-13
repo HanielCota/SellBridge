@@ -113,7 +113,7 @@ export function DisabledHint({
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a disabled button takes no focus, so its reason hangs on a focusable wrapper keyboard users can reach
         tabIndex={0}
         className={cn(
-          "inline-flex w-fit cursor-not-allowed rounded-full outline-none focus-visible:ring-4 focus-visible:ring-ring/30",
+          "inline-flex w-fit cursor-not-allowed rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring",
           className,
         )}
       >
@@ -144,7 +144,7 @@ export function HintedText({
         // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the legend explains a term, so it must be reachable by keyboard
         tabIndex={focusable ? 0 : undefined}
         className={cn(
-          "rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+          "rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
           className,
         )}
       >

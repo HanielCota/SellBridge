@@ -119,7 +119,7 @@ function CustomerToggle({ customer }: { customer: RankedCustomer }) {
         type="button"
         aria-expanded={isOpen}
         onClick={() => updateSearch({ open: isOpen ? undefined : customer.id })}
-        className="group/toggle flex max-w-72 min-w-52 items-center gap-1.5 rounded-md text-start outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="group/toggle flex max-w-72 min-w-52 items-center gap-1.5 rounded-md text-start outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="min-w-0 space-y-0.5">
           <span

@@ -58,7 +58,7 @@ function JourneyRow({ customer }: { customer: RankedCustomer }) {
           open: customer.id,
           page: 1,
         })}
-        className="flex items-center gap-3 px-5 py-3 outline-none transition-colors duration-150 hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+        className="flex items-center gap-3 px-5 py-3 outline-none transition-colors duration-150 hover:bg-muted/60 focus-visible:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
       >
         <CustomerScore score={customer.health.score} focusable={false} />
         <span className="min-w-0 flex-1">

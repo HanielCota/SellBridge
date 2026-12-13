@@ -115,7 +115,7 @@ export function StatTile(props: StatTileProps) {
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the hint explains the figure (its sample, its rule), so it must be reachable by keyboard; a tap opens it on touch
           tabIndex={0}
           className={cn(
-            "surface-card outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+            "surface-card outline-none focus-visible:ring-[3px] focus-visible:ring-ring",
             TILE_CLASSES,
           )}
         >
@@ -130,7 +130,7 @@ export function StatTile(props: StatTileProps) {
         to={link.to}
         {...(link.search === undefined ? {} : { search: link.search })}
         className={cn(
-          "group surface-interactive outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+          "group surface-interactive outline-none focus-visible:ring-[3px] focus-visible:ring-ring",
           TILE_CLASSES,
         )}
       >

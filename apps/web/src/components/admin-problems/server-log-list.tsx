@@ -98,7 +98,7 @@ function ServerLogEntry({ item, actions }: { item: ServerLogItem; actions: Serve
   return (
     <li className="border-b border-border last:border-b-0">
       <details className="group">
-        <summary className="flex cursor-pointer flex-col gap-1 px-5 py-3 outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50 sm:flex-row sm:items-start sm:gap-3">
+        <summary className="flex cursor-pointer flex-col gap-1 px-5 py-3 outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-start sm:gap-3">
           <span className="flex items-center gap-2">
             <LoggedAt value={item.loggedAt} />
             <AdminStatus

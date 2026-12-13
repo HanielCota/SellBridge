@@ -35,7 +35,7 @@ export function ReturnPhotoList({
             href={photoUrl(photo, true)}
             target="_blank"
             rel="noreferrer"
-            className="block size-24 overflow-hidden rounded-xl border border-border bg-muted focus-visible:ring-4 focus-visible:ring-brand/30 focus-visible:outline-none"
+            className="block size-24 overflow-hidden rounded-xl border border-border bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
           >
             {photo.mimeType.startsWith("image/") ? (
               <img

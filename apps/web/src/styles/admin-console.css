@@ -93,7 +93,7 @@
   }
 
   &:focus-visible {
-    box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--ring) 70%, transparent);
+    box-shadow: inset 0 0 0 2px var(--ring);
   }
 
   &[aria-current="page"] {
@@ -158,7 +158,7 @@
   &:focus-visible {
     box-shadow:
       var(--surface-shadow),
-      0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent);
+      0 0 0 2px var(--ring);
   }
 
   @media (hover: hover) and (pointer: fine) {
@@ -533,7 +533,7 @@
   }
 
   &:focus-visible {
-    box-shadow: inset 0 0 0 2px color-mix(in oklch, var(--ring) 70%, transparent);
+    box-shadow: inset 0 0 0 2px var(--ring);
   }
 
   @media (hover: hover) and (pointer: fine) {

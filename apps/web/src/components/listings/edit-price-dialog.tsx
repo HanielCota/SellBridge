@@ -155,7 +155,7 @@ function PriceField({
       <div
         className={cn(
           "flex h-16 items-center gap-2 rounded-2xl bg-background px-4 ring-1 ring-foreground/10 transition-shadow duration-200 focus-within:ring-foreground/25",
-          problem && "ring-destructive/50 focus-within:ring-destructive/70",
+          problem && "ring-destructive/50 focus-within:ring-destructive",
         )}
       >
         <span className="text-lg font-semibold text-muted-foreground">R$</span>

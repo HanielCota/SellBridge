@@ -59,7 +59,7 @@ function FlagRow({
 function FoldedSection({ summary, children }: { summary: ReactNode; children: ReactNode }) {
   return (
     <details className="group border-t border-border pt-3">
-      <summary className="relative flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-lg text-sm font-medium outline-none after:absolute after:-inset-x-2 after:-inset-y-3 focus-visible:ring-4 focus-visible:ring-ring/30 [&::-webkit-details-marker]:hidden">
+      <summary className="relative flex w-fit cursor-pointer list-none items-center gap-1.5 rounded-lg text-sm font-medium outline-none after:absolute after:-inset-x-2 after:-inset-y-3 focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
         {summary}
         <Icon
           icon={AltArrowDownIcon}

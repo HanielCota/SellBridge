@@ -134,7 +134,7 @@ function PerformanceLink({ member }: { member: TeamRow }) {
     <Link
       to="/admin/chamados/metricas"
       search={{ pessoa: member.id }}
-      className="block w-fit rounded text-footnote text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="block w-fit rounded text-footnote text-muted-foreground underline-offset-4 outline-none hover:text-foreground hover:underline focus-visible:ring-2 focus-visible:ring-ring"
     >
       Ver desempenho
     </Link>

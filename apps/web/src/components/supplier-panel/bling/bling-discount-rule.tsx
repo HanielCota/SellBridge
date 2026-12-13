@@ -34,7 +34,7 @@ export function BlingDiscountRule(props: {
         <label htmlFor="bling-desconto" className="text-sm font-medium">
           O revendedor paga
         </label>
-        <span className="flex h-11 w-24 items-center gap-1 rounded-xl border border-field-border bg-card px-3 focus-within:ring-2 focus-within:ring-ring/40">
+        <span className="flex h-11 w-24 items-center gap-1 rounded-xl border border-field-border bg-card px-3 focus-within:ring-2 focus-within:ring-ring">
           <input
             id="bling-desconto"
             inputMode="decimal"

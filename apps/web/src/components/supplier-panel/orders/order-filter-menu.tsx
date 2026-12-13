@@ -182,7 +182,7 @@ export function ActiveFilterChips({
           type="button"
           onClick={chip.onRemove}
           aria-label={`Tirar o filtro ${chip.text}`}
-          className="group inline-flex min-h-11 items-center rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="group inline-flex min-h-11 items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
           <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-sky-600/12 px-3 text-sm font-medium text-sky-800 transition-colors group-hover:bg-sky-600/20 dark:bg-sky-500/15 dark:text-sky-300 dark:group-hover:bg-sky-500/25">
             {chip.text}

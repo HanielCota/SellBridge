@@ -131,7 +131,7 @@ function ShipmentRow({
           type="button"
           data-shipment-id={row.shipmentId}
           // The column header already says "Pedido"; screen readers still hear it on the button.
-          className="block max-w-full truncate rounded text-left font-medium underline-offset-4 outline-none after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="block max-w-full truncate rounded text-left font-medium underline-offset-4 outline-none after:absolute after:inset-0 after:content-[''] hover:underline focus-visible:ring-2 focus-visible:ring-ring"
           aria-pressed={selected}
           onClick={() => onSelect(row.shipmentId)}
         >
@@ -182,7 +182,7 @@ function MobileShipmentRow({
         <button
           type="button"
           data-shipment-id={row.shipmentId}
-          className="min-w-0 rounded text-left font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [overflow-wrap:anywhere] underline-offset-4 after:absolute after:inset-0 after:content-[''] hover:underline"
+          className="min-w-0 rounded text-left font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring [overflow-wrap:anywhere] underline-offset-4 after:absolute after:inset-0 after:content-[''] hover:underline"
           aria-pressed={selected}
           onClick={() => onSelect(row.shipmentId)}
         >

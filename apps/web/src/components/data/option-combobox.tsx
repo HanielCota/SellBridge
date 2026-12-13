@@ -56,7 +56,7 @@ function OptionList({
 }
 
 const TRIGGER_CLASS =
-  "flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-field-border bg-field px-3.5 text-left text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+  "flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-field-border bg-field px-3.5 text-left text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring";
 
 function LockedTrigger({ label, hint }: { label: string; hint: string }) {
   return (

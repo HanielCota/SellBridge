@@ -54,7 +54,7 @@ function QueueItem({
     <Link
       to="/admin/chamados"
       search={search}
-      className="flex min-h-12 items-center justify-between gap-3 rounded-xl px-3 py-2 outline-none hover:bg-muted/60 focus-visible:ring-3 focus-visible:ring-ring/50"
+      className="flex min-h-12 items-center justify-between gap-3 rounded-xl px-3 py-2 outline-none hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
     >
       <span className="min-w-0">
         <span className="block text-sm font-medium">{label}</span>

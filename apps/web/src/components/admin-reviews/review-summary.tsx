@@ -39,7 +39,7 @@ function SummaryCard({
       onClick={onClick}
       aria-pressed={active}
       className={cn(
-        "surface-interactive flex min-h-32 min-w-0 flex-col gap-1 rounded-3xl p-5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+        "surface-interactive flex min-h-32 min-w-0 flex-col gap-1 rounded-3xl p-5 text-left outline-none focus-visible:ring-2 focus-visible:ring-ring",
         active ? "bg-brand/10" : "bg-card",
       )}
     >

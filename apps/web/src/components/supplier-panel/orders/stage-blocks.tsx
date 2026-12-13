@@ -37,7 +37,7 @@ function StageBlock({
       aria-pressed={active}
       onClick={onPick}
       className={cn(
-        "relative grid min-h-11 min-w-36 gap-0.5 border border-e-0 border-border bg-card px-5 py-3.5 text-start transition-colors first:rounded-s-2xl last:rounded-e-2xl last:border-e focus-visible:z-20 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none",
+        "relative grid min-h-11 min-w-36 gap-0.5 border border-e-0 border-border bg-card px-5 py-3.5 text-start transition-colors first:rounded-s-2xl last:rounded-e-2xl last:border-e focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none",
         // The arrow between two stages: a rotated square cut by the next block's left edge.
         "[&+&]:before:absolute [&+&]:before:start-[-9px] [&+&]:before:top-1/2 [&+&]:before:z-10 [&+&]:before:size-4 [&+&]:before:-translate-y-1/2 [&+&]:before:rotate-45 [&+&]:before:border-e [&+&]:before:border-t [&+&]:before:border-border [&+&]:before:bg-card [&+&]:before:content-[''] rtl:[&+&]:before:-rotate-45 [&[aria-pressed=true]+&]:before:border-selected [&[aria-pressed=true]+&]:before:bg-selected",
         active ? "bg-selected text-selected-foreground" : "hover:bg-foreground/[0.03]",
@@ -77,7 +77,7 @@ function SideLink({
       aria-pressed={active}
       onClick={onPick}
       className={cn(
-        "inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 text-sm font-medium transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transition-none",
+        "inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none",
         active
           ? "bg-selected text-selected-foreground"
           : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground",

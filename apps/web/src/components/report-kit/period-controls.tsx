@@ -86,7 +86,7 @@ function RangePill({ period, onChange }: PeriodControlsProps) {
         type="button"
         aria-label="Voltar para o mês"
         onClick={() => onChange({ mes: period.fromDate.slice(0, 7) })}
-        className="ml-1 flex size-9 items-center justify-center rounded-[0.625rem] text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="ml-1 flex size-9 items-center justify-center rounded-[0.625rem] text-muted-foreground outline-none hover:bg-background hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
       >
         <Icon icon={CloseIcon} className="size-4" aria-hidden="true" />
       </button>

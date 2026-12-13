@@ -164,7 +164,7 @@ function failedLabel(count: number): string {
 }
 
 const ALERT_LINK =
-  "inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3 text-footnote font-medium outline-none underline-offset-4 hover:underline focus-visible:ring-3 focus-visible:ring-ring/50";
+  "inline-flex min-h-8 items-center gap-1.5 rounded-lg px-3 text-footnote font-medium outline-none underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring";
 
 /** Listings that sell nothing until the reseller acts, each leading to where it is solved. */
 export function ListingAlerts({ store }: { store: StoreWithActivity }) {
@@ -212,7 +212,7 @@ export function StoreSuppliers({
       <button
         type="button"
         onClick={onManageSuppliers}
-        className="flex w-full items-center gap-2.5 rounded-2xl bg-amber-500/[0.09] px-3.5 py-3 text-left text-sm font-medium text-amber-800 outline-none hover:bg-amber-500/14 focus-visible:ring-3 focus-visible:ring-ring/50 dark:text-amber-300"
+        className="flex w-full items-center gap-2.5 rounded-2xl bg-amber-500/[0.09] px-3.5 py-3 text-left text-sm font-medium text-amber-800 outline-none hover:bg-amber-500/14 focus-visible:ring-2 focus-visible:ring-ring dark:text-amber-300"
       >
         <Icon icon={DangerCircleIcon} className="size-[18px] shrink-0" aria-hidden="true" />
         Escolha o fornecedor desta loja

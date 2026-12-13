@@ -89,7 +89,7 @@ function AllNumbers({ served, running }: { served: ServedReport; running: string
         <IndicatorTable rows={served.report.indicators} running={running} />
       </div>
       <details className="group surface-card rounded-3xl bg-card px-5 print:hidden">
-        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-subhead font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+        <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between text-subhead font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ring">
           Todos os números do período
           <Icon
             icon={AltArrowDownIcon}

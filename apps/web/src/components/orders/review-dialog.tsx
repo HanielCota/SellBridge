@@ -104,7 +104,7 @@ function TagOption({
       aria-describedby={hintId}
       onClick={() => onToggle(tag)}
       className={cn(
-        "flex w-full items-center gap-3 pl-3.5 text-left transition-[background-color,transform] duration-150 ease-out outline-none focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
+        "flex w-full items-center gap-3 pl-3.5 text-left transition-[background-color,transform] duration-150 ease-out outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset active:scale-[0.99] motion-reduce:transition-none motion-reduce:active:scale-100",
         "disabled:cursor-not-allowed disabled:active:scale-100",
         isOn ? "bg-foreground/[0.06]" : "enabled:hover:bg-foreground/[0.04]",
       )}

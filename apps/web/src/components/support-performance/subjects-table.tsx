@@ -87,7 +87,7 @@ function SubjectItem({
       <Link
         to="/admin/chamados"
         search={subjectQueueSearch(subject)}
-        className="block rounded-xl px-3 py-2.5 outline-none transition-colors hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/50"
+        className="block rounded-xl px-3 py-2.5 outline-none transition-colors hover:bg-card focus-visible:ring-2 focus-visible:ring-ring"
       >
         <span className="flex items-baseline justify-between gap-3 text-sm">
           <span className="min-w-0 truncate font-medium">{subjectLabel(subject)}</span>

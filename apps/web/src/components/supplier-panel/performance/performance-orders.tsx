@@ -110,7 +110,7 @@ function OrderRow({ metric, row }: { metric: HealthMetric; row: PerformanceOrder
           tab: row.shipmentStatus === null ? "closed" : ordersTabOf(row.shipmentStatus),
           query: row.externalOrderId,
         }}
-        className="grid grid-cols-[auto_minmax(0,1fr)_1rem] items-center gap-3.5 px-5 py-2.5 outline-none transition-[background-color,box-shadow] duration-100 hover:row-lift focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset sm:grid-cols-[auto_minmax(0,1fr)_auto_1rem]"
+        className="grid grid-cols-[auto_minmax(0,1fr)_1rem] items-center gap-3.5 px-5 py-2.5 outline-none transition-[background-color,box-shadow] duration-100 hover:row-lift focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset sm:grid-cols-[auto_minmax(0,1fr)_auto_1rem]"
       >
         <HomePhoto imageUrl={row.imageUrl} title={title} quantity={row.units} />
         <span className="min-w-0">
@@ -179,7 +179,7 @@ function OrderRows({ supplierId, metric }: { supplierId: string; metric: HealthM
         <button
           type="button"
           onClick={() => setExpanded(true)}
-          className="block min-h-11 w-full cursor-pointer border-t border-border/60 px-5 text-left text-footnote font-medium text-brand-text outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:ring-inset"
+          className="block min-h-11 w-full cursor-pointer border-t border-border/60 px-5 text-left text-footnote font-medium text-brand-text outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
         >
           {seeAllLabel(metric.key, query.data.length)}
         </button>

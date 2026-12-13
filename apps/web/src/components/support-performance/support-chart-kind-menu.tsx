@@ -102,7 +102,7 @@ function KindOption({
       title={copy.hint}
       aria-label={`${copy.label}${isDefault ? " (padrão)" : ""}: ${copy.hint}`}
       className={cn(
-        "flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-transparent p-1.5 transition-colors hover:bg-muted/60 has-focus-visible:ring-3 has-focus-visible:ring-ring/40",
+        "flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border border-transparent p-1.5 transition-colors hover:bg-muted/60 has-focus-visible:ring-2 has-focus-visible:ring-ring",
         checked && "border-foreground/30 bg-muted/60",
       )}
     >
@@ -159,7 +159,7 @@ function DefaultFooter({
         <button
           type="button"
           onClick={() => onSetDefault(FACTORY_SUPPORT_CHART)}
-          className="shrink-0 rounded-sm font-medium text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="shrink-0 rounded-sm font-medium text-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
         >
           Restaurar original
         </button>

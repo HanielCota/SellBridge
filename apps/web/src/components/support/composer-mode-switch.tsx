@@ -31,7 +31,7 @@ export function ComposerModeSwitch({
               type="button"
               aria-pressed={isActive}
               className={cn(
-                "h-full rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-3 focus-visible:ring-ring/40",
+                "h-full rounded-lg px-3 text-sm font-medium whitespace-nowrap transition-colors outline-none select-none focus-visible:ring-2 focus-visible:ring-ring",
                 isActive
                   ? "bg-selected text-selected-foreground"
                   : "text-muted-foreground hover:text-foreground",
