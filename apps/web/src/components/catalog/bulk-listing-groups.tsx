@@ -250,7 +250,7 @@ function GroupCard({
 }) {
   const id = `listing-group-${draft.key}`;
   return (
-    <section aria-labelledby={`${id}-joined`} className="space-y-3 rounded-3xl border p-4">
+    <section aria-labelledby={`${id}-joined`} className="space-y-3 rounded-2xl bg-muted/60 p-3.5">
       <div className="flex min-h-11 items-center gap-3">
         <Checkbox
           id={`${id}-joined`}

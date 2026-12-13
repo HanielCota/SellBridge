@@ -136,7 +136,7 @@ function ModelCardHeader({
       aria-expanded={open}
       aria-controls={panelId}
       onClick={onToggleOpen}
-      className="flex w-full items-start gap-3 rounded-3xl p-3 text-left focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      className="flex w-full items-start gap-3 p-3.5 text-left focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring focus-visible:outline-none"
     >
       <ProductVisual
         imageUrl={view.imageUrl}
@@ -196,7 +196,8 @@ function ModelVariationCard({
     }
   };
   return (
-    <section className="rounded-3xl border bg-card">
+    // The same inset grey block as the window's other groups (stores, price), edge to edge.
+    <section className="overflow-hidden rounded-2xl bg-muted/60">
       <ModelCardHeader
         members={members}
         keptCount={keptCount}
@@ -204,7 +205,7 @@ function ModelVariationCard({
         panelId={panelId}
         onToggleOpen={() => setOpen((previous) => !previous)}
       />
-      <div id={panelId} hidden={!open} className="grid gap-3 border-t p-3">
+      <div id={panelId} hidden={!open} className="grid gap-3 border-t border-border p-3.5">
         <p className="text-sm text-muted-foreground">
           Toque para tirar ou voltar uma opção. Só as marcadas vão para o anúncio.
         </p>

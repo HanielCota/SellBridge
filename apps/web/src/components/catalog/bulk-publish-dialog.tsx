@@ -410,7 +410,7 @@ export function BulkPublishDialog({
     );
   return (
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogContent className="max-h-[90svh] grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto rounded-[1.75rem] p-5 sm:max-w-md">
+      <DialogContent className="max-h-[90svh] grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto rounded-[1.75rem] p-5 sm:max-w-xl">
         <DialogHeader className="gap-1 pr-8">
           <DialogTitle className="text-xl font-semibold tracking-tight">
             {heading?.title ?? `Publicar ${pluralize(products.length, "produto", "produtos")}`}
