@@ -155,6 +155,8 @@ export interface DuePartnerDelivery {
   createdAt: Date;
   url: string;
   secretEnc: string;
+  /** The name the team gave the partner's developer key, for the problem text. */
+  partnerName: string;
 }
 
 /**
@@ -176,6 +178,7 @@ export async function claimDuePartnerDeliveries(
         createdAt: partnerWebhookDeliveries.createdAt,
         url: partnerWebhookEndpoints.url,
         secretEnc: partnerWebhookEndpoints.secretEnc,
+        partnerName: developerApiKeys.name,
       })
       .from(partnerWebhookDeliveries)
       .innerJoin(

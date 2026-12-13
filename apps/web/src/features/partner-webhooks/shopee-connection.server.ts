@@ -28,6 +28,10 @@ import {
   oauthCallbackUrl,
   tokenCipher,
 } from "@/lib/server/marketplaces";
+import {
+  isBannedShopRefusal,
+  isSellerRegistrationRefusal,
+} from "@/features/stores/shopee-connect-refusals";
 import { enqueuePartnerEvent } from "./enqueue.server";
 import { isAllowedPartnerAddress } from "./partner-origin.server";
 
@@ -164,6 +168,12 @@ async function failConnection(
 function connectFailureReason(error: unknown): PartnerConnectionFailure {
   if (isAppError(error) && error.code === "CONFLICT") {
     return "shop_in_other_account";
+  }
+  if (isSellerRegistrationRefusal(error)) {
+    return "seller_registration";
+  }
+  if (isBannedShopRefusal(error)) {
+    return "shop_banned";
   }
   if (isMarketplaceError(error) && /region|country|not.?br/i.test(error.message)) {
     return "not_brazil";

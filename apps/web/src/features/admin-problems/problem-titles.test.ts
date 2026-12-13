@@ -38,6 +38,7 @@ describe("isKnownProblemEvent", () => {
       "partner_shopee.connect_failed",
       "partner_shopee.connect_error",
       "partner_webhooks.bookkeeping_failed",
+      "partner_webhooks.attempt_failed",
       "store_setup.automatic_attributes_failed",
       "store_setup.automatic_questions_failed",
       "store_setup.progress_failed",

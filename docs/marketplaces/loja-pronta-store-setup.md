@@ -52,8 +52,8 @@ The whole flow, with the account and consent steps, is in
    student. The `201` response carries `connectionId`, `authorizationUrl` (valid 15 minutes)
    and `expiresAt`; a `200` with `status: "already_connected"` means the shop is already
    there. After Shopee, the student lands on `returnUrl?connection=&result=connected|failed`
-   (with `reason` on failure: `denied`, `expired`, `not_brazil`, `shop_in_other_account`
-   or `error`). The `store.connected` or `store.connection_failed` event says the same.
+   (with `reason` on failure: `denied`, `expired`, `not_brazil`, `shop_in_other_account`,
+   `seller_registration`, `shop_banned` or `error`). The `store.connected` or `store.connection_failed` event says the same.
 3. Send `POST /api/dev/v1/store-setups` with `"mode": "automatic"` and one to five distinct
    products (no `approvalUrl` is issued). The student must have authorized the publication and
    have exactly one connected Shopee shop. Products without stock are skipped (`no_stock`),

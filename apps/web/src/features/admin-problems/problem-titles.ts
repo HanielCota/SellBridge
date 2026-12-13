@@ -67,6 +67,7 @@ const EVENT_TITLES: Readonly<Record<string, string>> = {
     "A ligação da loja Shopee de uma aluna da Loja Pronta não deu certo",
   "partner_shopee.connect_error": "A loja Shopee de uma aluna da Loja Pronta não foi salva",
   "partner_webhooks.bookkeeping_failed": "Um aviso para a Loja Pronta não foi marcado como enviado",
+  "partner_webhooks.attempt_failed": "Um aviso do SellBridge não chegou ao parceiro",
   "store_setup.automatic_attributes_failed":
     "A IA não preencheu as características Shopee na montagem automática de uma loja",
   "store_setup.automatic_questions_failed":
