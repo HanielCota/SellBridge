@@ -77,13 +77,11 @@ function OptionStock({ product }: { product: StoreCatalogProduct }) {
   }
   if (members.data === undefined) {
     return (
-      <ul className="grid gap-2" aria-label="Carregando cores e tamanhos">
+      <output className="grid gap-2" aria-label="Carregando cores e tamanhos">
         {Array.from({ length: OPTION_SKELETONS }, (_, index) => (
-          <li key={index}>
-            <Skeleton className="h-11 rounded-xl" />
-          </li>
+          <Skeleton key={index} className="h-11 rounded-xl" />
         ))}
-      </ul>
+      </output>
     );
   }
   return (
