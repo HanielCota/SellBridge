@@ -98,3 +98,27 @@ test("só o admin abre os problemas: atendente e revendedor ficam de fora", asyn
   await expect(reseller).toHaveURL(/\/dashboard/);
   await resellerContext.close();
 });
+
+test("no celular, o endereço e a chave do Claude ficam com altura de toque", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await signIn(page, ADMIN_USER);
+  // The admin menu sits in a drawer on phones; the route opens directly for an admin.
+  await gotoHydrated(page, "/admin/problemas/claude");
+  const keyName = `Claude no celular ${RUN}`;
+
+  await page.getByRole("button", { name: "Criar chave" }).first().click();
+  await page.getByLabel("Nome da chave").fill(keyName);
+  await page.getByRole("dialog").getByRole("button", { name: "Criar chave" }).click();
+  const created = page.getByRole("dialog", { name: "Chave criada" });
+  await expect(created.getByLabel("Chave", { exact: true })).toBeVisible();
+  const connectorBox = await created.getByLabel("Endereço do conector").boundingBox();
+  const keyBox = await created.getByLabel("Chave", { exact: true }).boundingBox();
+
+  expect(connectorBox?.height).toBeGreaterThanOrEqual(44);
+  expect(keyBox?.height).toBeGreaterThanOrEqual(44);
+
+  await created.getByRole("button", { name: "Já colei a chave" }).click();
+  await page.getByRole("button", { name: `Revogar a chave ${keyName}` }).click();
+  await page.getByRole("button", { name: "Revogar chave" }).click();
+  await expect(page.getByText("Revogada", { exact: true }).first()).toBeVisible();
+});
