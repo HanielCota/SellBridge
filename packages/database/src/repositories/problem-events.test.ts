@@ -193,6 +193,34 @@ describe("listProblemEvents", () => {
     expect(done.items.map((item) => item.id)).toContain(row?.id);
   });
 
+  it("lists open and resolved problems together when asked for all", async () => {
+    const since = new Date(NOW.getTime() + 300 * HOUR);
+    const open = problem({ area: "invoices", occurredAt: since });
+    const resolved = problem({ area: "invoices", occurredAt: since });
+    await recordProblems(database, [
+      { problem: open, count: 1 },
+      { problem: resolved, count: 1 },
+    ]);
+    const [openRow] = await rowsOf(open.fingerprint);
+    const [resolvedRow] = await rowsOf(resolved.fingerprint);
+    await setProblemResolved(database, {
+      id: resolvedRow?.id ?? "",
+      resolvedById: ownerId,
+      now: NOW,
+    });
+
+    const all = await listProblemEvents(database, {
+      status: "all",
+      area: "invoices",
+      since,
+      limit: 50,
+    });
+
+    expect(all.items.map((item) => item.id)).toEqual(
+      expect.arrayContaining([openRow?.id, resolvedRow?.id]),
+    );
+  });
+
   it("keeps listing an open manual refund last seen before the period", async () => {
     const since = new Date(NOW.getTime() + 300 * HOUR);
     const refund = problem({
