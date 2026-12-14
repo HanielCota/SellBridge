@@ -93,7 +93,7 @@ jobs:
     runs-on: ubuntu-24.04
     container:
       # Match the @playwright/test version in pnpm-lock.yaml.
-      image: mcr.microsoft.com/playwright:v1.65.2-noble
+      image: mcr.microsoft.com/playwright:v1.66.0-noble
       options: --ipc=host
     # Each shard provisions its own services, so it can run alongside checks.
     strategy:
