@@ -16,7 +16,6 @@ import {
   StepStatus,
 } from "./order-row-parts";
 import { useQueueRow } from "./queue-row-context";
-import { trackingLine } from "@/features/fulfillment/tracking-line";
 
 /** "Prazo" in the queue; "Atualizado" in the history tabs, where nothing is due. */
 export function DeadlineCell({ row, now }: { row: SupplierOrderRow; now: Date }) {
@@ -58,7 +57,7 @@ function SelectCell({ row }: { row: SupplierOrderRow }) {
 
 function OrderCell({ row }: { row: SupplierOrderRow }) {
   const context = useQueueRow();
-  // Capped so the items line truncates instead of pushing the action out of the card.
+  // Capped so the item names wrap instead of pushing the action out of the card.
   return (
     <div className="md:max-w-52 lg:max-w-sm xl:max-w-md">
       <OrderSummary row={row} onOpen={context.onOpen} />
@@ -78,11 +77,6 @@ function StatusCell({ row }: { row: SupplierOrderRow }) {
       <PostingDeadlineStatus parcel={row} now={context.now} />
       <LabelStatus state={row.labelState} printedAt={row.labelPrintedAt} />
       <InvoiceStatusLine status={row.invoiceStatus} />
-      {row.trackingCode === null ? null : (
-        <p className="text-xs break-all text-muted-foreground">
-          {trackingLine(row.carrier, row.trackingCode)}
-        </p>
-      )}
       <ProblemList row={row} />
     </div>
   );

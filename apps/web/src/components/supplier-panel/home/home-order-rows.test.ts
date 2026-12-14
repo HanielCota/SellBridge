@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { orderTitle, unitsOf } from "./home-order-rows";
 
-const vase = { title: "Vaso cerâmica P", sku: "VAS-P", quantity: 2 };
-const bowl = { title: "Bowl 500 ml", sku: "BOW-5", quantity: 4 };
+const vase = { title: "Vaso cerâmica P", sku: "VAS-P", quantity: 2, imageUrl: null };
+const bowl = { title: "Bowl 500 ml", sku: "BOW-5", quantity: 4, imageUrl: null };
 
 describe("orderTitle", () => {
   it("names the first item and counts the others", () => {
