@@ -40,6 +40,7 @@ import { Route as AuthEsqueciSenhaRouteImport } from './routes/_auth/esqueci-sen
 import { Route as AuthLoginRouteImport } from './routes/_auth/login'
 import { Route as AuthRedefinirSenhaRouteImport } from './routes/_auth/redefinir-senha'
 import { Route as ApiHealthRouteImport } from './routes/api/health'
+import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as ApiVersionRouteImport } from './routes/api/version'
 import { Route as ContratoFornecedorRouteImport } from './routes/contrato/fornecedor'
 import { Route as ContratoVendedorRouteImport } from './routes/contrato/vendedor'
@@ -101,6 +102,7 @@ import { Route as AppAdminFornecedoresIndexRouteImport } from './routes/_app/adm
 import { Route as AppAdminFornecedoresSupplierIdRouteImport } from './routes/_app/admin/fornecedores/$supplierId'
 import { Route as AppAdminProblemasIndexRouteImport } from './routes/_app/admin/problemas/index'
 import { Route as AppAdminProblemasProblemIdRouteImport } from './routes/_app/admin/problemas/$problemId'
+import { Route as AppAdminProblemasClaudeRouteImport } from './routes/_app/admin/problemas/claude'
 import { Route as AppAdminProblemasRegistrosRouteImport } from './routes/_app/admin/problemas/registros'
 import { Route as AppFornecedorPainelIndexRouteImport } from './routes/_app/fornecedor/painel/index'
 import { Route as AppFornecedorPainelConferirRouteImport } from './routes/_app/fornecedor/painel/conferir'
@@ -347,6 +349,11 @@ const AuthRedefinirSenhaRoute = AuthRedefinirSenhaRouteImport.update({
 const ApiHealthRoute = ApiHealthRouteImport.update({
   id: '/api/health',
   path: '/api/health',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiMcpRoute = ApiMcpRouteImport.update({
+  id: '/api/mcp',
+  path: '/api/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiVersionRoute = ApiVersionRouteImport.update({
@@ -662,6 +669,11 @@ const AppAdminProblemasProblemIdRoute =
     path: '/$problemId',
     getParentRoute: () => AppAdminProblemasRouteRoute,
   } as any)
+const AppAdminProblemasClaudeRoute = AppAdminProblemasClaudeRouteImport.update({
+  id: '/claude',
+  path: '/claude',
+  getParentRoute: () => AppAdminProblemasRouteRoute,
+} as any)
 const AppAdminProblemasRegistrosRoute =
   AppAdminProblemasRegistrosRouteImport.update({
     id: '/registros',
@@ -1243,6 +1255,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof AuthLoginRoute
   '/redefinir-senha': typeof AuthRedefinirSenhaRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/api/version': typeof ApiVersionRoute
   '/contrato/fornecedor': typeof ContratoFornecedorRoute
   '/contrato/vendedor': typeof ContratoVendedorRoute
@@ -1300,6 +1313,7 @@ export interface FileRoutesByFullPath {
   '/admin/clientes/$userId': typeof AppAdminClientesUserIdRoute
   '/admin/fornecedores/$supplierId': typeof AppAdminFornecedoresSupplierIdRoute
   '/admin/problemas/$problemId': typeof AppAdminProblemasProblemIdRoute
+  '/admin/problemas/claude': typeof AppAdminProblemasClaudeRoute
   '/admin/problemas/registros': typeof AppAdminProblemasRegistrosRoute
   '/fornecedor/painel/conferir': typeof AppFornecedorPainelConferirRoute
   '/fornecedor/painel/desempenho': typeof AppFornecedorPainelDesempenhoRoute
@@ -1428,6 +1442,7 @@ export interface FileRoutesByTo {
   '/login': typeof AuthLoginRoute
   '/redefinir-senha': typeof AuthRedefinirSenhaRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/api/version': typeof ApiVersionRoute
   '/contrato/fornecedor': typeof ContratoFornecedorRoute
   '/contrato/vendedor': typeof ContratoVendedorRoute
@@ -1482,6 +1497,7 @@ export interface FileRoutesByTo {
   '/admin/clientes/$userId': typeof AppAdminClientesUserIdRoute
   '/admin/fornecedores/$supplierId': typeof AppAdminFornecedoresSupplierIdRoute
   '/admin/problemas/$problemId': typeof AppAdminProblemasProblemIdRoute
+  '/admin/problemas/claude': typeof AppAdminProblemasClaudeRoute
   '/admin/problemas/registros': typeof AppAdminProblemasRegistrosRoute
   '/fornecedor/painel/conferir': typeof AppFornecedorPainelConferirRoute
   '/fornecedor/painel/desempenho': typeof AppFornecedorPainelDesempenhoRoute
@@ -1614,6 +1630,7 @@ export interface FileRoutesById {
   '/_auth/login': typeof AuthLoginRoute
   '/_auth/redefinir-senha': typeof AuthRedefinirSenhaRoute
   '/api/health': typeof ApiHealthRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/api/version': typeof ApiVersionRoute
   '/contrato/fornecedor': typeof ContratoFornecedorRoute
   '/contrato/vendedor': typeof ContratoVendedorRoute
@@ -1671,6 +1688,7 @@ export interface FileRoutesById {
   '/_app/admin/clientes/$userId': typeof AppAdminClientesUserIdRoute
   '/_app/admin/fornecedores/$supplierId': typeof AppAdminFornecedoresSupplierIdRoute
   '/_app/admin/problemas/$problemId': typeof AppAdminProblemasProblemIdRoute
+  '/_app/admin/problemas/claude': typeof AppAdminProblemasClaudeRoute
   '/_app/admin/problemas/registros': typeof AppAdminProblemasRegistrosRoute
   '/_app/fornecedor/painel/conferir': typeof AppFornecedorPainelConferirRoute
   '/_app/fornecedor/painel/desempenho': typeof AppFornecedorPainelDesempenhoRoute
@@ -1802,6 +1820,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/redefinir-senha'
     | '/api/health'
+    | '/api/mcp'
     | '/api/version'
     | '/contrato/fornecedor'
     | '/contrato/vendedor'
@@ -1859,6 +1878,7 @@ export interface FileRouteTypes {
     | '/admin/clientes/$userId'
     | '/admin/fornecedores/$supplierId'
     | '/admin/problemas/$problemId'
+    | '/admin/problemas/claude'
     | '/admin/problemas/registros'
     | '/fornecedor/painel/conferir'
     | '/fornecedor/painel/desempenho'
@@ -1987,6 +2007,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/redefinir-senha'
     | '/api/health'
+    | '/api/mcp'
     | '/api/version'
     | '/contrato/fornecedor'
     | '/contrato/vendedor'
@@ -2041,6 +2062,7 @@ export interface FileRouteTypes {
     | '/admin/clientes/$userId'
     | '/admin/fornecedores/$supplierId'
     | '/admin/problemas/$problemId'
+    | '/admin/problemas/claude'
     | '/admin/problemas/registros'
     | '/fornecedor/painel/conferir'
     | '/fornecedor/painel/desempenho'
@@ -2172,6 +2194,7 @@ export interface FileRouteTypes {
     | '/_auth/login'
     | '/_auth/redefinir-senha'
     | '/api/health'
+    | '/api/mcp'
     | '/api/version'
     | '/contrato/fornecedor'
     | '/contrato/vendedor'
@@ -2229,6 +2252,7 @@ export interface FileRouteTypes {
     | '/_app/admin/clientes/$userId'
     | '/_app/admin/fornecedores/$supplierId'
     | '/_app/admin/problemas/$problemId'
+    | '/_app/admin/problemas/claude'
     | '/_app/admin/problemas/registros'
     | '/_app/fornecedor/painel/conferir'
     | '/_app/fornecedor/painel/desempenho'
@@ -2340,6 +2364,7 @@ export interface RootRouteChildren {
   PrivacidadeRoute: typeof PrivacidadeRoute
   TermosRoute: typeof TermosRoute
   ApiHealthRoute: typeof ApiHealthRoute
+  ApiMcpRoute: typeof ApiMcpRoute
   ApiVersionRoute: typeof ApiVersionRoute
   ContratoFornecedorRoute: typeof ContratoFornecedorRoute
   ContratoVendedorRoute: typeof ContratoVendedorRoute
@@ -2655,6 +2680,13 @@ declare module '@tanstack/react-router' {
       path: '/api/health'
       fullPath: '/api/health'
       preLoaderRoute: typeof ApiHealthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/mcp': {
+      id: '/api/mcp'
+      path: '/api/mcp'
+      fullPath: '/api/mcp'
+      preLoaderRoute: typeof ApiMcpRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/version': {
@@ -3082,6 +3114,13 @@ declare module '@tanstack/react-router' {
       path: '/$problemId'
       fullPath: '/admin/problemas/$problemId'
       preLoaderRoute: typeof AppAdminProblemasProblemIdRouteImport
+      parentRoute: typeof AppAdminProblemasRouteRoute
+    }
+    '/_app/admin/problemas/claude': {
+      id: '/_app/admin/problemas/claude'
+      path: '/claude'
+      fullPath: '/admin/problemas/claude'
+      preLoaderRoute: typeof AppAdminProblemasClaudeRouteImport
       parentRoute: typeof AppAdminProblemasRouteRoute
     }
     '/_app/admin/problemas/registros': {
@@ -3762,6 +3801,7 @@ const AppAdminClientesRouteRouteWithChildren =
 
 interface AppAdminProblemasRouteRouteChildren {
   AppAdminProblemasProblemIdRoute: typeof AppAdminProblemasProblemIdRoute
+  AppAdminProblemasClaudeRoute: typeof AppAdminProblemasClaudeRoute
   AppAdminProblemasRegistrosRoute: typeof AppAdminProblemasRegistrosRoute
   AppAdminProblemasIndexRoute: typeof AppAdminProblemasIndexRoute
 }
@@ -3769,6 +3809,7 @@ interface AppAdminProblemasRouteRouteChildren {
 const AppAdminProblemasRouteRouteChildren: AppAdminProblemasRouteRouteChildren =
   {
     AppAdminProblemasProblemIdRoute: AppAdminProblemasProblemIdRoute,
+    AppAdminProblemasClaudeRoute: AppAdminProblemasClaudeRoute,
     AppAdminProblemasRegistrosRoute: AppAdminProblemasRegistrosRoute,
     AppAdminProblemasIndexRoute: AppAdminProblemasIndexRoute,
   }
@@ -4003,6 +4044,7 @@ const rootRouteChildren: RootRouteChildren = {
   PrivacidadeRoute: PrivacidadeRoute,
   TermosRoute: TermosRoute,
   ApiHealthRoute: ApiHealthRoute,
+  ApiMcpRoute: ApiMcpRoute,
   ApiVersionRoute: ApiVersionRoute,
   ContratoFornecedorRoute: ContratoFornecedorRoute,
   ContratoVendedorRoute: ContratoVendedorRoute,
