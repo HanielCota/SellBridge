@@ -4,6 +4,8 @@ const mocks = vi.hoisted(() => ({
   recordWebhookEvent: vi.fn<(database: unknown, input: unknown) => Promise<unknown>>(),
   enqueueWebhookEvent: vi.fn<(webhookEventId: string) => Promise<void>>(),
   verifyWebhook: vi.fn<(input: unknown) => Promise<unknown>>(),
+  isKnownMarketplaceShop:
+    vi.fn<(database: unknown, marketplace: string, shopId: string) => Promise<boolean>>(),
 }));
 
 vi.mock("@/lib/server/database", () => ({ database: {} }));
@@ -14,12 +16,20 @@ vi.mock("@/lib/server/marketplaces", () => ({
   },
   shopeeApiConfig: { webhookUrl: "https://sellbridge.test/api/webhooks/shopee" },
 }));
-vi.mock("@/lib/server/queues", () => ({ enqueueWebhookEvent: mocks.enqueueWebhookEvent }));
+vi.mock("@/lib/server/environment", () => ({ environment: { BETTER_AUTH_SECRET: "test-secret" } }));
+vi.mock("@/lib/server/queues", async () => {
+  const { createMemoryRateLimitStore } = await import("@/lib/server/auth-rate-limit");
+  const store = createMemoryRateLimitStore();
+  return { enqueueWebhookEvent: mocks.enqueueWebhookEvent, sharedRateLimitStore: () => store };
+});
 vi.mock("@sellbridge/database/repositories", () => ({
   recordWebhookEvent: mocks.recordWebhookEvent,
+  isKnownMarketplaceShop: mocks.isKnownMarketplaceShop,
 }));
 
 const { handleWebhook } = await import("./webhooks.server");
+const { MERCADO_LIVRE_NOTICES_PER_SHOP_PER_MINUTE } =
+  await import("./mercado-livre-notice-gate.server");
 
 function notification(): Request {
   return new Request("http://localhost/api/webhooks/mercado_livre", {
@@ -37,12 +47,62 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.verifyWebhook.mockResolvedValue({
     valid: true,
-    event: { externalEventId: "evt-1", topic: "orders", payload: {} },
+    event: { externalEventId: "evt-1", topic: "orders", externalShopId: "shop-1", payload: {} },
   });
   mocks.enqueueWebhookEvent.mockResolvedValue(undefined);
+  mocks.isKnownMarketplaceShop.mockResolvedValue(true);
 });
 
 describe("handleWebhook", () => {
+  it("acknowledges a notice for a shop not ours without storing or enqueueing it", async () => {
+    mocks.isKnownMarketplaceShop.mockResolvedValue(false);
+
+    const delivered = await deliver();
+
+    expect(delivered).toEqual({ status: 200, body: { status: "ignorado" } });
+    expect(mocks.isKnownMarketplaceShop).toHaveBeenCalledWith({}, "mercado_livre", "shop-1");
+    expect(mocks.recordWebhookEvent).not.toHaveBeenCalled();
+    expect(mocks.enqueueWebhookEvent).not.toHaveBeenCalled();
+  });
+
+  it("drops notices above the per-shop limit while still answering 200", async () => {
+    mocks.recordWebhookEvent.mockResolvedValue({ status: "created", id: "busy-event" });
+    mocks.verifyWebhook.mockResolvedValue({
+      valid: true,
+      event: {
+        externalEventId: "evt-busy",
+        topic: "orders",
+        externalShopId: "busy-shop",
+        payload: {},
+      },
+    });
+    for (let call = 0; call < MERCADO_LIVRE_NOTICES_PER_SHOP_PER_MINUTE; call += 1) {
+      await handleWebhook(notification(), "mercado_livre");
+    }
+    mocks.recordWebhookEvent.mockClear();
+
+    const response = await handleWebhook(notification(), "mercado_livre");
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "limitado" });
+    expect(mocks.recordWebhookEvent).not.toHaveBeenCalled();
+  });
+
+  it("keeps counting each shop on its own", async () => {
+    mocks.recordWebhookEvent.mockResolvedValue({ status: "created", id: "calm-event" });
+    mocks.verifyWebhook.mockResolvedValue({
+      valid: true,
+      event: {
+        externalEventId: "evt-calm",
+        topic: "orders",
+        externalShopId: "calm-shop",
+        payload: {},
+      },
+    });
+
+    expect(await deliver()).toEqual({ status: 200, body: { status: "recebido" } });
+  });
+
   it("enqueues a new event", async () => {
     mocks.recordWebhookEvent.mockResolvedValue({ status: "created", id: "event-1" });
     expect(await deliver()).toEqual({ status: 200, body: { status: "recebido" } });
@@ -136,7 +196,12 @@ describe("webhook body limits", () => {
     mocks.recordWebhookEvent.mockResolvedValue({ status: "created", id: "wh-3", pending: true });
     mocks.verifyWebhook.mockResolvedValue({
       valid: true,
-      event: { externalEventId: "evt-2", topic: "orders", payload: { note: "a\u0000b" } },
+      event: {
+        externalEventId: "evt-2",
+        topic: "orders",
+        externalShopId: "shop-1",
+        payload: { note: "a\u0000b" },
+      },
     });
     await handleWebhook(notification(), "mercado_livre");
     expect(mocks.recordWebhookEvent.mock.calls[0]?.[1]).toMatchObject({

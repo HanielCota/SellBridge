@@ -8,6 +8,7 @@ import { database } from "@/lib/server/database";
 import { withoutNul } from "@/lib/server/nul-character";
 import { connectors, shopeeApiConfig } from "@/lib/server/marketplaces";
 import { enqueueWebhookEvent } from "@/lib/server/queues";
+import { admitMercadoLivreNotice } from "./mercado-livre-notice-gate.server";
 import { createShopeeRejectionAlert } from "./rejection-alert";
 
 const MAX_BODY_BYTES = 64 * 1024;
@@ -62,6 +63,19 @@ export async function handleWebhook(request: Request, marketplaceParam: string |
 
   if (marketplace.data === "shopee" && verification.event.topic === SHOPEE_IGNORED_TOPIC) {
     return new Response(null, { status: 200 });
+  }
+
+  if (marketplace.data === "mercado_livre") {
+    const gate = await admitMercadoLivreNotice(verification.event.externalShopId);
+    if (gate.kind === "unknown_shop") {
+      // A 200 so Mercado Livre stops retrying; nothing stored or enqueued for a shop not ours.
+      return reply(200, { status: "ignorado" });
+    }
+    if (gate.kind === "rate_limited") {
+      // Still a 200: Mercado Livre turns off an app's topics after too many failed deliveries.
+      logger.warn("webhook.rate_limited", { marketplace: marketplace.data });
+      return reply(200, { status: "limitado" });
+    }
   }
 
   return acknowledgeValidEvent({

@@ -208,6 +208,27 @@ export async function findConnectedStoreById(database: Database, storeConnection
 }
 
 /** Webhooks identify the shop, not the tenant: resolve the connected store across tenants. */
+/**
+ * Whether a marketplace shop is one of ours: connected, or waiting on a reconnection (the worker
+ * still uses those events). Disconnected and manual channels do not count.
+ */
+export async function isKnownMarketplaceShop(
+  database: Database,
+  marketplace: Marketplace,
+  externalShopId: string,
+): Promise<boolean> {
+  const row = await database.query.storeConnections.findFirst({
+    where: and(
+      eq(storeConnections.marketplace, marketplace),
+      eq(storeConnections.externalShopId, externalShopId),
+      inArray(storeConnections.status, ["connected", "expired", "error"]),
+      eq(storeConnections.manual, false),
+    ),
+    columns: { id: true },
+  });
+  return row !== undefined;
+}
+
 export async function findConnectedStoreByShop(
   database: Database,
   marketplace: Marketplace,
