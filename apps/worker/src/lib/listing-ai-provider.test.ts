@@ -82,6 +82,26 @@ describe("description", () => {
   });
 });
 
+describe("title", () => {
+  it("shows the AI every title it must not repeat, not only the first twenty", async () => {
+    const avoidTitles = Array.from({ length: 25 }, (_, index) => `Tênis Corrida Modelo ${index}`);
+    const { provider, fetchImplementation } = providerAnswering("Tênis para Corrida Leve", "");
+
+    await provider.title({
+      sourceTitle: "Tênis de Corrida",
+      brand: null,
+      grouped: false,
+      avoidTitles,
+      approach: "Start with the product type.",
+    });
+
+    const init = fetchImplementation.mock.calls[0]?.[1];
+    const body = JSON.parse(typeof init?.body === "string" ? init.body : "");
+    const userMessage = JSON.parse(body.messages[1].content);
+    expect(userMessage.avoidTitles).toEqual(avoidTitles);
+  });
+});
+
 describe("photoPrompt", () => {
   it("puts the cover on plain white seen from the front", () => {
     const prompt = photoPrompt({ angle: "front", whiteBackground: true });

@@ -402,7 +402,6 @@ export interface TitleRequest {
 }
 
 const TITLE_MAX_OUTPUT_TOKENS = 200;
-const MAX_TITLES_TO_AVOID = 20;
 
 function titleInstruction(request: TitleRequest): string {
   const grouped = request.grouped
@@ -444,7 +443,7 @@ async function generateTitle(
           content: JSON.stringify({
             supplierTitle: request.sourceTitle,
             brand: request.brand,
-            avoidTitles: request.avoidTitles.slice(0, MAX_TITLES_TO_AVOID),
+            avoidTitles: request.avoidTitles,
           }),
         },
       ],
