@@ -222,6 +222,14 @@ function sanitizeObject(value: object, depth: number): Record<string, unknown> {
   return Object.fromEntries(entries);
 }
 
+/**
+ * The capture-time redaction again (sensitive field names, e-mails, CPF/CNPJ, tokens, URL query
+ * strings), for stored rows leaving the site: rows saved before a rule existed are cleaned too.
+ */
+export function redactProblemContext(context: Record<string, unknown>): Record<string, unknown> {
+  return sanitizeObject(context, 0);
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
