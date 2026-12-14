@@ -19,7 +19,8 @@ const buttonVariants = cva(
         ghost:
           "text-muted-foreground hover:bg-muted hover:text-foreground aria-expanded:bg-muted aria-expanded:text-foreground",
         destructive:
-          "bg-destructive/10 text-destructive hover:bg-destructive/15 focus-visible:outline-destructive dark:bg-destructive/20 dark:text-red-300 dark:hover:bg-destructive/25",
+          // On hover the fill darkens, so the light-theme text darkens with it to keep 4.5:1.
+          "bg-destructive/10 text-destructive hover:bg-destructive/15 hover:text-[color-mix(in_oklch,var(--destructive),black_8%)] focus-visible:outline-destructive dark:bg-destructive/20 dark:text-red-300 dark:hover:bg-destructive/25 dark:hover:text-red-300",
         link: "rounded-md text-brand-text underline-offset-4 hover:underline",
       },
       size: {
