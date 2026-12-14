@@ -789,6 +789,21 @@ describe("findSupplierShipmentsByCode", () => {
     expect(byCode.map((row) => row.id)).toEqual([shipmentId]);
   });
 
+  it("returns the reseller, the buyer and the items so the packer can check the parcel", async () => {
+    const { shipmentId, order } = await forwardedShipment();
+    await setStatus(shipmentId, "ready");
+
+    const [found] = await findSupplierShipmentsByCode(
+      database,
+      supplier.supplierId,
+      order.externalOrderId,
+    );
+
+    expect(found?.shopName).toEqual(expect.any(String));
+    expect(found?.marketplace).toEqual(expect.any(String));
+    expect(found?.items.length).toBeGreaterThan(0);
+  });
+
   it("never finds another supplier's parcel nor one that already left", async () => {
     const foreign = await forwardedShipment({ productId: otherSupplier.productId });
     const sent = await forwardedShipment();

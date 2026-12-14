@@ -6,6 +6,8 @@ import type { SupplierHomeOrderRow } from "@/features/supplier-panel/home/home-t
 import { cn } from "@/lib/utils";
 import { DeadlineIcon, liveUrgency } from "../orders/countdown-badge";
 import { ProblemList, RowAction } from "../orders/order-row-parts";
+import { ParcelItems, ParcelParties } from "../orders/parcel-identity";
+import { displayBuyerName } from "@/features/orders/buyer-name";
 import { HomeListRow, HomePhoto } from "./home-list";
 import { TERM_HINTS } from "@/components/icons/action-icons";
 import { homeDeadlineLines } from "./home-deadline";
@@ -69,6 +71,32 @@ function DeadlineText({ deadline, now }: { deadline: QueueDeadline | null; now: 
   );
 }
 
+/** The closed row's detail: the store mark, where it goes, and who sold and bought it. */
+function OrderRowDetail({ row, units }: { row: SupplierHomeOrderRow; units: number }) {
+  return (
+    <>
+      {/* The row is a button: the legend opens on hover or tap, not as a stop of its own. */}
+      <HintedText
+        label={TERM_HINTS.orderStore}
+        focusable={false}
+        className="shrink-0 self-start pt-0.5"
+      >
+        <MarketplaceMark marketplace={row.marketplace} className="size-4 rounded-[5px]" />
+      </HintedText>
+      <span className="flex min-w-0 flex-col">
+        {/* The order number waits in the open row: the closed one stays short to scan. */}
+        <span className="truncate">
+          {units} un. · {row.destinationCity}, {row.destinationState}
+        </span>
+        <span className="truncate">
+          Revendedor: <span className="font-medium text-foreground">{row.shopName}</span> · Cliente:{" "}
+          {displayBuyerName(row.buyerName, row.marketplace)}
+        </span>
+      </span>
+    </>
+  );
+}
+
 interface HomeOrderRowProps {
   row: SupplierHomeOrderRow;
   now: Date;
@@ -90,6 +118,7 @@ export function HomeOrderRow({
 }: HomeOrderRowProps) {
   const title = orderTitle(row.items);
   const units = unitsOf(row.items);
+  const photo = row.items[0]?.imageUrl ?? row.imageUrl;
   // `RowAction` already offers "Ver pedido" when the parcel has no step left.
   const offersDetails = isPreparationStopped(row) || row.action !== null;
   return (
@@ -97,24 +126,19 @@ export function HomeOrderRow({
       id={row.id}
       expanded={expanded}
       onToggle={onToggle}
-      photo={<HomePhoto imageUrl={row.imageUrl} title={title} quantity={units} />}
+      photo={<HomePhoto imageUrl={photo} title={title} quantity={units} roomy />}
       title={title}
-      detail={
-        <>
-          {/* The row is a button: the legend opens on hover or tap, not as a stop of its own. */}
-          <HintedText label={TERM_HINTS.orderStore} focusable={false} className="shrink-0">
-            <MarketplaceMark marketplace={row.marketplace} className="size-4 rounded-[5px]" />
-          </HintedText>
-          {/* The order number waits in the open row: the closed one stays short to scan. */}
-          <span className="truncate">
-            {units} un. · {row.destinationCity}, {row.destinationState}
-          </span>
-        </>
-      }
+      detail={<OrderRowDetail row={row} units={units} />}
       trailing={<DeadlineText deadline={row.deadline} now={now} />}
     >
-      <HomePhoto imageUrl={row.imageUrl} title={title} large />
+      <HomePhoto imageUrl={photo} title={title} large />
       <div className="min-w-0 flex-1 space-y-3">
+        <ParcelParties
+          shopName={row.shopName}
+          buyerName={row.buyerName}
+          marketplace={row.marketplace}
+        />
+        {row.items.length > 1 ? <ParcelItems items={row.items} /> : null}
         <ProblemList row={row} />
         <div className="flex flex-wrap items-center gap-2">
           <RowAction

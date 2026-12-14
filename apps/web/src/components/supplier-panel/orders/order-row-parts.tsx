@@ -17,7 +17,7 @@ import {
   FULFILLMENT_TONES,
   supplierShipmentStatusLabel,
 } from "@/features/fulfillment/shipment-timeline";
-import { HomePhoto } from "@/components/supplier-panel/home/home-list";
+import { ParcelItems } from "./parcel-identity";
 import { trackingLine } from "@/features/fulfillment/tracking-line";
 import { displayBuyerName } from "@/features/orders/buyer-name";
 import { formatAbsoluteTime } from "@/lib/relative-time";
@@ -33,30 +33,6 @@ import {
   postingDeadline,
 } from "@/features/supplier-panel/orders/posting-deadline";
 import { INVOICE_TONES } from "@/features/fulfillment/invoice-tones";
-
-/** Each item with its photo, name in full, SKU and quantity: the packer picks by sight. */
-function OrderItems({ items }: { items: SupplierOrderRow["items"] }) {
-  if (items.length === 0) {
-    return <p className="text-footnote text-muted-foreground">Sem itens</p>;
-  }
-  return (
-    <ul className="space-y-2 pt-1">
-      {items.map((item, index) => (
-        <li key={`${item.sku}-${index}`} className="flex items-center gap-2.5">
-          <HomePhoto imageUrl={item.imageUrl} title={item.title} quantity={item.quantity} />
-          <span className="min-w-0 text-footnote break-words">
-            <span className="font-medium">
-              {item.quantity}× {item.title}
-            </span>
-            {item.sku === "" ? null : (
-              <span className="block text-caption text-muted-foreground">SKU {item.sku}</span>
-            )}
-          </span>
-        </li>
-      ))}
-    </ul>
-  );
-}
 
 /** The order number, who sold and bought it, the items and where it goes: the row's main text. */
 export function OrderSummary({
@@ -86,7 +62,7 @@ export function OrderSummary({
         </div>
       )}
       <ChannelLine marketplace={row.marketplace} logisticType={row.marketplaceLogisticType} />
-      <OrderItems items={row.items} />
+      <ParcelItems items={row.items} />
       <dl className="space-y-0.5 pt-1 text-footnote">
         <div className="flex gap-1">
           <dt className="shrink-0 text-muted-foreground">Revendedor:</dt>

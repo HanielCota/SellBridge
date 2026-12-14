@@ -149,7 +149,10 @@ function presentRow(row: ShipmentRow, now: Date, photos: ReadonlyMap<string, str
   return { ...row, items, ...entry, problems, labelState };
 }
 /** The first photo of each item's product, by order item id, so the packer can pick by sight. */
-async function itemPhotos(database: Database, rows: readonly ShipmentRow[]) {
+export async function itemPhotos(
+  database: Database,
+  rows: readonly { items: readonly { orderItemId: string }[] }[],
+) {
   const orderItemIds = rows.flatMap((row) => row.items.map((item) => item.orderItemId));
   if (orderItemIds.length === 0) {
     return new Map<string, string>();
