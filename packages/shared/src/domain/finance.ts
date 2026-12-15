@@ -26,6 +26,11 @@ export interface OrderFinanceInput {
    * the stored `unitCostCents` (zero for those items) so a stored row cannot be passed by mistake.
    */
   items: readonly { quantity: number; knownUnitCostCents: Cents | null }[];
+  /**
+   * The payment fee the reseller pays the suppliers on top of the items (15/12/2026): it is part
+   * of what the products cost the reseller. Zero when not given.
+   */
+  payerFeeCents?: Cents;
   adjustments: readonly { type: "refund" | "return" | "commission"; amountCents: Cents }[];
 }
 
@@ -67,7 +72,7 @@ function pendingCostFinance(revenueCents: Cents): OrderFinance {
 
 /**
  * Profit of one order (all values in cents):
- *   revenue − supplier cost − marketplace fee and seller shipping − refunds + supplier commissions
+ *   revenue − supplier cost (payment fee included) − marketplace fee and seller shipping − refunds + supplier commissions
  * SellBridge's fee is not in it: it comes out of the supplier's share when the reseller pays the
  * order (docs/decisions.md, 2026-11-17).
  * Cancelled and returned orders contribute no revenue, cost or fee (the product goes back
@@ -82,9 +87,11 @@ export function computeOrderFinance(input: OrderFinanceInput): OrderFinance {
     return pendingCostFinance(input.totalCents);
   }
   const revenueCents = counted ? input.totalCents : 0;
-  const costCents = counted
-    ? input.items.reduce((total, item) => total + (item.knownUnitCostCents ?? 0) * item.quantity, 0)
-    : 0;
+  const itemsCostCents = input.items.reduce(
+    (total, item) => total + (item.knownUnitCostCents ?? 0) * item.quantity,
+    0,
+  );
+  const costCents = counted ? itemsCostCents + (input.payerFeeCents ?? 0) : 0;
   const feeCents = counted ? input.marketplaceFeeCents + (input.sellerShippingCents ?? 0) : 0;
   const refundCents = sumAdjustments(input, "refund");
   const returnCents = sumAdjustments(input, "return");

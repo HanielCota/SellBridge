@@ -8,14 +8,24 @@ import {
   type OrderFinance,
   type OrderFinanceInput,
 } from "@sellbridge/shared/finance";
-import { eq } from "drizzle-orm";
+import { estimatedPayerFeeCents } from "@sellbridge/shared/payer-fee";
+import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { orderAdjustments, orderItems, orders, storeConnections } from "../schema/index.ts";
+import {
+  orderAdjustments,
+  orderItems,
+  orders,
+  orderShipments,
+  shipmentPayments,
+  storeConnections,
+} from "../schema/index.ts";
+import { standardPayerFeeSql } from "./sql/reseller-payment-fee.ts";
 import { getOrderDetail } from "./order-detail.ts";
 import {
   createTestDatabase,
   createTestSupplierProduct,
   createTestTenants,
+  testAddress,
 } from "../testing/fixtures.ts";
 import {
   exportOrderFinancials,
@@ -187,7 +197,26 @@ function scope(overrides: Partial<ReportScope> = {}): ReportScope {
   };
 }
 
-const expectedFinances = [...ORDERS_A1, ORDER_A2].map((order) => computeOrderFinance(order));
+/**
+ * The order as the report reads it: the reseller's cost carries the payment fee, estimated on the
+ * known items while no parcel was paid (decision of 15/12/2026).
+ */
+function asReported(order: OrderFinanceInput): OrderFinanceInput {
+  const knownCents = order.items.reduce(
+    (total, item) => total + (item.knownUnitCostCents ?? 0) * item.quantity,
+    0,
+  );
+  return { ...order, payerFeeCents: estimatedPayerFeeCents(knownCents) };
+}
+
+/** What the reseller pays for products worth this much, the payment fee inside. */
+function withPayerFee(costCents: number): number {
+  return costCents + estimatedPayerFeeCents(costCents);
+}
+
+const expectedFinances = [...ORDERS_A1, ORDER_A2].map((order) =>
+  computeOrderFinance(asReported(order)),
+);
 function expectedSum(key: Exclude<keyof OrderFinance, "costPending">): number {
   return expectedFinances.reduce((total, finance) => total + finance[key], 0);
 }
@@ -298,7 +327,12 @@ describe("listing preview and financial report", () => {
       });
       const reported = new Map(rows.map((row) => [row.externalOrderId, row.profitCents]));
       for (const [index, sale] of sales.entries()) {
-        expect(reported.get(`PREVIEW-${index}`)).toBe(estimateSale(sale, feeSchedule).profitCents);
+        // The preview prices the product at what the reseller pays for it, the payment fee inside.
+        const preview = estimateSale(
+          { ...sale, costCents: withPayerFee(sale.costCents) },
+          feeSchedule,
+        );
+        expect(reported.get(`PREVIEW-${index}`)).toBe(preview.profitCents);
       }
     } finally {
       await extra.cleanup();
@@ -348,7 +382,7 @@ describe("unknown item cost", () => {
     await extra.cleanup();
   });
 
-  const known = computeOrderFinance(KNOWN_COST);
+  const known = computeOrderFinance(asReported(KNOWN_COST));
 
   it("keeps the revenue whole and the order out of the profit", async () => {
     const summary = await getSalesSummary(database, scope({ tenantId }));
@@ -373,7 +407,7 @@ describe("unknown item cost", () => {
         filters: { search: seed.externalOrderId },
         sort: { field: "orderedAt", direction: "asc" },
       });
-      const expected = computeOrderFinance(seed);
+      const expected = computeOrderFinance(asReported(seed));
       expect(expected.costPending).toBe(seed.status !== "cancelled");
       expect(row).toMatchObject(expected);
     },
@@ -444,7 +478,9 @@ describe("large orders", () => {
     });
 
     const wholesale = scope({ tenantId: tenantB, storeConnectionId: store });
-    expect((await getSalesSummary(database, wholesale)).costCents).toBe(4_000_000_000);
+    expect((await getSalesSummary(database, wholesale)).costCents).toBe(
+      withPayerFee(4_000_000_000),
+    );
     expect((await getTopProducts(database, wholesale, 5))[0]).toMatchObject({
       revenueCents: 6_000_000_000,
     });
@@ -490,6 +526,65 @@ describe("breakdowns", () => {
       imageUrl: "https://cdn.example.com/relatorios-1.jpg",
     });
     expect(top.map((product) => product.title)).not.toContain("Bolsa");
+  });
+});
+
+describe("payment fee in the reseller's cost", () => {
+  it("counts the fee a paid parcel was charged instead of the estimate", async () => {
+    const extra = await createTestTenants(database, 1);
+    const [tenantId] = extra.ids;
+    if (!tenantId) {
+      throw new Error("tenant não criado");
+    }
+    try {
+      const store = await insertStore(tenantId, "Loja que pagou");
+      const orderId = await insertOrder(tenantId, store, {
+        ...ORDER_A2,
+        externalOrderId: "PAID-FEE",
+      });
+      const [shipment] = await database
+        .insert(orderShipments)
+        .values({
+          tenantId,
+          orderId,
+          supplierId: catalog.supplierId,
+          address: testAddress,
+          items: [],
+        })
+        .returning({ id: orderShipments.id });
+      await database.insert(shipmentPayments).values({
+        shipmentId: shipment?.id ?? "",
+        supplierId: catalog.supplierId,
+        provider: "asaas",
+        status: "approved",
+        amountCents: 9000,
+        platformFeeCents: 360,
+        platformFeeBasisPoints: 400,
+        payerFeeCents: 99,
+      });
+
+      const [row] = await exportOrderFinancials(database, scope({ tenantId }), {
+        filters: {},
+        sort: { field: "orderedAt", direction: "asc" },
+      });
+
+      expect(row?.costCents).toBe(9099);
+    } finally {
+      await extra.cleanup();
+    }
+  });
+
+  it("estimates an unpaid parcel's fee exactly as the price screens do", async () => {
+    // From zero to about R$ 5.000,00, 1237 cents apart: low, turning point and high amounts.
+    const rows = await database.execute<{ amount: string; fee: string }>(
+      sql`select a as amount, ${standardPayerFeeSql(sql`a`)} as fee from generate_series(0::bigint, 494800::bigint, 1237::bigint) a`,
+    );
+
+    const mismatches = [...rows].filter(
+      (row) => Number(row.fee) !== estimatedPayerFeeCents(Number(row.amount)),
+    );
+    expect([...rows]).toHaveLength(401);
+    expect(mismatches).toEqual([]);
   });
 });
 
@@ -631,7 +726,7 @@ describe("order financials list", () => {
         items: [{ quantity: 1000, knownUnitCostCents: 3_000_000 }],
       });
       const summary = await getSalesSummary(database, scope({ tenantId }));
-      expect(summary.costCents).toBe(3_000_000_000);
+      expect(summary.costCents).toBe(withPayerFee(3_000_000_000));
     } finally {
       await extra.cleanup();
     }
@@ -678,6 +773,9 @@ describe("month closing: each thing counts in the period it happened", () => {
     items: [{ quantity: 1, knownUnitCostCents: 4000 }],
     adjustments: [],
   };
+  /** R$ 100,00 sold, R$ 40,00 in products with the payment fee inside, R$ 12,00 of fee. */
+  const SALE_COST_CENTS = withPayerFee(4000);
+  const SALE_PROFIT_CENTS = 10_000 - SALE_COST_CENTS - 1200;
   const statementQuery = {
     filters: {},
     sort: { field: "orderedAt", direction: "desc" },
@@ -696,7 +794,11 @@ describe("month closing: each thing counts in the period it happened", () => {
         .where(eq(orders.id, orderId));
       const after = await getSalesSummary(database, scope({ tenantId, range: february }));
 
-      expect(before).toMatchObject({ orders: 1, revenueCents: 10_000, profitCents: 4800 });
+      expect(before).toMatchObject({
+        orders: 1,
+        revenueCents: 10_000,
+        profitCents: SALE_PROFIT_CENTS,
+      });
       expect(after).toEqual(before);
     });
   });
@@ -722,9 +824,9 @@ describe("month closing: each thing counts in the period it happened", () => {
         orders: 0,
         cancelledOrders: 0,
         revenueCents: -10_000,
-        costCents: -4000,
+        costCents: -SALE_COST_CENTS,
         feeCents: -1200,
-        profitCents: -4800,
+        profitCents: -SALE_PROFIT_CENTS,
         reversedEarlierOrders: 1,
         reversedEarlierRevenueCents: 10_000,
         averageTicketCents: null,
@@ -736,7 +838,7 @@ describe("month closing: each thing counts in the period it happened", () => {
           fromEarlierPeriod: true,
           countsAsSale: false,
           revenueCents: -10_000,
-          profitCents: -4800,
+          profitCents: -SALE_PROFIT_CENTS,
           entryDate: new Date("2026-03-03T15:00:00Z"),
         },
       ]);
@@ -800,7 +902,7 @@ describe("month closing: each thing counts in the period it happened", () => {
       expect(februarySummary).toMatchObject({
         revenueCents: 10_000,
         refundCents: 0,
-        profitCents: 4800,
+        profitCents: SALE_PROFIT_CENTS,
       });
       expect(march).toMatchObject({
         orders: 0,

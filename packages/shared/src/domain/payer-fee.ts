@@ -145,3 +145,14 @@ export function resellerPayAmounts(
 export function resellerPriceCents(costCents: number, rates: PaymentFeeRates): number {
   return resellerPayAmounts(costCents, rates).CREDIT_CARD;
 }
+
+/**
+ * The payment fee inside what a reseller pays for products worth this much, by Asaas's standard
+ * prices: the estimate for a parcel not paid yet, which the financial report also uses.
+ *
+ * @param amountCents - The products' price, in cents. A non-negative integer.
+ * @throws {InvalidPayerFeeError} When the amount is negative or not whole cents.
+ */
+export function estimatedPayerFeeCents(amountCents: number): number {
+  return resellerPriceCents(amountCents, STANDARD_ASAAS_FEE_RATES) - amountCents;
+}

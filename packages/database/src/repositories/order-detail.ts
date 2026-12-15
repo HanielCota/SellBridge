@@ -13,6 +13,7 @@ import {
 } from "../schema/index.ts";
 import { sellerShippingOnce } from "./sql/seller-shipping.ts";
 import type { Marketplace } from "./stores.ts";
+import { orderPayerFeeSql } from "./sql/reseller-payment-fee.ts";
 
 type OrderStatus = (typeof orders.$inferSelect)["status"];
 type OrderAdjustmentType = (typeof orderAdjustments.$inferSelect)["type"];
@@ -63,6 +64,11 @@ export interface OrderDetail {
   /** When the order first counted as a sale; null while it never did. */
   paidAt: Date | null;
   deliveredAt: Date | null;
+  /**
+   * The payment fee the reseller pays the suppliers on top of the items: the charged one for a
+   * paid parcel, the standard estimate for one still unpaid.
+   */
+  payerFeeCents: number;
   items: OrderDetailItem[];
   adjustments: OrderDetailAdjustment[];
 }
@@ -83,6 +89,10 @@ async function selectOrder(database: Database, tenantId: string, orderId: string
       orderedAt: orders.orderedAt,
       paidAt: orders.paidAt,
       deliveredAt: orders.deliveredAt,
+      payerFeeCents: orderPayerFeeSql({
+        id: sql`${orders.id}`,
+        tenantId: sql`${orders.tenantId}`,
+      }).mapWith(Number),
     })
     .from(orders)
     .innerJoin(storeConnections, eq(storeConnections.id, orders.storeConnectionId))

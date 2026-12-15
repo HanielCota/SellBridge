@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { Database } from "../client.ts";
 import { isCountedOrder, isUncountedOrder, ORDER_SALE_DATE } from "./sql/counted-orders.ts";
 import { sqlIntegerSchema, timestampOf } from "./sql/raw-values.ts";
+import { orderPayerFeeSql } from "./sql/reseller-payment-fee.ts";
 import { sellerShippingOnce } from "./sql/seller-shipping.ts";
 import { containsPattern } from "./sql/search-pattern.ts";
 import { BUCKET_SQL, type TimeseriesBucket } from "./sql/timeseries-buckets.ts";
@@ -44,11 +45,14 @@ export interface ReportScope {
 const cents = sqlIntegerSchema;
 const count = sqlIntegerSchema;
 
-/** Per order `o`: its items' cost, whether any of them has an unknown cost, and their titles. */
+/**
+ * Per order `o`: its items' cost with the payment fee the reseller pays the suppliers on top (the
+ * price the reseller sees, decision of 15/12/2026), whether any of them has an unknown cost, and their titles.
+ */
 const ORDER_ITEMS_LATERAL = sql`
   left join lateral (
     select
-      sum(i.unit_cost_cents::bigint * i.quantity) as cost,
+      sum(i.unit_cost_cents::bigint * i.quantity) + ${orderPayerFeeSql({ id: sql`o.id`, tenantId: sql`o.tenant_id` })} as cost,
       bool_or(i.supplier_product_id is null) as unknown_cost,
       string_agg(i.title || ' (x' || i.quantity || ')', ', ' order by i.title) as titles
     from order_items i
