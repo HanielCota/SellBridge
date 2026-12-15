@@ -89,8 +89,8 @@ test("só o admin abre os problemas: atendente e revendedor ficam de fora", asyn
   const teamTabs = agent.page.getByRole("region", { name: "Administração" });
   await expect(teamTabs.getByRole("link", { name: /^Chamados/ })).toBeVisible();
   await expect(teamTabs.getByRole("link", { name: "Problemas" })).toHaveCount(0);
-  await expect(teamTabs.getByRole("link", { name: "Claude" })).toHaveCount(0);
-  await agent.page.goto("/admin/claude");
+  await expect(teamTabs.getByRole("link", { name: "Assistentes de IA" })).toHaveCount(0);
+  await agent.page.goto("/admin/assistentes-ia");
   await expect(agent.page).toHaveURL(/\/admin\/chamados/);
   await agent.context.close();
 
@@ -102,11 +102,13 @@ test("só o admin abre os problemas: atendente e revendedor ficam de fora", asyn
   await resellerContext.close();
 });
 
-test("no celular, o endereço e a chave do Claude ficam com altura de toque", async ({ page }) => {
+test("no celular, o endereço e a chave do assistente ficam com altura de toque", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 375, height: 812 });
   await signIn(page, ADMIN_USER);
   // The admin menu sits in a drawer on phones; the route opens directly for an admin.
-  await gotoHydrated(page, "/admin/claude");
+  await gotoHydrated(page, "/admin/assistentes-ia");
   const keyName = `Claude no celular ${RUN}`;
 
   await page.getByRole("button", { name: "Criar chave" }).first().click();
@@ -126,15 +128,17 @@ test("no celular, o endereço e a chave do Claude ficam com altura de toque", as
   await expect(page.getByText("Revogada", { exact: true }).first()).toBeVisible();
 });
 
-test("o admin abre o Claude pelo menu e o clique duplo cria uma chave só", async ({ page }) => {
+test("o admin abre os assistentes de IA pelo menu e o clique duplo cria uma chave só", async ({
+  page,
+}) => {
   await signIn(page, ADMIN_USER);
   await gotoHydrated(page, "/dashboard");
   await enableAdminMode(page);
   await page
     .getByRole("region", { name: "Administração" })
-    .getByRole("link", { name: "Claude" })
+    .getByRole("link", { name: "Assistentes de IA" })
     .click();
-  await expect(page.getByRole("heading", { name: "Conectar ao Claude" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Conectar assistentes de IA" })).toBeVisible();
   const keyName = `Claude do clique duplo ${RUN}`;
 
   await page.getByRole("button", { name: "Criar chave" }).first().click();

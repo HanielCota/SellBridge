@@ -78,7 +78,8 @@ function McpKeyReveal({ secret, connectorUrl }: { secret: string; connectorUrl: 
   return (
     <div className="grid min-w-0 gap-5">
       <OneTimeSecretWarning>
-        Copie a chave agora e cole no Claude. Por segurança, ela não será mostrada de novo.
+        Copie a chave agora e cole no seu assistente de IA. Por segurança, ela não será mostrada de
+        novo.
       </OneTimeSecretWarning>
       <SecretField
         id="mcp-connector-url"
@@ -122,11 +123,13 @@ export function CreateMcpKeyDialog({
         }}
       >
         <DialogHeader>
-          <DialogTitle>{secret === null ? "Nova chave do Claude" : "Chave criada"}</DialogTitle>
+          <DialogTitle>
+            {secret === null ? "Nova chave de assistente de IA" : "Chave criada"}
+          </DialogTitle>
           <DialogDescription>
             {secret === null
-              ? `A chave deixa o Claude ler os Problemas, sem mudar nada. Vale por ${MCP_KEY_VALIDITY_DAYS} dias e para na hora se você revogar.`
-              : "No Claude, adicione um conector personalizado com este endereço, escolha “API key” e cole a chave."}
+              ? `A chave deixa o assistente de IA ler os problemas, os registros e os números, sem mudar nada. Vale por ${MCP_KEY_VALIDITY_DAYS} dias e para na hora se você revogar.`
+              : "Cole o endereço e a chave no seu assistente, seguindo os passos de Como conectar."}
           </DialogDescription>
         </DialogHeader>
         {secret === null ? (

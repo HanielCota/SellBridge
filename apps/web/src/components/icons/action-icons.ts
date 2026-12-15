@@ -254,9 +254,9 @@ export const ACTION_ICONS = {
     icon: SettingsIcon,
     hint: "A taxa do SellBridge nos pagamentos aos fornecedores",
   },
-  claudeConnector: {
+  aiAssistantsConnector: {
     icon: StarsIcon,
-    hint: "Chaves para o Claude da equipe ler os problemas e os números do SellBridge",
+    hint: "Chaves para o assistente de IA da equipe ler os problemas e os números do SellBridge",
   },
   aiCosts: {
     icon: HandMoneyIcon,
@@ -456,7 +456,7 @@ export const NAV_TAB_ICONS: Readonly<Record<string, ActionIconName>> = {
   "/admin/auditoria": "audit",
   "/admin/problemas": "problems",
   "/admin/configuracoes": "platformSettings",
-  "/admin/claude": "claudeConnector",
+  "/admin/assistentes-ia": "aiAssistantsConnector",
   "/admin/conferencia-taxa": "platformFeeCheck",
   "/admin/custos-ia": "aiCosts",
   "/desenvolvedor": "developerKeys",

@@ -15,7 +15,7 @@ export function RevokeMcpKeyDialog({
       open={mcpKey !== null}
       onOpenChange={(open) => (open ? undefined : onClose())}
       title={`Revogar a chave “${mcpKey?.name ?? ""}”?`}
-      description="O Claude que usa esta chave para de ler os Problemas na hora, e isso não pode ser desfeito. Para voltar, crie uma chave nova e troque no Claude."
+      description="O assistente de IA que usa esta chave para de ler os dados do SellBridge na hora, e isso não pode ser desfeito. Para voltar, crie uma chave nova e troque no assistente."
       confirmLabel="Revogar chave"
       pendingLabel="Revogando…"
       destructive

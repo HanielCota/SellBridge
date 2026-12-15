@@ -35,16 +35,20 @@ function refusal(status: number, message: string, headers: Record<string, string
 }
 
 function missingKey(): Response {
-  return refusal(401, "Envie a chave do Claude no cabeçalho Authorization: Bearer sb_mcp_...", {
-    "www-authenticate": REALM,
-  });
+  return refusal(
+    401,
+    "Envie a chave do assistente de IA no cabeçalho Authorization: Bearer sb_mcp_...",
+    {
+      "www-authenticate": REALM,
+    },
+  );
 }
 
 /** One answer for unknown, revoked, expired and no-longer-admin keys: it never says which. */
 function invalidKey(): Response {
   return refusal(
     401,
-    "Chave do Claude inválida, revogada ou vencida. Crie outra em Admin › Claude.",
+    "Chave do assistente de IA inválida, revogada ou vencida. Crie outra em Admin › Assistentes de IA.",
     { "www-authenticate": `${REALM}, error="invalid_token"` },
   );
 }
@@ -111,7 +115,7 @@ async function authorize(
   return key;
 }
 
-/** `/api/mcp`: the team's Claude reads the admin pages with a key; nothing here writes. */
+/** `/api/mcp`: the team's AI assistant reads the admin pages with a key; nothing here writes. */
 export function createMcpEndpoint(dependencies: McpEndpointDependencies) {
   const handler = createAdminMcpHandler(dependencies.sources);
   const clock = dependencies.now ?? (() => new Date());

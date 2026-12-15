@@ -25,7 +25,7 @@ export function useRevokeMcpKey(onDone: () => void) {
   return useMutation({
     mutationFn: (adminMcpKeyId: string) => revokeMcpKeyFn({ data: { adminMcpKeyId } }),
     onSuccess: async () => {
-      toast.success("Chave revogada. O Claude que a usava já não consegue ler os Problemas.");
+      toast.success("Chave revogada. O assistente que a usava já não consegue ler os dados.");
       await queryClient.invalidateQueries({ queryKey: MCP_KEYS_QUERY_KEY });
       onDone();
     },
