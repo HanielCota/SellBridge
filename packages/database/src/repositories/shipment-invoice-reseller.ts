@@ -1,7 +1,10 @@
-import type { ResellerRegistration } from "@sellbridge/shared/supplier-invoice";
-import { eq } from "drizzle-orm";
+import {
+  RESELLER_REGISTRATION_MISSING_PROBLEM,
+  type ResellerRegistration,
+} from "@sellbridge/shared/supplier-invoice";
+import { and, eq, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
-import { tenantProfile } from "../schema/index.ts";
+import { orderShipments, shipmentInvoices, tenantProfile } from "../schema/index.ts";
 
 const UNREGISTERED: ResellerRegistration = { fullName: null, cpf: null, address: null };
 
@@ -19,4 +22,35 @@ export async function loadInvoiceReseller(
     .from(tenantProfile)
     .where(eq(tenantProfile.tenantId, tenantId));
   return row ?? UNREGISTERED;
+}
+
+/** The same test as `resellerInvoiceRecipient`, so a note sent back does not stop again. */
+const resellerRegistered = sql`exists (
+  select 1 from ${orderShipments}
+  join ${tenantProfile} on ${tenantProfile.tenantId} = ${orderShipments.tenantId}
+  where ${orderShipments.id} = ${shipmentInvoices.shipmentId}
+    and btrim(${tenantProfile.fullName}) <> ''
+    and length(regexp_replace(${tenantProfile.cpf}, '\\D', '', 'g')) = 11
+    and ${tenantProfile.billingAddress} is not null
+)`;
+
+/**
+ * Sends back to the job the direct notes that waited for the reseller's registration, once its
+ * name, CPF and address are all there, whatever screen saved them. Returns how many went back.
+ */
+export async function requeueNotesAwaitingReseller(database: Database): Promise<number> {
+  const requeued = await database
+    .update(shipmentInvoices)
+    .set({ status: "queued", problem: null, attempts: 0, nextAttemptAt: new Date() })
+    .where(
+      and(
+        eq(shipmentInvoices.kind, "direct"),
+        eq(shipmentInvoices.status, "attention"),
+        // The stop is told apart by its text, which the job saved as the note's problem.
+        eq(shipmentInvoices.problem, RESELLER_REGISTRATION_MISSING_PROBLEM),
+        resellerRegistered,
+      ),
+    )
+    .returning({ id: shipmentInvoices.id });
+  return requeued.length;
 }

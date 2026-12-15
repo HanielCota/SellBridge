@@ -266,6 +266,25 @@ describe("erp invoice issue", () => {
     expect(bling).not.toHaveBeenCalled();
   });
 
+  it("sends the waiting note on its own once the reseller registers its CPF", async () => {
+    const { shipmentId, sku, tenantId } = await scenario();
+    const setCpf = async (cpf: string | null) =>
+      database
+        .update(schema.tenantProfile)
+        .set({ cpf })
+        .where(eq(schema.tenantProfile.tenantId, tenantId));
+    const bling = fakeBling({ sku });
+    await setCpf(null);
+    await processor(bling)();
+    const waiting = await invoiceOf(shipmentId);
+
+    await setCpf(TEST_RESELLER_CPF);
+    await processor(bling)();
+
+    expect(waiting?.status).toBe("attention");
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", problem: null });
+  });
+
   it("leaves a note to the run already working on it, even after its lease ran out", async () => {
     const { sku } = await scenario();
     const bling = fakeBling({ sku });

@@ -124,32 +124,15 @@ describe("nextResellerSetupNotice", () => {
     expect(resellerNotice(null)).toBeNull();
   });
 
-  it("asks nothing of a reseller selling with a CPF", () => {
-    expect(resellerNotice({ company: null, address: null })).toBeNull();
-  });
+  it("asks a reseller selling with a CPF for its address, on the data step", () => {
+    const notice = nextResellerSetupNotice({ holder: { address: null } });
 
-  it("asks a company for its address first, on the data step", () => {
-    const notice = nextResellerSetupNotice({
-      holder: { company: { stateRegistration: null }, address: null },
-    });
-
-    expect(notice?.key).toBe("company-address");
+    expect(notice?.key).toBe("reseller-address");
     expect(notice?.target).toEqual({ kind: "page", page: "company-data" });
   });
 
-  it("asks a company for its state registration once the address is there", () => {
-    expect(resellerNotice({ company: { stateRegistration: null }, address: ADDRESS })).toBe(
-      "company-state-registration",
-    );
-  });
-
-  it("clears once the company data is complete, an exempt company included", () => {
-    expect(
-      resellerNotice({ company: { stateRegistration: "110042490114" }, address: ADDRESS }),
-    ).toBeNull();
-    expect(
-      resellerNotice({ company: { stateRegistration: "ISENTO" }, address: ADDRESS }),
-    ).toBeNull();
+  it("clears once the address is there", () => {
+    expect(resellerNotice({ address: ADDRESS })).toBeNull();
   });
 });
 
@@ -162,8 +145,7 @@ describe("phoneAction", () => {
     nextSupplierSetupNotice({ ...SUPPLIER_READY, products: 0, submittedProducts: 0 }),
     nextSupplierSetupNotice({ ...SUPPLIER_READY, submittedProducts: 0 }),
     nextSupplierSetupNotice({ ...SUPPLIER_READY, onBehalfInvoiceOff: true }),
-    nextResellerSetupNotice({ holder: { company: { stateRegistration: null }, address: null } }),
-    nextResellerSetupNotice({ holder: { company: { stateRegistration: null }, address: ADDRESS } }),
+    nextResellerSetupNotice({ holder: { address: null } }),
   ];
 
   it("is part of what the link reads aloud, so voice control finds it", () => {
