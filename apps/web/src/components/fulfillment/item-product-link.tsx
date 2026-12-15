@@ -1,7 +1,7 @@
 import { LayersIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { formatCents } from "@sellbridge/shared/money";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
 import { SearchInput } from "@/components/data/search-input";
@@ -9,13 +9,15 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { adProductSearch } from "@/features/fulfillment/ad-product-search";
 import { linkOrderItemFn } from "@/features/fulfillment/listing-link.functions";
+import { nextProductPage } from "@/features/manual-sales/manual-sale-product-pages";
 import { searchManualSaleProductsFn } from "@/features/manual-sales/manual-sale.functions";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { errorMessage } from "@/lib/errors";
 
 const SEARCH_DELAY_MILLISECONDS = 250;
 
-type FoundProduct = Awaited<ReturnType<typeof searchManualSaleProductsFn>>["items"][number];
+type ProductPage = Awaited<ReturnType<typeof searchManualSaleProductsFn>>;
+export type FoundProduct = ProductPage["items"][number];
 
 export interface LinkableItem {
   id: string;
@@ -120,10 +122,14 @@ function ProductPicker({
 }) {
   const [search, setSearch] = useState(() => adProductSearch(adTitle));
   const query = useDebouncedValue(search.trim(), SEARCH_DELAY_MILLISECONDS);
-  const results = useQuery({
+  const results = useInfiniteQuery({
     queryKey: ["manual-sale-products", query],
-    queryFn: async () => (await searchManualSaleProductsFn({ data: { query, page: 1 } })).items,
+    queryFn: ({ pageParam }) => searchManualSaleProductsFn({ data: { query, page: pageParam } }),
+    initialPageParam: 1,
+    getNextPageParam: (last: ProductPage) => nextProductPage(last),
   });
+  const products = results.data?.pages.flatMap((page) => page.items);
+  const total = results.data?.pages[0]?.total ?? 0;
   return (
     <>
       <div className="grid gap-1">
@@ -139,7 +145,16 @@ function ProductPicker({
         value={search}
         onValueChange={setSearch}
       />
-      <PickerResults products={results.data} loading={results.isPending} onChoose={onChoose} />
+      <PickerResults
+        products={products}
+        loading={results.isPending}
+        onChoose={onChoose}
+        more={{
+          left: results.hasNextPage && products !== undefined ? total - products.length : 0,
+          loading: results.isFetchingNextPage,
+          onLoad: () => void results.fetchNextPage(),
+        }}
+      />
       <Button type="button" variant="ghost" className="justify-self-start" onClick={onCancel}>
         Cancelar
       </Button>
@@ -147,14 +162,16 @@ function ProductPicker({
   );
 }
 
-function PickerResults({
+export function PickerResults({
   products,
   loading,
   onChoose,
+  more,
 }: {
   products: FoundProduct[] | undefined;
   loading: boolean;
   onChoose: (product: FoundProduct) => void;
+  more: MoreProducts;
 }) {
   if (loading || products === undefined) {
     return <Skeleton className="h-28 w-full rounded-xl" />;
@@ -167,31 +184,53 @@ function PickerResults({
     );
   }
   return (
-    <ul aria-label="Produtos encontrados" className="divide-y rounded-xl border border-border">
-      {products.map((product) => (
-        <li key={product.id} className="flex items-center gap-3 px-3 py-2.5">
-          <ProductPhoto imageUrl={product.imageUrl} />
-          <span className="min-w-0 flex-1">
-            <span className="line-clamp-2 block text-sm font-medium break-words">
-              {product.title}
+    <div className="grid gap-2">
+      <ul aria-label="Produtos encontrados" className="divide-y rounded-xl border border-border">
+        {products.map((product) => (
+          <li key={product.id} className="flex items-center gap-3 px-3 py-2.5">
+            <ProductPhoto imageUrl={product.imageUrl} />
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 block text-sm font-medium break-words">
+                {product.title}
+              </span>
+              <span className="block text-footnote break-words text-muted-foreground">
+                {product.supplierName} · código {product.sku} · {stockLabel(product.stock)} · você
+                paga {formatCents(product.costCents)}
+              </span>
             </span>
-            <span className="block text-footnote break-words text-muted-foreground">
-              {product.supplierName} · código {product.sku} · {stockLabel(product.stock)} · você
-              paga {formatCents(product.costCents)}
-            </span>
-          </span>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => onChoose(product)}
-            aria-label={`Escolher ${product.title}, código ${product.sku}`}
-          >
-            Escolher
-          </Button>
-        </li>
-      ))}
-    </ul>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => onChoose(product)}
+              aria-label={`Escolher ${product.title}, código ${product.sku}`}
+            >
+              Escolher
+            </Button>
+          </li>
+        ))}
+      </ul>
+      <MoreProductsButton more={more} />
+    </div>
+  );
+}
+
+type MoreProducts = { left: number; loading: boolean; onLoad: () => void };
+
+function MoreProductsButton({ more }: { more: MoreProducts }) {
+  if (more.left <= 0) {
+    return null;
+  }
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      className="w-full"
+      disabled={more.loading}
+      onClick={more.onLoad}
+    >
+      {more.loading ? "Carregando…" : `Ver mais produtos (faltam ${more.left})`}
+    </Button>
   );
 }
 
