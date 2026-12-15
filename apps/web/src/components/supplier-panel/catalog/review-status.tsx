@@ -36,9 +36,9 @@ export function ProductStatus({ product }: { product: SupplierPanelProduct }) {
 }
 
 const TIER_TONES: Readonly<Record<CompletenessTier, string>> = {
-  blocked: "bg-destructive/10 text-destructive dark:bg-destructive/20",
-  pending_on_sale: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
-  improvable: "bg-amber-500/10 text-amber-700 dark:text-amber-400",
+  blocked: "bg-destructive/10 text-red-800 dark:bg-destructive/20 dark:text-red-300",
+  pending_on_sale: "bg-amber-500/10 text-amber-800 dark:text-amber-400",
+  improvable: "bg-amber-500/10 text-amber-800 dark:text-amber-400",
   complete: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400",
 };
 
@@ -72,7 +72,7 @@ export function CompletenessBadge({
         )}
       >
         <span className="whitespace-nowrap">{score}%</span>
-        <span className="font-normal opacity-80">· {completenessLabel(tier, blocking)}</span>
+        <span className="font-normal">· {completenessLabel(tier, blocking)}</span>
       </span>
     </HintedText>
   );
