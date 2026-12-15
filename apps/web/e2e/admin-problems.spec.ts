@@ -89,6 +89,9 @@ test("só o admin abre os problemas: atendente e revendedor ficam de fora", asyn
   const teamTabs = agent.page.getByRole("region", { name: "Administração" });
   await expect(teamTabs.getByRole("link", { name: /^Chamados/ })).toBeVisible();
   await expect(teamTabs.getByRole("link", { name: "Problemas" })).toHaveCount(0);
+  await expect(teamTabs.getByRole("link", { name: "Claude" })).toHaveCount(0);
+  await agent.page.goto("/admin/claude");
+  await expect(agent.page).toHaveURL(/\/admin\/chamados/);
   await agent.context.close();
 
   const resellerContext = await browser.newContext({ locale: "pt-BR" });
@@ -118,6 +121,31 @@ test("no celular, o endereço e a chave do Claude ficam com altura de toque", as
   expect(keyBox?.height).toBeGreaterThanOrEqual(44);
 
   await created.getByRole("button", { name: "Já colei a chave" }).click();
+  await page.getByRole("button", { name: `Revogar a chave ${keyName}` }).click();
+  await page.getByRole("button", { name: "Revogar chave" }).click();
+  await expect(page.getByText("Revogada", { exact: true }).first()).toBeVisible();
+});
+
+test("o admin abre o Claude pelo menu e o clique duplo cria uma chave só", async ({ page }) => {
+  await signIn(page, ADMIN_USER);
+  await gotoHydrated(page, "/dashboard");
+  await enableAdminMode(page);
+  await page
+    .getByRole("region", { name: "Administração" })
+    .getByRole("link", { name: "Claude" })
+    .click();
+  await expect(page.getByRole("heading", { name: "Conectar ao Claude" })).toBeVisible();
+  const keyName = `Claude do clique duplo ${RUN}`;
+
+  await page.getByRole("button", { name: "Criar chave" }).first().click();
+  await page.getByLabel("Nome da chave").fill(keyName);
+  await page.getByRole("dialog").getByRole("button", { name: "Criar chave" }).dblclick();
+  await page
+    .getByRole("dialog", { name: "Chave criada" })
+    .getByRole("button", { name: "Já colei a chave" })
+    .click();
+
+  await expect(page.getByText(keyName, { exact: true })).toHaveCount(1);
   await page.getByRole("button", { name: `Revogar a chave ${keyName}` }).click();
   await page.getByRole("button", { name: "Revogar chave" }).click();
   await expect(page.getByText("Revogada", { exact: true }).first()).toBeVisible();

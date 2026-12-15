@@ -1,5 +1,6 @@
+import { hasStaffPermission } from "@sellbridge/shared/staff-access";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useState } from "react";
 import { AdminPage, AdminPanel } from "@/components/admin-console";
 import { CreateMcpKeyDialog } from "@/components/admin-claude/create-mcp-key-dialog";
@@ -18,6 +19,12 @@ import { errorMessage } from "@/lib/errors";
 import { prefetchOnServer } from "@/lib/prefetch";
 
 export const Route = createFileRoute("/_app/admin/claude")({
+  // The same rule as the keys' server functions: roles without `audit.view` never see the page.
+  beforeLoad: ({ context }) => {
+    if (!hasStaffPermission(context.session.user.role, "audit.view")) {
+      throw redirect({ to: "/admin/chamados" });
+    }
+  },
   loader: ({ context }) => prefetchOnServer(context.queryClient, mcpKeysQueryOptions()),
   head: () => ({ meta: [{ title: "Conectar ao Claude (equipe) | SellBridge" }] }),
   component: ClaudeConnectorPage,
