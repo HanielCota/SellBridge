@@ -272,7 +272,8 @@ function DefaultsFields({ values, errors, onChange }: BrandFiscalCardProps) {
 }
 
 const INVOICE_MODEL_DESCRIPTIONS: Readonly<Record<InvoiceModel, string>> = {
-  direct: "Você emite uma nota de venda para quem comprou no marketplace.",
+  direct:
+    "No nome do revendedor, com o nome, o CPF e o endereço do cadastro dele, puxados sozinhos. O endereço de quem comprou vai escrito na nota, e a etiqueta do marketplace leva a caixa até lá.",
   on_behalf:
     "O revendedor que vende como empresa emite a nota de venda para o comprador. Você emite, pelo seu Bling, a remessa, que vai na caixa, e a venda para o revendedor. Quem vende como pessoa física continua com a nota direta.",
 };
@@ -322,7 +323,20 @@ function InvoiceModelFields(props: BrandFiscalCardProps) {
   );
 }
 
+/** With one model left (venda à ordem set aside on 15/12/2026), Marca only says how the note goes. */
+function InvoiceModelStatement() {
+  return (
+    <div className="grid gap-1">
+      <h3 className="text-sm font-semibold">Como sai a nota</h3>
+      <p className="text-sm text-muted-foreground">{INVOICE_MODEL_DESCRIPTIONS.direct}</p>
+    </div>
+  );
+}
+
 function InvoiceModelChoice({ values, onChange }: BrandFiscalCardProps) {
+  if (AVAILABLE_INVOICE_MODELS.length === 1) {
+    return <InvoiceModelStatement />;
+  }
   return (
     <fieldset className="grid gap-3 sm:grid-cols-2">
       <legend className="mb-1 text-sm font-semibold">Como sai a nota</legend>

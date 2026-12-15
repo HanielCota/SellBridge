@@ -1,9 +1,6 @@
 import { schema } from "@sellbridge/database";
 import { queueNewShipmentInvoices, upsertErpConnection } from "@sellbridge/database/repositories";
-import {
-  createInvoiceScenario,
-  TEST_RESELLER_CPF,
-} from "@sellbridge/database/testing/shipment-invoice";
+import { createInvoiceScenario } from "@sellbridge/database/testing/shipment-invoice";
 import type { BuyerBilling } from "@sellbridge/marketplaces";
 import { problemsLoggedBy } from "@sellbridge/shared/problem-capture-testing";
 import {
@@ -230,7 +227,7 @@ afterAll(async () => {
 
 describe("erp invoice issue", () => {
   it("creates the sale order and the NF-e in Bling, sends it and stores the authorized note", async () => {
-    const { shipmentId, sku, externalOrderId } = await scenario();
+    const { shipmentId, sku, externalOrderId, resellerCpf } = await scenario();
     const bling = fakeBling({ sku });
 
     await processor(bling)();
@@ -259,21 +256,21 @@ describe("erp invoice issue", () => {
     expect(sentBody(contactCall)).toMatchObject({
       nome: "Revenda Teste",
       tipo: "F",
-      numeroDocumento: TEST_RESELLER_CPF,
+      numeroDocumento: resellerCpf,
       indicadorIe: 9,
       endereco: { geral: { endereco: "Avenida Afonso Pena", uf: "MG", cep: "30130010" } },
     });
   });
 
   it("makes the note out to the reseller when the sales channel hides the buyer's CPF", async () => {
-    const { shipmentId, sku } = await scenario({ marketplace: "shopee" });
+    const { shipmentId, sku, resellerCpf } = await scenario({ marketplace: "shopee" });
     const bling = fakeBling({ sku });
 
     await processor(bling, { billing: null })();
 
     expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", problem: null });
     const [contactCall] = callsTo(bling, "POST /Api/v3/contatos");
-    expect(sentBody(contactCall)).toMatchObject({ numeroDocumento: TEST_RESELLER_CPF });
+    expect(sentBody(contactCall)).toMatchObject({ numeroDocumento: resellerCpf });
   });
 
   it("waits, in the supplier's words, while the reseller has not registered its CPF", async () => {
@@ -294,7 +291,7 @@ describe("erp invoice issue", () => {
   });
 
   it("sends the waiting note on its own once the reseller registers its CPF", async () => {
-    const { shipmentId, sku, tenantId } = await scenario();
+    const { shipmentId, sku, tenantId, resellerCpf } = await scenario();
     const setCpf = async (cpf: string | null) =>
       database
         .update(schema.tenantProfile)
@@ -305,7 +302,7 @@ describe("erp invoice issue", () => {
     await processor(bling)();
     const waiting = await invoiceOf(shipmentId);
 
-    await setCpf(TEST_RESELLER_CPF);
+    await setCpf(resellerCpf);
     await processor(bling)();
 
     expect(waiting?.status).toBe("attention");

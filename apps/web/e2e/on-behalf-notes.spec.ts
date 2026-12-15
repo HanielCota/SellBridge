@@ -133,7 +133,8 @@ async function onBehalfParcel(page: Parameters<typeof accounts.signUp>[0], name:
   return { supplierId, parcel: await insertParcel(supplierId, product.id) };
 }
 
-test("o fornecedor liga a venda à ordem em Marca e salva as naturezas do Bling", async ({
+// Venda à ordem is set aside (14/12/2026): Marca only says the note goes to the reseller.
+test("Marca diz que a nota sai no nome do revendedor, sem oferecer a venda à ordem", async ({
   page,
 }) => {
   const email = await accounts.signUp(page, `Ateliê Ordem ${RUN}`);
@@ -141,25 +142,13 @@ test("o fornecedor liga a venda à ordem em Marca e salva as naturezas do Bling"
   await connectBling(supplierId);
 
   await gotoHydrated(page, "/fornecedor/painel/marca?secao=nota-fiscal");
-  await page.getByRole("radio", { name: /Venda à ordem/ }).check();
-  const bling = page.getByRole("region", { name: "Naturezas de operação no Bling" });
-  await expect(bling.getByLabel("Natureza da remessa (a nota que vai na caixa)")).toHaveText(
-    "Remessa por conta e ordem de terceiros",
-  );
-  await expect(bling.getByLabel("Natureza da venda para o revendedor")).toHaveText("Venda à ordem");
-  await bling.getByRole("button", { name: "Salvar naturezas" }).click();
 
-  await expect(bling.getByText("Naturezas salvas")).toBeVisible();
-  await expect(page.getByLabel("Remessa · outro estado")).toHaveValue("6923");
-  await expect(page.getByLabel("Venda ao revendedor · dentro do estado")).toHaveValue("5119");
-  const [saved] = await database
-    .select({
-      shipment: supplierErpConnections.onBehalfShipmentOperationId,
-      sale: supplierErpConnections.onBehalfSaleOperationId,
-    })
-    .from(supplierErpConnections)
-    .where(eq(supplierErpConnections.supplierId, supplierId));
-  expect(saved).toEqual({ shipment: 502, sale: 503 });
+  await expect(page.getByRole("heading", { name: "Como sai a nota" })).toBeVisible();
+  await expect(
+    page.getByText(/No nome do revendedor, com o nome, o CPF e o endereço/),
+  ).toBeVisible();
+  await expect(page.getByRole("radio", { name: /Venda à ordem/ })).toHaveCount(0);
+  await expect(page.getByText("Confira como sai a sua nota")).toHaveCount(0);
 });
 
 test("o fornecedor espera a nota do revendedor e depois vê a remessa e a venda", async ({

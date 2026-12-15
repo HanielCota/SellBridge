@@ -11,7 +11,8 @@ import type { OnBehalfCfops, SupplierTaxDefaults } from "./supplier-fiscal.ts";
 
 /**
  * How the sale is invoiced ("Como sai a nota"):
- * - direct: one sale NF-e from the supplier straight to the marketplace buyer (model A);
+ * - direct: one sale NF-e from the supplier, made out to the reseller since 14/12/2026 (before, to
+ *   the marketplace buyer);
  * - on_behalf: "venda à ordem", three notes with the reseller in the middle (model B). A reseller
  *   who sells with a CPF stays on the direct note (decision of 18/11/2026).
  */
@@ -24,8 +25,11 @@ export const INVOICE_MODEL_LABELS: Readonly<Record<InvoiceModel, string>> = {
   on_behalf: "Venda à ordem",
 };
 
-/** Models the supplier can pick on the brand screen; the others are shown as coming soon. */
-export const AVAILABLE_INVOICE_MODELS: readonly InvoiceModel[] = ["direct", "on_behalf"];
+/**
+ * Models the supplier can pick on the brand screen. Venda à ordem is set aside while every note
+ * goes to the reseller, with its CPF (decision of 14/12/2026); its code and settings stay.
+ */
+export const AVAILABLE_INVOICE_MODELS: readonly InvoiceModel[] = ["direct"];
 
 /**
  * The notes a supplier's ERP issues for one parcel:
