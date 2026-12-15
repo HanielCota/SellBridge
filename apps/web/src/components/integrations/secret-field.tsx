@@ -67,7 +67,7 @@ export function CodeSnippet({
         <p id={titleId} className="text-sm font-medium">
           {title}
         </p>
-        <CopyButton value={code} label={copyLabel} />
+        <CopyButton value={code} label={copyLabel} className="max-sm:h-11" />
       </div>
       <pre
         aria-labelledby={titleId}
