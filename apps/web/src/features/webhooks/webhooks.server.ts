@@ -1,4 +1,8 @@
-import { recordWebhookEvent, type RecordWebhookInput } from "@sellbridge/database/repositories";
+import {
+  isKnownMarketplaceShop,
+  recordWebhookEvent,
+  type RecordWebhookInput,
+} from "@sellbridge/database/repositories";
 import { SHOPEE_IGNORED_TOPIC } from "@sellbridge/marketplaces";
 import { withDeadline } from "@sellbridge/shared/deadline";
 import { hasLoneSurrogate, parseJsonText, readTextWithin } from "@sellbridge/shared/http-body";
@@ -8,14 +12,13 @@ import { database } from "@/lib/server/database";
 import { withoutNul } from "@/lib/server/nul-character";
 import { connectors, shopeeApiConfig } from "@/lib/server/marketplaces";
 import { enqueueWebhookEvent } from "@/lib/server/queues";
-import { admitMercadoLivreNotice } from "./mercado-livre-notice-gate.server";
+import { canEnqueueMercadoLivreNotice } from "./mercado-livre-notice-gate.server";
 import { createShopeeRejectionAlert } from "./rejection-alert";
 
 const MAX_BODY_BYTES = 64 * 1024;
 /**
- * Mercado Livre wants the 200 within 500 ms. While Redis is down the enqueue would hang on
- * ioredis retries, so it gets a deadline: the event is already stored, and the worker's
- * sweeper enqueues it again if this enqueue never lands.
+ * Mercado Livre wants the 200 within 500 ms. The counter and enqueue share a deadline.
+ * The event is already stored, and the sweeper enqueues it if this attempt never lands.
  */
 const ENQUEUE_DEADLINE_MILLISECONDS = 300;
 const recordShopeeRejection = createShopeeRejectionAlert();
@@ -65,52 +68,63 @@ export async function handleWebhook(request: Request, marketplaceParam: string |
     return new Response(null, { status: 200 });
   }
 
+  let canEnqueue: (() => Promise<boolean>) | undefined;
   if (marketplace.data === "mercado_livre") {
-    const gate = await admitMercadoLivreNotice(verification.event.externalShopId);
-    if (gate.kind === "unknown_shop") {
+    const shopId = verification.event.externalShopId;
+    if (
+      shopId === null ||
+      shopId.trim() === "" ||
+      !(await isKnownMarketplaceShop(database, "mercado_livre", shopId))
+    ) {
       // A 200 so Mercado Livre stops retrying; nothing stored or enqueued for a shop not ours.
       return reply(200, { status: "ignorado" });
     }
-    if (gate.kind === "rate_limited") {
-      // Still a 200: Mercado Livre turns off an app's topics after too many failed deliveries.
-      logger.warn("webhook.rate_limited", { marketplace: marketplace.data });
-      return reply(200, { status: "limitado" });
-    }
+    canEnqueue = () => canEnqueueMercadoLivreNotice(request, shopId);
   }
 
-  return acknowledgeValidEvent({
-    marketplace: marketplace.data,
-    externalEventId: verification.event.externalEventId,
-    topic: verification.event.topic,
-    rawPayload: withoutNul(verification.event.payload),
-    signatureValid: true,
-  });
+  return acknowledgeValidEvent(
+    {
+      marketplace: marketplace.data,
+      externalEventId: verification.event.externalEventId,
+      topic: verification.event.topic,
+      rawPayload: withoutNul(verification.event.payload),
+      signatureValid: true,
+    },
+    canEnqueue,
+  );
 }
 
 /** Logs instead of failing the reply: the stored event is recovered by the worker's sweeper. */
-async function enqueueWithinDeadline(webhookEventId: string): Promise<void> {
+async function enqueueWithinDeadline(
+  webhookEventId: string,
+  canEnqueue?: () => Promise<boolean>,
+): Promise<void> {
+  async function enqueue(): Promise<void> {
+    if (canEnqueue === undefined || (await canEnqueue())) {
+      await enqueueWebhookEvent(webhookEventId);
+    }
+  }
   try {
-    await withDeadline(
-      enqueueWebhookEvent(webhookEventId),
-      ENQUEUE_DEADLINE_MILLISECONDS,
-      "enqueue do webhook",
-    );
+    await withDeadline(enqueue(), ENQUEUE_DEADLINE_MILLISECONDS, "enqueue do webhook");
   } catch (error) {
     logger.error("webhook.enqueue_failed", { webhookEventId, error });
   }
 }
 
 /**
- * Stores a verified event and enqueues it. A duplicate still unprocessed is enqueued again:
- * its first enqueue may have been lost, and the job id keeps a live job from running twice.
+ * Stores a verified event before attempting to enqueue it. Pending duplicates can be enqueued
+ * again if the first attempt was lost, and the job ID keeps a live job from running twice.
  */
-async function acknowledgeValidEvent(input: RecordWebhookInput): Promise<Response> {
+async function acknowledgeValidEvent(
+  input: RecordWebhookInput,
+  canEnqueue?: () => Promise<boolean>,
+): Promise<Response> {
   const recorded = await recordWebhookEvent(database, input);
   if (recorded.status === "duplicate" && !recorded.pending) {
     return acknowledge(input.marketplace, "duplicado");
   }
 
-  await enqueueWithinDeadline(recorded.id);
+  await enqueueWithinDeadline(recorded.id, canEnqueue);
   return acknowledge(input.marketplace, recorded.status === "created" ? "recebido" : "duplicado");
 }
 

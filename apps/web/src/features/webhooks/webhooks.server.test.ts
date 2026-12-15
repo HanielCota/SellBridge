@@ -1,9 +1,11 @@
+import type { RateLimitStore } from "@sellbridge/shared/redis-rate-limit-store";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   recordWebhookEvent: vi.fn<(database: unknown, input: unknown) => Promise<unknown>>(),
   enqueueWebhookEvent: vi.fn<(webhookEventId: string) => Promise<void>>(),
   verifyWebhook: vi.fn<(input: unknown) => Promise<unknown>>(),
+  consumeNoticeQuota: vi.fn<RateLimitStore["consume"]>(),
   isKnownMarketplaceShop:
     vi.fn<(database: unknown, marketplace: string, shopId: string) => Promise<boolean>>(),
 }));
@@ -16,11 +18,17 @@ vi.mock("@/lib/server/marketplaces", () => ({
   },
   shopeeApiConfig: { webhookUrl: "https://sellbridge.test/api/webhooks/shopee" },
 }));
-vi.mock("@/lib/server/environment", () => ({ environment: { BETTER_AUTH_SECRET: "test-secret" } }));
+vi.mock("@/lib/server/environment", () => ({
+  environment: { BETTER_AUTH_SECRET: "test-secret", CLIENT_IP_HEADER: "x-forwarded-for" },
+}));
 vi.mock("@/lib/server/queues", async () => {
   const { createMemoryRateLimitStore } = await import("@/lib/server/auth-rate-limit");
   const store = createMemoryRateLimitStore();
-  return { enqueueWebhookEvent: mocks.enqueueWebhookEvent, sharedRateLimitStore: () => store };
+  mocks.consumeNoticeQuota.mockImplementation((key, rule) => store.consume(key, rule));
+  return {
+    enqueueWebhookEvent: mocks.enqueueWebhookEvent,
+    sharedRateLimitStore: () => ({ consume: mocks.consumeNoticeQuota }),
+  };
 });
 vi.mock("@sellbridge/database/repositories", () => ({
   recordWebhookEvent: mocks.recordWebhookEvent,
@@ -28,12 +36,13 @@ vi.mock("@sellbridge/database/repositories", () => ({
 }));
 
 const { handleWebhook } = await import("./webhooks.server");
-const { MERCADO_LIVRE_NOTICES_PER_SHOP_PER_MINUTE } =
+const { MERCADO_LIVRE_ENQUEUE_LIMIT_PER_MINUTE } =
   await import("./mercado-livre-notice-gate.server");
 
-function notification(): Request {
+function notification(source = "203.0.113.7"): Request {
   return new Request("http://localhost/api/webhooks/mercado_livre", {
     method: "POST",
+    headers: { "x-forwarded-for": source },
     body: JSON.stringify({ id: "evt-1" }),
   });
 }
@@ -62,10 +71,11 @@ describe("handleWebhook", () => {
     expect(delivered).toEqual({ status: 200, body: { status: "ignorado" } });
     expect(mocks.isKnownMarketplaceShop).toHaveBeenCalledWith({}, "mercado_livre", "shop-1");
     expect(mocks.recordWebhookEvent).not.toHaveBeenCalled();
+    expect(mocks.consumeNoticeQuota).not.toHaveBeenCalled();
     expect(mocks.enqueueWebhookEvent).not.toHaveBeenCalled();
   });
 
-  it("drops notices above the per-shop limit while still answering 200", async () => {
+  it("stores a notice above the immediate queue limit for the worker's sweeper", async () => {
     mocks.recordWebhookEvent.mockResolvedValue({ status: "created", id: "busy-event" });
     mocks.verifyWebhook.mockResolvedValue({
       valid: true,
@@ -76,20 +86,23 @@ describe("handleWebhook", () => {
         payload: {},
       },
     });
-    for (let call = 0; call < MERCADO_LIVRE_NOTICES_PER_SHOP_PER_MINUTE; call += 1) {
+    for (let call = 0; call < MERCADO_LIVRE_ENQUEUE_LIMIT_PER_MINUTE; call += 1) {
       await handleWebhook(notification(), "mercado_livre");
     }
     mocks.recordWebhookEvent.mockClear();
+    mocks.enqueueWebhookEvent.mockClear();
 
     const response = await handleWebhook(notification(), "mercado_livre");
 
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ status: "limitado" });
-    expect(mocks.recordWebhookEvent).not.toHaveBeenCalled();
-  });
+    expect(await response.json()).toEqual({ status: "recebido" });
+    expect(mocks.recordWebhookEvent).toHaveBeenCalledOnce();
+    expect(mocks.enqueueWebhookEvent).not.toHaveBeenCalled();
 
-  it("keeps counting each shop on its own", async () => {
-    mocks.recordWebhookEvent.mockResolvedValue({ status: "created", id: "calm-event" });
+    const otherSource = await handleWebhook(notification("203.0.113.8"), "mercado_livre");
+    expect(await otherSource.json()).toEqual({ status: "recebido" });
+    expect(mocks.enqueueWebhookEvent).toHaveBeenCalledOnce();
+
     mocks.verifyWebhook.mockResolvedValue({
       valid: true,
       event: {
@@ -99,8 +112,9 @@ describe("handleWebhook", () => {
         payload: {},
       },
     });
-
-    expect(await deliver()).toEqual({ status: 200, body: { status: "recebido" } });
+    const otherShop = await handleWebhook(notification(), "mercado_livre");
+    expect(await otherShop.json()).toEqual({ status: "recebido" });
+    expect(mocks.enqueueWebhookEvent).toHaveBeenCalledTimes(2);
   });
 
   it("enqueues a new event", async () => {
@@ -143,6 +157,7 @@ describe("handleWebhook", () => {
       pending: false,
     });
     expect(await deliver()).toEqual({ status: 200, body: { status: "duplicado" } });
+    expect(mocks.consumeNoticeQuota).not.toHaveBeenCalled();
     expect(mocks.enqueueWebhookEvent).not.toHaveBeenCalled();
   });
 
@@ -152,6 +167,15 @@ describe("handleWebhook", () => {
     const startedAt = Date.now();
     expect(await deliver()).toEqual({ status: 200, body: { status: "recebido" } });
     expect(Date.now() - startedAt).toBeLessThan(500);
+  });
+
+  it("keeps the stored notice recoverable when its quota check hangs", async () => {
+    mocks.recordWebhookEvent.mockResolvedValue({ status: "created", id: "event-5" });
+    mocks.consumeNoticeQuota.mockReturnValueOnce(new Promise(() => {}));
+
+    expect(await deliver()).toEqual({ status: 200, body: { status: "recebido" } });
+    expect(mocks.recordWebhookEvent).toHaveBeenCalledOnce();
+    expect(mocks.enqueueWebhookEvent).not.toHaveBeenCalled();
   });
 });
 

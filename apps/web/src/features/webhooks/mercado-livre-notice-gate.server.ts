@@ -1,24 +1,15 @@
-import { isKnownMarketplaceShop } from "@sellbridge/database/repositories";
 import type { RateLimitStore } from "@sellbridge/shared/redis-rate-limit-store";
 import {
   createAuthRateLimitStorage,
   createMemoryRateLimitStore,
 } from "@/lib/server/auth-rate-limit";
-import { database } from "@/lib/server/database";
+import { clientAddress } from "@/lib/server/client-address";
 import { environment } from "@/lib/server/environment";
 import { sharedRateLimitStore } from "@/lib/server/queues";
 
-/**
- * Notices per shop per minute, far above what a busy seller receives. One above it is answered
- * with a 200 and dropped; the periodic order, question and shipment checks still read the shop.
- */
-export const MERCADO_LIVRE_NOTICES_PER_SHOP_PER_MINUTE = 600;
+/** Immediate enqueues per source address and shop per minute. */
+export const MERCADO_LIVRE_ENQUEUE_LIMIT_PER_MINUTE = 600;
 const ONE_MINUTE_IN_SECONDS = 60;
-
-export type NoticeGateDecision =
-  | { readonly kind: "accept" }
-  | { readonly kind: "unknown_shop" }
-  | { readonly kind: "rate_limited" };
 
 let shopStore: Pick<RateLimitStore, "consume"> | null = null;
 
@@ -27,7 +18,7 @@ function store(): Pick<RateLimitStore, "consume"> {
     return shopStore;
   }
   shopStore = createAuthRateLimitStorage({
-    shared: sharedRateLimitStore("mercado-livre-notices"),
+    shared: sharedRateLimitStore("mercado-livre-notice-enqueues"),
     fallback: createMemoryRateLimitStore(),
     keySecret: environment.BETTER_AUTH_SECRET,
   });
@@ -35,22 +26,18 @@ function store(): Pick<RateLimitStore, "consume"> {
 }
 
 /**
- * Lets a Mercado Livre notice through only for a shop we know, within the per-shop limit. The
- * notice is still only a prompt: the worker reads the resource again with the store's token.
+ * The payload's shop ID is unsigned. Scope the counter to the address supplied by the
+ * trusted proxy as well, so different sources do not spend each other's allowance.
+ * The event must already be stored: the worker sweeps pending events over the limit.
  */
-export async function admitMercadoLivreNotice(
-  externalShopId: string | null,
-): Promise<NoticeGateDecision> {
-  if (externalShopId === null || externalShopId.trim() === "") {
-    return { kind: "unknown_shop" };
-  }
-  const decision = await store().consume(externalShopId, {
+export async function canEnqueueMercadoLivreNotice(
+  request: Request,
+  externalShopId: string,
+): Promise<boolean> {
+  const source = clientAddress(request, environment.CLIENT_IP_HEADER);
+  const decision = await store().consume(JSON.stringify([source, externalShopId]), {
     window: ONE_MINUTE_IN_SECONDS,
-    max: MERCADO_LIVRE_NOTICES_PER_SHOP_PER_MINUTE,
+    max: MERCADO_LIVRE_ENQUEUE_LIMIT_PER_MINUTE,
   });
-  if (decision.allowed) {
-    const known = await isKnownMarketplaceShop(database, "mercado_livre", externalShopId);
-    return known ? { kind: "accept" } : { kind: "unknown_shop" };
-  }
-  return { kind: "rate_limited" };
+  return decision.allowed;
 }
