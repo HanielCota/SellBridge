@@ -12,6 +12,10 @@ import { loadProductCategories } from "@/lib/server/reference-data";
 import { accountMiddleware } from "@/lib/server/middleware";
 import { assertSupplierProfile } from "@/lib/server/supplier-panel-access";
 import { checkSupplierApprovalAfterSave } from "@/features/supplier-approval/approval-check.server";
+import {
+  recheckStoresAfterSupplierSave,
+  supplierAddressBeforeSave,
+} from "@/features/stores/pickup-address.server";
 
 /**
  * The supplier's own brand ("Sua marca" before it exists, "Dados da marca" after). Same rules as
@@ -56,10 +60,13 @@ export const updateOwnBrandFn = createServerFn({ method: "POST" })
   .validator(adminSupplierValuesSchema)
   .handler(async ({ context, data }) => {
     assertSupplierProfile(context.profileKind);
+    const current = await getSupplierBrand(database, context.tenantId);
+    const addressBefore = current === null ? null : await supplierAddressBeforeSave(current.id);
     const brand = await updateSupplierBrand(database, {
       organizationId: context.tenantId,
       values: data,
     });
     await checkSupplierApprovalAfterSave(brand.id);
+    await recheckStoresAfterSupplierSave(brand.id, addressBefore);
     return brand;
   });

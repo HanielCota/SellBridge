@@ -10,7 +10,10 @@ import {
 } from "../testing/fixtures.ts";
 import {
   findPickupAddressCheckTarget,
+  findPickupAddressStoresForBell,
+  findSupplierPickupAddress,
   listPickupAddressChecks,
+  listPickupAddressStoresOfSupplier,
   nextPickupAddressCheck,
   type PickupAddressLastCheck,
   recordPickupAddressCheck,
@@ -116,11 +119,11 @@ afterAll(async () => {
   await supplier.cleanup();
 });
 
-async function createStore() {
-  const store = await upsertStoreConnection(
-    database,
-    testStoreInput(tenants.tenantA, `pickup-${randomUUID()}`),
-  );
+async function createStore(marketplace: "mock" | "shopee" = "mock") {
+  const store = await upsertStoreConnection(database, {
+    ...testStoreInput(tenants.tenantA, `pickup-${randomUUID()}`),
+    marketplace,
+  });
   await database
     .insert(storeSuppliers)
     .values({ storeConnectionId: store.id, supplierId: supplier.supplierId });
@@ -191,5 +194,30 @@ describe("pickup address checks", () => {
       supplierName: expect.any(String),
       supplierAddress: WAREHOUSE,
     });
+  });
+
+  it("finds the Shopee stores that sell a supplier, to check them again when it moves", async () => {
+    const shopeeStore = await createStore("shopee");
+    const mockStore = await createStore();
+
+    const stores = await listPickupAddressStoresOfSupplier(database, supplier.supplierId);
+    const address = await findSupplierPickupAddress(database, supplier.supplierId);
+
+    expect(stores).toContainEqual({ id: shopeeStore, tenantId: tenants.tenantA });
+    expect(stores.map(({ id }) => id)).not.toContain(mockStore);
+    expect(address).toEqual(WAREHOUSE);
+  });
+
+  it("rings the bell for a store that lacks its supplier's address, until it is ready", async () => {
+    const storeId = await createStore("shopee");
+    const check = { storeConnectionId: storeId, supplierId: supplier.supplierId, applied: false };
+
+    await recordPickupAddressCheck(database, { ...check, result: "missing", now });
+    const missing = await findPickupAddressStoresForBell(database, tenants.tenantA, 50);
+    await recordPickupAddressCheck(database, { ...check, result: "ready", now });
+    const ready = await findPickupAddressStoresForBell(database, tenants.tenantA, 50);
+
+    expect(missing.map((store) => store.storeConnectionId)).toContain(storeId);
+    expect(ready.map((store) => store.storeConnectionId)).not.toContain(storeId);
   });
 });

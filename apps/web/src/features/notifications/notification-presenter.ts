@@ -230,6 +230,14 @@ function marketplaceClaim(event: Extract<NotificationEvent, { kind: "marketplace
 
 /** Lost access stops the store; a supplier's purchase address only holds new products. */
 function storeProblem(event: StoreProblemEvent) {
+  if (event.problem === "pickup_address") {
+    return {
+      id: `store-pickup:${event.entityId}`,
+      title: `${event.storeName}: falta o endereço do fornecedor na Shopee`,
+      detail: "As etiquetas desta loja não saem até o endereço novo estar cadastrado.",
+      href: "/lojas",
+    };
+  }
   if (event.problem === "buyer_address") {
     return {
       id: `store-address:${event.entityId}:${event.at.getTime()}`,

@@ -32,6 +32,10 @@ import {
 } from "./suppliers.server";
 import { publishSupplierDrafts, removeSupplierProducts } from "./product-batch.server";
 import { catalogProductRefSchema } from "@sellbridge/shared/supplier-panel-catalog-schemas";
+import {
+  recheckStoresAfterSupplierSave,
+  supplierAddressBeforeSave,
+} from "@/features/stores/pickup-address.server";
 
 export const adminListSuppliers = createServerFn({ method: "GET" })
   .middleware([adminMiddleware])
@@ -49,12 +53,17 @@ export const adminSaveSupplier = createServerFn({ method: "POST" })
   .middleware([adminMiddleware])
   .validator(adminSaveSupplierSchema)
   .handler(async ({ context, data }) => {
+    const addressBefore =
+      data.supplierId === undefined ? null : await supplierAddressBeforeSave(data.supplierId);
     const supplier = await writeAdminSupplier(data);
     await recordCatalogWrite(context.userId, {
       entityType: "supplier",
       entityId: supplier.id,
       action: savedAction("supplier", data.supplierId),
     });
+    if (data.supplierId !== undefined) {
+      await recheckStoresAfterSupplierSave(supplier.id, addressBefore);
+    }
     return supplier;
   });
 export const adminSetSupplierActive = createServerFn({ method: "POST" })
