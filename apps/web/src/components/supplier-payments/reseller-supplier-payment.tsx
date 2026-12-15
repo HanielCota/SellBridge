@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CardPaymentDialog } from "@/components/payments/card-payment-dialog";
 import { PixPaymentDialog } from "@/components/payments/pix-payment-dialog";
+import { SegmentedControl } from "@/components/data/segmented-control";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { confirmAsaasPaymentReturnFn } from "@/features/supplier-payments/asaas.functions";
@@ -115,34 +116,27 @@ function useCheckoutReturn(shipmentId: string) {
 }
 
 /** Card first (decision of 04/12/2026), Pix as the other way. Never boleto, which Asaas cannot refund. */
-const PAY_CHOICES: readonly {
-  method: SupplierPayMethod;
-  label: string;
-  /** "no cartão", "no Pix": after the total, when the total is known. */
-  totalLabel: string;
-  primary: boolean;
-}[] = [
-  { method: "CREDIT_CARD", label: "Pagar com cartão", totalLabel: "no cartão", primary: true },
-  { method: "PIX", label: "Pagar com Pix", totalLabel: "no Pix", primary: false },
-];
+const PAY_METHODS: readonly SupplierPayMethod[] = ["CREDIT_CARD", "PIX"];
+
+const PAY_METHOD_LABELS: Record<SupplierPayMethod, string> = {
+  CREDIT_CARD: "Cartão de crédito",
+  PIX: "Pix",
+};
+
+const PAY_BUTTON_TEXT: Record<SupplierPayMethod, string> = {
+  CREDIT_CARD: "Pagar com cartão",
+  PIX: "Pagar com Pix",
+};
 
 type PayOptions = NonNullable<PaymentView["payOptions"]>;
 
-/** "Pagar R$ 58,56 no cartão" once the fee is known, else the plain label. */
-function payLabel(choice: (typeof PAY_CHOICES)[number], options: PayOptions | null): string {
-  if (options === null) {
-    return choice.label;
-  }
-  return `Pagar ${formatCents(options[choice.method].totalCents)} ${choice.totalLabel}`;
-}
-
-function PayButtons({
+function PayButton({
   shipmentId,
-  options,
+  method,
   onOpened,
 }: {
   shipmentId: string;
-  options: PayOptions | null;
+  method: SupplierPayMethod;
   onOpened: (checkout: SupplierCheckout) => void;
 }) {
   const queryClient = useQueryClient();
@@ -168,21 +162,9 @@ function PayButtons({
   const leaving = start.isSuccess && start.data.kind === "redirect";
   const busy = start.isPending || leaving;
   return (
-    <div className="flex flex-wrap gap-2">
-      {PAY_CHOICES.map((choice) => (
-        <Button
-          key={choice.method}
-
-          variant={choice.primary ? "default" : "outline"}
-          disabled={busy}
-          onClick={() => start.mutate(choice.method)}
-        >
-          {busy && start.variables === choice.method
-            ? OPENING_TEXT[choice.method]
-            : payLabel(choice, options)}
-        </Button>
-      ))}
-    </div>
+    <Button disabled={busy} onClick={() => start.mutate(method)}>
+      {busy ? OPENING_TEXT[start.variables] : PAY_BUTTON_TEXT[method]}
+    </Button>
   );
 }
 
@@ -300,46 +282,36 @@ function ManualRefundAction({ view }: { view: PaymentView }) {
   );
 }
 
-/** "Produtos R$ 56,90 + tarifa do pagamento: R$ 1,66 no cartão ou R$ 0,99 no Pix." */
-function FeeLine({ options }: { options: PayOptions | null }) {
-  if (options === null) {
-    return (
-      <span className="text-sm text-muted-foreground">
-        Cartão de crédito à vista ou Pix. O valor fica guardado e só vai para o fornecedor depois da
-        entrega.
-      </span>
-    );
-  }
-  return (
-    <span className="text-sm text-muted-foreground">
-      Valor dos produtos mais a tarifa do pagamento: {formatCents(options.CREDIT_CARD.feeCents)} no
-      cartão à vista ou {formatCents(options.PIX.feeCents)} no Pix. O valor fica guardado e só vai
-      para o fornecedor depois da entrega.
-    </span>
-  );
-}
-
+/**
+ * One amount and the way to pay: the amount follows the method picked, the payment fee already
+ * inside and never explained (Guilherme, 15/12/2026).
+ */
 function PayNow(props: {
   shipmentId: string;
   amountCents: number;
   options: PayOptions | null;
   onOpened: (checkout: SupplierCheckout) => void;
 }) {
+  const [method, setMethod] = useState<SupplierPayMethod>("CREDIT_CARD");
+  const totalCents = props.options === null ? props.amountCents : props.options[method].totalCents;
   return (
     <>
       <p className="flex items-baseline gap-1.5">
-        <span className={props.options === null ? "sr-only" : "text-sm text-muted-foreground"}>
-          {props.options === null ? "Valor:" : "Produtos"}
-        </span>
-        <strong className="text-2xl font-semibold">{formatCents(props.amountCents)}</strong>
+        <span className="sr-only">Valor:</span>
+        <strong className="text-2xl font-semibold tabular-nums">{formatCents(totalCents)}</strong>
       </p>
+      <SegmentedControl
+        legend="Forma de pagamento"
+        options={PAY_METHODS}
+        labels={PAY_METHOD_LABELS}
+        value={method}
+        onChange={setMethod}
+      />
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <PayButtons
-          shipmentId={props.shipmentId}
-          options={props.options}
-          onOpened={props.onOpened}
-        />
-        <FeeLine options={props.options} />
+        <PayButton shipmentId={props.shipmentId} method={method} onOpened={props.onOpened} />
+        <span className="text-sm text-muted-foreground">
+          O valor fica guardado e só vai para o fornecedor depois da entrega.
+        </span>
       </div>
     </>
   );
