@@ -66,6 +66,22 @@ describe("shopSenderPlan", () => {
     expect(plan).toEqual({ kind: "flag", address: fresh });
   });
 
+  it("does not treat a different unit at the same street number as the current sender", () => {
+    const oldUnit = place({
+      addressId: 7,
+      address: "Rua das Fábricas, 250 - Apto 10",
+      roles: ["pickup", "return"],
+    });
+    const newUnit = place({ addressId: 8, address: "Rua das Fabricas, 250, Apto 20" });
+    const supplier = { ...NEW_ADDRESS, complement: "Apto 20" };
+
+    expect(shopSenderPlan([oldUnit], supplier)).toEqual({ kind: "missing" });
+    expect(shopSenderPlan([oldUnit, newUnit], supplier)).toEqual({
+      kind: "flag",
+      address: newUnit,
+    });
+  });
+
   it("reads the default address as the sender while no pickup address is flagged", () => {
     const plan = shopSenderPlan([place({ roles: ["default"] })], NEW_ADDRESS);
 

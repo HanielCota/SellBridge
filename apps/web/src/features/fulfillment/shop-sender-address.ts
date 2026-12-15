@@ -1,5 +1,42 @@
 import type { ShopeeShopAddress } from "@sellbridge/marketplaces";
-import { isSupplierAddress, type SupplierAddress } from "./shopee-pickup";
+import type { SupplierAddress } from "./shopee-pickup";
+
+function normalizedAddressText(text: string): string {
+  return text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function normalizedStreet(street: string): string {
+  return normalizedAddressText(street)
+    .replace(/^av /, "avenida ")
+    .replace(/^r /, "rua ")
+    .replace(/^rod /, "rodovia ");
+}
+
+/** Only select an address whose street, number, CEP and complement can all be confirmed. */
+export function matchesShopeeSupplierAddress(
+  place: ShopeeShopAddress,
+  supplier: Pick<SupplierAddress, "cep" | "street" | "number" | "complement">,
+): boolean {
+  const [street, numberAndComplement, ...rest] = place.address.split(",");
+  const [number, ...inlineComplement] = (numberAndComplement ?? "").split(/\s+-\s+/);
+  const zip = supplier.cep.replace(/\D/g, "");
+  const expectedNumber = normalizedAddressText(supplier.number);
+  return (
+    zip.length === 8 &&
+    zip === place.zipcode.replace(/\D/g, "") &&
+    street !== undefined &&
+    normalizedStreet(street) === normalizedStreet(supplier.street) &&
+    expectedNumber !== "" &&
+    normalizedAddressText(number ?? "") === expectedNumber &&
+    normalizedAddressText([...inlineComplement, ...rest].join(" ")) ===
+      normalizedAddressText(supplier.complement)
+  );
+}
 
 /**
  * What a Shopee label needs before it is made: the shop's flagged addresses are already the
@@ -22,7 +59,7 @@ function holding(
 /**
  * Whether the shop's flagged addresses are the supplier's current one. The label's sender is the
  * pickup address, or the default one while none is flagged; a return address, when flagged, must
- * be the supplier's too. Same CEP and street number, as the pickup step compares.
+ * be the supplier's too. The shop address must include the current street, CEP, number and unit.
  */
 function isShopSenderCurrent(
   addresses: readonly ShopeeShopAddress[],
@@ -31,7 +68,10 @@ function isShopSenderCurrent(
   const pickup = holding(addresses, "pickup");
   const senders = pickup.length > 0 ? pickup : holding(addresses, "default");
   const flagged = [...senders, ...holding(addresses, "return")];
-  return senders.length > 0 && flagged.every((address) => isSupplierAddress(address, supplier));
+  return (
+    senders.length > 0 &&
+    flagged.every((address) => matchesShopeeSupplierAddress(address, supplier))
+  );
 }
 
 /**
@@ -45,7 +85,7 @@ export function shopSenderPlan(
   if (isShopSenderCurrent(addresses, supplier)) {
     return { kind: "current" };
   }
-  const matches = addresses.filter((address) => isSupplierAddress(address, supplier));
+  const matches = addresses.filter((address) => matchesShopeeSupplierAddress(address, supplier));
   const [only] = matches;
   if (only === undefined) {
     return { kind: "missing" };
