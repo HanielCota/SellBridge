@@ -207,7 +207,6 @@ export async function findConnectedStoreById(database: Database, storeConnection
   return row ?? null;
 }
 
-/** Webhooks identify the shop, not the tenant: resolve the connected store across tenants. */
 /**
  * Whether a marketplace shop is one of ours: connected, or waiting on a reconnection (the worker
  * still uses those events). Disconnected and manual channels do not count.
@@ -229,6 +228,7 @@ export async function isKnownMarketplaceShop(
   return row !== undefined;
 }
 
+/** Webhooks identify the shop, not the tenant: resolve the connected store across tenants. */
 export async function findConnectedStoreByShop(
   database: Database,
   marketplace: Marketplace,
