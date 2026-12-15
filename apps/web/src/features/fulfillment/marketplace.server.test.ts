@@ -32,12 +32,26 @@ const NEW_PICKUP: ShopeeShopAddress = {
 const STORE = { externalShopId: "shop-1", accessToken: "token" };
 
 const mocks = vi.hoisted(() => ({
+  withPickupAddressCheckTarget:
+    vi.fn<
+      (
+        _database: unknown,
+        _storeId: string,
+        _tenantId: string,
+        check: (transaction: unknown) => Promise<unknown>,
+      ) => Promise<unknown>
+    >(),
+  orderSupplierProfiles: vi.fn<(...input: unknown[]) => Promise<unknown[]>>(),
   readShopeeShopAddresses: vi.fn<() => Promise<ShopeeShopAddress[]>>(),
   readShopeePickupOptions: vi.fn<() => Promise<unknown>>(),
   setShopeePickupAndReturnAddress: vi.fn<(...input: unknown[]) => Promise<string>>(),
+  shopeeLabel: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   shopeeBatch: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
 }));
 
+vi.mock("@sellbridge/database/repositories", () => ({
+  withPickupAddressCheckTarget: mocks.withPickupAddressCheckTarget,
+}));
 vi.mock("@sellbridge/marketplaces", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@sellbridge/marketplaces")>()),
   readShopeeShopAddresses: mocks.readShopeeShopAddresses,
@@ -45,7 +59,7 @@ vi.mock("@sellbridge/marketplaces", async (importOriginal) => ({
   setShopeePickupAndReturnAddress: mocks.setShopeePickupAndReturnAddress,
 }));
 vi.mock("@sellbridge/database/repositories/marketplace-access", () => ({
-  orderSupplierProfiles: async () => [{ fiscalProfile: { address: NEW_ADDRESS } }],
+  orderSupplierProfiles: mocks.orderSupplierProfiles,
   findParcelOrder: vi.fn<() => Promise<void>>(),
 }));
 vi.mock("@sellbridge/shared/supplier-fiscal", async (importOriginal) => ({
@@ -64,7 +78,7 @@ vi.mock("./label-access.server", () => ({
   storeCredentials: vi.fn<() => void>(),
 }));
 vi.mock("./label-providers.server", () => ({
-  labelProviders: {},
+  labelProviders: { shopee: mocks.shopeeLabel },
   batchProviders: { shopee: mocks.shopeeBatch },
 }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
@@ -73,9 +87,17 @@ vi.mock("@/lib/server/marketplaces", () => ({
   mercadoLivreApiConfig: {},
 }));
 
-const { loadMarketplaceLabels, shopeePickupStep } = await import("./marketplace.server");
+const { loadMarketplaceLabel, loadMarketplaceLabels, shopeePickupStep } =
+  await import("./marketplace.server");
 
 beforeEach(() => {
+  mocks.withPickupAddressCheckTarget.mockReset();
+  mocks.withPickupAddressCheckTarget.mockImplementation(
+    async (_database, _storeId, _tenantId, check) => check({}),
+  );
+  mocks.shopeeLabel.mockReset();
+  mocks.orderSupplierProfiles.mockReset();
+  mocks.orderSupplierProfiles.mockResolvedValue([{ fiscalProfile: { address: NEW_ADDRESS } }]);
   mocks.readShopeeShopAddresses.mockReset();
   mocks.readShopeePickupOptions.mockReset();
   mocks.shopeeBatch.mockReset();
@@ -83,6 +105,22 @@ beforeEach(() => {
   mocks.setShopeePickupAndReturnAddress.mockResolvedValue("changed");
   mocks.readShopeePickupOptions.mockResolvedValue({ kind: "not_needed" });
   mocks.shopeeBatch.mockResolvedValue({ files: [], printed: [], refused: [] });
+});
+
+describe("loadMarketplaceLabel", () => {
+  it("rechecks the sender under the shop lock before creating a label", async () => {
+    mocks.readShopeeShopAddresses.mockResolvedValue([OLD_PICKUP]);
+    const ask = { format: "pdf", allowGeneration: true } as const;
+
+    await expect(loadMarketplaceLabel("tenant", "order-1", ask)).rejects.toThrow("CEP 35500-024");
+    expect(mocks.withPickupAddressCheckTarget).toHaveBeenCalledWith(
+      {},
+      "store-1",
+      "tenant",
+      expect.any(Function),
+    );
+    expect(mocks.shopeeLabel).not.toHaveBeenCalled();
+  });
 });
 
 describe("shopeePickupStep", () => {
@@ -128,6 +166,29 @@ describe("shopeePickupStep", () => {
 });
 
 describe("loadMarketplaceLabels", () => {
+  it("refuses a Shopee batch with conflicting sender addresses before changing the shop", async () => {
+    mocks.orderSupplierProfiles.mockResolvedValueOnce([
+      { fiscalProfile: { address: NEW_ADDRESS } },
+    ]);
+    mocks.orderSupplierProfiles.mockResolvedValueOnce([
+      {
+        fiscalProfile: {
+          address: { ...NEW_ADDRESS, street: "Rua Antiga", number: "101", cep: "35501-000" },
+        },
+      },
+    ]);
+    mocks.readShopeeShopAddresses.mockResolvedValue([OLD_PICKUP, { ...NEW_PICKUP, roles: [] }]);
+
+    const batch = await loadMarketplaceLabels("tenant", ["order-1", "order-2"], {
+      format: "pdf",
+      renewDocument: false,
+    });
+
+    expect(batch.refused.map((item) => item.orderId)).toEqual(["order-1", "order-2"]);
+    expect(mocks.setShopeePickupAndReturnAddress).not.toHaveBeenCalled();
+    expect(mocks.shopeeBatch).not.toHaveBeenCalled();
+  });
+
   it("refuses every Shopee label of the batch while the shop lacks the supplier's new address", async () => {
     mocks.readShopeeShopAddresses.mockResolvedValue([OLD_PICKUP]);
 
