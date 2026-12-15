@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { BillingAddress } from "./billing-address.ts";
 import type { ProductFiscal } from "./product-fiscal.ts";
 import type { OnBehalfCfops, SupplierTaxDefaults } from "./supplier-fiscal.ts";
 
@@ -194,6 +195,46 @@ export function refusedInvoiceReason(situacao: number): string {
     return "O Bling bloqueou a nota. Abra a nota no Bling para ver o motivo.";
   }
   return "A SEFAZ rejeitou a nota. Abra a nota no Bling para ver o motivo, corrija e envie de novo por lá.";
+}
+
+const CPF_LENGTH = 11;
+
+/**
+ * What the supplier reads while the reseller's registration lacks what its note needs. The job
+ * also finds the notes to send again by this text once the reseller completes it.
+ */
+export const RESELLER_REGISTRATION_MISSING_PROBLEM =
+  "O revendedor ainda não completou o cadastro com nome, CPF e endereço, que vão na nota. A nota sai sozinha quando ele completar.";
+
+/** The reseller's registration as saved; each part is null until filled in. */
+export interface ResellerRegistration {
+  readonly fullName: string | null;
+  /** Digits. */
+  readonly cpf: string | null;
+  readonly address: BillingAddress | null;
+}
+
+/** Who the supplier's note is made out to: the reseller, never the marketplace buyer. */
+export interface InvoiceRecipient {
+  readonly name: string;
+  /** 11 digits. */
+  readonly cpf: string;
+  readonly address: BillingAddress;
+}
+
+/**
+ * The reseller as the recipient of the supplier's note (decision of 14/12/2026: always its CPF,
+ * also when it registered a company); null while its name, CPF or address is missing.
+ */
+export function resellerInvoiceRecipient(
+  registration: ResellerRegistration,
+): InvoiceRecipient | null {
+  const name = registration.fullName?.trim() ?? "";
+  const cpf = registration.cpf?.replace(/\D/g, "") ?? "";
+  if (name === "" || cpf.length !== CPF_LENGTH || registration.address === null) {
+    return null;
+  }
+  return { name, cpf, address: registration.address };
 }
 
 /** Passing failures (ERP busy or offline) are tried again this many times before stopping. */

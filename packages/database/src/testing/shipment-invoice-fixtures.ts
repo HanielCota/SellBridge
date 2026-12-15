@@ -64,6 +64,9 @@ export const TEST_INVOICE_ADDRESS = {
   postalCode: "01001-000",
 };
 
+/** The reseller's CPF, which the supplier's direct note is made out to. */
+export const TEST_RESELLER_CPF = "11144477735";
+
 interface InvoiceScenarioOptions {
   /** When the supplier turned emission on; null leaves it off. Defaults to an hour ago. */
   invoiceEnabledAt?: Date | null;
@@ -87,6 +90,7 @@ async function createReseller(database: Database): Promise<string> {
   await database.insert(tenantProfile).values({
     tenantId,
     fullName: "Revenda Teste",
+    cpf: TEST_RESELLER_CPF,
     cnpj: "45723174000110",
     companyName: "Revenda Teste Ltda",
     billingAddress: {
