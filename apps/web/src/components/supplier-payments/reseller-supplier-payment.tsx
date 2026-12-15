@@ -5,7 +5,7 @@ import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
 import { RESELLER_HOLD_MESSAGES } from "@sellbridge/shared/receiving-rules";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CardPaymentDialog } from "@/components/payments/card-payment-dialog";
 import { PixPaymentDialog } from "@/components/payments/pix-payment-dialog";
@@ -162,7 +162,7 @@ function PayButton({
   const leaving = start.isSuccess && start.data.kind === "redirect";
   const busy = start.isPending || leaving;
   return (
-    <Button disabled={busy} onClick={() => start.mutate(method)}>
+    <Button size="lg" className="w-full" disabled={busy} onClick={() => start.mutate(method)}>
       {busy ? OPENING_TEXT[start.variables] : PAY_BUTTON_TEXT[method]}
     </Button>
   );
@@ -234,10 +234,13 @@ function WhyNotPaid({ view }: { view: PaymentView }) {
   return <p className="text-sm">{view.refusal}</p>;
 }
 
-/** The seal on a protected payment, with Guilherme's words (15/11/2026). */
+/**
+ * The seal on a protected payment, with Guilherme's words (15/11/2026). A quiet line, so the
+ * green of the pay button stays the only filled color in the block.
+ */
 function ProtectedSeal({ text }: { text: string }) {
   return (
-    <p className="flex items-start gap-2 rounded-xl bg-emerald-700 px-3 py-2 text-sm font-medium text-white">
+    <p className="flex items-start gap-2 text-sm font-medium text-emerald-800 dark:text-emerald-300">
       <Icon icon={ShieldCheckIcon} aria-hidden="true" className="mt-0.5 size-4 flex-none" />
       {text}
     </p>
@@ -290,15 +293,18 @@ function PayNow(props: {
   shipmentId: string;
   amountCents: number;
   options: PayOptions | null;
+  seal: ReactNode;
   onOpened: (checkout: SupplierCheckout) => void;
 }) {
   const [method, setMethod] = useState<SupplierPayMethod>("CREDIT_CARD");
   const totalCents = props.options === null ? props.amountCents : props.options[method].totalCents;
   return (
-    <>
-      <p className="flex items-baseline gap-1.5">
-        <span className="sr-only">Valor:</span>
-        <strong className="text-2xl font-semibold tabular-nums">{formatCents(totalCents)}</strong>
+    <div className="grid gap-4">
+      <p className="grid gap-0.5">
+        <span className="text-sm text-muted-foreground">Total a pagar</span>
+        <strong className="text-3xl leading-tight font-semibold tracking-tight tabular-nums">
+          {formatCents(totalCents)}
+        </strong>
       </p>
       <SegmentedControl
         legend="Forma de pagamento"
@@ -306,14 +312,13 @@ function PayNow(props: {
         labels={PAY_METHOD_LABELS}
         value={method}
         onChange={setMethod}
+        stretch
       />
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+      <div className="grid gap-3">
         <PayButton shipmentId={props.shipmentId} method={method} onOpened={props.onOpened} />
-        <span className="text-sm text-muted-foreground">
-          O valor fica guardado e só vai para o fornecedor depois da entrega.
-        </span>
+        {props.seal}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -424,15 +429,18 @@ export function ResellerSupplierPayment({ shipmentId }: { shipmentId: string }) 
   }
   const view = query.data;
   const refundText = resellerRefundText(view);
+  const seal = showsProtectionSeal(view) ? (
+    <ProtectedSeal text={protectionSealText(view.badge)} />
+  ) : null;
   return (
     // The order page's "Pagar o fornecedor" lands here.
     <div
       id={`supplier-payment-${shipmentId}`}
       tabIndex={-1}
-      className="grid scroll-mt-24 gap-2.5 rounded-2xl bg-muted/70 p-4 outline-none"
+      className="grid scroll-mt-24 gap-3 rounded-2xl border border-border p-4 outline-none sm:p-5"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm text-muted-foreground">Pagamento ao fornecedor</span>
+        <span className="text-sm font-semibold">Pagamento ao fornecedor</span>
         {view.badge.kind === "no_account" ? (
           // Their missing account is the supplier's to fix: the reseller only learns there is
           // nothing to pay yet.
@@ -441,15 +449,17 @@ export function ResellerSupplierPayment({ shipmentId }: { shipmentId: string }) 
           <SupplierPaymentBadgeView badge={view.badge} paidWord="Fornecedor pago" />
         )}
       </div>
-      {showsProtectionSeal(view) ? <ProtectedSeal text={protectionSealText(view.badge)} /> : null}
       {view.canPay ? (
         <PayNow
           shipmentId={shipmentId}
           amountCents={view.amountCents}
           options={view.payOptions}
+          seal={seal}
           onOpened={payment.onOpened}
         />
-      ) : null}
+      ) : (
+        seal
+      )}
       {payment.dialogs(view.amountCents)}
       <PaidLine view={view} />
       {refundText === null ? null : <p className="text-sm">{refundText}</p>}
