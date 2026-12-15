@@ -14,7 +14,7 @@ Substitui, por enquanto, [2026-11-18: NF-e na venda à ordem](2026-11-18-nfe-ven
 
 ## Por quê
 
-A Shopee esconde o CPF do comprador nas lojas de pessoa física, e a nota direta para o comprador parava com "O canal de venda não informou o CPF ou CNPJ do comprador". A venda à ordem só serve para revendedor com empresa, que emite a própria nota.
+A Shopee esconde o CPF do comprador nas lojas de pessoa física, e a nota direta para o comprador parava com "O canal de venda não informou o CPF ou CNPJ do comprador". A venda à ordem só serve para revendedor com empresa, que emite a própria nota. Como ainda não há revendedor com CNPJ, ela fica guardada para não dar trabalho antes da hora; nas palavras do Guilherme em 15/12/2026, a orientação que ele recebeu foi "para n sofrer antecipadamente" porque "n tem revendedor cnpj".
 
 ## Quem decidiu
 
