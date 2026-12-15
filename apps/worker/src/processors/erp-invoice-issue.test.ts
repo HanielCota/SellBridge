@@ -182,11 +182,12 @@ async function scenario(options?: Parameters<typeof createInvoiceScenario>[1]) {
 
 function processor(
   fetchImplementation: typeof fetch,
-  options: { billing?: BuyerBilling | null; now?: () => Date } = {},
+  options: { billing?: BuyerBilling | null; now?: () => Date; runDatabase?: typeof database } = {},
 ) {
+  const runDatabase = options.runDatabase ?? database;
   return createErpInvoiceProcessor({
-    database,
-    refreshLockDatabase: database,
+    database: runDatabase,
+    refreshLockDatabase: runDatabase,
     cipher,
     blingCredentials: credentials,
     limiter: createBlingRateLimiter({ sleep: async () => {} }),
@@ -347,11 +348,15 @@ describe("erp invoice issue", () => {
   it("leaves a note to the run already working on it, even after its lease ran out", async () => {
     const { sku } = await scenario();
     const bling = fakeBling({ sku });
+    // The other run is another worker process, with its own connections: sharing this run's two
+    // would leave it waiting for one while this run holds the note's lock.
+    const otherWorker = createWorkerTestEnvironment().database;
+    cleanups.push(async () => otherWorker.$client.end());
     let otherRunDone = false;
     const interrupted = vi.fn<typeof fetch>(async (input, init) => {
       if (!otherRunDone) {
         otherRunDone = true;
-        await processor(bling, { now: minutesFromNow(11) })();
+        await processor(bling, { now: minutesFromNow(11), runDatabase: otherWorker })();
       }
       return bling(input, init);
     });
