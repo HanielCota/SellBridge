@@ -152,6 +152,8 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
     permission: "settings.manage",
     group: "Equipe",
   },
+  // The team's Claude keys; each key reads only what its creator may see here.
+  { label: "Claude", to: "/admin/claude", permission: "audit.view", group: "Equipe" },
   // SellBridge's link with Shopee and Mercado Livre and every customer's store, next to the errors.
   { label: "Conexões", to: "/admin/conexoes", permission: "audit.view", group: "Equipe" },
   // SellBridge's own money (plans and the 4%) and its subscribers: admins only.

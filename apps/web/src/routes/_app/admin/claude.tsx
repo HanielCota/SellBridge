@@ -1,11 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
-import { AdminPage, AdminPanel, AdminTabs } from "@/components/admin-console";
-import { CreateMcpKeyDialog } from "@/components/admin-problems/create-mcp-key-dialog";
-import { McpKeyList } from "@/components/admin-problems/mcp-key-list";
-import { problemPageTabs } from "@/components/admin-problems/problem-tabs";
-import { RevokeMcpKeyDialog } from "@/components/admin-problems/revoke-mcp-key-dialog";
+import { AdminPage, AdminPanel } from "@/components/admin-console";
+import { CreateMcpKeyDialog } from "@/components/admin-claude/create-mcp-key-dialog";
+import { McpKeyList } from "@/components/admin-claude/mcp-key-list";
+import { RevokeMcpKeyDialog } from "@/components/admin-claude/revoke-mcp-key-dialog";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Icon } from "@/components/icons/icon";
@@ -18,7 +17,7 @@ import { mcpKeysQueryOptions } from "@/features/admin-mcp/mcp-keys.queries";
 import { errorMessage } from "@/lib/errors";
 import { prefetchOnServer } from "@/lib/prefetch";
 
-export const Route = createFileRoute("/_app/admin/problemas/claude")({
+export const Route = createFileRoute("/_app/admin/claude")({
   loader: ({ context }) => prefetchOnServer(context.queryClient, mcpKeysQueryOptions()),
   head: () => ({ meta: [{ title: "Conectar ao Claude (equipe) | SellBridge" }] }),
   component: ClaudeConnectorPage,
@@ -27,7 +26,7 @@ export const Route = createFileRoute("/_app/admin/problemas/claude")({
 const CLAUDE_CODE_KEY_PLACEHOLDER = "COLE_A_CHAVE_AQUI";
 
 function claudeCodeCommand(connectorUrl: string): string {
-  return `claude mcp add --transport http sellbridge-problemas ${connectorUrl} --header "Authorization: Bearer ${CLAUDE_CODE_KEY_PLACEHOLDER}"`;
+  return `claude mcp add --transport http sellbridge ${connectorUrl} --header "Authorization: Bearer ${CLAUDE_CODE_KEY_PLACEHOLDER}"`;
 }
 
 function ConnectSteps({ connectorUrl }: { connectorUrl: string }) {
@@ -44,8 +43,8 @@ function ConnectSteps({ connectorUrl }: { connectorUrl: string }) {
           <strong>Authorization: Bearer</strong> e cole a chave.
         </li>
         <li>
-          Pergunte, por exemplo: “Quais problemas estão abertos no SellBridge hoje?”. O Claude só
-          lê; nada muda no site.
+          Pergunte, por exemplo: “Quais problemas estão abertos no SellBridge hoje?” ou “Quanto o
+          SellBridge recebeu este mês?”. O Claude só lê; nada muda no site.
         </li>
       </ol>
       <CodeSnippet
@@ -87,22 +86,24 @@ function KeysContent({ onRevoke }: { onRevoke: (mcpKey: { id: string; name: stri
   );
 }
 
-/** The team's keys for the Claude connector that reads these problems (decision of 13/12/2026). */
+/**
+ * The team's keys for the Claude connector (13/12/2026), its own menu item since it also reads the
+ * logs and the site's totals (15/12/2026).
+ */
 function ClaudeConnectorPage() {
   const [isCreating, setIsCreating] = useState(false);
   const [pendingRevoke, setPendingRevoke] = useState<{ id: string; name: string } | null>(null);
   const connectorUrl = useQuery(mcpKeysQueryOptions()).data?.connectorUrl ?? "";
   return (
     <AdminPage
-      title="Problemas"
-      description="Conecte o Claude para ele ler os problemas e o que aconteceu em cada um, sem abrir o painel."
+      title="Conectar ao Claude"
+      description="Conecte o Claude para ele ler os problemas, os registros e os números do SellBridge, sem abrir o painel."
       actions={
         <Button onClick={() => setIsCreating(true)}>
           <Icon icon={AddIcon} aria-hidden="true" />
           Criar chave
         </Button>
       }
-      tabs={<AdminTabs label="Problemas e registros" tabs={problemPageTabs()} current="claude" />}
     >
       <AdminPanel title="Como conectar" label="Como conectar" flush>
         <ConnectSteps connectorUrl={connectorUrl} />

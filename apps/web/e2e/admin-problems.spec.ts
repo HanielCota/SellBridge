@@ -103,7 +103,7 @@ test("no celular, o endereço e a chave do Claude ficam com altura de toque", as
   await page.setViewportSize({ width: 375, height: 812 });
   await signIn(page, ADMIN_USER);
   // The admin menu sits in a drawer on phones; the route opens directly for an admin.
-  await gotoHydrated(page, "/admin/problemas/claude");
+  await gotoHydrated(page, "/admin/claude");
   const keyName = `Claude no celular ${RUN}`;
 
   await page.getByRole("button", { name: "Criar chave" }).first().click();

@@ -56,6 +56,7 @@ import {
   ShopIcon,
   SpeedometerMiddleIcon,
   StarIcon,
+  StarsIcon,
   TagIcon,
   TagPriceIcon,
   TrashBinTrashIcon,
@@ -252,6 +253,10 @@ export const ACTION_ICONS = {
   platformSettings: {
     icon: SettingsIcon,
     hint: "A taxa do SellBridge nos pagamentos aos fornecedores",
+  },
+  claudeConnector: {
+    icon: StarsIcon,
+    hint: "Chaves para o Claude da equipe ler os problemas e os números do SellBridge",
   },
   aiCosts: {
     icon: HandMoneyIcon,
@@ -451,6 +456,7 @@ export const NAV_TAB_ICONS: Readonly<Record<string, ActionIconName>> = {
   "/admin/auditoria": "audit",
   "/admin/problemas": "problems",
   "/admin/configuracoes": "platformSettings",
+  "/admin/claude": "claudeConnector",
   "/admin/conferencia-taxa": "platformFeeCheck",
   "/admin/custos-ia": "aiCosts",
   "/desenvolvedor": "developerKeys",

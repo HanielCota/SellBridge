@@ -1,7 +1,7 @@
 import type { ProblemSearchParams } from "@sellbridge/shared/schemas";
 import type { AdminTab } from "@/components/admin-console";
 
-/** The open and resolved problems, the server's full log history ("Registros") and the Claude keys. */
+/** The open and resolved problems and the server's full log history ("Registros"). */
 export function problemPageTabs(search?: ProblemSearchParams): AdminTab[] {
   return [
     {
@@ -15,6 +15,5 @@ export function problemPageTabs(search?: ProblemSearchParams): AdminTab[] {
       link: { to: "/admin/problemas", search: { ...search, status: "resolved" } },
     },
     { key: "logs", label: "Registros", link: { to: "/admin/problemas/registros" } },
-    { key: "claude", label: "Conectar ao Claude", link: { to: "/admin/problemas/claude" } },
   ];
 }

@@ -48,6 +48,7 @@ import { Route as EntrarTokenRouteImport } from './routes/entrar.$token'
 import { Route as RastreioTokenRouteImport } from './routes/rastreio/$token'
 import { Route as AppAdminAuditoriaRouteImport } from './routes/_app/admin/auditoria'
 import { Route as AppAdminAvaliacoesRouteImport } from './routes/_app/admin/avaliacoes'
+import { Route as AppAdminClaudeRouteImport } from './routes/_app/admin/claude'
 import { Route as AppAdminClientesRouteRouteImport } from './routes/_app/admin/clientes/route'
 import { Route as AppAdminConexoesRouteImport } from './routes/_app/admin/conexoes'
 import { Route as AppAdminConferenciaTaxaRouteImport } from './routes/_app/admin/conferencia-taxa'
@@ -102,7 +103,6 @@ import { Route as AppAdminFornecedoresIndexRouteImport } from './routes/_app/adm
 import { Route as AppAdminFornecedoresSupplierIdRouteImport } from './routes/_app/admin/fornecedores/$supplierId'
 import { Route as AppAdminProblemasIndexRouteImport } from './routes/_app/admin/problemas/index'
 import { Route as AppAdminProblemasProblemIdRouteImport } from './routes/_app/admin/problemas/$problemId'
-import { Route as AppAdminProblemasClaudeRouteImport } from './routes/_app/admin/problemas/claude'
 import { Route as AppAdminProblemasRegistrosRouteImport } from './routes/_app/admin/problemas/registros'
 import { Route as AppFornecedorPainelIndexRouteImport } from './routes/_app/fornecedor/painel/index'
 import { Route as AppFornecedorPainelConferirRouteImport } from './routes/_app/fornecedor/painel/conferir'
@@ -391,6 +391,11 @@ const AppAdminAvaliacoesRoute = AppAdminAvaliacoesRouteImport.update({
   path: '/avaliacoes',
   getParentRoute: () => AppAdminRouteRoute,
 } as any)
+const AppAdminClaudeRoute = AppAdminClaudeRouteImport.update({
+  id: '/claude',
+  path: '/claude',
+  getParentRoute: () => AppAdminRouteRoute,
+} as any)
 const AppAdminClientesRouteRoute = AppAdminClientesRouteRouteImport.update({
   id: '/clientes',
   path: '/clientes',
@@ -669,11 +674,6 @@ const AppAdminProblemasProblemIdRoute =
     path: '/$problemId',
     getParentRoute: () => AppAdminProblemasRouteRoute,
   } as any)
-const AppAdminProblemasClaudeRoute = AppAdminProblemasClaudeRouteImport.update({
-  id: '/claude',
-  path: '/claude',
-  getParentRoute: () => AppAdminProblemasRouteRoute,
-} as any)
 const AppAdminProblemasRegistrosRoute =
   AppAdminProblemasRegistrosRouteImport.update({
     id: '/registros',
@@ -1266,6 +1266,7 @@ export interface FileRoutesByFullPath {
   '/fornecedor/painel': typeof AppFornecedorPainelRouteRouteWithChildren
   '/admin/auditoria': typeof AppAdminAuditoriaRoute
   '/admin/avaliacoes': typeof AppAdminAvaliacoesRoute
+  '/admin/claude': typeof AppAdminClaudeRoute
   '/admin/conexoes': typeof AppAdminConexoesRoute
   '/admin/conferencia-taxa': typeof AppAdminConferenciaTaxaRoute
   '/admin/configuracoes': typeof AppAdminConfiguracoesRoute
@@ -1313,7 +1314,6 @@ export interface FileRoutesByFullPath {
   '/admin/clientes/$userId': typeof AppAdminClientesUserIdRoute
   '/admin/fornecedores/$supplierId': typeof AppAdminFornecedoresSupplierIdRoute
   '/admin/problemas/$problemId': typeof AppAdminProblemasProblemIdRoute
-  '/admin/problemas/claude': typeof AppAdminProblemasClaudeRoute
   '/admin/problemas/registros': typeof AppAdminProblemasRegistrosRoute
   '/fornecedor/painel/conferir': typeof AppFornecedorPainelConferirRoute
   '/fornecedor/painel/desempenho': typeof AppFornecedorPainelDesempenhoRoute
@@ -1450,6 +1450,7 @@ export interface FileRoutesByTo {
   '/rastreio/$token': typeof RastreioTokenRoute
   '/admin/auditoria': typeof AppAdminAuditoriaRoute
   '/admin/avaliacoes': typeof AppAdminAvaliacoesRoute
+  '/admin/claude': typeof AppAdminClaudeRoute
   '/admin/conexoes': typeof AppAdminConexoesRoute
   '/admin/conferencia-taxa': typeof AppAdminConferenciaTaxaRoute
   '/admin/configuracoes': typeof AppAdminConfiguracoesRoute
@@ -1497,7 +1498,6 @@ export interface FileRoutesByTo {
   '/admin/clientes/$userId': typeof AppAdminClientesUserIdRoute
   '/admin/fornecedores/$supplierId': typeof AppAdminFornecedoresSupplierIdRoute
   '/admin/problemas/$problemId': typeof AppAdminProblemasProblemIdRoute
-  '/admin/problemas/claude': typeof AppAdminProblemasClaudeRoute
   '/admin/problemas/registros': typeof AppAdminProblemasRegistrosRoute
   '/fornecedor/painel/conferir': typeof AppFornecedorPainelConferirRoute
   '/fornecedor/painel/desempenho': typeof AppFornecedorPainelDesempenhoRoute
@@ -1641,6 +1641,7 @@ export interface FileRoutesById {
   '/_app/fornecedor/painel': typeof AppFornecedorPainelRouteRouteWithChildren
   '/_app/admin/auditoria': typeof AppAdminAuditoriaRoute
   '/_app/admin/avaliacoes': typeof AppAdminAvaliacoesRoute
+  '/_app/admin/claude': typeof AppAdminClaudeRoute
   '/_app/admin/conexoes': typeof AppAdminConexoesRoute
   '/_app/admin/conferencia-taxa': typeof AppAdminConferenciaTaxaRoute
   '/_app/admin/configuracoes': typeof AppAdminConfiguracoesRoute
@@ -1688,7 +1689,6 @@ export interface FileRoutesById {
   '/_app/admin/clientes/$userId': typeof AppAdminClientesUserIdRoute
   '/_app/admin/fornecedores/$supplierId': typeof AppAdminFornecedoresSupplierIdRoute
   '/_app/admin/problemas/$problemId': typeof AppAdminProblemasProblemIdRoute
-  '/_app/admin/problemas/claude': typeof AppAdminProblemasClaudeRoute
   '/_app/admin/problemas/registros': typeof AppAdminProblemasRegistrosRoute
   '/_app/fornecedor/painel/conferir': typeof AppFornecedorPainelConferirRoute
   '/_app/fornecedor/painel/desempenho': typeof AppFornecedorPainelDesempenhoRoute
@@ -1831,6 +1831,7 @@ export interface FileRouteTypes {
     | '/fornecedor/painel'
     | '/admin/auditoria'
     | '/admin/avaliacoes'
+    | '/admin/claude'
     | '/admin/conexoes'
     | '/admin/conferencia-taxa'
     | '/admin/configuracoes'
@@ -1878,7 +1879,6 @@ export interface FileRouteTypes {
     | '/admin/clientes/$userId'
     | '/admin/fornecedores/$supplierId'
     | '/admin/problemas/$problemId'
-    | '/admin/problemas/claude'
     | '/admin/problemas/registros'
     | '/fornecedor/painel/conferir'
     | '/fornecedor/painel/desempenho'
@@ -2015,6 +2015,7 @@ export interface FileRouteTypes {
     | '/rastreio/$token'
     | '/admin/auditoria'
     | '/admin/avaliacoes'
+    | '/admin/claude'
     | '/admin/conexoes'
     | '/admin/conferencia-taxa'
     | '/admin/configuracoes'
@@ -2062,7 +2063,6 @@ export interface FileRouteTypes {
     | '/admin/clientes/$userId'
     | '/admin/fornecedores/$supplierId'
     | '/admin/problemas/$problemId'
-    | '/admin/problemas/claude'
     | '/admin/problemas/registros'
     | '/fornecedor/painel/conferir'
     | '/fornecedor/painel/desempenho'
@@ -2205,6 +2205,7 @@ export interface FileRouteTypes {
     | '/_app/fornecedor/painel'
     | '/_app/admin/auditoria'
     | '/_app/admin/avaliacoes'
+    | '/_app/admin/claude'
     | '/_app/admin/conexoes'
     | '/_app/admin/conferencia-taxa'
     | '/_app/admin/configuracoes'
@@ -2252,7 +2253,6 @@ export interface FileRouteTypes {
     | '/_app/admin/clientes/$userId'
     | '/_app/admin/fornecedores/$supplierId'
     | '/_app/admin/problemas/$problemId'
-    | '/_app/admin/problemas/claude'
     | '/_app/admin/problemas/registros'
     | '/_app/fornecedor/painel/conferir'
     | '/_app/fornecedor/painel/desempenho'
@@ -2738,6 +2738,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAdminAvaliacoesRouteImport
       parentRoute: typeof AppAdminRouteRoute
     }
+    '/_app/admin/claude': {
+      id: '/_app/admin/claude'
+      path: '/claude'
+      fullPath: '/admin/claude'
+      preLoaderRoute: typeof AppAdminClaudeRouteImport
+      parentRoute: typeof AppAdminRouteRoute
+    }
     '/_app/admin/clientes': {
       id: '/_app/admin/clientes'
       path: '/clientes'
@@ -3114,13 +3121,6 @@ declare module '@tanstack/react-router' {
       path: '/$problemId'
       fullPath: '/admin/problemas/$problemId'
       preLoaderRoute: typeof AppAdminProblemasProblemIdRouteImport
-      parentRoute: typeof AppAdminProblemasRouteRoute
-    }
-    '/_app/admin/problemas/claude': {
-      id: '/_app/admin/problemas/claude'
-      path: '/claude'
-      fullPath: '/admin/problemas/claude'
-      preLoaderRoute: typeof AppAdminProblemasClaudeRouteImport
       parentRoute: typeof AppAdminProblemasRouteRoute
     }
     '/_app/admin/problemas/registros': {
@@ -3801,7 +3801,6 @@ const AppAdminClientesRouteRouteWithChildren =
 
 interface AppAdminProblemasRouteRouteChildren {
   AppAdminProblemasProblemIdRoute: typeof AppAdminProblemasProblemIdRoute
-  AppAdminProblemasClaudeRoute: typeof AppAdminProblemasClaudeRoute
   AppAdminProblemasRegistrosRoute: typeof AppAdminProblemasRegistrosRoute
   AppAdminProblemasIndexRoute: typeof AppAdminProblemasIndexRoute
 }
@@ -3809,7 +3808,6 @@ interface AppAdminProblemasRouteRouteChildren {
 const AppAdminProblemasRouteRouteChildren: AppAdminProblemasRouteRouteChildren =
   {
     AppAdminProblemasProblemIdRoute: AppAdminProblemasProblemIdRoute,
-    AppAdminProblemasClaudeRoute: AppAdminProblemasClaudeRoute,
     AppAdminProblemasRegistrosRoute: AppAdminProblemasRegistrosRoute,
     AppAdminProblemasIndexRoute: AppAdminProblemasIndexRoute,
   }
@@ -3824,6 +3822,7 @@ interface AppAdminRouteRouteChildren {
   AppAdminProblemasRouteRoute: typeof AppAdminProblemasRouteRouteWithChildren
   AppAdminAuditoriaRoute: typeof AppAdminAuditoriaRoute
   AppAdminAvaliacoesRoute: typeof AppAdminAvaliacoesRoute
+  AppAdminClaudeRoute: typeof AppAdminClaudeRoute
   AppAdminConexoesRoute: typeof AppAdminConexoesRoute
   AppAdminConferenciaTaxaRoute: typeof AppAdminConferenciaTaxaRoute
   AppAdminConfiguracoesRoute: typeof AppAdminConfiguracoesRoute
@@ -3848,6 +3847,7 @@ const AppAdminRouteRouteChildren: AppAdminRouteRouteChildren = {
   AppAdminProblemasRouteRoute: AppAdminProblemasRouteRouteWithChildren,
   AppAdminAuditoriaRoute: AppAdminAuditoriaRoute,
   AppAdminAvaliacoesRoute: AppAdminAvaliacoesRoute,
+  AppAdminClaudeRoute: AppAdminClaudeRoute,
   AppAdminConexoesRoute: AppAdminConexoesRoute,
   AppAdminConferenciaTaxaRoute: AppAdminConferenciaTaxaRoute,
   AppAdminConfiguracoesRoute: AppAdminConfiguracoesRoute,
