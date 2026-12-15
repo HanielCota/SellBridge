@@ -109,6 +109,7 @@ describe("order page", () => {
     });
     // Same rule as the financial report: 100,00 − 20,00 cost with the payment fee inside (the
     // parcel is not paid yet: the standard estimate) − 12,00 fee − 5,00 refund.
+    expect(page.order.supplierParcels).toMatchObject([{ costCents: 2000, paidFeeCents: null }]);
     const costCents = 2000 + estimatedPayerFeeCents(2000);
     expect(page.finance).toMatchObject({
       revenueCents: 10_000,

@@ -1,6 +1,7 @@
 import { notFoundError } from "@sellbridge/shared/errors";
 import type { OrderFinanceInput } from "@sellbridge/shared/finance";
 import { and, asc, eq, sql } from "drizzle-orm";
+import { z } from "zod";
 import type { Database } from "../client.ts";
 import {
   categories,
@@ -11,6 +12,7 @@ import {
   storeConnections,
   supplierProducts,
 } from "../schema/index.ts";
+import { sqlIntegerSchema } from "./sql/raw-values.ts";
 import { sellerShippingOnce } from "./sql/seller-shipping.ts";
 import type { Marketplace } from "./stores.ts";
 import { orderPayerFeeSql } from "./sql/reseller-payment-fee.ts";
@@ -71,8 +73,49 @@ export interface OrderDetail {
    * paid parcel, the standard estimate for one still unpaid.
    */
   payerFeeCents: number;
+  /** Each supplier's part of the order, for a screen that prices it by the supplier's own rates. */
+  supplierParcels: OrderSupplierParcel[];
   items: OrderDetailItem[];
   adjustments: OrderDetailAdjustment[];
+}
+
+export interface OrderSupplierParcel {
+  supplierId: string;
+  /** The supplier's cost of its items, times their quantity, without any payment fee. */
+  costCents: number;
+  /** The payment fee charged when the parcel was paid; null while it is not paid. */
+  paidFeeCents: number | null;
+}
+
+const parcelRowSchema = z.object({
+  supplierId: z.string(),
+  costCents: sqlIntegerSchema,
+  paidFeeCents: sqlIntegerSchema.nullable(),
+});
+
+async function selectSupplierParcels(
+  database: Database,
+  tenantId: string,
+  orderId: string,
+): Promise<OrderSupplierParcel[]> {
+  const rows = await database.execute(sql`
+    select parcel.supplier_id as "supplierId", parcel.amount as "costCents", paid.fee as "paidFeeCents"
+    from (
+      select sp.supplier_id, sum(i.unit_cost_cents::bigint * i.quantity) as amount
+      from order_items i
+      join supplier_products sp on sp.id = i.supplier_product_id
+      where i.order_id = ${orderId} and i.tenant_id = ${tenantId}
+      group by sp.supplier_id
+    ) parcel
+    left join lateral (
+      select sum(p.payer_fee_cents) as fee
+      from order_shipments s
+      join shipment_payments p on p.shipment_id = s.id
+      where s.order_id = ${orderId} and s.tenant_id = ${tenantId}
+        and s.supplier_id = parcel.supplier_id and p.status = 'approved'
+    ) paid on true
+    order by parcel.supplier_id`);
+  return z.array(parcelRowSchema).parse([...rows]);
 }
 
 async function selectOrder(database: Database, tenantId: string, orderId: string) {
@@ -153,11 +196,12 @@ export async function getOrderDetail(
       "Pedido não encontrado. Atualize a página e abra o pedido de novo pela lista.",
     );
   }
-  const [items, adjustments] = await Promise.all([
+  const [items, adjustments, supplierParcels] = await Promise.all([
     selectItems(database, tenantId, orderId),
     selectAdjustments(database, tenantId, orderId),
+    selectSupplierParcels(database, tenantId, orderId),
   ]);
-  return { ...order, items, adjustments };
+  return { ...order, supplierParcels, items, adjustments };
 }
 
 /**

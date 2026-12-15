@@ -87,8 +87,9 @@ export function presentOrderSummary(row: OrderFinancialRow): OrderSummaryDto {
 }
 
 /**
- * Totals use the same formula as the reports, so a detail always matches its list row. The items
- * are the same order's lines with the reseller's price, the payment fee inside, as unit cost.
+ * Totals use the same formula as the reports. The items are the same order's lines with the
+ * reseller's price, the payment fee inside, as unit cost; the totals count the fee the order page
+ * shows, so a parcel not paid yet may differ from the list row's standard estimate by a few cents.
  */
 export function presentOrderDetail(
   order: OrderDetail,

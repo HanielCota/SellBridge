@@ -5,7 +5,9 @@ import {
   STANDARD_ASAAS_FEE_RATES,
   type PaymentFeeRates,
 } from "@sellbridge/shared/payer-fee";
+import type { OrderSupplierParcel } from "@sellbridge/database/repositories";
 import { asaasContext, receivingAccountsOf } from "./asaas.server";
+import { parcelsPayerFeeCents } from "./reseller-order-fee";
 
 /**
  * The payment fee rates of the account a supplier receives in now: its Asaas account's own table,
@@ -39,23 +41,30 @@ export async function resellerPricing(supplierIds: Iterable<string>): Promise<Re
     resellerPriceCents(costCents, bySupplier.get(supplierId) ?? STANDARD_ASAAS_FEE_RATES);
 }
 
+interface PricedOrder<Item> {
+  items: readonly Item[];
+  supplierParcels: readonly OrderSupplierParcel[];
+}
+
 /**
- * The same order items with each unit cost as the reseller sees it, the payment fee inside; an
- * item of a listing that is not ours keeps its unknown cost.
+ * One order as the reseller sees it: each line's unit cost with the payment fee inside, and the
+ * fee its suppliers' parcels carry, the charged one once paid, else what the payment would ask
+ * now. The money a screen counts from it then matches the payment card.
  */
-export async function withResellerItemPrices<
+export async function resellerOrderView<
   Item extends { supplierId: string | null; unitCostCents: number },
->(items: readonly Item[]): Promise<Item[]> {
-  const supplierIds = items.flatMap((item) => (item.supplierId === null ? [] : [item.supplierId]));
-  if (supplierIds.length === 0) {
-    return [...items];
-  }
+>(order: PricedOrder<Item>): Promise<{ items: Item[]; payerFeeCents: number }> {
+  const supplierIds = [
+    ...order.supplierParcels.map((parcel) => parcel.supplierId),
+    ...order.items.flatMap((item) => (item.supplierId === null ? [] : [item.supplierId])),
+  ];
   const priceOf = await resellerPricing(supplierIds);
-  return items.map((item) =>
+  const items = order.items.map((item) =>
     item.supplierId === null
       ? item
       : { ...item, unitCostCents: priceOf(item.supplierId, item.unitCostCents) },
   );
+  return { items, payerFeeCents: parcelsPayerFeeCents(order.supplierParcels, priceOf) };
 }
 
 /** The same rows with each supplier cost replaced by the price the reseller pays for it. */

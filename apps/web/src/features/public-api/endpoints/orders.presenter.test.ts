@@ -22,6 +22,7 @@ const detail: OrderDetail = {
   paidAt: new Date("2026-03-01T13:00:00Z"),
   deliveredAt: new Date("2026-03-04T15:00:00Z"),
   payerFeeCents: 199,
+  supplierParcels: [{ supplierId: "supplier-1", costCents: 4000, paidFeeCents: null }],
   items: [
     {
       id: "item-1",
