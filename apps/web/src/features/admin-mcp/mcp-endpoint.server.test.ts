@@ -196,6 +196,36 @@ describe("admin MCP endpoint refusals", () => {
     expect(response.headers.get("retry-after")).toBe("30");
   });
 
+  it("refuses a batch of calls sent in one request", async () => {
+    const deps = dependencies();
+    const endpoint = createMcpEndpoint(deps);
+
+    const response = await endpoint(
+      rpc(
+        [toolCall("list_problems", {}), { ...toolCall("list_problems", {}), id: 2 }],
+        withKey(generateMcpKeySecret().secret),
+      ),
+    );
+
+    expect(response.status).toBe(400);
+    expect(deps.sources.problems.list).not.toHaveBeenCalled();
+  });
+
+  it("refuses a body over 64 KB before running any tool", async () => {
+    const deps = dependencies();
+    const endpoint = createMcpEndpoint(deps);
+
+    const response = await endpoint(
+      rpc(
+        toolCall("list_logs", { text: "a".repeat(70 * 1024) }),
+        withKey(generateMcpKeySecret().secret),
+      ),
+    );
+
+    expect(response.status).toBe(413);
+    expect(deps.sources.logs).not.toHaveBeenCalled();
+  });
+
   it("refuses a browser page of another site", async () => {
     const endpoint = createMcpEndpoint(dependencies());
 

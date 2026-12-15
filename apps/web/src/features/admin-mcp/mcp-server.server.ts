@@ -35,7 +35,7 @@ interface McpCaller {
 const SERVER_INFO = { name: "sellbridge-admin", version: "1.1.0" };
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, openWorldHint: false };
 /** The tools take a few small fields; anything bigger is not a real request. */
-const MAXIMUM_REQUEST_BYTES = 64 * 1024;
+export const MCP_MAXIMUM_REQUEST_BYTES = 64 * 1024;
 const NO_INPUT = z.object({});
 const PERIOD_NOTE =
   "Period: a month (YYYY-MM) or a from/to range of days; omit both for the current month. The answer compares with the period before.";
@@ -193,7 +193,7 @@ function callerOf(authInfo: { clientId: string; extra?: Record<string, unknown> 
  */
 export function createAdminMcpHandler(sources: McpSources) {
   return createMcpHandler((context) => buildServer(sources, callerOf(context.authInfo)), {
-    maxRequestBodySize: MAXIMUM_REQUEST_BYTES,
+    maxRequestBodySize: MCP_MAXIMUM_REQUEST_BYTES,
     onerror: (error) => logger.warn("admin_mcp.protocol_error", { error }),
   });
 }

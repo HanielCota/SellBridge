@@ -1,4 +1,4 @@
-import { originValidationResponse } from "@modelcontextprotocol/server";
+import { originValidationResponse, readRequestBody } from "@modelcontextprotocol/server";
 import type { ActiveAdminMcpKey } from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
 import {
@@ -8,7 +8,11 @@ import {
   MCP_REQUESTS_PER_MINUTE,
 } from "./mcp-access";
 import { hashMcpKeySecret, readMcpBearerSecret } from "./mcp-key-secret.server";
-import { createAdminMcpHandler, type McpSources } from "./mcp-server.server";
+import {
+  createAdminMcpHandler,
+  MCP_MAXIMUM_REQUEST_BYTES,
+  type McpSources,
+} from "./mcp-server.server";
 
 /** What the endpoint needs from outside; the route passes the database, tests pass fakes. */
 export interface McpEndpointDependencies {
@@ -53,6 +57,38 @@ function rateLimited(retryAfterSeconds: number): Response {
   );
 }
 
+/**
+ * Reads a POST body once, so the per-key limit counts every tool call: a JSON-RPC batch
+ * would run many calls inside one counted request.
+ */
+async function readSingleMessage(request: Request): Promise<{ parsedBody: unknown } | Response> {
+  if (request.method.toUpperCase() !== "POST") {
+    return { parsedBody: undefined };
+  }
+  const body = await readRequestBody(request, MCP_MAXIMUM_REQUEST_BYTES);
+  if (body.tooLarge) {
+    return refusal(413, "Consulta grande demais: mande até 64 KB por vez.");
+  }
+  const parsedBody = parseJson(body.text);
+  if (parsedBody === undefined) {
+    return refusal(400, "A consulta não é um JSON válido.");
+  }
+  if (Array.isArray(parsedBody)) {
+    return refusal(400, "Mande uma consulta por vez: lotes não são aceitos.");
+  }
+  return { parsedBody };
+}
+
+function parseJson(text: string): unknown {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    return parsed;
+  } catch (error) {
+    logger.warn("admin_mcp.body_not_json", { error });
+    return undefined;
+  }
+}
+
 async function authorize(
   request: Request,
   dependencies: McpEndpointDependencies,
@@ -90,7 +126,13 @@ export function createMcpEndpoint(dependencies: McpEndpointDependencies) {
       logger.warn("admin_mcp.request_refused", { status: authorized.status });
       return authorized;
     }
+    const message = await readSingleMessage(request);
+    if (message instanceof Response) {
+      logger.warn("admin_mcp.request_refused", { status: message.status });
+      return message;
+    }
     const response = await handler.fetch(request, {
+      parsedBody: message.parsedBody,
       authInfo: {
         token: authorized.prefix,
         clientId: authorized.prefix,
