@@ -74,7 +74,7 @@ async function asaasChargesOf(page: Page, reference: string): Promise<FakeAsaasC
 
 /** Picks the way to pay on the order page and presses the one pay button. */
 async function payWith(reseller: Page, method: "Pix" | "Cartão de crédito"): Promise<void> {
-  await reseller.getByRole("button", { name: method, exact: true }).click();
+  await reseller.getByRole("radio", { name: new RegExp(`^${method} `) }).check();
   await reseller
     .getByRole("button", { name: method === "Pix" ? "Pagar com Pix" : "Pagar com cartão" })
     .click();

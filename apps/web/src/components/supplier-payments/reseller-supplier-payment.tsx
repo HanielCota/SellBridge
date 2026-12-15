@@ -5,11 +5,12 @@ import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
 import { RESELLER_HOLD_MESSAGES } from "@sellbridge/shared/receiving-rules";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CardPaymentDialog } from "@/components/payments/card-payment-dialog";
 import { PixPaymentDialog } from "@/components/payments/pix-payment-dialog";
-import { SegmentedControl } from "@/components/data/segmented-control";
+import { CreditCardMark } from "@/components/icons/credit-card-mark";
+import { PixMark } from "@/components/icons/pix-mark";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { confirmAsaasPaymentReturnFn } from "@/features/supplier-payments/asaas.functions";
@@ -31,6 +32,7 @@ import { resellerSupplierPaymentQueryOptions } from "@/features/supplier-payment
 import { SUPPORT_HOURS_TEXT } from "@/features/support/response-time";
 import { supplierRefundTicketSearch } from "@/features/support/talk-to-support";
 import { errorMessage } from "@/lib/errors";
+import { cn } from "@/lib/utils";
 import { PaymentPill, paymentMethodWord, SupplierPaymentBadgeView } from "./supplier-payment-badge";
 
 /** Mercado Pago's return adds `payment_id` to the order page; `envio` names the parcel. */
@@ -285,9 +287,48 @@ function ManualRefundAction({ view }: { view: PaymentView }) {
   );
 }
 
+const PAY_METHOD_MARKS: Record<SupplierPayMethod, ReactNode> = {
+  CREDIT_CARD: <CreditCardMark className="w-8" aria-hidden="true" />,
+  PIX: <PixMark className="size-6" aria-hidden="true" />,
+};
+
 /**
- * One amount and the way to pay: the amount follows the method picked, the payment fee already
- * inside and never explained (Guilherme, 15/12/2026).
+ * One way to pay as a checkout row: the choice, its symbol and what it charges, the whole row
+ * clickable (the method list of the usual online checkouts).
+ */
+function MethodRow(props: {
+  method: SupplierPayMethod;
+  amountCents: number;
+  name: string;
+  checked: boolean;
+  onChoose: (method: SupplierPayMethod) => void;
+}) {
+  return (
+    <label
+      className={cn(
+        "flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+        props.checked ? "border-foreground bg-muted/50" : "border-border hover:bg-muted/40",
+      )}
+    >
+      <input
+        type="radio"
+        name={props.name}
+        value={props.method}
+        checked={props.checked}
+        onChange={() => props.onChoose(props.method)}
+        className="size-4 flex-none accent-foreground"
+      />
+      <span className="flex w-8 flex-none justify-center">{PAY_METHOD_MARKS[props.method]}</span>
+      <span className="flex-1 text-sm font-medium">{PAY_METHOD_LABELS[props.method]}</span>
+      <span className="text-sm font-semibold tabular-nums">{formatCents(props.amountCents)}</span>
+    </label>
+  );
+}
+
+/**
+ * The way to pay, laid out like an online checkout: the methods with what each charges, the total
+ * of the one picked and one button. The payment fee is already inside and never explained
+ * (Guilherme, 15/12/2026).
  */
 function PayNow(props: {
   shipmentId: string;
@@ -297,23 +338,30 @@ function PayNow(props: {
   onOpened: (checkout: SupplierCheckout) => void;
 }) {
   const [method, setMethod] = useState<SupplierPayMethod>("CREDIT_CARD");
-  const totalCents = props.options === null ? props.amountCents : props.options[method].totalCents;
+  const name = useId();
+  const amountOf = (payMethod: SupplierPayMethod) =>
+    props.options === null ? props.amountCents : props.options[payMethod].totalCents;
   return (
     <div className="grid gap-4">
-      <p className="grid gap-0.5">
-        <span className="text-sm text-muted-foreground">Total a pagar</span>
-        <strong className="text-3xl leading-tight font-semibold tracking-tight tabular-nums">
-          {formatCents(totalCents)}
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 text-sm text-muted-foreground">Escolha como pagar</legend>
+        {PAY_METHODS.map((payMethod) => (
+          <MethodRow
+            key={payMethod}
+            method={payMethod}
+            amountCents={amountOf(payMethod)}
+            name={name}
+            checked={payMethod === method}
+            onChoose={setMethod}
+          />
+        ))}
+      </fieldset>
+      <p className="flex items-baseline justify-between gap-3 border-t pt-4">
+        <span className="text-sm font-medium">Total</span>
+        <strong className="text-2xl font-semibold tracking-tight tabular-nums">
+          {formatCents(amountOf(method))}
         </strong>
       </p>
-      <SegmentedControl
-        legend="Forma de pagamento"
-        options={PAY_METHODS}
-        labels={PAY_METHOD_LABELS}
-        value={method}
-        onChange={setMethod}
-        stretch
-      />
       <div className="grid gap-3">
         <PayButton shipmentId={props.shipmentId} method={method} onOpened={props.onOpened} />
         {props.seal}
