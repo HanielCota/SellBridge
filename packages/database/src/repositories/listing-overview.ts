@@ -108,6 +108,7 @@ export interface ListingOverviewRow {
   imageUrl: string | null;
   categorySlug: string | null;
   categoryName: string | null;
+  supplierId: string;
   supplierName: string;
   createdAt: Date;
   updatedAt: Date;
@@ -255,6 +256,7 @@ async function selectListingDetails(database: Database, ids: string[]) {
       imageUrl: sql<string | null>`${supplierProducts.imageUrls}[1]`,
       categorySlug: categories.slug,
       categoryName: categories.name,
+      supplierId: suppliers.id,
       supplierName: suppliers.name,
       catalogKind: suppliers.catalogKind,
       createdAt: listings.createdAt,

@@ -27,6 +27,7 @@ import {
   setListingsPausedForTenant,
   updateListingPriceForTenant,
 } from "./listing-commands.server";
+import { withResellerPrices } from "@/features/supplier-payments/reseller-price.server";
 import { resumeReconnectedStoreForTenant } from "./listing-resume.server";
 import { chooseNewListingStores } from "./new-listing-stores";
 import { enqueueTargets } from "./publish-listing.server";
@@ -42,8 +43,9 @@ export const getNewListingData = createServerFn({ method: "GET" })
       storesListingProduct(database, context.tenantId, data.productId),
       countRecentUnitsSold(database, [data.productId]),
     ]);
+    const [pricedProduct = catalogProduct] = await withResellerPrices([catalogProduct]);
     const product = {
-      ...catalogProduct,
+      ...pricedProduct,
       recentUnitsSold: unitsByProduct.get(catalogProduct.id) ?? 0,
     };
     // One listing per product and store: a store that already sells it is shown, not offered.
@@ -69,14 +71,15 @@ export const createListing = createServerFn({ method: "POST" })
 export const listListings = createServerFn({ method: "GET" })
   .middleware([tenantMiddleware])
   .validator(listingsSearchSchema)
-  .handler(async ({ context, data }) =>
-    listListingCards(
+  .handler(async ({ context, data }) => {
+    const page = await listListingCards(
       database,
       context.tenantId,
       { status: data.status, search: data.query, sort: data.sort },
       { page: data.page, pageSize: data.pageSize },
-    ),
-  );
+    );
+    return { ...page, items: await withResellerPrices(page.items) };
+  });
 
 const listingIdsSchema = z.object({
   listingIds: z.array(z.uuid()).min(1).max(MAX_LISTING_BATCH),

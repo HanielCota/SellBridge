@@ -14,6 +14,7 @@ import { feeScheduleFrom } from "@/features/reports/fee-schedule";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { readMercadoLivreRates } from "./mercado-livre-rates.server";
+import { withResellerPrices } from "@/features/supplier-payments/reseller-price.server";
 
 /** What a resume did: stores back on sale, and listings kept paused because they would lose money. */
 export interface ResumeOutcome {
@@ -44,7 +45,9 @@ function withoutFinalPeriod(sentence: string): string {
 }
 
 /** The candidates split by the price floor, the same rule creating and repricing apply. */
-async function splitByPriceFloor(tenantId: string, candidates: readonly ResumeCandidate[]) {
+async function splitByPriceFloor(tenantId: string, rawCandidates: readonly ResumeCandidate[]) {
+  // The floor counts what the reseller pays the supplier, the payment fee inside.
+  const candidates = await withResellerPrices(rawCandidates);
   const paying: string[] = [];
   const losing: { listingId: string; problem: string }[] = [];
   // One listing at a time: each may ask Mercado Livre for its rates.
