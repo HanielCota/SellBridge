@@ -6,7 +6,9 @@ import { beforeAll, describe, expect, it } from "vitest";
 /*
  * The contract keeps SellBridge's share of each supplier payment out of the reseller's sight: it
  * comes out of the supplier's part. Every screen, message and text the reseller can reach is read
- * here, so a new sentence naming the fee fails the build instead of reaching a reseller.
+ * here, so a new sentence naming the fee fails the build instead of reaching a reseller. The
+ * payment fee is inside the price the reseller sees and is never explained either (Guilherme,
+ * 15/12/2026), so a sentence naming it fails the same way.
  */
 const REPOSITORY_ROOT = fileURLToPath(new URL("../../../../../", import.meta.url));
 const SCANNED_FOLDERS = ["apps/web/src", "apps/worker/src", "packages/shared/src"];
@@ -68,6 +70,8 @@ const FEE_MENTIONS = [
   /sell\s?bridge\s+(fica com|recebe|cobra|desconta|ret[eé]m)\b/i,
   /plataforma\s+(cobra|fica com|recebe|desconta|ret[eé]m)\b/i,
   /(marketplace|marketplaces),?\s+(e\s+)?(do\s+)?sell\s?bridge/i,
+  /(taxa|tarifa)s?\s+(do|da|de)\s+(asaas|pagamento|pix|cart[aã]o)/i,
+  /(pix|cart[aã]o)\s+(sai|fica)\s+mais\s+(barato|caro)/i,
 ];
 
 function sourceFiles(folder: string): string[] {
@@ -138,6 +142,14 @@ describe("SellBridge's fee on reseller screens", () => {
   it("would be caught if a reseller screen named it", () => {
     const sentence = "Além da mensalidade, a plataforma cobra 4% de cada venda.";
 
+    expect(FEE_MENTIONS.some((pattern) => pattern.test(sentence))).toBe(true);
+  });
+
+  it.each([
+    "A tarifa do Asaas é somada ao preço na hora de pagar.",
+    "Inclui a taxa do pagamento.",
+    "No Pix sai mais barato.",
+  ])("would catch a sentence explaining the payment fee: %s", (sentence) => {
     expect(FEE_MENTIONS.some((pattern) => pattern.test(sentence))).toBe(true);
   });
 });
