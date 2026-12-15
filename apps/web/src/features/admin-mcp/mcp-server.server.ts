@@ -79,13 +79,27 @@ function registerReadTool(server: McpServer, caller: McpCaller, tool: ReadTool):
     },
     async (input) => {
       logger.info("admin_mcp.tool_called", { tool: tool.name, keyPrefix: caller.keyPrefix });
-      const result = await tool.read(input);
+      const result = await readOrFailPlainly(tool, caller, input);
       if (result instanceof ToolRefusal) {
         return { ...jsonContent({ error: result.message }), isError: true };
       }
       return jsonContent(result);
     },
   );
+}
+
+/** A failed read is logged here; the assistant only gets a plain message, never the raw error. */
+async function readOrFailPlainly(
+  tool: ReadTool,
+  caller: McpCaller,
+  input: unknown,
+): Promise<unknown> {
+  try {
+    return await tool.read(input);
+  } catch (error) {
+    logger.error("admin_mcp.tool_failed", { tool: tool.name, keyPrefix: caller.keyPrefix, error });
+    return new ToolRefusal("Não deu para ler agora. Tente de novo em instantes.");
+  }
 }
 
 function registerProblemTools(server: McpServer, caller: McpCaller, sources: McpSources): void {

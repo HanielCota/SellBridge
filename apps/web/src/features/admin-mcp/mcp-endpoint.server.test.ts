@@ -338,6 +338,23 @@ describe("admin MCP tools", () => {
     expect(await toolText(response)).toMatchObject({ isError: true });
   });
 
+  it("answers a plain message when a tool's reading fails", async () => {
+    const failingSources = sources();
+    failingSources.revenue.mockRejectedValueOnce(
+      new Error("Failed query: select * from payments params: secret"),
+    );
+    const endpoint = createMcpEndpoint(dependencies({ sources: failingSources }));
+
+    const response = await endpoint(
+      rpc(toolCall("get_revenue", {}), withKey(generateMcpKeySecret().secret)),
+    );
+
+    const answer = await toolText(response);
+    expect(answer.isError).toBe(true);
+    expect(answer.text).toContain("Não deu para ler agora");
+    expect(answer.text).not.toContain("Failed query");
+  });
+
   it("passes the log filters with the 24-hour default", async () => {
     const deps = dependencies();
     const endpoint = createMcpEndpoint(deps);
