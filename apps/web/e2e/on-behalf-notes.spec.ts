@@ -133,20 +133,16 @@ async function onBehalfParcel(page: Parameters<typeof accounts.signUp>[0], name:
   return { supplierId, parcel: await insertParcel(supplierId, product.id) };
 }
 
-// Venda à ordem is set aside (14/12/2026): Marca only says the note goes to the reseller.
-test("Marca diz que a nota sai no nome do revendedor, sem oferecer a venda à ordem", async ({
-  page,
-}) => {
+// Venda à ordem waits for CNPJ resellers (14/12/2026): Marca has no choice of model.
+test("Marca não oferece a venda à ordem", async ({ page }) => {
   const email = await accounts.signUp(page, `Ateliê Ordem ${RUN}`);
   const supplierId = await giveTestBrand(database, email, `Ateliê Ordem ${RUN}`);
   await connectBling(supplierId);
 
   await gotoHydrated(page, "/fornecedor/painel/marca?secao=nota-fiscal");
 
-  await expect(page.getByRole("heading", { name: "Como sai a nota" })).toBeVisible();
-  await expect(
-    page.getByText(/No nome do revendedor, com o nome, o CPF e o endereço/),
-  ).toBeVisible();
+  await expect(page.getByLabel("CFOP dentro do estado")).toBeVisible();
+  await expect(page.getByText("Como sai a nota")).toHaveCount(0);
   await expect(page.getByRole("radio", { name: /Venda à ordem/ })).toHaveCount(0);
   await expect(page.getByText("Confira como sai a sua nota")).toHaveCount(0);
 });

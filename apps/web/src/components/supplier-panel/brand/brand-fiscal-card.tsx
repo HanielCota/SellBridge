@@ -272,8 +272,7 @@ function DefaultsFields({ values, errors, onChange }: BrandFiscalCardProps) {
 }
 
 const INVOICE_MODEL_DESCRIPTIONS: Readonly<Record<InvoiceModel, string>> = {
-  direct:
-    "No nome do revendedor, com o nome, o CPF e o endereço do cadastro dele, puxados sozinhos. O endereço de quem comprou vai escrito na nota, e a etiqueta do marketplace leva a caixa até lá.",
+  direct: "Você emite uma nota de venda para quem comprou no marketplace.",
   on_behalf:
     "O revendedor que vende como empresa emite a nota de venda para o comprador. Você emite, pelo seu Bling, a remessa, que vai na caixa, e a venda para o revendedor. Quem vende como pessoa física continua com a nota direta.",
 };
@@ -314,7 +313,7 @@ function OnBehalfCfopFields({ values, errors, onChange }: BrandFiscalCardProps) 
 function InvoiceModelFields(props: BrandFiscalCardProps) {
   const isOnBehalf = props.values.fiscalInvoiceModel === "on_behalf";
   return (
-    <div id={INVOICE_SETUP_ANCHOR} className="grid scroll-mt-24 gap-4">
+    <div id={INVOICE_SETUP_ANCHOR} className="grid scroll-mt-24 gap-4 empty:hidden">
       <InvoiceModelChoice {...props} />
       {props.invoiceSwitch}
       {isOnBehalf ? props.onBehalfOperations : null}
@@ -323,19 +322,10 @@ function InvoiceModelFields(props: BrandFiscalCardProps) {
   );
 }
 
-/** With one model left (venda à ordem set aside on 15/12/2026), Marca only says how the note goes. */
-function InvoiceModelStatement() {
-  return (
-    <div className="grid gap-1">
-      <h3 className="text-sm font-semibold">Como sai a nota</h3>
-      <p className="text-sm text-muted-foreground">{INVOICE_MODEL_DESCRIPTIONS.direct}</p>
-    </div>
-  );
-}
-
 function InvoiceModelChoice({ values, onChange }: BrandFiscalCardProps) {
+  // With one model left (venda à ordem waits for CNPJ resellers), there is nothing to choose.
   if (AVAILABLE_INVOICE_MODELS.length === 1) {
-    return <InvoiceModelStatement />;
+    return null;
   }
   return (
     <fieldset className="grid gap-3 sm:grid-cols-2">
