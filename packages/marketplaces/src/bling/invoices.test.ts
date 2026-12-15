@@ -201,11 +201,12 @@ describe("Bling sale order and NF-e calls", () => {
     expect(sentRequest(fetchImplementation).url).toMatch(/\/pedidos\/vendas\/500\/gerar-nfe$/);
   });
 
-  it("reads the note's number, key, DANFE link and each line's CFOP", async () => {
+  it("reads the note's recipient, number, key, DANFE link and each line's CFOP", async () => {
     const { client } = setup(
       json(200, {
         data: {
           situacao: 5,
+          contato: { numeroDocumento: "529.982.247-25" },
           numero: "1234",
           serie: 1,
           chaveAcesso: "31261111222333000181550010000012341000012345",
@@ -219,6 +220,7 @@ describe("Bling sale order and NF-e calls", () => {
 
     expect(invoice).toEqual({
       situacao: 5,
+      recipientDocument: "529.982.247-25",
       number: "1234",
       series: "1",
       accessKey: "31261111222333000181550010000012341000012345",

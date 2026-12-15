@@ -56,18 +56,22 @@ interface FakeBlingOptions {
   companyCnpj?: string | null;
   /** The `situacao` of a note (id 777) the supplier issued by hand for this order. */
   issuedByHand?: number;
+  issuedByHandDocument?: string;
+  existingRecipientDocument?: string;
 }
 
 /** A Bling account in SEFAZ homologation, faked over HTTP: no real call ever leaves the test. */
 function fakeBling(options: FakeBlingOptions) {
   let sent = false;
   let generated = false;
+  let contactDocument = options.existingRecipientDocument;
   const failures = new Map(Object.entries(options.failOnce ?? {}));
   function noteAnswer() {
     // The reseller (the recipient) is in the supplier's state, MG: an in-state sale.
     const itens = [{ codigo: options.sku, cfop: options.cfop ?? "5102" }];
+    const contato = { numeroDocumento: contactDocument };
     if (!sent) {
-      return { situacao: 1, itens };
+      return { situacao: 1, itens, contato };
     }
     if (options.sefazSilent === true) {
       return { situacao: 8, itens };
@@ -79,6 +83,7 @@ function fakeBling(options: FakeBlingOptions) {
       chaveAcesso: ACCESS_KEY,
       linkDanfe: DANFE_URL,
       itens,
+      contato,
     };
   }
   const routes: Record<string, () => Response> = {
@@ -130,6 +135,7 @@ function fakeBling(options: FakeBlingOptions) {
           serie: 1,
           chaveAcesso: ACCESS_KEY,
           linkDanfe: DANFE_URL,
+          contato: { numeroDocumento: options.issuedByHandDocument },
           itens: [{ codigo: options.sku, cfop: "6108" }],
         },
       }),
@@ -139,11 +145,15 @@ function fakeBling(options: FakeBlingOptions) {
     },
   };
   return vi.fn<typeof fetch>(async (input, init) => {
-    const route = `${init?.method ?? "GET"} ${requestUrl(input).pathname}`;
+    const url = requestUrl(input);
+    const route = `${init?.method ?? "GET"} ${url.pathname}`;
     const failure = failures.get(route);
     if (failure !== undefined) {
       failures.delete(route);
       return failure;
+    }
+    if (route === "GET /Api/v3/contatos") {
+      contactDocument = url.searchParams.get("numeroDocumento") ?? undefined;
     }
     const answer = routes[route];
     if (answer === undefined) {
@@ -311,9 +321,9 @@ describe("erp invoice issue", () => {
   });
 
   it("takes over the note the supplier issued by hand for an order stopped before", async () => {
-    const { shipmentId, sku } = await scenario();
+    const { shipmentId, sku, resellerCpf } = await scenario();
     await markIssuedByHandBefore(shipmentId);
-    const bling = fakeBling({ sku, issuedByHand: 5 });
+    const bling = fakeBling({ sku, issuedByHand: 5, issuedByHandDocument: resellerCpf });
 
     await processor(bling)();
 
@@ -322,6 +332,32 @@ describe("erp invoice issue", () => {
       erpInvoiceId: 777,
       number: "55",
     });
+    expect(callsTo(bling, "POST /Api/v3/pedidos/vendas")).toHaveLength(0);
+  });
+
+  it("holds a legacy draft when Bling names the buyer instead of the reseller", async () => {
+    const { shipmentId, sku } = await scenario();
+    await queueNewShipmentInvoices(database);
+    await database
+      .update(schema.shipmentInvoices)
+      .set({ erpInvoiceId: 900 })
+      .where(eq(schema.shipmentInvoices.shipmentId, shipmentId));
+    const bling = fakeBling({ sku, existingRecipientDocument: PERSON.document });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "attention" });
+    expect(callsTo(bling, "POST /Api/v3/nfe/900/enviar")).toHaveLength(0);
+  });
+
+  it("holds a prior manual note for review when Bling names the buyer", async () => {
+    const { shipmentId, sku } = await scenario();
+    await markIssuedByHandBefore(shipmentId);
+    const bling = fakeBling({ sku, issuedByHand: 5, issuedByHandDocument: PERSON.document });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "attention", erpInvoiceId: null });
     expect(callsTo(bling, "POST /Api/v3/pedidos/vendas")).toHaveLength(0);
   });
 

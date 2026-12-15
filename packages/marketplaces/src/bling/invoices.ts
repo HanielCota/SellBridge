@@ -82,6 +82,7 @@ export interface BlingNewSaleOrder {
 /** The note as Bling has it now. */
 export interface BlingInvoice {
   readonly situacao: number;
+  readonly recipientDocument?: string | null;
   readonly number: string | null;
   readonly series: string | null;
   readonly accessKey: string | null;
@@ -125,6 +126,7 @@ const sentInvoiceSchema = z.object({ data: z.object({ xml: z.string().nullish() 
 const invoiceResponseSchema = z.object({
   data: z.object({
     situacao: z.number().int(),
+    contato: z.object({ numeroDocumento: z.string().nullish() }).nullish(),
     numero: z.string().nullish(),
     serie: z.union([z.number(), z.string()]).nullish(),
     chaveAcesso: z.string().nullish(),
@@ -361,6 +363,7 @@ function noteCalls(call: BlingCall) {
       const invoice = response.data;
       return {
         situacao: invoice.situacao,
+        recipientDocument: presentText(invoice.contato?.numeroDocumento),
         number: presentText(invoice.numero),
         series: presentText(invoice.serie),
         accessKey: presentText(invoice.chaveAcesso),

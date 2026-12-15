@@ -416,14 +416,25 @@ export interface ExpectedCfop {
   readonly cfop: string;
 }
 
+function requireResellerDocument(invoice: BlingInvoice, resellerCpf: string): void {
+  if (invoice.recipientDocument?.replaceAll(/\D/g, "") !== resellerCpf) {
+    throw new InvoiceStopError(
+      "O CPF do destinatário da nota no Bling não confere com o cadastro do revendedor. Confira a nota no Bling antes de tentar de novo.",
+    );
+  }
+}
+
 /** Sends a note still being edited, once every line carries the CFOP the settings ask for. */
 export async function sendWhenRight(
   dependencies: InvoiceStepDependencies,
   work: ShipmentInvoiceWork,
   expected: readonly ExpectedCfop[],
-  invoiceId: number,
+  { invoiceId, resellerCpf }: { invoiceId: number; resellerCpf?: string },
 ): Promise<void> {
   const invoice = await dependencies.client.getInvoice(invoiceId);
+  if (resellerCpf !== undefined) {
+    requireResellerDocument(invoice, resellerCpf);
+  }
   if (blingInvoiceOutcome(invoice.situacao) !== "editable") {
     await recordAnswer(dependencies, work, invoice);
     return;
@@ -464,12 +475,12 @@ export async function advanceInvoice(
   }
   const plan = await planInvoice(dependencies, work);
   await stopUnlessSupplierBling(dependencies, work);
-  if (await tookOverNoteIssuedByHand(dependencies, work)) {
+  if (await tookOverNoteIssuedByHand(dependencies, work, plan.recipient.cpf)) {
     return;
   }
   const invoiceId = await ensureInvoice(dependencies, work, plan);
   const expected = plan.lines.map(({ line, tax }) => ({ sku: line.sku, cfop: tax.cfop }));
-  await sendWhenRight(dependencies, work, expected, invoiceId);
+  await sendWhenRight(dependencies, work, expected, { invoiceId, resellerCpf: plan.recipient.cpf });
 }
 
 /** A note that counts: neither cancelled nor refused by SEFAZ. */
@@ -486,11 +497,12 @@ function isStandingNote(situacao: number): boolean {
 async function tookOverNoteIssuedByHand(
   dependencies: InvoiceStepDependencies,
   work: ShipmentInvoiceWork,
+  resellerCpf: string,
 ): Promise<boolean> {
   const beforeFirstStep = work.erpOrderId === null && work.erpInvoiceId === null;
   const mayHaveOne = work.checkErpBeforeIssuing && beforeFirstStep;
   if (mayHaveOne) {
-    return takeOverStandingNote(dependencies, work);
+    return takeOverStandingNote(dependencies, work, resellerCpf);
   }
   return false;
 }
@@ -498,14 +510,23 @@ async function tookOverNoteIssuedByHand(
 async function takeOverStandingNote(
   dependencies: InvoiceStepDependencies,
   work: ShipmentInvoiceWork,
+  resellerCpf: string,
 ): Promise<boolean> {
   const { client, database } = dependencies;
   const notes = await client.findStoreOrderInvoices(work.externalOrderId);
-  const standing = notes.find((note) => isStandingNote(note.situacao));
+  const standingNotes = notes.filter((note) => isStandingNote(note.situacao));
+  if (standingNotes.length > 1) {
+    throw new InvoiceStopError(
+      "Há mais de uma nota ativa para este pedido no Bling. Confira as notas antes de tentar de novo.",
+    );
+  }
+  const [standing] = standingNotes;
   if (standing === undefined) {
     return false;
   }
+  const invoice = await client.getInvoice(standing.id);
+  requireResellerDocument(invoice, resellerCpf);
   await recordShipmentInvoiceProgress(database, work.id, { erpInvoiceId: standing.id });
-  await recordAnswer(dependencies, work, await client.getInvoice(standing.id));
+  await recordAnswer(dependencies, work, invoice);
   return true;
 }
