@@ -17,6 +17,11 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/server/database", () => ({ database: {} }));
+// Suppliers here receive on Mercado Pago: no payment fee goes on top of their costs.
+vi.mock("@/features/supplier-payments/asaas.server", () => ({
+  asaasContext: () => null,
+  receivingAccountsOf: async () => ({ receiving: { provider: "mercado_pago" }, asaas: null }),
+}));
 vi.mock("@/lib/server/environment", () => ({ environment: {} }));
 vi.mock("@/features/reports/fee-schedule", () => ({
   feeScheduleFrom: () => DEFAULT_FEE_SCHEDULE,

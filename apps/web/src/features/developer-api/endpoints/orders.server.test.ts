@@ -64,6 +64,8 @@ function orderDetail() {
     orderedAt: new Date("2026-11-20T12:00:00Z"),
     paidAt: null,
     deliveredAt: null,
+    payerFeeCents: 0,
+    supplierParcels: [],
     items: [],
     adjustments: [],
   };

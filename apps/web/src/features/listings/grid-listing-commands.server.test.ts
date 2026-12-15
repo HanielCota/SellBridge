@@ -23,6 +23,11 @@ const mocks = vi.hoisted(() => ({
 const enqueueTargets = vi.hoisted(() => vi.fn<() => Promise<void>>(async () => {}));
 
 vi.mock("@/lib/server/database", () => ({ database: {} }));
+// Suppliers here receive on Mercado Pago: no payment fee goes on top of their costs.
+vi.mock("@/features/supplier-payments/asaas.server", () => ({
+  asaasContext: () => null,
+  receivingAccountsOf: async () => ({ receiving: { provider: "mercado_pago" }, asaas: null }),
+}));
 vi.mock("@/lib/server/environment", () => ({ environment: { STOCK_SAFETY_UNITS: 0 } }));
 vi.mock("@/lib/server/product-grid-switch", () => ({
   productGridEnabled: () => switches.gridEnabled,
