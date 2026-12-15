@@ -30,7 +30,10 @@ export const listingSchema = z.object({
   id: z.uuid(),
   title: z.string(),
   priceCents: z.number().int().describe("Preço de venda, em centavos."),
-  costCents: z.number().int().describe("Custo atual do produto no fornecedor, em centavos."),
+  costCents: z
+    .number()
+    .int()
+    .describe("Quanto você paga hoje pelo produto ao fornecedor, em centavos."),
   productId: z.uuid().describe("Produto do catálogo anunciado."),
   sku: z.string(),
   stock: z.number().int().describe("Estoque atual no fornecedor."),

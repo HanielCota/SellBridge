@@ -14,6 +14,7 @@ import {
   pageQuerySchema,
   toPaginationMeta,
 } from "@/features/public-api/endpoint";
+import { resellerPricing } from "@/features/supplier-payments/reseller-price.server";
 import { database } from "@/lib/server/database";
 import { productGridEnabled } from "@/lib/server/product-grid-switch";
 import { defineDeveloperEndpoint } from "../developer-endpoint.server";
@@ -169,8 +170,15 @@ export const listDeveloperSupplierProducts = defineDeveloperEndpoint({
   query: pageQuerySchema,
   response: pageEnvelope(supplierProductSchema),
   handle: async ({ params, query }) => {
-    const page = await listAdminSupplierProducts(database, params.supplierId, undefined, query);
-    return { data: page.items.map(presentSupplierProduct), pagination: toPaginationMeta(page) };
+    const [page, priceOf] = await Promise.all([
+      listAdminSupplierProducts(database, params.supplierId, undefined, query),
+      resellerPricing([params.supplierId]),
+    ]);
+    const items = page.items.map((product) => ({
+      ...product,
+      costCents: priceOf(params.supplierId, product.costCents),
+    }));
+    return { data: items.map(presentSupplierProduct), pagination: toPaginationMeta(page) };
   },
 });
 
@@ -194,12 +202,16 @@ export const listDeveloperSupplierProductChoices = defineDeveloperEndpoint({
   response: supplierChoicesSchema,
   handle: async ({ params, query }) => {
     const ids = query.selected?.split(",") ?? [];
-    const [page, selected] = await Promise.all([
+    const [page, selected, priceOf] = await Promise.all([
       listDeveloperSupplierChoices(database, params.supplierId, query),
       resolveDeveloperSupplierChoices(database, params.supplierId, ids),
+      resellerPricing([params.supplierId]),
     ]);
     return {
-      data: page.items,
+      data: page.items.map((choice) => ({
+        ...choice,
+        costCents: priceOf(params.supplierId, choice.costCents),
+      })),
       selected,
       pagination: toPaginationMeta(page),
       groupedShopeePublicationEnabled: productGridEnabled(),
