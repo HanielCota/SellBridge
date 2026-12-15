@@ -33,7 +33,16 @@ export const listLogsInputSchema = z.object({
     .max(100)
     .optional()
     .describe('Part of the event name, e.g. "order." for every order event.'),
-  text: z.string().trim().min(1).max(200).optional().describe("Part of the line's text."),
+  text: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .refine((text) => scrubText(text) === text, {
+      message: "Não dá para buscar dado pessoal (e-mail, CPF, telefone ou chave) nos registros.",
+    })
+    .optional()
+    .describe("Part of the line's text. Personal data (e-mail, document, phone) is refused."),
   trace: z
     .string()
     .regex(/^[0-9a-f]{16}$/)

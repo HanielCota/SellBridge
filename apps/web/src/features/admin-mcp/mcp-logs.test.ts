@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { presentLogLine, redactLogLine } from "./mcp-logs";
+import { listLogsInputSchema, presentLogLine, redactLogLine } from "./mcp-logs";
 
 describe("redactLogLine", () => {
   it("masks e-mails, tokens, documents and addresses inside a JSON line", () => {
@@ -57,5 +57,21 @@ describe("presentLogLine", () => {
       traceId: "0123456789abcdef",
       entry: { orderId: "123" },
     });
+  });
+});
+
+describe("list_logs text search", () => {
+  it("refuses a search for an e-mail or a CPF", () => {
+    const byEmail = listLogsInputSchema.safeParse({ text: "ana@example.com" });
+    const byDocument = listLogsInputSchema.safeParse({ text: "123.456.789-09" });
+
+    expect(byEmail.success).toBe(false);
+    expect(byDocument.success).toBe(false);
+  });
+
+  it("accepts a search for an ordinary word", () => {
+    const result = listLogsInputSchema.safeParse({ text: "timeout" });
+
+    expect(result.success).toBe(true);
   });
 });
