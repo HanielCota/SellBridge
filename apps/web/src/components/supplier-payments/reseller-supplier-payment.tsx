@@ -33,6 +33,7 @@ import { SUPPORT_HOURS_TEXT } from "@/features/support/response-time";
 import { supplierRefundTicketSearch } from "@/features/support/talk-to-support";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
+import { isSupplierPaymentDue } from "@/features/supplier-payments/payment-due";
 import { PaymentPill, paymentMethodWord, SupplierPaymentBadgeView } from "./supplier-payment-badge";
 
 /** Mercado Pago's return adds `payment_id` to the order page; `envio` names the parcel. */
@@ -460,6 +461,19 @@ function PaidLine({ view }: { view: PaymentView }) {
   );
 }
 
+/** The block's own tag; none while the payment is due, since the parcel's tag already says so. */
+function HeaderPill({ badge }: { badge: PaymentView["badge"] }) {
+  if (isSupplierPaymentDue(badge)) {
+    return null;
+  }
+  if (badge.kind === "no_account") {
+    // Their missing account is the supplier's to fix: the reseller only learns there is nothing
+    // to pay yet.
+    return <PaymentPill tone="neutral">Ainda não precisa pagar</PaymentPill>;
+  }
+  return <SupplierPaymentBadgeView badge={badge} paidWord="Fornecedor pago" />;
+}
+
 /**
  * The reseller pays the parcel's supplier inside SellBridge, or sees that it was paid (and when), or
  * why it cannot pay here yet. Mercado Pago is hidden since 18/11/2026; it is named
@@ -489,13 +503,7 @@ export function ResellerSupplierPayment({ shipmentId }: { shipmentId: string }) 
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-semibold">Pagamento ao fornecedor</span>
-        {view.badge.kind === "no_account" ? (
-          // Their missing account is the supplier's to fix: the reseller only learns there is
-          // nothing to pay yet.
-          <PaymentPill tone="neutral">Ainda não precisa pagar</PaymentPill>
-        ) : (
-          <SupplierPaymentBadgeView badge={view.badge} paidWord="Fornecedor pago" />
-        )}
+        <HeaderPill badge={view.badge} />
       </div>
       {view.canPay ? (
         <PayNow
