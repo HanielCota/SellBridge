@@ -33,6 +33,7 @@ const chart = z.discriminatedUnion("kind", [
   z.object({
     kind: z.literal("grouped_bars"),
     title: z.string(),
+    emptyMessage: z.string().optional(),
     note,
     format: valueFormat,
     items: z.array(

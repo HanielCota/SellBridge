@@ -9,6 +9,7 @@ import type {
   ReportAttentionItem,
   ReportBarItem,
   ReportBucket,
+  ReportChart,
   ReportSplitRow,
   ReportValueFormat,
 } from "@/features/report-kit/report-model";
@@ -139,18 +140,21 @@ function BarHint({
 
 /** Current period in the brand color next to the previous one in the comparison color. */
 export function GroupedBarsChart({
-  items,
-  format,
+  chart,
   showValues,
 }: {
-  items: readonly ReportBarItem[];
-  format: ReportValueFormat;
+  chart: Extract<ReportChart, { kind: "grouped_bars" }>;
   showValues: boolean;
 }) {
+  const { items, format, title, emptyMessage } = chart;
+  if (items.length === 0) {
+    const message = emptyMessage ?? "Não há dados para comparar neste período.";
+    return <p className="text-sm text-muted-foreground">{message}</p>;
+  }
   const axis = barAxis(items.flatMap((item) => [item.current, item.previous]));
   return (
     // oxlint-disable-next-line jsx-a11y/prefer-tag-over-role -- the chart is drawn with HTML and SVG, which an <img> cannot hold; the label carries every number
-    <figure role="img" aria-label={describeBars(items, format)}>
+    <figure role="img" aria-label={`${title}: ${describeBars(items, format)}`}>
       <div className="relative h-48 pt-5">
         <div className="relative h-full">
           <PlotGrid axis={axis} format={format} />
