@@ -30,10 +30,12 @@ function pixFixedCents(pix: AsaasAccountFees["payment"]["pix"], now: Date): numb
   }
   const discounted = pix.fixedFeeValueWithDiscount ?? null;
   const endsAt = discountEndsAt(pix.discountExpiration);
-  if (discounted !== null && endsAt !== null && now < endsAt) {
-    return centsFromAsaasValue(discounted);
-  }
-  return centsFromAsaasValue(standard);
+  const cents =
+    discounted !== null && endsAt !== null && now < endsAt
+      ? centsFromAsaasValue(discounted)
+      : centsFromAsaasValue(standard);
+  // A free Pix is not a price Asaas keeps: it would leave the supplier paying the real fee.
+  return cents > 0 ? cents : STANDARD_ASAAS_FEE_RATES.pixFixedCents;
 }
 
 function cardPercent(card: AsaasAccountFees["payment"]["creditCard"]): number {
@@ -46,13 +48,13 @@ function cardPercent(card: AsaasAccountFees["payment"]["creditCard"]): number {
 
 /**
  * The rates an account's fee table gives for a payment now: the promotional ones while they last.
- * A Pix fee that is not a fixed value, or a card rate out of range, falls back to the standard
- * prices, which cover more than any promotion.
+ * A Pix fee that is not a fixed value or is zero, or a card rate of zero or out of range, falls
+ * back to the standard prices, which cover more than any promotion.
  */
 export function feeRatesFromAsaas(fees: AsaasAccountFees, now: Date): PaymentFeeRates {
   const percent = cardPercent(fees.payment.creditCard);
   const card =
-    percent < MAX_CARD_PERCENT
+    percent > 0 && percent < MAX_CARD_PERCENT
       ? {
           cardRateMillionths: Math.round(percent * MILLIONTHS_PER_PERCENT),
           cardFixedCents: centsFromAsaasValue(fees.payment.creditCard.operationValue),
