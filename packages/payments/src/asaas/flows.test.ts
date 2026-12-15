@@ -54,8 +54,12 @@ import {
   openAsaasAccount,
   protectAsaasAccount,
 } from "./account-opening.ts";
-import { openAsaasCharge } from "./charge-opening.ts";
-import { applyAsaasCharge } from "./charge-sync.ts";
+import { closeAsaasChargesBeforeSwitch, openAsaasCharge } from "./charge-opening.ts";
+import {
+  applyAsaasCharge,
+  closeAsaasChargesBesidePaid,
+  reconcileAsaasParcel,
+} from "./charge-sync.ts";
 import type { AsaasContext } from "./context.ts";
 import {
   REFUND_AUTHORIZATION_GRACE_IN_MS,
@@ -1146,6 +1150,29 @@ describe("openAsaasCharge", () => {
     expect(requests.filter((request) => request.method === "POST")).toHaveLength(0);
   });
 
+  test("removes the parcel's open charges when one of them is already paid", async () => {
+    replies = [
+      {
+        status: 200,
+        body: {
+          hasMore: false,
+          data: [charge(), charge({ id: "pay_2", status: "PENDING", escrow: null })],
+        },
+      },
+      { status: 200, body: { deleted: true, id: "pay_2" } },
+    ];
+    mocks.findPayment.mockResolvedValue(opening.payment);
+    mocks.apply.mockResolvedValue({ kind: "applied", payment: parcel() });
+
+    const result = await openAsaasCharge(context, opening);
+
+    expect(result).toEqual({ kind: "already_paid" });
+    expect(requests.map((request) => `${request.method} ${request.path}`)).toEqual([
+      "GET /v3/payments",
+      "DELETE /v3/payments/pay_2",
+    ]);
+  });
+
   test("removes an overdue charge before opening the new one", async () => {
     replies = [
       {
@@ -1199,6 +1226,68 @@ describe("openAsaasCharge", () => {
 
     await expect(openAsaasCharge(context, opening)).rejects.toThrow("Asaas answered 502");
     expect(mocks.releaseReservation).not.toHaveBeenCalled();
+  });
+});
+
+describe("closing a paid parcel's other charges", () => {
+  const paidAndOpen = {
+    status: 200,
+    body: {
+      hasMore: false,
+      data: [charge(), charge({ id: "pay_2", status: "OVERDUE", escrow: null })],
+    },
+  };
+
+  beforeEach(() => {
+    mocks.findPayment.mockResolvedValue(parcel());
+    mocks.apply.mockResolvedValue({ kind: "applied", payment: parcel() });
+  });
+
+  test("removes the open charges before a switch when one is already paid", async () => {
+    replies = [paidAndOpen, { status: 200, body: { deleted: true, id: "pay_2" } }];
+
+    const result = await closeAsaasChargesBeforeSwitch(context, { account, payment: parcel() });
+
+    expect(result).toBe("paid");
+    expect(requests.map((request) => `${request.method} ${request.path}`)).toEqual([
+      "GET /v3/payments",
+      "DELETE /v3/payments/pay_2",
+    ]);
+  });
+
+  test("removes the open charges when reconciling a paid parcel", async () => {
+    replies = [paidAndOpen, { status: 200, body: { deleted: true, id: "pay_2" } }];
+
+    await reconcileAsaasParcel(context, { account, payment: parcel() });
+
+    expect(requests.map((request) => `${request.method} ${request.path}`)).toEqual([
+      "GET /v3/payments",
+      "DELETE /v3/payments/pay_2",
+    ]);
+  });
+
+  test("keeps the open charge of a parcel nobody paid yet", async () => {
+    replies = [
+      {
+        status: 200,
+        body: { hasMore: false, data: [charge({ status: "PENDING", escrow: null })] },
+      },
+    ];
+
+    await reconcileAsaasParcel(context, { account, payment: parcel({ status: "pending" }) });
+
+    expect(requests.map((request) => request.method)).toEqual(["GET"]);
+  });
+
+  test("removes the open charges after a notice that one was paid", async () => {
+    replies = [paidAndOpen, { status: 200, body: { deleted: true, id: "pay_2" } }];
+
+    await closeAsaasChargesBesidePaid(context, { account, payment: parcel() });
+
+    expect(requests.map((request) => `${request.method} ${request.path}`)).toEqual([
+      "GET /v3/payments",
+      "DELETE /v3/payments/pay_2",
+    ]);
   });
 });
 

@@ -20,8 +20,10 @@ import {
   chargesWithMoneyTaken,
   directChargeRefusal,
   platformShareCents,
+  unpaidCharges,
   type AsaasChargeState,
 } from "./charge-state.ts";
+import type { AsaasAccountClient } from "./client.ts";
 import type { AsaasContext } from "./context.ts";
 import { AsaasError } from "./http.ts";
 import { centsFromAsaasValue } from "./money.ts";
@@ -273,9 +275,40 @@ export async function syncAsaasCharge(
   return applyAsaasCharge(context, { account: input.account, charge });
 }
 
+/** Removes the parcel's charges the reseller could still pay, all but `keepId` when given. */
+export async function deleteUnpaidCharges(
+  client: AsaasAccountClient,
+  charges: readonly AsaasPayment[],
+  keepId: string | null = null,
+): Promise<void> {
+  for (const charge of unpaidCharges(charges)) {
+    if (charge.id !== keepId) {
+      await client.deleteCharge(charge.id);
+    }
+  }
+}
+
+/**
+ * After a notice that a charge took the money: the parcel's other open charges are removed, so
+ * the reseller cannot pay the same parcel twice.
+ */
+export async function closeAsaasChargesBesidePaid(
+  context: AsaasContext,
+  input: { account: SupplierPaymentAccount; payment: ShipmentPayment },
+): Promise<void> {
+  await withAsaasAccount(context, input.account, async (client) => {
+    const charges = await client.findCharges(input.payment.id);
+    if (chargesWithMoneyTaken(charges).length === 0) {
+      return;
+    }
+    await deleteUnpaidCharges(client, charges);
+  });
+}
+
 /**
  * Reads back every charge carrying the parcel's reference, so a lost notice never leaves a
- * parcel looking unpaid, and a second paid charge always shows up on Problemas.
+ * parcel looking unpaid, and a second paid charge always shows up on Problemas. A paid parcel
+ * keeps no open charge beside the paid one.
  */
 export async function reconcileAsaasParcel(
   context: AsaasContext,
@@ -292,5 +325,10 @@ export async function reconcileAsaasParcel(
   );
   for (const charge of ordered) {
     await applyAsaasCharge(context, { account: input.account, charge });
+  }
+  if (chargesWithMoneyTaken(charges).length > 0 && unpaidCharges(charges).length > 0) {
+    await withAsaasAccount(context, input.account, async (client) =>
+      deleteUnpaidCharges(client, charges),
+    );
   }
 }

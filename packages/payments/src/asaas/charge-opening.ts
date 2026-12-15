@@ -7,8 +7,8 @@ import {
 import { logger } from "@sellbridge/shared/logger";
 import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
 import { withAsaasAccount } from "./account-access.ts";
-import { chargeMatchesParcel, chargesWithMoneyTaken } from "./charge-state.ts";
-import { applyAsaasCharge } from "./charge-sync.ts";
+import { chargeMatchesParcel, chargesWithMoneyTaken, unpaidCharges } from "./charge-state.ts";
+import { applyAsaasCharge, deleteUnpaidCharges } from "./charge-sync.ts";
 import type { AsaasAccountClient } from "./client.ts";
 import type { AsaasContext } from "./context.ts";
 import { AsaasError, isAsaasError } from "./http.ts";
@@ -42,12 +42,6 @@ async function customerId(client: AsaasAccountClient, payer: AsaasPayer): Promis
     cpfCnpj: payer.cpfCnpj,
     externalReference: payer.tenantId,
   });
-}
-
-const UNPAID_STATUSES = new Set(["PENDING", "OVERDUE"]);
-
-function unpaidCharges(charges: readonly AsaasPayment[]): AsaasPayment[] {
-  return charges.filter((charge) => charge.deleted !== true && UNPAID_STATUSES.has(charge.status));
 }
 
 /** The reseller pays on this page; a charge without one cannot be handed to them. */
@@ -85,7 +79,8 @@ async function saveCharge(
  * Opens the Asaas charge for a parcel just reserved, in the supplier's account (a subaccount or its
  * own Asaas account), with SellBridge's fee in the split; the reseller pays with the method picked
  * on SellBridge. Asaas has no idempotency key, so the parcel's charges are listed first: a paid one
- * is recorded, an open one asking the same is reused, and one for the other method is removed.
+ * is recorded and every open one removed, an open one asking the same is reused, and one for the
+ * other method is removed.
  * A failure before the creation is sent frees the parcel at once, so the reseller can try again.
  */
 export async function openAsaasCharge(
@@ -110,6 +105,7 @@ export async function openAsaasCharge(
         for (const charge of paid) {
           await applyAsaasCharge(context, { account, charge });
         }
+        await deleteUnpaidCharges(client, existing);
         return { kind: "already_paid" };
       }
       const unpaid = unpaidCharges(existing);
@@ -122,11 +118,7 @@ export async function openAsaasCharge(
       );
       // Any other open charge (overdue, for the other method, or not asking what the parcel asks)
       // could still be paid: it goes before the reseller pays, never beside the one that counts.
-      for (const stale of unpaid) {
-        if (stale.id !== reusable?.id) {
-          await client.deleteCharge(stale.id);
-        }
-      }
+      await deleteUnpaidCharges(client, unpaid, reusable?.id ?? null);
       if (reusable !== undefined) {
         return opened(reusable, await saveCharge(context, input, reusable));
       }
@@ -188,7 +180,7 @@ async function createCharge(
 /**
  * When a parcel's Asaas charges must stop taking money (the supplier switched, or the order may
  * no longer be paid): a paid charge is recorded and the answer is "paid"; unpaid ones are
- * removed, so none can be paid later.
+ * removed either way, so none can be paid later.
  */
 export async function closeAsaasChargesBeforeSwitch(
   context: AsaasContext,
@@ -201,12 +193,7 @@ export async function closeAsaasChargesBeforeSwitch(
     for (const charge of paid) {
       await applyAsaasCharge(context, { account, charge });
     }
-    if (paid.length > 0) {
-      return "paid";
-    }
-    for (const charge of unpaidCharges(existing)) {
-      await client.deleteCharge(charge.id);
-    }
-    return "closed";
+    await deleteUnpaidCharges(client, existing);
+    return paid.length > 0 ? "paid" : "closed";
   });
 }

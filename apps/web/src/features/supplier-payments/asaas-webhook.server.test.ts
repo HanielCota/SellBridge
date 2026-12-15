@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   findAccounts: vi.fn<(...input: unknown[]) => Promise<unknown[]>>(),
   findAccount: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   sync: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  closeBesidePaid: vi.fn<(...input: unknown[]) => Promise<void>>(),
   review: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   environment: {
     APP_URL: "http://localhost:3520",
@@ -23,6 +24,7 @@ vi.mock("@sellbridge/database/repositories", () => ({
 vi.mock("@sellbridge/payments/asaas", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@sellbridge/payments/asaas")>()),
   syncAsaasCharge: mocks.sync,
+  closeAsaasChargesBesidePaid: mocks.closeBesidePaid,
   refreshAsaasReview: mocks.review,
 }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
@@ -35,6 +37,11 @@ import { createHmac } from "node:crypto";
 import { handleAsaasWebhook } from "./asaas-webhook.server";
 
 const account = { id: "account-1", supplierId: "supplier-1", provider: "asaas" };
+const parcel = { id: "parcel-1" };
+
+function synced(moneyTaken: boolean) {
+  return { kind: "applied", payment: parcel, charge: { moneyTaken } };
+}
 
 function notice(body: unknown, token: string | null = TOKEN, query = ""): Request {
   return new Request(`http://localhost:3520/api/webhooks/asaas${query}`, {
@@ -53,7 +60,8 @@ const paymentNotice = {
 
 beforeEach(() => {
   mocks.findAccounts.mockReset().mockResolvedValue([account]);
-  mocks.sync.mockReset().mockResolvedValue({ kind: "applied" });
+  mocks.sync.mockReset().mockResolvedValue(synced(false));
+  mocks.closeBesidePaid.mockReset().mockResolvedValue(undefined);
   mocks.review.mockReset().mockResolvedValue({ reviewStatus: "approved", documentsUrl: null });
   mocks.environment.ASAAS_API_KEY = "platform-key";
 });
@@ -68,6 +76,23 @@ describe("handleAsaasWebhook", () => {
       { provider: "asaas", providerAccountId: "acc_1" },
     );
     expect(mocks.sync).toHaveBeenCalledWith(expect.anything(), { account, chargeId: "pay_1" });
+  });
+
+  it("closes the parcel's other open charges once a notice says one was paid", async () => {
+    mocks.sync.mockResolvedValue(synced(true));
+
+    await handleAsaasWebhook(notice(paymentNotice));
+
+    expect(mocks.closeBesidePaid).toHaveBeenCalledWith(expect.anything(), {
+      account,
+      payment: parcel,
+    });
+  });
+
+  it("leaves the open charges alone for a notice about an unpaid charge", async () => {
+    await handleAsaasWebhook(notice(paymentNotice));
+
+    expect(mocks.closeBesidePaid).not.toHaveBeenCalled();
   });
 
   it("refuses a notice without SellBridge's token", async () => {

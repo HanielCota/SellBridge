@@ -1,9 +1,11 @@
 import {
   findPaymentAccountsByProviderAccount,
   findSupplierPaymentAccount,
+  type SupplierPaymentAccount,
 } from "@sellbridge/database/repositories";
 import {
   ASAAS_WEBHOOK_TOKEN_HEADER,
+  closeAsaasChargesBesidePaid,
   isValidAsaasWebhookToken,
   ownAccountWebhookToken,
   readAsaasWebhookEvent,
@@ -28,6 +30,25 @@ function reply(status: number, body: Record<string, string>): Response {
   });
 }
 
+/**
+ * Records the charge a notice names. One that took the money leaves no other open charge on its
+ * parcel, so the reseller cannot pay it twice.
+ */
+async function syncNoticeCharge(
+  context: AsaasContext,
+  account: SupplierPaymentAccount,
+  event: Extract<AsaasWebhookEvent, { kind: "payment" }>,
+): Promise<void> {
+  const result = await syncAsaasCharge(context, { account, chargeId: event.paymentId });
+  if (result.kind === "ignored") {
+    logger.info("asaas.notice_ignored", { eventId: event.eventId, reason: result.reason });
+    return;
+  }
+  if (result.charge.moneyTaken) {
+    await closeAsaasChargesBesidePaid(context, { account, payment: result.payment });
+  }
+}
+
 async function handleEvent(context: AsaasContext, event: AsaasWebhookEvent): Promise<void> {
   if (event.kind === "ignored") {
     return;
@@ -45,10 +66,7 @@ async function handleEvent(context: AsaasContext, event: AsaasWebhookEvent): Pro
       await refreshAsaasReview(context, account);
       continue;
     }
-    const result = await syncAsaasCharge(context, { account, chargeId: event.paymentId });
-    if (result.kind === "ignored") {
-      logger.info("asaas.notice_ignored", { eventId: event.eventId, reason: result.reason });
-    }
+    await syncNoticeCharge(context, account, event);
   }
 }
 
@@ -88,10 +106,7 @@ async function handleOwnAccountEvent(
     logger.info("asaas.notice_without_own_account", { eventId: event.eventId, supplierId });
     return;
   }
-  const result = await syncAsaasCharge(context, { account, chargeId: event.paymentId });
-  if (result.kind === "ignored") {
-    logger.info("asaas.notice_ignored", { eventId: event.eventId, reason: result.reason });
-  }
+  await syncNoticeCharge(context, account, event);
 }
 
 /**
