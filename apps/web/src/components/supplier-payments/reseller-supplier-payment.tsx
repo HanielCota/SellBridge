@@ -485,7 +485,7 @@ export function ResellerSupplierPayment({ shipmentId }: { shipmentId: string }) 
     <div
       id={`supplier-payment-${shipmentId}`}
       tabIndex={-1}
-      className="grid scroll-mt-24 gap-3 rounded-2xl border border-border p-4 outline-none sm:p-5"
+      className="grid scroll-mt-24 gap-3 border-b pb-5 outline-none"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-semibold">Pagamento ao fornecedor</span>
