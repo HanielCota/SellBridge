@@ -24,7 +24,7 @@ import {
 import { validationError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { formatCents } from "@sellbridge/shared/money";
-import { payerFeeCents, type PaymentFeeRates } from "@sellbridge/shared/payer-fee";
+import { resellerPayAmounts } from "@sellbridge/shared/payer-fee";
 import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
 import { database } from "@/lib/server/database";
 import { asaasContext } from "./asaas.server";
@@ -101,18 +101,9 @@ export interface PayOption {
 
 export type PayOptions = Readonly<Record<SupplierPayMethod, PayOption>>;
 
-function payOptionOf(
-  amountCents: number,
-  method: SupplierPayMethod,
-  rates: PaymentFeeRates,
-): PayOption {
-  const feeCents = payerFeeCents(amountCents, method, rates);
-  return { feeCents, totalCents: amountCents + feeCents };
-}
-
 /**
- * What the reseller pays by Pix and by card, with the fee of the supplier's Asaas account added
- * on top of the products (Guilherme, 08/12/2026); null while Asaas is not set up.
+ * What the reseller pays by Pix and by card, the fee of the supplier's Asaas account inside and
+ * Pix never dearer than card (Guilherme, 15/12/2026); null while Asaas is not set up.
  */
 export async function asaasPayOptions(
   account: SupplierPaymentAccount,
@@ -123,9 +114,10 @@ export async function asaasPayOptions(
     return null;
   }
   const rates = await payerFeeRatesOf(context, account, new Date());
+  const totals = resellerPayAmounts(amountCents, rates);
   return {
-    PIX: payOptionOf(amountCents, "PIX", rates),
-    CREDIT_CARD: payOptionOf(amountCents, "CREDIT_CARD", rates),
+    PIX: { feeCents: totals.PIX - amountCents, totalCents: totals.PIX },
+    CREDIT_CARD: { feeCents: totals.CREDIT_CARD - amountCents, totalCents: totals.CREDIT_CARD },
   };
 }
 

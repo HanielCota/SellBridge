@@ -101,3 +101,47 @@ export function payerFeeCents(
   }
   return valueCents - amountCents;
 }
+
+/** A supplier who pays the payment fee themselves (Mercado Pago): nothing is added to the price. */
+export const NO_PAYER_FEE_RATES: PaymentFeeRates = {
+  pixFixedCents: 0,
+  cardRateMillionths: 0,
+  cardFixedCents: 0,
+};
+
+/** What the reseller pays for one parcel by each method, in cents, the payment fee inside. */
+export type ResellerPayAmounts = Readonly<Record<SupplierPayMethod, number>>;
+
+/**
+ * What the reseller pays for products of this price by Pix and by card, with the payment fee
+ * inside (Guilherme, 15/12/2026). Pix never costs more than card: where the card fee is the
+ * smaller one, card asks the Pix amount and the supplier keeps the cents left over.
+ *
+ * @param amountCents - The products' price, in cents. A non-negative integer; zero gives zero.
+ * @throws {InvalidPayerFeeError} When the amount or a rate is out of range.
+ *
+ * @example
+ * resellerPayAmounts(2786, STANDARD_ASAAS_FEE_RATES); // { PIX: 2985, CREDIT_CARD: 2985 }
+ */
+export function resellerPayAmounts(
+  amountCents: number,
+  rates: PaymentFeeRates,
+): ResellerPayAmounts {
+  if (amountCents === 0) {
+    return { PIX: 0, CREDIT_CARD: 0 };
+  }
+  const pixCents = amountCents + payerFeeCents(amountCents, "PIX", rates);
+  const cardCents = amountCents + payerFeeCents(amountCents, "CREDIT_CARD", rates);
+  return { PIX: pixCents, CREDIT_CARD: Math.max(cardCents, pixCents) };
+}
+
+/**
+ * The price a reseller sees for products of this cost: the card amount, the larger one, so a
+ * reseller never pays more than the price shown.
+ *
+ * @param costCents - The supplier's price, in cents. A non-negative integer.
+ * @throws {InvalidPayerFeeError} When the cost or a rate is out of range.
+ */
+export function resellerPriceCents(costCents: number, rates: PaymentFeeRates): number {
+  return resellerPayAmounts(costCents, rates).CREDIT_CARD;
+}
