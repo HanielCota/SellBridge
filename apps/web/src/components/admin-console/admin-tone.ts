@@ -23,7 +23,7 @@ export const ADMIN_TONE_DOT: Readonly<Record<AdminTone, string>> = {
 export const ADMIN_TONE_FILL: Readonly<Record<AdminTone, string>> = {
   success: "bg-emerald-500/12 text-emerald-800 dark:text-emerald-300",
   warning: "bg-amber-500/15 text-amber-900 dark:text-amber-300",
-  danger: "bg-destructive/12 text-destructive",
+  danger: "bg-destructive/12 text-red-800 dark:text-red-300",
   info: "bg-sky-500/12 text-sky-900 dark:text-sky-300",
   neutral: "bg-muted text-muted-foreground",
 };

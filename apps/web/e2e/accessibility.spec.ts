@@ -1,5 +1,8 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
+import { orders, suppliers } from "@sellbridge/database/schema";
+import { eq } from "drizzle-orm";
+import { e2eDatabase } from "./database";
 import {
   ADMIN_USER,
   DEMO_USER,
@@ -63,6 +66,67 @@ async function violations(page: Page): Promise<string[]> {
       `${violation.id} (${violation.impact}): ${violation.nodes.map((node) => `${node.html.slice(0, 120)} → ${node.failureSummary ?? ""}`).join(" | ")}`,
   );
 }
+
+async function checkPage(page: Page, path: string, rule: string) {
+  await gotoHydrated(page, path);
+  expect(new URL(page.url()).pathname).toBe(path);
+  await expect(page.locator("main h1")).toBeVisible();
+  await waitForEntranceMotion(page);
+  const results = await new AxeBuilder({ page }).withRules([rule]).analyze();
+  expect(results.violations, path).toEqual([]);
+}
+
+async function catalogSupplierId() {
+  const database = e2eDatabase();
+  try {
+    const [supplier] = await database
+      .select({ id: suppliers.id })
+      .from(suppliers)
+      .where(eq(suppliers.name, "Brás Atacado Masculino"));
+    if (!supplier) throw new Error("Missing catalog supplier fixture");
+    return supplier.id;
+  } finally {
+    await database.$client.end();
+  }
+}
+
+test.describe("mobile catalog and status accessibility", () => {
+  test.use({ viewport: { width: 390, height: 900 }, reducedMotion: "reduce" });
+
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("sellbridge-theme", "light"));
+  });
+
+  test("supplier product warnings, import steps and the sales chart", async ({ page }) => {
+    await signIn(page, { email: "fornecedor@sellbridge.local", password: DEMO_USER.password });
+    await checkPage(page, "/fornecedor/painel/produtos", "color-contrast");
+    await checkPage(page, "/fornecedor/painel/importar", "heading-order");
+    await expect(page.getByRole("heading", { level: 2, name: "Baixe o modelo" })).toBeVisible();
+    await checkPage(page, "/fornecedor/painel/relatorio", "role-img-alt");
+  });
+
+  test("team connection statuses and supplier actions", async ({ page }) => {
+    await signIn(page, ADMIN_USER);
+    await checkPage(page, "/admin/conexoes", "color-contrast");
+    await checkPage(page, `/admin/fornecedores/${await catalogSupplierId()}`, "color-contrast");
+  });
+
+  test("seller product headings and label warnings", async ({ page }) => {
+    await signIn(page, DEMO_USER);
+    await checkPage(page, `/fornecedores/${await catalogSupplierId()}`, "heading-order");
+    const database = e2eDatabase();
+    try {
+      const [order] = await database
+        .select({ id: orders.id })
+        .from(orders)
+        .where(eq(orders.externalOrderId, "MOCK-ORD-000001"));
+      if (!order) throw new Error("Missing order fixture");
+      await checkPage(page, `/pedidos/${order.id}`, "color-contrast");
+    } finally {
+      await database.$client.end();
+    }
+  });
+});
 
 for (const theme of ["dark", "light"] as const) {
   test(`páginas sem problemas de acessibilidade no tema ${theme === "dark" ? "escuro" : "claro"}`, async ({

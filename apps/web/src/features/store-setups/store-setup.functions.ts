@@ -6,7 +6,7 @@ import { environment } from "@/lib/server/environment";
 import { assertSameOrigin } from "@/lib/server/http";
 import { tenantMiddleware } from "@/lib/server/middleware";
 import {
-  readStoreSetupApproval,
+  loadStoreSetupApproval,
   retryStoreSetupProfile,
   reviewStoreSetupQuestions,
   submitStoreSetupApproval,
@@ -15,7 +15,7 @@ import {
 export const openStoreSetup = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware])
   .validator(z.object({ token: z.uuid() }))
-  .handler(async ({ context, data }) => readStoreSetupApproval(context, data.token));
+  .handler(async ({ context, data }) => loadStoreSetupApproval(context, data.token));
 
 export const approveStoreSetupPlan = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware])

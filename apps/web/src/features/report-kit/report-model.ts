@@ -116,6 +116,7 @@ export type ReportChart =
   | {
       kind: "grouped_bars";
       title: string;
+      emptyMessage?: string | undefined;
       note: string | null;
       format: ReportValueFormat;
       items: ReportBarItem[];

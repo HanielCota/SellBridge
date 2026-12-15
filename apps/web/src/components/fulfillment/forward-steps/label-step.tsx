@@ -245,7 +245,7 @@ function LabelOutcomeNote({
   }
   return (
     <div role="alert" className="space-y-1 rounded-2xl bg-destructive/10 p-3 text-sm">
-      <p className="font-medium text-destructive">{outcome.message}</p>
+      <p className="font-medium text-red-800 dark:text-red-300">{outcome.message}</p>
       <p>{outcome.nextStep}</p>
     </div>
   );
