@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import { presentLogLine, redactLogLine } from "./mcp-logs";
+
+describe("redactLogLine", () => {
+  it("masks e-mails, tokens, documents and addresses inside a JSON line", () => {
+    const line = JSON.stringify({
+      event: "order.sync_failed",
+      orderId: "123",
+      buyerEmail: "ana@example.com",
+      accessToken: "secret-token",
+      shippingAddress: { street: "Rua A, 10" },
+      note: "CPF 123.456.789-09 pediu ajuda",
+    });
+
+    const text = JSON.stringify(redactLogLine(line));
+
+    expect(text).toContain('"orderId":"123"');
+    expect(text).not.toContain("ana@example.com");
+    expect(text).not.toContain("secret-token");
+    expect(text).not.toContain("Rua A");
+    expect(text).not.toContain("123.456.789-09");
+  });
+
+  it("scrubs a line that is not JSON as plain text", () => {
+    const redacted = redactLogLine(
+      "falhou para ana@example.com em https://x.test/?access_token=abc",
+    );
+
+    expect(typeof redacted).toBe("string");
+    expect(JSON.stringify(redacted)).not.toContain("ana@example.com");
+    expect(JSON.stringify(redacted)).not.toContain("access_token=abc");
+  });
+
+  it("scrubs a JSON line that is not an object", () => {
+    expect(redactLogLine('"ana@example.com"')).not.toContain("ana@example.com");
+  });
+});
+
+describe("presentLogLine", () => {
+  it("keeps the line's columns and sends the time as ISO", () => {
+    const presented = presentLogLine({
+      id: 7,
+      loggedAt: new Date("2026-12-15T12:00:00Z"),
+      service: "worker",
+      level: "error",
+      event: "order.sync_failed",
+      traceId: "0123456789abcdef",
+      version: "test",
+      line: JSON.stringify({ orderId: "123" }),
+    });
+
+    expect(presented).toEqual({
+      loggedAt: "2026-12-15T12:00:00.000Z",
+      service: "worker",
+      level: "error",
+      event: "order.sync_failed",
+      traceId: "0123456789abcdef",
+      entry: { orderId: "123" },
+    });
+  });
+});

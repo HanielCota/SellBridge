@@ -8,14 +8,14 @@ import {
   MCP_REQUESTS_PER_MINUTE,
 } from "./mcp-access";
 import { hashMcpKeySecret, readMcpBearerSecret } from "./mcp-key-secret.server";
-import { createProblemsMcpHandler, type McpProblemSource } from "./mcp-server.server";
+import { createAdminMcpHandler, type McpSources } from "./mcp-server.server";
 
 /** What the endpoint needs from outside; the route passes the database, tests pass fakes. */
 export interface McpEndpointDependencies {
   findKey: (secretHash: string, now: Date) => Promise<ActiveAdminMcpKey | null>;
   countRequest: (keyId: string, windowStart: Date) => Promise<number>;
   touchKey: (keyId: string, now: Date) => Promise<void>;
-  problems: McpProblemSource;
+  sources: McpSources;
   /** Hostnames a browser page may call from (the app's own); non-browser clients send no Origin. */
   allowedOriginHostnames: string[];
   now?: () => Date;
@@ -40,7 +40,7 @@ function missingKey(): Response {
 function invalidKey(): Response {
   return refusal(
     401,
-    "Chave do Claude inválida, revogada ou vencida. Crie outra em Admin › Problemas › Conectar ao Claude.",
+    "Chave do Claude inválida, revogada ou vencida. Crie outra em Admin › Claude.",
     { "www-authenticate": `${REALM}, error="invalid_token"` },
   );
 }
@@ -75,9 +75,9 @@ async function authorize(
   return key;
 }
 
-/** `/api/mcp`: the team's Claude reads the admin Problems with a key; nothing here writes. */
+/** `/api/mcp`: the team's Claude reads the admin pages with a key; nothing here writes. */
 export function createMcpEndpoint(dependencies: McpEndpointDependencies) {
-  const handler = createProblemsMcpHandler(dependencies.problems);
+  const handler = createAdminMcpHandler(dependencies.sources);
   const clock = dependencies.now ?? (() => new Date());
   return async function handleMcpRequest(request: Request): Promise<Response> {
     const startedAt = Date.now();
@@ -91,7 +91,12 @@ export function createMcpEndpoint(dependencies: McpEndpointDependencies) {
       return authorized;
     }
     const response = await handler.fetch(request, {
-      authInfo: { token: authorized.prefix, clientId: authorized.prefix, scopes: [] },
+      authInfo: {
+        token: authorized.prefix,
+        clientId: authorized.prefix,
+        scopes: [],
+        extra: { creatorRole: authorized.creatorRole },
+      },
     });
     logger.info("admin_mcp.request", {
       adminMcpKeyId: authorized.id,

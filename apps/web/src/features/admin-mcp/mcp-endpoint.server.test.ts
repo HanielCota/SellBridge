@@ -4,7 +4,7 @@ import { z } from "zod";
 import { createMcpEndpoint, type McpEndpointDependencies } from "./mcp-endpoint.server";
 import { generateMcpKeySecret } from "./mcp-key-secret.server";
 import { MCP_REQUESTS_PER_MINUTE } from "./mcp-access";
-import type { McpProblemSource } from "./mcp-server.server";
+import type { McpProblemSource, McpSources } from "./mcp-server.server";
 import { presentProblemDetail } from "./mcp-problem-presenter";
 
 const NOW = new Date("2026-12-13T12:00:30Z");
@@ -50,15 +50,27 @@ function storedProblem(): ProblemDetail {
   };
 }
 
+function sources() {
+  return {
+    problems: {
+      list: vi.fn<McpProblemSource["list"]>(async () => ({ problems: [], nextCursor: null })),
+      get: vi.fn<McpProblemSource["get"]>(async () => presentProblemDetail(storedProblem())),
+    },
+    logs: vi.fn<McpSources["logs"]>(async () => ({ lines: [], nextCursor: null })),
+    revenue: vi.fn<McpSources["revenue"]>(async () => ({ plans: { receivedCents: 0 } })),
+    supportReport: vi.fn<McpSources["supportReport"]>(async () => ({ headlines: [] })),
+    shipments: vi.fn<McpSources["shipments"]>(async () => ({ parcelsByGroup: {} })),
+    marketplaces: vi.fn<McpSources["marketplaces"]>(async () => ({ marketplaces: [] })),
+    reviews: vi.fn<McpSources["reviews"]>(async () => ({ reviews: 0 })),
+  };
+}
+
 function dependencies(overrides: Partial<McpEndpointDependencies> = {}) {
   return {
     findKey: vi.fn<McpEndpointDependencies["findKey"]>(async () => activeKey()),
     countRequest: vi.fn<McpEndpointDependencies["countRequest"]>(async () => 1),
     touchKey: vi.fn<McpEndpointDependencies["touchKey"]>(async () => undefined),
-    problems: {
-      list: vi.fn<McpProblemSource["list"]>(async () => ({ problems: [], nextCursor: null })),
-      get: vi.fn<McpProblemSource["get"]>(async () => presentProblemDetail(storedProblem())),
-    },
+    sources: sources(),
     allowedOriginHostnames: ["app.sellbridge.test"],
     now: () => NOW,
     ...overrides,
@@ -199,7 +211,7 @@ describe("admin MCP endpoint refusals", () => {
 });
 
 describe("admin MCP tools", () => {
-  it("lists only the two read-only tools", async () => {
+  it("lists every read-only tool for an admin's key", async () => {
     const endpoint = createMcpEndpoint(dependencies());
 
     const response = await endpoint(
@@ -208,7 +220,13 @@ describe("admin MCP tools", () => {
     const body = toolListSchema.parse(await rpcBody(response));
 
     expect(body.result.tools.map((tool) => tool.name).toSorted()).toEqual([
+      "get_marketplace_health",
       "get_problem",
+      "get_revenue",
+      "get_review_summary",
+      "get_shipment_counts",
+      "get_support_report",
+      "list_logs",
       "list_problems",
     ]);
     expect(body.result.tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true);
@@ -226,7 +244,7 @@ describe("admin MCP tools", () => {
     );
 
     expect(response.status).toBe(200);
-    expect(deps.problems.list).toHaveBeenCalledWith({
+    expect(deps.sources.problems.list).toHaveBeenCalledWith({
       status: "all",
       area: "orders",
       period: "7d",
@@ -243,7 +261,7 @@ describe("admin MCP tools", () => {
     );
 
     expect((await toolText(response)).isError).toBe(true);
-    expect(deps.problems.list).not.toHaveBeenCalled();
+    expect(deps.sources.problems.list).not.toHaveBeenCalled();
   });
 
   it("opens a problem without e-mails, tokens, documents, addresses or query strings", async () => {
@@ -270,7 +288,13 @@ describe("admin MCP tools", () => {
   it("says a pruned problem no longer exists", async () => {
     const endpoint = createMcpEndpoint(
       dependencies({
-        problems: { list: async () => ({ problems: [], nextCursor: null }), get: async () => null },
+        sources: {
+          ...sources(),
+          problems: {
+            list: async () => ({ problems: [], nextCursor: null }),
+            get: async () => null,
+          },
+        },
       }),
     );
 
@@ -282,5 +306,49 @@ describe("admin MCP tools", () => {
     );
 
     expect(await toolText(response)).toMatchObject({ isError: true });
+  });
+
+  it("passes the log filters with the 24-hour default", async () => {
+    const deps = dependencies();
+    const endpoint = createMcpEndpoint(deps);
+
+    const response = await endpoint(
+      rpc(
+        toolCall("list_logs", { level: "error", event: "order." }),
+        withKey(generateMcpKeySecret().secret),
+      ),
+    );
+
+    expect(response.status).toBe(200);
+    expect(deps.sources.logs).toHaveBeenCalledWith({
+      period: "24h",
+      level: "error",
+      event: "order.",
+      limit: 25,
+    });
+  });
+
+  it("reads the revenue of the month asked", async () => {
+    const deps = dependencies();
+    const endpoint = createMcpEndpoint(deps);
+
+    const response = await endpoint(
+      rpc(toolCall("get_revenue", { month: "2026-11" }), withKey(generateMcpKeySecret().secret)),
+    );
+
+    expect((await toolText(response)).isError).toBe(false);
+    expect(deps.sources.revenue).toHaveBeenCalledWith({ month: "2026-11" });
+  });
+
+  it("refuses a month that does not exist", async () => {
+    const deps = dependencies();
+    const endpoint = createMcpEndpoint(deps);
+
+    const response = await endpoint(
+      rpc(toolCall("get_revenue", { month: "2026-13" }), withKey(generateMcpKeySecret().secret)),
+    );
+
+    expect((await toolText(response)).isError).toBe(true);
+    expect(deps.sources.revenue).not.toHaveBeenCalled();
   });
 });

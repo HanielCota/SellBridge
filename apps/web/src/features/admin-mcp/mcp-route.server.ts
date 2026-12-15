@@ -7,6 +7,14 @@ import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { handleApi } from "@/lib/server/http";
 import { createMcpEndpoint } from "./mcp-endpoint.server";
+import { listLogsForClaude } from "./mcp-logs.server";
+import {
+  loadMarketplacesForClaude,
+  loadRevenueForClaude,
+  loadReviewSummaryForClaude,
+  loadShipmentCountsForClaude,
+  loadSupportReportForClaude,
+} from "./mcp-numbers.server";
 import { getProblemForClaude, listProblemsForClaude } from "./mcp-problems.server";
 
 function appHostnames(): string[] {
@@ -25,9 +33,17 @@ function mcpEndpoint(): (request: Request) => Promise<Response> {
     findKey: (secretHash, now) => findActiveAdminMcpKey(database, secretHash, now),
     countRequest: (keyId, windowStart) => countAdminMcpRequest(database, keyId, windowStart),
     touchKey: (keyId, now) => touchAdminMcpKey(database, keyId, now),
-    problems: {
-      list: (input) => listProblemsForClaude(input, new Date()),
-      get: (problemId) => getProblemForClaude(problemId),
+    sources: {
+      problems: {
+        list: (input) => listProblemsForClaude(input, new Date()),
+        get: (problemId) => getProblemForClaude(problemId),
+      },
+      logs: (input) => listLogsForClaude(input, new Date()),
+      revenue: (input) => loadRevenueForClaude(input, new Date()),
+      supportReport: (input) => loadSupportReportForClaude(input, new Date()),
+      shipments: () => loadShipmentCountsForClaude(),
+      marketplaces: () => loadMarketplacesForClaude(new Date()),
+      reviews: (input) => loadReviewSummaryForClaude(input, new Date()),
     },
     allowedOriginHostnames: appHostnames(),
   });
