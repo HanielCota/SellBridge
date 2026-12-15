@@ -210,10 +210,16 @@ function shopSenderRefusalError(
   );
 }
 
-/**
- * Keeps out of a Shopee batch the orders whose shop lacks their supplier's current address (see
- * `prepareShopSender`): the shop's address book is read once for the whole batch.
- */
+async function resolveBatchSender(tenantId: string, check: AllowedCheck) {
+  try {
+    const addresses = await orderSupplierAddresses(tenantId, check.orderId);
+    return { check, address: addresses.length === 1 ? (addresses[0] ?? null) : null };
+  } catch (error) {
+    return { check, error };
+  }
+}
+
+/** Reads one shop address book and checks that the batch can share a single sender. */
 async function withCurrentSender(
   tenantId: string,
   allowed: readonly AllowedCheck[],
@@ -222,16 +228,44 @@ async function withCurrentSender(
   if (first === undefined || first.access.marketplace !== "shopee") {
     return { allowed: [...allowed], refused: [] };
   }
+  const resolved = await Promise.all(allowed.map((check) => resolveBatchSender(tenantId, check)));
+  const senders = new Set(
+    resolved.flatMap((entry) =>
+      "address" in entry && entry.address !== null
+        ? [JSON.stringify(supplierAddressLines(entry.address))]
+        : [],
+    ),
+  );
+  if (senders.size > 1) {
+    const error = conflictError(
+      "Imprima juntas só as etiquetas da Shopee com o mesmo endereço de remetente.",
+    );
+    return {
+      allowed: [],
+      refused: resolved.map((entry) => ({
+        orderId: entry.check.orderId,
+        error: entry.error ?? error,
+      })),
+    };
+  }
+
   const book = shopAddressBook(first.access.store);
   const checked = await Promise.all(
-    allowed.map(async (check) => {
+    resolved.map(async (entry) => {
+      if ("error" in entry) return { check: entry.check, error: entry.error };
+      if (entry.address === null) return { check: entry.check, error: null };
       try {
-        const refusal = await shopSenderRefusal(tenantId, check.orderId, book);
-        return refusal === null
-          ? { check, error: null }
-          : { check, error: shopSenderRefusalError(check.access.shopName, refusal) };
+        const reason = await prepareShopSender(book, entry.address);
+        const error =
+          reason === null
+            ? null
+            : shopSenderRefusalError(entry.check.access.shopName, {
+                reason,
+                address: entry.address,
+              });
+        return { check: entry.check, error };
       } catch (error) {
-        return { check, error };
+        return { check: entry.check, error };
       }
     }),
   );
