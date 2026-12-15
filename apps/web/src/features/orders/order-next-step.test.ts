@@ -35,9 +35,15 @@ function input(patch: Partial<NextStepInput>): NextStepInput {
     marketplace: "mercado_livre",
     items: [supplierItem],
     shipments: [],
+    supplierPayCents: 2116,
     now: NOW,
     ...patch,
   };
+}
+
+/** Stands for the reseller's price: R$ 1,99 on top of each parcel. */
+function withFixedFee(_supplierId: string, costCents: number): number {
+  return costCents + 199;
 }
 
 describe("supplier cost of an order", () => {
@@ -45,15 +51,24 @@ describe("supplier cost of an order", () => {
     const own: NextStepItem = { ...supplierItem, catalogKind: "seller", unitCostCents: 999 };
     const unlinked: NextStepItem = { ...supplierItem, supplierId: null, catalogKind: null };
 
-    const total = supplierCostCents([supplierItem, own, unlinked]);
+    const total = supplierCostCents([supplierItem, own, unlinked], withFixedFee);
 
-    expect(total).toBe(2116);
+    expect(total).toBe(2116 + 199);
+  });
+
+  it("prices each supplier's parcel once, whatever its number of items", () => {
+    const sameSupplier: NextStepItem = { ...supplierItem, quantity: 1, unitCostCents: 500 };
+    const other: NextStepItem = { ...supplierItem, supplierId: "supplier-2" };
+
+    const total = supplierCostCents([supplierItem, sameSupplier, other], withFixedFee);
+
+    expect(total).toBe(2116 + 500 + 199 + 2116 + 199);
   });
 
   it("says nothing to pay when the supplier cost is zero", () => {
     const free: NextStepItem = { ...supplierItem, unitCostCents: 0 };
 
-    expect(payLaterSentence([free])).toBeNull();
+    expect(payLaterSentence([free], 0)).toBeNull();
   });
 
   it("names the amount for one supplier and speaks of suppliers for two", () => {
@@ -63,12 +78,14 @@ describe("supplier cost of an order", () => {
       supplierName: "Ateliê",
     };
 
-    expect(payLaterSentence([supplierItem])).toMatch(/^Depois você paga R\$\s21,16 ao fornecedor/);
-    expect(payLaterSentence([supplierItem, other])).toContain("aos fornecedores");
+    expect(payLaterSentence([supplierItem], 2116)).toMatch(
+      /^Depois você paga R\$\s21,16 ao fornecedor/,
+    );
+    expect(payLaterSentence([supplierItem, other], 4232)).toContain("aos fornecedores");
   });
 
   it("offers the credit card first as the way to pay the supplier", () => {
-    expect(payLaterSentence([supplierItem])).toContain("no cartão de crédito ou no Pix");
+    expect(payLaterSentence([supplierItem], 2116)).toContain("no cartão de crédito ou no Pix");
   });
 });
 

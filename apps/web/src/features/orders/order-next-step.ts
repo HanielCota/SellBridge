@@ -44,17 +44,35 @@ export interface NextStepInput {
   marketplace: string | null;
   items: readonly NextStepItem[];
   shipments: readonly NextStepShipment[];
+  /** What the reseller will pay the suppliers, from `supplierCostCents` on the server. */
+  supplierPayCents: number;
   now: Date;
 }
 
-/** What the reseller will pay the suppliers once the order is sent: their items' cost. */
-export function supplierCostCents(items: readonly NextStepItem[]): number {
-  let total = 0;
+/** Each supplier's parcel cost: its items' stored cost times their quantity. */
+function supplierParcelCents(items: readonly NextStepItem[]): Map<string, number> {
+  const parcels = new Map<string, number>();
   for (const item of items) {
     if (item.catalogKind !== "supplier" || item.supplierId === null) {
       continue;
     }
-    total += item.unitCostCents * item.quantity;
+    const sum = parcels.get(item.supplierId) ?? 0;
+    parcels.set(item.supplierId, sum + item.unitCostCents * item.quantity);
+  }
+  return parcels;
+}
+
+/**
+ * What the reseller will pay the suppliers once the order is sent: each supplier's parcel at the
+ * price the reseller sees (`priceOf`, the payment fee inside), as the payment card asks it.
+ */
+export function supplierCostCents(
+  items: readonly NextStepItem[],
+  priceOf: (supplierId: string, costCents: number) => number,
+): number {
+  let total = 0;
+  for (const [supplierId, costCents] of supplierParcelCents(items)) {
+    total += priceOf(supplierId, costCents);
   }
   return total;
 }
@@ -70,8 +88,7 @@ function supplierNamesOf(items: readonly NextStepItem[]): string[] {
 }
 
 /** "Depois você paga R$ 21,16 ao fornecedor…"; null when there is no supplier cost to tell. */
-export function payLaterSentence(items: readonly NextStepItem[]): string | null {
-  const cents = supplierCostCents(items);
+export function payLaterSentence(items: readonly NextStepItem[], cents: number): string | null {
   if (cents <= 0) {
     return null;
   }
@@ -122,7 +139,7 @@ function beforeForwarding(input: NextStepInput): OrderNextStep {
   return {
     tone: "action",
     title: "Falta enviar ao fornecedor",
-    detail: payLaterSentence(input.items),
+    detail: payLaterSentence(input.items, input.supplierPayCents),
     action: { kind: "forward", label: "Enviar ao fornecedor" },
   };
 }

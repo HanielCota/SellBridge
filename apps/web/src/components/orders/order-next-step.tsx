@@ -72,6 +72,7 @@ export function OrderNextStep({ orderId }: { orderId: string }) {
     marketplace: order.marketplace,
     items,
     shipments,
+    supplierPayCents: query.data.supplierPayCents,
     now,
   });
   return (
