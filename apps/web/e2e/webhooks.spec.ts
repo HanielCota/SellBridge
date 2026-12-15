@@ -5,6 +5,7 @@ import { requireEnvironmentVariable } from "./environment";
 import { simulateSale } from "./sales";
 
 const MOCK_SECRET = requireEnvironmentVariable("E2E_MARKETPLACE_SECRET");
+const SEEDED_MERCADO_LIVRE_SHOP_ID = "mock-shop-ana-moda";
 
 function sign(body: string): string {
   return createHmac("sha256", MOCK_SECRET).update(body).digest("hex");
@@ -26,7 +27,7 @@ test.describe("endpoint de webhooks", () => {
     const body = JSON.stringify({
       id: randomUUID(),
       topic: "questions",
-      shopId: "x",
+      shopId: SEEDED_MERCADO_LIVRE_SHOP_ID,
       resource: "y",
     });
     const headers = { "content-type": "application/json", "x-mock-signature": sign(body) };
