@@ -8,7 +8,7 @@ import { logger } from "@sellbridge/shared/logger";
 import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
 import { withAsaasAccount } from "./account-access.ts";
 import { chargeMatchesParcel, chargesWithMoneyTaken, unpaidCharges } from "./charge-state.ts";
-import { applyAsaasCharge, deleteUnpaidCharges } from "./charge-sync.ts";
+import { deleteUnpaidCharges, syncAsaasParcelCharges } from "./charge-sync.ts";
 import type { AsaasAccountClient } from "./client.ts";
 import type { AsaasContext } from "./context.ts";
 import { AsaasError, isAsaasError } from "./http.ts";
@@ -79,7 +79,7 @@ async function saveCharge(
  * Opens the Asaas charge for a parcel just reserved, in the supplier's account (a subaccount or its
  * own Asaas account), with SellBridge's fee in the split; the reseller pays with the method picked
  * on SellBridge. Asaas has no idempotency key, so the parcel's charges are listed first: a paid one
- * is recorded and every open one removed, an open one asking the same is reused, and one for the
+ * is recorded and every open one removed once the parcel accepts it; an open one asking the same is reused, and one for the
  * other method is removed.
  * A failure before the creation is sent frees the parcel at once, so the reseller can try again.
  */
@@ -102,10 +102,9 @@ export async function openAsaasCharge(
       const existing = await client.findCharges(payment.id);
       const paid = chargesWithMoneyTaken(existing);
       if (paid.length > 0) {
-        for (const charge of paid) {
-          await applyAsaasCharge(context, { account, charge });
+        if (await syncAsaasParcelCharges(context, account, paid)) {
+          await deleteUnpaidCharges(client, existing);
         }
-        await deleteUnpaidCharges(client, existing);
         return { kind: "already_paid" };
       }
       const unpaid = unpaidCharges(existing);
@@ -179,8 +178,8 @@ async function createCharge(
 
 /**
  * When a parcel's Asaas charges must stop taking money (the supplier switched, or the order may
- * no longer be paid): a paid charge is recorded and the answer is "paid"; unpaid ones are
- * removed either way, so none can be paid later.
+ * no longer be paid): any receipt blocks switching. Open charges are removed after an accepted
+ * payment or when no money has been taken. A refused receipt leaves them for review.
  */
 export async function closeAsaasChargesBeforeSwitch(
   context: AsaasContext,
@@ -190,10 +189,9 @@ export async function closeAsaasChargesBeforeSwitch(
   return withAsaasAccount(context, account, async (client) => {
     const existing = await client.findCharges(payment.id);
     const paid = chargesWithMoneyTaken(existing);
-    for (const charge of paid) {
-      await applyAsaasCharge(context, { account, charge });
+    if (paid.length === 0 || (await syncAsaasParcelCharges(context, account, paid))) {
+      await deleteUnpaidCharges(client, existing);
     }
-    await deleteUnpaidCharges(client, existing);
     return paid.length > 0 ? "paid" : "closed";
   });
 }

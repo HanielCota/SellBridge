@@ -1161,7 +1161,7 @@ describe("openAsaasCharge", () => {
       },
       { status: 200, body: { deleted: true, id: "pay_2" } },
     ];
-    mocks.findPayment.mockResolvedValue(opening.payment);
+    mocks.findPayment.mockResolvedValueOnce(opening.payment).mockResolvedValue(parcel());
     mocks.apply.mockResolvedValue({ kind: "applied", payment: parcel() });
 
     const result = await openAsaasCharge(context, opening);
@@ -1277,6 +1277,59 @@ describe("closing a paid parcel's other charges", () => {
     await reconcileAsaasParcel(context, { account, payment: parcel({ status: "pending" }) });
 
     expect(requests.map((request) => request.method)).toEqual(["GET"]);
+  });
+
+  test("keeps the legitimate open charge when a receipt outside Asaas is rejected", async () => {
+    const unpaid = parcel({ status: "pending", paidAt: null, directToSupplier: true });
+    mocks.findPayment.mockResolvedValue(unpaid);
+    mocks.listCheckouts.mockResolvedValue([
+      { preferenceId: "pay_1", amountCents: 10_000, platformFeeCents: 100, payerFeeCents: 0 },
+      { preferenceId: "pay_2", amountCents: 10_000, platformFeeCents: 100, payerFeeCents: 0 },
+    ]);
+    mocks.apply.mockResolvedValue({ kind: "applied", payment: unpaid });
+    replies = [
+      {
+        status: 200,
+        body: {
+          hasMore: false,
+          data: [
+            charge({ status: "RECEIVED_IN_CASH" }),
+            charge({ id: "pay_2", status: "PENDING" }),
+          ],
+        },
+      },
+      { status: 200, body: { deleted: true, id: "pay_2" } },
+    ];
+
+    await reconcileAsaasParcel(context, { account, payment: unpaid });
+
+    expect(requests.map((request) => request.method)).toEqual(["GET"]);
+  });
+
+  test("continues closing other charges if a parallel attempt already removed one", async () => {
+    replies = [
+      {
+        status: 200,
+        body: {
+          hasMore: false,
+          data: [
+            charge(),
+            charge({ id: "pay_2", status: "OVERDUE" }),
+            charge({ id: "pay_3", status: "PENDING" }),
+          ],
+        },
+      },
+      { status: 404, body: {} },
+      { status: 200, body: { deleted: true, id: "pay_3" } },
+    ];
+
+    await closeAsaasChargesBesidePaid(context, { account, payment: parcel() });
+
+    expect(requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      "GET /v3/payments",
+      "DELETE /v3/payments/pay_2",
+      "DELETE /v3/payments/pay_3",
+    ]);
   });
 
   test("removes the open charges after a notice that one was paid", async () => {
