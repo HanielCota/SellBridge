@@ -17,6 +17,17 @@ export type BlingCall = <Result>(request: {
   schema: z.ZodType<Result>;
 }) => Promise<Result>;
 
+/** An NF-e as Bling lists it: its id and `situacao` (see `blingInvoiceOutcome`). */
+interface BlingListedInvoice {
+  readonly id: number;
+  readonly situacao: number;
+}
+
+/** Bling's `tipo` of an NF-e: 1 is an outgoing note (a sale), 0 an incoming one. */
+const OUTGOING_INVOICE = "1";
+/** One order has a note or two (one cancelled and its replacement); Bling's page holds 100. */
+const MAX_LISTED_INVOICES = 100;
+
 export interface BlingAddress {
   readonly street: string;
   readonly number: string;
@@ -92,6 +103,9 @@ const NOT_ICMS_TAXPAYER = 9;
 
 const idResponseSchema = z.object({ data: z.object({ id: z.number().int() }) });
 const listedIdsSchema = z.object({ data: z.array(z.object({ id: z.number().int() })) });
+const listedInvoicesSchema = z.object({
+  data: z.array(z.object({ id: z.number().int(), situacao: z.number().int() })),
+});
 /** The contact as Bling has it; unknown fields are kept so an update sends them back as they are. */
 const contactResponseSchema = z.object({
   data: z.looseObject({
@@ -290,6 +304,23 @@ function saleOrderCalls(call: BlingCall) {
         schema: listedIdsSchema,
       });
       return response.data[0]?.id ?? null;
+    },
+
+    /**
+     * The outgoing NF-es Bling holds for this marketplace order number (`numeroLoja`), with
+     * their `situacao`. A note issued by hand is found only when its order number was filled in.
+     */
+    async findStoreOrderInvoices(storeOrderNumber: string): Promise<BlingListedInvoice[]> {
+      const query = new URLSearchParams({
+        numeroLoja: storeOrderNumber,
+        tipo: OUTGOING_INVOICE,
+        limite: String(MAX_LISTED_INVOICES),
+      });
+      const response = await call({
+        path: `/nfe?${query.toString()}`,
+        schema: listedInvoicesSchema,
+      });
+      return response.data;
     },
 
     /** The NF-e already generated from this sale order, or null while it has none (id 0). */

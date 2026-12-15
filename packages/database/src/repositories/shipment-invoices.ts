@@ -184,6 +184,8 @@ export interface ShipmentInvoiceWork {
   readonly erpOrderId: number | null;
   readonly erpInvoiceId: number | null;
   readonly erpDraftRequestedAt: Date | null;
+  /** Look in the ERP for a note of this order, issued by hand, before issuing one. */
+  readonly checkErpBeforeIssuing: boolean;
   readonly createdAt: Date;
   readonly erpConnectedAt: Date | null;
   readonly supplierId: string;
@@ -338,6 +340,7 @@ export async function loadShipmentInvoiceWork(
     erpOrderId: invoice.erpOrderId,
     erpInvoiceId: invoice.erpInvoiceId,
     erpDraftRequestedAt: invoice.erpDraftRequestedAt,
+    checkErpBeforeIssuing: invoice.checkErpBeforeIssuing,
     createdAt: invoice.createdAt,
     erpConnectedAt: header.erpConnectedAt,
     supplierId: invoice.supplierId,

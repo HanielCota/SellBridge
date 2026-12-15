@@ -57,6 +57,8 @@ interface FakeBlingOptions {
   sefazSilent?: boolean;
   /** The CNPJ Bling holds for the account; the supplier's own (Marca) by default. */
   companyCnpj?: string | null;
+  /** The `situacao` of a note (id 777) the supplier issued by hand for this order. */
+  issuedByHand?: number;
 }
 
 /** A Bling account in SEFAZ homologation, faked over HTTP: no real call ever leaves the test. */
@@ -118,6 +120,22 @@ function fakeBling(options: FakeBlingOptions) {
         : json(201, { data: { idNotaFiscal: 900 } });
     },
     "GET /Api/v3/nfe/900": () => json(200, { data: noteAnswer() }),
+    "GET /Api/v3/nfe": () =>
+      json(200, {
+        data:
+          options.issuedByHand === undefined ? [] : [{ id: 777, situacao: options.issuedByHand }],
+      }),
+    "GET /Api/v3/nfe/777": () =>
+      json(200, {
+        data: {
+          situacao: options.issuedByHand,
+          numero: "55",
+          serie: 1,
+          chaveAcesso: ACCESS_KEY,
+          linkDanfe: DANFE_URL,
+          itens: [{ codigo: options.sku, cfop: "6108" }],
+        },
+      }),
     "POST /Api/v3/nfe/900/enviar": () => {
       sent = true;
       return json(200, { data: { xml: "<nfe/>" } });
@@ -187,6 +205,15 @@ async function invoiceOf(shipmentId: string) {
     .from(schema.shipmentInvoices)
     .where(eq(schema.shipmentInvoices.shipmentId, shipmentId));
   return row;
+}
+
+/** What the change of 15/12/2026 left on a note stopped for the buyer's missing CPF. */
+async function markIssuedByHandBefore(shipmentId: string): Promise<void> {
+  await queueNewShipmentInvoices(database);
+  await database
+    .update(schema.shipmentInvoices)
+    .set({ checkErpBeforeIssuing: true })
+    .where(eq(schema.shipmentInvoices.shipmentId, shipmentId));
 }
 
 function minutesFromNow(minutes: number): () => Date {
@@ -283,6 +310,41 @@ describe("erp invoice issue", () => {
 
     expect(waiting?.status).toBe("attention");
     expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", problem: null });
+  });
+
+  it("takes over the note the supplier issued by hand for an order stopped before", async () => {
+    const { shipmentId, sku } = await scenario();
+    await markIssuedByHandBefore(shipmentId);
+    const bling = fakeBling({ sku, issuedByHand: 5 });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({
+      status: "authorized",
+      erpInvoiceId: 777,
+      number: "55",
+    });
+    expect(callsTo(bling, "POST /Api/v3/pedidos/vendas")).toHaveLength(0);
+  });
+
+  it("issues the note when the one issued by hand was cancelled", async () => {
+    const { shipmentId, sku } = await scenario();
+    await markIssuedByHandBefore(shipmentId);
+    const bling = fakeBling({ sku, issuedByHand: 2 });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", erpInvoiceId: 900 });
+  });
+
+  it("does not look for notes issued by hand on a new note", async () => {
+    const { shipmentId, sku } = await scenario();
+    const bling = fakeBling({ sku, issuedByHand: 5 });
+
+    await processor(bling)();
+
+    expect((await invoiceOf(shipmentId))?.status).toBe("sent");
+    expect(callsTo(bling, "GET /Api/v3/nfe")).toHaveLength(0);
   });
 
   it("leaves a note to the run already working on it, even after its lease ran out", async () => {

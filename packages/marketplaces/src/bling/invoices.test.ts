@@ -167,6 +167,31 @@ describe("Bling sale order and NF-e calls", () => {
     expect(request.body).not.toHaveProperty("transporte");
   });
 
+  it("lists the outgoing notes Bling holds for a marketplace order number", async () => {
+    const { client, fetchImplementation } = setup(
+      json(200, {
+        data: [
+          { id: 901, situacao: 2, numero: "77" },
+          { id: 902, situacao: 5 },
+        ],
+      }),
+    );
+
+    const notes = await client.findStoreOrderInvoices("2000010733434062");
+
+    expect(notes).toEqual([
+      { id: 901, situacao: 2 },
+      { id: 902, situacao: 5 },
+    ]);
+    const url = new URL(sentRequest(fetchImplementation).url);
+    expect(url.pathname).toBe("/Api/v3/nfe");
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      numeroLoja: "2000010733434062",
+      tipo: "1",
+      limite: "100",
+    });
+  });
+
   it("returns the note id generated from the sale order", async () => {
     const { client, fetchImplementation } = setup(json(201, { data: { idNotaFiscal: 900 } }));
 

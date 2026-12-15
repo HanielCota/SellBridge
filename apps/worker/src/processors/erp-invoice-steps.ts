@@ -464,7 +464,48 @@ export async function advanceInvoice(
   }
   const plan = await planInvoice(dependencies, work);
   await stopUnlessSupplierBling(dependencies, work);
+  if (await tookOverNoteIssuedByHand(dependencies, work)) {
+    return;
+  }
   const invoiceId = await ensureInvoice(dependencies, work, plan);
   const expected = plan.lines.map(({ line, tax }) => ({ sku: line.sku, cfop: tax.cfop }));
   await sendWhenRight(dependencies, work, expected, invoiceId);
+}
+
+/** A note that counts: neither cancelled nor refused by SEFAZ. */
+function isStandingNote(situacao: number): boolean {
+  const outcome = blingInvoiceOutcome(situacao);
+  return outcome !== "cancelled" && outcome !== "refused";
+}
+
+/**
+ * Before the first step of a note whose old stop said to issue it by hand in Bling, looks there
+ * for a standing note of this order and follows that one instead of issuing a second. Returns
+ * whether it took one over.
+ */
+async function tookOverNoteIssuedByHand(
+  dependencies: InvoiceStepDependencies,
+  work: ShipmentInvoiceWork,
+): Promise<boolean> {
+  const beforeFirstStep = work.erpOrderId === null && work.erpInvoiceId === null;
+  const mayHaveOne = work.checkErpBeforeIssuing && beforeFirstStep;
+  if (mayHaveOne) {
+    return takeOverStandingNote(dependencies, work);
+  }
+  return false;
+}
+
+async function takeOverStandingNote(
+  dependencies: InvoiceStepDependencies,
+  work: ShipmentInvoiceWork,
+): Promise<boolean> {
+  const { client, database } = dependencies;
+  const notes = await client.findStoreOrderInvoices(work.externalOrderId);
+  const standing = notes.find((note) => isStandingNote(note.situacao));
+  if (standing === undefined) {
+    return false;
+  }
+  await recordShipmentInvoiceProgress(database, work.id, { erpInvoiceId: standing.id });
+  await recordAnswer(dependencies, work, await client.getInvoice(standing.id));
+  return true;
 }
