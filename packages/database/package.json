@@ -26,13 +26,13 @@
   "dependencies": {
     "@sellbridge/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
-    "postgres": "^4.2.0",
-    "tsx": "^4.23.15",
+    "postgres": "^4.3.0",
+    "tsx": "^4.23.16",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@sellbridge/config": "workspace:*",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "better-auth": "^1.7.30",
     "drizzle-kit": "^0.31.11",
     "typescript": "^7.0.2",

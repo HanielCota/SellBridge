@@ -62,7 +62,7 @@ export function SupplierProductCard({
           <p className="truncate text-xs text-muted-foreground">
             {product.categoryName ? `${product.categoryName} · ` : null}código {product.sku}
           </p>
-          <h3 className="line-clamp-2 text-sm font-medium">{product.title}</h3>
+          <h2 className="line-clamp-2 text-sm font-medium">{product.title}</h2>
         </div>
         <ProductPrices
           costCents={product.costCents}

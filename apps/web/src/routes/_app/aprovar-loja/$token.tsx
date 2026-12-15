@@ -1,6 +1,7 @@
 import type { FormEvent } from "react";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
+import { z } from "zod";
 import type { ShopeeAttributeQuestion } from "@sellbridge/marketplaces";
 import type { StoreSetupPlan, StoreSetupProfile } from "@sellbridge/shared/developer-api";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
@@ -26,7 +27,10 @@ import {
 } from "@/features/store-setups/store-setup.functions";
 
 export const Route = createFileRoute("/_app/aprovar-loja/$token")({
-  loader: async ({ params }) => openStoreSetup({ data: { token: params.token } }),
+  loader: ({ params }) =>
+    z.uuid().safeParse(params.token).success
+      ? openStoreSetup({ data: { token: params.token } })
+      : null,
   head: () => ({
     meta: [
       { title: "Aprovar plano da Loja Pronta | SellBridge" },
@@ -47,7 +51,7 @@ const labels = {
   skipped: "Sem estoque",
 } as const;
 
-type Setup = Awaited<ReturnType<typeof openStoreSetup>>;
+type Setup = NonNullable<Awaited<ReturnType<typeof openStoreSetup>>>;
 type QuestionReview = Awaited<ReturnType<typeof checkStoreSetupQuestions>>;
 type ApprovalData = Omit<Parameters<typeof approveStoreSetupPlan>[0]["data"], "token">;
 
@@ -424,7 +428,25 @@ function ApprovalForm({
 }
 
 function StoreSetupPage() {
-  const { plan, stores, result, approved } = Route.useLoaderData();
+  const setup = Route.useLoaderData();
+  if (!setup) {
+    return (
+      <section className="mx-auto grid w-full max-w-3xl justify-items-start gap-4">
+        <h1 className="page-title">Link da Loja Pronta indisponível</h1>
+        <p className="page-description">
+          Confira se você entrou com a conta de revendedor vinculada à Loja Pronta. Se estiver na
+          conta certa, solicite um novo link na Loja Pronta.
+        </p>
+        <Button asChild>
+          <Link to="/dashboard">Voltar ao painel</Link>
+        </Button>
+      </section>
+    );
+  }
+  return <StoreSetupDetails {...setup} />;
+}
+
+function StoreSetupDetails({ plan, stores, result, approved }: Setup) {
   const { token } = Route.useParams();
   const router = useRouter();
   const statusRef = useRef<HTMLOutputElement>(null);
