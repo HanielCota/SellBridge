@@ -98,15 +98,13 @@ export interface SaleEvent extends EventBase {
   product: SaleProduct | null;
 }
 
-export interface StoreProblemEvent extends EventBase {
+export type StoreProblemEvent = EventBase & {
   kind: "store_problem";
   storeName: string;
-  /**
-   * Lost access (expired or failing), an account that buys at its supplier's address, or a shop
-   * that lacks its supplier's current address for pickup and return (labels stop).
-   */
-  problem: "access" | "buyer_address" | "pickup_address";
-}
+} & (
+    | { problem: "access" | "buyer_address" }
+    | { problem: "pickup_address"; marketplace: "shopee" | "mercado_livre" }
+  );
 
 /** Delivered orders whose supplier the reseller has not reviewed yet, as a single entry. */
 export interface ReviewPendingEvent extends EventBase {
@@ -430,6 +428,7 @@ async function storeProblemEvents(
     ...pickup.map((store) => ({
       kind: "store_problem" as const,
       problem: "pickup_address" as const,
+      marketplace: store.marketplace,
       entityId: store.storeConnectionId,
       storeName: store.shopName,
       at: store.checkedAt,

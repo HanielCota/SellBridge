@@ -233,8 +233,14 @@ function storeProblem(event: StoreProblemEvent) {
   if (event.problem === "pickup_address") {
     return {
       id: `store-pickup:${event.entityId}`,
-      title: `${event.storeName}: falta o endereço do fornecedor na Shopee`,
-      detail: "As etiquetas desta loja não saem até o endereço novo estar cadastrado.",
+      title:
+        event.marketplace === "shopee"
+          ? `${event.storeName}: falta o endereço do fornecedor na Shopee`
+          : `${event.storeName}: confira o endereço de coleta no Mercado Livre`,
+      detail:
+        event.marketplace === "shopee"
+          ? "As etiquetas desta loja não saem até o endereço novo estar cadastrado."
+          : "O fornecedor mudou de endereço. Confira os dados da loja em Lojas.",
       href: "/lojas",
     };
   }

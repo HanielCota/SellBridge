@@ -1,5 +1,8 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { storePickupAddressContent } from "@sellbridge/shared/notification-events";
+import {
+  storePickupAddressContent,
+  type StorePickupAddressNotice,
+} from "@sellbridge/shared/notification-events";
 import { z } from "zod";
 import type { StorePickupAddressResult } from "@sellbridge/shared/store-pickup-address";
 import type { Database, DatabaseExecutor, Transaction } from "../client.ts";
@@ -369,6 +372,10 @@ export async function notifyPickupAddressNeeded(
   notice: { target: PickupAddressCheckTarget; supplierName: string; now: Date },
 ): Promise<void> {
   const { target } = notice;
+  const { marketplace } = target;
+  if (marketplace !== "shopee" && marketplace !== "mercado_livre") {
+    return;
+  }
   await notifyWorkspace(database, {
     tenantId: target.tenantId,
     event: "store_pickup_address",
@@ -376,6 +383,7 @@ export async function notifyPickupAddressNeeded(
     content: storePickupAddressContent({
       storeName: clipText(target.shopName, NAME_LENGTH),
       supplierName: clipText(notice.supplierName, NAME_LENGTH),
+      marketplace,
     }),
   });
 }
@@ -385,12 +393,20 @@ export async function findPickupAddressStoresForBell(
   database: Database,
   tenantId: string,
   limit: number,
-): Promise<{ storeConnectionId: string; shopName: string; checkedAt: Date }[]> {
-  return await database
+): Promise<
+  {
+    storeConnectionId: string;
+    shopName: string;
+    checkedAt: Date;
+    marketplace: StorePickupAddressNotice["marketplace"];
+  }[]
+> {
+  const rows = await database
     .select({
       storeConnectionId: storeConnections.id,
       shopName: storeConnections.shopName,
       checkedAt: storePickupAddressChecks.checkedAt,
+      marketplace: storeConnections.marketplace,
     })
     .from(storePickupAddressChecks)
     .innerJoin(
@@ -401,8 +417,12 @@ export async function findPickupAddressStoresForBell(
       and(
         eq(storeConnections.tenantId, tenantId),
         eq(storeConnections.status, "connected"),
+        inArray(storeConnections.marketplace, ["shopee", "mercado_livre"]),
         inArray(storePickupAddressChecks.result, [...ACTION_NEEDED_RESULTS]),
       ),
     )
     .limit(limit);
+  return rows.flatMap(({ marketplace, ...row }) =>
+    marketplace === "shopee" || marketplace === "mercado_livre" ? [{ ...row, marketplace }] : [],
+  );
 }

@@ -153,7 +153,7 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
     description: "Uma loja escreveu nas mensagens de um pedido seu.",
     defaults: { in_app: true, email: false, push: true },
   },
-  // The supplier moved and the reseller's Shopee shop lacks the new address: labels stop.
+  // The supplier moved and the reseller's store needs its new shipping address.
   store_pickup_address: {
     audience: "reseller",
     label: "Endereço novo do fornecedor",
@@ -385,10 +385,25 @@ export function storeBuyerAddressContent(notice: StoreBuyerAddressNotice): Notif
 export interface StorePickupAddressNotice {
   storeName: string;
   supplierName: string;
+  marketplace: "shopee" | "mercado_livre";
 }
 
 /** No address in the notice: the stores page shows it to copy. */
 export function storePickupAddressContent(notice: StorePickupAddressNotice): NotificationContent {
+  if (notice.marketplace === "mercado_livre") {
+    return {
+      subject: `${notice.storeName}: ${notice.supplierName} mudou de endereço`,
+      preview: "Confira o endereço de coleta da loja no Mercado Livre.",
+      heading: "Confira o endereço de coleta da loja",
+      paragraphs: [
+        `${notice.supplierName} mudou de endereço. Confira se a loja ${notice.storeName} usa o endereço atual do fornecedor para coleta no Mercado Livre.`,
+        "Em Lojas, confira o endereço do fornecedor. Atualize o endereço no Mercado Livre e toque em Já cadastrei.",
+      ],
+      actionLabel: "Ver o endereço novo",
+      actionPath: "/lojas",
+      footnote: FOOTNOTE,
+    };
+  }
   return {
     subject: `${notice.storeName}: ${notice.supplierName} mudou de endereço`,
     preview: "Cadastre o endereço novo na Shopee para as etiquetas voltarem a sair.",

@@ -263,6 +263,7 @@ describe("presentNotification", () => {
     const notification = presentNotification({
       kind: "store_problem",
       problem: "pickup_address",
+      marketplace: "shopee",
       entityId: "store-1",
       at,
       storeName: "Ana Casa",
@@ -271,6 +272,22 @@ describe("presentNotification", () => {
     expect(notification).toMatchObject({
       id: "store-pickup:store-1",
       title: "Ana Casa: falta o endereço do fornecedor na Shopee",
+      href: "/lojas",
+    });
+  });
+
+  it("names Mercado Livre in a pickup notice for a Mercado Livre store", () => {
+    const notification = presentNotification({
+      kind: "store_problem",
+      problem: "pickup_address",
+      marketplace: "mercado_livre",
+      entityId: "store-2",
+      at,
+      storeName: "Ana Moda",
+    });
+
+    expect(notification).toMatchObject({
+      title: "Ana Moda: confira o endereço de coleta no Mercado Livre",
       href: "/lojas",
     });
   });

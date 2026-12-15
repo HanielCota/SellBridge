@@ -119,7 +119,7 @@ afterAll(async () => {
   await supplier.cleanup();
 });
 
-async function createStore(marketplace: "mock" | "shopee" = "mock") {
+async function createStore(marketplace: "mock" | "shopee" | "mercado_livre" = "mock") {
   const store = await upsertStoreConnection(database, {
     ...testStoreInput(tenants.tenantA, `pickup-${randomUUID()}`),
     marketplace,
@@ -210,14 +210,29 @@ describe("pickup address checks", () => {
 
   it("rings the bell for a store that lacks its supplier's address, until it is ready", async () => {
     const storeId = await createStore("shopee");
+    const mercadoLivreStore = await createStore("mercado_livre");
     const check = { storeConnectionId: storeId, supplierId: supplier.supplierId, applied: false };
 
     await recordPickupAddressCheck(database, { ...check, result: "missing", now });
+    await recordPickupAddressCheck(database, {
+      ...check,
+      storeConnectionId: mercadoLivreStore,
+      result: "missing",
+      now,
+    });
     const missing = await findPickupAddressStoresForBell(database, tenants.tenantA, 50);
     await recordPickupAddressCheck(database, { ...check, result: "ready", now });
     const ready = await findPickupAddressStoresForBell(database, tenants.tenantA, 50);
 
-    expect(missing.map((store) => store.storeConnectionId)).toContain(storeId);
+    expect(missing).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ storeConnectionId: storeId, marketplace: "shopee" }),
+        expect.objectContaining({
+          storeConnectionId: mercadoLivreStore,
+          marketplace: "mercado_livre",
+        }),
+      ]),
+    );
     expect(ready.map((store) => store.storeConnectionId)).not.toContain(storeId);
   });
 });
