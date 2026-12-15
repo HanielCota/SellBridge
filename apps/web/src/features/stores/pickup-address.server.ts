@@ -6,6 +6,7 @@ import {
   notifyPickupAddressNeeded,
   type PickupAddressCheckTarget,
   pickupAddressNeedsAction,
+  type PickupAddressLastCheck,
   type PickupSupplierAddress,
   recordPickupAddressCheck,
   withPickupAddressCheckTarget,
@@ -148,21 +149,38 @@ export async function recheckPickupAddressForTenant(
 const STORES_PER_ROUND = 5;
 
 /** The fields a person types into the marketplace: any change there is a move. */
-function sameAddress(before: PickupSupplierAddress | null, after: PickupSupplierAddress): boolean {
+function addressMoved(before: PickupSupplierAddress | null, after: PickupSupplierAddress): boolean {
   if (before === null) {
-    return false;
+    return true;
   }
   const fields = ["cep", "street", "number", "complement"] as const;
-  return fields.every(
-    (field) => before[field].trim().toLowerCase() === after[field].trim().toLowerCase(),
+  return fields.some(
+    (field) => before[field].trim().toLowerCase() !== after[field].trim().toLowerCase(),
   );
 }
 
 /**
- * One store of a supplier that moved: the new address becomes the pickup and return address
- * where the shop has it; otherwise the store card asks for it and the reseller is told.
+ * A reseller already asked to register the address is not asked again while the supplier keeps
+ * it: an admin saving the supplier for another reason must not repeat the notice.
  */
-async function recheckStoreOfMovedSupplier(store: { id: string; tenantId: string }) {
+function shouldTellReseller(supplierMoved: boolean, lastCheck: PickupAddressLastCheck | null) {
+  if (supplierMoved) {
+    return true;
+  }
+  if (pickupAddressNeedsAction(lastCheck?.result ?? null)) {
+    return false;
+  }
+  return true;
+}
+
+/**
+ * One store of the supplier: its current address becomes the pickup and return address where
+ * the shop has it; otherwise the store card asks for it and the reseller is told.
+ */
+async function recheckStoreOfSupplier(
+  store: { id: string; tenantId: string },
+  supplierMoved: boolean,
+) {
   await withPickupAddressCheckTarget(
     database,
     store.id,
@@ -170,8 +188,9 @@ async function recheckStoreOfMovedSupplier(store: { id: string; tenantId: string
     async (transaction, target) => {
       const [supplier] = target.suppliers;
       if (checksPickupAddress(target.marketplace) && supplier !== undefined) {
+        const tellReseller = shouldTellReseller(supplierMoved, target.lastCheck);
         const result = await checkTarget(transaction, target);
-        if (target.suppliers.length === 1 && pickupAddressNeedsAction(result)) {
+        if (target.suppliers.length === 1 && pickupAddressNeedsAction(result) && tellReseller) {
           await notifyPickupAddressNeeded(transaction, {
             target,
             supplierName: supplier.name,
@@ -183,11 +202,16 @@ async function recheckStoreOfMovedSupplier(store: { id: string; tenantId: string
   );
 }
 
-async function recheckStoresInRounds(stores: readonly { id: string; tenantId: string }[]) {
+async function recheckStoresInRounds(
+  stores: readonly { id: string; tenantId: string }[],
+  supplierMoved: boolean,
+) {
   for (let start = 0; start < stores.length; start += STORES_PER_ROUND) {
     const round = stores.slice(start, start + STORES_PER_ROUND);
     // Rounds wait on each other on purpose: each store's check holds its row lock.
-    const outcomes = await Promise.allSettled(round.map(recheckStoreOfMovedSupplier));
+    const outcomes = await Promise.allSettled(
+      round.map(async (store) => await recheckStoreOfSupplier(store, supplierMoved)),
+    );
     for (const [index, outcome] of outcomes.entries()) {
       if (outcome.status === "rejected") {
         logger.warn("store.pickup_address_recheck_failed", {
@@ -199,6 +223,16 @@ async function recheckStoresInRounds(stores: readonly { id: string; tenantId: st
   }
 }
 
+async function recheckStoresOfSupplier(supplierId: string, moved: boolean) {
+  const stores = await listPickupAddressStoresOfSupplier(database, supplierId);
+  logger.info("store.pickup_address_supplier_moved", { supplierId, stores: stores.length, moved });
+  await withDeadline(
+    recheckStoresInRounds(stores, moved),
+    CHECK_DEADLINE_MILLISECONDS,
+    "Endereço de coleta",
+  );
+}
+
 /** The supplier's address before a save, to tell afterwards whether it moved. */
 export async function supplierAddressBeforeSave(
   supplierId: string,
@@ -208,26 +242,26 @@ export async function supplierAddressBeforeSave(
 
 /**
  * After a supplier saves its company data: when the address moved, every connected store that
- * sells it is checked again (meeting of 2026-12-14). The save waits a few seconds at most; the
+ * sells it is checked again (meeting of 2026-12-14). With `alsoWhenUnchanged` (the admin form),
+ * the stores are checked even on the same address, so suppliers that moved before this check
+ * existed reach their stores too. The save waits a few seconds at most; the
  * rest finishes on its own, and labels check the address again before they go out. Never stops
  * the save: a failure is logged.
  */
 export async function recheckStoresAfterSupplierSave(
   supplierId: string,
   before: PickupSupplierAddress | null,
+  options: { alsoWhenUnchanged: boolean },
 ): Promise<void> {
   try {
     const after = await findSupplierPickupAddress(database, supplierId);
-    if (after === null || sameAddress(before, after)) {
+    if (after === null) {
       return;
     }
-    const stores = await listPickupAddressStoresOfSupplier(database, supplierId);
-    logger.info("store.pickup_address_supplier_moved", { supplierId, stores: stores.length });
-    await withDeadline(
-      recheckStoresInRounds(stores),
-      CHECK_DEADLINE_MILLISECONDS,
-      "Endereço de coleta",
-    );
+    const moved = addressMoved(before, after);
+    if (moved || options.alsoWhenUnchanged) {
+      await recheckStoresOfSupplier(supplierId, moved);
+    }
   } catch (error) {
     if (error instanceof DeadlineExceededError) {
       logger.info("store.pickup_address_supplier_moved_continues", { supplierId });

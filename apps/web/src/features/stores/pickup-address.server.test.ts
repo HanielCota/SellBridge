@@ -1,5 +1,6 @@
 import type {
   PickupAddressCheckTarget,
+  PickupAddressLastCheck,
   PickupSupplierAddress,
 } from "@sellbridge/database/repositories";
 import type { ShopeeShopAddress } from "@sellbridge/marketplaces";
@@ -40,6 +41,21 @@ const NEW_PLACE: ShopeeShopAddress = {
   zipcode: "35500024",
 };
 
+const READY_CHECK: PickupAddressLastCheck = {
+  result: "ready",
+  supplierId: "supplier-1",
+  checkedAt: new Date("2026-12-10T12:00:00Z"),
+  appliedAt: new Date("2026-12-10T12:00:00Z"),
+};
+
+const MISSING_CHECK: PickupAddressLastCheck = {
+  ...READY_CHECK,
+  result: "missing",
+  appliedAt: null,
+};
+
+let lastCheck: PickupAddressLastCheck | null = null;
+
 function target(): PickupAddressCheckTarget {
   return {
     id: "store-1",
@@ -49,7 +65,7 @@ function target(): PickupAddressCheckTarget {
     externalShopId: "shop-1",
     accessTokenEnc: "enc:token",
     suppliers: [{ id: "supplier-1", name: "StockShopp", address: NEW_ADDRESS }],
-    lastCheck: null,
+    lastCheck,
   };
 }
 
@@ -92,6 +108,7 @@ vi.mock("@/lib/server/marketplaces", () => ({
 const { recheckStoresAfterSupplierSave } = await import("./pickup-address.server");
 
 beforeEach(() => {
+  lastCheck = null;
   for (const mock of Object.values(mocks)) {
     mock.mockReset();
   }
@@ -105,11 +122,14 @@ beforeEach(() => {
   mocks.setShopeePickupAndReturnAddress.mockResolvedValue("changed");
 });
 
+const ONLY_WHEN_MOVED = { alsoWhenUnchanged: false };
+const ALSO_WHEN_UNCHANGED = { alsoWhenUnchanged: true };
+
 describe("recheckStoresAfterSupplierSave", () => {
   it("flags the supplier's new address on its stores' Shopee shops when they already have it", async () => {
     mocks.readShopeeShopAddresses.mockResolvedValue([OLD_PLACE, NEW_PLACE]);
 
-    await recheckStoresAfterSupplierSave("supplier-1", OLD_ADDRESS);
+    await recheckStoresAfterSupplierSave("supplier-1", OLD_ADDRESS, ONLY_WHEN_MOVED);
 
     expect(mocks.setShopeePickupAndReturnAddress).toHaveBeenCalledWith(
       expect.anything(),
@@ -126,7 +146,7 @@ describe("recheckStoresAfterSupplierSave", () => {
   it("turns the store to the warning and tells the reseller when the shop lacks the new address", async () => {
     mocks.readShopeeShopAddresses.mockResolvedValue([OLD_PLACE]);
 
-    await recheckStoresAfterSupplierSave("supplier-1", OLD_ADDRESS);
+    await recheckStoresAfterSupplierSave("supplier-1", OLD_ADDRESS, ONLY_WHEN_MOVED);
 
     expect(mocks.recordPickupAddressCheck).toHaveBeenCalledWith(
       {},
@@ -139,12 +159,39 @@ describe("recheckStoresAfterSupplierSave", () => {
   });
 
   it("leaves the stores alone when the save kept the same address", async () => {
-    await recheckStoresAfterSupplierSave("supplier-1", {
-      ...NEW_ADDRESS,
-      street: " rua das fábricas ",
-    });
+    await recheckStoresAfterSupplierSave(
+      "supplier-1",
+      {
+        ...NEW_ADDRESS,
+        street: " rua das fábricas ",
+      },
+      ONLY_WHEN_MOVED,
+    );
 
     expect(mocks.listPickupAddressStoresOfSupplier).not.toHaveBeenCalled();
     expect(mocks.readShopeeShopAddresses).not.toHaveBeenCalled();
+  });
+
+  it("checks the stores of a supplier that moved before, when an admin saves it on the same address", async () => {
+    lastCheck = READY_CHECK;
+    mocks.readShopeeShopAddresses.mockResolvedValue([OLD_PLACE]);
+
+    await recheckStoresAfterSupplierSave("supplier-1", NEW_ADDRESS, ALSO_WHEN_UNCHANGED);
+
+    expect(mocks.recordPickupAddressCheck).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({ storeConnectionId: "store-1", result: "missing" }),
+    );
+    expect(mocks.notifyPickupAddressNeeded).toHaveBeenCalledOnce();
+  });
+
+  it("does not tell the reseller again when an admin saves a supplier whose address they were already asked for", async () => {
+    lastCheck = MISSING_CHECK;
+    mocks.readShopeeShopAddresses.mockResolvedValue([OLD_PLACE]);
+
+    await recheckStoresAfterSupplierSave("supplier-1", NEW_ADDRESS, ALSO_WHEN_UNCHANGED);
+
+    expect(mocks.recordPickupAddressCheck).toHaveBeenCalled();
+    expect(mocks.notifyPickupAddressNeeded).not.toHaveBeenCalled();
   });
 });

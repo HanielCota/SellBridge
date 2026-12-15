@@ -62,7 +62,7 @@ export const adminSaveSupplier = createServerFn({ method: "POST" })
       action: savedAction("supplier", data.supplierId),
     });
     if (data.supplierId !== undefined) {
-      await recheckStoresAfterSupplierSave(supplier.id, addressBefore);
+      await recheckStoresAfterSupplierSave(supplier.id, addressBefore, { alsoWhenUnchanged: true });
     }
     return supplier;
   });

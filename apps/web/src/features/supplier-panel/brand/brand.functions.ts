@@ -67,6 +67,6 @@ export const updateOwnBrandFn = createServerFn({ method: "POST" })
       values: data,
     });
     await checkSupplierApprovalAfterSave(brand.id);
-    await recheckStoresAfterSupplierSave(brand.id, addressBefore);
+    await recheckStoresAfterSupplierSave(brand.id, addressBefore, { alsoWhenUnchanged: false });
     return brand;
   });
