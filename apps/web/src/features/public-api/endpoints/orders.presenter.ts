@@ -1,6 +1,7 @@
 import {
   orderFinanceInput,
   type OrderDetail,
+  type OrderDetailItem,
   type OrderFinancialRow,
 } from "@sellbridge/database/repositories";
 import { computeOrderFinance } from "@sellbridge/shared/finance";
@@ -85,8 +86,14 @@ export function presentOrderSummary(row: OrderFinancialRow): OrderSummaryDto {
   };
 }
 
-/** Totals use the same formula as the reports, so a detail always matches its list row. */
-export function presentOrderDetail(order: OrderDetail): OrderDetailDto {
+/**
+ * Totals use the same formula as the reports, so a detail always matches its list row. The items
+ * are the same order's lines with the reseller's price, the payment fee inside, as unit cost.
+ */
+export function presentOrderDetail(
+  order: OrderDetail,
+  pricedItems: readonly OrderDetailItem[] = order.items,
+): OrderDetailDto {
   return {
     id: order.id,
     externalOrderId: order.externalOrderId,
@@ -98,7 +105,7 @@ export function presentOrderDetail(order: OrderDetail): OrderDetailDto {
     paidAt: order.paidAt?.toISOString() ?? null,
     deliveredAt: order.deliveredAt?.toISOString() ?? null,
     totals: presentFinancialTotals(computeOrderFinance(orderFinanceInput(order))),
-    items: order.items.map((item) => ({
+    items: pricedItems.map((item) => ({
       id: item.id,
       title: item.title,
       quantity: item.quantity,

@@ -39,6 +39,25 @@ export async function resellerPricing(supplierIds: Iterable<string>): Promise<Re
     resellerPriceCents(costCents, bySupplier.get(supplierId) ?? STANDARD_ASAAS_FEE_RATES);
 }
 
+/**
+ * The same order items with each unit cost as the reseller sees it, the payment fee inside; an
+ * item of a listing that is not ours keeps its unknown cost.
+ */
+export async function withResellerItemPrices<
+  Item extends { supplierId: string | null; unitCostCents: number },
+>(items: readonly Item[]): Promise<Item[]> {
+  const supplierIds = items.flatMap((item) => (item.supplierId === null ? [] : [item.supplierId]));
+  if (supplierIds.length === 0) {
+    return [...items];
+  }
+  const priceOf = await resellerPricing(supplierIds);
+  return items.map((item) =>
+    item.supplierId === null
+      ? item
+      : { ...item, unitCostCents: priceOf(item.supplierId, item.unitCostCents) },
+  );
+}
+
 /** The same rows with each supplier cost replaced by the price the reseller pays for it. */
 export async function withResellerPrices<Row extends { supplierId: string; costCents: number }>(
   rows: readonly Row[],

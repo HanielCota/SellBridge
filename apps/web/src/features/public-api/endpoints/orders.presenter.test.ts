@@ -33,6 +33,7 @@ const detail: OrderDetail = {
       listingStatus: "published",
       listingUrl: "https://produto.mercadolivre.com.br/MLB-1",
       productId: "product-1",
+      supplierId: "supplier-1",
       imageUrl: null,
       categoryName: null,
     },
@@ -75,6 +76,7 @@ describe("presentOrderDetail", () => {
       listingStatus: null,
       listingUrl: null,
       productId: null,
+      supplierId: null,
       imageUrl: null,
       categoryName: null,
     };
@@ -90,6 +92,15 @@ describe("presentOrderDetail", () => {
       profitCents: 0,
       pendingCostRevenueCents: 10_000,
     });
+  });
+
+  it("shows the reseller's unit price on the items and keeps the totals on the stored costs", () => {
+    const priced = detail.items.map((item) => ({ ...item, unitCostCents: 2199 }));
+
+    const dto = presentOrderDetail(detail, priced);
+
+    expect(dto.items[0]?.unitCostCents).toBe(2199);
+    expect(dto.totals).toEqual(presentOrderDetail(detail).totals);
   });
 
   it("names the store and dates everything in ISO", () => {

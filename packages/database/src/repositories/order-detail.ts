@@ -31,6 +31,8 @@ export interface OrderDetailItem {
   listingStatus: ListingTargetStatus | null;
   listingUrl: string | null;
   productId: string | null;
+  /** The catalog product's supplier; null for an item of a listing that is not ours. */
+  supplierId: string | null;
   /** The catalog product's first photo and its category, for the item's thumbnail. */
   imageUrl: string | null;
   categoryName: string | null;
@@ -113,6 +115,7 @@ async function selectItems(database: Database, tenantId: string, orderId: string
       listingStatus: listingTargets.status,
       listingUrl: listingTargets.externalUrl,
       productId: orderItems.supplierProductId,
+      supplierId: supplierProducts.supplierId,
       imageUrl: sql<string | null>`${supplierProducts.imageUrls}[1]`,
       categoryName: categories.name,
     })

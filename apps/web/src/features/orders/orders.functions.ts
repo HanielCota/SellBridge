@@ -12,6 +12,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { database } from "@/lib/server/database";
 import { tenantMiddleware } from "@/lib/server/middleware";
+import { withResellerItemPrices } from "@/features/supplier-payments/reseller-price.server";
 import { marketplaceOrderUrl } from "./marketplace-order-url";
 import { reviewableSince } from "./review-window";
 
@@ -62,8 +63,11 @@ export const getOrderPageFn = createServerFn({ method: "GET" })
       page.order.status === "returned"
         ? await listSupplierCredits(database, context.tenantId, [page.order.id])
         : [];
+    // The money is already counted from the stored costs; only the lines show the reseller's price.
+    const items = await withResellerItemPrices(page.order.items);
     return {
       ...page,
+      order: { ...page.order, items },
       supplierCredits,
       marketplaceUrl: marketplaceOrderUrl(page.order.marketplace, page.order.externalOrderId),
     };
