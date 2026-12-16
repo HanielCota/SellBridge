@@ -29,6 +29,7 @@ import {
   queueNewShipmentInvoices,
   resellerShipmentInvoices,
   retrySupplierShipmentInvoice,
+  ERP_NOTE_UNCONFIRMED_PROBLEM,
   setErpInvoicing,
   whileHoldingShipmentInvoice,
 } from "./shipment-invoices.ts";
@@ -331,6 +332,45 @@ describe("retrySupplierShipmentInvoice", () => {
       erpOrderId: null,
       erpInvoiceId: null,
     });
+  });
+
+  it("issues without looking in Bling again once the supplier checked it by hand", async () => {
+    const { supplierId, shipmentId } = await scenario();
+    await queueNewShipmentInvoices(database);
+    const invoice = await invoiceOf(shipmentId);
+    await database
+      .update(shipmentInvoices)
+      .set({ checkErpBeforeIssuing: true })
+      .where(eq(shipmentInvoices.id, invoice?.id ?? ""));
+    await markShipmentInvoiceAttention(database, {
+      invoiceId: invoice?.id ?? "",
+      problem: ERP_NOTE_UNCONFIRMED_PROBLEM,
+    });
+
+    await retrySupplierShipmentInvoice(database, { supplierId, shipmentId });
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({
+      status: "queued",
+      checkErpBeforeIssuing: false,
+    });
+  });
+
+  it("keeps looking in Bling after a retry for another problem", async () => {
+    const { supplierId, shipmentId } = await scenario();
+    await queueNewShipmentInvoices(database);
+    const invoice = await invoiceOf(shipmentId);
+    await database
+      .update(shipmentInvoices)
+      .set({ checkErpBeforeIssuing: true })
+      .where(eq(shipmentInvoices.id, invoice?.id ?? ""));
+    await markShipmentInvoiceAttention(database, {
+      invoiceId: invoice?.id ?? "",
+      problem: "Você tem no Bling uma nota deste pedido que não foi enviada.",
+    });
+
+    await retrySupplierShipmentInvoice(database, { supplierId, shipmentId });
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ checkErpBeforeIssuing: true });
   });
 
   it("refuses a note that is not stopped", async () => {

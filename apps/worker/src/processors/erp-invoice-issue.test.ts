@@ -2,6 +2,7 @@ import { schema } from "@sellbridge/database";
 import {
   BUYER_DOCUMENT_NOT_GIVEN_PROBLEM,
   BUYER_DOCUMENT_UNREADABLE_PROBLEM,
+  ERP_NOTE_UNCONFIRMED_PROBLEM,
   queueNewShipmentInvoices,
   requeueNotesAwaitingReseller,
   upsertErpConnection,
@@ -18,11 +19,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { createWorkerTestEnvironment } from "../testing/fixtures.ts";
 import { createErpInvoiceProcessor } from "./erp-invoice-issue.ts";
-import {
-  DRAFT_FOR_SOMEONE_ELSE_PROBLEM,
-  TOO_MANY_ERP_NOTES_PROBLEM,
-  UNSENT_NOTE_IN_ERP_PROBLEM,
-} from "./erp-invoice-steps.ts";
+import { DRAFT_FOR_SOMEONE_ELSE_PROBLEM, UNSENT_NOTE_IN_ERP_PROBLEM } from "./erp-invoice-steps.ts";
 
 const { database, cipher } = createWorkerTestEnvironment();
 const credentials = { clientId: "id", clientSecret: "secret" };
@@ -532,7 +529,7 @@ describe("erp invoice issue", () => {
 
     expect(await invoiceOf(shipmentId)).toMatchObject({
       status: "attention",
-      problem: TOO_MANY_ERP_NOTES_PROBLEM,
+      problem: ERP_NOTE_UNCONFIRMED_PROBLEM,
     });
     expect(callsTo(bling, "POST /Api/v3/pedidos/vendas")).toHaveLength(0);
   });

@@ -2,6 +2,7 @@ import type { Database } from "@sellbridge/database";
 import {
   BUYER_DOCUMENT_NOT_GIVEN_PROBLEM,
   BUYER_DOCUMENT_UNREADABLE_PROBLEM,
+  ERP_NOTE_UNCONFIRMED_PROBLEM,
   markShipmentInvoiceAuthorized,
   markShipmentInvoiceCancelled,
   markShipmentInvoiceSent,
@@ -508,8 +509,6 @@ function isStandingNote(situacao: number): boolean {
  */
 export const UNSENT_NOTE_IN_ERP_PROBLEM =
   "Você tem no Bling uma nota deste pedido que não foi enviada ou foi recusada. Envie ou corrija essa nota pelo Bling, ou apague, e toque em Tentar de novo.";
-export const TOO_MANY_ERP_NOTES_PROBLEM =
-  "Não conseguimos conferir no seu Bling se a nota deste pedido já saiu. Confira no Bling e, se não saiu, toque em Tentar de novo.";
 const SEVERAL_STANDING_NOTES_PROBLEM =
   "Há mais de uma nota ativa para este pedido no Bling. Confira as notas antes de tentar de novo.";
 
@@ -612,7 +611,7 @@ async function takeOverMatchingNote(
   if (found.kind === "several_standing") {
     throw new InvoiceStopError(SEVERAL_STANDING_NOTES_PROBLEM);
   }
-  throw new InvoiceStopError(TOO_MANY_ERP_NOTES_PROBLEM);
+  throw new InvoiceStopError(ERP_NOTE_UNCONFIRMED_PROBLEM);
 }
 
 async function followNote(

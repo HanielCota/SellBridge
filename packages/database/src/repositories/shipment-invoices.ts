@@ -565,6 +565,13 @@ export async function findSupplierShipmentInvoice(
   return row ?? null;
 }
 
+/**
+ * What the supplier reads when the job could not tell whether Bling already holds this order's
+ * note. Their "Tentar de novo" after it means they checked: the job then issues without looking.
+ */
+export const ERP_NOTE_UNCONFIRMED_PROBLEM =
+  "Não conseguimos conferir no seu Bling se a nota deste pedido já saiu. Confira no Bling e, se não saiu, toque em Tentar de novo.";
+
 function keptUnlessDirect(column: AnyColumn) {
   return sql`case when ${shipmentInvoices.kind} = 'direct' then null else ${column} end`;
 }
@@ -592,6 +599,7 @@ export async function retrySupplierShipmentInvoice(
       erpContactId: keptUnlessDirect(shipmentInvoices.erpContactId),
       erpOrderId: keptUnlessDirect(shipmentInvoices.erpOrderId),
       erpInvoiceId: keptUnlessDirect(shipmentInvoices.erpInvoiceId),
+      checkErpBeforeIssuing: sql`case when ${shipmentInvoices.problem} = ${ERP_NOTE_UNCONFIRMED_PROBLEM} then false else ${shipmentInvoices.checkErpBeforeIssuing} end`,
     })
     .where(
       and(
