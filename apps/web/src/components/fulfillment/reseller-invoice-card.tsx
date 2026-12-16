@@ -81,8 +81,7 @@ const ICONS: Record<InvoiceStatus, ReactNode> = {
 
 /** What the reseller reads when a note stopped or was cancelled; the reason stays with the supplier. */
 const STOPPED_TEXT: Record<"attention" | "cancelled", string> = {
-  attention:
-    "A nota deste pacote parou no sistema do fornecedor, que já foi avisado para corrigir. Se demorar, fale com ele.",
+  attention: "A nota deste pacote está esperando o fornecedor. Se demorar, fale com ele.",
   cancelled: "O fornecedor cancelou esta nota no sistema dele.",
 };
 
