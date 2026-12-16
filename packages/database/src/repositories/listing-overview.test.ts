@@ -283,6 +283,37 @@ describe("pause, resume and price", () => {
     expect(after?.priceCents).toBe(minimum);
   });
 
+  it("checks the floor against what the reseller pays for the cost", async () => {
+    const [before] = (await listListingOverview(database, tenantA, {}, page)).items;
+    const costCents = before?.costCents ?? 0;
+    const askedSuppliers: string[] = [];
+    const resellerCostOf = async (askedSupplierId: string, cost: number) => {
+      askedSuppliers.push(askedSupplierId);
+      return cost + 500;
+    };
+    const rawMinimum = minimumPriceCents({ costCents }, feeSchedule) ?? 0;
+    const resellerMinimum = minimumPriceCents({ costCents: costCents + 500 }, feeSchedule) ?? 0;
+
+    await expect(
+      updateListingPrice(database, tenantA, {
+        listingId,
+        priceCents: rawMinimum,
+        feeSchedule,
+        resellerCostOf,
+      }),
+    ).rejects.toMatchObject({ code: "CONFLICT" });
+    await updateListingPrice(database, tenantA, {
+      listingId,
+      priceCents: resellerMinimum,
+      feeSchedule,
+      resellerCostOf,
+    });
+
+    const [after] = (await listListingOverview(database, tenantA, {}, page)).items;
+    expect(after?.priceCents).toBe(resellerMinimum);
+    expect(askedSuppliers.length).toBeGreaterThan(0);
+  });
+
   it("keeps the configured minimum margin", async () => {
     const strict = { ...feeSchedule, minimumMarginPercent: 10 };
     const [before] = (await listListingOverview(database, tenantA, {}, page)).items;

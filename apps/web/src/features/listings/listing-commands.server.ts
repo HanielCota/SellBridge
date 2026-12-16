@@ -14,6 +14,10 @@ import { feeScheduleFrom } from "@/features/reports/fee-schedule";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { requestStockSync } from "@/lib/server/stock-sync";
+import {
+  resellerPricing,
+  withResellerPrices,
+} from "@/features/supplier-payments/reseller-price.server";
 import { galleryForChosenAiPhotos } from "@/features/listing-ai/listing-ai.server";
 import type { ChosenAiPhoto } from "@/features/listing-ai/listing-ai-gallery";
 import { type DraftOverrides, resolveListingDraft } from "./listing-draft";
@@ -65,9 +69,11 @@ export async function prepareListingForTenant(
   await checkStoreSuppliers(tenantId, storeIds, [product.supplierId]);
   // Only a sale the stores may make is worth asking Mercado Livre about.
   const live = await readMercadoLivreRates(tenantId, { productId: product.id, storeIds });
+  // The floor counts what the reseller pays the supplier, the payment fee inside.
+  const [priced = product] = await withResellerPrices([product]);
   assertPriceKeepsMargin(
     draft.priceCents,
-    { ...product, mercadoLivreRates: live?.rates ?? null },
+    { ...priced, mercadoLivreRates: live?.rates ?? null },
     feeScheduleFrom(environment),
     channels,
   );
@@ -91,6 +97,8 @@ export async function updateListingPriceForTenant(
     priceCents,
     feeSchedule: feeScheduleFrom(environment),
     mercadoLivreRates: live?.rates ?? null,
+    resellerCostOf: async (supplierId, costCents) =>
+      (await resellerPricing([supplierId]))(supplierId, costCents),
   });
   logger.info("listing.price_updated", { tenantId, listingId });
   // The marketplaces get the new price now, as the screen promises, not at the next scheduled run.
