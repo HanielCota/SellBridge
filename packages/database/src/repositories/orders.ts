@@ -25,6 +25,7 @@ import { syncMarketplaceRefund } from "./marketplace-refunds.ts";
 import { recordOrderStatusChange } from "./order-status-changes.ts";
 import { cancelQueuedParcelsOfCancelledSale } from "./sale-cancellation.ts";
 import { applyStockMoves, reserveShortItems } from "./stock-reservations.ts";
+import { resolveSizesOfLinkedAds, type SoldAdSize } from "./ad-size-links.ts";
 
 export interface IncomingOrder {
   externalOrderId: string;
@@ -134,13 +135,17 @@ async function resolveLinkedListings(
   );
 }
 
-/** A listing published here wins; only the ids it does not know look for a reseller's link. */
+/**
+ * A listing published here wins; only the ids it does not know look for a reseller's link, and
+ * a size still unknown looks at the other sizes of its ad.
+ */
 async function resolveListings(
   database: Database,
   tenantId: string,
   storeConnectionId: string,
-  externalIds: string[],
+  sold: readonly SoldAdSize[],
 ): Promise<Map<string, ResolvedListing>> {
+  const externalIds = sold.map((item) => item.externalListingId);
   const published = await resolvePublishedListings(
     database,
     tenantId,
@@ -149,7 +154,15 @@ async function resolveListings(
   );
   const unknown = [...new Set(externalIds)].filter((externalId) => !published.has(externalId));
   const linked = await resolveLinkedListings(database, tenantId, storeConnectionId, unknown);
-  return new Map([...linked, ...published]);
+  const stillUnknown = sold.filter(
+    (item) => !published.has(item.externalListingId) && !linked.has(item.externalListingId),
+  );
+  const sizes = await resolveSizesOfLinkedAds(database, tenantId, storeConnectionId, stillUnknown);
+  const sized = [...sizes].map(([externalId, product]): [string, ResolvedListing] => [
+    externalId,
+    { ...product, listingTargetId: null },
+  ]);
+  return new Map([...sized, ...linked, ...published]);
 }
 
 interface OrderWrite {
@@ -486,7 +499,7 @@ export async function upsertMarketplaceOrder(
     database,
     tenantId,
     storeConnectionId,
-    order.items.map((item) => item.externalListingId),
+    order.items,
   );
   const store = await database.query.storeConnections.findFirst({
     where: eq(storeConnections.id, storeConnectionId),
