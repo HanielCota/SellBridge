@@ -1,5 +1,5 @@
 import { SELLER_PRODUCT_ACTION_LABELS } from "@/features/seller-products/action-labels";
-import { ASSISTANT_KEY_AUDIT_ACTIONS, type AuditEntry } from "@sellbridge/database/repositories";
+import type { AuditEntry } from "@sellbridge/database/repositories";
 import {
   CUSTOMER_ROLE_LABELS,
   CUSTOMER_ROLES,
@@ -23,6 +23,12 @@ import {
 } from "@sellbridge/shared/supplier-flags";
 
 type AuditDetails = AuditEntry["details"];
+
+/** The actions the assistant key repository records; this file stays free of database code. */
+const ASSISTANT_KEY_AUDIT_ACTIONS = {
+  created: "assistant_key_created",
+  revoked: "assistant_key_revoked",
+} as const;
 type DescribedEntry = Pick<AuditEntry, "source" | "action" | "details" | "subjectLabel">;
 
 /** The catalog actions the admin's supplier screens record (see `catalog-audit.server.ts`). */
