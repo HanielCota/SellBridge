@@ -15,6 +15,8 @@ import type { FetchLike, ShopeeConfig } from "@sellbridge/marketplaces";
  * v2.logistics.get_shipping_parameter and v2.order.get_order_detail pages (read on 2026-11-27).
  */
 export const E2E_SHOPEE_SHOP_ID = "880077001";
+/** A second shop with the supplier's address in its book, for the supplier-move spec. */
+export const E2E_SHOPEE_MOVING_SHOP_ID = "880077002";
 export const E2E_SHOPEE_ORDER_PREFIX = "E2ESHP";
 export const E2E_SHOPEE_NO_PICKUP_PREFIX = "E2ESHPX";
 /** Orders the seller takes to a drop-off point: Shopee asks for no pickup address. */
@@ -296,8 +298,8 @@ function catalogAnswer(url: URL): Response | null {
 
 /**
  * The shop's address book (v2.logistics.get_address_list and set_address_config, read on
- * 2026-12-09). `E2E_SHOPEE_SHOP_ID` has its own address, the pickup and return one, and the
- * supplier's, with no role yet; any other shop only has its own.
+ * 2026-12-09). `E2E_SHOPEE_SHOP_ID` and `E2E_SHOPEE_MOVING_SHOP_ID` have their own address, the
+ * pickup and return one, and the supplier's, with no role yet; any other shop only has its own.
  */
 const shopAddressRoles = new Map<string, Map<number, string[]>>();
 
@@ -309,7 +311,7 @@ function addressBookOf(shopId: string): Map<number, string[]> {
   const book = new Map<number, string[]>([
     [1_001, ["DEFAULT_ADDRESS", "PICK_UP_ADDRESS", "RETURN_ADDRESS"]],
   ]);
-  if (shopId === E2E_SHOPEE_SHOP_ID) {
+  if (shopId === E2E_SHOPEE_SHOP_ID || shopId === E2E_SHOPEE_MOVING_SHOP_ID) {
     book.set(2_002, []);
   }
   shopAddressRoles.set(shopId, book);

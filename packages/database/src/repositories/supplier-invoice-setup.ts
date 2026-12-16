@@ -1,5 +1,5 @@
 import { readSupplierFiscalProfile } from "@sellbridge/shared/supplier-fiscal";
-import type { InvoiceModel } from "@sellbridge/shared/supplier-invoice";
+import { AVAILABLE_INVOICE_MODELS, type InvoiceModel } from "@sellbridge/shared/supplier-invoice";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import type { DatabaseExecutor } from "../client.ts";
 import { supplierErpConnections, suppliers } from "../schema/index.ts";
@@ -97,6 +97,17 @@ export async function isOnBehalfInvoiceOff(
  * changes by itself; the panel asks the supplier to choose (decision of 04/12/2026).
  */
 export async function isDirectInvoiceUnconfirmed(
+  database: DatabaseExecutor,
+  supplierId: string,
+): Promise<boolean> {
+  if (AVAILABLE_INVOICE_MODELS.includes("on_behalf")) {
+    return isDirectNoteNotKept(database, supplierId);
+  }
+  // Venda à ordem is set aside (14/12/2026): with one model left there is nothing to confirm.
+  return false;
+}
+
+async function isDirectNoteNotKept(
   database: DatabaseExecutor,
   supplierId: string,
 ): Promise<boolean> {

@@ -115,7 +115,7 @@ describe("fiscalErrorField", () => {
 });
 
 describe("the invoice model a supplier starts with", () => {
-  it("starts a supplier without a saved profile on venda à ordem", () => {
-    expect(supplierFiscalFormValues(null).fiscalInvoiceModel).toBe("on_behalf");
+  it("starts a supplier without a saved profile on the note made out to the reseller", () => {
+    expect(supplierFiscalFormValues(null).fiscalInvoiceModel).toBe("direct");
   });
 });

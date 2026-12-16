@@ -14,6 +14,7 @@ import {
   type InvoiceKind,
   type InvoiceStatus,
   type ParcelNote,
+  type ResellerRegistration,
 } from "@sellbridge/shared/supplier-invoice";
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
 import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
@@ -34,6 +35,7 @@ import {
   loadOnBehalfInvoiceContext,
   type OnBehalfInvoiceContext,
 } from "./shipment-on-behalf-invoices.ts";
+import { loadInvoiceReseller } from "./shipment-invoice-reseller.ts";
 import { soldOnBehalf } from "./sql/on-behalf.ts";
 import {
   parcelGetsInvoice,
@@ -182,6 +184,8 @@ export interface ShipmentInvoiceWork {
   readonly erpOrderId: number | null;
   readonly erpInvoiceId: number | null;
   readonly erpDraftRequestedAt: Date | null;
+  /** Look in the ERP for a note of this order, issued by hand, before issuing one. */
+  readonly checkErpBeforeIssuing: boolean;
   readonly createdAt: Date;
   readonly erpConnectedAt: Date | null;
   readonly supplierId: string;
@@ -208,6 +212,8 @@ export interface ShipmentInvoiceWork {
   readonly missingLines: number;
   /** What a venda à ordem note builds on; null for a direct note. */
   readonly onBehalf: OnBehalfInvoiceContext | null;
+  /** The recipient of a direct note: the reseller, never the marketplace buyer (14/12/2026). */
+  readonly reseller: ResellerRegistration;
 }
 
 async function invoiceHeader(database: Database, invoiceId: string) {
@@ -315,14 +321,16 @@ export async function loadShipmentInvoiceWork(
   }
   const { invoice } = header;
   const lines = await parcelInvoiceLines(database, header.orderId, header.items);
-  const onBehalf =
+  const [onBehalf, reseller] = await Promise.all([
     invoice.kind === "direct"
       ? null
-      : await loadOnBehalfInvoiceContext(database, {
+      : loadOnBehalfInvoiceContext(database, {
           shipmentId: invoice.shipmentId,
           tenantId: header.tenantId,
           supplierId: invoice.supplierId,
-        });
+        }),
+    loadInvoiceReseller(database, header.tenantId),
+  ]);
   return {
     id: invoice.id,
     kind: invoice.kind,
@@ -332,6 +340,7 @@ export async function loadShipmentInvoiceWork(
     erpOrderId: invoice.erpOrderId,
     erpInvoiceId: invoice.erpInvoiceId,
     erpDraftRequestedAt: invoice.erpDraftRequestedAt,
+    checkErpBeforeIssuing: invoice.checkErpBeforeIssuing,
     createdAt: invoice.createdAt,
     erpConnectedAt: header.erpConnectedAt,
     supplierId: invoice.supplierId,
@@ -350,6 +359,7 @@ export async function loadShipmentInvoiceWork(
     emissionOn: header.invoiceEnabledAt !== null,
     missingLines: header.items.length - lines.length,
     onBehalf,
+    reseller,
   };
 }
 

@@ -4,6 +4,7 @@ import type { SupplierFiscalProfile } from "@sellbridge/shared/supplier-fiscal";
 import { eq } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import { upsertErpConnection } from "../repositories/erp-connections.ts";
+import { testCpf } from "./fixtures.ts";
 import {
   orderItems,
   orders,
@@ -79,14 +80,17 @@ function required<Row>(row: Row | undefined, what: string): Row {
   return row;
 }
 
-async function createReseller(database: Database): Promise<string> {
+/** A reseller with its CPF, which the supplier's direct note is made out to. */
+async function createReseller(database: Database): Promise<{ tenantId: string; cpf: string }> {
   const tenantId = randomUUID();
+  const cpf = testCpf();
   await database
     .insert(organization)
     .values({ id: tenantId, name: "Revenda", slug: `nfe-${tenantId}`, createdAt: new Date() });
   await database.insert(tenantProfile).values({
     tenantId,
     fullName: "Revenda Teste",
+    cpf,
     cnpj: "45723174000110",
     companyName: "Revenda Teste Ltda",
     billingAddress: {
@@ -99,7 +103,7 @@ async function createReseller(database: Database): Promise<string> {
       state: "MG",
     },
   });
-  return tenantId;
+  return { tenantId, cpf };
 }
 
 async function createSupplierWithProduct(
@@ -277,7 +281,7 @@ export async function createInvoiceScenario(
   options: InvoiceScenarioOptions = {},
 ) {
   const suffix = randomUUID().slice(0, 8);
-  const tenantId = await createReseller(database);
+  const { tenantId, cpf: resellerCpf } = await createReseller(database);
   const { supplierId, productId, sku } = await createSupplierWithProduct(database, suffix, options);
   const order = await createPaidOrder(database, {
     tenantId,
@@ -295,5 +299,5 @@ export async function createInvoiceScenario(
     await database.delete(organization).where(eq(organization.id, tenantId));
     await database.delete(suppliers).where(eq(suppliers.id, supplierId));
   }
-  return { tenantId, supplierId, productId, shipmentId, sku, ...order, cleanup };
+  return { tenantId, resellerCpf, supplierId, productId, shipmentId, sku, ...order, cleanup };
 }
