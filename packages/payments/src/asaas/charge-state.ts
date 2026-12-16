@@ -245,3 +245,12 @@ export function chargesWithMoneyTaken(payments: readonly AsaasPayment[]): AsaasP
     (payment) => payment.deleted !== true && MONEY_TAKEN_STATUSES.has(payment.status),
   );
 }
+
+const UNPAID_STATUSES = new Set(["PENDING", "OVERDUE"]);
+
+/** The charges, among those carrying one parcel's reference, the reseller could still pay. */
+export function unpaidCharges(payments: readonly AsaasPayment[]): AsaasPayment[] {
+  return payments.filter(
+    (payment) => payment.deleted !== true && UNPAID_STATUSES.has(payment.status),
+  );
+}

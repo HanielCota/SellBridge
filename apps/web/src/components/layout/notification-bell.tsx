@@ -58,6 +58,10 @@ const KIND_STYLES: Record<NotificationKind, { icon: IconData; className: string 
     icon: LinkBrokenMinimalisticIcon,
     className: WARNING_TINT,
   },
+  store_pickup_address: {
+    icon: LinkBrokenMinimalisticIcon,
+    className: WARNING_TINT,
+  },
   stock_shortage: {
     icon: LayersIcon,
     className: WARNING_TINT,
