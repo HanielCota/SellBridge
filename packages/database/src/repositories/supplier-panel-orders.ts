@@ -14,10 +14,12 @@ import { and, asc, desc, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import {
   organization,
+  orderItems,
   orders,
   orderShipments,
   storeConnections,
   suppliers,
+  supplierProducts,
 } from "../schema/index.ts";
 import {
   effectiveDispatchDeadlineAt,
@@ -72,6 +74,7 @@ const rowColumns = {
   orderStatus: orders.status,
   marketplace: storeConnections.marketplace,
   shopName: storeConnections.shopName,
+  resellerName: organization.name,
   buyerName: orders.buyerName,
   items: orderShipments.items,
   destinationCity: sql<string>`${orderShipments.address}->>'city'`,
@@ -102,6 +105,7 @@ function shipmentsFrom(database: Database) {
     .from(orderShipments)
     .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
     .innerJoin(orders, eq(orders.id, orderShipments.orderId))
+    .innerJoin(organization, eq(organization.id, orderShipments.tenantId))
     .innerJoin(storeConnections, eq(storeConnections.id, orders.storeConnectionId));
 }
 
@@ -127,7 +131,7 @@ function labelToPrint(row: { marketplace: string; splitOrder: boolean; labelPrin
 }
 
 /** The row with its deadline-first reading and its problems, both from the shared domain. */
-function presentRow(row: ShipmentRow, now: Date) {
+function presentRow(row: ShipmentRow, now: Date, photos: ReadonlyMap<string, string>) {
   const entry = describeQueueEntry(row, now, { ...row, labelToPrint: labelToPrint(row) });
   const problems = supplierOrderProblems({
     overdue: entry.urgency === "overdue",
@@ -137,10 +141,39 @@ function presentRow(row: ShipmentRow, now: Date) {
     preparationHold: row.preparationHold,
     outOfStock: row.outOfStock,
   });
-  const items = row.items.map(({ title, sku, quantity }) => ({ title, sku, quantity }));
+  const items = row.items.map(({ orderItemId, title, sku, quantity }) => ({
+    title,
+    sku,
+    quantity,
+    imageUrl: photos.get(orderItemId) ?? null,
+  }));
   const labelState = supplierLabelState({ ...row, overdue: entry.urgency === "overdue" });
   return { ...row, items, ...entry, problems, labelState };
 }
+/** The first photo of each item's product, by order item id, so the packer can pick by sight. */
+export async function itemPhotos(
+  database: Database,
+  rows: readonly { items: readonly { orderItemId: string }[] }[],
+) {
+  const orderItemIds = rows.flatMap((row) => row.items.map((item) => item.orderItemId));
+  if (orderItemIds.length === 0) {
+    return new Map<string, string>();
+  }
+  const found = await database
+    .select({ id: orderItems.id, imageUrls: supplierProducts.imageUrls })
+    .from(orderItems)
+    .innerJoin(supplierProducts, eq(supplierProducts.id, orderItems.supplierProductId))
+    .where(inArray(orderItems.id, orderItemIds));
+  const photos = new Map<string, string>();
+  for (const { id, imageUrls } of found) {
+    const first = imageUrls[0];
+    if (first !== undefined) {
+      photos.set(id, first);
+    }
+  }
+  return photos;
+}
+
 export type SupplierShipmentRow = ReturnType<typeof presentRow>;
 
 async function countMatching(database: Database, filter: SQL | undefined) {
@@ -176,8 +209,9 @@ export async function listSupplierShipments(
     .orderBy(...orderFor(input.tab, input.sort))
     .limit(SUPPLIER_ORDERS_PAGE_SIZE)
     .offset((page - 1) * SUPPLIER_ORDERS_PAGE_SIZE);
+  const photos = await itemPhotos(database, rows);
   return {
-    items: rows.map((row) => presentRow(row, now)),
+    items: rows.map((row) => presentRow(row, now, photos)),
     page,
     total,
     totalPages,
@@ -200,7 +234,8 @@ export async function listSupplierHomeShipments(
         .limit(limit),
     ),
   );
-  return rows.flatMap((group) => group.map((row) => presentRow(row, now)));
+  const photos = await itemPhotos(database, rows.flat());
+  return rows.flatMap((group) => group.map((row) => presentRow(row, now, photos)));
 }
 
 function countColumn(filter: SQL | undefined) {

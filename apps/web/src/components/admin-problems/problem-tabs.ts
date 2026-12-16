@@ -1,7 +1,7 @@
 import type { ProblemSearchParams } from "@sellbridge/shared/schemas";
 import type { AdminTab } from "@/components/admin-console";
 
-/** The open and resolved problems, then the server's full log history ("Registros"). */
+/** The open and resolved problems and the server's full log history ("Registros"). */
 export function problemPageTabs(search?: ProblemSearchParams): AdminTab[] {
   return [
     {

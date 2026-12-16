@@ -1,6 +1,6 @@
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
-import { orders, orderShipments } from "../schema/index.ts";
+import { orders, orderShipments, organization, storeConnections } from "../schema/index.ts";
 import { normalizedTrackingCode } from "./shipment-tracking.ts";
 
 /** Steps a scan can find a parcel in: from waiting for the accept until it leaves. */
@@ -32,9 +32,17 @@ export async function findSupplierShipmentsByCode(
       externalOrderId: orders.externalOrderId,
       carrier: orderShipments.carrier,
       trackingCode: orderShipments.trackingCode,
+      // What the packer checks the parcel against: who sold it, who bought it and what is in it.
+      marketplace: storeConnections.marketplace,
+      shopName: storeConnections.shopName,
+      resellerName: organization.name,
+      buyerName: orders.buyerName,
+      items: orderShipments.items,
     })
     .from(orderShipments)
     .innerJoin(orders, eq(orders.id, orderShipments.orderId))
+    .innerJoin(organization, eq(organization.id, orderShipments.tenantId))
+    .innerJoin(storeConnections, eq(storeConnections.id, orders.storeConnectionId))
     .where(
       and(
         eq(orderShipments.supplierId, supplierId),

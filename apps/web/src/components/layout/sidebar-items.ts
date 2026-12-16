@@ -49,8 +49,10 @@ const TEAM_LAYOUT: ReadonlyMap<NavItem["to"], Placement> = new Map<NavItem["to"]
   ["/admin/equipe", { group: "Sistema" }],
   ["/admin/auditoria", { group: "Sistema" }],
   ["/admin/configuracoes", { group: "Sistema" }],
+  ["/admin/assistentes-ia", { group: "Sistema" }],
   ["/admin/conferencia-taxa", { group: "Sistema" }],
   ["/admin/custos-ia", { group: "Sistema" }],
+  ["/admin/novidades", { group: "Sistema" }],
   ["/desenvolvedor", { group: "Sistema" }],
 ]);
 

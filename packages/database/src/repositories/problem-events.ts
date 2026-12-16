@@ -146,7 +146,8 @@ export async function pruneProblemEvents(
 export type ProblemStatus = "open" | "resolved";
 
 export interface ProblemSearch {
-  status: ProblemStatus;
+  /** "all" lists open and resolved problems together (the team's Claude connector). */
+  status: ProblemStatus | "all";
   area?: ProblemArea | undefined;
   /** Only problems seen from this moment on; open money problems are listed whatever the age. */
   since: Date;
@@ -246,7 +247,10 @@ function afterCursor(cursor: ProblemSearch["cursor"]): SQL | undefined {
   );
 }
 
-function statusCondition(status: ProblemStatus): SQL {
+function statusCondition(status: ProblemStatus | "all"): SQL | undefined {
+  if (status === "all") {
+    return undefined;
+  }
   if (status === "open") {
     return isNull(problemEvents.resolvedAt);
   }
@@ -257,6 +261,12 @@ function periodCondition(search: ProblemSearch): SQL | undefined {
   const recent = gte(problemEvents.lastSeenAt, search.since);
   if (search.status === "open") {
     return or(recent, inArray(problemEvents.event, MONEY_PROBLEM_EVENTS));
+  }
+  if (search.status === "all") {
+    return or(
+      recent,
+      and(isNull(problemEvents.resolvedAt), inArray(problemEvents.event, MONEY_PROBLEM_EVENTS)),
+    );
   }
   return recent;
 }

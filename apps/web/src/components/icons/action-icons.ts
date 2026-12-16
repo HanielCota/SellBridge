@@ -56,6 +56,7 @@ import {
   ShopIcon,
   SpeedometerMiddleIcon,
   StarIcon,
+  StarsIcon,
   TagIcon,
   TagPriceIcon,
   TrashBinTrashIcon,
@@ -253,10 +254,15 @@ export const ACTION_ICONS = {
     icon: SettingsIcon,
     hint: "A taxa do SellBridge nos pagamentos aos fornecedores",
   },
+  aiAssistantsConnector: {
+    icon: StarsIcon,
+    hint: "Chaves para o assistente de IA da equipe ler os problemas e os números do SellBridge",
+  },
   aiCosts: {
     icon: HandMoneyIcon,
     hint: "Quanto as descrições e fotos feitas com IA custaram, por revendedor",
   },
+  news: { icon: StarsIcon, hint: "O que mudou no SellBridge, do mais novo para o mais antigo" },
   platformFeeCheck: {
     icon: ChecklistIcon,
     hint: "O que entrou dos planos e dos 4%, os assinantes e quem está perto de assinar",
@@ -451,7 +457,9 @@ export const NAV_TAB_ICONS: Readonly<Record<string, ActionIconName>> = {
   "/admin/auditoria": "audit",
   "/admin/problemas": "problems",
   "/admin/configuracoes": "platformSettings",
+  "/admin/assistentes-ia": "aiAssistantsConnector",
   "/admin/conferencia-taxa": "platformFeeCheck",
   "/admin/custos-ia": "aiCosts",
+  "/admin/novidades": "news",
   "/desenvolvedor": "developerKeys",
 };

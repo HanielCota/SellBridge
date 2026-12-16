@@ -37,7 +37,7 @@ export function SecretField({
           value={value}
           spellCheck={false}
           onFocus={(event) => event.currentTarget.select()}
-          className="h-11 min-w-0 flex-1 rounded-xl border border-field-border bg-muted/50 px-3 font-mono text-footnote outline-none focus:border-brand-strong focus:ring-2 focus:ring-ring"
+          className="h-11 min-w-0 shrink-0 rounded-xl border border-field-border bg-muted/50 sm:flex-1 px-3 font-mono text-footnote outline-none focus:border-brand-strong focus:ring-2 focus:ring-ring"
         />
         <CopyButton value={value} label={copyLabel} />
       </div>
@@ -67,7 +67,7 @@ export function CodeSnippet({
         <p id={titleId} className="text-sm font-medium">
           {title}
         </p>
-        <CopyButton value={code} label={copyLabel} />
+        <CopyButton value={code} label={copyLabel} className="max-sm:h-11" />
       </div>
       <pre
         aria-labelledby={titleId}

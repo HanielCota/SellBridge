@@ -153,6 +153,11 @@ const AREA_RULES: readonly AreaRule[] = [
   },
 ];
 
+const UUID_BODY = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/;
+const UUID_PATTERN = new RegExp(`^${UUID_BODY.source}$`, "i");
+const FORMATTED_PHONE = /(?:\+55\s?)?(?:(?:\(\d{2}\)|\b\d{2})[\s-]?)?\b\d{4,5}-\d{4}\b/;
+const FORMATTED_POSTAL_CODE = /\b\d{5}-\d{3}\b/;
+
 /** Values that look like secrets or personal data, wherever they sit in a message or a field. */
 const SCRUBBERS: readonly { pattern: RegExp; replace: (match: string) => string }[] = [
   { pattern: /Bearer\s+[^\s"',]+/gi, replace: () => `Bearer ${REDACTED}` },
@@ -170,15 +175,21 @@ const SCRUBBERS: readonly { pattern: RegExp; replace: (match: string) => string 
     replace: () => REDACTED,
   },
   { pattern: /\b[\w-]{32,}\b/g, replace: (match) => (isUuid(match) ? match : REDACTED) },
+  // Match a whole UUID first so its digit groups are never mistaken for a phone or postal code.
+  {
+    pattern: new RegExp(
+      String.raw`\b${UUID_BODY.source}\b|${FORMATTED_PHONE.source}|${FORMATTED_POSTAL_CODE.source}`,
+      "gi",
+    ),
+    replace: (match) => (isUuid(match) ? match : REDACTED),
+  },
 ];
-
-const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value);
 }
 
-/** Removes e-mails, CPF/CNPJ, tokens and URL query strings from free text. */
+/** Removes e-mails, CPF/CNPJ, formatted phones and CEPs, tokens and URL query strings from free text. */
 export function scrubText(text: string): string {
   let scrubbed = text;
   for (const scrubber of SCRUBBERS) {
@@ -220,6 +231,14 @@ function sanitizeObject(value: object, depth: number): Record<string, unknown> {
     .slice(0, MAXIMUM_OBJECT_KEYS)
     .map(([key, item]): [string, unknown] => [key, sanitizeValue(key, item, depth)]);
   return Object.fromEntries(entries);
+}
+
+/**
+ * The capture-time redaction again (sensitive field names, e-mails, CPF/CNPJ, tokens, URL query
+ * strings), for stored rows leaving the site: rows saved before a rule existed are cleaned too.
+ */
+export function redactProblemContext(context: Record<string, unknown>): Record<string, unknown> {
+  return sanitizeObject(context, 0);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -35,6 +35,7 @@ export function HomePhoto({
   quantity = 1,
   soldOut = false,
   large = false,
+  roomy = false,
 }: {
   imageUrl: string | null;
   title: string;
@@ -42,13 +43,15 @@ export function HomePhoto({
   quantity?: number;
   soldOut?: boolean;
   large?: boolean;
+  /** A step up from the thumbnail, still one line tall: for rows whose photo must be recognised. */
+  roomy?: boolean;
 }) {
   const tint = imageUrl === null && !large ? variantColorHex(title) : null;
   return (
     <span
       className={cn(
         "relative block shrink-0 overflow-hidden ring-1 ring-border ring-inset",
-        large ? "size-24 rounded-2xl" : "size-13 rounded-xl",
+        large ? "size-24 rounded-2xl" : roomy ? "size-16 rounded-xl" : "size-13 rounded-xl",
       )}
     >
       {tint === null ? (
