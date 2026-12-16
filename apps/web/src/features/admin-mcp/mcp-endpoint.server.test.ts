@@ -160,17 +160,20 @@ describe("admin MCP endpoint refusals", () => {
     expect(response.headers.get("www-authenticate")).toContain('error="invalid_token"');
   });
 
-  it("refuses a key whose creator is no longer an admin", async () => {
-    const endpoint = createMcpEndpoint(
-      dependencies({ findKey: async () => activeKey({ creatorRole: "support" }) }),
-    );
+  it.each(["agent", "supervisor", "user"])(
+    "refuses a key whose creator is now a %s instead of an admin",
+    async (creatorRole) => {
+      const endpoint = createMcpEndpoint(
+        dependencies({ findKey: async () => activeKey({ creatorRole }) }),
+      );
 
-    const response = await endpoint(
-      rpc(toolCall("list_problems", {}), withKey(generateMcpKeySecret().secret)),
-    );
+      const response = await endpoint(
+        rpc(toolCall("list_problems", {}), withKey(generateMcpKeySecret().secret)),
+      );
 
-    expect(response.status).toBe(401);
-  });
+      expect(response.status).toBe(401);
+    },
+  );
 
   it("refuses a key whose creator was blocked", async () => {
     const endpoint = createMcpEndpoint(
