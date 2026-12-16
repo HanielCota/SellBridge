@@ -624,7 +624,7 @@ export async function setErpInvoicing(
 ): Promise<boolean> {
   if (!input.enabled && (await isOnBehalfSupplier(database, input.supplierId))) {
     throw conflictError(
-      "Na venda à ordem as notas saem sempre pelo seu Bling. Para parar, escolha “Direto para o cliente” em Marca e salve.",
+      "Na venda à ordem as notas saem sempre pelo seu Bling. Para parar, escolha “No nome do revendedor” em Marca e salve.",
     );
   }
   const updated = await database

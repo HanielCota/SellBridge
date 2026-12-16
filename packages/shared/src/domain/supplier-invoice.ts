@@ -21,7 +21,7 @@ export type InvoiceModel = (typeof INVOICE_MODELS)[number];
 export const invoiceModelSchema = z.enum(INVOICE_MODELS, "Escolha como sai a nota");
 
 export const INVOICE_MODEL_LABELS: Readonly<Record<InvoiceModel, string>> = {
-  direct: "Direto para o cliente",
+  direct: "No nome do revendedor",
   on_behalf: "Venda à ordem",
 };
 
