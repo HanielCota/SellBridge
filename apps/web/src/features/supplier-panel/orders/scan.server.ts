@@ -39,6 +39,7 @@ export async function scanSupplierShipment(input: SupplierScanInput): Promise<Sc
   if (plan.kind === "refused") {
     throw conflictError(plan.reason);
   }
+  const photos = await itemPhotos(database, [shipment]);
   // One step after the other: each write checks the step before it.
   for (const status of plan.steps) {
     const ships = status === "shipped";
@@ -60,7 +61,6 @@ export async function scanSupplierShipment(input: SupplierScanInput): Promise<Sc
     mode: input.mode,
     steps: plan.steps.length,
   });
-  const photos = await itemPhotos(database, [shipment]);
   return {
     marketplace: shipment.marketplace,
     shopName: shipment.shopName,
