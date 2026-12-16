@@ -79,3 +79,29 @@ describe("list_logs text search", () => {
     expect(result.success).toBe(true);
   });
 });
+
+describe("list_logs window", () => {
+  it("refuses an end without a start", () => {
+    const result = listLogsInputSchema.safeParse({ until: "2026-12-15T12:00:00Z" });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("refuses an end before the start", () => {
+    const result = listLogsInputSchema.safeParse({
+      from: "2026-12-15T12:00:00Z",
+      until: "2026-12-15T11:00:00Z",
+    });
+
+    expect(result.success).toBe(false);
+  });
+
+  it("accepts a start with its end", () => {
+    const result = listLogsInputSchema.safeParse({
+      from: "2026-12-15T11:00:00Z",
+      until: "2026-12-15T12:00:00Z",
+    });
+
+    expect(result.success).toBe(true);
+  });
+});
