@@ -313,7 +313,7 @@ function OnBehalfCfopFields({ values, errors, onChange }: BrandFiscalCardProps) 
 function InvoiceModelFields(props: BrandFiscalCardProps) {
   const isOnBehalf = props.values.fiscalInvoiceModel === "on_behalf";
   return (
-    <div id={INVOICE_SETUP_ANCHOR} className="grid scroll-mt-24 gap-4">
+    <div id={INVOICE_SETUP_ANCHOR} className="grid scroll-mt-24 gap-4 empty:hidden">
       <InvoiceModelChoice {...props} />
       {props.invoiceSwitch}
       {isOnBehalf ? props.onBehalfOperations : null}
@@ -323,6 +323,10 @@ function InvoiceModelFields(props: BrandFiscalCardProps) {
 }
 
 function InvoiceModelChoice({ values, onChange }: BrandFiscalCardProps) {
+  // With one model left (venda à ordem waits for CNPJ resellers), there is nothing to choose.
+  if (AVAILABLE_INVOICE_MODELS.length === 1) {
+    return null;
+  }
   return (
     <fieldset className="grid gap-3 sm:grid-cols-2">
       <legend className="mb-1 text-sm font-semibold">Como sai a nota</legend>

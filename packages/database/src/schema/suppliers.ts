@@ -76,6 +76,11 @@ export const suppliers = pgTable(
      * model decided on 18/11/2026). Until then a supplier on the direct note is asked to confirm.
      */
     directInvoiceKeptAt: timestamp({ withTimezone: true }),
+    /**
+     * When venda à ordem was set aside for every supplier and the note moved to the reseller
+     * (15/12/2026): set on the suppliers who had chosen it, whose CFOPs and operations stay saved.
+     */
+    onBehalfSetAsideAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

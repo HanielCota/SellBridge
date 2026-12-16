@@ -65,43 +65,30 @@ test("a supplier without a receiving account is asked to open one, then for a pr
   await expectNoNotice(page, "Abrir conta para receber");
 });
 
-test("a reseller company without an address is asked for it until it is saved", async ({
-  page,
-}) => {
+test("a reseller without an address is asked for it until it is saved", async ({ page }) => {
   test.setTimeout(120_000);
   const email = await signUp(page, "Revenda Aviso");
   const tenantId = await tenantOf(email);
   await database
     .insert(tenantProfile)
-    .values({
-      tenantId,
-      fullName: "Revenda Aviso Lima",
-      cpf: testCpf().replace(/\D/g, ""),
-      cnpj: "11222333000181",
-      companyName: "Revenda Aviso Ltda",
-    })
+    .values({ tenantId, fullName: "Revenda Aviso Lima", cpf: testCpf().replace(/\D/g, "") })
     .onConflictDoUpdate({
       target: tenantProfile.tenantId,
-      set: {
-        fullName: "Revenda Aviso Lima",
-        cnpj: "11222333000181",
-        companyName: "Revenda Aviso Ltda",
-      },
+      set: { fullName: "Revenda Aviso Lima", billingAddress: null },
     });
 
   await gotoHydrated(page, "/dashboard");
-  await expect(headerNotice(page, "Completar dados da empresa")).toHaveAccessibleName(
-    "Falta o endereço da sua empresa · Completar dados da empresa",
+  await expect(headerNotice(page, "Completar meus dados")).toHaveAccessibleName(
+    "Falta o seu endereço · Completar meus dados",
   );
-  // The phone shows only "Sua empresa": voice control still finds the link by it.
+  // The phone shows only "Meus dados": voice control still finds the link by it.
   await page.setViewportSize({ width: 375, height: 812 });
-  await expect(headerNotice(page, "Completar dados da empresa")).toHaveText(/Sua empresa/);
+  await expect(headerNotice(page, "Completar meus dados")).toHaveText(/Meus dados/);
   expect(await labelContentMismatches(page)).toEqual([]);
 
   await database
     .update(tenantProfile)
     .set({
-      stateRegistration: "ISENTO",
       billingAddress: {
         cep: "01001000",
         street: "Praça da Sé",
@@ -116,5 +103,5 @@ test("a reseller company without an address is asked for it until it is saved", 
     .where(eq(tenantProfile.tenantId, tenantId));
   await gotoHydrated(page, "/dashboard");
 
-  await expectNoNotice(page, "Completar dados da empresa");
+  await expectNoNotice(page, "Completar meus dados");
 });
