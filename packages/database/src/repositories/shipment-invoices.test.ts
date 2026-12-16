@@ -12,6 +12,7 @@ import {
 import { createTestDatabase, createTestUsers } from "../testing/fixtures.ts";
 import { createInvoiceScenario } from "../testing/shipment-invoice-fixtures.ts";
 import { invoiceStoppedEvents } from "./notification-invoice-events.ts";
+import { isErpInvoiceTakenByAnotherNote } from "./shipment-invoice-reseller.ts";
 import { invoiceIssuedEvents } from "./notification-order-news-events.ts";
 import {
   findErpConnection,
@@ -143,6 +144,57 @@ describe("queueNewShipmentInvoices", () => {
     await queueNewShipmentInvoices(database);
 
     expect(await invoiceOf(shipmentId)).toBeUndefined();
+  });
+});
+
+/** A queued note of a new supplier that follows this Bling note. */
+async function noteFollowing(erpInvoiceId: number) {
+  const { shipmentId, supplierId } = await scenario();
+  await queueNewShipmentInvoices(database);
+  await database
+    .update(shipmentInvoices)
+    .set({ erpInvoiceId })
+    .where(eq(shipmentInvoices.shipmentId, shipmentId));
+  const invoice = await invoiceOf(shipmentId);
+  return { supplierId, invoiceId: invoice?.id ?? "" };
+}
+
+describe("isErpInvoiceTakenByAnotherNote", () => {
+  it("says another note of the supplier already follows the Bling note", async () => {
+    const { supplierId } = await noteFollowing(778);
+
+    const taken = await isErpInvoiceTakenByAnotherNote(database, {
+      supplierId,
+      erpInvoiceId: 778,
+      exceptInvoiceId: randomUUID(),
+    });
+
+    expect(taken).toBe(true);
+  });
+
+  it("does not count the note asking", async () => {
+    const { supplierId, invoiceId } = await noteFollowing(778);
+
+    const taken = await isErpInvoiceTakenByAnotherNote(database, {
+      supplierId,
+      erpInvoiceId: 778,
+      exceptInvoiceId: invoiceId,
+    });
+
+    expect(taken).toBe(false);
+  });
+
+  it("does not count another supplier's note with the same Bling id", async () => {
+    await noteFollowing(778);
+    const { supplierId } = await scenario();
+
+    const taken = await isErpInvoiceTakenByAnotherNote(database, {
+      supplierId,
+      erpInvoiceId: 778,
+      exceptInvoiceId: randomUUID(),
+    });
+
+    expect(taken).toBe(false);
   });
 });
 

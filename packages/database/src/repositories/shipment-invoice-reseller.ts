@@ -2,7 +2,7 @@ import {
   RESELLER_REGISTRATION_MISSING_PROBLEM,
   type ResellerRegistration,
 } from "@sellbridge/shared/supplier-invoice";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne, or, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import { orderShipments, shipmentInvoices, tenantProfile } from "../schema/index.ts";
 
@@ -67,13 +67,6 @@ export const BUYER_DOCUMENT_NOT_GIVEN_PROBLEM =
 export const BUYER_DOCUMENT_UNREADABLE_PROBLEM =
   "Não deu para ler o CPF ou CNPJ do comprador no canal de venda. Confira se a loja do revendedor está conectada e peça para tentar de novo.";
 
-/**
- * What the supplier reads on an old note whose stop said to issue it by hand: it goes out only
- * when the supplier asks, after checking it was not issued yet (decision of 16/12/2026).
- */
-export const READY_AFTER_CHECKING_BLING_PROBLEM =
-  "Esta nota já pode sair. Antes de tocar em Tentar de novo, confira no Bling se você já emitiu a nota deste pedido, para não sair duas.";
-
 function stoppedDirectNote(problem: string) {
   return and(
     eq(shipmentInvoices.kind, "direct"),
@@ -83,16 +76,11 @@ function stoppedDirectNote(problem: string) {
 }
 
 /**
- * Releases the direct notes stopped for the buyer's missing CPF, which the note no longer needs.
- * One whose stop said to issue it by hand waits for the supplier's "Tentar de novo"; the other
- * goes back to the job. Both look in the ERP for a note of their order before issuing one.
- * Returns how many went back to the job.
+ * Sends back to the job the direct notes stopped for the buyer's missing CPF, which the note no
+ * longer needs. Before issuing, the job looks in the supplier's ERP for a note of the order the
+ * supplier may have issued by hand (decision of 16/12/2026). Returns how many went back.
  */
 export async function releaseNotesStoppedForBuyerDocument(database: Database): Promise<number> {
-  await database
-    .update(shipmentInvoices)
-    .set({ problem: READY_AFTER_CHECKING_BLING_PROBLEM, checkErpBeforeIssuing: true })
-    .where(stoppedDirectNote(BUYER_DOCUMENT_NOT_GIVEN_PROBLEM));
   const requeued = await database
     .update(shipmentInvoices)
     .set({
@@ -102,7 +90,34 @@ export async function releaseNotesStoppedForBuyerDocument(database: Database): P
       nextAttemptAt: new Date(),
       checkErpBeforeIssuing: true,
     })
-    .where(stoppedDirectNote(BUYER_DOCUMENT_UNREADABLE_PROBLEM))
+    .where(
+      or(
+        stoppedDirectNote(BUYER_DOCUMENT_NOT_GIVEN_PROBLEM),
+        stoppedDirectNote(BUYER_DOCUMENT_UNREADABLE_PROBLEM),
+      ),
+    )
     .returning({ id: shipmentInvoices.id });
   return requeued.length;
+}
+
+/**
+ * Whether another of this supplier's notes already follows this ERP note, so one note issued by
+ * hand never stands for two orders.
+ */
+export async function isErpInvoiceTakenByAnotherNote(
+  database: Database,
+  input: { supplierId: string; erpInvoiceId: number; exceptInvoiceId: string },
+): Promise<boolean> {
+  const [taken] = await database
+    .select({ id: shipmentInvoices.id })
+    .from(shipmentInvoices)
+    .where(
+      and(
+        eq(shipmentInvoices.supplierId, input.supplierId),
+        eq(shipmentInvoices.erpInvoiceId, input.erpInvoiceId),
+        ne(shipmentInvoices.id, input.exceptInvoiceId),
+      ),
+    )
+    .limit(1);
+  return taken !== undefined;
 }

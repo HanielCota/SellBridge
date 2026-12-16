@@ -34,6 +34,7 @@ import {
   type InvoiceItemTax,
   type InvoiceRecipient,
 } from "@sellbridge/shared/supplier-invoice";
+import { comparableName, searchNoteIssuedByHand } from "./erp-hand-issued-note.ts";
 
 /** A stop the supplier must act on; `problem` says what to do, in their words. */
 export class InvoiceStopError extends Error {
@@ -484,7 +485,7 @@ export async function advanceInvoice(
   }
   const plan = await planInvoice(dependencies, work);
   await stopUnlessSupplierBling(dependencies, work);
-  if (await tookOverNoteIssuedByHand(dependencies, work, plan.recipient.cpf)) {
+  if (await tookOverNoteIssuedByHand(dependencies, work, plan.recipient)) {
     return;
   }
   const invoiceId = await ensureInvoice(dependencies, work, plan);
@@ -502,43 +503,124 @@ function isStandingNote(situacao: number): boolean {
 }
 
 /**
- * Before the first step of a note whose old stop said to issue it by hand in Bling, looks there
- * for a standing note of this order and follows that one instead of issuing a second. Returns
- * whether it took one over.
+ * What the supplier reads when its Bling has a note of this order that did not go to SEFAZ, or
+ * that SEFAZ refused: issuing another would make two once that one goes out.
+ */
+export const UNSENT_NOTE_IN_ERP_PROBLEM =
+  "Você tem no Bling uma nota deste pedido que não foi enviada ou foi recusada. Envie ou corrija essa nota pelo Bling, ou apague, e toque em Tentar de novo.";
+export const TOO_MANY_ERP_NOTES_PROBLEM =
+  "Não conseguimos conferir no seu Bling se a nota deste pedido já saiu. Confira no Bling e, se não saiu, toque em Tentar de novo.";
+const SEVERAL_STANDING_NOTES_PROBLEM =
+  "Há mais de uma nota ativa para este pedido no Bling. Confira as notas antes de tentar de novo.";
+
+/** The buyer's names on this order: as the sales channel sent it and as on the label. */
+function buyerNames(work: ShipmentInvoiceWork): string[] {
+  return [work.buyerName ?? "", work.address.recipient];
+}
+
+/**
+ * An old note issued by hand may name the buyer, as notes did before 14/12/2026, with a CPF the
+ * SellBridge never had; any other note must carry the reseller's CPF.
+ */
+function requireOldNoteRecipient(
+  invoice: BlingInvoice,
+  work: ShipmentInvoiceWork,
+  recipient: InvoiceRecipient,
+): void {
+  const names = new Set(
+    buyerNames(work)
+      .map(comparableName)
+      .filter((name) => name !== ""),
+  );
+  const named =
+    invoice.recipientName !== null &&
+    invoice.recipientName !== undefined &&
+    names.has(comparableName(invoice.recipientName));
+  if (named) {
+    return;
+  }
+  requireResellerDocument(invoice, recipient.cpf);
+}
+
+/**
+ * Before the first step of a note stopped for the buyer's missing CPF, looks in Bling for a note
+ * of this order the supplier may have issued by hand, and follows it instead of issuing a second.
+ * Returns whether it took one over.
+ *
+ * @throws {InvoiceStopError} When Bling has an unsent or refused note of the order, several
+ * standing ones, or too many notes to check.
  */
 async function tookOverNoteIssuedByHand(
   dependencies: InvoiceStepDependencies,
   work: ShipmentInvoiceWork,
-  resellerCpf: string,
+  recipient: InvoiceRecipient,
 ): Promise<boolean> {
   const beforeFirstStep = work.erpOrderId === null && work.erpInvoiceId === null;
   const mayHaveOne = work.checkErpBeforeIssuing && beforeFirstStep;
-  if (mayHaveOne) {
-    return takeOverStandingNote(dependencies, work, resellerCpf);
+  if (!mayHaveOne) {
+    return false;
   }
-  return false;
+  if (await takeOverStandingNote(dependencies, work, recipient)) {
+    return true;
+  }
+  return takeOverMatchingNote(dependencies, work, recipient);
 }
 
 async function takeOverStandingNote(
   dependencies: InvoiceStepDependencies,
   work: ShipmentInvoiceWork,
-  resellerCpf: string,
+  recipient: InvoiceRecipient,
 ): Promise<boolean> {
-  const { client, database } = dependencies;
+  const { client } = dependencies;
   const notes = await client.findStoreOrderInvoices(work.externalOrderId);
   const standingNotes = notes.filter((note) => isStandingNote(note.situacao));
   if (standingNotes.length > 1) {
-    throw new InvoiceStopError(
-      "Há mais de uma nota ativa para este pedido no Bling. Confira as notas antes de tentar de novo.",
-    );
+    throw new InvoiceStopError(SEVERAL_STANDING_NOTES_PROBLEM);
   }
   const [standing] = standingNotes;
   if (standing === undefined) {
     return false;
   }
   const invoice = await client.getInvoice(standing.id);
-  requireResellerDocument(invoice, resellerCpf);
-  await recordShipmentInvoiceProgress(database, work.id, { erpInvoiceId: standing.id });
-  await recordAnswer(dependencies, work, invoice);
+  requireOldNoteRecipient(invoice, work, recipient);
+  await followNote(dependencies, work, standing.id, invoice);
   return true;
+}
+
+async function takeOverMatchingNote(
+  dependencies: InvoiceStepDependencies,
+  work: ShipmentInvoiceWork,
+  recipient: InvoiceRecipient,
+): Promise<boolean> {
+  const found = await searchNoteIssuedByHand({
+    database: dependencies.database,
+    client: dependencies.client,
+    work,
+    names: [...buyerNames(work), recipient.name],
+  });
+  if (found.kind === "none") {
+    return false;
+  }
+  if (found.kind === "standing") {
+    requireOldNoteRecipient(found.invoice, work, recipient);
+    await followNote(dependencies, work, found.invoiceId, found.invoice);
+    return true;
+  }
+  if (found.kind === "unsent") {
+    throw new InvoiceStopError(UNSENT_NOTE_IN_ERP_PROBLEM);
+  }
+  if (found.kind === "several_standing") {
+    throw new InvoiceStopError(SEVERAL_STANDING_NOTES_PROBLEM);
+  }
+  throw new InvoiceStopError(TOO_MANY_ERP_NOTES_PROBLEM);
+}
+
+async function followNote(
+  dependencies: InvoiceStepDependencies,
+  work: ShipmentInvoiceWork,
+  invoiceId: number,
+  invoice: BlingInvoice,
+): Promise<void> {
+  await recordShipmentInvoiceProgress(dependencies.database, work.id, { erpInvoiceId: invoiceId });
+  await recordAnswer(dependencies, work, invoice);
 }

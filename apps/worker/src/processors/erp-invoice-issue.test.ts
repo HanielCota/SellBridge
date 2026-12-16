@@ -3,9 +3,7 @@ import {
   BUYER_DOCUMENT_NOT_GIVEN_PROBLEM,
   BUYER_DOCUMENT_UNREADABLE_PROBLEM,
   queueNewShipmentInvoices,
-  READY_AFTER_CHECKING_BLING_PROBLEM,
   requeueNotesAwaitingReseller,
-  retrySupplierShipmentInvoice,
   upsertErpConnection,
 } from "@sellbridge/database/repositories";
 import { createInvoiceScenario } from "@sellbridge/database/testing/shipment-invoice";
@@ -20,7 +18,11 @@ import { eq } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { createWorkerTestEnvironment } from "../testing/fixtures.ts";
 import { createErpInvoiceProcessor } from "./erp-invoice-issue.ts";
-import { DRAFT_FOR_SOMEONE_ELSE_PROBLEM } from "./erp-invoice-steps.ts";
+import {
+  DRAFT_FOR_SOMEONE_ELSE_PROBLEM,
+  TOO_MANY_ERP_NOTES_PROBLEM,
+  UNSENT_NOTE_IN_ERP_PROBLEM,
+} from "./erp-invoice-steps.ts";
 
 const { database, cipher } = createWorkerTestEnvironment();
 const credentials = { clientId: "id", clientSecret: "secret" };
@@ -66,7 +68,52 @@ interface FakeBlingOptions {
   /** The `situacao` of a note (id 777) the supplier issued by hand for this order. */
   issuedByHand?: number;
   issuedByHandDocument?: string;
+  /** The name Bling holds on the note issued by hand (id 777). */
+  issuedByHandName?: string;
   existingRecipientDocument?: string;
+  /** The supplier's outgoing notes issued since the order, listed by date. */
+  notesSince?: readonly NoteSince[];
+}
+
+/** A note in the supplier's Bling, without the order number, as the date listing finds it. */
+interface NoteSince {
+  id: number;
+  situacao: number;
+  nome: string;
+  valorNota?: number;
+  itens?: { codigo: string; quantidade: number }[];
+}
+
+const BLING_PAGE = 100;
+
+function noteSinceDetail(note: NoteSince) {
+  return {
+    situacao: note.situacao,
+    numero: String(note.id),
+    serie: 1,
+    chaveAcesso: ACCESS_KEY,
+    linkDanfe: DANFE_URL,
+    valorNota: note.valorNota,
+    contato: { nome: note.nome },
+    itens: (note.itens ?? []).map((line) => ({ ...line, cfop: "5102" })),
+  };
+}
+
+/** The date listing and the detail of the notes issued since the order, or undefined. */
+function notesSinceAnswer(url: URL, notes: readonly NoteSince[]): Response | undefined {
+  if (url.pathname === "/Api/v3/nfe" && url.searchParams.has("dataEmissaoInicial")) {
+    const page = Number(url.searchParams.get("pagina") ?? "1");
+    const listed = notes.slice((page - 1) * BLING_PAGE, page * BLING_PAGE);
+    return json(200, {
+      data: listed.map((note) => ({
+        id: note.id,
+        situacao: note.situacao,
+        contato: { nome: note.nome },
+      })),
+    });
+  }
+  const detail = notes.find((note) => url.pathname === `/Api/v3/nfe/${note.id}`);
+  return detail === undefined ? undefined : json(200, { data: noteSinceDetail(detail) });
 }
 
 /** A Bling account in SEFAZ homologation, faked over HTTP: no real call ever leaves the test. */
@@ -144,7 +191,10 @@ function fakeBling(options: FakeBlingOptions) {
           serie: 1,
           chaveAcesso: ACCESS_KEY,
           linkDanfe: DANFE_URL,
-          contato: { numeroDocumento: options.issuedByHandDocument },
+          contato: {
+            numeroDocumento: options.issuedByHandDocument,
+            nome: options.issuedByHandName,
+          },
           itens: [{ codigo: options.sku, cfop: "6108" }],
         },
       }),
@@ -160,6 +210,10 @@ function fakeBling(options: FakeBlingOptions) {
     if (failure !== undefined) {
       failures.delete(route);
       return failure;
+    }
+    const sinceAnswer = notesSinceAnswer(url, options.notesSince ?? []);
+    if (sinceAnswer !== undefined) {
+      return sinceAnswer;
     }
     if (route === "GET /Api/v3/contatos") {
       contactDocument = url.searchParams.get("numeroDocumento") ?? undefined;
@@ -353,32 +407,15 @@ describe("erp invoice issue", () => {
     });
   });
 
-  it("waits for the supplier on an old note whose stop said to issue it by hand", async () => {
-    const { shipmentId, sku } = await scenario();
+  it("sends again on its own, to the reseller, an old note whose stop said to issue it by hand", async () => {
+    const { shipmentId, sku, resellerCpf } = await scenario();
     await stopBefore(shipmentId, BUYER_DOCUMENT_NOT_GIVEN_PROBLEM);
     const bling = fakeBling({ sku });
 
-    await processor(bling)();
-
-    expect(await invoiceOf(shipmentId)).toMatchObject({
-      status: "attention",
-      problem: READY_AFTER_CHECKING_BLING_PROBLEM,
-      checkErpBeforeIssuing: true,
-    });
-    expect(bling).not.toHaveBeenCalled();
-  });
-
-  it("looks in Bling and issues that old note once the supplier taps Tentar de novo", async () => {
-    const { shipmentId, sku, supplierId, resellerCpf } = await scenario();
-    await stopBefore(shipmentId, BUYER_DOCUMENT_NOT_GIVEN_PROBLEM);
-    const bling = fakeBling({ sku });
-    await processor(bling)();
-
-    await retrySupplierShipmentInvoice(database, { supplierId, shipmentId });
     await processor(bling)();
 
     expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", problem: null });
-    expect(callsTo(bling, "GET /Api/v3/nfe")).toHaveLength(1);
+    expect(callsTo(bling, "GET /Api/v3/nfe")).toHaveLength(2);
     const [contactCall] = callsTo(bling, "POST /Api/v3/contatos");
     expect(sentBody(contactCall)).toMatchObject({ numeroDocumento: resellerCpf });
   });
@@ -391,7 +428,128 @@ describe("erp invoice issue", () => {
     await processor(bling)();
 
     expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", problem: null });
-    expect(callsTo(bling, "GET /Api/v3/nfe")).toHaveLength(1);
+    expect(callsTo(bling, "GET /Api/v3/nfe")).toHaveLength(2);
+  });
+
+  it("takes over an old note issued by hand in the buyer's name, found without the order number", async () => {
+    const { shipmentId, sku } = await scenario();
+    await stopBefore(shipmentId, BUYER_DOCUMENT_NOT_GIVEN_PROBLEM);
+    const bling = fakeBling({
+      sku,
+      notesSince: [
+        { id: 778, situacao: 5, nome: "MARIA  SÍLVA", itens: [{ codigo: sku, quantidade: 2 }] },
+      ],
+    });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "authorized", erpInvoiceId: 778 });
+    expect(callsTo(bling, "POST /Api/v3/pedidos/vendas")).toHaveLength(0);
+  });
+
+  it("takes over that note by its total when the products were typed without their code", async () => {
+    const { shipmentId, sku } = await scenario();
+    await stopBefore(shipmentId, BUYER_DOCUMENT_NOT_GIVEN_PROBLEM);
+    const bling = fakeBling({
+      sku,
+      notesSince: [
+        {
+          id: 778,
+          situacao: 5,
+          nome: "Maria Silva",
+          valorNota: 99.8,
+          itens: [{ codigo: "chinelo", quantidade: 2 }],
+        },
+      ],
+    });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "authorized", erpInvoiceId: 778 });
+  });
+
+  it("issues the note when a note with the same products names someone else", async () => {
+    const { shipmentId, sku } = await scenario();
+    await stopBefore(shipmentId, BUYER_DOCUMENT_NOT_GIVEN_PROBLEM);
+    const bling = fakeBling({
+      sku,
+      notesSince: [
+        { id: 778, situacao: 5, nome: "João Souza", itens: [{ codigo: sku, quantidade: 2 }] },
+      ],
+    });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", erpInvoiceId: 900 });
+  });
+
+  it("waits for the supplier when its Bling holds an unsent note of the old order", async () => {
+    const { shipmentId, sku } = await scenario();
+    await stopBefore(shipmentId, BUYER_DOCUMENT_NOT_GIVEN_PROBLEM);
+    const bling = fakeBling({
+      sku,
+      notesSince: [
+        { id: 778, situacao: 1, nome: "Maria Silva", itens: [{ codigo: sku, quantidade: 2 }] },
+      ],
+    });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({
+      status: "attention",
+      problem: UNSENT_NOTE_IN_ERP_PROBLEM,
+      erpInvoiceId: null,
+    });
+    expect(callsTo(bling, "POST /Api/v3/pedidos/vendas")).toHaveLength(0);
+  });
+
+  it("issues the old note when the one found in Bling was cancelled", async () => {
+    const { shipmentId, sku } = await scenario();
+    await stopBefore(shipmentId, BUYER_DOCUMENT_NOT_GIVEN_PROBLEM);
+    const bling = fakeBling({
+      sku,
+      notesSince: [
+        { id: 778, situacao: 2, nome: "Maria Silva", itens: [{ codigo: sku, quantidade: 2 }] },
+      ],
+    });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", erpInvoiceId: 900 });
+  });
+
+  it("waits for the supplier when its Bling has too many notes since the order to check", async () => {
+    const { shipmentId, sku } = await scenario();
+    await stopBefore(shipmentId, BUYER_DOCUMENT_NOT_GIVEN_PROBLEM);
+    const notesSince = Array.from({ length: 5 * BLING_PAGE }, (_, index) => ({
+      id: 10_000 + index,
+      situacao: 5,
+      nome: `Cliente ${index}`,
+    }));
+    const bling = fakeBling({ sku, notesSince });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({
+      status: "attention",
+      problem: TOO_MANY_ERP_NOTES_PROBLEM,
+    });
+    expect(callsTo(bling, "POST /Api/v3/pedidos/vendas")).toHaveLength(0);
+  });
+
+  it("takes over an old note issued by hand in the buyer's name, found by the order number", async () => {
+    const { shipmentId, sku } = await scenario();
+    await markIssuedByHandBefore(shipmentId);
+    const bling = fakeBling({
+      sku,
+      issuedByHand: 5,
+      issuedByHandDocument: PERSON.document,
+      issuedByHandName: "Maria Silva",
+    });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "authorized", erpInvoiceId: 777 });
   });
 
   it("takes over the note the supplier issued by hand for an order stopped before", async () => {
