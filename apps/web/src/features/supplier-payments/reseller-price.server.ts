@@ -56,7 +56,7 @@ export async function resellerPricing(supplierIds: Iterable<string>): Promise<Re
   const now = new Date();
   const unique = [...new Set(supplierIds)];
   // The store's own stock is never paid for, so no payment fee goes on its cost.
-  const ownStock = await ownStockSupplierIds(unique);
+  const ownStock = unique.length === 0 ? new Set<string>() : await ownStockSupplierIds(unique);
   const bySupplier = await feeRatesInBatches(
     unique.filter((id) => !ownStock.has(id)),
     now,
