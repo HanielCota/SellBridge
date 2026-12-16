@@ -88,7 +88,11 @@ function parseJson(text: string): unknown {
     const parsed: unknown = JSON.parse(text);
     return parsed;
   } catch (error) {
-    logger.warn("admin_mcp.body_not_json", { error });
+    // The parser's message quotes part of the body, so only its kind and the size are logged.
+    logger.warn("admin_mcp.body_not_json", {
+      errorName: error instanceof Error ? error.name : "unknown",
+      bodyLength: text.length,
+    });
     return undefined;
   }
 }

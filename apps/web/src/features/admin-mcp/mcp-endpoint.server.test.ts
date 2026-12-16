@@ -212,6 +212,28 @@ describe("admin MCP endpoint refusals", () => {
     expect(deps.sources.problems.list).not.toHaveBeenCalled();
   });
 
+  it("logs a body that is not JSON without any of its text", async () => {
+    const written = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const endpoint = createMcpEndpoint(dependencies());
+    const request = new Request(ENDPOINT, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        authorization: `Bearer ${generateMcpKeySecret().secret}`,
+      },
+      body: '{"cliente": ana@example.com}',
+    });
+
+    const response = await endpoint(request);
+
+    expect(response.status).toBe(400);
+    const logged = written.mock.calls.map(([line]) => String(line)).join("");
+    written.mockRestore();
+    expect(logged).toContain("admin_mcp.body_not_json");
+    expect(logged).not.toContain("ana@exampl");
+  });
+
   it("refuses a body over 64 KB before running any tool", async () => {
     const deps = dependencies();
     const endpoint = createMcpEndpoint(deps);
