@@ -20,6 +20,7 @@ import {
   supplierPickup,
 } from "@/features/fulfillment/shopee-pickup";
 import { saleNoteXmlRefusal } from "@/features/fulfillment/sale-note-xml";
+import { isSupplierShopAddress } from "@/features/fulfillment/shop-sender-address";
 import {
   prepareShopSender,
   type ShopAddressBook,
@@ -63,17 +64,44 @@ export async function loadMarketplaceLabel(
 ): Promise<OrderLabel> {
   const access = await labelAccess(tenantId, orderId);
   if (access.marketplace === "shopee" && ask.allowGeneration && ask.format === "pdf") {
-    return withShopeeSenderLock(tenantId, access, async (transaction) => {
-      const book = shopAddressBook(access.store);
-      const refusal = await shopSenderRefusal(tenantId, orderId, book, transaction);
-      if (refusal !== null) throw shopSenderRefusalError(access.shopName, refusal);
-      return labelProviders.shopee(access, ask);
+    await withShopeeSenderLock(tenantId, access, async (transaction) => {
+      await requireShopSender(transaction, access, { tenantId, orderId }, ask.pickup);
+      return true;
     });
   }
+  // Made after the lock: Shopee may take long, and the lock holds a database connection.
   return labelProviders[access.marketplace](access, ask);
 }
 
-/** Label creation and address rechecks share the shop's database lock. */
+/**
+ * The supplier's current address is the shop's sender, and a confirmed pickup still names it: a
+ * supplier move rechecked between the pickup step and the label must not schedule the old address.
+ */
+async function requireShopSender(
+  transaction: Transaction,
+  access: LabelAccess,
+  { tenantId, orderId }: { tenantId: string; orderId: string },
+  pickup: ConfirmedPickup | undefined,
+): Promise<void> {
+  const book = shopAddressBook(access.store);
+  const refusal = await shopSenderRefusal(tenantId, orderId, book, transaction);
+  if (refusal !== null) throw shopSenderRefusalError(access.shopName, refusal);
+  if (pickup === undefined) {
+    return;
+  }
+  const supplier = await orderSupplierAddress(tenantId, orderId, transaction);
+  if (supplier === null || isSupplierShopAddress(await book.read(), supplier, pickup.addressId)) {
+    return;
+  }
+  throw conflictError(
+    "O endereço de coleta do fornecedor mudou enquanto a etiqueta era pedida. Peça a etiqueta de novo para confirmar a coleta no endereço atual. Nenhuma etiqueta foi gerada.",
+  );
+}
+
+/**
+ * Address checks and rechecks share the shop's database lock. Only reading and flagging the shop's
+ * addresses runs inside it, never the label itself.
+ */
 async function withShopeeSenderLock<Result>(
   tenantId: string,
   access: LabelAccess,
@@ -153,24 +181,10 @@ export async function shopeePickupStep(
   if (access.marketplace !== "shopee") {
     return { kind: "proceed", pickup: undefined };
   }
-  return withShopeeSenderLock(tenantId, access, (transaction) =>
-    checkShopeePickup(transaction, access, { tenantId, orderId }, confirmed),
-  );
-}
-
-async function checkShopeePickup(
-  transaction: Transaction,
-  access: LabelAccess,
-  { tenantId, orderId }: { tenantId: string; orderId: string },
-  confirmed: ConfirmedPickup | null,
-): Promise<ShopeePickupStep> {
+  const { refusal } = await withShopeeSenderLock(tenantId, access, async (transaction) => ({
+    refusal: await shopSenderRefusal(tenantId, orderId, shopAddressBook(access.store), transaction),
+  }));
   const order = { externalOrderId: access.externalOrderId, shopName: access.shopName };
-  const refusal = await shopSenderRefusal(
-    tenantId,
-    orderId,
-    shopAddressBook(access.store),
-    transaction,
-  );
   if (refusal !== null) {
     const lines = supplierAddressLines(refusal.address);
     return {
@@ -186,7 +200,7 @@ async function checkShopeePickup(
   if (options.kind === "not_needed") {
     return { kind: "proceed", pickup: undefined };
   }
-  const supplierAddress = await orderSupplierAddress(tenantId, orderId, transaction);
+  const supplierAddress = await orderSupplierAddress(tenantId, orderId, database);
   if (supplierAddress === null) {
     throw conflictError(
       "O endereço da empresa do fornecedor ainda não está no SellBridge, então não dá para agendar a coleta. O fornecedor cadastra em Marca, em Dados fiscais da empresa.",
@@ -250,17 +264,14 @@ function shopSenderRefusalError(
   );
 }
 
+/** A database error is not caught here: inside the shop lock it ends the whole transaction. */
 async function resolveBatchSender(
   executor: DatabaseExecutor,
   tenantId: string,
   check: AllowedCheck,
-) {
-  try {
-    const addresses = await orderSupplierAddresses(tenantId, check.orderId, executor);
-    return { check, address: addresses.length === 1 ? (addresses[0] ?? null) : null };
-  } catch (error) {
-    return { check, error };
-  }
+): Promise<{ check: AllowedCheck; address: SupplierAddress | null }> {
+  const addresses = await orderSupplierAddresses(tenantId, check.orderId, executor);
+  return { check, address: addresses.length === 1 ? (addresses[0] ?? null) : null };
 }
 
 /** Reads one shop address book and checks that the batch can share a single sender. */
@@ -278,9 +289,7 @@ async function withCurrentSender(
   );
   const senders = new Set(
     resolved.flatMap((entry) =>
-      "address" in entry && entry.address !== null
-        ? [JSON.stringify(supplierAddressLines(entry.address))]
-        : [],
+      entry.address === null ? [] : [JSON.stringify(supplierAddressLines(entry.address))],
     ),
   );
   if (senders.size > 1) {
@@ -289,17 +298,13 @@ async function withCurrentSender(
     );
     return {
       allowed: [],
-      refused: resolved.map((entry) => ({
-        orderId: entry.check.orderId,
-        error: entry.error ?? error,
-      })),
+      refused: resolved.map((entry) => ({ orderId: entry.check.orderId, error })),
     };
   }
 
   const book = shopAddressBook(first.access.store);
   const checked = await Promise.all(
     resolved.map(async (entry) => {
-      if ("error" in entry) return { check: entry.check, error: entry.error };
       if (entry.address === null) return { check: entry.check, error: null };
       try {
         const reason = await prepareShopSender(book, entry.address);
@@ -349,24 +354,21 @@ export async function loadMarketplaceLabels(
   const labelChecksRefused = checks.flatMap((check) =>
     check.kind === "refused" ? [{ orderId: check.orderId, error: check.error }] : [],
   );
-  async function printBatch(executor: DatabaseExecutor): Promise<StoreLabelBatch> {
-    const batch = await printCheckedLabels({ tenantId, passed }, ask, executor);
-    return { ...batch, refused: [...labelChecksRefused, ...batch.refused] };
-  }
-  if (firstPassed?.access.marketplace === "shopee") {
-    return withShopeeSenderLock(tenantId, firstPassed.access, printBatch);
-  }
-  return printBatch(database);
+  const sender =
+    firstPassed?.access.marketplace === "shopee"
+      ? await withShopeeSenderLock(tenantId, firstPassed.access, async (transaction) =>
+          withCurrentSender(transaction, tenantId, passed),
+        )
+      : await withCurrentSender(database, tenantId, passed);
+  // Printed after the lock: Shopee may take long, and the lock holds a database connection.
+  const batch = await printCheckedLabels(sender, ask);
+  return { ...batch, refused: [...labelChecksRefused, ...batch.refused] };
 }
 
 async function printCheckedLabels(
-  { tenantId, passed }: { tenantId: string; passed: AllowedCheck[] },
+  { allowed, refused }: { allowed: AllowedCheck[]; refused: RefusedLabel[] },
   ask: BatchLabelAsk,
-  executor: DatabaseExecutor,
 ): Promise<StoreLabelBatch> {
-  const sender = await withCurrentSender(executor, tenantId, passed);
-  const allowed = sender.allowed;
-  const refused = sender.refused;
   const [first] = allowed;
   if (first === undefined) {
     return { files: [], printed: [], refused };

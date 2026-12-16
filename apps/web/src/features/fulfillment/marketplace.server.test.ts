@@ -31,6 +31,13 @@ const NEW_PICKUP: ShopeeShopAddress = {
 
 const STORE = { externalShopId: "shop-1", accessToken: "token" };
 
+const CURRENT_SHOP = [
+  { ...OLD_PICKUP, roles: ["default"] },
+  { ...NEW_PICKUP, roles: ["pickup", "return"] },
+] satisfies ShopeeShopAddress[];
+
+let shopLocked = false;
+
 const mocks = vi.hoisted(() => ({
   withPickupAddressCheckTarget:
     vi.fn<
@@ -93,7 +100,14 @@ const { loadMarketplaceLabel, loadMarketplaceLabels, shopeePickupStep } =
 beforeEach(() => {
   mocks.withPickupAddressCheckTarget.mockReset();
   mocks.withPickupAddressCheckTarget.mockImplementation(
-    async (_database, _storeId, _tenantId, check) => check({}),
+    async (_database, _storeId, _tenantId, check) => {
+      shopLocked = true;
+      try {
+        return await check({});
+      } finally {
+        shopLocked = false;
+      }
+    },
   );
   mocks.shopeeLabel.mockReset();
   mocks.orderSupplierProfiles.mockReset();
@@ -120,6 +134,51 @@ describe("loadMarketplaceLabel", () => {
       expect.any(Function),
     );
     expect(mocks.shopeeLabel).not.toHaveBeenCalled();
+  });
+
+  it("makes the label after the shop lock is released", async () => {
+    mocks.readShopeeShopAddresses.mockResolvedValue(CURRENT_SHOP);
+    let lockedWhileMaking: boolean | undefined;
+    mocks.shopeeLabel.mockImplementation(async () => {
+      lockedWhileMaking = shopLocked;
+      return { file: { format: "pdf", bytes: new Uint8Array() } };
+    });
+
+    await loadMarketplaceLabel("tenant", "order-1", { format: "pdf", allowGeneration: true });
+
+    expect(mocks.shopeeLabel).toHaveBeenCalledOnce();
+    expect(lockedWhileMaking).toBe(false);
+  });
+
+  it("refuses a confirmed pickup at an address the supplier left since the pickup step", async () => {
+    mocks.readShopeeShopAddresses.mockResolvedValue(CURRENT_SHOP);
+    const ask = {
+      format: "pdf",
+      allowGeneration: true,
+      pickup: { addressId: OLD_PICKUP.addressId, pickupTimeId: "slot-1" },
+    } as const;
+
+    await expect(loadMarketplaceLabel("tenant", "order-1", ask)).rejects.toThrow(
+      "O endereço de coleta do fornecedor mudou",
+    );
+    expect(mocks.shopeeLabel).not.toHaveBeenCalled();
+  });
+
+  it("schedules a confirmed pickup that still names the supplier's address", async () => {
+    mocks.readShopeeShopAddresses.mockResolvedValue(CURRENT_SHOP);
+    mocks.shopeeLabel.mockResolvedValue({ file: { format: "pdf", bytes: new Uint8Array() } });
+    const pickup = { addressId: NEW_PICKUP.addressId, pickupTimeId: "slot-1" };
+
+    await loadMarketplaceLabel("tenant", "order-1", {
+      format: "pdf",
+      allowGeneration: true,
+      pickup,
+    });
+
+    expect(mocks.shopeeLabel).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ pickup }),
+    );
   });
 });
 
@@ -217,5 +276,27 @@ describe("loadMarketplaceLabels", () => {
       renewDocument: false,
     });
     expect(batch.refused).toEqual([]);
+  });
+
+  it("prints the batch after the shop lock is released", async () => {
+    mocks.readShopeeShopAddresses.mockResolvedValue(CURRENT_SHOP);
+    let lockedWhilePrinting: boolean | undefined;
+    mocks.shopeeBatch.mockImplementation(async () => {
+      lockedWhilePrinting = shopLocked;
+      return { files: [], printed: [], refused: [] };
+    });
+
+    await loadMarketplaceLabels("tenant", ["order-1"], { format: "pdf", renewDocument: false });
+
+    expect(lockedWhilePrinting).toBe(false);
+  });
+
+  it("fails the batch instead of going on when the database fails inside the shop lock", async () => {
+    mocks.orderSupplierProfiles.mockRejectedValue(new Error("connection lost"));
+
+    await expect(
+      loadMarketplaceLabels("tenant", ["order-1"], { format: "pdf", renewDocument: false }),
+    ).rejects.toThrow("connection lost");
+    expect(mocks.shopeeBatch).not.toHaveBeenCalled();
   });
 });

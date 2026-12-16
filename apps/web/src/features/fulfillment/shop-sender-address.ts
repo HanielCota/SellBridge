@@ -1,5 +1,5 @@
 import type { ShopeeShopAddress } from "@sellbridge/marketplaces";
-import type { SupplierAddress } from "./shopee-pickup";
+import { isSupplierAddress, type SupplierAddress } from "./shopee-pickup";
 
 function normalizedAddressText(text: string): string {
   return text
@@ -36,6 +36,19 @@ export function matchesShopeeSupplierAddress(
     normalizedAddressText([...inlineComplement, ...rest].join(" ")) ===
       normalizedAddressText(supplier.complement)
   );
+}
+
+/**
+ * Whether the shop address with this id is still the supplier's, by the rule the pickup step used
+ * to choose it (same CEP and street number).
+ */
+export function isSupplierShopAddress(
+  addresses: readonly ShopeeShopAddress[],
+  supplier: SupplierAddress,
+  addressId: number,
+): boolean {
+  const place = addresses.find((address) => address.addressId === addressId);
+  return place !== undefined && isSupplierAddress(place, supplier);
 }
 
 /**
