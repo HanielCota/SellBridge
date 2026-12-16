@@ -2,8 +2,8 @@ import {
   RESELLER_REGISTRATION_MISSING_PROBLEM,
   type ResellerRegistration,
 } from "@sellbridge/shared/supplier-invoice";
-import { and, eq, ne, or, sql } from "drizzle-orm";
-import type { Database } from "../client.ts";
+import { and, eq, isNull, ne, or, sql } from "drizzle-orm";
+import type { Database, DatabaseExecutor } from "../client.ts";
 import { orderShipments, shipmentInvoices, tenantProfile } from "../schema/index.ts";
 
 const UNREGISTERED: ResellerRegistration = { fullName: null, cpf: null, address: null };
@@ -105,7 +105,7 @@ export async function releaseNotesStoppedForBuyerDocument(database: Database): P
  * hand never stands for two orders.
  */
 export async function isErpInvoiceTakenByAnotherNote(
-  database: Database,
+  database: DatabaseExecutor,
   input: { supplierId: string; erpInvoiceId: number; exceptInvoiceId: string },
 ): Promise<boolean> {
   const [taken] = await database
@@ -120,4 +120,37 @@ export async function isErpInvoiceTakenByAnotherNote(
     )
     .limit(1);
   return taken !== undefined;
+}
+
+/** Reserves a hand-issued note before another parcel of the same supplier can follow it. */
+export async function claimHandIssuedErpInvoice(
+  database: Database,
+  input: { supplierId: string; invoiceId: string; erpInvoiceId: number; checkAt: Date },
+): Promise<boolean> {
+  return database.transaction(async (transaction) => {
+    await transaction.execute(
+      sql`select pg_advisory_xact_lock(hashtext('hand-issued-erp-invoice'), hashtext(${`${input.supplierId}:${input.erpInvoiceId}`}))`,
+    );
+    if (
+      await isErpInvoiceTakenByAnotherNote(transaction, {
+        supplierId: input.supplierId,
+        erpInvoiceId: input.erpInvoiceId,
+        exceptInvoiceId: input.invoiceId,
+      })
+    ) {
+      return false;
+    }
+    const [claimed] = await transaction
+      .update(shipmentInvoices)
+      .set({ erpInvoiceId: input.erpInvoiceId, status: "sent", nextAttemptAt: input.checkAt })
+      .where(
+        and(
+          eq(shipmentInvoices.id, input.invoiceId),
+          eq(shipmentInvoices.supplierId, input.supplierId),
+          isNull(shipmentInvoices.erpInvoiceId),
+        ),
+      )
+      .returning({ id: shipmentInvoices.id });
+    return claimed !== undefined;
+  });
 }
