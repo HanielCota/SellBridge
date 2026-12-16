@@ -1,3 +1,4 @@
+import { matchesShopeeSupplierAddress } from "@/features/fulfillment/shop-sender-address";
 import type { PickupAddressSupplier } from "@sellbridge/database/repositories";
 import {
   isRetryableError,
@@ -37,49 +38,14 @@ function servesPickupAndReturn(address: ShopeeShopAddress): boolean {
   return address.roles.includes("pickup") && address.roles.includes("return");
 }
 
-function normalizedAddressText(text: string): string {
-  return text
-    .normalize("NFD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ")
-    .trim();
-}
-
-function normalizedStreet(street: string): string {
-  return normalizedAddressText(street)
-    .replace(/^av /, "avenida ")
-    .replace(/^r /, "rua ")
-    .replace(/^rod /, "rodovia ");
-}
-
-/** Only select an address whose street, number, CEP and complement can all be confirmed. */
-function matchesSupplierAddress(
-  place: ShopeeShopAddress,
-  supplier: NonNullable<PickupAddressSupplier["address"]>,
-): boolean {
-  const [street, numberAndComplement, ...rest] = place.address.split(",");
-  const [number, ...inlineComplement] = (numberAndComplement ?? "").split(/\s+-\s+/);
-  const zip = supplier.cep.replace(/\D/g, "");
-  const expectedNumber = normalizedAddressText(supplier.number);
-  return (
-    zip.length === 8 &&
-    zip === place.zipcode.replace(/\D/g, "") &&
-    street !== undefined &&
-    normalizedStreet(street) === normalizedStreet(supplier.street) &&
-    expectedNumber !== "" &&
-    normalizedAddressText(number ?? "") === expectedNumber &&
-    normalizedAddressText([...inlineComplement, ...rest].join(" ")) ===
-      normalizedAddressText(supplier.complement)
-  );
-}
-
 async function shopeeVerdict(
   supplier: PickupAddressSupplier & { address: NonNullable<PickupAddressSupplier["address"]> },
   calls: PickupAddressCalls,
 ): Promise<PickupAddressVerdict> {
   const addresses = await calls.readShopeeAddresses();
-  const matches = addresses.filter((address) => matchesSupplierAddress(address, supplier.address));
+  const matches = addresses.filter((address) =>
+    matchesShopeeSupplierAddress(address, supplier.address),
+  );
   const [found] = matches;
   if (found === undefined) {
     return { result: "missing", supplierId: supplier.id, applied: false };

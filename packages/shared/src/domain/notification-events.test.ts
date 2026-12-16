@@ -14,6 +14,7 @@ import {
   shipmentLateContent,
   shipmentProblemContent,
   storeExpiredContent,
+  storePickupAddressContent,
   supportReplyContent,
 } from "./notification-events.ts";
 
@@ -24,6 +25,17 @@ const sale = {
   firstItemTitle: "Fone sem fio",
   itemCount: 3,
 };
+
+it("uses Mercado Livre instructions in the pickup address notification", () => {
+  const content = storePickupAddressContent({
+    storeName: "Ana Moda",
+    supplierName: "Fábrica",
+    marketplace: "mercado_livre",
+  });
+
+  expect(content.preview).toBe("Confira o endereço de coleta da loja no Mercado Livre.");
+  expect(notificationContentSchema.safeParse(content).success).toBe(true);
+});
 
 const BELL_ONLY_FOR_TEAM = new Set<NotificationEventName>([
   "ticket_created",

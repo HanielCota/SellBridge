@@ -5,6 +5,8 @@ import {
   sendMercadoLivreSaleInvoice,
   uploadShopeeSaleInvoice,
 } from "@sellbridge/marketplaces";
+import type { DatabaseExecutor, Transaction } from "@sellbridge/database";
+import { withPickupAddressCheckTarget } from "@sellbridge/database/repositories";
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
 import {
   individualLabelMessage,
@@ -18,6 +20,13 @@ import {
   supplierPickup,
 } from "@/features/fulfillment/shopee-pickup";
 import { saleNoteXmlRefusal } from "@/features/fulfillment/sale-note-xml";
+import { isSupplierShopAddress } from "@/features/fulfillment/shop-sender-address";
+import {
+  prepareShopSender,
+  type ShopAddressBook,
+  shopAddressBook,
+  type ShopSenderRefusal,
+} from "@/features/fulfillment/shop-sender.server";
 import { database } from "@/lib/server/database";
 import { mercadoLivreApiConfig, shopeeApiConfig } from "@/lib/server/marketplaces";
 import {
@@ -54,21 +63,97 @@ export async function loadMarketplaceLabel(
   ask: LabelAsk,
 ): Promise<OrderLabel> {
   const access = await labelAccess(tenantId, orderId);
+  if (access.marketplace === "shopee" && ask.allowGeneration && ask.format === "pdf") {
+    await withShopeeSenderLock(tenantId, access, async (transaction) => {
+      await requireShopSender(transaction, access, { tenantId, orderId }, ask.pickup);
+      return true;
+    });
+  }
+  // Made after the lock: Shopee may take long, and the lock holds a database connection.
   return labelProviders[access.marketplace](access, ask);
 }
+
+/**
+ * The supplier's current address is the shop's sender, and a confirmed pickup still names it: a
+ * supplier move rechecked between the pickup step and the label must not schedule the old address.
+ */
+async function requireShopSender(
+  transaction: Transaction,
+  access: LabelAccess,
+  { tenantId, orderId }: { tenantId: string; orderId: string },
+  pickup: ConfirmedPickup | undefined,
+): Promise<void> {
+  const book = shopAddressBook(access.store);
+  const refusal = await shopSenderRefusal(tenantId, orderId, book, transaction);
+  if (refusal !== null) throw shopSenderRefusalError(access.shopName, refusal);
+  if (pickup === undefined) {
+    return;
+  }
+  const supplier = await orderSupplierAddress(tenantId, orderId, transaction);
+  if (supplier === null || isSupplierShopAddress(await book.read(), supplier, pickup.addressId)) {
+    return;
+  }
+  throw conflictError(
+    "O endereço de coleta do fornecedor mudou enquanto a etiqueta era pedida. Peça a etiqueta de novo para confirmar a coleta no endereço atual. Nenhuma etiqueta foi gerada.",
+  );
+}
+
+/**
+ * Address checks and rechecks share the shop's database lock. Only reading and flagging the shop's
+ * addresses runs inside it, never the label itself.
+ */
+async function withShopeeSenderLock<Result>(
+  tenantId: string,
+  access: LabelAccess,
+  run: (transaction: Transaction) => Promise<Result>,
+): Promise<Result> {
+  const result = await withPickupAddressCheckTarget(database, access.storeId, tenantId, run);
+  if (result === null) throw conflictError("Reconecte a loja da Shopee para imprimir a etiqueta.");
+  return result;
+}
+/** The addresses of the suppliers that ship the order; null for one with none on file. */
+async function orderSupplierAddresses(
+  tenantId: string,
+  orderId: string,
+  executor: DatabaseExecutor,
+): Promise<(SupplierAddress | null)[]> {
+  const rows = await orderSupplierProfiles(executor, tenantId, orderId);
+  return rows.map((row) => readSupplierFiscalProfile(row.fiscalProfile)?.address ?? null);
+}
+
 /** The address of the one supplier that ships the order; null when it has none on file. */
 async function orderSupplierAddress(
   tenantId: string,
   orderId: string,
+  executor: DatabaseExecutor,
 ): Promise<SupplierAddress | null> {
-  const rows = await orderSupplierProfiles(database, tenantId, orderId);
-  const [row] = rows;
-  if (rows.length > 1) {
+  const addresses = await orderSupplierAddresses(tenantId, orderId, executor);
+  if (addresses.length > 1) {
     throw conflictError(
       "Este pedido sai de mais de um fornecedor. Organize as coletas na Central do Vendedor da Shopee.",
     );
   }
-  return row === undefined ? null : (readSupplierFiscalProfile(row.fiscalProfile)?.address ?? null);
+  return addresses[0] ?? null;
+}
+
+/**
+ * Why the order's Shopee label cannot be made yet, with the supplier's current address; null
+ * when it may go on. Orders of several suppliers, or of a supplier with no address on file, keep
+ * the checks they had.
+ */
+async function shopSenderRefusal(
+  tenantId: string,
+  orderId: string,
+  book: ShopAddressBook,
+  executor: DatabaseExecutor,
+): Promise<{ reason: ShopSenderRefusal; address: SupplierAddress } | null> {
+  const addresses = await orderSupplierAddresses(tenantId, orderId, executor);
+  const [only] = addresses;
+  if (addresses.length !== 1 || only === undefined || only === null) {
+    return null;
+  }
+  const reason = await prepareShopSender(book, only);
+  return reason === null ? null : { reason, address: only };
 }
 
 /** What the label request does about the carrier's pickup before asking Shopee for the label. */
@@ -80,7 +165,9 @@ export type ShopeePickupStep =
 /**
  * The pickup rule (decision of 2026-11-27): the carrier picks the parcel up at the supplier's
  * address, one of the reseller's Shopee pickup addresses, after the requester confirms it. A
- * confirmation is taken only while it still names the address and slot Shopee offers there.
+ * confirmation is taken only while it still names the address and slot Shopee offers there. The
+ * label route runs this before every Shopee label, pickup or drop-off: the supplier's current
+ * address becomes the shop's pickup and return address, or the step stops with it to register.
  *
  * @throws {AppError} CONFLICT when the supplier's address is not on file, or several suppliers
  * ship the order.
@@ -94,6 +181,17 @@ export async function shopeePickupStep(
   if (access.marketplace !== "shopee") {
     return { kind: "proceed", pickup: undefined };
   }
+  const { refusal } = await withShopeeSenderLock(tenantId, access, async (transaction) => ({
+    refusal: await shopSenderRefusal(tenantId, orderId, shopAddressBook(access.store), transaction),
+  }));
+  const order = { externalOrderId: access.externalOrderId, shopName: access.shopName };
+  if (refusal !== null) {
+    const lines = supplierAddressLines(refusal.address);
+    return {
+      kind: "missing",
+      missing: { ...order, supplierAddress: lines, ambiguous: refusal.reason === "ambiguous" },
+    };
+  }
   const options = await readShopeePickupOptions(
     shopeeApiConfig,
     access.store,
@@ -102,13 +200,12 @@ export async function shopeePickupStep(
   if (options.kind === "not_needed") {
     return { kind: "proceed", pickup: undefined };
   }
-  const supplierAddress = await orderSupplierAddress(tenantId, orderId);
+  const supplierAddress = await orderSupplierAddress(tenantId, orderId, database);
   if (supplierAddress === null) {
     throw conflictError(
       "O endereço da empresa do fornecedor ainda não está no SellBridge, então não dá para agendar a coleta. O fornecedor cadastra em Marca, em Dados fiscais da empresa.",
     );
   }
-  const order = { externalOrderId: access.externalOrderId, shopName: access.shopName };
   const match = supplierPickup(options.addresses, supplierAddress);
   if (match.kind !== "match") {
     const lines = supplierAddressLines(supplierAddress);
@@ -148,6 +245,90 @@ async function labelCheck(tenantId: string, orderId: string): Promise<LabelCheck
 
 type AllowedCheck = Extract<LabelCheck, { kind: "allowed" }>;
 
+interface RefusedLabel {
+  readonly orderId: string;
+  readonly error: unknown;
+}
+
+function shopSenderRefusalError(
+  shopName: string,
+  refusal: { reason: ShopSenderRefusal; address: SupplierAddress },
+) {
+  if (refusal.reason === "ambiguous") {
+    return conflictError(
+      `A loja ${shopName} tem mais de um endereço igual ao do fornecedor na Shopee. O revendedor precisa deixar só um, marcado como coleta e devolução. Nenhuma etiqueta foi gerada.`,
+    );
+  }
+  return conflictError(
+    `A loja ${shopName} ainda não tem o endereço atual do fornecedor cadastrado na Shopee. O revendedor precisa cadastrar e marcar como coleta e devolução: ${supplierAddressLines(refusal.address).join(" · ")}. Nenhuma etiqueta foi gerada.`,
+  );
+}
+
+/** A database error is not caught here: inside the shop lock it ends the whole transaction. */
+async function resolveBatchSender(
+  executor: DatabaseExecutor,
+  tenantId: string,
+  check: AllowedCheck,
+): Promise<{ check: AllowedCheck; address: SupplierAddress | null }> {
+  const addresses = await orderSupplierAddresses(tenantId, check.orderId, executor);
+  return { check, address: addresses.length === 1 ? (addresses[0] ?? null) : null };
+}
+
+/** Reads one shop address book and checks that the batch can share a single sender. */
+async function withCurrentSender(
+  executor: DatabaseExecutor,
+  tenantId: string,
+  allowed: readonly AllowedCheck[],
+): Promise<{ allowed: AllowedCheck[]; refused: RefusedLabel[] }> {
+  const [first] = allowed;
+  if (first === undefined || first.access.marketplace !== "shopee") {
+    return { allowed: [...allowed], refused: [] };
+  }
+  const resolved = await Promise.all(
+    allowed.map((check) => resolveBatchSender(executor, tenantId, check)),
+  );
+  const senders = new Set(
+    resolved.flatMap((entry) =>
+      entry.address === null ? [] : [JSON.stringify(supplierAddressLines(entry.address))],
+    ),
+  );
+  if (senders.size > 1) {
+    const error = conflictError(
+      "Imprima juntas só as etiquetas da Shopee com o mesmo endereço de remetente.",
+    );
+    return {
+      allowed: [],
+      refused: resolved.map((entry) => ({ orderId: entry.check.orderId, error })),
+    };
+  }
+
+  const book = shopAddressBook(first.access.store);
+  const checked = await Promise.all(
+    resolved.map(async (entry) => {
+      if (entry.address === null) return { check: entry.check, error: null };
+      try {
+        const reason = await prepareShopSender(book, entry.address);
+        const error =
+          reason === null
+            ? null
+            : shopSenderRefusalError(entry.check.access.shopName, {
+                reason,
+                address: entry.address,
+              });
+        return { check: entry.check, error };
+      } catch (error) {
+        return { check: entry.check, error };
+      }
+    }),
+  );
+  return {
+    allowed: checked.flatMap((item) => (item.error === null ? [item.check] : [])),
+    refused: checked.flatMap((item) =>
+      item.error === null ? [] : [{ orderId: item.check.orderId, error: item.error }],
+    ),
+  };
+}
+
 /**
  * The labels of several orders of one reseller store: one file for Mercado Livre, one per carrier
  * for Shopee. An order that fails a check, or whose label the marketplace refuses, is reported
@@ -163,16 +344,35 @@ export async function loadMarketplaceLabels(
   const checks = await Promise.all(
     orderIds.map(async (orderId) => await labelCheck(tenantId, orderId)),
   );
-  const allowed = checks.flatMap((check) => (check.kind === "allowed" ? [check] : []));
-  const refused = checks.flatMap((check) =>
+  const passed = checks.flatMap((check) => (check.kind === "allowed" ? [check] : []));
+  const [firstPassed] = passed;
+  if (
+    firstPassed !== undefined &&
+    passed.some((check) => check.access.storeId !== firstPassed.access.storeId)
+  )
+    throw conflictError("Imprima juntas só as etiquetas de uma mesma loja");
+  const labelChecksRefused = checks.flatMap((check) =>
     check.kind === "refused" ? [{ orderId: check.orderId, error: check.error }] : [],
   );
+  const sender =
+    firstPassed?.access.marketplace === "shopee"
+      ? await withShopeeSenderLock(tenantId, firstPassed.access, async (transaction) =>
+          withCurrentSender(transaction, tenantId, passed),
+        )
+      : await withCurrentSender(database, tenantId, passed);
+  // Printed after the lock: Shopee may take long, and the lock holds a database connection.
+  const batch = await printCheckedLabels(sender, ask);
+  return { ...batch, refused: [...labelChecksRefused, ...batch.refused] };
+}
+
+async function printCheckedLabels(
+  { allowed, refused }: { allowed: AllowedCheck[]; refused: RefusedLabel[] },
+  ask: BatchLabelAsk,
+): Promise<StoreLabelBatch> {
   const [first] = allowed;
   if (first === undefined) {
     return { files: [], printed: [], refused };
   }
-  if (allowed.some((check) => check.access.storeId !== first.access.storeId))
-    throw conflictError("Imprima juntas só as etiquetas de uma mesma loja");
   const batch = await storeBatch(first, allowed, ask);
   const orderIdByExternal = new Map(
     allowed.map((check) => [check.access.externalOrderId, check.orderId]),
