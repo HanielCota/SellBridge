@@ -1,0 +1,94 @@
+import { describe, expect, test } from "vitest";
+import {
+  formatNewsDay,
+  groupNewsByDay,
+  InvalidNewsEntryError,
+  MAX_NEWS_TEXT_LENGTH,
+  parseNewsEntries,
+} from "./news-entries";
+import { readNewsEntries } from "./news-files.server";
+
+describe("parseNewsEntries", () => {
+  test("returns entries newest first", () => {
+    const files = {
+      "./entries/2026-12-01-old.json": { date: "2026-12-01", text: "Antiga." },
+      "./entries/2026-12-16-new.json": { date: "2026-12-16", text: "Nova." },
+      "./entries/2026-12-08-middle.json": { date: "2026-12-08", text: "Do meio." },
+    };
+
+    const entries = parseNewsEntries(files);
+
+    expect(entries.map((entry) => entry.date)).toEqual(["2026-12-16", "2026-12-08", "2026-12-01"]);
+  });
+
+  test("orders entries of the same day by file name, newest name first", () => {
+    const files = {
+      "./entries/2026-12-16-a.json": { date: "2026-12-16", text: "A." },
+      "./entries/2026-12-16-b.json": { date: "2026-12-16", text: "B." },
+    };
+
+    const entries = parseNewsEntries(files);
+
+    expect(entries.map((entry) => entry.text)).toEqual(["B.", "A."]);
+  });
+
+  test("trims the text", () => {
+    const files = { "./entries/x.json": { date: "2026-12-16", text: "  Nova aba.  " } };
+
+    const [entry] = parseNewsEntries(files);
+
+    expect(entry?.text).toBe("Nova aba.");
+  });
+
+  test("returns an empty list when there are no files", () => {
+    expect(parseNewsEntries({})).toEqual([]);
+  });
+
+  test.each([
+    ["an empty text", { date: "2026-12-16", text: "   " }],
+    ["a text over the limit", { date: "2026-12-16", text: "a".repeat(MAX_NEWS_TEXT_LENGTH + 1) }],
+    ["a day in another format", { date: "16/12/2026", text: "Nova aba." }],
+    ["a day that does not exist", { date: "2026-02-30", text: "Nova aba." }],
+    ["a missing date", { text: "Nova aba." }],
+    ["an unknown field", { date: "2026-12-16", text: "Nova aba.", pr: 643 }],
+    ["something that is not an object", "Nova aba."],
+  ])("throws InvalidNewsEntryError naming the file for %s", (_case, content) => {
+    const files = { "./entries/broken.json": content };
+
+    expect(() => parseNewsEntries(files)).toThrow(InvalidNewsEntryError);
+    expect(() => parseNewsEntries(files)).toThrow(/broken\.json/);
+  });
+});
+
+describe("groupNewsByDay", () => {
+  test("keeps one block per day in the given order", () => {
+    const entries = [
+      { date: "2026-12-16", text: "B." },
+      { date: "2026-12-16", text: "A." },
+      { date: "2026-12-08", text: "C." },
+    ];
+
+    const days = groupNewsByDay(entries);
+
+    expect(days).toEqual([
+      { date: "2026-12-16", texts: ["B.", "A."] },
+      { date: "2026-12-08", texts: ["C."] },
+    ]);
+  });
+});
+
+describe("formatNewsDay", () => {
+  test("writes the entry's own day, with no time zone shift", () => {
+    expect(formatNewsDay("2026-12-01")).toBe("1 de dezembro de 2026");
+  });
+});
+
+describe("the repository's entry files", () => {
+  test("are all valid and come out newest first", () => {
+    const entries = readNewsEntries();
+
+    expect(entries.length).toBeGreaterThan(0);
+    const dates = entries.map((entry) => entry.date);
+    expect(dates).toEqual(dates.toSorted().toReversed());
+  });
+});

@@ -54,6 +54,7 @@ import { Route as AppAdminConfiguracoesRouteImport } from './routes/_app/admin/c
 import { Route as AppAdminCustosIaRouteImport } from './routes/_app/admin/custos-ia'
 import { Route as AppAdminEnviosRouteImport } from './routes/_app/admin/envios'
 import { Route as AppAdminEquipeRouteImport } from './routes/_app/admin/equipe'
+import { Route as AppAdminNovidadesRouteImport } from './routes/_app/admin/novidades'
 import { Route as AppAdminProblemasRouteRouteImport } from './routes/_app/admin/problemas/route'
 import { Route as AppAdminProductsRouteImport } from './routes/_app/admin/products'
 import { Route as AppAdminRelatorioRouteImport } from './routes/_app/admin/relatorio'
@@ -417,6 +418,11 @@ const AppAdminEnviosRoute = AppAdminEnviosRouteImport.update({
 const AppAdminEquipeRoute = AppAdminEquipeRouteImport.update({
   id: '/equipe',
   path: '/equipe',
+  getParentRoute: () => AppAdminRouteRoute,
+} as any)
+const AppAdminNovidadesRoute = AppAdminNovidadesRouteImport.update({
+  id: '/novidades',
+  path: '/novidades',
   getParentRoute: () => AppAdminRouteRoute,
 } as any)
 const AppAdminProblemasRouteRoute = AppAdminProblemasRouteRouteImport.update({
@@ -1259,6 +1265,7 @@ export interface FileRoutesByFullPath {
   '/admin/custos-ia': typeof AppAdminCustosIaRoute
   '/admin/envios': typeof AppAdminEnviosRoute
   '/admin/equipe': typeof AppAdminEquipeRoute
+  '/admin/novidades': typeof AppAdminNovidadesRoute
   '/admin/products': typeof AppAdminProductsRoute
   '/admin/relatorio': typeof AppAdminRelatorioRoute
   '/aprovar-loja/$token': typeof AppAprovarLojaTokenRoute
@@ -1441,6 +1448,7 @@ export interface FileRoutesByTo {
   '/admin/custos-ia': typeof AppAdminCustosIaRoute
   '/admin/envios': typeof AppAdminEnviosRoute
   '/admin/equipe': typeof AppAdminEquipeRoute
+  '/admin/novidades': typeof AppAdminNovidadesRoute
   '/admin/products': typeof AppAdminProductsRoute
   '/admin/relatorio': typeof AppAdminRelatorioRoute
   '/aprovar-loja/$token': typeof AppAprovarLojaTokenRoute
@@ -1630,6 +1638,7 @@ export interface FileRoutesById {
   '/_app/admin/custos-ia': typeof AppAdminCustosIaRoute
   '/_app/admin/envios': typeof AppAdminEnviosRoute
   '/_app/admin/equipe': typeof AppAdminEquipeRoute
+  '/_app/admin/novidades': typeof AppAdminNovidadesRoute
   '/_app/admin/products': typeof AppAdminProductsRoute
   '/_app/admin/relatorio': typeof AppAdminRelatorioRoute
   '/_app/aprovar-loja/$token': typeof AppAprovarLojaTokenRoute
@@ -1818,6 +1827,7 @@ export interface FileRouteTypes {
     | '/admin/custos-ia'
     | '/admin/envios'
     | '/admin/equipe'
+    | '/admin/novidades'
     | '/admin/products'
     | '/admin/relatorio'
     | '/aprovar-loja/$token'
@@ -2000,6 +2010,7 @@ export interface FileRouteTypes {
     | '/admin/custos-ia'
     | '/admin/envios'
     | '/admin/equipe'
+    | '/admin/novidades'
     | '/admin/products'
     | '/admin/relatorio'
     | '/aprovar-loja/$token'
@@ -2188,6 +2199,7 @@ export interface FileRouteTypes {
     | '/_app/admin/custos-ia'
     | '/_app/admin/envios'
     | '/_app/admin/equipe'
+    | '/_app/admin/novidades'
     | '/_app/admin/products'
     | '/_app/admin/relatorio'
     | '/_app/aprovar-loja/$token'
@@ -2753,6 +2765,13 @@ declare module '@tanstack/react-router' {
       path: '/equipe'
       fullPath: '/admin/equipe'
       preLoaderRoute: typeof AppAdminEquipeRouteImport
+      parentRoute: typeof AppAdminRouteRoute
+    }
+    '/_app/admin/novidades': {
+      id: '/_app/admin/novidades'
+      path: '/novidades'
+      fullPath: '/admin/novidades'
+      preLoaderRoute: typeof AppAdminNovidadesRouteImport
       parentRoute: typeof AppAdminRouteRoute
     }
     '/_app/admin/problemas': {
@@ -3789,6 +3808,7 @@ interface AppAdminRouteRouteChildren {
   AppAdminCustosIaRoute: typeof AppAdminCustosIaRoute
   AppAdminEnviosRoute: typeof AppAdminEnviosRoute
   AppAdminEquipeRoute: typeof AppAdminEquipeRoute
+  AppAdminNovidadesRoute: typeof AppAdminNovidadesRoute
   AppAdminProductsRoute: typeof AppAdminProductsRoute
   AppAdminRelatorioRoute: typeof AppAdminRelatorioRoute
   AppAdminChamadosTicketIdRoute: typeof AppAdminChamadosTicketIdRoute
@@ -3813,6 +3833,7 @@ const AppAdminRouteRouteChildren: AppAdminRouteRouteChildren = {
   AppAdminCustosIaRoute: AppAdminCustosIaRoute,
   AppAdminEnviosRoute: AppAdminEnviosRoute,
   AppAdminEquipeRoute: AppAdminEquipeRoute,
+  AppAdminNovidadesRoute: AppAdminNovidadesRoute,
   AppAdminProductsRoute: AppAdminProductsRoute,
   AppAdminRelatorioRoute: AppAdminRelatorioRoute,
   AppAdminChamadosTicketIdRoute: AppAdminChamadosTicketIdRoute,
