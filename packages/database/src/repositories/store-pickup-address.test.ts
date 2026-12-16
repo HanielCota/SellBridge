@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { storeSuppliers } from "../schema/index.ts";
 import {
   createTestDatabase,
   createTestSupplierProduct,
   createTestTenantPair,
+  createTestTenants,
   testStoreInput,
 } from "../testing/fixtures.ts";
 import {
@@ -119,9 +120,12 @@ afterAll(async () => {
   await supplier.cleanup();
 });
 
-async function createStore(marketplace: "mock" | "shopee" | "mercado_livre" = "mock") {
+async function createStore(
+  marketplace: "mock" | "shopee" | "mercado_livre" = "mock",
+  tenantId: string = tenants.tenantA,
+) {
   const store = await upsertStoreConnection(database, {
-    ...testStoreInput(tenants.tenantA, `pickup-${randomUUID()}`),
+    ...testStoreInput(tenantId, `pickup-${randomUUID()}`),
     marketplace,
   });
   await database
@@ -237,8 +241,13 @@ describe("pickup address checks", () => {
   });
 
   it("rings the bell for the most recent checks first when there are more than it shows", async () => {
-    const olderStore = await createStore("shopee");
-    const newerStore = await createStore("shopee");
+    // A tenant of its own: other tests leave stores waiting on the address in tenant A.
+    const tenant = await createTestTenants(database, 1);
+    onTestFinished(tenant.cleanup);
+    const [tenantId] = tenant.ids;
+    if (tenantId === undefined) throw new Error("test tenant was not created");
+    const olderStore = await createStore("shopee", tenantId);
+    const newerStore = await createStore("shopee", tenantId);
     const check = { supplierId: supplier.supplierId, applied: false, result: "missing" as const };
     await recordPickupAddressCheck(database, {
       ...check,
@@ -247,7 +256,7 @@ describe("pickup address checks", () => {
     });
     await recordPickupAddressCheck(database, { ...check, storeConnectionId: newerStore, now });
 
-    const shown = await findPickupAddressStoresForBell(database, tenants.tenantA, 1);
+    const shown = await findPickupAddressStoresForBell(database, tenantId, 1);
 
     expect(shown.map((store) => store.storeConnectionId)).toEqual([newerStore]);
   });
