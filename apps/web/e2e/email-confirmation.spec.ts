@@ -79,6 +79,9 @@ test("a conta nova só entra depois de abrir o link de confirmação", async ({ 
   await gotoHydrated(page, await confirmationLink(email));
   await expect(page).toHaveURL(/\/login\?/);
   await expect(page.getByText(CONFIRMATION_PASSWORD_NOTICE)).toBeVisible();
+  const landing = new URL(page.url());
+  expect(landing.searchParams.get("confirmacao")).toBe("true");
+  expect(landing.searchParams.has("token")).toBe(false);
 
   await fillLogin(page, email, SIGN_UP_PASSWORD);
   await expect(page).toHaveURL(/^[^?]*\/onboarding(?:[?#]|$)/);

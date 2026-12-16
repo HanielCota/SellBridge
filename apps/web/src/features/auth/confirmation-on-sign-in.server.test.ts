@@ -1,19 +1,14 @@
 import { createEmailVerificationToken } from "better-auth/api";
 import { describe, expect, it, vi } from "vitest";
-import { CONFIRMATION_TOKEN_HEADER } from "./confirmation-landing.ts";
 import { confirmEmailOnSignIn, confirmedEmailOf } from "./confirmation-on-sign-in.server.ts";
 
 const SECRET = "test-secret-with-enough-length-0123456789";
 const OWNER = { id: "user-1", email: "Dona@Example.com", emailVerified: false };
 
-function headersWith(token: string): Headers {
-  return new Headers({ [CONFIRMATION_TOKEN_HEADER]: token });
-}
-
 async function signInWith(token: string | null, account = OWNER) {
   const markConfirmed = vi.fn<(userId: string) => Promise<void>>(async () => undefined);
   await confirmEmailOnSignIn({
-    headers: token === null ? new Headers() : headersWith(token),
+    token: token ?? undefined,
     secret: SECRET,
     findAccount: async () => account,
     markConfirmed,

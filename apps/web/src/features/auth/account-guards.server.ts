@@ -26,7 +26,11 @@ import { parseSignUpBody } from "@/lib/server/sign-up-body.ts";
 import { assertDeletionRequest } from "@/features/profile/account-deletion.server";
 import { impersonatorOf } from "./session-activity.server";
 import { confirmationLandingUrl } from "./confirmation-landing";
-import { confirmedEmailOf } from "./confirmation-on-sign-in.server";
+import {
+  CONFIRMATION_COOKIE,
+  CONFIRMATION_COOKIE_ATTRIBUTES,
+  confirmedEmailOf,
+} from "./confirmation-on-sign-in.server";
 
 const updateUserBodySchema = z.object({
   name: nameSchema.optional(),
@@ -90,7 +94,7 @@ async function guardProtectedAccounts(context: HookContext): Promise<void> {
 }
 
 /**
- * The confirmation link alone never confirms an account: it lands on the sign-in with its token,
+ * The confirmation link stores its token for the sign-in without confirming the account,
  * and the sign-in confirms once the password is right (`confirmEmailOnSignIn`).
  * Tokens that are expired, forged or for an e-mail change go on to Better Auth as before.
  */
@@ -105,9 +109,16 @@ async function sendConfirmationLinkToSignIn(context: HookContext): Promise<void>
   if ((await confirmedEmailOf(token, context.context.secret)) === null) {
     return;
   }
+  const cookie = context.context.createAuthCookie(
+    CONFIRMATION_COOKIE,
+    CONFIRMATION_COOKIE_ATTRIBUTES,
+  );
+  context.setCookie(cookie.name, token, cookie.attributes);
+  context.setHeader("cache-control", "no-store");
+  context.setHeader("referrer-policy", "no-referrer");
   const callbackURL = context.query?.callbackURL;
   throw context.redirect(
-    confirmationLandingUrl(typeof callbackURL === "string" ? callbackURL : undefined, token),
+    confirmationLandingUrl(typeof callbackURL === "string" ? callbackURL : undefined),
   );
 }
 

@@ -1,10 +1,18 @@
 import { logger } from "@sellbridge/shared/logger";
 import { verifyJWT } from "better-auth/crypto";
 import { z } from "zod";
-import {
-  CONFIRMATION_TOKEN_HEADER,
-  MAX_CONFIRMATION_TOKEN_LENGTH,
-} from "@/features/auth/confirmation-landing";
+import { CONFIRMATION_LINK_LIFETIME_IN_SECONDS } from "@/features/auth/confirmation-link";
+
+export const CONFIRMATION_COOKIE = "signup_confirmation";
+export const CONFIRMATION_COOKIE_ATTRIBUTES = {
+  httpOnly: true,
+  sameSite: "lax",
+  path: "/api/auth/sign-in/email",
+  maxAge: CONFIRMATION_LINK_LIFETIME_IN_SECONDS,
+} as const;
+
+/** Keep the token within a browser cookie's practical size limit. */
+const MAX_CONFIRMATION_TOKEN_LENGTH = 3_800;
 
 /** A sign-up confirmation token; the e-mail change tokens carry `updateTo` and go their own way. */
 const signUpConfirmationSchema = z.object({
@@ -41,7 +49,7 @@ interface SignInAccount {
 }
 
 interface ConfirmOnSignInInput {
-  readonly headers: Headers | undefined;
+  readonly token: string | undefined;
   readonly secret: string;
   /** Called only after Better Auth checked the password, for the account signing in. */
   readonly findAccount: () => Promise<SignInAccount | null>;
@@ -55,7 +63,7 @@ interface ConfirmOnSignInInput {
  * knows the stranger's password, so neither can confirm that account alone.
  */
 export async function confirmEmailOnSignIn(input: ConfirmOnSignInInput): Promise<void> {
-  const email = await confirmedEmailOf(input.headers?.get(CONFIRMATION_TOKEN_HEADER), input.secret);
+  const email = await confirmedEmailOf(input.token, input.secret);
   if (email === null) {
     return;
   }
