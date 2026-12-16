@@ -1,6 +1,6 @@
 import { and, eq, inArray, isNull, like, or } from "drizzle-orm";
 import type { Database } from "../client.ts";
-import { marketplaceListingLinks, supplierProducts } from "../schema/index.ts";
+import { marketplaceListingLinks, storeConnections, supplierProducts } from "../schema/index.ts";
 import { adIdOf, matchAdVariant, variationOf } from "./ad-variant-match.ts";
 
 export interface SoldAdSize {
@@ -37,6 +37,13 @@ async function linkedModelsOfAds(
     })
     .from(marketplaceListingLinks)
     .innerJoin(supplierProducts, eq(supplierProducts.id, marketplaceListingLinks.supplierProductId))
+    .innerJoin(
+      storeConnections,
+      and(
+        eq(storeConnections.id, marketplaceListingLinks.storeConnectionId),
+        eq(storeConnections.marketplace, "shopee"),
+      ),
+    )
     .where(
       and(
         eq(marketplaceListingLinks.tenantId, tenantId),
@@ -48,23 +55,26 @@ async function linkedModelsOfAds(
         ),
       ),
     );
-  const seen = new Map<string, Set<string>>();
+  const ambiguous = new Set<string>();
   const models = new Map<string, LinkedModel>();
   for (const row of rows) {
     const adId = adIdOf(row.externalListingId);
-    if (adId === null || row.modelId === null) {
+    if (adId === null) {
       continue;
     }
-    const key = `${row.modelId}|${row.supplierId}`;
-    const keys = seen.get(adId) ?? new Set<string>();
-    keys.add(key);
-    seen.set(adId, keys);
+    const previous = models.get(adId);
+    if (
+      row.modelId === null ||
+      (previous !== undefined &&
+        (previous.modelId !== row.modelId || previous.supplierId !== row.supplierId))
+    ) {
+      ambiguous.add(adId);
+      continue;
+    }
     models.set(adId, { modelId: row.modelId, supplierId: row.supplierId });
   }
-  for (const [adId, keys] of seen) {
-    if (keys.size > 1) {
-      models.delete(adId);
-    }
+  for (const adId of ambiguous) {
+    models.delete(adId);
   }
   return models;
 }

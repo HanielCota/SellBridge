@@ -120,11 +120,11 @@ async function itemOf(orderId: string) {
   return item;
 }
 
-async function linkFirstSize(adId: string) {
+async function linkFirstSize(adId: string, storeId = shopeeStore) {
   const first = await upsertMarketplaceOrder(
     database,
     tenants.tenantA,
-    shopeeStore,
+    storeId,
     paidSale(`${adId}:1`, "Preto,P"),
   );
   await linkOrderItemToProduct(database, {
@@ -165,6 +165,48 @@ describe("sizes of an ad already tied to a catalog model", () => {
     );
 
     expect(await itemOf(next.orderId)).toMatchObject({ supplierProductId: null });
+  });
+
+  it("does not infer a size for an ad outside Shopee", async () => {
+    const store = await upsertStoreConnection(database, {
+      ...testStoreInput(tenants.tenantA, randomUUID()),
+      marketplace: "mercado_livre",
+    });
+    const adId = randomUUID();
+    await linkFirstSize(adId, store.id);
+    const sale = await upsertMarketplaceOrder(
+      database,
+      tenants.tenantA,
+      store.id,
+      paidSale(`${adId}:2`, "Preto,M"),
+    );
+
+    expect(await itemOf(sale.orderId)).toMatchObject({ supplierProductId: null });
+  });
+
+  it("does not infer a size when the ad has both a model and a standalone product linked", async () => {
+    const adId = randomUUID();
+    await linkFirstSize(adId);
+    const standalone = await upsertMarketplaceOrder(
+      database,
+      tenants.tenantA,
+      shopeeStore,
+      paidSale(`${adId}:4`, "Avulso"),
+    );
+    await linkOrderItemToProduct(database, {
+      tenantId: tenants.tenantA,
+      orderItemId: (await itemOf(standalone.orderId)).id,
+      supplierProductId: supplier.productId,
+      costCents: 1_000,
+    });
+    const sale = await upsertMarketplaceOrder(
+      database,
+      tenants.tenantA,
+      shopeeStore,
+      paidSale(`${adId}:2`, "Preto,M"),
+    );
+
+    expect(await itemOf(sale.orderId)).toMatchObject({ supplierProductId: null });
   });
 
   it("stay waiting when no size of the ad was ever tied", async () => {
