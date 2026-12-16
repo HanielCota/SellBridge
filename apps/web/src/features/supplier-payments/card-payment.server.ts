@@ -106,5 +106,6 @@ export async function payParcelByCard(input: {
   if (refusal !== null) {
     throw validationError(refusal);
   }
-  return loadResellerSupplierPayment(input);
+  // Only the ids go on: the card stops at the payment call.
+  return loadResellerSupplierPayment({ tenantId: input.tenantId, shipmentId: input.shipmentId });
 }
