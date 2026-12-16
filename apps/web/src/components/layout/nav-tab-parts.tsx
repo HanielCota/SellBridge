@@ -41,9 +41,10 @@ function badgeColors({ isError, onActive }: { isError: boolean; onActive: boolea
       ? "bg-red-400/20 text-red-400 ring-1 ring-red-400/40 ring-inset dark:bg-red-600/15 dark:text-red-700"
       : "bg-brand/20 text-brand ring-1 ring-brand/40 ring-inset dark:text-emerald-700";
   }
+  // The tint sits over the item's hover fill, so in light the text is a shade darker for 4.5:1.
   return isError
-    ? "bg-destructive/15 text-destructive ring-1 ring-destructive/30 ring-inset"
-    : "bg-brand/15 text-brand-text ring-1 ring-brand/30 ring-inset";
+    ? "bg-destructive/15 text-[color-mix(in_oklch,var(--destructive),black_15%)] ring-1 ring-destructive/30 ring-inset dark:text-destructive"
+    : "bg-brand/15 text-[color-mix(in_oklch,var(--brand-text),black_8%)] ring-1 ring-brand/30 ring-inset dark:text-brand-text";
 }
 
 /** The menu's counter: a small tinted tag beside the item's name. */

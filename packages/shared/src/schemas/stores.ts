@@ -87,7 +87,7 @@ export const listingPriceCentsSchema = z
 export const MAX_LISTING_BATCH = 100;
 
 /** How long a deleted publication can still be brought back before it reaches the marketplace. */
-export const LISTING_REMOVAL_UNDO_WINDOW_IN_MS = 10_000;
+export const LISTING_REMOVAL_UNDO_WINDOW_IN_MS = 30_000;
 
 /** One listing goes to at most this many stores at once; far above any tenant's plan. */
 export const MAX_LISTING_STORES = 50;
