@@ -24,7 +24,7 @@ export function forwardBlockers(items: readonly ForwardItem[]): string[] {
   return items.flatMap((item) => {
     if (item.supplierId === null && item.linkable) {
       return [
-        `“${item.title}” foi vendido por um anúncio criado direto na Shopee. Toque em “Escolher o produto” ao lado do item e diga qual produto do catálogo é este.`,
+        `“${item.title}” veio de um anúncio criado fora do SellBridge. Escolha na lista acima qual produto do fornecedor ele é.`,
       ];
     }
     if (item.supplierId === null) {

@@ -37,7 +37,7 @@ describe("forwardBlockers", () => {
     ]);
 
     expect(blockers).toEqual([
-      "“Kit Chinelo” foi vendido por um anúncio criado direto na Shopee. Toque em “Escolher o produto” ao lado do item e diga qual produto do catálogo é este.",
+      "“Kit Chinelo” veio de um anúncio criado fora do SellBridge. Escolha na lista acima qual produto do fornecedor ele é.",
     ]);
   });
 

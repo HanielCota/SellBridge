@@ -26,7 +26,7 @@ import { ForwardSummary } from "./forward-steps/forward-summary";
 import { LabelStep } from "./forward-steps/label-step";
 import { ContinueButton, ForwardStepFrame, StepFooter } from "./forward-steps/step-frame";
 import { useForwardSteps } from "./forward-steps/use-forward-steps";
-import { ItemProductLink } from "./item-product-link";
+import { LinkProductsPicker } from "./link-products/link-products-picker";
 import { Field } from "./shipment-field";
 
 type Detail = Awaited<
@@ -175,6 +175,7 @@ function ItemsCheck({
   onItemLinked: () => Promise<void>;
 }) {
   const blockers = detailBlockers(detail);
+  const linkable = detail.items.filter((item) => isLinkable(detail, item));
   return (
     <div className="space-y-3">
       <ul className="space-y-2 text-sm">
@@ -188,13 +189,13 @@ function ItemsCheck({
                   : (item.supplierName ?? "Sem fornecedor vinculado")}
               </span>
             </span>
-            {isLinkable(detail, item) ? (
-              <ItemProductLink item={item} onLinked={onItemLinked} />
-            ) : null}
           </li>
         ))}
       </ul>
-      {blockers.length > 0 ? <ForwardBlockersNotice detail={detail} blockers={blockers} /> : null}
+      {linkable.length > 0 ? <LinkProductsPicker items={linkable} onLinked={onItemLinked} /> : null}
+      {blockers.length > 0 && !onlyLinkableBlockers(forwardItemsOf(detail)) ? (
+        <ForwardBlockersNotice detail={detail} blockers={blockers} />
+      ) : null}
     </div>
   );
 }
