@@ -85,6 +85,36 @@ describe("logger", () => {
     expect(line).not.toContain("11999990000");
   });
 
+  it("redacts a payment card and its security code by field name", () => {
+    const card = { number: "4111111111111111", ccv: "7319", holderName: "ANA" };
+
+    const line = stderrLine(() =>
+      logger.warn("checkout.failed", { card, creditCard: card, securityCode: "8462" }),
+    );
+
+    expect(line).not.toContain("4111111111111111");
+    expect(line).not.toContain("7319");
+    expect(line).not.toContain("8462");
+  });
+
+  it("masks a card number written inside an error message or any other text", () => {
+    const echoed = new Error("Asaas refused card 4111 1111 1111 1111 on pay_1");
+
+    const line = stderrLine(() =>
+      logger.error("checkout.failed", { error: echoed, note: "typed 5555-5555-5555-4444" }),
+    );
+
+    expect(line).not.toMatch(/4111 ?1111 ?1111 ?1111/);
+    expect(line).not.toContain("5555-5555-5555-4444");
+    expect(line).toContain("pay_1");
+  });
+
+  it("keeps long numbers that are not card numbers, such as order ids", () => {
+    const line = stderrLine(() => logger.warn("order.slow", { orderId: "2000012345678901" }));
+
+    expect(line).toContain("2000012345678901");
+  });
+
   it("tells every listener about warnings and errors, but not about info", () => {
     vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     vi.spyOn(process.stdout, "write").mockImplementation(() => true);
