@@ -10,7 +10,7 @@ Substitui, por enquanto, [2026-11-18: NF-e na venda à ordem](2026-11-18-nfe-ven
 - **Só CPF por enquanto.** Revendedor com CNPJ no cadastro também recebe no CPF do titular. A venda à ordem volta quando houver revendedor comprando por CNPJ.
 - **Cadastro incompleto espera.** Sem CPF, nome ou endereço do revendedor, a nota para com o aviso ao fornecedor de que ela sai sozinha quando o revendedor completar; o revendedor vê o aviso no topo da tela, e salvar o cadastro manda as notas dele de volta para a fila.
 - **A venda à ordem sai da tela Marca.** Quem tinha escolhido passa para a nota no nome do revendedor; a escolha antiga, as naturezas de operação e os CFOPs ficam guardados. Notas da venda à ordem já começadas terminam como estavam.
-- **Notas paradas por falta do CPF do comprador** voltam para a fila uma vez, quando esta mudança entra. Antes de emitir cada uma, o sistema procura no Bling do fornecedor uma nota não cancelada com o número desse pedido (o aviso antigo mandava emitir na mão) e, se achar, não emite outra.
+- **Notas paradas por falta do CPF do comprador.** As que pararam porque não deu para ler o CPF voltam sozinhas para a fila. As que pararam com o aviso "Emita esta nota direto no Bling" esperam o toque do fornecedor em "Tentar de novo", com o aviso "Esta nota já pode sair. Antes de tocar em Tentar de novo, confira no Bling se você já emitiu a nota deste pedido, para não sair duas." (16/12/2026): se ele emitiu na mão sem o número do pedido, a busca no Bling não acha e sairia uma segunda nota. Antes de emitir qualquer uma delas, o sistema procura no Bling do fornecedor uma nota já enviada com o número desse pedido e, se achar, não emite outra.
 
 ## Por quê
 
@@ -18,7 +18,7 @@ A Shopee esconde o CPF do comprador nas lojas de pessoa física, e a nota direta
 
 ## Quem decidiu
 
-Guilherme, na reunião de 14/12/2026: "quando vem pedido o bling tem que puxar os dados do revendedor pra emitir a nota. Nunca puxa o nome do cleinte final na nota e sim no revendedor [...] A venda a ordem por hora n precisa vamos so no cpf por enquanto", e "urgente". Os detalhes (endereço de entrega no texto da nota, todos os fornecedores trocados, CNPJ no CPF do titular, notas paradas mandadas de novo uma vez com a busca no Bling) ele aprovou em 15/12/2026 com "começa".
+Guilherme, na reunião de 14/12/2026: "quando vem pedido o bling tem que puxar os dados do revendedor pra emitir a nota. Nunca puxa o nome do cleinte final na nota e sim no revendedor [...] A venda a ordem por hora n precisa vamos so no cpf por enquanto", e "urgente". Os detalhes (endereço de entrega no texto da nota, todos os fornecedores trocados, CNPJ no CPF do titular, notas paradas mandadas de novo uma vez com a busca no Bling) ele aprovou em 15/12/2026 com "começa". Em 16/12/2026, sobre as notas cujo aviso mandava emitir na mão: "esperar um toque", com o aviso que pede para conferir no Bling ("eu gostei da primeira").
 
 ## O que foi descartado
 
