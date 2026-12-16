@@ -74,6 +74,7 @@ const rowColumns = {
   orderStatus: orders.status,
   marketplace: storeConnections.marketplace,
   shopName: storeConnections.shopName,
+  resellerName: organization.name,
   buyerName: orders.buyerName,
   items: orderShipments.items,
   destinationCity: sql<string>`${orderShipments.address}->>'city'`,
@@ -104,6 +105,7 @@ function shipmentsFrom(database: Database) {
     .from(orderShipments)
     .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
     .innerJoin(orders, eq(orders.id, orderShipments.orderId))
+    .innerJoin(organization, eq(organization.id, orderShipments.tenantId))
     .innerJoin(storeConnections, eq(storeConnections.id, orders.storeConnectionId));
 }
 

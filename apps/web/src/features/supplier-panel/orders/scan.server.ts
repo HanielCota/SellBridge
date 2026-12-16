@@ -15,6 +15,7 @@ export interface ScanResult {
   /** What the packer checks the parcel against: the reseller, the buyer and the items with photos. */
   marketplace: string;
   shopName: string;
+  resellerName: string;
   buyerName: string | null;
   items: { title: string; sku: string; quantity: number; imageUrl: string | null }[];
 }
@@ -63,6 +64,7 @@ export async function scanSupplierShipment(input: SupplierScanInput): Promise<Sc
   return {
     marketplace: shipment.marketplace,
     shopName: shipment.shopName,
+    resellerName: shipment.resellerName,
     buyerName: shipment.buyerName,
     items: shipment.items.map(({ orderItemId, title, sku, quantity }) => ({
       title,

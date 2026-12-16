@@ -8,6 +8,7 @@ import { DeadlineIcon, liveUrgency } from "../orders/countdown-badge";
 import { ProblemList, RowAction } from "../orders/order-row-parts";
 import { ParcelItems, ParcelParties } from "../orders/parcel-identity";
 import { displayBuyerName } from "@/features/orders/buyer-name";
+import { resellerLabel } from "@/features/orders/reseller-name";
 import { HomeListRow, HomePhoto } from "./home-list";
 import { TERM_HINTS } from "@/components/icons/action-icons";
 import { homeDeadlineLines } from "./home-deadline";
@@ -89,8 +90,11 @@ function OrderRowDetail({ row, units }: { row: SupplierHomeOrderRow; units: numb
           {units} un. · {row.destinationCity}, {row.destinationState}
         </span>
         <span className="truncate">
-          Revendedor: <span className="font-medium text-foreground">{row.shopName}</span> · Cliente:{" "}
-          {displayBuyerName(row.buyerName, row.marketplace)}
+          Revendedor:{" "}
+          <span className="font-medium text-foreground">
+            {resellerLabel(row.resellerName, row.shopName)}
+          </span>{" "}
+          · Cliente: {displayBuyerName(row.buyerName, row.marketplace)}
         </span>
       </span>
     </>
@@ -134,7 +138,7 @@ export function HomeOrderRow({
       <HomePhoto imageUrl={photo} title={title} large />
       <div className="min-w-0 flex-1 space-y-3">
         <ParcelParties
-          shopName={row.shopName}
+          reseller={resellerLabel(row.resellerName, row.shopName)}
           buyerName={row.buyerName}
           marketplace={row.marketplace}
         />

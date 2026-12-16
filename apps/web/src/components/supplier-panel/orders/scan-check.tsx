@@ -1,4 +1,5 @@
 import { CheckCircleIcon, CloseCircleIcon, RefreshCircleIcon } from "@/components/icons/solar";
+import { resellerLabel } from "@/features/orders/reseller-name";
 import { Icon } from "@/components/icons/icon";
 import { FULFILLMENT_LABELS } from "@sellbridge/shared/schemas";
 import {
@@ -109,7 +110,7 @@ function ScanLog({ entries }: { entries: readonly LogEntry[] }) {
               {entry.state === "done" && entry.parcel !== undefined ? (
                 <>
                   <ParcelParties
-                    shopName={entry.parcel.shopName}
+                    reseller={resellerLabel(entry.parcel.resellerName, entry.parcel.shopName)}
                     buyerName={entry.parcel.buyerName}
                     marketplace={entry.parcel.marketplace}
                   />
@@ -160,6 +161,7 @@ function useScanLog(supplierId: string) {
           parcel: {
             marketplace: result.marketplace,
             shopName: result.shopName,
+            resellerName: result.resellerName,
             buyerName: result.buyerName,
             items: result.items,
           },

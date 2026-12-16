@@ -20,6 +20,7 @@ import {
 import { ParcelItems } from "./parcel-identity";
 import { trackingLine } from "@/features/fulfillment/tracking-line";
 import { displayBuyerName } from "@/features/orders/buyer-name";
+import { resellerLabel } from "@/features/orders/reseller-name";
 import { formatAbsoluteTime } from "@/lib/relative-time";
 import type { SupplierOrderRow } from "@/features/supplier-panel/orders/use-order-actions";
 import { CONTROL_HINTS, SUPPLIER_NEXT_STEP_HINTS } from "@/components/icons/action-icons";
@@ -66,7 +67,9 @@ export function OrderSummary({
       <dl className="space-y-0.5 pt-1 text-footnote">
         <div className="flex gap-1">
           <dt className="shrink-0 text-muted-foreground">Revendedor:</dt>
-          <dd className="min-w-0 font-medium break-words">{row.shopName}</dd>
+          <dd className="min-w-0 font-medium break-words">
+            {resellerLabel(row.resellerName, row.shopName)}
+          </dd>
         </div>
         <div className="flex gap-1">
           <dt className="shrink-0 text-muted-foreground">Cliente:</dt>

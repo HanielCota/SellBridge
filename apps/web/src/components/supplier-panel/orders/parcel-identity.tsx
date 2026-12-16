@@ -34,11 +34,11 @@ export function ParcelItems({ items }: { items: readonly ParcelItem[] }) {
 
 /** Who sold the parcel and who bought it, each with its written label. */
 export function ParcelParties({
-  shopName,
+  reseller,
   buyerName,
   marketplace,
 }: {
-  shopName: string;
+  reseller: string;
   buyerName: string | null;
   marketplace: string;
 }) {
@@ -46,7 +46,7 @@ export function ParcelParties({
     <dl className="space-y-0.5 text-footnote">
       <div className="flex gap-1">
         <dt className="shrink-0 text-muted-foreground">Revendedor:</dt>
-        <dd className="min-w-0 font-medium break-words">{shopName}</dd>
+        <dd className="min-w-0 font-medium break-words">{reseller}</dd>
       </div>
       <div className="flex gap-1">
         <dt className="shrink-0 text-muted-foreground">Cliente:</dt>

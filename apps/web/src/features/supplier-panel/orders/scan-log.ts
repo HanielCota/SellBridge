@@ -8,6 +8,7 @@ export const MAX_LOG_ENTRIES = 50;
 export interface ScannedParcel {
   marketplace: string;
   shopName: string;
+  resellerName: string;
   buyerName: string | null;
   items: { title: string; sku: string; quantity: number; imageUrl: string | null }[];
 }
