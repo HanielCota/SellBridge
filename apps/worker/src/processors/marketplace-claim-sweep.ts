@@ -105,12 +105,13 @@ async function discoverStoreClaims(
 async function readQueuedClaims(
   run: Parameters<typeof syncStoreClaim>[0],
   now: Date,
+  limit: number,
 ): Promise<ClaimOutcome[]> {
   const { database } = run.dependencies;
   const work = await listClaimSweepWork(database, {
     storeId: run.store.id,
     now,
-    limit: run.dependencies.maxClaimsPerStore ?? MAX_CLAIMS_PER_STORE,
+    limit,
   });
   const outcomes: ClaimOutcome[] = [];
   for (const item of work) {
@@ -162,6 +163,7 @@ async function sweepStore(
       credentials,
     },
     now,
+    dependencies.maxClaimsPerStore ?? MAX_CLAIMS_PER_STORE,
   );
   return discovered ? outcomes : ["failed", ...outcomes];
 }
