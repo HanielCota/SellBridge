@@ -38,14 +38,17 @@ export type AutoForwardOutcome =
   "forwarded" | "disabled" | "not_eligible" | "no_address" | "gave_up";
 
 /**
- * The address the marketplace sent with the sale (Shopee does, in its order detail), when it is
+ * The address Shopee sent with the sale, when it is
  * complete enough for the supplier: the same check as the reseller's forward form. A partial one
- * (no district, say) is null, and the order is read live or stays with the reseller.
+ * (no district, say) leaves the order with the reseller.
  */
-function storedAddress(
+function storedShopeeAddress(
   dependencies: AutoForwardDependencies,
   candidate: AutoForwardCandidate,
 ): DeliveryAddress | null {
+  if (candidate.store.marketplace !== "shopee") {
+    return null;
+  }
   const opened = openShippingAddress(dependencies.cipher, candidate.shippingAddressEnc);
   if (opened === null) {
     return null;
@@ -54,7 +57,7 @@ function storedAddress(
   return parsed.success ? parsed.data : null;
 }
 
-/** Mercado Livre is the only marketplace the address is read from live; others need it stored. */
+/** Only Mercado Livre can supply the delivery address live during auto-forward. */
 function marketplaceCredentials(
   dependencies: AutoForwardDependencies,
   candidate: AutoForwardCandidate,
@@ -194,8 +197,8 @@ async function forwardAndTell(
 
 /**
  * Forwards a paid order to its suppliers on its own, to the address the marketplace has for the
- * sale, and e-mails each supplier its link (item 21.b): the address stored with the sale first
- * (Shopee), else read live (Mercado Livre). Anything that is not clear-cut (an item without a
+ * sale, and e-mails each supplier its link (item 21.b): the address stored with the sale
+ * (Shopee) or read live (Mercado Livre). Anything that is not clear-cut (an item without a
  * supplier, a supplier without e-mail, no address) leaves the order to the reseller.
  */
 export function createAutoForwardProcessor(dependencies: AutoForwardDependencies) {
@@ -209,7 +212,7 @@ export function createAutoForwardProcessor(dependencies: AutoForwardDependencies
       logger.info("order.auto_forward_skipped", { orderId, blocker: candidate?.blocker ?? null });
       return "not_eligible";
     }
-    const stored = storedAddress(dependencies, candidate);
+    const stored = storedShopeeAddress(dependencies, candidate);
     if (stored !== null) {
       return forwardAndTell(dependencies, candidate, stored);
     }

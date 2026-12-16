@@ -134,8 +134,13 @@ async function shipmentsOf(orderId: string) {
 }
 
 describe("order auto-forward", () => {
-  it("forwards a paid order to the marketplace address and e-mails the supplier", async () => {
-    const order = await paidOrder();
+  it("uses the live Mercado Livre address even when one is stored and e-mails the supplier", async () => {
+    const order = await paidOrder({
+      shippingAddressEnc: sealShippingAddress(cipher, {
+        ...address,
+        recipient: "Endereço anterior",
+      }),
+    });
     expect(await processor()(job(order.id))).toBe("forwarded");
 
     expect(readAddress).toHaveBeenCalledWith(
