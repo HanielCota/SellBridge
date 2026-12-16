@@ -163,6 +163,8 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   },
   // What AI descriptions and photos cost per reseller: admins only, behind the tab password.
   { label: "Custos de IA", to: "/admin/custos-ia", permission: "settings.manage", group: "Equipe" },
+  // What changed in SellBridge, read from the entry files each PR adds: admins only.
+  { label: "Novidades", to: "/admin/novidades", permission: "settings.manage", group: "Equipe" },
   {
     label: "Acessos da equipe",
     to: "/admin/equipe",
