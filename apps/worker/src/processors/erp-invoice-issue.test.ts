@@ -369,7 +369,7 @@ describe("erp invoice issue", () => {
   });
 
   it("looks in Bling and issues that old note once the supplier taps Tentar de novo", async () => {
-    const { shipmentId, sku, supplierId } = await scenario();
+    const { shipmentId, sku, supplierId, resellerCpf } = await scenario();
     await stopBefore(shipmentId, BUYER_DOCUMENT_NOT_GIVEN_PROBLEM);
     const bling = fakeBling({ sku });
     await processor(bling)();
@@ -379,6 +379,8 @@ describe("erp invoice issue", () => {
 
     expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", problem: null });
     expect(callsTo(bling, "GET /Api/v3/nfe")).toHaveLength(1);
+    const [contactCall] = callsTo(bling, "POST /Api/v3/contatos");
+    expect(sentBody(contactCall)).toMatchObject({ numeroDocumento: resellerCpf });
   });
 
   it("sends again on its own an old note stopped for an unreadable buyer CPF", async () => {
