@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { listLogsInputSchema, presentLogLine, redactLogLine } from "./mcp-logs";
+import { listLogsInputSchema, presentLogLine, presentLogLines, redactLogLine } from "./mcp-logs";
 
 describe("redactLogLine", () => {
   it("masks e-mails, tokens, documents and addresses inside a JSON line", () => {
@@ -61,6 +61,23 @@ describe("presentLogLine", () => {
 });
 
 describe("list_logs text search", () => {
+  it("matches visible log text after redaction", () => {
+    const rows = [
+      {
+        id: 7,
+        loggedAt: new Date("2026-12-15T12:00:00Z"),
+        service: "worker",
+        level: "error",
+        event: "order.sync_failed",
+        traceId: null,
+        version: "test",
+        line: JSON.stringify({ message: "Timeout while syncing", shippingAddress: "Rua Exemplo" }),
+      },
+    ] as const;
+
+    expect(presentLogLines(rows, "timeout")).toHaveLength(1);
+    expect(presentLogLines(rows, "Rua Exemplo")).toEqual([]);
+  });
   it("refuses a search for an e-mail, a CPF, a phone or a CEP", () => {
     const byEmail = listLogsInputSchema.safeParse({ text: "ana@example.com" });
     const byDocument = listLogsInputSchema.safeParse({ text: "123.456.789-09" });

@@ -5,7 +5,7 @@ import {
   encodeServerLogCursor,
 } from "@/features/admin-problems/server-log-cursor";
 import { serverLogWindow } from "@/features/admin-problems/server-log-window";
-import { type ListLogsInput, presentLogLine } from "./mcp-logs";
+import { type ListLogsInput, presentLogLines } from "./mcp-logs";
 
 /** The "Registros" tab's query, with every line redacted before it leaves. */
 export async function listLogsForClaude(input: ListLogsInput, now: Date) {
@@ -16,12 +16,11 @@ export async function listLogsForClaude(input: ListLogsInput, now: Date) {
     ...(input.level === undefined ? {} : { levels: [input.level] }),
     ...(input.service === undefined ? {} : { service: input.service }),
     ...(input.event === undefined ? {} : { event: input.event }),
-    ...(input.text === undefined ? {} : { text: input.text }),
     ...(input.trace === undefined ? {} : { traceId: input.trace }),
     limit: input.limit,
   });
   return {
-    lines: page.items.map(presentLogLine),
+    lines: presentLogLines(page.items, input.text),
     nextCursor: encodeServerLogCursor(page.nextCursor),
   };
 }

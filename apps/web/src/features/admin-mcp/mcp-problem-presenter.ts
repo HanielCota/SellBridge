@@ -67,8 +67,8 @@ export function presentProblemSummary(problem: ProblemListItem) {
     lastSeenAt: problem.lastSeenAt.toISOString(),
     resolved: problem.resolvedAt !== null,
     resolvedAt: problem.resolvedAt?.toISOString() ?? null,
-    accountName: problem.accountName,
-    storeName: problem.storeName,
+    accountName: problem.accountName === null ? null : safeText(problem.accountName),
+    storeName: problem.storeName === null ? null : safeText(problem.storeName),
   };
 }
 

@@ -45,7 +45,7 @@ export const listLogsInputSchema = z
       })
       .optional()
       .describe(
-        "Part of the line's text. Personal data (e-mail, document, phone, CEP) is refused.",
+        "Part of the redacted text. A page may have no matches and still return a cursor for older lines.",
       ),
     trace: z
       .string()
@@ -116,4 +116,12 @@ export function presentLogLine(row: ServerLogRow) {
     traceId: row.traceId,
     entry: redactLogLine(row.line),
   };
+}
+
+/** Search only the text the connector can return. The cursor still advances through source rows. */
+export function presentLogLines(rows: readonly ServerLogRow[], text: string | undefined) {
+  const lines = rows.map(presentLogLine);
+  if (text === undefined) return lines;
+  const needle = text.toLowerCase();
+  return lines.filter(({ entry }) => JSON.stringify(entry).toLowerCase().includes(needle));
 }

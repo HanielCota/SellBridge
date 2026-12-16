@@ -97,7 +97,11 @@ async function readOrFailPlainly(
   try {
     return await tool.read(input);
   } catch (error) {
-    logger.error("admin_mcp.tool_failed", { tool: tool.name, keyPrefix: caller.keyPrefix, error });
+    logger.error("admin_mcp.tool_failed", {
+      tool: tool.name,
+      keyPrefix: caller.keyPrefix,
+      errorName: error instanceof Error ? error.name : "unknown",
+    });
     return new ToolRefusal("Não deu para ler agora. Tente de novo em instantes.");
   }
 }

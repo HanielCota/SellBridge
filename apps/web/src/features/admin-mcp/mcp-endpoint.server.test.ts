@@ -50,6 +50,17 @@ function storedProblem(): ProblemDetail {
   };
 }
 
+it("redacts sensitive text in display names without removing ordinary names", () => {
+  const detail = presentProblemDetail({
+    ...storedProblem(),
+    accountName: "Loja Teste contato@example.com",
+  });
+
+  expect(detail.accountName).toContain("Loja Teste");
+  expect(detail.accountName).not.toContain("contato@example.com");
+  expect(detail.storeName).toBe("Shopee Teste");
+});
+
 function sources() {
   return {
     problems: {
