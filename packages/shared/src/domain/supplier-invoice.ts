@@ -33,7 +33,7 @@ export const AVAILABLE_INVOICE_MODELS: readonly InvoiceModel[] = ["direct"];
 
 /**
  * The notes a supplier's ERP issues for one parcel:
- * - direct: the sale to the marketplace buyer (model A);
+ * - direct: the sale, made out to the reseller (model A; to the marketplace buyer before 14/12/2026);
  * - on_behalf_shipment: in venda à ordem, the remessa to the buyer, which goes in the box and
  *   cites the reseller's own sale note;
  * - on_behalf_sale: in venda à ordem, the sale to the reseller, which cites the remessa's key.
