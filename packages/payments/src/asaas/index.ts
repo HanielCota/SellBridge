@@ -57,6 +57,7 @@ export {
 } from "./charge-opening.ts";
 export {
   applyAsaasCharge,
+  closeAsaasChargesBesidePaid,
   reconcileAsaasParcel,
   syncAsaasCharge,
   type AsaasSyncResult,
