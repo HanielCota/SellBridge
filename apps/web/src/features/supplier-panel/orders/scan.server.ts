@@ -1,4 +1,4 @@
-import { findSupplierShipmentsByCode } from "@sellbridge/database/repositories";
+import { findSupplierShipmentsByCode, itemPhotos } from "@sellbridge/database/repositories";
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
@@ -12,6 +12,12 @@ export interface ScanResult {
   status: FulfillmentStatus;
   /** Whether the scan moved the parcel, or found it already where this check brings it. */
   moved: boolean;
+  /** What the packer checks the parcel against: the reseller, the buyer and the items with photos. */
+  marketplace: string;
+  shopName: string;
+  resellerName: string;
+  buyerName: string | null;
+  items: { title: string; sku: string; quantity: number; imageUrl: string | null }[];
 }
 
 /**
@@ -33,6 +39,7 @@ export async function scanSupplierShipment(input: SupplierScanInput): Promise<Sc
   if (plan.kind === "refused") {
     throw conflictError(plan.reason);
   }
+  const photos = await itemPhotos(database, [shipment]);
   // One step after the other: each write checks the step before it.
   for (const status of plan.steps) {
     const ships = status === "shipped";
@@ -55,6 +62,16 @@ export async function scanSupplierShipment(input: SupplierScanInput): Promise<Sc
     steps: plan.steps.length,
   });
   return {
+    marketplace: shipment.marketplace,
+    shopName: shipment.shopName,
+    resellerName: shipment.resellerName,
+    buyerName: shipment.buyerName,
+    items: shipment.items.map(({ orderItemId, title, sku, quantity }) => ({
+      title,
+      sku,
+      quantity,
+      imageUrl: photos.get(orderItemId) ?? null,
+    })),
     externalOrderId: shipment.externalOrderId,
     status: plan.steps.at(-1) ?? shipment.status,
     moved: plan.steps.length > 0,
