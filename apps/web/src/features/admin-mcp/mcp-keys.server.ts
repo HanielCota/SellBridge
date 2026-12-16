@@ -27,23 +27,23 @@ export async function issueMcpKey(input: {
   now: Date;
 }): Promise<{ secret: string }> {
   const { userId, request, now } = input;
-  const keys = await listTeamMcpKeys(now);
-  const activeOfAdmin = keys.filter(
-    (key) => key.createdByUserId === userId && key.status === "active",
-  ).length;
-  if (activeOfAdmin >= MAX_ACTIVE_MCP_KEYS_PER_ADMIN) {
+  const generated = generateMcpKeySecret();
+  const created = await createAdminMcpKey(
+    database,
+    {
+      name: request.name.trim(),
+      prefix: generated.prefix,
+      secretHash: generated.secretHash,
+      createdByUserId: userId,
+      expiresAt: mcpKeyExpiration(now),
+    },
+    { maximumActive: MAX_ACTIVE_MCP_KEYS_PER_ADMIN, now },
+  );
+  if (created === null) {
     throw conflictError(
       `Você já tem ${MAX_ACTIVE_MCP_KEYS_PER_ADMIN} chaves ativas. Revogue uma que não usa mais para criar outra.`,
     );
   }
-  const generated = generateMcpKeySecret();
-  const created = await createAdminMcpKey(database, {
-    name: request.name.trim(),
-    prefix: generated.prefix,
-    secretHash: generated.secretHash,
-    createdByUserId: userId,
-    expiresAt: mcpKeyExpiration(now),
-  });
   logger.info("admin_mcp.key_created", { adminMcpKeyId: created.id, keyPrefix: created.prefix });
   return { secret: generated.secret };
 }

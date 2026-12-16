@@ -1,5 +1,5 @@
 import { SELLER_PRODUCT_ACTION_LABELS } from "@/features/seller-products/action-labels";
-import type { AuditEntry } from "@sellbridge/database/repositories";
+import { ASSISTANT_KEY_AUDIT_ACTIONS, type AuditEntry } from "@sellbridge/database/repositories";
 import {
   CUSTOMER_ROLE_LABELS,
   CUSTOMER_ROLES,
@@ -164,10 +164,26 @@ function describeReportExport(details: AuditDetails): string {
   return details?.["names"] === false ? `${withPeriod}, sem os nomes da equipe` : withPeriod;
 }
 
+function describeAssistantKey(entry: DescribedEntry): string | null {
+  const keyName = textDetail(entry.details, "keyName");
+  const named = keyName === null ? "" : ` “${keyName}”`;
+  if (entry.action === ASSISTANT_KEY_AUDIT_ACTIONS.created) {
+    return `Criou a chave de assistente de IA${named}`;
+  }
+  if (entry.action === ASSISTANT_KEY_AUDIT_ACTIONS.revoked) {
+    return `Revogou a chave de assistente de IA${named}`;
+  }
+  return null;
+}
+
 /** Changes to the SellBridge team itself, recorded on the person's account. */
 function describeTeamChange(entry: DescribedEntry): string | null {
   if (entry.action === "team_invite_cancelled") {
     return "Cancelou o convite para a equipe";
+  }
+  const assistantKey = describeAssistantKey(entry);
+  if (assistantKey !== null) {
+    return assistantKey;
   }
   if (entry.action !== "ban_changed" || entry.details?.["team"] !== true) {
     return null;
@@ -219,7 +235,11 @@ export function auditActorLabel(
 
 type SubjectEntry = Pick<AuditEntry, "source" | "action" | "details" | "entityType">;
 
-const TEAM_ACTIONS = new Set(["team_invite_cancelled"]);
+const TEAM_ACTIONS = new Set([
+  "team_invite_cancelled",
+  ASSISTANT_KEY_AUDIT_ACTIONS.created,
+  ASSISTANT_KEY_AUDIT_ACTIONS.revoked,
+]);
 
 /** What the "Sobre" column points at, under its name: "Cliente", "Fornecedor", "Chamado"… */
 export function auditSubjectKind(entry: SubjectEntry): string {

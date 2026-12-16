@@ -1,7 +1,7 @@
 import { notFoundError } from "@sellbridge/shared/errors";
-import { and, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, isNull, lt, or, sql } from "drizzle-orm";
 import type { Database, DatabaseExecutor } from "../client.ts";
-import { adminMcpKeys, adminMcpRateLimits, user } from "../schema/index.ts";
+import { adminAuditEvents, adminMcpKeys, adminMcpRateLimits, user } from "../schema/index.ts";
 
 export interface AdminMcpKeySummary {
   id: string;
@@ -38,18 +38,54 @@ const summaryColumns = {
   createdAt: adminMcpKeys.createdAt,
 };
 
+/** Audit actions for the team's assistant keys, shown in the admin "Auditoria". */
+export const ASSISTANT_KEY_AUDIT_ACTIONS = {
+  created: "assistant_key_created",
+  revoked: "assistant_key_revoked",
+} as const;
+
+/**
+ * Stores a key unless its creator already has `maximumActive` working keys, and records it in the
+ * audit. The count and the insert run under a lock on the creator, so two clicks at once never
+ * both pass the cap. Returns null when the cap is reached.
+ */
 export async function createAdminMcpKey(
-  database: DatabaseExecutor,
+  database: Database,
   key: NewAdminMcpKey,
-): Promise<{ id: string; prefix: string }> {
-  const [created] = await database
-    .insert(adminMcpKeys)
-    .values(key)
-    .returning({ id: adminMcpKeys.id, prefix: adminMcpKeys.prefix });
-  if (created === undefined) {
-    throw new Error("Could not store the admin MCP key");
-  }
-  return created;
+  limits: { maximumActive: number; now: Date },
+): Promise<{ id: string; prefix: string } | null> {
+  return database.transaction(async (transaction) => {
+    await transaction.execute(
+      sql`select pg_advisory_xact_lock(hashtext('admin-mcp-keys'), hashtext(${key.createdByUserId}))`,
+    );
+    const [active] = await transaction
+      .select({ total: count() })
+      .from(adminMcpKeys)
+      .where(
+        and(
+          eq(adminMcpKeys.createdByUserId, key.createdByUserId),
+          isNull(adminMcpKeys.revokedAt),
+          gt(adminMcpKeys.expiresAt, limits.now),
+        ),
+      );
+    if ((active?.total ?? 0) >= limits.maximumActive) {
+      return null;
+    }
+    const [created] = await transaction
+      .insert(adminMcpKeys)
+      .values(key)
+      .returning({ id: adminMcpKeys.id, prefix: adminMcpKeys.prefix });
+    if (created === undefined) {
+      throw new Error("Could not store the admin MCP key");
+    }
+    await transaction.insert(adminAuditEvents).values({
+      adminId: key.createdByUserId,
+      userId: key.createdByUserId,
+      action: ASSISTANT_KEY_AUDIT_ACTIONS.created,
+      details: { team: true, keyName: key.name, keyPrefix: key.prefix },
+    });
+    return created;
+  });
 }
 
 /** Every admin's keys, newest first, revoked and expired ones included. */
@@ -67,14 +103,26 @@ export async function revokeAdminMcpKey(
   database: Database,
   input: { id: string; revokedByUserId: string; now: Date },
 ): Promise<void> {
-  const revoked = await database
-    .update(adminMcpKeys)
-    .set({ revokedAt: input.now, revokedByUserId: input.revokedByUserId })
-    .where(and(eq(adminMcpKeys.id, input.id), isNull(adminMcpKeys.revokedAt)))
-    .returning({ id: adminMcpKeys.id });
-  if (revoked.length === 0) {
-    throw notFoundError("Esta chave não existe ou já foi revogada. Atualize a página.");
-  }
+  await database.transaction(async (transaction) => {
+    const [revoked] = await transaction
+      .update(adminMcpKeys)
+      .set({ revokedAt: input.now, revokedByUserId: input.revokedByUserId })
+      .where(and(eq(adminMcpKeys.id, input.id), isNull(adminMcpKeys.revokedAt)))
+      .returning({
+        createdByUserId: adminMcpKeys.createdByUserId,
+        name: adminMcpKeys.name,
+        prefix: adminMcpKeys.prefix,
+      });
+    if (revoked === undefined) {
+      throw notFoundError("Esta chave não existe ou já foi revogada. Atualize a página.");
+    }
+    await transaction.insert(adminAuditEvents).values({
+      adminId: input.revokedByUserId,
+      userId: revoked.createdByUserId,
+      action: ASSISTANT_KEY_AUDIT_ACTIONS.revoked,
+      details: { team: true, keyName: revoked.name, keyPrefix: revoked.prefix },
+    });
+  });
 }
 
 export interface ActiveAdminMcpKey {
