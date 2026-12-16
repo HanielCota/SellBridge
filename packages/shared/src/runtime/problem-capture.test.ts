@@ -478,6 +478,22 @@ describe("scrubText", () => {
   it("still hides a bare CPF that is not an item id", () => {
     expect(scrubText("comprador 98765432100 recusado")).toBe("comprador [redacted] recusado");
   });
+
+  it("hides formatted phone numbers", () => {
+    const text = "ligar para (11) 98765-4321, +55 21 3456-7890 ou 98765-4321";
+
+    expect(scrubText(text)).toBe("ligar para [redacted], [redacted] ou [redacted]");
+  });
+
+  it("hides a formatted CEP", () => {
+    expect(scrubText("entrega no CEP 01310-100 atrasou")).toBe("entrega no CEP [redacted] atrasou");
+  });
+
+  it("keeps dates, times and ids that look like numbers", () => {
+    const text = "pedido 260612ABC em 2026-12-15T12:30:00Z, item 22912345678";
+
+    expect(scrubText(text)).toBe(text);
+  });
 });
 
 function duplicatePayment(problemKey: string) {

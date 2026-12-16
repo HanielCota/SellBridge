@@ -61,12 +61,16 @@ describe("presentLogLine", () => {
 });
 
 describe("list_logs text search", () => {
-  it("refuses a search for an e-mail or a CPF", () => {
+  it("refuses a search for an e-mail, a CPF, a phone or a CEP", () => {
     const byEmail = listLogsInputSchema.safeParse({ text: "ana@example.com" });
     const byDocument = listLogsInputSchema.safeParse({ text: "123.456.789-09" });
+    const byPhone = listLogsInputSchema.safeParse({ text: "(11) 98765-4321" });
+    const byPostalCode = listLogsInputSchema.safeParse({ text: "01310-100" });
 
     expect(byEmail.success).toBe(false);
     expect(byDocument.success).toBe(false);
+    expect(byPhone.success).toBe(false);
+    expect(byPostalCode.success).toBe(false);
   });
 
   it("accepts a search for an ordinary word", () => {

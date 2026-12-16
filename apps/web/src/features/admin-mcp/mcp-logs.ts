@@ -39,10 +39,11 @@ export const listLogsInputSchema = z.object({
     .min(1)
     .max(200)
     .refine((text) => scrubText(text) === text, {
-      message: "Não dá para buscar dado pessoal (e-mail, CPF, telefone ou chave) nos registros.",
+      message:
+        "Não dá para buscar dado pessoal (e-mail, CPF, CNPJ, telefone, CEP ou chave) nos registros.",
     })
     .optional()
-    .describe("Part of the line's text. Personal data (e-mail, document, phone) is refused."),
+    .describe("Part of the line's text. Personal data (e-mail, document, phone, CEP) is refused."),
   trace: z
     .string()
     .regex(/^[0-9a-f]{16}$/)

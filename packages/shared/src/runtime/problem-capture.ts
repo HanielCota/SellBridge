@@ -170,6 +170,12 @@ const SCRUBBERS: readonly { pattern: RegExp; replace: (match: string) => string 
     replace: () => REDACTED,
   },
   { pattern: /\b[\w-]{32,}\b/g, replace: (match) => (isUuid(match) ? match : REDACTED) },
+  // Only written with the dash, as people type them: bare digit runs are ids and order numbers.
+  {
+    pattern: /(?:\+55\s?)?(?:(?:\(\d{2}\)|\b\d{2})[\s-]?)?\b\d{4,5}-\d{4}\b/g,
+    replace: () => REDACTED,
+  },
+  { pattern: /\b\d{5}-\d{3}\b/g, replace: () => REDACTED },
 ];
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -178,7 +184,7 @@ function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value);
 }
 
-/** Removes e-mails, CPF/CNPJ, tokens and URL query strings from free text. */
+/** Removes e-mails, CPF/CNPJ, formatted phones and CEPs, tokens and URL query strings from free text. */
 export function scrubText(text: string): string {
   let scrubbed = text;
   for (const scrubber of SCRUBBERS) {
