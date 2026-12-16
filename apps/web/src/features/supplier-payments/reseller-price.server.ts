@@ -7,7 +7,7 @@ import {
 } from "@sellbridge/shared/payer-fee";
 import type { OrderSupplierParcel } from "@sellbridge/database/repositories";
 import { asaasContext, ownStockSupplierIds, receivingAccountsOf } from "./asaas.server";
-import { parcelsPayerFeeCents } from "./reseller-order-fee";
+import { itemsWithParcelFee, parcelsPayerFeeCents } from "./reseller-order-fee";
 
 /**
  * The payment fee rates of the account a supplier receives in now: its Asaas account's own table,
@@ -75,24 +75,18 @@ interface PricedOrder<Item> {
 }
 
 /**
- * One order as the reseller sees it: each line's unit cost with the payment fee inside, and the
- * fee its suppliers' parcels carry, the charged one once paid, else what the payment would ask
- * now. The money a screen counts from it then matches the payment card.
+ * One order as the reseller sees it: each line's unit cost with its share of its parcel's payment
+ * fee, and the fee the parcels carry, the charged one once paid, else what the payment would ask
+ * now. The lines and the money a screen counts from it then match the payment card.
  */
 export async function resellerOrderView<
   Item extends { supplierId: string | null; unitCostCents: number },
 >(order: PricedOrder<Item>): Promise<{ items: Item[]; payerFeeCents: number }> {
-  const supplierIds = [
-    ...order.supplierParcels.map((parcel) => parcel.supplierId),
-    ...order.items.flatMap((item) => (item.supplierId === null ? [] : [item.supplierId])),
-  ];
-  const priceOf = await resellerPricing(supplierIds);
-  const items = order.items.map((item) =>
-    item.supplierId === null
-      ? item
-      : { ...item, unitCostCents: priceOf(item.supplierId, item.unitCostCents) },
-  );
-  return { items, payerFeeCents: parcelsPayerFeeCents(order.supplierParcels, priceOf) };
+  const priceOf = await resellerPricing(order.supplierParcels.map((parcel) => parcel.supplierId));
+  return {
+    items: itemsWithParcelFee(order.items, order.supplierParcels, priceOf),
+    payerFeeCents: parcelsPayerFeeCents(order.supplierParcels, priceOf),
+  };
 }
 
 /** The same rows with each supplier cost replaced by the price the reseller pays for it. */
