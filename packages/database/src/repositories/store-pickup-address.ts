@@ -1,4 +1,4 @@
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   storePickupAddressContent,
   type StorePickupAddressNotice,
@@ -421,6 +421,7 @@ export async function findPickupAddressStoresForBell(
         inArray(storePickupAddressChecks.result, [...ACTION_NEEDED_RESULTS]),
       ),
     )
+    .orderBy(desc(storePickupAddressChecks.checkedAt), asc(storeConnections.id))
     .limit(limit);
   return rows.flatMap(({ marketplace, ...row }) =>
     marketplace === "shopee" || marketplace === "mercado_livre" ? [{ ...row, marketplace }] : [],

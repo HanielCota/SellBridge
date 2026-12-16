@@ -235,4 +235,20 @@ describe("pickup address checks", () => {
     );
     expect(ready.map((store) => store.storeConnectionId)).not.toContain(storeId);
   });
+
+  it("rings the bell for the most recent checks first when there are more than it shows", async () => {
+    const olderStore = await createStore("shopee");
+    const newerStore = await createStore("shopee");
+    const check = { supplierId: supplier.supplierId, applied: false, result: "missing" as const };
+    await recordPickupAddressCheck(database, {
+      ...check,
+      storeConnectionId: olderStore,
+      now: before,
+    });
+    await recordPickupAddressCheck(database, { ...check, storeConnectionId: newerStore, now });
+
+    const shown = await findPickupAddressStoresForBell(database, tenants.tenantA, 1);
+
+    expect(shown.map((store) => store.storeConnectionId)).toEqual([newerStore]);
+  });
 });
