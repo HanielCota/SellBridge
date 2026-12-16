@@ -307,14 +307,17 @@ export async function deleteUnpaidCharges(
       continue;
     }
     try {
-      if (!(await client.deleteCharge(charge.id))) {
+      const removed = await client.deleteCharge(charge.id);
+      if (!removed) {
         throw new AsaasError("Asaas did not confirm charge removal", { status: null });
       }
     } catch (error) {
       // A webhook and the reconciler can both try to remove the same charge.
-      if (!isAsaasError(error) || error.status !== 404) {
-        throw error;
+      if (isAsaasError(error) && error.status === 404) {
+        logger.info("asaas.charge_already_removed", { chargeId: charge.id });
+        continue;
       }
+      throw error;
     }
   }
 }
@@ -333,7 +336,10 @@ export async function closeAsaasChargesBesidePaid(
   }
   await withAsaasAccount(context, input.account, async (client) => {
     const charges = await client.findCharges(input.payment.id);
-    if (!chargesWithMoneyTaken(charges).some((charge) => charge.id === providerPaymentId)) {
+    const paidCharge = chargesWithMoneyTaken(charges).some(
+      (charge) => charge.id === providerPaymentId,
+    );
+    if (!paidCharge) {
       return;
     }
     await deleteUnpaidCharges(client, charges);
