@@ -16,7 +16,6 @@ import {
 import type { forwardOrderFn } from "@/features/fulfillment/fulfillment.functions";
 import { marketplaceAddressNote } from "@/features/fulfillment/marketplace-address-note";
 import { payLaterSentence } from "@/features/orders/order-next-step";
-import { saleMoneySentence } from "@/features/orders/sale-money-note";
 import {
   AddressCheck,
   FORWARD_FIELD_ID_PREFIX,
@@ -237,7 +236,6 @@ function SendCheck({ detail, state }: { detail: Detail; state: ForwardState }) {
       <PreparationExplanation
         ownsItems={hasOwnItems(detail)}
         payLater={payLaterSentence(detail.items)}
-        saleMoney={saleMoneySentence(detail.order.marketplace)}
       />
     </div>
   );
@@ -251,7 +249,7 @@ function NotesField({ state, ownsItems }: { state: ForwardState; ownsItems: bool
       label={
         ownsItems ? "Instruções de envio (opcional)" : "Instruções para o fornecedor (opcional)"
       }
-      placeholder="Ex.: embalar para presente"
+      placeholder="Ex.: conferir o tamanho antes de embalar"
       value={state.notes}
       // Pointed out when leaving the field or sending: a long order number looks like a phone
       // until it is typed in full.
@@ -287,28 +285,23 @@ function ForwardButton({
   );
 }
 
-/** What happens after the click, money first: forwarding is free, the payment comes next. */
+/** One line on the money: what the reseller pays and when the supplier gets it. */
 function PreparationExplanation({
   ownsItems,
   payLater,
-  saleMoney,
 }: {
   ownsItems: boolean;
   payLater: string | null;
-  saleMoney: string;
 }) {
-  const split = ownsItems
-    ? "Você prepara e envia seus produtos; cada fornecedor recebe apenas os itens dele."
-    : "Cada fornecedor recebe só os itens dele e vê o pedido no painel. Se ainda não tiver painel, aparece aqui o link para você mandar a ele.";
-  return (
-    <div className="space-y-1 text-sm">
-      {payLater === null ? null : (
-        <p className="font-medium">
-          {payLater} O dinheiro fica guardado e só vai para o fornecedor depois da entrega.
-        </p>
-      )}
-      <p>{saleMoney}</p>
-      <p className="text-xs text-muted-foreground">{split}</p>
-    </div>
-  );
+  if (payLater !== null) {
+    return (
+      <p className="text-sm font-medium">
+        {payLater} O dinheiro só vai para o fornecedor depois da entrega.
+      </p>
+    );
+  }
+  if (ownsItems) {
+    return <p className="text-sm">Você prepara e envia seus produtos.</p>;
+  }
+  return null;
 }
