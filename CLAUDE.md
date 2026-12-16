@@ -38,6 +38,11 @@ Vale para código novo ou alterado; código antigo não é reescrito só por iss
 - O nome do teste descreve o comportamento correto, não o bug (ex.: `keeps the price floor when the fee changes`).
 - Teste e correção vão no mesmo commit (`fix: ...`). Se não der para testar automaticamente, dizer o motivo no resumo final.
 
+## Novidades (admin tab)
+
+- Each PR that changes what an admin, supplier, or reseller sees adds a new entry in `apps/web/src/features/admin-news/entries/`. Use a `YYYY-MM-DD-topic.json` file with `{ "date": "YYYY-MM-DD", "text": "..." }`, the PR date, and one or two plain Brazilian Portuguese sentences (for example, "Agora dá para desfazer a exclusão de um anúncio por 30 segundos.").
+- Add one file per PR. Keep entries from other PRs intact. Internal changes such as refactors, tests, and dependency updates do not need an entry.
+
 ## Git
 
 - Commits e pull requests atômicos, em inglês, no padrão Conventional Commits.
