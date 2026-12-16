@@ -5,9 +5,10 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { payerFeeRatesOf } from "./account-fees.ts";
 import type { AsaasContext } from "./context.ts";
 
-const asaas = { pixFee: 0.99, answers: true };
+const asaas = { pixFee: 0.99, answers: true, calls: 0 };
 
 async function fakeAsaas(): Promise<Response> {
+  asaas.calls += 1;
   if (!asaas.answers) {
     return new Response("{}", { status: 503, headers: { "content-type": "application/json" } });
   }
@@ -63,11 +64,14 @@ function newAccount(): SupplierPaymentAccount {
 const NOW = new Date("2026-12-15T12:00:00Z");
 const FOURTEEN_MINUTES_LATER = new Date("2026-12-15T12:14:00Z");
 const SIXTEEN_MINUTES_LATER = new Date("2026-12-15T12:16:00Z");
+const HALF_A_MINUTE_LATER = new Date("2026-12-15T12:00:30Z");
+const TWO_MINUTES_LATER = new Date("2026-12-15T12:02:00Z");
 
 describe("payerFeeRatesOf", () => {
   beforeEach(() => {
     asaas.pixFee = 0.99;
     asaas.answers = true;
+    asaas.calls = 0;
   });
 
   test("keeps the account's rates for a few minutes", async () => {
@@ -97,5 +101,29 @@ describe("payerFeeRatesOf", () => {
     const rates = await payerFeeRatesOf(context, account, NOW);
 
     expect(rates).toEqual(STANDARD_ASAAS_FEE_RATES);
+  });
+
+  test("does not ask Asaas again for a minute after it did not answer", async () => {
+    const account = newAccount();
+    asaas.answers = false;
+    await payerFeeRatesOf(context, account, NOW);
+    const callsAfterFailure = asaas.calls;
+    asaas.answers = true;
+
+    const rates = await payerFeeRatesOf(context, account, HALF_A_MINUTE_LATER);
+
+    expect(rates).toEqual(STANDARD_ASAAS_FEE_RATES);
+    expect(asaas.calls).toBe(callsAfterFailure);
+  });
+
+  test("asks Asaas again once the minute after a failure passed", async () => {
+    const account = newAccount();
+    asaas.answers = false;
+    await payerFeeRatesOf(context, account, NOW);
+    asaas.answers = true;
+
+    const rates = await payerFeeRatesOf(context, account, TWO_MINUTES_LATER);
+
+    expect(rates.pixFixedCents).toBe(99);
   });
 });

@@ -67,22 +67,24 @@ export function feeRatesFromAsaas(fees: AsaasAccountFees, now: Date): PaymentFee
 }
 
 const CACHE_TTL_IN_MS = 15 * 60 * 1000;
+/** After Asaas fails, the standard rates are kept this long, so each screen does not wait on it again. */
+const FAILURE_CACHE_TTL_IN_MS = 60 * 1000;
 const CACHE_MAX_ACCOUNTS = 500;
 const cachedRates = new Map<string, { rates: PaymentFeeRates; expiresAt: number }>();
 
-function remember(accountId: string, rates: PaymentFeeRates, now: Date): void {
+function remember(accountId: string, rates: PaymentFeeRates, expiresAt: number): void {
   if (cachedRates.size >= CACHE_MAX_ACCOUNTS) {
     const oldest = cachedRates.keys().next();
     if (oldest.done !== true) {
       cachedRates.delete(oldest.value);
     }
   }
-  cachedRates.set(accountId, { rates, expiresAt: now.getTime() + CACHE_TTL_IN_MS });
+  cachedRates.set(accountId, { rates, expiresAt });
 }
 
 /**
  * The supplier account's fee rates, read from Asaas and kept for 15 minutes. When Asaas does not
- * answer, the standard prices: the reseller then pays a little more, never the supplier.
+ * answer, the standard prices for a minute: the reseller then pays a little more, never the supplier.
  */
 export async function payerFeeRatesOf(
   context: AsaasContext,
@@ -96,13 +98,14 @@ export async function payerFeeRatesOf(
   try {
     const fees = await withAsaasAccount(context, account, async (client) => client.accountFees());
     const rates = feeRatesFromAsaas(fees, now);
-    remember(account.id, rates, now);
+    remember(account.id, rates, now.getTime() + CACHE_TTL_IN_MS);
     return rates;
   } catch (error) {
     logger.warn("asaas.account_fees_unavailable", {
       supplierId: account.supplierId,
       reason: error instanceof Error ? error.name : "unknown",
     });
+    remember(account.id, STANDARD_ASAAS_FEE_RATES, now.getTime() + FAILURE_CACHE_TTL_IN_MS);
     return STANDARD_ASAAS_FEE_RATES;
   }
 }
