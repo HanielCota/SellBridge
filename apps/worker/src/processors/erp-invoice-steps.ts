@@ -1,5 +1,7 @@
 import type { Database } from "@sellbridge/database";
 import {
+  BUYER_DOCUMENT_NOT_GIVEN_PROBLEM,
+  BUYER_DOCUMENT_UNREADABLE_PROBLEM,
   markShipmentInvoiceAuthorized,
   markShipmentInvoiceCancelled,
   markShipmentInvoiceSent,
@@ -63,8 +65,6 @@ interface InvoicePlan {
 
 const NO_FISCAL_PROFILE =
   "Preencha os dados fiscais da empresa em Marca (CNPJ, endereço e padrões da nota) e peça para tentar de novo.";
-const NO_BUYER_DOCUMENT =
-  "O canal de venda não informou o CPF ou CNPJ do comprador. Emita esta nota direto no Bling.";
 const STUCK_IN_BLING =
   "A nota ficou no Bling sem ir para a SEFAZ. Abra a nota no Bling e envie por lá.";
 const NO_ANSWER_FROM_SEFAZ =
@@ -127,16 +127,14 @@ export async function buyerBilling(
   try {
     const billing = await dependencies.readBuyerBilling(work);
     if (billing === null) {
-      throw new InvoiceStopError(NO_BUYER_DOCUMENT);
+      throw new InvoiceStopError(BUYER_DOCUMENT_NOT_GIVEN_PROBLEM);
     }
     return billing;
   } catch (error) {
     if (error instanceof InvoiceStopError || isRetryableError(error)) {
       throw error;
     }
-    throw new InvoiceStopError(
-      "Não deu para ler o CPF ou CNPJ do comprador no canal de venda. Confira se a loja do revendedor está conectada e peça para tentar de novo.",
-    );
+    throw new InvoiceStopError(BUYER_DOCUMENT_UNREADABLE_PROBLEM);
   }
 }
 

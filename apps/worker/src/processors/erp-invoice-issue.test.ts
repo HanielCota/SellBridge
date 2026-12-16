@@ -1,7 +1,11 @@
 import { schema } from "@sellbridge/database";
 import {
+  BUYER_DOCUMENT_NOT_GIVEN_PROBLEM,
+  BUYER_DOCUMENT_UNREADABLE_PROBLEM,
   queueNewShipmentInvoices,
+  READY_AFTER_CHECKING_BLING_PROBLEM,
   requeueNotesAwaitingReseller,
+  retrySupplierShipmentInvoice,
   upsertErpConnection,
 } from "@sellbridge/database/repositories";
 import { createInvoiceScenario } from "@sellbridge/database/testing/shipment-invoice";
@@ -220,6 +224,14 @@ async function invoiceOf(shipmentId: string) {
   return row;
 }
 
+async function stopBefore(shipmentId: string, problem: string): Promise<void> {
+  await queueNewShipmentInvoices(database);
+  await database
+    .update(schema.shipmentInvoices)
+    .set({ status: "attention", problem })
+    .where(eq(schema.shipmentInvoices.shipmentId, shipmentId));
+}
+
 /** What the change of 15/12/2026 left on a note stopped for the buyer's missing CPF. */
 async function markIssuedByHandBefore(shipmentId: string): Promise<void> {
   await queueNewShipmentInvoices(database);
@@ -339,6 +351,45 @@ describe("erp invoice issue", () => {
       status: "attention",
       problem: RESELLER_REGISTRATION_MISSING_PROBLEM,
     });
+  });
+
+  it("waits for the supplier on an old note whose stop said to issue it by hand", async () => {
+    const { shipmentId, sku } = await scenario();
+    await stopBefore(shipmentId, BUYER_DOCUMENT_NOT_GIVEN_PROBLEM);
+    const bling = fakeBling({ sku });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({
+      status: "attention",
+      problem: READY_AFTER_CHECKING_BLING_PROBLEM,
+      checkErpBeforeIssuing: true,
+    });
+    expect(bling).not.toHaveBeenCalled();
+  });
+
+  it("looks in Bling and issues that old note once the supplier taps Tentar de novo", async () => {
+    const { shipmentId, sku, supplierId } = await scenario();
+    await stopBefore(shipmentId, BUYER_DOCUMENT_NOT_GIVEN_PROBLEM);
+    const bling = fakeBling({ sku });
+    await processor(bling)();
+
+    await retrySupplierShipmentInvoice(database, { supplierId, shipmentId });
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", problem: null });
+    expect(callsTo(bling, "GET /Api/v3/nfe")).toHaveLength(1);
+  });
+
+  it("sends again on its own an old note stopped for an unreadable buyer CPF", async () => {
+    const { shipmentId, sku } = await scenario();
+    await stopBefore(shipmentId, BUYER_DOCUMENT_UNREADABLE_PROBLEM);
+    const bling = fakeBling({ sku });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", problem: null });
+    expect(callsTo(bling, "GET /Api/v3/nfe")).toHaveLength(1);
   });
 
   it("takes over the note the supplier issued by hand for an order stopped before", async () => {

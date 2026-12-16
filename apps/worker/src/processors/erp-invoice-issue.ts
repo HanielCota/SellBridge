@@ -5,6 +5,7 @@ import {
   markShipmentInvoiceAttention,
   queueNewShipmentInvoices,
   queueOnBehalfInvoices,
+  releaseNotesStoppedForBuyerDocument,
   requeueNotesAwaitingReseller,
   scheduleShipmentInvoiceRetry,
   type ShipmentInvoiceWork,
@@ -210,7 +211,8 @@ export function createErpInvoiceProcessor(dependencies: ErpInvoiceDependencies) 
     const queued =
       (await queueNewShipmentInvoices(dependencies.database)) +
       (await queueOnBehalfInvoices(dependencies.database)) +
-      (await requeueNotesAwaitingReseller(dependencies.database));
+      (await requeueNotesAwaitingReseller(dependencies.database)) +
+      (await releaseNotesStoppedForBuyerDocument(dependencies.database));
     const now = dependencies.now?.() ?? new Date();
     const ids = await claimDueShipmentInvoices(dependencies.database, {
       now,
