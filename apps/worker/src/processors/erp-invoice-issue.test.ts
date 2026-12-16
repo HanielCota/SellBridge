@@ -7,7 +7,10 @@ import {
   requeueNotesAwaitingReseller,
   upsertErpConnection,
 } from "@sellbridge/database/repositories";
-import { createInvoiceScenario } from "@sellbridge/database/testing/shipment-invoice";
+import {
+  createInvoiceScenario,
+  TEST_INVOICE_ADDRESS,
+} from "@sellbridge/database/testing/shipment-invoice";
 import type { BuyerBilling } from "@sellbridge/marketplaces";
 import { problemsLoggedBy } from "@sellbridge/shared/problem-capture-testing";
 import {
@@ -283,6 +286,24 @@ async function stopBefore(shipmentId: string, problem: string): Promise<void> {
     .where(eq(schema.shipmentInvoices.shipmentId, shipmentId));
 }
 
+/** A Shopee shop of a CPF seller: no buyer name, and the parcel's recipient masked. */
+async function hideBuyerName(orderId: string, shipmentId: string): Promise<void> {
+  await database
+    .update(schema.orders)
+    .set({ buyerName: null })
+    .where(eq(schema.orders.id, orderId));
+  const [parcel] = await database
+    .select({ address: schema.orderShipments.address })
+    .from(schema.orderShipments)
+    .where(eq(schema.orderShipments.id, shipmentId));
+  await database
+    .update(schema.orderShipments)
+    .set({
+      address: { ...(parcel?.address ?? TEST_INVOICE_ADDRESS), recipient: "Comprador Shopee" },
+    })
+    .where(eq(schema.orderShipments.id, shipmentId));
+}
+
 /** What the change of 15/12/2026 left on a note stopped for the buyer's missing CPF. */
 async function markIssuedByHandBefore(shipmentId: string): Promise<void> {
   await queueNewShipmentInvoices(database);
@@ -472,6 +493,49 @@ describe("erp invoice issue", () => {
       sku,
       notesSince: [
         { id: 778, situacao: 5, nome: "João Souza", itens: [{ codigo: sku, quantidade: 2 }] },
+      ],
+    });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", erpInvoiceId: 900 });
+  });
+
+  it("waits for the supplier instead of issuing when the buyer's name was hidden and a note to another name matches", async () => {
+    const { shipmentId, orderId, sku } = await scenario({ marketplace: "shopee" });
+    await hideBuyerName(orderId, shipmentId);
+    await stopBefore(shipmentId, BUYER_DOCUMENT_NOT_GIVEN_PROBLEM);
+    const bling = fakeBling({
+      sku,
+      notesSince: [
+        {
+          id: 778,
+          situacao: 5,
+          nome: "Maria Silva",
+          valorNota: 99.8,
+          itens: [{ codigo: sku, quantidade: 2 }],
+        },
+      ],
+    });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({
+      status: "attention",
+      problem: ERP_NOTE_UNCONFIRMED_PROBLEM,
+      erpInvoiceId: null,
+    });
+    expect(callsTo(bling, "POST /Api/v3/pedidos/vendas")).toHaveLength(0);
+  });
+
+  it("issues to the reseller when the buyer's name was hidden and no note matches", async () => {
+    const { shipmentId, orderId, sku } = await scenario({ marketplace: "shopee" });
+    await hideBuyerName(orderId, shipmentId);
+    await stopBefore(shipmentId, BUYER_DOCUMENT_NOT_GIVEN_PROBLEM);
+    const bling = fakeBling({
+      sku,
+      notesSince: [
+        { id: 778, situacao: 5, nome: "João Souza", itens: [{ codigo: "outro", quantidade: 1 }] },
       ],
     });
 

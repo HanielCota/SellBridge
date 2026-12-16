@@ -512,30 +512,42 @@ export const UNSENT_NOTE_IN_ERP_PROBLEM =
 const SEVERAL_STANDING_NOTES_PROBLEM =
   "Há mais de uma nota ativa para este pedido no Bling. Confira as notas antes de tentar de novo.";
 
-/** The buyer's names on this order: as the sales channel sent it and as on the label. */
+/** What Shopee puts as the recipient when it hides the buyer's name (as the orders reader does). */
+const HIDDEN_SHOPEE_BUYER_NAME = comparableName("Comprador Shopee");
+
+function isRealName(name: string | null): name is string {
+  if (name === null) {
+    return false;
+  }
+  const comparable = comparableName(name);
+  return comparable !== "" && !comparable.includes("*") && comparable !== HIDDEN_SHOPEE_BUYER_NAME;
+}
+
+/** The buyer's names on this order, as the sales channel sent it and as on the label, if real. */
 function buyerNames(work: ShipmentInvoiceWork): string[] {
-  return [work.buyerName ?? "", work.address.recipient];
+  return [work.buyerName, work.address.recipient].filter(isRealName);
+}
+
+/** Whether the sales channel sent the buyer's name; Shopee hides it from shops of CPF sellers. */
+function isBuyerNameKnown(work: ShipmentInvoiceWork): boolean {
+  return isRealName(work.buyerName);
 }
 
 /**
  * An old note issued by hand may name the buyer, as notes did before 14/12/2026, with a CPF the
- * SellBridge never had; any other note must carry the reseller's CPF.
+ * SellBridge never had; when the channel hid the buyer's name it may name whoever the label
+ * showed. A note naming the reseller must carry the reseller's CPF.
  */
 function requireOldNoteRecipient(
   invoice: BlingInvoice,
   work: ShipmentInvoiceWork,
   recipient: InvoiceRecipient,
 ): void {
-  const names = new Set(
-    buyerNames(work)
-      .map(comparableName)
-      .filter((name) => name !== ""),
-  );
-  const named =
-    invoice.recipientName !== null &&
-    invoice.recipientName !== undefined &&
-    names.has(comparableName(invoice.recipientName));
-  if (named) {
+  const noteName = comparableName(invoice.recipientName ?? "");
+  const namesBuyer = noteName !== "" && buyerNames(work).map(comparableName).includes(noteName);
+  const namesReseller = noteName === comparableName(recipient.name);
+  const fromLabel = !isBuyerNameKnown(work) && !namesReseller;
+  if (namesBuyer || fromLabel) {
     return;
   }
   requireResellerDocument(invoice, recipient.cpf);
@@ -596,6 +608,7 @@ async function takeOverMatchingNote(
     client: dependencies.client,
     work,
     names: [...buyerNames(work), recipient.name],
+    buyerNameKnown: isBuyerNameKnown(work),
   });
   if (found.kind === "none") {
     return false;

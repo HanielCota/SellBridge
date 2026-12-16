@@ -14,17 +14,25 @@ import { blingInvoiceOutcome } from "@sellbridge/shared/supplier-invoice";
 /** Five pages of Bling notes since the order: more than that and the search gives up. */
 export const MAX_HAND_ISSUED_SEARCH_PAGES = 5;
 
+/**
+ * Without the buyer's name every note since the order is opened one by one: past this many the
+ * search gives up rather than call Bling for each.
+ */
+export const MAX_UNNAMED_NOTES_CHECKED = 100;
+
 /** What the search found in the supplier's Bling for an order whose note it may have issued. */
 export type HandIssuedNoteSearch =
   | { readonly kind: "none" }
   | { readonly kind: "standing"; readonly invoiceId: number; readonly invoice: BlingInvoice }
   | { readonly kind: "several_standing" }
   | { readonly kind: "unsent" }
-  | { readonly kind: "too_many_notes" };
+  | { readonly kind: "unsure" };
 
 interface MatchedNote {
   readonly id: number;
   readonly invoice: BlingInvoice;
+  /** It names someone else, so it may be this order's note or another sale of the same goods. */
+  readonly uncertain: boolean;
 }
 
 /** Same name whatever the case, accents or extra spaces: "JOSÉ  silva" is "jose silva". */
@@ -72,11 +80,11 @@ export function isNoteOfOrder(work: ShipmentInvoiceWork, invoice: BlingInvoice):
 }
 
 function decide(matches: readonly MatchedNote[]): HandIssuedNoteSearch {
-  const outcomes = matches.map((match) => ({
-    ...match,
-    outcome: blingInvoiceOutcome(match.invoice.situacao),
-  }));
-  const standing = outcomes.filter(
+  const outcomes = matches
+    .map((match) => ({ ...match, outcome: blingInvoiceOutcome(match.invoice.situacao) }))
+    .filter((match) => match.outcome !== "cancelled");
+  const full = outcomes.filter((match) => !match.uncertain);
+  const standing = full.filter(
     (match) => match.outcome === "authorized" || match.outcome === "waiting",
   );
   if (standing.length > 1) {
@@ -86,10 +94,31 @@ function decide(matches: readonly MatchedNote[]): HandIssuedNoteSearch {
   if (only !== undefined) {
     return { kind: "standing", invoiceId: only.id, invoice: only.invoice };
   }
-  const unsent = outcomes.some(
-    (match) => match.outcome === "editable" || match.outcome === "refused",
-  );
-  return unsent ? { kind: "unsent" } : { kind: "none" };
+  const unsent = full.some((match) => match.outcome === "editable" || match.outcome === "refused");
+  if (unsent) {
+    return { kind: "unsent" };
+  }
+  return outcomes.length > 0 ? { kind: "unsure" } : { kind: "none" };
+}
+
+/**
+ * A note naming the buyer or the reseller is this order's when its products or its total agree.
+ * Without the buyer's name a note to anyone else that agrees is uncertain: it may be another sale
+ * of the same goods, so the supplier settles it in Bling instead of the job adopting or issuing.
+ */
+function matchOf(
+  input: HandIssuedNoteSearchInput,
+  named: boolean,
+  id: number,
+  invoice: BlingInvoice,
+): MatchedNote | null {
+  if (!isNoteOfOrder(input.work, invoice)) {
+    return null;
+  }
+  if (named) {
+    return { id, invoice, uncertain: false };
+  }
+  return input.buyerNameKnown ? null : { id, invoice, uncertain: true };
 }
 
 async function matchesOnPage(
@@ -100,15 +129,18 @@ async function matchesOnPage(
   const matches: MatchedNote[] = [];
   for (const listed of page) {
     const named = listed.recipientName !== null && names.has(comparableName(listed.recipientName));
-    if (named) {
+    if (named || !input.buyerNameKnown) {
       const invoice = await input.client.getInvoice(listed.id);
-      const taken = await isErpInvoiceTakenByAnotherNote(input.database, {
-        supplierId: input.work.supplierId,
-        erpInvoiceId: listed.id,
-        exceptInvoiceId: input.work.id,
-      });
-      if (!taken && isNoteOfOrder(input.work, invoice)) {
-        matches.push({ id: listed.id, invoice });
+      const match = matchOf(input, named, listed.id, invoice);
+      const taken =
+        match !== null &&
+        (await isErpInvoiceTakenByAnotherNote(input.database, {
+          supplierId: input.work.supplierId,
+          erpInvoiceId: listed.id,
+          exceptInvoiceId: input.work.id,
+        }));
+      if (match !== null && !taken) {
+        matches.push(match);
       }
     }
   }
@@ -121,23 +153,32 @@ export interface HandIssuedNoteSearchInput {
   readonly work: ShipmentInvoiceWork;
   /** Whom a note issued by hand may name: the buyer (as on the order and the label) or the reseller. */
   readonly names: readonly string[];
+  /**
+   * False when the sales channel hid the buyer's name (Shopee shops of CPF sellers): the supplier
+   * issued from the label, so a note to any name may be this order's.
+   */
+  readonly buyerNameKnown: boolean;
 }
 
 /**
  * Looks in the supplier's Bling, among the outgoing notes issued since the day of the order, for
- * one of this order that names the buyer or the reseller, even without the order number.
+ * one of this order that names the buyer or the reseller, even without the order number. When the
+ * buyer's name is hidden it looks at every note instead, by products and total.
  */
 export async function searchNoteIssuedByHand(
   input: HandIssuedNoteSearchInput,
 ): Promise<HandIssuedNoteSearch> {
   const since = `${brazilDay(input.work.orderedAt)} 00:00:00`;
+  const pages = input.buyerNameKnown
+    ? MAX_HAND_ISSUED_SEARCH_PAGES
+    : MAX_UNNAMED_NOTES_CHECKED / BLING_INVOICE_PAGE_SIZE;
   const matches: MatchedNote[] = [];
-  for (let page = 1; page <= MAX_HAND_ISSUED_SEARCH_PAGES; page += 1) {
+  for (let page = 1; page <= pages; page += 1) {
     const notes = await input.client.listOutgoingInvoicesSince(since, page);
     matches.push(...(await matchesOnPage(input, notes)));
     if (notes.length < BLING_INVOICE_PAGE_SIZE) {
       return decide(matches);
     }
   }
-  return { kind: "too_many_notes" };
+  return { kind: "unsure" };
 }
