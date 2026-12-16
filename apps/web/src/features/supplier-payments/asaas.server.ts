@@ -3,6 +3,7 @@ import {
   findSupplierPaymentAccount,
   findSupplierPaymentChoice,
   getNewSupplierRule,
+  listOwnStockSupplierIds,
   type SupplierPaymentAccount,
 } from "@sellbridge/database/repositories";
 import { asaasSettingsFrom, type AsaasContext } from "@sellbridge/payments/asaas";
@@ -72,6 +73,11 @@ export interface ReceivingAccounts {
   readonly confirmedDeliveries: number;
   /** Where a new payment to this supplier goes now, or why it cannot be paid here. */
   readonly receiving: ReceivingProvider;
+}
+
+/** The suppliers that are a store's own stock: they receive no payment at all. */
+export async function ownStockSupplierIds(supplierIds: readonly string[]): Promise<Set<string>> {
+  return listOwnStockSupplierIds(database, supplierIds);
 }
 
 /** Both of the supplier's accounts, its choice and the admin rule, read at once. */

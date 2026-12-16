@@ -104,6 +104,8 @@ async function selectSupplierParcels(
       select sp.supplier_id, sum(i.unit_cost_cents::bigint * i.quantity) as amount
       from order_items i
       join supplier_products sp on sp.id = i.supplier_product_id
+      -- The store's own stock is never paid for: it has no payment fee.
+      join suppliers su on su.id = sp.supplier_id and su.catalog_kind = 'supplier'
       where i.order_id = ${orderId} and i.tenant_id = ${tenantId}
       group by sp.supplier_id
     ) parcel

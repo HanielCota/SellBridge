@@ -11,6 +11,7 @@ vi.mock("@/lib/server/database", () => ({ database: {} }));
 // Suppliers here receive on Mercado Pago: no payment fee goes on top of their costs.
 vi.mock("@/features/supplier-payments/asaas.server", () => ({
   asaasContext: () => null,
+  ownStockSupplierIds: async () => new Set<string>(),
   receivingAccountsOf: async () => ({ receiving: { provider: "mercado_pago" }, asaas: null }),
 }));
 vi.mock("@sellbridge/database/repositories", () => mocks);

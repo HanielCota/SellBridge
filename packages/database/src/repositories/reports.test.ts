@@ -18,6 +18,7 @@ import {
   orderShipments,
   shipmentPayments,
   storeConnections,
+  suppliers,
 } from "../schema/index.ts";
 import { standardPayerFeeSql } from "./sql/reseller-payment-fee.ts";
 import { getOrderDetail } from "./order-detail.ts";
@@ -571,6 +572,48 @@ describe("payment fee in the reseller's cost", () => {
       expect(row?.costCents).toBe(9099);
     } finally {
       await extra.cleanup();
+    }
+  });
+
+  it("keeps the store's own stock at its cost, with no payment fee", async () => {
+    const extra = await createTestTenants(database, 1);
+    const [tenantId] = extra.ids;
+    if (!tenantId) {
+      throw new Error("tenant não criado");
+    }
+    const own = await createTestSupplierProduct(database, {
+      sku: "OWN-STOCK-FEE",
+      title: "Estoque próprio",
+      costCents: 9000,
+      suggestedPriceCents: 20_000,
+    });
+    try {
+      await database
+        .update(suppliers)
+        .set({ catalogKind: "seller", ownerTenantId: tenantId })
+        .where(eq(suppliers.id, own.supplierId));
+      const store = await insertStore(tenantId, "Loja com estoque próprio");
+      const orderId = await insertOrder(tenantId, store, {
+        ...ORDER_A2,
+        externalOrderId: "OWN-STOCK",
+      });
+      await database
+        .update(orderItems)
+        .set({ supplierProductId: own.productId })
+        .where(eq(orderItems.orderId, orderId));
+
+      const [row] = await exportOrderFinancials(database, scope({ tenantId }), {
+        filters: {},
+        sort: { field: "orderedAt", direction: "asc" },
+      });
+      const detail = await getOrderDetail(database, tenantId, orderId);
+
+      expect(row?.costCents).toBe(9000);
+      expect(detail.payerFeeCents).toBe(0);
+      expect(detail.supplierParcels).toEqual([]);
+    } finally {
+      await extra.cleanup();
+      await own.cleanup();
     }
   });
 

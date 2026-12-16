@@ -21,7 +21,7 @@ export function standardPayerFeeSql(amount: SQL): SQL {
 }
 
 /**
- * Per order: the payment fee its reseller pays the suppliers, parcel by parcel. A paid parcel
+ * Per order: the payment fee its reseller pays the suppliers, parcel by parcel, own stock left out. A paid parcel
  * counts the fee it was charged; one still unpaid, the standard estimate on its products.
  */
 export function orderPayerFeeSql(order: { id: SQL; tenantId: SQL }): SQL {
@@ -31,6 +31,8 @@ export function orderPayerFeeSql(order: { id: SQL; tenantId: SQL }): SQL {
     select sp.supplier_id, sum(i.unit_cost_cents::bigint * i.quantity) as amount
     from order_items i
     join supplier_products sp on sp.id = i.supplier_product_id
+    -- The store's own stock is never paid for: it has no payment fee.
+    join suppliers su on su.id = sp.supplier_id and su.catalog_kind = 'supplier'
     where i.order_id = ${order.id} and i.tenant_id = ${order.tenantId}
     group by sp.supplier_id
   ) parcel

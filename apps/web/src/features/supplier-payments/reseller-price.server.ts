@@ -6,7 +6,7 @@ import {
   type PaymentFeeRates,
 } from "@sellbridge/shared/payer-fee";
 import type { OrderSupplierParcel } from "@sellbridge/database/repositories";
-import { asaasContext, receivingAccountsOf } from "./asaas.server";
+import { asaasContext, ownStockSupplierIds, receivingAccountsOf } from "./asaas.server";
 import { parcelsPayerFeeCents } from "./reseller-order-fee";
 
 /**
@@ -35,10 +35,17 @@ export type ResellerPriceOf = (supplierId: string, costCents: number) => number;
 export async function resellerPricing(supplierIds: Iterable<string>): Promise<ResellerPriceOf> {
   const now = new Date();
   const unique = [...new Set(supplierIds)];
-  const rates = await Promise.all(unique.map(async (id) => feeRatesOfSupplier(id, now)));
-  const bySupplier = new Map(unique.map((id, index) => [id, rates[index]]));
-  return (supplierId, costCents) =>
-    resellerPriceCents(costCents, bySupplier.get(supplierId) ?? STANDARD_ASAAS_FEE_RATES);
+  // The store's own stock is never paid for, so no payment fee goes on its cost.
+  const ownStock = await ownStockSupplierIds(unique);
+  const paid = unique.filter((id) => !ownStock.has(id));
+  const rates = await Promise.all(paid.map(async (id) => feeRatesOfSupplier(id, now)));
+  const bySupplier = new Map(paid.map((id, index) => [id, rates[index]]));
+  return (supplierId, costCents) => {
+    if (ownStock.has(supplierId)) {
+      return costCents;
+    }
+    return resellerPriceCents(costCents, bySupplier.get(supplierId) ?? STANDARD_ASAAS_FEE_RATES);
+  };
 }
 
 interface PricedOrder<Item> {

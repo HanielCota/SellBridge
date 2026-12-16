@@ -26,6 +26,7 @@ vi.mock("./asaas-checkout.server", async (importOriginal) => ({
   payAsaasParcelByCard: mocks.pay,
 }));
 vi.mock("./asaas.server", () => ({
+  ownStockSupplierIds: async () => new Set<string>(),
   receivingAccountsOf: async () => ({ asaas: { id: "account-1" } }),
   isAsaasUsable: mocks.usable,
 }));
