@@ -258,6 +258,29 @@ describe("retrySupplierShipmentInvoice", () => {
     expect(found).toMatchObject({ status: "queued", problem: null });
   });
 
+  it("forgets the Bling draft of a direct note, so the job finds the parcel's note again", async () => {
+    const { supplierId, shipmentId } = await scenario();
+    await queueNewShipmentInvoices(database);
+    const invoice = await invoiceOf(shipmentId);
+    await database
+      .update(shipmentInvoices)
+      .set({ erpContactId: 11, erpOrderId: 22, erpInvoiceId: 33 })
+      .where(eq(shipmentInvoices.id, invoice?.id ?? ""));
+    await markShipmentInvoiceAttention(database, {
+      invoiceId: invoice?.id ?? "",
+      problem: "Rascunho no nome de outra pessoa",
+    });
+
+    await retrySupplierShipmentInvoice(database, { supplierId, shipmentId });
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({
+      status: "queued",
+      erpContactId: null,
+      erpOrderId: null,
+      erpInvoiceId: null,
+    });
+  });
+
   it("refuses a note that is not stopped", async () => {
     const { supplierId, shipmentId } = await scenario();
     await queueNewShipmentInvoices(database);

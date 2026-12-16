@@ -17,7 +17,7 @@ import {
   type ResellerRegistration,
 } from "@sellbridge/shared/supplier-invoice";
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
-import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, sql, type AnyColumn } from "drizzle-orm";
 import type { Database, DatabaseExecutor } from "../client.ts";
 import {
   orderItems,
@@ -565,9 +565,15 @@ export async function findSupplierShipmentInvoice(
   return row ?? null;
 }
 
+function keptUnlessDirect(column: AnyColumn) {
+  return sql`case when ${shipmentInvoices.kind} = 'direct' then null else ${column} end`;
+}
+
 /**
  * Sends a stopped note back to the job, after the supplier fixed what its problem said. Only a
- * note in "attention" goes back; another supplier's parcel is "not found".
+ * note in "attention" goes back; another supplier's parcel is "not found". A direct note forgets
+ * the Bling ids it saved, so a draft made out to someone else (or deleted in Bling) is not reused;
+ * the job finds the order and note of the parcel in Bling again.
  *
  * @throws {AppError} NOT_FOUND when the parcel has no note of this supplier; CONFLICT when the
  * note is not stopped.
@@ -578,7 +584,15 @@ export async function retrySupplierShipmentInvoice(
 ): Promise<void> {
   const updated = await database
     .update(shipmentInvoices)
-    .set({ status: "queued", problem: null, attempts: 0, nextAttemptAt: new Date() })
+    .set({
+      status: "queued",
+      problem: null,
+      attempts: 0,
+      nextAttemptAt: new Date(),
+      erpContactId: keptUnlessDirect(shipmentInvoices.erpContactId),
+      erpOrderId: keptUnlessDirect(shipmentInvoices.erpOrderId),
+      erpInvoiceId: keptUnlessDirect(shipmentInvoices.erpInvoiceId),
+    })
     .where(
       and(
         eq(shipmentInvoices.shipmentId, input.shipmentId),

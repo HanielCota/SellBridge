@@ -16,6 +16,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { createWorkerTestEnvironment } from "../testing/fixtures.ts";
 import { createErpInvoiceProcessor } from "./erp-invoice-issue.ts";
+import { DRAFT_FOR_SOMEONE_ELSE_PROBLEM } from "./erp-invoice-steps.ts";
 
 const { database, cipher } = createWorkerTestEnvironment();
 const credentials = { clientId: "id", clientSecret: "secret" };
@@ -366,8 +367,21 @@ describe("erp invoice issue", () => {
 
     await processor(bling)();
 
-    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "attention" });
+    expect(await invoiceOf(shipmentId)).toMatchObject({
+      status: "attention",
+      problem: DRAFT_FOR_SOMEONE_ELSE_PROBLEM,
+    });
     expect(callsTo(bling, "POST /Api/v3/nfe/900/enviar")).toHaveLength(0);
+  });
+
+  it("issues its own note when the order only has a draft in Bling, made before", async () => {
+    const { shipmentId, sku } = await scenario();
+    await markIssuedByHandBefore(shipmentId);
+    const bling = fakeBling({ sku, issuedByHand: 1, issuedByHandDocument: PERSON.document });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", erpInvoiceId: 900 });
   });
 
   it("holds a prior manual note for review when Bling names the buyer", async () => {

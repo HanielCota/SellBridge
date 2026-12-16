@@ -416,12 +416,23 @@ export interface ExpectedCfop {
   readonly cfop: string;
 }
 
+/**
+ * What the supplier reads when this parcel's note in Bling is still a draft made out to someone
+ * else, like the buyer's drafts made before the note went to the reseller.
+ */
+export const DRAFT_FOR_SOMEONE_ELSE_PROBLEM =
+  "No Bling, a nota deste pedido está em rascunho no nome de outra pessoa, de antes da mudança para o nome do revendedor. Apague no Bling esse rascunho e o pedido de venda deste pedido e toque em Tentar de novo.";
+
 function requireResellerDocument(invoice: BlingInvoice, resellerCpf: string): void {
-  if (invoice.recipientDocument?.replaceAll(/\D/g, "") !== resellerCpf) {
-    throw new InvoiceStopError(
-      "O CPF do destinatário da nota no Bling não confere com o cadastro do revendedor. Confira a nota no Bling antes de tentar de novo.",
-    );
+  if (invoice.recipientDocument?.replaceAll(/\D/g, "") === resellerCpf) {
+    return;
   }
+  if (blingInvoiceOutcome(invoice.situacao) === "editable") {
+    throw new InvoiceStopError(DRAFT_FOR_SOMEONE_ELSE_PROBLEM);
+  }
+  throw new InvoiceStopError(
+    "O CPF do destinatário da nota no Bling não confere com o cadastro do revendedor. Confira a nota no Bling antes de tentar de novo.",
+  );
 }
 
 /** Sends a note still being edited, once every line carries the CFOP the settings ask for. */
@@ -483,10 +494,13 @@ export async function advanceInvoice(
   await sendWhenRight(dependencies, work, expected, { invoiceId, resellerCpf: plan.recipient.cpf });
 }
 
-/** A note that counts: neither cancelled nor refused by SEFAZ. */
+/**
+ * A note that went to SEFAZ and counts: not cancelled nor refused. A draft is left to the usual
+ * steps, which find it through the parcel's sale order and check whom it is made out to.
+ */
 function isStandingNote(situacao: number): boolean {
   const outcome = blingInvoiceOutcome(situacao);
-  return outcome !== "cancelled" && outcome !== "refused";
+  return outcome !== "editable" && outcome !== "cancelled" && outcome !== "refused";
 }
 
 /**
