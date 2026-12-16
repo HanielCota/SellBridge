@@ -12,6 +12,9 @@ describe("displayBuyerName", () => {
 
   it("says the name is on the label only for other marketplaces", () => {
     expect(displayBuyerName(null, "mercado_livre")).toBe("Nome só na etiqueta");
-    expect(displayBuyerName(null)).toBe("Nome só na etiqueta");
+  });
+
+  it("keeps the original wording where no marketplace is given", () => {
+    expect(displayBuyerName(null)).toBe("Comprador não informado");
   });
 });
