@@ -12,6 +12,8 @@ import type { SupplierAddress } from "./shopee-pickup";
 
 /** One shop's Shopee address book for one label request: read once, each address flagged once. */
 export interface ShopAddressBook {
+  /** The shop on Shopee, for logs: an id, never an address. */
+  readonly externalShopId: string;
   readonly read: () => Promise<ShopeeShopAddress[]>;
   readonly flag: (address: ShopeeShopAddress) => Promise<PickupAndReturnResult>;
 }
@@ -20,6 +22,7 @@ export function shopAddressBook(store: StoreCredentials): ShopAddressBook {
   let addresses: Promise<ShopeeShopAddress[]> | undefined;
   const flagged = new Map<number, Promise<PickupAndReturnResult>>();
   return {
+    externalShopId: store.externalShopId,
     read: async () => {
       addresses ??= readShopeeShopAddresses(shopeeApiConfig, store);
       return await addresses;
@@ -52,13 +55,20 @@ export async function prepareShopSender(
   if (plan.kind === "current") {
     return null;
   }
+  const shop = { externalShopId: book.externalShopId };
   if (plan.kind !== "flag") {
+    logger.info("fulfillment.shop_sender_refused", { ...shop, reason: plan.kind });
     return plan.kind;
   }
   const result = await book.flag(plan.address);
   if (result === "address_changed") {
+    logger.info("fulfillment.shop_sender_refused", { ...shop, reason: "address_changed" });
     return "missing";
   }
-  logger.info("fulfillment.shop_sender_flagged", { result });
+  logger.info("fulfillment.shop_sender_flagged", {
+    ...shop,
+    addressId: plan.address.addressId,
+    result,
+  });
   return null;
 }
