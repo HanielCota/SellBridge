@@ -17,16 +17,19 @@ export type BlingCall = <Result>(request: {
   schema: z.ZodType<Result>;
 }) => Promise<Result>;
 
-/** An NF-e as Bling lists it: its id and `situacao` (see `blingInvoiceOutcome`). */
-interface BlingListedInvoice {
+/** An NF-e as Bling lists it: its id, `situacao` (see `blingInvoiceOutcome`) and recipient name. */
+export interface BlingListedInvoice {
   readonly id: number;
   readonly situacao: number;
+  readonly recipientName: string | null;
 }
 
 /** Bling's `tipo` of an NF-e: 1 is an outgoing note (a sale), 0 an incoming one. */
 const OUTGOING_INVOICE = "1";
 /** One order has a note or two (one cancelled and its replacement); Bling's page holds 100. */
 const MAX_LISTED_INVOICES = 100;
+/** Bling's largest page of notes. */
+export const BLING_INVOICE_PAGE_SIZE = 100;
 
 export interface BlingAddress {
   readonly street: string;
@@ -83,11 +86,18 @@ export interface BlingNewSaleOrder {
 export interface BlingInvoice {
   readonly situacao: number;
   readonly recipientDocument?: string | null;
+  readonly recipientName?: string | null;
+  /** The note's total (`valorNota`), in cents; null when Bling does not give it. */
+  readonly totalCents?: number | null;
   readonly number: string | null;
   readonly series: string | null;
   readonly accessKey: string | null;
   readonly danfeUrl: string | null;
-  readonly lines: readonly { readonly sku: string; readonly cfop: string | null }[];
+  readonly lines: readonly {
+    readonly sku: string;
+    readonly cfop: string | null;
+    readonly quantity?: number | null;
+  }[];
 }
 
 /** The files of an authorized note: its XML, or its DANFE as a PDF. */
@@ -105,7 +115,13 @@ const NOT_ICMS_TAXPAYER = 9;
 const idResponseSchema = z.object({ data: z.object({ id: z.number().int() }) });
 const listedIdsSchema = z.object({ data: z.array(z.object({ id: z.number().int() })) });
 const listedInvoicesSchema = z.object({
-  data: z.array(z.object({ id: z.number().int(), situacao: z.number().int() })),
+  data: z.array(
+    z.object({
+      id: z.number().int(),
+      situacao: z.number().int(),
+      contato: z.object({ nome: z.string().nullish() }).nullish(),
+    }),
+  ),
 });
 /** The contact as Bling has it; unknown fields are kept so an update sends them back as they are. */
 const contactResponseSchema = z.object({
@@ -126,7 +142,10 @@ const sentInvoiceSchema = z.object({ data: z.object({ xml: z.string().nullish() 
 const invoiceResponseSchema = z.object({
   data: z.object({
     situacao: z.number().int(),
-    contato: z.object({ numeroDocumento: z.string().nullish() }).nullish(),
+    contato: z
+      .object({ numeroDocumento: z.string().nullish(), nome: z.string().nullish() })
+      .nullish(),
+    valorNota: z.number().nullish(),
     numero: z.string().nullish(),
     serie: z.union([z.number(), z.string()]).nullish(),
     chaveAcesso: z.string().nullish(),
@@ -137,11 +156,32 @@ const invoiceResponseSchema = z.object({
         z.object({
           codigo: z.string(),
           cfop: z.union([z.string(), z.number()]).nullish(),
+          quantidade: z.number().nullish(),
         }),
       )
       .nullish(),
   }),
 });
+
+async function listInvoices(
+  call: BlingCall,
+  query: URLSearchParams,
+): Promise<BlingListedInvoice[]> {
+  const response = await call({ path: `/nfe?${query.toString()}`, schema: listedInvoicesSchema });
+  return response.data.map((note) => ({
+    id: note.id,
+    situacao: note.situacao,
+    recipientName: presentText(note.contato?.nome),
+  }));
+}
+
+/** Bling writes money in reais, with cents as decimals. */
+function centsOf(reais: number | null | undefined): number | null {
+  if (reais === null || reais === undefined || !Number.isFinite(reais)) {
+    return null;
+  }
+  return Math.round(reais * 100);
+}
 
 function blingAddress(address: BlingAddress) {
   return {
@@ -318,11 +358,21 @@ function saleOrderCalls(call: BlingCall) {
         tipo: OUTGOING_INVOICE,
         limite: String(MAX_LISTED_INVOICES),
       });
-      const response = await call({
-        path: `/nfe?${query.toString()}`,
-        schema: listedInvoicesSchema,
+      return listInvoices(call, query);
+    },
+
+    /**
+     * One page (from 1) of the outgoing NF-es issued since this moment, written as Bling reads it:
+     * "YYYY-MM-DD HH:mm:ss", in Brazil. A page holds `BLING_INVOICE_PAGE_SIZE` notes.
+     */
+    async listOutgoingInvoicesSince(since: string, page: number): Promise<BlingListedInvoice[]> {
+      const query = new URLSearchParams({
+        tipo: OUTGOING_INVOICE,
+        dataEmissaoInicial: since,
+        limite: String(BLING_INVOICE_PAGE_SIZE),
+        pagina: String(page),
       });
-      return response.data;
+      return listInvoices(call, query);
     },
 
     /** The NF-e already generated from this sale order, or null while it has none (id 0). */
@@ -364,6 +414,8 @@ function noteCalls(call: BlingCall) {
       return {
         situacao: invoice.situacao,
         recipientDocument: presentText(invoice.contato?.numeroDocumento),
+        recipientName: presentText(invoice.contato?.nome),
+        totalCents: centsOf(invoice.valorNota),
         number: presentText(invoice.numero),
         series: presentText(invoice.serie),
         accessKey: presentText(invoice.chaveAcesso),
@@ -371,6 +423,7 @@ function noteCalls(call: BlingCall) {
         lines: (invoice.itens ?? []).map((line) => ({
           sku: line.codigo,
           cfop: presentText(line.cfop),
+          quantity: line.quantidade ?? null,
         })),
       };
     },
