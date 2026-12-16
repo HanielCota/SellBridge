@@ -117,6 +117,7 @@ const toolListSchema = z.object({
     tools: z.array(
       z.object({
         name: z.string(),
+        description: z.string().optional(),
         annotations: z.object({ readOnlyHint: z.boolean().optional() }).optional(),
       }),
     ),
@@ -260,6 +261,19 @@ describe("admin MCP tools", () => {
       "list_problems",
     ]);
     expect(body.result.tools.every((tool) => tool.annotations?.readOnlyHint === true)).toBe(true);
+  });
+
+  it("says a problem keeps the account and store names", async () => {
+    const endpoint = createMcpEndpoint(dependencies());
+
+    const response = await endpoint(
+      rpc({ jsonrpc: "2.0", id: 1, method: "tools/list" }, withKey(generateMcpKeySecret().secret)),
+    );
+    const body = toolListSchema.parse(await rpcBody(response));
+    const getProblem = body.result.tools.find((tool) => tool.name === "get_problem");
+
+    expect(getProblem?.description).toContain("account and store names");
+    expect(getProblem?.description).not.toContain("without personal data");
   });
 
   it("passes the filters and the default page size to the problem list", async () => {

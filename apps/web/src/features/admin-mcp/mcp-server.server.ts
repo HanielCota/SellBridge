@@ -116,7 +116,7 @@ function registerProblemTools(server: McpServer, caller: McpCaller, sources: Mcp
     name: "get_problem",
     title: "Abrir um problema",
     description:
-      "Opens one admin Problem with its context (the recorded log fields, already without personal data). Read-only.",
+      "Opens one admin Problem with its context (the recorded log fields). E-mails, documents, phones, tokens and address fields are masked; the account and store names stay, so the team knows whose case it is. Read-only.",
     permission: "audit.view",
     inputSchema: getProblemInputSchema,
     read: async (input) => {
