@@ -357,7 +357,10 @@ describe("daily claim search", () => {
   it("carries an overflowing queue forward and reads recently changed claims", async () => {
     const order = await forwardedOrder();
     const reading = claim({ resourceId: order.externalOrderId });
-    const openIds = Array.from({ length: 201 }, (_, index) => String(index + 100_000));
+    const maxClaimsPerStore = 3;
+    const openIds = Array.from({ length: maxClaimsPerStore + 1 }, (_, index) =>
+      String(index + 100_000),
+    );
     const recentId = "200001";
     readClaim.mockImplementation(async (_store, claimId) => ({
       ...reading,
@@ -377,6 +380,7 @@ describe("daily claim search", () => {
       readers,
       searchClaims,
       now: () => now,
+      maxClaimsPerStore,
     });
     const info = vi.spyOn(logger, "info").mockImplementation(() => undefined);
     try {
