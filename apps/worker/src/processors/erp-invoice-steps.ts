@@ -3,6 +3,7 @@ import {
   BUYER_DOCUMENT_NOT_GIVEN_PROBLEM,
   BUYER_DOCUMENT_UNREADABLE_PROBLEM,
   ERP_NOTE_UNCONFIRMED_PROBLEM,
+  claimHandIssuedErpInvoice,
   markShipmentInvoiceAuthorized,
   markShipmentInvoiceCancelled,
   markShipmentInvoiceSent,
@@ -633,6 +634,16 @@ async function followNote(
   invoiceId: number,
   invoice: BlingInvoice,
 ): Promise<void> {
-  await recordShipmentInvoiceProgress(dependencies.database, work.id, { erpInvoiceId: invoiceId });
+  const claimed = await claimHandIssuedErpInvoice(dependencies.database, {
+    supplierId: work.supplierId,
+    invoiceId: work.id,
+    erpInvoiceId: invoiceId,
+    checkAt: new Date(now(dependencies).getTime() + INVOICE_STATUS_CHECK_IN_MS),
+  });
+  if (!claimed) {
+    throw new InvoiceStopError(
+      "A nota do Bling já está vinculada a outro pedido ou o vínculo mudou. Confira a nota no Bling antes de tentar de novo.",
+    );
+  }
   await recordAnswer(dependencies, work, invoice);
 }

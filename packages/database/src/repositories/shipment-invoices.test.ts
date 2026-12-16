@@ -12,7 +12,10 @@ import {
 import { createTestDatabase, createTestUsers } from "../testing/fixtures.ts";
 import { createInvoiceScenario } from "../testing/shipment-invoice-fixtures.ts";
 import { invoiceStoppedEvents } from "./notification-invoice-events.ts";
-import { isErpInvoiceTakenByAnotherNote } from "./shipment-invoice-reseller.ts";
+import {
+  claimHandIssuedErpInvoice,
+  isErpInvoiceTakenByAnotherNote,
+} from "./shipment-invoice-reseller.ts";
 import { invoiceIssuedEvents } from "./notification-order-news-events.ts";
 import {
   findErpConnection,
@@ -159,6 +162,45 @@ async function noteFollowing(erpInvoiceId: number) {
   const invoice = await invoiceOf(shipmentId);
   return { supplierId, invoiceId: invoice?.id ?? "" };
 }
+
+describe("claimHandIssuedErpInvoice", () => {
+  it("assigns one Bling invoice to one parcel when two distinct parcels claim it together", async () => {
+    const second = await scenario();
+    const first = await scenario();
+    await database
+      .update(orderShipments)
+      .set({ supplierId: first.supplierId })
+      .where(eq(orderShipments.id, second.shipmentId));
+    await queueNewShipmentInvoices(database);
+    const firstNote = await invoiceOf(first.shipmentId);
+    const secondNote = await invoiceOf(second.shipmentId);
+    if (firstNote === undefined || secondNote === undefined) {
+      throw new Error("Test invoice not queued");
+    }
+
+    const checkAt = new Date();
+    const claims = await Promise.all(
+      [firstNote, secondNote].map((note) =>
+        claimHandIssuedErpInvoice(database, {
+          supplierId: first.supplierId,
+          invoiceId: note.id,
+          erpInvoiceId: 778,
+          checkAt,
+        }),
+      ),
+    );
+
+    expect(claims.filter(Boolean)).toHaveLength(1);
+    const firstSaved = await invoiceOf(first.shipmentId);
+    const secondSaved = await invoiceOf(second.shipmentId);
+    expect([firstSaved, secondSaved]).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ erpInvoiceId: 778, status: "sent", nextAttemptAt: checkAt }),
+        expect.objectContaining({ erpInvoiceId: null, status: "queued" }),
+      ]),
+    );
+  });
+});
 
 describe("isErpInvoiceTakenByAnotherNote", () => {
   it("says another note of the supplier already follows the Bling note", async () => {
