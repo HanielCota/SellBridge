@@ -479,6 +479,13 @@ describe("scrubText", () => {
     expect(scrubText("comprador 98765432100 recusado")).toBe("comprador [redacted] recusado");
   });
 
+  it("keeps a UUID with numeric groups while hiding nearby phones and postal codes", () => {
+    const uuid = "abcdef01-1234-4567-8abc-abcdef012345";
+    const text = `webhook ${uuid}: ligar para (11) 98765-4321, CEP 01310-100`;
+
+    expect(scrubText(text)).toBe(`webhook ${uuid}: ligar para [redacted], CEP [redacted]`);
+  });
+
   it("hides formatted phone numbers", () => {
     const text = "ligar para (11) 98765-4321, +55 21 3456-7890 ou 98765-4321";
 
