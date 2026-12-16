@@ -1,5 +1,9 @@
 import { schema } from "@sellbridge/database";
-import { queueNewShipmentInvoices, upsertErpConnection } from "@sellbridge/database/repositories";
+import {
+  queueNewShipmentInvoices,
+  requeueNotesAwaitingReseller,
+  upsertErpConnection,
+} from "@sellbridge/database/repositories";
 import { createInvoiceScenario } from "@sellbridge/database/testing/shipment-invoice";
 import type { BuyerBilling } from "@sellbridge/marketplaces";
 import { problemsLoggedBy } from "@sellbridge/shared/problem-capture-testing";
@@ -318,6 +322,22 @@ describe("erp invoice issue", () => {
 
     expect(waiting?.status).toBe("attention");
     expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", problem: null });
+  });
+
+  it("keeps waiting, without going back each run, while the reseller name is only blank space", async () => {
+    const { shipmentId, sku, tenantId } = await scenario();
+    await database
+      .update(schema.tenantProfile)
+      .set({ fullName: "\u00a0\t" })
+      .where(eq(schema.tenantProfile.tenantId, tenantId));
+    await processor(fakeBling({ sku }))();
+
+    await requeueNotesAwaitingReseller(database);
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({
+      status: "attention",
+      problem: RESELLER_REGISTRATION_MISSING_PROBLEM,
+    });
   });
 
   it("takes over the note the supplier issued by hand for an order stopped before", async () => {

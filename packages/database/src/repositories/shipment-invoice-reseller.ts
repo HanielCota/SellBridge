@@ -24,12 +24,16 @@ export async function loadInvoiceReseller(
   return row ?? UNREGISTERED;
 }
 
-/** The same test as `resellerInvoiceRecipient`, so a note sent back does not stop again. */
+// The whitespace JavaScript's trim() removes. The name test must match `resellerInvoiceRecipient`
+// exactly, or a name of only such characters would be sent back and stop again on every run.
+const NAME_HAS_TEXT_PATTERN = "[^\t\n\v\f\r    -     　﻿]";
+
+// The same test as `resellerInvoiceRecipient`, so a note sent back does not stop again.
 const resellerRegistered = sql`exists (
   select 1 from ${orderShipments}
   join ${tenantProfile} on ${tenantProfile.tenantId} = ${orderShipments.tenantId}
   where ${orderShipments.id} = ${shipmentInvoices.shipmentId}
-    and btrim(${tenantProfile.fullName}) <> ''
+    and ${tenantProfile.fullName} ~ ${NAME_HAS_TEXT_PATTERN}
     and length(regexp_replace(${tenantProfile.cpf}, '\\D', '', 'g')) = 11
     and ${tenantProfile.billingAddress} is not null
 )`;
