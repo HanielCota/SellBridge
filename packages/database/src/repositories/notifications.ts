@@ -98,13 +98,21 @@ export interface SaleEvent extends EventBase {
   product: SaleProduct | null;
 }
 
-export type StoreProblemEvent = EventBase & {
+export interface StoreProblemEvent extends EventBase {
   kind: "store_problem";
   storeName: string;
-} & (
-    | { problem: "access" | "buyer_address" }
-    | { problem: "pickup_address"; marketplace: "shopee" | "mercado_livre" }
-  );
+  problem: "access" | "buyer_address";
+}
+
+/**
+ * A store whose shop lacks the supplier's address, its own bell entry: the person can turn it off
+ * without hiding the stores that need reconnecting.
+ */
+export interface StorePickupAddressEvent extends EventBase {
+  kind: "store_pickup_address";
+  storeName: string;
+  marketplace: "shopee" | "mercado_livre";
+}
 
 /** Delivered orders whose supplier the reseller has not reviewed yet, as a single entry. */
 export interface ReviewPendingEvent extends EventBase {
@@ -157,6 +165,7 @@ export type NotificationEvent =
   | SaleEvent
   | ListingErrorEvent
   | StoreProblemEvent
+  | StorePickupAddressEvent
   | SupportReplyEvent
   | OrderMessageEvent
   | SupplierConversationEvent
@@ -399,7 +408,7 @@ async function listingUnavailableEvents(
 async function storeProblemEvents(
   database: Database,
   tenantId: string,
-): Promise<StoreProblemEvent[]> {
+): Promise<(StoreProblemEvent | StorePickupAddressEvent)[]> {
   const rows = await database
     .select({
       entityId: storeConnections.id,
@@ -426,8 +435,7 @@ async function storeProblemEvents(
       at: store.heldSince,
     })),
     ...pickup.map((store) => ({
-      kind: "store_problem" as const,
-      problem: "pickup_address" as const,
+      kind: "store_pickup_address" as const,
       marketplace: store.marketplace,
       entityId: store.storeConnectionId,
       storeName: store.shopName,

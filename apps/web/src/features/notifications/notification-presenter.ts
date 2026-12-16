@@ -4,6 +4,7 @@ import type {
   SaleProduct,
   SetupReminderEvent,
   StoreProblemEvent,
+  StorePickupAddressEvent,
 } from "@sellbridge/database/repositories";
 import { unavailableBellLine } from "@sellbridge/shared/catalog-availability";
 import { formatCents } from "@sellbridge/shared/money";
@@ -229,21 +230,23 @@ function marketplaceClaim(event: Extract<NotificationEvent, { kind: "marketplace
 }
 
 /** Lost access stops the store; a supplier's purchase address only holds new products. */
+/** Shown for every store whose last check found the address missing, moved or not. */
+function storePickupAddress(event: StorePickupAddressEvent) {
+  return {
+    id: `store-pickup:${event.entityId}`,
+    title:
+      event.marketplace === "shopee"
+        ? `${event.storeName}: falta o endereço do fornecedor na Shopee`
+        : `${event.storeName}: confira o endereço de coleta no Mercado Livre`,
+    detail:
+      event.marketplace === "shopee"
+        ? "As etiquetas desta loja não saem até o endereço do fornecedor estar cadastrado."
+        : "O endereço do fornecedor ainda não está nesta conta. Veja o que fazer em Lojas.",
+    href: "/lojas",
+  };
+}
+
 function storeProblem(event: StoreProblemEvent) {
-  if (event.problem === "pickup_address") {
-    return {
-      id: `store-pickup:${event.entityId}`,
-      title:
-        event.marketplace === "shopee"
-          ? `${event.storeName}: falta o endereço do fornecedor na Shopee`
-          : `${event.storeName}: confira o endereço de coleta no Mercado Livre`,
-      detail:
-        event.marketplace === "shopee"
-          ? "As etiquetas desta loja não saem até o endereço novo estar cadastrado."
-          : "O fornecedor mudou de endereço. Confira os dados da loja em Lojas.",
-      href: "/lojas",
-    };
-  }
   if (event.problem === "buyer_address") {
     return {
       id: `store-address:${event.entityId}:${event.at.getTime()}`,
@@ -297,6 +300,8 @@ export function presentNotification(event: NotificationEvent): AppNotification {
       };
     case "store_problem":
       return { ...base, ...storeProblem(event) };
+    case "store_pickup_address":
+      return { ...base, ...storePickupAddress(event) };
     case "stock_shortage":
     case "shipment_cancelled":
       return { ...base, ...orderProblem(event) };

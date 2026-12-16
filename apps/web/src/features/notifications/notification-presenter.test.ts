@@ -261,8 +261,7 @@ describe("presentNotification", () => {
 
   it("sends a store that lacks its supplier's new address to the stores page", () => {
     const notification = presentNotification({
-      kind: "store_problem",
-      problem: "pickup_address",
+      kind: "store_pickup_address",
       marketplace: "shopee",
       entityId: "store-1",
       at,
@@ -278,8 +277,7 @@ describe("presentNotification", () => {
 
   it("names Mercado Livre in a pickup notice for a Mercado Livre store", () => {
     const notification = presentNotification({
-      kind: "store_problem",
-      problem: "pickup_address",
+      kind: "store_pickup_address",
       marketplace: "mercado_livre",
       entityId: "store-2",
       at,
