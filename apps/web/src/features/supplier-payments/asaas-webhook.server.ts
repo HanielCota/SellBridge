@@ -114,7 +114,8 @@ async function handleOwnAccountEvent(
  * the supplier's own account (`?fornecedor=<id>`, with that supplier's token). Its token is
  * checked first; the charge or the account is then read back from Asaas (the notice only names
  * it). Every accepted notice answers 200, even when Asaas could not be read back: Asaas pauses a
- * webhook after 15 failures in a row, and the reconciliation job reads every open payment anyway.
+ * webhook after 15 failures in a row, and the reconciliation job reads every open payment anyway
+ * (and removes, each hour, the open charges left beside a recently paid one).
  */
 export async function handleAsaasWebhook(request: Request): Promise<Response> {
   const context = asaasContext();
