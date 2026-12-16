@@ -1,16 +1,20 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, onTestFinished } from "vitest";
 import { storeSuppliers } from "../schema/index.ts";
 import {
   createTestDatabase,
   createTestSupplierProduct,
   createTestTenantPair,
+  createTestTenants,
   testStoreInput,
 } from "../testing/fixtures.ts";
 import {
   findPickupAddressCheckTarget,
+  findPickupAddressStoresForBell,
+  findSupplierPickupAddress,
   listPickupAddressChecks,
+  listPickupAddressStoresOfSupplier,
   nextPickupAddressCheck,
   type PickupAddressLastCheck,
   recordPickupAddressCheck,
@@ -116,11 +120,14 @@ afterAll(async () => {
   await supplier.cleanup();
 });
 
-async function createStore() {
-  const store = await upsertStoreConnection(
-    database,
-    testStoreInput(tenants.tenantA, `pickup-${randomUUID()}`),
-  );
+async function createStore(
+  marketplace: "mock" | "shopee" | "mercado_livre" = "mock",
+  tenantId: string = tenants.tenantA,
+) {
+  const store = await upsertStoreConnection(database, {
+    ...testStoreInput(tenantId, `pickup-${randomUUID()}`),
+    marketplace,
+  });
   await database
     .insert(storeSuppliers)
     .values({ storeConnectionId: store.id, supplierId: supplier.supplierId });
@@ -191,5 +198,66 @@ describe("pickup address checks", () => {
       supplierName: expect.any(String),
       supplierAddress: WAREHOUSE,
     });
+  });
+
+  it("finds the Shopee stores that sell a supplier, to check them again when it moves", async () => {
+    const shopeeStore = await createStore("shopee");
+    const mockStore = await createStore();
+
+    const stores = await listPickupAddressStoresOfSupplier(database, supplier.supplierId);
+    const address = await findSupplierPickupAddress(database, supplier.supplierId);
+
+    expect(stores).toContainEqual({ id: shopeeStore, tenantId: tenants.tenantA });
+    expect(stores.map(({ id }) => id)).not.toContain(mockStore);
+    expect(address).toEqual(WAREHOUSE);
+  });
+
+  it("rings the bell for a store that lacks its supplier's address, until it is ready", async () => {
+    const storeId = await createStore("shopee");
+    const mercadoLivreStore = await createStore("mercado_livre");
+    const check = { storeConnectionId: storeId, supplierId: supplier.supplierId, applied: false };
+
+    await recordPickupAddressCheck(database, { ...check, result: "missing", now });
+    await recordPickupAddressCheck(database, {
+      ...check,
+      storeConnectionId: mercadoLivreStore,
+      result: "missing",
+      now,
+    });
+    const missing = await findPickupAddressStoresForBell(database, tenants.tenantA, 50);
+    await recordPickupAddressCheck(database, { ...check, result: "ready", now });
+    const ready = await findPickupAddressStoresForBell(database, tenants.tenantA, 50);
+
+    expect(missing).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ storeConnectionId: storeId, marketplace: "shopee" }),
+        expect.objectContaining({
+          storeConnectionId: mercadoLivreStore,
+          marketplace: "mercado_livre",
+        }),
+      ]),
+    );
+    expect(ready.map((store) => store.storeConnectionId)).not.toContain(storeId);
+  });
+
+  it("rings the bell for the most recent checks first when there are more than it shows", async () => {
+    // A tenant of its own: other tests leave stores waiting on the address in tenant A.
+    const tenant = await createTestTenants(database, 1);
+    onTestFinished(tenant.cleanup);
+    const [tenantId] = tenant.ids;
+    if (tenantId === undefined) throw new Error("test tenant was not created");
+    const olderStore = await createStore("shopee", tenantId);
+    const newerStore = await createStore("shopee", tenantId);
+    const check = { supplierId: supplier.supplierId, applied: false, result: "missing" as const };
+    await recordPickupAddressCheck(database, {
+      ...check,
+      storeConnectionId: olderStore,
+      now: before,
+    });
+    await recordPickupAddressCheck(database, { ...check, storeConnectionId: newerStore, now });
+
+    const shown = await findPickupAddressStoresForBell(database, tenantId, 1);
+
+    expect(shown.map((store) => store.storeConnectionId)).toEqual([newerStore]);
   });
 });

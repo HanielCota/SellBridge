@@ -389,5 +389,5 @@ export async function advanceOnBehalfInvoice(
     work.kind === "on_behalf_shipment"
       ? await ensureRemessa(dependencies, work, lines)
       : await ensureSaleToReseller(dependencies, work, lines);
-  await sendWhenRight(dependencies, work, expectedCfops(lines), invoiceId);
+  await sendWhenRight(dependencies, work, expectedCfops(lines), { invoiceId });
 }

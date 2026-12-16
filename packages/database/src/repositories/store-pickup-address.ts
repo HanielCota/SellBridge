@@ -1,4 +1,8 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
+import {
+  storePickupAddressContent,
+  type StorePickupAddressNotice,
+} from "@sellbridge/shared/notification-events";
 import { z } from "zod";
 import type { StorePickupAddressResult } from "@sellbridge/shared/store-pickup-address";
 import type { Database, DatabaseExecutor, Transaction } from "../client.ts";
@@ -8,6 +12,7 @@ import {
   storeSuppliers,
   suppliers,
 } from "../schema/index.ts";
+import { clipText, notifyWorkspace } from "./notification-producers.ts";
 
 /** The supplier's address as the NF-e profile keeps it; the lines the reseller types come from it. */
 export interface PickupSupplierAddress {
@@ -71,6 +76,7 @@ export interface PickupAddressLastCheck {
 export interface PickupAddressCheckTarget {
   readonly id: string;
   readonly tenantId: string;
+  readonly shopName: string;
   readonly marketplace: string;
   readonly externalShopId: string;
   readonly accessTokenEnc: string;
@@ -112,6 +118,7 @@ export async function findPickupAddressCheckTarget(
     .select({
       id: storeConnections.id,
       tenantId: storeConnections.tenantId,
+      shopName: storeConnections.shopName,
       marketplace: storeConnections.marketplace,
       externalShopId: storeConnections.externalShopId,
       accessTokenEnc: storeConnections.accessTokenEnc,
@@ -144,6 +151,7 @@ export async function findPickupAddressCheckTarget(
   return {
     id: store.id,
     tenantId: store.tenantId,
+    shopName: store.shopName,
     marketplace: store.marketplace,
     externalShopId: store.externalShopId,
     accessTokenEnc: store.accessTokenEnc,
@@ -309,5 +317,113 @@ export async function listPickupAddressChecks(
       storeConnectionId,
       { ...check, supplierAddress: supplierAddressOf(supplierFiscalProfile) },
     ]),
+  );
+}
+
+/** The supplier's address as the pickup check reads it; null without one on file. */
+export async function findSupplierPickupAddress(
+  database: DatabaseExecutor,
+  supplierId: string,
+): Promise<PickupSupplierAddress | null> {
+  const [row] = await database
+    .select({ fiscalProfile: suppliers.fiscalProfile })
+    .from(suppliers)
+    .where(eq(suppliers.id, supplierId));
+  return row === undefined ? null : supplierAddressOf(row.fiscalProfile);
+}
+
+/** Connected stores that sell the supplier, whose pickup address SellBridge reads. */
+export async function listPickupAddressStoresOfSupplier(
+  database: DatabaseExecutor,
+  supplierId: string,
+): Promise<{ id: string; tenantId: string }[]> {
+  return await database
+    .select({ id: storeConnections.id, tenantId: storeConnections.tenantId })
+    .from(storeSuppliers)
+    .innerJoin(storeConnections, eq(storeConnections.id, storeSuppliers.storeConnectionId))
+    .where(
+      and(
+        eq(storeSuppliers.supplierId, supplierId),
+        eq(storeConnections.status, "connected"),
+        eq(storeConnections.manual, false),
+        inArray(storeConnections.marketplace, ["shopee", "mercado_livre"]),
+      ),
+    );
+}
+
+/** Verdicts that leave the reseller something to do on the marketplace before labels go out. */
+const ACTION_NEEDED_RESULTS = [
+  "missing",
+  "not_marked",
+] as const satisfies readonly StorePickupAddressResult[];
+
+export function pickupAddressNeedsAction(result: StorePickupAddressResult | null): boolean {
+  return ACTION_NEEDED_RESULTS.some((needed) => needed === result);
+}
+
+const NAME_LENGTH = 80;
+
+/**
+ * Tells the reseller's workspace that the supplier moved and the store lacks the new address. The
+ * bell shows it from the store's verdict; e-mail goes out only where the person turned it on.
+ */
+export async function notifyPickupAddressNeeded(
+  database: DatabaseExecutor,
+  notice: { target: PickupAddressCheckTarget; supplierName: string; now: Date },
+): Promise<void> {
+  const { target } = notice;
+  const { marketplace } = target;
+  if (marketplace !== "shopee" && marketplace !== "mercado_livre") {
+    return;
+  }
+  await notifyWorkspace(database, {
+    tenantId: target.tenantId,
+    event: "store_pickup_address",
+    dedupeKey: `store:${target.id}:pickup_address:${notice.now.toISOString()}`,
+    content: storePickupAddressContent({
+      storeName: clipText(target.shopName, NAME_LENGTH),
+      supplierName: clipText(notice.supplierName, NAME_LENGTH),
+      marketplace,
+    }),
+  });
+}
+
+/** Connected stores of the tenant whose last check left the reseller something to do. */
+export async function findPickupAddressStoresForBell(
+  database: Database,
+  tenantId: string,
+  limit: number,
+): Promise<
+  {
+    storeConnectionId: string;
+    shopName: string;
+    checkedAt: Date;
+    marketplace: StorePickupAddressNotice["marketplace"];
+  }[]
+> {
+  const rows = await database
+    .select({
+      storeConnectionId: storeConnections.id,
+      shopName: storeConnections.shopName,
+      checkedAt: storePickupAddressChecks.checkedAt,
+      marketplace: storeConnections.marketplace,
+    })
+    .from(storePickupAddressChecks)
+    .innerJoin(
+      storeConnections,
+      eq(storeConnections.id, storePickupAddressChecks.storeConnectionId),
+    )
+    .where(
+      and(
+        eq(storeConnections.tenantId, tenantId),
+        eq(storeConnections.status, "connected"),
+        inArray(storeConnections.marketplace, ["shopee", "mercado_livre"]),
+        inArray(storePickupAddressChecks.result, [...ACTION_NEEDED_RESULTS]),
+      ),
+    )
+    .orderBy(desc(storePickupAddressChecks.checkedAt), asc(storeConnections.id))
+    .limit(limit);
+  return rows.flatMap(({ marketplace, ...row }) =>
+    marketplace === "shopee" || marketplace === "mercado_livre" ? [{ ...row, marketplace }] : [],
   );
 }

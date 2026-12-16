@@ -3,7 +3,10 @@ import { queueNewShipmentInvoices, upsertErpConnection } from "@sellbridge/datab
 import { createInvoiceScenario } from "@sellbridge/database/testing/shipment-invoice";
 import type { BuyerBilling } from "@sellbridge/marketplaces";
 import { problemsLoggedBy } from "@sellbridge/shared/problem-capture-testing";
-import { MAX_INVOICE_ATTEMPTS } from "@sellbridge/shared/supplier-invoice";
+import {
+  MAX_INVOICE_ATTEMPTS,
+  RESELLER_REGISTRATION_MISSING_PROBLEM,
+} from "@sellbridge/shared/supplier-invoice";
 import { createBlingRateLimiter } from "@sellbridge/marketplaces/bling";
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
@@ -51,17 +54,24 @@ interface FakeBlingOptions {
   sefazSilent?: boolean;
   /** The CNPJ Bling holds for the account; the supplier's own (Marca) by default. */
   companyCnpj?: string | null;
+  /** The `situacao` of a note (id 777) the supplier issued by hand for this order. */
+  issuedByHand?: number;
+  issuedByHandDocument?: string;
+  existingRecipientDocument?: string;
 }
 
 /** A Bling account in SEFAZ homologation, faked over HTTP: no real call ever leaves the test. */
 function fakeBling(options: FakeBlingOptions) {
   let sent = false;
   let generated = false;
+  let contactDocument = options.existingRecipientDocument;
   const failures = new Map(Object.entries(options.failOnce ?? {}));
   function noteAnswer() {
-    const itens = [{ codigo: options.sku, cfop: options.cfop ?? "6108" }];
+    // The reseller (the recipient) is in the supplier's state, MG: an in-state sale.
+    const itens = [{ codigo: options.sku, cfop: options.cfop ?? "5102" }];
+    const contato = { numeroDocumento: contactDocument };
     if (!sent) {
-      return { situacao: 1, itens };
+      return { situacao: 1, itens, contato };
     }
     if (options.sefazSilent === true) {
       return { situacao: 8, itens };
@@ -73,6 +83,7 @@ function fakeBling(options: FakeBlingOptions) {
       chaveAcesso: ACCESS_KEY,
       linkDanfe: DANFE_URL,
       itens,
+      contato,
     };
   }
   const routes: Record<string, () => Response> = {
@@ -111,17 +122,38 @@ function fakeBling(options: FakeBlingOptions) {
         : json(201, { data: { idNotaFiscal: 900 } });
     },
     "GET /Api/v3/nfe/900": () => json(200, { data: noteAnswer() }),
+    "GET /Api/v3/nfe": () =>
+      json(200, {
+        data:
+          options.issuedByHand === undefined ? [] : [{ id: 777, situacao: options.issuedByHand }],
+      }),
+    "GET /Api/v3/nfe/777": () =>
+      json(200, {
+        data: {
+          situacao: options.issuedByHand,
+          numero: "55",
+          serie: 1,
+          chaveAcesso: ACCESS_KEY,
+          linkDanfe: DANFE_URL,
+          contato: { numeroDocumento: options.issuedByHandDocument },
+          itens: [{ codigo: options.sku, cfop: "6108" }],
+        },
+      }),
     "POST /Api/v3/nfe/900/enviar": () => {
       sent = true;
       return json(200, { data: { xml: "<nfe/>" } });
     },
   };
   return vi.fn<typeof fetch>(async (input, init) => {
-    const route = `${init?.method ?? "GET"} ${requestUrl(input).pathname}`;
+    const url = requestUrl(input);
+    const route = `${init?.method ?? "GET"} ${url.pathname}`;
     const failure = failures.get(route);
     if (failure !== undefined) {
       failures.delete(route);
       return failure;
+    }
+    if (route === "GET /Api/v3/contatos") {
+      contactDocument = url.searchParams.get("numeroDocumento") ?? undefined;
     }
     const answer = routes[route];
     if (answer === undefined) {
@@ -160,11 +192,12 @@ async function scenario(options?: Parameters<typeof createInvoiceScenario>[1]) {
 
 function processor(
   fetchImplementation: typeof fetch,
-  options: { billing?: BuyerBilling | null; now?: () => Date } = {},
+  options: { billing?: BuyerBilling | null; now?: () => Date; runDatabase?: typeof database } = {},
 ) {
+  const runDatabase = options.runDatabase ?? database;
   return createErpInvoiceProcessor({
-    database,
-    refreshLockDatabase: database,
+    database: runDatabase,
+    refreshLockDatabase: runDatabase,
     cipher,
     blingCredentials: credentials,
     limiter: createBlingRateLimiter({ sleep: async () => {} }),
@@ -182,6 +215,15 @@ async function invoiceOf(shipmentId: string) {
   return row;
 }
 
+/** What the change of 15/12/2026 left on a note stopped for the buyer's missing CPF. */
+async function markIssuedByHandBefore(shipmentId: string): Promise<void> {
+  await queueNewShipmentInvoices(database);
+  await database
+    .update(schema.shipmentInvoices)
+    .set({ checkErpBeforeIssuing: true })
+    .where(eq(schema.shipmentInvoices.shipmentId, shipmentId));
+}
+
 function minutesFromNow(minutes: number): () => Date {
   return () => new Date(Date.now() + minutes * 60_000);
 }
@@ -196,7 +238,7 @@ afterAll(async () => {
 
 describe("erp invoice issue", () => {
   it("creates the sale order and the NF-e in Bling, sends it and stores the authorized note", async () => {
-    const { shipmentId, sku, externalOrderId } = await scenario();
+    const { shipmentId, sku, externalOrderId, resellerCpf } = await scenario();
     const bling = fakeBling({ sku });
 
     await processor(bling)();
@@ -215,39 +257,147 @@ describe("erp invoice issue", () => {
     const [orderCall] = callsTo(bling, "POST /Api/v3/pedidos/vendas");
     expect(sentBody(orderCall)).toMatchObject({
       numeroLoja: externalOrderId,
-      contato: { id: 78 },
+      contato: { id: 78, nome: "Revenda Teste" },
       itens: [{ codigo: sku, produto: { id: 10 }, quantidade: 2, valor: 49.9, unidade: "PAR" }],
+      observacoes: expect.stringContaining(
+        "Entregar para: Maria Silva, Rua das Flores, 10, Apto 2, Centro, São Paulo/SP, CEP 01001-000.",
+      ),
     });
     const [contactCall] = callsTo(bling, "POST /Api/v3/contatos");
     expect(sentBody(contactCall)).toMatchObject({
+      nome: "Revenda Teste",
       tipo: "F",
-      numeroDocumento: "52998224725",
+      numeroDocumento: resellerCpf,
       indicadorIe: 9,
-      endereco: { geral: { uf: "SP", cep: "01001000" } },
+      endereco: { geral: { endereco: "Avenida Afonso Pena", uf: "MG", cep: "30130010" } },
     });
+  });
+
+  it("makes the note out to the reseller when the sales channel hides the buyer's CPF", async () => {
+    const { shipmentId, sku, resellerCpf } = await scenario({ marketplace: "shopee" });
+    const bling = fakeBling({ sku });
+
+    await processor(bling, { billing: null })();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", problem: null });
+    const [contactCall] = callsTo(bling, "POST /Api/v3/contatos");
+    expect(sentBody(contactCall)).toMatchObject({ numeroDocumento: resellerCpf });
+  });
+
+  it("waits, in the supplier's words, while the reseller has not registered its CPF", async () => {
+    const { shipmentId, sku, tenantId } = await scenario();
+    await database
+      .update(schema.tenantProfile)
+      .set({ cpf: null })
+      .where(eq(schema.tenantProfile.tenantId, tenantId));
+    const bling = fakeBling({ sku });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({
+      status: "attention",
+      problem: RESELLER_REGISTRATION_MISSING_PROBLEM,
+    });
+    expect(bling).not.toHaveBeenCalled();
+  });
+
+  it("sends the waiting note on its own once the reseller registers its CPF", async () => {
+    const { shipmentId, sku, tenantId, resellerCpf } = await scenario();
+    const setCpf = async (cpf: string | null) =>
+      database
+        .update(schema.tenantProfile)
+        .set({ cpf })
+        .where(eq(schema.tenantProfile.tenantId, tenantId));
+    const bling = fakeBling({ sku });
+    await setCpf(null);
+    await processor(bling)();
+    const waiting = await invoiceOf(shipmentId);
+
+    await setCpf(resellerCpf);
+    await processor(bling)();
+
+    expect(waiting?.status).toBe("attention");
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", problem: null });
+  });
+
+  it("takes over the note the supplier issued by hand for an order stopped before", async () => {
+    const { shipmentId, sku, resellerCpf } = await scenario();
+    await markIssuedByHandBefore(shipmentId);
+    const bling = fakeBling({ sku, issuedByHand: 5, issuedByHandDocument: resellerCpf });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({
+      status: "authorized",
+      erpInvoiceId: 777,
+      number: "55",
+    });
+    expect(callsTo(bling, "POST /Api/v3/pedidos/vendas")).toHaveLength(0);
+  });
+
+  it("holds a legacy draft when Bling names the buyer instead of the reseller", async () => {
+    const { shipmentId, sku } = await scenario();
+    await queueNewShipmentInvoices(database);
+    await database
+      .update(schema.shipmentInvoices)
+      .set({ erpInvoiceId: 900 })
+      .where(eq(schema.shipmentInvoices.shipmentId, shipmentId));
+    const bling = fakeBling({ sku, existingRecipientDocument: PERSON.document });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "attention" });
+    expect(callsTo(bling, "POST /Api/v3/nfe/900/enviar")).toHaveLength(0);
+  });
+
+  it("holds a prior manual note for review when Bling names the buyer", async () => {
+    const { shipmentId, sku } = await scenario();
+    await markIssuedByHandBefore(shipmentId);
+    const bling = fakeBling({ sku, issuedByHand: 5, issuedByHandDocument: PERSON.document });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "attention", erpInvoiceId: null });
+    expect(callsTo(bling, "POST /Api/v3/pedidos/vendas")).toHaveLength(0);
+  });
+
+  it("issues the note when the one issued by hand was cancelled", async () => {
+    const { shipmentId, sku } = await scenario();
+    await markIssuedByHandBefore(shipmentId);
+    const bling = fakeBling({ sku, issuedByHand: 2 });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", erpInvoiceId: 900 });
+  });
+
+  it("does not look for notes issued by hand on a new note", async () => {
+    const { shipmentId, sku } = await scenario();
+    const bling = fakeBling({ sku, issuedByHand: 5 });
+
+    await processor(bling)();
+
+    expect((await invoiceOf(shipmentId))?.status).toBe("sent");
+    expect(callsTo(bling, "GET /Api/v3/nfe")).toHaveLength(0);
   });
 
   it("leaves a note to the run already working on it, even after its lease ran out", async () => {
     const { sku } = await scenario();
     const bling = fakeBling({ sku });
+    // The other run is another worker process, with its own connections: sharing this run's two
+    // would leave it waiting for one while this run holds the note's lock.
+    const otherWorker = createWorkerTestEnvironment().database;
+    cleanups.push(async () => otherWorker.$client.end());
     let otherRunDone = false;
-    const first = createErpInvoiceProcessor({
-      database,
-      refreshLockDatabase: database,
-      cipher,
-      blingCredentials: credentials,
-      limiter: createBlingRateLimiter({ sleep: async () => {} }),
-      fetchImplementation: bling,
-      readBuyerBilling: async () => {
-        if (!otherRunDone) {
-          otherRunDone = true;
-          await processor(bling, { now: minutesFromNow(11) })();
-        }
-        return PERSON;
-      },
+    const interrupted = vi.fn<typeof fetch>(async (input, init) => {
+      if (!otherRunDone) {
+        otherRunDone = true;
+        await processor(bling, { now: minutesFromNow(11), runDatabase: otherWorker })();
+      }
+      return bling(input, init);
     });
 
-    await first();
+    await processor(interrupted)();
 
     expect(callsTo(bling, "POST /Api/v3/pedidos/vendas")).toHaveLength(1);
   });
@@ -260,7 +410,7 @@ describe("erp invoice issue", () => {
 
     const invoice = await invoiceOf(shipmentId);
     expect(invoice?.status).toBe("attention");
-    expect(invoice?.problem).toContain("6108");
+    expect(invoice?.problem).toContain("5102");
     expect(callsTo(bling, "POST /Api/v3/nfe/900/enviar")).toHaveLength(0);
   });
 
@@ -295,7 +445,7 @@ describe("erp invoice issue", () => {
     expect(callsTo(bling, "POST /Api/v3/pedidos/vendas/500/gerar-nfe")).toHaveLength(1);
   });
 
-  it("puts this parcel's address on a buyer Bling already has as a contact", async () => {
+  it("puts the reseller's registration address on a contact Bling already has", async () => {
     const { shipmentId, sku } = await scenario();
     const bling = fakeBling({
       sku,
@@ -310,7 +460,7 @@ describe("erp invoice issue", () => {
     expect(sentBody(update)).toMatchObject({
       telefone: "11 3333-4444",
       endereco: {
-        geral: { endereco: "Rua das Flores", numero: "10", cep: "01001000", uf: "SP" },
+        geral: { endereco: "Avenida Afonso Pena", numero: "1000", cep: "30130010", uf: "MG" },
         cobranca: { cep: "30130-010" },
       },
     });
@@ -351,16 +501,6 @@ describe("erp invoice issue", () => {
     expect(invoice?.status).toBe("attention");
     expect(invoice?.problem).toContain("A SEFAZ não respondeu");
     expect(callsTo(bling, "GET /Api/v3/nfe/900")).toHaveLength(1 + MAX_INVOICE_ATTEMPTS);
-  });
-
-  it("stops with the buyer's missing document in the supplier's words", async () => {
-    const { shipmentId, sku } = await scenario();
-
-    await processor(fakeBling({ sku }), { billing: null })();
-
-    const invoice = await invoiceOf(shipmentId);
-    expect(invoice?.status).toBe("attention");
-    expect(invoice?.problem).toContain("CPF ou CNPJ do comprador");
   });
 
   it("stops with Bling's own reason when it refuses the sale order", async () => {
@@ -472,8 +612,22 @@ describe("erp invoice issue", () => {
     expect(bling.mock.calls.map(([, init]) => init?.method ?? "GET")).toEqual(["GET"]);
   });
 
-  it("uses the company CFOP for a buyer with a state registration", async () => {
-    const { shipmentId, sku } = await scenario();
+  it("uses the consumer CFOP for a reseller in another state, whatever the buyer is", async () => {
+    const { shipmentId, sku, tenantId } = await scenario();
+    await database
+      .update(schema.tenantProfile)
+      .set({
+        billingAddress: {
+          cep: "01310100",
+          street: "Avenida Paulista",
+          number: "900",
+          complement: "",
+          neighborhood: "Bela Vista",
+          city: "São Paulo",
+          state: "SP",
+        },
+      })
+      .where(eq(schema.tenantProfile.tenantId, tenantId));
     const company: BuyerBilling = {
       documentType: "CNPJ",
       document: "45723174000110",
@@ -481,7 +635,7 @@ describe("erp invoice issue", () => {
       stateRegistration: "30703088534",
     };
 
-    await processor(fakeBling({ sku, cfop: "6102" }), { billing: company })();
+    await processor(fakeBling({ sku, cfop: "6108" }), { billing: company })();
 
     expect((await invoiceOf(shipmentId))?.status).toBe("sent");
   });

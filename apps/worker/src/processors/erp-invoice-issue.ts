@@ -5,6 +5,7 @@ import {
   markShipmentInvoiceAttention,
   queueNewShipmentInvoices,
   queueOnBehalfInvoices,
+  requeueNotesAwaitingReseller,
   scheduleShipmentInvoiceRetry,
   type ShipmentInvoiceWork,
 } from "@sellbridge/database/repositories";
@@ -208,7 +209,8 @@ export function createErpInvoiceProcessor(dependencies: ErpInvoiceDependencies) 
     }
     const queued =
       (await queueNewShipmentInvoices(dependencies.database)) +
-      (await queueOnBehalfInvoices(dependencies.database));
+      (await queueOnBehalfInvoices(dependencies.database)) +
+      (await requeueNotesAwaitingReseller(dependencies.database));
     const now = dependencies.now?.() ?? new Date();
     const ids = await claimDueShipmentInvoices(dependencies.database, {
       now,
