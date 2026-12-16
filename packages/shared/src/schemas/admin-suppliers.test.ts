@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { catalogDraftValuesSchema } from "../domain/supplier-panel-catalog-schemas.ts";
+import { suggestedTaxDefaults } from "../domain/supplier-fiscal.ts";
 import { SUPPLIER_TEXT_CONTACT_REFUSED } from "./contact-guard.ts";
 import {
   adminProductValuesSchema,
@@ -199,5 +200,44 @@ describe("contact details in what resellers read about a supplier", () => {
     expect(SUPPLIER_TEXT_CONTACT_REFUSED).toBe(
       "Por segurança, telefone, e-mail e redes sociais não podem aparecer na marca nem nos produtos.",
     );
+  });
+});
+
+describe("how the supplier's note goes out", () => {
+  const fiscalProfile = {
+    cnpj: "11.222.333/0001-81",
+    legalName: "Ateliê Divinópolis Confecções Ltda",
+    stateRegistration: "062.307.904/0081",
+    regime: "simples",
+    address: {
+      cep: "35500-024",
+      street: "Rua Goiás",
+      number: "120",
+      complement: "",
+      neighborhood: "Centro",
+      city: "Divinópolis",
+      state: "MG",
+      ibgeCode: "3122306",
+    },
+    defaults: suggestedTaxDefaults("simples"),
+  };
+
+  it("saves the note made out to the reseller", () => {
+    const saved = adminSupplierValuesSchema.parse({
+      ...values,
+      fiscalProfile: { ...fiscalProfile, invoiceModel: "direct" },
+    });
+
+    expect(saved.fiscalProfile?.invoiceModel).toBe("direct");
+  });
+
+  it("refuses venda à ordem while it is set aside", () => {
+    const result = adminSupplierValuesSchema.safeParse({
+      ...values,
+      fiscalProfile: { ...fiscalProfile, invoiceModel: "on_behalf" },
+    });
+
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toContain("no nome do revendedor");
   });
 });

@@ -37,6 +37,7 @@ import {
   type LabelAsk,
   loadMarketplaceLabel,
   shopeePickupStep,
+  type ShopeePickupStep,
 } from "@/features/fulfillment/marketplace.server";
 import {
   PICKUP_ADDRESS_FIELD,
@@ -216,6 +217,14 @@ const PICKUP_READER_MESSAGES = {
     "A Shopee não achou o endereço de coleta do fornecedor nesta loja. Abra a coleta para ver o que fazer.",
 } as const;
 
+/** What the forward window says when the step stops: a missing address goes in full, to copy. */
+function pickupReaderMessage(step: Exclude<ShopeePickupStep, { kind: "proceed" }>): string {
+  if (step.kind === "confirm" || step.missing.ambiguous) {
+    return PICKUP_READER_MESSAGES[step.kind];
+  }
+  return `A loja ${step.missing.shopName} ainda não tem o endereço atual do fornecedor cadastrado na Shopee. Na Central do Vendedor da Shopee, cadastre e marque como coleta e devolução: ${step.missing.supplierAddress.join(" · ")}. Nenhuma etiqueta foi gerada.`;
+}
+
 function htmlPage(html: string, status: number): Response {
   return new Response(html, {
     status,
@@ -248,7 +257,7 @@ async function pickupOrPage(
   }
   // The forward window cannot show these pages: it offers to open them in a new tab.
   if (isLabelReaderRequest(request)) {
-    return labelReaderResponse({ kind: "pickup", message: PICKUP_READER_MESSAGES[step.kind] }, 409);
+    return labelReaderResponse({ kind: "pickup", message: pickupReaderMessage(step) }, 409);
   }
   if (step.kind === "missing") {
     return htmlPage(pickupMissingPage(step.missing), 409);

@@ -133,33 +133,18 @@ async function onBehalfParcel(page: Parameters<typeof accounts.signUp>[0], name:
   return { supplierId, parcel: await insertParcel(supplierId, product.id) };
 }
 
-test("o fornecedor liga a venda à ordem em Marca e salva as naturezas do Bling", async ({
-  page,
-}) => {
+// Venda à ordem waits for CNPJ resellers (14/12/2026): Marca has no choice of model.
+test("Marca não oferece a venda à ordem", async ({ page }) => {
   const email = await accounts.signUp(page, `Ateliê Ordem ${RUN}`);
   const supplierId = await giveTestBrand(database, email, `Ateliê Ordem ${RUN}`);
   await connectBling(supplierId);
 
   await gotoHydrated(page, "/fornecedor/painel/marca?secao=nota-fiscal");
-  await page.getByRole("radio", { name: /Venda à ordem/ }).check();
-  const bling = page.getByRole("region", { name: "Naturezas de operação no Bling" });
-  await expect(bling.getByLabel("Natureza da remessa (a nota que vai na caixa)")).toHaveText(
-    "Remessa por conta e ordem de terceiros",
-  );
-  await expect(bling.getByLabel("Natureza da venda para o revendedor")).toHaveText("Venda à ordem");
-  await bling.getByRole("button", { name: "Salvar naturezas" }).click();
 
-  await expect(bling.getByText("Naturezas salvas")).toBeVisible();
-  await expect(page.getByLabel("Remessa · outro estado")).toHaveValue("6923");
-  await expect(page.getByLabel("Venda ao revendedor · dentro do estado")).toHaveValue("5119");
-  const [saved] = await database
-    .select({
-      shipment: supplierErpConnections.onBehalfShipmentOperationId,
-      sale: supplierErpConnections.onBehalfSaleOperationId,
-    })
-    .from(supplierErpConnections)
-    .where(eq(supplierErpConnections.supplierId, supplierId));
-  expect(saved).toEqual({ shipment: 502, sale: 503 });
+  await expect(page.getByLabel("CFOP dentro do estado")).toBeVisible();
+  await expect(page.getByText("Como sai a nota")).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: /Venda à ordem/ })).toHaveCount(0);
+  await expect(page.getByText("Confira como sai a sua nota")).toHaveCount(0);
 });
 
 test("o fornecedor espera a nota do revendedor e depois vê a remessa e a venda", async ({

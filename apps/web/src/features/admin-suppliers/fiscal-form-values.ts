@@ -84,8 +84,8 @@ function emptyFiscalValues(): SupplierFiscalFormValues {
     fiscalPisCofinsCst: defaults.pisCofinsCst,
     fiscalOrigin: String(defaults.origin),
     fiscalUnit: defaults.unit,
-    // A new supplier starts on venda à ordem (decided 2026-11-21); a saved profile keeps its own.
-    fiscalInvoiceModel: "on_behalf",
+    // Venda à ordem is set aside (decided 2026-12-14): every note goes to the reseller.
+    fiscalInvoiceModel: "direct",
     ...onBehalfValues(),
   };
 }

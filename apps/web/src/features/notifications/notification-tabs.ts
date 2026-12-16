@@ -31,6 +31,7 @@ const TAB_OF_KIND: Record<NotificationKind, Exclude<NotificationTab, "all">> = {
   sale: "sales",
   listing_error: "problems",
   store_problem: "problems",
+  store_pickup_address: "problems",
   stock_shortage: "problems",
   shipment_cancelled: "problems",
   shipment_late: "problems",

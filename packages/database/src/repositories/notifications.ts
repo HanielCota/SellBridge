@@ -41,6 +41,7 @@ import { marketplaceClaimEvents, type MarketplaceClaimEvent } from "./notificati
 import { listingErrorEvents, type ListingErrorEvent } from "./notification-listing-errors.ts";
 import { buyerQuestionEvents, type BuyerQuestionEvent } from "./notification-question-events.ts";
 import { findHeldStoresForBell } from "./store-buyer-address.ts";
+import { findPickupAddressStoresForBell } from "./store-pickup-address.ts";
 import {
   invoiceIssuedEvents,
   orderDeliveredEvents,
@@ -100,8 +101,17 @@ export interface SaleEvent extends EventBase {
 export interface StoreProblemEvent extends EventBase {
   kind: "store_problem";
   storeName: string;
-  /** Lost access (expired or failing), or an account that buys at its supplier's address. */
   problem: "access" | "buyer_address";
+}
+
+/**
+ * A store whose shop lacks the supplier's address, its own bell entry: the person can turn it off
+ * without hiding the stores that need reconnecting.
+ */
+export interface StorePickupAddressEvent extends EventBase {
+  kind: "store_pickup_address";
+  storeName: string;
+  marketplace: "shopee" | "mercado_livre";
 }
 
 /** Delivered orders whose supplier the reseller has not reviewed yet, as a single entry. */
@@ -155,6 +165,7 @@ export type NotificationEvent =
   | SaleEvent
   | ListingErrorEvent
   | StoreProblemEvent
+  | StorePickupAddressEvent
   | SupportReplyEvent
   | OrderMessageEvent
   | SupplierConversationEvent
@@ -397,7 +408,7 @@ async function listingUnavailableEvents(
 async function storeProblemEvents(
   database: Database,
   tenantId: string,
-): Promise<StoreProblemEvent[]> {
+): Promise<(StoreProblemEvent | StorePickupAddressEvent)[]> {
   const rows = await database
     .select({
       entityId: storeConnections.id,
@@ -413,6 +424,7 @@ async function storeProblemEvents(
     )
     .limit(PER_KIND);
   const held = await findHeldStoresForBell(database, tenantId, PER_KIND);
+  const pickup = await findPickupAddressStoresForBell(database, tenantId, PER_KIND);
   return [
     ...rows.map((row) => ({ ...row, kind: "store_problem" as const, problem: "access" as const })),
     ...held.map((store) => ({
@@ -421,6 +433,13 @@ async function storeProblemEvents(
       entityId: store.storeConnectionId,
       storeName: store.shopName,
       at: store.heldSince,
+    })),
+    ...pickup.map((store) => ({
+      kind: "store_pickup_address" as const,
+      marketplace: store.marketplace,
+      entityId: store.storeConnectionId,
+      storeName: store.shopName,
+      at: store.checkedAt,
     })),
   ];
 }

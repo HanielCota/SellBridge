@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
+import { countTagClassName } from "@/components/layout/nav-tab-parts";
 
 /*
  * Light-mode contrast of the tokens used for small graphics and focus (WCAG 2.2 AA, 1.4.11:
@@ -170,4 +171,37 @@ describe("dark theme: the chosen item stays quieter than the action", () => {
   it("the chosen item's fill is darker than the action green", () => {
     expect(luminance(color("selected"))).toBeLessThan(luminance(color("primary")));
   });
+});
+
+/** The text color a class list paints: `text-<token>` or `text-[color-mix(…var(--token),black_N%)]`. */
+function textColorIn(classes: string): Linear | undefined {
+  const mixed = new RegExp(
+    `(?:^|\\s)text-\\[color-mix\\(in_oklch,var\\(--([a-z-]+)\\),black_(\\d+)%\\)\\]`,
+  ).exec(classes);
+  if (mixed !== null) {
+    const value = resolve(tokens, mixed[1] ?? "");
+    const darkening = Number(mixed[2]) / 100;
+    const parts = value?.match(/^oklch\(([\d.]+) ([\d.]+) ([\d.]+)\)$/);
+    if (parts === null || parts === undefined) return undefined;
+    const keep = 1 - darkening;
+    return oklchToLinearSrgb(Number(parts[1]) * keep, Number(parts[2]) * keep, Number(parts[3]));
+  }
+  const plain = new RegExp(`(?:^|\\s)text-([a-z-]+)(?:\\s|$)`).exec(classes);
+  return plain === null ? undefined : parseColor(resolve(tokens, plain[1] ?? ""));
+}
+
+const lightColor = (name: string) => parseColor(resolve(tokens, name));
+
+describe("light theme: tinted labels keep 4.5:1 where the tint gets darker", () => {
+  it.each([false, true])(
+    "the menu counter (error: %s) reads at 4.5:1 while its item is hovered",
+    (isError) => {
+      const label = textColorIn(countTagClassName({ isError }));
+      const hoveredItem = over(lightColor("foreground"), 0.05, lightColor("sidebar"));
+      const tag = over(lightColor(isError ? "destructive" : "brand"), 0.15, hoveredItem);
+
+      expect(label).toBeDefined();
+      expect(contrast(label ?? tag, tag)).toBeGreaterThanOrEqual(TEXT_MINIMUM);
+    },
+  );
 });

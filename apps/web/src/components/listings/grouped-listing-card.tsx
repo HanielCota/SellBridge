@@ -138,7 +138,7 @@ function GroupRunButton({ rows }: { rows: readonly ListingOverviewRow[] }) {
             </DialogDescription>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            Os pedidos que já chegaram continuam em Pedidos.
+            Os pedidos que já chegaram continuam na aba de Pedidos.
           </p>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>
