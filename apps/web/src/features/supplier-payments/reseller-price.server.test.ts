@@ -29,4 +29,13 @@ describe("resellerPricing", () => {
 
     expect(priceOf("supplier", 1000)).toBeGreaterThan(1000);
   });
+
+  it("reads at most ten suppliers at a time", async () => {
+    const supplierIds = Array.from({ length: 35 }, (_, index) => `supplier-${index}`);
+
+    const priceOf = await resellerPricing(supplierIds);
+
+    expect(lookups.mostOpen).toBe(10);
+    expect(priceOf("supplier-34", 1000)).toBeGreaterThan(1000);
+  });
 });

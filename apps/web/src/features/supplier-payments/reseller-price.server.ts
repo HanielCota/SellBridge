@@ -25,6 +25,26 @@ async function feeRatesOfSupplier(supplierId: string, now: Date): Promise<Paymen
   return payerFeeRatesOf(context, accounts.asaas, now);
 }
 
+/** Suppliers read at once: each one is a handful of queries and maybe a call to Asaas. */
+const SUPPLIER_LOOKUP_BATCH = 10;
+
+/** Each supplier's rates, a few suppliers at a time. */
+async function feeRatesInBatches(
+  supplierIds: readonly string[],
+  now: Date,
+): Promise<Map<string, PaymentFeeRates>> {
+  const bySupplier = new Map<string, PaymentFeeRates>();
+  for (let start = 0; start < supplierIds.length; start += SUPPLIER_LOOKUP_BATCH) {
+    const batch = supplierIds.slice(start, start + SUPPLIER_LOOKUP_BATCH);
+    // Each batch waits for the one before, so a long list never opens every lookup at once.
+    const rates = await Promise.all(batch.map(async (id) => feeRatesOfSupplier(id, now)));
+    for (const [index, id] of batch.entries()) {
+      bySupplier.set(id, rates[index] ?? STANDARD_ASAAS_FEE_RATES);
+    }
+  }
+  return bySupplier;
+}
+
 /** The price a reseller pays for a supplier cost, the payment fee inside. */
 export type ResellerPriceOf = (supplierId: string, costCents: number) => number;
 
@@ -37,9 +57,10 @@ export async function resellerPricing(supplierIds: Iterable<string>): Promise<Re
   const unique = [...new Set(supplierIds)];
   // The store's own stock is never paid for, so no payment fee goes on its cost.
   const ownStock = await ownStockSupplierIds(unique);
-  const paid = unique.filter((id) => !ownStock.has(id));
-  const rates = await Promise.all(paid.map(async (id) => feeRatesOfSupplier(id, now)));
-  const bySupplier = new Map(paid.map((id, index) => [id, rates[index]]));
+  const bySupplier = await feeRatesInBatches(
+    unique.filter((id) => !ownStock.has(id)),
+    now,
+  );
   return (supplierId, costCents) => {
     if (ownStock.has(supplierId)) {
       return costCents;
