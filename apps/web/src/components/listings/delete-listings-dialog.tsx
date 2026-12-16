@@ -55,7 +55,7 @@ function Consequences({ listings }: { listings: readonly DeletedListing[] }) {
       </p>
       <ListingsNamed listings={listings} />
       <ul className="grid list-disc gap-1.5 pl-5 text-muted-foreground">
-        <li>Os pedidos que já chegaram continuam em Pedidos.</li>
+        <li>Os pedidos que já chegaram continuam na aba de Pedidos.</li>
         <li>Publicação com venda que o comprador ainda não recebeu não é excluída.</li>
         <li>Depois de confirmar, você tem {UNDO_SECONDS} segundos para desfazer.</li>
         <li>O produto continua no Catálogo, para publicar de novo como anúncio novo.</li>
