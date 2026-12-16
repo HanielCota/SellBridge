@@ -2,7 +2,7 @@ import { isForwardEmailFailureNote } from "@sellbridge/shared/forward-notes";
 import { randomUUID } from "node:crypto";
 import { schema } from "@sellbridge/database";
 import { ensureSellerCatalog } from "@sellbridge/database/repositories";
-import { marketplaceError } from "@sellbridge/marketplaces";
+import { marketplaceError, sealShippingAddress } from "@sellbridge/marketplaces";
 import { logger } from "@sellbridge/shared/logger";
 import type { OutgoingEmail } from "@sellbridge/shared/mailer";
 import { eq } from "drizzle-orm";
@@ -21,6 +21,7 @@ const supplierEmail = "pedidos@fornecedor-auto.test";
 let tenants: Awaited<ReturnType<typeof createTestTenants>>;
 let catalog: Awaited<ReturnType<typeof createTestProduct>>;
 let storeId = "";
+let shopeeStoreId = "";
 
 const address = {
   recipient: "Maria Silva",
@@ -52,6 +53,21 @@ beforeAll(async () => {
     .returning();
   if (!store) throw new Error("loja de teste");
   storeId = store.id;
+  const [shopeeStore] = await database
+    .insert(schema.storeConnections)
+    .values({
+      tenantId: tenants.first,
+      marketplace: "shopee",
+      externalShopId: `AUTO-SHOPEE-${Date.now()}`,
+      shopName: "Loja Shopee automática",
+      accessTokenEnc: cipher.encrypt("shopee-access-token"),
+      refreshTokenEnc: cipher.encrypt("shopee-refresh-token"),
+      expiresAt: new Date(Date.now() + 3_600_000),
+      status: "connected",
+    })
+    .returning();
+  if (!shopeeStore) throw new Error("loja Shopee de teste");
+  shopeeStoreId = shopeeStore.id;
 });
 
 afterAll(async () => {
@@ -84,12 +100,13 @@ function job(orderId: string, attemptsMade = 0) {
   return { data: { orderId }, attemptsMade, maxAttempts: 5 };
 }
 
-async function paidOrder() {
+async function paidOrder(sale: { storeConnectionId?: string; shippingAddressEnc?: string } = {}) {
   const [order] = await database
     .insert(schema.orders)
     .values({
       tenantId: tenants.first,
-      storeConnectionId: storeId,
+      storeConnectionId: sale.storeConnectionId ?? storeId,
+      shippingAddressEnc: sale.shippingAddressEnc ?? null,
       externalOrderId: `AUTO-${randomUUID()}`,
       status: "paid",
       totalCents: 9980,
@@ -132,6 +149,45 @@ describe("order auto-forward", () => {
     expect(email?.to).toBe(supplierEmail);
     expect(email?.text).toContain(`${appUrl}/fornecedor/pedido/`);
     expect(email?.text).not.toContain(address.street);
+  });
+
+  it("forwards a paid Shopee order to the address sent with the sale, without asking Shopee", async () => {
+    const shopeeAddress = { ...address, recipient: "Comprador Shopee" };
+    const order = await paidOrder({
+      storeConnectionId: shopeeStoreId,
+      shippingAddressEnc: sealShippingAddress(cipher, shopeeAddress),
+    });
+
+    const outcome = await processor()(job(order.id));
+
+    expect(outcome).toBe("forwarded");
+    expect(readAddress).not.toHaveBeenCalled();
+    const [shipment] = await shipmentsOf(order.id);
+    expect(shipment?.address).toEqual(shopeeAddress);
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves a Shopee order with the reseller when the address sent has no district", async () => {
+    const order = await paidOrder({
+      storeConnectionId: shopeeStoreId,
+      shippingAddressEnc: sealShippingAddress(cipher, { ...address, neighborhood: "" }),
+    });
+
+    const outcome = await processor()(job(order.id));
+
+    expect(outcome).toBe("no_address");
+    expect(readAddress).not.toHaveBeenCalled();
+    expect(await shipmentsOf(order.id)).toEqual([]);
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("leaves a Shopee order with the reseller when no address came with the sale", async () => {
+    const order = await paidOrder({ storeConnectionId: shopeeStoreId });
+
+    const outcome = await processor()(job(order.id));
+
+    expect(outcome).toBe("no_address");
+    expect(await shipmentsOf(order.id)).toEqual([]);
   });
 
   it("does nothing while the flag is off", async () => {

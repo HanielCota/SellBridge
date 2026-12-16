@@ -34,8 +34,10 @@ Two ways for a connector to deliver the address:
   `fetchOrder` (only for paid orders, to avoid an extra call per status change) and put the
   `available` address on the order before `incomingOrder`. Not wired today, so no new network calls
   happen on order sync.
-- The auto-forward job (`order-auto-forward.ts`) still reads the Mercado Livre address live; it can
-  read the stored one first once other marketplaces deliver it.
+- The auto-forward job (`order-auto-forward.ts`) uses the stored address first (Shopee sends it
+  with the order), once it passes the forward form's check (`deliveryAddressSchema`); an incomplete
+  one, such as no district, leaves the order with the reseller. Mercado Livre, which stores none,
+  is still read live.
 
 ## What is stored
 
