@@ -1,4 +1,8 @@
-import { getSellableProducts, linkOrderItemToProduct } from "@sellbridge/database/repositories";
+import {
+  getSellableProducts,
+  linkOrderItemToProduct,
+  listAdsWithoutProduct,
+} from "@sellbridge/database/repositories";
 import { validationError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { database } from "@/lib/server/database";
@@ -50,4 +54,9 @@ export async function linkOrderItems(
     linkedItems += result.linkedItems;
   }
   return { linkedItems };
+}
+
+/** Outside ads whose sales still wait for a product, for the list on Publicações. */
+export async function adsWithoutProduct(tenantId: string) {
+  return listAdsWithoutProduct(database, tenantId);
 }

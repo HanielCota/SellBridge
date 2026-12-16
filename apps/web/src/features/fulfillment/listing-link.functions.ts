@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { tenantMiddleware } from "@/lib/server/middleware";
-import { linkOrderItem, linkOrderItems } from "./listing-link.server";
+import { adsWithoutProduct, linkOrderItem, linkOrderItems } from "./listing-link.server";
 import { searchLinkProducts, suggestLinkProducts } from "./link-products.server";
 
 const MAX_SEARCH_LENGTH = 100;
@@ -51,3 +51,7 @@ export const suggestLinkProductsFn = createServerFn({ method: "GET" })
     }),
   )
   .handler(({ context, data }) => suggestLinkProducts(context.tenantId, data.titles));
+
+export const adsWithoutProductFn = createServerFn({ method: "GET" })
+  .middleware([tenantMiddleware])
+  .handler(({ context }) => adsWithoutProduct(context.tenantId));
