@@ -8,8 +8,8 @@ import { DEMO_USER, gotoHydrated, signIn } from "./helpers";
 /*
  * A listing on a Mercado Livre store: the edit price dialog prices it with the commission and the
  * shipping the store's own account answers (the stand-in in mercado-livre.fixture.ts: 14% and
- * R$ 15,00 of shipping), not with the published table. A cost of R$ 20,00, R$ 21,99 as the
- * reseller pays it, takes R$ 43,01 with the store's R$ 15,00 of shipping.
+ * R$ 15,00 of shipping), not with the published table. The displayed cost is R$ 21,99
+ * after the fallback payment fee, so the store's rates give a break-even price of R$ 43,01.
  */
 const database = e2eDatabase();
 let listing: Awaited<ReturnType<typeof ownSellableListing>> | undefined;
@@ -58,7 +58,7 @@ test("o preço da publicação usa a comissão e o frete da própria loja no Mer
   ).toBeVisible();
 
   const price = dialog.getByLabel("Preço de venda (R$)");
-  await price.fill("35,00");
+  await price.fill("43,00");
   await expect(
     dialog.getByText(/^Abaixo de R\$\s43,01 você tem prejuízo depois das taxas$/),
   ).toBeVisible();

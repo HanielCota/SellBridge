@@ -65,10 +65,11 @@ async function insertOrder(externalOrderId: string, shippingAddress: Marketplace
 
 async function openForwardDialog(page: Page, externalOrderId: string) {
   await signIn(page, DEMO_USER);
-  await gotoHydrated(page, "/pedidos");
-  await page.getByLabel("Buscar por pedido ou comprador").fill(externalOrderId);
-  await expect(page.getByRole("button", { name: OPEN_ORDER_BUTTON })).toHaveCount(1);
-  await page.getByRole("button", { name: OPEN_ORDER_BUTTON }).click();
+  await gotoHydrated(page, `/pedidos?opQuery=${encodeURIComponent(externalOrderId)}`);
+  const order = page.getByRole("listitem").filter({
+    has: page.getByRole("link", { name: externalOrderId, exact: true }),
+  });
+  await order.getByRole("button", { name: OPEN_ORDER_BUTTON }).click();
   const dialog = page.getByRole("dialog", { name: "Pedido" });
   await expect(dialog.locator("#forward-form")).toBeVisible();
   return dialog;
