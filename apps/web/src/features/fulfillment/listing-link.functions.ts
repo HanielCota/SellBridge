@@ -3,11 +3,13 @@ import { z } from "zod";
 import { tenantMiddleware } from "@/lib/server/middleware";
 import { adsWithoutProduct, linkOrderItem, linkOrderItems } from "./listing-link.server";
 import { searchLinkProducts, suggestLinkProducts } from "./link-products.server";
+import { MAX_LINK_BATCH_SIZE } from "./link-products";
 
 const MAX_SEARCH_LENGTH = 100;
 const MAX_SEARCH_PAGE = 50;
-const MAX_ITEMS_PER_SALE = 50;
 const MAX_TITLE_LENGTH = 300;
+
+export const adsWithoutProductQueryKey = ["ads-without-product"] as const;
 
 export const linkOrderItemFn = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware])
@@ -21,7 +23,7 @@ export const linkOrderItemsFn = createServerFn({ method: "POST" })
       links: z
         .array(z.object({ orderItemId: z.uuid(), productId: z.uuid() }))
         .min(1)
-        .max(MAX_ITEMS_PER_SALE)
+        .max(MAX_LINK_BATCH_SIZE)
         .refine(
           (links) => new Set(links.map((link) => link.orderItemId)).size === links.length,
           "Cada item da venda só pode ser ligado a um produto.",
@@ -47,7 +49,7 @@ export const suggestLinkProductsFn = createServerFn({ method: "GET" })
       titles: z
         .array(z.string().trim().min(1).max(MAX_TITLE_LENGTH))
         .min(1)
-        .max(MAX_ITEMS_PER_SALE),
+        .max(MAX_LINK_BATCH_SIZE),
     }),
   )
   .handler(({ context, data }) => suggestLinkProducts(context.tenantId, data.titles));

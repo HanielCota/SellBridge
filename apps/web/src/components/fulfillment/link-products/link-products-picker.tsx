@@ -1,11 +1,16 @@
-import { useInfiniteQuery, useMutation, useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { SearchInput } from "@/components/data/search-input";
 import { adProductSearch } from "@/features/fulfillment/ad-product-search";
-import { type LinkProduct, soldItemLabel } from "@/features/fulfillment/link-products";
 import {
+  type LinkProduct,
+  MAX_LINK_BATCH_SIZE,
+  soldItemLabel,
+} from "@/features/fulfillment/link-products";
+import {
+  adsWithoutProductQueryKey,
   linkOrderItemsFn,
   searchLinkProductsFn,
   suggestLinkProductsFn,
@@ -31,7 +36,12 @@ type ProductPage = Awaited<ReturnType<typeof searchLinkProductsFn>>;
 /** The suggestion fills each item until the reseller taps another product for it. */
 function useSalePicks(items: readonly LinkableItem[]) {
   const [chosen, setChosen] = useState<Readonly<Record<string, LinkProduct>>>({});
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeItemId, setActiveItemId] = useState<string>();
+  const activeIndex = Math.max(
+    0,
+    items.findIndex((item) => item.id === activeItemId),
+  );
+  const setActiveIndex = (index: number) => setActiveItemId(items[index]?.id);
   const suggestions = useQuery({
     queryKey: ["link-suggestions", items.map((item) => item.title)],
     queryFn: () => suggestLinkProductsFn({ data: { titles: items.map((item) => item.title) } }),
@@ -106,6 +116,7 @@ function useLinkSale(
   picks: readonly SoldItemPick[],
   onLinked: () => Promise<void>,
 ) {
+  const client = useQueryClient();
   return useMutation({
     mutationFn: () =>
       linkOrderItemsFn({
@@ -118,16 +129,22 @@ function useLinkSale(
           }),
         },
       }),
-    onSuccess: async () => {
+    onSuccess: () => {
       toast.success(
         linkedToast(
           items.length,
           items.every((item) => item.adKnown),
         ),
       );
-      await onLinked();
     },
     onError: (error) => toast.error(errorMessage(error)),
+    // Earlier links may have committed even if a later one failed.
+    onSettled: async () => {
+      await Promise.all([
+        onLinked(),
+        client.invalidateQueries({ queryKey: adsWithoutProductQueryKey }),
+      ]);
+    },
   });
 }
 
@@ -137,12 +154,13 @@ function useLinkSale(
  * Inline, not a dialog: the forward form may already sit in one.
  */
 export function LinkProductsPicker({
-  items,
+  items: pendingItems,
   onLinked,
 }: {
   items: readonly LinkableItem[];
   onLinked: () => Promise<void>;
 }) {
+  const items = pendingItems.slice(0, MAX_LINK_BATCH_SIZE);
   const sale = useSalePicks(items);
   const link = useLinkSale(items, sale.picks, onLinked);
   const several = items.length > 1;
@@ -152,6 +170,11 @@ export function LinkProductsPicker({
       className="@container grid gap-3 rounded-2xl border border-border p-3"
     >
       <PickerHeading items={items} activeLabel={sale.picks[sale.activeIndex]?.label} />
+      {pendingItems.length > items.length ? (
+        <p className="text-sm text-muted-foreground">
+          Ligue estes {items.length} itens para continuar com os demais.
+        </p>
+      ) : null}
       <div className="grid gap-3 @2xl:grid-cols-[minmax(0,1fr)_20rem]">
         {several ? (
           <div className="@2xl:order-last">

@@ -2,7 +2,10 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { adsWithoutProductFn } from "@/features/fulfillment/listing-link.functions";
+import {
+  adsWithoutProductFn,
+  adsWithoutProductQueryKey,
+} from "@/features/fulfillment/listing-link.functions";
 import { cn } from "@/lib/utils";
 
 type AdWithoutProduct = Awaited<ReturnType<typeof adsWithoutProductFn>>[number];
@@ -22,7 +25,7 @@ function waitingSalesLabel(count: number): string {
  */
 export function AdsWithoutProduct() {
   const ads = useQuery({
-    queryKey: ["ads-without-product"],
+    queryKey: adsWithoutProductQueryKey,
     queryFn: () => adsWithoutProductFn(),
   });
   const [showAll, setShowAll] = useState(false);
