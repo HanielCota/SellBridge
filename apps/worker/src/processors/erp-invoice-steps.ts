@@ -12,8 +12,10 @@ import type {
   BlingAddress,
   BlingClient,
   BlingInvoice,
+  BlingNewContact,
   BlingSaleOrderItem,
 } from "@sellbridge/marketplaces/bling";
+import type { BillingAddress } from "@sellbridge/shared/billing-address";
 import { blingCompanyProblem } from "@sellbridge/shared/bling-company";
 import { brazilDay } from "@sellbridge/shared/brazil-time";
 import type { SupplierFiscalProfile } from "@sellbridge/shared/supplier-fiscal";
@@ -24,8 +26,11 @@ import {
   MAX_INVOICE_ATTEMPTS,
   nextInvoiceAttemptAt,
   refusedInvoiceReason,
+  RESELLER_REGISTRATION_MISSING_PROBLEM,
+  resellerInvoiceRecipient,
   resolveInvoiceItemTax,
   type InvoiceItemTax,
+  type InvoiceRecipient,
 } from "@sellbridge/shared/supplier-invoice";
 
 /** A stop the supplier must act on; `problem` says what to do, in their words. */
@@ -52,7 +57,7 @@ interface PlannedLine {
 
 /** Everything the ERP needs before the first call, or the stop that keeps it from starting. */
 interface InvoicePlan {
-  readonly billing: BuyerBilling;
+  readonly recipient: InvoiceRecipient;
   readonly lines: readonly PlannedLine[];
 }
 
@@ -143,7 +148,7 @@ async function planInvoice(
   if (work.lines.length === 0) {
     throw new InvoiceStopError("Este pedido não tem itens para a nota.");
   }
-  const billing = await buyerBilling(dependencies, work);
+  const recipient = resellerRecipient(work);
   const lines = work.lines.map((line) => ({
     line,
     tax: resolveInvoiceItemTax({
@@ -151,11 +156,27 @@ async function planInvoice(
       product: line.fiscal,
       defaults: profile.defaults,
       supplierState: profile.address.state,
-      recipientState: work.address.state,
-      recipientPaysIcms: billing.stateRegistration !== null,
+      recipientState: recipient.address.state,
+      // The reseller is a person (its CPF), so never an ICMS taxpayer.
+      recipientPaysIcms: false,
     }),
   }));
-  return { billing, lines };
+  return { recipient, lines };
+}
+
+/**
+ * The direct note is made out to the reseller, from its registration, never to the marketplace
+ * buyer, whose CPF the channel may hide (decision of 14/12/2026). The buyer's address goes in the
+ * sale order's notes, and the marketplace label takes the parcel there.
+ *
+ * @throws {InvoiceStopError} While the reseller's name, CPF or address is missing.
+ */
+function resellerRecipient(work: ShipmentInvoiceWork): InvoiceRecipient {
+  const recipient = resellerInvoiceRecipient(work.reseller);
+  if (recipient === null) {
+    throw new InvoiceStopError(RESELLER_REGISTRATION_MISSING_PROBLEM);
+  }
+  return recipient;
 }
 
 function deliveryAddress(work: ShipmentInvoiceWork): BlingAddress {
@@ -175,30 +196,75 @@ function recipientName(work: ShipmentInvoiceWork, billing: BuyerBilling): string
   return billing.name ?? work.address.recipient;
 }
 
-export async function ensureContact(
+/** The note's contact in Bling: found by its CPF or CNPJ, with its address brought up to date, or made. */
+async function ensureContactFor(
   dependencies: InvoiceStepDependencies,
   work: ShipmentInvoiceWork,
-  billing: BuyerBilling,
+  contact: BlingNewContact,
 ): Promise<number> {
   if (work.erpContactId !== null) {
     return work.erpContactId;
   }
   const { client } = dependencies;
-  const found = await client.findContactByDocument(billing.document);
+  const found = await client.findContactByDocument(contact.document);
   if (found !== null) {
-    await client.updateContactAddress(found, deliveryAddress(work));
+    await client.updateContactAddress(found, contact.address);
   }
-  const contactId =
-    found ??
-    (await client.createContact({
-      name: recipientName(work, billing),
-      personType: billing.documentType === "CPF" ? "F" : "J",
-      document: billing.document,
-      stateRegistration: billing.stateRegistration,
-      address: deliveryAddress(work),
-    }));
+  const contactId = found ?? (await client.createContact(contact));
   await recordShipmentInvoiceProgress(dependencies.database, work.id, { erpContactId: contactId });
   return contactId;
+}
+
+/** The marketplace buyer at this parcel's address: the recipient of a venda à ordem remessa. */
+export async function ensureContact(
+  dependencies: InvoiceStepDependencies,
+  work: ShipmentInvoiceWork,
+  billing: BuyerBilling,
+): Promise<number> {
+  return ensureContactFor(dependencies, work, {
+    name: recipientName(work, billing),
+    personType: billing.documentType === "CPF" ? "F" : "J",
+    document: billing.document,
+    stateRegistration: billing.stateRegistration,
+    address: deliveryAddress(work),
+  });
+}
+
+function registrationAddress(address: BillingAddress): BlingAddress {
+  return {
+    street: address.street,
+    number: address.number,
+    complement: address.complement,
+    neighborhood: address.neighborhood,
+    city: address.city,
+    state: address.state,
+    postalCode: address.cep,
+  };
+}
+
+async function ensureResellerContact(
+  dependencies: InvoiceStepDependencies,
+  work: ShipmentInvoiceWork,
+  recipient: InvoiceRecipient,
+): Promise<number> {
+  return ensureContactFor(dependencies, work, {
+    name: recipient.name,
+    personType: "F",
+    document: recipient.cpf,
+    stateRegistration: null,
+    address: registrationAddress(recipient.address),
+  });
+}
+
+/** The note's text: the parcel goes to the buyer, while the note names the reseller. */
+function deliveryNote(work: ShipmentInvoiceWork): string {
+  const { address } = work;
+  const complement = address.complement.trim() === "" ? "" : `, ${address.complement.trim()}`;
+  return [
+    `Venda ${work.externalOrderId}, enviada pelo SellBridge.`,
+    `Entregar para: ${address.recipient}, ${address.street}, ${address.number}${complement},`,
+    `${address.neighborhood}, ${address.city}/${address.state}, CEP ${address.postalCode}.`,
+  ].join(" ");
 }
 
 /** A line of a sale order: what the note sells, at which price per unit, in cents. */
@@ -257,12 +323,12 @@ async function ensureSaleOrder(
       storeOrderNumber: work.externalOrderId,
       date: brazilDay(work.orderedAt),
       shippingDate: brazilDay(now(dependencies)),
-      contact: { id: contactId, name: recipientName(work, plan.billing) },
+      contact: { id: contactId, name: plan.recipient.name },
       items: await orderItems(
         client,
         plan.lines.map(({ line, tax }) => ({ ...line, unit: tax.unit })),
       ),
-      notes: `Venda ${work.externalOrderId}, enviada pelo SellBridge.`,
+      notes: deliveryNote(work),
     }));
   await recordShipmentInvoiceProgress(dependencies.database, work.id, { erpOrderId: orderId });
   return orderId;
@@ -276,7 +342,7 @@ async function ensureInvoice(
   if (work.erpInvoiceId !== null) {
     return work.erpInvoiceId;
   }
-  const contactId = await ensureContact(dependencies, work, plan.billing);
+  const contactId = await ensureResellerContact(dependencies, work, plan.recipient);
   const orderId = await ensureSaleOrder(dependencies, work, plan, contactId);
   const { client } = dependencies;
   // A "gerar-nfe" whose answer was lost (timeout, restart) may have made the note already.
@@ -350,14 +416,25 @@ export interface ExpectedCfop {
   readonly cfop: string;
 }
 
+function requireResellerDocument(invoice: BlingInvoice, resellerCpf: string): void {
+  if (invoice.recipientDocument?.replaceAll(/\D/g, "") !== resellerCpf) {
+    throw new InvoiceStopError(
+      "O CPF do destinatário da nota no Bling não confere com o cadastro do revendedor. Confira a nota no Bling antes de tentar de novo.",
+    );
+  }
+}
+
 /** Sends a note still being edited, once every line carries the CFOP the settings ask for. */
 export async function sendWhenRight(
   dependencies: InvoiceStepDependencies,
   work: ShipmentInvoiceWork,
   expected: readonly ExpectedCfop[],
-  invoiceId: number,
+  { invoiceId, resellerCpf }: { invoiceId: number; resellerCpf?: string },
 ): Promise<void> {
   const invoice = await dependencies.client.getInvoice(invoiceId);
+  if (resellerCpf !== undefined) {
+    requireResellerDocument(invoice, resellerCpf);
+  }
   if (blingInvoiceOutcome(invoice.situacao) !== "editable") {
     await recordAnswer(dependencies, work, invoice);
     return;
@@ -398,7 +475,58 @@ export async function advanceInvoice(
   }
   const plan = await planInvoice(dependencies, work);
   await stopUnlessSupplierBling(dependencies, work);
+  if (await tookOverNoteIssuedByHand(dependencies, work, plan.recipient.cpf)) {
+    return;
+  }
   const invoiceId = await ensureInvoice(dependencies, work, plan);
   const expected = plan.lines.map(({ line, tax }) => ({ sku: line.sku, cfop: tax.cfop }));
-  await sendWhenRight(dependencies, work, expected, invoiceId);
+  await sendWhenRight(dependencies, work, expected, { invoiceId, resellerCpf: plan.recipient.cpf });
+}
+
+/** A note that counts: neither cancelled nor refused by SEFAZ. */
+function isStandingNote(situacao: number): boolean {
+  const outcome = blingInvoiceOutcome(situacao);
+  return outcome !== "cancelled" && outcome !== "refused";
+}
+
+/**
+ * Before the first step of a note whose old stop said to issue it by hand in Bling, looks there
+ * for a standing note of this order and follows that one instead of issuing a second. Returns
+ * whether it took one over.
+ */
+async function tookOverNoteIssuedByHand(
+  dependencies: InvoiceStepDependencies,
+  work: ShipmentInvoiceWork,
+  resellerCpf: string,
+): Promise<boolean> {
+  const beforeFirstStep = work.erpOrderId === null && work.erpInvoiceId === null;
+  const mayHaveOne = work.checkErpBeforeIssuing && beforeFirstStep;
+  if (mayHaveOne) {
+    return takeOverStandingNote(dependencies, work, resellerCpf);
+  }
+  return false;
+}
+
+async function takeOverStandingNote(
+  dependencies: InvoiceStepDependencies,
+  work: ShipmentInvoiceWork,
+  resellerCpf: string,
+): Promise<boolean> {
+  const { client, database } = dependencies;
+  const notes = await client.findStoreOrderInvoices(work.externalOrderId);
+  const standingNotes = notes.filter((note) => isStandingNote(note.situacao));
+  if (standingNotes.length > 1) {
+    throw new InvoiceStopError(
+      "Há mais de uma nota ativa para este pedido no Bling. Confira as notas antes de tentar de novo.",
+    );
+  }
+  const [standing] = standingNotes;
+  if (standing === undefined) {
+    return false;
+  }
+  const invoice = await client.getInvoice(standing.id);
+  requireResellerDocument(invoice, resellerCpf);
+  await recordShipmentInvoiceProgress(database, work.id, { erpInvoiceId: standing.id });
+  await recordAnswer(dependencies, work, invoice);
+  return true;
 }
