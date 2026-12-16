@@ -1,4 +1,5 @@
 export const MAX_LINK_BATCH_SIZE = 50;
+export const MAX_LINK_SEARCH_PAGE = 50;
 
 /** A catalog product as the link picker shows it, with the grid it belongs to. */
 export interface LinkProduct {

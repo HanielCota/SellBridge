@@ -3,6 +3,7 @@ import type { Database } from "../client.ts";
 import { orderItems, orders, orderShipments, storeConnections } from "../schema/index.ts";
 
 export interface AdWithoutProduct {
+  readonly id: string;
   readonly storeName: string;
   readonly marketplace: "shopee" | "mercado_livre";
   /** The ad's name as sold, without the colour and size the marketplace adds after " - ". */
@@ -33,6 +34,8 @@ export async function listAdsWithoutProduct(
 ): Promise<AdWithoutProduct[]> {
   const rows = await database
     .select({
+      storeId: storeConnections.id,
+      adId,
       storeName: storeConnections.shopName,
       marketplace: storeConnections.marketplace,
       title: sql<string>`min(${orderItems.title})`,
@@ -64,6 +67,7 @@ export async function listAdsWithoutProduct(
     row.marketplace === "shopee" || row.marketplace === "mercado_livre"
       ? [
           {
+            id: `${row.storeId}:${row.adId}`,
             storeName: row.storeName,
             marketplace: row.marketplace,
             adName: adNameOfTitle(row.title),

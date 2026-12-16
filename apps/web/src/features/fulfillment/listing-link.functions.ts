@@ -3,10 +3,9 @@ import { z } from "zod";
 import { tenantMiddleware } from "@/lib/server/middleware";
 import { adsWithoutProduct, linkOrderItem, linkOrderItems } from "./listing-link.server";
 import { searchLinkProducts, suggestLinkProducts } from "./link-products.server";
-import { MAX_LINK_BATCH_SIZE } from "./link-products";
+import { MAX_LINK_BATCH_SIZE, MAX_LINK_SEARCH_PAGE } from "./link-products";
 
 const MAX_SEARCH_LENGTH = 100;
-const MAX_SEARCH_PAGE = 50;
 const MAX_TITLE_LENGTH = 300;
 
 export const adsWithoutProductQueryKey = ["ads-without-product"] as const;
@@ -37,7 +36,7 @@ export const searchLinkProductsFn = createServerFn({ method: "GET" })
   .validator(
     z.object({
       query: z.string().trim().max(MAX_SEARCH_LENGTH),
-      page: z.number().int().min(1).max(MAX_SEARCH_PAGE).default(1),
+      page: z.number().int().min(1).max(MAX_LINK_SEARCH_PAGE).default(1),
     }),
   )
   .handler(({ context, data }) => searchLinkProducts(context.tenantId, data.query, data.page));

@@ -3,10 +3,13 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { SearchInput } from "@/components/data/search-input";
+import { ErrorState } from "@/components/feedback/error-state";
+import { Button } from "@/components/ui/button";
 import { adProductSearch } from "@/features/fulfillment/ad-product-search";
 import {
   type LinkProduct,
   MAX_LINK_BATCH_SIZE,
+  MAX_LINK_SEARCH_PAGE,
   soldItemLabel,
 } from "@/features/fulfillment/link-products";
 import {
@@ -79,7 +82,8 @@ function useLinkSearch(startingTitle: string) {
     queryKey: ["link-products", query],
     queryFn: ({ pageParam }) => searchLinkProductsFn({ data: { query, page: pageParam } }),
     initialPageParam: 1,
-    getNextPageParam: (last: ProductPage) => nextProductPage(last),
+    getNextPageParam: (last: ProductPage) =>
+      last.page < MAX_LINK_SEARCH_PAGE ? nextProductPage(last) : undefined,
   });
   return { search, setSearch, results };
 }
@@ -260,10 +264,6 @@ function ProductSearch({
   const { search, setSearch, results } = useLinkSearch(startingTitle);
   const products = results.data?.pages.flatMap((page) => page.items);
   const total = results.data?.pages[0]?.total ?? 0;
-  const loadMore = useLoadWhenVisible(
-    () => void results.fetchNextPage(),
-    results.hasNextPage && !results.isFetchingNextPage,
-  );
   return (
     <div className="grid min-w-0 content-start gap-2">
       <SearchInput
@@ -279,21 +279,60 @@ function ProductSearch({
         </p>
       )}
       <div className="max-h-[28rem] overflow-y-auto overscroll-contain rounded-xl">
-        <ModelResults
-          products={products}
-          loading={results.isPending}
-          state={{
-            activeIndex,
-            picks: picks.map((pick) => pick.product),
-          }}
-          onPick={onPick}
-        />
-        <ul aria-hidden="true">
-          <li ref={loadMore} className="py-3 text-center text-sm text-muted-foreground">
-            {endOfListText(results.hasNextPage, products)}
-          </li>
-        </ul>
+        {products === undefined && results.isError ? (
+          <ErrorState
+            message="Não foi possível buscar os produtos."
+            onRetry={() => void results.refetch()}
+          />
+        ) : (
+          <ModelResults
+            products={products}
+            loading={results.isPending}
+            state={{
+              activeIndex,
+              picks: picks.map((pick) => pick.product),
+            }}
+            onPick={onPick}
+          />
+        )}
+        <ProductSearchFooter results={results} products={products} total={total} />
       </div>
     </div>
+  );
+}
+
+function ProductSearchFooter({
+  results,
+  products,
+  total,
+}: {
+  results: ReturnType<typeof useLinkSearch>["results"];
+  products: LinkProduct[] | undefined;
+  total: number;
+}) {
+  const loadMore = useLoadWhenVisible(
+    () => void results.fetchNextPage(),
+    results.hasNextPage && !results.isFetchingNextPage && !results.isFetchNextPageError,
+  );
+  if (results.isFetchNextPageError) {
+    return (
+      <Button
+        type="button"
+        variant="outline"
+        className="m-2"
+        onClick={() => void results.fetchNextPage()}
+      >
+        Tentar carregar mais produtos
+      </Button>
+    );
+  }
+  return (
+    <ul aria-hidden="true">
+      <li ref={loadMore} className="py-3 text-center text-sm text-muted-foreground">
+        {products !== undefined && products.length < total && !results.hasNextPage
+          ? "Use um nome mais específico ou o código para encontrar outros produtos."
+          : endOfListText(results.hasNextPage, products)}
+      </li>
+    </ul>
   );
 }

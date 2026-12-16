@@ -148,26 +148,24 @@ function VariantButton({
   onPick: (product: LinkProduct) => void;
   label?: string;
 }) {
-  const owner = state.picks.findIndex((pick) => pick?.id === product.id);
-  const chosenHere = owner === state.activeIndex;
-  const chosenForOther = owner !== -1 && !chosenHere;
+  const chosenHere = state.picks[state.activeIndex]?.id === product.id;
+  const chosenForOther = !chosenHere && state.picks.some((pick) => pick?.id === product.id);
   const soldOut = product.stock <= 0;
   return (
     <button
       type="button"
       aria-pressed={chosenHere}
-      disabled={soldOut}
       onClick={() => onPick(product)}
       aria-label={`${variantLabel(product)}, código ${product.sku}${soldOut ? ", sem estoque" : ""}`}
       className={cn(
         "inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border bg-background px-3.5 text-sm",
         chosenHere && "border-2 border-selected bg-muted font-semibold",
         chosenForOther && "border-dashed border-muted-foreground",
-        soldOut && "cursor-not-allowed text-muted-foreground line-through",
       )}
     >
       {chosenHere ? <span aria-hidden="true">✓</span> : null}
       {label}
+      {soldOut ? <span className="text-xs text-muted-foreground">sem estoque</span> : null}
       {chosenForOther ? <span className="text-xs text-muted-foreground">já escolhido</span> : null}
     </button>
   );

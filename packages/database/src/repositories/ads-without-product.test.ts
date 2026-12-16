@@ -95,6 +95,31 @@ describe("listAdsWithoutProduct", () => {
     expect(await listAdsWithoutProduct(database, tenants.tenantB)).toEqual([]);
   });
 
+  it("gives two ads from the same newest order different identities", async () => {
+    const externalIds = [randomUUID(), randomUUID()];
+    const order = await upsertMarketplaceOrder(database, tenants.tenantA, shopeeStore, {
+      externalOrderId: randomUUID(),
+      status: "paid",
+      totalCents: 4_000,
+      marketplaceFeeCents: 0,
+      buyerName: null,
+      orderedAt: new Date(),
+      items: externalIds.map((externalListingId) => ({
+        externalListingId,
+        title: "Anúncio com o mesmo nome",
+        quantity: 1,
+        unitPriceCents: 2_000,
+      })),
+    });
+
+    const ads = await listAdsWithoutProduct(database, tenants.tenantA);
+    const rows = ads.filter((ad) => ad.newestOrderId === order.orderId);
+    expect(rows).toHaveLength(2);
+    expect(new Set(rows.map((ad) => ad.id))).toEqual(
+      new Set(externalIds.map((id) => `${shopeeStore}:${id}`)),
+    );
+  });
+
   it("drops an ad once its sales are tied to a product", async () => {
     const adId = `44${Date.now()}`;
     const order = await sale(shopeeStore, adId, "Kit Ligado", new Date("2026-12-15T12:00:00Z"));

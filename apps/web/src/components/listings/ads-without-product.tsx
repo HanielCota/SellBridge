@@ -50,7 +50,7 @@ export function AdsWithoutProduct() {
       </div>
       <ul className="grid gap-2">
         {shown.map((ad) => (
-          <AdRow key={ad.newestOrderId} ad={ad} />
+          <AdRow key={ad.id} ad={ad} />
         ))}
       </ul>
       {hidden > 0 ? (
