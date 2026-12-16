@@ -15,6 +15,7 @@ import {
 
 const database = createTestDatabase();
 const PAGE = { page: 1, pageSize: 50 };
+const byText = (first: string, second: string) => first.localeCompare(second);
 let supplierId = "";
 let tenants: Awaited<ReturnType<typeof createTestTenants>>;
 let storeId = "";
@@ -166,6 +167,29 @@ describe("catalogue card of a colour grid", () => {
         .map((member) => member.color ?? "")
         .toSorted((first, second) => first.localeCompare(second)),
     ).toEqual(["Bege", "Preto", "Rose"]);
+  });
+
+  it("finds every colour of a grid on its own when a sale is tied to its exact combination", async () => {
+    const model = await bagModel();
+
+    const found = await listSellableCatalog(
+      database,
+      tenant(),
+      { sort: "title", supplierId, search: model.code, includeGridCombinations: true },
+      PAGE,
+    );
+    const tied = await getSellableProducts(database, tenant(), model.ids, {
+      includeClosedStores: true,
+      includeGridCombinations: true,
+    });
+
+    expect(found.items.map((item) => item.color ?? "").toSorted(byText)).toEqual([
+      "Bege",
+      "Preto",
+      "Rose",
+    ]);
+    expect(found.items.every((item) => item.model?.title === model.modelTitle)).toBe(true);
+    expect(tied.map((product) => product.id).toSorted(byText)).toEqual(model.ids.toSorted(byText));
   });
 
   it("gives back only grid combinations when asked by product", async () => {
