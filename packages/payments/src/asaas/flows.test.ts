@@ -1229,6 +1229,28 @@ describe("openAsaasCharge", () => {
   });
 });
 
+/** An unpaid parcel whose Asaas list holds a receipt the parcel refuses and an open charge. */
+function refusedReceiptBesideOpenCharge(): ShipmentPayment {
+  const unpaid = parcel({ status: "pending", paidAt: null, directToSupplier: true });
+  mocks.findPayment.mockResolvedValue(unpaid);
+  mocks.listCheckouts.mockResolvedValue([
+    { preferenceId: "pay_1", amountCents: 10_000, platformFeeCents: 100, payerFeeCents: 0 },
+    { preferenceId: "pay_2", amountCents: 10_000, platformFeeCents: 100, payerFeeCents: 0 },
+  ]);
+  mocks.apply.mockResolvedValue({ kind: "applied", payment: unpaid });
+  replies = [
+    {
+      status: 200,
+      body: {
+        hasMore: false,
+        data: [charge({ status: "RECEIVED_IN_CASH" }), charge({ id: "pay_2", status: "PENDING" })],
+      },
+    },
+    { status: 200, body: { deleted: true, id: "pay_2" } },
+  ];
+  return unpaid;
+}
+
 describe("closing a paid parcel's other charges", () => {
   const paidAndOpen = {
     status: 200,
@@ -1246,7 +1268,11 @@ describe("closing a paid parcel's other charges", () => {
   test("removes the open charges before a switch when one is already paid", async () => {
     replies = [paidAndOpen, { status: 200, body: { deleted: true, id: "pay_2" } }];
 
-    const result = await closeAsaasChargesBeforeSwitch(context, { account, payment: parcel() });
+    const result = await closeAsaasChargesBeforeSwitch(context, {
+      account,
+      payment: parcel(),
+      reason: "switch",
+    });
 
     expect(result).toBe("paid");
     expect(requests.map((request) => `${request.method} ${request.path}`)).toEqual([
@@ -1304,6 +1330,34 @@ describe("closing a paid parcel's other charges", () => {
     await reconcileAsaasParcel(context, { account, payment: unpaid });
 
     expect(requests.map((request) => request.method)).toEqual(["GET"]);
+  });
+
+  test("keeps the open charge on a switch after a refused receipt", async () => {
+    const unpaid = refusedReceiptBesideOpenCharge();
+
+    const result = await closeAsaasChargesBeforeSwitch(context, {
+      account,
+      payment: unpaid,
+      reason: "switch",
+    });
+
+    expect(result).toBe("paid");
+    expect(requests.map((request) => request.method)).toEqual(["GET"]);
+  });
+
+  test("removes the open charges of an order that may no longer be paid after a refused receipt", async () => {
+    const unpaid = refusedReceiptBesideOpenCharge();
+
+    await closeAsaasChargesBeforeSwitch(context, {
+      account,
+      payment: unpaid,
+      reason: "order_unpayable",
+    });
+
+    expect(requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      "GET /v3/payments",
+      "DELETE /v3/payments/pay_2",
+    ]);
   });
 
   test("continues closing other charges if a parallel attempt already removed one", async () => {

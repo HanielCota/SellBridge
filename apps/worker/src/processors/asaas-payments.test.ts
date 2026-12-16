@@ -404,6 +404,7 @@ describe("open charges of orders that may no longer be paid", () => {
     expect(mocks.closeCharges).toHaveBeenCalledWith(expect.anything(), {
       account,
       payment: expect.objectContaining({ id: "payment-1" }),
+      reason: "order_unpayable",
     });
     expect(mocks.closeCheckout).toHaveBeenCalledWith(database, {
       paymentId: "payment-1",

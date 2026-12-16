@@ -156,7 +156,11 @@ async function closeOne(
     return false;
   }
   try {
-    const outcome = await closeAsaasChargesBeforeSwitch(context, { account, payment });
+    const outcome = await closeAsaasChargesBeforeSwitch(context, {
+      account,
+      payment,
+      reason: "order_unpayable",
+    });
     if (outcome === "closed") {
       await closeShipmentCheckout(context.database, {
         paymentId: payment.id,

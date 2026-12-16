@@ -79,8 +79,8 @@ async function saveCharge(
  * Opens the Asaas charge for a parcel just reserved, in the supplier's account (a subaccount or its
  * own Asaas account), with SellBridge's fee in the split; the reseller pays with the method picked
  * on SellBridge. Asaas has no idempotency key, so the parcel's charges are listed first: a paid one
- * is recorded and every open one removed once the parcel accepts it; an open one asking the same is reused, and one for the
- * other method is removed.
+ * is recorded and every open one removed once the parcel accepts it; an open one asking the same
+ * is reused, and one for the other method is removed.
  * A failure before the creation is sent frees the parcel at once, so the reseller can try again.
  */
 export async function openAsaasCharge(
@@ -176,20 +176,25 @@ async function createCharge(
   }
 }
 
+/** Why a parcel's Asaas charges must stop taking money. */
+type AsaasChargeClosing = "switch" | "order_unpayable";
+
 /**
  * When a parcel's Asaas charges must stop taking money (the supplier switched, or the order may
  * no longer be paid): any receipt blocks switching. Open charges are removed after an accepted
- * payment or when no money has been taken. A refused receipt leaves them for review.
+ * payment or when no money has been taken; a refused receipt leaves them for review on a switch,
+ * while an order that may no longer be paid keeps none.
  */
 export async function closeAsaasChargesBeforeSwitch(
   context: AsaasContext,
-  input: { account: SupplierPaymentAccount; payment: ShipmentPayment },
+  input: { account: SupplierPaymentAccount; payment: ShipmentPayment; reason: AsaasChargeClosing },
 ): Promise<"paid" | "closed"> {
   const { account, payment } = input;
   return withAsaasAccount(context, account, async (client) => {
     const existing = await client.findCharges(payment.id);
     const paid = chargesWithMoneyTaken(existing);
-    if (paid.length === 0 || (await syncAsaasParcelCharges(context, account, paid))) {
+    const accepted = paid.length > 0 && (await syncAsaasParcelCharges(context, account, paid));
+    if (paid.length === 0 || accepted || input.reason === "order_unpayable") {
       await deleteUnpaidCharges(client, existing);
     }
     return paid.length > 0 ? "paid" : "closed";
