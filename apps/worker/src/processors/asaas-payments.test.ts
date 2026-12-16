@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   listOpen: vi.fn<(...input: unknown[]) => Promise<unknown[]>>(),
   listUnpayable: vi.fn<(...input: unknown[]) => Promise<unknown[]>>(),
   closeCharges: vi.fn<(...input: unknown[]) => Promise<"paid" | "closed">>(),
+  closeBesidePaid: vi.fn<(...input: unknown[]) => Promise<void>>(),
   closeCheckout: vi.fn<(...input: unknown[]) => Promise<void>>(),
   markChecked: vi.fn<(...input: unknown[]) => Promise<void>>(),
   reconcile: vi.fn<(...input: unknown[]) => Promise<void>>(),
@@ -31,6 +32,7 @@ vi.mock("@sellbridge/payments/asaas", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@sellbridge/payments/asaas")>()),
   reconcileAsaasParcel: mocks.reconcile,
   closeAsaasChargesBeforeSwitch: mocks.closeCharges,
+  closeAsaasChargesBesidePaid: mocks.closeBesidePaid,
   settleHeldPayment: mocks.settle,
   syncAsaasCharge: mocks.sync,
   reportHeldWithoutAccount: mocks.reportWithoutAccount,
@@ -54,7 +56,7 @@ const settings = {
 const NOW = new Date("2026-12-10T12:00:00Z");
 const account = { id: "account-1", supplierId: "supplier-1", status: "connected" };
 
-function heldPayment(id: string, status = "approved") {
+function heldPayment(id: string, status = "approved", checkoutExpiresAt: Date | null = null) {
   return {
     payment: {
       id,
@@ -62,6 +64,7 @@ function heldPayment(id: string, status = "approved") {
       providerPaymentId: `pay_${id}`,
       status,
       amountCents: 10_000,
+      checkoutExpiresAt,
     },
     tenantId: "tenant-1",
     orderId: "order-1",
@@ -71,6 +74,16 @@ function heldPayment(id: string, status = "approved") {
     returnCredit: null,
     cancelledByResellerAfterAccept: false,
   };
+}
+
+function readBackHeld(held: ReturnType<typeof heldPayment>) {
+  mocks.listHeld.mockResolvedValue([held]);
+  mocks.sync.mockResolvedValue({
+    kind: "applied",
+    payment: held.payment,
+    charge: { refundInProgress: false },
+  });
+  mocks.settle.mockResolvedValue({ kind: "released" });
 }
 
 function processor(withSettings = true) {
@@ -341,6 +354,46 @@ function unpaidParcel(id: string) {
   };
 }
 
+describe("open charges beside a held payment", () => {
+  it("removes the open charges left beside a recently paid charge", async () => {
+    const held = heldPayment("payment-1", "approved", new Date("2026-12-11T12:00:00Z"));
+    readBackHeld(held);
+
+    await processor()();
+
+    expect(mocks.closeBesidePaid).toHaveBeenCalledWith(expect.anything(), {
+      account,
+      payment: held.payment,
+    });
+  });
+
+  it("leaves alone the charges of a parcel whose checkout closed days ago", async () => {
+    readBackHeld(heldPayment("payment-1", "approved", new Date("2026-12-06T12:00:00Z")));
+
+    await processor()();
+
+    expect(mocks.closeBesidePaid).not.toHaveBeenCalled();
+  });
+
+  it("leaves alone the charges of a payment taken back by the card issuer", async () => {
+    readBackHeld(heldPayment("payment-1", "charged_back", new Date("2026-12-11T12:00:00Z")));
+
+    await processor()();
+
+    expect(mocks.closeBesidePaid).not.toHaveBeenCalled();
+  });
+
+  it("tries the removal again next round when Asaas cannot be reached", async () => {
+    readBackHeld(heldPayment("payment-1", "approved", new Date("2026-12-11T12:00:00Z")));
+    mocks.closeBesidePaid.mockRejectedValue(new AsaasError("Asaas answered 503", { status: 503 }));
+
+    await processor()();
+
+    expect(mocks.markDeferred).toHaveBeenCalledOnce();
+    expect(mocks.clearDeferral).not.toHaveBeenCalled();
+  });
+});
+
 describe("open charges of orders that may no longer be paid", () => {
   it("closes the open charges and takes the checkout back", async () => {
     mocks.listUnpayable.mockResolvedValue([unpaidParcel("payment-1")]);
@@ -351,6 +404,7 @@ describe("open charges of orders that may no longer be paid", () => {
     expect(mocks.closeCharges).toHaveBeenCalledWith(expect.anything(), {
       account,
       payment: expect.objectContaining({ id: "payment-1" }),
+      reason: "order_unpayable",
     });
     expect(mocks.closeCheckout).toHaveBeenCalledWith(database, {
       paymentId: "payment-1",

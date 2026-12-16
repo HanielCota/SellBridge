@@ -20,10 +20,12 @@ import {
   chargesWithMoneyTaken,
   directChargeRefusal,
   platformShareCents,
+  unpaidCharges,
   type AsaasChargeState,
 } from "./charge-state.ts";
+import type { AsaasAccountClient } from "./client.ts";
 import type { AsaasContext } from "./context.ts";
-import { AsaasError } from "./http.ts";
+import { AsaasError, isAsaasError } from "./http.ts";
 import { centsFromAsaasValue } from "./money.ts";
 import type { AsaasPayment } from "./schemas.ts";
 
@@ -273,9 +275,81 @@ export async function syncAsaasCharge(
   return applyAsaasCharge(context, { account: input.account, charge });
 }
 
+/** Applies every charge for duplicate reporting and remembers whether the parcel accepted one. */
+export async function syncAsaasParcelCharges(
+  context: AsaasContext,
+  account: SupplierPaymentAccount,
+  charges: readonly AsaasPayment[],
+): Promise<boolean> {
+  let acceptedPayment = false;
+  for (const charge of charges) {
+    const result = await applyAsaasCharge(context, { account, charge });
+    if (
+      result.kind === "applied" &&
+      result.charge.moneyTaken &&
+      result.payment.paidAt !== null &&
+      result.payment.providerPaymentId === charge.id
+    ) {
+      acceptedPayment = true;
+    }
+  }
+  return acceptedPayment;
+}
+
+/** Removes the parcel's charges the reseller could still pay, all but `keepId` when given. */
+export async function deleteUnpaidCharges(
+  client: AsaasAccountClient,
+  charges: readonly AsaasPayment[],
+  keepId: string | null = null,
+): Promise<void> {
+  for (const charge of unpaidCharges(charges)) {
+    if (charge.id === keepId) {
+      continue;
+    }
+    try {
+      const removed = await client.deleteCharge(charge.id);
+      if (!removed) {
+        throw new AsaasError("Asaas did not confirm charge removal", { status: null });
+      }
+    } catch (error) {
+      // A webhook and the reconciler can both try to remove the same charge.
+      if (isAsaasError(error) && error.status === 404) {
+        logger.info("asaas.charge_already_removed", { chargeId: charge.id });
+        continue;
+      }
+      throw error;
+    }
+  }
+}
+
+/**
+ * After a notice that a charge took the money: the parcel's other open charges are removed, so
+ * the reseller cannot pay the same parcel twice.
+ */
+export async function closeAsaasChargesBesidePaid(
+  context: AsaasContext,
+  input: { account: SupplierPaymentAccount; payment: ShipmentPayment },
+): Promise<void> {
+  const { paidAt, providerPaymentId } = input.payment;
+  if (paidAt === null || providerPaymentId === null) {
+    return;
+  }
+  await withAsaasAccount(context, input.account, async (client) => {
+    const charges = await client.findCharges(input.payment.id);
+    const paidCharge = chargesWithMoneyTaken(charges).some(
+      (charge) => charge.id === providerPaymentId,
+    );
+    if (!paidCharge) {
+      return;
+    }
+    await deleteUnpaidCharges(client, charges);
+  });
+}
+
 /**
  * Reads back every charge carrying the parcel's reference, so a lost notice never leaves a
- * parcel looking unpaid, and a second paid charge always shows up on Problemas.
+ * parcel looking unpaid, and a second paid charge always shows up on Problemas. A paid parcel
+ * keeps no open charge beside the paid one.
  */
 export async function reconcileAsaasParcel(
   context: AsaasContext,
@@ -290,7 +364,10 @@ export async function reconcileAsaasParcel(
       Number(second.id === input.payment.providerPaymentId) -
       Number(first.id === input.payment.providerPaymentId),
   );
-  for (const charge of ordered) {
-    await applyAsaasCharge(context, { account: input.account, charge });
+  const acceptedPayment = await syncAsaasParcelCharges(context, input.account, ordered);
+  if (acceptedPayment && unpaidCharges(charges).length > 0) {
+    await withAsaasAccount(context, input.account, async (client) =>
+      deleteUnpaidCharges(client, charges),
+    );
   }
 }

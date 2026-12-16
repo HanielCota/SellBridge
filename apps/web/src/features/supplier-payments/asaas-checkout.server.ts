@@ -255,6 +255,7 @@ export async function leaveAsaasCharges(input: {
     const outcome = await closeAsaasChargesBeforeSwitch(context, {
       account: input.account,
       payment: input.payment,
+      reason: "switch",
     });
     if (outcome === "paid") {
       throw validationError(ALREADY_PAID_MESSAGE);
