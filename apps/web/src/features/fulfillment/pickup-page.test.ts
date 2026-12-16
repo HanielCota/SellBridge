@@ -71,8 +71,8 @@ describe("pickupMissingPage", () => {
     });
 
     expect(page).toContain("Falta o endereço de coleta na Shopee");
-    expect(page).toContain("a loja Loja da Pri ainda não tem esse endereço");
+    expect(page).toContain("a loja Loja da Pri ainda não tem esse endereço cadastrado");
     expect(page).toContain("CEP 35500-024");
-    expect(page).toContain("Nenhuma coleta foi agendada.");
+    expect(page).toContain("Nenhuma etiqueta foi gerada e nenhuma coleta foi agendada.");
   });
 });

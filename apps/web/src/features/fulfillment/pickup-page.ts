@@ -104,7 +104,7 @@ export interface PickupMissing {
 export function pickupMissingPage(missing: PickupMissing): string {
   const reason = missing.ambiguous
     ? `A loja ${missing.shopName} tem mais de um endereço de coleta igual ao do fornecedor na Shopee. Deixe só um e peça a etiqueta de novo.`
-    : `A transportadora busca o pacote no endereço do fornecedor, mas a loja ${missing.shopName} ainda não tem esse endereço como endereço de coleta na Shopee.`;
+    : `A etiqueta e a coleta usam o endereço atual do fornecedor, mas a loja ${missing.shopName} ainda não tem esse endereço cadastrado na Shopee.`;
   return labelTabPage(
     "Falta o endereço de coleta",
     `<p class="context">Pedido ${escapeHtml(missing.externalOrderId)} · Shopee · ${escapeHtml(missing.shopName)}</p>
@@ -112,7 +112,7 @@ export function pickupMissingPage(missing: PickupMissing): string {
 <p>${escapeHtml(reason)}</p>
 <div class="box"><span class="label">Endereço que a loja precisa ter na Shopee:</span><div data-address class="lines">${lines(missing.supplierAddress, "address")}</div></div>
 <button type="button">Copiar endereço</button>
-<p class="note">Na Central do Vendedor da Shopee, cadastre este endereço nos endereços da loja e marque como endereço de coleta. Depois, peça a etiqueta de novo. Nenhuma coleta foi agendada.</p>`,
+<p class="note">Na Central do Vendedor da Shopee, cadastre este endereço nos endereços da loja e marque como endereço de coleta e de devolução. Depois, peça a etiqueta de novo. Nenhuma etiqueta foi gerada e nenhuma coleta foi agendada.</p>`,
     COPY_ADDRESS,
   );
 }

@@ -40,10 +40,7 @@ export interface SupplierSetupFacts {
 /** What the header knows about a reseller profile's setup. */
 export interface ResellerSetupFacts {
   /** Null until the first step of the setup saved it: the setup guide asks for it. */
-  readonly holder: {
-    readonly company: { readonly stateRegistration: string | null } | null;
-    readonly address: unknown;
-  } | null;
+  readonly holder: { readonly address: unknown } | null;
 }
 
 /** The pages a notice leads to; the header draws each one with its own typed link. */
@@ -149,21 +146,13 @@ const ON_BEHALF_INVOICE_OFF: SetupNotice = {
 
 const COMPANY_DATA_PAGE: SetupNoticeTarget = { kind: "page", page: "company-data" };
 
-const COMPANY_ADDRESS: SetupNotice = {
-  key: "company-address",
-  message: "Falta o endereço da sua empresa",
-  action: "Completar dados da empresa",
-  phoneAction: "Sua empresa",
-  reason: "Sem o endereço da empresa, a nota da venda à ordem não sai.",
-  target: COMPANY_DATA_PAGE,
-};
-
-const COMPANY_STATE_REGISTRATION: SetupNotice = {
-  key: "company-state-registration",
-  message: "Falta a inscrição estadual da sua empresa",
-  action: "Completar dados da empresa",
-  phoneAction: "Sua empresa",
-  reason: "A nota da venda à ordem leva a inscrição estadual da sua empresa, ou que ela é isenta.",
+const RESELLER_ADDRESS: SetupNotice = {
+  key: "reseller-address",
+  message: "Falta o seu endereço",
+  action: "Completar meus dados",
+  phoneAction: "Meus dados",
+  reason:
+    "A nota do fornecedor sai no seu nome, com o seu CPF e o seu endereço. Sem o endereço, ela fica esperando.",
   target: COMPANY_DATA_PAGE,
 };
 
@@ -190,18 +179,15 @@ export function nextSupplierSetupNotice(facts: SupplierSetupFacts): SetupNotice 
 }
 
 /**
- * The reseller's missing data that stops a venda à ordem note. The steps of the setup guide (data,
- * supplier, e-mail, store, first listing) are not repeated here: its strip already shows them.
+ * The reseller's missing data that holds the supplier's note, made out to the reseller (decision
+ * of 14/12/2026). The steps of the setup guide (data, supplier, e-mail, store, first listing) are
+ * not repeated here: its strip already shows them, the name and CPF included.
  */
 export function nextResellerSetupNotice(facts: ResellerSetupFacts): SetupNotice | null {
-  const company = facts.holder?.company ?? null;
-  if (facts.holder === null || company === null) {
+  if (facts.holder === null) {
     return null;
   }
-  if (facts.holder.address === null) {
-    return COMPANY_ADDRESS;
-  }
-  return company.stateRegistration === null ? COMPANY_STATE_REGISTRATION : null;
+  return facts.holder.address === null ? RESELLER_ADDRESS : null;
 }
 
 /** The notice's own page already shows the item: the header leaves it out there. */

@@ -110,6 +110,7 @@ const BELL_KIND_OF_EVENT: Partial<Record<NotificationEventName, NotificationKind
   invoice_attention: "invoice_stopped",
   marketplace_claim: "marketplace_claim",
   store_buyer_address: "store_problem",
+  store_pickup_address: "store_pickup_address",
   store_order_message: "order_message",
   invoice_authorized: "invoice_issued",
   order_delivered: "order_delivered",

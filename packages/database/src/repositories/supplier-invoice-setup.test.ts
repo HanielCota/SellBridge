@@ -95,12 +95,12 @@ describe("isOnBehalfInvoiceOff", () => {
 });
 
 describe("isDirectInvoiceUnconfirmed", () => {
-  it("asks a supplier whose profile predates the choice, which reads as the direct note", async () => {
+  it("asks no supplier to confirm the direct note while venda à ordem is set aside", async () => {
     await database.execute(
       sql`update suppliers set fiscal_profile = '{"cnpj":"11222333000181"}'::jsonb where id = ${supplierId}`,
     );
 
-    expect(await isDirectInvoiceUnconfirmed(database, supplierId)).toBe(true);
+    expect(await isDirectInvoiceUnconfirmed(database, supplierId)).toBe(false);
   });
 
   it("stops asking once the supplier keeps the direct note", async () => {

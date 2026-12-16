@@ -13,6 +13,7 @@ import {
 import {
   AsaasAccountUnavailableError,
   closeAsaasChargesBeforeSwitch,
+  closeAsaasChargesBesidePaid,
   isAsaasError,
   reconcileAsaasParcel,
   reportHeldWithoutAccount,
@@ -155,7 +156,11 @@ async function closeOne(
     return false;
   }
   try {
-    const outcome = await closeAsaasChargesBeforeSwitch(context, { account, payment });
+    const outcome = await closeAsaasChargesBeforeSwitch(context, {
+      account,
+      payment,
+      reason: "order_unpayable",
+    });
     if (outcome === "closed") {
       await closeShipmentCheckout(context.database, {
         paymentId: payment.id,
@@ -209,6 +214,24 @@ async function freshHeld(
   };
 }
 
+/**
+ * A paid parcel whose checkout was handed out recently: an open charge a missed notice left
+ * beside the paid one is removed, so the reseller cannot pay it as well.
+ */
+async function closeLeftoverCharges(
+  context: AsaasContext,
+  input: { payment: ShipmentPayment; account: SupplierPaymentAccount; now: Date },
+): Promise<void> {
+  const { checkoutExpiresAt, status } = input.payment;
+  if (status !== "approved" || checkoutExpiresAt === null) {
+    return;
+  }
+  if (checkoutExpiresAt.getTime() <= input.now.getTime() - RECHECK_UNPAID_FOR_IN_MS) {
+    return;
+  }
+  await closeAsaasChargesBesidePaid(context, { account: input.account, payment: input.payment });
+}
+
 async function settleOne(
   context: AsaasContext,
   input: {
@@ -231,6 +254,7 @@ async function settleOne(
       held: input.held,
       account,
     });
+    await closeLeftoverCharges(context, { payment: held.payment, account, now: input.now });
     if (refundAwaitingAuthorizationCents !== null) {
       reportRefundAwaitingAuthorization(held, {
         amountCents: refundAwaitingAuthorizationCents,
@@ -291,9 +315,10 @@ async function reconcileOpen(
 
 /**
  * Every few minutes: closes the open Asaas charges of orders that may no longer be paid, reads
- * back the open charges a notice may have missed, then applies the
- * release rule to the money still held: release seven days after delivery, refund when the parcel
- * was cancelled or came back, and the team warned of what no rule decides.
+ * back the open charges a notice may have missed, then applies the release rule to the money
+ * still held (after removing any open charge left beside a recent payment): release seven days
+ * after delivery, refund when the parcel was cancelled or came back, and the team warned of what
+ * no rule decides.
  */
 export function createAsaasPaymentProcessor(dependencies: AsaasPaymentDependencies) {
   return async function processAsaasPayments(): Promise<AsaasPaymentRound> {

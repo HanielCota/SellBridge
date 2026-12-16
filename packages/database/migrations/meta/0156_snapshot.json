@@ -1,5 +1,5 @@
 {
-  "id": "c4bbcec4-7bb1-4db3-9ed2-27a4da2ab2f4",
+  "id": "cf9b9f41-f1fc-4757-96ce-2749027cc631",
   "prevId": "920fcf7e-5cdb-411a-8329-1362c5ed29b6",
   "version": "7",
   "dialect": "postgresql",
@@ -2245,6 +2245,12 @@
         },
         "direct_invoice_kept_at": {
           "name": "direct_invoice_kept_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "on_behalf_set_aside_at": {
+          "name": "on_behalf_set_aside_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -11616,6 +11622,13 @@
           "primaryKey": false,
           "notNull": false
         },
+        "check_erp_before_issuing": {
+          "name": "check_erp_before_issuing",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
         "number": {
           "name": "number",
           "type": "text",
@@ -15238,207 +15251,6 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.admin_mcp_keys": {
-      "name": "admin_mcp_keys",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "prefix": {
-          "name": "prefix",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "secret_hash": {
-          "name": "secret_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_by_user_id": {
-          "name": "created_by_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "last_used_at": {
-          "name": "last_used_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "revoked_at": {
-          "name": "revoked_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "revoked_by_user_id": {
-          "name": "revoked_by_user_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "admin_mcp_keys_secret_hash_idx": {
-          "name": "admin_mcp_keys_secret_hash_idx",
-          "columns": [
-            {
-              "expression": "secret_hash",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "admin_mcp_keys_created_at_idx": {
-          "name": "admin_mcp_keys_created_at_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "admin_mcp_keys_created_by_idx": {
-          "name": "admin_mcp_keys_created_by_idx",
-          "columns": [
-            {
-              "expression": "created_by_user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "admin_mcp_keys_created_by_user_id_user_id_fk": {
-          "name": "admin_mcp_keys_created_by_user_id_user_id_fk",
-          "tableFrom": "admin_mcp_keys",
-          "tableTo": "user",
-          "columnsFrom": [
-            "created_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        },
-        "admin_mcp_keys_revoked_by_user_id_user_id_fk": {
-          "name": "admin_mcp_keys_revoked_by_user_id_user_id_fk",
-          "tableFrom": "admin_mcp_keys",
-          "tableTo": "user",
-          "columnsFrom": [
-            "revoked_by_user_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "set null",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
-    "public.admin_mcp_rate_limits": {
-      "name": "admin_mcp_rate_limits",
-      "schema": "",
-      "columns": {
-        "key_id": {
-          "name": "key_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "window_start": {
-          "name": "window_start",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "requests": {
-          "name": "requests",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {
-        "admin_mcp_rate_limits_key_id_admin_mcp_keys_id_fk": {
-          "name": "admin_mcp_rate_limits_key_id_admin_mcp_keys_id_fk",
-          "tableFrom": "admin_mcp_rate_limits",
-          "tableTo": "admin_mcp_keys",
-          "columnsFrom": [
-            "key_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {
-        "admin_mcp_rate_limits_key_id_window_start_pk": {
-          "name": "admin_mcp_rate_limits_key_id_window_start_pk",
-          "columns": [
-            "key_id",
-            "window_start"
-          ]
-        }
-      },
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {},

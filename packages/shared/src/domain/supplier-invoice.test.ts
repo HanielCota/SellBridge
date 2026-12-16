@@ -10,6 +10,7 @@ import {
   MissingInvoiceDataError,
   nextInvoiceAttemptAt,
   onBehalfCfop,
+  resellerInvoiceRecipient,
   parcelNoteKinds,
   resolveInvoiceItemTax,
 } from "./supplier-invoice.ts";
@@ -305,5 +306,45 @@ describe("parcelNoteKinds", () => {
 
   it("reads the sale to the reseller on its own", () => {
     expect(parcelNoteKinds("sale")).toEqual(["on_behalf_sale"]);
+  });
+});
+
+describe("resellerInvoiceRecipient", () => {
+  const address = {
+    cep: "30130010",
+    street: "Avenida Afonso Pena",
+    number: "1000",
+    complement: "",
+    neighborhood: "Centro",
+    city: "Belo Horizonte",
+    state: "MG" as const,
+  };
+
+  it("names the reseller with its CPF and registration address", () => {
+    const registration = { fullName: " Ana Souza ", cpf: "111.444.777-35", address };
+
+    const recipient = resellerInvoiceRecipient(registration);
+
+    expect(recipient).toEqual({ name: "Ana Souza", cpf: "11144477735", address });
+  });
+
+  it("has no recipient while the CPF is missing", () => {
+    expect(resellerInvoiceRecipient({ fullName: "Ana", cpf: null, address })).toBeNull();
+  });
+
+  it("has no recipient while the CPF is incomplete", () => {
+    expect(resellerInvoiceRecipient({ fullName: "Ana", cpf: "1114447", address })).toBeNull();
+  });
+
+  it("has no recipient while the address is missing", () => {
+    const registration = { fullName: "Ana", cpf: "11144477735", address: null };
+
+    expect(resellerInvoiceRecipient(registration)).toBeNull();
+  });
+
+  it("has no recipient while the name is blank", () => {
+    const registration = { fullName: "  ", cpf: "11144477735", address };
+
+    expect(resellerInvoiceRecipient(registration)).toBeNull();
   });
 });
