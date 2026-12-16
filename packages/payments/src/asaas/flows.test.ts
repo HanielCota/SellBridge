@@ -1173,6 +1173,16 @@ describe("openAsaasCharge", () => {
     ]);
   });
 
+  test("keeps the open charge when a receipt outside Asaas is refused", async () => {
+    refusedReceiptBesideOpenCharge();
+    mocks.findPayment.mockResolvedValueOnce(opening.payment);
+
+    const result = await openAsaasCharge(context, opening);
+
+    expect(result).toEqual({ kind: "already_paid" });
+    expect(requests.map((request) => request.method)).toEqual(["GET"]);
+  });
+
   test("removes an overdue charge before opening the new one", async () => {
     replies = [
       {
@@ -1358,6 +1368,14 @@ describe("closing a paid parcel's other charges", () => {
       "GET /v3/payments",
       "DELETE /v3/payments/pay_2",
     ]);
+  });
+
+  test("fails when Asaas does not confirm a removal", async () => {
+    replies = [paidAndOpen, { status: 200, body: { deleted: false, id: "pay_2" } }];
+
+    await expect(
+      closeAsaasChargesBesidePaid(context, { account, payment: parcel() }),
+    ).rejects.toThrow("Asaas did not confirm charge removal");
   });
 
   test("continues closing other charges if a parallel attempt already removed one", async () => {

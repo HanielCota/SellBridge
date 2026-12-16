@@ -89,6 +89,16 @@ describe("handleAsaasWebhook", () => {
     });
   });
 
+  it("still accepts a paid notice when closing the other charges fails, for the hourly round to retry", async () => {
+    mocks.sync.mockResolvedValue(synced(true));
+    mocks.closeBesidePaid.mockRejectedValue(new Error("Asaas answered 503"));
+
+    const response = await handleAsaasWebhook(notice(paymentNotice));
+
+    expect(response.status).toBe(200);
+    expect(mocks.closeBesidePaid).toHaveBeenCalledOnce();
+  });
+
   it("leaves the open charges alone for a notice about an unpaid charge", async () => {
     await handleAsaasWebhook(notice(paymentNotice));
 
