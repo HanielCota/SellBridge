@@ -34,6 +34,7 @@ export const adminMcpKeys = pgTable(
   (table) => [
     uniqueIndex("admin_mcp_keys_secret_hash_idx").on(table.secretHash),
     index("admin_mcp_keys_created_at_idx").on(table.createdAt),
+    index("admin_mcp_keys_created_by_idx").on(table.createdByUserId),
   ],
 );
 

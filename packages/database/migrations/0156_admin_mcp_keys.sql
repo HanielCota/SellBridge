@@ -22,4 +22,5 @@ ALTER TABLE "admin_mcp_keys" ADD CONSTRAINT "admin_mcp_keys_created_by_user_id_u
 ALTER TABLE "admin_mcp_keys" ADD CONSTRAINT "admin_mcp_keys_revoked_by_user_id_user_id_fk" FOREIGN KEY ("revoked_by_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "admin_mcp_rate_limits" ADD CONSTRAINT "admin_mcp_rate_limits_key_id_admin_mcp_keys_id_fk" FOREIGN KEY ("key_id") REFERENCES "public"."admin_mcp_keys"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 CREATE UNIQUE INDEX "admin_mcp_keys_secret_hash_idx" ON "admin_mcp_keys" USING btree ("secret_hash");--> statement-breakpoint
-CREATE INDEX "admin_mcp_keys_created_at_idx" ON "admin_mcp_keys" USING btree ("created_at");
+CREATE INDEX "admin_mcp_keys_created_at_idx" ON "admin_mcp_keys" USING btree ("created_at");--> statement-breakpoint
+CREATE INDEX "admin_mcp_keys_created_by_idx" ON "admin_mcp_keys" USING btree ("created_by_user_id");

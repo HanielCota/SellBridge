@@ -1,5 +1,5 @@
 {
-  "id": "e487c475-b12b-4fcc-882e-c02883804656",
+  "id": "c4bbcec4-7bb1-4db3-9ed2-27a4da2ab2f4",
   "prevId": "920fcf7e-5cdb-411a-8329-1362c5ed29b6",
   "version": "7",
   "dialect": "postgresql",
@@ -15331,6 +15331,21 @@
           "columns": [
             {
               "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "admin_mcp_keys_created_by_idx": {
+          "name": "admin_mcp_keys_created_by_idx",
+          "columns": [
+            {
+              "expression": "created_by_user_id",
               "isExpression": false,
               "asc": true,
               "nulls": "last"
