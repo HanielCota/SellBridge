@@ -12,6 +12,12 @@ import {
   VISIT_OVER_MESSAGE,
 } from "@/lib/server/impersonation-window.ts";
 import { environment } from "@/lib/server/environment.ts";
+import {
+  createAuthRateLimitStorage,
+  createMemoryRateLimitStore,
+} from "@/lib/server/auth-rate-limit.ts";
+import { sharedRateLimitStore } from "@/lib/server/queues.ts";
+import { createSignInAccountLimit } from "@/lib/server/sign-in-account-limit.ts";
 import { findVisitingStaff } from "@/lib/server/visiting-staff.ts";
 import { E_MAIL_SIGN_UP_PATH } from "@/features/auth/sign-up-profile.ts";
 import { hasErrorCode } from "@sellbridge/shared/errors";
@@ -26,6 +32,21 @@ const updateUserBodySchema = z.object({
 });
 
 type HookContext = Parameters<typeof getSessionFromCtx>[0];
+
+let signInAccountLimit: ReturnType<typeof createSignInAccountLimit> | null = null;
+
+/** Created on first use, so importing this module opens no Redis connection. */
+function limitSignInPerAccount(path: string, body: unknown): Promise<void> {
+  signInAccountLimit ??= createSignInAccountLimit({
+    storage: createAuthRateLimitStorage({
+      shared: sharedRateLimitStore("auth-account"),
+      fallback: createMemoryRateLimitStore(),
+      keySecret: environment.BETTER_AUTH_SECRET,
+    }),
+    enabled: environment.NODE_ENV === "production",
+  });
+  return signInAccountLimit(path, body);
+}
 
 /** Better Auth types the admin plugin's `role` loosely; the rules read it as a string or nothing. */
 function identityOf(user: {
@@ -83,6 +104,7 @@ export const guardAccountRoutes = createAuthMiddleware(async (context) => {
   if (isClosedToBrowsers(context)) {
     throw new APIError("NOT_FOUND", { message: "Rota indisponível" });
   }
+  await limitSignInPerAccount(context.path, context.body);
   await guardProtectedAccounts(context);
   await guardImpersonation(context);
   if (context.path === E_MAIL_SIGN_UP_PATH) {
