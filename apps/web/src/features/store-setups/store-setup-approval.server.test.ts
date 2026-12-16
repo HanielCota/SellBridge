@@ -25,6 +25,7 @@ import { database } from "@/lib/server/database";
 import { listLooseSupplierProducts } from "@sellbridge/database/repositories";
 import { planLooseSetupGroups } from "./loose-setup-groups";
 import {
+  loadStoreSetupApproval,
   persistPublication,
   preparePublications,
   readStoreSetupApproval,
@@ -155,6 +156,28 @@ async function fixture() {
 }
 
 describe("Loja Pronta approval", () => {
+  it("only shows the plan to the linked seller while the approval is available", async () => {
+    const { input, session } = await fixture();
+    const setup = await createStoreSetup(database, input, async () => {});
+    const token = setup.approvalToken;
+    expect(await loadStoreSetupApproval(session, token)).toMatchObject({
+      approved: false,
+      plan: input.plan,
+    });
+    expect(await loadStoreSetupApproval(session, randomUUID())).toBeNull();
+    expect(await loadStoreSetupApproval({ ...session, userId: randomUUID() }, token)).toBeNull();
+    await database
+      .update(developerApiKeys)
+      .set({ expiresAt: new Date(Date.now() - 1_000) })
+      .where(eq(developerApiKeys.id, input.keyId));
+    expect(await loadStoreSetupApproval(session, token)).toBeNull();
+    await database
+      .update(developerApiKeys)
+      .set({ expiresAt: new Date(Date.now() + 60_000), revokedAt: new Date() })
+      .where(eq(developerApiKeys.id, input.keyId));
+    expect(await loadStoreSetupApproval(session, token)).toBeNull();
+  });
+
   it("replays requests, isolates the linked account and creates the five targets once", async () => {
     const { input, session, storeId } = await fixture();
     const [setup, replay] = await Promise.all([

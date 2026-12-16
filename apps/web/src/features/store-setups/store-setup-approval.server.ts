@@ -127,6 +127,21 @@ export async function readStoreSetupApproval(session: TenantSession, token: stri
   return { plan: setup.plan, stores, result, approved: setup.approvedAt !== null };
 }
 
+/** Do not reveal whether an inaccessible approval exists. Unexpected failures remain retryable. */
+export async function loadStoreSetupApproval(session: TenantSession, token: string) {
+  try {
+    return await readStoreSetupApproval(session, token);
+  } catch (error) {
+    if (
+      isAppError(error) &&
+      (error.code === "NOT_FOUND" || error.code === "FORBIDDEN" || error.code === "CONFLICT")
+    ) {
+      return null;
+    }
+    throw error;
+  }
+}
+
 async function planForStore(session: TenantSession, token: string, storeId: string) {
   assertMayApprove(session);
   const now = new Date();

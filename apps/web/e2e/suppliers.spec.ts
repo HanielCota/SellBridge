@@ -229,7 +229,12 @@ test.describe("fornecedores e catálogo", () => {
     await page.getByLabel("Buscar produto").fill("vestido");
     await expect(page).toHaveURL(/query=vestido/);
     // The supplier's reviews have their own heading, so look only at the product titles.
-    await expect(page.getByRole("heading", { level: 3, name: /Vestido/ }).first()).toBeVisible();
+    await expect(
+      page
+        .getByRole("article")
+        .getByRole("heading", { level: 2, name: /Vestido/ })
+        .first(),
+    ).toBeVisible();
   });
 
   test("mostra um fornecedor de outro estado e pede uma loja dele antes de publicar", async ({
@@ -240,7 +245,9 @@ test.describe("fornecedores e catálogo", () => {
     await page.getByRole("link", { name: "Rio Pet Atacado" }).click();
     await expect(page.getByRole("heading", { name: "Rio Pet Atacado" })).toBeVisible();
     await expect(page.getByText(/não entrega/)).toHaveCount(0);
-    await expect(page.getByRole("heading", { level: 3 }).first()).toBeVisible();
+    await expect(
+      page.getByRole("article").getByRole("heading", { level: 2 }).first(),
+    ).toBeVisible();
     await expect(
       page.getByText("Para publicar, adicione este fornecedor a uma das suas lojas."),
     ).toBeVisible();

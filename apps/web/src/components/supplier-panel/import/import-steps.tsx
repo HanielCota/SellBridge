@@ -18,7 +18,7 @@ function Step(props: { number: number; title: string; children: ReactNode }) {
       >
         {props.number}
       </span>
-      <h3 className="self-center text-subhead font-medium">{props.title}</h3>
+      <h2 className="self-center text-subhead font-medium">{props.title}</h2>
       <div className="col-span-2 sm:col-start-2 sm:col-span-1">{props.children}</div>
     </li>
   );
