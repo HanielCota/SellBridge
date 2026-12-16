@@ -41,7 +41,8 @@ function platformSetup(marketplace: PlatformMarketplace) {
   };
 }
 
-async function platformCard(marketplace: PlatformMarketplace, now: Date) {
+/** One marketplace's card on `/admin/conexoes`; the Claude connector reads the same facts. */
+export async function platformCard(marketplace: PlatformMarketplace, now: Date) {
   const setup = platformSetup(marketplace);
   const facts = await getMarketplaceHealthFacts(
     database,

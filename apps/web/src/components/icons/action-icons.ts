@@ -254,6 +254,10 @@ export const ACTION_ICONS = {
     icon: SettingsIcon,
     hint: "A taxa do SellBridge nos pagamentos aos fornecedores",
   },
+  aiAssistantsConnector: {
+    icon: StarsIcon,
+    hint: "Chaves para o assistente de IA da equipe ler os problemas e os números do SellBridge",
+  },
   aiCosts: {
     icon: HandMoneyIcon,
     hint: "Quanto as descrições e fotos feitas com IA custaram, por revendedor",
@@ -453,6 +457,7 @@ export const NAV_TAB_ICONS: Readonly<Record<string, ActionIconName>> = {
   "/admin/auditoria": "audit",
   "/admin/problemas": "problems",
   "/admin/configuracoes": "platformSettings",
+  "/admin/assistentes-ia": "aiAssistantsConnector",
   "/admin/conferencia-taxa": "platformFeeCheck",
   "/admin/custos-ia": "aiCosts",
   "/admin/novidades": "news",
