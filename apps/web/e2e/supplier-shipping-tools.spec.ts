@@ -114,8 +114,8 @@ test("o fornecedor acha o pedido pelo cliente, vê o que recebe e confere com o 
     .getByRole("button", { name: `Pedido ${order.externalOrderId}` })
     .filter({ visible: true });
   await expect(row).toBeVisible();
-  await expect(page.getByText(reseller, { exact: true }).filter({ visible: true })).toBeVisible();
-  await expect(page.getByText(BUYER, { exact: true }).filter({ visible: true })).toBeVisible();
+  const identity = row.locator("..").getByRole("definition");
+  await expect(identity).toContainText([reseller, BUYER]);
   await row.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Você recebe", { exact: true })).toBeVisible();
@@ -129,6 +129,9 @@ test("o fornecedor acha o pedido pelo cliente, vê o que recebe e confere com o 
   await field.press("Enter");
   const log = page.getByRole("list", { name: "Pacotes lidos" });
   await expect(log).toContainText(`Pedido ${order.externalOrderId}: Pronto para envio.`);
+  await expect(log.getByText(reseller, { exact: true })).toBeVisible();
+  await expect(log.getByText(BUYER, { exact: true })).toBeVisible();
+  await expect(log.getByText(/Vestido conferência/)).toBeVisible();
 
   await page.getByText("Despacho", { exact: true }).click();
   // The reader may type the code with spaces or dashes; it still finds the parcel.
