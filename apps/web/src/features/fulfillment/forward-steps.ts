@@ -28,12 +28,21 @@ export function fetchesLabelOnOpen(marketplace: LabelMarketplace, addressFilled:
   return marketplace !== "shopee" && !addressFilled;
 }
 
-/** An order with no marketplace label skips the label step: its address is typed. */
-export function forwardSteps(marketplace: string | null): readonly ForwardStepId[] {
-  if (hasMarketplaceLabel(marketplace)) {
-    return ["label", "recipient", "address", "items", "send"];
+/**
+ * An order with no marketplace label skips the label step: its address is typed. An order with a
+ * sold item still to tie to a product opens on the products: it is what the reseller came to do.
+ */
+export function forwardSteps(
+  marketplace: string | null,
+  productsToLink = false,
+): readonly ForwardStepId[] {
+  const addressSteps: readonly ForwardStepId[] = hasMarketplaceLabel(marketplace)
+    ? ["label", "recipient", "address"]
+    : ["recipient", "address"];
+  if (productsToLink) {
+    return ["items", ...addressSteps, "send"];
   }
-  return ["recipient", "address", "items", "send"];
+  return [...addressSteps, "items", "send"];
 }
 
 const ADDRESS_FIELDS = [
