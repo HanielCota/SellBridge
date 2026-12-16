@@ -25,6 +25,7 @@ export const NOTIFICATION_EVENTS = [
   "receiving_account_needed",
   "receiving_account_waiting",
   "store_order_message",
+  "store_pickup_address",
 ] as const;
 export type NotificationEventName = (typeof NOTIFICATION_EVENTS)[number];
 
@@ -150,6 +151,13 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
     audience: "reseller",
     label: "Mensagem da loja num pedido",
     description: "Uma loja escreveu nas mensagens de um pedido seu.",
+    defaults: { in_app: true, email: false, push: true },
+  },
+  // The supplier moved and the reseller's store needs its new shipping address.
+  store_pickup_address: {
+    audience: "reseller",
+    label: "Endereço novo do fornecedor",
+    description: "O fornecedor mudou de endereço e a loja precisa cadastrar o endereço novo.",
     defaults: { in_app: true, email: false, push: true },
   },
   // The team sees new tickets in the "Chamados" badge; nothing goes out.
@@ -369,6 +377,43 @@ export function storeBuyerAddressContent(notice: StoreBuyerAddressNotice): Notif
       "Até lá, a loja continua vendendo, mas não publica produtos novos.",
     ],
     actionLabel: "Ver como arrumar",
+    actionPath: "/lojas",
+    footnote: FOOTNOTE,
+  };
+}
+
+export interface StorePickupAddressNotice {
+  storeName: string;
+  supplierName: string;
+  marketplace: "shopee" | "mercado_livre";
+}
+
+/** No address in the notice: the stores page shows it to copy. */
+export function storePickupAddressContent(notice: StorePickupAddressNotice): NotificationContent {
+  if (notice.marketplace === "mercado_livre") {
+    return {
+      subject: `${notice.storeName}: ${notice.supplierName} mudou de endereço`,
+      preview: "Confira o endereço de coleta da loja no Mercado Livre.",
+      heading: "Confira o endereço de coleta da loja",
+      paragraphs: [
+        `${notice.supplierName} mudou de endereço. Confira se a loja ${notice.storeName} usa o endereço atual do fornecedor para coleta no Mercado Livre.`,
+        "Em Lojas, confira o endereço do fornecedor. Atualize o endereço no Mercado Livre e toque em Já cadastrei.",
+      ],
+      actionLabel: "Ver o endereço novo",
+      actionPath: "/lojas",
+      footnote: FOOTNOTE,
+    };
+  }
+  return {
+    subject: `${notice.storeName}: ${notice.supplierName} mudou de endereço`,
+    preview: "Cadastre o endereço novo na Shopee para as etiquetas voltarem a sair.",
+    heading: "Cadastre o endereço novo do fornecedor",
+    paragraphs: [
+      `${notice.supplierName} mudou de endereço, e a loja ${notice.storeName} ainda não tem o endereço novo na Shopee.`,
+      "Até lá, as etiquetas desta loja não saem, para nenhum pacote ir com o endereço antigo.",
+      "Em Lojas, copie o endereço novo, cadastre na Central do Vendedor da Shopee e toque em Já cadastrei.",
+    ],
+    actionLabel: "Ver o endereço novo",
     actionPath: "/lojas",
     footnote: FOOTNOTE,
   };

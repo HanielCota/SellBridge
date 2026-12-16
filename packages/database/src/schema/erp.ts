@@ -3,6 +3,7 @@ import type { InvoiceKind, InvoiceStatus } from "@sellbridge/shared/supplier-inv
 import { RESELLER_INVOICE_SOURCES } from "@sellbridge/shared/reseller-invoice";
 import {
   bigint,
+  boolean,
   check,
   index,
   integer,
@@ -248,6 +249,12 @@ export const shipmentInvoices = pgTable(
     erpInvoiceId: bigint({ mode: "number" }),
     /** Set before creating a direct Bling draft so an uncertain response never causes another POST. */
     erpDraftRequestedAt: timestamp({ withTimezone: true }),
+    /**
+     * Set on the notes stopped for the buyer's missing CPF when the note moved to the reseller
+     * (15/12/2026): their old reason said to issue them by hand, so the next try looks in the ERP
+     * for a note of this order before issuing one.
+     */
+    checkErpBeforeIssuing: boolean().notNull().default(false),
     number: text(),
     series: text(),
     accessKey: text(),

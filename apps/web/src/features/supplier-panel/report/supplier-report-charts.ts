@@ -62,6 +62,7 @@ function bestSellers(input: SupplierReportInput): ReportChart {
   return {
     kind: "grouped_bars",
     title: "Mais vendidos",
+    emptyMessage: "Nenhuma venda neste período.",
     note: "Unidades nos pedidos recebidos, comparadas com o período anterior. Cancelados não contam.",
     format: "count",
     items,

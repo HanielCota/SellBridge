@@ -15,9 +15,25 @@ import { createTokenCipher } from "@sellbridge/shared/token-cipher";
 import { eq } from "drizzle-orm";
 import { e2eDatabase } from "./database";
 import { requireEnvironmentVariable } from "./environment";
-import { gotoHydrated, signUp } from "./helpers";
+import { DEMO_USER, gotoHydrated, signIn, signUp } from "./helpers";
 
 const database = e2eDatabase();
+
+test("invalid and unknown approval links offer a way back without a retry loop", async ({
+  page,
+}) => {
+  await signIn(page, DEMO_USER);
+  for (const token of ["invalid", randomUUID()]) {
+    const response = await page.goto(`/aprovar-loja/${token}`);
+    expect(response?.status()).toBe(200);
+    await expect(
+      page.getByRole("heading", { name: "Link da Loja Pronta indisponível" }),
+    ).toBeVisible();
+    await expect(page.getByRole("button", { name: "Tentar de novo" })).toHaveCount(0);
+  }
+  await page.getByRole("link", { name: "Voltar ao painel" }).click();
+  await expect(page).toHaveURL(/\/dashboard/);
+});
 
 async function createPlan(email: string) {
   const [seller] = await database

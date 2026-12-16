@@ -26,6 +26,8 @@ export interface ClaimSweepDependencies {
   readers: Pick<NoticeReaders, "readClaim" | "readShipmentOrders">;
   searchClaims: (store: StoreCredentials, filter: ClaimSearchFilter) => Promise<string[]>;
   now?: () => Date;
+  /** Most claim details read per store and run; defaults to `MAX_CLAIMS_PER_STORE`. */
+  maxClaimsPerStore?: number;
 }
 
 /**
@@ -108,7 +110,7 @@ async function readQueuedClaims(
   const work = await listClaimSweepWork(database, {
     storeId: run.store.id,
     now,
-    limit: MAX_CLAIMS_PER_STORE,
+    limit: run.dependencies.maxClaimsPerStore ?? MAX_CLAIMS_PER_STORE,
   });
   const outcomes: ClaimOutcome[] = [];
   for (const item of work) {

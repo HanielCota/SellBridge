@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { webhookEvents } from "../schema/index.ts";
+import { storeConnections, webhookEvents } from "../schema/index.ts";
 import { createTestDatabase, createTestTenants, testStoreInput } from "../testing/fixtures.ts";
 import { upsertStoreConnection } from "./stores.ts";
 import {
   findConnectedStoreByShop,
   findUnprocessedWebhookEvents,
+  isKnownMarketplaceShop,
   markWebhookProcessed,
   pruneWebhookEvents,
   recordWebhookEvent,
@@ -159,5 +160,38 @@ describe("webhook event retention", () => {
       .where(inArray(webhookEvents.id, [...finished, unprocessed]));
     expect(left.map((row) => row.id)).toEqual([unprocessed]);
     await database.delete(webhookEvents).where(eq(webhookEvents.id, unprocessed));
+  });
+});
+
+async function storeWithStatus(status: "expired" | "disconnected"): Promise<string> {
+  const otherShopId = `shop-${status}-${randomUUID()}`;
+  const store = await upsertStoreConnection(database, testStoreInput(tenantA, otherShopId));
+  await database.update(storeConnections).set({ status }).where(eq(storeConnections.id, store.id));
+  return otherShopId;
+}
+
+describe("known marketplace shops", () => {
+  it("knows a connected shop", async () => {
+    expect(await isKnownMarketplaceShop(database, "mock", shopId)).toBe(true);
+  });
+
+  it("knows a shop waiting on a reconnection", async () => {
+    const expiredShopId = await storeWithStatus("expired");
+
+    expect(await isKnownMarketplaceShop(database, "mock", expiredShopId)).toBe(true);
+  });
+
+  it("does not know a disconnected shop", async () => {
+    const disconnectedShopId = await storeWithStatus("disconnected");
+
+    expect(await isKnownMarketplaceShop(database, "mock", disconnectedShopId)).toBe(false);
+  });
+
+  it("does not know a shop no one connected", async () => {
+    expect(await isKnownMarketplaceShop(database, "mock", `shop-${randomUUID()}`)).toBe(false);
+  });
+
+  it("does not mix up marketplaces", async () => {
+    expect(await isKnownMarketplaceShop(database, "mercado_livre", shopId)).toBe(false);
   });
 });

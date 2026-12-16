@@ -92,3 +92,13 @@ describe("hiddenNotificationKinds for notices that left e-mail", () => {
     expect([...hidden]).toEqual(["invoice_issued", "order_delivered"]);
   });
 });
+
+describe("hiddenNotificationKinds for the supplier address notice", () => {
+  it("keeps the reconnect warnings when only the supplier address notice is turned off", () => {
+    const hidden = hiddenNotificationKinds([
+      { event: "store_pickup_address", channel: "in_app", enabled: false },
+    ]);
+
+    expect([...hidden]).toEqual(["store_pickup_address"]);
+  });
+});

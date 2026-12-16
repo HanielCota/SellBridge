@@ -56,12 +56,24 @@ test("no celular, o primeiro item do menu liga o modo e abre a área de admin", 
   await expect(page).toHaveURL(/\/admin\//);
 });
 
+test("the team root opens the authorized entry page even after a reload", async ({ page }) => {
+  await startWithAdminModeOff(page);
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/admin\/products/);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Produtos", level: 1 })).toBeVisible();
+  await page.goto("/admin/");
+  await expect(page).toHaveURL(/\/admin\/products/);
+});
+
 test("o revendedor não vê o caminho da equipe", async ({ page }) => {
   await signIn(page, DEMO_USER);
   await waitForHydration(page);
   await expect(page.getByRole("button", { name: "Modo administrador", exact: true })).toHaveCount(
     0,
   );
+  await page.goto("/admin");
+  await expect(page).toHaveURL(/\/dashboard/);
 });
 
 // Regression: an /admin link opened with the mode off bounced to the sales dashboard in silence.

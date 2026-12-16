@@ -1,5 +1,6 @@
 import { productFiscalSchema } from "../domain/product-fiscal.ts";
 import { supplierFiscalProfileSchema } from "../domain/supplier-fiscal.ts";
+import { AVAILABLE_INVOICE_MODELS } from "../domain/supplier-invoice.ts";
 import { z } from "zod";
 import { refuseSupplierTextContact } from "./contact-guard.ts";
 import { refuseEmoji } from "./emoji-guard.ts";
@@ -153,6 +154,22 @@ const supplierContactEmailSchema = z
  * A supplier as the admin registers it. State and city say where it ships from; any reseller in
  * Brazil sells any supplier, so there is no delivery area to fill in.
  */
+/** The profile a save writes: venda à ordem is set aside while it is not offered (14/12/2026). */
+const savedFiscalProfileSchema = supplierFiscalProfileSchema
+  .nullable()
+  .optional()
+  .refine(
+    (profile) =>
+      profile === null ||
+      profile === undefined ||
+      AVAILABLE_INVOICE_MODELS.includes(profile.invoiceModel),
+    {
+      path: ["invoiceModel"],
+      message:
+        "Por enquanto a nota sai só no nome do revendedor: a venda à ordem não está disponível.",
+    },
+  );
+
 export const adminSupplierValuesSchema = z
   .object({
     name: freeText()
@@ -177,7 +194,7 @@ export const adminSupplierValuesSchema = z
     acceptWithinHours: supplierDeadlineSchema,
     dispatchWithinHours: supplierDeadlineSchema,
     /** Left out by callers that do not edit it (the stored profile is then kept as it is). */
-    fiscalProfile: supplierFiscalProfileSchema.nullable().optional(),
+    fiscalProfile: savedFiscalProfileSchema,
   })
   .superRefine(({ acceptWithinHours, dispatchWithinHours }, context) => {
     if (acceptWithinHours > dispatchWithinHours) {

@@ -12,7 +12,7 @@ export function chartTitle(chart: ReportChart): string {
 
 function ChartBody({ chart, showValues }: { chart: ReportChart; showValues: boolean }) {
   if (chart.kind === "grouped_bars") {
-    return <GroupedBarsChart items={chart.items} format={chart.format} showValues={showValues} />;
+    return <GroupedBarsChart chart={chart} showValues={showValues} />;
   }
   if (chart.kind === "trend") {
     return (
