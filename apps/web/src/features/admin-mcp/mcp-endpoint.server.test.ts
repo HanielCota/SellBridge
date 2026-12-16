@@ -324,6 +324,7 @@ describe("admin MCP tools", () => {
     );
 
     expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toContain("no-store");
     expect(deps.sources.problems.list).toHaveBeenCalledWith({
       status: "all",
       area: "orders",

@@ -148,6 +148,7 @@ export function createMcpEndpoint(dependencies: McpEndpointDependencies) {
         extra: { creatorRole: authorized.creatorRole },
       },
     });
+    response.headers.set("cache-control", "no-store, no-transform");
     logger.info("admin_mcp.request", {
       adminMcpKeyId: authorized.id,
       keyPrefix: authorized.prefix,

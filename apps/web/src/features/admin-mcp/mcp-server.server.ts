@@ -212,6 +212,9 @@ function callerOf(authInfo: { clientId: string; extra?: Record<string, unknown> 
 export function createAdminMcpHandler(sources: McpSources) {
   return createMcpHandler((context) => buildServer(sources, callerOf(context.authInfo)), {
     maxRequestBodySize: MCP_MAXIMUM_REQUEST_BYTES,
-    onerror: (error) => logger.warn("admin_mcp.protocol_error", { error }),
+    onerror: (error) =>
+      logger.warn("admin_mcp.protocol_error", {
+        errorName: error instanceof Error ? error.name : "unknown",
+      }),
   });
 }
