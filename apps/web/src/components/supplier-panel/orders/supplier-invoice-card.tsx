@@ -76,7 +76,7 @@ const NOTE_TITLES: Record<SupplierNoteRole, string> = {
 };
 
 const NOTE_RECIPIENTS: Record<SupplierNoteRole, string> = {
-  direct: "Comprador do pedido",
+  direct: "Revendedor do pedido",
   remessa: "Comprador do pedido",
   sale: "Empresa do revendedor",
 };
