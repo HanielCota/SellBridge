@@ -29,6 +29,7 @@ import {
   beforeAccountDeletion,
 } from "@/features/profile/account-deletion.server";
 import { guardAccountRoutes, recordVisitEvents } from "@/features/auth/account-guards.server";
+import { confirmEmailOnSignIn } from "@/features/auth/confirmation-on-sign-in.server";
 import {
   sendResetPasswordEmail,
   sendVerificationEmail,
@@ -198,9 +199,19 @@ export const auth = betterAuth({
     session: {
       create: {
         before: async (session, context) => {
-          // Only a password sign-in can open an unconfirmed new account: the link marks it
-          // confirmed first, Google never links to it and the sign-up opens no session.
+          // Only a password sign-in can open an unconfirmed new account: it confirms the e-mail
+          // when it carries the link's token, Google never links to it and the sign-up opens no
+          // session.
           if (context !== null && context.path === E_MAIL_SIGN_IN_PATH) {
+            const { internalAdapter, secret } = context.context;
+            await confirmEmailOnSignIn({
+              headers: context.headers,
+              secret,
+              findAccount: async () => internalAdapter.findUserById(session.userId),
+              markConfirmed: async (userId) => {
+                await internalAdapter.updateUser(userId, { emailVerified: true });
+              },
+            });
             await refuseUnconfirmedSession(sendLink, session);
           }
           await recordVisitStart(session, impersonatorOf(session));

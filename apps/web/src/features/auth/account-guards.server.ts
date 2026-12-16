@@ -25,6 +25,8 @@ import { isOwnAvatarImage } from "@/features/profile/avatar-key.ts";
 import { parseSignUpBody } from "@/lib/server/sign-up-body.ts";
 import { assertDeletionRequest } from "@/features/profile/account-deletion.server";
 import { impersonatorOf } from "./session-activity.server";
+import { confirmationLandingUrl } from "./confirmation-landing";
+import { confirmedEmailOf } from "./confirmation-on-sign-in.server";
 
 const updateUserBodySchema = z.object({
   name: nameSchema.optional(),
@@ -87,6 +89,28 @@ async function guardProtectedAccounts(context: HookContext): Promise<void> {
   );
 }
 
+/**
+ * The confirmation link alone never confirms an account: it lands on the sign-in with its token,
+ * and the sign-in confirms once the password is right (`confirmEmailOnSignIn`).
+ * Tokens that are expired, forged or for an e-mail change go on to Better Auth as before.
+ */
+async function sendConfirmationLinkToSignIn(context: HookContext): Promise<void> {
+  if (context.path !== "/verify-email") {
+    return;
+  }
+  const token = context.query?.token;
+  if (typeof token !== "string") {
+    return;
+  }
+  if ((await confirmedEmailOf(token, context.context.secret)) === null) {
+    return;
+  }
+  const callbackURL = context.query?.callbackURL;
+  throw context.redirect(
+    confirmationLandingUrl(typeof callbackURL === "string" ? callbackURL : undefined, token),
+  );
+}
+
 function assertSignUpBody(body: unknown): void {
   const parsed = parseSignUpBody(body);
   if (!parsed.success) {
@@ -105,6 +129,7 @@ export const guardAccountRoutes = createAuthMiddleware(async (context) => {
     throw new APIError("NOT_FOUND", { message: "Rota indisponível" });
   }
   await limitSignInPerAccount(context.path, context.body);
+  await sendConfirmationLinkToSignIn(context);
   await guardProtectedAccounts(context);
   await guardImpersonation(context);
   if (context.path === E_MAIL_SIGN_UP_PATH) {

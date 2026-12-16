@@ -19,6 +19,10 @@ import {
   signInErrorMessage,
 } from "@/features/auth/sign-in-error";
 import { accountDeletedNotice } from "@/features/auth/account-deleted-notice";
+import {
+  CONFIRMATION_PASSWORD_NOTICE,
+  CONFIRMATION_TOKEN_HEADER,
+} from "@/features/auth/confirmation-landing";
 import { forgetAppSession } from "@/features/auth/session.queries";
 import { authClient } from "@/lib/auth-client";
 import { shareMeta } from "@/lib/share-meta";
@@ -32,6 +36,8 @@ const loginSearchSchema = z.object({
   senhaRedefinida: z.boolean().optional(),
   /** Set by the e-mail confirmation link, which lands here without opening a session. */
   emailConfirmado: z.boolean().optional(),
+  /** The confirmation link's token: the sign-in confirms the e-mail with the password. */
+  confirmacao: z.string().optional(),
   /** Set by the account deletion, which ends on this page. */
   contaExcluida: z.boolean().optional(),
 });
@@ -58,6 +64,14 @@ interface UnconfirmedEmail {
   readonly outcome: ConfirmationLinkOutcome;
 }
 
+/** The link's token goes with the sign-in, which confirms the e-mail once the password is right. */
+function confirmationHeaders(token: string | undefined) {
+  if (token === undefined) {
+    return undefined;
+  }
+  return { headers: { [CONFIRMATION_TOKEN_HEADER]: token } };
+}
+
 function useLoginForm() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -73,7 +87,7 @@ function useLoginForm() {
       setUnconfirmedEmail(null);
       let result: Awaited<ReturnType<typeof authClient.signIn.email>>;
       try {
-        result = await authClient.signIn.email(value);
+        result = await authClient.signIn.email(value, confirmationHeaders(search.confirmacao));
       } catch {
         // The client rejects instead of returning an error when the request never got an answer.
         setSubmitError(signInErrorMessage({ status: NO_RESPONSE }));
@@ -198,6 +212,13 @@ function LoginForm() {
 
 function LoginNotices() {
   const search = Route.useSearch();
+  if (search.confirmacao !== undefined) {
+    return (
+      <output className="block text-center text-subhead text-brand-text">
+        {CONFIRMATION_PASSWORD_NOTICE}
+      </output>
+    );
+  }
   const confirmation = confirmationLinkNotice(search);
   if (confirmation !== null && !confirmation.confirmed) {
     return <InlineFormError message={confirmation.message} />;

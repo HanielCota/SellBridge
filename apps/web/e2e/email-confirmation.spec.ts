@@ -3,6 +3,7 @@ import { TERMS_VERSION } from "@sellbridge/shared/terms";
 import { createEmailVerificationToken } from "better-auth/api";
 import { requireEnvironmentVariable } from "./environment";
 import { RESEND_WAIT_IN_MS } from "../src/features/auth/resend-wait";
+import { CONFIRMATION_PASSWORD_NOTICE } from "../src/features/auth/confirmation-landing";
 import { gotoHydrated, SIGN_UP_PASSWORD, uniqueEmail } from "./helpers";
 
 /** The link of the confirmation e-mail, signed like the one the server sends. */
@@ -77,7 +78,7 @@ test("a conta nova só entra depois de abrir o link de confirmação", async ({ 
 
   await gotoHydrated(page, await confirmationLink(email));
   await expect(page).toHaveURL(/\/login\?/);
-  await expect(page.getByText("E-mail confirmado. Entre com seu e-mail e senha.")).toBeVisible();
+  await expect(page.getByText(CONFIRMATION_PASSWORD_NOTICE)).toBeVisible();
 
   await fillLogin(page, email, SIGN_UP_PASSWORD);
   await expect(page).toHaveURL(/^[^?]*\/onboarding(?:[?#]|$)/);
@@ -102,4 +103,32 @@ test("o link de confirmação não abre sessão para quem o abre", async ({ brow
   expect(opened.status()).toBe(302);
   expect(await sessionUserId(opener.request)).toBeNull();
   await opener.close();
+});
+
+test("quem cadastrou o e-mail de outra pessoa não entra depois que a dona abre o link", async ({
+  browser,
+  request,
+}) => {
+  const email = uniqueEmail("pre-cadastro-senha");
+  const signUp = await request.post("/api/auth/sign-up/email", {
+    data: {
+      name: "Fulano Teste",
+      email,
+      password: SIGN_UP_PASSWORD,
+      acceptedTermsVersion: TERMS_VERSION,
+    },
+  });
+  expect(signUp.ok()).toBe(true);
+  const owner = await browser.newContext();
+  const ownerPage = await owner.newPage();
+  await gotoHydrated(ownerPage, await confirmationLink(email));
+  await expect(ownerPage).toHaveURL(/\/login\?/);
+  await owner.close();
+
+  const signIn = await request.post("/api/auth/sign-in/email", {
+    data: { email, password: SIGN_UP_PASSWORD },
+  });
+
+  expect(signIn.ok()).toBe(false);
+  expect(await sessionUserId(request)).toBeNull();
 });
