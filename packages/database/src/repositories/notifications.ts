@@ -386,6 +386,20 @@ async function stockShortageEvents(
 }
 
 /**
+ * An item whose parcel was cancelled (by SellBridge at the deadline, or anyone): the bell tells
+ * the cancellation instead, so the shortage warning would contradict it.
+ */
+const itemInCancelledParcel = sql`exists (
+  select 1 from order_shipments cancelled_parcel
+  where cancelled_parcel.order_id = ${orderItems.orderId}
+    and cancelled_parcel.status = 'cancelled'
+    and ${orderItems.id}::text in (
+      select parcel_item ->> 'orderItemId'
+      from jsonb_array_elements(cancelled_parcel.items) parcel_item
+    )
+)`;
+
+/**
  * Paid orders still short of stock, one entry per order, oldest shortage first: those have been
  * waiting longest. Dated when the shortage began, so a late one still counts as new.
  */
@@ -413,6 +427,7 @@ async function shortItemEvents(
         eq(orders.tenantId, tenantId),
         eq(orderItems.stockState, "short"),
         eq(orders.status, "paid"),
+        sql`not ${itemInCancelledParcel}`,
       ),
     )
     .groupBy(orders.id, orders.externalOrderId)

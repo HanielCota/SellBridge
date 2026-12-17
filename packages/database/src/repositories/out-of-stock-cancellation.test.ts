@@ -215,6 +215,22 @@ describe("what the reseller sees in the bell", () => {
   });
 });
 
+describe("the bell after a short parcel is cancelled", () => {
+  it("drops the shortage warning, so only the money-back notice is left", async () => {
+    const parcel = await paidParcel({ paidHoursAgo: 120, short: true });
+
+    await cancelOverdueOutOfStockParcels(database, new Date());
+
+    const events = await bellOf(tenants.tenantA);
+    expect(events).toContainEqual(
+      expect.objectContaining({ kind: "shipment_cancelled", shipmentId: parcel.shipmentId }),
+    );
+    expect(events).not.toContainEqual(
+      expect.objectContaining({ kind: "stock_shortage", entityId: parcel.orderId }),
+    );
+  });
+});
+
 describe("cancelOverdueOutOfStockParcels", () => {
   it("cancels a paid parcel still marked out of stock once its deadline passed", async () => {
     const parcel = await paidParcel({ paidHoursAgo: 120, accept: true });
