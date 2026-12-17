@@ -170,6 +170,27 @@ describe("team changes", () => {
   });
 });
 
+describe("assistant key audit lines", () => {
+  const keyEntry = { subjectLabel: "Guilherme", source: "account" as const };
+
+  it("names the key created and revoked", () => {
+    const details = { team: true, keyName: "Notebook", keyPrefix: "sb_mcp_abc" };
+
+    expect(describeAuditEntry({ ...keyEntry, action: "assistant_key_created", details })).toBe(
+      "Criou a chave de assistente de IA “Notebook”",
+    );
+    expect(describeAuditEntry({ ...keyEntry, action: "assistant_key_revoked", details })).toBe(
+      "Revogou a chave de assistente de IA “Notebook”",
+    );
+  });
+
+  it("files the key lines under the team", () => {
+    const entry = { source: "account" as const, entityType: null, details: null };
+
+    expect(auditSubjectKind({ ...entry, action: "assistant_key_created" })).toBe("Equipe");
+  });
+});
+
 describe("auditSubjectKind", () => {
   const account = { source: "account" as const, entityType: null, details: null };
 

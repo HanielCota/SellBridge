@@ -26,6 +26,7 @@ vi.mock("./asaas-checkout.server", async (importOriginal) => ({
   payAsaasParcelByCard: mocks.pay,
 }));
 vi.mock("./asaas.server", () => ({
+  ownStockSupplierIds: async () => new Set<string>(),
   receivingAccountsOf: async () => ({ asaas: { id: "account-1" } }),
   isAsaasUsable: mocks.usable,
 }));
@@ -82,6 +83,29 @@ describe("payParcelByCard", () => {
     expect(view).toEqual({ badge: { kind: "paid" } });
     expect(mocks.claim).toHaveBeenCalledWith("payment-1");
     expect(mocks.release).not.toHaveBeenCalled();
+  });
+
+  it("reads the payment back with the parcel ids only, never with the card", async () => {
+    mocks.pay.mockResolvedValue({ kind: "paid" });
+
+    await payParcelByCard(request);
+
+    expect(mocks.view).toHaveBeenCalledWith({
+      tenantId: request.tenantId,
+      shipmentId: request.shipmentId,
+    });
+    expect(JSON.stringify(mocks.findPayable.mock.calls)).not.toContain(request.card.number);
+  });
+
+  it("keeps the card out of every message when the payment fails", async () => {
+    mocks.pay.mockResolvedValue({ kind: "refused" });
+
+    const failure = await payParcelByCard(request).catch((error: unknown) => error);
+
+    if (!(failure instanceof Error)) throw new Error("expected the payment to fail");
+    const shown = JSON.stringify({ failure, message: failure.message });
+    expect(shown).not.toContain(request.card.number);
+    expect(shown).not.toContain(`"${request.card.securityCode}"`);
   });
 
   it("refuses a second card while another attempt on the parcel is running", async () => {

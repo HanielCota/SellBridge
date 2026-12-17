@@ -207,7 +207,7 @@ function OwnAccountHowItWorks({ fee }: { fee: string }) {
     <ol className="grid list-decimal gap-1 pl-5 text-sm text-muted-foreground">
       <li>
         O revendedor paga e o dinheiro cai direto na sua conta do Asaas, já sem os {fee} do
-        SellBridge e a tarifa do Asaas.
+        SellBridge.
       </li>
       <li>O dinheiro não fica guardado até a entrega.</li>
       <li>

@@ -1,5 +1,9 @@
 import type { Database } from "@sellbridge/database";
 import {
+  BUYER_DOCUMENT_NOT_GIVEN_PROBLEM,
+  BUYER_DOCUMENT_UNREADABLE_PROBLEM,
+  ERP_NOTE_UNCONFIRMED_PROBLEM,
+  claimHandIssuedErpInvoice,
   markShipmentInvoiceAuthorized,
   markShipmentInvoiceCancelled,
   markShipmentInvoiceSent,
@@ -32,6 +36,7 @@ import {
   type InvoiceItemTax,
   type InvoiceRecipient,
 } from "@sellbridge/shared/supplier-invoice";
+import { comparableName, searchNoteIssuedByHand } from "./erp-hand-issued-note.ts";
 
 /** A stop the supplier must act on; `problem` says what to do, in their words. */
 export class InvoiceStopError extends Error {
@@ -63,8 +68,6 @@ interface InvoicePlan {
 
 const NO_FISCAL_PROFILE =
   "Preencha os dados fiscais da empresa em Marca (CNPJ, endereço e padrões da nota) e peça para tentar de novo.";
-const NO_BUYER_DOCUMENT =
-  "O canal de venda não informou o CPF ou CNPJ do comprador. Emita esta nota direto no Bling.";
 const STUCK_IN_BLING =
   "A nota ficou no Bling sem ir para a SEFAZ. Abra a nota no Bling e envie por lá.";
 const NO_ANSWER_FROM_SEFAZ =
@@ -127,16 +130,14 @@ export async function buyerBilling(
   try {
     const billing = await dependencies.readBuyerBilling(work);
     if (billing === null) {
-      throw new InvoiceStopError(NO_BUYER_DOCUMENT);
+      throw new InvoiceStopError(BUYER_DOCUMENT_NOT_GIVEN_PROBLEM);
     }
     return billing;
   } catch (error) {
     if (error instanceof InvoiceStopError || isRetryableError(error)) {
       throw error;
     }
-    throw new InvoiceStopError(
-      "Não deu para ler o CPF ou CNPJ do comprador no canal de venda. Confira se a loja do revendedor está conectada e peça para tentar de novo.",
-    );
+    throw new InvoiceStopError(BUYER_DOCUMENT_UNREADABLE_PROBLEM);
   }
 }
 
@@ -416,12 +417,23 @@ export interface ExpectedCfop {
   readonly cfop: string;
 }
 
+/**
+ * What the supplier reads when this parcel's note in Bling is still a draft made out to someone
+ * else, like the buyer's drafts made before the note went to the reseller.
+ */
+export const DRAFT_FOR_SOMEONE_ELSE_PROBLEM =
+  "No Bling, a nota deste pedido está em rascunho no nome de outra pessoa, de antes da mudança para o nome do revendedor. Apague no Bling esse rascunho e o pedido de venda deste pedido e toque em Tentar de novo.";
+
 function requireResellerDocument(invoice: BlingInvoice, resellerCpf: string): void {
-  if (invoice.recipientDocument?.replaceAll(/\D/g, "") !== resellerCpf) {
-    throw new InvoiceStopError(
-      "O CPF do destinatário da nota no Bling não confere com o cadastro do revendedor. Confira a nota no Bling antes de tentar de novo.",
-    );
+  if (invoice.recipientDocument?.replaceAll(/\D/g, "") === resellerCpf) {
+    return;
   }
+  if (blingInvoiceOutcome(invoice.situacao) === "editable") {
+    throw new InvoiceStopError(DRAFT_FOR_SOMEONE_ELSE_PROBLEM);
+  }
+  throw new InvoiceStopError(
+    "O CPF do destinatário da nota no Bling não confere com o cadastro do revendedor. Confira a nota no Bling antes de tentar de novo.",
+  );
 }
 
 /** Sends a note still being edited, once every line carries the CFOP the settings ask for. */
@@ -475,7 +487,7 @@ export async function advanceInvoice(
   }
   const plan = await planInvoice(dependencies, work);
   await stopUnlessSupplierBling(dependencies, work);
-  if (await tookOverNoteIssuedByHand(dependencies, work, plan.recipient.cpf)) {
+  if (await tookOverNoteIssuedByHand(dependencies, work, plan.recipient)) {
     return;
   }
   const invoiceId = await ensureInvoice(dependencies, work, plan);
@@ -483,50 +495,155 @@ export async function advanceInvoice(
   await sendWhenRight(dependencies, work, expected, { invoiceId, resellerCpf: plan.recipient.cpf });
 }
 
-/** A note that counts: neither cancelled nor refused by SEFAZ. */
+/**
+ * A note that went to SEFAZ and counts: not cancelled nor refused. A draft is left to the usual
+ * steps, which find it through the parcel's sale order and check whom it is made out to.
+ */
 function isStandingNote(situacao: number): boolean {
   const outcome = blingInvoiceOutcome(situacao);
-  return outcome !== "cancelled" && outcome !== "refused";
+  return outcome !== "editable" && outcome !== "cancelled" && outcome !== "refused";
 }
 
 /**
- * Before the first step of a note whose old stop said to issue it by hand in Bling, looks there
- * for a standing note of this order and follows that one instead of issuing a second. Returns
- * whether it took one over.
+ * What the supplier reads when its Bling has a note of this order that did not go to SEFAZ, or
+ * that SEFAZ refused: issuing another would make two once that one goes out.
+ */
+export const UNSENT_NOTE_IN_ERP_PROBLEM =
+  "Você tem no Bling uma nota deste pedido que não foi enviada ou foi recusada. Envie ou corrija essa nota pelo Bling, ou apague, e toque em Tentar de novo.";
+const SEVERAL_STANDING_NOTES_PROBLEM =
+  "Há mais de uma nota ativa para este pedido no Bling. Confira as notas antes de tentar de novo.";
+
+/** What Shopee puts as the recipient when it hides the buyer's name (as the orders reader does). */
+const HIDDEN_SHOPEE_BUYER_NAME = comparableName("Comprador Shopee");
+
+function isRealName(name: string | null): name is string {
+  if (name === null) {
+    return false;
+  }
+  const comparable = comparableName(name);
+  return comparable !== "" && !comparable.includes("*") && comparable !== HIDDEN_SHOPEE_BUYER_NAME;
+}
+
+/** The buyer's names on this order, as the sales channel sent it and as on the label, if real. */
+function buyerNames(work: ShipmentInvoiceWork): string[] {
+  return [work.buyerName, work.address.recipient].filter(isRealName);
+}
+
+/** Whether the sales channel sent the buyer's name; Shopee hides it from shops of CPF sellers. */
+function isBuyerNameKnown(work: ShipmentInvoiceWork): boolean {
+  return isRealName(work.buyerName);
+}
+
+/**
+ * An old note issued by hand may name the buyer, as notes did before 14/12/2026, with a CPF the
+ * SellBridge never had; when the channel hid the buyer's name it may name whoever the label
+ * showed. A note naming the reseller must carry the reseller's CPF.
+ */
+function requireOldNoteRecipient(
+  invoice: BlingInvoice,
+  work: ShipmentInvoiceWork,
+  recipient: InvoiceRecipient,
+): void {
+  const noteName = comparableName(invoice.recipientName ?? "");
+  const namesBuyer = noteName !== "" && buyerNames(work).map(comparableName).includes(noteName);
+  const namesReseller = noteName === comparableName(recipient.name);
+  const fromLabel = !isBuyerNameKnown(work) && !namesReseller;
+  if (namesBuyer || fromLabel) {
+    return;
+  }
+  requireResellerDocument(invoice, recipient.cpf);
+}
+
+/**
+ * Before the first step of a note stopped for the buyer's missing CPF, looks in Bling for a note
+ * of this order the supplier may have issued by hand, and follows it instead of issuing a second.
+ * Returns whether it took one over.
+ *
+ * @throws {InvoiceStopError} When Bling has an unsent or refused note of the order, several
+ * standing ones, or too many notes to check.
  */
 async function tookOverNoteIssuedByHand(
   dependencies: InvoiceStepDependencies,
   work: ShipmentInvoiceWork,
-  resellerCpf: string,
+  recipient: InvoiceRecipient,
 ): Promise<boolean> {
   const beforeFirstStep = work.erpOrderId === null && work.erpInvoiceId === null;
   const mayHaveOne = work.checkErpBeforeIssuing && beforeFirstStep;
-  if (mayHaveOne) {
-    return takeOverStandingNote(dependencies, work, resellerCpf);
+  if (!mayHaveOne) {
+    return false;
   }
-  return false;
+  if (await takeOverStandingNote(dependencies, work, recipient)) {
+    return true;
+  }
+  return takeOverMatchingNote(dependencies, work, recipient);
 }
 
 async function takeOverStandingNote(
   dependencies: InvoiceStepDependencies,
   work: ShipmentInvoiceWork,
-  resellerCpf: string,
+  recipient: InvoiceRecipient,
 ): Promise<boolean> {
-  const { client, database } = dependencies;
+  const { client } = dependencies;
   const notes = await client.findStoreOrderInvoices(work.externalOrderId);
   const standingNotes = notes.filter((note) => isStandingNote(note.situacao));
   if (standingNotes.length > 1) {
-    throw new InvoiceStopError(
-      "Há mais de uma nota ativa para este pedido no Bling. Confira as notas antes de tentar de novo.",
-    );
+    throw new InvoiceStopError(SEVERAL_STANDING_NOTES_PROBLEM);
   }
   const [standing] = standingNotes;
   if (standing === undefined) {
     return false;
   }
   const invoice = await client.getInvoice(standing.id);
-  requireResellerDocument(invoice, resellerCpf);
-  await recordShipmentInvoiceProgress(database, work.id, { erpInvoiceId: standing.id });
-  await recordAnswer(dependencies, work, invoice);
+  requireOldNoteRecipient(invoice, work, recipient);
+  await followNote(dependencies, work, standing.id, invoice);
   return true;
+}
+
+async function takeOverMatchingNote(
+  dependencies: InvoiceStepDependencies,
+  work: ShipmentInvoiceWork,
+  recipient: InvoiceRecipient,
+): Promise<boolean> {
+  const found = await searchNoteIssuedByHand({
+    database: dependencies.database,
+    client: dependencies.client,
+    work,
+    names: [...buyerNames(work), recipient.name],
+    buyerNameKnown: isBuyerNameKnown(work),
+  });
+  if (found.kind === "none") {
+    return false;
+  }
+  if (found.kind === "standing") {
+    requireOldNoteRecipient(found.invoice, work, recipient);
+    await followNote(dependencies, work, found.invoiceId, found.invoice);
+    return true;
+  }
+  if (found.kind === "unsent") {
+    throw new InvoiceStopError(UNSENT_NOTE_IN_ERP_PROBLEM);
+  }
+  if (found.kind === "several_standing") {
+    throw new InvoiceStopError(SEVERAL_STANDING_NOTES_PROBLEM);
+  }
+  throw new InvoiceStopError(ERP_NOTE_UNCONFIRMED_PROBLEM);
+}
+
+async function followNote(
+  dependencies: InvoiceStepDependencies,
+  work: ShipmentInvoiceWork,
+  invoiceId: number,
+  invoice: BlingInvoice,
+): Promise<void> {
+  const claimed = await claimHandIssuedErpInvoice(dependencies.database, {
+    supplierId: work.supplierId,
+    invoiceId: work.id,
+    erpInvoiceId: invoiceId,
+    checkAt: new Date(now(dependencies).getTime() + INVOICE_STATUS_CHECK_IN_MS),
+  });
+  if (!claimed) {
+    throw new InvoiceStopError(
+      "A nota do Bling já está vinculada a outro pedido ou o vínculo mudou. Confira a nota no Bling antes de tentar de novo.",
+    );
+  }
+  await recordAnswer(dependencies, work, invoice);
 }

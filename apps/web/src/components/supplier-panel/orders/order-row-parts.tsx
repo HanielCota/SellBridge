@@ -17,7 +17,10 @@ import {
   FULFILLMENT_TONES,
   supplierShipmentStatusLabel,
 } from "@/features/fulfillment/shipment-timeline";
+import { ParcelItems } from "./parcel-identity";
+import { trackingLine } from "@/features/fulfillment/tracking-line";
 import { displayBuyerName } from "@/features/orders/buyer-name";
+import { resellerLabel } from "@/features/orders/reseller-name";
 import { formatAbsoluteTime } from "@/lib/relative-time";
 import type { SupplierOrderRow } from "@/features/supplier-panel/orders/use-order-actions";
 import { CONTROL_HINTS, SUPPLIER_NEXT_STEP_HINTS } from "@/components/icons/action-icons";
@@ -31,20 +34,6 @@ import {
   postingDeadline,
 } from "@/features/supplier-panel/orders/posting-deadline";
 import { INVOICE_TONES } from "@/features/fulfillment/invoice-tones";
-
-/** "2× Camiseta (CAM-01) e mais 1 item": enough to pick the parcel without opening it. */
-export function itemsSummary(items: SupplierOrderRow["items"]): string {
-  const [first, ...rest] = items;
-  if (first === undefined) {
-    return "Sem itens";
-  }
-  const sku = first.sku === "" ? "" : ` (${first.sku})`;
-  const head = `${first.quantity}× ${first.title}${sku}`;
-  if (rest.length === 0) {
-    return head;
-  }
-  return `${head} e mais ${rest.length} ${rest.length === 1 ? "item" : "itens"}`;
-}
 
 /** The order number, who sold and bought it, the items and where it goes: the row's main text. */
 export function OrderSummary({
@@ -74,13 +63,35 @@ export function OrderSummary({
         </div>
       )}
       <ChannelLine marketplace={row.marketplace} logisticType={row.marketplaceLogisticType} />
-      <p className="truncate text-footnote">
-        {row.shopName} · {displayBuyerName(row.buyerName)}
-      </p>
-      <p className="truncate text-footnote text-muted-foreground">{itemsSummary(row.items)}</p>
-      <p className="text-caption text-muted-foreground">
-        {row.destinationCity}, {row.destinationState}
-      </p>
+      <ParcelItems items={row.items} />
+      <dl className="space-y-0.5 pt-1 text-footnote">
+        <div className="flex gap-1">
+          <dt className="shrink-0 text-muted-foreground">Revendedor:</dt>
+          <dd className="min-w-0 font-medium break-words">
+            {resellerLabel(row.resellerName, row.shopName)}
+          </dd>
+        </div>
+        <div className="flex gap-1">
+          <dt className="shrink-0 text-muted-foreground">Cliente:</dt>
+          <dd className="min-w-0 break-words">
+            {displayBuyerName(row.buyerName, row.marketplace)}
+          </dd>
+        </div>
+        <div className="flex gap-1">
+          <dt className="shrink-0 text-muted-foreground">Cidade:</dt>
+          <dd className="min-w-0 font-medium">
+            {row.destinationCity}, {row.destinationState}
+          </dd>
+        </div>
+        {row.trackingCode === null || row.trackingCode === "" ? null : (
+          <div className="flex gap-1">
+            <dt className="shrink-0 text-muted-foreground">Rastreio:</dt>
+            <dd className="min-w-0 font-medium break-all">
+              {trackingLine(row.carrier, row.trackingCode)}
+            </dd>
+          </div>
+        )}
+      </dl>
     </div>
   );
 }

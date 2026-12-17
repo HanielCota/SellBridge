@@ -12,14 +12,38 @@ const LEVEL_PRIORITY: Readonly<Record<LogLevel, number>> = {
   error: 40,
 };
 
-/** Keys whose values never reach the logs, matched case-insensitively anywhere in the key. */
+/**
+ * Keys whose values never reach the logs, matched case-insensitively anywhere in the key. The card
+ * names keep a payment card typed on SellBridge's form out of the logs (PCI DSS 3.3 and 3.4).
+ */
 const SENSITIVE_KEY_PATTERN =
-  /token|secret|password|authorization|cookie|email|cpf|cnpj|phone|address|verifier/i;
+  /token|secret|password|authorization|cookie|email|cpf|cnpj|phone|address|verifier|^card$|creditcard|cardnumber|ccv|cvv|securitycode/i;
 const REDACTED = "[redacted]";
+const MASKED_CARD_NUMBER = "[card number]";
+/** 13 to 19 digits, as a card number is printed: together or in groups split by a space or dash. */
+const CARD_NUMBER_CANDIDATE = /\b\d(?:[ -]?\d){12,18}\b/g;
 
 /** Whether a field's value never reaches the logs because of its name ("accessToken", "email"). */
 export function isSensitiveLogKey(key: string): boolean {
   return key !== "" && SENSITIVE_KEY_PATTERN.test(key);
+}
+
+/** The Luhn check every card number passes, so other long numbers (order ids) stay readable. */
+function passesLuhn(digits: string): boolean {
+  let sum = 0;
+  for (let index = 0; index < digits.length; index += 1) {
+    const digit = Number(digits.charAt(digits.length - 1 - index));
+    const doubled = index % 2 === 1 ? digit * 2 : digit;
+    sum += doubled > 9 ? doubled - 9 : doubled;
+  }
+  return sum % 10 === 0;
+}
+
+/** Masks card numbers wherever a text carries one: an error that echoed a request, a note. */
+function maskCardNumbers(text: string): string {
+  return text.replaceAll(CARD_NUMBER_CANDIDATE, (candidate) =>
+    passesLuhn(candidate.replaceAll(/\D/g, "")) ? MASKED_CARD_NUMBER : candidate,
+  );
 }
 
 const logLevelSchema = withFallback(logLevelEnvironmentSchema, "info");
@@ -34,6 +58,9 @@ function serializeValue(key: string, value: unknown): unknown {
   }
   if (value instanceof Error) {
     return serializeError(value);
+  }
+  if (typeof value === "string") {
+    return maskCardNumbers(value);
   }
   return value;
 }

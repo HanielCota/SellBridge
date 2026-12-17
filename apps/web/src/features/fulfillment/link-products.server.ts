@@ -1,5 +1,6 @@
 import { listSellableCatalog } from "@sellbridge/database/repositories";
 import { database } from "@/lib/server/database";
+import { withResellerPrices } from "@/features/supplier-payments/reseller-price.server";
 import { adProductSearch } from "./ad-product-search";
 import type { LinkProduct } from "./link-products";
 import { adNameOf, suggestedProduct } from "./link-suggestion";
@@ -43,7 +44,7 @@ function searchCatalog(tenantId: string, query: string, page: number, pageSize: 
 export async function searchLinkProducts(tenantId: string, query: string, page: number) {
   const result = await searchCatalog(tenantId, query, page, RESULTS_PER_PAGE);
   return {
-    items: result.items.map(linkProduct),
+    items: (await withResellerPrices(result.items)).map(linkProduct),
     total: result.total,
     page: result.page,
     totalPages: result.totalPages,
@@ -55,14 +56,20 @@ export async function suggestLinkProducts(
   tenantId: string,
   titles: readonly string[],
 ): Promise<(LinkProduct | null)[]> {
-  return Promise.all(
+  const suggestions = await Promise.all(
     titles.map(async (title) => {
       const query = adProductSearch(adNameOf(title));
       if (query === "") {
         return null;
       }
       const candidates = await searchCatalog(tenantId, query, 1, SUGGESTION_CANDIDATES);
-      return suggestedProduct(title, candidates.items.map(linkProduct));
+      const suggestion = suggestedProduct(title, candidates.items.map(linkProduct));
+      return candidates.items.find((product) => product.id === suggestion?.id) ?? null;
     }),
+  );
+  const priced = await withResellerPrices(suggestions.filter((candidate) => candidate !== null));
+  const productsById = new Map(priced.map((product) => [product.id, linkProduct(product)]));
+  return suggestions.map((product) =>
+    product === null ? null : (productsById.get(product.id) ?? null),
   );
 }

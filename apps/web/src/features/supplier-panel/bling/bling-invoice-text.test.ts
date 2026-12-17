@@ -12,11 +12,14 @@ describe("enableInvoicingDescription", () => {
   it("says venda à ordem stops by choosing the direct note, since it has no switch", () => {
     const text = enableInvoicingDescription("on_behalf");
 
-    expect(text).toContain("escolha “Direto para o cliente”");
+    expect(text).toContain("escolha “No nome do revendedor”");
     expect(text).not.toContain("voltar a chave");
   });
 
-  it("keeps the buyer as the recipient when the note goes straight to the customer", () => {
-    expect(enableInvoicingDescription("direct")).toContain("com o comprador como destinatário");
+  it("tells the supplier the note is made out to the reseller, with the buyer only as delivery", () => {
+    const text = enableInvoicingDescription("direct");
+
+    expect(text).toContain("no nome do revendedor");
+    expect(text).not.toContain("comprador como destinatário");
   });
 });

@@ -1,5 +1,5 @@
 import { type Dispatch, type SetStateAction, useId, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SETTLED_FULFILLMENT_STATUSES } from "@sellbridge/shared/schemas";
 import { REFORWARD_BLOCK_MESSAGES } from "@sellbridge/shared/shipment-payments";
 import { toast } from "sonner";
@@ -33,6 +33,7 @@ import { ResellerSupplierPayment } from "@/components/supplier-payments/reseller
 import { CancelMoneyNote } from "@/components/supplier-payments/cancel-money-note";
 import { asksForSaleNote } from "@/features/fulfillment/sale-note-request";
 import { resellerSupplierPaymentQueryOptions } from "@/features/supplier-payments/supplier-payments.queries";
+import { isSupplierPaymentDue } from "@/features/supplier-payments/payment-due";
 import { TrackParcelLink } from "@/components/tracking/track-parcel-link";
 import { useTabProfileLink } from "@/lib/tab-profile";
 import { attentionCountsQueryOptions } from "@/features/navigation/navigation.queries";
@@ -120,6 +121,18 @@ function invoiceCards(
     </>
   );
 }
+/** The supplier parcels the reseller still has to pay, read from the payment blocks' own queries. */
+function useDueParcelIds(shipments: Detail["shipments"]): ReadonlySet<string> {
+  const supplierParcels = shipments.filter((shipment) => shipment.catalogKind !== "seller");
+  const payments = useQueries({
+    queries: supplierParcels.map((shipment) => resellerSupplierPaymentQueryOptions(shipment.id)),
+  });
+  return new Set(
+    supplierParcels
+      .filter((_, index) => isSupplierPaymentDue(payments[index]?.data?.badge))
+      .map((shipment) => shipment.id),
+  );
+}
 /** Each supplier's parcel, with the reseller's own controls: the link, and re-forwarding. */
 function ShipmentList({
   detail,
@@ -134,10 +147,11 @@ function ShipmentList({
   setLinks: Dispatch<SetStateAction<Record<string, SupplierLinkView>>>;
   refresh: () => Promise<void>;
 }) {
+  const dueParcelIds = useDueParcelIds(detail.shipments);
   return detail.shipments.map((shipment) => (
     <ShipmentPanel
       key={shipment.id}
-      shipment={shipment}
+      shipment={{ ...shipment, paymentDue: dueParcelIds.has(shipment.id) }}
       externalOrderId={detail.order.externalOrderId}
       // A parcel waiting for the supplier's account or the payment cannot be moved for it either.
       blocked={blocked || shipment.preparationHold !== null}

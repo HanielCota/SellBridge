@@ -23,12 +23,8 @@ function productName(product: LinkProduct): string {
     : `${product.modelTitle ?? product.title} · ${variant}`;
 }
 
-function costLine(product: LinkProduct, quantity: number): string {
-  const each = `você paga ${formatCents(product.costCents)}`;
-  if (quantity <= 1) {
-    return each;
-  }
-  return `${each} por unidade (${quantity} unidades: ${formatCents(product.costCents * quantity)})`;
+function catalogPriceLine(product: LinkProduct): string {
+  return `preço no catálogo: ${formatCents(product.costCents)} por unidade`;
 }
 
 /** One sold item: the chosen product, what it costs and why it is there, with the link button. */
@@ -53,8 +49,7 @@ export function SingleSummary({
             <>
               <p className="font-medium break-words">{productName(product)}</p>
               <p className="text-muted-foreground">
-                {product.supplierName} · {stockLabel(product.stock)} ·{" "}
-                {costLine(product, pick.quantity)}
+                {product.supplierName} · {stockLabel(product.stock)} · {catalogPriceLine(product)}
               </p>
               <p className="text-muted-foreground">
                 {pick.suggested
@@ -73,7 +68,7 @@ export function SingleSummary({
   );
 }
 
-/** Several sold items: each one with its product, the item being chosen for, the total and the button. */
+/** Several sold items, each with its chosen product and catalog price. */
 export function SalePicksPanel({
   picks,
   activeIndex,
@@ -88,10 +83,6 @@ export function SalePicksPanel({
   onLink: () => void;
 }) {
   const chosen = picks.filter((pick) => pick.product !== null).length;
-  const totalCents = picks.reduce(
-    (sum, pick) => sum + (pick.product === null ? 0 : pick.product.costCents * pick.quantity),
-    0,
-  );
   return (
     <aside
       aria-label="Resumo da venda"
@@ -114,9 +105,6 @@ export function SalePicksPanel({
           </li>
         ))}
       </ul>
-      <p className="text-sm">
-        Você paga ao fornecedor <strong className="text-base">{formatCents(totalCents)}</strong>
-      </p>
       <Button type="button" disabled={chosen < picks.length || linking} onClick={onLink}>
         {linking ? "Ligando…" : `Ligar os ${picks.length} produtos`}
       </Button>
@@ -154,7 +142,7 @@ function PickRow({
         <span className="block break-words text-muted-foreground">
           {product === null
             ? "Falta escolher o produto"
-            : `✓ ${productName(product)} · ${formatCents(product.costCents * pick.quantity)}`}
+            : `✓ ${productName(product)} · ${catalogPriceLine(product)}`}
         </span>
       </span>
     </button>

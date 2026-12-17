@@ -180,8 +180,8 @@ describe("Bling sale order and NF-e calls", () => {
     const notes = await client.findStoreOrderInvoices("2000010733434062");
 
     expect(notes).toEqual([
-      { id: 901, situacao: 2 },
-      { id: 902, situacao: 5 },
+      { id: 901, situacao: 2, recipientName: null },
+      { id: 902, situacao: 5, recipientName: null },
     ]);
     const url = new URL(sentRequest(fetchImplementation).url);
     expect(url.pathname).toBe("/Api/v3/nfe");
@@ -189,6 +189,44 @@ describe("Bling sale order and NF-e calls", () => {
       numeroLoja: "2000010733434062",
       tipo: "1",
       limite: "100",
+    });
+  });
+
+  it("lists one page of the outgoing notes issued since a moment, with each recipient's name", async () => {
+    const { client, fetchImplementation } = setup(
+      json(200, { data: [{ id: 903, situacao: 5, contato: { nome: "Maria Silva" } }] }),
+    );
+
+    const notes = await client.listOutgoingInvoicesSince("2026-12-13 10:00:00", 2);
+
+    expect(notes).toEqual([{ id: 903, situacao: 5, recipientName: "Maria Silva" }]);
+    const url = new URL(sentRequest(fetchImplementation).url);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      tipo: "1",
+      dataEmissaoInicial: "2026-12-13 10:00:00",
+      limite: "100",
+      pagina: "2",
+    });
+  });
+
+  it("reads the note's recipient name, total in cents and each line's quantity", async () => {
+    const { client } = setup(
+      json(200, {
+        data: {
+          situacao: 5,
+          contato: { nome: "Maria Silva" },
+          valorNota: 99.8,
+          itens: [{ codigo: "SB-1", quantidade: 2 }],
+        },
+      }),
+    );
+
+    const invoice = await client.getInvoice(903);
+
+    expect(invoice).toMatchObject({
+      recipientName: "Maria Silva",
+      totalCents: 9980,
+      lines: [{ sku: "SB-1", quantity: 2 }],
     });
   });
 
@@ -221,11 +259,13 @@ describe("Bling sale order and NF-e calls", () => {
     expect(invoice).toEqual({
       situacao: 5,
       recipientDocument: "529.982.247-25",
+      recipientName: null,
+      totalCents: null,
       number: "1234",
       series: "1",
       accessKey: "31261111222333000181550010000012341000012345",
       danfeUrl: "https://www.bling.com.br/doc.view.php?id=abc",
-      lines: [{ sku: "SB-1", cfop: "6108" }],
+      lines: [{ sku: "SB-1", cfop: "6108", quantity: null }],
     });
   });
 

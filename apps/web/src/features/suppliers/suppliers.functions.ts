@@ -15,6 +15,7 @@ import { database } from "@/lib/server/database";
 import { tenantMiddleware } from "@/lib/server/middleware";
 import { loadReputations, loadSupplierReputation } from "./reputation.server";
 import { canPublishSupplier } from "./supplier-publish-access";
+import { resellerPricing } from "@/features/supplier-payments/reseller-price.server";
 
 export const listSuppliers = createServerFn({ method: "GET" })
   .middleware([tenantMiddleware])
@@ -79,5 +80,18 @@ export const getSupplierCatalog = createServerFn({ method: "GET" })
       listStoreConnections(database, context.tenantId),
     ]);
     // The directory stays open (coordinator decision, function 1); publishing needs a store of it.
-    return { supplier, products, categories, canPublish: canPublishSupplier(stores, supplier.id) };
+    const priceOf = await resellerPricing([supplier.id]);
+    const pricedProducts = {
+      ...products,
+      items: products.items.map((product) => ({
+        ...product,
+        costCents: priceOf(supplier.id, product.costCents),
+      })),
+    };
+    return {
+      supplier,
+      products: pricedProducts,
+      categories,
+      canPublish: canPublishSupplier(stores, supplier.id),
+    };
   });

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { estimatedPayerFeeCents } from "@sellbridge/shared/payer-fee";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { apiEvents, orderItems, orderStatusChanges } from "../schema/index.ts";
@@ -106,13 +107,16 @@ describe("order page", () => {
       status: "delivered",
       items: [expect.objectContaining({ title: "Camiseta", quantity: 2, unitCostCents: 1000 })],
     });
-    // Same rule as the financial report: 100,00 − 20,00 cost − 12,00 fee − 5,00 refund.
+    // Same rule as the financial report: 100,00 − 20,00 cost with the payment fee inside (the
+    // parcel is not paid yet: the standard estimate) − 12,00 fee − 5,00 refund.
+    expect(page.order.supplierParcels).toMatchObject([{ costCents: 2000, paidFeeCents: null }]);
+    const costCents = 2000 + estimatedPayerFeeCents(2000);
     expect(page.finance).toMatchObject({
       revenueCents: 10_000,
-      costCents: 2000,
+      costCents,
       feeCents: 1200,
       refundCents: 500,
-      profitCents: 6300,
+      profitCents: 10_000 - costCents - 1200 - 500,
     });
     expect(page.history.map((entry) => entry.status)).toEqual(["paid", "shipped", "delivered"]);
     expect(page.history[0]?.at).toEqual(incoming.orderedAt);

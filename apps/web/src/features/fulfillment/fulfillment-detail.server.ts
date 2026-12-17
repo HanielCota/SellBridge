@@ -1,5 +1,7 @@
 import { getFulfillmentDetail } from "@sellbridge/database/repositories";
 import { openShippingAddress } from "@sellbridge/marketplaces";
+import { supplierCostCents } from "@/features/orders/order-next-step";
+import { resellerPricing } from "@/features/supplier-payments/reseller-price.server";
 import { database } from "@/lib/server/database";
 import { tokenCipher } from "@/lib/server/marketplaces";
 
@@ -15,5 +17,9 @@ export async function loadFulfillmentDetail(tenantId: string, orderId: string) {
   const marketplaceAddress = awaitsForwarding
     ? openShippingAddress(tokenCipher, shippingAddressEnc)
     : null;
-  return { ...detail, order: { ...order, marketplaceAddress } };
+  const priceOf = await resellerPricing(
+    detail.items.flatMap((item) => (item.supplierId === null ? [] : [item.supplierId])),
+  );
+  const supplierPayCents = supplierCostCents(detail.items, priceOf);
+  return { ...detail, order: { ...order, marketplaceAddress }, supplierPayCents };
 }

@@ -13,6 +13,7 @@ export interface ResumeCandidate {
   listingId: string;
   title: string;
   productId: string;
+  supplierId: string;
   priceCents: number;
   costCents: number;
   weightGrams: number | null;
@@ -40,6 +41,7 @@ async function candidatesWithPaused(
       listingId: listings.id,
       title: listings.title,
       productId: listings.supplierProductId,
+      supplierId: supplierProducts.supplierId,
       priceCents: listings.priceCents,
       costCents: supplierProducts.costCents,
       weightGrams: productWeightGrams,

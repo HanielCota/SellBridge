@@ -276,3 +276,112 @@ describe("payAsaasChargeByCard", () => {
     expect(failure).toHaveProperty("issues", []);
   });
 });
+
+/** Every line the real logger writes, at every level, while `run` goes. */
+async function writtenLines(
+  run: () => Promise<unknown>,
+): Promise<{ lines: string; result: unknown }> {
+  vi.stubEnv("LOG_LEVEL", "debug");
+  const written: unknown[] = [];
+  const capture = (chunk: unknown) => {
+    written.push(chunk);
+    return true;
+  };
+  vi.spyOn(process.stdout, "write").mockImplementation(capture);
+  vi.spyOn(process.stderr, "write").mockImplementation(capture);
+  const result = await run().catch((error: unknown) => error);
+  vi.unstubAllEnvs();
+  return { lines: written.map(String).join("\n"), result };
+}
+
+/** What a caller sees of a failure: its message, its fields and its causes. */
+function failureText(result: unknown): string {
+  if (!(result instanceof Error)) return JSON.stringify(result);
+  return JSON.stringify({
+    result,
+    message: result.message,
+    stack: result.stack,
+    cause: result.cause,
+  });
+}
+
+describe("the card leaves SellBridge only towards Asaas", () => {
+  const SECURITY_CODE = "7319";
+  const secretPayment = { ...payment, card: { ...card, securityCode: SECURITY_CODE } };
+  const echo = {
+    errors: [
+      { code: "invalid_creditCard", description: `Cartão ${CARD_NUMBER} CVV ${SECURITY_CODE}` },
+    ],
+  };
+
+  const scenarios: { name: string; replies: Reply[] }[] = [
+    {
+      name: "a refusal that echoes the card",
+      replies: [
+        { status: 200, body: charge("PENDING") },
+        { status: 400, body: echo },
+      ],
+    },
+    {
+      name: "a server error that echoes the card, then a timeout reading back",
+      replies: [{ status: 200, body: charge("PENDING") }, { status: 500, body: echo }, "timeout"],
+    },
+    {
+      name: "a timeout on the payment and on the read back",
+      replies: [{ status: 200, body: charge("PENDING") }, "timeout", "timeout"],
+    },
+    {
+      name: "a refused key that echoes the card",
+      replies: [
+        { status: 200, body: charge("PENDING") },
+        { status: 401, body: echo },
+      ],
+    },
+    {
+      name: "an answer that is not a charge but echoes the card",
+      replies: [
+        { status: 200, body: charge("PENDING") },
+        { status: 200, body: echo },
+      ],
+    },
+  ];
+
+  for (const scenario of scenarios) {
+    test(`keeps the card out of the logs and the error after ${scenario.name}`, async () => {
+      replies = [...scenario.replies];
+
+      const { lines, result } = await writtenLines(async () =>
+        payAsaasChargeByCard(context, secretPayment),
+      );
+
+      expect(lines).not.toContain(CARD_NUMBER);
+      expect(lines).not.toContain(SECURITY_CODE);
+      expect(failureText(result)).not.toContain(CARD_NUMBER);
+      expect(failureText(result)).not.toContain(SECURITY_CODE);
+    });
+  }
+
+  test("sends the card in one request, to Asaas's payment address only", async () => {
+    const addresses: string[] = [];
+    const recording: AsaasContext = {
+      ...context,
+      fetchImplementation: async (url, init) => {
+        addresses.push(
+          `${init?.method ?? "GET"} ${url} ${typeof init?.body === "string" && init.body.includes(CARD_NUMBER)}`,
+        );
+        return fakeAsaas(url, init);
+      },
+    };
+    replies = [
+      { status: 200, body: charge("PENDING") },
+      { status: 200, body: charge("CONFIRMED") },
+    ];
+
+    await payAsaasChargeByCard(recording, secretPayment);
+
+    expect(addresses).toEqual([
+      "GET https://asaas.test/v3/payments/pay_1 false",
+      "POST https://asaas.test/v3/payments/pay_1/payWithCreditCard true",
+    ]);
+  });
+});

@@ -1,4 +1,5 @@
 import { CheckCircleIcon, CloseCircleIcon, RefreshCircleIcon } from "@/components/icons/solar";
+import { resellerLabel } from "@/features/orders/reseller-name";
 import { Icon } from "@/components/icons/icon";
 import { FULFILLMENT_LABELS } from "@sellbridge/shared/schemas";
 import {
@@ -7,6 +8,7 @@ import {
 } from "@sellbridge/shared/supplier-panel-orders-schema";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from "react";
+import { ParcelItems, ParcelParties } from "./parcel-identity";
 import { FilterTabs } from "@/components/data/filter-tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -18,6 +20,7 @@ import {
   scanSummary,
   withRead,
   type ScanLogEntry,
+  type ScannedParcel,
 } from "@/features/supplier-panel/orders/scan-log";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
@@ -101,9 +104,19 @@ function ScanLog({ entries }: { entries: readonly LogEntry[] }) {
             )}
           >
             <LogIcon entry={entry} />
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1 space-y-1.5">
               <p className="font-medium break-all">{entry.code}</p>
               <p className="text-footnote text-muted-foreground">{entryText(entry)}</p>
+              {entry.state === "done" && entry.parcel !== undefined ? (
+                <>
+                  <ParcelParties
+                    reseller={resellerLabel(entry.parcel.resellerName, entry.parcel.shopName)}
+                    buyerName={entry.parcel.buyerName}
+                    marketplace={entry.parcel.marketplace}
+                  />
+                  <ParcelItems items={entry.parcel.items} />
+                </>
+              ) : null}
             </div>
           </li>
         ))}
@@ -115,7 +128,7 @@ function ScanLog({ entries }: { entries: readonly LogEntry[] }) {
 /** Gives one read of the log its answer; a new array, the old one is left as it was. */
 function withEntry(
   entries: readonly LogEntry[],
-  answer: { id: string; state: "done" | "failed"; message: string },
+  answer: { id: string; state: "done" | "failed"; message: string; parcel?: ScannedParcel },
 ): LogEntry[] {
   return entries.map((entry) =>
     entry.id === answer.id ? { ...answer, code: entry.code, reads: entry.reads } : entry,
@@ -141,7 +154,18 @@ function useScanLog(supplierId: string) {
     try {
       const result = await scanSupplierShipmentFn({ data: { supplierId, code: typed, mode } });
       setEntries((previous) =>
-        withEntry(previous, { id, state: "done", message: doneMessage(result) }),
+        withEntry(previous, {
+          id,
+          state: "done",
+          message: doneMessage(result),
+          parcel: {
+            marketplace: result.marketplace,
+            shopName: result.shopName,
+            resellerName: result.resellerName,
+            buyerName: result.buyerName,
+            items: result.items,
+          },
+        }),
       );
     } catch (error) {
       setEntries((previous) =>

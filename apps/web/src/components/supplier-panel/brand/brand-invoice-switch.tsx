@@ -94,7 +94,7 @@ function OnBehalfState({
     <p className="text-sm">
       <TonePill tone="success" label={`Ligada desde ${since}`} />{" "}
       <span className="text-muted-foreground">
-        Para parar, escolha “Direto para o cliente” e salve.
+        Para parar, escolha “No nome do revendedor” e salve.
       </span>
     </p>
   );

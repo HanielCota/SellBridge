@@ -789,6 +789,30 @@ describe("findSupplierShipmentsByCode", () => {
     expect(byCode.map((row) => row.id)).toEqual([shipmentId]);
   });
 
+  it("returns the reseller, the buyer and the items so the packer can check the parcel", async () => {
+    const ownStore = await upsertStoreConnection(
+      database,
+      testStoreInput(tenants.tenantA, randomUUID()),
+    );
+    const { shipmentId, order } = await forwardedShipment({
+      buyerName: "Paula Conferência",
+      storeId: ownStore.id,
+    });
+    await setStatus(shipmentId, "ready");
+
+    const [found] = await findSupplierShipmentsByCode(
+      database,
+      supplier.supplierId,
+      order.externalOrderId,
+    );
+
+    expect(found?.shopName).toBe(ownStore.shopName);
+    expect(found?.resellerName).toEqual(expect.any(String));
+    expect(found?.marketplace).toBe(ownStore.marketplace);
+    expect(found?.buyerName).toBe("Paula Conferência");
+    expect(found?.items).toHaveLength(1);
+  });
+
   it("never finds another supplier's parcel nor one that already left", async () => {
     const foreign = await forwardedShipment({ productId: otherSupplier.productId });
     const sent = await forwardedShipment();

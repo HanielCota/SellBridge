@@ -212,7 +212,7 @@ function MonthlyRevenueCard({ months }: { months: SupplierOperationData["months"
         <>
           <p className="mb-2 text-xs text-muted-foreground">
             <HintedText
-              label="O valor vendido menos os 4% do SellBridge; a tarifa do Asaas é paga pelo revendedor. O primeiro e o último mês contam só os dias do período."
+              label="O valor vendido menos os 4% do SellBridge. O primeiro e o último mês contam só os dias do período."
               className="cursor-help underline decoration-dotted underline-offset-4"
             >
               “Você recebe” já desconta os 4%

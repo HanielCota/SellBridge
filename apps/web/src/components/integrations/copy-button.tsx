@@ -41,7 +41,13 @@ export function CopyButton({
   const shownIcon = copied ? CheckIcon : CopyIcon;
   if (children === undefined) {
     return (
-      <Button type="button" variant="outline" size="sm" onClick={() => void copy()}>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className={className}
+        onClick={() => void copy()}
+      >
         <Icon icon={shownIcon} aria-hidden="true" />
         {copied ? "Copiado" : label}
       </Button>

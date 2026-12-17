@@ -4,9 +4,26 @@ export const MIN_SCAN_CODE_LENGTH = 4;
 /** Reads kept on screen: a busy afternoon of packing, without the page growing forever. */
 export const MAX_LOG_ENTRIES = 50;
 
+/** What the packer checks a read parcel against: who sold it, who bought it and what is in it. */
+export interface ScannedParcel {
+  marketplace: string;
+  shopName: string;
+  resellerName: string;
+  buyerName: string | null;
+  items: { title: string; sku: string; quantity: number; imageUrl: string | null }[];
+}
+
 export type ScanLogEntry =
   | { id: string; code: string; reads: number; state: "pending" }
-  | { id: string; code: string; reads: number; state: "done" | "failed"; message: string };
+  | {
+      id: string;
+      code: string;
+      reads: number;
+      state: "done" | "failed";
+      message: string;
+      /** Only a read the server found a parcel for. */
+      parcel?: ScannedParcel;
+    };
 
 /** What is wrong with a typed code before it is sent, or null when it can be looked up. */
 export function scanCodeProblem(code: string): string | null {

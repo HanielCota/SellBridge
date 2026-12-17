@@ -58,10 +58,6 @@ function FeeExample({ fee }: { fee: string }) {
         {formatCents(sale.platformFeeCents)} ({fee}) e você recebe{" "}
         <strong className="tabular-nums">{formatCents(sale.netCents)}</strong>, no Pix ou no cartão.
       </p>
-      <p className="text-muted-foreground">
-        A tarifa do Asaas é paga pelo revendedor, somada ao preço na hora de pagar. Ela aparece no
-        seu saldo do Asaas como entrada e saída.
-      </p>
     </div>
   );
 }

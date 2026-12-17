@@ -9,7 +9,13 @@ const PER_GROUP = 5;
 export interface GlobalSearchResults {
   listings: { id: string; title: string; priceCents: number }[];
   orders: { id: string; externalOrderId: string; buyerName: string | null; totalCents: number }[];
-  products: { id: string; title: string; supplierName: string; costCents: number }[];
+  products: {
+    id: string;
+    title: string;
+    supplierId: string;
+    supplierName: string;
+    costCents: number;
+  }[];
 }
 
 /** The command palette's search: the tenant's listings and orders, and the sellable catalog. */
@@ -55,6 +61,7 @@ export async function searchEverything(
     products: catalog.items.map((product) => ({
       id: product.id,
       title: product.title,
+      supplierId: product.supplierId,
       supplierName: product.supplierName,
       costCents: product.costCents,
     })),

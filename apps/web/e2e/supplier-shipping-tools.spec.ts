@@ -9,6 +9,7 @@ import {
   supplierProducts,
 } from "@sellbridge/database/schema";
 import { eq } from "drizzle-orm";
+import { resellerLabel } from "../src/features/orders/reseller-name";
 import { gotoHydrated } from "./helpers";
 import { e2eDatabase } from "./database";
 import { giveTestBrand, supplierAccounts } from "./supplier-accounts";
@@ -86,7 +87,7 @@ async function acceptedSale(supplierId: string, productId: string) {
     },
     items: [{ orderItemId: item.id, title: "Vestido conferência", sku: "VES-CONF", quantity: 2 }],
   });
-  return { order, storeName: store.shopName };
+  return { order, reseller: resellerLabel(tenant.name, store.shopName) };
 }
 
 test("o fornecedor acha o pedido pelo cliente, vê o que recebe e confere com o leitor", async ({
@@ -106,14 +107,15 @@ test("o fornecedor acha o pedido pelo cliente, vê o que recebe e confere com o 
     })
     .returning({ id: supplierProducts.id });
   if (!product) throw new Error("Product missing");
-  const { order, storeName } = await acceptedSale(supplierId, product.id);
+  const { order, reseller } = await acceptedSale(supplierId, product.id);
 
   await gotoHydrated(page, `/fornecedor/painel/pedidos?query=${encodeURIComponent(BUYER)}`);
   const row = page
     .getByRole("button", { name: `Pedido ${order.externalOrderId}` })
     .filter({ visible: true });
   await expect(row).toBeVisible();
-  await expect(page.getByText(`${storeName} · ${BUYER}`).filter({ visible: true })).toBeVisible();
+  const identity = row.locator("..").getByRole("definition");
+  await expect(identity).toContainText([reseller, BUYER]);
   await row.click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Você recebe", { exact: true })).toBeVisible();
@@ -127,6 +129,9 @@ test("o fornecedor acha o pedido pelo cliente, vê o que recebe e confere com o 
   await field.press("Enter");
   const log = page.getByRole("list", { name: "Pacotes lidos" });
   await expect(log).toContainText(`Pedido ${order.externalOrderId}: Pronto para envio.`);
+  await expect(log.getByText(reseller, { exact: true })).toBeVisible();
+  await expect(log.getByText(BUYER, { exact: true })).toBeVisible();
+  await expect(log.getByText(/Vestido conferência/)).toBeVisible();
 
   await page.getByText("Despacho", { exact: true }).click();
   // The reader may type the code with spaces or dashes; it still finds the parcel.

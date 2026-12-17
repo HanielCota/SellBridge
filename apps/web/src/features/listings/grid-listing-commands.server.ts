@@ -27,6 +27,7 @@ import {
   assertStoresSellSuppliers,
   enqueueTargets,
 } from "./publish-listing.server";
+import { withModelResellerPrices } from "@/features/catalog/catalog-prices.server";
 
 export type CreateGridListingCommand = Omit<CreateGridListingInput, "combinationPrices"> & {
   combinationPrices?: CreateGridListingInput["combinationPrices"] | undefined;
@@ -220,7 +221,9 @@ export async function prepareGridListingInput(
     throw notFoundError("Produto não encontrado no catálogo. Volte ao Catálogo e escolha outro.");
   }
 
-  const model = await getSellableProductModel(database, tenantId, command.modelId);
+  const model = await withModelResellerPrices(
+    await getSellableProductModel(database, tenantId, command.modelId),
+  );
   const { storeIds, channels } = await assertConnectedStores(tenantId, command.storeConnectionIds);
   const { drafts, outOfStock } = prepareDrafts(model, command, channels.includes("shopee"));
   await checkStoreSuppliers(tenantId, storeIds, [model.supplierId]);

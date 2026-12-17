@@ -135,7 +135,7 @@ function OrderFacts({ shipment }: { shipment: PanelShipment }) {
   const facts: { term: string; detail: ReactNode }[] = [
     { term: "Canal", detail: <ChannelWithLogo marketplace={shipment.marketplace} /> },
     { term: "Loja do revendedor", detail: shipment.shopName },
-    { term: "Cliente", detail: displayBuyerName(shipment.buyerName) },
+    { term: "Cliente", detail: displayBuyerName(shipment.buyerName, shipment.marketplace) },
     {
       term: "Você recebe",
       detail: receivableText(shipment),

@@ -8,6 +8,12 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/server/database", () => ({ database: {} }));
+// Suppliers here receive on Mercado Pago: no payment fee goes on top of their costs.
+vi.mock("@/features/supplier-payments/asaas.server", () => ({
+  asaasContext: () => null,
+  ownStockSupplierIds: async () => new Set<string>(),
+  receivingAccountsOf: async () => ({ receiving: { provider: "mercado_pago" }, asaas: null }),
+}));
 vi.mock("@sellbridge/database/repositories", () => mocks);
 
 const { openEntryLinkFor } = await import("./open-entry-link.server");
@@ -25,6 +31,7 @@ function sellable(id: string, supplierId = SUPPLIER_ID) {
     costCents: 1990,
     supplierId,
     supplierName: "Ateliê Teste",
+    model: null,
   };
 }
 
@@ -63,8 +70,8 @@ describe("openEntryLinkFor", () => {
       ...sellable("p2"),
       catalogKind: "supplier",
       combinations: [
-        { id: "pink", color: "Rosa" },
-        { id: "green", color: "Verde" },
+        { id: "pink", color: "Rosa", costCents: 1990 },
+        { id: "green", color: "Verde", costCents: 1990 },
       ],
     };
     mocks.getSellableProducts.mockResolvedValue([sellable("p1")]);
