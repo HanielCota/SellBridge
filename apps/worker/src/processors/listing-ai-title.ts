@@ -137,18 +137,32 @@ interface RefusedTitle {
   readonly usage: ListingAiUsage | null;
 }
 
-/** One corrected request inside the same attempt: a title costs little, a held listing a sale. */
+/** Carries already billed usage so the worker can still classify the provider's original error. */
+export class TitleCorrectionError extends Error {
+  readonly usage: ListingAiUsage | null;
+
+  constructor(cause: unknown, usage: ListingAiUsage | null) {
+    super("Listing title correction failed", { cause });
+    this.usage = usage;
+  }
+}
+
+/** One corrected request inside the same attempt. */
 async function correctTitle(
   provider: Provider,
   draft: DraftJob,
   refused: RefusedTitle,
 ): Promise<TitleOutcome> {
   const { request, refusedTitle, refusal } = refused;
-  const second = await provider.title({
-    ...request,
-    avoidTitles: [...request.avoidTitles, refusedTitle],
-    approach: `${request.approach} ${REFUSAL_HINTS[refusal]}`,
-  });
+  const second = await provider
+    .title({
+      ...request,
+      avoidTitles: [...request.avoidTitles, refusedTitle],
+      approach: `${request.approach} ${REFUSAL_HINTS[refusal]}`,
+    })
+    .catch((cause: unknown) => {
+      throw new TitleCorrectionError(cause, refused.usage);
+    });
   const usage = sumUsage(refused.usage, second.usage);
 
   if (second.value === null) {
