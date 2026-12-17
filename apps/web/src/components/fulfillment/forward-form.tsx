@@ -23,6 +23,7 @@ import {
 } from "./forward-steps/address-step";
 import { ForwardSummary } from "./forward-steps/forward-summary";
 import { LabelStep } from "./forward-steps/label-step";
+import { hasSupplierItem } from "@/features/fulfillment/shopee-label-maker";
 import { ContinueButton, ForwardStepFrame, StepFooter } from "./forward-steps/step-frame";
 import { useForwardSteps } from "./forward-steps/use-forward-steps";
 import { LinkProductsPicker } from "./link-products/link-products-picker";
@@ -94,6 +95,7 @@ function StepContent({
         addressFilled={addressReady(state.address) && recipientReady(state.address)}
         lookupNote={state.lookupNote}
         onAddress={state.importAddress}
+        supplierMakesLabel={marketplace === "shopee" && hasSupplierItem(detail.items)}
       />
     );
   }

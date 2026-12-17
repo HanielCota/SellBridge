@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shopeeLabelMaker } from "./shopee-label-maker";
+import { hasSupplierItem, shopeeLabelMaker } from "./shopee-label-maker";
 
 const own = { catalogKind: "seller" } as const;
 const supplier = { catalogKind: "supplier" } as const;
@@ -40,5 +40,15 @@ describe("shopeeLabelMaker", () => {
     const maker = shopeeLabelMaker({ items: [notLinked], shipments: [] });
 
     expect(maker).toBe("not_forwarded");
+  });
+});
+
+describe("hasSupplierItem", () => {
+  it("is true when an item is linked to a supplier's product", () => {
+    expect(hasSupplierItem([own, supplier])).toBe(true);
+  });
+
+  it("is false for only the reseller's own items and items not linked", () => {
+    expect(hasSupplierItem([own, notLinked])).toBe(false);
   });
 });

@@ -23,3 +23,11 @@ export function shopeeLabelMaker(order: {
     order.items.length > 0 && order.items.every((item) => item.catalogKind === "seller");
   return ownItemsOnly ? "reseller" : "not_forwarded";
 }
+
+/**
+ * An order not sent yet with an item of a supplier's catalog: its Shopee label is the supplier's
+ * too, so the forward form does not issue it for the reseller.
+ */
+export function hasSupplierItem(items: readonly { readonly catalogKind: CatalogKind }[]): boolean {
+  return items.some((item) => item.catalogKind === "supplier");
+}

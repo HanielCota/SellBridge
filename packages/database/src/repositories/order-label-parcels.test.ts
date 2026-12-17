@@ -10,7 +10,7 @@ import {
   testStoreInput,
 } from "../testing/fixtures.ts";
 import { forwardOrder } from "./fulfillment.ts";
-import { findOrderLabelParcels, orderHasSupplierParcel } from "./order-label-parcels.ts";
+import { findOrderLabelParcels, supplierShipsOrder } from "./order-label-parcels.ts";
 import { upsertStoreConnection } from "./stores.ts";
 
 const database = createTestDatabase();
@@ -20,8 +20,8 @@ let otherSupplier: Awaited<ReturnType<typeof createTestSupplierProduct>>;
 let ownSource: Awaited<ReturnType<typeof createTestSupplierProduct>>;
 let storeId = "";
 
-/** A forwarded Mercado Livre order with one line per product, in the given cart. */
-async function forwardedOrder(productIds: readonly string[], packId: string | null = null) {
+/** A paid Mercado Livre order, not forwarded yet, with one line per product, in the given cart. */
+async function soldOrder(productIds: readonly string[], packId: string | null = null) {
   const [order] = await database
     .insert(orders)
     .values({
@@ -46,12 +46,14 @@ async function forwardedOrder(productIds: readonly string[], packId: string | nu
       unitCostCents: 1000,
     })),
   );
-  await forwardOrder(database, tenants.tenantA, {
-    orderId: order.id,
-    address: testAddress,
-    notes: "",
-  });
   return order.id;
+}
+
+/** The same order, forwarded to its suppliers. */
+async function forwardedOrder(productIds: readonly string[], packId: string | null = null) {
+  const orderId = await soldOrder(productIds, packId);
+  await forwardOrder(database, tenants.tenantA, { orderId, address: testAddress, notes: "" });
+  return orderId;
 }
 
 beforeAll(async () => {
@@ -137,11 +139,11 @@ describe("findOrderLabelParcels", () => {
   });
 });
 
-describe("orderHasSupplierParcel", () => {
+describe("supplierShipsOrder", () => {
   it("is true when a supplier ships a parcel of the order", async () => {
     const orderId = await forwardedOrder([supplier.productId]);
 
-    const result = await orderHasSupplierParcel(database, tenants.tenantA, orderId);
+    const result = await supplierShipsOrder(database, tenants.tenantA, orderId);
 
     expect(result).toBe(true);
   });
@@ -149,7 +151,7 @@ describe("orderHasSupplierParcel", () => {
   it("is false when the reseller ships every parcel themselves", async () => {
     const orderId = await forwardedOrder([ownSource.productId]);
 
-    const result = await orderHasSupplierParcel(database, tenants.tenantA, orderId);
+    const result = await supplierShipsOrder(database, tenants.tenantA, orderId);
 
     expect(result).toBe(false);
   });
@@ -157,15 +159,31 @@ describe("orderHasSupplierParcel", () => {
   it("is true for an order with the reseller's own parcel and a supplier's", async () => {
     const orderId = await forwardedOrder([ownSource.productId, supplier.productId]);
 
-    const result = await orderHasSupplierParcel(database, tenants.tenantA, orderId);
+    const result = await supplierShipsOrder(database, tenants.tenantA, orderId);
 
     expect(result).toBe(true);
   });
 
-  it("is false for another tenant's order", async () => {
-    const orderId = await forwardedOrder([supplier.productId]);
+  it("is true for an order not forwarded yet with an item of a supplier's product", async () => {
+    const orderId = await soldOrder([ownSource.productId, supplier.productId]);
 
-    const result = await orderHasSupplierParcel(database, tenants.tenantB, orderId);
+    const result = await supplierShipsOrder(database, tenants.tenantA, orderId);
+
+    expect(result).toBe(true);
+  });
+
+  it("is false for an order not forwarded yet with only the reseller's own items", async () => {
+    const orderId = await soldOrder([ownSource.productId]);
+
+    const result = await supplierShipsOrder(database, tenants.tenantA, orderId);
+
+    expect(result).toBe(false);
+  });
+
+  it("is false for another tenant's order", async () => {
+    const orderId = await soldOrder([supplier.productId]);
+
+    const result = await supplierShipsOrder(database, tenants.tenantB, orderId);
 
     expect(result).toBe(false);
   });

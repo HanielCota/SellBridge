@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   getSupplierShipment,
-  orderHasSupplierParcel,
+  supplierShipsOrder,
   recordLabelsPrinted,
   recordLabelsWaiting,
 } from "@sellbridge/database/repositories";
@@ -126,8 +126,8 @@ async function labelRequest(
 
   if (form?.get("solicitar") === "revenda") {
     const { tenantId } = await requireSellerRequest(request);
-    // Issuing the label can schedule the pickup: on a supplier's parcel that is the supplier's.
-    if (await orderHasSupplierParcel(database, tenantId, orderId)) {
+    // Issuing the label can schedule the pickup: on an order a supplier ships, that is the supplier's.
+    if (await supplierShipsOrder(database, tenantId, orderId)) {
       throw conflictError(SUPPLIER_MAKES_LABEL_MESSAGE);
     }
     return { tenantId, format, form };
