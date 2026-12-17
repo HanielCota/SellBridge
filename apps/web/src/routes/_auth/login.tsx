@@ -19,6 +19,7 @@ import {
   signInErrorMessage,
 } from "@/features/auth/sign-in-error";
 import { accountDeletedNotice } from "@/features/auth/account-deleted-notice";
+import { CONFIRMATION_PASSWORD_NOTICE } from "@/features/auth/confirmation-landing";
 import { forgetAppSession } from "@/features/auth/session.queries";
 import { authClient } from "@/lib/auth-client";
 import { shareMeta } from "@/lib/share-meta";
@@ -32,6 +33,8 @@ const loginSearchSchema = z.object({
   senhaRedefinida: z.boolean().optional(),
   /** Set by the e-mail confirmation link, which lands here without opening a session. */
   emailConfirmado: z.boolean().optional(),
+  /** Shows the confirmation notice after the e-mail link returns here. */
+  confirmacao: z.boolean().optional(),
   /** Set by the account deletion, which ends on this page. */
   contaExcluida: z.boolean().optional(),
 });
@@ -198,6 +201,13 @@ function LoginForm() {
 
 function LoginNotices() {
   const search = Route.useSearch();
+  if (search.confirmacao === true) {
+    return (
+      <output className="block text-center text-subhead text-brand-text">
+        {CONFIRMATION_PASSWORD_NOTICE}
+      </output>
+    );
+  }
   const confirmation = confirmationLinkNotice(search);
   if (confirmation !== null && !confirmation.confirmed) {
     return <InlineFormError message={confirmation.message} />;
