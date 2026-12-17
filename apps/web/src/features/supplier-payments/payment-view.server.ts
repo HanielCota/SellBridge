@@ -21,7 +21,7 @@ import type { PaymentProviderName } from "@sellbridge/shared/payment-accounts";
 import { asaasContext, receivingAccountsOf } from "./asaas.server";
 import { asaasPayOptions, type PayOptions } from "./asaas-checkout.server";
 import { providerOfParcel, checkoutRefusal } from "./payment-policy.server";
-import { isParcelPaymentDue } from "./payment-due";
+import { isParcelEligibleForPayment, isParcelPaymentDue } from "./payment-due";
 
 function badgeFor(
   summary: Omit<ShipmentPaymentSummary, "fate"> | undefined,
@@ -116,8 +116,9 @@ export interface ListedParcel {
   readonly id: string;
   readonly supplierId: string;
   readonly catalogKind: "seller" | "supplier";
-  readonly status: FulfillmentStatus;
+  readonly shipmentStatus: FulfillmentStatus;
   readonly orderStatus: OrderStatus;
+  readonly hasPayableAmount: boolean;
 }
 
 /**
@@ -128,7 +129,7 @@ export interface ListedParcel {
 export async function resellerPaymentDueParcels(
   parcels: readonly ListedParcel[],
 ): Promise<ReadonlySet<string>> {
-  const supplierParcels = parcels.filter((parcel) => parcel.catalogKind !== "seller");
+  const supplierParcels = parcels.filter(isParcelEligibleForPayment);
   if (supplierParcels.length === 0) {
     return new Set();
   }
@@ -151,10 +152,8 @@ export async function resellerPaymentDueParcels(
     const fate = summary === undefined ? undefined : summaryFate(summary);
     const badge = badgeFor(summary, receivesHere.get(parcel.supplierId) === true, fate);
     return isParcelPaymentDue({
+      ...parcel,
       badge,
-      catalogKind: parcel.catalogKind,
-      shipmentStatus: parcel.status,
-      orderStatus: parcel.orderStatus,
     });
   });
   return new Set(due.map((parcel) => parcel.id));

@@ -23,16 +23,14 @@ const ORDERS_WITHOUT_SUPPLIER_PAYMENT: ReadonlySet<OrderStatus> = new Set([
   "returned",
 ]);
 
-/**
- * Whether the orders list tells the reseller to pay this parcel's supplier: the same parcels the
- * order window offers to pay (`checkoutRefusal`), so the list and the order never disagree.
- */
-export function isParcelPaymentDue(parcel: {
-  badge: SupplierPaymentBadge;
+interface ParcelPaymentEligibility {
   catalogKind: "seller" | "supplier";
   shipmentStatus: FulfillmentStatus;
   orderStatus: OrderStatus;
-}): boolean {
+  hasPayableAmount: boolean;
+}
+
+export function isParcelEligibleForPayment(parcel: ParcelPaymentEligibility): boolean {
   if (parcel.catalogKind === "seller") {
     return false;
   }
@@ -42,5 +40,12 @@ export function isParcelPaymentDue(parcel: {
   if (ORDERS_WITHOUT_SUPPLIER_PAYMENT.has(parcel.orderStatus)) {
     return false;
   }
-  return isSupplierPaymentDue(parcel.badge);
+  return parcel.hasPayableAmount;
+}
+
+/** Whether the list should show a payment prompt for this parcel. */
+export function isParcelPaymentDue(
+  parcel: ParcelPaymentEligibility & { badge: SupplierPaymentBadge },
+): boolean {
+  return isParcelEligibleForPayment(parcel) && isSupplierPaymentDue(parcel.badge);
 }

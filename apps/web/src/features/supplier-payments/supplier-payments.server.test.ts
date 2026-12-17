@@ -643,8 +643,9 @@ describe("resellerPaymentDueParcels, the reseller's orders list", () => {
     id: SHIPMENT_ID,
     supplierId: "supplier-1",
     catalogKind: "supplier",
-    status: "accepted",
+    shipmentStatus: "accepted",
     orderStatus: "paid",
+    hasPayableAmount: true,
   } as const;
 
   it("marks a buyer-paid order whose supplier was not paid yet", async () => {
@@ -661,6 +662,14 @@ describe("resellerPaymentDueParcels, the reseller's orders list", () => {
     const due = await resellerPaymentDueParcels([parcel]);
 
     expect(due.has(SHIPMENT_ID)).toBe(false);
+  });
+
+  it("does not prompt for a parcel with no amount to pay", async () => {
+    mocks.summaries.mockResolvedValue(new Map());
+    const zero = { ...parcel, hasPayableAmount: false };
+
+    expect((await resellerPaymentDueParcels([zero])).size).toBe(0);
+    expect(mocks.summaries).not.toHaveBeenCalled();
   });
 
   it("reads nothing when the page has only the reseller's own stock", async () => {

@@ -27,6 +27,7 @@ describe("isParcelPaymentDue", () => {
     catalogKind: "supplier",
     shipmentStatus: "accepted",
     orderStatus: "paid",
+    hasPayableAmount: true,
   } as const;
 
   it("is due on a buyer-paid order whose supplier still waits for the reseller", () => {
