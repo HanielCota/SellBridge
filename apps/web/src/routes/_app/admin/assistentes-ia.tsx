@@ -33,7 +33,7 @@ export const Route = createFileRoute("/_app/admin/assistentes-ia")({
 const KEY_PLACEHOLDER = "COLE_A_CHAVE_AQUI";
 
 function claudeCodeCommand(connectorUrl: string): string {
-  return `claude mcp add --transport http sellbridge ${connectorUrl} --header "Authorization: Bearer ${KEY_PLACEHOLDER}"`;
+  return `claude mcp add --transport http --scope user sellbridge ${connectorUrl} --header "Authorization: Bearer ${KEY_PLACEHOLDER}"`;
 }
 
 function codexConfig(connectorUrl: string): string {
@@ -45,41 +45,127 @@ function codexConfig(connectorUrl: string): string {
 }
 
 function geminiCliCommand(connectorUrl: string): string {
-  return `gemini mcp add --transport http --header "Authorization: Bearer ${KEY_PLACEHOLDER}" sellbridge ${connectorUrl}`;
+  return `gemini mcp add --transport http --scope user --header "Authorization: Bearer ${KEY_PLACEHOLDER}" sellbridge ${connectorUrl}`;
 }
 
 function AssistantSection({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className="grid gap-3 border-t border-border pt-4 first:border-t-0 first:pt-0">
+    <section className="grid gap-3 border-t border-border pt-5 first:border-t-0 first:pt-0">
       <h3 className="text-base font-semibold">{title}</h3>
       {children}
     </section>
   );
 }
 
+function Command({ children }: { children: ReactNode }) {
+  return (
+    <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[0.8125rem]">{children}</code>
+  );
+}
+
+function ClaudeCodeSteps({ connectorUrl }: { connectorUrl: string }) {
+  return (
+    <AssistantSection title="Claude Code (o jeito mais simples)">
+      <p>
+        Rode este comando no terminal. O trecho <Command>--scope user</Command> deixa o conector
+        disponível em todas as suas pastas.
+      </p>
+      <CodeSnippet
+        id="mcp-claude-code"
+        title="Rode no terminal"
+        code={claudeCodeCommand(connectorUrl)}
+        copyLabel="Copiar comando"
+        wrap
+      />
+      <ul className="list-disc space-y-1 pl-5">
+        <li>
+          <strong>Conferir:</strong> rode <Command>claude mcp list</Command> e procure{" "}
+          <strong>sellbridge</strong> com <strong>Connected</strong>. Dentro do Claude Code, digite{" "}
+          <Command>/mcp</Command>.
+        </li>
+        <li>
+          <strong>Remover:</strong> <Command>claude mcp remove sellbridge --scope user</Command>.
+        </li>
+      </ul>
+    </AssistantSection>
+  );
+}
+
 function ClaudeAppSteps() {
   return (
-    <AssistantSection title="Claude (site e aplicativo)">
+    <AssistantSection title="Claude no site ou no aplicativo">
       <ol className="list-decimal space-y-2 pl-5">
         <li>
-          Abra <strong>Configurações › Conectores</strong> e clique em{" "}
-          <strong>Adicionar conector personalizado</strong>. Nos planos Team e Enterprise, quem
-          adiciona é o dono da organização.
+          Nos planos Team e Enterprise, só o <strong>Owner</strong> (dono da organização) adiciona:
+          abra <strong>Organization settings › Connectors</strong> e clique para adicionar um
+          conector personalizado. Nos outros planos, é em{" "}
+          <strong>Configurações › Conectores</strong>.
+        </li>
+        <li>Cole o endereço do conector.</li>
+        <li>
+          Se aparecer a opção <strong>API key</strong>, escolha essa e cole a chave. Se{" "}
+          <strong>não</strong> aparecer, escolha <strong>No sign-in</strong> (sem login) e, em
+          cabeçalho (<em>header</em>), preencha{" "}
+          <Command>authorization: Bearer COLE_A_CHAVE_AQUI</Command> com a chave no lugar.
         </li>
         <li>
-          Cole o endereço, escolha <strong>API key</strong> como forma de entrar, deixe{" "}
-          <strong>Authorization: Bearer</strong> e cole só a chave.
-        </li>
-        <li>
-          Para trocar a chave depois, remova o conector e adicione de novo: o Claude não deixa
-          editar a chave.
+          Para trocar a chave, remova o conector e adicione de novo: o Claude não deixa editar a
+          chave.
         </li>
       </ol>
     </AssistantSection>
   );
 }
 
-/** Steps checked on 15/12/2026 against each vendor's documentation for remote MCP servers. */
+function CodexSteps({ connectorUrl }: { connectorUrl: string }) {
+  return (
+    <AssistantSection title="Codex (OpenAI)">
+      <p>
+        Abra o arquivo <strong>config.toml</strong>, na pasta <strong>.codex</strong> do seu
+        usuário, e cole no fim dele. Feche e abra o Codex de novo.
+      </p>
+      <CodeSnippet
+        id="mcp-codex"
+        title="Configuração"
+        code={codexConfig(connectorUrl)}
+        copyLabel="Copiar configuração"
+        wrap
+      />
+      <ul className="list-disc space-y-1 pl-5">
+        <li>
+          <strong>Conferir:</strong> rode <Command>codex mcp list</Command>.
+        </li>
+        <li>
+          <strong>Remover:</strong> apague essas três linhas do <strong>config.toml</strong>.
+        </li>
+      </ul>
+    </AssistantSection>
+  );
+}
+
+function GeminiSteps({ connectorUrl }: { connectorUrl: string }) {
+  return (
+    <AssistantSection title="Gemini CLI (Google)">
+      <CodeSnippet
+        id="mcp-gemini-cli"
+        title="Rode no terminal"
+        code={geminiCliCommand(connectorUrl)}
+        copyLabel="Copiar comando"
+        wrap
+      />
+      <ul className="list-disc space-y-1 pl-5">
+        <li>
+          <strong>Conferir:</strong> rode <Command>gemini mcp list</Command>.
+        </li>
+        <li>
+          <strong>Remover:</strong> <Command>gemini mcp remove sellbridge --scope user</Command>.
+        </li>
+      </ul>
+    </AssistantSection>
+  );
+}
+
+/** Steps checked on 17/12/2026 against Anthropic's, OpenAI's and Google's documentation for remote MCP servers. */
 function ConnectSteps({ connectorUrl }: { connectorUrl: string }) {
   return (
     <div className="grid gap-5 px-5 py-4 text-sm leading-relaxed">
@@ -88,38 +174,15 @@ function ConnectSteps({ connectorUrl }: { connectorUrl: string }) {
         passos do seu assistente e troque <strong>{KEY_PLACEHOLDER}</strong> pela chave. Ele só lê;
         nada muda no site.
       </p>
+      <p className="rounded-xl border border-border bg-muted/40 px-4 py-3">
+        <strong>Cuidado com a chave.</strong> A chave fica guardada como texto comum no seu
+        computador. Se ela vazar (por exemplo, o computador foi perdido ou a chave foi colada num
+        lugar errado), revogue-a na lista abaixo.
+      </p>
+      <ClaudeCodeSteps connectorUrl={connectorUrl} />
       <ClaudeAppSteps />
-      <AssistantSection title="Claude Code">
-        <CodeSnippet
-          id="mcp-claude-code"
-          title="Rode no terminal"
-          code={claudeCodeCommand(connectorUrl)}
-          copyLabel="Copiar comando"
-          wrap
-        />
-      </AssistantSection>
-      <AssistantSection title="Codex (OpenAI)">
-        <p>
-          Abra o arquivo <strong>config.toml</strong>, na pasta <strong>.codex</strong> do seu
-          usuário, e cole no fim dele.
-        </p>
-        <CodeSnippet
-          id="mcp-codex"
-          title="Configuração"
-          code={codexConfig(connectorUrl)}
-          copyLabel="Copiar configuração"
-          wrap
-        />
-      </AssistantSection>
-      <AssistantSection title="Gemini CLI (Google)">
-        <CodeSnippet
-          id="mcp-gemini-cli"
-          title="Rode no terminal"
-          code={geminiCliCommand(connectorUrl)}
-          copyLabel="Copiar comando"
-          wrap
-        />
-      </AssistantSection>
+      <CodexSteps connectorUrl={connectorUrl} />
+      <GeminiSteps connectorUrl={connectorUrl} />
       <AssistantSection title="ChatGPT e aplicativo do Gemini">
         <p>
           Ainda não dá para conectar com chave. O ChatGPT só aceita conectores com login próprio ou
