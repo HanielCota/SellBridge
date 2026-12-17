@@ -1,10 +1,13 @@
 import {
   countNewSubscribers,
   countSubscribers,
+  listFeeCheckGroups,
   listResellersNearFreeLimit,
   listSubscribers,
   sumPlanRevenue,
+  sumResellerSales,
 } from "@sellbridge/database/repositories";
+import { feeCheckTotalsOf } from "@sellbridge/shared/platform-fee-check";
 import { resolveReportPeriod } from "@sellbridge/shared/report-period";
 import type { ReportPeriodSearch } from "@sellbridge/shared/schemas";
 import { database } from "@/lib/server/database";
@@ -20,15 +23,26 @@ export async function loadPlatformRevenue(input: {
 }): Promise<PlatformRevenue> {
   const period = resolveReportPeriod(input.search, input.now);
   const days = { fromDate: period.fromDate, toDate: period.toDate };
-  const [plans, newSubscribers, subscribers, subscriberTotal, nearFreeLimit] = await Promise.all([
-    sumPlanRevenue(database, days),
-    countNewSubscribers(database, days),
-    listSubscribers(database, { limit: REVENUE_LIST_LIMIT }),
-    countSubscribers(database),
-    listResellersNearFreeLimit(database, { now: input.now, limit: REVENUE_LIST_LIMIT + 1 }),
+  const previousDays = { fromDate: period.previous.fromDate, toDate: period.previous.toDate };
+  const previousWindow = { from: period.previous.from, to: period.previous.to };
+  const [plans, previousPlans, newSubscribers, subscribers, subscriberTotal, nearFreeLimit] =
+    await Promise.all([
+      sumPlanRevenue(database, days),
+      sumPlanRevenue(database, previousDays),
+      countNewSubscribers(database, days),
+      listSubscribers(database, { limit: REVENUE_LIST_LIMIT }),
+      countSubscribers(database),
+      listResellersNearFreeLimit(database, { now: input.now, limit: REVENUE_LIST_LIMIT + 1 }),
+    ]);
+  const [previousFeeGroups, currentSales, previousSales] = await Promise.all([
+    listFeeCheckGroups(database, previousWindow),
+    sumResellerSales(database, { from: period.from, to: period.to }),
+    sumResellerSales(database, previousWindow),
   ]);
   return {
-    plans: { ...plans, newSubscribers },
+    plans: { ...plans, previousReceivedCents: previousPlans.receivedCents, newSubscribers },
+    previousFeeReceivedCents: feeCheckTotalsOf(previousFeeGroups).receivedFeeCents,
+    sales: { current: currentSales, previous: previousSales },
     subscribers: { lines: subscribers, total: subscriberTotal },
     nearFreeLimit: {
       lines: nearFreeLimit.slice(0, REVENUE_LIST_LIMIT),

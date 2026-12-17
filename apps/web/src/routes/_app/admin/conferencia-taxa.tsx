@@ -18,6 +18,7 @@ import {
 import {
   FreeLimitPanel,
   RevenueStats,
+  SalesStats,
   SubscribersPanel,
 } from "@/components/admin-platform-fee/revenue-panels";
 import { FilterPanel, ListToolbar, type FilterSelection } from "@/components/data/list-toolbar";
@@ -44,7 +45,7 @@ type RevenueView = "receita" | "taxa";
 
 const VIEW_DESCRIPTIONS: Readonly<Record<RevenueView, string>> = {
   receita:
-    "O que entrou na conta do SellBridge no Asaas (os planos dos revendedores e os 4% dos pagamentos a fornecedores), quem assina e quem está perto de precisar de um plano.",
+    "O que entrou na conta do SellBridge no Asaas (os planos dos revendedores e os 4% dos pagamentos a fornecedores), quanto as revendedoras venderam, quem assina e quem está perto de precisar de um plano.",
   taxa: "Os 4% de cada pagamento a fornecedor, conferidos de hora em hora com o que chegou na conta do SellBridge no Asaas.",
 };
 
@@ -156,6 +157,7 @@ function RevenueBody({
   return (
     <>
       <RevenueStats revenue={query.data} feeTotals={summary.totals} />
+      <SalesStats sales={query.data.sales} />
       <SubscribersPanel subscribers={query.data.subscribers} />
       <FreeLimitPanel nearFreeLimit={query.data.nearFreeLimit} />
     </>

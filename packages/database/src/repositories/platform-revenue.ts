@@ -27,6 +27,8 @@ import {
   organization,
   planCharges,
 } from "../schema/index.ts";
+import { isCountedOrder, saleDate } from "./sql/counted-orders.ts";
+import { timestampOf } from "./sql/raw-values.ts";
 
 /** Calendar days, both included (`YYYY-MM-DD`, Brasília). */
 interface DayRange {
@@ -186,4 +188,45 @@ export async function listResellersNearFreeLimit(
     .having(gt(salesUsed, NEAR_FREE_SALE_LIMIT - 1))
     .orderBy(desc(salesUsed), asc(organization.name))
     .limit(input.limit);
+}
+
+export interface ResellerSales {
+  /** What the buyers paid for the resellers' sales, in cents. */
+  totalCents: number;
+  orderCount: number;
+  /** Resellers with at least one sale. */
+  resellerCount: number;
+}
+
+/**
+ * The resellers' sales in the window (exclusive end), by the day each was paid, counted the way
+ * the team report counts them: a sale cancelled only after the window still counts in it.
+ */
+export async function sumResellerSales(
+  database: Database,
+  window: { from: Date; to: Date },
+): Promise<ResellerSales> {
+  const day = saleDate(orders.paidAt, orders.orderedAt);
+  const [row] = await database
+    .select({
+      totalCents: sum(orders.totalCents),
+      orderCount: count(),
+      resellerCount: sql`count(distinct ${orders.tenantId})`.mapWith(Number),
+    })
+    .from(orders)
+    .where(
+      and(
+        sql`${day} >= ${timestampOf(window.from)}`,
+        sql`${day} < ${timestampOf(window.to)}`,
+        or(
+          isCountedOrder(orders.status),
+          sql`coalesce(${orders.reversedAt} >= ${timestampOf(window.to)}, false)`,
+        ),
+      ),
+    );
+  return {
+    totalCents: Number(row?.totalCents ?? 0),
+    orderCount: row?.orderCount ?? 0,
+    resellerCount: row?.resellerCount ?? 0,
+  };
 }

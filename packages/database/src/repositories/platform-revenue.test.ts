@@ -9,6 +9,7 @@ import {
   listSubscribers,
   savePlanCharges,
   sumPlanRevenue,
+  sumResellerSales,
   type PlanChargeRow,
 } from "./platform-revenue.ts";
 import { upsertStoreConnection } from "./stores.ts";
@@ -145,6 +146,14 @@ describe("platform revenue", () => {
     });
 
     expect(revenue).toEqual({ receivedCents: 14_591, chargeCount: 2 });
+  });
+
+  it("sums the resellers' sales paid in the window and counts who sold", async () => {
+    const window = { from: new Date("2031-03-10T00:00:00Z"), to: new Date("2031-03-11T00:00:00Z") };
+
+    const sales = await sumResellerSales(database, window);
+
+    expect(sales).toEqual({ totalCents: 900_000, orderCount: 90, resellerCount: 5 });
   });
 
   it("counts the accounts whose first fee was paid in the days", async () => {
