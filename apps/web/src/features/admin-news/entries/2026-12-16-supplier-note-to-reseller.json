@@ -1,4 +1,4 @@
 {
   "date": "2026-12-16",
-  "text": "A nota fiscal do fornecedor passa a sair sempre no nome do revendedor, com os dados do cadastro dele. A venda à ordem foi posta de lado até haver revendedores com CNPJ."
+  "text": "A nota fiscal de venda direta do fornecedor passa a sair em nome do revendedor, com os dados do cadastro dele."
 }
