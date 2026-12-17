@@ -7,6 +7,8 @@ import {
   sumPlanRevenue,
   sumResellerSales,
 } from "@sellbridge/database/repositories";
+import { brazilMidnight } from "@sellbridge/shared/brazil-time";
+import { DAY_MILLISECONDS } from "@sellbridge/shared/time";
 import { feeCheckTotalsOf } from "@sellbridge/shared/platform-fee-check";
 import { resolveReportPeriod } from "@sellbridge/shared/report-period";
 import type { ReportPeriodSearch } from "@sellbridge/shared/schemas";
@@ -24,7 +26,12 @@ export async function loadPlatformRevenue(input: {
   const period = resolveReportPeriod(input.search, input.now);
   const days = { fromDate: period.fromDate, toDate: period.toDate };
   const previousDays = { fromDate: period.previous.fromDate, toDate: period.previous.toDate };
-  const previousWindow = { from: period.previous.from, to: period.previous.to };
+  const previousSalesWindow = { from: period.previous.from, to: period.previous.to };
+  // Plan payments have a day but no time, so the combined revenue uses the same days for fees.
+  const previousFeeWindow = {
+    from: period.previous.from,
+    to: new Date(brazilMidnight(previousDays.toDate).getTime() + DAY_MILLISECONDS),
+  };
   const [plans, previousPlans, newSubscribers, subscribers, subscriberTotal, nearFreeLimit] =
     await Promise.all([
       sumPlanRevenue(database, days),
@@ -35,9 +42,9 @@ export async function loadPlatformRevenue(input: {
       listResellersNearFreeLimit(database, { now: input.now, limit: REVENUE_LIST_LIMIT + 1 }),
     ]);
   const [previousFeeGroups, currentSales, previousSales] = await Promise.all([
-    listFeeCheckGroups(database, previousWindow),
+    listFeeCheckGroups(database, previousFeeWindow),
     sumResellerSales(database, { from: period.from, to: period.to }),
-    sumResellerSales(database, previousWindow),
+    sumResellerSales(database, previousSalesWindow),
   ]);
   return {
     plans: { ...plans, previousReceivedCents: previousPlans.receivedCents, newSubscribers },

@@ -6,7 +6,7 @@ import type {
 
 export interface PlatformRevenue {
   plans: {
-    /** What the plan charges paid in the period put in the account, in cents. */
+    /** Plan revenue after known processing fees, in cents. */
     receivedCents: number;
     /** The same in the period it is compared with. */
     previousReceivedCents: number;

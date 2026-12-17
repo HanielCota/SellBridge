@@ -148,6 +148,18 @@ describe("platform revenue", () => {
     expect(revenue).toEqual({ receivedCents: 14_591, chargeCount: 2 });
   });
 
+  it("keeps a known net value when a later read omits it for the same amount", async () => {
+    const stored = charge({ valueCents: 4990, netValueCents: 4891, paidOn: "2031-06-04" });
+    await savePlanCharges(database, [stored]);
+    await savePlanCharges(database, [{ ...stored, netValueCents: null }]);
+
+    const days = { fromDate: "2031-06-01", toDate: "2031-06-30" };
+    expect(await sumPlanRevenue(database, days)).toEqual({ receivedCents: 4891, chargeCount: 1 });
+
+    await savePlanCharges(database, [{ ...stored, valueCents: 4000, netValueCents: null }]);
+    expect(await sumPlanRevenue(database, days)).toEqual({ receivedCents: 4000, chargeCount: 1 });
+  });
+
   it("sums the resellers' sales paid in the window and counts who sold", async () => {
     const window = { from: new Date("2031-03-10T00:00:00Z"), to: new Date("2031-03-11T00:00:00Z") };
 

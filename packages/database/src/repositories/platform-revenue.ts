@@ -75,7 +75,11 @@ export async function savePlanCharges(
         tenantId: sql`excluded.tenant_id`,
         status: sql`excluded.status`,
         valueCents: sql`excluded.value_cents`,
-        netValueCents: sql`excluded.net_value_cents`,
+        netValueCents: sql`case
+          when excluded.value_cents = ${planCharges.valueCents}
+          then coalesce(excluded.net_value_cents, ${planCharges.netValueCents})
+          else excluded.net_value_cents
+        end`,
         dueDate: sql`excluded.due_date`,
         paidOn: sql`excluded.paid_on`,
         readAt: sql`excluded.read_at`,
@@ -84,8 +88,8 @@ export async function savePlanCharges(
 }
 
 /**
- * What the plans put in SellBridge's account during the days, by the day each charge was paid.
- * A charge read before Asaas said what it kept counts at its charged value.
+ * The plan revenue by payment day, after known Asaas fees. A charge with no known
+ * net value counts at its charged value.
  */
 export async function sumPlanRevenue(database: Database, range: DayRange) {
   const [row] = await database

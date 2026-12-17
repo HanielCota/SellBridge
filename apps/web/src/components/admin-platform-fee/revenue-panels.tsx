@@ -32,7 +32,7 @@ export function RevenueStats({
   const stats: AdminStat[] = [
     {
       key: "total",
-      label: "Entrou no período",
+      label: "Receita no período",
       value: formatCents(totalCents),
       hint: centsComparison(totalCents, previousTotalCents),
     },
@@ -55,7 +55,7 @@ export function RevenueStats({
       hint: subscribersWord(revenue.subscribers.total),
     },
   ];
-  return <AdminStats stats={stats} label="O que entrou no período" />;
+  return <AdminStats stats={stats} label="Receita do SellBridge no período" />;
 }
 
 /** What the resellers sold in the period, against the period before. */

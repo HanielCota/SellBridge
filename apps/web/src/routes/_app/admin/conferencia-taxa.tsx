@@ -45,7 +45,7 @@ type RevenueView = "receita" | "taxa";
 
 const VIEW_DESCRIPTIONS: Readonly<Record<RevenueView, string>> = {
   receita:
-    "O que entrou na conta do SellBridge no Asaas (os planos dos revendedores e os 4% dos pagamentos a fornecedores), quanto as revendedoras venderam, quem assina e quem está perto de precisar de um plano.",
+    "Receita de mensalidades e taxas do SellBridge, vendas das revendedoras, assinantes e contas próximas do limite gratuito. As mensalidades consideram o valor líquido quando o Asaas o informa.",
   taxa: "Os 4% de cada pagamento a fornecedor, conferidos de hora em hora com o que chegou na conta do SellBridge no Asaas.",
 };
 
