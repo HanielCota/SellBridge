@@ -1,4 +1,4 @@
 {
   "date": "2026-12-17",
-  "text": "Na impressão de etiquetas em lote, o fornecedor recebe um PDF que baixa sozinho, com a lista de separação na primeira folha (foto, código, quantidade e uma caixinha para marcar) e as etiquetas na ordem da lista. A etiqueta do Mercado Livre agora ocupa a folha inteira, e a impressora escolhida fica guardada para a próxima vez."
+  "text": "As etiquetas em lote agora baixam num PDF só: primeiro a lista de separação, com foto e caixinha para marcar, depois uma etiqueta por folha na ordem da lista. Na Shopee, a declaração vem na folha seguinte. A impressora escolhida fica guardada."
 }
