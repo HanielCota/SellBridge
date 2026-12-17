@@ -98,3 +98,16 @@ describe("shopeeSheets", () => {
     expect(shopeeSheets([{ ...A4, items: withoutNumber }])).toBeNull();
   });
 });
+
+describe("shopeeSheets on a label page of its own", () => {
+  it("keeps the whole page, so nothing near its edges is cut", () => {
+    const labelPage = { width: 297.12, height: 419.04, items: label(410, "98437092") };
+
+    const sheets = shopeeSheets([labelPage, declarationPage("98437092")]);
+
+    expect(sheets).toEqual([
+      { kind: "label", pageIndex: 0, box: { left: 0, bottom: 0, right: 297.12, top: 419.04 } },
+      { kind: "page", pageIndex: 1 },
+    ]);
+  });
+});

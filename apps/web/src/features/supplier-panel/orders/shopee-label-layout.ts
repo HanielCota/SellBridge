@@ -1,3 +1,5 @@
+import { isA4Sheet } from "./label-sheet";
+
 /** One piece of text on a PDF page, in PDF points from the page's bottom-left corner. */
 export interface PageTextItem {
   text: string;
@@ -73,6 +75,11 @@ function labelsOnPage(page: PageText, pageIndex: number): FoundLabel[] | null {
     .toSorted((first, second) => second.bottom - first.bottom);
   if (banners.length === 0 || banners.length > MAX_LABELS_PER_PAGE) {
     return null;
+  }
+  // Shopee also sends each label on a page of its own size (10.5 × 14.8 cm): it is the label, kept whole.
+  if (banners.length === 1 && !isA4Sheet(page)) {
+    const box = { left: 0, bottom: 0, right: page.width, top: page.height };
+    return [{ pageIndex, box, daceNumber: daceNumber(page.items) }];
   }
   const labels: FoundLabel[] = [];
   for (const [index, banner] of banners.entries()) {
