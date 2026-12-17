@@ -12,6 +12,7 @@ import {
   firstForwardErrorField,
   forwardErrorsByField,
 } from "@/features/fulfillment/forward-errors";
+import { linksProductsOnOrder } from "@/features/fulfillment/forward-blockers";
 import {
   addressProblems,
   type ForwardStepId,
@@ -46,7 +47,8 @@ const LOOKUP_FAILED_NOTE =
 
 /** The forward window's state: the address being checked, the step on screen, and sending. */
 export function useForwardSteps(detail: Detail, onForwarded: (links: Forwarded) => Promise<void>) {
-  const steps = forwardSteps(detail.order.marketplace);
+  // Fixed on opening: tying the products must not reorder the steps under the reseller.
+  const [steps] = useState(() => forwardSteps(detail.order.marketplace, hasProductsToLink(detail)));
   const [address, setAddress] = useState<DeliveryAddress>(
     () => detail.order.marketplaceAddress ?? emptyAddress(detail.order.buyerName),
   );
@@ -96,6 +98,13 @@ export function useForwardSteps(detail: Detail, onForwarded: (links: Forwarded) 
     back: back === null ? null : () => setStep(back),
     edit: setStep,
   };
+}
+
+function hasProductsToLink(detail: Detail): boolean {
+  return (
+    linksProductsOnOrder(detail.order.marketplace) &&
+    detail.items.some((item) => item.supplierId === null)
+  );
 }
 
 /** Shows the address problems of `fields` under them; whether there was any. */

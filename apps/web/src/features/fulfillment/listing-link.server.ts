@@ -1,4 +1,8 @@
-import { getSellableProducts, linkOrderItemToProduct } from "@sellbridge/database/repositories";
+import {
+  getSellableProducts,
+  linkOrderItemToProduct,
+  listAdsWithoutProduct,
+} from "@sellbridge/database/repositories";
 import { validationError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { database } from "@/lib/server/database";
@@ -14,6 +18,7 @@ export async function linkOrderItem(
 ) {
   const [product] = await getSellableProducts(database, tenantId, [input.productId], {
     includeClosedStores: true,
+    includeGridCombinations: true,
   });
   if (product === undefined) {
     throw validationError("Este produto não está mais à venda. Escolha outro.");
@@ -33,4 +38,25 @@ export async function linkOrderItem(
     await requestStockSync("order_item_link.stock_sync_deferred");
   }
   return { linkedItems: result.linkedItems, remembered: result.remembered };
+}
+
+/**
+ * Ties several items of one sale at once, each to its own product, one after the other so each
+ * link keeps its own stock move. Stops at the first failure: the items before it stay tied.
+ */
+export async function linkOrderItems(
+  tenantId: string,
+  links: readonly { orderItemId: string; productId: string }[],
+) {
+  let linkedItems = 0;
+  for (const link of links) {
+    const result = await linkOrderItem(tenantId, link);
+    linkedItems += result.linkedItems;
+  }
+  return { linkedItems };
+}
+
+/** Outside ads whose sales still wait for a product, for the list on Publicações. */
+export async function adsWithoutProduct(tenantId: string) {
+  return listAdsWithoutProduct(database, tenantId);
 }

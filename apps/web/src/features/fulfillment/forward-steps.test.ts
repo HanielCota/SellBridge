@@ -32,6 +32,13 @@ describe("forwardSteps", () => {
   it("skips the label for an order without a marketplace", () => {
     expect(forwardSteps(null)).toEqual(["recipient", "address", "items", "send"]);
   });
+
+  it("opens on the products when a sold item still has to be tied to one", () => {
+    const steps = forwardSteps("shopee", true);
+
+    expect(steps).toEqual(["items", "label", "recipient", "address", "send"]);
+    expect(initialForwardStep(steps, COMPLETE)).toBe("items");
+  });
 });
 
 describe("fetchesLabelOnOpen", () => {
