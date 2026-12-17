@@ -27,6 +27,8 @@ import {
   organization,
   planCharges,
 } from "../schema/index.ts";
+import { isCountedOrder, saleDate } from "./sql/counted-orders.ts";
+import { timestampOf } from "./sql/raw-values.ts";
 
 /** Calendar days, both included (`YYYY-MM-DD`, Brasília). */
 interface DayRange {
@@ -50,6 +52,7 @@ export interface PlanChargeRow {
   tenantId: string;
   status: string;
   valueCents: number;
+  netValueCents: number | null;
   dueDate: string;
   paidOn: string | null;
   readAt: Date;
@@ -72,6 +75,11 @@ export async function savePlanCharges(
         tenantId: sql`excluded.tenant_id`,
         status: sql`excluded.status`,
         valueCents: sql`excluded.value_cents`,
+        netValueCents: sql`case
+          when excluded.value_cents = ${planCharges.valueCents}
+          then coalesce(excluded.net_value_cents, ${planCharges.netValueCents})
+          else excluded.net_value_cents
+        end`,
         dueDate: sql`excluded.due_date`,
         paidOn: sql`excluded.paid_on`,
         readAt: sql`excluded.read_at`,
@@ -79,10 +87,16 @@ export async function savePlanCharges(
     });
 }
 
-/** What the plans brought in during the days, by the day each charge was paid. */
+/**
+ * The plan revenue by payment day, after known Asaas fees. A charge with no known
+ * net value counts at its charged value.
+ */
 export async function sumPlanRevenue(database: Database, range: DayRange) {
   const [row] = await database
-    .select({ receivedCents: sum(planCharges.valueCents), chargeCount: count() })
+    .select({
+      receivedCents: sum(sql`coalesce(${planCharges.netValueCents}, ${planCharges.valueCents})`),
+      chargeCount: count(),
+    })
     .from(planCharges)
     .where(and(gte(planCharges.paidOn, range.fromDate), lte(planCharges.paidOn, range.toDate)));
   return {
@@ -178,4 +192,45 @@ export async function listResellersNearFreeLimit(
     .having(gt(salesUsed, NEAR_FREE_SALE_LIMIT - 1))
     .orderBy(desc(salesUsed), asc(organization.name))
     .limit(input.limit);
+}
+
+export interface ResellerSales {
+  /** What the buyers paid for the resellers' sales, in cents. */
+  totalCents: number;
+  orderCount: number;
+  /** Resellers with at least one sale. */
+  resellerCount: number;
+}
+
+/**
+ * The resellers' sales in the window (exclusive end), by the day each was paid, counted the way
+ * the team report counts them: a sale cancelled only after the window still counts in it.
+ */
+export async function sumResellerSales(
+  database: Database,
+  window: { from: Date; to: Date },
+): Promise<ResellerSales> {
+  const day = saleDate(orders.paidAt, orders.orderedAt);
+  const [row] = await database
+    .select({
+      totalCents: sum(orders.totalCents),
+      orderCount: count(),
+      resellerCount: sql`count(distinct ${orders.tenantId})`.mapWith(Number),
+    })
+    .from(orders)
+    .where(
+      and(
+        sql`${day} >= ${timestampOf(window.from)}`,
+        sql`${day} < ${timestampOf(window.to)}`,
+        or(
+          isCountedOrder(orders.status),
+          sql`coalesce(${orders.reversedAt} >= ${timestampOf(window.to)}, false)`,
+        ),
+      ),
+    );
+  return {
+    totalCents: Number(row?.totalCents ?? 0),
+    orderCount: row?.orderCount ?? 0,
+    resellerCount: row?.resellerCount ?? 0,
+  };
 }

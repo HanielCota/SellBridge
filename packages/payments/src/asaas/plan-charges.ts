@@ -25,6 +25,8 @@ export interface AsaasPlanCharge {
   readonly customerId: string;
   readonly status: string;
   readonly valueCents: number;
+  /** What reached SellBridge's account; null when Asaas did not say. */
+  readonly netValueCents: number | null;
   /** `YYYY-MM-DD`. */
   readonly dueDate: string;
   /** The day it was paid (`YYYY-MM-DD`), null while unpaid or once given back. */
@@ -48,6 +50,7 @@ function toPlanCharge(
     customerId: charge.customer,
     status: charge.status,
     valueCents: centsFromAsaasValue(charge.value),
+    netValueCents: charge.netValue == null ? null : centsFromAsaasValue(charge.netValue),
     dueDate: charge.dueDate,
     paidOn: isPaidCharge(charge) ? paidOn(charge) : null,
   };
