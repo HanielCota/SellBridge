@@ -62,6 +62,21 @@ const PICTURE_UNREACHABLE =
   "O Mercado Livre não conseguiu baixar uma das fotos. Clique em Tentar de novo daqui a pouco.";
 const LONG_ATTRIBUTE = "Um campo da ficha técnica do cadastro do fornecedor é longo demais.";
 
+function invalidAttributeValue(cause: MercadoLivreCause): string {
+  const attributes = bracketed(cause.message);
+  if (attributes === null) {
+    return "Um campo da ficha técnica do cadastro do fornecedor tem um valor que o Mercado Livre não aceita nesta categoria.";
+  }
+  return `O Mercado Livre não aceita o valor preenchido no cadastro do fornecedor em: ${attributes}.`;
+}
+
+/**
+ * Seen in production since 2026-12-07 on stock and price updates, always together: Mercado Livre
+ * locks price and stock while it reviews the item, or while it has bids.
+ */
+const NOT_MODIFIABLE =
+  "O Mercado Livre não deixa mudar o preço ou o estoque deste anúncio agora. Confira o anúncio no Mercado Livre; o SellBridge tenta de novo sozinho.";
+
 export const DESCRIPTION_NOT_PLAIN_TEXT =
   "A descrição tem caracteres que o Mercado Livre não aceita (emojis, HTML ou símbolos especiais). Já estamos vendo para deixar só texto.";
 
@@ -118,6 +133,9 @@ const EXPLANATIONS: Readonly<Record<string, (cause: MercadoLivreCause) => string
   "item.attribute.invalid_product_identifier": () => GTIN_REFUSED,
   "item.attribute.gtin_invalid_domain": () => GTIN_REFUSED,
   "item.attribute.gtin_invalid_brand": () => GTIN_REFUSED,
+  "invalid.item.attribute.values": invalidAttributeValue,
+  "item.price.not_modifiable": () => NOT_MODIFIABLE,
+  field_not_updatable: () => NOT_MODIFIABLE,
 };
 
 /** Refusals of the supplier's product data: only the supplier can correct them. */
@@ -136,6 +154,7 @@ const SUPPLIER_CODES: ReadonlySet<string> = new Set([
   "item.attribute.invalid_product_identifier",
   "item.attribute.gtin_invalid_domain",
   "item.attribute.gtin_invalid_brand",
+  "invalid.item.attribute.values",
 ]);
 
 /** Refusals of the title the reseller writes. */
@@ -187,12 +206,19 @@ export const ITEM_CLOSED_MESSAGE =
 const ITEM_NOT_OPEN_MESSAGE =
   "O Mercado Livre só aceita mudanças em anúncios ativos ou pausados, e este não está assim agora (pode ter sido encerrado, excluído ou estar em revisão). Confira o anúncio no Mercado Livre.";
 
+/** Mercado Livre reviews the item and refuses every change until it ends; the sync retries. */
+const ITEM_UNDER_REVIEW_MESSAGE =
+  "O Mercado Livre está revisando este anúncio e não aceita mudanças de preço ou estoque até terminar. Abra o anúncio no Mercado Livre e veja se ele pede alguma correção. O SellBridge tenta de novo sozinho.";
+
 /**
  * An update of a closed item is refused with a generic validation error whose message carries
  * the item's state, e.g. "Cannot update item MLB1 [status:closed, has_bids:false]" (seen in
  * production on 2026-11-12, with causes item.price.not_modifiable and field_not_updatable).
  */
 const CLOSED_ITEM_REFUSAL = /\[status:closed\b/;
+
+/** "Cannot update item MLB1 [status:under_review, has_bids:false]", seen 2026-12-07 to 2026-12-17. */
+const UNDER_REVIEW_REFUSAL = /\[status:under_review\b/;
 
 /** A refusal about the item's state rather than the data sent; null for any other refusal. */
 function itemStateRefusal(body: unknown): string | null {
@@ -202,6 +228,9 @@ function itemStateRefusal(body: unknown): string | null {
   }
   if (CLOSED_ITEM_REFUSAL.test(parsed.data.message ?? "")) {
     return LISTING_ENDED_MESSAGE;
+  }
+  if (UNDER_REVIEW_REFUSAL.test(parsed.data.message ?? "")) {
+    return ITEM_UNDER_REVIEW_MESSAGE;
   }
   if (parsed.data.error === "item.status.invalid") {
     return ITEM_NOT_OPEN_MESSAGE;

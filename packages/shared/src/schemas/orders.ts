@@ -13,7 +13,7 @@ export type OrderStatus = z.infer<typeof orderStatusSchema>;
 
 export const ORDER_STATUS_LABELS: Record<OrderStatus, string> = {
   pending: "Aguardando pagamento",
-  paid: "Pago",
+  paid: "Comprador pagou",
   shipped: "Enviado",
   delivered: "Entregue",
   cancelled: "Cancelado",

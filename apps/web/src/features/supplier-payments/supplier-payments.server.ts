@@ -91,5 +91,9 @@ export async function confirmSupplierPaymentReturn(input: {
   return loadResellerSupplierPayment(input);
 }
 export { checkoutRefusal } from "./payment-policy.server";
-export { supplierPaymentBadges, loadResellerSupplierPayment } from "./payment-view.server";
+export {
+  supplierPaymentBadges,
+  loadResellerSupplierPayment,
+  resellerPaymentDueParcels,
+} from "./payment-view.server";
 export { startSupplierCheckout } from "./checkout-service.server";
