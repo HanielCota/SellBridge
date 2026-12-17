@@ -1,6 +1,10 @@
 import { isAPIError } from "better-auth/api";
 import { describe, expect, it } from "vitest";
-import { createAuthRateLimitStorage, createMemoryRateLimitStore } from "./auth-rate-limit.ts";
+import {
+  AUTH_RATE_LIMIT_RULES,
+  createAuthRateLimitStorage,
+  createMemoryRateLimitStore,
+} from "./auth-rate-limit.ts";
 import {
   createSignInAccountLimit,
   SIGN_IN_PER_ACCOUNT_RULE,
@@ -44,6 +48,19 @@ describe("createSignInAccountLimit", () => {
 
     expect(isAPIError(error)).toBe(true);
     expect(isAPIError(error) ? error.statusCode : null).toBe(429);
+  });
+
+  it("lets the owner sign in after someone used up a whole connection's limit on the e-mail", async () => {
+    const limit = limitInMemory();
+    const perConnection = AUTH_RATE_LIMIT_RULES[SIGN_IN]?.max ?? 0;
+    for (let attempt = 0; attempt < perConnection; attempt += 1) {
+      await limit(SIGN_IN, { email: "dona@example.com", password: `guess-${attempt}` });
+    }
+
+    const error = await refusal(limit(SIGN_IN, { email: "dona@example.com", password: "x" }));
+
+    expect(perConnection).toBeGreaterThan(0);
+    expect(error).toBeNull();
   });
 
   it("counts the same e-mail whatever its case and spaces", async () => {

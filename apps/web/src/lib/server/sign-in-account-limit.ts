@@ -1,18 +1,19 @@
 import type { RateLimitDecision, RateLimitRule } from "@sellbridge/shared/redis-rate-limit-store";
 import { APIError } from "better-auth/api";
 
-const FIFTEEN_MINUTES_IN_SECONDS = 15 * 60;
+const ONE_HOUR_IN_SECONDS = 60 * 60;
 const E_MAIL_SIGN_IN_PATH = "/sign-in/email";
 const MAX_EMAIL_LENGTH = 320;
 
 /**
- * Per e-mail, on top of the per-address rules in auth-rate-limit.ts: tries spread over many
- * addresses still stop. Same size as the per-address rule, so a person on one device meets
- * neither sooner than today.
+ * Per e-mail, across every address. Each address already stops at the per-address sign-in rule
+ * in auth-rate-limit.ts (10 per 15 minutes, so at most 40 an hour), and this ceiling sits far
+ * above it: someone guessing from one connection never locks the owner out of another, and
+ * locking an account takes about eight connections guessing at once.
  */
 export const SIGN_IN_PER_ACCOUNT_RULE: RateLimitRule = {
-  window: FIFTEEN_MINUTES_IN_SECONDS,
-  max: 10,
+  window: ONE_HOUR_IN_SECONDS,
+  max: 300,
 };
 
 /** The same words as the per-address limit (`tooManyAttemptsMessage`). */
