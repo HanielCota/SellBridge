@@ -96,21 +96,20 @@ function ClaudeAppSteps() {
     <AssistantSection title="Claude no site ou no aplicativo">
       <ol className="list-decimal space-y-2 pl-5">
         <li>
-          Nos planos Team e Enterprise, só o <strong>Owner</strong> (dono da organização) adiciona:
-          abra <strong>Organization settings › Connectors</strong> e clique para adicionar um
-          conector personalizado. Nos outros planos, é em{" "}
-          <strong>Configurações › Conectores</strong>.
+          Nos planos Team e Enterprise, quem tem permissão na organização adiciona o conector em{" "}
+          <strong>Organization settings › Connectors</strong>. Em uma conta pessoal, abra{" "}
+          <strong>Configurações › Conectores</strong> e escolha adicionar um conector personalizado.
         </li>
         <li>Cole o endereço do conector.</li>
         <li>
-          Se aparecer a opção <strong>API key</strong>, escolha essa e cole a chave. Se{" "}
-          <strong>não</strong> aparecer, escolha <strong>No sign-in</strong> (sem login) e, em
-          cabeçalho (<em>header</em>), preencha{" "}
-          <Command>authorization: Bearer COLE_A_CHAVE_AQUI</Command> com a chave no lugar.
+          Se aparecer a opção <strong>API key</strong>, escolha{" "}
+          <Command>Authorization: Bearer</Command> em <strong>Send as</strong> e cole só a chave. Se
+          a opção for <strong>No sign-in</strong> (sem login), adicione em{" "}
+          <strong>Request headers</strong> o cabeçalho <Command>Authorization</Command> com o valor{" "}
+          <Command>Bearer {KEY_PLACEHOLDER}</Command>, substituindo o texto pela chave.
         </li>
         <li>
-          Para trocar a chave, remova o conector e adicione de novo: o Claude não deixa editar a
-          chave.
+          Para trocar a chave, crie a nova no SellBridge, atualize o conector e revogue a antiga.
         </li>
       </ol>
     </AssistantSection>
@@ -175,9 +174,9 @@ function ConnectSteps({ connectorUrl }: { connectorUrl: string }) {
         nada muda no site.
       </p>
       <p className="rounded-xl border border-border bg-muted/40 px-4 py-3">
-        <strong>Cuidado com a chave.</strong> A chave fica guardada como texto comum no seu
-        computador. Se ela vazar (por exemplo, o computador foi perdido ou a chave foi colada num
-        lugar errado), revogue-a na lista abaixo.
+        <strong>Cuidado com a chave.</strong> Se você colar a chave em um comando ou arquivo de
+        configuração, ela pode ficar em texto comum no computador ou no histórico do terminal. Se a
+        chave for exposta, revogue-a na lista abaixo.
       </p>
       <ClaudeCodeSteps connectorUrl={connectorUrl} />
       <ClaudeAppSteps />
