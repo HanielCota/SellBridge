@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   InvalidPaymentFeeError,
+  outOfStockCancelDue,
   PAYMENT_FEE_BASIS_POINTS,
   platformFeeCents,
   type ReforwardPaymentInput,
@@ -258,6 +259,40 @@ describe("supplierPaymentRefundDueAt", () => {
     const due = supplierPaymentRefundDueAt(parcel, new Date("2026-11-10T12:00:00.000Z"));
 
     expect(due.toISOString()).toBe("2026-11-12T12:00:00.000Z");
+  });
+});
+
+describe("outOfStockCancelDue", () => {
+  const paidAt = new Date("2026-11-10T12:00:00.000Z");
+
+  test("cancels once the late-refund moment came", () => {
+    const due = outOfStockCancelDue({
+      timing: timing(),
+      paidAt,
+      now: new Date("2026-11-13T12:00:00.000Z"),
+    });
+
+    expect(due).toBe(true);
+  });
+
+  test("waits until the late-refund moment", () => {
+    const due = outOfStockCancelDue({
+      timing: timing(),
+      paidAt,
+      now: new Date("2026-11-13T11:59:59.000Z"),
+    });
+
+    expect(due).toBe(false);
+  });
+
+  test("never cancels a parcel that already shipped", () => {
+    const due = outOfStockCancelDue({
+      timing: timing({ status: "shipped" }),
+      paidAt,
+      now: new Date("2026-12-13T12:00:00.000Z"),
+    });
+
+    expect(due).toBe(false);
   });
 });
 
