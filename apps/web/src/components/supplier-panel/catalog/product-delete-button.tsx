@@ -17,6 +17,7 @@ import {
   removalDoneMessage,
 } from "@/features/supplier-panel/removal/removal-wording";
 import { errorMessage } from "@/lib/errors";
+import { REMOVED_PRODUCTS_TITLE_ID } from "./removed-products";
 
 /** Long enough to read the notice and reach "Desfazer" (WCAG 2.2.1). */
 const UNDO_NOTICE_IN_MS = 10_000;
@@ -73,6 +74,8 @@ function useRemoval(product: SupplierPanelListProduct, onDone: () => void) {
           action: { label: "Desfazer", onClick: () => void restore() },
         });
         await refresh();
+        // The row is gone with its button: keep the keyboard where the product went.
+        requestAnimationFrame(() => document.getElementById(REMOVED_PRODUCTS_TITLE_ID)?.focus());
         return;
       }
       toast.success(removalDoneMessage(result));

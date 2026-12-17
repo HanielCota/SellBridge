@@ -11,6 +11,7 @@ import {
 import { errorMessage } from "@/lib/errors";
 
 const PAGE_SIZE = 10;
+export const REMOVED_PRODUCTS_TITLE_ID = "removed-products-title";
 
 type RemovedGroup = Awaited<ReturnType<typeof supplierPanelListRemoved>>["items"][number];
 
@@ -63,9 +64,9 @@ export function RemovedProducts({ supplierId }: { supplierId: string }) {
     return null;
   }
   return (
-    <section aria-labelledby="removed-products-title" className="space-y-3">
+    <section aria-labelledby={REMOVED_PRODUCTS_TITLE_ID} className="space-y-3">
       <div className="space-y-1">
-        <h2 id="removed-products-title" className="section-title">
+        <h2 id={REMOVED_PRODUCTS_TITLE_ID} tabIndex={-1} className="section-title outline-none">
           Excluídos · {query.data.total}
         </h2>
         <p className="text-sm text-muted-foreground">
