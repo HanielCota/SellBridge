@@ -27,6 +27,8 @@ export interface OrderItemLinkResult {
   readonly remembered: boolean;
   /** Items whose supplier stock moved; above zero, the marketplaces need a fresh count. */
   readonly stockMoves: number;
+  /** Paid orders that got an item tied: each may now be complete enough to forward on its own. */
+  readonly paidOrderIds: readonly string[];
 }
 
 /** Only marketplaces that send the ad (and size) of each sold item can have an outside ad linked. */
@@ -189,11 +191,15 @@ export async function linkOrderItemToProduct(
       .set({ supplierProductId: link.supplierProductId, unitCostCents: link.costCents })
       .where(and(inArray(orderItems.id, ids), isNull(orderItems.supplierProductId)));
     let stockMoves = 0;
-    for (const order of ordersOf(waiting)) {
+    const touchedOrders = ordersOf(waiting);
+    for (const order of touchedOrders) {
       // Sequential on purpose: each order's moves write inside the same transaction.
       stockMoves += await applyStockMoves(transaction, order.orderId, order.status, order.itemIds);
     }
     const remembered = await rememberAd(transaction, link, item);
-    return { orderId: item.orderId, linkedItems: ids.length, remembered, stockMoves };
+    const paidOrderIds = touchedOrders
+      .filter((order) => order.status === "paid")
+      .map((order) => order.orderId);
+    return { orderId: item.orderId, linkedItems: ids.length, remembered, stockMoves, paidOrderIds };
   });
 }
