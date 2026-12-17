@@ -74,3 +74,39 @@ const longDay = new Intl.DateTimeFormat("pt-BR", { dateStyle: "long", timeZone: 
 export function formatNewsDay(date: string): string {
   return longDay.format(new Date(`${date}T12:00:00Z`));
 }
+
+const saoPauloDay = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" });
+
+/** Today's calendar day in Brazil, as "YYYY-MM-DD". */
+export function todayInSaoPaulo(now: Date = new Date()): string {
+  return saoPauloDay.format(now);
+}
+
+const dayAndMonth = new Intl.DateTimeFormat("pt-BR", {
+  day: "numeric",
+  month: "long",
+  timeZone: "UTC",
+});
+
+function daysBetween(from: string, to: string): number {
+  const millisecondsPerDay = 86_400_000;
+  return Math.round(
+    (new Date(`${to}T12:00:00Z`).getTime() - new Date(`${from}T12:00:00Z`).getTime()) /
+      millisecondsPerDay,
+  );
+}
+
+/** "Hoje", "Ontem", else "16 de dezembro" (with the year only when it is not the current one). */
+export function describeNewsDay(date: string, today: string): string {
+  const age = daysBetween(date, today);
+  if (age === 0) {
+    return "Hoje";
+  }
+  if (age === 1) {
+    return "Ontem";
+  }
+  if (date.slice(0, 4) === today.slice(0, 4)) {
+    return dayAndMonth.format(new Date(`${date}T12:00:00Z`));
+  }
+  return formatNewsDay(date);
+}

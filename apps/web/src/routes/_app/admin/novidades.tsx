@@ -1,10 +1,16 @@
 import { hasStaffPermission } from "@sellbridge/shared/staff-access";
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, redirect } from "@tanstack/react-router";
-import { AdminPage, AdminPanel } from "@/components/admin-console";
+import { AdminPage } from "@/components/admin-console";
 import { AdminRowsSkeleton } from "@/components/admin-console/admin-rows-skeleton";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { formatNewsDay, groupNewsByDay } from "@/features/admin-news/news-entries";
+import {
+  describeNewsDay,
+  formatNewsDay,
+  groupNewsByDay,
+  todayInSaoPaulo,
+} from "@/features/admin-news/news-entries";
 import { adminListNews } from "@/features/admin-news/news.functions";
 
 /** What changed in SellBridge, for admins; the server function checks the role again. */
@@ -38,17 +44,24 @@ function NewsList() {
   if (days.length === 0) {
     return <p className="p-5 text-sm text-muted-foreground">Ainda não há novidades.</p>;
   }
+  const today = todayInSaoPaulo();
   return (
-    <div>
-      {days.map((day) => (
-        <section key={day.date} aria-label={formatNewsDay(day.date)}>
-          <h2 className="border-y bg-muted/50 px-5 py-2 text-footnote font-semibold text-muted-foreground">
-            <time dateTime={day.date}>{formatNewsDay(day.date)}</time>
+    <div className="flex flex-col gap-10">
+      {days.map((day, index) => (
+        <section
+          key={day.date}
+          aria-label={formatNewsDay(day.date)}
+          className="grid gap-3 md:grid-cols-[10rem_1fr] md:gap-8"
+        >
+          <h2 className="flex items-center gap-2 text-base font-semibold md:pt-5">
+            <time dateTime={day.date}>{describeNewsDay(day.date, today)}</time>
+            {index === 0 ? <Badge>Novo</Badge> : null}
           </h2>
-          <ul className="divide-y">
+          <ul className="surface-card flex flex-col gap-4 p-5">
             {day.texts.map((text) => (
-              <li key={text} className="px-5 py-3 text-sm text-pretty">
-                {text}
+              <li key={text} className="flex gap-3 text-sm leading-relaxed text-pretty">
+                <span aria-hidden className="mt-2 size-1.5 shrink-0 rounded-full bg-brand" />
+                <span>{text}</span>
               </li>
             ))}
           </ul>
@@ -64,9 +77,7 @@ function NewsPage() {
       title="Novidades"
       description="O que mudou no SellBridge, do mais novo para o mais antigo."
     >
-      <AdminPanel flush label="Lista de novidades">
-        <NewsList />
-      </AdminPanel>
+      <NewsList />
     </AdminPage>
   );
 }

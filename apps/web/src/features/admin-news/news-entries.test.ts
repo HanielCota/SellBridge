@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import {
+  describeNewsDay,
   formatNewsDay,
   groupNewsByDay,
+  todayInSaoPaulo,
   InvalidNewsEntryError,
   MAX_NEWS_TEXT_LENGTH,
   parseNewsEntries,
@@ -90,5 +92,26 @@ describe("the repository's entry files", () => {
     expect(entries.length).toBeGreaterThan(0);
     const dates = entries.map((entry) => entry.date);
     expect(dates).toEqual(dates.toSorted().toReversed());
+  });
+});
+
+describe("describeNewsDay", () => {
+  test("names today and yesterday", () => {
+    expect(describeNewsDay("2026-12-17", "2026-12-17")).toBe("Hoje");
+    expect(describeNewsDay("2026-12-16", "2026-12-17")).toBe("Ontem");
+  });
+
+  test("names older days without the year", () => {
+    expect(describeNewsDay("2026-12-08", "2026-12-17")).toBe("8 de dezembro");
+  });
+
+  test("keeps the year for days of another year", () => {
+    expect(describeNewsDay("2026-12-30", "2027-01-02")).toBe("30 de dezembro de 2026");
+  });
+});
+
+describe("todayInSaoPaulo", () => {
+  test("uses the Brazilian day, not the UTC one", () => {
+    expect(todayInSaoPaulo(new Date("2026-12-18T01:30:00Z"))).toBe("2026-12-17");
   });
 });
