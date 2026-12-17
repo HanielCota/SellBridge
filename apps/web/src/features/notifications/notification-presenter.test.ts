@@ -1,3 +1,4 @@
+import { OUT_OF_STOCK_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { describe, expect, it } from "vitest";
 import { presentNotification, presentNotificationFeed } from "./notification-presenter";
 
@@ -32,7 +33,7 @@ describe("presentNotification", () => {
     expect(notification.detail).toBe("Custo subiu. Aumente o preço para vender.");
   });
 
-  it("tells the reseller which order is short and what to do about it", () => {
+  it("tells the reseller which order is short and that SellBridge handles it", () => {
     const notification = presentNotification({
       kind: "stock_shortage",
       entityId: "order-9",
@@ -43,7 +44,24 @@ describe("presentNotification", () => {
     expect(notification).toMatchObject({ id: "shortage:order-9", kind: "stock_shortage" });
     expect(notification.title).toBe("Falta estoque para o pedido #ML-9");
     expect(notification.detail).toBe(
-      "Moletom canguru - Rosa: o fornecedor está sem unidades. Combine com ele ou cancele a venda.",
+      "Moletom canguru - Rosa: o fornecedor está sem o produto. Se não chegar até o fim do prazo de envio, cancelamos o envio e devolvemos seu dinheiro. Você não precisa fazer nada agora.",
+    );
+    expect(notification.href).toBe("/pedidos/order-9");
+  });
+
+  it("tells the reseller the money came back and the one step left after an out-of-stock cancel", () => {
+    const notification = presentNotification({
+      kind: "shipment_cancelled",
+      entityId: "order-9",
+      shipmentId: "shipment-3",
+      at,
+      externalOrderId: "ML-9",
+      supplierName: "Brás Atacado Masculino",
+      reason: OUT_OF_STOCK_CANCEL_NOTE,
+    });
+    expect(notification.title).toBe("Devolvemos seu dinheiro do pedido #ML-9");
+    expect(notification.detail).toBe(
+      "O fornecedor ficou sem o produto até o fim do prazo. Falta só cancelar a venda no marketplace.",
     );
     expect(notification.href).toBe("/pedidos/order-9");
   });

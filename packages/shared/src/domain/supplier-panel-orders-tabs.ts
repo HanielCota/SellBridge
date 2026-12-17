@@ -144,6 +144,13 @@ export const SUPPLIER_ORDER_PROBLEM_HINTS: Record<SupplierOrderProblem, string> 
 export const SUPPLIER_OUT_OF_STOCK_NOTE =
   "Sem estoque: o fornecedor avisou que não tem o item para enviar agora.";
 
+/**
+ * The note of the cancellation SellBridge makes when a parcel is still out of stock after its
+ * deadline (Guilherme, 17/12/2026). It counts as the supplier's cancellation.
+ */
+export const OUT_OF_STOCK_CANCEL_NOTE =
+  "Cancelado pelo SellBridge: o fornecedor ficou sem o produto até o fim do prazo de envio. O valor pago ao fornecedor volta para o revendedor.";
+
 export interface ProblemSignals {
   overdue: boolean;
   emailFailed: boolean;

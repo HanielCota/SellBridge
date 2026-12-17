@@ -8,6 +8,7 @@ import type {
 } from "@sellbridge/database/repositories";
 import { unavailableBellLine } from "@sellbridge/shared/catalog-availability";
 import { formatCents } from "@sellbridge/shared/money";
+import { OUT_OF_STOCK_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { formatClaimDate } from "@/features/marketplace-claims/claim-view";
 import type { NotificationFeed } from "./notification-feed";
 import { SETUP_REMINDER_PATHS } from "./setup-reminders";
@@ -47,7 +48,16 @@ function orderProblem(
     return {
       id: `shortage:${event.entityId}`,
       title: `Falta estoque para o pedido #${event.externalOrderId}`,
-      detail: `${event.productTitle}: o fornecedor está sem unidades. Combine com ele ou cancele a venda.`,
+      detail: `${event.productTitle}: o fornecedor está sem o produto. Se não chegar até o fim do prazo de envio, cancelamos o envio e devolvemos seu dinheiro. Você não precisa fazer nada agora.`,
+      href: `/pedidos/${event.entityId}`,
+    };
+  }
+  if (event.reason === OUT_OF_STOCK_CANCEL_NOTE) {
+    return {
+      id: `shipment-cancelled:${event.shipmentId}`,
+      title: `Devolvemos seu dinheiro do pedido #${event.externalOrderId}`,
+      detail:
+        "O fornecedor ficou sem o produto até o fim do prazo. Falta só cancelar a venda no marketplace.",
       href: `/pedidos/${event.entityId}`,
     };
   }

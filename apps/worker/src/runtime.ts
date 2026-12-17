@@ -3,6 +3,7 @@ import { createDatabase } from "@sellbridge/database/client";
 import { findStaleListingRemovals } from "@sellbridge/database/repositories/listing-removal";
 import {
   acceptReleasedShipments,
+  cancelOverdueOutOfStockParcels,
   deliverOrderMessageNotice,
   listPendingSupplierIds,
   orderMessageMoments,
@@ -862,6 +863,7 @@ function storeAccountWorkers(context: WorkerContext): Worker[] {
 function supplierAutoAcceptWorker({ database, connection }: WorkerContext): Worker {
   const processAutoAccept = createSupplierAutoAcceptProcessor({
     acceptReleased: async () => acceptReleasedShipments(database),
+    cancelOverdueOutOfStock: async () => cancelOverdueOutOfStockParcels(database, new Date()),
   });
   return tracedWorker(QUEUE_NAMES.supplierAutoAccept, async () => processAutoAccept(), {
     connection,
