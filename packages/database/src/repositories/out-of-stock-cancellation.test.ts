@@ -21,7 +21,10 @@ import {
 } from "../testing/fixtures.ts";
 import { forwardOrder, updateShipment } from "./fulfillment.ts";
 import { listNotificationEvents } from "./notifications.ts";
-import { cancelOverdueOutOfStockParcels } from "./out-of-stock-cancellation.ts";
+import {
+  cancelOverdueOutOfStockParcels,
+  OUT_OF_STOCK_CANCEL_BATCH_LIMIT,
+} from "./out-of-stock-cancellation.ts";
 import { upsertStoreConnection } from "./stores.ts";
 import { acceptReleasedShipments } from "./supplier-auto-accept.ts";
 import { cancelledBySupplier } from "./supplier-panel-home.ts";
@@ -173,6 +176,19 @@ describe("a reseller cancelling a paid parcel", () => {
     expect((await parcelFacts(parcel.shipmentId))?.countsForSupplier).toBe(true);
   });
 
+  it("still holds a refund for a stocked parcel with an old shortage date", async () => {
+    const parcel = await paidParcel({ paidHoursAgo: 2, accept: true });
+    await database
+      .update(orderItems)
+      .set({ stockState: "reserved", shortSince: new Date(Date.now() - 4 * HOUR) })
+      .where(eq(orderItems.orderId, parcel.orderId));
+
+    await cancelAsReseller(parcel.shipmentId);
+
+    expect((await refundCandidate(parcel.paymentId))?.cancelledByResellerAfterAccept).toBe(true);
+    expect((await parcelFacts(parcel.shipmentId))?.countsForSupplier).toBe(false);
+  });
+
   it("still leaves an accepted parcel in stock to the team, not the supplier's count", async () => {
     const parcel = await paidParcel({ paidHoursAgo: 2, accept: true });
 
@@ -282,6 +298,35 @@ describe("cancelOverdueOutOfStockParcels", () => {
 
     expect(cancelled).not.toContain(parcel.shipmentId);
     expect((await parcelFacts(parcel.shipmentId))?.status).toBe("accepted");
+  });
+
+  it("cancels a short parcel if the late refund worker got there first", async () => {
+    const parcel = await paidParcel({ paidHoursAgo: 120, short: true });
+    await database
+      .update(shipmentPayments)
+      .set({ status: "refunded", refundRequestedAt: new Date(), refundReason: "not_dispatched" })
+      .where(eq(shipmentPayments.id, parcel.paymentId));
+
+    const cancelled = await cancelOverdueOutOfStockParcels(database, new Date());
+
+    expect(cancelled).toContain(parcel.shipmentId);
+    expect((await parcelFacts(parcel.shipmentId))?.status).toBe("cancelled");
+  });
+
+  it("does not let older payments with future deadlines fill the cancellation batch", async () => {
+    const futureDeadline = new Date(Date.now() + 240 * HOUR);
+    for (let index = 0; index < OUT_OF_STOCK_CANCEL_BATCH_LIMIT; index += 1) {
+      const waiting = await paidParcel({ paidHoursAgo: 500, short: true });
+      await database
+        .update(orderShipments)
+        .set({ dispatchDeadlineAt: futureDeadline })
+        .where(eq(orderShipments.id, waiting.shipmentId));
+    }
+    const due = await paidParcel({ paidHoursAgo: 120, short: true });
+
+    const cancelled = await cancelOverdueOutOfStockParcels(database, new Date());
+
+    expect(cancelled).toContain(due.shipmentId);
   });
 
   it("leaves a parcel whose item arrived after the mark", async () => {

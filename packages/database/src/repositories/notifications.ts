@@ -351,7 +351,15 @@ async function markedOutOfStockEvents(
     })
     .from(orderShipments)
     .innerJoin(orders, eq(orders.id, orderShipments.orderId))
-    .innerJoin(orderItems, eq(orderItems.orderId, orders.id))
+    .innerJoin(
+      orderItems,
+      and(
+        eq(orderItems.orderId, orders.id),
+        sql`${orderItems.id}::text in (
+          select parcel_item ->> 'orderItemId' from jsonb_array_elements(${orderShipments.items}) parcel_item
+        )`,
+      ),
+    )
     .where(
       and(
         eq(orderShipments.tenantId, tenantId),

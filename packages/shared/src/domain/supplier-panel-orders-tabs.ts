@@ -149,7 +149,7 @@ export const SUPPLIER_OUT_OF_STOCK_NOTE =
  * deadline (Guilherme, 17/12/2026). It counts as the supplier's cancellation.
  */
 export const OUT_OF_STOCK_CANCEL_NOTE =
-  "Cancelado pelo SellBridge: o fornecedor ficou sem o produto até o fim do prazo de envio. O valor pago ao fornecedor volta para o revendedor.";
+  "Cancelado pelo SellBridge: o fornecedor ficou sem o produto até o fim do prazo de envio. Acompanhe pelo pedido a devolução do valor pago ao fornecedor.";
 
 export interface ProblemSignals {
   overdue: boolean;

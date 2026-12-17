@@ -352,7 +352,7 @@ export interface OutOfStockCancelledNotice {
 
 /**
  * The parcel stayed out of stock past its deadline, so SellBridge cancelled it: the reseller gets
- * the money back and has one step left, the supplier must not ship.
+ * a refund through the payment flow and still needs to cancel the marketplace sale. The supplier must not ship.
  */
 export function outOfStockCancelledContent(notice: OutOfStockCancelledNotice): NotificationContent {
   const order = notice.externalOrderId;
@@ -362,7 +362,7 @@ export function outOfStockCancelledContent(notice: OutOfStockCancelledNotice): N
       preview: "Não envie o produto. O pedido passou para Encerrados.",
       heading: "Envio cancelado por falta de estoque",
       paragraphs: [
-        `O pedido ${order} continuou sem estoque até o fim do prazo de envio, então cancelamos o envio e o valor volta para o revendedor.`,
+        `O pedido ${order} continuou sem estoque até o fim do prazo de envio, então cancelamos o envio.`,
         "Não envie o produto. Este cancelamento conta como seu no Desempenho.",
       ],
       actionLabel: "Ver no painel",
@@ -372,11 +372,11 @@ export function outOfStockCancelledContent(notice: OutOfStockCancelledNotice): N
   }
   const where = notice.channelPlace === null ? "" : ` ${notice.channelPlace}`;
   return {
-    subject: `Devolvemos seu dinheiro: pedido ${order}`,
+    subject: `Envio cancelado por falta de estoque: pedido ${order}`,
     preview: `Falta só cancelar a venda${where}.`,
-    heading: "Falta só cancelar a venda",
+    heading: "Envio cancelado por falta de estoque",
     paragraphs: [
-      `O fornecedor ficou sem o produto do pedido ${order} até o fim do prazo de envio. Cancelamos o envio e o valor que você pagou ao fornecedor volta para você.`,
+      `O fornecedor ficou sem o produto do pedido ${order} até o fim do prazo de envio. Cancelamos o envio. Você pode acompanhar pelo pedido a devolução do valor que pagou ao fornecedor.`,
       `Agora só falta cancelar a venda${where}: abra a venda lá e escolha cancelar. O comprador recebe o dinheiro de volta por lá.`,
     ],
     actionLabel: "Ver pedido",

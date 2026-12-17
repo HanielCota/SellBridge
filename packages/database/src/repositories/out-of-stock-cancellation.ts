@@ -1,14 +1,18 @@
 import { logger } from "@sellbridge/shared/logger";
 import { outOfStockCancelledContent } from "@sellbridge/shared/notification-events";
 import { SHIPMENT_ACTORS } from "@sellbridge/shared/schemas";
-import { outOfStockCancelDue } from "@sellbridge/shared/shipment-payments";
+import {
+  outOfStockCancelDue,
+  REFUND_GRACE_AFTER_DEADLINE_IN_HOURS,
+  REFUND_MINIMUM_AFTER_PAYMENT_IN_HOURS,
+} from "@sellbridge/shared/shipment-payments";
 import type { ShipmentTiming } from "@sellbridge/shared/shipment-delay";
 import { SUPPLIER_QUEUE_STATUSES } from "@sellbridge/shared/supplier-panel-orders";
 import {
   OUT_OF_STOCK_CANCEL_NOTE,
   SUPPLIER_OUT_OF_STOCK_NOTE,
 } from "@sellbridge/shared/supplier-panel-orders-tabs";
-import { and, asc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
 import type { Database, Transaction } from "../client.ts";
 import {
   orders,
@@ -21,7 +25,7 @@ import {
 import { syncOrderFromShipments } from "./fulfillment-status.ts";
 import { notifyWorkspace } from "./notification-producers.ts";
 import { channelPlaceOf } from "./sale-cancellation.ts";
-import { supplierTimingColumns } from "./shipment-timing.ts";
+import { endOfBrazilDay, supplierTimingColumns } from "./shipment-timing.ts";
 import { parcelOutOfStock } from "./supplier-auto-accept.ts";
 
 /** One sweep round cancels at most this many parcels, so a backlog never holds the worker long. */
@@ -48,7 +52,11 @@ export function outOfStockWhenCancelled(cancelEvent: SQL): SQL<boolean> {
       select 1 from order_shipments short_parcel
       join order_items short_item on short_item.order_id = short_parcel.order_id
       where short_parcel.id = ${cancelEvent}.shipment_id
-        and (short_item.short_since is not null or short_item.stock_state = 'short')
+        and short_item.stock_state in ('short', 'released')
+        and (
+          short_item.short_since <= ${cancelEvent}.created_at
+          or (short_item.stock_state = 'short' and short_item.short_since is null)
+        )
         and short_item.id::text in (
           select parcel_item ->> 'orderItemId'
           from jsonb_array_elements(short_parcel.items) parcel_item
@@ -64,9 +72,33 @@ interface OutOfStockCandidate {
   timing: ShipmentTiming;
 }
 
-/** Paid parcels still in the supplier's queue and out of stock, oldest payment first. */
-async function listOutOfStockCandidates(database: Database): Promise<OutOfStockCandidate[]> {
-  const rows = await database
+const originalPaidAt = sql<Date>`coalesce(${shipmentPayments.paidAt}, ${shipmentPayments.updatedAt})`;
+const lateSince = sql<Date | null>`case
+  when ${orderShipments.dispatchDeadlineAt} is not null
+  then ${endOfBrazilDay(sql`${orderShipments.dispatchDeadlineAt}`)}
+  else ${supplierTimingColumns.forwardedAt} + ${supplierTimingColumns.dispatchWithinHours} * interval '1 hour'
+end`;
+const cancelDueAt = sql<Date>`greatest(
+  ${originalPaidAt} + ${REFUND_MINIMUM_AFTER_PAYMENT_IN_HOURS} * interval '1 hour',
+  ${lateSince} + ${REFUND_GRACE_AFTER_DEADLINE_IN_HOURS} * interval '1 hour'
+)`;
+
+/** A late refund can already be underway or complete when the cancellation worker runs. */
+const eligiblePayment = or(
+  and(eq(shipmentPayments.status, "approved"), isNull(shipmentPayments.refundRequestedAt)),
+  and(
+    inArray(shipmentPayments.status, ["approved", "refunded"]),
+    eq(shipmentPayments.refundReason, "not_dispatched"),
+  ),
+);
+
+/** Select only due parcels before limiting the batch. */
+async function listOutOfStockCandidates(
+  executor: Database | Transaction,
+  now: Date,
+  shipmentId?: string,
+): Promise<OutOfStockCandidate[]> {
+  const rows = await executor
     .select({
       shipmentId: orderShipments.id,
       orderId: orderShipments.orderId,
@@ -83,14 +115,15 @@ async function listOutOfStockCandidates(database: Database): Promise<OutOfStockC
     .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
     .where(
       and(
-        eq(shipmentPayments.status, "approved"),
-        isNull(shipmentPayments.refundRequestedAt),
+        eligiblePayment,
         inArray(orderShipments.status, [...SUPPLIER_QUEUE_STATUSES]),
         parcelOutOfStock,
+        sql`${cancelDueAt} <= ${now.toISOString()}::timestamptz`,
+        shipmentId === undefined ? undefined : eq(orderShipments.id, shipmentId),
       ),
     )
-    .orderBy(sql`${shipmentPayments.paidAt} asc nulls first`, asc(orderShipments.id))
-    .limit(OUT_OF_STOCK_CANCEL_BATCH_LIMIT);
+    .orderBy(asc(cancelDueAt), asc(orderShipments.id))
+    .limit(shipmentId === undefined ? OUT_OF_STOCK_CANCEL_BATCH_LIMIT : 1);
   return rows.map((row) => ({
     shipmentId: row.shipmentId,
     orderId: row.orderId,
@@ -147,7 +180,11 @@ async function noticeBothSides(
  * Cancels one parcel that is still in the queue and out of stock, locking its order first as
  * every shipment write does. False when it moved on meanwhile (the item arrived, it shipped).
  */
-async function cancelOne(database: Database, candidate: OutOfStockCandidate): Promise<boolean> {
+async function cancelOne(
+  database: Database,
+  candidate: OutOfStockCandidate,
+  now: Date,
+): Promise<boolean> {
   return database.transaction(async (transaction) => {
     const [order] = await transaction
       .select()
@@ -155,6 +192,10 @@ async function cancelOne(database: Database, candidate: OutOfStockCandidate): Pr
       .where(eq(orders.id, candidate.orderId))
       .for("update");
     if (order === undefined) {
+      return false;
+    }
+    const [current] = await listOutOfStockCandidates(transaction, now, candidate.shipmentId);
+    if (current === undefined || !outOfStockCancelDue({ ...current, now })) {
       return false;
     }
     const [parcel] = await transaction
@@ -197,14 +238,11 @@ export async function cancelOverdueOutOfStockParcels(
   database: Database,
   now: Date,
 ): Promise<string[]> {
-  const candidates = await listOutOfStockCandidates(database);
+  const candidates = await listOutOfStockCandidates(database, now);
   const cancelled: string[] = [];
   for (const candidate of candidates) {
-    if (!outOfStockCancelDue({ timing: candidate.timing, paidAt: candidate.paidAt, now })) {
-      continue;
-    }
     // One at a time: each locks its own order, as a reseller's or supplier's write would.
-    if (await cancelOne(database, candidate)) {
+    if (await cancelOne(database, candidate, now)) {
       cancelled.push(candidate.shipmentId);
       logger.info("out_of_stock.parcel_cancelled", { shipmentId: candidate.shipmentId });
     }

@@ -33,7 +33,7 @@ describe("presentNotification", () => {
     expect(notification.detail).toBe("Custo subiu. Aumente o preço para vender.");
   });
 
-  it("tells the reseller which order is short and that SellBridge handles it", () => {
+  it("tells the reseller which product is short without promising a refund", () => {
     const notification = presentNotification({
       kind: "stock_shortage",
       entityId: "order-9",
@@ -44,12 +44,12 @@ describe("presentNotification", () => {
     expect(notification).toMatchObject({ id: "shortage:order-9", kind: "stock_shortage" });
     expect(notification.title).toBe("Falta estoque para o pedido #ML-9");
     expect(notification.detail).toBe(
-      "Não precisa fazer nada: se Moletom canguru - Rosa não chegar no prazo, devolvemos seu dinheiro.",
+      "O fornecedor está sem unidades de Moletom canguru - Rosa. Acompanhe a situação pelo pedido.",
     );
     expect(notification.href).toBe("/pedidos/order-9");
   });
 
-  it("tells the reseller the money came back and the one step left after an out-of-stock cancel", () => {
+  it("shows the cancellation and where to follow the refund without claiming it completed", () => {
     const notification = presentNotification({
       kind: "shipment_cancelled",
       entityId: "order-9",
@@ -59,9 +59,9 @@ describe("presentNotification", () => {
       supplierName: "Brás Atacado Masculino",
       reason: OUT_OF_STOCK_CANCEL_NOTE,
     });
-    expect(notification.title).toBe("Devolvemos seu dinheiro do pedido #ML-9");
+    expect(notification.title).toBe("Envio cancelado por falta de estoque no pedido #ML-9");
     expect(notification.detail).toBe(
-      "Falta só cancelar a venda no marketplace: o fornecedor ficou sem o produto.",
+      "Cancele a venda no marketplace e acompanhe a devolução do valor pago ao fornecedor pelo pedido.",
     );
     expect(notification.href).toBe("/pedidos/order-9");
   });

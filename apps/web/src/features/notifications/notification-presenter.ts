@@ -48,15 +48,16 @@ function orderProblem(
     return {
       id: `shortage:${event.entityId}`,
       title: `Falta estoque para o pedido #${event.externalOrderId}`,
-      detail: `Não precisa fazer nada: se ${event.productTitle} não chegar no prazo, devolvemos seu dinheiro.`,
+      detail: `O fornecedor está sem unidades de ${event.productTitle}. Acompanhe a situação pelo pedido.`,
       href: `/pedidos/${event.entityId}`,
     };
   }
   if (event.reason === OUT_OF_STOCK_CANCEL_NOTE) {
     return {
       id: `shipment-cancelled:${event.shipmentId}`,
-      title: `Devolvemos seu dinheiro do pedido #${event.externalOrderId}`,
-      detail: "Falta só cancelar a venda no marketplace: o fornecedor ficou sem o produto.",
+      title: `Envio cancelado por falta de estoque no pedido #${event.externalOrderId}`,
+      detail:
+        "Cancele a venda no marketplace e acompanhe a devolução do valor pago ao fornecedor pelo pedido.",
       href: `/pedidos/${event.entityId}`,
     };
   }

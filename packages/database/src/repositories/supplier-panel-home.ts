@@ -13,6 +13,7 @@ import {
   type ShipmentHealthRecord,
 } from "@sellbridge/shared/supplier-panel-health";
 import { SHIPMENT_ACTORS } from "@sellbridge/shared/schemas";
+import { OUT_OF_STOCK_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { DAY_MILLISECONDS } from "@sellbridge/shared/time";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
@@ -66,7 +67,14 @@ export const cancelledBySupplier = sql<boolean>`exists (
     and cancelled.status = 'cancelled'
     and (
       cancelled.actor = ${SHIPMENT_ACTORS.supplier}
-      or ${outOfStockWhenCancelled(sql.raw("cancelled"))}
+      or (
+        cancelled.actor = ${SHIPMENT_ACTORS.reseller}
+        and ${outOfStockWhenCancelled(sql.raw("cancelled"))}
+      )
+      or (
+        cancelled.actor = ${SHIPMENT_ACTORS.sellbridge}
+        and cancelled.note = ${OUT_OF_STOCK_CANCEL_NOTE}
+      )
     )
 )`.mapWith(Boolean);
 
