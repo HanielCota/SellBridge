@@ -20,8 +20,10 @@ import {
   initialForwardStep,
   nextForwardStep,
   previousForwardStep,
+  shownForwardSteps,
 } from "@/features/fulfillment/forward-steps";
 import { forwardOrderFn } from "@/features/fulfillment/fulfillment.functions";
+import { hasSupplierItem } from "@/features/fulfillment/shopee-label-maker";
 import { getMarketplaceShippingFn } from "@/features/fulfillment/marketplace.functions";
 import { errorMessage } from "@/lib/errors";
 import { FORWARD_FIELD_ID_PREFIX } from "./address-step";
@@ -48,7 +50,11 @@ const LOOKUP_FAILED_NOTE =
 /** The forward window's state: the address being checked, the step on screen, and sending. */
 export function useForwardSteps(detail: Detail, onForwarded: (links: Forwarded) => Promise<void>) {
   // Fixed on opening: tying the products must not reorder the steps under the reseller.
-  const [steps] = useState(() => forwardSteps(detail.order.marketplace, hasProductsToLink(detail)));
+  const [openingSteps] = useState(() =>
+    forwardSteps(detail.order.marketplace, hasProductsToLink(detail)),
+  );
+  const supplierMakesLabel = supplierMakesShopeeLabel(detail);
+  const steps = shownForwardSteps(openingSteps, supplierMakesLabel);
   const [address, setAddress] = useState<DeliveryAddress>(
     () => detail.order.marketplaceAddress ?? emptyAddress(detail.order.buyerName),
   );
@@ -90,6 +96,7 @@ export function useForwardSteps(detail: Detail, onForwarded: (links: Forwarded) 
   return {
     steps,
     step,
+    supplierMakesLabel,
     address,
     lookupNote,
     ...editing,
@@ -98,6 +105,10 @@ export function useForwardSteps(detail: Detail, onForwarded: (links: Forwarded) 
     back: back === null ? null : () => setStep(back),
     edit: setStep,
   };
+}
+
+function supplierMakesShopeeLabel(detail: Detail): boolean {
+  return detail.order.marketplace === "shopee" && hasSupplierItem(detail.items);
 }
 
 function hasProductsToLink(detail: Detail): boolean {

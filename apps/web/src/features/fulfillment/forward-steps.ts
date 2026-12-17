@@ -45,6 +45,20 @@ export function forwardSteps(
   return [...addressSteps, "items", "send"];
 }
 
+/**
+ * The steps on screen: a Shopee order a supplier ships has no label step, because its label is
+ * issued in the supplier's panel. Linking an item to a supplier takes the step away on the spot.
+ */
+export function shownForwardSteps(
+  openingSteps: readonly ForwardStepId[],
+  supplierMakesLabel: boolean,
+): readonly ForwardStepId[] {
+  if (supplierMakesLabel) {
+    return openingSteps.filter((step) => step !== "label");
+  }
+  return openingSteps;
+}
+
 const ADDRESS_FIELDS = [
   "postalCode",
   "street",
