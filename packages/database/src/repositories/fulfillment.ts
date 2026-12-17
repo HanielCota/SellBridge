@@ -109,6 +109,7 @@ async function operationalShipments(database: Database, tenantId: string, ids: s
         .select({
           id: orderShipments.id,
           orderId: orderShipments.orderId,
+          supplierId: orderShipments.supplierId,
           supplierName: suppliers.name,
           catalogKind: suppliers.catalogKind,
           trackingCode: orderShipments.trackingCode,

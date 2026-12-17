@@ -8,6 +8,7 @@ import {
   type SupplierPaymentAccount,
 } from "@sellbridge/database/repositories";
 import { notFoundError } from "@sellbridge/shared/errors";
+import type { FulfillmentStatus, OrderStatus } from "@sellbridge/shared/schemas";
 import {
   reforwardBlockFor,
   supplierPaymentBadge,
@@ -20,6 +21,7 @@ import type { PaymentProviderName } from "@sellbridge/shared/payment-accounts";
 import { asaasContext, receivingAccountsOf } from "./asaas.server";
 import { asaasPayOptions, type PayOptions } from "./asaas-checkout.server";
 import { providerOfParcel, checkoutRefusal } from "./payment-policy.server";
+import { isParcelPaymentDue } from "./payment-due";
 
 function badgeFor(
   summary: Omit<ShipmentPaymentSummary, "fate"> | undefined,
@@ -107,6 +109,55 @@ export async function supplierPaymentBadges(input: {
       ];
     }),
   );
+}
+
+/** A parcel of the reseller's orders list, with what the list needs to tell it is still unpaid. */
+export interface ListedParcel {
+  readonly id: string;
+  readonly supplierId: string;
+  readonly catalogKind: "seller" | "supplier";
+  readonly status: FulfillmentStatus;
+  readonly orderStatus: OrderStatus;
+}
+
+/**
+ * The parcels of the reseller's orders list whose supplier still waits for the reseller's
+ * payment, by the same badge the order window shows. One read of the payments for the whole page
+ * and one of the receiving accounts per supplier.
+ */
+export async function resellerPaymentDueParcels(
+  parcels: readonly ListedParcel[],
+): Promise<ReadonlySet<string>> {
+  const supplierParcels = parcels.filter((parcel) => parcel.catalogKind !== "seller");
+  if (supplierParcels.length === 0) {
+    return new Set();
+  }
+  const supplierIds = [...new Set(supplierParcels.map((parcel) => parcel.supplierId))];
+  const [summaries, receiving] = await Promise.all([
+    listShipmentPaymentSummaries(
+      database,
+      supplierParcels.map((parcel) => parcel.id),
+    ),
+    Promise.all(
+      supplierIds.map(async (supplierId) => {
+        const accounts = await receivingAccountsOf(supplierId);
+        return [supplierId, accounts.receiving.provider !== null] as const;
+      }),
+    ),
+  ]);
+  const receivesHere = new Map(receiving);
+  const due = supplierParcels.filter((parcel) => {
+    const summary = summaries.get(parcel.id);
+    const fate = summary === undefined ? undefined : summaryFate(summary);
+    const badge = badgeFor(summary, receivesHere.get(parcel.supplierId) === true, fate);
+    return isParcelPaymentDue({
+      badge,
+      catalogKind: parcel.catalogKind,
+      shipmentStatus: parcel.status,
+      orderStatus: parcel.orderStatus,
+    });
+  });
+  return new Set(due.map((parcel) => parcel.id));
 }
 
 /**
