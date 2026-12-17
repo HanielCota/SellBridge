@@ -8,9 +8,15 @@ import {
   listOtherResellersTitles,
   listOwnAiTitles,
 } from "@sellbridge/database/repositories";
-import { aiTitleRefusal } from "@sellbridge/shared/listing-ai-title";
+import { type AiTitleRefusal, aiTitleRefusal } from "@sellbridge/shared/listing-ai-title";
 import { logger } from "@sellbridge/shared/logger";
-import type { createListingAiProvider } from "../lib/listing-ai-provider.ts";
+import { LISTING_TITLE_MAX_LENGTH, LISTING_TITLE_MIN_LENGTH } from "@sellbridge/shared/schemas";
+import {
+  type createListingAiProvider,
+  type ListingAiUsage,
+  sumUsage,
+  type TitleRequest,
+} from "../lib/listing-ai-provider.ts";
 
 /** A title draft names the product itself (0) or the colour/size group it goes out in (1). */
 export const PRODUCT_TITLE_POSITION = 0;
@@ -21,6 +27,28 @@ const TITLE_APPROACHES = [
   "Start with the product type and its material or use, then the brand, model and measures.",
   "Start with the product type, then the most specific detail buyers look for, then the brand.",
 ] as const;
+
+/**
+ * What the second request of an attempt is told after the first title was refused. Three refused
+ * attempts hold the publication for good, and most refusals in production were the same words as
+ * another reseller's title in another order, which the model did not count as a repeat.
+ */
+const REFUSAL_HINTS: Record<AiTitleRefusal, string> = {
+  length: `Your previous title had the wrong length: use between ${LISTING_TITLE_MIN_LENGTH} and ${LISTING_TITLE_MAX_LENGTH} characters.`,
+  same_as_supplier:
+    "Your previous title used the same words as the supplied title in another order, which counts as the same title: replace at least one word with a synonym.",
+  same_as_other_reseller:
+    "Your previous title used the same words as a title in avoidTitles in another order, which counts as the same title: replace at least one word with a synonym or add a connecting word such as para, com or de.",
+  number_changed: "Your previous title changed a number: keep every number exactly as written.",
+  brand_missing: "Your previous title dropped the brand: keep the brand exactly as given.",
+  main_word_missing:
+    "Your previous title dropped the product type: keep the first product word of the supplied title.",
+  gender_changed:
+    "Your previous title changed the gender words: keep masculino, feminino, infantil, unissex, menino or menina exactly as in the supplied title, and add none.",
+  forbidden_word: "Your previous title had a forbidden promise word: remove it.",
+  contact: "Your previous title had contact details: remove them.",
+  symbol: "Your previous title had an emoji or a symbol: use only letters, numbers and spaces.",
+};
 
 type DraftJob = NonNullable<Awaited<ReturnType<typeof findListingAiDraftJob>>>;
 type Provider = ReturnType<typeof createListingAiProvider>;
@@ -74,24 +102,74 @@ export async function writeListingTitle(
   // A rewrite she asked for must not come back as one of her earlier AI titles either.
   const otherTitles = [...otherResellers, ...ownEarlier];
   const brand = draft.productAttributes["BRAND"] ?? null;
-  const { value, usage } = await provider.title({
+  const request: TitleRequest = {
     sourceTitle,
     brand,
     grouped: draft.photoPosition === GROUP_TITLE_POSITION,
     avoidTitles: otherTitles,
     approach: titleApproachFor(textAttempt),
-  });
+  };
+  const first = await provider.title(request);
 
-  if (value === null) {
+  if (first.value === null) {
+    return { kind: "failed", reason: "generation_failed", usage: first.usage };
+  }
+
+  const firstRefusal = aiTitleRefusal({ title: first.value, sourceTitle, brand, otherTitles });
+
+  if (firstRefusal === null) {
+    return { kind: "ready", result: { ...first.usage, title: first.value } };
+  }
+
+  logger.info("listing_ai.title_refused", { draftId: draft.id, refusal: firstRefusal });
+  return correctTitle(provider, draft, {
+    request,
+    refusedTitle: first.value,
+    refusal: firstRefusal,
+    usage: first.usage,
+  });
+}
+
+interface RefusedTitle {
+  readonly request: TitleRequest;
+  readonly refusedTitle: string;
+  readonly refusal: AiTitleRefusal;
+  readonly usage: ListingAiUsage | null;
+}
+
+/** One corrected request inside the same attempt: a title costs little, a held listing a sale. */
+async function correctTitle(
+  provider: Provider,
+  draft: DraftJob,
+  refused: RefusedTitle,
+): Promise<TitleOutcome> {
+  const { request, refusedTitle, refusal } = refused;
+  const second = await provider.title({
+    ...request,
+    avoidTitles: [...request.avoidTitles, refusedTitle],
+    approach: `${request.approach} ${REFUSAL_HINTS[refusal]}`,
+  });
+  const usage = sumUsage(refused.usage, second.usage);
+
+  if (second.value === null) {
     return { kind: "failed", reason: "generation_failed", usage };
   }
 
-  const refusal = aiTitleRefusal({ title: value, sourceTitle, brand, otherTitles });
+  const secondRefusal = aiTitleRefusal({
+    title: second.value,
+    sourceTitle: request.sourceTitle,
+    brand: request.brand,
+    otherTitles: request.avoidTitles,
+  });
 
-  if (refusal !== null) {
-    logger.info("listing_ai.title_refused", { draftId: draft.id, refusal });
+  if (secondRefusal !== null) {
+    logger.info("listing_ai.title_refused", {
+      draftId: draft.id,
+      refusal: secondRefusal,
+      corrected: true,
+    });
     return { kind: "failed", reason: "unsupported_claims", usage };
   }
 
-  return { kind: "ready", result: { ...usage, title: value } };
+  return { kind: "ready", result: { ...usage, title: second.value } };
 }
