@@ -35,6 +35,7 @@ import {
 import { attentionCountsQueryOptions } from "@/features/navigation/navigation.queries";
 import { ordersToForwardTitle } from "@/components/reports/attention-items";
 import { displayBuyerName } from "@/features/orders/buyer-name";
+import { RESELLER_PAYMENT_DUE_LABEL } from "@/features/supplier-payments/payment-due";
 import { orderItemsLabel } from "@/features/orders/order-items-label";
 import { storesQueryOptions } from "@/features/stores/stores.queries";
 import { useNow } from "@/hooks/use-now";
@@ -309,6 +310,9 @@ function OperationRow({
             <OrderStatusBadge status={row.status} />
           </HintedText>
         )}
+        {row.shipments.some((shipment) => shipment.paymentDue) ? (
+          <TonePill tone="warning" label={RESELLER_PAYMENT_DUE_LABEL} />
+        ) : null}
         {row.stockShort ? <TonePill tone="warning" label="Falta estoque" /> : null}
         {row.openClaim ? <TonePill tone="danger" label="Reclamação aberta" /> : null}
         <ShipmentDelayBadge shipments={row.shipments} />
