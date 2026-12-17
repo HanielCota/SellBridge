@@ -23,6 +23,8 @@ export interface AutoForwardCandidate {
   tenantId: string;
   externalOrderId: string;
   store: typeof storeConnections.$inferSelect;
+  /** The buyer's address the marketplace sent with the sale, still encrypted; null when none. */
+  shippingAddressEnc: string | null;
   /** Null when the order can go: paid, not forwarded, every item with a supplier that has e-mail. */
   blocker: AutoForwardBlocker | null;
 }
@@ -107,6 +109,7 @@ export async function autoForwardCandidate(
     tenantId: row.order.tenantId,
     externalOrderId: row.order.externalOrderId,
     store: row.store,
+    shippingAddressEnc: row.order.shippingAddressEnc,
     blocker: await blockerOf(database, row.order),
   };
 }

@@ -8,12 +8,12 @@ import {
   noteSupplierEmailFailed,
   queueReceivingAccountNotices,
 } from "@sellbridge/database/repositories";
-import type { StoreCredentials } from "@sellbridge/marketplaces";
+import { openShippingAddress, type StoreCredentials } from "@sellbridge/marketplaces";
 import { isAppError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import type { SendEmail } from "@sellbridge/shared/mailer";
 import { autoForwardJobSchema } from "@sellbridge/shared/queues";
-import type { DeliveryAddress } from "@sellbridge/shared/schemas";
+import { type DeliveryAddress, deliveryAddressSchema } from "@sellbridge/shared/schemas";
 import { emailSupplierLinks } from "@sellbridge/shared/supplier-order-email";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
 import type { JobContext } from "../lib/job-context.ts";
@@ -37,7 +37,27 @@ export interface AutoForwardDependencies {
 export type AutoForwardOutcome =
   "forwarded" | "disabled" | "not_eligible" | "no_address" | "gave_up";
 
-/** Mercado Livre is the only marketplace the address is read from; others stay with the reseller. */
+/**
+ * The address Shopee sent with the sale, when it is
+ * complete enough for the supplier: the same check as the reseller's forward form. A partial one
+ * (no district, say) leaves the order with the reseller.
+ */
+function storedShopeeAddress(
+  dependencies: AutoForwardDependencies,
+  candidate: AutoForwardCandidate,
+): DeliveryAddress | null {
+  if (candidate.store.marketplace !== "shopee") {
+    return null;
+  }
+  const opened = openShippingAddress(dependencies.cipher, candidate.shippingAddressEnc);
+  if (opened === null) {
+    return null;
+  }
+  const parsed = deliveryAddressSchema.safeParse(opened);
+  return parsed.success ? parsed.data : null;
+}
+
+/** Only Mercado Livre can supply the delivery address live during auto-forward. */
 function marketplaceCredentials(
   dependencies: AutoForwardDependencies,
   candidate: AutoForwardCandidate,
@@ -154,10 +174,32 @@ async function noticeReceivingAccountWaits(
   }
 }
 
+/** The forward and what follows it: the suppliers' accept, their e-mail and the account notice. */
+async function forwardAndTell(
+  dependencies: AutoForwardDependencies,
+  candidate: AutoForwardCandidate,
+  address: DeliveryAddress,
+): Promise<AutoForwardOutcome> {
+  const links = await forwardOnBehalf(dependencies, candidate, address);
+  if (links === null) {
+    return "not_eligible";
+  }
+  await acceptForSuppliers(dependencies, candidate.orderId);
+  await notifySuppliers(dependencies, candidate, links);
+  await noticeReceivingAccountWaits(dependencies, links);
+  logger.info("order.auto_forwarded", {
+    orderId: candidate.orderId,
+    tenantId: candidate.tenantId,
+    shipments: links.length,
+  });
+  return "forwarded";
+}
+
 /**
  * Forwards a paid order to its suppliers on its own, to the address the marketplace has for the
- * sale, and e-mails each supplier its link (item 21.b). Anything that is not clear-cut (an item
- * without a supplier, a supplier without e-mail, no address) leaves the order to the reseller.
+ * sale, and e-mails each supplier its link (item 21.b): the address stored with the sale
+ * (Shopee) or read live (Mercado Livre). Anything that is not clear-cut (an item without a
+ * supplier, a supplier without e-mail, no address) leaves the order to the reseller.
  */
 export function createAutoForwardProcessor(dependencies: AutoForwardDependencies) {
   return async function processAutoForward(job: JobContext): Promise<AutoForwardOutcome> {
@@ -169,6 +211,10 @@ export function createAutoForwardProcessor(dependencies: AutoForwardDependencies
     if (candidate === null || candidate.blocker !== null) {
       logger.info("order.auto_forward_skipped", { orderId, blocker: candidate?.blocker ?? null });
       return "not_eligible";
+    }
+    const stored = storedShopeeAddress(dependencies, candidate);
+    if (stored !== null) {
+      return forwardAndTell(dependencies, candidate, stored);
     }
     const credentials = marketplaceCredentials(dependencies, candidate);
     if (credentials === null) {
@@ -183,18 +229,6 @@ export function createAutoForwardProcessor(dependencies: AutoForwardDependencies
       logger.info("order.auto_forward_no_address", { orderId, reason: "marketplace" });
       return "no_address";
     }
-    const links = await forwardOnBehalf(dependencies, candidate, address);
-    if (links === null) {
-      return "not_eligible";
-    }
-    await acceptForSuppliers(dependencies, orderId);
-    await notifySuppliers(dependencies, candidate, links);
-    await noticeReceivingAccountWaits(dependencies, links);
-    logger.info("order.auto_forwarded", {
-      orderId,
-      tenantId: candidate.tenantId,
-      shipments: links.length,
-    });
-    return "forwarded";
+    return forwardAndTell(dependencies, candidate, address);
   };
 }
