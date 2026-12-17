@@ -48,7 +48,7 @@ function orderProblem(
     return {
       id: `shortage:${event.entityId}`,
       title: `Falta estoque para o pedido #${event.externalOrderId}`,
-      detail: `${event.productTitle}: o fornecedor está sem o produto. Se não chegar até o fim do prazo de envio, cancelamos o envio e devolvemos seu dinheiro. Você não precisa fazer nada agora.`,
+      detail: `Não precisa fazer nada: se ${event.productTitle} não chegar no prazo, devolvemos seu dinheiro.`,
       href: `/pedidos/${event.entityId}`,
     };
   }
@@ -56,8 +56,7 @@ function orderProblem(
     return {
       id: `shipment-cancelled:${event.shipmentId}`,
       title: `Devolvemos seu dinheiro do pedido #${event.externalOrderId}`,
-      detail:
-        "O fornecedor ficou sem o produto até o fim do prazo. Falta só cancelar a venda no marketplace.",
+      detail: "Falta só cancelar a venda no marketplace: o fornecedor ficou sem o produto.",
       href: `/pedidos/${event.entityId}`,
     };
   }

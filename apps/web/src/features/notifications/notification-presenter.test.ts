@@ -44,7 +44,7 @@ describe("presentNotification", () => {
     expect(notification).toMatchObject({ id: "shortage:order-9", kind: "stock_shortage" });
     expect(notification.title).toBe("Falta estoque para o pedido #ML-9");
     expect(notification.detail).toBe(
-      "Moletom canguru - Rosa: o fornecedor está sem o produto. Se não chegar até o fim do prazo de envio, cancelamos o envio e devolvemos seu dinheiro. Você não precisa fazer nada agora.",
+      "Não precisa fazer nada: se Moletom canguru - Rosa não chegar no prazo, devolvemos seu dinheiro.",
     );
     expect(notification.href).toBe("/pedidos/order-9");
   });
@@ -61,7 +61,7 @@ describe("presentNotification", () => {
     });
     expect(notification.title).toBe("Devolvemos seu dinheiro do pedido #ML-9");
     expect(notification.detail).toBe(
-      "O fornecedor ficou sem o produto até o fim do prazo. Falta só cancelar a venda no marketplace.",
+      "Falta só cancelar a venda no marketplace: o fornecedor ficou sem o produto.",
     );
     expect(notification.href).toBe("/pedidos/order-9");
   });
