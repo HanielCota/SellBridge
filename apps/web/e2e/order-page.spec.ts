@@ -106,7 +106,9 @@ test("opens an order from operations with its items, money, progress and shippin
   const money = page.getByRole("region", { name: "Dinheiro" });
   await expect(money.getByText("Receita")).toBeVisible();
   await expect(money.getByText("Lucro")).toBeVisible();
-  await expect(page.getByRole("region", { name: "Andamento do pedido" })).toContainText("Pago");
+  await expect(page.getByRole("region", { name: "Andamento do pedido" })).toContainText(
+    "Comprador pagou",
+  );
   // Right under the heading: the order waits for the reseller, and the button leads to the form.
   const nextStep = page.getByRole("region", { name: "Próximo passo" });
   await expect(nextStep).toContainText("Falta enviar ao fornecedor");
