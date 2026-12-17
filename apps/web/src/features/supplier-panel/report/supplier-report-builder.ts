@@ -27,7 +27,7 @@ export function supplierReportRules(supplier: SupplierReportInput["supplier"]): 
     },
     {
       title: "Quem leva o cancelamento",
-      text: 'Só conta como cancelado por você o pedido que você cancelou ("Não consigo enviar"). Cancelamento do revendedor ou do comprador não entra na sua conta. A taxa é sobre os pedidos concluídos: os que você despachou ou cancelou.',
+      text: 'Conta como cancelado por você o pedido que você cancelou ("Não consigo enviar") e o que foi cancelado porque estava sem estoque. Cancelamento do revendedor ou do comprador por outro motivo não entra na sua conta. A taxa é sobre os pedidos concluídos: os que você despachou ou cancelou.',
     },
     {
       title: "Avaliações",

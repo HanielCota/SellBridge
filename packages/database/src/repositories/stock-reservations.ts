@@ -16,9 +16,21 @@ interface StockItem {
 }
 
 /**
- * Moves the item to its next state; false when another write got there first. Coming up short
- * also dates the shortage, once: a retry that is still short keeps the warning's original date.
+ * Coming up short dates the shortage, once: a retry that is still short keeps the warning's
+ * original date. Holding its units clears the date, so a date left on a released item means it
+ * was let go while still short (`outOfStockWhenCancelled`).
  */
+function shortSinceFor(next: StockState) {
+  if (next === "short") {
+    return { shortSince: sql`coalesce(${orderItems.shortSince}, now())` };
+  }
+  if (next === "reserved") {
+    return { shortSince: null };
+  }
+  return {};
+}
+
+/** Moves the item to its next state; false when another write got there first. */
 async function markItem(
   executor: DatabaseExecutor,
   item: StockItem,
@@ -26,10 +38,7 @@ async function markItem(
 ): Promise<boolean> {
   const marked = await executor
     .update(orderItems)
-    .set({
-      stockState: next,
-      ...(next === "short" ? { shortSince: sql`coalesce(${orderItems.shortSince}, now())` } : {}),
-    })
+    .set({ stockState: next, ...shortSinceFor(next) })
     .where(and(eq(orderItems.id, item.id), eq(orderItems.stockState, item.stockState)))
     .returning({ id: orderItems.id });
   return marked.length > 0;

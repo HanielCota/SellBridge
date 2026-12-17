@@ -19,7 +19,7 @@ function isFeeChannel(marketplace: string): marketplace is FeeChannel {
 }
 
 /** Where the sale was cancelled, or null for a channel without a name for the supplier. */
-function channelPlaceOf(marketplace: string): string | null {
+export function channelPlaceOf(marketplace: string): string | null {
   return isFeeChannel(marketplace) ? CHANNEL_PLACES[marketplace] : null;
 }
 
