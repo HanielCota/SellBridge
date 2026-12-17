@@ -14,7 +14,11 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ProgressWithEta } from "@/components/ui/progress-with-eta";
-import type { LabelLayout } from "@/features/supplier-panel/orders/label-print-files";
+import {
+  browserStorage,
+  saveLabelPrinter,
+  savedLabelPrinter,
+} from "@/features/supplier-panel/orders/label-printer-preference";
 import type { useBatchLabels } from "@/features/supplier-panel/orders/use-order-actions";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
@@ -22,7 +26,6 @@ import { cn } from "@/lib/utils";
 /** What the supplier picked before printing. */
 export interface LabelPrintChoice {
   format: LabelFormat;
-  layout: LabelLayout;
 }
 
 interface Option<Value extends string> {
@@ -32,21 +35,12 @@ interface Option<Value extends string> {
 }
 
 const PRINTER_OPTIONS: readonly Option<LabelFormat>[] = [
-  { value: "pdf", title: "Impressora comum", detail: "Arquivo PDF, em folha A4" },
+  {
+    value: "pdf",
+    title: "Impressora comum",
+    detail: "PDF em folha A4: lista de separação e uma etiqueta por folha",
+  },
   { value: "zpl", title: "Impressora Zebra", detail: "Etiqueta térmica, arquivo ZPL" },
-];
-
-const LAYOUT_OPTIONS: readonly Option<LabelLayout>[] = [
-  {
-    value: "together",
-    title: "Um arquivo só",
-    detail: "Todas as etiquetas juntas, separadas por transportadora",
-  },
-  {
-    value: "per_carrier",
-    title: "Um arquivo por transportadora",
-    detail: "Para entregar cada pilha a quem vem buscar",
-  },
 ];
 
 function OptionCards<Value extends string>({
@@ -144,8 +138,8 @@ function PrintProgress({ labels }: { labels: ReturnType<typeof useBatchLabels> }
 }
 
 /**
- * Before a batch print: the printer, how the PDFs come out and, with Shopee orders, that printing
- * moves them on Shopee. While printing, the progress of the calls.
+ * Before a batch print: the printer (the last one used comes picked) and, with Shopee orders,
+ * that printing moves them on Shopee. While printing, only the progress: nothing left to choose.
  */
 export function PrintLabelsDialog({
   open,
@@ -162,8 +156,7 @@ export function PrintLabelsDialog({
   labels: ReturnType<typeof useBatchLabels>;
   onPrint: (choice: LabelPrintChoice) => void;
 }) {
-  const [format, setFormat] = useState<LabelFormat>("pdf");
-  const [layout, setLayout] = useState<LabelLayout>("together");
+  const [format, setFormat] = useState<LabelFormat>(() => savedLabelPrinter(browserStorage()));
   const title = count === 1 ? "Imprimir 1 etiqueta" : `Imprimir ${count} etiquetas`;
   // Shopee prints PDF only: with only Shopee orders, the Zebra file would hold no label.
   const nothingToPrint = format === "zpl" && shopeeCount === count;
@@ -172,25 +165,24 @@ export function PrintLabelsDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          <DialogDescription>Escolha a impressora e como quer os arquivos.</DialogDescription>
+          <DialogDescription>
+            {labels.isPending
+              ? "Gerando as etiquetas. O arquivo baixa sozinho quando terminar."
+              : "Escolha a impressora. Ela fica guardada para a próxima vez."}
+          </DialogDescription>
         </DialogHeader>
-        <OptionCards
-          legend="Qual impressora você usa?"
-          name="label-printer"
-          options={PRINTER_OPTIONS}
-          value={format}
-          onChange={setFormat}
-        />
-        {format === "pdf" ? (
-          <OptionCards
-            legend="Como juntar as etiquetas?"
-            name="label-layout"
-            options={LAYOUT_OPTIONS}
-            value={layout}
-            onChange={setLayout}
-          />
-        ) : null}
-        <ShopeeNote format={format} shopeeCount={shopeeCount} />
+        {labels.isPending ? null : (
+          <>
+            <OptionCards
+              legend="Qual impressora você usa?"
+              name="label-printer"
+              options={PRINTER_OPTIONS}
+              value={format}
+              onChange={setFormat}
+            />
+            <ShopeeNote format={format} shopeeCount={shopeeCount} />
+          </>
+        )}
         <PrintProgress labels={labels} />
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
@@ -198,7 +190,10 @@ export function PrintLabelsDialog({
           </Button>
           <Button
             disabled={labels.isPending || nothingToPrint}
-            onClick={() => onPrint({ format, layout })}
+            onClick={() => {
+              saveLabelPrinter(browserStorage(), format);
+              onPrint({ format });
+            }}
           >
             {labels.isPending ? "Gerando as etiquetas…" : title}
           </Button>

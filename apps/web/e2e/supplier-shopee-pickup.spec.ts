@@ -1,4 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { PDFDocument } from "@cantoo/pdf-lib";
 import { expect, type Page, test } from "@playwright/test";
 import {
   orderItems,
@@ -15,7 +17,6 @@ import { e2eDatabase } from "./database";
 import { gotoHydrated } from "./helpers";
 import { tokenCipher } from "./marketplaces.server";
 import {
-  E2E_SHOPEE_CARRIER,
   E2E_SHOPEE_DROPOFF_PREFIX,
   E2E_SHOPEE_NO_PICKUP_PREFIX,
   E2E_SHOPEE_ORDER_PREFIX,
@@ -24,6 +25,10 @@ import {
   E2E_SHOPEE_SUPPLIER_ADDRESS,
 } from "./shopee.fixture";
 import { giveTestBrand, supplierAccounts } from "./supplier-accounts";
+
+async function pdfPageCount(path: string): Promise<number> {
+  return (await PDFDocument.load(await readFile(path))).getPageCount();
+}
 
 const database = e2eDatabase();
 const accounts = supplierAccounts(database);
@@ -241,24 +246,22 @@ test("o fornecedor imprime juntas as etiquetas da Shopee, gera de novo a que dem
   await page.getByRole("button", { name: "Imprimir etiquetas (3)" }).click();
   const printDialog = page.getByRole("dialog");
   await expect(printDialog.getByText("ficam como “pronto para envio” na Shopee")).toBeVisible();
-  await printDialog.getByRole("radio", { name: /Um arquivo por transportadora/ }).check();
+  const firstFile = page.waitForEvent("download");
   await printDialog.getByRole("button", { name: "Imprimir 3 etiquetas" }).click();
 
   await expect(page.getByText("1 etiqueta pronta, 2 não vieram")).toBeVisible();
   await expect(page.getByText(`Pedido ${pickup}:`)).toBeVisible();
   await expect(page.getByText("abra o pedido para confirmar a coleta")).toBeVisible();
-  const pdf = page.getByRole("link", { name: `Abrir etiquetas · ${E2E_SHOPEE_CARRIER} (1)` });
-  await expect(pdf).toHaveAttribute("href", /^blob:/);
-  const labels = await pdf.evaluate(async (link: HTMLAnchorElement) => {
-    const response = await fetch(link.href);
-    return await response.text();
-  });
-  expect(labels).toContain(`Etiqueta Shopee ${dropOff}`);
+  // The file saves on its own: the picking list, then the one label that came.
+  const first = await firstFile;
+  expect(first.suggestedFilename()).toBe("etiquetas-1-pedido.pdf");
+  expect(await pdfPageCount(await first.path())).toBe(2);
 
   // The label Shopee left processing comes on a new document, without selecting it again.
+  const renewedFile = page.waitForEvent("download");
   await page.getByRole("button", { name: "Gerar de novo a que a Shopee não terminou" }).click();
   await expect(page.getByText("2 etiquetas prontas, 1 não veio")).toBeVisible();
-  await expect(
-    page.getByRole("link", { name: `Abrir as geradas de novo · ${E2E_SHOPEE_CARRIER} (1)` }),
-  ).toHaveAttribute("href", /^blob:/);
+  const renewed = await renewedFile;
+  expect(renewed.suggestedFilename()).toBe("etiquetas-geradas-de-novo-1-pedido.pdf");
+  expect(await pdfPageCount(await renewed.path())).toBe(2);
 });

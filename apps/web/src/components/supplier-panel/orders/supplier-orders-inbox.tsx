@@ -10,7 +10,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { activeOrderFilterCount } from "@/features/supplier-panel/orders/active-filters";
 import type { BatchAcceptReport } from "@/features/supplier-panel/orders/batch-accept";
 import type { BatchLabelsReport } from "@/features/supplier-panel/orders/batch-labels";
-import type { LabelLayout } from "@/features/supplier-panel/orders/label-print-files";
 import {
   shipmentFiltersOf,
   supplierShipmentsQueryOptions,
@@ -102,9 +101,19 @@ type BatchOutcome =
   | {
       kind: "labels";
       rounds: readonly BatchLabelsReport[];
-      layout: LabelLayout;
+      parcels: ReadonlyMap<string, SupplierOrderRow>;
       orderNumbers: ReadonlyMap<string, string>;
     };
+
+/** A batch print's outcome, keeping the rows sent so each round's picking list can read them. */
+function labelsOutcome(
+  report: BatchLabelsReport,
+  orderNumbers: ReadonlyMap<string, string>,
+  rows: readonly SupplierOrderRow[],
+): BatchOutcome {
+  const parcels = new Map(rows.map((row) => [row.id, row]));
+  return { kind: "labels", rounds: [report], parcels, orderNumbers };
+}
 
 /** What the last batch did, above the list until it is closed. */
 function BatchOutcomeAlert({
@@ -125,7 +134,7 @@ function BatchOutcomeAlert({
       <BatchLabelsResult
         supplierId={supplierId}
         rounds={outcome.rounds}
-        layout={outcome.layout}
+        parcels={outcome.parcels}
         orderNumbers={outcome.orderNumbers}
         onRenewed={(report) => onChange({ ...outcome, rounds: [...outcome.rounds, report] })}
         onDismiss={onDismiss}
@@ -195,8 +204,8 @@ export function SupplierOrdersInbox({
     selection.clear();
     setOutcome(next);
   };
-  const labelsDone: LabelsDone = (report, orderNumbers, choice) =>
-    afterBatch({ kind: "labels", rounds: [report], layout: choice.layout, orderNumbers });
+  const labelsDone: LabelsDone = (report, orderNumbers, rows) =>
+    afterBatch(labelsOutcome(report, orderNumbers, rows));
   const changeSearch = (patch: Partial<SupplierOrdersUrlSearch>) => {
     selection.clear();
     onSearchChange(patch);

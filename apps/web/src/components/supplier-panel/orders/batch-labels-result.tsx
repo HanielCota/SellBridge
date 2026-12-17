@@ -10,12 +10,13 @@ import type {
   LabelItemResult,
 } from "@/features/supplier-panel/orders/batch-labels";
 import {
-  type LabelLayout,
   type PdfGroup,
-  pdfGroups,
+  pdfGroup,
   stillPreparingShipments,
 } from "@/features/supplier-panel/orders/label-print-files";
 import { mergeLabelPdfs } from "@/features/supplier-panel/orders/merge-label-pdfs";
+import { type PickingParcel, pickingList } from "@/features/supplier-panel/orders/picking-list";
+import { loadProductPhotos } from "@/features/supplier-panel/orders/product-photos";
 import { useBatchLabels } from "@/features/supplier-panel/orders/use-order-actions";
 import { errorMessage } from "@/lib/errors";
 
@@ -57,99 +58,140 @@ function ZplFileButton({ file }: { file: LabelFile }) {
   );
 }
 
-type PdfLink = { group: PdfGroup; url: string | null };
+/** "etiquetas-12-pedidos.pdf": the count in the name, so two batches of a day never mix up. */
+export function labelPdfFileName(labelCount: number, renewed: boolean): string {
+  const what = labelCount === 1 ? "1-pedido" : `${labelCount}-pedidos`;
+  return renewed ? `etiquetas-geradas-de-novo-${what}.pdf` : `etiquetas-${what}.pdf`;
+}
 
-/** Each group merged into one PDF in the browser, its link freed when the result closes. */
-function usePdfLinks(files: readonly LabelFile[], layout: LabelLayout): PdfLink[] {
-  const [links, setLinks] = useState<PdfLink[]>(() =>
-    pdfGroups(files, layout).map((group) => ({ group, url: null })),
-  );
+function saveFile(url: string, fileName: string): void {
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  link.click();
+}
+
+type PdfState = { kind: "building" } | { kind: "ready"; url: string } | { kind: "failed" };
+
+/**
+ * The round's labels as one A4 PDF, built in the browser (picking list first, then each label on
+ * its own sheet) and saved as soon as it is ready, without a click. The link stays to save it
+ * again, and is freed when the result closes.
+ */
+function useLabelPdf(input: {
+  group: PdfGroup;
+  parcels: readonly PickingParcel[];
+  fileName: string;
+}): PdfState {
+  const [state, setState] = useState<PdfState>({ kind: "building" });
+  const { group, parcels, fileName } = input;
   useEffect(() => {
-    const groups = pdfGroups(files, layout);
-    const urls: string[] = [];
     let cancelled = false;
-    const merge = async () => {
+    let url: string | null = null;
+    const build = async () => {
       try {
-        for (const group of groups) {
-          const bytes = await mergeLabelPdfs(group.files);
-          if (cancelled) {
-            return;
-          }
-          urls.push(URL.createObjectURL(new Blob([bytes], { type: "application/pdf" })));
-          setLinks(groups.map((each, index) => ({ group: each, url: urls[index] ?? null })));
+        const picking = pickingList(parcels);
+        const photos = await loadProductPhotos(picking.lines.map((line) => line.imageUrl));
+        const bytes = await mergeLabelPdfs({ files: group.files, picking, photos });
+        if (cancelled) {
+          return;
         }
+        url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
+        setState({ kind: "ready", url });
+        saveFile(url, fileName);
       } catch {
         // A file the browser cannot read is the one thing that fails here: the supplier is told.
-        toast.error("Não foi possível juntar as etiquetas. Imprima de novo.", {
+        if (cancelled) {
+          return;
+        }
+        setState({ kind: "failed" });
+        toast.error("Não foi possível montar o arquivo das etiquetas. Imprima de novo.", {
           id: "action-error",
         });
       }
     };
-    void merge();
+    void build();
     return () => {
       cancelled = true;
-      for (const url of urls) {
+      if (url !== null) {
         URL.revokeObjectURL(url);
       }
     };
-  }, [files, layout]);
-  return links;
+  }, [group, parcels, fileName]);
+  return state;
 }
 
-/** "Abrir as 126 etiquetas", or "Abrir etiquetas · Correios (26)" when each carrier has its own. */
-function pdfLinkName(group: PdfGroup, renewed: boolean): string {
-  const count = group.labelCount;
-  if (group.carrier === null && renewed) {
-    return `Abrir as geradas de novo (${count})`;
-  }
-  if (group.carrier === null) {
-    return count === 1 ? "Abrir a etiqueta" : `Abrir as ${count} etiquetas`;
-  }
-  const what = renewed ? "Abrir as geradas de novo" : "Abrir etiquetas";
-  return `${what} · ${group.carrier} (${count})`;
-}
-
-function PdfFileLink({ link, renewed }: { link: PdfLink; renewed: boolean }) {
-  const name = pdfLinkName(link.group, renewed);
-  if (link.url === null) {
+function PdfFileButton({
+  group,
+  parcels,
+  renewed,
+}: {
+  group: PdfGroup;
+  parcels: readonly PickingParcel[];
+  renewed: boolean;
+}) {
+  const fileName = labelPdfFileName(group.labelCount, renewed);
+  const state = useLabelPdf({ group, parcels, fileName });
+  if (state.kind === "building") {
     return (
       <Button size="sm" disabled>
-        Juntando as etiquetas…
+        Montando o arquivo das etiquetas…
       </Button>
     );
   }
+  if (state.kind === "failed") {
+    return null;
+  }
   return (
-    <Button asChild size="sm">
-      <a href={link.url} target="_blank" rel="noopener noreferrer">
-        {name}
-      </a>
+    <Button size="sm" variant="outline" onClick={() => saveFile(state.url, fileName)}>
+      Baixar o arquivo de novo
     </Button>
   );
 }
 
-/** One round's files: the PDFs to open, the ZPLs to save, with how to print the ZPL. */
+/** The round's printed parcels, the ones its labels are of, in the order they were printed. */
+function printedParcels(
+  round: BatchLabelsReport,
+  parcels: ReadonlyMap<string, PickingParcel>,
+): PickingParcel[] {
+  return round.results.flatMap((result) => {
+    const parcel = result.printed ? parcels.get(result.shipmentId) : undefined;
+    return parcel === undefined ? [] : [parcel];
+  });
+}
+
+/** One round's files: the PDF saved on its own, the ZPLs to save, with how to print the ZPL. */
 function LabelFiles({
-  files,
-  layout,
+  round,
+  parcels,
   renewed,
 }: {
-  files: readonly LabelFile[];
-  layout: LabelLayout;
+  round: BatchLabelsReport;
+  parcels: ReadonlyMap<string, PickingParcel>;
   renewed: boolean;
 }) {
-  const pdfLinks = usePdfLinks(files, layout);
+  const { files } = round;
+  // The round never changes: its file is built once, so it is saved once.
+  const [group] = useState(() => pdfGroup(files));
+  const [printed] = useState(() => printedParcels(round, parcels));
   const zplFiles = files.filter((file) => file.format === "zpl");
   if (files.length === 0) {
     return null;
   }
   return (
     <>
+      {group === null ? null : (
+        <p>
+          O arquivo baixa sozinho: primeiro a lista de separação, depois uma etiqueta por folha, na
+          ordem da lista.
+        </p>
+      )}
       <ul className="flex flex-wrap gap-2">
-        {pdfLinks.map((link) => (
-          <li key={link.group.carrier ?? "all"}>
-            <PdfFileLink link={link} renewed={renewed} />
+        {group === null ? null : (
+          <li>
+            <PdfFileButton group={group} parcels={printed} renewed={renewed} />
           </li>
-        ))}
+        )}
         {/* One file per store, in a fixed order: the position keeps two equal names apart. */}
         {zplFiles.map((file, position) => (
           <li key={`${position}-${file.storeName}`}>
@@ -235,21 +277,22 @@ function FailureList({
 }
 
 /**
- * After a batch print: the PDFs to open (one, or one per carrier) and the ZPLs to save; for each
- * order whose label did not come, the reason; and, when Shopee was still making some, a button
- * that asks for those again. Each round of "make again" adds its own files.
+ * After a batch print: the PDF, saved on its own, and the ZPLs to save; for each order whose
+ * label did not come, the reason; and, when Shopee was still making some, a button that asks for
+ * those again. Each round of "make again" adds its own file.
  */
 export function BatchLabelsResult({
   supplierId,
   rounds,
-  layout,
+  parcels,
   orderNumbers,
   onRenewed,
   onDismiss,
 }: {
   supplierId: string;
   rounds: readonly BatchLabelsReport[];
-  layout: LabelLayout;
+  /** The parcels sent to print, by id: the picking list of each round reads the printed ones. */
+  parcels: ReadonlyMap<string, PickingParcel>;
   orderNumbers: ReadonlyMap<string, string>;
   onRenewed: (report: BatchLabelsReport) => void;
   onDismiss: () => void;
@@ -271,7 +314,7 @@ export function BatchLabelsResult({
         <AlertDescription className="space-y-3">
           {rounds.map((round, index) => (
             // Rounds only grow at the end, so the position names each one for good.
-            <LabelFiles key={index} files={round.files} layout={layout} renewed={index > 0} />
+            <LabelFiles key={index} round={round} parcels={parcels} renewed={index > 0} />
           ))}
           <FailureList failures={failures} orderNumbers={orderNumbers} />
           <div className="flex flex-wrap gap-2">
