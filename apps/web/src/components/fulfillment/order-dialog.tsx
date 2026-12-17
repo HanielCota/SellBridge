@@ -16,6 +16,10 @@ import { Input } from "@/components/ui/input";
 import { fulfillmentQueryOptions } from "@/features/fulfillment/fulfillment.queries";
 import { isShippingBlocked } from "@/features/fulfillment/shipping-block";
 import {
+  shopeeLabelMaker,
+  SUPPLIER_MAKES_LABEL_MESSAGE,
+} from "@/features/fulfillment/shopee-label-maker";
+import {
   forwardOrderFn,
   restartOwnShipmentFn,
   revokeSupplierLinkFn,
@@ -304,6 +308,17 @@ function LabelLink({ orderId }: { orderId: string }) {
   );
 }
 
+function ShopeeLabelTool({ detail }: { detail: Detail }) {
+  const maker = shopeeLabelMaker(detail);
+  if (maker === "reseller") {
+    return <ShopeeLabelForm orderId={detail.order.id} />;
+  }
+  if (maker === "supplier") {
+    return <p className="text-sm text-muted-foreground">{SUPPLIER_MAKES_LABEL_MESSAGE}</p>;
+  }
+  return null;
+}
+
 function ShopeeLabelForm({ orderId }: { orderId: string }) {
   const withProfile = useTabProfileLink();
   const hintId = useId();
@@ -532,7 +547,7 @@ function MarketplaceTools({
   }
 
   if (detail.order.marketplace === "shopee") {
-    return <ShopeeLabelForm orderId={detail.order.id} />;
+    return <ShopeeLabelTool detail={detail} />;
   }
 
   // TikTok Shop's tracking is not read yet; its label is.

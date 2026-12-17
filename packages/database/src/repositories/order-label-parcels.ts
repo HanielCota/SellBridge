@@ -1,6 +1,6 @@
 import { and, count, eq, type SQL } from "drizzle-orm";
 import type { Database } from "../client.ts";
-import { orders, orderShipments } from "../schema/index.ts";
+import { orders, orderShipments, suppliers as supplierTable } from "../schema/index.ts";
 
 /** Who would ship on one order's marketplace label. */
 export interface OrderLabelParcels {
@@ -49,4 +49,28 @@ export async function findOrderLabelParcels(
     parcelCount: own[0]?.parcels ?? 0,
     supplierIds: suppliers.map((row) => row.supplierId),
   };
+}
+
+/**
+ * Whether a supplier ships a parcel of this order. The supplier then issues the marketplace
+ * label from its own panel, and the reseller does not.
+ */
+export async function orderHasSupplierParcel(
+  database: Database,
+  tenantId: string,
+  orderId: string,
+): Promise<boolean> {
+  const [row] = await database
+    .select({ id: orderShipments.id })
+    .from(orderShipments)
+    .innerJoin(supplierTable, eq(supplierTable.id, orderShipments.supplierId))
+    .where(
+      and(
+        eq(orderShipments.tenantId, tenantId),
+        eq(orderShipments.orderId, orderId),
+        eq(supplierTable.catalogKind, "supplier"),
+      ),
+    )
+    .limit(1);
+  return row !== undefined;
 }

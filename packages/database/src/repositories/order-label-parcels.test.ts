@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { orderItems, orders } from "../schema/index.ts";
+import { eq } from "drizzle-orm";
+import { orderItems, orders, suppliers } from "../schema/index.ts";
 import {
   createTestDatabase,
   createTestSupplierProduct,
@@ -9,13 +10,14 @@ import {
   testStoreInput,
 } from "../testing/fixtures.ts";
 import { forwardOrder } from "./fulfillment.ts";
-import { findOrderLabelParcels } from "./order-label-parcels.ts";
+import { findOrderLabelParcels, orderHasSupplierParcel } from "./order-label-parcels.ts";
 import { upsertStoreConnection } from "./stores.ts";
 
 const database = createTestDatabase();
 let tenants: Awaited<ReturnType<typeof createTestTenantPair>>;
 let supplier: Awaited<ReturnType<typeof createTestSupplierProduct>>;
 let otherSupplier: Awaited<ReturnType<typeof createTestSupplierProduct>>;
+let ownSource: Awaited<ReturnType<typeof createTestSupplierProduct>>;
 let storeId = "";
 
 /** A forwarded Mercado Livre order with one line per product, in the given cart. */
@@ -66,6 +68,16 @@ beforeAll(async () => {
     costCents: 1000,
     suggestedPriceCents: 5000,
   });
+  ownSource = await createTestSupplierProduct(database, {
+    sku: `LABEL-${randomUUID().slice(0, 6)}`,
+    title: "Boné",
+    costCents: 1000,
+    suggestedPriceCents: 5000,
+  });
+  await database
+    .update(suppliers)
+    .set({ catalogKind: "seller", ownerTenantId: tenants.tenantA })
+    .where(eq(suppliers.id, ownSource.supplierId));
   storeId = (
     await upsertStoreConnection(database, {
       ...testStoreInput(tenants.tenantA, randomUUID()),
@@ -78,6 +90,7 @@ afterAll(async () => {
   await tenants.cleanup();
   await supplier.cleanup();
   await otherSupplier.cleanup();
+  await ownSource.cleanup();
   await database.$client.end();
 });
 
@@ -121,5 +134,39 @@ describe("findOrderLabelParcels", () => {
     const parcels = await findOrderLabelParcels(database, tenants.tenantB, orderId);
 
     expect(parcels).toEqual({ parcelCount: 0, supplierIds: [] });
+  });
+});
+
+describe("orderHasSupplierParcel", () => {
+  it("is true when a supplier ships a parcel of the order", async () => {
+    const orderId = await forwardedOrder([supplier.productId]);
+
+    const result = await orderHasSupplierParcel(database, tenants.tenantA, orderId);
+
+    expect(result).toBe(true);
+  });
+
+  it("is false when the reseller ships every parcel themselves", async () => {
+    const orderId = await forwardedOrder([ownSource.productId]);
+
+    const result = await orderHasSupplierParcel(database, tenants.tenantA, orderId);
+
+    expect(result).toBe(false);
+  });
+
+  it("is true for an order with the reseller's own parcel and a supplier's", async () => {
+    const orderId = await forwardedOrder([ownSource.productId, supplier.productId]);
+
+    const result = await orderHasSupplierParcel(database, tenants.tenantA, orderId);
+
+    expect(result).toBe(true);
+  });
+
+  it("is false for another tenant's order", async () => {
+    const orderId = await forwardedOrder([supplier.productId]);
+
+    const result = await orderHasSupplierParcel(database, tenants.tenantB, orderId);
+
+    expect(result).toBe(false);
   });
 });
