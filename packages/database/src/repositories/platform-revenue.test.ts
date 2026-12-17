@@ -58,6 +58,7 @@ function charge(overrides: Partial<PlanChargeRow>): PlanChargeRow {
     tenantId: paying,
     status: "RECEIVED",
     valueCents: 4990,
+    netValueCents: null,
     dueDate: "2031-03-05",
     paidOn: "2031-03-04",
     readAt: NOW,
@@ -130,6 +131,20 @@ describe("platform revenue", () => {
     const revenue = await sumPlanRevenue(database, MARCH_2031);
 
     expect(revenue).toEqual({ receivedCents: 4990, chargeCount: 1 });
+  });
+
+  it("sums what reached the account, and the charged value when Asaas did not say", async () => {
+    await savePlanCharges(database, [
+      charge({ valueCents: 4990, netValueCents: 4891, paidOn: "2031-05-04" }),
+      charge({ valueCents: 9700, netValueCents: null, paidOn: "2031-05-05" }),
+    ]);
+
+    const revenue = await sumPlanRevenue(database, {
+      fromDate: "2031-05-01",
+      toDate: "2031-05-31",
+    });
+
+    expect(revenue).toEqual({ receivedCents: 14_591, chargeCount: 2 });
   });
 
   it("counts the accounts whose first fee was paid in the days", async () => {

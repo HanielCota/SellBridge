@@ -45,6 +45,8 @@ export const asaasSubscriptionChargeSchema = z.object({
   subscription: z.string().nullish(),
   status: z.string(),
   value: z.number(),
+  /** What reaches the account once Asaas keeps its part; absent on some old answers. */
+  netValue: z.number().nullish(),
   billingType: z.string().nullish(),
   /** `YYYY-MM-DD`. */
   dueDate: z.string(),

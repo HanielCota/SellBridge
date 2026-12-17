@@ -50,6 +50,7 @@ export interface PlanChargeRow {
   tenantId: string;
   status: string;
   valueCents: number;
+  netValueCents: number | null;
   dueDate: string;
   paidOn: string | null;
   readAt: Date;
@@ -72,6 +73,7 @@ export async function savePlanCharges(
         tenantId: sql`excluded.tenant_id`,
         status: sql`excluded.status`,
         valueCents: sql`excluded.value_cents`,
+        netValueCents: sql`excluded.net_value_cents`,
         dueDate: sql`excluded.due_date`,
         paidOn: sql`excluded.paid_on`,
         readAt: sql`excluded.read_at`,
@@ -79,10 +81,16 @@ export async function savePlanCharges(
     });
 }
 
-/** What the plans brought in during the days, by the day each charge was paid. */
+/**
+ * What the plans put in SellBridge's account during the days, by the day each charge was paid.
+ * A charge read before Asaas said what it kept counts at its charged value.
+ */
 export async function sumPlanRevenue(database: Database, range: DayRange) {
   const [row] = await database
-    .select({ receivedCents: sum(planCharges.valueCents), chargeCount: count() })
+    .select({
+      receivedCents: sum(sql`coalesce(${planCharges.netValueCents}, ${planCharges.valueCents})`),
+      chargeCount: count(),
+    })
     .from(planCharges)
     .where(and(gte(planCharges.paidOn, range.fromDate), lte(planCharges.paidOn, range.toDate)));
   return {
