@@ -38,7 +38,7 @@ const PRINTER_OPTIONS: readonly Option<LabelFormat>[] = [
   {
     value: "pdf",
     title: "Impressora comum",
-    detail: "PDF em folha A4: lista de separação e uma etiqueta por folha",
+    detail: "PDF em folha A4 com lista de separação e etiquetas",
   },
   { value: "zpl", title: "Impressora Zebra", detail: "Etiqueta térmica, arquivo ZPL" },
 ];

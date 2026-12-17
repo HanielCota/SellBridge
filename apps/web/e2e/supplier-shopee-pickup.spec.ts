@@ -228,12 +228,14 @@ test("sem o endereço do fornecedor na Shopee, nenhuma coleta é agendada e o av
 test("o fornecedor imprime juntas as etiquetas da Shopee, gera de novo a que demorou, e a que pede coleta fica de fora com o motivo", async ({
   page,
 }) => {
-  const [dropOff, pickup, slow] = await supplierWithSales(page, [
+  const [dropOff, pickup, slow, nextDropOff, lastDropOff] = await supplierWithSales(page, [
     E2E_SHOPEE_DROPOFF_PREFIX,
     E2E_SHOPEE_ORDER_PREFIX,
     E2E_SHOPEE_SLOW_DOCUMENT_PREFIX,
+    E2E_SHOPEE_DROPOFF_PREFIX,
+    E2E_SHOPEE_DROPOFF_PREFIX,
   ]);
-  if (dropOff === undefined || pickup === undefined || slow === undefined) {
+  if ([dropOff, pickup, slow, nextDropOff, lastDropOff].some((order) => order === undefined)) {
     throw new Error("Sales missing");
   }
 
@@ -264,4 +266,18 @@ test("o fornecedor imprime juntas as etiquetas da Shopee, gera de novo a que dem
   const renewed = await renewedFile;
   expect(renewed.suggestedFilename()).toBe("etiquetas-geradas-de-novo-1-pedido.pdf");
   expect(await pdfPageCount(await renewed.path())).toBe(2);
+
+  // Starting a new batch replaces the previous result even if it is still open.
+  for (const orderNumber of [nextDropOff, lastDropOff]) {
+    await page
+      .getByRole("checkbox", { name: `Selecionar pedido ${orderNumber}` })
+      .filter({ visible: true })
+      .check();
+  }
+  await page.getByRole("button", { name: "Imprimir etiquetas (2)" }).click();
+  const nextFile = page.waitForEvent("download", { timeout: 15_000 });
+  await printDialog.getByRole("button", { name: "Imprimir 2 etiquetas" }).click();
+  const next = await nextFile;
+  expect(next.suggestedFilename()).toBe("etiquetas-2-pedidos.pdf");
+  expect(await pdfPageCount(await next.path())).toBe(3);
 });
