@@ -188,8 +188,8 @@ function LabelFiles({
     <>
       {group === null ? null : (
         <p>
-          O arquivo baixa sozinho: primeiro a lista de separação, depois uma etiqueta por folha, na
-          ordem da lista.
+          O arquivo baixa sozinho com a lista de separação, seguida das etiquetas agrupadas por
+          transportadora.
         </p>
       )}
       <ul className="flex flex-wrap gap-2">

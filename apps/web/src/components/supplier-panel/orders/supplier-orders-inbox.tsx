@@ -2,7 +2,7 @@ import { CheckCircleIcon, LayersIcon, MagniferIcon } from "@/components/icons/so
 import type { SupplierOrdersUrlSearch } from "@sellbridge/shared/supplier-panel-orders-schema";
 import type { SupplierOrderTab } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { keepPreviousData, type UseQueryResult, useQuery } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
@@ -100,6 +100,7 @@ type BatchOutcome =
   | { kind: "accept"; report: BatchAcceptReport; orderNumbers: ReadonlyMap<string, string> }
   | {
       kind: "labels";
+      batchId: string;
       rounds: readonly BatchLabelsReport[];
       parcels: ReadonlyMap<string, SupplierOrderRow>;
       orderNumbers: ReadonlyMap<string, string>;
@@ -112,7 +113,7 @@ function labelsOutcome(
   rows: readonly SupplierOrderRow[],
 ): BatchOutcome {
   const parcels = new Map(rows.map((row) => [row.id, row]));
-  return { kind: "labels", rounds: [report], parcels, orderNumbers };
+  return { kind: "labels", batchId: crypto.randomUUID(), rounds: [report], parcels, orderNumbers };
 }
 
 /** What the last batch did, above the list until it is closed. */
@@ -123,7 +124,7 @@ function BatchOutcomeAlert({
 }: {
   supplierId: string;
   outcome: BatchOutcome | null;
-  onChange: (outcome: BatchOutcome | null) => void;
+  onChange: Dispatch<SetStateAction<BatchOutcome | null>>;
 }) {
   const onDismiss = () => onChange(null);
   if (outcome === null) {
@@ -132,11 +133,19 @@ function BatchOutcomeAlert({
   if (outcome.kind === "labels") {
     return (
       <BatchLabelsResult
+        key={outcome.batchId}
         supplierId={supplierId}
         rounds={outcome.rounds}
         parcels={outcome.parcels}
         orderNumbers={outcome.orderNumbers}
-        onRenewed={(report) => onChange({ ...outcome, rounds: [...outcome.rounds, report] })}
+        onRenewed={(report) =>
+          onChange((current) => {
+            if (current?.kind !== "labels" || current.batchId !== outcome.batchId) {
+              return current;
+            }
+            return { ...current, rounds: [...current.rounds, report] };
+          })
+        }
         onDismiss={onDismiss}
       />
     );

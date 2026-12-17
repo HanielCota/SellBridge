@@ -1,4 +1,4 @@
 {
   "date": "2026-12-17",
-  "text": "As etiquetas em lote agora baixam num PDF só: primeiro a lista de separação, com foto e caixinha para marcar, depois uma etiqueta por folha na ordem da lista. Na Shopee, a declaração vem na folha seguinte. A impressora escolhida fica guardada."
+  "text": "A impressão em lote agora baixa um PDF com a lista de separação, com foto e caixinha para marcar, seguida das etiquetas agrupadas por transportadora. Quando o formato da Shopee é reconhecido, o PDF põe cada etiqueta em uma folha e insere a declaração correspondente logo depois, quando disponível. A impressora escolhida fica guardada."
 }
