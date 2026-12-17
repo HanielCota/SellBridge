@@ -81,6 +81,7 @@ import { MercadoPagoError } from "@sellbridge/payments/mercado-pago";
 import {
   loadResellerSupplierPayment,
   startSupplierCheckout,
+  resellerPaymentDueParcels,
   supplierPaymentBadges,
 } from "./supplier-payments.server";
 import { showsProtectionSeal } from "./protection-seal";
@@ -634,5 +635,47 @@ describe("supplierPaymentBadges, the supplier's own list", () => {
     });
 
     expect(badges.get(SHIPMENT_ID)?.kind).toBe("paid");
+  });
+});
+
+describe("resellerPaymentDueParcels, the reseller's orders list", () => {
+  const parcel = {
+    id: SHIPMENT_ID,
+    supplierId: "supplier-1",
+    catalogKind: "supplier",
+    shipmentStatus: "accepted",
+    orderStatus: "paid",
+    hasPayableAmount: true,
+  } as const;
+
+  it("marks a buyer-paid order whose supplier was not paid yet", async () => {
+    mocks.summaries.mockResolvedValue(new Map());
+
+    const due = await resellerPaymentDueParcels([parcel]);
+
+    expect(due.has(SHIPMENT_ID)).toBe(true);
+  });
+
+  it("leaves a parcel whose supplier the reseller already paid", async () => {
+    mocks.summaries.mockResolvedValue(paidSummary("accepted"));
+
+    const due = await resellerPaymentDueParcels([parcel]);
+
+    expect(due.has(SHIPMENT_ID)).toBe(false);
+  });
+
+  it("does not prompt for a parcel with no amount to pay", async () => {
+    mocks.summaries.mockResolvedValue(new Map());
+    const zero = { ...parcel, hasPayableAmount: false };
+
+    expect((await resellerPaymentDueParcels([zero])).size).toBe(0);
+    expect(mocks.summaries).not.toHaveBeenCalled();
+  });
+
+  it("reads nothing when the page has only the reseller's own stock", async () => {
+    const due = await resellerPaymentDueParcels([{ ...parcel, catalogKind: "seller" }]);
+
+    expect(due.size).toBe(0);
+    expect(mocks.summaries).not.toHaveBeenCalled();
   });
 });

@@ -109,6 +109,14 @@ async function operationalShipments(database: Database, tenantId: string, ids: s
         .select({
           id: orderShipments.id,
           orderId: orderShipments.orderId,
+          supplierId: orderShipments.supplierId,
+          // Use the parcel quantities and persisted order costs, just as checkout does.
+          hasPayableAmount: sql<boolean>`(
+            select coalesce(sum(${orderItems.unitCostCents}::bigint * (entry.item->>'quantity')::bigint), 0) > 0
+            from jsonb_array_elements(${orderShipments.items}) as entry(item)
+            join ${orderItems} on ${orderItems.id}::text = entry.item->>'orderItemId'
+              and ${orderItems.orderId} = ${orderShipments.orderId}
+          )`,
           supplierName: suppliers.name,
           catalogKind: suppliers.catalogKind,
           trackingCode: orderShipments.trackingCode,
