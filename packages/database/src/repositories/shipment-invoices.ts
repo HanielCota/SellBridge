@@ -17,7 +17,7 @@ import {
   type ResellerRegistration,
 } from "@sellbridge/shared/supplier-invoice";
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
-import { and, asc, eq, inArray, isNull, lte, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, lte, sql, type AnyColumn } from "drizzle-orm";
 import type { Database, DatabaseExecutor } from "../client.ts";
 import {
   orderItems,
@@ -566,8 +566,21 @@ export async function findSupplierShipmentInvoice(
 }
 
 /**
+ * What the supplier reads when the job could not tell whether Bling already holds this order's
+ * note. Their "Tentar de novo" after it means they checked: the job then issues without looking.
+ */
+export const ERP_NOTE_UNCONFIRMED_PROBLEM =
+  "Não conseguimos conferir no seu Bling se a nota deste pedido já saiu. Confira no Bling e, se não saiu, toque em Tentar de novo.";
+
+function keptUnlessDirect(column: AnyColumn) {
+  return sql`case when ${shipmentInvoices.kind} = 'direct' then null else ${column} end`;
+}
+
+/**
  * Sends a stopped note back to the job, after the supplier fixed what its problem said. Only a
- * note in "attention" goes back; another supplier's parcel is "not found".
+ * note in "attention" goes back; another supplier's parcel is "not found". A direct note forgets
+ * the Bling ids it saved, so a draft made out to someone else (or deleted in Bling) is not reused;
+ * the job finds the order and note of the parcel in Bling again.
  *
  * @throws {AppError} NOT_FOUND when the parcel has no note of this supplier; CONFLICT when the
  * note is not stopped.
@@ -578,7 +591,16 @@ export async function retrySupplierShipmentInvoice(
 ): Promise<void> {
   const updated = await database
     .update(shipmentInvoices)
-    .set({ status: "queued", problem: null, attempts: 0, nextAttemptAt: new Date() })
+    .set({
+      status: "queued",
+      problem: null,
+      attempts: 0,
+      nextAttemptAt: new Date(),
+      erpContactId: keptUnlessDirect(shipmentInvoices.erpContactId),
+      erpOrderId: keptUnlessDirect(shipmentInvoices.erpOrderId),
+      erpInvoiceId: keptUnlessDirect(shipmentInvoices.erpInvoiceId),
+      checkErpBeforeIssuing: sql`case when ${shipmentInvoices.problem} = ${ERP_NOTE_UNCONFIRMED_PROBLEM} then false else ${shipmentInvoices.checkErpBeforeIssuing} end`,
+    })
     .where(
       and(
         eq(shipmentInvoices.shipmentId, input.shipmentId),
@@ -610,7 +632,7 @@ export async function setErpInvoicing(
 ): Promise<boolean> {
   if (!input.enabled && (await isOnBehalfSupplier(database, input.supplierId))) {
     throw conflictError(
-      "Na venda à ordem as notas saem sempre pelo seu Bling. Para parar, escolha “Direto para o cliente” em Marca e salve.",
+      "Na venda à ordem as notas saem sempre pelo seu Bling. Para parar, escolha “No nome do revendedor” em Marca e salve.",
     );
   }
   const updated = await database

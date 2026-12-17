@@ -47,11 +47,11 @@ interface RoleText {
 const ROLE_TEXTS: Record<ResellerNoteRole, RoleText> = {
   direct: {
     title: "Nota fiscal",
-    recipient: "Comprador do pedido",
+    recipient: "Você",
     coming:
-      "O fornecedor está emitindo a nota deste pacote, direto para o comprador. Quando ela sair, aparece aqui e chega no seu e-mail com o XML e o DANFE.",
+      "O fornecedor está emitindo a nota deste pacote, no seu nome. Quando ela sair, aparece aqui e chega no seu e-mail com o XML e o DANFE.",
     about:
-      "O fornecedor emitiu esta nota direto para o comprador. O DANFE é a nota para imprimir; o XML é o arquivo que o contador costuma pedir.",
+      "O fornecedor emitiu esta nota no seu nome, com os dados do seu cadastro. O DANFE é a nota para imprimir; o XML é o arquivo que o contador costuma pedir.",
   },
   remessa: {
     title: "Nota de remessa do fornecedor",
@@ -81,8 +81,7 @@ const ICONS: Record<InvoiceStatus, ReactNode> = {
 
 /** What the reseller reads when a note stopped or was cancelled; the reason stays with the supplier. */
 const STOPPED_TEXT: Record<"attention" | "cancelled", string> = {
-  attention:
-    "A nota deste pacote parou no sistema do fornecedor, que já foi avisado para corrigir. Se demorar, fale com ele.",
+  attention: "A nota deste pacote está esperando o fornecedor. Se demorar, fale com ele.",
   cancelled: "O fornecedor cancelou esta nota no sistema dele.",
 };
 

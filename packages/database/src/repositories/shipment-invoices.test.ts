@@ -12,6 +12,10 @@ import {
 import { createTestDatabase, createTestUsers } from "../testing/fixtures.ts";
 import { createInvoiceScenario } from "../testing/shipment-invoice-fixtures.ts";
 import { invoiceStoppedEvents } from "./notification-invoice-events.ts";
+import {
+  claimHandIssuedErpInvoice,
+  isErpInvoiceTakenByAnotherNote,
+} from "./shipment-invoice-reseller.ts";
 import { invoiceIssuedEvents } from "./notification-order-news-events.ts";
 import {
   findErpConnection,
@@ -28,6 +32,7 @@ import {
   queueNewShipmentInvoices,
   resellerShipmentInvoices,
   retrySupplierShipmentInvoice,
+  ERP_NOTE_UNCONFIRMED_PROBLEM,
   setErpInvoicing,
   whileHoldingShipmentInvoice,
 } from "./shipment-invoices.ts";
@@ -146,6 +151,96 @@ describe("queueNewShipmentInvoices", () => {
   });
 });
 
+/** A queued note of a new supplier that follows this Bling note. */
+async function noteFollowing(erpInvoiceId: number) {
+  const { shipmentId, supplierId } = await scenario();
+  await queueNewShipmentInvoices(database);
+  await database
+    .update(shipmentInvoices)
+    .set({ erpInvoiceId })
+    .where(eq(shipmentInvoices.shipmentId, shipmentId));
+  const invoice = await invoiceOf(shipmentId);
+  return { supplierId, invoiceId: invoice?.id ?? "" };
+}
+
+describe("claimHandIssuedErpInvoice", () => {
+  it("assigns one Bling invoice to one parcel when two distinct parcels claim it together", async () => {
+    const second = await scenario();
+    const first = await scenario();
+    await database
+      .update(orderShipments)
+      .set({ supplierId: first.supplierId })
+      .where(eq(orderShipments.id, second.shipmentId));
+    await queueNewShipmentInvoices(database);
+    const firstNote = await invoiceOf(first.shipmentId);
+    const secondNote = await invoiceOf(second.shipmentId);
+    if (firstNote === undefined || secondNote === undefined) {
+      throw new Error("Test invoice not queued");
+    }
+
+    const checkAt = new Date();
+    const claims = await Promise.all(
+      [firstNote, secondNote].map((note) =>
+        claimHandIssuedErpInvoice(database, {
+          supplierId: first.supplierId,
+          invoiceId: note.id,
+          erpInvoiceId: 778,
+          checkAt,
+        }),
+      ),
+    );
+
+    expect(claims.filter(Boolean)).toHaveLength(1);
+    const firstSaved = await invoiceOf(first.shipmentId);
+    const secondSaved = await invoiceOf(second.shipmentId);
+    expect([firstSaved, secondSaved]).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ erpInvoiceId: 778, status: "sent", nextAttemptAt: checkAt }),
+        expect.objectContaining({ erpInvoiceId: null, status: "queued" }),
+      ]),
+    );
+  });
+});
+
+describe("isErpInvoiceTakenByAnotherNote", () => {
+  it("says another note of the supplier already follows the Bling note", async () => {
+    const { supplierId } = await noteFollowing(778);
+
+    const taken = await isErpInvoiceTakenByAnotherNote(database, {
+      supplierId,
+      erpInvoiceId: 778,
+      exceptInvoiceId: randomUUID(),
+    });
+
+    expect(taken).toBe(true);
+  });
+
+  it("does not count the note asking", async () => {
+    const { supplierId, invoiceId } = await noteFollowing(778);
+
+    const taken = await isErpInvoiceTakenByAnotherNote(database, {
+      supplierId,
+      erpInvoiceId: 778,
+      exceptInvoiceId: invoiceId,
+    });
+
+    expect(taken).toBe(false);
+  });
+
+  it("does not count another supplier's note with the same Bling id", async () => {
+    await noteFollowing(778);
+    const { supplierId } = await scenario();
+
+    const taken = await isErpInvoiceTakenByAnotherNote(database, {
+      supplierId,
+      erpInvoiceId: 778,
+      exceptInvoiceId: randomUUID(),
+    });
+
+    expect(taken).toBe(false);
+  });
+});
+
 describe("setErpInvoicing", () => {
   it("keeps the first date when emission is turned on twice", async () => {
     const first = new Date(Date.now() - 3_600_000);
@@ -256,6 +351,68 @@ describe("retrySupplierShipmentInvoice", () => {
 
     const found = await findSupplierShipmentInvoice(database, { supplierId, shipmentId });
     expect(found).toMatchObject({ status: "queued", problem: null });
+  });
+
+  it("forgets the Bling draft of a direct note, so the job finds the parcel's note again", async () => {
+    const { supplierId, shipmentId } = await scenario();
+    await queueNewShipmentInvoices(database);
+    const invoice = await invoiceOf(shipmentId);
+    await database
+      .update(shipmentInvoices)
+      .set({ erpContactId: 11, erpOrderId: 22, erpInvoiceId: 33 })
+      .where(eq(shipmentInvoices.id, invoice?.id ?? ""));
+    await markShipmentInvoiceAttention(database, {
+      invoiceId: invoice?.id ?? "",
+      problem: "Rascunho no nome de outra pessoa",
+    });
+
+    await retrySupplierShipmentInvoice(database, { supplierId, shipmentId });
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({
+      status: "queued",
+      erpContactId: null,
+      erpOrderId: null,
+      erpInvoiceId: null,
+    });
+  });
+
+  it("issues without looking in Bling again once the supplier checked it by hand", async () => {
+    const { supplierId, shipmentId } = await scenario();
+    await queueNewShipmentInvoices(database);
+    const invoice = await invoiceOf(shipmentId);
+    await database
+      .update(shipmentInvoices)
+      .set({ checkErpBeforeIssuing: true })
+      .where(eq(shipmentInvoices.id, invoice?.id ?? ""));
+    await markShipmentInvoiceAttention(database, {
+      invoiceId: invoice?.id ?? "",
+      problem: ERP_NOTE_UNCONFIRMED_PROBLEM,
+    });
+
+    await retrySupplierShipmentInvoice(database, { supplierId, shipmentId });
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({
+      status: "queued",
+      checkErpBeforeIssuing: false,
+    });
+  });
+
+  it("keeps looking in Bling after a retry for another problem", async () => {
+    const { supplierId, shipmentId } = await scenario();
+    await queueNewShipmentInvoices(database);
+    const invoice = await invoiceOf(shipmentId);
+    await database
+      .update(shipmentInvoices)
+      .set({ checkErpBeforeIssuing: true })
+      .where(eq(shipmentInvoices.id, invoice?.id ?? ""));
+    await markShipmentInvoiceAttention(database, {
+      invoiceId: invoice?.id ?? "",
+      problem: "Você tem no Bling uma nota deste pedido que não foi enviada.",
+    });
+
+    await retrySupplierShipmentInvoice(database, { supplierId, shipmentId });
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ checkErpBeforeIssuing: true });
   });
 
   it("refuses a note that is not stopped", async () => {

@@ -33,7 +33,7 @@ export const supplierKeepDirectInvoice = createServerFn({ method: "POST" })
     const kept = await keepDirectInvoice(database, data.supplierId);
     if (!kept) {
       throw conflictError(
-        "A sua nota não está mais em “Direto para o cliente”. Atualize a página para ver como ela sai agora.",
+        "A sua nota não está mais em “No nome do revendedor”. Atualize a página para ver como ela sai agora.",
       );
     }
     logger.info("supplier_panel.direct_invoice_kept", { supplierId: data.supplierId });

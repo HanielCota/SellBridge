@@ -16,9 +16,11 @@ export {
   type BlingReferencedInvoice,
 } from "./direct-invoices.ts";
 export {
+  BLING_INVOICE_PAGE_SIZE,
   type BlingAddress,
   type BlingInvoice,
   type BlingInvoiceDocumentFormat,
+  type BlingListedInvoice,
   type BlingNewContact,
   type BlingNewSaleOrder,
   type BlingSaleOrderItem,
