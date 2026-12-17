@@ -92,7 +92,7 @@ function StepContent({
       <LabelStep
         orderId={detail.order.id}
         marketplace={marketplace}
-        addressFilled={addressReady(state.address) && recipientReady(state.address)}
+        addressFilled={addressReady(state.address, marketplace) && recipientReady(state.address)}
         lookupNote={state.lookupNote}
         onAddress={state.importAddress}
       />
@@ -111,6 +111,7 @@ function StepContent({
         )}
         <AddressCheck
           address={state.address}
+          marketplace={marketplace}
           errors={state.errors}
           onChange={state.changeField}
           onCepAddress={state.applyCepAddress}
@@ -139,8 +140,10 @@ function ForwardStepFooter({ detail, state }: { detail: Detail; state: ForwardSt
   }
   const blockedHere = state.step === "items" && detailBlockers(detail).length > 0;
   // Before the label is read, importing it is the step's main button.
+  const marketplace = detail.order.marketplace;
   const labelStillMissing =
-    state.step === "label" && !(addressReady(state.address) && recipientReady(state.address));
+    state.step === "label" &&
+    !(addressReady(state.address, marketplace) && recipientReady(state.address));
   return (
     <StepFooter onBack={state.back}>
       {blockedHere ? null : (

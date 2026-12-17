@@ -135,3 +135,16 @@ describe("shownForwardSteps", () => {
     ]);
   });
 });
+
+describe("address without a district", () => {
+  const pickupPoint: DeliveryAddress = { ...COMPLETE, neighborhood: "" };
+
+  it("lets a Shopee order go on without a district", () => {
+    expect(addressReady(pickupPoint, "shopee")).toBe(true);
+    expect(initialForwardStep(forwardSteps("shopee"), pickupPoint, "shopee")).toBe("recipient");
+  });
+
+  it("still asks for the district on other orders", () => {
+    expect(addressReady(pickupPoint, "mercado_livre")).toBe(false);
+  });
+});

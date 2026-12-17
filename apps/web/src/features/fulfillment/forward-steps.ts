@@ -1,5 +1,5 @@
 import { formatCep } from "@sellbridge/shared/billing-address";
-import { deliveryAddressSchema, type DeliveryAddress } from "@sellbridge/shared/schemas";
+import { deliveryAddressSchemaFor, type DeliveryAddress } from "@sellbridge/shared/schemas";
 import { forwardErrorsByField, type ForwardErrors } from "./forward-errors";
 
 export type ForwardStepId = "label" | "recipient" | "address" | "items" | "send";
@@ -69,9 +69,12 @@ const ADDRESS_FIELDS = [
   "state",
 ] as const satisfies readonly (keyof DeliveryAddress)[];
 
-/** The forward schema's problems with the address, one per field. */
-export function addressProblems(address: DeliveryAddress): ForwardErrors {
-  const parsed = deliveryAddressSchema.safeParse(address);
+/** The forward schema's problems with the address, one per field (a Shopee order needs no district). */
+export function addressProblems(
+  address: DeliveryAddress,
+  marketplace: string | null = null,
+): ForwardErrors {
+  const parsed = deliveryAddressSchemaFor(marketplace).safeParse(address);
   return parsed.success ? {} : forwardErrorsByField(parsed.error.issues);
 }
 
@@ -79,8 +82,8 @@ export function recipientReady(address: DeliveryAddress): boolean {
   return addressProblems(address).recipient === undefined;
 }
 
-export function addressReady(address: DeliveryAddress): boolean {
-  const problems = addressProblems(address);
+export function addressReady(address: DeliveryAddress, marketplace: string | null = null): boolean {
+  const problems = addressProblems(address, marketplace);
   return ADDRESS_FIELDS.every((field) => problems[field] === undefined);
 }
 
@@ -91,9 +94,10 @@ export function addressReady(address: DeliveryAddress): boolean {
 export function initialForwardStep(
   steps: readonly ForwardStepId[],
   address: DeliveryAddress,
+  marketplace: string | null = null,
 ): ForwardStepId {
   const first = steps[0] ?? "recipient";
-  if (first === "label" && addressReady(address) && recipientReady(address)) {
+  if (first === "label" && addressReady(address, marketplace) && recipientReady(address)) {
     return "recipient";
   }
   return first;
