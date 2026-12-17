@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   getSupplierShipment,
+  supplierShipsOrder,
   recordLabelsPrinted,
   recordLabelsWaiting,
 } from "@sellbridge/database/repositories";
@@ -10,7 +11,7 @@ import {
   isRetryableError,
   LABEL_NOT_READY_CAUSE,
 } from "@sellbridge/marketplaces";
-import { isAppError, validationError } from "@sellbridge/shared/errors";
+import { conflictError, isAppError, validationError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import {
   type LabelFormat,
@@ -31,6 +32,7 @@ import {
   MAX_LABEL_ATTEMPTS,
 } from "@/features/fulfillment/label-waiting-page";
 import { LABEL_RENEW_FIELD } from "@/features/fulfillment/label-request-fields";
+import { SUPPLIER_MAKES_LABEL_MESSAGE } from "@/features/fulfillment/shopee-label-maker";
 import { slowLabelReport } from "@/features/fulfillment/label-slow-report";
 import { isLabelReaderRequest, labelReaderResponse } from "@/features/fulfillment/label-reader";
 import {
@@ -123,7 +125,12 @@ async function labelRequest(
   }
 
   if (form?.get("solicitar") === "revenda") {
-    return { tenantId: (await requireSellerRequest(request)).tenantId, format, form };
+    const { tenantId } = await requireSellerRequest(request);
+    // Issuing the label can schedule the pickup: on an order a supplier ships, that is the supplier's.
+    if (await supplierShipsOrder(database, tenantId, orderId)) {
+      throw conflictError(SUPPLIER_MAKES_LABEL_MESSAGE);
+    }
+    return { tenantId, format, form };
   }
 
   throw validationError("Abra a etiqueta pelo botão da página do pedido.");

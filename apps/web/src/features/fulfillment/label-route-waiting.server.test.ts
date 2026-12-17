@@ -12,9 +12,11 @@ const mocks = vi.hoisted(() => ({
   recordLabelsWaiting: vi.fn<(...input: unknown[]) => Promise<void>>(),
   shopeePickupStep: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   loadMarketplaceLabel: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  supplierShipsOrder: vi.fn<(...input: unknown[]) => Promise<boolean>>(),
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
   getSupplierShipment: vi.fn<() => Promise<void>>(),
+  supplierShipsOrder: mocks.supplierShipsOrder,
   recordLabelsPrinted: vi.fn<() => Promise<void>>(),
   recordLabelsWaiting: mocks.recordLabelsWaiting,
 }));
@@ -62,6 +64,8 @@ beforeEach(() => {
   mocks.recordLabelsWaiting.mockReset();
   mocks.shopeePickupStep.mockReset();
   mocks.loadMarketplaceLabel.mockReset();
+  mocks.supplierShipsOrder.mockReset();
+  mocks.supplierShipsOrder.mockResolvedValue(false);
 });
 
 afterEach(() => {
@@ -234,6 +238,20 @@ describe("label that never comes out", () => {
       ORDER_ID,
       expect.objectContaining({ renewDocument: false }),
     );
+  });
+});
+
+describe("reseller label request", () => {
+  it("leaves a supplier's parcel to the supplier and does not reach Shopee", async () => {
+    mocks.supplierShipsOrder.mockResolvedValue(true);
+
+    const response = await postLabel(resellerLabelRequest());
+
+    expect(response.status).toBe(409);
+    expect(await response.text()).toContain("O fornecedor gera a etiqueta da Shopee deste pedido");
+    expect(mocks.supplierShipsOrder).toHaveBeenCalledWith({}, "tenant", ORDER_ID);
+    expect(mocks.shopeePickupStep).not.toHaveBeenCalled();
+    expect(mocks.loadMarketplaceLabel).not.toHaveBeenCalled();
   });
 });
 

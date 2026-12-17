@@ -1,6 +1,12 @@
 import { and, count, eq, type SQL } from "drizzle-orm";
 import type { Database } from "../client.ts";
-import { orders, orderShipments } from "../schema/index.ts";
+import {
+  orderItems,
+  orders,
+  orderShipments,
+  supplierProducts,
+  suppliers as supplierTable,
+} from "../schema/index.ts";
 
 /** Who would ship on one order's marketplace label. */
 export interface OrderLabelParcels {
@@ -49,4 +55,38 @@ export async function findOrderLabelParcels(
     parcelCount: own[0]?.parcels ?? 0,
     supplierIds: suppliers.map((row) => row.supplierId),
   };
+}
+
+/**
+ * Whether a supplier ships this order: a parcel of the order goes to a supplier or, before the
+ * order is forwarded, an item is linked to a supplier's product. The supplier then issues the
+ * marketplace label from its own panel, and the reseller does not.
+ */
+export async function supplierShipsOrder(
+  database: Database,
+  tenantId: string,
+  orderId: string,
+): Promise<boolean> {
+  const parcels = await database
+    .select({ catalogKind: supplierTable.catalogKind })
+    .from(orderShipments)
+    .innerJoin(supplierTable, eq(supplierTable.id, orderShipments.supplierId))
+    .where(and(eq(orderShipments.tenantId, tenantId), eq(orderShipments.orderId, orderId)));
+  if (parcels.length > 0) {
+    return parcels.some((parcel) => parcel.catalogKind === "supplier");
+  }
+  const [supplierItem] = await database
+    .select({ id: orderItems.id })
+    .from(orderItems)
+    .innerJoin(supplierProducts, eq(supplierProducts.id, orderItems.supplierProductId))
+    .innerJoin(supplierTable, eq(supplierTable.id, supplierProducts.supplierId))
+    .where(
+      and(
+        eq(orderItems.tenantId, tenantId),
+        eq(orderItems.orderId, orderId),
+        eq(supplierTable.catalogKind, "supplier"),
+      ),
+    )
+    .limit(1);
+  return supplierItem !== undefined;
 }

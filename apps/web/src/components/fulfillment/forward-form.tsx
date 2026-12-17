@@ -23,6 +23,7 @@ import {
 } from "./forward-steps/address-step";
 import { ForwardSummary } from "./forward-steps/forward-summary";
 import { LabelStep } from "./forward-steps/label-step";
+import { hasSupplierItem } from "@/features/fulfillment/shopee-label-maker";
 import { ContinueButton, ForwardStepFrame, StepFooter } from "./forward-steps/step-frame";
 import { useForwardSteps } from "./forward-steps/use-forward-steps";
 import { LinkProductsPicker } from "./link-products/link-products-picker";
@@ -46,6 +47,20 @@ const STEP_QUESTIONS: Record<ForwardStepId, string> = {
   send: "Confira tudo antes de mandar.",
 };
 
+/** A supplier's Shopee order has no label to import here: the step only leads on. */
+const SUPPLIER_LABEL_QUESTION = "Siga para conferir o destinatário e o endereço.";
+
+function supplierMakesShopeeLabel(detail: Detail): boolean {
+  return detail.order.marketplace === "shopee" && hasSupplierItem(detail.items);
+}
+
+function stepQuestion(detail: Detail, step: ForwardStepId): string {
+  if (step === "label" && supplierMakesShopeeLabel(detail)) {
+    return SUPPLIER_LABEL_QUESTION;
+  }
+  return STEP_QUESTIONS[step];
+}
+
 /**
  * Forwarding an order, one step at a time: the label fills the recipient and the address, the
  * reseller checks each part, and the last step creates the supplier orders. A div, not a form:
@@ -67,7 +82,7 @@ export function ForwardForm({
       <ForwardStepFrame
         steps={state.steps}
         current={state.step}
-        question={STEP_QUESTIONS[state.step]}
+        question={stepQuestion(detail, state.step)}
         footer={<ForwardStepFooter detail={detail} state={state} />}
       >
         <StepContent detail={detail} state={state} onItemLinked={onItemLinked} />
@@ -94,6 +109,7 @@ function StepContent({
         addressFilled={addressReady(state.address) && recipientReady(state.address)}
         lookupNote={state.lookupNote}
         onAddress={state.importAddress}
+        supplierMakesLabel={supplierMakesShopeeLabel(detail)}
       />
     );
   }
