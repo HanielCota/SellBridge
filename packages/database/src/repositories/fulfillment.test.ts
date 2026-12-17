@@ -853,6 +853,24 @@ describe("fulfillment", () => {
     expect(onTime.shipments[0]?.delay).toBeNull();
   });
 
+  it("marks only parcels with a positive checkout amount as payable in the list", async () => {
+    const order = await createOrder();
+    await forward(order.id);
+    const listed = () =>
+      listOperationalOrders(database, tenants.tenantA, {
+        query: order.externalOrderId,
+        stage: "all",
+        page: 1,
+      });
+
+    expect((await listed()).items[0]?.shipments[0]?.hasPayableAmount).toBe(true);
+    await database
+      .update(orderItems)
+      .set({ unitCostCents: 0 })
+      .where(eq(orderItems.orderId, order.id));
+    expect((await listed()).items[0]?.shipments[0]?.hasPayableAmount).toBe(false);
+  });
+
   it("warns about a late parcel in the bell until it moves, for its tenant only", async () => {
     const order = await createOrder();
     const [link] = await forward(order.id);
