@@ -5,10 +5,12 @@ import type { SupplierPayMethod } from "@sellbridge/shared/shipment-payments";
 import { RESELLER_HOLD_MESSAGES } from "@sellbridge/shared/receiving-rules";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
 import { CardPaymentDialog } from "@/components/payments/card-payment-dialog";
 import { PixPaymentDialog } from "@/components/payments/pix-payment-dialog";
+import { CreditCardMark } from "@/components/icons/credit-card-mark";
+import { PixMark } from "@/components/icons/pix-mark";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { confirmAsaasPaymentReturnFn } from "@/features/supplier-payments/asaas.functions";
@@ -30,6 +32,8 @@ import { resellerSupplierPaymentQueryOptions } from "@/features/supplier-payment
 import { SUPPORT_HOURS_TEXT } from "@/features/support/response-time";
 import { supplierRefundTicketSearch } from "@/features/support/talk-to-support";
 import { errorMessage } from "@/lib/errors";
+import { cn } from "@/lib/utils";
+import { isSupplierPaymentDue } from "@/features/supplier-payments/payment-due";
 import { PaymentPill, paymentMethodWord, SupplierPaymentBadgeView } from "./supplier-payment-badge";
 
 /** Mercado Pago's return adds `payment_id` to the order page; `envio` names the parcel. */
@@ -115,34 +119,27 @@ function useCheckoutReturn(shipmentId: string) {
 }
 
 /** Card first (decision of 04/12/2026), Pix as the other way. Never boleto, which Asaas cannot refund. */
-const PAY_CHOICES: readonly {
-  method: SupplierPayMethod;
-  label: string;
-  /** "no cartão", "no Pix": after the total, when the total is known. */
-  totalLabel: string;
-  primary: boolean;
-}[] = [
-  { method: "CREDIT_CARD", label: "Pagar com cartão", totalLabel: "no cartão", primary: true },
-  { method: "PIX", label: "Pagar com Pix", totalLabel: "no Pix", primary: false },
-];
+const PAY_METHODS: readonly SupplierPayMethod[] = ["CREDIT_CARD", "PIX"];
+
+const PAY_METHOD_LABELS: Record<SupplierPayMethod, string> = {
+  CREDIT_CARD: "Cartão de crédito",
+  PIX: "Pix",
+};
+
+const PAY_BUTTON_TEXT: Record<SupplierPayMethod, string> = {
+  CREDIT_CARD: "Pagar com cartão",
+  PIX: "Pagar com Pix",
+};
 
 type PayOptions = NonNullable<PaymentView["payOptions"]>;
 
-/** "Pagar R$ 58,56 no cartão" once the fee is known, else the plain label. */
-function payLabel(choice: (typeof PAY_CHOICES)[number], options: PayOptions | null): string {
-  if (options === null) {
-    return choice.label;
-  }
-  return `Pagar ${formatCents(options[choice.method].totalCents)} ${choice.totalLabel}`;
-}
-
-function PayButtons({
+function PayButton({
   shipmentId,
-  options,
+  method,
   onOpened,
 }: {
   shipmentId: string;
-  options: PayOptions | null;
+  method: SupplierPayMethod;
   onOpened: (checkout: SupplierCheckout) => void;
 }) {
   const queryClient = useQueryClient();
@@ -168,21 +165,9 @@ function PayButtons({
   const leaving = start.isSuccess && start.data.kind === "redirect";
   const busy = start.isPending || leaving;
   return (
-    <div className="flex flex-wrap gap-2">
-      {PAY_CHOICES.map((choice) => (
-        <Button
-          key={choice.method}
-
-          variant={choice.primary ? "default" : "outline"}
-          disabled={busy}
-          onClick={() => start.mutate(choice.method)}
-        >
-          {busy && start.variables === choice.method
-            ? OPENING_TEXT[choice.method]
-            : payLabel(choice, options)}
-        </Button>
-      ))}
-    </div>
+    <Button size="lg" className="w-full" disabled={busy} onClick={() => start.mutate(method)}>
+      {busy ? OPENING_TEXT[start.variables] : PAY_BUTTON_TEXT[method]}
+    </Button>
   );
 }
 
@@ -252,10 +237,13 @@ function WhyNotPaid({ view }: { view: PaymentView }) {
   return <p className="text-sm">{view.refusal}</p>;
 }
 
-/** The seal on a protected payment, with Guilherme's words (15/11/2026). */
+/**
+ * The seal on a protected payment, with Guilherme's words (15/11/2026). A quiet line, so the
+ * green of the pay button stays the only filled color in the block.
+ */
 function ProtectedSeal({ text }: { text: string }) {
   return (
-    <p className="flex items-start gap-2 rounded-xl bg-emerald-700 px-3 py-2 text-sm font-medium text-white">
+    <p className="flex items-start gap-2 text-sm font-medium text-emerald-800 dark:text-emerald-300">
       <Icon icon={ShieldCheckIcon} aria-hidden="true" className="mt-0.5 size-4 flex-none" />
       {text}
     </p>
@@ -300,48 +288,86 @@ function ManualRefundAction({ view }: { view: PaymentView }) {
   );
 }
 
-/** "Produtos R$ 56,90 + tarifa do pagamento: R$ 1,66 no cartão ou R$ 0,99 no Pix." */
-function FeeLine({ options }: { options: PayOptions | null }) {
-  if (options === null) {
-    return (
-      <span className="text-sm text-muted-foreground">
-        Cartão de crédito à vista ou Pix. O valor fica guardado e só vai para o fornecedor depois da
-        entrega.
-      </span>
-    );
-  }
+const PAY_METHOD_MARKS: Record<SupplierPayMethod, ReactNode> = {
+  CREDIT_CARD: <CreditCardMark className="w-8" aria-hidden="true" />,
+  PIX: <PixMark className="size-6" aria-hidden="true" />,
+};
+
+/**
+ * One way to pay as a checkout row: the choice, its symbol and what it charges, the whole row
+ * clickable (the method list of the usual online checkouts).
+ */
+function MethodRow(props: {
+  method: SupplierPayMethod;
+  amountCents: number;
+  name: string;
+  checked: boolean;
+  onChoose: (method: SupplierPayMethod) => void;
+}) {
   return (
-    <span className="text-sm text-muted-foreground">
-      Valor dos produtos mais a tarifa do pagamento: {formatCents(options.CREDIT_CARD.feeCents)} no
-      cartão à vista ou {formatCents(options.PIX.feeCents)} no Pix. O valor fica guardado e só vai
-      para o fornecedor depois da entrega.
-    </span>
+    <label
+      className={cn(
+        "flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-4 py-3 transition-colors duration-150 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-ring",
+        props.checked ? "border-foreground bg-muted/50" : "border-border hover:bg-muted/40",
+      )}
+    >
+      <input
+        type="radio"
+        name={props.name}
+        value={props.method}
+        checked={props.checked}
+        onChange={() => props.onChoose(props.method)}
+        className="size-4 flex-none accent-foreground"
+      />
+      <span className="flex w-8 flex-none justify-center">{PAY_METHOD_MARKS[props.method]}</span>
+      <span className="flex-1 text-sm font-medium">{PAY_METHOD_LABELS[props.method]}</span>
+      <span className="text-sm font-semibold tabular-nums">{formatCents(props.amountCents)}</span>
+    </label>
   );
 }
 
+/**
+ * The way to pay, laid out like an online checkout: the methods with what each charges, the total
+ * of the one picked and one button. The payment fee is already inside and never explained
+ * (Guilherme, 15/12/2026).
+ */
 function PayNow(props: {
   shipmentId: string;
   amountCents: number;
   options: PayOptions | null;
+  seal: ReactNode;
   onOpened: (checkout: SupplierCheckout) => void;
 }) {
+  const [method, setMethod] = useState<SupplierPayMethod>("CREDIT_CARD");
+  const name = useId();
+  const amountOf = (payMethod: SupplierPayMethod) =>
+    props.options === null ? props.amountCents : props.options[payMethod].totalCents;
   return (
-    <>
-      <p className="flex items-baseline gap-1.5">
-        <span className={props.options === null ? "sr-only" : "text-sm text-muted-foreground"}>
-          {props.options === null ? "Valor:" : "Produtos"}
-        </span>
-        <strong className="text-2xl font-semibold">{formatCents(props.amountCents)}</strong>
+    <div className="grid gap-4">
+      <fieldset className="grid gap-2">
+        <legend className="mb-2 text-sm text-muted-foreground">Escolha como pagar</legend>
+        {PAY_METHODS.map((payMethod) => (
+          <MethodRow
+            key={payMethod}
+            method={payMethod}
+            amountCents={amountOf(payMethod)}
+            name={name}
+            checked={payMethod === method}
+            onChoose={setMethod}
+          />
+        ))}
+      </fieldset>
+      <p className="flex items-baseline justify-between gap-3 border-t pt-4">
+        <span className="text-sm font-medium">Total</span>
+        <strong className="text-2xl font-semibold tracking-tight tabular-nums">
+          {formatCents(amountOf(method))}
+        </strong>
       </p>
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <PayButtons
-          shipmentId={props.shipmentId}
-          options={props.options}
-          onOpened={props.onOpened}
-        />
-        <FeeLine options={props.options} />
+      <div className="grid gap-3">
+        <PayButton shipmentId={props.shipmentId} method={method} onOpened={props.onOpened} />
+        {props.seal}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -435,6 +461,19 @@ function PaidLine({ view }: { view: PaymentView }) {
   );
 }
 
+/** The block's own tag; none while the payment is due, since the parcel's tag already says so. */
+function HeaderPill({ badge }: { badge: PaymentView["badge"] }) {
+  if (isSupplierPaymentDue(badge)) {
+    return null;
+  }
+  if (badge.kind === "no_account") {
+    // Their missing account is the supplier's to fix: the reseller only learns there is nothing
+    // to pay yet.
+    return <PaymentPill tone="neutral">Ainda não precisa pagar</PaymentPill>;
+  }
+  return <SupplierPaymentBadgeView badge={badge} paidWord="Fornecedor pago" />;
+}
+
 /**
  * The reseller pays the parcel's supplier inside SellBridge, or sees that it was paid (and when), or
  * why it cannot pay here yet. Mercado Pago is hidden since 18/11/2026; it is named
@@ -452,32 +491,31 @@ export function ResellerSupplierPayment({ shipmentId }: { shipmentId: string }) 
   }
   const view = query.data;
   const refundText = resellerRefundText(view);
+  const seal = showsProtectionSeal(view) ? (
+    <ProtectedSeal text={protectionSealText(view.badge)} />
+  ) : null;
   return (
     // The order page's "Pagar o fornecedor" lands here.
     <div
       id={`supplier-payment-${shipmentId}`}
       tabIndex={-1}
-      className="grid scroll-mt-24 gap-2.5 rounded-2xl bg-muted/70 p-4 outline-none"
+      className="grid scroll-mt-24 gap-3 border-b pb-5 outline-none"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm text-muted-foreground">Pagamento ao fornecedor</span>
-        {view.badge.kind === "no_account" ? (
-          // Their missing account is the supplier's to fix: the reseller only learns there is
-          // nothing to pay yet.
-          <PaymentPill tone="neutral">Ainda não precisa pagar</PaymentPill>
-        ) : (
-          <SupplierPaymentBadgeView badge={view.badge} paidWord="Fornecedor pago" />
-        )}
+        <span className="text-sm font-semibold">Pagamento ao fornecedor</span>
+        <HeaderPill badge={view.badge} />
       </div>
-      {showsProtectionSeal(view) ? <ProtectedSeal text={protectionSealText(view.badge)} /> : null}
       {view.canPay ? (
         <PayNow
           shipmentId={shipmentId}
           amountCents={view.amountCents}
           options={view.payOptions}
+          seal={seal}
           onOpened={payment.onOpened}
         />
-      ) : null}
+      ) : (
+        seal
+      )}
       {payment.dialogs(view.amountCents)}
       <PaidLine view={view} />
       {refundText === null ? null : <p className="text-sm">{refundText}</p>}

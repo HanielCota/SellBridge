@@ -235,7 +235,7 @@ function SendCheck({ detail, state }: { detail: Detail; state: ForwardState }) {
       <NotesField state={state} ownsItems={hasOwnItems(detail)} />
       <PreparationExplanation
         ownsItems={hasOwnItems(detail)}
-        payLater={payLaterSentence(detail.items)}
+        payLater={payLaterSentence(detail.items, detail.supplierPayCents)}
         saleMoney={saleMoneySentence(detail.order.marketplace)}
       />
     </div>

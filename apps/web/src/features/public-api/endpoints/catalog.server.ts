@@ -2,6 +2,7 @@ import { getSellableProducts, listSellableCatalog } from "@sellbridge/database/r
 import { notFoundError } from "@sellbridge/shared/errors";
 import { productSortSchema, freeText } from "@sellbridge/shared/schemas";
 import { z } from "zod";
+import { withResellerPrices } from "@/features/supplier-payments/reseller-price.server";
 import { database } from "@/lib/server/database";
 import {
   dataEnvelope,
@@ -62,7 +63,8 @@ export const listCatalogProducts = defineApiEndpoint({
       },
       { page: query.page, pageSize: query.pageSize },
     );
-    return { data: page.items.map(presentCatalogProduct), pagination: toPaginationMeta(page) };
+    const items = await withResellerPrices(page.items);
+    return { data: items.map(presentCatalogProduct), pagination: toPaginationMeta(page) };
   },
 });
 
@@ -83,6 +85,7 @@ export const getCatalogProduct = defineApiEndpoint({
     if (product === undefined) {
       throw notFoundError("Produto não encontrado no catálogo");
     }
-    return { data: presentCatalogProduct(product) };
+    const [priced = product] = await withResellerPrices([product]);
+    return { data: presentCatalogProduct(priced) };
   },
 });

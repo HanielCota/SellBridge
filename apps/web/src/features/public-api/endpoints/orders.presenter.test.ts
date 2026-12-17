@@ -21,6 +21,8 @@ const detail: OrderDetail = {
   orderedAt: new Date("2026-03-01T13:00:00Z"),
   paidAt: new Date("2026-03-01T13:00:00Z"),
   deliveredAt: new Date("2026-03-04T15:00:00Z"),
+  payerFeeCents: 199,
+  supplierParcels: [{ supplierId: "supplier-1", costCents: 4000, paidFeeCents: null }],
   items: [
     {
       id: "item-1",
@@ -32,6 +34,7 @@ const detail: OrderDetail = {
       listingStatus: "published",
       listingUrl: "https://produto.mercadolivre.com.br/MLB-1",
       productId: "product-1",
+      supplierId: "supplier-1",
       imageUrl: null,
       categoryName: null,
     },
@@ -49,16 +52,16 @@ const detail: OrderDetail = {
 
 describe("presentOrderDetail", () => {
   it("computes the totals with the reports' formula, with no SellBridge fee", () => {
-    // 10000 − 4000 − 1400 + 300 = 4900
+    // 10000 − (4000 + 1,99 payment fee) − 1400 + 300 = 4701
     expect(presentOrderDetail(detail).totals).toEqual({
       revenueCents: 10_000,
-      costCents: 4000,
+      costCents: 4199,
       marketplaceFeeCents: 1400,
       refundsCents: 0,
       returnsCents: 0,
       commissionsCents: 300,
       platformFeeCents: 0,
-      profitCents: 4900,
+      profitCents: 4701,
       pendingCostRevenueCents: 0,
     });
   });
@@ -74,6 +77,7 @@ describe("presentOrderDetail", () => {
       listingStatus: null,
       listingUrl: null,
       productId: null,
+      supplierId: null,
       imageUrl: null,
       categoryName: null,
     };
@@ -89,6 +93,15 @@ describe("presentOrderDetail", () => {
       profitCents: 0,
       pendingCostRevenueCents: 10_000,
     });
+  });
+
+  it("shows the reseller's unit price on the items and keeps the totals on the stored costs", () => {
+    const priced = detail.items.map((item) => ({ ...item, unitCostCents: 2199 }));
+
+    const dto = presentOrderDetail(detail, priced);
+
+    expect(dto.items[0]?.unitCostCents).toBe(2199);
+    expect(dto.totals).toEqual(presentOrderDetail(detail).totals);
   });
 
   it("names the store and dates everything in ISO", () => {

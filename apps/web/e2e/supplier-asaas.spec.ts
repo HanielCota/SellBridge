@@ -72,12 +72,20 @@ async function asaasChargesOf(page: Page, reference: string): Promise<FakeAsaasC
   return body.data;
 }
 
+/** Picks the way to pay on the order page and presses the one pay button. */
+async function payWith(reseller: Page, method: "Pix" | "Cartão de crédito"): Promise<void> {
+  await reseller.getByRole("radio", { name: new RegExp(`^${method} `) }).check();
+  await reseller
+    .getByRole("button", { name: method === "Pix" ? "Pagar com Pix" : "Pagar com cartão" })
+    .click();
+}
+
 /**
  * Pays the parcel by Pix in SellBridge's own dialog: the QR code and the copy code show, the
  * fake Asaas receives the Pix and the dialog closes by itself once the notice arrives.
  */
 async function payByPixInDialog(reseller: Page, shipmentId: string): Promise<void> {
-  await reseller.getByRole("button", { name: /^Pagar R\$\s.+ no Pix$/ }).click();
+  await payWith(reseller, "Pix");
   const dialog = reseller.getByRole("dialog", { name: "Pagar com Pix" });
   await expect(dialog.getByRole("img", { name: /QR code do Pix de R\$\s80,99/ })).toBeVisible();
   await expect(dialog.getByRole("button", { name: "Copiar código Pix" })).toBeVisible();
@@ -295,10 +303,10 @@ test("o revendedor troca o Pix pelo cartão e o Asaas nunca oferece boleto", asy
   const reseller = await (await browser.newContext({ locale: "pt-BR" })).newPage();
   await signIn(reseller, DEMO_USER);
   await gotoHydrated(reseller, `/pedidos/${sale.orderId}`);
-  await reseller.getByRole("button", { name: /^Pagar R\$\s.+ no Pix$/ }).click();
+  await payWith(reseller, "Pix");
   await expect(reseller.getByRole("dialog", { name: "Pagar com Pix" })).toBeVisible();
   await reseller.keyboard.press("Escape");
-  await reseller.getByRole("button", { name: /^Pagar R\$\s.+ no cartão$/ }).click();
+  await payWith(reseller, "Cartão de crédito");
   const dialog = reseller.getByRole("dialog", { name: "Pagar com cartão" });
   await expect(dialog.getByText(/boleto|parcela|asaas/i)).toHaveCount(0);
   // The bank's check uses the account's contact: it comes filled and stays editable.
@@ -316,7 +324,7 @@ test("o revendedor troca o Pix pelo cartão e o Asaas nunca oferece boleto", asy
   ).toBeVisible();
   // Closing forgets the typed card: it is not there when the dialog opens again.
   await reseller.keyboard.press("Escape");
-  await reseller.getByRole("button", { name: /^Pagar R\$\s.+ no cartão$/ }).click();
+  await payWith(reseller, "Cartão de crédito");
   await expect(dialog.getByLabel("Número do cartão")).toHaveValue("");
   await fillCard(dialog, "4111 1111 1111 1111");
   await dialog.getByRole("button", { name: /^Pagar R\$\s82,12 à vista$/ }).click();

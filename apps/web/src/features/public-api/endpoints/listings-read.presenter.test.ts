@@ -47,6 +47,7 @@ function listing(stores: ListingStoreStatus[]): ListingOverviewRow {
     imageUrl: null,
     categorySlug: null,
     categoryName: null,
+    supplierId: "supplier-1",
     supplierName: "Fornecedor",
     createdAt: new Date("2026-03-01T10:00:00Z"),
     updatedAt: new Date("2026-03-02T10:00:00Z"),

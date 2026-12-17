@@ -3,15 +3,18 @@ import {
   getReviewTarget,
   listReviewableOrders,
   listSupplierCredits,
+  orderFinanceInput,
   saveSupplierReview,
 } from "@sellbridge/database/repositories";
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
+import { computeOrderFinance } from "@sellbridge/shared/finance";
 import { orderReviewSearchSchema, supplierReviewInputSchema } from "@sellbridge/shared/schemas";
 import { canReviewOrder, REVIEW_WINDOW_DAYS } from "@sellbridge/shared/supplier-score";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { database } from "@/lib/server/database";
 import { tenantMiddleware } from "@/lib/server/middleware";
+import { resellerOrderView } from "@/features/supplier-payments/reseller-price.server";
 import { marketplaceOrderUrl } from "./marketplace-order-url";
 import { reviewableSince } from "./review-window";
 
@@ -62,8 +65,13 @@ export const getOrderPageFn = createServerFn({ method: "GET" })
       page.order.status === "returned"
         ? await listSupplierCredits(database, context.tenantId, [page.order.id])
         : [];
+    // The money counts the stored costs with the fee the payment card asks; the lines show the price.
+    const view = await resellerOrderView(page.order);
+    const order = { ...page.order, payerFeeCents: view.payerFeeCents };
     return {
       ...page,
+      order: { ...order, items: view.items },
+      finance: computeOrderFinance(orderFinanceInput(order)),
       supplierCredits,
       marketplaceUrl: marketplaceOrderUrl(page.order.marketplace, page.order.externalOrderId),
     };

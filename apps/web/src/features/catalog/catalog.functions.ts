@@ -49,6 +49,7 @@ import { feeScheduleFrom } from "@/features/reports/fee-schedule";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { tenantMiddleware } from "@/lib/server/middleware";
+import { withCatalogResellerPrices } from "./catalog-prices.server";
 import { productGridEnabled } from "@/lib/server/product-grid-switch";
 
 /** One list with every product the tenant can sell, plus what the filters and publishing need. */
@@ -76,7 +77,10 @@ export const getSellableCatalog = createServerFn({ method: "GET" })
       { page: data.page, pageSize: data.pageSize },
     );
     return {
-      products: catalog.products,
+      products: {
+        ...catalog.products,
+        items: await withCatalogResellerPrices(catalog.products.items),
+      },
       categories: catalog.categories,
       scope: catalog.scope,
       suppliers: catalog.suppliers,
@@ -108,7 +112,9 @@ export const getCatalogModelMembers = createServerFn({ method: "GET" })
   .validator(catalogModelMembersSchema)
   .handler(async ({ context, data }) =>
     productGridEnabled()
-      ? await getSellableModelMembers(database, context.tenantId, data.modelIds)
+      ? await withCatalogResellerPrices(
+          await getSellableModelMembers(database, context.tenantId, data.modelIds),
+        )
       : [],
   );
 
@@ -118,7 +124,9 @@ export const getCatalogLooseGroupMembers = createServerFn({ method: "GET" })
   .validator(catalogLooseGroupMembersSchema)
   .handler(async ({ context, data }) =>
     productGridEnabled()
-      ? await getSellableProducts(database, context.tenantId, data.productIds)
+      ? await withCatalogResellerPrices(
+          await getSellableProducts(database, context.tenantId, data.productIds),
+        )
       : [],
   );
 
@@ -140,7 +148,9 @@ async function loadBatch(tenantId: string, requestedIds: readonly string[]) {
     productGridEnabled() ? getSellableCombinations(database, tenantId, requestedIds) : [],
     listStoresListingProducts(database, tenantId, requestedIds),
   ]);
-  return { products: [...singles, ...combinations], combinations, listedStores };
+  const priced = await withCatalogResellerPrices([...singles, ...combinations]);
+  const pricedCombinations = priced.slice(singles.length);
+  return { products: priced, combinations: pricedCombinations, listedStores };
 }
 
 /**

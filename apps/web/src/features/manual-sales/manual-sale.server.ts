@@ -10,6 +10,7 @@ import { validationError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import type { ManualSale } from "@sellbridge/shared/schemas";
 import { billingRules } from "@/features/billing/billing-config.server";
+import { withResellerPrices } from "@/features/supplier-payments/reseller-price.server";
 import { database } from "@/lib/server/database";
 import { requestStockSync } from "@/lib/server/stock-sync";
 import { inSaleOrder } from "./sold-before";
@@ -47,7 +48,7 @@ export async function searchManualSaleProducts(
     { search: query.trim() === "" ? undefined : query, sort: "title" },
     { page: pageNumber, pageSize: PRODUCT_RESULTS },
   );
-  const items = page.items.map(foundProduct);
+  const items = (await withResellerPrices(page.items)).map(foundProduct);
   return { items, total: page.total, page: page.page, totalPages: page.totalPages };
 }
 
@@ -58,10 +59,13 @@ export async function soldBeforeProducts(tenantId: string) {
     return [];
   }
   const products = await getSellableProducts(database, tenantId, productIds);
-  return inSaleOrder(productIds, products).map(foundProduct);
+  return (await withResellerPrices(inSaleOrder(productIds, products))).map(foundProduct);
 }
 
-/** Prices and costs come from the catalog, never from the browser; a product no longer sold stops the sale. */
+/**
+ * Prices and costs come from the catalog, never from the browser; a product no longer sold stops the
+ * sale. The stored cost is the supplier's own: the payment fee is added when the reseller pays.
+ */
 async function manualOrderItems(tenantId: string, sale: ManualSale): Promise<ManualOrderItem[]> {
   const products = await getSellableProducts(
     database,

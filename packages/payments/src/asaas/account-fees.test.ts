@@ -82,4 +82,23 @@ describe("feeRatesFromAsaas", () => {
     expect(rates.cardRateMillionths).toBe(STANDARD_ASAAS_FEE_RATES.cardRateMillionths);
     expect(rates.cardFixedCents).toBe(STANDARD_ASAAS_FEE_RATES.cardFixedCents);
   });
+
+  test("falls back to the standard Pix fee when Asaas answers a free Pix", () => {
+    const rates = feeRatesFromAsaas(
+      fees({ pix: { fixedFeeValue: 0, fixedFeeValueWithDiscount: null } }),
+      BEFORE_PROMO_ENDS,
+    );
+
+    expect(rates.pixFixedCents).toBe(STANDARD_ASAAS_FEE_RATES.pixFixedCents);
+  });
+
+  test("falls back to the standard card rates when Asaas answers a card rate of zero", () => {
+    const rates = feeRatesFromAsaas(
+      fees({ creditCard: { hasValidDiscount: false, oneInstallmentPercentage: 0 } }),
+      BEFORE_PROMO_ENDS,
+    );
+
+    expect(rates.cardRateMillionths).toBe(STANDARD_ASAAS_FEE_RATES.cardRateMillionths);
+    expect(rates.cardFixedCents).toBe(STANDARD_ASAAS_FEE_RATES.cardFixedCents);
+  });
 });

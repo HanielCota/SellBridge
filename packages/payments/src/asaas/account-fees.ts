@@ -30,10 +30,12 @@ function pixFixedCents(pix: AsaasAccountFees["payment"]["pix"], now: Date): numb
   }
   const discounted = pix.fixedFeeValueWithDiscount ?? null;
   const endsAt = discountEndsAt(pix.discountExpiration);
-  if (discounted !== null && endsAt !== null && now < endsAt) {
-    return centsFromAsaasValue(discounted);
-  }
-  return centsFromAsaasValue(standard);
+  const cents =
+    discounted !== null && endsAt !== null && now < endsAt
+      ? centsFromAsaasValue(discounted)
+      : centsFromAsaasValue(standard);
+  // A free Pix is not a price Asaas keeps: it would leave the supplier paying the real fee.
+  return cents > 0 ? cents : STANDARD_ASAAS_FEE_RATES.pixFixedCents;
 }
 
 function cardPercent(card: AsaasAccountFees["payment"]["creditCard"]): number {
@@ -46,13 +48,13 @@ function cardPercent(card: AsaasAccountFees["payment"]["creditCard"]): number {
 
 /**
  * The rates an account's fee table gives for a payment now: the promotional ones while they last.
- * A Pix fee that is not a fixed value, or a card rate out of range, falls back to the standard
- * prices, which cover more than any promotion.
+ * A Pix fee that is not a fixed value or is zero, or a card rate of zero or out of range, falls
+ * back to the standard prices, which cover more than any promotion.
  */
 export function feeRatesFromAsaas(fees: AsaasAccountFees, now: Date): PaymentFeeRates {
   const percent = cardPercent(fees.payment.creditCard);
   const card =
-    percent < MAX_CARD_PERCENT
+    percent > 0 && percent < MAX_CARD_PERCENT
       ? {
           cardRateMillionths: Math.round(percent * MILLIONTHS_PER_PERCENT),
           cardFixedCents: centsFromAsaasValue(fees.payment.creditCard.operationValue),
@@ -65,22 +67,24 @@ export function feeRatesFromAsaas(fees: AsaasAccountFees, now: Date): PaymentFee
 }
 
 const CACHE_TTL_IN_MS = 15 * 60 * 1000;
+/** After Asaas fails, the standard rates are kept this long, so each screen does not wait on it again. */
+const FAILURE_CACHE_TTL_IN_MS = 60 * 1000;
 const CACHE_MAX_ACCOUNTS = 500;
 const cachedRates = new Map<string, { rates: PaymentFeeRates; expiresAt: number }>();
 
-function remember(accountId: string, rates: PaymentFeeRates, now: Date): void {
+function remember(accountId: string, rates: PaymentFeeRates, expiresAt: number): void {
   if (cachedRates.size >= CACHE_MAX_ACCOUNTS) {
     const oldest = cachedRates.keys().next();
     if (oldest.done !== true) {
       cachedRates.delete(oldest.value);
     }
   }
-  cachedRates.set(accountId, { rates, expiresAt: now.getTime() + CACHE_TTL_IN_MS });
+  cachedRates.set(accountId, { rates, expiresAt });
 }
 
 /**
  * The supplier account's fee rates, read from Asaas and kept for 15 minutes. When Asaas does not
- * answer, the standard prices: the reseller then pays a little more, never the supplier.
+ * answer, the standard prices for a minute: the reseller then pays a little more, never the supplier.
  */
 export async function payerFeeRatesOf(
   context: AsaasContext,
@@ -94,13 +98,14 @@ export async function payerFeeRatesOf(
   try {
     const fees = await withAsaasAccount(context, account, async (client) => client.accountFees());
     const rates = feeRatesFromAsaas(fees, now);
-    remember(account.id, rates, now);
+    remember(account.id, rates, now.getTime() + CACHE_TTL_IN_MS);
     return rates;
   } catch (error) {
     logger.warn("asaas.account_fees_unavailable", {
       supplierId: account.supplierId,
       reason: error instanceof Error ? error.name : "unknown",
     });
+    remember(account.id, STANDARD_ASAAS_FEE_RATES, now.getTime() + FAILURE_CACHE_TTL_IN_MS);
     return STANDARD_ASAAS_FEE_RATES;
   }
 }

@@ -22,6 +22,7 @@ import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormErrorAlert } from "@/components/form/form-feedback";
 import { TextareaField } from "@/components/form/textarea-field";
 import { TONE_DOT_CLASSES, TonePill } from "@/components/data/tone-status";
+import { RESELLER_PAYMENT_DUE_LABEL } from "@/features/supplier-payments/payment-due";
 import { Button } from "@/components/ui/button";
 import { errorMessage } from "@/lib/errors";
 import { contactWarning } from "@/features/fulfillment/contact-warning";
@@ -56,6 +57,8 @@ import { splitShipmentEvents } from "@/features/fulfillment/order-messages";
 
 export interface ShipmentView {
   catalogKind?: "seller" | "supplier";
+  /** The reseller still owes the supplier: the parcel's tag says only that. */
+  paymentDue?: boolean;
   id: string;
   supplierName: string;
   status: FulfillmentStatus;
@@ -557,6 +560,9 @@ function useShipmentUpdate(
 
 /** Where the parcel stands; a parcel waiting for the account or the payment says so instead. */
 function StatusPill({ shipment, viewer }: { shipment: ShipmentView; viewer: ShipmentOperator }) {
+  if (shipment.paymentDue === true) {
+    return <TonePill tone="warning" label={RESELLER_PAYMENT_DUE_LABEL} />;
+  }
   const hold = shipment.preparationHold ?? null;
   if (hold !== null) {
     const labels = viewer === "supplier" ? SUPPLIER_HOLD_LABELS : PREPARATION_HOLD_LABELS;

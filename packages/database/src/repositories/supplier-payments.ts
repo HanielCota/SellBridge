@@ -130,6 +130,21 @@ export async function upsertSupplierPaymentAccount(
   return row;
 }
 
+/** Of these suppliers, the ones that are a store's own stock: nobody is ever paid for them. */
+export async function listOwnStockSupplierIds(
+  database: Database,
+  supplierIds: readonly string[],
+): Promise<Set<string>> {
+  if (supplierIds.length === 0) {
+    return new Set();
+  }
+  const rows = await database
+    .select({ id: suppliers.id })
+    .from(suppliers)
+    .where(and(inArray(suppliers.id, [...supplierIds]), eq(suppliers.catalogKind, "seller")));
+  return new Set(rows.map((row) => row.id));
+}
+
 export async function findSupplierPaymentAccount(
   database: Database,
   input: { supplierId: string; provider: PaymentProvider },

@@ -11,7 +11,7 @@ export const catalogProductSchema = z.object({
     .object({ slug: z.string(), name: z.string() })
     .nullable()
     .describe("Categoria do produto; `slug` serve de filtro em `category`."),
-  costCents: z.number().int().describe("Custo do produto no fornecedor, em centavos."),
+  costCents: z.number().int().describe("Quanto você paga pelo produto ao fornecedor, em centavos."),
   suggestedPriceCents: z.number().int().describe("Preço de venda sugerido, em centavos."),
   stock: z.number().int().describe("Estoque atual no fornecedor."),
   imageUrls: z.array(z.string()).describe("Fotos do produto; a primeira é a principal."),

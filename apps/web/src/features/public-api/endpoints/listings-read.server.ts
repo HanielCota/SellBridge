@@ -1,6 +1,7 @@
 import { getListingOverview, listListingOverview } from "@sellbridge/database/repositories";
 import { LISTING_FILTER_STATUSES, listingSortSchema, freeText } from "@sellbridge/shared/schemas";
 import { z } from "zod";
+import { withResellerPrices } from "@/features/supplier-payments/reseller-price.server";
 import { database } from "@/lib/server/database";
 import {
   dataEnvelope,
@@ -43,7 +44,8 @@ export const listListings = defineApiEndpoint({
       { status: query.status, search: query.search, sort: query.sort },
       { page: query.page, pageSize: query.pageSize },
     );
-    return { data: page.items.map(presentListing), pagination: toPaginationMeta(page) };
+    const items = await withResellerPrices(page.items);
+    return { data: items.map(presentListing), pagination: toPaginationMeta(page) };
   },
 });
 
@@ -61,6 +63,7 @@ export const getListing = defineApiEndpoint({
   response: dataEnvelope(listingSchema),
   handle: async ({ context, params }) => {
     const row = await getListingOverview(database, context.tenantId, params.listingId);
-    return { data: presentListing(row) };
+    const [priced = row] = await withResellerPrices([row]);
+    return { data: presentListing(priced) };
   },
 });

@@ -202,6 +202,8 @@ export interface ListingPriceChange {
   feeSchedule: FeeSchedule;
   /** Mercado Livre's own numbers on the listing's stores, when they could be read. */
   mercadoLivreRates?: MercadoLivreStoreRates | null;
+  /** What the reseller pays for the supplier's cost; the stored cost when left out. */
+  resellerCostOf?: (supplierId: string, costCents: number) => Promise<number>;
 }
 
 /** The product a listing sells and the stores it sells on; null when it is not the tenant's. */
@@ -255,7 +257,11 @@ export async function updateListingPrice(
   const { listingId, priceCents } = change;
   const [[row], marketplaces] = await Promise.all([
     database
-      .select({ costCents: supplierProducts.costCents, weightGrams: productWeightGrams })
+      .select({
+        supplierId: supplierProducts.supplierId,
+        costCents: supplierProducts.costCents,
+        weightGrams: productWeightGrams,
+      })
       .from(listings)
       .innerJoin(supplierProducts, eq(supplierProducts.id, listings.supplierProductId))
       .where(and(eq(listings.tenantId, tenantId), eq(listings.id, listingId))),
@@ -265,9 +271,18 @@ export async function updateListingPrice(
     throw notFoundError("Publicação não encontrada. Atualize a lista de publicações.");
   }
   const channels = marketplaces.map(feeChannelOf);
+  // The floor counts what the reseller pays, the same cost the price screens show.
+  const costCents =
+    change.resellerCostOf === undefined
+      ? row.costCents
+      : await change.resellerCostOf(row.supplierId, row.costCents);
   assertPriceKeepsMargin(
     priceCents,
-    { ...row, mercadoLivreRates: change.mercadoLivreRates ?? null },
+    {
+      costCents,
+      weightGrams: row.weightGrams,
+      mercadoLivreRates: change.mercadoLivreRates ?? null,
+    },
     change.feeSchedule,
     channels.length === 0 ? [change.feeSchedule.channel] : channels,
   );

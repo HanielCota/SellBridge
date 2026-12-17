@@ -13,6 +13,10 @@ import {
   hashEntryLinkToken,
 } from "@/features/developer-api/entry-link-token.server";
 import { database } from "@/lib/server/database";
+import {
+  withCatalogResellerPrices,
+  withModelResellerPrices,
+} from "@/features/catalog/catalog-prices.server";
 
 /** What the person sees after opening an entry link. */
 export type EntryLinkView =
@@ -32,7 +36,7 @@ async function findEntryModels(tenantId: string, supplierId: string, modelIds: s
   const candidates = await Promise.all(
     modelIds.map(async (id) => {
       try {
-        return await getSellableProductModel(database, tenantId, id);
+        return await withModelResellerPrices(await getSellableProductModel(database, tenantId, id));
       } catch (error) {
         if (hasErrorCode(error, "NOT_FOUND")) {
           return null;
@@ -81,7 +85,9 @@ export async function openEntryLinkFor(
   if (claim.kind !== "claimed") {
     return { kind: claim.kind };
   }
-  const products = await getSellableProducts(database, context.tenantId, claim.link.productIds);
+  const products = await withCatalogResellerPrices(
+    await getSellableProducts(database, context.tenantId, claim.link.productIds),
+  );
   const offered = products.filter((product) => product.supplierId === claim.link.supplierId);
   const ids = new Set(products.map(({ id }) => id));
   const models = await findEntryModels(

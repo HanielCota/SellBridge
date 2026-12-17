@@ -44,6 +44,7 @@ function listing(
     imageUrl: null,
     categorySlug: null,
     categoryName: null,
+    supplierId: "supplier-1",
     supplierName: "Fornecedor",
     createdAt: new Date("2026-12-04T12:00:00Z"),
     updatedAt: new Date("2026-12-04T12:00:00Z"),

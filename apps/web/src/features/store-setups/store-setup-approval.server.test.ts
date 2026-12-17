@@ -38,6 +38,12 @@ const mocks = vi.hoisted(() => ({
   enqueue: vi.fn<() => Promise<void>>(async () => {}),
 }));
 vi.mock("@/lib/server/database", () => import("@/testing/real-database"));
+// Suppliers here receive on Mercado Pago: no payment fee goes on top of their costs.
+vi.mock("@/features/supplier-payments/asaas.server", () => ({
+  asaasContext: () => null,
+  ownStockSupplierIds: async () => new Set<string>(),
+  receivingAccountsOf: async () => ({ receiving: { provider: "mercado_pago" }, asaas: null }),
+}));
 vi.mock("@/lib/server/environment", () => ({
   environment: {
     APP_URL: "https://sellbridge.test",
