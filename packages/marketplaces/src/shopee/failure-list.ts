@@ -27,6 +27,18 @@ export function failedReasons(failureList: readonly unknown[] | null | undefined
     .map((reason) => reason.replace(/\s+/g, " ").slice(0, LOGGED_REASON_LENGTH));
 }
 
+/**
+ * v2.product.update_stock and update_price answer "model_id is mandatory if item is under model
+ * level" when the item on Shopee has variations but the publication was saved without one: the
+ * grouped listings of 30/11 to 07/12 that Shopee created while SellBridge read them as failed.
+ */
+const MODEL_LEVEL_REASON = /\bunder model level\b/i;
+
+/** Whether Shopee refused the row because the item has variations and none was named. */
+export function needsVariation(failureList: readonly unknown[] | null | undefined): boolean {
+  return failedReasons(failureList).some((reason) => MODEL_LEVEL_REASON.test(reason));
+}
+
 /** The reasons in the `failure_list` of a whole response body, when it carries one. */
 export function failedReasonsOfBody(body: unknown): string[] {
   const parsed = refusedBodySchema.safeParse(body);
