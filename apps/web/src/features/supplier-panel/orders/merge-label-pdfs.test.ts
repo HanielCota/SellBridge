@@ -5,6 +5,7 @@ import { A4_SHEET } from "./label-sheet";
 import { mergeLabelPdfs } from "./merge-label-pdfs";
 import type { PickingList } from "./picking-list";
 import { PICKING_ROWS_PER_SHEET } from "./picking-list-pdf";
+import type { PageText, PageTextItem } from "./shopee-label-layout";
 
 const MERCADO_LIVRE_PAGE: [number, number] = [283, 425];
 const A4_PAGE: [number, number] = [A4_SHEET.width, A4_SHEET.height];
@@ -24,6 +25,37 @@ async function pdfWithPages(pages: number, size: [number, number]): Promise<Labe
   };
 }
 
+function labelText(bottom: number, daceNumber: string): PageTextItem[] {
+  return [
+    { text: "DESTINATÁRIO", left: 30, bottom, width: 60, height: 9 },
+    { text: `N.º ${daceNumber}`, left: 60, bottom: bottom - 300, width: 80, height: 9 },
+  ];
+}
+
+function declarationText(daceNumber: string): PageText {
+  return {
+    width: A4_SHEET.width,
+    height: A4_SHEET.height,
+    items: [{ text: `N.º ${daceNumber}`, left: 40, bottom: 700, width: 80, height: 9 }],
+  };
+}
+
+/** Shopee's file as its text reads: a sheet with two labels, then each one's declaration. */
+async function twoLabelsAndDeclarations(): Promise<PageText[]> {
+  return [
+    {
+      width: A4_SHEET.width,
+      height: A4_SHEET.height,
+      items: [...labelText(810, "9047501"), ...labelText(400, "9047502")],
+    },
+    declarationText("9047501"),
+    declarationText("9047502"),
+  ];
+}
+
+async function noText(): Promise<PageText[]> {
+  return [];
+}
 function pickingWith(lineCount: number): PickingList {
   return {
     parcelCount: lineCount,
@@ -74,6 +106,32 @@ describe("mergeLabelPdfs", () => {
     const document = await merged([file], null);
 
     expect(document.getPageCount()).toBe(1);
+  });
+
+  it("cuts Shopee's sheet into one label per sheet, each followed by its declaration", async () => {
+    const shopee = await pdfWithPages(3, A4_PAGE);
+
+    const bytes = await mergeLabelPdfs({
+      files: [shopee],
+      picking: null,
+      photos: new Map(),
+      readPageText: twoLabelsAndDeclarations,
+    });
+
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(4);
+  });
+
+  it("prints Shopee's sheets as they came when their layout is not recognised", async () => {
+    const shopee = await pdfWithPages(2, A4_PAGE);
+
+    const bytes = await mergeLabelPdfs({
+      files: [shopee],
+      picking: null,
+      photos: new Map(),
+      readPageText: noText,
+    });
+
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(2);
   });
 
   it("opens with the picking list, before the labels", async () => {

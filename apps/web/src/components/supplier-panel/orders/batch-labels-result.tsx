@@ -15,6 +15,7 @@ import {
   stillPreparingShipments,
 } from "@/features/supplier-panel/orders/label-print-files";
 import { mergeLabelPdfs } from "@/features/supplier-panel/orders/merge-label-pdfs";
+import { readPdfPageText } from "@/features/supplier-panel/orders/pdf-page-text";
 import { type PickingParcel, pickingList } from "@/features/supplier-panel/orders/picking-list";
 import { loadProductPhotos } from "@/features/supplier-panel/orders/product-photos";
 import { useBatchLabels } from "@/features/supplier-panel/orders/use-order-actions";
@@ -92,7 +93,12 @@ function useLabelPdf(input: {
       try {
         const picking = pickingList(parcels);
         const photos = await loadProductPhotos(picking.lines.map((line) => line.imageUrl));
-        const bytes = await mergeLabelPdfs({ files: group.files, picking, photos });
+        const bytes = await mergeLabelPdfs({
+          files: group.files,
+          picking,
+          photos,
+          readPageText: readPdfPageText,
+        });
         if (cancelled) {
           return;
         }

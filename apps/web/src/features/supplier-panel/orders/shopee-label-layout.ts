@@ -1,0 +1,149 @@
+/** One piece of text on a PDF page, in PDF points from the page's bottom-left corner. */
+export interface PageTextItem {
+  text: string;
+  left: number;
+  bottom: number;
+  width: number;
+  height: number;
+}
+
+export interface PageText {
+  width: number;
+  height: number;
+  items: readonly PageTextItem[];
+}
+
+/** A rectangle on a page, in PDF points from its bottom-left corner. */
+export interface PageBox {
+  left: number;
+  bottom: number;
+  right: number;
+  top: number;
+}
+
+/** One sheet of the output: a label cut out of its page, or a page kept whole. */
+export type ShopeeSheet =
+  { kind: "label"; pageIndex: number; box: PageBox } | { kind: "page"; pageIndex: number };
+
+const POINTS_PER_MM = 72 / 25.4;
+/** Room kept around the text of a label: its QR codes and barcode run a little past it. */
+const LABEL_PADDING = 4 * POINTS_PER_MM;
+/** Shopee's logo and QR code sit a little above the "DESTINATÁRIO" bar that opens a label. */
+const ABOVE_BANNER = 4 * POINTS_PER_MM;
+/** A sheet holds two labels at most (one above the other); more means a layout not known here. */
+const MAX_LABELS_PER_PAGE = 2;
+const LABEL_BANNER = "DESTINATÁRIO";
+const DACE_NUMBER = /N\.?\s*º\s*(\d{5,})/u;
+
+function normalized(text: string): string {
+  return text.normalize("NFC").trim().toUpperCase();
+}
+
+function isBanner(item: PageTextItem): boolean {
+  return normalized(item.text) === LABEL_BANNER;
+}
+
+/** The page's text in reading order (top to bottom, left to right), one string. */
+function readingText(items: readonly PageTextItem[]): string {
+  return items
+    .toSorted((first, second) => second.bottom - first.bottom || first.left - second.left)
+    .map((item) => item.text)
+    .join(" ");
+}
+
+function daceNumber(items: readonly PageTextItem[]): string | null {
+  return DACE_NUMBER.exec(readingText(items))?.[1] ?? null;
+}
+
+interface FoundLabel {
+  pageIndex: number;
+  box: PageBox;
+  daceNumber: string | null;
+}
+
+/** The text of the page between two heights, the band one label takes. */
+function itemsBetween(items: readonly PageTextItem[], low: number, high: number) {
+  return items.filter((item) => item.bottom >= low && item.bottom + item.height <= high);
+}
+
+/** Each label of a label page: the band from its "DESTINATÁRIO" bar down to the next label. */
+function labelsOnPage(page: PageText, pageIndex: number): FoundLabel[] | null {
+  const banners = page.items
+    .filter(isBanner)
+    .toSorted((first, second) => second.bottom - first.bottom);
+  if (banners.length === 0 || banners.length > MAX_LABELS_PER_PAGE) {
+    return null;
+  }
+  const labels: FoundLabel[] = [];
+  for (const [index, banner] of banners.entries()) {
+    const high = Math.min(page.height, banner.bottom + banner.height + ABOVE_BANNER);
+    const next = banners[index + 1];
+    const low = next === undefined ? 0 : next.bottom + next.height + ABOVE_BANNER;
+    const items = itemsBetween(page.items, low, high);
+    if (items.length === 0) {
+      return null;
+    }
+    const box = {
+      left: Math.max(0, Math.min(...items.map((item) => item.left)) - LABEL_PADDING),
+      right: Math.min(
+        page.width,
+        Math.max(...items.map((item) => item.left + item.width)) + LABEL_PADDING,
+      ),
+      top: high,
+      bottom: Math.max(low, Math.min(...items.map((item) => item.bottom)) - LABEL_PADDING),
+    };
+    labels.push({ pageIndex, box, daceNumber: daceNumber(items) });
+  }
+  return labels;
+}
+
+/**
+ * How to print Shopee's A4 file one label per sheet: each label cut out of its page (Shopee puts
+ * two on a sheet, one above the other), followed by the page of its DACE, the content declaration,
+ * matched by the DACE number the label carries. Pages that are not labels and match no label keep
+ * their place at the end.
+ *
+ * Null when the file is not laid out as expected (no label found, too many on a page, a label
+ * without its declaration number): it then prints as Shopee sent it, never cut by a guess.
+ */
+export function shopeeSheets(pages: readonly PageText[]): ShopeeSheet[] | null {
+  const labels: FoundLabel[] = [];
+  const otherPages: number[] = [];
+  for (const [pageIndex, page] of pages.entries()) {
+    if (!page.items.some(isBanner)) {
+      otherPages.push(pageIndex);
+      continue;
+    }
+    const found = labelsOnPage(page, pageIndex);
+    if (found === null) {
+      return null;
+    }
+    labels.push(...found);
+  }
+  if (labels.length === 0 || labels.some((label) => label.daceNumber === null)) {
+    return null;
+  }
+  const declarationPage = new Map<string, number>();
+  for (const pageIndex of otherPages) {
+    const number = daceNumber(pages[pageIndex]?.items ?? []);
+    if (number !== null && !declarationPage.has(number)) {
+      declarationPage.set(number, pageIndex);
+    }
+  }
+  const used = new Set<number>();
+  const sheets: ShopeeSheet[] = [];
+  for (const label of labels) {
+    sheets.push({ kind: "label", pageIndex: label.pageIndex, box: label.box });
+    const declaration = declarationPage.get(label.daceNumber ?? "");
+    if (declaration !== undefined && !used.has(declaration)) {
+      used.add(declaration);
+      sheets.push({ kind: "page", pageIndex: declaration });
+    }
+  }
+  for (const pageIndex of otherPages) {
+    if (!used.has(pageIndex)) {
+      sheets.push({ kind: "page", pageIndex });
+    }
+  }
+  return sheets;
+}
