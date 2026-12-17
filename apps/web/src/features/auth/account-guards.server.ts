@@ -12,6 +12,12 @@ import {
   VISIT_OVER_MESSAGE,
 } from "@/lib/server/impersonation-window.ts";
 import { environment } from "@/lib/server/environment.ts";
+import {
+  createAuthRateLimitStorage,
+  createMemoryRateLimitStore,
+} from "@/lib/server/auth-rate-limit.ts";
+import { sharedRateLimitStore } from "@/lib/server/queues.ts";
+import { createSignInAccountLimit } from "@/lib/server/sign-in-account-limit.ts";
 import { findVisitingStaff } from "@/lib/server/visiting-staff.ts";
 import { E_MAIL_SIGN_UP_PATH } from "@/features/auth/sign-up-profile.ts";
 import { hasErrorCode } from "@sellbridge/shared/errors";
@@ -19,6 +25,12 @@ import { isOwnAvatarImage } from "@/features/profile/avatar-key.ts";
 import { parseSignUpBody } from "@/lib/server/sign-up-body.ts";
 import { assertDeletionRequest } from "@/features/profile/account-deletion.server";
 import { impersonatorOf } from "./session-activity.server";
+import { confirmationLandingUrl } from "./confirmation-landing";
+import {
+  CONFIRMATION_COOKIE,
+  CONFIRMATION_COOKIE_ATTRIBUTES,
+  confirmedEmailOf,
+} from "./confirmation-on-sign-in.server";
 
 const updateUserBodySchema = z.object({
   name: nameSchema.optional(),
@@ -26,6 +38,21 @@ const updateUserBodySchema = z.object({
 });
 
 type HookContext = Parameters<typeof getSessionFromCtx>[0];
+
+let signInAccountLimit: ReturnType<typeof createSignInAccountLimit> | null = null;
+
+/** Created on first use, so importing this module opens no Redis connection. */
+function limitSignInPerAccount(path: string, body: unknown): Promise<void> {
+  signInAccountLimit ??= createSignInAccountLimit({
+    storage: createAuthRateLimitStorage({
+      shared: sharedRateLimitStore("auth-account"),
+      fallback: createMemoryRateLimitStore(),
+      keySecret: environment.BETTER_AUTH_SECRET,
+    }),
+    enabled: environment.NODE_ENV === "production",
+  });
+  return signInAccountLimit(path, body);
+}
 
 /** Better Auth types the admin plugin's `role` loosely; the rules read it as a string or nothing. */
 function identityOf(user: {
@@ -66,6 +93,35 @@ async function guardProtectedAccounts(context: HookContext): Promise<void> {
   );
 }
 
+/**
+ * The confirmation link stores its token for the sign-in without confirming the account,
+ * and the sign-in confirms once the password is right (`confirmEmailOnSignIn`).
+ * Tokens that are expired, forged or for an e-mail change go on to Better Auth as before.
+ */
+async function sendConfirmationLinkToSignIn(context: HookContext): Promise<void> {
+  if (context.path !== "/verify-email") {
+    return;
+  }
+  const token = context.query?.token;
+  if (typeof token !== "string") {
+    return;
+  }
+  if ((await confirmedEmailOf(token, context.context.secret)) === null) {
+    return;
+  }
+  const cookie = context.context.createAuthCookie(
+    CONFIRMATION_COOKIE,
+    CONFIRMATION_COOKIE_ATTRIBUTES,
+  );
+  context.setCookie(cookie.name, token, cookie.attributes);
+  context.setHeader("cache-control", "no-store");
+  context.setHeader("referrer-policy", "no-referrer");
+  const callbackURL = context.query?.callbackURL;
+  throw context.redirect(
+    confirmationLandingUrl(typeof callbackURL === "string" ? callbackURL : undefined),
+  );
+}
+
 function assertSignUpBody(body: unknown): void {
   const parsed = parseSignUpBody(body);
   if (!parsed.success) {
@@ -83,6 +139,8 @@ export const guardAccountRoutes = createAuthMiddleware(async (context) => {
   if (isClosedToBrowsers(context)) {
     throw new APIError("NOT_FOUND", { message: "Rota indisponível" });
   }
+  await limitSignInPerAccount(context.path, context.body);
+  await sendConfirmationLinkToSignIn(context);
   await guardProtectedAccounts(context);
   await guardImpersonation(context);
   if (context.path === E_MAIL_SIGN_UP_PATH) {

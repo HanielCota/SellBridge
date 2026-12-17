@@ -440,6 +440,11 @@ export async function getSellableCatalogProduct(
 
 export interface SellableCatalogFilters {
   includeModels?: boolean;
+  /**
+   * Every listable colour and size of a grid on its own, not only through its model: tying a sale
+   * to the exact combination it is needs them, while browsing and publishing go by model.
+   */
+  includeGridCombinations?: boolean;
   search?: string | undefined;
   categorySlug?: string | undefined;
   supplierId?: string | undefined;
@@ -724,7 +729,8 @@ export async function listSellableCatalog(
     ...sellableCatalogConditions(
       tenantId,
       { ...filters, unpublishedOnly: cards === undefined ? filters.unpublishedOnly : false },
-      cards?.offered ?? OFFERED_ONE_BY_ONE,
+      cards?.offered ??
+        (filters.includeGridCombinations === true ? productListable() : OFFERED_ONE_BY_ONE),
     ),
     ...(cards !== undefined && filters.unpublishedOnly === true
       ? [sql`not ${cards.looseGroups.published}`]
@@ -779,22 +785,24 @@ export async function listSellableCategories(
 /**
  * The requested products the tenant can sell; unknown or inactive ids are left out, and so are
  * the products of a supplier with the store closed unless `includeClosedStores` is set (tying an
- * order already received to its product, which the closing must not hold).
+ * order already received to its product, which the closing must not hold). A grid combination
+ * comes only with `includeGridCombinations`.
  */
 export async function getSellableProducts(
   database: Database,
   tenantId: string,
   productIds: readonly string[],
-  options: { includeClosedStores?: boolean } = {},
+  options: { includeClosedStores?: boolean; includeGridCombinations?: boolean } = {},
 ): Promise<SellableCatalogProduct[]> {
   if (productIds.length === 0) {
     return [];
   }
   const supplierRule =
     options.includeClosedStores === true ? supplierActiveForResellers() : supplierOpenToResellers();
+  const offered = options.includeGridCombinations === true ? productListable() : OFFERED_ONE_BY_ONE;
   const rows = await selectSellableCatalog(database, tenantId, undefined).where(
     and(
-      ...sellableCatalogConditions(tenantId, { sort: "title" }, OFFERED_ONE_BY_ONE, supplierRule),
+      ...sellableCatalogConditions(tenantId, { sort: "title" }, offered, supplierRule),
       inArray(supplierProducts.id, [...productIds]),
     ),
   );

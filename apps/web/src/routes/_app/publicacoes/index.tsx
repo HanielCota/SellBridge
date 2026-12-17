@@ -25,6 +25,7 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { PageHeader } from "@/components/layout/page-header";
 import { BulkActionsBar } from "@/components/listings/bulk-actions-bar";
+import { AdsWithoutProduct } from "@/components/listings/ads-without-product";
 import { GroupedListingCard } from "@/components/listings/grouped-listing-card";
 import { ListingCard } from "@/components/listings/listing-card";
 import { Button } from "@/components/ui/button";
@@ -94,6 +95,7 @@ function ListingsPage() {
   return (
     <>
       <PageHeader title="Publicações" description="Seus produtos e onde cada um está no ar." />
+      <AdsWithoutProduct />
       <ListingsToolbar />
       <ListingsGrid />
     </>

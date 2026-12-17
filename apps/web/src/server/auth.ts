@@ -30,6 +30,11 @@ import {
 } from "@/features/profile/account-deletion.server";
 import { guardAccountRoutes, recordVisitEvents } from "@/features/auth/account-guards.server";
 import {
+  CONFIRMATION_COOKIE,
+  CONFIRMATION_COOKIE_ATTRIBUTES,
+  confirmEmailOnSignIn,
+} from "@/features/auth/confirmation-on-sign-in.server";
+import {
   sendResetPasswordEmail,
   sendVerificationEmail,
   sendExistingAccountEmail,
@@ -198,10 +203,28 @@ export const auth = betterAuth({
     session: {
       create: {
         before: async (session, context) => {
-          // Only a password sign-in can open an unconfirmed new account: the link marks it
-          // confirmed first, Google never links to it and the sign-up opens no session.
+          // Only a password sign-in can open an unconfirmed new account: it confirms the e-mail
+          // when it carries the link's token, Google never links to it and the sign-up opens no
+          // session.
           if (context !== null && context.path === E_MAIL_SIGN_IN_PATH) {
+            const { internalAdapter, secret } = context.context;
+            const cookie = context.context.createAuthCookie(
+              CONFIRMATION_COOKIE,
+              CONFIRMATION_COOKIE_ATTRIBUTES,
+            );
+            const token = context.getCookie(cookie.name) ?? undefined;
+            await confirmEmailOnSignIn({
+              token,
+              secret,
+              findAccount: async () => internalAdapter.findUserById(session.userId),
+              markConfirmed: async (userId) => {
+                await internalAdapter.updateUser(userId, { emailVerified: true });
+              },
+            });
             await refuseUnconfirmedSession(sendLink, session);
+            if (token !== undefined) {
+              context.setCookie(cookie.name, "", { ...cookie.attributes, maxAge: 0 });
+            }
           }
           await recordVisitStart(session, impersonatorOf(session));
           const organizationId = await findFirstOrganizationId(session.userId);
