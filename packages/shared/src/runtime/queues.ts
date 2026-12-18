@@ -201,6 +201,21 @@ export function autoForwardJobId(orderId: string): string {
   return `auto-forward-${orderId}`;
 }
 
+/**
+ * A new job each time the reseller ties a product: the first job of the order is kept after it
+ * ends, so reusing its id would add nothing. Forwarding twice is still impossible, because the
+ * worker checks the order again and the forward itself refuses an order already forwarded.
+ */
+/**
+ * The reseller usually ties the product inside the forward form and goes on to forward it: the
+ * worker waits long enough not to forward it under her, and still goes if she leaves.
+ */
+export const AUTO_FORWARD_AFTER_LINK_DELAY_IN_MS = 5 * 60_000;
+
+export function autoForwardAfterLinkJobId(orderId: string, linkedAt: Date): string {
+  return `auto-forward-${orderId}-linked-${linkedAt.getTime()}`;
+}
+
 /** Publishing retries: 5 attempts with exponential backoff starting at 5 s. */
 export const PUBLISH_JOB_ATTEMPTS = 5;
 export const PUBLISH_BACKOFF_MILLISECONDS = 5_000;
