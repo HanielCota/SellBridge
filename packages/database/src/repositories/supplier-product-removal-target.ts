@@ -1,7 +1,19 @@
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
 import { toPaginated, type Pagination } from "@sellbridge/shared/schemas";
-import { and, count, countDistinct, desc, eq, inArray, max, min, sql } from "drizzle-orm";
-import type { Database, DatabaseExecutor } from "../client.ts";
+import {
+  and,
+  asc,
+  count,
+  countDistinct,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  max,
+  min,
+  sql,
+} from "drizzle-orm";
+import type { Database } from "../client.ts";
 import {
   listings,
   listingTargets,
@@ -9,15 +21,15 @@ import {
   orders,
   productModels,
   supplierProducts,
-  suppliers,
 } from "../schema/index.ts";
 import { pauseUnsellableListings } from "./admin-suppliers.ts";
 import { neverListedNorSold } from "./supplier-panel-catalog.ts";
 import {
+  lockSupplierRow,
   PRODUCT_ALREADY_REMOVED_MESSAGE,
   removeSupplierProduct,
 } from "./supplier-product-removal.ts";
-import { isRemoved, notRemoved } from "./sql/removed-products.ts";
+import { isRemoved } from "./sql/removed-products.ts";
 
 /** What the supplier deletes from its panel: a product of its own, or a whole colour and size grid. */
 export type SupplierRemovalTarget =
@@ -34,7 +46,7 @@ function targetCondition(target: SupplierRemovalTarget) {
   if ("modelId" in target) {
     return and(own, eq(supplierProducts.modelId, target.modelId));
   }
-  return and(own, eq(supplierProducts.id, target.productId));
+  return and(own, eq(supplierProducts.id, target.productId), isNull(supplierProducts.modelId));
 }
 
 /**
@@ -46,13 +58,18 @@ function targetCondition(target: SupplierRemovalTarget) {
  */
 export async function loadSupplierRemovalImpact(database: Database, target: SupplierRemovalTarget) {
   const products = await database
-    .select({ id: supplierProducts.id, forGood: sql<boolean>`${neverListedNorSold}` })
+    .select({
+      id: supplierProducts.id,
+      removedAt: supplierProducts.removedAt,
+      forGood: sql<boolean>`${neverListedNorSold}`,
+    })
     .from(supplierProducts)
-    .where(and(targetCondition(target), notRemoved()));
-  if (products.length === 0) {
+    .where(targetCondition(target));
+  const visible = products.filter((product) => product.removedAt === null);
+  if (visible.length === 0) {
     throw notFoundError(TARGET_NOT_FOUND_MESSAGE);
   }
-  const productIds = products.map((product) => product.id);
+  const productIds = visible.map((product) => product.id);
   const [live] = await database
     .select({ listings: count(), resellers: countDistinct(listingTargets.tenantId) })
     .from(listingTargets)
@@ -80,38 +97,54 @@ export async function loadSupplierRemovalImpact(database: Database, target: Supp
 
 export type SupplierRemovalImpact = Awaited<ReturnType<typeof loadSupplierRemovalImpact>>;
 
-async function lockSupplier(transaction: DatabaseExecutor, supplierId: string): Promise<void> {
-  const [supplier] = await transaction
-    .select({ id: suppliers.id })
-    .from(suppliers)
-    .where(eq(suppliers.id, supplierId))
-    .for("update");
-  if (supplier === undefined) {
-    throw notFoundError("Fornecedor não encontrado. Atualize a página e tente de novo.");
-  }
-}
-
-/**
- * Hides every combination of a grid a reseller listed or sold: off sale, out of every list, live
- * listings paused; orders and listings keep pointing to them. A grid nobody listed or sold is
- * deleted for good by the grid's own delete instead.
- */
-async function hideSupplierModel(
+/** Locks every combination before deciding whether deleting the grid would erase history. */
+async function removeSupplierModel(
   database: Database,
   target: { supplierId: string; modelId: string },
   now: Date,
-): Promise<number> {
+): Promise<{ kept: boolean; pausedTargets: number }> {
   return await database.transaction(async (transaction) => {
-    await lockSupplier(transaction, target.supplierId);
-    const hidden = await transaction
-      .update(supplierProducts)
-      .set({ active: false, removedAt: now })
-      .where(and(targetCondition(target), notRemoved()))
-      .returning({ id: supplierProducts.id });
-    if (hidden.length === 0) {
+    await lockSupplierRow(transaction, target.supplierId);
+    const condition = targetCondition(target);
+    const stored = await transaction
+      .select({ id: supplierProducts.id, removedAt: supplierProducts.removedAt })
+      .from(supplierProducts)
+      .where(condition)
+      .orderBy(asc(supplierProducts.id))
+      .for("update");
+    if (stored.length === 0) {
+      throw notFoundError(TARGET_NOT_FOUND_MESSAGE);
+    }
+    const visibleIds = stored.filter((row) => row.removedAt === null).map((row) => row.id);
+    if (visibleIds.length === 0) {
       throw conflictError(PRODUCT_ALREADY_REMOVED_MESSAGE);
     }
-    return await pauseUnsellableListings(transaction, target.supplierId);
+    // Read history after obtaining the locks, including writes that committed while we waited.
+    const [used] = await transaction
+      .select({ id: supplierProducts.id })
+      .from(supplierProducts)
+      .where(and(condition, sql`not (${neverListedNorSold})`))
+      .limit(1);
+    if (used === undefined) {
+      await transaction.delete(supplierProducts).where(condition);
+      await transaction
+        .delete(productModels)
+        .where(
+          and(
+            eq(productModels.id, target.modelId),
+            eq(productModels.supplierId, target.supplierId),
+          ),
+        );
+      return { kept: false, pausedTargets: 0 };
+    }
+    await transaction
+      .update(supplierProducts)
+      .set({ active: false, removedAt: now })
+      .where(inArray(supplierProducts.id, visibleIds));
+    return {
+      kept: true,
+      pausedTargets: await pauseUnsellableListings(transaction, target.supplierId, visibleIds),
+    };
   });
 }
 
@@ -129,10 +162,10 @@ export async function removeSupplierTarget(
   now: Date = new Date(),
 ): Promise<{ kept: boolean; pausedTargets: number }> {
   if ("productId" in target) {
-    const result = await removeSupplierProduct(database, target, now);
+    const result = await removeSupplierProduct(database, target, now, { standaloneOnly: true });
     return { kept: result.outcome === "hidden", pausedTargets: result.pausedTargets };
   }
-  return { kept: true, pausedTargets: await hideSupplierModel(database, target, now) };
+  return await removeSupplierModel(database, target, now);
 }
 
 /**
@@ -147,7 +180,7 @@ export async function restoreSupplierRemoval(
 ): Promise<void> {
   const restored = await database
     .update(supplierProducts)
-    .set({ removedAt: null })
+    .set({ active: false, removedAt: null })
     .where(and(targetCondition(target), isRemoved()))
     .returning({ id: supplierProducts.id });
   if (restored.length === 0) {

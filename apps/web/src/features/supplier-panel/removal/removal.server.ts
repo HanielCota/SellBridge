@@ -1,5 +1,4 @@
 import {
-  deleteUnsoldProductModel,
   listSupplierRemovedGroups,
   loadSupplierRemovalImpact,
   removeSupplierTarget,
@@ -16,18 +15,6 @@ export async function loadRemovalImpact(target: SupplierRemovalTarget) {
   return await loadSupplierRemovalImpact(database, target);
 }
 
-/** A grid nobody listed or sold goes for good with its model, like the grid's own delete. */
-async function removeTarget(target: SupplierRemovalTarget) {
-  if ("modelId" in target) {
-    const impact = await loadSupplierRemovalImpact(database, target);
-    if (impact.forGood) {
-      await deleteUnsoldProductModel(database, target);
-      return { kept: false, pausedTargets: 0 };
-    }
-  }
-  return await removeSupplierTarget(database, target);
-}
-
 /**
  * Deletes or hides the target; the paused listings reach the marketplaces through the stock
  * sync, and each reseller sees "Anúncio pausado" in the bell until it acts.
@@ -35,7 +22,7 @@ async function removeTarget(target: SupplierRemovalTarget) {
 export async function writeRemoval(target: SupplierRemovalTarget) {
   const result = await panelWrite(
     "supplier_panel.removal_failed",
-    async () => await removeTarget(target),
+    async () => await removeSupplierTarget(database, target),
   );
   // The catalog audit records team actions only, so the supplier's delete is traced here.
   logger.info("supplier_panel.product_removed", { ...target, ...result });

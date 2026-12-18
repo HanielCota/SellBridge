@@ -58,6 +58,7 @@ interface StoredCombination {
   readonly size: string | null;
   readonly stock: number;
   readonly sold: boolean;
+  readonly removedAt: Date | null;
 }
 
 function pairKey(color: string | null, size: string | null): string {
@@ -210,6 +211,7 @@ async function lockStoredCombinations(
       size: supplierProducts.size,
       stock: supplierProducts.stock,
       sold: sql<boolean>`not (${neverListedNorSold})`,
+      removedAt: supplierProducts.removedAt,
     })
     .from(supplierProducts)
     .where(eq(supplierProducts.modelId, modelId))
@@ -525,6 +527,9 @@ export async function saveProductModelDraft(
     await assertSkusFreeOutsideModel(transaction, input);
     await applyRenames(transaction, input.modelId, input.grid);
     const stored = await lockStoredCombinations(transaction, input.modelId);
+    if (stored.length > 0 && stored.every((combination) => combination.removedAt !== null)) {
+      throw conflictError("Esta grade foi excluída. Restaure em Excluídos antes de editar.");
+    }
     await removeLeavingCombinations(transaction, input.grid, stored);
     await writeOptions(transaction, input.modelId, input.grid);
     await writeCombinations(transaction, input, stored);

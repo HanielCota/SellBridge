@@ -100,6 +100,8 @@ export function ProductDeleteButton({ product }: { product: SupplierPanelListPro
     staleTime: 0,
   });
   const description = impactText(impact, product);
+  const confirmDisabled =
+    remove.isPending || impact.isFetching || impact.isError || impact.data === undefined;
   return (
     <>
       <Button variant="ghost" size="sm" onClick={() => setConfirming(true)}>
@@ -112,7 +114,7 @@ export function ProductDeleteButton({ product }: { product: SupplierPanelListPro
         description={description}
         confirmLabel="Excluir"
         pendingLabel={remove.isPending ? "Excluindo…" : "Excluir"}
-        isPending={remove.isPending || impact.data === undefined}
+        isPending={confirmDisabled}
         destructive
         onConfirm={() => remove.mutate()}
       />

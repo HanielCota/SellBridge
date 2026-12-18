@@ -316,6 +316,21 @@ describe("publishProductModel", () => {
   });
 });
 
+describe("editing a removed grid", () => {
+  it("refuses an autosave after the grid has been removed", async () => {
+    const input = draft(randomUUID().slice(0, 8));
+    const { id, updatedAt } = await saveProductModelDraft(database, input);
+    await database
+      .update(supplierProducts)
+      .set({ active: false, removedAt: new Date() })
+      .where(eq(supplierProducts.modelId, id));
+
+    await expect(
+      saveProductModelDraft(database, { ...input, expectedUpdatedAt: updatedAt.toISOString() }),
+    ).rejects.toThrow("Esta grade foi excluída");
+  });
+});
+
 describe("deleteUnsoldProductModel", () => {
   it("deletes a model nobody listed or sold, with its combinations", async () => {
     const prefix = randomUUID().slice(0, 8);

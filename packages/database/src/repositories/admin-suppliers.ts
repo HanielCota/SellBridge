@@ -278,6 +278,7 @@ export async function saveAdminSupplier(
 export async function pauseUnsellableListings(
   transaction: DatabaseExecutor,
   supplierId: string,
+  productIds?: readonly string[],
 ): Promise<number> {
   const unsellable = transaction
     .select({ id: listings.id })
@@ -287,6 +288,7 @@ export async function pauseUnsellableListings(
     .where(
       and(
         eq(supplierProducts.supplierId, supplierId),
+        productIds === undefined ? undefined : inArray(supplierProducts.id, productIds),
         or(eq(supplierProducts.active, false), eq(suppliers.active, false)),
       ),
     );

@@ -3,6 +3,7 @@ import { hasErrorCode } from "@sellbridge/shared/errors";
 import { eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  listingTargets,
   orderItems,
   orders,
   productModelColors,
@@ -209,9 +210,62 @@ describe("removeSupplierTarget", () => {
     ]);
   });
 
+  it("pauses only the selected product's listings", async () => {
+    const target = await newProduct();
+    const [other] = await database
+      .insert(supplierProducts)
+      .values({
+        supplierId: target.supplierId,
+        sku: `DEL-OTHER-${randomUUID().slice(0, 8)}`,
+        title: "Outro produto",
+        costCents: 1500,
+        suggestedPriceCents: 3990,
+        stock: 5,
+      })
+      .returning({ id: supplierProducts.id });
+    if (other === undefined) throw new Error("other product not created");
+    await publishTestProduct(database, target.productId, [reseller]);
+    const published = await publishTestProduct(database, other.id, [reseller]);
+    const targetId = published.get(reseller.tenantId);
+    if (targetId === undefined) throw new Error("other target not published");
+    await database
+      .update(supplierProducts)
+      .set({ active: false })
+      .where(eq(supplierProducts.id, other.id));
+
+    expect(await removeSupplierTarget(database, target)).toEqual({ kept: true, pausedTargets: 1 });
+    const [untouched] = await database
+      .select({ status: listingTargets.status })
+      .from(listingTargets)
+      .where(eq(listingTargets.id, targetId));
+    expect(untouched?.status).toBe("published");
+  });
+
+  it("deletes an unused grid with all its combinations", async () => {
+    const grid = await newGrid();
+
+    expect(await removeSupplierTarget(database, grid)).toEqual({ kept: false, pausedTargets: 0 });
+    expect(await removedAtOf(grid.productIds)).toEqual([]);
+  });
+
+  it("requires the whole grid when a single combination is selected", async () => {
+    const grid = await newGrid();
+    const [productId] = grid.productIds;
+    if (productId === undefined) throw new Error("grid has no combination");
+    const target = { supplierId: grid.supplierId, productId };
+
+    expect(hasErrorCode(await errorOf(removeSupplierTarget(database, target)), "NOT_FOUND")).toBe(
+      true,
+    );
+    expect(await removedAtOf(grid.productIds)).toHaveLength(2);
+  });
+
   it("restores every combination of a grid", async () => {
     const grid = await newGrid();
     const target = { supplierId: grid.supplierId, modelId: grid.modelId };
+    const [sold] = grid.productIds;
+    if (sold === undefined) throw new Error("grid has no combination");
+    await openOrderFor(sold, "paid");
     await removeSupplierTarget(database, target);
 
     await restoreSupplierRemoval(database, target);
