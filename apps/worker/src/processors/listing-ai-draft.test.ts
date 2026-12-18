@@ -66,7 +66,7 @@ afterAll(async () => {
   await database.$client.end();
 });
 
-async function reserve(kind: "photo" | "description", photoPosition: number) {
+async function reserve(kind: "photo" | "description" | "title", photoPosition: number) {
   const reservation = await reserveListingAiDraft(database, {
     tenantId,
     supplierProductId: productId,
@@ -368,6 +368,26 @@ describe("createListingAiDraftProcessor", () => {
     } finally {
       warnLog.mockRestore();
     }
+  });
+
+  it("keeps the first title's usage when the correction hits a rate limit", async () => {
+    const id = await reserve("title", 0);
+    const fetchImplementation = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(deepSeekAnswer("Tênis de corrida"))
+      .mockResolvedValueOnce(
+        Response.json({ error: { type: "rate_limit_error" } }, { status: 429 }),
+      );
+    const process = createListingAiDraftProcessor({ database, keys: KEYS, fetchImplementation });
+
+    await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+    expect(fetchImplementation).toHaveBeenCalledTimes(2);
+    expect(await draftRow(id)).toMatchObject({
+      status: "failed",
+      failureReason: "rate_limited",
+      costUsdNanos: 90_000,
+    });
   });
 
   it("tells the team in Problemas when the AI keys are missing", async () => {
