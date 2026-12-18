@@ -172,9 +172,11 @@ Loja Pronta screen.
 Same endpoint and body as today (`docs/marketplaces/loja-pronta-store-setup.md`), plus:
 
 - `mode`: `"approval"` (default, today's behavior) or `"automatic"`.
-- In automatic mode `products` has 1 to 5 entries (templates hold up to 5), `profile` is
-  optional as today, and `shopeeAttributeAnswers` is optional: missing attributes are filled by
-  the existing AI suggestion for the shop category, without a review screen.
+- In automatic mode `products` has 1 to 20 entries (Loja Pronta templates hold up to 20; each
+  size or colour a supplier lists as its own product counts as one), `profile` is optional as
+  today, and `shopeeAttributeAnswers` is optional: missing attributes are filled by the existing
+  AI suggestion for the shop category, without a review screen. Shopee questions and AI
+  suggestions run in batches of five products.
 - Preconditions, checked in this order: publish authorization recorded
   (`412 publish_authorization_missing`), exactly one connected Shopee shop
   (`412 no_connected_shop`; two or more → `409 ambiguous_shop`, which cannot happen in this

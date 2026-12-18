@@ -56,18 +56,24 @@ export const storeSetupPlanSchema = z
 
 export type StoreSetupPlan = z.infer<typeof storeSetupPlanSchema>;
 
-/** Templates hold up to five products; the automatic mode publishes the ones in stock. */
-export const AUTOMATIC_SETUP_MAX_PRODUCTS = 5;
+/**
+ * Loja Pronta templates hold up to twenty products (each size or colour a supplier lists as its
+ * own product counts as one); the automatic mode publishes the ones in stock.
+ */
+export const AUTOMATIC_SETUP_MAX_PRODUCTS = 20;
 
 /**
- * A plan as stored: an automatic setup may hold 1 to 5 products, an approval setup always 5.
+ * A plan as stored: an automatic setup may hold 1 to 20 products, an approval setup always 5.
  * Readers of stored plans (the profile worker) parse with this one.
  */
 export const storedStoreSetupPlanSchema = storeSetupPlanSchema.extend({
   products: z
     .array(productSchema)
     .min(1, "Escolha ao menos um produto.")
-    .max(AUTOMATIC_SETUP_MAX_PRODUCTS, "Escolha no máximo cinco produtos.")
+    .max(
+      AUTOMATIC_SETUP_MAX_PRODUCTS,
+      `Escolha no máximo ${AUTOMATIC_SETUP_MAX_PRODUCTS} produtos.`,
+    )
     .refine(
       (products) => new Set(products.map(({ productId }) => productId)).size === products.length,
       { message: "Escolha produtos diferentes." },
