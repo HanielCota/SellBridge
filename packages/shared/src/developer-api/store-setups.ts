@@ -62,6 +62,9 @@ export type StoreSetupPlan = z.infer<typeof storeSetupPlanSchema>;
  */
 export const AUTOMATIC_SETUP_MAX_PRODUCTS = 20;
 
+/** `POST /store-setups` body limit: twenty full descriptions (up to 5,000 characters each) and a logo. */
+export const STORE_SETUP_MAX_BODY_BYTES = 256 * 1024;
+
 /**
  * A plan as stored: an automatic setup may hold 1 to 20 products, an approval setup always 5.
  * Readers of stored plans (the profile worker) parse with this one.

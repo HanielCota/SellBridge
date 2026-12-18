@@ -6,6 +6,7 @@ import {
   resolveDeveloperSupplierChoices,
 } from "@sellbridge/database/repositories";
 import {
+  STORE_SETUP_MAX_BODY_BYTES,
   storeSetupRequestSchema,
   storeSetupResultStatusSchema,
   storeSetupStatusSchema,
@@ -104,6 +105,8 @@ export const createDeveloperStoreSetup = defineDeveloperBodyEndpoint({
     'Sem `mode` (ou com `approval`): prepara cinco anúncios e a revendedora aprova no SellBridge. Com `mode: "automatic"` (escopo `store-setups:auto`): publica de 1 a 20 produtos na única loja Shopee ligada, sem página de aprovação, com os atributos preenchidos pela IA; produtos sem estoque são pulados (`skipped`, `no_stock`). Use os IDs da lista de escolhas do fornecedor.',
   scope: "store-setups:create",
   requiresIdempotencyKey: true,
+  // Twenty products with full supplier descriptions plus a logo do not fit in the default 64 KB.
+  maxBodyBytes: STORE_SETUP_MAX_BODY_BYTES,
   body: storeSetupRequestSchema,
   response: dataEnvelope(z.union([approvalResponse, automaticResponse])),
   handle: async ({ caller, body, idempotencyKey, rawBody, now }) => {

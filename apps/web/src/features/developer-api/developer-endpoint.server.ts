@@ -84,6 +84,8 @@ export interface DeveloperBodyEndpoint<
   description?: string | undefined;
   scope: DeveloperScope;
   requiresIdempotencyKey?: boolean;
+  /** A larger body limit for this endpoint, in bytes; 64 KB when left out. */
+  maxBodyBytes?: number;
   /** Path parameters, as in `/accounts/{subject}/consents`; none when left out. */
   params: TParams;
   body: TBody;
@@ -270,7 +272,7 @@ async function runWithBody<
   if (!params.ok) {
     return problemResponse(params.problem, base.requestId, rateLimitHeaders);
   }
-  const text = await readBody(request);
+  const text = await readBody(request, endpoint.maxBodyBytes);
   if (!text.ok) {
     return problemResponse(text.problem, base.requestId, rateLimitHeaders);
   }
