@@ -1577,6 +1577,23 @@ describe("Shopee listing and stock", () => {
     );
   });
 
+  it.each([
+    [String(ITEM_ID), "item is not under model level"],
+    [`${ITEM_ID}:123`, "model_id is mandatory if item is under model level"],
+  ])(
+    "keeps the generic stock refusal when republishing is not indicated (%s)",
+    async (externalId, failedReason) => {
+      const { connector } = setup({
+        "POST /api/v2/product/update_stock": () =>
+          success({ failure_list: [{ failed_reason: failedReason }], success_list: [] }),
+      });
+
+      await expect(connector.updateStockPrice(STORE, { externalId, stock: 5 })).rejects.toThrow(
+        "A Shopee não confirmou a atualização de estoque. Confira o anúncio na Central do Vendedor.",
+      );
+    },
+  );
+
   it.each(["shop_no_linked", "common.shop_no_linked"])(
     "asks for reconnection when Shopee answers %s, as the app and the shop are no longer linked",
     async (errorName) => {

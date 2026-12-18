@@ -347,10 +347,10 @@ function checkUpdate(result: z.output<typeof updateSchema>, update: CheckedUpdat
     { path: update.path, itemId: update.itemId },
     result.failure_list,
   );
-  if (needsVariation(result.failure_list)) {
+  if (update.modelId === 0 && needsVariation(result.failure_list)) {
     throw marketplaceError(
       `A Shopee não aceita mais a atualização de ${update.field} deste anúncio. Para voltar a atualizar, remova esta publicação e publique o produto de novo.`,
-      { retryable: false },
+      { retryable: false, ...(causes.length === 0 ? {} : { causes }) },
     );
   }
   throw marketplaceError(
