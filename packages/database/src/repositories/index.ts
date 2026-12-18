@@ -81,6 +81,7 @@ export * from "./api-keys.ts";
 export * from "./admin-mcp-keys.ts";
 export * from "./developer-api-keys.ts";
 export * from "./developer-store-setups.ts";
+export * from "./store-setup-discounts.ts";
 export * from "./developer-api-reads.ts";
 export * from "./developer-entry-links.ts";
 export * from "./api-idempotency.ts";

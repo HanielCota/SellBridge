@@ -41,19 +41,22 @@ export function parsePart<TSchema extends z.ZodType>(
 /** Every request body of the API is a small JSON object; anything bigger is a mistake. */
 export const MAX_BODY_BYTES = 64 * 1024;
 
-function bodyTooLarge<TValue>(): StepResult<TValue> {
+function bodyTooLarge<TValue>(maxBytes: number): StepResult<TValue> {
   return stop({
     status: 413,
     code: "payload_too_large",
-    detail: `O corpo da requisição pode ter até ${MAX_BODY_BYTES / 1024} KB.`,
+    detail: `O corpo da requisição pode ter até ${maxBytes / 1024} KB.`,
   });
 }
 
 /** Refuses oversized bodies by their declared length, then by the bytes actually streamed. */
-export async function readBody(request: Request): Promise<StepResult<string>> {
-  const text = await readTextWithin(request, MAX_BODY_BYTES);
+export async function readBody(
+  request: Request,
+  maxBytes = MAX_BODY_BYTES,
+): Promise<StepResult<string>> {
+  const text = await readTextWithin(request, maxBytes);
   if (text === null) {
-    return bodyTooLarge();
+    return bodyTooLarge(maxBytes);
   }
   return proceed(text);
 }

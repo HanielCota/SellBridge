@@ -72,6 +72,13 @@ export async function readStoreSetupStatus(setup: DeveloperStoreSetup, now: Date
         code: setup.profileError,
       }
     : null;
+  // The discount is extra: it waits for the products and never holds back the setup status.
+  const promotion = setup.plan.promotion
+    ? {
+        status: setup.discountState ?? ("awaiting_approval" as const),
+        code: setup.discountError,
+      }
+    : null;
   const status: SetupStatus =
     setup.approvedAt === null
       ? setup.expiresAt <= now
@@ -82,5 +89,12 @@ export async function readStoreSetupStatus(setup: DeveloperStoreSetup, now: Date
           ...(profile ? [profile.status] : []),
         ]);
 
-  return { setupId: setup.id, status, expiresAt: setup.expiresAt.toISOString(), products, profile };
+  return {
+    setupId: setup.id,
+    status,
+    expiresAt: setup.expiresAt.toISOString(),
+    products,
+    profile,
+    promotion,
+  };
 }
