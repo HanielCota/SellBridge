@@ -177,6 +177,14 @@ Same endpoint and body as today (`docs/marketplaces/loja-pronta-store-setup.md`)
   today, and `shopeeAttributeAnswers` is optional: missing attributes are filled by the existing
   AI suggestion for the shop category, without a review screen. Shopee questions and AI
   suggestions run in batches of five products.
+- `promotion` (optional, both modes): `{ "discountPercent": 5..50 }`. Once every product has
+  left `pending`/`publishing`, the worker job `create-store-setup-discounts` reads each published
+  item's current Shopee price, creates one shop discount (`v2.discount.add_discount`, named
+  "Desconto da loja", starting 65 minutes later because Shopee refuses less than an hour, and
+  lasting 179 days because it refuses 180) and adds the items with `add_discount_item` (50 per
+  call, no purchase limit). The discount id is saved before the items, so a retry never creates
+  a second discount. `GET /store-setups/{setupId}` reports it under `promotion`; it never holds
+  back the setup status. Requires the Shopee app type to allow the Discount API (ERP System).
 - Preconditions, checked in this order: publish authorization recorded
   (`412 publish_authorization_missing`), exactly one connected Shopee shop
   (`412 no_connected_shop`; two or more → `409 ambiguous_shop`, which cannot happen in this

@@ -1114,6 +1114,13 @@
       "when": 1797528835105,
       "tag": "0158_plan_charge_net_value",
       "breakpoints": true
+    },
+    {
+      "idx": 159,
+      "version": "7",
+      "when": 1797608364980,
+      "tag": "0159_store_setup_discount",
+      "breakpoints": true
     }
   ]
 }

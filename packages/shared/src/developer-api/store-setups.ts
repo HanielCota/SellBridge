@@ -24,6 +24,23 @@ export const storeSetupProfileSchema = z
     message: "Informe o nome, a descrição ou o logo da loja.",
   });
 
+export const STORE_SETUP_DISCOUNT_MIN_PERCENT = 5;
+export const STORE_SETUP_DISCOUNT_MAX_PERCENT = 50;
+
+/**
+ * A Shopee shop discount on every published product, created once the products are live. It
+ * starts about an hour later (Shopee's minimum) and runs for almost 180 days (its maximum).
+ */
+export const storeSetupPromotionSchema = z
+  .object({
+    discountPercent: z
+      .number()
+      .int()
+      .min(STORE_SETUP_DISCOUNT_MIN_PERCENT, "Use um desconto de pelo menos 5%.")
+      .max(STORE_SETUP_DISCOUNT_MAX_PERCENT, "Use um desconto de no máximo 50%."),
+  })
+  .strict();
+
 const productSchema = z
   .object({
     productId: z.uuid(),
@@ -51,10 +68,12 @@ export const storeSetupPlanSchema = z
         { message: "Escolha cinco produtos diferentes." },
       ),
     profile: storeSetupProfileSchema.optional(),
+    promotion: storeSetupPromotionSchema.optional(),
   })
   .strict();
 
 export type StoreSetupPlan = z.infer<typeof storeSetupPlanSchema>;
+export type StoreSetupPromotion = z.infer<typeof storeSetupPromotionSchema>;
 
 /**
  * Loja Pronta templates hold up to twenty products (each size or colour a supplier lists as its

@@ -167,6 +167,8 @@ export const getDeveloperStoreSetup = defineDeveloperEndpoint({
         resultSchema.extend({ productId: z.uuid(), listingIds: z.array(z.uuid()) }),
       ),
       profile: resultSchema.nullable(),
+      /** The shop discount; it never holds back the setup status. */
+      promotion: resultSchema.nullable(),
     }),
   ),
   handle: async ({ caller, params, now }) => ({
