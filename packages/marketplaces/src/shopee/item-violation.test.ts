@@ -50,7 +50,7 @@ describe("bannedItemMessage", () => {
       [
         "A Shopee bloqueou este anúncio e ele saiu do ar.",
         "Tipo de problema: produto proibido na Shopee.",
-        "Para vender o produto de novo, clique em Tentar de novo ou remova a publicação.",
+        "Para vender o produto de novo, exclua esta publicação e publique de novo seguindo o que a Shopee pede.",
       ].join("\n"),
     );
   });

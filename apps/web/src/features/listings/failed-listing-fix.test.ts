@@ -1,5 +1,6 @@
 import type { ListingOverviewRow, ListingStoreStatus } from "@sellbridge/database/repositories";
 import { describe, expect, it } from "vitest";
+import { SHOPEE_BANNED_NOTICE } from "@sellbridge/shared/shopee-attributes";
 import { failedListingFix } from "./failed-listing-fix";
 
 function store(
@@ -102,5 +103,19 @@ describe("failedListingFix", () => {
     const live = { ...refused("title"), onMarketplace: true };
 
     expect(failedListingFix(listing([live]))).toEqual({ kind: "retry" });
+  });
+
+  it("offers to delete the publication, not to retry, when Shopee banned the item", () => {
+    const banned = store("Vitrine Shopee", "error", SHOPEE_BANNED_NOTICE);
+
+    expect(failedListingFix(listing([banned]))).toEqual({ kind: "delete" });
+  });
+
+  it("offers to delete when the banned notice carries Shopee's reason", () => {
+    const reason = `${SHOPEE_BANNED_NOTICE.split(". ")[0]}.\nTipo de problema: foto não permitida pela Shopee.`;
+
+    expect(failedListingFix(listing([store("Vitrine Shopee", "error", reason)]))).toEqual({
+      kind: "delete",
+    });
   });
 });

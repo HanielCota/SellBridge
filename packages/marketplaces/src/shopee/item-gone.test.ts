@@ -193,7 +193,7 @@ describe("Shopee banned item with the violation Shopee reports", () => {
         "O que a Shopee escreveu: “Duplicate listing”",
         "O que a Shopee pede: “Delete the repeated listing”",
         "Prazo para corrigir na Shopee: até 06/12/2026 às 10:30.",
-        "Para vender o produto de novo, clique em Tentar de novo ou remova a publicação.",
+        "Para vender o produto de novo, exclua esta publicação e publique de novo seguindo o que a Shopee pede.",
       ].join("\n"),
     );
     const violationCall = calls.find(({ path }) => path.endsWith("/get_item_violation_info"));

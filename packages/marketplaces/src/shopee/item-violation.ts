@@ -1,5 +1,9 @@
 import { BRAZIL_TIME_ZONE, brazilDay, brazilianDate } from "@sellbridge/shared/brazil-time";
 import { freeText, sliceWholeCharacters } from "@sellbridge/shared/schemas";
+import {
+  SHOPEE_BANNED_NEXT_STEP,
+  SHOPEE_BANNED_NOTICE_START,
+} from "@sellbridge/shared/shopee-attributes";
 import { z } from "zod";
 import { requestShop } from "./client.ts";
 import type { ShopeeItemLookup } from "./item-gone.ts";
@@ -142,10 +146,6 @@ function quotedLine(label: string, text: string): string | null {
   return text === "" ? null : `${label}: “${text}”`;
 }
 
-const BANNED_OPENING = "A Shopee bloqueou este anúncio e ele saiu do ar.";
-const BANNED_NEXT_STEP =
-  "Para vender o produto de novo, clique em Tentar de novo ou remova a publicação.";
-
 /**
  * The notice of a banned publication: Shopee's reason, one item per line. Shopee's own sentences
  * stay quoted and labelled as Shopee's, since they may be in English; a passed deadline is left
@@ -153,12 +153,12 @@ const BANNED_NEXT_STEP =
  */
 export function bannedItemMessage(violation: ShopeeItemViolation, now: Date): string {
   const lines = [
-    BANNED_OPENING,
+    SHOPEE_BANNED_NOTICE_START,
     typeLine(violation.type),
     quotedLine("O que a Shopee escreveu", violation.reason),
     quotedLine("O que a Shopee pede", violation.suggestion),
     deadlineLine(violation.fixDeadline, now),
-    BANNED_NEXT_STEP,
+    SHOPEE_BANNED_NEXT_STEP,
   ];
   return lines.filter((line) => line !== null).join("\n");
 }

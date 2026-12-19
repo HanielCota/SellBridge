@@ -1,4 +1,5 @@
 import { logger } from "@sellbridge/shared/logger";
+import { SHOPEE_BANNED_NOTICE } from "@sellbridge/shared/shopee-attributes";
 import { z } from "zod";
 import {
   hasMarketplaceCause,
@@ -35,8 +36,7 @@ const BANNED_STATUSES: ReadonlySet<string> = new Set(["BANNED"]);
 const DELETED_STATUSES: ReadonlySet<string> = new Set(["SELLER_DELETE", "SHOPEE_DELETE"]);
 
 export const SHOPEE_ITEM_NOT_FOUND_MESSAGE = "O anúncio não existe mais na Shopee.";
-export const SHOPEE_ITEM_BANNED_MESSAGE =
-  "A Shopee bloqueou este anúncio e ele saiu do ar. O motivo está na Central do Vendedor da Shopee. Para vender o produto de novo, clique em Tentar de novo ou remova a publicação.";
+export const SHOPEE_ITEM_BANNED_MESSAGE = SHOPEE_BANNED_NOTICE;
 export const SHOPEE_ITEM_DELETED_MESSAGE =
   "Este anúncio foi apagado na Shopee e saiu do ar. Para vender o produto de novo, clique em Tentar de novo ou remova a publicação.";
 
