@@ -1,6 +1,6 @@
 import { randomInt, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { PDFDocument } from "@cantoo/pdf-lib";
+import { PDFDocument, PDFName, PDFString } from "@cantoo/pdf-lib";
 import { expect, type Page, test } from "@playwright/test";
 import {
   orderItems,
@@ -24,10 +24,16 @@ import {
   E2E_SHOPEE_SLOW_DOCUMENT_PREFIX,
   E2E_SHOPEE_SUPPLIER_ADDRESS,
 } from "./shopee.fixture";
+import { STAND_IN_NOTE_KEY } from "./label-pdf.fixture";
 import { giveTestBrand, supplierAccounts } from "./supplier-accounts";
 
-async function pdfPageCount(path: string): Promise<number> {
-  return (await PDFDocument.load(await readFile(path))).getPageCount();
+/** Each page of the saved file: the stand-in label it carries, or null (the picking list). */
+async function savedPages(path: string): Promise<(string | null)[]> {
+  const document = await PDFDocument.load(await readFile(path));
+  return document.getPages().map((page) => {
+    const note = page.node.get(PDFName.of(STAND_IN_NOTE_KEY));
+    return note instanceof PDFString ? note.decodeText() : null;
+  });
 }
 
 const database = e2eDatabase();
@@ -257,7 +263,7 @@ test("o fornecedor imprime juntas as etiquetas da Shopee, gera de novo a que dem
   // The file saves on its own: the picking list, then the one label that came.
   const first = await firstFile;
   expect(first.suggestedFilename()).toBe("etiquetas-1-pedido.pdf");
-  expect(await pdfPageCount(await first.path())).toBe(2);
+  expect(await savedPages(await first.path())).toEqual([null, `Etiqueta Shopee ${dropOff}`]);
 
   // The label Shopee left processing comes on a new document, without selecting it again.
   const renewedFile = page.waitForEvent("download");
@@ -265,7 +271,7 @@ test("o fornecedor imprime juntas as etiquetas da Shopee, gera de novo a que dem
   await expect(page.getByText("2 etiquetas prontas, 1 não veio")).toBeVisible();
   const renewed = await renewedFile;
   expect(renewed.suggestedFilename()).toBe("etiquetas-geradas-de-novo-1-pedido.pdf");
-  expect(await pdfPageCount(await renewed.path())).toBe(2);
+  expect(await savedPages(await renewed.path())).toEqual([null, `Etiqueta Shopee ${slow}`]);
 
   // Starting a new batch replaces the previous result even if it is still open.
   for (const orderNumber of [nextDropOff, lastDropOff]) {
@@ -279,5 +285,10 @@ test("o fornecedor imprime juntas as etiquetas da Shopee, gera de novo a que dem
   await printDialog.getByRole("button", { name: "Imprimir 2 etiquetas" }).click();
   const next = await nextFile;
   expect(next.suggestedFilename()).toBe("etiquetas-2-pedidos.pdf");
-  expect(await pdfPageCount(await next.path())).toBe(3);
+  const nextPages = await savedPages(await next.path());
+  expect(nextPages).toHaveLength(3);
+  expect(nextPages[0]).toBeNull();
+  expect(nextPages).toEqual(
+    expect.arrayContaining([`Etiqueta Shopee ${nextDropOff}`, `Etiqueta Shopee ${lastDropOff}`]),
+  );
 });
