@@ -1,4 +1,5 @@
 import type {
+  ListingLossEvent,
   NotificationEvent,
   NotificationKind,
   SaleProduct,
@@ -283,6 +284,26 @@ function setupReminder(event: SetupReminderEvent) {
   };
 }
 
+function listingError(event: Extract<NotificationEvent, { kind: "listing_error" }>) {
+  return {
+    id: `listing:${event.entityId}:${event.at.getTime()}`,
+    title: `Publicação recusada: ${event.listingTitle}`,
+    detail:
+      event.errorReason ??
+      "O marketplace recusou sem dizer o motivo. Abra a publicação para tentar de novo.",
+    href: "/publicacoes?status=error",
+  };
+}
+
+function listingLoss(event: ListingLossEvent) {
+  return {
+    id: `loss:${event.entityId}`,
+    title: `Anúncio pausado: ${event.listingTitle}`,
+    detail: "Dá prejuízo com o custo novo. Ajuste o preço.",
+    href: `/publicacoes?query=${encodeURIComponent(event.listingTitle)}`,
+  };
+}
+
 /** Wording and destination of each kind of event, in the reseller's language. */
 export function presentNotification(event: NotificationEvent): AppNotification {
   const base = { kind: event.kind, at: event.at };
@@ -299,15 +320,7 @@ export function presentNotification(event: NotificationEvent): AppNotification {
         product: event.product,
       };
     case "listing_error":
-      return {
-        ...base,
-        id: `listing:${event.entityId}:${event.at.getTime()}`,
-        title: `Publicação recusada: ${event.listingTitle}`,
-        detail:
-          event.errorReason ??
-          "O marketplace recusou sem dizer o motivo. Abra a publicação para tentar de novo.",
-        href: "/publicacoes?status=error",
-      };
+      return { ...base, ...listingError(event) };
     case "store_problem":
       return { ...base, ...storeProblem(event) };
     case "store_pickup_address":
@@ -319,6 +332,8 @@ export function presentNotification(event: NotificationEvent): AppNotification {
       return { ...base, ...shipmentLate(event) };
     case "listing_unavailable":
       return { ...base, ...listingUnavailable(event) };
+    case "listing_loss":
+      return { ...base, ...listingLoss(event) };
     case "order_message":
       return { ...base, ...orderMessage(event) };
     case "supplier_conversation":

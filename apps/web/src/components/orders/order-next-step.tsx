@@ -12,6 +12,7 @@ import {
   orderNextStep,
 } from "@/features/orders/order-next-step";
 import { useNow } from "@/hooks/use-now";
+import { OrderLossNotice } from "./order-loss-notice";
 
 const PILL_TONES: Record<NextStepTone, PaymentBadgeTone> = {
   action: "warning",
@@ -92,6 +93,7 @@ export function OrderNextStep({ orderId }: { orderId: string }) {
             {step.detail}
           </p>
         )}
+        <OrderLossNotice lossCents={query.data.lossCents} />
       </div>
       {step.action === null ? null : (
         <Button

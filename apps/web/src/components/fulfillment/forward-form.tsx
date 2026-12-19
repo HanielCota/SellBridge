@@ -21,6 +21,7 @@ import {
   FORWARD_FIELD_ID_PREFIX,
   RecipientField,
 } from "./forward-steps/address-step";
+import { OrderLossNotice } from "@/components/orders/order-loss-notice";
 import { ForwardSummary } from "./forward-steps/forward-summary";
 import { LabelStep } from "./forward-steps/label-step";
 import { hasSupplierItem } from "@/features/fulfillment/shopee-label-maker";
@@ -247,6 +248,7 @@ function ForwardBlockersNotice({
 function SendCheck({ detail, state }: { detail: Detail; state: ForwardState }) {
   return (
     <div className="space-y-4">
+      <OrderLossNotice lossCents={detail.lossCents} />
       <ForwardSummary address={state.address} items={detail.items} onEdit={state.edit} />
       <NotesField state={state} ownsItems={hasOwnItems(detail)} />
       <PreparationExplanation

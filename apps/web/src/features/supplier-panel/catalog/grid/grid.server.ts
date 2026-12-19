@@ -3,8 +3,10 @@ import {
   deleteUnsoldProductModel,
   findModelGrouping,
   findSkusTakenOutsideModel,
+  findSupplierProductCosts,
   getProductModel,
   getSupplierTaxDefaults,
+  productsWithRaisedCost,
   publishProductModel,
   saveProductModelDraft,
   type ProductModelDetail,
@@ -18,6 +20,7 @@ import type {
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { loadProductCategories } from "@/lib/server/reference-data";
+import { pauseListingsLosingMoneyAfterCostChange } from "@/features/listings/listing-loss-pause.server";
 import { panelWrite, propagateApprovedChange } from "../catalog.server";
 
 const GRIDS_UNAVAILABLE_MESSAGE = "Produtos com cores e tamanhos ainda não estão disponíveis.";
@@ -90,6 +93,10 @@ async function loadAvailableModelForm(input: { supplierId: string; modelId?: str
  */
 export async function writePanelModelDraft(input: CatalogSaveModelDraftInput) {
   assertProductGridEnabled();
+  const before = await findSupplierProductCosts(database, {
+    supplierId: input.supplierId,
+    modelId: input.modelId,
+  });
   const result = await panelWrite("supplier_panel.model_save_failed", async () => {
     const takenSkus = await findSkusTakenOutsideModel(database, input);
     if (takenSkus.length > 0) {
@@ -107,6 +114,9 @@ export async function writePanelModelDraft(input: CatalogSaveModelDraftInput) {
   if (result.saved) {
     const approved = approvedCombinationIds(result.model);
     if (approved.length > 0) {
+      await pauseListingsLosingMoneyAfterCostChange(
+        productsWithRaisedCost(before, result.model.combinations),
+      );
       await propagateApprovedChange(approved);
     }
   }

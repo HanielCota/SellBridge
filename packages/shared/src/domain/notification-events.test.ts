@@ -8,6 +8,7 @@ import {
   invoiceAttentionContent,
   invoiceAuthorizedContent,
   listingFailedContent,
+  listingLossPausedContent,
   newTicketContent,
   orderDeliveredContent,
   salePaidContent,
@@ -41,6 +42,8 @@ const BELL_ONLY_FOR_TEAM = new Set<NotificationEventName>([
   "ticket_created",
   "receiving_account_waiting",
 ]);
+/** A listing paused at a loss is e-mailed unasked (Guilherme, 19/12/2026). */
+const EMAILED_WITHOUT_ASKING: ReadonlySet<NotificationEventName> = new Set(["listing_loss_paused"]);
 
 describe("channelEnabled", () => {
   it("uses the event default when the person never chose", () => {
@@ -57,13 +60,14 @@ describe("channelEnabled", () => {
     expect(channelEnabled("invoice_authorized", "push", true)).toBe(false);
   });
 
-  it.each(NOTIFICATION_EVENTS.filter((event) => !BELL_ONLY_FOR_TEAM.has(event)))(
-    "keeps e-mail of %s off until the person turns it on",
-    (event) => {
-      expect(channelEnabled(event, "email", undefined)).toBe(false);
-      expect(channelEnabled(event, "email", true)).toBe(true);
-    },
-  );
+  it.each(
+    NOTIFICATION_EVENTS.filter(
+      (event) => !BELL_ONLY_FOR_TEAM.has(event) && !EMAILED_WITHOUT_ASKING.has(event),
+    ),
+  )("keeps e-mail of %s off until the person turns it on", (event) => {
+    expect(channelEnabled(event, "email", undefined)).toBe(false);
+    expect(channelEnabled(event, "email", true)).toBe(true);
+  });
 
   it.each([...BELL_ONLY_FOR_TEAM])("never e-mails the team-only %s", (event) => {
     expect(channelEnabled(event, "email", true)).toBe(false);
@@ -138,6 +142,33 @@ describe("listing failure notices", () => {
     const content = listingFailedContent({ listingTitle: "Bolsa", reason: " " });
 
     expect(notificationContentSchema.parse(content).paragraphs[1]).toContain("ver o motivo");
+  });
+});
+
+describe("listing paused at a loss", () => {
+  it("is e-mailed even when the person never chose, since a loss must not wait for a visit", () => {
+    expect(channelEnabled("listing_loss_paused", "email", undefined)).toBe(true);
+    expect(channelEnabled("listing_loss_paused", "email", false)).toBe(false);
+  });
+
+  it("says the price that pays and opens the listing to adjust it", () => {
+    const content = listingLossPausedContent({
+      listingTitle: "Bolsa Tiracolo",
+      priceAdvice:
+        "Com as taxas do Mercado Livre, o preço mínimo para não ter prejuízo é R$ 245,90",
+    });
+
+    expect(notificationContentSchema.parse(content).paragraphs).toContain(
+      "Com as taxas do Mercado Livre, o preço mínimo para não ter prejuízo é R$ 245,90.",
+    );
+    expect(content.actionLabel).toBe("Ajustar preço");
+    expect(content.actionPath).toBe("/publicacoes?query=Bolsa%20Tiracolo");
+  });
+
+  it("asks for a higher price when the floor check said nothing", () => {
+    const content = listingLossPausedContent({ listingTitle: "Bolsa", priceAdvice: null });
+
+    expect(content.paragraphs[1]).toBe("Aumente o preço para voltar a ter lucro.");
   });
 });
 

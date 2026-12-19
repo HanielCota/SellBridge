@@ -10,6 +10,11 @@ import { conflictError, notFoundError } from "@sellbridge/shared/errors";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  costRiseLoss: vi.fn<
+    (productId: string, costCents: number) => Promise<{ listings: number; resellers: number }>
+  >(async () => ({ listings: 0, resellers: 0 })),
+  pauseLosing: vi.fn<(productIds: readonly string[]) => Promise<number>>(async () => 0),
+  costs: vi.fn<() => Promise<Map<string, number>>>(async () => new Map()),
   save: vi.fn<typeof saveSupplierPanelDraft>(),
   approve: vi.fn<typeof approveSupplierPanelProduct>(),
   reserveShort: vi.fn<typeof reserveShortItems>(),
@@ -20,12 +25,25 @@ const mocks = vi.hoisted(() => ({
   log: vi.fn<(event: string, fields: Record<string, unknown>) => void>(),
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
+  findSupplierProductCosts: mocks.costs,
+  productsWithRaisedCost: (
+    before: ReadonlyMap<string, number>,
+    after: { id: string; costCents: number }[],
+  ) =>
+    after.flatMap((product) => {
+      const previous = before.get(product.id);
+      return previous !== undefined && product.costCents > previous ? [product.id] : [];
+    }),
   saveSupplierPanelDraft: mocks.save,
   approveSupplierPanelProduct: mocks.approve,
   reserveShortItems: mocks.reserveShort,
   setAdminSupplierProductActive: mocks.setActive,
   deleteUnsoldSupplierPanelProduct: mocks.remove,
   submitSupplierPanelProduct: mocks.submit,
+}));
+vi.mock("@/features/listings/listing-loss-pause.server", () => ({
+  costRiseLoss: mocks.costRiseLoss,
+  pauseListingsLosingMoneyAfterCostChange: mocks.pauseLosing,
 }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
 vi.mock("@/lib/server/environment", () => ({ environment: { PRODUCT_GRID_ENABLED: false } }));
@@ -102,6 +120,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.enqueue.mockResolvedValue();
   mocks.reserveShort.mockResolvedValue(0);
+  mocks.costs.mockResolvedValue(new Map());
+  mocks.costRiseLoss.mockResolvedValue({ listings: 0, resellers: 0 });
 });
 
 describe("writePanelDraft", () => {
@@ -131,6 +151,64 @@ describe("writePanelDraft", () => {
     await expect(writePanelDraft(input)).resolves.toMatchObject({ saved: true });
     expect(mocks.reserveShort).toHaveBeenCalledWith({}, [productId]);
     expect(mocks.enqueue).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("writePanelDraft with a raised cost", () => {
+  const raised = { ...input, values: { ...input.values, costCents: 20_000 } };
+
+  beforeEach(() => {
+    mocks.costs.mockResolvedValue(new Map([[productId, 9_500]]));
+    mocks.costRiseLoss.mockResolvedValue({ listings: 3, resellers: 2 });
+    mocks.save.mockResolvedValue({ ...stored("approved"), costCents: 20_000 });
+  });
+
+  it("holds a cost that puts live listings at a loss until the supplier confirms it", async () => {
+    const result = await writePanelDraft(raised);
+
+    expect(result).toEqual({
+      saved: false,
+      costRise: { costCents: 20_000, previousCostCents: 9_500, listings: 3, resellers: 2 },
+    });
+    expect(mocks.costRiseLoss).toHaveBeenCalledWith(productId, 20_000);
+    expect(mocks.save).not.toHaveBeenCalled();
+  });
+
+  it("saves the confirmed cost and pauses the listings it put at a loss before the sync", async () => {
+    const result = await writePanelDraft({ ...raised, confirmedCostCents: 20_000 });
+
+    expect(result).toMatchObject({ saved: true });
+    expect(mocks.pauseLosing).toHaveBeenCalledWith([productId]);
+    expect(mocks.pauseLosing.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.enqueue.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it("asks again when the supplier typed another cost after confirming one", async () => {
+    const result = await writePanelDraft({ ...raised, confirmedCostCents: 15_000 });
+
+    expect(result).toMatchObject({ saved: false, costRise: { costCents: 20_000 } });
+  });
+
+  it("saves at once a raise that leaves every listing paying", async () => {
+    mocks.costRiseLoss.mockResolvedValue({ listings: 0, resellers: 0 });
+
+    const result = await writePanelDraft(raised);
+
+    expect(result).toMatchObject({ saved: true });
+  });
+
+  it("never asks about a lower cost", async () => {
+    mocks.save.mockResolvedValue({ ...stored("approved"), costCents: 5_000 });
+
+    const result = await writePanelDraft({
+      ...input,
+      values: { ...input.values, costCents: 5_000 },
+    });
+
+    expect(result).toMatchObject({ saved: true });
+    expect(mocks.costRiseLoss).not.toHaveBeenCalled();
+    expect(mocks.pauseLosing).toHaveBeenCalledWith([]);
   });
 });
 

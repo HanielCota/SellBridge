@@ -332,8 +332,8 @@ export function StatusFooter({
 }
 
 /**
- * Why nothing sells, in place of the status line. When the cost passed the price, the price
- * editor is the fix, so it sits under the reason instead of only in the menu.
+ * Why nothing sells, in place of the status line. When the price no longer pays the cost (and
+ * the fees), the price editor is the fix, so it sits under the reason instead of only in the menu.
  */
 function StoppedFooter({
   row,
@@ -357,18 +357,20 @@ function StoppedFooter({
       />
     );
   }
-  const adjustPrice =
-    row.unavailable === "cost_above_price" ? (
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className="bg-background"
-        onClick={onAdjustPrice}
-      >
-        Ajustar preço
-      </Button>
-    ) : null;
+  const losesMoney =
+    row.unavailable === "cost_above_price" ||
+    row.stores.some(({ pauseReason }) => pauseReason === "price_below_floor");
+  const adjustPrice = losesMoney ? (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      className="bg-background"
+      onClick={onAdjustPrice}
+    >
+      Ajustar preço
+    </Button>
+  ) : null;
   return (
     <SoldOutFooter
       label={health.label}

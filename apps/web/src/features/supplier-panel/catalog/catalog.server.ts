@@ -3,8 +3,10 @@ import { loadProductCategories } from "@/lib/server/reference-data";
 import {
   approveSupplierPanelProduct,
   deleteUnsoldSupplierPanelProduct,
+  findSupplierProductCosts,
   getSupplierPanelProduct,
   listSupplierPanelProducts,
+  productsWithRaisedCost,
   rejectSupplierPanelProduct,
   reserveShortItems,
   getSupplierTaxDefaults,
@@ -24,6 +26,10 @@ import type {
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { requestStockSync } from "@/lib/server/stock-sync";
+import {
+  costRiseLoss,
+  pauseListingsLosingMoneyAfterCostChange,
+} from "@/features/listings/listing-loss-pause.server";
 
 /** The list, and whether the grid tools (grouping products into a grid) are on. */
 export async function loadPanelProducts(input: CatalogListSearch & { supplierId: string }) {
@@ -93,11 +99,41 @@ export async function propagateApprovedChange(productIds: readonly string[]): Pr
 }
 
 /**
+ * A cost raise that would put resellers' live listings at a loss waits for the supplier to
+ * confirm it (`confirmedCostCents`), after reading how many; null when the save may go on.
+ */
+async function unconfirmedCostRise(
+  input: CatalogSaveDraftInput,
+  previousCostCents: number | undefined,
+) {
+  const costCents = input.values.costCents;
+  if (previousCostCents === undefined || costCents <= previousCostCents) {
+    return null;
+  }
+  if (input.confirmedCostCents === costCents) {
+    return null;
+  }
+  const loss = await costRiseLoss(input.productId, costCents);
+  if (loss.listings === 0) {
+    return null;
+  }
+  return { saved: false as const, costRise: { costCents, previousCostCents, ...loss } };
+}
+
+/**
  * Autosave answers a conflict (another tab, a sale) as a result, not an error: the form must
  * stop saving and tell the supplier, and a server function error reaches the browser without
- * its code.
+ * its code. A raised cost pauses the listings it put at a loss before the worker syncs.
  */
 export async function writePanelDraft(input: CatalogSaveDraftInput) {
+  const before = await findSupplierProductCosts(database, {
+    supplierId: input.supplierId,
+    productIds: [input.productId],
+  });
+  const costRise = await unconfirmedCostRise(input, before.get(input.productId));
+  if (costRise !== null) {
+    return costRise;
+  }
   const result = await panelWrite("supplier_panel.draft_save_failed", async () => {
     try {
       return { saved: true as const, product: await saveSupplierPanelDraft(database, input) };
@@ -109,6 +145,7 @@ export async function writePanelDraft(input: CatalogSaveDraftInput) {
     }
   });
   if (result.saved && result.product.reviewStatus === "approved") {
+    await pauseListingsLosingMoneyAfterCostChange(productsWithRaisedCost(before, [result.product]));
     await propagateApprovedChange([result.product.id]);
   }
   return result;

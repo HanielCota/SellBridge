@@ -26,6 +26,8 @@ import { useDraftFormId } from "@/features/supplier-panel/catalog/use-draft-form
 import { errorMessage } from "@/lib/errors";
 import { prefersReducedMotion } from "@/lib/rewind";
 import { AutosaveIndicator } from "./autosave-indicator";
+import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
+import { costRiseWording } from "@/features/supplier-panel/catalog/cost-rise-wording";
 import { CompletenessMeter } from "./completeness-meter";
 import { groupReasons } from "./field-reason";
 import { FormStepper } from "./form-stepper";
@@ -324,16 +326,57 @@ function LoadedForm({
             onChooseGrid={data.productGridEnabled ? onChooseGrid : undefined}
             product={data.product}
           />
-          <AutosaveIndicator
-            state={form.autosave.state}
-            onRetry={form.autosave.retry}
-            onReload={() => window.location.reload()}
-          />
+          <FormAutosave form={form} />
           <StepNavigation step={step} onChange={setStep} />
         </section>
         <ChecklistAside report={form.report} onFix={focusOn} />
       </div>
     </div>
+  );
+}
+
+/** The save status, and the question a raised cost asks before it is saved. */
+function FormAutosave({ form }: { form: ProductForm }) {
+  return (
+    <>
+      <AutosaveIndicator
+        state={form.autosave.state}
+        onRetry={form.autosave.retry}
+        onReload={() => window.location.reload()}
+      />
+      <CostRiseConfirmation form={form} />
+    </>
+  );
+}
+
+/**
+ * A raised cost that puts resellers' live listings at a loss is saved only after the supplier
+ * reads how many and confirms; closing the window puts the old cost back.
+ */
+function CostRiseConfirmation({ form }: { form: ProductForm }) {
+  const state = form.autosave.state;
+  if (state.kind !== "confirm-cost") {
+    return null;
+  }
+  const { costRise } = state;
+  const wording = costRiseWording(costRise);
+  return (
+    <ConfirmDialog
+      open
+      onOpenChange={(open) => {
+        if (open) {
+          return;
+        }
+        form.keepCost(costRise.previousCostCents);
+      }}
+      title={wording.title}
+      description={wording.description}
+      confirmLabel={wording.confirmLabel}
+      pendingLabel="Salvando…"
+      isPending={false}
+      cancelLabel={wording.cancelLabel}
+      onConfirm={() => form.autosave.confirmCost(costRise.costCents)}
+    />
   );
 }
 

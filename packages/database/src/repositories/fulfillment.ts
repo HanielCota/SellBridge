@@ -298,6 +298,10 @@ export async function getFulfillmentDetail(database: Database, tenantId: string,
       externalOrderId: order.externalOrderId,
       status: order.status,
       buyerName: order.buyerName,
+      // The money of the sale, for the loss the forward form warns about.
+      totalCents: order.totalCents,
+      marketplaceFeeCents: order.marketplaceFeeCents,
+      sellerShippingCents: order.sellerShippingCents,
       marketplace: store.marketplace,
       /** Encrypted; the web app opens it for the forward form only (never sent as is). */
       shippingAddressEnc: order.shippingAddressEnc,
