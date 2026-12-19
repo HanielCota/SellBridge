@@ -824,7 +824,7 @@ export async function previewSupplierProductImport(
 function removedSkuError(line: number, sku: string): ProductCsvError {
   return {
     line,
-    reason: `O código ${sku} é de um produto que a equipe excluiu. Tire esta linha da planilha ou peça à equipe para restaurar o produto.`,
+    reason: `O código ${sku} é de um produto excluído. Tire esta linha da planilha ou restaure o produto em "Excluídos", no fim da lista de produtos.`,
   };
 }
 

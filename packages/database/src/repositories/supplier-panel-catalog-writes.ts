@@ -124,7 +124,7 @@ async function categorySlugOf(
 
 async function assertUniqueSku(transaction: DatabaseExecutor, input: CatalogSaveDraftInput) {
   const [duplicate] = await transaction
-    .select({ id: supplierProducts.id })
+    .select({ id: supplierProducts.id, removedAt: supplierProducts.removedAt })
     .from(supplierProducts)
     .where(
       and(
@@ -133,9 +133,16 @@ async function assertUniqueSku(transaction: DatabaseExecutor, input: CatalogSave
         ne(supplierProducts.id, input.productId),
       ),
     );
-  if (duplicate !== undefined) {
-    throw conflictError(`Já existe um produto com o SKU "${input.values.sku}" neste fornecedor`);
+  if (duplicate === undefined) {
+    return;
   }
+  // A deleted product keeps its SKU for its orders, but no longer shows in the list.
+  if (duplicate.removedAt !== null) {
+    throw conflictError(
+      `O SKU "${input.values.sku}" é de um produto excluído. Restaure esse produto em "Excluídos", no fim da lista de produtos, ou use outro SKU.`,
+    );
+  }
+  throw conflictError(`Já existe um produto com o SKU "${input.values.sku}" neste fornecedor`);
 }
 
 function assertIcmsFitsRegime(input: CatalogSaveDraftInput, regime: TaxRegime | null): void {
