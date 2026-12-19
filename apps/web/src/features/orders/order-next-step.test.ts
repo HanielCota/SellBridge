@@ -27,6 +27,7 @@ const parcel: NextStepShipment = {
   forwardedAt: new Date("2026-11-23T11:00:00Z"),
   acceptBy: new Date("2026-11-24T11:00:00Z"),
   dispatchBy: null,
+  delay: null,
 };
 
 function input(patch: Partial<NextStepInput>): NextStepInput {
@@ -157,6 +158,28 @@ describe("order next step", () => {
     expect(step.title).toMatch(/^Enviado ao fornecedor · /);
     expect(step.detail).toMatch(/^Esperando BH Beauty aceitar até /);
     expect(step.tone).toBe("waiting");
+  });
+
+  it("asks the reseller to talk to a supplier past its posting time instead of waiting", () => {
+    const late: NextStepShipment = {
+      ...parcel,
+      status: "accepted",
+      acceptBy: null,
+      dispatchBy: new Date("2026-12-18T11:13:00-03:00"),
+      delay: "dispatch_overdue",
+    };
+
+    const step = orderNextStep(
+      input({ shipments: [late], now: new Date("2026-12-19T14:00:00-03:00") }),
+    );
+
+    expect(step).toEqual({
+      tone: "problem",
+      title: "Despacho atrasado",
+      detail:
+        "BH Beauty passou do prazo. O prazo para postar era ontem às 11:13. Fale com o fornecedor para saber quando o pacote sai.",
+      action: { kind: "talk_to_supplier" },
+    });
   });
 
   it("says the reseller does not pay yet while the supplier has no receiving account", () => {
