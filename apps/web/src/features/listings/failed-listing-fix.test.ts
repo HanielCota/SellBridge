@@ -112,7 +112,8 @@ describe("failedListingFix", () => {
   });
 
   it("offers to delete when the banned notice carries Shopee's reason", () => {
-    const reason = `${SHOPEE_BANNED_NOTICE.split(". ")[0]}.\nTipo de problema: foto não permitida pela Shopee.`;
+    const reason =
+      "A Shopee bloqueou este anúncio: foto não permitida pela Shopee.\nMotivo da Shopee: “Watermark”";
 
     expect(failedListingFix(listing([store("Vitrine Shopee", "error", reason)]))).toEqual({
       kind: "delete",

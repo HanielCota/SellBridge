@@ -15,7 +15,10 @@ import {
   pauseTransition,
   RETRYABLE_TARGET_STATUS,
 } from "@sellbridge/shared/listing-rules";
-import { SHOPEE_BANNED_NOTICE_START } from "@sellbridge/shared/shopee-attributes";
+import {
+  SHOPEE_BANNED_LEGACY_NOTICE_START,
+  SHOPEE_BANNED_NOTICE_START,
+} from "@sellbridge/shared/shopee-attributes";
 import {
   and,
   count,
@@ -388,16 +391,19 @@ const RETRY_RESET = {
  * A store whose item Shopee banned: publishing it again creates a copy of the banned item in the
  * same shop, which Shopee may punish as a repeated listing, so no retry takes it.
  */
-const SHOPEE_BANNED_PATTERN = `${SHOPEE_BANNED_NOTICE_START}%`;
+const SHOPEE_BANNED_PATTERNS = [
+  `${SHOPEE_BANNED_NOTICE_START}%`,
+  `${SHOPEE_BANNED_LEGACY_NOTICE_START}%`,
+];
 
-function bannedByShopee(): SQL {
-  return like(listingTargets.errorReason, SHOPEE_BANNED_PATTERN);
+function bannedByShopee(): SQL | undefined {
+  return or(...SHOPEE_BANNED_PATTERNS.map((pattern) => like(listingTargets.errorReason, pattern)));
 }
 
 function notBannedByShopee(): SQL | undefined {
   return or(
     isNull(listingTargets.errorReason),
-    notLike(listingTargets.errorReason, SHOPEE_BANNED_PATTERN),
+    and(...SHOPEE_BANNED_PATTERNS.map((pattern) => notLike(listingTargets.errorReason, pattern))),
   );
 }
 

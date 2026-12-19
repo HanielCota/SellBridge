@@ -21,7 +21,7 @@ export interface ShopeeItemViolation {
 }
 
 /** Long enough for Shopee's sentences, short enough that a card stays readable. */
-const MAX_SHOPEE_TEXT_LENGTH = 300;
+const MAX_SHOPEE_TEXT_LENGTH = 150;
 
 /**
  * Shopee's text goes on a card as one line: line breaks and runs of spaces collapse, and a very
@@ -132,14 +132,15 @@ function deadlineLine(deadline: Date | null, now: Date): string | null {
     return null;
   }
   const day = brazilianDate(brazilDay(deadline));
-  return `Prazo para corrigir na Shopee: até ${day} às ${timeFormat.format(deadline)}.`;
+  return `Prazo para corrigir: até ${day} às ${timeFormat.format(deadline)}.`;
 }
 
-function typeLine(type: string): string | null {
+/** Unknown types are left unnamed: Shopee may add a type this list does not translate yet. */
+function firstLine(type: string): string {
   const label = Object.hasOwn(VIOLATION_TYPE_LABELS, type)
     ? VIOLATION_TYPE_LABELS[type]
     : undefined;
-  return label === undefined ? null : `Tipo de problema: ${label}.`;
+  return `${SHOPEE_BANNED_NOTICE_START} ${label ?? "ele saiu do ar"}.`;
 }
 
 function quotedLine(label: string, text: string): string | null {
@@ -153,10 +154,9 @@ function quotedLine(label: string, text: string): string | null {
  */
 export function bannedItemMessage(violation: ShopeeItemViolation, now: Date): string {
   const lines = [
-    SHOPEE_BANNED_NOTICE_START,
-    typeLine(violation.type),
-    quotedLine("O que a Shopee escreveu", violation.reason),
-    quotedLine("O que a Shopee pede", violation.suggestion),
+    firstLine(violation.type),
+    quotedLine("Motivo da Shopee", violation.reason),
+    quotedLine("A Shopee pede", violation.suggestion),
     deadlineLine(violation.fixDeadline, now),
     SHOPEE_BANNED_NEXT_STEP,
   ];

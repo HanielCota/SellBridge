@@ -188,12 +188,11 @@ describe("Shopee banned item with the violation Shopee reports", () => {
     expect(error).toHaveProperty(
       "message",
       [
-        "A Shopee bloqueou este anúncio e ele saiu do ar.",
-        "Tipo de problema: anúncio repetido ou com informação enganosa.",
-        "O que a Shopee escreveu: “Duplicate listing”",
-        "O que a Shopee pede: “Delete the repeated listing”",
-        "Prazo para corrigir na Shopee: até 06/12/2026 às 10:30.",
-        "Para vender o produto de novo, exclua esta publicação e publique de novo seguindo o que a Shopee pede.",
+        "A Shopee bloqueou este anúncio: anúncio repetido ou com informação enganosa.",
+        "Motivo da Shopee: “Duplicate listing”",
+        "A Shopee pede: “Delete the repeated listing”",
+        "Prazo para corrigir: até 06/12/2026 às 10:30.",
+        "Para vender de novo, exclua e publique outra vez.",
       ].join("\n"),
     );
     const violationCall = calls.find(({ path }) => path.endsWith("/get_item_violation_info"));
@@ -208,9 +207,9 @@ describe("Shopee banned item with the violation Shopee reports", () => {
     });
 
     const message = error instanceof Error ? error.message : "";
-    const line = message.split("\n").find((text) => text.startsWith("O que a Shopee escreveu"));
-    expect(line?.startsWith("O que a Shopee escreveu: “Repeated listing xxx")).toBe(true);
-    expect(line?.length).toBeLessThan(340);
+    const line = message.split("\n").find((text) => text.startsWith("Motivo da Shopee"));
+    expect(line?.startsWith("Motivo da Shopee: “Repeated listing xxx")).toBe(true);
+    expect(line?.length).toBeLessThan(175);
   });
 
   it("keeps the plain banned notice when Shopee lists no violation", async () => {

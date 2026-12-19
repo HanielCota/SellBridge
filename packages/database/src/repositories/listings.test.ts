@@ -382,14 +382,14 @@ describe("stock and price sync queue", () => {
   });
 });
 
-async function bannedTarget(title: string) {
+async function bannedTarget(title: string, notice = SHOPEE_BANNED_NOTICE) {
   const created = await createTarget(title);
   await claimTargetForPublishing(database, created.targetId);
   await markTargetPublished(database, created.targetId, {
     externalId: "SHOPEE-BANNED",
     externalUrl: null,
   });
-  await markTargetListingEnded(database, created.targetId, SHOPEE_BANNED_NOTICE);
+  await markTargetListingEnded(database, created.targetId, notice);
   return created;
 }
 
@@ -403,6 +403,20 @@ describe("retrying a publication Shopee banned", () => {
 
     expect(retried).toEqual([]);
     expect((await targetState(targetId))?.status).toBe("error");
+  });
+
+  it("leaves out a banned notice stored before the shorter text", async () => {
+    const legacyNotice =
+      "A Shopee bloqueou este anúncio e ele saiu do ar. O motivo está na Central do Vendedor da Shopee. Para vender o produto de novo, clique em Tentar de novo ou remova a publicação.";
+    const { listingId } = await bannedTarget("Anúncio banido antes", legacyNotice);
+
+    const leftOut = await countShopeeBannedListings(database, tenantA, [listingId]);
+    const retried = await resetListingErrorsForRetry(database, tenantA, [listingId], {
+      billing: null,
+    });
+
+    expect(leftOut).toBe(1);
+    expect(retried).toEqual([]);
   });
 
   it("counts the banned listings a retry leaves out, and retries the others", async () => {

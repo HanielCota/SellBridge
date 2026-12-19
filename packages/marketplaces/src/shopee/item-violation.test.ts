@@ -25,13 +25,13 @@ describe("bannedItemMessage", () => {
   ])("names the Shopee violation type %s in the reseller's words", (type, label) => {
     const message = bannedItemMessage(violationWith({ type }), NOW);
 
-    expect(message).toContain(`Tipo de problema: ${label}.`);
+    expect(message.split("\n")[0]).toBe(`A Shopee bloqueou este anúncio: ${label}.`);
   });
 
-  it("leaves out the type line when Shopee sends a type outside its documented list", () => {
+  it("leaves the type unnamed when Shopee sends a type outside its documented list", () => {
     const message = bannedItemMessage(violationWith({ type: "Brand New Type" }), NOW);
 
-    expect(message).not.toContain("Tipo de problema");
+    expect(message.split("\n")[0]).toBe("A Shopee bloqueou este anúncio: ele saiu do ar.");
     expect(message).not.toContain("Brand New Type");
   });
 
@@ -48,9 +48,8 @@ describe("bannedItemMessage", () => {
 
     expect(message).toBe(
       [
-        "A Shopee bloqueou este anúncio e ele saiu do ar.",
-        "Tipo de problema: produto proibido na Shopee.",
-        "Para vender o produto de novo, exclua esta publicação e publique de novo seguindo o que a Shopee pede.",
+        "A Shopee bloqueou este anúncio: produto proibido na Shopee.",
+        "Para vender de novo, exclua e publique outra vez.",
       ].join("\n"),
     );
   });
