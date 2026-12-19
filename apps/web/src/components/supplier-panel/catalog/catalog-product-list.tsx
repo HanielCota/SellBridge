@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils";
 import { CatalogProductTable, type OpenGrid, type OpenProduct } from "./catalog-product-table";
 import { PanelNotice } from "../panel-notice";
 import { ProductSpreadsheetMenu } from "./product-spreadsheet-menu";
+import { RemovedProducts } from "./removed-products";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { Hint } from "@/components/ui/hint";
 
@@ -361,6 +362,7 @@ export function CatalogProductList({
           />
         </div>
       </div>
+      <RemovedProducts supplierId={supplierId} />
     </div>
   );
 }
