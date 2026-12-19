@@ -13,9 +13,11 @@ import {
   type ShipmentHealthRecord,
 } from "@sellbridge/shared/supplier-panel-health";
 import { SHIPMENT_ACTORS } from "@sellbridge/shared/schemas";
+import { OUT_OF_STOCK_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { DAY_MILLISECONDS } from "@sellbridge/shared/time";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
+import { outOfStockWhenCancelled } from "./out-of-stock-cancellation.ts";
 import {
   listings,
   listingTargets,
@@ -55,14 +57,25 @@ export const firstAcceptedAt = sql<Date | null>`(
 )`.mapWith(toDate);
 
 /**
- * The supplier cancelled the parcel through its link ("Não consigo enviar"), in any round: a
- * re-forward after it does not erase the cancellation.
+ * The supplier cancelled the parcel through its link ("Não consigo enviar"), or it was cancelled
+ * while out of stock, by the reseller or by SellBridge at the deadline (Guilherme, 17/12/2026),
+ * in any round: a re-forward after it does not erase the cancellation.
  */
 export const cancelledBySupplier = sql<boolean>`exists (
   select 1 from shipment_events cancelled
   where cancelled.shipment_id = ${orderShipments.id}
     and cancelled.status = 'cancelled'
-    and cancelled.actor = ${SHIPMENT_ACTORS.supplier}
+    and (
+      cancelled.actor = ${SHIPMENT_ACTORS.supplier}
+      or (
+        cancelled.actor = ${SHIPMENT_ACTORS.reseller}
+        and ${outOfStockWhenCancelled(sql.raw("cancelled"))}
+      )
+      or (
+        cancelled.actor = ${SHIPMENT_ACTORS.sellbridge}
+        and cancelled.note = ${OUT_OF_STOCK_CANCEL_NOTE}
+      )
+    )
 )`.mapWith(Boolean);
 
 /** Name and own deadlines of the supplier; a missing id is a typed not found. */

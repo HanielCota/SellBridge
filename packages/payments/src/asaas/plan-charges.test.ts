@@ -32,6 +32,7 @@ function charge(overrides: Record<string, unknown> = {}) {
     subscription: "sub_1",
     status: "RECEIVED",
     value: 49.9,
+    netValue: 48.91,
     billingType: "PIX",
     dueDate: "2026-12-05",
     paymentDate: "2026-12-03",
@@ -45,7 +46,7 @@ function charge(overrides: Record<string, unknown> = {}) {
 const READ = { apiKey: "key", createdSince: "2026-09-04", maxPages: 5 };
 
 describe("readPlanCharges", () => {
-  it("reads every page created since the day, in cents, with the day each one was paid", async () => {
+  it("reads every page created since the day, in cents, with what reached the account and the day paid", async () => {
     const { urls, http } = fetchAnswering(
       json({ hasMore: true, data: [charge()] }),
       json({
@@ -55,6 +56,7 @@ describe("readPlanCharges", () => {
             id: "pay_2",
             status: "CONFIRMED",
             value: 97,
+            netValue: null,
             paymentDate: null,
             confirmedDate: "2026-12-02",
           }),
@@ -71,6 +73,7 @@ describe("readPlanCharges", () => {
         customerId: "cus_1",
         status: "RECEIVED",
         valueCents: 4990,
+        netValueCents: 4891,
         dueDate: "2026-12-05",
         paidOn: "2026-12-03",
       },
@@ -79,6 +82,7 @@ describe("readPlanCharges", () => {
         customerId: "cus_1",
         status: "CONFIRMED",
         valueCents: 9700,
+        netValueCents: null,
         dueDate: "2026-12-05",
         paidOn: "2026-12-02",
       },

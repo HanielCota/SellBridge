@@ -1,7 +1,7 @@
 import { AxeBuilder } from "@axe-core/playwright";
 import { expect, test, type Page } from "@playwright/test";
-import { orders, suppliers } from "@sellbridge/database/schema";
-import { eq } from "drizzle-orm";
+import { orders, organization, suppliers } from "@sellbridge/database/schema";
+import { and, eq } from "drizzle-orm";
 import { e2eDatabase } from "./database";
 import {
   ADMIN_USER,
@@ -119,7 +119,13 @@ test.describe("mobile catalog and status accessibility", () => {
       const [order] = await database
         .select({ id: orders.id })
         .from(orders)
-        .where(eq(orders.externalOrderId, "MOCK-ORD-000001"));
+        .innerJoin(organization, eq(organization.id, orders.tenantId))
+        .where(
+          and(
+            eq(organization.slug, "ana-revendedora-demo"),
+            eq(orders.externalOrderId, "MOCK-ORD-000001"),
+          ),
+        );
       if (!order) throw new Error("Missing order fixture");
       await checkPage(page, `/pedidos/${order.id}`, "color-contrast");
     } finally {

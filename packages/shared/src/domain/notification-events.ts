@@ -342,6 +342,49 @@ export function saleCancelledContent(notice: SaleCancelledNotice): NotificationC
   };
 }
 
+export interface OutOfStockCancelledNotice {
+  orderId: string;
+  externalOrderId: string;
+  /** Where the sale is ("no Mercado Livre", "na Shopee"), or null when unnamed. */
+  channelPlace: string | null;
+  recipient: "reseller" | "supplier";
+}
+
+/**
+ * The parcel stayed out of stock past its deadline, so SellBridge cancelled it: the reseller gets
+ * a refund through the payment flow and still needs to cancel the marketplace sale. The supplier must not ship.
+ */
+export function outOfStockCancelledContent(notice: OutOfStockCancelledNotice): NotificationContent {
+  const order = notice.externalOrderId;
+  if (notice.recipient === "supplier") {
+    return {
+      subject: `Envio cancelado por falta de estoque: pedido ${order}`,
+      preview: "Não envie o produto. O pedido passou para Encerrados.",
+      heading: "Envio cancelado por falta de estoque",
+      paragraphs: [
+        `O pedido ${order} continuou sem estoque até o fim do prazo de envio, então cancelamos o envio.`,
+        "Não envie o produto. Este cancelamento conta como seu no Desempenho.",
+      ],
+      actionLabel: "Ver no painel",
+      actionPath: "/fornecedor/painel/pedidos?tab=closed",
+      footnote: FOOTNOTE,
+    };
+  }
+  const where = notice.channelPlace === null ? "" : ` ${notice.channelPlace}`;
+  return {
+    subject: `Envio cancelado por falta de estoque: pedido ${order}`,
+    preview: `Falta só cancelar a venda${where}.`,
+    heading: "Envio cancelado por falta de estoque",
+    paragraphs: [
+      `O fornecedor ficou sem o produto do pedido ${order} até o fim do prazo de envio. Cancelamos o envio. Você pode acompanhar pelo pedido a devolução do valor que pagou ao fornecedor.`,
+      `Agora só falta cancelar a venda${where}: abra a venda lá e escolha cancelar. O comprador recebe o dinheiro de volta por lá.`,
+    ],
+    actionLabel: "Ver pedido",
+    actionPath: `/pedidos/${notice.orderId}`,
+    footnote: FOOTNOTE,
+  };
+}
+
 export interface StoreExpiredNotice {
   storeName: string;
 }

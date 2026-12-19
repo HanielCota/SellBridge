@@ -250,6 +250,26 @@ describe("holding stock for paid orders", () => {
     expect(await stateOf(result.orderId)).toBe("reserved");
   });
 
+  it("forgets the shortage date once the units are held", async () => {
+    const product = await sharedProduct(0);
+    const order = orderOf(product.first, product.sku, { status: "paid", quantity: 1 });
+    const result = await sell(product.first, order);
+    const shortSinceOf = async () => {
+      const [row] = await database
+        .select({ shortSince: orderItems.shortSince })
+        .from(orderItems)
+        .where(eq(orderItems.orderId, result.orderId));
+      return row?.shortSince ?? null;
+    };
+    expect(await shortSinceOf()).not.toBeNull();
+
+    await setShelf(product.productId, 1);
+    await reserveShortItems(database, [product.productId]);
+
+    expect(await stateOf(result.orderId)).toBe("reserved");
+    expect(await shortSinceOf()).toBeNull();
+  });
+
   it("gives restocked units to the oldest shortage before anyone else", async () => {
     const product = await sharedProduct(0);
     const older = await sell(

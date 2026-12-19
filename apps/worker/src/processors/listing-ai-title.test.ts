@@ -143,6 +143,7 @@ describe("writeListingTitle", () => {
       result: { title: "Panos de Prato Kit com 10 Floral Feminino de Algodão 40x60cm" },
     });
     expect(request.messages[1].content).toContain(OTHER_RESELLER_TITLE);
+    expect(request.messages[0].content).toContain("the same words in another order count");
   });
 
   it("refuses a title another reseller already uses for the product", async () => {
@@ -152,6 +153,28 @@ describe("writeListingTitle", () => {
     const outcome = await writeListingTitle(database, provider, draft);
 
     expect(outcome).toMatchObject({ kind: "failed", reason: "unsupported_claims" });
+  });
+
+  it("asks again with the reason when the first title only reorders another reseller's words", async () => {
+    const reordered = "Jogo com 10 Panos de Prato Algodão Feminino Floral 40x60cm";
+    const corrected = "Panos de Prato Kit com 10 Floral Feminino de Algodão 40x60cm";
+    const fetchImplementation = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(aiAnswering(reordered))
+      .mockImplementationOnce(aiAnswering(corrected));
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    const body = fetchImplementation.mock.calls[1]?.[1]?.body;
+    const retry = typeof body === "string" ? JSON.parse(body) : null;
+    expect(outcome).toMatchObject({
+      kind: "ready",
+      result: { title: corrected, inputTokens: 240, textOutputTokens: 40 },
+    });
+    expect(retry.messages[0].content).toContain("in another order");
+    expect(retry.messages[1].content).toContain(reordered);
   });
 
   it("does not give back one of her earlier AI titles when she asks for a rewrite", async () => {

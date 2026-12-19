@@ -216,6 +216,22 @@ export function supplierPaymentRefundDueAt(timing: ShipmentTiming, paidAt: Date)
 }
 
 /**
+ * Whether a paid parcel still out of stock is cancelled now: the same moment a late parcel's
+ * money goes back, so the supplier gets the whole dispatch time to receive the item (Guilherme,
+ * 17/12/2026).
+ */
+export function outOfStockCancelDue(input: {
+  timing: ShipmentTiming;
+  paidAt: Date;
+  now: Date;
+}): boolean {
+  if (!DISPATCH_PENDING_STATUSES.has(input.timing.status)) {
+    return false;
+  }
+  return input.now >= supplierPaymentRefundDueAt(input.timing, input.paidAt);
+}
+
+/**
  * Why a paid parcel's money goes back to the reseller now, or null while it stays with the
  * supplier: cancelled or back with the supplier at once, still unshipped once the refund is due.
  * A parcel the carrier failed to deliver (`not_delivered`) is never refunded here: the supplier

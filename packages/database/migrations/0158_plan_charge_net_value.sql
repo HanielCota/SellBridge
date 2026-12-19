@@ -1,0 +1,2 @@
+ALTER TABLE "plan_charges" ADD COLUMN "net_value_cents" integer;--> statement-breakpoint
+ALTER TABLE "plan_charges" ADD CONSTRAINT "plan_charges_net_value_check" CHECK ("plan_charges"."net_value_cents" >= 0);

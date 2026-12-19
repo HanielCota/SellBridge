@@ -413,6 +413,7 @@ async function commitApproval(
     publications,
     plan,
     profileState: current.plan.profile ? "queued" : null,
+    discountState: current.plan.promotion ? "queued" : null,
   });
   return publications.flatMap((publication) => publication.targetIds);
 }

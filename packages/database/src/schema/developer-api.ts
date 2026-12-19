@@ -143,6 +143,13 @@ export const developerStoreSetups = pgTable(
     profileError: text(),
     profileAttempts: integer().notNull().default(0),
     profileRetryAt: timestamp({ withTimezone: true }),
+    /** The Shopee shop discount of `plan.promotion`, created once the products are live. */
+    discountState: text({ enum: ["queued", "completed", "failed"] }),
+    discountError: text(),
+    discountAttempts: integer().notNull().default(0),
+    discountRetryAt: timestamp({ withTimezone: true }),
+    /** Saved right after Shopee creates it, so a retry adds items instead of a second discount. */
+    discountId: text(),
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     /** "automatic": published with no approval page, under the partner publish authorization. */
     mode: text({ enum: ["approval", "automatic"] })
@@ -165,6 +172,7 @@ export const developerStoreSetups = pgTable(
     uniqueIndex("developer_store_setups_key_request_idx").on(table.keyId, table.idempotencyKey),
     uniqueIndex("developer_store_setups_approval_idx").on(table.approvalToken),
     index("developer_store_setups_profile_idx").on(table.profileState, table.profileRetryAt),
+    index("developer_store_setups_discount_idx").on(table.discountState, table.discountRetryAt),
     index("developer_store_setups_running_idx").on(table.mode, table.finishedAt),
   ],
 );

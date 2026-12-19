@@ -82,6 +82,7 @@ const EXPECTED_SCHEDULES = [
   [QUEUE_NAMES.notificationDelivery, "deliver-notifications", 10 * 1000],
   [QUEUE_NAMES.publishRecovery, "recover-publications", 5 * MINUTE_IN_MS],
   [QUEUE_NAMES.publishRecovery, "publish-store-setup-profiles", MINUTE_IN_MS],
+  [QUEUE_NAMES.publishRecovery, "create-store-setup-discounts", MINUTE_IN_MS],
   [QUEUE_NAMES.publishRecovery, "recover-listing-removals", MINUTE_IN_MS],
   [QUEUE_NAMES.publishRecovery, "track-store-setup-progress", 10_000],
   [QUEUE_NAMES.publishRecovery, "deliver-partner-webhooks", 5_000],

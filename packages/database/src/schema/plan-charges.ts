@@ -17,6 +17,8 @@ export const planCharges = pgTable(
       .references(() => organization.id, { onDelete: "cascade" }),
     status: text().notNull(),
     valueCents: integer().notNull(),
+    /** What reached SellBridge's account once Asaas kept its part; null on charges read before it was kept. */
+    netValueCents: integer(),
     dueDate: date({ mode: "string" }).notNull(),
     /** The day it was paid; null while unpaid or once given back. */
     paidOn: date({ mode: "string" }),
@@ -25,5 +27,6 @@ export const planCharges = pgTable(
   (table) => [
     index("plan_charges_paid_on_idx").on(table.paidOn),
     check("plan_charges_value_check", sql`${table.valueCents} >= 0`),
+    check("plan_charges_net_value_check", sql`${table.netValueCents} >= 0`),
   ],
 );

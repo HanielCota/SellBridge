@@ -32,6 +32,7 @@ import {
   supplierPaymentAccounts,
   suppliers,
 } from "../schema/index.ts";
+import { outOfStockWhenCancelled } from "./out-of-stock-cancellation.ts";
 import { supplierTimingColumns } from "./shipment-timing.ts";
 
 type PaymentAccountRow = typeof supplierPaymentAccounts.$inferSelect;
@@ -885,7 +886,9 @@ const ACCEPTED_SHIPMENT_STATUSES: FulfillmentStatus[] = ["accepted", "picking", 
 
 /**
  * Whether the parcel's latest cancellation came from the reseller while the supplier had it
- * accepted, picking or ready: the step recorded just before that cancellation says so.
+ * accepted, picking or ready: the step recorded just before that cancellation says so. A parcel
+ * out of stock then is not one: the supplier could not have posted it, so its money goes back at
+ * once (Guilherme, 17/12/2026).
  */
 export function cancelledByResellerAfterAccept() {
   const statusBeforeCancel = sql`(
@@ -902,6 +905,7 @@ export function cancelledByResellerAfterAccept() {
         ACCEPTED_SHIPMENT_STATUSES.map((status) => sql`${status}`),
         sql`, `,
       )})
+      and not ${outOfStockWhenCancelled(sql.raw("cancel_event"))}
     from ${shipmentEvents} as cancel_event
     where cancel_event.shipment_id = ${orderShipments.id} and cancel_event.status = 'cancelled'
     order by cancel_event.created_at desc

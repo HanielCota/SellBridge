@@ -27,7 +27,7 @@ import {
   photoUnlikeEarlier,
   SAME_SCENE_TOO_SIMILAR_BELOW,
 } from "./listing-ai-photo-check.ts";
-import { writeListingTitle } from "./listing-ai-title.ts";
+import { TitleCorrectionError, writeListingTitle } from "./listing-ai-title.ts";
 
 const DESCRIPTION_APPROACHES = [
   "Start with the product's main function and organize the supporting details by topic.",
@@ -265,8 +265,8 @@ function failureOf(error: unknown, draft: DraftJob): ListingAiDraftFailure {
 }
 
 /**
- * Runs one attempt the web app already reserved. A failure frees the attempt and is shown to the
- * reseller; nothing is retried here, since every retry is paid.
+ * Runs one attempt the web app already reserved. It can include a title correction before a
+ * failure is shown to the reseller. Provider usage is recorded for completed calls.
  */
 export function createListingAiDraftProcessor(dependencies: ListingAiDraftDependencies) {
   return async function processListingAiDraft(
@@ -285,7 +285,12 @@ export function createListingAiDraftProcessor(dependencies: ListingAiDraftDepend
     try {
       outcome = await generate(dependencies, draft, textAttempt);
     } catch (error) {
-      outcome = { kind: "failed", reason: failureOf(error, draft), usage: null };
+      const correction = error instanceof TitleCorrectionError ? error : null;
+      outcome = {
+        kind: "failed",
+        reason: failureOf(correction === null ? error : correction.cause, draft),
+        usage: correction?.usage ?? null,
+      };
     }
 
     if (outcome.kind === "ready") {

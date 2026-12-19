@@ -10,6 +10,7 @@ import { environment } from "@/lib/server/environment";
 import type { AutomaticSetupSteps, FillShopeeAttributes } from "./automatic-store-setup.server";
 import { planLooseSetupGroups } from "./loose-setup-groups";
 import { suggestSetupAttributes } from "./setup-attribute-suggestions.server";
+import { setupBatches } from "./setup-batches";
 
 /** The answer a filled question carries; null while it is still open. */
 export function answerOf(question: ShopeeAttributeQuestion): ShopeeAttributeAnswer | null {
@@ -22,28 +23,37 @@ export function answerOf(question: ShopeeAttributeQuestion): ShopeeAttributeAnsw
   return null;
 }
 
+type PlannedProduct = Parameters<FillShopeeAttributes>[0]["products"][number];
+
+async function reviewOf(tenantId: string, storeId: string, product: PlannedProduct) {
+  const questions = await productShopeeQuestions(tenantId, {
+    productId: product.productId,
+    storeConnectionId: storeId,
+    title: product.title,
+  }).catch((error: unknown) => {
+    // One product without questions still publishes; Shopee names what is missing.
+    logger.warn("store_setup.automatic_questions_failed", {
+      productId: product.productId,
+      error,
+    });
+    return [];
+  });
+  return {
+    productId: product.productId,
+    title: product.title,
+    questions,
+    catalogDescription: product.description,
+  };
+}
+
 /** The same questions and AI suggestion as the approval page, taken without a review. */
 const fillFromShopee: FillShopeeAttributes = async ({ tenantId, storeId, products }) => {
+  // A plan of twenty asked one by one would keep the partner waiting past its timeout.
   const reviews = [];
-  for (const product of products) {
-    const questions = await productShopeeQuestions(tenantId, {
-      productId: product.productId,
-      storeConnectionId: storeId,
-      title: product.title,
-    }).catch((error: unknown) => {
-      // One product without questions still publishes; Shopee names what is missing.
-      logger.warn("store_setup.automatic_questions_failed", {
-        productId: product.productId,
-        error,
-      });
-      return [];
-    });
-    reviews.push({
-      productId: product.productId,
-      title: product.title,
-      questions,
-      catalogDescription: product.description,
-    });
+  for (const batch of setupBatches(products)) {
+    reviews.push(
+      ...(await Promise.all(batch.map(async (product) => reviewOf(tenantId, storeId, product)))),
+    );
   }
   const suggested = await suggestSetupAttributes(reviews);
   return new Map(
