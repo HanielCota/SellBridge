@@ -241,6 +241,42 @@ describe("removeSupplierTarget", () => {
     expect(untouched?.status).toBe("published");
   });
 
+  it("hides a grid with a live listing and pauses that listing", async () => {
+    const grid = await newGrid();
+    const [listed] = grid.productIds;
+    if (listed === undefined) throw new Error("grid has no combination");
+    const published = await publishTestProduct(database, listed, [reseller]);
+    const targetId = published.get(reseller.tenantId);
+    if (targetId === undefined) throw new Error("grid target not published");
+    const target = { supplierId: grid.supplierId, modelId: grid.modelId };
+
+    const result = await removeSupplierTarget(database, target);
+
+    expect(result).toEqual({ kept: true, pausedTargets: 1 });
+    const [paused] = await database
+      .select({ status: listingTargets.status })
+      .from(listingTargets)
+      .where(eq(listingTargets.id, targetId));
+    expect(paused?.status).toBe("paused");
+  });
+
+  it("keeps another supplier's product and grid untouched", async () => {
+    const product = await newProduct();
+    const grid = await newGrid();
+    const stranger = (await newProduct()).supplierId;
+
+    const productError = await errorOf(
+      removeSupplierTarget(database, { supplierId: stranger, productId: product.productId }),
+    );
+    const gridError = await errorOf(
+      removeSupplierTarget(database, { supplierId: stranger, modelId: grid.modelId }),
+    );
+
+    expect(hasErrorCode(productError, "NOT_FOUND")).toBe(true);
+    expect(hasErrorCode(gridError, "NOT_FOUND")).toBe(true);
+    expect(await removedAtOf([product.productId, ...grid.productIds])).toHaveLength(3);
+  });
+
   it("deletes an unused grid with all its combinations", async () => {
     const grid = await newGrid();
 
