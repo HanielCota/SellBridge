@@ -2,6 +2,10 @@ import { formatCents } from "@sellbridge/shared/money";
 import type { PreparationHold } from "@sellbridge/shared/receiving-rules";
 import type { FulfillmentStatus, OrderStatus } from "@sellbridge/shared/schemas";
 import { linksProductsOnOrder } from "@/features/fulfillment/forward-blockers";
+import {
+  canMarkOutOfStock,
+  isMarkedOutOfStock,
+} from "@/features/supplier-panel/orders/out-of-stock";
 import { formatDeadline, formatSmartDate } from "@/lib/relative-time";
 
 /** What the reseller can do from the next-step card: jump to the forward form or to a payment. */
@@ -37,6 +41,8 @@ export interface NextStepShipment {
   forwardedAt: Date | null;
   acceptBy: Date | null;
   dispatchBy: Date | null;
+  /** The parcel's history: the supplier's "Sem estoque" mark lives there. */
+  events: readonly { note: string; createdAt: Date }[];
 }
 
 export interface NextStepInput {
@@ -244,6 +250,36 @@ function parcelStep(
   };
 }
 
+/**
+ * The supplier said it has no item for a parcel still in its hands: the reseller reads why and
+ * what happens next at the top, before a payment or a wait (Guilherme, 08/12/2026).
+ */
+function outOfStock(input: NextStepInput): OrderNextStep | null {
+  const marked = input.shipments.find(
+    (shipment) => canMarkOutOfStock(shipment.status) && isMarkedOutOfStock(shipment.events),
+  );
+  if (marked === undefined) {
+    return null;
+  }
+  const reason = `${marked.supplierName} avisou que não tem o item agora.`;
+  if (marked.preparationHold === "payment") {
+    return {
+      tone: "problem",
+      title: "Sem estoque no fornecedor",
+      detail: `${reason} Espere o item chegar antes de pagar: avisamos você quando ele chegar.`,
+      action: null,
+    };
+  }
+  const until =
+    marked.dispatchBy === null ? "" : ` (até ${formatDeadline(marked.dispatchBy, input.now)})`;
+  return {
+    tone: "problem",
+    title: "Sem estoque no fornecedor",
+    detail: `${reason} Espere: quando o item chegar, o pedido segue sozinho. Se o prazo de postagem${until} acabar sem o item, cancelamos o envio e o valor pago ao fornecedor volta para você.`,
+    action: null,
+  };
+}
+
 /** A parcel only moves after the reseller pays it: that comes before any waiting. */
 function paymentDue(input: NextStepInput): OrderNextStep | null {
   const unpaid = input.shipments.find((shipment) => shipment.preparationHold === "payment");
@@ -300,6 +336,10 @@ export function orderNextStep(input: NextStepInput): OrderNextStep {
       detail: "Veja no bloco Envio o que acontece com cada pacote.",
       action: null,
     };
+  }
+  const missingItem = outOfStock(input);
+  if (missingItem !== null) {
+    return missingItem;
   }
   const payment = paymentDue(input);
   if (payment !== null) {
