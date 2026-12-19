@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { SHIPMENT_ACTORS } from "@sellbridge/shared/schemas";
+import { SUPPLIER_OUT_OF_STOCK_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { orderItems, orders, shipmentEvents, suppliers } from "../schema/index.ts";
@@ -137,8 +138,18 @@ describe("findOrderMessageContext", () => {
       supplierEmail: "pedidos@fornecedor-mensagens.com.br",
       supplierOrganizationId: null,
       parcelStatus: "forwarded",
+      outOfStock: false,
     });
     expect(context?.forwardedAt).toBeInstanceOf(Date);
+  });
+
+  it("says the parcel is out of stock while the supplier's mark is its latest entry", async () => {
+    const { shipmentId } = await forwardedParcel();
+    await write(shipmentId, SHIPMENT_ACTORS.supplier, SUPPLIER_OUT_OF_STOCK_NOTE);
+
+    const context = await findOrderMessageContext(database, shipmentId);
+
+    expect(context?.outOfStock).toBe(true);
   });
 
   it("finds nothing for an unknown parcel", async () => {
