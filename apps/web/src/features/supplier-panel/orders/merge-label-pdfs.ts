@@ -1,4 +1,5 @@
 import type { PDFDocument, PDFEmbeddedPage, PDFPage } from "@cantoo/pdf-lib";
+import { logger } from "@sellbridge/shared/logger";
 import type { LabelFile } from "./batch-labels";
 import { A4_SHEET, fitOnSheet, isA4Sheet } from "./label-sheet";
 import type { PickingList } from "./picking-list";
@@ -67,8 +68,9 @@ async function shopeeLayout(
   }
   try {
     return shopeeSheets(await readPageText(bytes.slice()));
-  } catch {
+  } catch (error) {
     // A sheet whose text cannot be read prints as Shopee sent it: still a label, never lost.
+    logger.warn("supplier_labels.shopee_layout_unread", { carrier: file.carrier, error });
     return null;
   }
 }
