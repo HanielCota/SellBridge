@@ -402,6 +402,7 @@ async function commitAutomaticSetup(
         approvedAt: request.now,
         publications,
         profileState: input.storedPlan.profile ? "queued" : null,
+        discountState: input.storedPlan.promotion ? "queued" : null,
         skippedProductIds: input.skippedIds,
       });
       await enqueueSkipped(transaction, setup, {

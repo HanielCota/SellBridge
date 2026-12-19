@@ -69,6 +69,7 @@ export type AutomaticStoreSetupValues = Pick<
   | "approvedAt"
   | "publications"
   | "profileState"
+  | "discountState"
   | "skippedProductIds"
 >;
 
