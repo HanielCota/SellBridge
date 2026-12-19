@@ -11,7 +11,7 @@ export const SCAN_MODE_ORDER: readonly SupplierScanMode[] = ["dispatch", "pickin
 
 export const SCAN_MODE_LABELS: Record<SupplierScanMode, string> = {
   dispatch: "Marcar como enviado",
-  picking: "Marcar como pronto para envio",
+  picking: "Só separar",
 };
 
 export const SCAN_MODE_HINTS: Record<SupplierScanMode, string> = {

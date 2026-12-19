@@ -139,7 +139,7 @@ test("o fornecedor acha o pedido pelo cliente, vê o que recebe e confere com o 
 
   const tracking = trackingCode();
   const second = await acceptedSale(supplierId, product.id, tracking);
-  await page.getByRole("button", { name: "Marcar como pronto para envio" }).click();
+  await page.getByRole("button", { name: "Só separar" }).click();
   // The reader may type the code with spaces or dashes; it still finds the parcel.
   await field.fill(`${tracking.slice(0, 5)}-${tracking.slice(5)}`);
   await field.press("Enter");

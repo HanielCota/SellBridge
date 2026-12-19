@@ -27,7 +27,7 @@ describe("the barcode reader", () => {
 
     expect(modeButtons(markup)).toEqual([
       { label: "Marcar como enviado", pressed: true },
-      { label: "Marcar como pronto para envio", pressed: false },
+      { label: "Só separar", pressed: false },
     ]);
     expect(markup).toContain("Cada pacote lido fica &quot;Enviado&quot;");
   });
