@@ -278,6 +278,7 @@ export async function saveAdminSupplier(
 export async function pauseUnsellableListings(
   transaction: DatabaseExecutor,
   supplierId: string,
+  productIds?: readonly string[],
 ): Promise<number> {
   const unsellable = transaction
     .select({ id: listings.id })
@@ -287,6 +288,7 @@ export async function pauseUnsellableListings(
     .where(
       and(
         eq(supplierProducts.supplierId, supplierId),
+        productIds === undefined ? undefined : inArray(supplierProducts.id, productIds),
         or(eq(supplierProducts.active, false), eq(suppliers.active, false)),
       ),
     );
@@ -822,7 +824,7 @@ export async function previewSupplierProductImport(
 function removedSkuError(line: number, sku: string): ProductCsvError {
   return {
     line,
-    reason: `O código ${sku} é de um produto que a equipe excluiu. Tire esta linha da planilha ou peça à equipe para restaurar o produto.`,
+    reason: `O código ${sku} é de um produto excluído. Tire esta linha da planilha ou restaure o produto em "Excluídos", no fim da lista de produtos.`,
   };
 }
 
