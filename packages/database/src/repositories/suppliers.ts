@@ -471,6 +471,11 @@ export interface SellableCatalogProduct extends CatalogProduct {
   imageUrls: string[];
   /** The tenant already lists this product (in the chosen store, when one was given). */
   published: boolean;
+  /**
+   * Every publication of the product (in the chosen store, when one was given) was refused by
+   * the marketplace: none is live, paused or still on its way. Optional for older consumers.
+   */
+  publishRefused?: boolean;
   /** Net weight from the NF-e data, in grams; null when the supplier gave none. */
   weightGrams: number | null;
   /** The grid this product belongs to, for the card that stands for it; null outside a grid. */
@@ -535,6 +540,17 @@ function isPublishedBy(tenantId: string, storeId: string | undefined): SQL {
     return sql`exists (select 1 from ${listings} where ${listings.tenantId} = ${tenantId} and ${cardProductIds()})`;
   }
   return sql`exists (select 1 from ${listingTargets} inner join ${listings} on ${listings.id} = ${listingTargets.listingId} where ${listingTargets.tenantId} = ${tenantId} and ${listingTargets.storeConnectionId} = ${storeId} and ${cardProductIds()})`;
+}
+
+/**
+ * The card has publications and the marketplace refused every one: none is live, paused or still
+ * on its way, so the catalog must not call it published.
+ */
+function isOnlyRefusedBy(tenantId: string, storeId: string | undefined): SQL {
+  const inStore =
+    storeId === undefined ? sql`true` : sql`${listingTargets.storeConnectionId} = ${storeId}`;
+  const targetsOfCard = sql`from ${listingTargets} inner join ${listings} on ${listings.id} = ${listingTargets.listingId} where ${listingTargets.tenantId} = ${tenantId} and ${inStore} and ${cardProductIds()}`;
+  return sql`(exists (select 1 ${targetsOfCard} and ${listingTargets.status} = 'error') and not exists (select 1 ${targetsOfCard} and ${listingTargets.status} <> 'error'))`;
 }
 
 /** Products a reseller picks one by one (cards hide a grid's other combinations). */
@@ -621,6 +637,7 @@ function selectSellableCatalog(
       looseGroup:
         looseGroups === undefined ? sql<CatalogLooseGroupSummary | null>`null` : looseGroupSummary,
       published: sql<boolean>`${looseGroups?.published ?? isPublishedBy(tenantId, publishedInStoreId)}`,
+      publishRefused: sql<boolean>`${isOnlyRefusedBy(tenantId, publishedInStoreId)}`,
     })
     .from(supplierProducts)
     .innerJoin(suppliers, eq(suppliers.id, supplierProducts.supplierId))

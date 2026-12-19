@@ -106,6 +106,22 @@ function OptionStock({ product }: { product: StoreCatalogProduct }) {
   );
 }
 
+/** Publishing again would repeat the listing: the reason and its fix are in Publicações. */
+function RefusedPublication() {
+  return (
+    <div className="grid gap-2">
+      <p className="text-sm font-medium text-destructive">
+        O site de vendas recusou sua publicação deste produto. Ele não está à venda.
+      </p>
+      <Button asChild variant="outline" className="w-full sm:w-auto">
+        <Link to="/publicacoes" search={{ status: "error" }}>
+          Ver o motivo e o que fazer
+        </Link>
+      </Button>
+    </div>
+  );
+}
+
 function SheetAction({
   product,
   soldOut,
@@ -117,6 +133,9 @@ function SheetAction({
   opening: boolean;
   onPublishModel: () => void;
 }) {
+  if (product.published && product.publishRefused === true) {
+    return <RefusedPublication />;
+  }
   if (product.published) {
     return <p className="text-sm text-muted-foreground">Você já publicou este produto.</p>;
   }
