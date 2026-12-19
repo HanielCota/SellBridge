@@ -3,7 +3,7 @@ import type {
   SupplierRemovalImpact as RemovalImpact,
 } from "@sellbridge/database/repositories";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -83,7 +83,20 @@ function useRemoval(product: SupplierPanelListProduct, onDone: () => void) {
     },
     onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
-  return remove;
+  // A double click lands before the button disables: the second delete would only report an error.
+  const sending = useRef(false);
+  const confirm = () => {
+    if (sending.current) {
+      return;
+    }
+    sending.current = true;
+    remove.mutate(undefined, {
+      onSettled: () => {
+        sending.current = false;
+      },
+    });
+  };
+  return { remove, confirm };
 }
 
 /**
@@ -92,7 +105,7 @@ function useRemoval(product: SupplierPanelListProduct, onDone: () => void) {
  */
 export function ProductDeleteButton({ product }: { product: SupplierPanelListProduct }) {
   const [confirming, setConfirming] = useState(false);
-  const remove = useRemoval(product, () => setConfirming(false));
+  const { remove, confirm } = useRemoval(product, () => setConfirming(false));
   const impact = useQuery({
     queryKey: ["supplier-panel", product.supplierId, "removal-impact", product.id],
     queryFn: async () => await supplierPanelRemovalImpact({ data: removalTarget(product) }),
@@ -116,7 +129,7 @@ export function ProductDeleteButton({ product }: { product: SupplierPanelListPro
         pendingLabel={remove.isPending ? "Excluindo…" : "Excluir"}
         isPending={confirmDisabled}
         destructive
-        onConfirm={() => remove.mutate()}
+        onConfirm={confirm}
       />
     </>
   );

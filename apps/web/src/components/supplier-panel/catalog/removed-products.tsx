@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import { SmartDate } from "@/components/data/smart-date";
@@ -29,13 +29,21 @@ function RestoreButton({ supplierId, group }: { supplierId: string; group: Remov
     },
     onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
+  // A double click lands before the button disables: the second restore would only report an error.
+  const sending = useRef(false);
+  const send = () => {
+    if (sending.current) {
+      return;
+    }
+    sending.current = true;
+    restore.mutate(undefined, {
+      onSettled: () => {
+        sending.current = false;
+      },
+    });
+  };
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      disabled={restore.isPending}
-      onClick={() => restore.mutate()}
-    >
+    <Button variant="outline" size="sm" disabled={restore.isPending} onClick={send}>
       {restore.isPending ? "Restaurando…" : "Restaurar"}
     </Button>
   );
