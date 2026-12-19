@@ -1,5 +1,6 @@
 import { Icon } from "@/components/icons/icon";
 import { CheckCircleIcon, CloseCircleIcon } from "@/components/icons/solar";
+import { logger } from "@sellbridge/shared/logger";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -20,6 +21,7 @@ import { type PickingParcel, pickingList } from "@/features/supplier-panel/order
 import { loadProductPhotos } from "@/features/supplier-panel/orders/product-photos";
 import { useBatchLabels } from "@/features/supplier-panel/orders/use-order-actions";
 import { errorMessage } from "@/lib/errors";
+import { LabelPdfControl, type PdfState } from "./label-pdf-control";
 
 /** One store's ZPL as a local link to save. */
 function zplUrl(file: LabelFile): string {
@@ -72,8 +74,6 @@ function saveFile(url: string, fileName: string): void {
   link.click();
 }
 
-type PdfState = { kind: "building" } | { kind: "ready"; url: string } | { kind: "failed" };
-
 /**
  * The round's labels as one A4 PDF, built in the browser (picking list first, then each label on
  * its own sheet) and saved as soon as it is ready, without a click. The link stays to save it
@@ -105,15 +105,13 @@ function useLabelPdf(input: {
         url = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }));
         setState({ kind: "ready", url });
         saveFile(url, fileName);
-      } catch {
+      } catch (error) {
         // A file the browser cannot read is the one thing that fails here: the supplier is told.
+        logger.warn("supplier_labels.pdf_build_failed", { error });
         if (cancelled) {
           return;
         }
         setState({ kind: "failed" });
-        toast.error("Não foi possível montar o arquivo das etiquetas. Imprima de novo.", {
-          id: "action-error",
-        });
       }
     };
     void build();
@@ -127,6 +125,28 @@ function useLabelPdf(input: {
   return state;
 }
 
+interface PdfFileInput {
+  group: PdfGroup;
+  parcels: readonly PickingParcel[];
+  fileName: string;
+}
+
+function PdfFileAttempt({ input, onRetry }: { input: PdfFileInput; onRetry: () => void }) {
+  const state = useLabelPdf(input);
+  return (
+    <LabelPdfControl
+      state={state}
+      onSave={() => {
+        if (state.kind === "ready") {
+          saveFile(state.url, input.fileName);
+        }
+      }}
+      onRetry={onRetry}
+    />
+  );
+}
+
+/** The round's PDF; trying again builds it from the start, as a new attempt. */
 function PdfFileButton({
   group,
   parcels,
@@ -136,22 +156,14 @@ function PdfFileButton({
   parcels: readonly PickingParcel[];
   renewed: boolean;
 }) {
-  const fileName = labelPdfFileName(group.labelCount, renewed);
-  const state = useLabelPdf({ group, parcels, fileName });
-  if (state.kind === "building") {
-    return (
-      <Button size="sm" disabled>
-        Montando o arquivo das etiquetas…
-      </Button>
-    );
-  }
-  if (state.kind === "failed") {
-    return null;
-  }
+  const [attempt, setAttempt] = useState(0);
+  const [input] = useState(() => ({
+    group,
+    parcels,
+    fileName: labelPdfFileName(group.labelCount, renewed),
+  }));
   return (
-    <Button size="sm" variant="outline" onClick={() => saveFile(state.url, fileName)}>
-      Baixar o arquivo de novo
-    </Button>
+    <PdfFileAttempt key={attempt} input={input} onRetry={() => setAttempt((count) => count + 1)} />
   );
 }
 
