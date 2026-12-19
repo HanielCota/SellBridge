@@ -2,6 +2,7 @@ import { and, asc, eq } from "drizzle-orm";
 import type { DatabaseExecutor } from "../client.ts";
 import { orderStatusChanges, orders } from "../schema/index.ts";
 import { notifyOrderStatus } from "./notification-producers.ts";
+import { queueSaleUndoneNotices } from "./notification-shipment-problems.ts";
 
 type OrderStatus = (typeof orders.$inferSelect)["status"];
 
@@ -12,7 +13,8 @@ export interface OrderStatusChange {
 
 /**
  * Records that the order went into this status; `at` defaults to now. A paid or delivered order
- * also notifies the workspace, in the same transaction (item 25).
+ * also notifies the workspace, in the same transaction (item 25), and so does a sale returned or
+ * cancelled after a parcel left the supplier.
  */
 export async function recordOrderStatusChange(
   database: DatabaseExecutor,
@@ -25,7 +27,9 @@ export async function recordOrderStatusChange(
     changedAt: change.at,
   });
   const now = new Date();
-  await notifyOrderStatus(database, { ...change, at: change.at ?? now, now });
+  const notice = { ...change, at: change.at ?? now, now };
+  await notifyOrderStatus(database, notice);
+  await queueSaleUndoneNotices(database, notice);
 }
 
 /** Each status the order went through, oldest first. */

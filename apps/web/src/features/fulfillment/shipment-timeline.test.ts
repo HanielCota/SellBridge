@@ -66,6 +66,15 @@ describe("shipmentsSummary", () => {
       ),
     ).toMatch(/^Seu envio: .+ · Casa Bela: .+$/);
   });
+
+  it("says a parcel that left before the sale was returned goes back to the supplier", () => {
+    expect(
+      shipmentsSummary(
+        [{ status: "shipped", catalogKind: "supplier", supplierName: "Casa Bela" }],
+        "returned",
+      ),
+    ).toBe("Casa Bela: Volta para o fornecedor");
+  });
 });
 
 describe("blockedOrderMessage", () => {

@@ -145,6 +145,25 @@ describe("order next step", () => {
     expect(step.action).toBeNull();
   });
 
+  it("tells the reseller a returned sale is undone and the product goes back, not on its way", () => {
+    const delivered: NextStepShipment = { ...parcel, status: "delivered" };
+
+    const step = orderNextStep(input({ orderStatus: "returned", shipments: [delivered] }));
+
+    expect(step.title).toBe("Venda devolvida");
+    expect(step.detail).toContain("volta para o fornecedor");
+    expect(step.action).toBeNull();
+  });
+
+  it("tells the reseller a sale cancelled after shipping brings the product back", () => {
+    const shipped: NextStepShipment = { ...parcel, status: "shipped" };
+
+    const step = orderNextStep(input({ orderStatus: "cancelled", shipments: [shipped] }));
+
+    expect(step.title).toBe("Venda cancelada depois do envio");
+    expect(step.tone).toBe("waiting");
+  });
+
   it("says there is nothing to send on a cancelled sale", () => {
     const step = orderNextStep(input({ orderStatus: "cancelled" }));
 

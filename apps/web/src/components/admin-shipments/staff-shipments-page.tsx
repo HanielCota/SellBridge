@@ -42,7 +42,8 @@ import {
   staffShipmentsQueryOptions,
 } from "@/features/admin-shipments/shipments.queries";
 import { toggleChosenShipment } from "@/features/admin-shipments/chosen-shipment";
-import { FULFILLMENT_TONES, shipmentStatusLabel } from "@/features/fulfillment/shipment-timeline";
+import { FULFILLMENT_TONES, parcelStatusLabel } from "@/features/fulfillment/shipment-timeline";
+import { isParcelComingBack } from "@sellbridge/shared/supplier-panel-orders";
 import { trackingLine } from "@/features/fulfillment/tracking-line";
 import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
@@ -72,10 +73,13 @@ const ADMIN_TONES: Record<StatusTone, AdminTone> = {
 };
 
 function ShipmentStatus({ row }: { row: StaffShipmentRow }) {
+  const tone = isParcelComingBack(row.orderStatus, row.status)
+    ? "warning"
+    : ADMIN_TONES[FULFILLMENT_TONES[row.status]];
   return (
     <AdminStatus
-      tone={ADMIN_TONES[FULFILLMENT_TONES[row.status]]}
-      label={shipmentStatusLabel(row.status, row.catalogKind)}
+      tone={tone}
+      label={parcelStatusLabel(row.orderStatus, row.status, row.catalogKind)}
       dot={false}
     />
   );

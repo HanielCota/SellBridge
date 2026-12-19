@@ -13,6 +13,30 @@ import {
 } from "./supplier-panel-orders-tabs.ts";
 
 describe("supplierOrderProblems", () => {
+  it("says a parcel that left before the sale was returned comes back, not that it is held", () => {
+    expect(
+      supplierOrderProblems({
+        overdue: false,
+        emailFailed: false,
+        orderStatus: "returned",
+        parcelStatus: "delivered",
+        invoiceStopped: false,
+      }),
+    ).toEqual(["coming_back"]);
+  });
+
+  it("keeps a queued parcel of a cancelled sale as a sale not released", () => {
+    expect(
+      supplierOrderProblems({
+        overdue: false,
+        emailFailed: false,
+        orderStatus: "cancelled",
+        parcelStatus: "accepted",
+        invoiceStopped: false,
+      }),
+    ).toEqual(["order_blocked"]);
+  });
+
   it("lists every problem, the blocked sale first", () => {
     expect(
       supplierOrderProblems({

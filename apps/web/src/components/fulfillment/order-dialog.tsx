@@ -2,6 +2,7 @@ import { type Dispatch, type SetStateAction, useId, useState } from "react";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { SETTLED_FULFILLMENT_STATUSES } from "@sellbridge/shared/schemas";
 import { REFORWARD_BLOCK_MESSAGES } from "@sellbridge/shared/shipment-payments";
+import { isParcelComingBack } from "@sellbridge/shared/supplier-panel-orders";
 import { toast } from "sonner";
 import { ErrorState } from "@/components/feedback/error-state";
 import { Button } from "@/components/ui/button";
@@ -138,6 +139,19 @@ function useDueParcelIds(shipments: Detail["shipments"]): ReadonlySet<string> {
   );
 }
 /** Each supplier's parcel, with the reseller's own controls: the link, and re-forwarding. */
+/** The parcel as its panel shows it: whether the reseller still owes it and whether it comes back. */
+function parcelView(
+  shipment: Detail["shipments"][number],
+  orderStatus: string,
+  dueParcelIds: ReadonlySet<string>,
+) {
+  return {
+    ...shipment,
+    paymentDue: dueParcelIds.has(shipment.id),
+    comingBack: isParcelComingBack(orderStatus, shipment.status),
+  };
+}
+
 function ShipmentList({
   detail,
   blocked,
@@ -155,7 +169,7 @@ function ShipmentList({
   return detail.shipments.map((shipment) => (
     <ShipmentPanel
       key={shipment.id}
-      shipment={{ ...shipment, paymentDue: dueParcelIds.has(shipment.id) }}
+      shipment={parcelView(shipment, detail.order.status, dueParcelIds)}
       externalOrderId={detail.order.externalOrderId}
       // A parcel waiting for the supplier's account or the payment cannot be moved for it either.
       blocked={blocked || shipment.preparationHold !== null}
