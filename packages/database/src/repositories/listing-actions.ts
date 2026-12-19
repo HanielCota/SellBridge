@@ -15,7 +15,21 @@ import {
   pauseTransition,
   RETRYABLE_TARGET_STATUS,
 } from "@sellbridge/shared/listing-rules";
-import { and, count, eq, inArray, isNotNull, or, type SQL, sql } from "drizzle-orm";
+import { SHOPEE_BANNED_NOTICE_START } from "@sellbridge/shared/shopee-attributes";
+import {
+  and,
+  count,
+  countDistinct,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  like,
+  notLike,
+  or,
+  type SQL,
+  sql,
+} from "drizzle-orm";
 import type { Database, DatabaseExecutor, Transaction } from "../client.ts";
 import {
   listingFamilies,
@@ -371,7 +385,55 @@ const RETRY_RESET = {
 } as const;
 
 /**
- * Puts every failed store of the given listings back in the queue; returns their ids. A failed
+ * A store whose item Shopee banned: publishing it again creates a copy of the banned item in the
+ * same shop, which Shopee may punish as a repeated listing, so no retry takes it.
+ */
+const SHOPEE_BANNED_PATTERN = `${SHOPEE_BANNED_NOTICE_START}%`;
+
+function bannedByShopee(): SQL {
+  return like(listingTargets.errorReason, SHOPEE_BANNED_PATTERN);
+}
+
+function notBannedByShopee(): SQL | undefined {
+  return or(
+    isNull(listingTargets.errorReason),
+    notLike(listingTargets.errorReason, SHOPEE_BANNED_PATTERN),
+  );
+}
+
+/** Failed stores of the tenant a retry may publish again. */
+function retryableTargetsOf(tenantId: string): SQL | undefined {
+  return and(
+    eq(listingTargets.tenantId, tenantId),
+    eq(listingTargets.status, RETRYABLE_TARGET_STATUS),
+    targetMatchesStoreSupplier(),
+    notBannedByShopee(),
+  );
+}
+
+/** How many of the chosen listings a retry leaves out because Shopee banned their item. */
+export async function countShopeeBannedListings(
+  database: Database,
+  tenantId: string,
+  listingIds: readonly string[],
+): Promise<number> {
+  const [row] = await database
+    .select({ value: countDistinct(listingTargets.listingId) })
+    .from(listingTargets)
+    .where(
+      and(
+        eq(listingTargets.tenantId, tenantId),
+        eq(listingTargets.status, RETRYABLE_TARGET_STATUS),
+        inArray(listingTargets.listingId, listingIds),
+        bannedByShopee(),
+      ),
+    );
+  return row?.value ?? 0;
+}
+
+/**
+ * Puts every failed store of the given listings back in the queue; returns their ids.
+ * Stores Shopee banned stay out (see `countShopeeBannedListings`). A failed
  * publication holds no plan slot, so the retry asks for them first (item 16 review).
  */
 export async function resetListingErrorsForRetry(
@@ -388,11 +450,7 @@ export async function resetListingErrorsForRetry(
     if (allowedIds.length === 0 && blocked[0] !== undefined) {
       throw conflictError(unavailableListingMessage(blocked[0].reason));
     }
-    const retryableTargets = and(
-      eq(listingTargets.tenantId, tenantId),
-      eq(listingTargets.status, RETRYABLE_TARGET_STATUS),
-      targetMatchesStoreSupplier(),
-    );
+    const retryableTargets = retryableTargetsOf(tenantId);
     const selectedGroups = transaction
       .select({ id: listingTargets.shopeeGroupId })
       .from(listingTargets)

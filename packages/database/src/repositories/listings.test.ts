@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { canEditListingTitle } from "@sellbridge/shared/listing-rules";
+import { SHOPEE_BANNED_NOTICE } from "@sellbridge/shared/shopee-attributes";
 import { and, eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { apiEvents, listingTargets } from "../schema/index.ts";
@@ -9,7 +10,11 @@ import {
   createTestTenantPair,
   testStoreInput,
 } from "../testing/fixtures.ts";
-import { resetListingErrorsForRetry, updateUnpublishedListingTitle } from "./listing-actions.ts";
+import {
+  countShopeeBannedListings,
+  resetListingErrorsForRetry,
+  updateUnpublishedListingTitle,
+} from "./listing-actions.ts";
 import { getListingOverview } from "./listing-overview.ts";
 import { findTargetsNeedingSync, markTargetSynced, markTargetSyncFailed } from "./listing-sync.ts";
 import {
@@ -374,5 +379,43 @@ describe("stock and price sync queue", () => {
       .where(eq(listingTargets.id, older));
     expect(row?.syncError).toBeNull();
     expect(row?.syncedAt).not.toBeNull();
+  });
+});
+
+async function bannedTarget(title: string) {
+  const created = await createTarget(title);
+  await claimTargetForPublishing(database, created.targetId);
+  await markTargetPublished(database, created.targetId, {
+    externalId: "SHOPEE-BANNED",
+    externalUrl: null,
+  });
+  await markTargetListingEnded(database, created.targetId, SHOPEE_BANNED_NOTICE);
+  return created;
+}
+
+describe("retrying a publication Shopee banned", () => {
+  it("leaves the banned store out, so no copy of the banned item is published", async () => {
+    const { listingId, targetId } = await bannedTarget("Anúncio banido pela Shopee");
+
+    const retried = await resetListingErrorsForRetry(database, tenantA, [listingId], {
+      billing: null,
+    });
+
+    expect(retried).toEqual([]);
+    expect((await targetState(targetId))?.status).toBe("error");
+  });
+
+  it("counts the banned listings a retry leaves out, and retries the others", async () => {
+    const banned = await bannedTarget("Outro anúncio banido pela Shopee");
+    const refused = await createTarget("Anúncio recusado por outro motivo");
+    await claimTargetForPublishing(database, refused.targetId);
+    await markTargetFailed(database, refused.targetId, "Categoria geral", { final: true });
+    const chosen = [banned.listingId, refused.listingId];
+
+    const leftOut = await countShopeeBannedListings(database, tenantA, chosen);
+    const retried = await resetListingErrorsForRetry(database, tenantA, chosen, { billing: null });
+
+    expect(leftOut).toBe(1);
+    expect(retried).toEqual([refused.targetId]);
   });
 });
