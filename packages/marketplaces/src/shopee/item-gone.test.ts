@@ -154,3 +154,93 @@ describe("Shopee update of an item Shopee took down", () => {
     expect(calls.some(({ path }) => path.endsWith("/get_item_base_info"))).toBe(false);
   });
 });
+
+const VIOLATION_PATH = "GET /api/v2/product/get_item_violation_info";
+
+function violation(details: unknown) {
+  return success({
+    item_list: [{ item_id: ITEM_ID, item_status: "BANNED", item_status_details: details }],
+  });
+}
+
+describe("Shopee banned item with the violation Shopee reports", () => {
+  it("shows Shopee's reason, suggestion and deadline on the ended publication", async () => {
+    const { connector, calls } = setup({
+      "POST /api/v2/product/update_stock": itemStatusRefusal,
+      [STATUS_PATH]: () => itemStatus("BANNED"),
+      [VIOLATION_PATH]: () =>
+        violation([
+          {
+            violation_type: "Spam",
+            violation_reason: "Duplicate listing",
+            suggestion: "Delete the repeated listing",
+            fix_deadline_time: Date.parse("2026-12-06T13:30:00Z") / 1_000,
+            update_time: Date.parse("2026-12-03T10:00:00Z") / 1_000,
+          },
+        ]),
+    });
+
+    const error = await failureOf(
+      connector.updateStockPrice(STORE, { externalId: String(ITEM_ID), stock: 2 }),
+    );
+
+    expect(isMarketplaceListingEndedError(error)).toBe(true);
+    expect(error).toHaveProperty(
+      "message",
+      [
+        "A Shopee bloqueou este anúncio e ele saiu do ar.",
+        "Tipo de problema: anúncio repetido ou com informação enganosa.",
+        "O que a Shopee escreveu: “Duplicate listing”",
+        "O que a Shopee pede: “Delete the repeated listing”",
+        "Prazo para corrigir na Shopee: até 06/12/2026 às 10:30.",
+        "Para vender o produto de novo, clique em Tentar de novo ou remova a publicação.",
+      ].join("\n"),
+    );
+    const violationCall = calls.find(({ path }) => path.endsWith("/get_item_violation_info"));
+    expect(violationCall?.query.getAll("item_id_list")).toEqual([String(ITEM_ID)]);
+  });
+
+  it("puts Shopee's text on one line and cuts a very long one", async () => {
+    const longReason = "Repeated\n\n   listing " + "x".repeat(400);
+    const error = await stockUpdateFailure({
+      [STATUS_PATH]: () => itemStatus("BANNED"),
+      [VIOLATION_PATH]: () => violation([{ violation_type: "Spam", violation_reason: longReason }]),
+    });
+
+    const message = error instanceof Error ? error.message : "";
+    const line = message.split("\n").find((text) => text.startsWith("O que a Shopee escreveu"));
+    expect(line?.startsWith("O que a Shopee escreveu: “Repeated listing xxx")).toBe(true);
+    expect(line?.length).toBeLessThan(340);
+  });
+
+  it("keeps the plain banned notice when Shopee lists no violation", async () => {
+    const error = await stockUpdateFailure({
+      [STATUS_PATH]: () => itemStatus("BANNED"),
+      [VIOLATION_PATH]: () => violation([]),
+    });
+
+    expect(isMarketplaceListingEndedError(error)).toBe(true);
+    expect(error).toHaveProperty("message", SHOPEE_ITEM_BANNED_MESSAGE);
+  });
+
+  it("still ends the publication with the plain notice when the violation cannot be read", async () => {
+    const error = await stockUpdateFailure({
+      [STATUS_PATH]: () => itemStatus("BANNED"),
+      [VIOLATION_PATH]: () => refusal("error_param", "item_status does not match latest violation"),
+    });
+
+    expect(isMarketplaceListingEndedError(error)).toBe(true);
+    expect(error).toHaveProperty("message", SHOPEE_ITEM_BANNED_MESSAGE);
+  });
+
+  it("does not ask for the violation of an item Shopee deleted", async () => {
+    const { connector, calls } = setup({
+      "POST /api/v2/product/update_stock": itemStatusRefusal,
+      [STATUS_PATH]: () => itemStatus("SHOPEE_DELETE"),
+    });
+
+    await failureOf(connector.updateStockPrice(STORE, { externalId: String(ITEM_ID), stock: 2 }));
+
+    expect(calls.some(({ path }) => path.endsWith("/get_item_violation_info"))).toBe(false);
+  });
+});

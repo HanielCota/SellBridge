@@ -21,7 +21,7 @@ export function FailedNotice({
         <Icon icon={DangerCircleIcon} className="mt-px size-3.5 shrink-0" aria-hidden="true" />
         <span className="text-pretty">{label}</span>
       </p>
-      <p className="mt-0.5 text-xs sm:pl-5 text-pretty wrap-anywhere text-muted-foreground">
+      <p className="mt-0.5 text-xs sm:pl-5 text-pretty wrap-anywhere whitespace-pre-line text-muted-foreground">
         {reason}
       </p>
       {children === undefined ? null : <div className="mt-2">{children}</div>}

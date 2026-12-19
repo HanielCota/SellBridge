@@ -8,6 +8,7 @@ import {
 import type { StoreCredentials } from "../types.ts";
 import { requestShop, type ShopeeContext } from "./client.ts";
 import { SHOPEE_ITEM_BLOCKED_MESSAGE } from "./error-messages.ts";
+import { bannedItemMessage, readItemViolation } from "./item-violation.ts";
 
 /** The live item a failed update was about, so its status on Shopee can be read. */
 export interface ShopeeItemLookup {
@@ -83,13 +84,31 @@ export function endedItemReason(status: string | null): string | null {
   return null;
 }
 
+/**
+ * The banned notice with Shopee's own reason when Shopee gives it; the plain notice otherwise, so a
+ * failed reading never keeps the publication from ending.
+ */
+async function bannedReason(lookup: ShopeeItemLookup): Promise<string> {
+  try {
+    const violation = await readItemViolation(lookup);
+    if (violation === null) {
+      return SHOPEE_ITEM_BANNED_MESSAGE;
+    }
+    return bannedItemMessage(violation, lookup.context.now());
+  } catch (violationError) {
+    logger.warn("shopee.item_violation_unread", { itemId: lookup.itemId, error: violationError });
+    return SHOPEE_ITEM_BANNED_MESSAGE;
+  }
+}
+
 async function statusEndedError(lookup: ShopeeItemLookup, error: unknown): Promise<unknown> {
   try {
     const reason = endedItemReason(await readItemStatus(lookup));
     if (reason === null) {
       return error;
     }
-    return marketplaceListingEndedError(reason, { status: null, cause: error });
+    const message = reason === SHOPEE_ITEM_BANNED_MESSAGE ? await bannedReason(lookup) : reason;
+    return marketplaceListingEndedError(message, { status: null, cause: error });
   } catch (statusError) {
     logger.warn("shopee.item_status_unread", { itemId: lookup.itemId, error: statusError });
     return error;
