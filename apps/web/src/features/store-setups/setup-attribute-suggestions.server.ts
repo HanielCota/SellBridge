@@ -2,6 +2,7 @@ import type { ShopeeAttributeQuestion } from "@sellbridge/marketplaces";
 import { shopeeAttributeAnswerSchema } from "@sellbridge/shared/shopee-attributes";
 import { z } from "zod";
 import { environment } from "@/lib/server/environment";
+import { setupBatches } from "./setup-batches";
 
 interface Review {
   productId: string;
@@ -101,9 +102,18 @@ function applySuggestion(
   return question;
 }
 
+async function requestAllSuggestions(apiKey: string, reviews: Review[]) {
+  // Twenty products in one request would run out of answer budget and lose every suggestion.
+  // One failed batch only loses its own suggestions: those products publish without them.
+  const answers = await Promise.all(
+    setupBatches(reviews).map(async (batch) => requestSuggestions(apiKey, batch).catch(() => [])),
+  );
+  return answers.flat();
+}
+
 export async function suggestSetupAttributes(reviews: Review[]) {
   const key = environment.DEEPSEEK_API_KEY;
-  const suggestions = key ? await requestSuggestions(key, reviews).catch(() => []) : [];
+  const suggestions = key ? await requestAllSuggestions(key, reviews) : [];
   return reviews.map((review) => ({
     productId: review.productId,
     title: review.title,

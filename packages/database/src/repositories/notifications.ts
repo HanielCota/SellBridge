@@ -2,6 +2,8 @@ import { unavailableReason, type UnavailableReason } from "@sellbridge/shared/ca
 import { daysBefore } from "@sellbridge/shared/time";
 import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { SHIPMENT_ACTORS } from "@sellbridge/shared/schemas";
+import { SUPPLIER_QUEUE_STATUSES } from "@sellbridge/shared/supplier-panel-orders";
+import { OUT_OF_STOCK_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import type { Database } from "../client.ts";
 import {
   categories,
@@ -23,6 +25,7 @@ import {
   productListableColumn,
   supplierOpenColumn,
 } from "./sql/sellable.ts";
+import { parcelMarkedOutOfStock } from "./supplier-auto-accept.ts";
 import { countPendingReviews } from "./supplier-reviews.ts";
 import { shipmentLateEvents, type ShipmentLateEvent } from "./shipment-timing.ts";
 import {
@@ -128,13 +131,16 @@ export interface StockShortageEvent extends EventBase {
   productTitle: string;
 }
 
-/** A supplier cancelled its parcel of a paid order: re-forward it or cancel the sale. */
+/**
+ * A supplier cancelled its parcel of a paid order (re-forward it or cancel the sale), or
+ * SellBridge did because it stayed out of stock past its deadline (`OUT_OF_STOCK_CANCEL_NOTE`).
+ */
 export interface ShipmentCancelledEvent extends EventBase {
   kind: "shipment_cancelled";
   shipmentId: string;
   externalOrderId: string;
   supplierName: string;
-  /** What the supplier wrote when cancelling. */
+  /** What the supplier wrote when cancelling, or SellBridge's out-of-stock note. */
   reason: string;
 }
 
@@ -276,9 +282,9 @@ async function saleProducts(
 }
 
 /**
- * Parcels of paid orders a supplier cancelled and nobody re-forwarded yet, oldest first. Only
- * the supplier's own cancellation counts: the reseller already knows about theirs. Dated when
- * the supplier cancelled.
+ * Parcels of paid orders a supplier cancelled, or SellBridge cancelled for lack of stock, that
+ * nobody re-forwarded yet, oldest first. The reseller's own cancellation does not count: they
+ * already know about it. Dated when the parcel was cancelled.
  */
 async function shipmentCancelledEvents(
   database: Database,
@@ -312,17 +318,100 @@ async function shipmentCancelledEvents(
     )
     .orderBy(asc(orderShipments.id), desc(shipmentEvents.createdAt));
   return rows
-    .filter((row) => row.actor === SHIPMENT_ACTORS.supplier)
+    .filter(
+      (row) =>
+        row.actor === SHIPMENT_ACTORS.supplier ||
+        (row.actor === SHIPMENT_ACTORS.sellbridge && row.reason === OUT_OF_STOCK_CANCEL_NOTE),
+    )
     .toSorted((left, right) => left.at.getTime() - right.at.getTime())
     .slice(0, PER_KIND)
     .map(({ actor: _actor, ...row }) => ({ ...row, kind: "shipment_cancelled" as const }));
 }
 
 /**
+ * Paid orders with a parcel the supplier marked "Sem estoque", dated by the mark: the stock count
+ * said yes, the shelf said no. One entry per order.
+ */
+async function markedOutOfStockEvents(
+  database: Database,
+  tenantId: string,
+): Promise<StockShortageEvent[]> {
+  const markedAt = sql<Date>`max((
+    select latest.created_at from shipment_events latest
+    where latest.shipment_id = ${orderShipments.id}
+    order by latest.created_at desc
+    limit 1
+  ))`.mapWith(orderShipments.createdAt);
+  const rows = await database
+    .select({
+      entityId: orders.id,
+      externalOrderId: orders.externalOrderId,
+      at: markedAt,
+      productTitle: sql<string>`min(${orderItems.title})`,
+    })
+    .from(orderShipments)
+    .innerJoin(orders, eq(orders.id, orderShipments.orderId))
+    .innerJoin(
+      orderItems,
+      and(
+        eq(orderItems.orderId, orders.id),
+        sql`${orderItems.id}::text in (
+          select parcel_item ->> 'orderItemId' from jsonb_array_elements(${orderShipments.items}) parcel_item
+        )`,
+      ),
+    )
+    .where(
+      and(
+        eq(orderShipments.tenantId, tenantId),
+        eq(orders.tenantId, tenantId),
+        eq(orders.status, "paid"),
+        inArray(orderShipments.status, [...SUPPLIER_QUEUE_STATUSES]),
+        parcelMarkedOutOfStock,
+      ),
+    )
+    .groupBy(orders.id, orders.externalOrderId)
+    .orderBy(asc(markedAt), asc(orders.id))
+    .limit(PER_KIND);
+  return rows.map((row) => ({ ...row, kind: "stock_shortage" as const }));
+}
+
+/** Orders short of stock either way, one entry each, oldest first, at most `PER_KIND`. */
+async function stockShortageEvents(
+  database: Database,
+  tenantId: string,
+): Promise<StockShortageEvent[]> {
+  const [short, marked] = await Promise.all([
+    shortItemEvents(database, tenantId),
+    markedOutOfStockEvents(database, tenantId),
+  ]);
+  const byOrder = new Map(marked.map((event) => [event.entityId, event]));
+  for (const event of short) {
+    byOrder.set(event.entityId, event);
+  }
+  return [...byOrder.values()]
+    .toSorted((left, right) => left.at.getTime() - right.at.getTime())
+    .slice(0, PER_KIND);
+}
+
+/**
+ * An item whose parcel was cancelled (by SellBridge at the deadline, or anyone): the bell tells
+ * the cancellation instead, so the shortage warning would contradict it.
+ */
+const itemInCancelledParcel = sql`exists (
+  select 1 from order_shipments cancelled_parcel
+  where cancelled_parcel.order_id = ${orderItems.orderId}
+    and cancelled_parcel.status = 'cancelled'
+    and ${orderItems.id}::text in (
+      select parcel_item ->> 'orderItemId'
+      from jsonb_array_elements(cancelled_parcel.items) parcel_item
+    )
+)`;
+
+/**
  * Paid orders still short of stock, one entry per order, oldest shortage first: those have been
  * waiting longest. Dated when the shortage began, so a late one still counts as new.
  */
-async function stockShortageEvents(
+async function shortItemEvents(
   database: Database,
   tenantId: string,
 ): Promise<StockShortageEvent[]> {
@@ -346,6 +435,7 @@ async function stockShortageEvents(
         eq(orders.tenantId, tenantId),
         eq(orderItems.stockState, "short"),
         eq(orders.status, "paid"),
+        sql`not ${itemInCancelledParcel}`,
       ),
     )
     .groupBy(orders.id, orders.externalOrderId)

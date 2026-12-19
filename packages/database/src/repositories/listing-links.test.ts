@@ -169,6 +169,29 @@ describe("linking an outside marketplace ad to a catalog product", () => {
     });
   });
 
+  it("returns every paid order it tied, so each can be forwarded on its own", async () => {
+    const adId = `${Date.now()}:3`;
+    const first = await upsertMarketplaceOrder(
+      database,
+      tenants.tenantA,
+      shopeeStore,
+      paidSale(adId),
+    );
+    const second = await upsertMarketplaceOrder(
+      database,
+      tenants.tenantA,
+      shopeeStore,
+      paidSale(adId),
+    );
+
+    const result = await linkOrderItemToProduct(
+      database,
+      linkInput((await firstItemOf(first.orderId)).id),
+    );
+
+    expect(result.paidOrderIds.toSorted()).toEqual([first.orderId, second.orderId].toSorted());
+  });
+
   it("links only the item when it came before the ad id was kept", async () => {
     const order = await upsertMarketplaceOrder(
       database,

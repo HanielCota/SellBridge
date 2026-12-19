@@ -98,7 +98,14 @@ export async function approveStoreSetup(
   id: string,
   approval: Pick<
     DeveloperStoreSetup,
-    "tenantId" | "storeId" | "approvedBy" | "approvedAt" | "publications" | "profileState" | "plan"
+    | "tenantId"
+    | "storeId"
+    | "approvedBy"
+    | "approvedAt"
+    | "publications"
+    | "profileState"
+    | "discountState"
+    | "plan"
   >,
 ) {
   await transaction

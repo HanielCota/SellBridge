@@ -3,6 +3,7 @@ import { createDatabase } from "@sellbridge/database/client";
 import { findStaleListingRemovals } from "@sellbridge/database/repositories/listing-removal";
 import {
   acceptReleasedShipments,
+  cancelOverdueOutOfStockParcels,
   deliverOrderMessageNotice,
   listPendingSupplierIds,
   orderMessageMoments,
@@ -88,6 +89,7 @@ import { aiTextWhenConfigured } from "./processors/listing-ai-text.ts";
 import { createListingAiDraftProcessor } from "./processors/listing-ai-draft.ts";
 import { createPublishRecoveryProcessor, type RecoveryJob } from "./processors/publish-recovery.ts";
 import { processStoreSetupProfiles } from "./processors/store-setup-profiles.ts";
+import { processStoreSetupDiscounts } from "./processors/store-setup-discounts.ts";
 import { trackStoreSetupProgress } from "./processors/store-setup-progress.ts";
 import { createPartnerWebhookProcessor } from "./processors/partner-webhooks.ts";
 import { createAutoForwardProcessor } from "./processors/order-auto-forward.ts";
@@ -726,6 +728,7 @@ async function enqueueRecoveredPublications(
 
 const WEBHOOK_EVENT_PRUNE_JOB = "prune-webhook-events";
 const STORE_SETUP_PROFILES_JOB = "publish-store-setup-profiles";
+const STORE_SETUP_DISCOUNTS_JOB = "create-store-setup-discounts";
 const STORE_SETUP_PROGRESS_JOB = "track-store-setup-progress";
 const PARTNER_WEBHOOKS_JOB = "deliver-partner-webhooks";
 const RECOVER_LISTING_REMOVALS_JOB = "recover-listing-removals";
@@ -772,6 +775,9 @@ function recoveryWorkers(context: WorkerContext): Worker[] {
       async (job) => {
         if (job.name === STORE_SETUP_PROFILES_JOB) {
           return processStoreSetupProfiles(database, context.cipher, context.shopeeConfig);
+        }
+        if (job.name === STORE_SETUP_DISCOUNTS_JOB) {
+          return processStoreSetupDiscounts(database, context.cipher, context.shopeeConfig);
         }
         if (job.name === RECOVER_LISTING_REMOVALS_JOB) {
           return recoverListingRemovals(context);
@@ -862,6 +868,7 @@ function storeAccountWorkers(context: WorkerContext): Worker[] {
 function supplierAutoAcceptWorker({ database, connection }: WorkerContext): Worker {
   const processAutoAccept = createSupplierAutoAcceptProcessor({
     acceptReleased: async () => acceptReleasedShipments(database),
+    cancelOverdueOutOfStock: async () => cancelOverdueOutOfStockParcels(database, new Date()),
   });
   return tracedWorker(QUEUE_NAMES.supplierAutoAccept, async () => processAutoAccept(), {
     connection,
@@ -940,6 +947,7 @@ async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {
   await scheduleRecurring(queues.notifications, "deliver-notifications", 10 * 1000);
   await scheduleRecurring(queues.publishRecovery, "recover-publications", 5 * 60 * 1000);
   await scheduleRecurring(queues.publishRecovery, STORE_SETUP_PROFILES_JOB, 60_000);
+  await scheduleRecurring(queues.publishRecovery, STORE_SETUP_DISCOUNTS_JOB, 60_000);
   await scheduleRecurring(queues.publishRecovery, RECOVER_LISTING_REMOVALS_JOB, 60_000);
   await scheduleRecurring(queues.publishRecovery, STORE_SETUP_PROGRESS_JOB, 10_000);
   await scheduleRecurring(queues.publishRecovery, PARTNER_WEBHOOKS_JOB, 5_000);

@@ -78,6 +78,7 @@ export function createPlanChargesProcessor(dependencies: PlanChargesDependencies
         tenantId,
         status: charge.status,
         valueCents: charge.valueCents,
+        netValueCents: charge.netValueCents,
         dueDate: charge.dueDate,
         paidOn: charge.paidOn,
         readAt: now,

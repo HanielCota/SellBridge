@@ -7,6 +7,12 @@ import type {
 import type { StoreSetupProfile } from "@sellbridge/shared/developer-api";
 import { updateShopProfile } from "./shop-profile.ts";
 import {
+  addShopeeDiscountItems,
+  createShopeeDiscount,
+  planShopeeDiscountItems,
+  type ShopeeDiscountItem,
+} from "./discounts.ts";
+import {
   makePickupAndReturnAddress,
   readShopAddresses,
   type ShopeeShopAddress,
@@ -51,6 +57,24 @@ export async function updateShopeeShopProfile(
   profile: StoreSetupProfile,
 ) {
   return updateShopProfile(createContext(config), store, profile);
+}
+
+/** The shop discount of a Loja Pronta setup: plan the prices, create it, add the items. */
+export function shopeeShopDiscounts(config: ShopeeConfig) {
+  const context = createContext(config);
+  return {
+    planItems: async (store: StoreCredentials, itemIds: readonly number[], percent: number) =>
+      planShopeeDiscountItems(context, store, itemIds, percent),
+    create: async (
+      store: StoreCredentials,
+      input: { name: string; startTime: number; endTime: number },
+    ) => createShopeeDiscount(context, store, input),
+    addItems: async (
+      store: StoreCredentials,
+      discountId: string,
+      items: readonly ShopeeDiscountItem[],
+    ) => addShopeeDiscountItems(context, store, discountId, items),
+  };
 }
 
 export function createShopeeConnector(

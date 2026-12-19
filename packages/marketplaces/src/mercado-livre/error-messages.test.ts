@@ -162,6 +162,71 @@ describe("explainMercadoLivreError", () => {
     );
   });
 
+  // Seen in production from 2026-12-07 on, every stock and price sync of an item under review.
+  const underReviewUpdate = {
+    message: "Cannot update item MLB8089223522 [status:under_review, has_bids:false]",
+    error: "validation_error",
+    status: 400,
+    cause: [
+      { type: "error", code: "item.price.not_modifiable", message: "price is not modifiable." },
+      {
+        type: "error",
+        code: "field_not_updatable",
+        message: "available_quantity is not modifiable.",
+      },
+    ],
+  };
+
+  it("says Mercado Livre is reviewing the item when it refuses an update for that", () => {
+    expect(explainMercadoLivreError(underReviewUpdate, 400)).toBe(
+      "O Mercado Livre está revisando este anúncio e não aceita mudanças de preço ou estoque até terminar. " +
+        "Abra o anúncio no Mercado Livre e veja se ele pede alguma correção. O SellBridge tenta de novo sozinho.",
+    );
+  });
+
+  it("says once that price and stock cannot change when the item's state is not named", () => {
+    const withoutState = { ...underReviewUpdate, message: "Validation error" };
+
+    expect(explainMercadoLivreError(withoutState, 400)).toBe(
+      "O Mercado Livre não deixa mudar o preço ou o estoque deste anúncio agora. " +
+        "Confira o anúncio no Mercado Livre; o SellBridge tenta de novo sozinho.",
+    );
+  });
+
+  // Seen in production on 2026-12-02, 16 times on one store.
+  it("says a technical sheet value of the supplier is not accepted", () => {
+    const body = {
+      message: "Validation error",
+      error: "validation_error",
+      status: 400,
+      cause: [{ type: "error", code: "invalid.item.attribute.values", message: "Invalid values" }],
+    };
+
+    expect(explainMercadoLivreError(body, 400)).toBe(
+      "Um campo da ficha técnica do cadastro do fornecedor tem um valor que o Mercado Livre não aceita nesta categoria.",
+    );
+    expect(mercadoLivreFixedBy(body)).toBe("supplier");
+  });
+
+  it("names the attributes whose values are not accepted when Mercado Livre lists them", () => {
+    const body = {
+      message: "Validation error",
+      error: "validation_error",
+      status: 400,
+      cause: [
+        {
+          type: "error",
+          code: "invalid.item.attribute.values",
+          message: "Attributes [Cor, Tamanho] have invalid values",
+        },
+      ],
+    };
+
+    expect(explainMercadoLivreError(body, 400)).toBe(
+      "O Mercado Livre não aceita o valor preenchido no cadastro do fornecedor em: Cor, Tamanho.",
+    );
+  });
+
   it("asks to try again, without the status or code, when a refusal has no cause", () => {
     expect(explainMercadoLivreError(ERROR_FIXTURES.withoutCause, 400)).toBe(
       "O Mercado Livre não aceitou. Tente de novo daqui a pouco.",
