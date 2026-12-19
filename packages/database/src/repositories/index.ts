@@ -11,9 +11,7 @@ export * from "./store-catalog.ts";
 export * from "./product-heat.ts";
 export { findSingleProductSkus } from "./supplier-grid-import.ts";
 export {
-  deleteUnsoldProductModel,
   findSkusTakenOutsideModel,
-  MODEL_IN_USE_MESSAGE,
   publishProductModel,
   saveProductModelDraft,
 } from "./product-model-drafts.ts";

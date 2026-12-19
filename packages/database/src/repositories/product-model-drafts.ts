@@ -594,29 +594,3 @@ export async function publishProductModel(
     return await requireModel(transaction, ref);
   });
 }
-
-/** What the supplier reads when a combination was already listed or sold. */
-export const MODEL_IN_USE_MESSAGE =
-  "Uma das combinações já foi anunciada ou vendida: tire o produto de venda em vez de excluir.";
-
-/**
- * Deletes a model nobody ever listed or sold, with all its combinations.
- *
- * @throws AppError NOT_FOUND when the model is not the supplier's; CONFLICT when a combination was
- *   listed or sold.
- */
-export async function deleteUnsoldProductModel(
-  database: Database,
-  ref: CatalogModelRef,
-): Promise<void> {
-  await database.transaction(async (transaction) => {
-    await lockSupplier(transaction, ref.supplierId);
-    await requireModel(transaction, ref);
-    const stored = await lockStoredCombinations(transaction, ref.modelId);
-    if (stored.some((combination) => combination.sold)) {
-      throw conflictError(MODEL_IN_USE_MESSAGE);
-    }
-    await transaction.delete(supplierProducts).where(eq(supplierProducts.modelId, ref.modelId));
-    await transaction.delete(productModels).where(eq(productModels.id, ref.modelId));
-  });
-}

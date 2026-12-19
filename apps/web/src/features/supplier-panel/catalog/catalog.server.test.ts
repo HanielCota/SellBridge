@@ -1,6 +1,5 @@
 import type {
   approveSupplierPanelProduct,
-  deleteUnsoldSupplierPanelProduct,
   reserveShortItems,
   saveSupplierPanelDraft,
   setAdminSupplierProductActive,
@@ -14,7 +13,6 @@ const mocks = vi.hoisted(() => ({
   approve: vi.fn<typeof approveSupplierPanelProduct>(),
   reserveShort: vi.fn<typeof reserveShortItems>(),
   setActive: vi.fn<typeof setAdminSupplierProductActive>(),
-  remove: vi.fn<typeof deleteUnsoldSupplierPanelProduct>(),
   submit: vi.fn<typeof submitSupplierPanelProduct>(),
   enqueue: vi.fn<() => Promise<void>>(),
   log: vi.fn<(event: string, fields: Record<string, unknown>) => void>(),
@@ -24,7 +22,6 @@ vi.mock("@sellbridge/database/repositories", () => ({
   approveSupplierPanelProduct: mocks.approve,
   reserveShortItems: mocks.reserveShort,
   setAdminSupplierProductActive: mocks.setActive,
-  deleteUnsoldSupplierPanelProduct: mocks.remove,
   submitSupplierPanelProduct: mocks.submit,
 }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
@@ -36,7 +33,6 @@ vi.mock("@sellbridge/shared/logger", () => ({
 import {
   writePanelActive,
   writePanelApproval,
-  writePanelDeletion,
   writePanelDraft,
   writePanelSubmission,
 } from "./catalog.server";
@@ -176,30 +172,6 @@ describe("writePanelActive", () => {
       message: "Produto não encontrado neste fornecedor",
     });
     expect(mocks.enqueue).not.toHaveBeenCalled();
-  });
-});
-
-describe("writePanelDeletion", () => {
-  it("deletes the supplier's own unsold product and traces it", async () => {
-    mocks.remove.mockResolvedValue();
-
-    const result = await writePanelDeletion({ supplierId, productId });
-
-    expect(mocks.remove).toHaveBeenCalledWith({}, { supplierId, productId });
-    expect(result).toEqual({ id: productId });
-    expect(mocks.log).toHaveBeenCalledWith("supplier_panel.product_deleted", {
-      supplierId,
-      productId,
-    });
-  });
-
-  it("passes the refusal of a published or sold product through unchanged", async () => {
-    mocks.remove.mockRejectedValue(conflictError("Este produto já foi publicado"));
-
-    await expect(writePanelDeletion({ supplierId, productId })).rejects.toMatchObject({
-      message: "Este produto já foi publicado",
-    });
-    expect(mocks.log).not.toHaveBeenCalledWith("supplier_panel.product_deleted", expect.anything());
   });
 });
 

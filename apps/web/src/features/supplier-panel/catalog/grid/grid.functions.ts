@@ -9,7 +9,6 @@ import { supplierPanelMiddleware } from "@/lib/server/middleware";
 import { assertSupplierAcceptsProducts } from "../supplier-active-guard";
 import {
   loadPanelModelForm,
-  writePanelModelDeletion,
   writePanelModelDraft,
   writePanelModelPublication,
 } from "./grid.server";
@@ -34,9 +33,3 @@ export const supplierPanelPublishModel = createServerFn({ method: "POST" })
     await assertSupplierAcceptsProducts(data.supplierId);
     return await writePanelModelPublication(data);
   });
-
-/** Deleting stays open to a switched-off supplier: it only removes what nobody sold. */
-export const supplierPanelDeleteModel = createServerFn({ method: "POST" })
-  .middleware([supplierPanelMiddleware])
-  .validator(catalogModelRefSchema)
-  .handler(async ({ data }) => await writePanelModelDeletion(data));
