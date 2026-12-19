@@ -13,8 +13,15 @@ import { bareShopeeErrorName } from "./error-name.ts";
 const OUR_ACCESS_PROBLEM =
   "Problema do nosso lado com a Shopee, já estamos vendo. Depois é só clicar em Tentar de novo.";
 
-/** Shown for a Shopee error with no explanation here; the team reads the original in Problemas. */
+/** A passing Shopee error with no explanation here; the team reads the original in Problemas. */
 const SHOPEE_UNKNOWN_REFUSAL = "A Shopee não aceitou. Tente de novo daqui a pouco.";
+
+/**
+ * A final Shopee refusal with no explanation here: the same listing gets the same answer, so the
+ * reseller goes to support, where the team reads Shopee's own words.
+ */
+export const SHOPEE_FINAL_UNKNOWN_REFUSAL =
+  "A Shopee recusou este anúncio, e tentar de novo sem mudar nada não resolve. Chame o suporte: a equipe vê o motivo exato da Shopee e te diz o que mudar.";
 
 const SHOPEE_NO_ANSWER = "A Shopee não respondeu. Tente de novo daqui a pouco.";
 
@@ -70,6 +77,25 @@ export const SHOPEE_ITEM_BLOCKED_MESSAGE =
 export const SHOPEE_ITEM_STILL_BEING_CREATED_MESSAGE =
   "A Shopee ainda está criando este anúncio. O SellBridge tenta de novo sozinho.";
 
+/**
+ * BR tax fields add_item may call mandatory ("MEASURE_UNIT is mandatory, please check.", seen on
+ * 2026-12-19): they come from the supplier's fiscal data, so the supplier fixes them.
+ */
+const MANDATORY_TAX_FIELDS: Readonly<Record<string, string>> = {
+  MEASURE_UNIT: "a unidade de medida",
+  NCM: "o NCM",
+  ORIGIN: "a origem",
+  CEST: "o CEST",
+};
+
+function mandatoryTaxFieldTexts() {
+  return Object.entries(MANDATORY_TAX_FIELDS).map(([field, name]) => ({
+    pattern: new RegExp(`\\b${field}\\b.*\\bmandatory\\b`, "i"),
+    explanation: `Falta ${name} do produto nos dados fiscais do cadastro do fornecedor.`,
+    fixedBy: "supplier" as const,
+  }));
+}
+
 /** Refusals told apart by Shopee's `message`, seen in production answers to `add_item`. */
 const KNOWN_TEXTS: readonly {
   readonly pattern: RegExp;
@@ -105,6 +131,7 @@ const KNOWN_TEXTS: readonly {
       "A Shopee recusou porque a sua loja já tem um anúncio igual a este. Apague o anúncio repetido na Central do Vendedor da Shopee ou mude o título aqui, e publique de novo.",
     fixedBy: "title",
   },
+  ...mandatoryTaxFieldTexts(),
 ];
 
 /** Who has to act on a Shopee refusal, told apart by its `message`; null when no one named. */
@@ -124,8 +151,16 @@ function knownExplanation(error: string, message: string): string | undefined {
   return KNOWN_TEXTS.find((text) => text.pattern.test(message))?.explanation;
 }
 
-/** The refusal of a Shopee `error` and `message` in Portuguese, never in Shopee's words. */
-export function explainShopeeError(error: string, message: string, httpStatus: number): string {
+/**
+ * The refusal of a Shopee `error` and `message` in Portuguese, never in Shopee's words. An
+ * unknown refusal tells the reseller to try again only when it is `retryable`.
+ */
+export function explainShopeeError(
+  error: string,
+  message: string,
+  httpStatus: number,
+  retryable: boolean,
+): string {
   const known = knownExplanation(error, message);
   if (known !== undefined) {
     return known;
@@ -133,5 +168,8 @@ export function explainShopeeError(error: string, message: string, httpStatus: n
   if (error.trim() === "" || httpStatus >= SERVER_FAILURE_STATUS) {
     return SHOPEE_NO_ANSWER;
   }
-  return SHOPEE_UNKNOWN_REFUSAL;
+  if (retryable) {
+    return SHOPEE_UNKNOWN_REFUSAL;
+  }
+  return SHOPEE_FINAL_UNKNOWN_REFUSAL;
 }
