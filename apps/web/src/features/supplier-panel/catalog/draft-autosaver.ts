@@ -93,6 +93,7 @@ export class DraftAutosaver<TProduct extends StoredVersion> {
   /** The supplier kept the old cost; the form puts it back and the next change saves as usual. */
   keepCost(): void {
     this.#awaitingCostAnswer = false;
+    this.#options.onState({ kind: "idle" });
   }
 
   /** Compare exact typed values, rather than reformatted money or server-side stock counts. */

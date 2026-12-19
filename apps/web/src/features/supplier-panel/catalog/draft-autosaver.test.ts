@@ -158,14 +158,15 @@ describe("DraftAutosaver with a raised cost", () => {
     expect(states.at(-1)).toEqual({ kind: "saved", at: SAVED_AT });
   });
 
-  it("saves again as usual once the supplier kept the old cost", async () => {
-    const { autosaver, saveDraft } = setup({ updatedAt: OPENED_AT, stock: 4 });
+  it("closes the question and saves again as usual once the supplier kept the old cost", async () => {
+    const { autosaver, saveDraft, states } = setup({ updatedAt: OPENED_AT, stock: 4 });
     saveDraft.mockResolvedValueOnce({ saved: false, costRise: COST_RISE });
     saveDraft.mockResolvedValueOnce({ saved: true, product: { updatedAt: SAVED_AT, stock: 4 } });
     autosaver.update(typed({ cost: "200,00", stock: "4" }));
     await autosaver.flush();
 
     autosaver.keepCost();
+    expect(states.at(-1)).toEqual({ kind: "idle" });
     autosaver.update(typed({ cost: "95,00", stock: "4" }));
     await autosaver.flush();
 
