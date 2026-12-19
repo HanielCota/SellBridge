@@ -224,7 +224,7 @@ describe("order next step", () => {
     expect(step.tone).toBe("problem");
     expect(step.title).toBe("Sem estoque no fornecedor");
     expect(step.detail).toMatch(/^BH Beauty avisou que não tem o item agora\. Espere:/);
-    expect(step.detail).toContain("o valor pago ao fornecedor volta para você");
+    expect(step.detail).toContain("cancelamos o envio e avisamos você");
   });
 
   it("goes back to preparing once the supplier says the item arrived", () => {

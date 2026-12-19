@@ -275,7 +275,7 @@ function outOfStock(input: NextStepInput): OrderNextStep | null {
   return {
     tone: "problem",
     title: "Sem estoque no fornecedor",
-    detail: `${reason} Espere: quando o item chegar, o pedido segue sozinho. Se o prazo de postagem${until} acabar sem o item, cancelamos o envio e o valor pago ao fornecedor volta para você.`,
+    detail: `${reason} Espere: quando o item chegar, o pedido segue sozinho. Se o prazo de postagem${until} acabar sem o item, cancelamos o envio e avisamos você do que fazer.`,
     action: null,
   };
 }
