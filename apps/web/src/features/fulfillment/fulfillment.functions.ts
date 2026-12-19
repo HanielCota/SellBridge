@@ -7,7 +7,7 @@ import {
   rotateSupplierLink,
 } from "@sellbridge/database/repositories";
 import {
-  forwardOrderSchema,
+  forwardRequestSchema,
   operationsSearchSchema,
   shipmentUpdateSchema,
   supplierTokenSchema,
@@ -44,7 +44,7 @@ export const getFulfillmentFn = createServerFn({ method: "GET" })
   .handler(({ context, data }) => loadFulfillmentDetail(context.tenantId, data.orderId));
 export const forwardOrderFn = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware, blockedContactLogging("seller_app")])
-  .validator(forwardOrderSchema)
+  .validator(forwardRequestSchema)
   .handler(({ context, data }) => forwardAndNotify(context.tenantId, data));
 export const updateShipmentFn = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware, blockedContactLogging("seller_app")])

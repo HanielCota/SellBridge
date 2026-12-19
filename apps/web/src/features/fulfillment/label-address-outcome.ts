@@ -10,13 +10,23 @@ const REQUIRED_FIELDS = [
   "postalCode",
 ] as const;
 
+/**
+ * A shipping label always prints the CEP with the street or the city. A file without them (a
+ * product photo, an invoice) is not a label, even when a stray line looks like a name or a CEP.
+ */
+function lacksAddressBlock(address: LabelAddress): boolean {
+  return (
+    address.postalCode === undefined || (address.street === undefined && address.city === undefined)
+  );
+}
+
 /** What a label gave: whether it filled anything, and the sentence that tells the reseller. */
 export function labelAddressOutcome(address: LabelAddress): {
   filled: boolean;
   complete: boolean;
   message: string;
 } {
-  if (Object.keys(address).length === 0) {
+  if (lacksAddressBlock(address)) {
     return {
       filled: false,
       complete: false,

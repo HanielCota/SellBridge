@@ -319,6 +319,17 @@ describe("fulfillment", () => {
       (await getFulfillmentDetail(database, tenants.tenantA, order.id)).shipments,
     ).toHaveLength(1);
   });
+  it("asks for the district when the order is not from Shopee", async () => {
+    const order = await createOrder();
+
+    const forwarding = forwardOrder(database, tenants.tenantA, {
+      orderId: order.id,
+      address: { ...testAddress, neighborhood: "" },
+      notes: "",
+    });
+
+    await expect(forwarding).rejects.toMatchObject({ message: "Informe o bairro" });
+  });
   it("requires ordered transitions, supports supplier updates, and completes only after all parcels", async () => {
     const order = await createOrder("paid", true);
     const links = await forward(order.id);
