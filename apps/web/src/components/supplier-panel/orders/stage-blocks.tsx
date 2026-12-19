@@ -20,6 +20,17 @@ const STAGE_CAPTIONS: Record<SupplierOrderStage, string> = {
 
 type Counts = Partial<Record<SupplierOrderTab, number>> | undefined;
 
+/**
+ * The open tab gets a soft fill and a bar under it, never the strong fill: the strongest color on
+ * the page belongs to its one action (the next step's button).
+ */
+const TAB_CLASSES = cn(
+  "relative min-h-11 text-start transition-colors focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset motion-reduce:transition-none",
+  "after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-transparent after:content-['']",
+  "aria-pressed:bg-muted aria-pressed:after:bg-foreground",
+  "hover:bg-muted/60",
+);
+
 function StageBlock({
   stage,
   count,
@@ -37,29 +48,43 @@ function StageBlock({
       aria-pressed={active}
       onClick={onPick}
       className={cn(
-        "relative grid min-h-11 min-w-36 gap-0.5 border border-e-0 border-border bg-card px-5 py-3.5 text-start transition-colors first:rounded-s-2xl last:rounded-e-2xl last:border-e focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none",
+        TAB_CLASSES,
+        "grid content-start gap-0.5 px-3 py-3 sm:px-5 sm:py-4",
         // The arrow between two stages: a rotated square cut by the next block's left edge.
-        "[&+&]:before:absolute [&+&]:before:start-[-9px] [&+&]:before:top-1/2 [&+&]:before:z-10 [&+&]:before:size-4 [&+&]:before:-translate-y-1/2 [&+&]:before:rotate-45 [&+&]:before:border-e [&+&]:before:border-t [&+&]:before:border-border [&+&]:before:bg-card [&+&]:before:content-[''] rtl:[&+&]:before:-rotate-45 [&[aria-pressed=true]+&]:before:border-selected [&[aria-pressed=true]+&]:before:bg-selected",
-        active ? "bg-selected text-selected-foreground" : "hover:bg-foreground/[0.03]",
+        "[&+&]:border-s [&+&]:border-border [&+&]:before:absolute [&+&]:before:start-[-8px] [&+&]:before:top-1/2 [&+&]:before:z-10 [&+&]:before:size-3.5 [&+&]:before:-translate-y-1/2 [&+&]:before:rotate-45 [&+&]:before:border-e [&+&]:before:border-t [&+&]:before:border-border [&+&]:before:bg-card [&+&]:before:content-[''] rtl:[&+&]:before:-rotate-45 [&[aria-pressed=true]+&]:before:bg-muted",
       )}
     >
       <span className="text-2xl leading-tight font-bold tracking-tight tabular-nums">
         {count ?? "–"}
       </span>
-      <span className="font-semibold">{SUPPLIER_ORDER_TAB_LABELS[stage]}</span>
       <span
-        className={cn(
-          "text-footnote",
-          active ? "text-selected-foreground/70" : "text-muted-foreground",
-        )}
+        className={cn("text-sm leading-snug sm:text-base", active ? "font-bold" : "font-semibold")}
       >
+        {SUPPLIER_ORDER_TAB_LABELS[stage]}
+      </span>
+      <span className="hidden text-sm leading-snug text-muted-foreground sm:block">
         {STAGE_CAPTIONS[stage]}
       </span>
     </button>
   );
 }
 
-function SideLink({
+function CountBadge({ tab, count }: { tab: SupplierOrderTab; count: number | undefined }) {
+  if (tab === "closed" || count === undefined) return null;
+  const alarming = tab === "problem" && count > 0;
+  return (
+    <span
+      className={cn(
+        "min-w-6 rounded-full px-2 py-0.5 text-center text-xs font-bold tabular-nums",
+        alarming ? "bg-destructive text-white" : "bg-foreground/[0.07]",
+      )}
+    >
+      {count}
+    </span>
+  );
+}
+
+function SideTab({
   tab,
   count,
   active,
@@ -70,31 +95,20 @@ function SideLink({
   active: boolean;
   onPick: () => void;
 }) {
-  const alarming = tab === "problem" && count !== undefined && count > 0;
   return (
     <button
       type="button"
       aria-pressed={active}
       onClick={onPick}
       className={cn(
-        "inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none",
-        active
-          ? "bg-selected text-selected-foreground"
-          : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground",
+        TAB_CLASSES,
+        "flex flex-1 items-center justify-between gap-3 px-4 py-2 text-sm",
+        "[&+&]:border-s [&+&]:border-border lg:[&+&]:border-s-0 lg:[&+&]:border-t",
+        active ? "font-bold" : "font-semibold",
       )}
     >
       {SUPPLIER_ORDER_TAB_LABELS[tab]}
-      {tab === "closed" || count === undefined ? null : (
-        <span
-          className={cn(
-            "rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
-            alarming && !active ? "bg-destructive/10 text-destructive" : "bg-foreground/[0.06]",
-            active && "bg-selected-foreground/15",
-          )}
-        >
-          {count}
-        </span>
-      )}
+      <CountBadge tab={tab} count={count} />
     </button>
   );
 }
@@ -105,8 +119,8 @@ function sideTabsFor(value: SupplierOrderTab): readonly SupplierOrderTab[] {
 }
 
 /**
- * The supplier's stages as a trail of blocks, each with its count and what moves it, then the
- * two places outside the trail ("Com problema", "Encerrados") as smaller links.
+ * The supplier's tabs in one card: the three stages as a trail, each with its count and what
+ * moves it, then "Com problema" and "Encerrados" beside them (under them on a phone).
  */
 export function StageBlocks({
   value,
@@ -118,26 +132,24 @@ export function StageBlocks({
   onChange: (tab: SupplierOrderTab) => void;
 }) {
   return (
-    <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-      <nav
-        aria-label="Etapas"
-        className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0"
-      >
-        <div className="grid grid-cols-[repeat(3,minmax(9.5rem,1fr))] lg:min-w-[36rem]">
-          {SUPPLIER_ORDER_STAGES.map((stage) => (
-            <StageBlock
-              key={stage}
-              stage={stage}
-              count={counts?.[stage]}
-              active={value === stage}
-              onPick={() => onChange(stage)}
-            />
-          ))}
-        </div>
+    <div className="surface-card grid overflow-hidden rounded-2xl bg-card lg:grid-cols-[1fr_minmax(12rem,auto)]">
+      <nav aria-label="Etapas" className="grid grid-cols-3">
+        {SUPPLIER_ORDER_STAGES.map((stage) => (
+          <StageBlock
+            key={stage}
+            stage={stage}
+            count={counts?.[stage]}
+            active={value === stage}
+            onPick={() => onChange(stage)}
+          />
+        ))}
       </nav>
-      <fieldset className="m-0 flex min-w-0 gap-1 border-0 p-0" aria-label="Outros pedidos">
+      <fieldset
+        className="m-0 flex min-w-0 border-0 border-t border-border p-0 lg:flex-col lg:border-t-0 lg:border-s"
+        aria-label="Outros pedidos"
+      >
         {sideTabsFor(value).map((tab) => (
-          <SideLink
+          <SideTab
             key={tab}
             tab={tab}
             count={counts?.[tab]}
