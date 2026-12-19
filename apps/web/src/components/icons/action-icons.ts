@@ -315,7 +315,7 @@ export const TERM_HINTS = {
   storeListings: "Quantos produtos estão publicados nesta loja",
   notASale: "Ainda não pago, cancelado ou devolvido: não conta na receita nem no lucro",
   orderStore: "Loja do revendedor onde o pedido foi feito",
-  overdueDeadline: "O prazo já passou; avance a etapa ou registre uma ocorrência",
+  overdueDeadline: "O prazo já passou: poste hoje ou avise o revendedor pelo pedido",
   openDeadline: "Tempo que falta antes de o prazo vencer",
   rejectedProduct: "A equipe do SellBridge pediu ajustes; abra para ver o motivo",
   healthLevel: "Cor geral do seu desempenho; vermelho quando alguma métrica passou do limite",

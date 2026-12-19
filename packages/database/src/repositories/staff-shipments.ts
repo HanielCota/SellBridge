@@ -16,7 +16,7 @@ import {
 import {
   preparationHold,
   effectiveDispatchDeadlineAt,
-  endOfBrazilDay,
+  dispatchLateAt,
   shipmentTimingColumns,
   withShipmentDelay,
 } from "./shipment-timing.ts";
@@ -32,9 +32,9 @@ function groupCondition(group: StaffShipmentGroup, now: Date): SQL | undefined {
       and(eq(orderShipments.status, "shipped"), lt(orderShipments.estimatedDeliveryAt, now)),
       and(
         inArray(orderShipments.status, [...BEFORE_DISPATCH]),
-        // A posting date holds for its whole day, as `overdueSince` counts it. A raw SQL date has no
-        // column type to encode the Date with, so the instant goes as text.
-        sql`${endOfBrazilDay(effectiveDispatchDeadlineAt)} <= ${now.toISOString()}::timestamptz`,
+        // Missed as `dispatchLateSince` reads it. A raw SQL date has no column type to encode the
+        // Date with, so the instant goes as text.
+        sql`${dispatchLateAt(effectiveDispatchDeadlineAt)} <= ${now.toISOString()}::timestamptz`,
       ),
     );
   }

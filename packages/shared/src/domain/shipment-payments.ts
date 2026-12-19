@@ -1,4 +1,4 @@
-import { lateSinceFor, type ShipmentTiming } from "./shipment-delay.ts";
+import { lateSinceFor, overdueSince, type ShipmentTiming } from "./shipment-delay.ts";
 
 /**
  * Paying the supplier for a parcel through the payment provider's marketplace split: the
@@ -201,13 +201,24 @@ const DISPATCH_PENDING_STATUSES: ReadonlySet<ShipmentTiming["status"]> = new Set
 ]);
 
 /**
+ * The refund clock counts a posting date from the end of its day, even though the late badge
+ * turns at the exact posting time: the refund timing is a money rule decided on its own.
+ */
+function refundClockStartsAt(timing: ShipmentTiming): Date | null {
+  if (timing.dispatchDeadlineAt !== null) {
+    return overdueSince(timing.dispatchDeadlineAt);
+  }
+  return lateSinceFor(timing, "dispatch_overdue");
+}
+
+/**
  * When a paid parcel still with the supplier must be refunded: 24 hours after its dispatch
  * deadline (Mercado Livre's posting date, or the supplier's own dispatch time from the forward),
  * and never earlier than 48 hours after the payment. Decided by Guilherme on 2026-11-15.
  */
 export function supplierPaymentRefundDueAt(timing: ShipmentTiming, paidAt: Date): Date {
   const minimum = paidAt.getTime() + REFUND_MINIMUM_AFTER_PAYMENT_IN_HOURS * HOUR_IN_MS;
-  const lateSince = lateSinceFor(timing, "dispatch_overdue");
+  const lateSince = refundClockStartsAt(timing);
   if (lateSince === null) {
     return new Date(minimum);
   }

@@ -175,6 +175,15 @@ export function endOfBrazilDay(column: SQL): SQL<Date | null> {
   return sql<Date | null>`((date_trunc('day', (${column} at time zone 'UTC') - ${BRAZIL_OFFSET}) + interval '1 day' + ${BRAZIL_OFFSET}) at time zone 'UTC')`;
 }
 
+/** When a posting deadline is missed, as `dispatchLateSince` reads it: the time, or a bare date's day. */
+export function dispatchLateAt(column: SQL): SQL<Date | null> {
+  return sql<Date | null>`(case
+    when ((${column} at time zone 'UTC') - ${BRAZIL_OFFSET})::time = time '00:00'
+    then ${endOfBrazilDay(column)}
+    else ${column}
+  end)`;
+}
+
 /** Why one parcel waits before the supplier may prepare it, read inside the caller's transaction. */
 export async function findPreparationHold(
   executor: DatabaseExecutor,
