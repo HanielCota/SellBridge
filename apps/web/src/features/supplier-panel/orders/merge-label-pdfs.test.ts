@@ -4,6 +4,7 @@ import type { LabelFile } from "./batch-labels";
 import { A4_SHEET } from "./label-sheet";
 import { mergeLabelPdfs } from "./merge-label-pdfs";
 import type { PickingList } from "./picking-list";
+import { pageInkOf } from "./page-ink.fixtures";
 import { PICKING_ROWS_PER_SHEET } from "./picking-list-pdf";
 import type { PageText, PageTextItem } from "./shopee-label-layout";
 
@@ -42,11 +43,13 @@ function declarationText(daceNumber: string): PageText {
 
 /** Shopee's file as its text reads: a sheet with two labels, then each one's declaration. */
 async function twoLabelsAndDeclarations(): Promise<PageText[]> {
+  const items = [...labelText(810, "9047501"), ...labelText(400, "9047502")];
   return [
     {
       width: A4_SHEET.width,
       height: A4_SHEET.height,
-      items: [...labelText(810, "9047501"), ...labelText(400, "9047502")],
+      items,
+      ink: pageInkOf(A4_SHEET.height, items),
     },
     declarationText("9047501"),
     declarationText("9047502"),

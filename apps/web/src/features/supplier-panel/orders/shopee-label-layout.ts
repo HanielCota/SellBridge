@@ -9,10 +9,27 @@ export interface PageTextItem {
   height: number;
 }
 
+/** The leftmost and rightmost ink of one row of a page, in PDF points. */
+export interface InkSpan {
+  left: number;
+  right: number;
+}
+
+/**
+ * What is drawn on a page (text, logo, QR codes, barcode, borders), row by row from its bottom
+ * edge, each row `rowHeight` points tall; null for a blank row.
+ */
+export interface PageInk {
+  rowHeight: number;
+  rows: readonly (InkSpan | null)[];
+}
+
 export interface PageText {
   width: number;
   height: number;
   items: readonly PageTextItem[];
+  /** Read only for a sheet a label is cut out of: without it, that sheet prints as it came. */
+  ink?: PageInk;
 }
 
 /** A rectangle on a page, in PDF points from its bottom-left corner. */
@@ -28,10 +45,10 @@ export type ShopeeSheet =
   { kind: "label"; pageIndex: number; box: PageBox } | { kind: "page"; pageIndex: number };
 
 const POINTS_PER_MM = 72 / 25.4;
-/** Room kept around the text of a label: its QR codes and barcode run a little past it. */
-const LABEL_PADDING = 4 * POINTS_PER_MM;
-/** Shopee's logo and QR code sit a little above the "DESTINATÁRIO" bar that opens a label. */
-const ABOVE_BANNER = 4 * POINTS_PER_MM;
+/** Room kept around what a label draws, so no printer cuts its edge. */
+const LABEL_PADDING = 1.5 * POINTS_PER_MM;
+/** The blank stretch between two labels of a sheet is at least this tall; less is no gap. */
+const MIN_GAP_BETWEEN_LABELS = 2 * POINTS_PER_MM;
 /** A sheet holds two labels at most (one above the other); more means a layout not known here. */
 const MAX_LABELS_PER_PAGE = 2;
 const LABEL_BANNER = "DESTINATÁRIO";
@@ -43,6 +60,11 @@ function normalized(text: string): string {
 
 function isBanner(item: PageTextItem): boolean {
   return normalized(item.text) === LABEL_BANNER;
+}
+
+/** Whether a label may be cut out of the page: an A4 sheet with a label on it. */
+export function needsPageInk(page: PageText): boolean {
+  return isA4Sheet(page) && page.items.some(isBanner);
 }
 
 /** The page's text in reading order (top to bottom, left to right), one string. */
@@ -68,7 +90,122 @@ function itemsBetween(items: readonly PageTextItem[], low: number, high: number)
   return items.filter((item) => item.bottom >= low && item.bottom + item.height <= high);
 }
 
-/** Each label of a label page: the band from its "DESTINATÁRIO" bar down to the next label. */
+interface BlankRun {
+  bottom: number;
+  top: number;
+}
+
+/** The runs of blank rows between two heights, each at least as tall as a gap between labels. */
+function blankRuns(ink: PageInk, low: number, high: number): BlankRun[] {
+  const first = Math.max(0, Math.ceil(low / ink.rowHeight));
+  const last = Math.min(ink.rows.length, Math.floor(high / ink.rowHeight));
+  const runs: BlankRun[] = [];
+  let start: number | null = null;
+  for (let row = first; row <= last; row += 1) {
+    if (row < last && ink.rows[row] === null) {
+      start ??= row;
+      continue;
+    }
+    if (start !== null && (row - start) * ink.rowHeight >= MIN_GAP_BETWEEN_LABELS) {
+      runs.push({ bottom: start * ink.rowHeight, top: row * ink.rowHeight });
+    }
+    start = null;
+  }
+  return runs;
+}
+
+function distanceTo(run: BlankRun, height: number): number {
+  return Math.max(0, run.bottom - height, height - run.top);
+}
+
+/**
+ * The height between two labels, in the middle of the blank between them; null without one.
+ * Shopee stacks two labels on a sheet, so they meet at its middle: the blank nearest it is the
+ * gap, never a blank inside a label.
+ */
+function gapBetween(
+  page: PageText,
+  ink: PageInk,
+  labels: { lower: PageTextItem; upper: PageTextItem },
+): number | null {
+  const middle = page.height / 2;
+  const [nearest] = blankRuns(
+    ink,
+    labels.lower.bottom + labels.lower.height,
+    labels.upper.bottom,
+  ).toSorted((first, second) => distanceTo(first, middle) - distanceTo(second, middle));
+  return nearest === undefined ? null : (nearest.bottom + nearest.top) / 2;
+}
+
+/** Everything drawn between two heights, as one box; null when nothing is. */
+function inkBox(ink: PageInk, low: number, high: number): PageBox | null {
+  const drawn = ink.rows.flatMap((span, row) => {
+    const bottom = row * ink.rowHeight;
+    const middle = bottom + ink.rowHeight / 2;
+    if (span === null || middle < low || middle > high) {
+      return [];
+    }
+    return [{ ...span, bottom }];
+  });
+  if (drawn.length === 0) {
+    return null;
+  }
+  return {
+    left: Math.min(...drawn.map((row) => row.left)),
+    right: Math.max(...drawn.map((row) => row.right)),
+    bottom: Math.min(...drawn.map((row) => row.bottom)),
+    top: Math.max(...drawn.map((row) => row.bottom)) + ink.rowHeight,
+  };
+}
+
+/** The label's box: all it draws and all its text, with a little room, inside its band. */
+function labelBox(
+  page: PageText,
+  band: { ink: PageBox; items: readonly PageTextItem[]; low: number; high: number },
+): PageBox {
+  const { ink, items, low, high } = band;
+  return {
+    left: Math.max(0, Math.min(ink.left, ...items.map((item) => item.left)) - LABEL_PADDING),
+    right: Math.min(
+      page.width,
+      Math.max(ink.right, ...items.map((item) => item.left + item.width)) + LABEL_PADDING,
+    ),
+    bottom: Math.max(
+      low,
+      Math.min(ink.bottom, ...items.map((item) => item.bottom)) - LABEL_PADDING,
+    ),
+    top: Math.min(
+      high,
+      Math.max(ink.top, ...items.map((item) => item.bottom + item.height)) + LABEL_PADDING,
+    ),
+  };
+}
+
+/**
+ * The heights that split a sheet into its labels, top to bottom: the page's top, the middle of
+ * the blank between each two labels, the page's bottom. Null when two labels touch.
+ */
+function labelBands(page: PageText, ink: PageInk, banners: readonly PageTextItem[]) {
+  const bounds = [page.height];
+  for (const [index, upper] of banners.entries()) {
+    const lower = banners[index + 1];
+    if (lower === undefined) {
+      continue;
+    }
+    const gap = gapBetween(page, ink, { lower, upper });
+    if (gap === null) {
+      return null;
+    }
+    bounds.push(gap);
+  }
+  bounds.push(0);
+  return bounds;
+}
+
+/**
+ * Each label of a label page. An A4 sheet is cut along the blank between its labels, each one
+ * kept whole by what the page draws (logo, QR codes, barcode, border), not only by its text.
+ */
 function labelsOnPage(page: PageText, pageIndex: number): FoundLabel[] | null {
   const banners = page.items
     .filter(isBanner)
@@ -81,24 +218,24 @@ function labelsOnPage(page: PageText, pageIndex: number): FoundLabel[] | null {
     const box = { left: 0, bottom: 0, right: page.width, top: page.height };
     return [{ pageIndex, box, daceNumber: daceNumber(page.items) }];
   }
+  // Without what the page draws, a cut could trim a QR code: the sheet prints as it came.
+  if (page.ink === undefined) {
+    return null;
+  }
+  const bounds = labelBands(page, page.ink, banners);
+  if (bounds === null) {
+    return null;
+  }
   const labels: FoundLabel[] = [];
-  for (const [index, banner] of banners.entries()) {
-    const high = Math.min(page.height, banner.bottom + banner.height + ABOVE_BANNER);
-    const next = banners[index + 1];
-    const low = next === undefined ? 0 : next.bottom + next.height + ABOVE_BANNER;
-    const items = itemsBetween(page.items, low, high);
-    if (items.length === 0) {
+  for (const index of banners.keys()) {
+    const high = bounds[index] ?? page.height;
+    const low = bounds[index + 1] ?? 0;
+    const ink = inkBox(page.ink, low, high);
+    if (ink === null) {
       return null;
     }
-    const box = {
-      left: Math.max(0, Math.min(...items.map((item) => item.left)) - LABEL_PADDING),
-      right: Math.min(
-        page.width,
-        Math.max(...items.map((item) => item.left + item.width)) + LABEL_PADDING,
-      ),
-      top: high,
-      bottom: Math.max(low, Math.min(...items.map((item) => item.bottom)) - LABEL_PADDING),
-    };
+    const items = itemsBetween(page.items, low, high);
+    const box = labelBox(page, { ink, items, low, high });
     labels.push({ pageIndex, box, daceNumber: daceNumber(items) });
   }
   return labels;
@@ -111,7 +248,8 @@ function labelsOnPage(page: PageText, pageIndex: number): FoundLabel[] | null {
  * their place at the end.
  *
  * Null when the file is not laid out as expected (no label found, too many on a page, a label
- * without its declaration number): it then prints as Shopee sent it, never cut by a guess.
+ * without its declaration number, an A4 sheet whose drawing was not read or whose labels have
+ * no blank between them): it then prints as Shopee sent it, never cut by a guess.
  */
 export function shopeeSheets(pages: readonly PageText[]): ShopeeSheet[] | null {
   const labels: FoundLabel[] = [];

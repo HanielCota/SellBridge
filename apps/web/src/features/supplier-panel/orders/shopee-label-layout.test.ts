@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { type DrawnBox, pageInkOf } from "./page-ink.fixtures";
 import { type PageText, type PageTextItem, shopeeSheets } from "./shopee-label-layout";
 
 const A4 = { width: 595, height: 842 };
@@ -31,10 +32,26 @@ function declarationPage(daceNumber: string): PageText {
   };
 }
 
-const twoLabels: PageText = {
-  ...A4,
-  items: [...label(820, "90475909"), ...label(410, "96367985")],
-};
+/** What a label draws besides its text, past it on every side: logo, QR code, barcode. */
+function labelDrawing(top: number): DrawnBox[] {
+  return [
+    { left: 30, bottom: top + 2, width: 60, height: 16 },
+    { left: 300, bottom: top - 120, width: 70, height: 70 },
+    { left: 40, bottom: top - 380, width: 220, height: 30 },
+  ];
+}
+
+/** An A4 sheet as the browser reads it: the labels' text and everything they draw. */
+function a4Sheet(labels: readonly { top: number; daceNumber: string }[]): PageText {
+  const items = labels.flatMap(({ top, daceNumber }) => label(top, daceNumber));
+  const drawn = [...items, ...labels.flatMap(({ top }) => labelDrawing(top))];
+  return { ...A4, items, ink: pageInkOf(A4.height, drawn) };
+}
+
+const twoLabels = a4Sheet([
+  { top: 820, daceNumber: "90475909" },
+  { top: 410, daceNumber: "96367985" },
+]);
 
 describe("shopeeSheets", () => {
   it("cuts each label out of its sheet and follows it with its declaration", () => {
@@ -62,19 +79,38 @@ describe("shopeeSheets", () => {
     expect(second?.bottom).toBeGreaterThanOrEqual(0);
   });
 
-  it("leaves room around the text for the QR codes and the barcode", () => {
-    const [sheet] = shopeeSheets([{ ...A4, items: label(820, "90475909") }]) ?? [];
+  it("keeps the logo, QR code and barcode that reach past the label's text", () => {
+    const [first] = shopeeSheets([twoLabels]) ?? [];
 
-    expect(sheet?.kind === "label" ? sheet.box : null).toMatchObject({
-      left: expect.closeTo(30 - 11.34, 1),
-      right: expect.closeTo(290 + 11.34, 1),
-    });
+    const box = first?.kind === "label" ? first.box : null;
+
+    expect(box?.top).toBeGreaterThanOrEqual(820 + 18);
+    expect(box?.right).toBeGreaterThanOrEqual(300 + 70);
+    expect(box?.bottom).toBeLessThanOrEqual(820 - 380);
+  });
+
+  it("does not take any of the next label into the first one", () => {
+    const [first] = shopeeSheets([twoLabels]) ?? [];
+
+    expect(first?.kind === "label" ? first.box.bottom : 0).toBeGreaterThan(410 + 18);
+  });
+
+  it("prints an A4 sheet as it came when what it draws was not read", () => {
+    const withoutInk = { width: twoLabels.width, height: twoLabels.height, items: twoLabels.items };
+
+    expect(shopeeSheets([withoutInk])).toBeNull();
+  });
+
+  it("prints an A4 sheet as it came when its labels have no blank between them", () => {
+    const covered = { ...twoLabels, ink: pageInkOf(A4.height, [{ ...A4, left: 0, bottom: 0 }]) };
+
+    expect(shopeeSheets([covered])).toBeNull();
   });
 
   it("puts a page that matches no label at the end, never dropping it", () => {
     const stray = declarationPage("11111111");
 
-    const sheets = shopeeSheets([{ ...A4, items: label(820, "90475909") }, stray]);
+    const sheets = shopeeSheets([a4Sheet([{ top: 820, daceNumber: "90475909" }]), stray]);
 
     expect(sheets?.at(-1)).toEqual({ kind: "page", pageIndex: 1 });
   });
@@ -84,18 +120,20 @@ describe("shopeeSheets", () => {
   });
 
   it("gives up on a sheet with more labels than Shopee puts on one", () => {
-    const crowded = {
-      ...A4,
-      items: [...label(820, "1111111"), ...label(560, "2222222"), ...label(300, "3333333")],
-    };
+    const crowded = a4Sheet([
+      { top: 820, daceNumber: "1111111" },
+      { top: 560, daceNumber: "2222222" },
+      { top: 300, daceNumber: "3333333" },
+    ]);
 
     expect(shopeeSheets([crowded])).toBeNull();
   });
 
   it("gives up when a label carries no declaration number", () => {
-    const withoutNumber = label(820, "x").filter((item) => item.text !== "x");
+    const sheet = a4Sheet([{ top: 820, daceNumber: "x" }]);
+    const withoutNumber = { ...sheet, items: sheet.items.filter((item) => item.text !== "x") };
 
-    expect(shopeeSheets([{ ...A4, items: withoutNumber }])).toBeNull();
+    expect(shopeeSheets([withoutNumber])).toBeNull();
   });
 });
 
