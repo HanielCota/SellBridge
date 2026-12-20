@@ -1,4 +1,12 @@
-import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFStream } from "@cantoo/pdf-lib";
+import {
+  degrees,
+  PDFArray,
+  PDFDict,
+  PDFDocument,
+  PDFName,
+  PDFNumber,
+  PDFStream,
+} from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import type { LabelFile } from "./batch-labels";
 import { A4_SHEET } from "./label-sheet";
@@ -39,6 +47,15 @@ function declarationText(daceNumber: string): PageText {
     height: A4_SHEET.height,
     items: [{ text: `N.º ${daceNumber}`, left: 40, bottom: 700, width: 80, height: 9 }],
   };
+}
+
+/** The same file with every page shown turned by `angle` degrees (its /Rotate). */
+async function turned(file: LabelFile, angle: number): Promise<LabelFile> {
+  const document = await PDFDocument.load(Buffer.from(file.contentBase64, "base64"));
+  for (const page of document.getPages()) {
+    page.setRotation(degrees(angle));
+  }
+  return { ...file, contentBase64: Buffer.from(await document.save()).toString("base64") };
 }
 
 /** Shopee's file as its text reads: a sheet with two labels, then each one's declaration. */
@@ -121,6 +138,28 @@ describe("mergeLabelPdfs", () => {
     const document = await merged([file], null);
 
     expect(document.getPageCount()).toBe(1);
+  });
+
+  it("keeps a turned label page as it came, so it never prints sideways", async () => {
+    const file = await turned(await pdfWithPages(1, MERCADO_LIVRE_PAGE), 90);
+
+    const [page] = (await merged([file], null)).getPages();
+
+    expect(page?.getRotation().angle).toBe(90);
+    expect(page?.getSize().width).toBeCloseTo(MERCADO_LIVRE_PAGE[0]);
+  });
+
+  it("prints a turned Shopee file as it came instead of cutting it", async () => {
+    const shopee = await turned(await pdfWithPages(3, A4_PAGE), 180);
+
+    const bytes = await mergeLabelPdfs({
+      files: [shopee],
+      picking: null,
+      photos: new Map(),
+      readPageText: twoLabelsAndDeclarations,
+    });
+
+    expect((await PDFDocument.load(bytes)).getPageCount()).toBe(3);
   });
 
   it("cuts Shopee's sheet into one label per sheet, each followed by its declaration", async () => {

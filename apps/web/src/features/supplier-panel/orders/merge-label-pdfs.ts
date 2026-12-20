@@ -44,7 +44,10 @@ export async function mergeLabelPdfs(input: LabelPdfInput): Promise<Uint8Array<A
   for (const file of input.files) {
     const bytes = bytesOf(file);
     const source = await lib.PDFDocument.load(bytes);
-    const sheets = await shopeeLayout(file, bytes, input.readPageText);
+    // A turned page is read and cut in a space the library does not turn back: it prints whole.
+    const sheets = source.getPages().some(isTurned)
+      ? null
+      : await shopeeLayout(file, bytes, input.readPageText);
     if (sheets === null) {
       for (const [index, sourcePage] of source.getPages().entries()) {
         await addLabelSheet(merged, source, index, sourcePage);
@@ -119,9 +122,15 @@ function placeOnSheet(merged: PDFDocument, embedded: PDFEmbeddedPage): void {
   page.drawPage(embedded, { width: placement.width, height: placement.height });
 }
 
+/** Whether the page is shown turned (its /Rotate), which an embedded page loses. */
+function isTurned(page: PDFPage): boolean {
+  return page.getRotation().angle % 360 !== 0;
+}
+
 /**
  * One label page on a sheet of its own. A page that already is A4 goes as it came, and so does a
- * blank one: it has nothing to grow, and the library cannot embed it.
+ * blank one (it has nothing to grow, and the library cannot embed it) or a turned one (embedding
+ * would print it sideways).
  */
 async function addLabelSheet(
   merged: PDFDocument,
@@ -129,7 +138,11 @@ async function addLabelSheet(
   index: number,
   sourcePage: PDFPage,
 ): Promise<void> {
-  if (isA4Sheet(sourcePage.getSize()) || sourcePage.node.Contents() === undefined) {
+  if (
+    isA4Sheet(sourcePage.getSize()) ||
+    sourcePage.node.Contents() === undefined ||
+    isTurned(sourcePage)
+  ) {
     const [copied] = await merged.copyPages(source, [index]);
     if (copied === undefined) {
       throw new Error(`Label page ${index} could not be copied`);
