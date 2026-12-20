@@ -15,7 +15,7 @@ describe("costRiseWording", () => {
     expect(wording.description).toBe(
       `Com o custo de ${formatCents(20_000)}, 3 anúncios de 2 revendedoras passam a dar prejuízo a cada venda. Eles param de vender até cada revendedora ajustar o preço, e elas recebem um aviso no SellBridge e por e-mail.`,
     );
-    expect(wording.confirmLabel).toBe(`Salvar custo de ${formatCents(20_000)}`);
+    expect(wording.confirmLabel).toBe(`Salvar ${formatCents(20_000)}`);
     expect(wording.cancelLabel).toBe(`Voltar para ${formatCents(9_500)}`);
   });
 

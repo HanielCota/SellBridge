@@ -26,7 +26,7 @@ export function costRiseWording(notice: CostRiseNotice): CostRiseWording {
   return {
     title: `${listings} ${verb} a dar prejuízo`,
     description: `Com o custo de ${cost}, ${listings} de ${resellers} ${verb} a dar prejuízo a cada venda. ${stop} de vender até ${whoFixes} um aviso no SellBridge e por e-mail.`,
-    confirmLabel: `Salvar custo de ${cost}`,
+    confirmLabel: `Salvar ${cost}`,
     cancelLabel: `Voltar para ${formatCents(notice.previousCostCents)}`,
   };
 }

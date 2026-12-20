@@ -135,7 +135,7 @@ test("um custo que deixa o anúncio no prejuízo é confirmado pelo fornecedor e
   await cost.fill("200,00");
   await page
     .getByRole("dialog", { name: "1 anúncio passa a dar prejuízo" })
-    .getByRole("button", { name: /^Salvar custo de R\$\s200,00$/ })
+    .getByRole("button", { name: /^Salvar R\$\s200,00$/ })
     .click();
   await expect.poll(storedCost, { timeout: SAVE_TIMEOUT }).toBe(20000);
   expect(await targetState()).toEqual({ status: "paused", pauseReason: "price_below_floor" });

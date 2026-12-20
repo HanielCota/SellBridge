@@ -375,6 +375,7 @@ function CostRiseConfirmation({ form }: { form: ProductForm }) {
       pendingLabel="Salvando…"
       isPending={false}
       cancelLabel={wording.cancelLabel}
+      className="sm:max-w-md"
       onConfirm={() => form.autosave.confirmCost(costRise.costCents)}
     />
   );
