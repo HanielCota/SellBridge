@@ -1,5 +1,10 @@
 import { formatCents } from "@sellbridge/shared/money";
+import {
+  SALE_UNDONE_HEADINGS,
+  SALE_UNDONE_NEXT_STEPS,
+} from "@sellbridge/shared/notification-events";
 import type { PreparationHold } from "@sellbridge/shared/receiving-rules";
+import { isParcelComingBack } from "@sellbridge/shared/supplier-panel-orders";
 import type { FulfillmentStatus, OrderStatus } from "@sellbridge/shared/schemas";
 import { linksProductsOnOrder } from "@/features/fulfillment/forward-blockers";
 import { formatDeadline, formatSmartDate } from "@/lib/relative-time";
@@ -258,6 +263,28 @@ function paymentDue(input: NextStepInput): OrderNextStep | null {
   };
 }
 
+/** The sale was returned or cancelled after a parcel left: it goes back to the supplier. */
+function saleUndoneStep(input: NextStepInput): OrderNextStep | null {
+  const { orderStatus } = input;
+  if (orderStatus !== "returned" && orderStatus !== "cancelled") {
+    return null;
+  }
+  // The reseller's own stock comes back to her: only a supplier's parcel goes back to the supplier.
+  const comingBack = input.shipments.some(
+    (shipment) =>
+      shipment.catalogKind === "supplier" && isParcelComingBack(orderStatus, shipment.status),
+  );
+  if (comingBack) {
+    return {
+      tone: "waiting",
+      title: SALE_UNDONE_HEADINGS[orderStatus],
+      detail: SALE_UNDONE_NEXT_STEPS.reseller,
+      action: null,
+    };
+  }
+  return null;
+}
+
 /**
  * Where the order stands and what comes next, for the card at the top of the order page: the
  * reseller sees without scrolling whether the order waits for them.
@@ -292,6 +319,10 @@ export function orderNextStep(input: NextStepInput): OrderNextStep {
       detail: "Este pedido não passou pelo fornecedor aqui.",
       action: null,
     };
+  }
+  const undone = saleUndoneStep(input);
+  if (undone !== null) {
+    return undone;
   }
   if (input.orderStatus === "cancelled") {
     return {

@@ -145,6 +145,34 @@ describe("order next step", () => {
     expect(step.action).toBeNull();
   });
 
+  it("tells the reseller a returned sale is undone and the product goes back, not on its way", () => {
+    const delivered: NextStepShipment = { ...parcel, status: "delivered" };
+
+    const step = orderNextStep(input({ orderStatus: "returned", shipments: [delivered] }));
+
+    expect(step.title).toBe("Venda devolvida");
+    expect(step.detail).toContain("volta para o fornecedor");
+    expect(step.action).toBeNull();
+  });
+
+  it("tells the reseller a sale cancelled after shipping brings the product back", () => {
+    const shipped: NextStepShipment = { ...parcel, status: "shipped" };
+
+    const step = orderNextStep(input({ orderStatus: "cancelled", shipments: [shipped] }));
+
+    expect(step.title).toBe("Venda cancelada depois do envio");
+    expect(step.tone).toBe("waiting");
+  });
+
+  it("does not send the reseller's own shipped stock back to a supplier", () => {
+    const ownShipped: NextStepShipment = { ...parcel, status: "shipped", catalogKind: "seller" };
+
+    const step = orderNextStep(input({ orderStatus: "cancelled", shipments: [ownShipped] }));
+
+    expect(step.title).not.toBe("Venda cancelada depois do envio");
+    expect(step.detail ?? "").not.toContain("volta para o fornecedor");
+  });
+
   it("says there is nothing to send on a cancelled sale", () => {
     const step = orderNextStep(input({ orderStatus: "cancelled" }));
 
