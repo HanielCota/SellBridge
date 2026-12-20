@@ -48,6 +48,8 @@ export interface NextStepShipment {
   dispatchBy: Date | null;
   /** The parcel's history: the supplier's "Sem estoque" mark lives there. */
   events: readonly { note: string; createdAt: Date }[];
+  /** When SellBridge cancels the parcel if it stays out of stock; null while unpaid. */
+  outOfStockCancelAt: Date | null;
 }
 
 export interface NextStepInput {
@@ -287,12 +289,20 @@ function outOfStock(input: NextStepInput): OrderNextStep | null {
       action: null,
     };
   }
-  const until =
-    marked.dispatchBy === null ? "" : ` (até ${formatDeadline(marked.dispatchBy, input.now)})`;
+  const wait = `${reason} Espere: quando o item chegar, o pedido segue sozinho.`;
+  if (marked.outOfStockCancelAt === null) {
+    return {
+      tone: "problem",
+      title: "Sem estoque no fornecedor",
+      detail: `${wait} Se demorar, fale com o fornecedor pelo botão "Falar com o fornecedor".`,
+      action: null,
+    };
+  }
+  const cancelAt = formatDeadline(marked.outOfStockCancelAt, input.now);
   return {
     tone: "problem",
     title: "Sem estoque no fornecedor",
-    detail: `${reason} Espere: quando o item chegar, o pedido segue sozinho. Se o prazo de postagem${until} acabar sem o item, cancelamos o envio e você só precisa cancelar a venda${salePlace(input.marketplace)}.`,
+    detail: `${wait} Se não chegar até ${cancelAt}, cancelamos o envio, o valor pago ao fornecedor volta para você e você só precisa cancelar a venda${salePlace(input.marketplace)}.`,
     action: null,
   };
 }

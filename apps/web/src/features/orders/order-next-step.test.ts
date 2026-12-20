@@ -29,6 +29,7 @@ const parcel: NextStepShipment = {
   acceptBy: new Date("2026-11-24T11:00:00Z"),
   dispatchBy: null,
   events: [],
+  outOfStockCancelAt: null,
 };
 
 const markedOutOfStock = {
@@ -243,8 +244,8 @@ describe("order next step", () => {
     const accepted: NextStepShipment = {
       ...parcel,
       status: "accepted",
-      dispatchBy: new Date("2026-11-25T21:00:00Z"),
       events: [markedOutOfStock],
+      outOfStockCancelAt: new Date("2026-11-25T15:00:00Z"),
     };
 
     const step = orderNextStep(input({ shipments: [accepted] }));
@@ -253,7 +254,7 @@ describe("order next step", () => {
     expect(step.title).toBe("Sem estoque no fornecedor");
     expect(step.detail).toMatch(/^BH Beauty avisou que não tem o item agora\. Espere:/);
     expect(step.detail).toMatch(
-      /cancelamos o envio e você só precisa cancelar a venda no Mercado Livre\.$/,
+      /Se não chegar até .+, cancelamos o envio, o valor pago ao fornecedor volta para você e você só precisa cancelar a venda no Mercado Livre\.$/,
     );
   });
 
@@ -262,11 +263,25 @@ describe("order next step", () => {
       ...parcel,
       status: "accepted",
       events: [markedOutOfStock],
+      outOfStockCancelAt: new Date("2026-11-25T15:00:00Z"),
     };
 
     const step = orderNextStep(input({ marketplace: "shopee", shipments: [accepted] }));
 
     expect(step.detail).toMatch(/cancelar a venda na Shopee\.$/);
+  });
+
+  it("points to the supplier chat when no cancellation is scheduled", () => {
+    const accepted: NextStepShipment = {
+      ...parcel,
+      status: "accepted",
+      events: [markedOutOfStock],
+    };
+
+    const step = orderNextStep(input({ shipments: [accepted] }));
+
+    expect(step.detail).toMatch(/fale com o fornecedor/);
+    expect(step.detail).not.toContain("cancelamos");
   });
 
   it("goes back to preparing once the supplier says the item arrived", () => {
