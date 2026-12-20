@@ -1,0 +1,4 @@
+{
+  "date": "2026-12-20",
+  "text": "Quando o fornecedor marca \"Sem estoque\" num pedido, o estoque do produto vai para zero e as vendas param em todas as lojas. Ele pode desfazer logo em seguida."
+}
