@@ -19,6 +19,8 @@ const database = createTestDatabase();
 let tenants: Awaited<ReturnType<typeof createTestTenantPair>>;
 let users: Awaited<ReturnType<typeof createTestUsers>>;
 let supplier: Awaited<ReturnType<typeof createTestSupplierProduct>>;
+/** The reseller's own stock (tenant A ships it herself). */
+let ownStock: Awaited<ReturnType<typeof createTestSupplierProduct>>;
 let storeId = "";
 let resellerOwner = "";
 let supplierOwner = "";
@@ -57,12 +59,23 @@ beforeAll(async () => {
     .update(suppliers)
     .set({ organizationId: tenants.tenantB })
     .where(eq(suppliers.id, supplier.supplierId));
+  ownStock = await createTestSupplierProduct(database, {
+    sku: `UNDONE-OWN-${randomUUID()}`,
+    title: "Boné",
+    costCents: 1000,
+    suggestedPriceCents: 5000,
+  });
+  await database
+    .update(suppliers)
+    .set({ catalogKind: "seller", ownerTenantId: tenants.tenantA })
+    .where(eq(suppliers.id, ownStock.supplierId));
 });
 
 afterAll(async () => {
   await tenants.cleanup();
   await users.cleanup();
   await supplier.cleanup();
+  await ownStock.cleanup();
   await database.$client.end();
 });
 
@@ -80,8 +93,12 @@ async function writeSale(externalOrderId: string, status: SaleStatus) {
   });
 }
 
-/** A sale at `saleStatus` with one supplier parcel at `parcelStatus`. */
-async function saleWithParcel(saleStatus: SaleStatus, parcelStatus: FulfillmentStatus) {
+/** A sale at `saleStatus` with one parcel of `supplierId` (the supplier by default) at `parcelStatus`. */
+async function saleWithParcel(
+  saleStatus: SaleStatus,
+  parcelStatus: FulfillmentStatus,
+  supplierId = supplier.supplierId,
+) {
   const externalOrderId = `UNDONE-${randomUUID().slice(0, 8)}`;
   const { orderId } = await writeSale(externalOrderId, saleStatus);
   const [shipment] = await database
@@ -89,7 +106,7 @@ async function saleWithParcel(saleStatus: SaleStatus, parcelStatus: FulfillmentS
     .values({
       tenantId: tenants.tenantA,
       orderId,
-      supplierId: supplier.supplierId,
+      supplierId,
       address: testAddress,
       items: [{ orderItemId: randomUUID(), title: "Bolsa caramelo", sku: "BOLSA", quantity: 1 }],
       status: parcelStatus,
@@ -178,6 +195,18 @@ describe("a sale undone after its parcel left the supplier", () => {
 
   it("sends no undone notice for a parcel that never left the supplier", async () => {
     const sale = await saleWithParcel("paid", "accepted");
+
+    await writeSale(sale.externalOrderId, "cancelled");
+
+    expect(await pushRecipients(`order:${sale.orderId}:undone:cancelled`)).toEqual([]);
+    const resellerBell = await bellOf(tenants.tenantA, resellerOwner);
+    expect(resellerBell).not.toContainEqual(
+      expect.objectContaining({ kind: "sale_undone", entityId: sale.orderId }),
+    );
+  });
+
+  it("leaves a sale whose own-stock parcel left without the supplier notice", async () => {
+    const sale = await saleWithParcel("paid", "shipped", ownStock.supplierId);
 
     await writeSale(sale.externalOrderId, "cancelled");
 

@@ -78,7 +78,6 @@ export async function queueSaleUndoneNotices(
       shipmentId: orderShipments.id,
       externalOrderId: orders.externalOrderId,
       supplierOrganizationId: suppliers.organizationId,
-      catalogKind: suppliers.catalogKind,
       parcelStatus: orderShipments.status,
     })
     .from(orderShipments)
@@ -88,6 +87,8 @@ export async function queueSaleUndoneNotices(
       and(
         eq(orderShipments.orderId, change.orderId),
         eq(orderShipments.tenantId, change.tenantId),
+        // The reseller's own stock comes back to her, not to a supplier.
+        eq(suppliers.catalogKind, "supplier"),
         inArray(orderShipments.status, [...COMING_BACK_PARCEL_STATUSES[status]]),
       ),
     );
@@ -103,8 +104,7 @@ export async function queueSaleUndoneNotices(
     content: saleUndoneContent({ ...notice, recipient: "reseller" }),
   });
   for (const parcel of parcels) {
-    // The reseller's own stock has no supplier to tell.
-    if (parcel.supplierOrganizationId === null || parcel.catalogKind !== "supplier") {
+    if (parcel.supplierOrganizationId === null) {
       continue;
     }
     await notifyWorkspace(database, {

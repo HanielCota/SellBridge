@@ -56,10 +56,18 @@ async function resellerUndoneSales(
   database: Database,
   query: UndoneSaleQuery,
 ): Promise<SaleUndoneEvent[]> {
+  // Only a supplier's parcel: the reseller's own stock comes back to her, not to a supplier.
   const leftParcel = database
     .select({ id: orderShipments.id })
     .from(orderShipments)
-    .where(and(eq(orderShipments.orderId, orders.id), parcelComingBack));
+    .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
+    .where(
+      and(
+        eq(orderShipments.orderId, orders.id),
+        eq(suppliers.catalogKind, "supplier"),
+        parcelComingBack,
+      ),
+    );
   const rows = await database
     .select({
       entityId: orders.id,

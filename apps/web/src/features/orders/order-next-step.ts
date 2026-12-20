@@ -269,8 +269,10 @@ function saleUndoneStep(input: NextStepInput): OrderNextStep | null {
   if (orderStatus !== "returned" && orderStatus !== "cancelled") {
     return null;
   }
-  const comingBack = input.shipments.some((shipment) =>
-    isParcelComingBack(orderStatus, shipment.status),
+  // The reseller's own stock comes back to her: only a supplier's parcel goes back to the supplier.
+  const comingBack = input.shipments.some(
+    (shipment) =>
+      shipment.catalogKind === "supplier" && isParcelComingBack(orderStatus, shipment.status),
   );
   if (comingBack) {
     return {

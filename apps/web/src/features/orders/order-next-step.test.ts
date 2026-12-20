@@ -164,6 +164,15 @@ describe("order next step", () => {
     expect(step.tone).toBe("waiting");
   });
 
+  it("does not send the reseller's own shipped stock back to a supplier", () => {
+    const ownShipped: NextStepShipment = { ...parcel, status: "shipped", catalogKind: "seller" };
+
+    const step = orderNextStep(input({ orderStatus: "cancelled", shipments: [ownShipped] }));
+
+    expect(step.title).not.toBe("Venda cancelada depois do envio");
+    expect(step.detail ?? "").not.toContain("volta para o fornecedor");
+  });
+
   it("says there is nothing to send on a cancelled sale", () => {
     const step = orderNextStep(input({ orderStatus: "cancelled" }));
 
