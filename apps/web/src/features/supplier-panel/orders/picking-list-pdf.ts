@@ -75,7 +75,7 @@ export function wrapText(
       const rest = `${current} ${words.slice(index).join(" ")}`;
       return [...lines, fitText(rest, maxWidth, widthOf)];
     }
-    lines.push(current);
+    lines.push(fitText(current, maxWidth, widthOf));
     current = word;
   }
   if (current !== "") {

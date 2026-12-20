@@ -36,6 +36,10 @@ describe("wrapText", () => {
     ]);
   });
 
+  it("cuts a first word longer than the line when more words follow it", () => {
+    expect(wrapText("Vestidomidipreto curto", 12, 2, widthOf)).toEqual(["Vestidomidi…", "curto"]);
+  });
+
   it("gives no line for an empty text", () => {
     expect(wrapText("  ", 12, 2, widthOf)).toEqual([]);
   });
