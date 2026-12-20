@@ -131,7 +131,10 @@ export function StageBlocks({
           </span>
         ))}
       </nav>
-      <span aria-hidden="true" className="mx-2 hidden h-6 w-px shrink-0 bg-border sm:block" />
+      <span
+        aria-hidden="true"
+        className="mx-3 hidden h-7 w-0.5 shrink-0 rounded-full bg-foreground/30 sm:block"
+      />
       <fieldset
         className="m-0 flex min-w-0 items-center gap-1 border-0 border-b border-border p-0 sm:shrink-0 sm:border-b-0"
         aria-label="Outros pedidos"
