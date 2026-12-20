@@ -21,7 +21,7 @@ function SupplierScanPage() {
     <div className="space-y-8">
       <PageHeader
         title="Conferir com leitor"
-        description="Leia a etiqueta de cada pacote para marcar a separação ou o despacho."
+        description="Leia a etiqueta de cada pacote para marcar como enviado."
         back={
           // Same look as BackLink, with a plain href so the tab's profile stays in the address.
           <Button asChild variant="ghost" size="sm" className="-ml-3 w-fit print:hidden">

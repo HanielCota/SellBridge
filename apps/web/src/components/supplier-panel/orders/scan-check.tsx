@@ -2,10 +2,7 @@ import { CheckCircleIcon, CloseCircleIcon, RefreshCircleIcon } from "@/component
 import { resellerLabel } from "@/features/orders/reseller-name";
 import { Icon } from "@/components/icons/icon";
 import { FULFILLMENT_LABELS } from "@sellbridge/shared/schemas";
-import {
-  SUPPLIER_SCAN_MODES,
-  type SupplierScanMode,
-} from "@sellbridge/shared/supplier-panel-orders-schema";
+import type { SupplierScanMode } from "@sellbridge/shared/supplier-panel-orders-schema";
 import { useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, type RefObject, useEffect, useRef, useState } from "react";
 import { ParcelItems, ParcelParties } from "./parcel-identity";
@@ -22,18 +19,14 @@ import {
   type ScanLogEntry,
   type ScannedParcel,
 } from "@/features/supplier-panel/orders/scan-log";
+import {
+  DEFAULT_SCAN_MODE,
+  SCAN_MODE_HINTS,
+  SCAN_MODE_LABELS,
+  SCAN_MODE_ORDER,
+} from "@/features/supplier-panel/orders/scan-modes";
 import { errorMessage } from "@/lib/errors";
 import { cn } from "@/lib/utils";
-
-const MODE_LABELS: Record<SupplierScanMode, string> = {
-  picking: "Separação",
-  dispatch: "Despacho",
-};
-
-const MODE_HINTS: Record<SupplierScanMode, string> = {
-  picking: 'Separação: cada pacote lido fica "Pronto para envio".',
-  dispatch: 'Despacho: cada pacote lido fica "Enviado", com o rastreio que já tem.',
-};
 
 type LogEntry = ScanLogEntry;
 
@@ -236,12 +229,12 @@ function ScanField({
 
 /**
  * The barcode check: a reader types the order number or the tracking code and presses Enter,
- * and the parcel moves to the mode's step. The field takes the focus when the page opens and
+ * and the parcel moves to the mode's step; the page opens on marking it as shipped. The field takes the focus when the page opens and
  * keeps it, since reading labels is all this page is for: reads follow one another without
  * touching the screen.
  */
 export function ScanCheck({ supplierId }: { supplierId: string }) {
-  const [mode, setMode] = useState<SupplierScanMode>("picking");
+  const [mode, setMode] = useState<SupplierScanMode>(DEFAULT_SCAN_MODE);
   const log = useScanLog(supplierId);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -252,14 +245,14 @@ export function ScanCheck({ supplierId }: { supplierId: string }) {
       <div className="space-y-2">
         <FilterTabs
           legend="O que a leitura faz"
-          tabs={SUPPLIER_SCAN_MODES.map((value) => ({ value, label: MODE_LABELS[value] }))}
+          tabs={SCAN_MODE_ORDER.map((value) => ({ value, label: SCAN_MODE_LABELS[value] }))}
           value={mode}
           onChange={(next) => {
             setMode(next);
             input.current?.focus();
           }}
         />
-        <p className="text-footnote text-muted-foreground">{MODE_HINTS[mode]}</p>
+        <p className="text-footnote text-muted-foreground">{SCAN_MODE_HINTS[mode]}</p>
       </div>
       <ScanField input={input} onRead={(code) => void log.read(code, mode)} />
       <ScanLog entries={log.entries} />
