@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   InvalidPaymentFeeError,
+  outOfStockCancelAt,
   outOfStockCancelDue,
   PAYMENT_FEE_BASIS_POINTS,
   platformFeeCents,
@@ -265,24 +266,38 @@ describe("supplierPaymentRefundDueAt", () => {
 describe("outOfStockCancelDue", () => {
   const paidAt = new Date("2026-11-10T12:00:00.000Z");
 
-  test("cancels once the late-refund moment came", () => {
+  test("cancels as soon as the posting deadline is missed, without an extra day", () => {
     const due = outOfStockCancelDue({
       timing: timing(),
       paidAt,
-      now: new Date("2026-11-13T12:00:00.000Z"),
+      now: new Date("2026-11-12T12:00:00.000Z"),
     });
 
     expect(due).toBe(true);
   });
 
-  test("waits until the late-refund moment", () => {
+  test("waits until the posting deadline", () => {
     const due = outOfStockCancelDue({
       timing: timing(),
       paidAt,
-      now: new Date("2026-11-13T11:59:59.000Z"),
+      now: new Date("2026-11-12T11:59:59.000Z"),
     });
 
     expect(due).toBe(false);
+  });
+
+  test("keeps the whole day of Mercado Livre's posting date", () => {
+    const parcel = timing({ dispatchDeadlineAt: new Date("2026-11-13T03:00:00.000Z") });
+
+    const cancelAt = outOfStockCancelAt(parcel, paidAt);
+
+    expect(cancelAt.toISOString()).toBe("2026-11-14T03:00:00.000Z");
+  });
+
+  test("never cancels earlier than 48 hours after the payment", () => {
+    const cancelAt = outOfStockCancelAt(timing(), new Date("2026-11-11T12:00:00.000Z"));
+
+    expect(cancelAt.toISOString()).toBe("2026-11-13T12:00:00.000Z");
   });
 
   test("never cancels a parcel that already shipped", () => {
