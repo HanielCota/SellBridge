@@ -1,4 +1,4 @@
-import { PDFDocument } from "@cantoo/pdf-lib";
+import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFStream } from "@cantoo/pdf-lib";
 import { describe, expect, it } from "vitest";
 import type { LabelFile } from "./batch-labels";
 import { A4_SHEET } from "./label-sheet";
@@ -6,7 +6,7 @@ import { mergeLabelPdfs } from "./merge-label-pdfs";
 import type { PickingList } from "./picking-list";
 import { pageInkOf } from "./page-ink.fixtures";
 import { PICKING_ROWS_PER_SHEET } from "./picking-list-pdf";
-import type { PageText, PageTextItem } from "./shopee-label-layout";
+import { type PageText, type PageTextItem, shopeeSheets } from "./shopee-label-layout";
 
 const MERCADO_LIVRE_PAGE: [number, number] = [283, 425];
 const A4_PAGE: [number, number] = [A4_SHEET.width, A4_SHEET.height];
@@ -54,6 +54,18 @@ async function twoLabelsAndDeclarations(): Promise<PageText[]> {
     declarationText("9047501"),
     declarationText("9047502"),
   ];
+}
+
+/** The box of the page drawn on the first sheet of the file, in the source page's own space. */
+function drawnBox(document: PDFDocument): number[] {
+  const [page] = document.getPages();
+  const xObjects = page?.node.Resources()?.lookup(PDFName.of("XObject"), PDFDict);
+  const [first] = xObjects?.values() ?? [];
+  const form = first === undefined ? undefined : document.context.lookup(first, PDFStream);
+  const box = form?.dict.lookup(PDFName.of("BBox"), PDFArray);
+  return (box?.asArray() ?? []).map((entry) =>
+    entry instanceof PDFNumber ? entry.asNumber() : NaN,
+  );
 }
 
 async function noText(): Promise<PageText[]> {
@@ -122,6 +134,42 @@ describe("mergeLabelPdfs", () => {
     });
 
     expect((await PDFDocument.load(bytes)).getPageCount()).toBe(4);
+  });
+
+  it("cuts the label where it sits when the page does not start at the origin", async () => {
+    const source = await PDFDocument.create();
+    for (let index = 0; index < 3; index += 1) {
+      const page = source.addPage(A4_PAGE);
+      page.setMediaBox(20, 100, A4_SHEET.width, A4_SHEET.height);
+      page.moveTo(20, 100);
+      page.drawRectangle({ width: 50, height: 50 });
+    }
+    const shopee: LabelFile = {
+      storeName: "Ana Moda",
+      carrier: "Shopee Xpress",
+      labelCount: 2,
+      format: "pdf",
+      contentBase64: Buffer.from(await source.save()).toString("base64"),
+    };
+    const [firstLabel] = shopeeSheets(await twoLabelsAndDeclarations()) ?? [];
+    if (firstLabel?.kind !== "label") {
+      throw new Error("The layout found no label to cut");
+    }
+
+    const bytes = await mergeLabelPdfs({
+      files: [shopee],
+      picking: null,
+      photos: new Map(),
+      readPageText: twoLabelsAndDeclarations,
+    });
+
+    const { box } = firstLabel;
+    expect(drawnBox(await PDFDocument.load(bytes))).toEqual([
+      box.left + 20,
+      box.bottom + 100,
+      box.right + 20,
+      box.top + 100,
+    ]);
   });
 
   it("prints Shopee's sheets as they came when their layout is not recognised", async () => {

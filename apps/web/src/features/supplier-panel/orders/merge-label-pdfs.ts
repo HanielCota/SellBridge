@@ -4,7 +4,7 @@ import type { LabelFile } from "./batch-labels";
 import { A4_SHEET, fitOnSheet, isA4Sheet } from "./label-sheet";
 import type { PickingList } from "./picking-list";
 import { addPickingListSheets } from "./picking-list-pdf";
-import { type PageText, type ShopeeSheet, shopeeSheets } from "./shopee-label-layout";
+import { type PageBox, type PageText, type ShopeeSheet, shopeeSheets } from "./shopee-label-layout";
 
 function bytesOf(file: LabelFile): Uint8Array<ArrayBuffer> {
   return Uint8Array.from(atob(file.contentBase64), (character) => character.charCodeAt(0));
@@ -90,9 +90,26 @@ async function addShopeeSheets(
       await addLabelSheet(merged, source, sheet.pageIndex, sourcePage);
       continue;
     }
-    const embedded = await merged.embedPage(sourcePage, sheet.box);
+    const embedded = await merged.embedPage(sourcePage, inPageSpace(sourcePage, sheet.box));
     placeOnSheet(merged, embedded);
   }
+}
+
+/**
+ * The label's box in the page's own space. The layout measures from the corner of the visible
+ * page (where the PDF reader starts), which is not always the origin the library cuts from.
+ */
+function inPageSpace(page: PDFPage, box: PageBox): PageBox {
+  const media = page.getMediaBox();
+  const crop = page.getCropBox();
+  const left = Math.max(media.x, crop.x);
+  const bottom = Math.max(media.y, crop.y);
+  return {
+    left: box.left + left,
+    bottom: box.bottom + bottom,
+    right: box.right + left,
+    top: box.top + bottom,
+  };
 }
 
 function placeOnSheet(merged: PDFDocument, embedded: PDFEmbeddedPage): void {
