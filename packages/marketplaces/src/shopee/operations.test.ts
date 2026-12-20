@@ -2585,7 +2585,7 @@ describe("Shopee listing data checked before add_item", () => {
       });
 
       await expect(publishModels(connector, models, groupHooks())).rejects.toThrow(
-        "A Shopee recusou este anúncio",
+        "A Shopee recusou, e tentar de novo",
       );
 
       expect(calls.find(({ path }) => path.endsWith("/add_item"))?.json).toMatchObject({

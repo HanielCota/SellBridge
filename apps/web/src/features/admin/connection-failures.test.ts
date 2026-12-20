@@ -12,7 +12,7 @@ describe("failureText for the team", () => {
     };
 
     expect(failureText("shopee", group)).toBe(
-      `A Shopee recusou este anúncio, e tentar de novo sem mudar nada não resolve. Chame o suporte: a equipe vê o motivo exato da Shopee e te diz o que mudar. A Shopee disse: "Item status error." (código product.error_param_item_status).`,
+      `A Shopee recusou, e tentar de novo sem mudar nada não resolve. Chame o suporte: a equipe vê o motivo exato da Shopee e te diz o que mudar. A Shopee disse: "Item status error." (código product.error_param_item_status).`,
     );
   });
 
@@ -46,7 +46,7 @@ describe("failureText for the team", () => {
     const group = { ...SEEN, code: "error_param", message: " " };
 
     expect(failureText("shopee", group)).toBe(
-      `A Shopee recusou este anúncio, e tentar de novo sem mudar nada não resolve. Chame o suporte: a equipe vê o motivo exato da Shopee e te diz o que mudar. Código da Shopee: error_param.`,
+      `A Shopee recusou, e tentar de novo sem mudar nada não resolve. Chame o suporte: a equipe vê o motivo exato da Shopee e te diz o que mudar. Código da Shopee: error_param.`,
     );
   });
 });

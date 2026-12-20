@@ -21,7 +21,7 @@ const SHOPEE_UNKNOWN_REFUSAL = "A Shopee não aceitou. Tente de novo daqui a pou
  * reseller goes to support, where the team reads Shopee's own words.
  */
 export const SHOPEE_FINAL_UNKNOWN_REFUSAL =
-  "A Shopee recusou este anúncio, e tentar de novo sem mudar nada não resolve. Chame o suporte: a equipe vê o motivo exato da Shopee e te diz o que mudar.";
+  "A Shopee recusou, e tentar de novo sem mudar nada não resolve. Chame o suporte: a equipe vê o motivo exato da Shopee e te diz o que mudar.";
 
 const SHOPEE_NO_ANSWER = "A Shopee não respondeu. Tente de novo daqui a pouco.";
 

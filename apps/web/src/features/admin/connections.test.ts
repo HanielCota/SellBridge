@@ -162,7 +162,7 @@ describe("failureText", () => {
     const group = { ...seen, code: "error_param", message: "Item status error" };
 
     expect(failureText("shopee", group)).toBe(
-      `A Shopee recusou este anúncio, e tentar de novo sem mudar nada não resolve. Chame o suporte: a equipe vê o motivo exato da Shopee e te diz o que mudar. A Shopee disse: "Item status error" (código error_param).`,
+      `A Shopee recusou, e tentar de novo sem mudar nada não resolve. Chame o suporte: a equipe vê o motivo exato da Shopee e te diz o que mudar. A Shopee disse: "Item status error" (código error_param).`,
     );
   });
 
