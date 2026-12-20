@@ -1,6 +1,5 @@
 import { findSupplierNiche } from "@sellbridge/database/repositories/suppliers";
 import {
-  deleteUnsoldProductModel,
   findModelGrouping,
   findSkusTakenOutsideModel,
   findSupplierProductCosts,
@@ -137,15 +136,4 @@ export async function writePanelModelPublication(ref: CatalogModelRef) {
     combinations: model.combinations.length,
   });
   return model;
-}
-
-/** Only a model nobody listed or sold; anything else is refused with a conflict. */
-export async function writePanelModelDeletion(ref: CatalogModelRef) {
-  assertProductGridEnabled();
-  await panelWrite(
-    "supplier_panel.model_delete_failed",
-    async () => await deleteUnsoldProductModel(database, ref),
-  );
-  logger.info("supplier_panel.model_deleted", { supplierId: ref.supplierId, modelId: ref.modelId });
-  return { id: ref.modelId };
 }

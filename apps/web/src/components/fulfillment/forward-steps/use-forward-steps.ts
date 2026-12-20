@@ -1,6 +1,6 @@
 import { type SetStateAction, useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { forwardOrderSchema, type DeliveryAddress } from "@sellbridge/shared/schemas";
+import { forwardOrderSchemaFor, type DeliveryAddress } from "@sellbridge/shared/schemas";
 import { toast } from "sonner";
 import type { CepAddress } from "@/features/cities/cep-lookup";
 import { addressImportNeeded } from "@/features/fulfillment/address-import-needed";
@@ -20,8 +20,10 @@ import {
   initialForwardStep,
   nextForwardStep,
   previousForwardStep,
+  shownForwardSteps,
 } from "@/features/fulfillment/forward-steps";
 import { forwardOrderFn } from "@/features/fulfillment/fulfillment.functions";
+import { hasSupplierItem } from "@/features/fulfillment/shopee-label-maker";
 import { getMarketplaceShippingFn } from "@/features/fulfillment/marketplace.functions";
 import { errorMessage } from "@/lib/errors";
 import { FORWARD_FIELD_ID_PREFIX } from "./address-step";
@@ -48,15 +50,22 @@ const LOOKUP_FAILED_NOTE =
 /** The forward window's state: the address being checked, the step on screen, and sending. */
 export function useForwardSteps(detail: Detail, onForwarded: (links: Forwarded) => Promise<void>) {
   // Fixed on opening: tying the products must not reorder the steps under the reseller.
-  const [steps] = useState(() => forwardSteps(detail.order.marketplace, hasProductsToLink(detail)));
+  const [openingSteps] = useState(() =>
+    forwardSteps(detail.order.marketplace, hasProductsToLink(detail)),
+  );
+  const supplierMakesLabel = supplierMakesShopeeLabel(detail);
+  const steps = shownForwardSteps(openingSteps, supplierMakesLabel);
   const [address, setAddress] = useState<DeliveryAddress>(
     () => detail.order.marketplaceAddress ?? emptyAddress(detail.order.buyerName),
   );
-  const [step, setStep] = useState<ForwardStepId>(() => initialForwardStep(steps, address));
+  const [step, setStep] = useState<ForwardStepId>(() =>
+    initialForwardStep(steps, address, detail.order.marketplace),
+  );
   const editing = useAddressEditing(setAddress);
   const lookupNote = useAutomaticAddressLookup(detail, editing.importAddress);
   const send = useSend({
     orderId: detail.order.id,
+    marketplace: detail.order.marketplace,
     address,
     editing,
     onForwarded,
@@ -71,7 +80,7 @@ export function useForwardSteps(detail: Detail, onForwarded: (links: Forwarded) 
     setStep(field === "recipient" ? "recipient" : "address");
     focusField(field);
   }
-  const showProblems = problemsShower(address, editing.setErrors);
+  const showProblems = problemsShower(address, detail.order.marketplace, editing.setErrors);
   function goTo(target: ForwardStepId | null) {
     if (target !== null) {
       setStep(target);
@@ -90,6 +99,7 @@ export function useForwardSteps(detail: Detail, onForwarded: (links: Forwarded) 
   return {
     steps,
     step,
+    supplierMakesLabel,
     address,
     lookupNote,
     ...editing,
@@ -98,6 +108,10 @@ export function useForwardSteps(detail: Detail, onForwarded: (links: Forwarded) 
     back: back === null ? null : () => setStep(back),
     edit: setStep,
   };
+}
+
+function supplierMakesShopeeLabel(detail: Detail): boolean {
+  return detail.order.marketplace === "shopee" && hasSupplierItem(detail.items);
 }
 
 function hasProductsToLink(detail: Detail): boolean {
@@ -110,10 +124,11 @@ function hasProductsToLink(detail: Detail): boolean {
 /** Shows the address problems of `fields` under them; whether there was any. */
 function problemsShower(
   address: DeliveryAddress,
+  marketplace: string | null,
   setErrors: (update: (previous: ForwardErrors) => ForwardErrors) => void,
 ) {
   return (fields: readonly ForwardField[]): boolean => {
-    const problems = addressProblems(address);
+    const problems = addressProblems(address, marketplace);
     const found: ForwardErrors = {};
     for (const field of fields) {
       const problem = problems[field];
@@ -134,12 +149,14 @@ function problemsShower(
 /** The notes and the click that creates the supplier orders, checked by the server's own schema. */
 function useSend({
   orderId,
+  marketplace,
   address,
   editing,
   onForwarded,
   onProblem,
 }: {
   orderId: string;
+  marketplace: string | null;
   address: DeliveryAddress;
   editing: ReturnType<typeof useAddressEditing>;
   onForwarded: (links: Forwarded) => Promise<void>;
@@ -148,7 +165,11 @@ function useSend({
   const [notesChecked, setNotesChecked] = useState(false);
   const forward = useMutation({
     mutationFn: async () => {
-      const parsed = forwardOrderSchema.safeParse({ orderId, address, notes: editing.notes });
+      const parsed = forwardOrderSchemaFor(marketplace).safeParse({
+        orderId,
+        address,
+        notes: editing.notes,
+      });
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Confira o endereço");
       return forwardOrderFn({ data: parsed.data });
     },
@@ -160,7 +181,11 @@ function useSend({
     if (contactWarning(editing.notes) !== null) {
       return;
     }
-    const parsed = forwardOrderSchema.safeParse({ orderId, address, notes: editing.notes });
+    const parsed = forwardOrderSchemaFor(marketplace).safeParse({
+      orderId,
+      address,
+      notes: editing.notes,
+    });
     const found = parsed.success ? {} : forwardErrorsByField(parsed.error.issues);
     editing.setErrors(found);
     const first = firstForwardErrorField(found);

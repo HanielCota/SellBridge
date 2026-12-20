@@ -1,3 +1,4 @@
+import { printsShipmentDocuments } from "@/features/fulfillment/shipment-prints";
 import {
   PREPARATION_HOLD_LABELS,
   SUPPLIER_HOLD_LABELS,
@@ -42,6 +43,7 @@ import {
   FULFILLMENT_TONES,
   historyNote,
   shipmentTimeline,
+  comingBackLabel,
   shipmentStatusLabel,
   supplierShipmentStatusLabel,
 } from "@/features/fulfillment/shipment-timeline";
@@ -59,6 +61,8 @@ export interface ShipmentView {
   catalogKind?: "seller" | "supplier";
   /** The reseller still owes the supplier: the parcel's tag says only that. */
   paymentDue?: boolean;
+  /** It left before the sale was cancelled or returned: the tag says it is coming back. */
+  comingBack?: boolean;
   id: string;
   supplierName: string;
   status: FulfillmentStatus;
@@ -164,7 +168,7 @@ function ShipmentToolbar({
     // On the narrowest phones a long label wraps inside its button instead of overflowing.
     <div className="flex flex-wrap gap-2 [&>*]:h-auto [&>*]:min-h-9 [&>*]:max-w-full [&>*]:py-1.5 [&>*]:whitespace-normal">
       {/* Both documents carry the buyer's address, which a finished supplier link no longer has. */}
-      {shipment.address ? (
+      {shipment.address && printsShipmentDocuments(operator, shipment.catalogKind) ? (
         <>
           <ShipmentActionHint action="printLabel" operator={operator}>
             <Button
@@ -562,6 +566,9 @@ function useShipmentUpdate(
 function StatusPill({ shipment, viewer }: { shipment: ShipmentView; viewer: ShipmentOperator }) {
   if (shipment.paymentDue === true) {
     return <TonePill tone="warning" label={RESELLER_PAYMENT_DUE_LABEL} />;
+  }
+  if (shipment.comingBack === true) {
+    return <TonePill tone="warning" label={comingBackLabel(shipment.catalogKind)} />;
   }
   const hold = shipment.preparationHold ?? null;
   if (hold !== null) {

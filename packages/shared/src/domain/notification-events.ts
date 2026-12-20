@@ -328,6 +328,63 @@ export function shipmentProblemContent(notice: ShipmentProblemNotice): Notificat
   };
 }
 
+export interface SaleUndoneNotice {
+  orderId: string;
+  externalOrderId: string;
+  /** How the sale was undone after the parcel left the supplier. */
+  undo: "returned" | "cancelled";
+  recipient: "reseller" | "supplier";
+  /** The supplier's orders tab that holds the parcel ("shipped", "closed"). */
+  supplierTab?: string;
+}
+
+export const SALE_UNDONE_HEADINGS: Record<SaleUndoneNotice["undo"], string> = {
+  returned: "Venda devolvida",
+  cancelled: "Venda cancelada depois do envio",
+};
+
+/** What happened to the sale, in one sentence both sides read. */
+export function saleUndoneFact(undo: SaleUndoneNotice["undo"], externalOrderId: string): string {
+  return undo === "returned"
+    ? `O comprador devolveu o pedido ${externalOrderId}.`
+    : `O pedido ${externalOrderId} foi cancelado depois que o pacote saiu do fornecedor.`;
+}
+
+export const SALE_UNDONE_NEXT_STEPS: Record<SaleUndoneNotice["recipient"], string> = {
+  reseller:
+    "O comprador recebe o dinheiro de volta e a venda não conta mais. O produto volta para o fornecedor: você não precisa fazer nada.",
+  supplier:
+    "O produto volta para você pela transportadora. Quando chegar, confira se está tudo certo. Você não recebe por este pedido.",
+};
+
+function supplierOrderPath(notice: SaleUndoneNotice): string {
+  const search = new URLSearchParams({
+    tab: notice.supplierTab ?? "shipped",
+    query: notice.externalOrderId,
+  });
+  return `/fornecedor/painel/pedidos?${search.toString()}`;
+}
+
+/** The sale was returned or cancelled after its parcel left: the reseller and the supplier hear it. */
+export function saleUndoneContent(notice: SaleUndoneNotice): NotificationContent {
+  const forSupplier = notice.recipient === "supplier";
+  const heading = forSupplier ? "O produto volta para você" : SALE_UNDONE_HEADINGS[notice.undo];
+  return {
+    subject: `${heading}: pedido ${notice.externalOrderId}`,
+    preview: forSupplier
+      ? "Confira o produto quando ele chegar."
+      : "O produto volta para o fornecedor.",
+    heading,
+    paragraphs: [
+      saleUndoneFact(notice.undo, notice.externalOrderId),
+      SALE_UNDONE_NEXT_STEPS[notice.recipient],
+    ],
+    actionLabel: forSupplier ? "Ver no painel" : "Ver pedido",
+    actionPath: forSupplier ? supplierOrderPath(notice) : `/pedidos/${notice.orderId}`,
+    footnote: FOOTNOTE,
+  };
+}
+
 export interface SaleCancelledNotice {
   externalOrderId: string;
   /** Where the sale was cancelled ("no Mercado Livre", "na Shopee"), or null when unnamed. */

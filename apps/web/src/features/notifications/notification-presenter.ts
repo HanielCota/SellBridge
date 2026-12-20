@@ -9,6 +9,7 @@ import type {
 } from "@sellbridge/database/repositories";
 import { unavailableBellLine } from "@sellbridge/shared/catalog-availability";
 import { formatCents } from "@sellbridge/shared/money";
+import { SALE_UNDONE_HEADINGS } from "@sellbridge/shared/notification-events";
 import { OUT_OF_STOCK_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { formatClaimDate } from "@/features/marketplace-claims/claim-view";
 import type { NotificationFeed } from "./notification-feed";
@@ -209,6 +210,28 @@ function orderDelivered(event: Extract<NotificationEvent, { kind: "order_deliver
   };
 }
 
+/** A sale undone after its parcel left: the reseller has nothing to do, the supplier checks it. */
+function saleUndone(event: Extract<NotificationEvent, { kind: "sale_undone" }>) {
+  if (event.viewer === "supplier") {
+    const search = new URLSearchParams({
+      tab: event.supplierTab ?? "shipped",
+      query: event.externalOrderId,
+    });
+    return {
+      id: `coming-back:${event.entityId}`,
+      title: `Pedido #${event.externalOrderId} volta para você`,
+      detail: `${SALE_UNDONE_HEADINGS[event.undo]}. Confira o produto quando chegar.`,
+      href: `/fornecedor/painel/pedidos?${search.toString()}`,
+    };
+  }
+  return {
+    id: `undone:${event.entityId}`,
+    title: `${SALE_UNDONE_HEADINGS[event.undo]}: pedido #${event.externalOrderId}`,
+    detail: "O produto volta para o fornecedor. Você não precisa fazer nada.",
+    href: `/pedidos/${event.entityId}`,
+  };
+}
+
 /**
  * A buyer's claim still open: the reseller is told what to do and until when; the supplier
  * only follows it, from its own orders.
@@ -350,6 +373,8 @@ export function presentNotification(event: NotificationEvent): AppNotification {
       return { ...base, ...invoiceIssued(event) };
     case "order_delivered":
       return { ...base, ...orderDelivered(event) };
+    case "sale_undone":
+      return { ...base, ...saleUndone(event) };
     case "setup_reminder":
       return { ...base, ...setupReminder(event) };
   }

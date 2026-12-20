@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { CONTACT_DETAILS_REASON, CONTACT_DETAILS_REFUSED } from "./contact-guard.ts";
 import {
+  deliveryAddressSchemaFor,
+  forwardOrderSchemaFor,
   forwardOrderSchema,
   operationsUrlSearchSchema,
   shipmentUpdateSchema,
@@ -211,5 +213,36 @@ describe("messages the forms show", () => {
     expect(firstMessage(shipmentUpdateSchema.safeParse({ ...input, trackingUrl }))).toBe(
       "Informe o endereço completo do rastreio, começando com https://",
     );
+  });
+});
+
+describe("deliveryAddressSchemaFor", () => {
+  const pickupPoint = {
+    recipient: "Maria Souza",
+    street: "Rua das Flores",
+    number: "10",
+    complement: "",
+    neighborhood: "",
+    city: "Campo Grande",
+    state: "MS",
+    postalCode: "79000-000",
+  };
+
+  it("accepts a Shopee address without a district", () => {
+    expect(deliveryAddressSchemaFor("shopee").safeParse(pickupPoint).success).toBe(true);
+  });
+
+  it("lets the forward of a Shopee order go without a district", () => {
+    const pickupForward = { orderId: "36e45c9e-8db0-4c67-b889-6c2fc1c19087", address: pickupPoint };
+
+    expect(forwardOrderSchemaFor("shopee").safeParse(pickupForward).success).toBe(true);
+    expect(forwardOrderSchemaFor(null).safeParse(pickupForward).success).toBe(false);
+  });
+
+  it("still asks for the district on other marketplaces", () => {
+    const parsed = deliveryAddressSchemaFor("mercado_livre").safeParse(pickupPoint);
+
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues[0]?.message).toBe("Informe o bairro");
   });
 });

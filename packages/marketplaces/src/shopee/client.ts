@@ -162,6 +162,19 @@ function isRetryableRefusal(refusal: Refusal): boolean {
   return refusal.status >= 500 || TRANSIENT_ERRORS.has(refusal.error);
 }
 
+/**
+ * Whether a logged Shopee refusal, read without its HTTP status, passes with time: the team's
+ * view explains it as the seller read it.
+ */
+export function isTemporaryShopeeRefusal(error: string, message: string): boolean {
+  return isRetryableRefusal({
+    error: bareShopeeErrorName(error),
+    message,
+    status: 0,
+    isIdempotent: true,
+  });
+}
+
 interface RefusedCall {
   readonly path: string;
   /** The whole answer: a refused batch explains each row in its `failure_list`. */
@@ -203,8 +216,9 @@ function refusalError(
     status,
     isIdempotent: request.isIdempotent,
   });
-  return marketplaceError(explainShopeeError(error, message, status), {
-    retryable: lock === null && isRetryable,
+  const retryable = lock === null && isRetryable;
+  return marketplaceError(explainShopeeError(error, message, status, retryable), {
+    retryable,
     status,
     causes: lock === null ? shopeeErrorCauses(error) : [...shopeeErrorCauses(error), lock],
     fixedBy: shopeeFixedBy(error, message),

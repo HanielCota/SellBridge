@@ -28,7 +28,18 @@ describe("saleStopNotice", () => {
     const notice = saleStopNotice("cancelled", "shipped");
 
     expect(notice?.title).toBe("Venda cancelada depois do envio");
-    expect(notice?.description).toContain("volta para você como devolução");
+    expect(notice?.description).toContain("O produto volta para você");
+  });
+
+  it("tells the supplier a returned sale's product comes back, not that the sale is not released", () => {
+    const notice = saleStopNotice("returned", "delivered");
+
+    expect(notice?.title).toBe("Venda devolvida: o produto volta para você");
+    expect(notice?.description).toContain("confira se está tudo certo");
+  });
+
+  it("says nothing once the carrier brought the parcel of a returned sale back", () => {
+    expect(saleStopNotice("returned", "returned")).toBeNull();
   });
 
   it("says nothing about a cancelled sale whose parcel was already delivered", () => {

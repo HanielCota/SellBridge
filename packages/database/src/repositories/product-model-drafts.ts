@@ -58,6 +58,7 @@ interface StoredCombination {
   readonly size: string | null;
   readonly stock: number;
   readonly sold: boolean;
+  readonly removedAt: Date | null;
 }
 
 function pairKey(color: string | null, size: string | null): string {
@@ -210,6 +211,7 @@ async function lockStoredCombinations(
       size: supplierProducts.size,
       stock: supplierProducts.stock,
       sold: sql<boolean>`not (${neverListedNorSold})`,
+      removedAt: supplierProducts.removedAt,
     })
     .from(supplierProducts)
     .where(eq(supplierProducts.modelId, modelId))
@@ -525,6 +527,9 @@ export async function saveProductModelDraft(
     await assertSkusFreeOutsideModel(transaction, input);
     await applyRenames(transaction, input.modelId, input.grid);
     const stored = await lockStoredCombinations(transaction, input.modelId);
+    if (stored.length > 0 && stored.every((combination) => combination.removedAt !== null)) {
+      throw conflictError("Esta grade foi excluída. Restaure em Excluídos antes de editar.");
+    }
     await removeLeavingCombinations(transaction, input.grid, stored);
     await writeOptions(transaction, input.modelId, input.grid);
     await writeCombinations(transaction, input, stored);
@@ -587,31 +592,5 @@ export async function publishProductModel(
         .where(inArray(supplierProducts.id, drafts));
     }
     return await requireModel(transaction, ref);
-  });
-}
-
-/** What the supplier reads when a combination was already listed or sold. */
-export const MODEL_IN_USE_MESSAGE =
-  "Uma das combinações já foi anunciada ou vendida: tire o produto de venda em vez de excluir.";
-
-/**
- * Deletes a model nobody ever listed or sold, with all its combinations.
- *
- * @throws AppError NOT_FOUND when the model is not the supplier's; CONFLICT when a combination was
- *   listed or sold.
- */
-export async function deleteUnsoldProductModel(
-  database: Database,
-  ref: CatalogModelRef,
-): Promise<void> {
-  await database.transaction(async (transaction) => {
-    await lockSupplier(transaction, ref.supplierId);
-    await requireModel(transaction, ref);
-    const stored = await lockStoredCombinations(transaction, ref.modelId);
-    if (stored.some((combination) => combination.sold)) {
-      throw conflictError(MODEL_IN_USE_MESSAGE);
-    }
-    await transaction.delete(supplierProducts).where(eq(supplierProducts.modelId, ref.modelId));
-    await transaction.delete(productModels).where(eq(productModels.id, ref.modelId));
   });
 }

@@ -20,7 +20,10 @@ export const PRODUCT_ALREADY_REMOVED_MESSAGE =
 const PRODUCT_NOT_REMOVED_MESSAGE =
   "Este produto não está entre os excluídos. Atualize a lista de produtos.";
 
-async function lockSupplierRow(transaction: DatabaseExecutor, supplierId: string): Promise<void> {
+export async function lockSupplierRow(
+  transaction: DatabaseExecutor,
+  supplierId: string,
+): Promise<void> {
   const [supplier] = await transaction
     .select({ id: suppliers.id })
     .from(suppliers)
@@ -33,7 +36,11 @@ async function lockSupplierRow(transaction: DatabaseExecutor, supplierId: string
 
 async function lockStoredProduct(transaction: DatabaseExecutor, ref: CatalogProductRef) {
   const [product] = await transaction
-    .select({ id: supplierProducts.id, removedAt: supplierProducts.removedAt })
+    .select({
+      id: supplierProducts.id,
+      modelId: supplierProducts.modelId,
+      removedAt: supplierProducts.removedAt,
+    })
     .from(supplierProducts)
     .where(
       and(eq(supplierProducts.id, ref.productId), eq(supplierProducts.supplierId, ref.supplierId)),
@@ -60,10 +67,14 @@ export async function removeSupplierProduct(
   database: Database,
   ref: CatalogProductRef,
   now: Date = new Date(),
+  options?: { standaloneOnly: boolean },
 ): Promise<{ outcome: ProductRemovalOutcome; pausedTargets: number }> {
   return await database.transaction(async (transaction) => {
     await lockSupplierRow(transaction, ref.supplierId);
     const stored = await lockStoredProduct(transaction, ref);
+    if (options?.standaloneOnly && stored.modelId !== null) {
+      throw notFoundError("Para excluir este produto, selecione a grade inteira.");
+    }
     if (stored.removedAt !== null) {
       throw conflictError(PRODUCT_ALREADY_REMOVED_MESSAGE);
     }
@@ -80,7 +91,11 @@ export async function removeSupplierProduct(
       .where(eq(supplierProducts.id, stored.id));
     return {
       outcome: "hidden" as const,
-      pausedTargets: await pauseUnsellableListings(transaction, ref.supplierId),
+      pausedTargets: await pauseUnsellableListings(
+        transaction,
+        ref.supplierId,
+        options?.standaloneOnly ? [stored.id] : undefined,
+      ),
     };
   });
 }

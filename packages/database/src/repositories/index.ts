@@ -11,9 +11,7 @@ export * from "./store-catalog.ts";
 export * from "./product-heat.ts";
 export { findSingleProductSkus } from "./supplier-grid-import.ts";
 export {
-  deleteUnsoldProductModel,
   findSkusTakenOutsideModel,
-  MODEL_IN_USE_MESSAGE,
   publishProductModel,
   saveProductModelDraft,
 } from "./product-model-drafts.ts";
@@ -125,6 +123,7 @@ export * from "./admin-audit.ts";
 export * from "./supplier-panel-catalog.ts";
 export * from "./supplier-panel-catalog-writes.ts";
 export * from "./supplier-product-removal.ts";
+export * from "./supplier-product-removal-target.ts";
 export * from "./supplier-product-review-queue.ts";
 export * from "./supplier-panel-orders.ts";
 export * from "./supplier-panel-orders-detail.ts";

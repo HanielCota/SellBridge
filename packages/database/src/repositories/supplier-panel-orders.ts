@@ -137,6 +137,7 @@ function presentRow(row: ShipmentRow, now: Date, photos: ReadonlyMap<string, str
     overdue: entry.urgency === "overdue",
     emailFailed: row.emailFailed,
     orderStatus: row.orderStatus,
+    parcelStatus: row.status,
     invoiceStopped: row.invoiceStatus === "attention",
     preparationHold: row.preparationHold,
     outOfStock: row.outOfStock,

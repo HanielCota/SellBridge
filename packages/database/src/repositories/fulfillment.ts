@@ -30,6 +30,7 @@ import {
   DELIVERY_CONFIRMED_BY,
   FULFILLMENT_NEXT,
   type FulfillmentStatus,
+  deliveryAddressSchemaFor,
   type forwardOrderSchema,
   SETTLED_FULFILLMENT_STATUSES,
   SHIPMENT_ACTORS,
@@ -345,6 +346,7 @@ export async function forwardOrder(
       .from(orderShipments)
       .where(eq(orderShipments.orderId, order.id));
     if (existing.length) throw conflictError("Este pedido já foi encaminhado");
+    await refuseAddressOfOtherMarketplaces(transaction, order.storeConnectionId, input.address);
 
     const grouped = await supplierGroups(transaction, tenantId, order.id);
     return createFulfillmentParcels(
@@ -359,6 +361,21 @@ export async function forwardOrder(
       grouped,
     );
   });
+}
+
+/** Only a Shopee order may go without a district: the request schema lets it through for all. */
+async function refuseAddressOfOtherMarketplaces(
+  transaction: Transaction,
+  storeConnectionId: string,
+  address: z.infer<typeof forwardOrderSchema>["address"],
+): Promise<void> {
+  const [store] = await transaction
+    .select({ marketplace: storeConnections.marketplace })
+    .from(storeConnections)
+    .where(eq(storeConnections.id, storeConnectionId));
+  const parsed = deliveryAddressSchemaFor(store?.marketplace ?? null).safeParse(address);
+  if (parsed.success) return;
+  throw validationError(parsed.error.issues[0]?.message ?? "Confira o endereço de entrega");
 }
 
 /**

@@ -24,7 +24,7 @@ import {
 import { OrderLossNotice } from "@/components/orders/order-loss-notice";
 import { ForwardSummary } from "./forward-steps/forward-summary";
 import { LabelStep } from "./forward-steps/label-step";
-import { hasSupplierItem } from "@/features/fulfillment/shopee-label-maker";
+import { SUPPLIER_MAKES_LABEL_MESSAGE } from "@/features/fulfillment/shopee-label-maker";
 import { ContinueButton, ForwardStepFrame, StepFooter } from "./forward-steps/step-frame";
 import { useForwardSteps } from "./forward-steps/use-forward-steps";
 import { LinkProductsPicker } from "./link-products/link-products-picker";
@@ -48,20 +48,6 @@ const STEP_QUESTIONS: Record<ForwardStepId, string> = {
   send: "Confira tudo antes de mandar.",
 };
 
-/** A supplier's Shopee order has no label to import here: the step only leads on. */
-const SUPPLIER_LABEL_QUESTION = "Siga para conferir o destinatário e o endereço.";
-
-function supplierMakesShopeeLabel(detail: Detail): boolean {
-  return detail.order.marketplace === "shopee" && hasSupplierItem(detail.items);
-}
-
-function stepQuestion(detail: Detail, step: ForwardStepId): string {
-  if (step === "label" && supplierMakesShopeeLabel(detail)) {
-    return SUPPLIER_LABEL_QUESTION;
-  }
-  return STEP_QUESTIONS[step];
-}
-
 /**
  * Forwarding an order, one step at a time: the label fills the recipient and the address, the
  * reseller checks each part, and the last step creates the supplier orders. A div, not a form:
@@ -83,7 +69,7 @@ export function ForwardForm({
       <ForwardStepFrame
         steps={state.steps}
         current={state.step}
-        question={stepQuestion(detail, state.step)}
+        question={STEP_QUESTIONS[state.step]}
         footer={<ForwardStepFooter detail={detail} state={state} />}
       >
         <StepContent detail={detail} state={state} onItemLinked={onItemLinked} />
@@ -107,10 +93,9 @@ function StepContent({
       <LabelStep
         orderId={detail.order.id}
         marketplace={marketplace}
-        addressFilled={addressReady(state.address) && recipientReady(state.address)}
+        addressFilled={addressReady(state.address, marketplace) && recipientReady(state.address)}
         lookupNote={state.lookupNote}
         onAddress={state.importAddress}
-        supplierMakesLabel={supplierMakesShopeeLabel(detail)}
       />
     );
   }
@@ -127,6 +112,7 @@ function StepContent({
         )}
         <AddressCheck
           address={state.address}
+          marketplace={marketplace}
           errors={state.errors}
           onChange={state.changeField}
           onCepAddress={state.applyCepAddress}
@@ -155,8 +141,10 @@ function ForwardStepFooter({ detail, state }: { detail: Detail; state: ForwardSt
   }
   const blockedHere = state.step === "items" && detailBlockers(detail).length > 0;
   // Before the label is read, importing it is the step's main button.
+  const marketplace = detail.order.marketplace;
   const labelStillMissing =
-    state.step === "label" && !(addressReady(state.address) && recipientReady(state.address));
+    state.step === "label" &&
+    !(addressReady(state.address, marketplace) && recipientReady(state.address));
   return (
     <StepFooter onBack={state.back}>
       {blockedHere ? null : (
@@ -250,6 +238,9 @@ function SendCheck({ detail, state }: { detail: Detail; state: ForwardState }) {
     <div className="space-y-4">
       <OrderLossNotice lossCents={detail.lossCents} />
       <ForwardSummary address={state.address} items={detail.items} onEdit={state.edit} />
+      {state.supplierMakesLabel ? (
+        <p className="text-sm text-muted-foreground">{SUPPLIER_MAKES_LABEL_MESSAGE}</p>
+      ) : null}
       <NotesField state={state} ownsItems={hasOwnItems(detail)} />
       <PreparationExplanation
         ownsItems={hasOwnItems(detail)}

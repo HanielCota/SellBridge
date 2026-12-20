@@ -3,6 +3,7 @@ import {
   type FulfillmentStatus,
   type OrderStatus,
 } from "@sellbridge/shared/schemas";
+import { isParcelComingBack } from "@sellbridge/shared/supplier-panel-orders";
 import type { StatusTone } from "@/components/data/tone-status";
 
 /** Same palette as the order status (`OrderStatusBadge`): a returned parcel has the same brown as its order. */
@@ -48,6 +49,25 @@ export function shipmentStatusLabel(
   catalogKind?: "seller" | "supplier",
 ) {
   return catalogKind === "seller" ? SELLER_FULFILLMENT_LABELS[status] : FULFILLMENT_LABELS[status];
+}
+
+/** Where a parcel that left goes once its sale is cancelled or returned. */
+export function comingBackLabel(catalogKind?: "seller" | "supplier"): string {
+  return catalogKind === "seller" ? "Volta para você" : "Volta para o fornecedor";
+}
+
+/**
+ * The parcel's status as the reseller and the team read it next to its order: a parcel that left
+ * before the sale was cancelled or returned is coming back, not on its way to the buyer.
+ */
+export function parcelStatusLabel(
+  orderStatus: string,
+  status: FulfillmentStatus,
+  catalogKind?: "seller" | "supplier",
+): string {
+  return isParcelComingBack(orderStatus, status)
+    ? comingBackLabel(catalogKind)
+    : shipmentStatusLabel(status, catalogKind);
 }
 
 /**
@@ -110,7 +130,7 @@ export function shipmentsSummary(
   return shipments
     .map((shipment) => {
       const who = shipment.catalogKind === "seller" ? "Seu envio" : shipment.supplierName;
-      return `${who}: ${shipmentStatusLabel(shipment.status, shipment.catalogKind)}`;
+      return `${who}: ${parcelStatusLabel(orderStatus, shipment.status, shipment.catalogKind)}`;
     })
     .join(" · ");
 }

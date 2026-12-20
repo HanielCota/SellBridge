@@ -1,6 +1,6 @@
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { storeConnections, suppliers, tenantProfile } from "../schema/index.ts";
+import { listingTargets, storeConnections, suppliers, tenantProfile } from "../schema/index.ts";
 import {
   createTestDatabase,
   createTestSupplierProduct,
@@ -299,6 +299,50 @@ describe("published products per store", () => {
       expect(inStoreA.products.items.map((product) => product.published)).toEqual([true]);
       expect(productIds(hiddenInStoreA)).toEqual([]);
       expect([...(listedStores.get(supplierX.productId) ?? [])]).toEqual([storeA]);
+    } finally {
+      await own.cleanup();
+    }
+  });
+
+  it("tells a publication the marketplace refused apart from one on sale", async () => {
+    const own = await createTestTenants(database, 1);
+    const [tenantId] = own.ids;
+    if (tenantId === undefined) throw new Error("tenant não criado");
+    try {
+      const storeA = await addStore(tenantId, `sc-r-${tenantId}`, supplierX.supplierId);
+      await createListingWithTargets(
+        database,
+        tenantId,
+        {
+          supplierProductId: supplierX.productId,
+          title: "Produto do fornecedor X",
+          description: "Descrição do produto do fornecedor X para o anúncio.",
+          priceCents: 2990,
+        },
+        [storeA],
+      );
+      const onItsWay = await listStoreCatalog(
+        database,
+        tenantId,
+        { storeId: storeA, filters: FILTERS },
+        PAGE,
+      );
+      await database
+        .update(listingTargets)
+        .set({ status: "error", errorReason: "Falta a unidade de medida do produto." })
+        .where(eq(listingTargets.tenantId, tenantId));
+
+      const refused = await listStoreCatalog(
+        database,
+        tenantId,
+        { storeId: storeA, filters: FILTERS },
+        PAGE,
+      );
+
+      expect(onItsWay.products.items.map((product) => product.publishRefused)).toEqual([false]);
+      expect(
+        refused.products.items.map((product) => [product.published, product.publishRefused]),
+      ).toEqual([[true, true]]);
     } finally {
       await own.cleanup();
     }

@@ -348,6 +348,28 @@ describe("saveSupplierPanelDraft", () => {
       "NOT_FOUND",
     );
   });
+
+  it("points a SKU held by a deleted product to Excluídos", async () => {
+    const removed = await saveAdminSupplierProduct(database, {
+      supplierId,
+      ...readyValues("REMOVED-SKU"),
+    });
+    await database
+      .update(supplierProducts)
+      .set({ active: false, removedAt: new Date("2026-12-18T12:00:00Z") })
+      .where(eq(supplierProducts.id, removed.id));
+
+    const error = await expectAppError(
+      saveSupplierPanelDraft(database, {
+        supplierId,
+        productId: randomUUID(),
+        values: readyValues("REMOVED-SKU"),
+      }),
+      "CONFLICT",
+    );
+
+    expect(error).toMatchObject({ message: expect.stringContaining("Excluídos") });
+  });
 });
 
 describe("review flow", () => {
