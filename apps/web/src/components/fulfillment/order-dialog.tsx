@@ -138,7 +138,6 @@ function useDueParcelIds(shipments: Detail["shipments"]): ReadonlySet<string> {
       .map((shipment) => shipment.id),
   );
 }
-/** Each supplier's parcel, with the reseller's own controls: the link, and re-forwarding. */
 /** The parcel as its panel shows it: whether the reseller still owes it and whether it comes back. */
 function parcelView(
   shipment: Detail["shipments"][number],
@@ -152,6 +151,7 @@ function parcelView(
   };
 }
 
+/** Each supplier's parcel, with the reseller's own controls: the link, and re-forwarding. */
 function ShipmentList({
   detail,
   blocked,
