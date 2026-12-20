@@ -9,11 +9,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { categories, supplierProducts, suppliers } from "../schema/index.ts";
 import { createTestDatabase } from "../testing/fixtures.ts";
-import {
-  deleteUnsoldProductModel,
-  publishProductModel,
-  saveProductModelDraft,
-} from "./product-model-drafts.ts";
+import { publishProductModel, saveProductModelDraft } from "./product-model-drafts.ts";
 import { getProductModel } from "./product-models.ts";
 import {
   listSupplierPanelProducts,
@@ -316,15 +312,18 @@ describe("publishProductModel", () => {
   });
 });
 
-describe("deleteUnsoldProductModel", () => {
-  it("deletes a model nobody listed or sold, with its combinations", async () => {
-    const prefix = randomUUID().slice(0, 8);
-    const { id: modelId } = await saveProductModelDraft(database, draft(prefix));
+describe("editing a removed grid", () => {
+  it("refuses an autosave after the grid has been removed", async () => {
+    const input = draft(randomUUID().slice(0, 8));
+    const { id, updatedAt } = await saveProductModelDraft(database, input);
+    await database
+      .update(supplierProducts)
+      .set({ active: false, removedAt: new Date() })
+      .where(eq(supplierProducts.modelId, id));
 
-    await deleteUnsoldProductModel(database, { supplierId, modelId });
-
-    expect(await getProductModel(database, { supplierId, modelId })).toBeNull();
-    expect(await rowOf(`${prefix}-P-38`)).toBeUndefined();
+    await expect(
+      saveProductModelDraft(database, { ...input, expectedUpdatedAt: updatedAt.toISOString() }),
+    ).rejects.toThrow("Esta grade foi excluída");
   });
 });
 

@@ -21,7 +21,17 @@ const imageSchema = z.object({
   image_info: z.object({ image_id: z.string().min(1) }),
 });
 
+/**
+ * A passing failure (the photo's site slow, busy or asking to wait) says nothing about the link;
+ * only a final one asks for a different photo link.
+ */
 function downloadError(position: number, retryable: boolean) {
+  if (retryable) {
+    return marketplaceError(
+      `Não foi possível baixar a foto ${position} agora: o site onde ela fica não respondeu. Tente de novo daqui a pouco.`,
+      { retryable },
+    );
+  }
   return marketplaceError(
     `Não foi possível baixar a foto ${position} para a Shopee. Use um link HTTPS público para uma imagem JPG, PNG ou WebP de até 10 MB.`,
     { retryable },

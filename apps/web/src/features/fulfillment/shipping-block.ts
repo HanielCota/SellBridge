@@ -1,5 +1,6 @@
 import type { PreparationHold } from "@sellbridge/shared/receiving-rules";
 import type { OrderStatus } from "@sellbridge/shared/schemas";
+import { isParcelComingBack } from "@sellbridge/shared/supplier-panel-orders";
 
 /** Unpaid, cancelled or returned orders: no parcel of theirs may move forward. */
 const UNSHIPPABLE_ORDER_STATUSES: ReadonlySet<string> = new Set<OrderStatus>([
@@ -16,30 +17,29 @@ export interface SaleStopNotice {
   description: string;
 }
 
-/** Parcels already with the carrier: a cancelled sale brings them back as a return. */
-const ON_THE_WAY_STATUSES: ReadonlySet<string> = new Set(["shipped", "not_delivered"]);
-
 /**
  * What the supplier reads when the sale stops its parcel: a cancelled sale is final (do not ship),
- * an unpaid or returned one is something to talk over with the reseller. A parcel that had already
- * left comes back as a return; one delivered or back is settled. Null when nothing stops it.
+ * an unpaid one is something to talk over with the reseller. A parcel that had already left comes
+ * back to the supplier when the sale is cancelled or returned. Null when nothing stops it.
  */
 export function saleStopNotice(
   orderStatus: string,
   parcelStatus: string,
   where: "panel" | "link" = "panel",
 ): SaleStopNotice | null {
-  if (orderStatus === "cancelled" && ON_THE_WAY_STATUSES.has(parcelStatus)) {
+  if (isParcelComingBack(orderStatus, parcelStatus)) {
     return {
-      title: "Venda cancelada depois do envio",
+      title:
+        orderStatus === "returned"
+          ? "Venda devolvida: o produto volta para você"
+          : "Venda cancelada depois do envio",
       description:
-        "O pacote já tinha saído. Ele volta para você como devolução: acompanhe pelo rastreio.",
+        "O pacote já tinha saído. O produto volta para você pela transportadora: quando chegar, confira se está tudo certo.",
     };
   }
-  if (
-    orderStatus === "cancelled" &&
-    (parcelStatus === "delivered" || parcelStatus === "returned")
-  ) {
+  // Delivered before a cancellation, or already brought back by the carrier: nothing left to stop.
+  const settled = parcelStatus === "delivered" || parcelStatus === "returned";
+  if ((orderStatus === "cancelled" || orderStatus === "returned") && settled) {
     return null;
   }
   if (orderStatus === "cancelled") {

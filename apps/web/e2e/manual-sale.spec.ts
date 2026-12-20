@@ -1,4 +1,3 @@
-import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { orders } from "@sellbridge/database/schema";
 import { formatCents } from "@sellbridge/shared/money";
@@ -8,7 +7,7 @@ import { forwardableProduct } from "./catalog-fixtures";
 import { e2eDatabase } from "./database";
 import {
   DEMO_USER,
-  goToForwardStep,
+  fillForwardAddress,
   gotoHydrated,
   labelContentMismatches,
   signIn,
@@ -17,7 +16,6 @@ import {
 
 const database = e2eDatabase();
 const externalOrderId = `SHOPEE-E2E-${Date.now()}`;
-const labelFile = fileURLToPath(new URL("./fixtures/shipping-label.pdf", import.meta.url));
 
 test.beforeEach(async ({ page }) => {
   await stubCepNotFound(page);
@@ -29,7 +27,7 @@ test.afterAll(async () => {
   await database.$client.end();
 });
 
-test("registers a Shopee sale by hand, reads its label and forwards it to the supplier", async ({
+test("registers a Shopee sale by hand and forwards it to the supplier without a label step", async ({
   page,
 }) => {
   const product = await forwardableProduct(database);
@@ -82,12 +80,18 @@ test("registers a Shopee sale by hand, reads its label and forwards it to the su
   await dialog.getByRole("button", { name: "Registrar venda", exact: true }).click();
 
   await expect(page).toHaveURL(/\/pedidos\/[0-9a-f-]{36}/);
-  await page.getByLabel("Arquivo da etiqueta de envio").setInputFiles(labelFile);
-  // Read in the browser: once the address is in, the label step's main button is "Continuar".
-  await expect(page.getByRole("button", { name: "Continuar", exact: true })).toBeVisible({
-    timeout: 60_000,
+  // The supplier issues a Shopee label in its own panel: the reseller types the address instead.
+  const forwardForm = page.locator("#forward-form");
+  await expect(forwardForm.getByText(/^Etapa 1 de 4$/)).toBeVisible();
+  await expect(forwardForm.getByRole("heading", { name: "Etiqueta", exact: true })).toHaveCount(0);
+  await fillForwardAddress(page.locator("body"), {
+    Destinatário: "Maria da Silva",
+    CEP: "01310-100",
+    Rua: "Avenida Paulista",
+    Número: "1000",
+    Cidade: "São Paulo",
+    Estado: "SP",
   });
-  await goToForwardStep(page.locator("body"), "Envio");
   await expect(page.locator("#forward-form").getByText("CEP 01310-100")).toBeVisible();
   await page.getByRole("button", { name: "Enviar pedido ao fornecedor" }).click();
   await expect(page.getByLabel("Link do fornecedor").first()).toBeVisible();

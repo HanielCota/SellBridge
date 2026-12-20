@@ -1,5 +1,5 @@
 import { BOX_INVOICE_KINDS } from "@sellbridge/shared/supplier-invoice";
-import { and, desc, eq, gte, inArray } from "drizzle-orm";
+import { and, desc, eq, gte, inArray, notInArray } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import { orders, orderShipments, shipmentInvoices, suppliers } from "../schema/index.ts";
 
@@ -68,7 +68,10 @@ export async function invoiceIssuedEvents(
   );
 }
 
-/** Orders the buyer received lately; the reviews still wait in their own entry. */
+/**
+ * Orders the buyer received lately; the reviews still wait in their own entry. A sale returned or
+ * cancelled since has its own entry instead (`saleUndoneEvents`).
+ */
 export async function orderDeliveredEvents(
   database: Database,
   query: OrderNewsQuery,
@@ -80,7 +83,13 @@ export async function orderDeliveredEvents(
       externalOrderId: orders.externalOrderId,
     })
     .from(orders)
-    .where(and(eq(orders.tenantId, query.tenantId), gte(orders.deliveredAt, query.since)))
+    .where(
+      and(
+        eq(orders.tenantId, query.tenantId),
+        gte(orders.deliveredAt, query.since),
+        notInArray(orders.status, ["cancelled", "returned"]),
+      ),
+    )
     .orderBy(desc(orders.deliveredAt))
     .limit(query.limit);
   return rows.flatMap(({ deliveredAt, ...row }) =>

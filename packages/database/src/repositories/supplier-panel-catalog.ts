@@ -64,9 +64,8 @@ export interface PanelListGrid {
   readonly stock: number;
 }
 
-/** A row of the panel list: `deletable` while no reseller ever published or sold it. */
+/** A row of the panel list. */
 export interface SupplierPanelListProduct extends SupplierPanelProduct {
-  deletable: boolean;
   /** Set on the row that stands for a whole grid; null for a product of its own. */
   grid: PanelListGrid | null;
 }
@@ -264,12 +263,6 @@ const SORT_COLUMNS: Readonly<Record<CatalogSortColumn, AnyColumn | SQL>> = {
   updatedAt: supplierProducts.updatedAt,
 };
 
-/**
- * The delete button's promise: a grid row only offers it when no combination was ever listed or
- * sold, as `deleteUnsoldProductModel` requires.
- */
-const deletableRow = sql<boolean>`case when ${supplierProducts.modelId} is null then ${neverListedNorSold} else not exists (select 1 from ${supplierProducts} ${gridCombination} where ${gridCombination.modelId} = ${supplierProducts.modelId} and not (${neverListedNorSoldById(gridCombination.id)})) end`;
-
 function gridOf(row: {
   product: { modelId: string | null };
   gridTitle: string | null;
@@ -305,7 +298,7 @@ export async function listSupplierPanelProducts(
   const order = input.direction === "asc" ? asc : desc;
   const [rows, counts, missingFiscalCount] = await Promise.all([
     database
-      .select({ ...panelProductColumns, ...gridSummaryColumns, deletable: deletableRow })
+      .select({ ...panelProductColumns, ...gridSummaryColumns })
       .from(supplierProducts)
       .leftJoin(categories, eq(categories.id, supplierProducts.categoryId))
       .where(and(condition, onceForItsGrid(input, fiscalFallback)))
@@ -324,7 +317,6 @@ export async function listSupplierPanelProducts(
     ...toPaginated(
       rows.map((row): SupplierPanelListProduct => ({
         ...withPanelCompleteness(row, fiscalFallback),
-        deletable: row.deletable,
         grid: gridOf(row),
       })),
       counts[input.status],

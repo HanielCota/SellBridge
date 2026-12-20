@@ -4,7 +4,7 @@ import {
   type FulfillmentStatus,
   type StaffShipmentGroup,
 } from "@sellbridge/shared/schemas";
-import { and, count, desc, eq, ilike, inArray, lt, or, sql, type SQL } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, lt, not, or, sql, type SQL } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import {
   orders,
@@ -20,16 +20,23 @@ import {
   shipmentTimingColumns,
   withShipmentDelay,
 } from "./shipment-timing.ts";
+import { parcelComingBack } from "./notification-undone-sale-events.ts";
 import { containsPattern } from "./sql/search-pattern.ts";
 
 /** Still with the supplier (or the reseller's own stock): what can miss the dispatch deadline. */
 const BEFORE_DISPATCH: readonly FulfillmentStatus[] = ["forwarded", "accepted", "picking", "ready"];
 const DELIVERY_PROBLEMS: readonly FulfillmentStatus[] = ["not_delivered", "returned"];
 
+const notComingBack = not(parcelComingBack ?? sql`false`);
+
 function groupCondition(group: StaffShipmentGroup, now: Date): SQL | undefined {
   if (group === "late") {
     return or(
-      and(eq(orderShipments.status, "shipped"), lt(orderShipments.estimatedDeliveryAt, now)),
+      and(
+        eq(orderShipments.status, "shipped"),
+        lt(orderShipments.estimatedDeliveryAt, now),
+        notComingBack,
+      ),
       and(
         inArray(orderShipments.status, [...BEFORE_DISPATCH]),
         // Missed as `dispatchLateSince` reads it. A raw SQL date has no column type to encode the
@@ -39,13 +46,13 @@ function groupCondition(group: StaffShipmentGroup, now: Date): SQL | undefined {
     );
   }
   if (group === "problem") {
-    return inArray(orderShipments.status, [...DELIVERY_PROBLEMS]);
+    return or(inArray(orderShipments.status, [...DELIVERY_PROBLEMS]), parcelComingBack);
   }
   if (group === "transit") {
-    return eq(orderShipments.status, "shipped");
+    return and(eq(orderShipments.status, "shipped"), notComingBack);
   }
   if (group === "delivered") {
-    return eq(orderShipments.status, "delivered");
+    return and(eq(orderShipments.status, "delivered"), notComingBack);
   }
   return undefined;
 }
@@ -72,6 +79,7 @@ const staffShipmentColumns = {
   shipmentId: orderShipments.id,
   orderId: orders.id,
   externalOrderId: orders.externalOrderId,
+  orderStatus: orders.status,
   marketplace: storeConnections.marketplace,
   sellerName: organization.name,
   supplierName: suppliers.name,
@@ -156,6 +164,7 @@ export async function countParcelAlerts(
     .select({ value: count() })
     .from(orderShipments)
     .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
+    .innerJoin(orders, eq(orders.id, orderShipments.orderId))
     .where(and(owner, alerts));
   return row?.value ?? 0;
 }
@@ -172,6 +181,7 @@ export async function countStaffShipmentsByGroup(
         .from(orderShipments)
         // The posting date from the cutoff reads the supplier's kind.
         .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
+        .innerJoin(orders, eq(orders.id, orderShipments.orderId))
         .where(groupCondition(group, now));
       return [group, row?.value ?? 0] as const;
     }),
