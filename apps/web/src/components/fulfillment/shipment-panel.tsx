@@ -1,3 +1,4 @@
+import { printsShipmentDocuments } from "@/features/fulfillment/shipment-prints";
 import {
   PREPARATION_HOLD_LABELS,
   SUPPLIER_HOLD_LABELS,
@@ -167,7 +168,7 @@ function ShipmentToolbar({
     // On the narrowest phones a long label wraps inside its button instead of overflowing.
     <div className="flex flex-wrap gap-2 [&>*]:h-auto [&>*]:min-h-9 [&>*]:max-w-full [&>*]:py-1.5 [&>*]:whitespace-normal">
       {/* Both documents carry the buyer's address, which a finished supplier link no longer has. */}
-      {shipment.address ? (
+      {shipment.address && printsShipmentDocuments(operator, shipment.catalogKind) ? (
         <>
           <ShipmentActionHint action="printLabel" operator={operator}>
             <Button

@@ -12,7 +12,6 @@ import { Icon } from "@/components/icons/icon";
 import { LABEL_MARKETPLACE_SUBJECTS, nextLabelWait } from "@/features/fulfillment/label-wait";
 import { labelAddressOutcome } from "@/features/fulfillment/label-address-outcome";
 import { LabelImportButton } from "../label-import";
-import { SUPPLIER_MAKES_LABEL_MESSAGE } from "@/features/fulfillment/shopee-label-maker";
 
 const FETCH_LABELS: Record<LabelMarketplace, string> = {
   shopee: "Importar etiqueta da Shopee",
@@ -43,15 +42,12 @@ export function LabelStep({
   addressFilled,
   lookupNote,
   onAddress,
-  supplierMakesLabel = false,
 }: {
   orderId: string;
   marketplace: LabelMarketplace;
   addressFilled: boolean;
   lookupNote: string | null;
   onAddress: (address: LabelAddress) => void;
-  /** A supplier ships this Shopee order: the label is issued in its panel, not here. */
-  supplierMakesLabel?: boolean;
 }) {
   const withProfile = useTabProfileLink();
   const labelUrl = withProfile(`/api/pedidos/${orderId}/etiqueta`);
@@ -67,22 +63,19 @@ export function LabelStep({
       <LabelStepNotes
         addressFilled={addressFilled}
         lookupNote={lookupNote}
-        supplierMakesLabel={supplierMakesLabel}
         shopeeWarningId={marketplace === "shopee" ? hintId : null}
       />
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-        {supplierMakesLabel ? null : (
-          <Button
-            type="button"
-            variant={addressFilled ? "outline" : "default"}
-            className="h-auto min-h-11 w-full py-2 text-balance whitespace-normal sm:w-auto"
-            disabled={fetchLabel.isPending}
-            aria-describedby={marketplace === "shopee" ? hintId : undefined}
-            onClick={startFetch}
-          >
-            {fetchLabel.isPending ? "Importando a etiqueta…" : FETCH_LABELS[marketplace]}
-          </Button>
-        )}
+        <Button
+          type="button"
+          variant={addressFilled ? "outline" : "default"}
+          className="h-auto min-h-11 w-full py-2 text-balance whitespace-normal sm:w-auto"
+          disabled={fetchLabel.isPending}
+          aria-describedby={marketplace === "shopee" ? hintId : undefined}
+          onClick={startFetch}
+        >
+          {fetchLabel.isPending ? "Importando a etiqueta…" : FETCH_LABELS[marketplace]}
+        </Button>
         <LabelImportButton label="Já tenho a etiqueta: enviar arquivo" onAddress={onAddress} />
       </div>
       <LabelOutcomeNote
@@ -99,30 +92,22 @@ export function LabelStep({
 function LabelStepNotes({
   addressFilled,
   lookupNote,
-  supplierMakesLabel,
   shopeeWarningId,
 }: {
   addressFilled: boolean;
   lookupNote: string | null;
-  supplierMakesLabel: boolean;
   shopeeWarningId: string | null;
 }) {
   return (
     <>
       {addressFilled ? (
         <p className="rounded-2xl bg-muted p-3 text-sm">
-          {supplierMakesLabel
-            ? "O endereço já está preenchido. Confira nas próximas etapas."
-            : "O endereço já está preenchido. Confira nas próximas etapas ou importe a etiqueta para imprimir."}
+          O endereço já está preenchido. Confira nas próximas etapas ou importe a etiqueta para
+          imprimir.
         </p>
       ) : null}
       {lookupNote === null ? null : <p className="text-sm text-muted-foreground">{lookupNote}</p>}
-      {supplierMakesLabel ? (
-        <p className="rounded-2xl bg-muted p-3 text-sm">{SUPPLIER_MAKES_LABEL_MESSAGE}</p>
-      ) : null}
-      {shopeeWarningId === null || supplierMakesLabel ? null : (
-        <ShopeeLabelWarning id={shopeeWarningId} />
-      )}
+      {shopeeWarningId === null ? null : <ShopeeLabelWarning id={shopeeWarningId} />}
     </>
   );
 }
