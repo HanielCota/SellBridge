@@ -193,6 +193,7 @@ export * from "./listing-ai.ts";
 export * from "./listing-ai-drafts.ts";
 export * from "./marketplace-health.ts";
 export * from "./out-of-stock-cancellation.ts";
+export * from "./out-of-stock-stock.ts";
 export * from "./supplier-auto-accept.ts";
 export * from "./partner-webhooks.ts";
 export * from "./partner-shopee-connections.ts";

@@ -18,3 +18,24 @@ export function isMarkedOutOfStock(events: readonly HistoryEntry[]): boolean {
     .at(0);
   return newest?.note === SUPPLIER_OUT_OF_STOCK_NOTE;
 }
+
+/** What the "Sem estoque" toast says, from the products the mark zeroed. */
+export function outOfStockMarkedMessage(
+  zeroed: readonly { title: string; followsErp: boolean }[],
+): { title: string; description?: string } {
+  if (zeroed.length === 0) {
+    return { title: "Avisamos o revendedor que o item está sem estoque." };
+  }
+  const title =
+    zeroed.length === 1
+      ? "Paramos as vendas do produto e avisamos o revendedor."
+      : `Paramos as vendas de ${zeroed.length} produtos e avisamos o revendedor.`;
+  if (!zeroed.some((product) => product.followsErp)) {
+    return { title };
+  }
+  return {
+    title,
+    description:
+      "O estoque deste produto vem do Bling: zere lá também, senão ele volta a vender na próxima leitura.",
+  };
+}

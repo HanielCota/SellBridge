@@ -320,6 +320,7 @@ function StockMark({
         shipmentId={shipmentId}
         status={shipment.status}
         marked={isMarkedOutOfStock(shipment.events)}
+        items={shipment.items}
       />
     );
   }

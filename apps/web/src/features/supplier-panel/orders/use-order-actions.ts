@@ -11,8 +11,10 @@ import { toast } from "sonner";
 import { errorMessage } from "@/lib/errors";
 import {
   acceptSupplierShipmentsFn,
+  markSupplierParcelOutOfStockFn,
   printSupplierLabelsFn,
   retrySupplierInvoiceFn,
+  undoSupplierParcelOutOfStockFn,
   updateSupplierPanelShipmentFn,
 } from "./orders.functions";
 import { attentionCountsQueryOptions } from "@/features/navigation/navigation.queries";
@@ -49,6 +51,39 @@ export function useSupplierShipmentUpdate(supplierId: string) {
   return async (update: ShipmentUpdateInput) => {
     await updateSupplierPanelShipmentFn({ data: { supplierId, update } });
     await refresh();
+  };
+}
+
+/** The products the "Sem estoque" mark zeroed, as the undo sends them back. */
+export type ZeroedProducts = Awaited<ReturnType<typeof markSupplierParcelOutOfStockFn>>;
+
+/** The supplier's "Sem estoque" and its undo: the parcel's mark and the products' counts. */
+export function useOutOfStockMark(supplierId: string) {
+  const refresh = useRefreshOrders(supplierId);
+  return {
+    mark: async (input: {
+      shipmentId: string;
+      status: FulfillmentStatus;
+      orderItemIds: string[];
+    }) => {
+      const zeroed = await markSupplierParcelOutOfStockFn({ data: { supplierId, ...input } });
+      await refresh();
+      return zeroed;
+    },
+    undo: async (input: {
+      shipmentId: string;
+      status: FulfillmentStatus;
+      zeroed: ZeroedProducts;
+    }) => {
+      const products = input.zeroed.map((product) => ({
+        productId: product.productId,
+        previousStock: product.previousStock,
+      }));
+      await undoSupplierParcelOutOfStockFn({
+        data: { supplierId, shipmentId: input.shipmentId, status: input.status, products },
+      });
+      await refresh();
+    },
   };
 }
 
