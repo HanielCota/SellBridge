@@ -224,7 +224,21 @@ describe("order next step", () => {
     expect(step.tone).toBe("problem");
     expect(step.title).toBe("Sem estoque no fornecedor");
     expect(step.detail).toMatch(/^BH Beauty avisou que não tem o item agora\. Espere:/);
-    expect(step.detail).toContain("cancelamos o envio e avisamos você");
+    expect(step.detail).toMatch(
+      /cancelamos o envio e você só precisa cancelar a venda no Mercado Livre\.$/,
+    );
+  });
+
+  it("names Shopee as where to cancel an out-of-stock Shopee sale", () => {
+    const accepted: NextStepShipment = {
+      ...parcel,
+      status: "accepted",
+      events: [markedOutOfStock],
+    };
+
+    const step = orderNextStep(input({ marketplace: "shopee", shipments: [accepted] }));
+
+    expect(step.detail).toMatch(/cancelar a venda na Shopee\.$/);
   });
 
   it("goes back to preparing once the supplier says the item arrived", () => {

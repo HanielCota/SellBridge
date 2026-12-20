@@ -250,6 +250,18 @@ function parcelStep(
   };
 }
 
+/** "no Mercado Livre", "na Shopee": where the reseller cancels the sale, as the sentence reads it. */
+const SALE_PLACES: ReadonlyMap<string, string> = new Map([
+  ["mercado_livre", "no Mercado Livre"],
+  ["shopee", "na Shopee"],
+  ["tiktok_shop", "no TikTok Shop"],
+]);
+
+function salePlace(marketplace: string | null): string {
+  const place = marketplace === null ? undefined : SALE_PLACES.get(marketplace);
+  return place === undefined ? "" : ` ${place}`;
+}
+
 /**
  * The supplier said it has no item for a parcel still in its hands: the reseller reads why and
  * what happens next at the top, before a payment or a wait (Guilherme, 08/12/2026).
@@ -275,7 +287,7 @@ function outOfStock(input: NextStepInput): OrderNextStep | null {
   return {
     tone: "problem",
     title: "Sem estoque no fornecedor",
-    detail: `${reason} Espere: quando o item chegar, o pedido segue sozinho. Se o prazo de postagem${until} acabar sem o item, cancelamos o envio e avisamos você do que fazer.`,
+    detail: `${reason} Espere: quando o item chegar, o pedido segue sozinho. Se o prazo de postagem${until} acabar sem o item, cancelamos o envio e você só precisa cancelar a venda${salePlace(input.marketplace)}.`,
     action: null,
   };
 }
