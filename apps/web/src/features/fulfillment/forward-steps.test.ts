@@ -9,6 +9,7 @@ import {
   nextForwardStep,
   previousForwardStep,
   recipientReady,
+  shownForwardSteps,
 } from "./forward-steps";
 
 const COMPLETE: DeliveryAddress = {
@@ -110,5 +111,40 @@ describe("addressLines", () => {
     const partial = { ...COMPLETE, complement: "", neighborhood: "", postalCode: "" };
 
     expect(addressLines(partial)).toEqual(["Avenida Paulista, 1000", "São Paulo/SP"]);
+  });
+});
+
+describe("shownForwardSteps", () => {
+  it("skips the label step when the supplier issues the Shopee label", () => {
+    const steps = shownForwardSteps(forwardSteps("shopee"), true);
+
+    expect(steps).toEqual(["recipient", "address", "items", "send"]);
+    expect(initialForwardStep(steps, COMPLETE)).toBe("recipient");
+  });
+
+  it("keeps the label step when the reseller issues the label", () => {
+    expect(shownForwardSteps(forwardSteps("shopee"), false)[0]).toBe("label");
+  });
+
+  it("drops the label after the products step when a supplier item gets linked", () => {
+    expect(shownForwardSteps(forwardSteps("shopee", true), true)).toEqual([
+      "items",
+      "recipient",
+      "address",
+      "send",
+    ]);
+  });
+});
+
+describe("address without a district", () => {
+  const pickupPoint: DeliveryAddress = { ...COMPLETE, neighborhood: "" };
+
+  it("lets a Shopee order go on without a district", () => {
+    expect(addressReady(pickupPoint, "shopee")).toBe(true);
+    expect(initialForwardStep(forwardSteps("shopee"), pickupPoint, "shopee")).toBe("recipient");
+  });
+
+  it("still asks for the district on other orders", () => {
+    expect(addressReady(pickupPoint, "mercado_livre")).toBe(false);
   });
 });

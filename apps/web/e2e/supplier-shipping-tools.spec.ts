@@ -17,7 +17,6 @@ import { giveTestBrand, supplierAccounts } from "./supplier-accounts";
 const database = e2eDatabase();
 const accounts = supplierAccounts(database);
 const BUYER = `Paula Conferência ${randomUUID().slice(0, 6)}`;
-const TRACKING = `MEL${randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase()}BR`;
 const orderIds: string[] = [];
 
 test.afterAll(async () => {
@@ -29,8 +28,12 @@ test.afterAll(async () => {
   await database.$client.end();
 });
 
+function trackingCode(): string {
+  return `MEL${randomUUID().replaceAll("-", "").slice(0, 10).toUpperCase()}BR`;
+}
+
 /** An accepted sale of the demo reseller: 2 pieces at R$ 40 for the supplier, with its tracking. */
-async function acceptedSale(supplierId: string, productId: string) {
+async function acceptedSale(supplierId: string, productId: string, tracking: string) {
   const [tenant] = await database
     .select()
     .from(organization)
@@ -74,7 +77,7 @@ async function acceptedSale(supplierId: string, productId: string) {
     supplierId,
     status: "accepted",
     carrier: "Mercado Envios",
-    trackingCode: TRACKING,
+    trackingCode: tracking,
     address: {
       recipient: BUYER,
       street: "Rua das Flores",
@@ -107,7 +110,7 @@ test("o fornecedor acha o pedido pelo cliente, vê o que recebe e confere com o 
     })
     .returning({ id: supplierProducts.id });
   if (!product) throw new Error("Product missing");
-  const { order, reseller } = await acceptedSale(supplierId, product.id);
+  const { order, reseller } = await acceptedSale(supplierId, product.id, trackingCode());
 
   await gotoHydrated(page, `/fornecedor/painel/pedidos?query=${encodeURIComponent(BUYER)}`);
   const row = page
@@ -128,14 +131,17 @@ test("o fornecedor acha o pedido pelo cliente, vê o que recebe e confere com o 
   await field.fill(order.externalOrderId.toLowerCase());
   await field.press("Enter");
   const log = page.getByRole("list", { name: "Pacotes lidos" });
-  await expect(log).toContainText(`Pedido ${order.externalOrderId}: Pronto para envio.`);
+  // The reader opens on marking as shipped: the first read sends the parcel, no tab to change.
+  await expect(log).toContainText(`Pedido ${order.externalOrderId}: Enviado.`);
   await expect(log.getByText(reseller, { exact: true })).toBeVisible();
   await expect(log.getByText(BUYER, { exact: true })).toBeVisible();
   await expect(log.getByText(/Vestido conferência/)).toBeVisible();
 
-  await page.getByText("Despacho", { exact: true }).click();
+  const tracking = trackingCode();
+  const second = await acceptedSale(supplierId, product.id, tracking);
+  await page.getByRole("button", { name: "Só separar" }).click();
   // The reader may type the code with spaces or dashes; it still finds the parcel.
-  await field.fill(`${TRACKING.slice(0, 5)}-${TRACKING.slice(5)}`);
+  await field.fill(`${tracking.slice(0, 5)}-${tracking.slice(5)}`);
   await field.press("Enter");
-  await expect(log).toContainText(`Pedido ${order.externalOrderId}: Enviado.`);
+  await expect(log).toContainText(`Pedido ${second.order.externalOrderId}: Pronto para envio.`);
 });

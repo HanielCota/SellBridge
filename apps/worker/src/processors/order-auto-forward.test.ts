@@ -172,16 +172,29 @@ describe("order auto-forward", () => {
     expect(sendEmail).toHaveBeenCalledTimes(1);
   });
 
-  it("leaves a Shopee order with the reseller when the address sent has no district", async () => {
+  it("forwards a Shopee pickup-point order whose address came without a district", async () => {
+    const pickupPoint = { ...address, neighborhood: "" };
     const order = await paidOrder({
       storeConnectionId: shopeeStoreId,
-      shippingAddressEnc: sealShippingAddress(cipher, { ...address, neighborhood: "" }),
+      shippingAddressEnc: sealShippingAddress(cipher, pickupPoint),
+    });
+
+    const outcome = await processor()(job(order.id));
+
+    expect(outcome).toBe("forwarded");
+    const [shipment] = await shipmentsOf(order.id);
+    expect(shipment?.address).toEqual(pickupPoint);
+  });
+
+  it("leaves a Shopee order with the reseller when the address sent has no street", async () => {
+    const order = await paidOrder({
+      storeConnectionId: shopeeStoreId,
+      shippingAddressEnc: sealShippingAddress(cipher, { ...address, street: "" }),
     });
 
     const outcome = await processor()(job(order.id));
 
     expect(outcome).toBe("no_address");
-    expect(readAddress).not.toHaveBeenCalled();
     expect(await shipmentsOf(order.id)).toEqual([]);
     expect(sendEmail).not.toHaveBeenCalled();
   });

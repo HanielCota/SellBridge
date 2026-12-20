@@ -11,6 +11,7 @@ import {
   newTicketContent,
   orderDeliveredContent,
   orderMessageContent,
+  saleUndoneContent,
   salePaidContent,
   shipmentLateContent,
   shipmentProblemContent,
@@ -208,5 +209,25 @@ describe("order message notice", () => {
     });
 
     expect(content.subject).toBe("Nova mensagem no pedido #2000001");
+  });
+});
+
+describe("saleUndoneContent", () => {
+  const returned = { orderId: "order-1", externalOrderId: "SIM-05", undo: "returned" } as const;
+
+  it("tells the supplier the product comes back and to check it", () => {
+    const content = saleUndoneContent({ ...returned, recipient: "supplier" });
+
+    expect(content.heading).toBe("O produto volta para você");
+    expect(content.paragraphs.join(" ")).toContain("confira se está tudo certo");
+    expect(notificationContentSchema.safeParse(content).success).toBe(true);
+  });
+
+  it("tells the reseller the sale was undone and she has nothing to do", () => {
+    const content = saleUndoneContent({ ...returned, recipient: "reseller" });
+
+    expect(content.subject).toBe("Venda devolvida: pedido SIM-05");
+    expect(content.paragraphs.join(" ")).toContain("você não precisa fazer nada");
+    expect(content.actionPath).toBe("/pedidos/order-1");
   });
 });

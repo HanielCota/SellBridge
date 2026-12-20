@@ -46,7 +46,7 @@ import {
  * Facts older than this are history the sync is catching up on (a new store's past sales), not
  * news: nobody wants 400 "venda paga" e-mails after connecting a store.
  */
-const NEWS_WINDOW_MILLISECONDS = 24 * 60 * 60 * 1000;
+export const NEWS_WINDOW_MILLISECONDS = 24 * 60 * 60 * 1000;
 
 export interface WorkspaceNotice {
   tenantId: string;

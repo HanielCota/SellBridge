@@ -78,21 +78,25 @@ export function RecipientField({
  */
 export function AddressCheck({
   address,
+  marketplace,
   errors,
   onChange,
   onCepAddress,
 }: {
   address: DeliveryAddress;
+  /** A Shopee order may go without a district: its field says so. */
+  marketplace: string | null;
   errors: ForwardErrors;
   onChange: AddressChange;
   onCepAddress: (address: CepAddress) => void;
 }) {
-  const [editing, setEditing] = useState(() => !addressReady(address));
+  const [editing, setEditing] = useState(() => !addressReady(address, marketplace));
   const hasErrors = ADDRESS_KEYS.some((key) => errors[key] !== undefined);
   if (editing || hasErrors) {
     return (
       <AddressFields
         address={address}
+        neighborhoodOptional={marketplace === "shopee"}
         errors={errors}
         onChange={onChange}
         onCepAddress={onCepAddress}
@@ -122,11 +126,13 @@ export function AddressCheck({
 
 function AddressFields({
   address,
+  neighborhoodOptional,
   errors,
   onChange,
   onCepAddress,
 }: {
   address: DeliveryAddress;
+  neighborhoodOptional: boolean;
   errors: ForwardErrors;
   onChange: AddressChange;
   onCepAddress: (address: CepAddress) => void;
@@ -146,7 +152,11 @@ function AddressFields({
           <Field
             key={key}
             id={`${FORWARD_FIELD_ID_PREFIX}${key}`}
-            label={ADDRESS_LABELS[key]}
+            label={
+              key === "neighborhood" && neighborhoodOptional
+                ? "Bairro (opcional)"
+                : ADDRESS_LABELS[key]
+            }
             autoComplete="off"
             {...ADDRESS_INPUTS[key]}
             value={address[key]}

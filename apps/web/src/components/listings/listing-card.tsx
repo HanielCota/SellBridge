@@ -1,4 +1,10 @@
-import { CheckCircleIcon, LetterIcon, PenIcon, RestartIcon } from "@/components/icons/solar";
+import {
+  CheckCircleIcon,
+  LetterIcon,
+  PenIcon,
+  RestartIcon,
+  TrashBinTrashIcon,
+} from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
@@ -36,6 +42,7 @@ import { EditPriceDialog } from "./edit-price-dialog";
 import { EditTitleDialog } from "./edit-title-dialog";
 import { needsShopeeAnswers, ShopeeAnswersButton } from "./shopee-answers-dialog";
 import { needsShopeeCategory, ShopeeCategoryButton } from "./shopee-category-dialog";
+import { DeleteListingsDialog } from "./delete-listings-dialog";
 import { FailedNotice } from "./failed-notice";
 import { ListingMenu } from "./listing-actions";
 import { ListingLinkButton } from "./listing-link-button";
@@ -134,6 +141,37 @@ function RetryButton({ listingId, className }: { listingId: string; className?: 
   );
 }
 
+/** Opens the same confirmation as "Excluir publicação" in the card menu. */
+function DeletePublicationButton({
+  row,
+  className,
+}: {
+  row: ListingOverviewRow;
+  className?: string;
+}) {
+  const [isDeleting, setIsDeleting] = useState(false);
+  return (
+    <>
+      <Button
+        type="button"
+        variant="destructive"
+        size="sm"
+        className={cn(NARROW_CARD_BUTTON, className)}
+        onClick={() => setIsDeleting(true)}
+      >
+        <Icon
+          icon={TrashBinTrashIcon}
+          weight="bold"
+          className={NARROW_CARD_ICON}
+          aria-hidden="true"
+        />
+        Excluir publicação
+      </Button>
+      <DeleteListingsDialog open={isDeleting} onOpenChange={setIsDeleting} listings={[row]} />
+    </>
+  );
+}
+
 function NotifySupplierButton({ listingId, className }: { listingId: string; className?: string }) {
   const notify = useNotifySupplier();
   return (
@@ -187,6 +225,9 @@ function FailedActions({
     return <ShopeeAnswersButton listing={row} className={cn(NARROW_CARD_BUTTON, noticeButton)} />;
   }
   const fix = failedListingFix(row);
+  if (fix.kind === "delete") {
+    return <DeletePublicationButton row={row} className={noticeButton} />;
+  }
   if (fix.kind === "retry") {
     return <RetryButton listingId={row.listingId} className={noticeButton} />;
   }

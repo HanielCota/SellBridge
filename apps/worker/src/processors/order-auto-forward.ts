@@ -13,7 +13,7 @@ import { isAppError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import type { SendEmail } from "@sellbridge/shared/mailer";
 import { autoForwardJobSchema } from "@sellbridge/shared/queues";
-import { type DeliveryAddress, deliveryAddressSchema } from "@sellbridge/shared/schemas";
+import { type DeliveryAddress, deliveryAddressSchemaFor } from "@sellbridge/shared/schemas";
 import { emailSupplierLinks } from "@sellbridge/shared/supplier-order-email";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
 import type { JobContext } from "../lib/job-context.ts";
@@ -38,9 +38,9 @@ export type AutoForwardOutcome =
   "forwarded" | "disabled" | "not_eligible" | "no_address" | "gave_up";
 
 /**
- * The address Shopee sent with the sale, when it is
- * complete enough for the supplier: the same check as the reseller's forward form. A partial one
- * (no district, say) leaves the order with the reseller.
+ * The address Shopee sent with the sale, when it is complete enough for the supplier: the same
+ * check as the reseller's forward form. A missing district does not stop it (pickup points have
+ * none); a missing street or CEP leaves the order with the reseller.
  */
 function storedShopeeAddress(
   dependencies: AutoForwardDependencies,
@@ -53,7 +53,7 @@ function storedShopeeAddress(
   if (opened === null) {
     return null;
   }
-  const parsed = deliveryAddressSchema.safeParse(opened);
+  const parsed = deliveryAddressSchemaFor("shopee").safeParse(opened);
   return parsed.success ? parsed.data : null;
 }
 

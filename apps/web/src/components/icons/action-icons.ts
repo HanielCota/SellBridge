@@ -300,6 +300,7 @@ export const TERM_HINTS = {
   supplierReceivable: "Seu preço vezes as unidades vendidas, antes dos 4% do SellBridge",
   supplierAverageOrder: "Valor vendido, em média, por pedido no período",
   published: "Este produto já está à venda em uma das suas lojas",
+  publishRefused: "O site de vendas recusou sua publicação. O motivo está em Publicações",
   scoreLevel: "Nota de 0 a 100, pelas avaliações de quem já vendeu os produtos",
   highlightedSupplier: "Nota 90 ou mais, média de 4,7 estrelas ou mais e pelo menos 30 pedidos",
   newSupplier: "Tem menos de 10 avaliações; a nota aparece depois",
