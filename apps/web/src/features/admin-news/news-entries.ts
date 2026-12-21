@@ -9,8 +9,32 @@ function isRealDay(value: string): boolean {
   return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value);
 }
 
+/** Who a change matters to; "all" is for changes everyone sees. */
+export const NEWS_AUDIENCES = ["reseller", "supplier", "team", "all"] as const;
+export const newsAudienceSchema = z.enum(NEWS_AUDIENCES);
+export type NewsAudience = z.infer<typeof newsAudienceSchema>;
+
+export const NEWS_AUDIENCE_LABELS: Readonly<Record<NewsAudience, string>> = {
+  reseller: "Revendedor",
+  supplier: "Fornecedor",
+  team: "Equipe",
+  all: "Todos",
+};
+
+/** The page filter: one audience, or everything (no filter). */
+export const NEWS_FILTERS = ["reseller", "supplier", "team"] as const;
+export const newsFilterSchema = z.enum(NEWS_FILTERS);
+export type NewsFilter = z.infer<typeof newsFilterSchema>;
+
+/** Reads the page filter from the URL; anything unknown (an old or edited link) means no filter. */
+export function parseNewsFilter(value: unknown): NewsFilter | undefined {
+  const result = newsFilterSchema.safeParse(value);
+  return result.success ? result.data : undefined;
+}
+
 export const newsEntrySchema = z.strictObject({
   date: isoDateSchema.refine(isRealDay, "Data que não existe no calendário"),
+  audience: newsAudienceSchema.default("all"),
   text: freeText()
     .trim()
     .min(1, "Texto vazio")
@@ -51,19 +75,30 @@ export function parseNewsEntries(files: Readonly<Record<string, unknown>>): News
 
 export interface NewsDay {
   readonly date: string;
-  readonly texts: readonly string[];
+  readonly entries: readonly NewsEntry[];
+}
+
+/** Keeps the entries that matter to one audience, plus the ones for everyone; no filter keeps all. */
+export function filterNewsByAudience(
+  entries: readonly NewsEntry[],
+  filter: NewsFilter | undefined,
+): NewsEntry[] {
+  if (filter === undefined) {
+    return [...entries];
+  }
+  return entries.filter((entry) => entry.audience === filter || entry.audience === "all");
 }
 
 /** Groups entries already sorted newest first into one block per day, keeping that order. */
 export function groupNewsByDay(entries: readonly NewsEntry[]): NewsDay[] {
-  const days: { date: string; texts: string[] }[] = [];
+  const days: { date: string; entries: NewsEntry[] }[] = [];
   for (const entry of entries) {
     const last = days.at(-1);
     if (last !== undefined && last.date === entry.date) {
-      last.texts.push(entry.text);
+      last.entries.push(entry);
       continue;
     }
-    days.push({ date: entry.date, texts: [entry.text] });
+    days.push({ date: entry.date, entries: [entry] });
   }
   return days;
 }

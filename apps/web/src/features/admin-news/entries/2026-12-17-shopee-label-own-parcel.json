@@ -1,4 +1,5 @@
 {
   "date": "2026-12-17",
+  "audience": "reseller",
   "text": "No pedido da Shopee, o botão de gerar etiqueta aparece para o revendedor só quando ele mesmo envia o pacote. Quando o pacote vai pelo fornecedor, é o fornecedor que gera a etiqueta, no painel dele."
 }

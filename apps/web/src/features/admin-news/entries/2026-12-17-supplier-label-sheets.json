@@ -1,4 +1,5 @@
 {
   "date": "2026-12-17",
+  "audience": "supplier",
   "text": "A impressão em lote baixa um PDF com a lista de separação e as etiquetas por transportadora. Quando o formato da Shopee é reconhecido, cada etiqueta sai em uma folha, seguida da declaração quando disponível. O navegador lembra a impressora escolhida."
 }
