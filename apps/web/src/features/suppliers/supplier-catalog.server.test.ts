@@ -35,12 +35,13 @@ async function addBag(suffix: string, colour: string): Promise<string> {
   return bag.id;
 }
 
-function supplierPage(tenantId: string) {
+function supplierPage(tenantId: string, costRange: { minCost?: number; maxCost?: number } = {}) {
   return loadSupplierCatalog(tenantId, {
     supplierId: supplier.supplierId,
     sort: "title",
     page: 1,
     pageSize: 12,
+    ...costRange,
   });
 }
 
@@ -73,5 +74,12 @@ describe("loadSupplierCatalog", () => {
     const bag = page.products.items.find((item) => item.looseGroup != null);
     expect(bag?.looseGroup?.productIds.toSorted()).toEqual(bagIds.toSorted());
     expect(bag?.looseGroup?.stock).toBe(30);
+  });
+
+  it("keeps only the cards whose cost is inside the chosen range", async () => {
+    const page = await supplierPage(tenants.ids[0] ?? "", { minCost: 2000, maxCost: 3000 });
+
+    expect(page.products.total).toBe(1);
+    expect(page.products.items[0]?.looseGroup?.productIds.toSorted()).toEqual(bagIds.toSorted());
   });
 });
