@@ -280,7 +280,7 @@ async function saveReadyDraft(
   return updated === undefined ? "gone" : "ready";
 }
 
-/** Recheck the generated words against existing listings and ready drafts under one lock. */
+/** Recheck the generated words against the newest listings and ready drafts under one lock. */
 export async function completeListingAiDraft(
   database: Database,
   id: string,
@@ -442,9 +442,13 @@ export function listingAiDraftCostsByReseller(database: Database, since: Date, t
     .orderBy(sql`coalesce(sum(${drafts.costUsdNanos}), 0) desc`, drafts.tenantId);
 }
 
-const MAX_OTHER_TITLES = 50;
-
 type TitleScope = { tenantId: string; supplierProductId: string };
+
+/**
+ * Other resellers' titles a new AI title may not repeat word for word: only the newest ones, so
+ * a product with thousands of resellers never runs out of titles (decision of 21/12/2026).
+ */
+const DISTINCT_FROM_RECENT_TITLES = 50;
 
 function otherResellerTitleRows(database: DatabaseExecutor, scope: TitleScope) {
   return database
@@ -459,12 +463,18 @@ function otherResellerTitleRows(database: DatabaseExecutor, scope: TitleScope) {
     );
 }
 
-/** A bounded sample of existing titles to keep the generation prompt small. */
+function recentOtherResellerTitleRows(database: DatabaseExecutor, scope: TitleScope) {
+  return otherResellerTitleRows(database, scope)
+    .orderBy(desc(listings.createdAt), desc(listings.id))
+    .limit(DISTINCT_FROM_RECENT_TITLES);
+}
+
+/** The newest titles other resellers use for the product, newest first: the new one must differ. */
 export async function listOtherResellersTitles(
   database: Database,
   scope: TitleScope,
 ): Promise<string[]> {
-  const rows = await otherResellerTitleRows(database, scope).limit(MAX_OTHER_TITLES);
+  const rows = await recentOtherResellerTitleRows(database, scope);
   return rows.flatMap(({ title, familyName }) =>
     familyName === null ? [title] : [title, familyName],
   );
@@ -477,7 +487,7 @@ async function hasMatchingListingTitle(
 ): Promise<boolean> {
   const matches = (title: string | null) =>
     title !== null && listingTitleWordKey(title) === wordKey;
-  const existing = await otherResellerTitleRows(database, scope);
+  const existing = await recentOtherResellerTitleRows(database, scope);
   if (existing.some(({ title, familyName }) => matches(title) || matches(familyName))) {
     return true;
   }
@@ -492,7 +502,9 @@ async function hasMatchingListingTitle(
         eq(drafts.status, "ready"),
         or(ne(drafts.photoPosition, 1), isNotNull(drafts.familyId)),
       ),
-    );
+    )
+    .orderBy(desc(drafts.createdAt), desc(drafts.id))
+    .limit(DISTINCT_FROM_RECENT_TITLES);
   return accepted.some(({ title }) => matches(title));
 }
 
