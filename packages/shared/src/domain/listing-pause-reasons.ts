@@ -28,7 +28,7 @@ export const LISTING_PAUSE_REASON_LABELS: Readonly<Record<ListingPauseReason, st
   product_archived: "Pausado porque o produto foi arquivado",
   store_supplier_changed: "Pausado porque a loja passou a vender outro fornecedor",
   price_below_floor:
-    "Pausado porque o preço não cobre o custo e as taxas. Ajuste o preço para reativar.",
+    "Pausado porque o preço não cobre o custo e as taxas. Ajuste o preço e ele volta a vender sozinho.",
   removal_refused: "Pausado porque a loja não deixou excluir. O motivo está abaixo.",
   marketplace_paused:
     "Pausado no Mercado Livre. Veja o motivo no anúncio de lá; volta sozinho quando reativar.",

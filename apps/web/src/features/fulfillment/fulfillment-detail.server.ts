@@ -1,5 +1,6 @@
 import { getFulfillmentDetail } from "@sellbridge/database/repositories";
 import { openShippingAddress } from "@sellbridge/marketplaces";
+import { orderLossCents } from "@/features/orders/order-loss";
 import { supplierCostCents } from "@/features/orders/order-next-step";
 import { resellerPricing } from "@/features/supplier-payments/reseller-price.server";
 import { database } from "@/lib/server/database";
@@ -21,5 +22,15 @@ export async function loadFulfillmentDetail(tenantId: string, orderId: string) {
     detail.items.flatMap((item) => (item.supplierId === null ? [] : [item.supplierId])),
   );
   const supplierPayCents = supplierCostCents(detail.items, priceOf);
-  return { ...detail, order: { ...order, marketplaceAddress }, supplierPayCents };
+  // Told before the order leaves: once forwarded, the money block of the order says it.
+  const lossCents = awaitsForwarding
+    ? orderLossCents({
+        totalCents: order.totalCents,
+        marketplaceFeeCents: order.marketplaceFeeCents,
+        sellerShippingCents: order.sellerShippingCents,
+        items: detail.items,
+        supplierPayCents,
+      })
+    : null;
+  return { ...detail, order: { ...order, marketplaceAddress }, supplierPayCents, lossCents };
 }

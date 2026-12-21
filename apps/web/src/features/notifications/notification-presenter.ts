@@ -1,4 +1,5 @@
 import type {
+  ListingLossEvent,
   NotificationEvent,
   NotificationKind,
   SaleProduct,
@@ -344,6 +345,15 @@ function listingError(event: Extract<NotificationEvent, { kind: "listing_error" 
   };
 }
 
+function listingLoss(event: ListingLossEvent) {
+  return {
+    id: `loss:${event.entityId}`,
+    title: `Anúncio pausado: ${event.listingTitle}`,
+    detail: "Dá prejuízo com o custo novo. Ajuste o preço.",
+    href: `/publicacoes?query=${encodeURIComponent(event.listingTitle)}`,
+  };
+}
+
 /** Wording and destination of each kind of event, in the reseller's language. */
 export function presentNotification(event: NotificationEvent): AppNotification {
   const base = { kind: event.kind, at: event.at };
@@ -372,6 +382,8 @@ export function presentNotification(event: NotificationEvent): AppNotification {
       return { ...base, ...shipmentLate(event) };
     case "listing_unavailable":
       return { ...base, ...listingUnavailable(event) };
+    case "listing_loss":
+      return { ...base, ...listingLoss(event) };
     case "order_message":
       return { ...base, ...orderMessage(event) };
     case "supplier_conversation":

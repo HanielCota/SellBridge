@@ -79,6 +79,10 @@ const KIND_STYLES: Record<NotificationKind, { icon: IconData; className: string 
     icon: LayersIcon,
     className: WARNING_TINT,
   },
+  listing_loss: {
+    icon: LayersIcon,
+    className: WARNING_TINT,
+  },
   support_reply: {
     icon: ChatSquareQuestionMarkIcon,
     className: "bg-sky-500/15 text-sky-700 dark:text-sky-400",

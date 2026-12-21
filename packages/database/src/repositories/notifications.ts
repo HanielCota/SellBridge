@@ -1,4 +1,5 @@
 import { unavailableReason, type UnavailableReason } from "@sellbridge/shared/catalog-availability";
+import type { ListingPauseReason } from "@sellbridge/shared/listing-pause-reasons";
 import { daysBefore } from "@sellbridge/shared/time";
 import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { SHIPMENT_ACTORS } from "@sellbridge/shared/schemas";
@@ -66,12 +67,14 @@ export type {
 };
 
 const WINDOW_DAYS = 14;
+const BELOW_PRICE_FLOOR: ListingPauseReason = "price_below_floor";
 const PER_KIND = 10;
 /** Problems that stay in the list until resolved, whatever the user cleared. */
 export const STANDING_NOTIFICATION_KINDS: ReadonlySet<NotificationEvent["kind"]> = new Set([
   "stock_shortage",
   "shipment_cancelled",
   "listing_unavailable",
+  "listing_loss",
   "shipment_late",
   "invoice_stopped",
   "marketplace_claim",
@@ -152,6 +155,12 @@ export interface ListingUnavailableEvent extends EventBase {
   reason: UnavailableReason;
 }
 
+/** A listing paused because its price sells at a loss, until a new price pays again. */
+export interface ListingLossEvent extends EventBase {
+  kind: "listing_loss";
+  listingTitle: string;
+}
+
 /** What a setup reminder asks for: a missing setup step, or a plan to choose or pay. */
 export type SetupReminderTopic = "holder" | "supplier" | "email" | "store" | "listing" | "plan";
 
@@ -181,6 +190,7 @@ export type NotificationEvent =
   | ShipmentCancelledEvent
   | ShipmentLateEvent
   | ListingUnavailableEvent
+  | ListingLossEvent
   | InvoiceStoppedEvent
   | MarketplaceClaimEvent
   | BuyerQuestionEvent
@@ -497,6 +507,37 @@ async function listingUnavailableEvents(
   );
 }
 
+/**
+ * Listings paused because the price sells at a loss (a cost rise, or a resume the floor held),
+ * dated by the pause. Gone once a new price puts them back on sale; one `listingUnavailableEvents`
+ * already tells about is left to it.
+ */
+async function listingLossEvents(
+  database: Database,
+  tenantId: string,
+): Promise<ListingLossEvent[]> {
+  const pausedAt = sql<Date>`max(${listingTargets.updatedAt})`.mapWith(listingTargets.updatedAt);
+  const rows = await database
+    .select({ entityId: listings.id, listingTitle: listings.title, at: pausedAt })
+    .from(listingTargets)
+    .innerJoin(listings, eq(listings.id, listingTargets.listingId))
+    .innerJoin(supplierProducts, eq(supplierProducts.id, listings.supplierProductId))
+    .innerJoin(suppliers, eq(suppliers.id, supplierProducts.supplierId))
+    .where(
+      and(
+        eq(listingTargets.tenantId, tenantId),
+        eq(listingTargets.status, "paused"),
+        eq(listingTargets.pauseReason, BELOW_PRICE_FLOOR),
+        // A listing the supplier side keeps off (a cost past the price too) is already told.
+        sql`${listingSellable()}`,
+      ),
+    )
+    .groupBy(listings.id)
+    .orderBy(desc(pausedAt))
+    .limit(PER_KIND);
+  return rows.map((row) => ({ ...row, kind: "listing_loss" as const }));
+}
+
 async function storeProblemEvents(
   database: Database,
   tenantId: string,
@@ -584,6 +625,7 @@ async function recentEvents(
     shipmentCancelledEvents(database, input.tenantId),
     shipmentLateEvents(database, { tenantId: input.tenantId, limit: PER_KIND, now: new Date() }),
     listingUnavailableEvents(database, input.tenantId),
+    listingLossEvents(database, input.tenantId),
     listingErrorEvents(database, input.tenantId, PER_KIND),
     storeProblemEvents(database, input.tenantId),
     supportReplyEvents(database, input, PER_KIND),
