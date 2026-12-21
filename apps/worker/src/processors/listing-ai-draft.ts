@@ -183,9 +183,29 @@ async function photograph(
     return { kind: "failed", reason: "generation_failed", usage };
   }
 
-  // The accepted photo goes to the marketplaces without what the image AI wrote into the file.
-  const image = await withoutMetadata(value.image);
+  const image = await withoutAiMetadata(draft.id, value.image);
+
+  if (image === null) {
+    return { kind: "failed", reason: "generation_failed", usage };
+  }
+
   return { kind: "ready", result: { ...usage, ...value, image } };
+}
+
+/**
+ * The accepted photo goes to the marketplaces without what the image AI wrote into the file.
+ * Null when it cannot be re-encoded: the original is never stored, and the caller keeps the usage.
+ */
+async function withoutAiMetadata(draftId: string, image: Uint8Array): Promise<Buffer | null> {
+  try {
+    return await withoutMetadata(image);
+  } catch (error) {
+    logger.warn("listing_ai.photo_metadata_unremovable", {
+      draftId,
+      reason: error instanceof Error ? error.message : "unknown",
+    });
+    return null;
+  }
 }
 
 async function generate(

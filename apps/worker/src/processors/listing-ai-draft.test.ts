@@ -189,6 +189,33 @@ describe("createListingAiDraftProcessor", () => {
     expect(row?.image?.includes(Buffer.from(AI_TEXT_CHUNK, "latin1"))).toBe(false);
   });
 
+  it("keeps what the AI photo cost when its metadata cannot be removed", async () => {
+    const id = await reserve("photo", 6);
+    const headerWithoutPixels = WHITE_PHOTO.subarray(0, 33);
+    const fetchImplementation = vi.fn<typeof fetch>(async () => openAiPhoto(headerWithoutPixels));
+    const downloadImage = vi.fn<PhotoDownload>(async () => ({
+      status: 200,
+      contentType: "image/png",
+      bytes: new Uint8Array(PNG),
+    }));
+    const process = createListingAiDraftProcessor({
+      database,
+      keys: KEYS,
+      fetchImplementation,
+      downloadImage,
+    });
+
+    const outcome = await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+    expect(outcome).toBe("failed");
+    expect(await draftRow(id)).toMatchObject({
+      status: "failed",
+      failureReason: "generation_failed",
+      image: null,
+      costUsdNanos: 26_820_000,
+    });
+  });
+
   it("makes a gallery photo again inside the same attempt when it repeats an earlier ai try", async () => {
     const earlier = await reserve("photo", 5);
     await completeListingAiDraft(database, earlier, {
